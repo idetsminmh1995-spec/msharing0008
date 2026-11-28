@@ -96,23 +96,49 @@ describe('tab rendering end to end (Integration C)', () => {
     assert.equal((render().svg.match(/stroke-width="0\.13"/g) ?? []).length, 6);
   });
 
-  test('each fret number sits on ITS OWN string line', () => {
+  test('each fret number sits centred ON its own string line', () => {
     const { svg } = render();
     // A tab staff's lines are 1.5 staff spaces apart, not 1 -- the house
     // own TAB staff types, and the room a fret number needs. So a 6-line
     // staff with its bottom line at y=8 has lines at 8, 6.5, 5, 3.5, 2
     // and 0.5, and string 6 is the bottom one.
-    assert.match(svg, /y="8"[^>]*>\uED10/); // fret 0 on string 6 (bottom line)
-    assert.match(svg, /y="6\.5"[^>]*>\uED13/); // fret 3 on string 5
-    assert.match(svg, /y="2"[^>]*>\uED25/); // fret 7 on string 2
-    assert.match(svg, /y="0\.5"[^>]*>\uED11/); // fret 12's "1" on string 1 (top line)
+    //
+    // The digit is placed by its BASELINE, which sits below its own ink: a
+    // baseline put ON the line leaves the whole number floating above it.
+    // So the assertion is about the ink's centre, not the y attribute.
+    const centresOn = (line, glyphName) => {
+      const glyph = NE.getGlyph(glyphName);
+      const found = [
+        ...svg.matchAll(new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*>${glyph.char}</text>`, 'g')),
+      ].map((m) => {
+        const baseline = Number(m[2]);
+        return (baseline - glyph.bBox.bBoxNE[1] + (baseline - glyph.bBox.bBoxSW[1])) / 2;
+      });
+      assert.ok(found.length > 0, `${glyphName} is drawn`);
+      for (const centre of found) {
+        assert.ok(
+          Math.abs(centre - line) < 0.02,
+          `${glyphName}'s ink must be centred on the line at y=${line}, got ${centre}`,
+        );
+      }
+    };
+
+    centresOn(8, 'fingering0'); // fret 0 on string 6 (bottom line)
+    centresOn(6.5, 'fingering3'); // fret 3 on string 5
+    centresOn(2, 'fingering7'); // fret 7 on string 2
+    centresOn(0.5, 'fingering1'); // fret 12's "1" on string 1 (top line)
   });
 
   test('a two-digit fret draws BOTH digits, side by side rather than overprinted', () => {
     const { svg } = render();
-    const onTopLine = [...svg.matchAll(/<text x="([\d.]+)" y="0\.5"[^>]*>(.)<\/text>/g)].filter(
-      (m) => m[2].codePointAt(0) >= 0xed10,
-    );
+    const digits = ['fingering1', 'fingering2'];
+    const boxes = digits.map((name) => NE.getGlyph(name).bBox);
+    const inkTop = Math.max(...boxes.map((b) => b.bBoxNE[1]));
+    const inkBottom = Math.min(...boxes.map((b) => b.bBoxSW[1]));
+    const baseline = 0.5 + (inkTop + inkBottom) / 2;
+    const onTopLine = [
+      ...svg.matchAll(new RegExp(`<text x="([\\d.]+)" y="${baseline}"[^>]*>(.)</text>`, 'g')),
+    ].filter((m) => m[2].codePointAt(0) >= 0xed10);
     assert.equal(onTopLine.length, 2, 'expected both digits of fret 12');
     assert.notEqual(onTopLine[0][1], onTopLine[1][1], 'digits must not share an x position');
     assert.ok(

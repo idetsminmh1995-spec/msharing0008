@@ -1,4 +1,12 @@
-import type { Chord, Measure, MeasureEvent, Note, Rest, SlideKind } from './core/index.js';
+import type {
+  Chord,
+  FermataPlacement,
+  Measure,
+  MeasureEvent,
+  Note,
+  Rest,
+  SlideKind,
+} from './core/index.js';
 import type { Duration, DurationType } from './core/duration.js';
 import { getEngravingDefault, getFontInfo, getGlyph } from './glyphs/index.js';
 import {
@@ -431,6 +439,36 @@ interface AccidentalRunMetrics {
 function glyphInkBoundsX(glyphName: string): { readonly left: number; readonly right: number } {
   const box = getGlyph(glyphName)?.bBox;
   return box === undefined ? { left: 0, right: 0 } : { left: box.bBoxSW[0], right: box.bBoxNE[0] };
+}
+
+/** A glyph's vertical ink, relative to its own origin -- negative is below. */
+function glyphInkBoundsY(glyphName: string): { readonly top: number; readonly bottom: number } {
+  const box = getGlyph(glyphName)?.bBox;
+  return box === undefined ? { top: 0, bottom: 0 } : { top: box.bBoxNE[1], bottom: box.bBoxSW[1] };
+}
+
+/**
+ * How far a fermata's ORIGIN sits from the origin of the glyph it marks, so
+ * that the fermata's own ink clears that glyph's ink by `FERMATA_GAP`.
+ *
+ * A fixed offset from the origin cannot do this: origin-to-ink distance is a
+ * property of each glyph. A quarter rest reaches 1.5 staff spaces below its
+ * origin while a whole rest reaches 0.54, so one offset measured from the
+ * origin left the fermata's bow flush against a quarter rest (clearance
+ * 0.000) and 0.96 clear of a whole one. The above side had the mirror
+ * problem -- 2.49 over a notehead but flush against a quarter rest.
+ */
+function fermataOffsetFrom(markedGlyph: string, placement: FermataPlacement): number {
+  // `glyphInkBoundsY` is font space (positive is UP); the y this is added to
+  // is screen space (positive is DOWN), so an ink edge at font-space `e`
+  // sits at `origin - e` on screen.
+  const marked = glyphInkBoundsY(markedGlyph);
+  const fermata = glyphInkBoundsY(fermataGlyphName('normal', placement));
+  // Above: the fermata's ink bottom lands one gap above the marked ink's
+  // top. Below: its ink top lands one gap below the marked ink's bottom.
+  return placement === 'above'
+    ? -marked.top - FERMATA_GAP + fermata.bottom
+    : -marked.bottom + FERMATA_GAP + fermata.top;
 }
 
 /** Compose accidental and optional wrapper ink using each glyph's real x-bearing. */
@@ -1737,6 +1775,14 @@ function renderNoteMarks(
    * notehead's ink centre so the two inks line up.
    */
   centreX: number = x,
+  /**
+   * The notehead glyphs this mark belongs to, so a below-side mark can be
+   * placed from their real INK rather than from their origins. A notehead's
+   * ink reaches half a staff space either side of its origin, so measuring a
+   * fermata from the origin left 1.0 sp of visible clearance where 1.5 was
+   * intended. Defaults to a single black notehead, the commonest case.
+   */
+  headGlyphs: readonly string[] = ['noteheadBlack'],
 ): string {
   const articulations = source.articulations ?? [];
   const ornaments = source.ornaments ?? [];
@@ -1750,6 +1796,12 @@ function renderNoteMarks(
   let aboveStaff = Math.min(topPosition, topLine, abovePosition ?? Number.POSITIVE_INFINITY);
   let aboveNote = topPosition;
   let belowNote = bottomPosition;
+  // How far the lowest ink already placed on the notehead side reaches, in
+  // the same position units as the cursors. Every below-side mark records
+  // its own ink here, so the fermata clears the deepest one -- which is the
+  // accent when a note carries both, not the notehead.
+  const headBottom = Math.min(...headGlyphs.map((name) => glyphInkBoundsY(name).bottom));
+  let belowInk = bottomPosition - headBottom;
 
   if (isDrum && articulations.length > 0) {
     // In a drum chart, an accent belongs to the shared hand-pattern lane.
@@ -1791,7 +1843,9 @@ function renderNoteMarks(
       place(articulationGlyphName(type, side), aboveNote);
     } else {
       belowNote += ARTICULATION_GAP;
-      place(articulationGlyphName(type, side), belowNote);
+      const glyph = articulationGlyphName(type, side);
+      place(glyph, belowNote);
+      belowInk = Math.max(belowInk, belowNote - glyphInkBoundsY(glyph).bottom);
     }
   }
 
@@ -1805,8 +1859,10 @@ function renderNoteMarks(
       aboveStaff -= FERMATA_GAP;
       place(fermataGlyphName(source.fermataShape, 'above'), aboveStaff);
     } else {
-      belowNote += FERMATA_GAP;
-      place(fermataGlyphName(source.fermataShape, 'below'), belowNote);
+      const glyph = fermataGlyphName(source.fermataShape, 'below');
+      // Its ink TOP must land one gap below the deepest ink already
+      // drawn, and its origin then sits its own height past that.
+      place(glyph, belowInk + FERMATA_GAP - glyphInkBoundsY(glyph).top);
     }
   }
 
@@ -2153,7 +2209,7 @@ function renderNoteOrRest(
       ev.hasFermata === true
         ? renderMark(fermataGlyphName(ev.fermataShape, ev.fermataPlacement), {
             x,
-            y: y + ((ev.fermataPlacement ?? 'above') === 'above' ? -FERMATA_GAP : FERMATA_GAP),
+            y: y + fermataOffsetFrom(restGlyph, ev.fermataPlacement ?? 'above'),
             color: ctx.theme.colorOf('mark'),
             fontFamily: ctx.theme.musicFont,
           })
@@ -2333,6 +2389,7 @@ function renderNoteOrRest(
     ctx,
     undefined,
     x + (headInk.left + headInk.right) / 2,
+    [head.noteheadGlyph],
   );
   if (marks !== '') parts.push(marks);
 
@@ -2562,6 +2619,7 @@ function renderBeamGroup(
       ctx,
       isDrumBeam ? beamYAtX(shape, stemX) : undefined,
       m.x + (attachInk.left + attachInk.right) / 2,
+      [attachGlyphOf(m)],
     );
     if (marks !== '') memberParts[i]?.push(marks);
   });
@@ -2933,6 +2991,7 @@ function renderChord(
         ctx,
         undefined,
         x + (chordInk.left + chordInk.right) / 2,
+        heads.glyphs,
       );
       if (marks !== '') parts.push(marks);
     }
@@ -4485,7 +4544,6 @@ export function renderParsedMusicXml(
     const existingHeadroom = STAFF_BOTTOM_Y - computeStaffGeometry(topStaffLines).height;
     let needed = 0;
     score.parts.forEach((part, partIndex) => {
-      const midi = midiInstrumentsByPartMap.get(part.id);
       part.measures.forEach((m, measureIndex) => {
         const hasTempoMark = drawnTempoMarks.some(
           (t) => t.partId === part.id && t.measureNumber === m.number,
@@ -4530,23 +4588,17 @@ export function renderParsedMusicXml(
           needed = Math.max(needed, textBand + tempoHeadroom);
           return;
         }
-        const a = attributesByPartAndMeasure.get(`${part.id}:${m.number}`);
-        const timeline = attributeChangesByPartAndMeasure.get(`${part.id}:${m.number}`) ?? [];
-        const extent = measureNorthExtent(m, 1, (tick) => {
-          const state = attributeStateAt(timeline, tick);
-          const spec = state !== undefined ? clefSpecAt(state, 1) : undefined;
-          const { clefDef } = mapClef(spec?.sign ?? a?.clefSign ?? 'G', spec?.line ?? a?.clefLine);
-          return {
-            clefDef,
-            measureBottomY: 0,
-            staffLines: state?.staffLinesByStaff[1] ?? a?.staffLinesByStaff[1] ?? STAFF_LINES,
-            midiInstrumentsByPart: midi,
-            theme,
-          };
-        });
-        // A tempo mark sits ABOVE the chord symbols (see northTextStack),
-        // so its own clearance starts at the top of the text band.
-        needed = Math.max(needed, textBand + extent + tempoHeadroom);
+        // This has to mirror the mark's own draw site exactly:
+        // `topStaffY - (hasAboveText ? rows.band : northExtentForHeadroom())`.
+        // `textBand` IS that `rows.band`, and it already carries the
+        // part-wide extent (`shift` is derived from it), so the extent
+        // may only be added when there is no text -- adding it in both
+        // cases reserved the clearance twice on a score with text AND a
+        // tempo mark. The extent used is the PART-wide one the draw site
+        // reads, not this measure's: a mark in measure 1 must not be
+        // pushed off the top by a melody that peaks in measure 3.
+        const tempoExtent = textBand > 0 ? 0 : northExtentForHeadroom(partIndex);
+        needed = Math.max(needed, textBand + tempoExtent + tempoHeadroom);
       });
     });
     // A volta bracket (or a `×N`) is drawn above everything else that
@@ -7333,6 +7385,30 @@ export function renderParsedMusicXml(
     return { minY: top, height: bottom - top };
   })();
 
+  /**
+   * Without a fit request the box is the standard system reserve. That
+   * reserve is a fixed 16 staff spaces with the staff lines four spaces
+   * from the top, which is room for a stem and a beam -- but a drum chart
+   * stacks a beam and its own upper voice above that, and the reserve ran
+   * out: a drum beam and a tab clef's ink were cut off at the top edge in
+   * six of the repository's own fixtures. Clipping real ink is never
+   * right, so the reserve is a MINIMUM: where the drawing reaches further,
+   * the box grows to take it in. Nothing is trimmed, so a score that fits
+   * the reserve keeps exactly the box it had.
+   */
+  const reserve = ((): { minY: number; height: number } | undefined => {
+    if (fitted !== undefined) return undefined;
+    if (config.layout.mode === 'page') return undefined;
+    const ink = verticalInkSpan(svgParts.join('\n'));
+    if (ink === undefined) return undefined;
+    const top = Math.min(0, ink.top);
+    const bottom = Math.max(systemHeight, ink.bottom);
+    if (!Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top) return undefined;
+    return { minY: top, height: bottom - top };
+  })();
+
+  const box = fitted ?? reserve;
+
   // A page-mode canvas is a stack of sheets. When the sheets are apart the
   // background has to be drawn per sheet, or the gap would be filled with
   // the page colour and the break would be invisible. Each sheet rect
@@ -7363,8 +7439,8 @@ export function renderParsedMusicXml(
       // or the lower ones are simply clipped out of the rendered image.
       // In page mode that means every page, stacked.
       viewBoxHeight:
-        fitted?.height ?? (config.layout.mode === 'page' ? pageCanvasHeight : systemHeight),
-      ...(fitted !== undefined ? { viewBoxMinY: fitted.minY } : {}),
+        box?.height ?? (config.layout.mode === 'page' ? pageCanvasHeight : systemHeight),
+      ...(box !== undefined ? { viewBoxMinY: box.minY } : {}),
       pxPerStaffSpace: config.layout.pxPerStaffSpace,
       backgroundColor: sheetsApart ? 'none' : theme.background,
     },
