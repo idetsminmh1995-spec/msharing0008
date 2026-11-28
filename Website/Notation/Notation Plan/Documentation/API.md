@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-740 exported symbols, by module.
+765 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -721,6 +721,8 @@ The diagnostics `level` lets through, in their original order.
 | type | `BarlineStroke` | One drawable piece of a barline -- either a plain/dashed vertical line at a given thickness, or a repeat-dot pair. |
 | interface | `BarlineGeometry` |  |
 | interface | `BarlineEngravingMetrics` | The engraving metrics a barline's geometry is built from -- all of these come straight from Phase 5's real Bravura getEngravingDefaults() (thinBarlineThickness, thickBarlineThickness, barlineSeparation, repeatBarlineDotSeparation, dashedBarlineDashLength/GapLength) plus the repeatDot glyph's own ... |
+| interface | `BarlineMetricsInput` | Resolves the six numbers every barline is built from, once. |
+| function | `barlineEngravingMetrics` |  |
 | function | `computeBarlineGeometry` | Builds the stroke sequence for any BarlineType. |
 | interface | `BarNumberDecisionConfig` |  |
 | function | `shouldShowBarNumber` | Whether a bar number should be shown for this measure. |
@@ -750,6 +752,9 @@ The diagnostics `level` lets through, in their original order.
 | function | `beamYAtX` | The beam's Y at any X along its span (linear interpolation) -- used to find where an individual note's stem should actually end once the beam's own slope is known. |
 | function | `numBeamLines` | How many parallel beam lines a duration needs -- the same count §9.9's flag glyphs already use (1 for eighth, up to 8 for 1024th), since a beam is visually just "the flags joined together." |
 | const | `BEAM_HOOK_LENGTH` | The shortest a beam line may be drawn -- the house beam minimum, and the length a HOOK is given, since a hook is exactly "a beam with nothing on its other end." |
+| const | `BEAM_THICKNESS` | The beam thickness the geometry assumes when the font states none. |
+| const | `BEAM_CENTRE_DISTANCE` | Between the CENTRE lines of two stacked beams. |
+| const | `USE_WIDE_BEAMS` | Whether a beam is drawn wide (a sheet-music convention for very short beams). |
 | interface | `BeamSegment` | One drawn beam line: which level it is, and which notes of the group it runs between. |
 | function | `computeBeamSegments` | Which beam lines a group actually gets. |
 
@@ -892,11 +897,33 @@ The diagnostics `level` lets through, in their original order.
 | interface | `NoteheadSelectionInput` |  |
 | function | `selectNoteheadGlyphName` | The full §9.7 selection: explicit XML notehead, then a config override keyed by pitch/MIDI-note, then the plain duration default. |
 
+### `src/geometry/octave-shift.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `OctaveShiftSide` | Whether the bracket lies above the staff (the passage sounds higher) or below it. |
+| interface | `OctaveShiftGeometry` | The bracket as drawn: its length, which way each hook turns, and the label to print. |
+| interface | `OctaveShiftMetrics` | The measured numbers a bracket is laid out from -- see `octaveShiftMetrics`. |
+| function | `octaveShiftMetrics` | The house metrics for a shift, optionally overridden field by field. |
+| function | `octaveShiftLabel` | The label for a shift of a given size. |
+| function | `computeOctaveShiftGeometry` | The bracket's own shape, given the span it covers. |
+| function | `octaveShiftOffsetFromStaff` | Where the bracket's line sits, measured from the staff's own near line (its top line for an "above" bracket, its bottom line for a "below" one). |
+
 ### `src/geometry/ornament.ts`
 
 | | Name | Summary |
 |---|---|---|
 | function | `ornamentGlyphName` | §9.20's real, pre-drawn SMuFL glyph for an ornament type. |
+
+### `src/geometry/pedal.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `PedalMetrics` | A pedal line's measured numbers, all in staff spaces. |
+| function | `pedalMetrics` | The house metrics for a pedal line. |
+| interface | `PedalLineShape` | One pedal line: where it starts and stops on the page. |
+| function | `computePedalLineShape` | The line between two pedal glyphs. |
+| function | `pedalLineY` | The y a pedal line sits at, given the staff's own bottom line. |
 
 ### `src/geometry/rest.ts`
 
@@ -1044,6 +1071,15 @@ The diagnostics `level` lets through, in their original order.
 | function | `getEngravingDefaults` | The full engraving-defaults table, for callers that want to enumerate every metric. |
 | function | `getFontInfo` | Which font this metadata actually describes -- e.g. "Bravura 1.482". |
 | function | `getGlyphByChar` |  |
+
+### `src/layout/header.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `SystemHeaderInput` | header.ts — the head of a system: which items stand there, where each one goes, and how much room the whole head takes. |
+| interface | `SystemHeaderLayout` |  |
+| function | `headerLeadingPad` | The leading pad before a system's first item. |
+| function | `computeSystemHeader` | One system header's layout. |
 
 ### `src/layout/naive.ts`
 
@@ -1708,6 +1744,20 @@ The diagnostics `level` lets through, in their original order.
 | function | `noteheadWidth` | Real width (staff-space units) of a notehead glyph, from its Bravura bounding box -- e.g. for Phase 14's ledger lines or a future Phase 16's stem attachment. |
 | interface | `RenderNoteheadOptions` |  |
 | function | `renderNotehead` | Draws one notehead glyph at the given position. |
+
+### `src/render/octave-shift.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `RenderOctaveShiftOptions` |  |
+| function | `renderOctaveShift` | Draws one octave-shift bracket: its horizontal line, both end hooks, and the "8"/"15" label. |
+
+### `src/render/pedal.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `RenderPedalLineOptions` |  |
+| function | `renderPedalLine` | Draws the line between a Ped. |
 
 ### `src/render/rest.ts`
 

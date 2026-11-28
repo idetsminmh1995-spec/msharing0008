@@ -8,6 +8,9 @@
  * and every section is independently overridable via resolveConfig().
  */
 
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { QUARTER_NOTE_SPACE } from '../notation-defaults/spacing-law.js';
+
 // ---- colors (Phase 18: note color system; Phase 48: full theming) ----
 
 export interface ColorConfig {
@@ -580,21 +583,21 @@ export const DEFAULT_CONFIG: EngineConfig = {
     // `notation-defaults/engraving-style.ts`. §14's own increment law is
     // still here and still reachable by setting `law: 'increment'`.
     law: 'power',
-    quarterNoteSpace: 3.5,
-    durationSlope: 1.5,
-    spacingDensity: 1.0,
+    quarterNoteSpace: QUARTER_NOTE_SPACE,
+    durationSlope: ENGRAVING_STYLE.measure.spacing,
+    spacingDensity: ENGRAVING_STYLE.measure.spacingDensity,
     spacingIncrement: 1.2,
     shortestDurationSpace: 2.0,
-    minNoteDistance: 0.35,
+    minNoteDistance: ENGRAVING_STYLE.note.minNoteDistance,
     justify: true,
-    minMeasureWidth: 8.0,
+    minMeasureWidth: ENGRAVING_STYLE.measure.minWidth,
   },
   staves: {
     // The house `staffDistance` and `minSystemDistance`. Both are
     // clearances -- empty space between two staves, not the distance
     // between their lines.
-    minStaffDistance: 6.5,
-    minSystemDistance: 8.5,
+    minStaffDistance: ENGRAVING_STYLE.staff.staffDistance,
+    minSystemDistance: ENGRAVING_STYLE.staff.minSystemDistance,
   },
   page: {
     // A4 (210mm x 297mm) at roughly 7mm per staff space -- a common

@@ -1,4 +1,5 @@
 import type { DurationType } from '../core/duration.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { middleLineY } from './stem.js';
 
 /**
@@ -54,7 +55,7 @@ export function multiMeasureRestGlyphName(): string {
 export function defaultRestY(durationType: DurationType, numLines: number): number {
   const middle = middleLineY(numLines);
   if (durationType === 'whole') {
-    return middle - 1;
+    return middle + ENGRAVING_STYLE.rest.wholeRestLineOffset;
   }
   return middle;
 }

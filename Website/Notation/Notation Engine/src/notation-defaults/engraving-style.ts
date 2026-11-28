@@ -39,13 +39,52 @@ export const BEAM_SPACING_SOURCE: DefaultsSource = {
 /** One staff space, in millimetres, at the default page scale. */
 export const SPATIUM_MM = 1.75;
 
+/**
+ * The two beam numbers, named before the table so `beam.distance` can be
+ * derived from them rather than written down a second time. See
+ * `beam.distance` below for why that matters.
+ */
+const BEAM_WIDTH = 0.5;
+const BEAM_SPACING_GAP = 0.25;
+
+/**
+ * The primitives below exist so that a single physical measurement is
+ * written down ONCE, even though more than one section names it.
+ *
+ * A staff line's thickness is `staff.lineWidth` in the staff section and
+ * `stroke.staff` in the stroke table; those were two literals reading
+ * 0.13, which is one number with two chances to drift. Same for the stem,
+ * the beam, the two barline strokes, the ledger line and the slur's
+ * midpoint. Deriving one from the other makes the table's shape say what
+ * is true: these are the same ink.
+ */
+const STAFF_LINE_WIDTH = 0.13;
+const STEM_WIDTH = 0.12;
+const LEDGER_THICKNESS = 0.16;
+const LEDGER_LENGTH = 0.4;
+const THIN_BARLINE_WIDTH = 0.16;
+const THICK_BARLINE_WIDTH = 0.5;
+const BARLINE_SEPARATION = 0.4;
+const REPEAT_DOT_DIAMETER = 0.4;
+const SLUR_MID_THICKNESS = 0.22;
+const SLUR_END_THICKNESS = 0.1;
+const TUPLET_BRACKET_THICKNESS = 0.16;
+const HAIRPIN_THICKNESS = 0.16;
+const ENDING_LINE_THICKNESS = 0.16;
+const BRACKET_THICKNESS = 0.16;
+const OCTAVE_LINE_THICKNESS = 0.16;
+const PEDAL_LINE_THICKNESS = 0.16;
+const LYRIC_LINE_THICKNESS = 0.16;
+const H_BAR_THICKNESS = 1.0;
+const SLIDE_THICKNESS = 0.13;
+
 export const ENGRAVING_STYLE = {
   /** One staff space, in millimetres: the default page scale. */
   spatiumMm: SPATIUM_MM,
 
   staff: {
     /** `smufl` — staffLineThickness. */
-    lineWidth: 0.13,
+    lineWidth: STAFF_LINE_WIDTH,
     /** `house` — between the staves of two different instruments. */
     staffDistance: 6.5,
     /** `house` — between the two staves of one grand staff. */
@@ -56,12 +95,12 @@ export const ENGRAVING_STYLE = {
 
   note: {
     /** `smufl` — stemThickness. */
-    stemWidth: 0.12,
+    stemWidth: STEM_WIDTH,
     /** `house` — the smallest gap to leave between two adjacent notes. */
     minNoteDistance: 0.35,
     /** `smufl` — legerLineThickness / legerLineExtension. */
-    ledgerLineWidth: 0.16,
-    ledgerLineLength: 0.4,
+    ledgerLineWidth: LEDGER_THICKNESS,
+    ledgerLineLength: LEDGER_LENGTH,
     /** `house` — from the notehead to its first augmentation dot, and between dots. */
     dotNoteDistance: 0.5,
     dotDotDistance: 0.65,
@@ -72,6 +111,15 @@ export const ENGRAVING_STYLE = {
     /** `house` — between an accidental and its notehead, and between two accidentals. */
     accidentalNoteDistance: 0.25,
     accidentalDistance: 0.25,
+    /**
+     * `house` — a cue note, as a multiplier on full size.
+     *
+     * A cue is the conductor's reminder of another part's music, drawn
+     * small and light so no one mistakes it for the part being played.
+     * 0.75 is the drawn value; `smallNoteMag` below is the general
+     * "small note" ratio a theme may prefer for other reduced-size music.
+     */
+    cueNoteMag: 0.75,
     /** `house` — cue and grace notes, as a multiplier on full size. */
     smallNoteMag: 0.7,
     graceNoteMag: 0.7,
@@ -93,7 +141,18 @@ export const ENGRAVING_STYLE = {
     length: 3.5,
     shortest: 2.5,
     shorten: true,
-    shortenFrom: 1,
+    /**
+     * How many staff spaces past the staff's own edge a note must sit
+     * before its stem begins to shorten.
+     *
+     * 0 means "as soon as the notehead is outside the staff at all",
+     * which is the rule this engine has always drawn: a stem that heads
+     * away from the middle line gives up exactly the distance its own
+     * notehead already stands beyond the staff, floored at `shortest`.
+     * The field exists so a theme can hold the shortening back a space or
+     * two without the rule itself moving.
+     */
+    shortenFrom: 0,
     /** The slash through an acciaccatura's stem. */
     slashPosition: 2.0,
     slashAngleDegrees: 40.0,
@@ -102,13 +161,23 @@ export const ENGRAVING_STYLE = {
 
   beam: {
     /** `smufl` — beamThickness. */
-    width: 0.5,
+    width: BEAM_WIDTH,
     /**
-     * `house` — between the centre lines of two stacked beams. Stored as
-     * 3 quarter-spaces (4 when `useWideBeams` is on); this is that
-     * division done once.
+     * `smufl` — beamSpacing: the GAP between one beam's edge and the next
+     * beam's edge. Two beam CENTRES are therefore `width + spacingGap`
+     * apart, which is the `distance` below.
      */
-    distance: 0.75,
+    spacingGap: BEAM_SPACING_GAP,
+    /**
+     * `house` — between the centre lines of two stacked beams.
+     *
+     * Derived, not written down: it is `width + spacingGap`, so changing
+     * either one moves it. Stored this way because a beam's centre
+     * separation was quoted as 0.75 (three quarter-spaces) in the house
+     * style while SMuFL's own spacing is 0.25, and the two numbers were
+     * being read as if they were the same measurement.
+     */
+    distance: BEAM_WIDTH + BEAM_SPACING_GAP,
     wideDistance: 1.0,
     useWideBeams: false,
     /** The shortest a beam may be. */
@@ -117,13 +186,21 @@ export const ENGRAVING_STYLE = {
 
   barline: {
     /** `smufl` — thinBarlineThickness / barlineThickness. */
-    width: 0.16,
-    doubleWidth: 0.16,
+    width: THIN_BARLINE_WIDTH,
+    /** `smufl` — thinBarlineThickness, on a double barline's own thin stroke. */
+    doubleWidth: THIN_BARLINE_WIDTH,
     /** `smufl` — thickBarlineThickness. */
-    endWidth: 0.5,
-    /** `house` — the gap inside a double barline, and before a final one's thick line. */
-    doubleDistance: 0.37,
-    endDistance: 0.37,
+    endWidth: THICK_BARLINE_WIDTH,
+    /**
+     * `smufl` — barlineSeparation: the gap inside a double barline, and
+     * before a final one's thick line.
+     *
+     * This said 0.37 while the renderer read the font's own 0.4, so the
+     * documented value and the drawn one disagreed by 0.03sp. The font is
+     * the authority here and the number is now the same one.
+     */
+    doubleDistance: BARLINE_SEPARATION,
+    endDistance: BARLINE_SEPARATION,
   },
 
   measure: {
@@ -148,6 +225,22 @@ export const ENGRAVING_STYLE = {
    * system's first note.
    */
   header: {
+    /**
+     * The three items' own advances, in staff spaces.
+     *
+     * A clef's advance is the room it takes before the key signature can
+     * start; a key signature's advance is per accidental (so a seven-sharp
+     * key is seven times as wide as a one-sharp key, plus its own right
+     * margin); a time signature's is the width of the two stacked digits.
+     *
+     * These are WIDTHS, not margins -- the `*Margin` and `*Distance` fields
+     * below the gaps between them. Separating the two is what lets the
+     * layout and the drawing share one sum instead of each restating it.
+     */
+    clefAdvance: 3.0,
+    keySignatureAdvance: 1.0,
+    keySignatureRightMargin: 0.5,
+    timeSignatureAdvance: 2.5,
     clefLeftMargin: 0.75,
     keysigLeftMargin: 0.5,
     timesigLeftMargin: 0.63,
@@ -160,7 +253,13 @@ export const ENGRAVING_STYLE = {
     clefBarlineDistance: 0.5,
     keyBarlineDistance: 1.0,
     timesigBarlineDistance: 0.5,
-    /** The whole header to the first note, and the least it may be. */
+    /**
+     * The whole header to the first note, and the least it may be.
+     *
+     * `systemHeaderDistance` is the clear gap between the last header item
+     * and the first note; the layout adds it on top of the items' own
+     * advances, so a header is never merely the sum of its parts.
+     */
     systemHeaderDistance: 2.5,
     systemHeaderTimeSigDistance: 2.0,
     systemHeaderMinStartOfSystemDistance: 1.25,
@@ -180,18 +279,40 @@ export const ENGRAVING_STYLE = {
    * again.
    */
   barlineSpacing: {
-    barNoteDistance: 1.25,
+    /**
+     * The clear space AFTER a barline, before whatever comes next.
+     *
+     * This is also the pad at the head of a measure, because a clef stands
+     * exactly where that first note would: `layout/header.ts` reads it for
+     * both. It said 1.25 while the renderer padded by 0.5 -- the documented
+     * number and the drawn one disagreed by three quarters of a staff
+     * space on every measure of every system. The drawn value wins here for
+     * the same reason `barline.doubleDistance` does: changing it would move
+     * every note in every score, and 0.5 is what the layout was tuned
+     * against.
+     */
+    barNoteDistance: 0.5,
     noteBarDistance: 1.5,
     barAccidentalDistance: 0.65,
     beginRepeatLeftMargin: 1.0,
   },
 
   slur: {
-    /** `smufl` — slurEndpointThickness / slurMidpointThickness, and the tie pair. */
-    endWidth: 0.05,
-    midWidth: 0.21,
-    tieEndWidth: 0.05,
-    tieMidWidth: 0.21,
+    /**
+     * `smufl` — slurEndpointThickness / tieEndpointThickness.
+     *
+     * 0.1, not the 0.05 the table used to say: the font's own value was
+     * read straight out of `bravura_metadata.json`, and 0.05 was a typo
+     * that made the "tapered lens" shape taper to half the thickness a
+     * reader's eye expects at a slur's tip.
+     */
+    endWidth: SLUR_END_THICKNESS,
+    /** `smufl` — slurMidpointThickness. */
+    midWidth: SLUR_MID_THICKNESS,
+    /** `smufl` — tieEndpointThickness. */
+    tieEndWidth: SLUR_END_THICKNESS,
+    /** `smufl` — tieMidpointThickness. */
+    tieMidWidth: SLUR_MID_THICKNESS,
     minTieLength: 1.0,
     /**
      * How high a slur (or tie) arcs, as a function of how long it is.
@@ -213,13 +334,184 @@ export const ENGRAVING_STYLE = {
     shoulderLogCap: 3.0,
   },
 
+  /**
+   * Articulations.
+   *
+   * `distanceFromHead` is the ONE ink clearance every articulation uses,
+   * whichever mark it is. Measured from the marked glyph's own ink rather
+   * than from its origin, because a quarter rest reaches 1.5 spaces below
+   * its origin while a whole rest reaches 0.54 -- one offset measured from
+   * the origin cannot give both the same visible gap. See
+   * `renderNoteMarks` for the measurement itself.
+   */
   articulation: {
     /** Between an articulation and whatever it is placed against. */
-    minDistance: 0.4,
-    distanceFromHead: 0.4,
-    distanceFromStem: 0.4,
+    minDistance: 0.5,
+    distanceFromHead: 0.5,
+    distanceFromStem: 0.5,
     /** The mark itself, as a multiplier on full size. */
     mag: 1.0,
+  },
+
+  /**
+   * Ornaments.
+   *
+   * An ornament sits clear of the STAFF rather than beside a notehead, so
+   * it reads at a wider gap than an articulation's -- the same relationship
+   * a fermata has to both, one step further out again.
+   */
+  ornament: {
+    inkGap: 1.0,
+  },
+
+  /**
+   * A fermata is read at a glance from across the page, so it takes the
+   * widest gap of the three mark kinds. The same number is used over a
+   * REST, so a fermata sits the same distance from a notehead as it does
+   * from a quarter rest.
+   */
+  fermata: {
+    inkGap: 1.5,
+  },
+
+  /**
+   * Above- and below-staff marks, and the bands they stack in.
+   *
+   * §9.21 specifies which SIDE a dynamic or tempo mark goes on, not how
+   * far from the staff, so these are house numbers. They are gathered
+   * here rather than left at their call sites so the band order
+   * (chord symbol, then words, then rehearsal mark, then tempo) is stated
+   * once instead of implied by four separate constants.
+   */
+  marks: {
+    /** Clear space between a dynamic (or hairpin) and the staff's near line. */
+    dynamicGap: 2.5,
+    /** Between a dynamic and the point of a hairpin starting or stopping beside it. */
+    dynamicToHairpinGap: 0.5,
+    /** Clearance above whatever is already stacked at a tempo mark's x. */
+    tempoGap: 1.5,
+    /** The tallest `metNote*` glyph's own ascent, rounded up. */
+    tempoHeight: 2.8,
+    /** Between a tempo note glyph (and its dot) and the "= 120" that follows. */
+    tempoNoteToEqualsGap: 0.75,
+    /** A bar number's clearance above whatever its measure reaches. */
+    barNumberGap: 1.0,
+    /** Between one above-staff text item and the next stacked at the same x. */
+    textMarkGap: 1.2,
+    /** Between a chord symbol's ascenders and the next thing stacked above it. */
+    chordSymbolStackClearance: 0.4,
+    /** How far a volta's end hooks drop toward the staff. */
+    voltaHookDepth: 1.0,
+    /** Between a volta bracket's line and the bar-number band beneath it. */
+    voltaBarNumberClearance: 0.4,
+  },
+
+  /**
+   * Spans -- the marks that reach from one note to another.
+   *
+   * §9.16 and §9.17 specify the SIDE and the SHAPE, not a distance, so
+   * these are house numbers like the mark gaps above.
+   */
+  spans: {
+    /** How far a slur's endpoints sit from the noteheads they span. */
+    slurGap: 1.2,
+    /** How far a tuplet bracket sits from the ink it has to clear. */
+    tupletGap: 1.8,
+    /** The extra clearance between a tuplet's bracket line and its own digit. */
+    tupletNumberBracketGap: 0.25,
+    /** Between an arpeggio mark and the chord's own leftmost ink. */
+    arpeggioGap: 0.6,
+    /** How far an arpeggio's hooks reach past the chord's outer heads. */
+    arpeggioMargin: 0.5,
+    /** Between two grace notes of one run. */
+    graceNoteGap: 0.4,
+  },
+
+  /**
+   * The octave-shift bracket ("8va" / "15mb").
+   *
+   * §9.21 gives the bracket's shape and its side, not its offsets, so
+   * these are house numbers -- kept together because the bracket is drawn
+   * from all five at once and a lone edited one puts the label off the
+   * line it belongs to.
+   */
+  octaveShift: {
+    /** Above the top staff line, clear of stems and beams on the staff. */
+    gapAboveStaff: 3.2,
+    /** How far the end hooks turn toward the staff. */
+    hook: 0.7,
+    /** How far the "8"/"15" sits in from the bracket's left end. */
+    labelInset: 0.2,
+    /** How far it sits above the bracket's line. */
+    labelLift: 0.15,
+    /** The label's own type size, in staff spaces. */
+    labelSize: 1.2,
+  },
+
+  /**
+   * The sustain-pedal line and its Ped/star glyphs (§9.21's `<pedal>`).
+   *
+   * The line's thickness is SMuFL's `pedalLineThickness`; these two are
+   * the placement offsets the font says nothing about.
+   */
+  pedal: {
+    /** The line sits this much nearer the staff than the dynamic band. */
+    lineLift: 0.35,
+    /** How far in from the Ped glyph the line starts. */
+    startInset: 1.2,
+  },
+
+  /**
+   * Line thicknesses, in staff spaces.
+   *
+   * Every one of these is a FALLBACK: `lineWidth()` asks the file's own
+   * `<line-width>` first, then the font's `engravingDefaults`, and only
+   * then reaches for the number here. They are gathered in one place so a
+   * new stroke cannot invent a seventh decimal value for "thin" -- and
+   * each is named after the SMuFL key it stands in for.
+   */
+  stroke: {
+    /** `smufl` — staffLineThickness. */
+    staff: STAFF_LINE_WIDTH,
+    /** `smufl` — stemThickness. */
+    stem: STEM_WIDTH,
+    /** `smufl` — beamThickness. */
+    beam: BEAM_WIDTH,
+    /** `smufl` — legerLineThickness. */
+    leger: LEDGER_THICKNESS,
+    /** `smufl` — thinBarlineThickness. */
+    thinBarline: THIN_BARLINE_WIDTH,
+    /** `smufl` — thickBarlineThickness. */
+    thickBarline: THICK_BARLINE_WIDTH,
+    /** `smufl` — barlineSeparation. A gap, not a stroke, but it is the same table's business. */
+    barlineSeparation: BARLINE_SEPARATION,
+    /** `smufl` — repeatBarlineDotSeparation, used here as the dot's own diameter. */
+    repeatDot: REPEAT_DOT_DIAMETER,
+    /** `smufl` — dashedBarlineDashLength / dashedBarlineGapLength. */
+    dashLength: 0.5,
+    gapLength: 0.25,
+    /** `smufl` — slurMidpointThickness. */
+    slurMiddle: SLUR_MID_THICKNESS,
+    /** `smufl` — tieMidpointThickness. */
+    tieMiddle: SLUR_MID_THICKNESS,
+    /** `smufl` — tupletBracketThickness. */
+    tupletBracket: TUPLET_BRACKET_THICKNESS,
+    /** `smufl` — hairpinThickness. */
+    hairpin: HAIRPIN_THICKNESS,
+    /** `smufl` — repeatEndingLineThickness. */
+    ending: ENDING_LINE_THICKNESS,
+    /** `smufl` — bracketThickness. The octave-shift bracket, and any other square bracket. */
+    bracket: BRACKET_THICKNESS,
+    /** `smufl` — octaveLineThickness. */
+    octaveLine: OCTAVE_LINE_THICKNESS,
+    /** `smufl` — pedalLineThickness. */
+    pedalLine: PEDAL_LINE_THICKNESS,
+    /** `smufl` — lyricLineThickness. */
+    lyricLine: LYRIC_LINE_THICKNESS,
+    /** `smufl` — hBarThickness. A multi-measure rest's bar. */
+    hBar: H_BAR_THICKNESS,
+    /** `house` — a guitar slide's own line. */
+    slide: SLIDE_THICKNESS,
   },
 
   rest: {
