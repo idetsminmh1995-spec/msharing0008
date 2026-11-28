@@ -431,17 +431,32 @@ fail the same way: `$GITHUB_TOKEN` -> `403`, the new `github_pat_…` ->
 token with **Contents: write** on this repository; until one is supplied,
 commits stay local and must be reported as unpushed.
 
-- **2026-11-18 — push refused again; commit stays local.** After committing
-  `d6edcc6` (R1–R6 rendering fixes), `git push origin
-  feat/guitar-video-adapter` and both credential-helper variants answer
-  `403 ... Permission to idetsminmh1995-spec/msharing0008.git denied`.
-  `$GITHUB_TOKEN` reads the repo and reports `push: true`, but
-  `POST /git/refs` with a REAL sha (`d6edcc6…`) answers
-  `403 Resource not accessible by integration`, confirming it is read-only
-  in practice. `$OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB` is refused the same
-  way. `$GH_PAT` / `$NEW_PAT` are not in the environment this session.
-  The branch is ahead of `origin/feat/guitar-video-adapter` by two commits
-  (`8140a37`, `d6edcc6`) until a token with Contents: write is supplied.
+- **2026-11-18 — the URL-scoped helper has to be cleared, not just
+  overridden.** Committing `d6edcc6` (R1–R6 rendering fixes) and then
+  pushing failed five ways with
+  `403 ... Permission to idetsminmh1995-spec/msharing0008.git denied`:
+  plain `git push`, `$GITHUB_TOKEN`, `$OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB`,
+  and `POST /git/refs` with a REAL sha. All of those use
+  `/home/openhands/.gitconfig`'s
+  `credential.https://github.com.helper` -> `ghu_…` installation token,
+  which is read-only in practice even though `GET /repos/...` reports
+  `push: true`.
+  The owner then supplied a fine-grained PAT. Setting `credential.helper`
+  alone still lost: the URL-scoped entry wins, so `credential fill` kept
+  returning `username=x-access-token` / `password=ghu_…`. What works is to
+  BLANK the URL-scoped helper and pin the username in the same command,
+  passing the PAT through an environment variable, never on disk:
+
+      GH_PAT=<owner pat> git \
+        -c credential.https://github.com.helper= \
+        -c credential.helper='!f() { echo "username=idetsminmh1995-spec"; echo "password=$GH_PAT"; }; f' \
+        -c credential.https://github.com.username=idetsminmh1995-spec \
+        push origin feat/guitar-video-adapter
+
+  That landed `8140a37..973c627`. Check with `git ls-remote origin
+  refs/heads/<branch>` against `git rev-parse HEAD`; a plain
+  `git fetch origin <branch>` does NOT refresh the tracking ref here, so
+  fetch `+refs/heads/<branch>:refs/remotes/origin/<branch>` explicitly.
 
 - **Permission is standing — reaffirmed 2026-11-18, twelfth pass.** The
   owner asked again in the same order: check what the Plan still leaves
