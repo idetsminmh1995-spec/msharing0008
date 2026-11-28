@@ -141,6 +141,31 @@ describe('MusicXML parser v2 Tier 2/3 -- <notations> (Phase 35, §10.4)', () => 
     );
     assert.equal(firstEvent(unknownType).fermataPlacement, 'above');
     assert.ok(codes(unknownType).includes('UNSUPPORTED_FERMATA_TYPE'));
+
+    // `placement` is the attribute that says which SIDE the mark is on;
+    // `type` only says which way the shape faces. A placement-only fermata
+    // is the spec-conformant spelling of "this hangs under the note".
+    const placedBelow = parse(
+      score(
+        `<note>${C4}<type>quarter</type><notations><fermata placement="below"/></notations></note>`,
+      ),
+    );
+    assert.equal(firstEvent(placedBelow).fermataPlacement, 'below');
+
+    const placedAbove = parse(
+      score(
+        `<note>${C4}<type>quarter</type><notations><fermata placement="above" type="inverted"/></notations></note>`,
+      ),
+    );
+    assert.equal(firstEvent(placedAbove).fermataPlacement, 'above');
+
+    const unknownPlacement = parse(
+      score(
+        `<note>${C4}<type>quarter</type><notations><fermata placement="sideways" type="inverted"/></notations></note>`,
+      ),
+    );
+    assert.equal(firstEvent(unknownPlacement).fermataPlacement, 'below');
+    assert.ok(codes(unknownPlacement).includes('UNSUPPORTED_FERMATA_PLACEMENT'));
   });
 
   test('slur start/stop carry their own numbers, defaulting to 1 when the attribute is absent', () => {

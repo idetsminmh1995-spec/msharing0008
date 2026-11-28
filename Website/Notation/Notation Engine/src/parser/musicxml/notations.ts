@@ -172,15 +172,33 @@ export function parseNotations(
       case 'fermata': {
         hasFermata = true;
         const type = attrOf(el, 'type');
-        if (type === undefined || type === 'upright') fermataPlacement = 'above';
+        const placement = attrOf(el, 'placement');
+        // MusicXML's own division of labour: `placement` says which SIDE of
+        // the note the mark sits on, `type` says which way the SHAPE faces.
+        // Reading `type` alone therefore silently flipped every
+        // `<fermata placement="below"/>` -- the spec-conformant spelling of
+        // "this fermata hangs under the note" -- to above, because a
+        // placement-only fermata has no `type` and defaulted to upright.
+        if (placement === 'below') fermataPlacement = 'below';
+        else if (placement === 'above') fermataPlacement = 'above';
         else if (type === 'inverted') fermataPlacement = 'below';
-        else {
-          fermataPlacement = 'above';
+        else fermataPlacement = 'above';
+        if (type !== undefined && type !== 'upright' && type !== 'inverted') {
           diagnostics.push(
             diagnostic(
               'info',
               'UNSUPPORTED_FERMATA_TYPE',
               `Unsupported fermata type "${type}"; using the MusicXML default upright orientation.`,
+              location,
+            ),
+          );
+        }
+        if (placement !== undefined && placement !== 'above' && placement !== 'below') {
+          diagnostics.push(
+            diagnostic(
+              'info',
+              'UNSUPPORTED_FERMATA_PLACEMENT',
+              `Unsupported fermata placement "${placement}"; the mark's orientation came from its type instead.`,
               location,
             ),
           );

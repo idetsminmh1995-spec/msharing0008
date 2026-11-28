@@ -70341,9 +70341,9 @@ ${denominator}`;
 
   // src/render/ledger-line.ts
   function renderLedgerLines(lines, options) {
-    const { x: x2, noteheadWidth: noteheadWidth2, staffBottomY, extension, thickness, color } = options;
-    const x1 = x2 - noteheadWidth2 / 2 - extension;
-    const x22 = x2 + noteheadWidth2 / 2 + extension;
+    const { x: x2, inkLeft, inkRight, staffBottomY, extension, thickness, color } = options;
+    const x1 = x2 + inkLeft - extension;
+    const x22 = x2 + inkRight + extension;
     return svgGroup(
       lines.map(
         (line) => svgLine(x1, staffBottomY + line.y, x22, staffBottomY + line.y, {
@@ -71413,15 +71413,27 @@ ${denominator}`;
         case "fermata": {
           hasFermata = true;
           const type = attrOf(el, "type");
-          if (type === void 0 || type === "upright") fermataPlacement = "above";
+          const placement = attrOf(el, "placement");
+          if (placement === "below") fermataPlacement = "below";
+          else if (placement === "above") fermataPlacement = "above";
           else if (type === "inverted") fermataPlacement = "below";
-          else {
-            fermataPlacement = "above";
+          else fermataPlacement = "above";
+          if (type !== void 0 && type !== "upright" && type !== "inverted") {
             diagnostics.push(
               diagnostic(
                 "info",
                 "UNSUPPORTED_FERMATA_TYPE",
                 `Unsupported fermata type "${type}"; using the MusicXML default upright orientation.`,
+                location
+              )
+            );
+          }
+          if (placement !== void 0 && placement !== "above" && placement !== "below") {
+            diagnostics.push(
+              diagnostic(
+                "info",
+                "UNSUPPORTED_FERMATA_PLACEMENT",
+                `Unsupported fermata placement "${placement}"; the mark's orientation came from its type instead.`,
                 location
               )
             );
@@ -79281,7 +79293,7 @@ ${xrefOffset}
       })
     ].join("\n");
   }
-  function renderNoteMarks(source, x2, topPosition, bottomPosition, direction, ctx, abovePosition) {
+  function renderNoteMarks(source, x2, topPosition, bottomPosition, direction, ctx, abovePosition, centreX = x2) {
     const articulations = source.articulations ?? [];
     const ornaments = source.ornaments ?? [];
     const hasFermata = source.hasFermata === true;
@@ -79296,9 +79308,11 @@ ${xrefOffset}
       aboveStaff -= DRUM_ARTICULATION_BEAM_CLEARANCE;
     }
     const place = (glyphName, position) => {
+      const bounds = glyphInkBoundsX(glyphName);
+      const inkCentreOffset = (bounds.left + bounds.right) / 2;
       parts.push(
         renderMark(glyphName, {
-          x: x2,
+          x: centreX - inkCentreOffset,
           y: ctx.measureBottomY + position,
           color: ctx.theme.colorOf("mark"),
           fontFamily: ctx.theme.musicFont
@@ -79446,7 +79460,8 @@ ${xrefOffset}
       parts.push(
         renderLedgerLines(ledgerLines, {
           x: x2,
-          noteheadWidth: noteheadWidth(noteheadGlyph2),
+          inkLeft: glyphInkBoundsX(noteheadGlyph2).left,
+          inkRight: glyphInkBoundsX(noteheadGlyph2).right,
           staffBottomY: ctx.measureBottomY,
           extension: getEngravingDefault("legerLineExtension") ?? LEDGER_EXTENSION_FALLBACK,
           thickness: lineWidth(ctx.theme, "leger", "legerLineThickness", LEDGER_THICKNESS_FALLBACK),
@@ -79617,7 +79632,17 @@ ${xrefOffset}
         }
       }
     }
-    const marks = renderNoteMarks(ev, x2, head.position, head.position, direction, ctx);
+    const headInk = glyphInkBoundsX(head.noteheadGlyph);
+    const marks = renderNoteMarks(
+      ev,
+      x2,
+      head.position,
+      head.position,
+      direction,
+      ctx,
+      void 0,
+      x2 + (headInk.left + headInk.right) / 2
+    );
     if (marks !== "") parts.push(marks);
     return {
       svg: parts.join("\n"),
@@ -79733,6 +79758,7 @@ ${xrefOffset}
       const markSource = m.source.kind === "chord" ? m.source.notes[0] : m.source;
       if (markSource === void 0) return;
       const stemX = stemXs[i2] ?? m.x;
+      const attachInk = glyphInkBoundsX(attachGlyphOf(m));
       const marks = renderNoteMarks(
         markSource,
         m.x,
@@ -79740,17 +79766,23 @@ ${xrefOffset}
         Math.max(...m.positions),
         direction,
         ctx,
-        isDrumBeam ? beamYAtX(shape, stemX) : void 0
+        isDrumBeam ? beamYAtX(shape, stemX) : void 0,
+        m.x + (attachInk.left + attachInk.right) / 2
       );
       if (marks !== "") memberParts[i2]?.push(marks);
     });
-    const anchors = members.map((m) => ({
-      x: m.x,
-      topPosition: Math.min(...m.positions),
-      bottomPosition: Math.max(...m.positions),
-      direction,
-      noteheadGlyph: attachGlyphOf(m)
-    }));
+    const anchors = members.map((m, i2) => {
+      const stemX = stemXs[i2] ?? m.x;
+      const beamPosition = beamYAtX(shape, stemX);
+      return {
+        x: m.x,
+        topPosition: Math.min(...m.positions),
+        bottomPosition: Math.max(...m.positions),
+        direction,
+        noteheadGlyph: attachGlyphOf(m),
+        beamPosition
+      };
+    });
     const beamLevels2 = events.map((e) => {
       const isUnpitchedDrumQuarter = e.duration.type === "quarter" && (e.kind === "note" ? e.pitch.kind === "unpitched" : e.notes.length > 0 && e.notes.every((note2) => note2.pitch.kind === "unpitched"));
       return isUnpitchedDrumQuarter ? 1 : Math.max(1, numBeamLines(e.duration.type));
@@ -79855,13 +79887,21 @@ ${xrefOffset}
         )
       )
     ];
+    const chordLedgerInk = glyphs.reduce(
+      (acc, name) => {
+        const bounds = glyphInkBoundsX(name);
+        return { left: Math.min(acc.left, bounds.left), right: Math.max(acc.right, bounds.right) };
+      },
+      { left: Number.POSITIVE_INFINITY, right: Number.NEGATIVE_INFINITY }
+    );
     if (ledgerYs.length > 0) {
       parts.push(
         renderLedgerLines(
           ledgerYs.map((y) => ({ y })),
           {
             x: x2,
-            noteheadWidth: noteheadWidth(widestGlyph ?? "noteheadBlack"),
+            inkLeft: chordLedgerInk.left,
+            inkRight: chordLedgerInk.right,
             staffBottomY: ctx.measureBottomY,
             extension: getEngravingDefault("legerLineExtension") ?? LEDGER_EXTENSION_FALLBACK,
             thickness: lineWidth(ctx.theme, "leger", "legerLineThickness", LEDGER_THICKNESS_FALLBACK),
@@ -79965,13 +80005,25 @@ ${xrefOffset}
       }
       const firstNote = chord2.notes[0];
       if (firstNote !== void 0) {
+        const chordInk = heads.glyphs.reduce(
+          (acc, name) => {
+            const bounds = glyphInkBoundsX(name);
+            return {
+              left: Math.min(acc.left, bounds.left),
+              right: Math.max(acc.right, bounds.right)
+            };
+          },
+          { left: Number.POSITIVE_INFINITY, right: Number.NEGATIVE_INFINITY }
+        );
         const marks = renderNoteMarks(
           firstNote,
           x2,
           Math.min(...positions2),
           Math.max(...positions2),
           direction,
-          ctx
+          ctx,
+          void 0,
+          x2 + (chordInk.left + chordInk.right) / 2
         );
         if (marks !== "") parts.push(marks);
       }
@@ -80244,7 +80296,17 @@ ${xrefOffset}
       const last = anchors[anchors.length - 1];
       if (first === void 0 || last === void 0) return;
       const side = tupletSide(first.direction);
-      const y = side === "above" ? Math.min(...anchors.map((a) => a.topPosition)) - TUPLET_GAP : Math.max(...anchors.map((a) => a.bottomPosition)) + TUPLET_GAP;
+      const digitGlyphInfo = getGlyph(digitGlyph);
+      const digitAscent = digitGlyphInfo?.bBox?.bBoxNE[1] ?? 0;
+      const digitDescent = digitGlyphInfo?.bBox?.bBoxSW[1] ?? 0;
+      const beamThickness = lineWidth(ctx.theme, "beam", "beamThickness", BEAM_THICKNESS_FALLBACK);
+      const obstacleEdge = (a) => {
+        if (a.beamPosition === void 0) {
+          return side === "above" ? a.topPosition : a.bottomPosition;
+        }
+        return side === "above" ? a.beamPosition - beamThickness / 2 : a.beamPosition + beamThickness / 2;
+      };
+      const y = side === "above" ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP + digitDescent : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP + digitAscent;
       const absoluteY = ctx.measureBottomY + y;
       if (tupletBracketNeeded(allMembersBeamed)) {
         parts.push(
@@ -82081,7 +82143,6 @@ ${xrefOffset}
                 if (!eventCtx.clefDef.positionsByPitch) return;
                 const isGraceNote = event.kind === "note" && event.isGrace === true;
                 if (!isGraceNote && beamedIndices.has(idx)) {
-                  pendingTiesByVoiceAndStaff.delete(tieKey);
                   const group = groupByFirstIndex.get(idx);
                   if (group === void 0) return;
                   const groupIndices = group.eventIndices.filter((i3) => {
@@ -82110,6 +82171,78 @@ ${xrefOffset}
                   groupAnchors.forEach((anchor, memberIndex) => {
                     const eventIndex = groupIndices[memberIndex];
                     if (eventIndex !== void 0) anchorByIndex.set(eventIndex, anchor);
+                  });
+                  const groupFirstAnchor = groupAnchors[0];
+                  const groupFirstIndex = groupIndices[0];
+                  const groupFirstEvent = groupFirstIndex === void 0 ? void 0 : voice2.events[groupFirstIndex];
+                  const arrivingTie = pendingTiesByVoiceAndStaff.get(tieKey);
+                  if (arrivingTie !== void 0) {
+                    const arrivingX = groupXs[0];
+                    if (groupFirstEvent?.kind === "note" && groupFirstEvent.tieStop && groupFirstAnchor !== void 0 && arrivingX !== void 0 && tiePitchesMatch(arrivingTie.pitch, groupFirstEvent.pitch)) {
+                      svgParts.push(
+                        renderTie(
+                          computeTieShape(
+                            arrivingTie.x + noteheadWidth(arrivingTie.noteheadGlyph),
+                            arrivingX,
+                            arrivingTie.y,
+                            tieSide(arrivingTie.direction)
+                          ),
+                          {
+                            color: theme.colorOf("tie"),
+                            midpointThickness: lineWidth(
+                              theme,
+                              "tieMiddle",
+                              "tieMidpointThickness",
+                              TIE_MIDPOINT_THICKNESS_FALLBACK
+                            )
+                          }
+                        )
+                      );
+                    }
+                    pendingTiesByVoiceAndStaff.delete(tieKey);
+                  }
+                  groupIndices.forEach((eventIndex, memberIndex) => {
+                    const memberEvent = voice2.events[eventIndex];
+                    const memberAnchor = groupAnchors[memberIndex];
+                    if (memberEvent?.kind !== "note" || memberAnchor === void 0) return;
+                    if (!memberEvent.tieStart) return;
+                    const memberX = groupXs[memberIndex];
+                    if (memberX === void 0) return;
+                    const nextIndex = groupIndices[memberIndex + 1];
+                    const nextEvent = nextIndex === void 0 ? void 0 : voice2.events[nextIndex];
+                    const nextAnchor = groupAnchors[memberIndex + 1];
+                    const nextX = nextIndex === void 0 ? void 0 : groupXs[memberIndex + 1];
+                    if (nextEvent?.kind === "note" && nextAnchor !== void 0 && nextX !== void 0 && nextEvent.tieStop && tiePitchesMatch(memberEvent.pitch, nextEvent.pitch)) {
+                      svgParts.push(
+                        renderTie(
+                          computeTieShape(
+                            memberX + noteheadWidth(memberAnchor.noteheadGlyph),
+                            nextX,
+                            eventCtx.measureBottomY + memberAnchor.topPosition,
+                            tieSide(memberAnchor.direction)
+                          ),
+                          {
+                            color: theme.colorOf("tie"),
+                            midpointThickness: lineWidth(
+                              theme,
+                              "tieMiddle",
+                              "tieMidpointThickness",
+                              TIE_MIDPOINT_THICKNESS_FALLBACK
+                            )
+                          }
+                        )
+                      );
+                      return;
+                    }
+                    pendingTiesByVoiceAndStaff.set(tieKey, {
+                      x: memberX,
+                      y: eventCtx.measureBottomY + memberAnchor.topPosition,
+                      direction: memberAnchor.direction,
+                      noteheadGlyph: memberAnchor.noteheadGlyph,
+                      pitch: memberEvent.pitch,
+                      measureNumber: measure2.number,
+                      systemIndex: layout.systemIndex
+                    });
                   });
                   memberSvgs.forEach((memberSvg, memberIndex) => {
                     const eventIndex = groupIndices[memberIndex];
@@ -82200,12 +82333,14 @@ ${xrefOffset}
                       const side = tieSide(pendingTie.direction);
                       const startNoteheadWidth = noteheadWidth(pendingTie.noteheadGlyph);
                       const stopSystemY = systemBounds.get(layout.systemIndex)?.y ?? 0;
+                      const staffBottomOffset = eventCtx.measureBottomY - stopSystemY;
+                      const tiePosition = pendingTie.y - ((systemBounds.get(pendingTie.systemIndex)?.y ?? 0) + staffBottomOffset);
                       const tied = crossSystemHalves(
                         pendingTie.systemIndex,
                         layout.systemIndex,
                         pendingTie.x + startNoteheadWidth,
                         eventX,
-                        (s) => eventCtx.measureBottomY + ((systemBounds.get(s)?.y ?? 0) - stopSystemY),
+                        (s) => (systemBounds.get(s)?.y ?? 0) + staffBottomOffset + tiePosition,
                         (fromX, toX, y) => {
                           if (!(toX > fromX)) return "";
                           return renderTie(computeTieShape(fromX, toX, y, side), {

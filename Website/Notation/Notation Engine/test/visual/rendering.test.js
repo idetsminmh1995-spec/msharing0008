@@ -236,7 +236,7 @@ describe('visual regression (Phase 8)', () => {
       { clef: NE.TREBLE_CLEF, clefName: 'treble' },
       { clef: NE.BASS_CLEF, clefName: 'bass' },
     ];
-    const noteheadWidth = 1.18; // approx real noteheadBlack glyph width
+    const noteheadInk = NE.getGlyph('noteheadBlack').bBox;
     const parts = [];
     rows.forEach((row, i) => {
       const bottomY = i * rowHeight + 4;
@@ -256,7 +256,8 @@ describe('visual regression (Phase 8)', () => {
       parts.push(
         NE.renderLedgerLines(ledgerLines, {
           x: noteX,
-          noteheadWidth,
+          inkLeft: noteheadInk.bBoxSW[0],
+          inkRight: noteheadInk.bBoxNE[0],
           staffBottomY: bottomY,
           extension: NE.getEngravingDefault('legerLineExtension'),
           thickness: NE.getEngravingDefault('legerLineThickness'),
