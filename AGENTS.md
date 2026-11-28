@@ -431,6 +431,18 @@ fail the same way: `$GITHUB_TOKEN` -> `403`, the new `github_pat_…` ->
 token with **Contents: write** on this repository; until one is supplied,
 commits stay local and must be reported as unpushed.
 
+- **2026-11-18 — push refused again; commit stays local.** After committing
+  `d6edcc6` (R1–R6 rendering fixes), `git push origin
+  feat/guitar-video-adapter` and both credential-helper variants answer
+  `403 ... Permission to idetsminmh1995-spec/msharing0008.git denied`.
+  `$GITHUB_TOKEN` reads the repo and reports `push: true`, but
+  `POST /git/refs` with a REAL sha (`d6edcc6…`) answers
+  `403 Resource not accessible by integration`, confirming it is read-only
+  in practice. `$OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB` is refused the same
+  way. `$GH_PAT` / `$NEW_PAT` are not in the environment this session.
+  The branch is ahead of `origin/feat/guitar-video-adapter` by two commits
+  (`8140a37`, `d6edcc6`) until a token with Contents: write is supplied.
+
 - **Permission is standing — reaffirmed 2026-11-18, twelfth pass.** The
   owner asked again in the same order: check what the Plan still leaves
   open, record the full code-writing permission first, push what is
