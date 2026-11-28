@@ -77,6 +77,9 @@ import {
   tremoloPlacement,
   computeArpeggioShape,
   computeNonArpeggioShape,
+  arpeggioMaxHalfWidth,
+  arpeggioShapeInkRange,
+  NON_ARPEGGIO_HOOK_LENGTH,
   computeRehearsalMarkBox,
   layoutLyricRow,
   lyricRowBaselineY,
@@ -449,7 +452,7 @@ function glyphInkBoundsY(glyphName: string): { readonly top: number; readonly bo
 
 /**
  * How far a fermata's ORIGIN sits from the origin of the glyph it marks, so
- * that the fermata's own ink clears that glyph's ink by `FERMATA_GAP`.
+ * that the fermata's own ink clears that glyph's ink by `FERMATA_INK_GAP`.
  *
  * A fixed offset from the origin cannot do this: origin-to-ink distance is a
  * property of each glyph. A quarter rest reaches 1.5 staff spaces below its
@@ -467,8 +470,8 @@ function fermataOffsetFrom(markedGlyph: string, placement: FermataPlacement): nu
   // Above: the fermata's ink bottom lands one gap above the marked ink's
   // top. Below: its ink top lands one gap below the marked ink's bottom.
   return placement === 'above'
-    ? -marked.top - FERMATA_GAP + fermata.bottom
-    : -marked.bottom + FERMATA_GAP + fermata.top;
+    ? -marked.top - FERMATA_INK_GAP + fermata.bottom
+    : -marked.bottom + FERMATA_INK_GAP + fermata.top;
 }
 
 /** Compose accidental and optional wrapper ink using each glyph's real x-bearing. */
@@ -662,15 +665,32 @@ const STEM_AND_BEAM_ALLOWANCE = 3.5 + 0.5;
  * §9.19/§9.20 specify each mark's SIDE, not its distance -- no source
  * gives one universal number, exactly as Phase 24's beam-slope cap and
  * Phase 31's hairpin spread already found. These are chosen, consistent
- * values: one staff space from the notehead to the first articulation
- * (and between stacked ones), and a slightly larger gap for ornaments,
- * which sit clear of the staff rather than next to the notehead.
+ * values, and every one of them is an INK clearance: the gap between the
+ * mark's own ink and the ink of whatever it sits beside -- the notehead,
+ * or the mark already there -- never between two glyph ORIGINS.
+ *
+ * That distinction is the whole point. A notehead's origin sits in the
+ * middle of its own ink, so an origin-based step drew a staccato 0.5
+ * staff spaces from a black head but flush against a slash head, whose
+ * ink reaches a full space either way. Measured from ink, one number
+ * gives one visible gap on every head shape.
+ *
+ * ONE number for every articulation: a reader's eye does not distinguish
+ * a staccato's clearance from a tenuto's, and giving each mark its own
+ * value is how the same page ends up with two different gaps.
  */
-const ARTICULATION_GAP = 1.0;
+const MARK_INK_GAP = 0.5;
+/** Ornaments sit clear of the staff rather than beside a notehead, so they read at a wider gap. */
+const ORNAMENT_INK_GAP = 1.0;
+/**
+ * A fermata is read at a glance from across the page, so it takes the
+ * widest gap of the three. The same number is used over a REST (see
+ * `fermataOffsetFrom`), so a fermata sits the same distance from a
+ * notehead as it does from a quarter rest.
+ */
+const FERMATA_INK_GAP = 1.5;
 /** Drum accents must clear the highest possible stem/beam, not just the staff. */
 const DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
-const ORNAMENT_GAP = 1.5;
-const FERMATA_GAP = 1.5;
 
 /**
  * Integration I: how far a slur's endpoints and a tuplet's bracket sit
@@ -679,7 +699,20 @@ const FERMATA_GAP = 1.5;
  * distance, and no source gives one universal number.
  */
 const SLUR_GAP = 1.2;
+/** How far a tuplet's bracket line sits from the ink it has to clear (the beam, or the noteheads when unbeamed). */
 const TUPLET_GAP = 1.8;
+/**
+ * The extra clearance between a tuplet bracket line and the tuplet's own
+ * digit on a bracketed group.
+ *
+ * §9.17 draws the number on the bracket, and the two are placed from the
+ * SAME `y`, so the digit's ink and the bracket's line occupy the same
+ * position -- on a quarter-note triplet the line ran straight through the
+ * middle of the "3". The number is lifted by its own ink height plus this
+ * gap so it sits clear of the bracket, which then runs BELOW (or above)
+ * the digit as a reader expects.
+ */
+const TUPLET_NUMBER_BRACKET_GAP = 0.25;
 const SLUR_MIDPOINT_THICKNESS_FALLBACK = 0.22;
 const TUPLET_BRACKET_THICKNESS_FALLBACK = 0.16;
 
@@ -692,6 +725,13 @@ const TUPLET_BRACKET_THICKNESS_FALLBACK = 0.16;
  * bottom.
  */
 const DYNAMIC_GAP = 2.5;
+/**
+ * §9.21: the clear space between a dynamic and the point of a hairpin that
+ * starts or stops beside it. Both sit on the same baseline, so they collide
+ * horizontally unless the wedge's narrow end is pushed past the dynamic's
+ * ink -- `mf` reaches 3.27 staff spaces right of its origin.
+ */
+const DYNAMIC_TO_HAIRPIN_GAP = 0.5;
 const HAIRPIN_THICKNESS_FALLBACK = 0.16;
 
 /**
@@ -712,21 +752,53 @@ const CHORD_SYMBOL_STACK_CLEARANCE = 0.4;
 
 /**
  * Phase 56/§9.25: where an arpeggio mark sits relative to the chord it
- * belongs to -- just left of the chord's own leftmost ink, and reaching a
+ * belongs to -- just left of the chord's own leftmost ink, reaching a
  * little past its outer heads at each end so it reads as a mark BESIDE
  * the chord rather than as part of it.
+ *
+ * Both are INK clearances, and both are measured against the real glyphs:
+ * a chord's heads are not all half a space tall (a slash head reaches a
+ * full space, a diamond 0.564), so neither can be a fixed offset from a
+ * notehead ORIGIN.
  */
 const ARPEGGIO_GAP = 0.6;
 const ARPEGGIO_MARGIN = 0.5;
 
 /**
  * Phase 56/§9.25: the horizontal room an arpeggio mark needs to the LEFT
- * of the chord it belongs to -- the widest notehead it can sit beside,
- * plus its own gap, plus a non-arpeggio bracket's own hook (the widest of
- * the two marks), so neither can reach back onto a barline or a time
- * signature. Used by the spacing pass (`leadingByStaff`).
+ * of the chord's ink -- the gap plus whichever of the two marks reaches
+ * further left (a bracket's hook). Derived from the marks' own geometry
+ * rather than written as a number, so it cannot drift from what is drawn.
+ * Used by the spacing pass (`leadingByStaff`); a chord's accidental
+ * leading is added separately, since it sits between the mark and the
+ * heads.
  */
-const ARPEGGIO_LEADING_WIDTH = 2.5;
+const ARPEGGIO_LEADING_WIDTH =
+  ARPEGGIO_GAP + Math.max(arpeggioMaxHalfWidth(), NON_ARPEGGIO_HOOK_LENGTH);
+
+/**
+ * How far apart two grace notes on the same attack sit, and the room the
+ * whole run reserves before the note it leans on.
+ *
+ * Grace notes share their principal note's tick (a `<grace>` has no
+ * duration), and positions are keyed by tick -- so without a per-run
+ * offset every grace in the run draws on the same x as the note it
+ * leans on and as each other. Two grace notes on D5 and E5 both landed
+ * on x = 9.5 and overlapped by 0.78 x 1.94 staff spaces.
+ *
+ * The step is the widest grace glyph's own ink reach plus the small gap
+ * an accidental uses, so the run reads left to right and its rightmost
+ * grace clears the principal notehead. Measured from the font rather
+ * than written as a number: a down-stem grace reaches further left but
+ * only 0.78 right, while an up-stem one reaches 1.43 right.
+ */
+const GRACE_NOTE_INK_WIDTH = Math.max(
+  ...['graceNoteAcciaccaturaStemUp', 'graceNoteAppoggiaturaStemUp'].map(
+    (name) => glyphInkBoundsX(name).right,
+  ),
+);
+const GRACE_NOTE_GAP = 0.4;
+const GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + GRACE_NOTE_GAP;
 
 /** Whether this event's chord carries an arpeggio or non-arpeggio mark, i.e. needs that leading room. */
 /** MusicXML cue-note optical scale. File appearance note-size='cue' overrides this. */
@@ -1004,6 +1076,12 @@ function computeMeasureLayout(
   const leadingByTickAndStaff = new Map<number, Map<string, number>>();
   /** The shortest thing starting at each attack -- see where it is filled. */
   const shortestStartingByTick = new Map<number, number>();
+  /**
+   * How many grace notes each grace RUN holds, keyed by the attack it
+   * leans on. A run shares its principal's tick, so the run's width has
+   * to be reserved there as leading space -- see `applyGraceRunOffsets`.
+   */
+  const graceRunCountByTickAndStaff = new Map<number, Map<string, number>>();
   for (const voice of measure.voices) {
     const starts = eventStartTicks(voice.events);
     voice.events.forEach((event, idx) => {
@@ -1053,7 +1131,29 @@ function computeMeasureLayout(
       if (own > 0 && (shortest === undefined || own < shortest)) {
         shortestStartingByTick.set(tick, own);
       }
+      if (event.kind === 'note' && event.isGrace === true) {
+        let perStaff = graceRunCountByTickAndStaff.get(tick);
+        if (perStaff === undefined) {
+          perStaff = new Map();
+          graceRunCountByTickAndStaff.set(tick, perStaff);
+        }
+        perStaff.set(staff, (perStaff.get(staff) ?? 0) + 1);
+      }
     });
+  }
+
+  // A grace run draws to the LEFT of the attack it leans on, so its whole
+  // width is room the attack ahead needs -- `applyGraceRunOffsets` then
+  // lays the run out across exactly that space.
+  for (const [tick, counts] of graceRunCountByTickAndStaff) {
+    let leading = leadingByTickAndStaff.get(tick);
+    if (leading === undefined) {
+      leading = new Map();
+      leadingByTickAndStaff.set(tick, leading);
+    }
+    for (const [staff, count] of counts) {
+      leading.set(staff, (leading.get(staff) ?? 0) + count * GRACE_NOTE_STEP);
+    }
   }
 
   const transitionLeadingByTickAndStaff = new Map<number, Map<string, number>>();
@@ -1174,8 +1274,20 @@ function computeMeasureLayout(
    */
   const firstTick = ticks[0];
   const firstEvent = firstTick === undefined ? undefined : eventByTick.get(firstTick);
+  // A grace run opens onto the header the same way: the run itself is
+  // drawn to the LEFT of its principal's x, so its reserved leading has
+  // to push the first attack right too, or the run starts inside the
+  // clef/key/time signature.
+  const firstGraceLeading =
+    firstTick === undefined
+      ? 0
+      : [...(graceRunCountByTickAndStaff.get(firstTick)?.values() ?? [])].reduce(
+          (max, count) => Math.max(max, count * GRACE_NOTE_STEP),
+          0,
+        );
   const firstAttackLeading =
-    firstEvent !== undefined && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0;
+    (firstEvent !== undefined && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0) +
+    firstGraceLeading;
   const shifted = firstAttackLeading > 0 ? enforced.map((x) => x + firstAttackLeading) : enforced;
 
   const positionsByTick = new Map<number, number>();
@@ -1515,6 +1627,46 @@ function eventStartTicks(events: readonly MeasureEvent[]): readonly number[] {
   return starts;
 }
 
+/**
+ * Spreads a run of grace notes that share one attack across the space
+ * reserved for it (`GRACE_NOTE_STEP` per grace in `computeMeasureLayout`).
+ *
+ * A `<grace>` carries no duration, so every grace in the run starts at
+ * the principal note's own tick and `positionsByTick` gives them all one
+ * x -- the principal's. `baseX` is that x, already pushed right by the
+ * run's reserved leading, so the run is laid out leftwards from it and
+ * its last member ends one gap short of the principal notehead.
+ */
+function applyGraceRunOffsets(
+  events: readonly MeasureEvent[],
+  starts: readonly number[],
+  xs: number[],
+): void {
+  let index = 0;
+  while (index < events.length) {
+    const first = events[index];
+    if (first === undefined || first.kind !== 'note' || first.isGrace !== true) {
+      index += 1;
+      continue;
+    }
+    const tick = starts[index] ?? 0;
+    const staff = first.staff ?? 1;
+    let end = index;
+    while (end < events.length) {
+      const member = events[end];
+      if (member === undefined || member.kind !== 'note' || member.isGrace !== true) break;
+      if ((starts[end] ?? 0) !== tick || (member.staff ?? 1) !== staff) break;
+      end += 1;
+    }
+    const count = end - index;
+    const baseX = xs[index] ?? 0;
+    for (let i = 0; i < count; i++) {
+      xs[index + i] = baseX - (count - i) * GRACE_NOTE_STEP;
+    }
+    index = end;
+  }
+}
+
 interface DrumAttackEvent {
   readonly tick: number;
   readonly event: Chord;
@@ -1792,22 +1944,33 @@ function renderNoteMarks(
 
   const parts: string[] = [];
   const topLine = -(ctx.staffLines - 1);
-  // Staff-position units: more negative is higher up the page.
-  let aboveStaff = Math.min(topPosition, topLine, abovePosition ?? Number.POSITIVE_INFINITY);
-  let aboveNote = topPosition;
-  let belowNote = bottomPosition;
-  // How far the lowest ink already placed on the notehead side reaches, in
-  // the same position units as the cursors. Every below-side mark records
-  // its own ink here, so the fermata clears the deepest one -- which is the
-  // accent when a note carries both, not the notehead.
-  const headBottom = Math.min(...headGlyphs.map((name) => glyphInkBoundsY(name).bottom));
-  let belowInk = bottomPosition - headBottom;
+  /**
+   * Ink cursors, not origin cursors (staff-position units: more negative
+   * is higher up the page).
+   *
+   * Every mark is placed from the ink edge of whatever is already there
+   * and then records its own far ink edge, so the gap a reader sees is
+   * the gap `MARK_INK_GAP` names -- a staccato on a black head, a tenuto
+   * under a slash head, and a second articulation above the first alike.
+   * A notehead origin sits in the middle of its ink, so measuring from
+   * origins is what made those three gaps differ.
+   */
+  const noteInkTop = Math.min(...headGlyphs.map((name) => topPosition - glyphInkBoundsY(name).top));
+  const noteInkBottom = Math.max(
+    ...headGlyphs.map((name) => bottomPosition - glyphInkBoundsY(name).bottom),
+  );
+  /** Above the STAFF (ornaments, marcato, fermata), also honouring a beam's own reach. */
+  let aboveStaffInk = Math.min(topLine, noteInkTop, abovePosition ?? Number.POSITIVE_INFINITY);
+  /** Beside the notehead's own top ink (an ordinary articulation). */
+  let aboveNoteInk = noteInkTop;
+  /** The deepest ink already drawn on the notehead side. */
+  let belowInk = noteInkBottom;
 
   if (isDrum && articulations.length > 0) {
     // In a drum chart, an accent belongs to the shared hand-pattern lane.
     // Reserve the same stem+beam reach used by the skyline/tempo clearance
     // code before placing the mark, otherwise an up-stem beam can cover it.
-    aboveStaff -= DRUM_ARTICULATION_BEAM_CLEARANCE;
+    aboveStaffInk -= DRUM_ARTICULATION_BEAM_CLEARANCE;
   }
 
   const place = (glyphName: string, position: number): void => {
@@ -1827,42 +1990,52 @@ function renderNoteMarks(
     );
   };
 
+  /**
+   * Place a mark ABOVE, its ink bottom `gap` clear of the cursor, then
+   * move that cursor to the mark's own ink top so a second mark stacks
+   * from measured ink rather than from a second fixed step.
+   */
+  const placeAbove = (glyphName: string, cursor: 'staff' | 'note', gap: number): void => {
+    const bounds = glyphInkBoundsY(glyphName);
+    const origin = (cursor === 'staff' ? aboveStaffInk : aboveNoteInk) - gap + bounds.bottom;
+    place(glyphName, origin);
+    if (cursor === 'staff') aboveStaffInk = origin - bounds.top;
+    else aboveNoteInk = origin - bounds.top;
+  };
+
+  /** Place a mark BELOW, its ink top `gap` clear of the deepest ink so far. */
+  const placeBelow = (glyphName: string, gap: number): void => {
+    const bounds = glyphInkBoundsY(glyphName);
+    const origin = belowInk + gap + bounds.top;
+    place(glyphName, origin);
+    belowInk = origin - bounds.bottom;
+  };
+
   for (const type of articulations) {
     const side = articulationSide(type, direction);
     if (isDrum) {
       // Drum accents belong to the shared upper clearance area. Keeping
       // them above the stem/beam reach avoids a kick's lower voice placing
       // a `>` or `^` inside the note/beam pattern.
-      aboveStaff -= ARTICULATION_GAP;
-      place(articulationGlyphName(type, 'above'), aboveStaff);
+      placeAbove(articulationGlyphName(type, 'above'), 'staff', MARK_INK_GAP);
     } else if (type === 'marcato') {
-      aboveStaff -= ARTICULATION_GAP;
-      place(articulationGlyphName(type, side), aboveStaff);
+      placeAbove(articulationGlyphName(type, side), 'staff', MARK_INK_GAP);
     } else if (side === 'above') {
-      aboveNote -= ARTICULATION_GAP;
-      place(articulationGlyphName(type, side), aboveNote);
+      placeAbove(articulationGlyphName(type, side), 'note', MARK_INK_GAP);
     } else {
-      belowNote += ARTICULATION_GAP;
-      const glyph = articulationGlyphName(type, side);
-      place(glyph, belowNote);
-      belowInk = Math.max(belowInk, belowNote - glyphInkBoundsY(glyph).bottom);
+      placeBelow(articulationGlyphName(type, side), MARK_INK_GAP);
     }
   }
 
   for (const type of ornaments) {
-    aboveStaff -= ORNAMENT_GAP;
-    place(ornamentGlyphName(type), aboveStaff);
+    placeAbove(ornamentGlyphName(type), 'staff', ORNAMENT_INK_GAP);
   }
 
   if (hasFermata) {
     if ((source.fermataPlacement ?? 'above') === 'above') {
-      aboveStaff -= FERMATA_GAP;
-      place(fermataGlyphName(source.fermataShape, 'above'), aboveStaff);
+      placeAbove(fermataGlyphName(source.fermataShape, 'above'), 'staff', FERMATA_INK_GAP);
     } else {
-      const glyph = fermataGlyphName(source.fermataShape, 'below');
-      // Its ink TOP must land one gap below the deepest ink already
-      // drawn, and its origin then sits its own height past that.
-      place(glyph, belowInk + FERMATA_GAP - glyphInkBoundsY(glyph).top);
+      placeBelow(fermataGlyphName(source.fermataShape, 'below'), FERMATA_INK_GAP);
     }
   }
 
@@ -2705,6 +2878,15 @@ function renderChordHeadsPart(
   widestGlyph: string;
   newAccidentalState: AccidentalState;
   drumStemDirections: readonly (StemDirection | undefined)[];
+  /**
+   * The leftmost ink this chord draws, accidentals included.
+   *
+   * §9.25's arpeggio sits to the LEFT of the chord, so what its gap must
+   * be measured from is this -- not a notehead's advance width, and not
+   * the notehead alone: an `<arpeggiate>` chord carrying a sharp would
+   * otherwise land its squiggle on the accidental.
+   */
+  inkLeft: number;
 } {
   const parts: string[] = [];
   // Chord members may be pitched OR unpitched (a drum chart legitimately
@@ -2744,6 +2926,7 @@ function renderChordHeadsPart(
   const positionsNeedingAccidentals = positions.filter((_, i) => drawFlags[i] === true);
   const placements = assignAccidentalColumns(positionsNeedingAccidentals);
   let placementIndex = 0;
+  let accidentalInkLeft = Number.POSITIVE_INFINITY;
   drawFlags.forEach((shouldDraw, i) => {
     if (!shouldDraw) return;
     const placement = placements[placementIndex];
@@ -2755,18 +2938,18 @@ function renderChordHeadsPart(
     if (member === undefined) return;
     const parentheses = member.accidentalParentheses === true;
     const bracket = member.accidentalBracket === true;
+    const originX = accidentalGroupOriginX(x, glyphName, placement.column, parentheses, bracket);
+    accidentalInkLeft = Math.min(
+      accidentalInkLeft,
+      originX + accidentalRunMetrics(glyphName, parentheses, bracket).left,
+    );
     parts.push(
-      renderAccidentalWithWrapper(
-        glyphName,
-        accidentalGroupOriginX(x, glyphName, placement.column, parentheses, bracket),
-        ctx.measureBottomY + placement.y,
-        {
-          color: ctx.theme.colorOf('accidental'),
-          fontFamily: ctx.theme.musicFont,
-          parentheses,
-          bracket,
-        },
-      ),
+      renderAccidentalWithWrapper(glyphName, originX, ctx.measureBottomY + placement.y, {
+        color: ctx.theme.colorOf('accidental'),
+        fontFamily: ctx.theme.musicFont,
+        parentheses,
+        bracket,
+      }),
     );
   });
 
@@ -2862,7 +3045,13 @@ function renderChordHeadsPart(
     widestGlyph: widestGlyph ?? 'noteheadBlack',
     newAccidentalState: state,
     drumStemDirections: resolved.map((r) => r.drumStemDirection),
+    inkLeft: Math.min(accidentalInkLeft, x + Math.min(...glyphs.map(inkLeftOf))),
   };
+}
+
+/** How far left of its own origin a glyph's ink starts (negative = leftward). */
+function inkLeftOf(glyphName: string): number {
+  return glyphInkBoundsX(glyphName).left;
 }
 
 function renderChord(
@@ -2935,11 +3124,18 @@ function renderChord(
     const arpeggioDirection = chord.notes.find((note) => note.arpeggiate !== undefined)?.arpeggiate;
     const explicitlyNotRolled = chord.notes.some((note) => note.nonArpeggiate === true);
     if (positions.length > 1 && (arpeggioDirection !== undefined || explicitlyNotRolled)) {
-      // A small margin beyond the outer heads, so the mark reads as beside
-      // the chord rather than as touching it.
-      const topY = ctx.measureBottomY + Math.min(...positions) - ARPEGGIO_MARGIN;
-      const bottomY = ctx.measureBottomY + Math.max(...positions) + ARPEGGIO_MARGIN;
-      const markX = x - noteheadWidth(heads.widestGlyph) - ARPEGGIO_GAP;
+      // Both ends reach past the chord's OUTER INK, not past its notehead
+      // origins plus a fixed half space: a slash head reaches a full space
+      // either way, so a fixed 0.5 left the squiggle ending INSIDE it.
+      const outermostInk = (top: boolean): number => {
+        const edges = positions.map((position, i) => {
+          const bounds = glyphInkBoundsY(heads.glyphs[i] ?? heads.widestGlyph);
+          return position - (top ? bounds.top : bounds.bottom);
+        });
+        return (top ? Math.min : Math.max)(...edges);
+      };
+      const topY = ctx.measureBottomY + outermostInk(true) - ARPEGGIO_MARGIN;
+      const bottomY = ctx.measureBottomY + outermostInk(false) + ARPEGGIO_MARGIN;
       const markOptions = {
         color: ctx.theme.colorOf('mark'),
         thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
@@ -2951,16 +3147,33 @@ function renderChord(
         // bracket read as a bare vertical stroke. Nudged into the space.
         const offStaffLine = (y: number, direction: -1 | 1): number =>
           Math.abs(y - Math.round(y)) < 0.15 ? y + direction * 0.3 : y;
+        // The SPINE is the bracket's rightmost ink, so the spine sits
+        // exactly one gap from the chord; the hooks reach further left and
+        // are what ARPEGGIO_LEADING_WIDTH reserves room for.
         parts.push(
           renderNonArpeggio(
-            computeNonArpeggioShape(markX, offStaffLine(topY, -1), offStaffLine(bottomY, 1)),
+            computeNonArpeggioShape(
+              heads.inkLeft - ARPEGGIO_GAP,
+              offStaffLine(topY, -1),
+              offStaffLine(bottomY, 1),
+            ),
             markOptions,
           ),
         );
       } else if (arpeggioDirection !== undefined) {
+        // Placed from its OWN measured points: the wave count follows the
+        // chord's height, so how far the ink reaches right of the centre
+        // line is a property of THIS chord, not a constant.
+        const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection);
+        const { right } = arpeggioShapeInkRange(probe);
         parts.push(
           renderArpeggio(
-            computeArpeggioShape(markX, topY, bottomY, arpeggioDirection),
+            computeArpeggioShape(
+              heads.inkLeft - ARPEGGIO_GAP - right,
+              topY,
+              bottomY,
+              arpeggioDirection,
+            ),
             markOptions,
           ),
         );
@@ -3509,19 +3722,40 @@ function renderSpans(
     };
     // `renderTupletNumber` draws the digit from its BASELINE, so the ink
     // extends `digitAscent` above (smaller y) and `digitDescent` below
-    // (larger y) that baseline. Clearing the obstacle by the true gap
-    // therefore means solving for the baseline:
-    //   above: baseline + descent <= edge - gap   (descent is negative)
-    //   below: baseline - ascent  >= edge + gap
-    const y =
+    // (larger y) that baseline. Clear the obstacle with the digit's INK,
+    // then centre that ink on the bracket line -- which is where §9.17
+    // puts the number, and why the line is broken around it.
+    const inkHeight = digitAscent - digitDescent;
+    const edge =
       side === 'above'
-        ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP + digitDescent
-        : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP + digitAscent;
+        ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP
+        : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP;
+    const inkCentre = side === 'above' ? edge - inkHeight / 2 : edge + inkHeight / 2;
+    // `renderTupletNumber` takes the BASELINE, so shift from the ink centre
+    // back to it by half the ink's own height.
+    const y = inkCentre + (digitAscent + digitDescent) / 2;
     const absoluteY = ctx.measureBottomY + y;
+    /** The bracket line runs through the digit's ink centre. */
+    const bracketY = ctx.measureBottomY + inkCentre;
+
+    // §9.17 draws the number ON the bracket line, so the line is broken
+    // for it. The digit's own ink -- not its 1.22-space advance -- decides
+    // where the break goes, and the ink is also what the number is centred
+    // on, since a tuplet digit's ink starts 0.04 sp right of its origin.
+    const digitInk = glyphInkBoundsX(digitGlyph);
+    const numberCentreX = (first.x + last.x) / 2;
+    const numberOriginX = numberCentreX - (digitInk.left + digitInk.right) / 2;
+    const numberGap =
+      tupletBracketNeeded(allMembersBeamed) && digitGlyphInfo !== undefined
+        ? {
+            startX: numberOriginX + digitInk.left - TUPLET_NUMBER_BRACKET_GAP,
+            endX: numberOriginX + digitInk.right + TUPLET_NUMBER_BRACKET_GAP,
+          }
+        : undefined;
 
     if (tupletBracketNeeded(allMembersBeamed)) {
       parts.push(
-        renderTupletBracket(computeTupletBracketShape(first.x, last.x, absoluteY, side), {
+        renderTupletBracket(computeTupletBracketShape(first.x, last.x, bracketY, side, numberGap), {
           thickness: lineWidth(
             ctx.theme,
             'tupletBracket',
@@ -3533,7 +3767,7 @@ function renderSpans(
       );
     }
     parts.push(
-      renderTupletNumber(digitGlyph, (first.x + last.x) / 2, absoluteY, {
+      renderTupletNumber(digitGlyph, numberOriginX, absoluteY, {
         color: ctx.theme.colorOf('tuplet'),
         fontFamily: ctx.theme.musicFont,
       }),
@@ -5157,6 +5391,56 @@ export function renderParsedMusicXml(
     };
 
     const partDirections = directions.filter((d) => d.partId === part.id);
+    /**
+     * The horizontal ink a dynamic actually occupies, from the first
+     * glyph's left bearing to the last glyph's right bearing. `undefined`
+     * for a direction that prints nothing.
+     */
+    const dynamicInkRange = (
+      d: (typeof partDirections)[number],
+    ): { readonly left: number; readonly right: number } | undefined => {
+      const x = directionXFor(d.measureNumber, d.tick);
+      if (x === undefined || d.dynamics.length === 0) return undefined;
+      let left = x;
+      let right = x;
+      let cursor = x;
+      d.dynamics.forEach((level, index) => {
+        const bounds = glyphInkBoundsX(dynamicGlyphName(level));
+        if (index === 0) left = cursor + bounds.left;
+        right = cursor + bounds.right;
+        cursor += glyphWidthOf(dynamicGlyphName(level));
+      });
+      return { left, right };
+    };
+    /**
+     * §9.21: moves a hairpin's endpoint out of any dynamic's ink box on
+     * the same staff and side. A wedge's narrow end drawn on a dynamic's
+     * own origin lands inside the letters -- `mf`'s ink runs 3.27 staff
+     * spaces right of that origin, and a compound mark like `sfp` is
+     * wider still, so the box is measured rather than assumed.
+     *
+     * `side` is the wedge's own placement; only marks printed where the
+     * wedge sits can collide with it.
+     */
+    const clearOfDynamics = (
+      x: number,
+      staff: number,
+      side: 'above' | 'below',
+      edge: 'start' | 'stop',
+    ): number => {
+      let result = x;
+      for (const d of partDirections) {
+        if (d.staff !== staff || (d.placement ?? dynamicSide()) !== side) continue;
+        const ink = dynamicInkRange(d);
+        if (ink === undefined) continue;
+        if (!(ink.left <= result && result <= ink.right)) continue;
+        result =
+          edge === 'start'
+            ? Math.max(result, ink.right + DYNAMIC_TO_HAIRPIN_GAP)
+            : Math.min(result, ink.left - DYNAMIC_TO_HAIRPIN_GAP);
+      }
+      return result;
+    };
     const partOctaveShiftEvents = octaveShifts.filter((e) => e.partId === part.id);
     const partOctaveShifts = octaveShiftSpans(partOctaveShiftEvents);
     {
@@ -5205,12 +5489,14 @@ export function renderParsedMusicXml(
           x: number;
           kind: 'crescendo' | 'decrescendo';
           systemIndex: number;
+          side: 'above' | 'below';
         }
       >();
       for (const d of partDirections) {
         const x = directionXFor(d.measureNumber, d.tick);
         if (x === undefined) continue;
         const systemIndex = placementByMeasureNumber.get(d.measureNumber)?.systemIndex ?? 0;
+        const side = d.placement ?? dynamicSide();
         for (const wedge of d.wedges) {
           const key = `${d.staff}:${wedge.number}`;
           if (wedge.type === 'stop') {
@@ -5236,7 +5522,7 @@ export function renderParsedMusicXml(
             list.push({
               staff: open.staff,
               startX: open.x,
-              endX: x,
+              endX: clearOfDynamics(x, open.staff, open.side, 'stop'),
               kind: open.kind,
               startSystem: open.systemIndex,
               endSystem: systemIndex,
@@ -5246,9 +5532,10 @@ export function renderParsedMusicXml(
             openWedges.set(key, {
               measureNumber: d.measureNumber,
               staff: d.staff,
-              x,
+              x: clearOfDynamics(x, d.staff, side, 'start'),
               kind: wedge.type,
               systemIndex,
+              side,
             });
           }
         }
@@ -6388,6 +6675,10 @@ export function renderParsedMusicXml(
               // which move with it").
               return baseX + (collisionOffsets.get(`${voice.id}:${startTick}`) ?? 0);
             });
+            // A grace run shares its principal's tick, so every grace in
+            // it would otherwise draw on the principal's own x. Spread
+            // them across the leading space the spacing pass reserved.
+            applyGraceRunOffsets(voice.events, starts, eventXs);
 
             // Phase 23 grouping: treat a rest, a chord, OR a grace note as
             // breaking a beamable run. Chords aren't supported by

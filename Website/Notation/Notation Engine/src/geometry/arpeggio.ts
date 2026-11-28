@@ -20,6 +20,22 @@ import type { ArpeggioDirection } from '../core/note.js';
 /** How far the squiggle's own zigzag swings either side of its centre line. */
 export const ARPEGGIO_AMPLITUDE = 0.28;
 
+/** The lean, as a fraction of the amplitude, so the direction reads without the mark drifting into the chord. */
+const LEAN_PER_AMPLITUDE = 0.6;
+
+/**
+ * The widest the squiggle's ink can reach either side of its centre line:
+ * the outermost swing plus the half of the lean that rides on top of it.
+ *
+ * A caller that must reserve room without drawing the mark yet -- the
+ * spacing pass -- uses this bound. A caller that IS drawing it measures
+ * the real points instead (`arpeggioShapeInkRange`), because a short
+ * chord's wave count puts the extremes at a different phase.
+ */
+export function arpeggioMaxHalfWidth(): number {
+  return ARPEGGIO_AMPLITUDE * (1 + LEAN_PER_AMPLITUDE / 2);
+}
+
 /** One full zigzag per this many staff spaces, so the wave density stays constant as a chord grows. */
 const SPACES_PER_WAVE = 0.62;
 
@@ -57,7 +73,7 @@ export function computeArpeggioShape(
   const points: (readonly [number, number])[] = [];
   // A lean of a third of the amplitude, so the direction reads without the
   // mark drifting into the chord's own noteheads.
-  const lean = (direction === 'up' ? 1 : -1) * ARPEGGIO_AMPLITUDE * 0.6;
+  const lean = (direction === 'up' ? 1 : -1) * ARPEGGIO_AMPLITUDE * LEAN_PER_AMPLITUDE;
   for (let i = 0; i <= waves; i++) {
     const t = i / waves;
     const y = topY + height * t;
@@ -73,6 +89,24 @@ export function computeArpeggioShape(
   return { x, topY, bottomY, direction, points };
 }
 
+/**
+ * The horizontal ink a shape occupies, as offsets from its own `x`.
+ * Measured from the points the renderer will draw, so placing the mark to
+ * clear the chord cannot disagree with where its ink actually lands.
+ */
+export function arpeggioShapeInkRange(shape: ArpeggioShape): { left: number; right: number } {
+  const xs = shape.points.map(([px]) => px);
+  return { left: Math.min(...xs) - shape.x, right: Math.max(...xs) - shape.x };
+}
+
+/**
+ * How far a non-arpeggio bracket's hooks reach left of its spine.
+ *
+ * A hook is the bracket's leftmost ink, and the hooks are what a caller
+ * has to reserve room for.
+ */
+export const NON_ARPEGGIO_HOOK_LENGTH = 0.8;
+
 export interface NonArpeggioShape {
   readonly x: number;
   readonly topY: number;
@@ -86,13 +120,14 @@ export interface NonArpeggioShape {
  *
  * The hooks point LEFT, away from the noteheads, which is the only
  * direction with room: the mark sits immediately left of the chord's own
- * left edge.
+ * left edge. `x` is the SPINE, so the spine is the bracket's rightmost ink
+ * and the hooks are what reach further left.
  */
 export function computeNonArpeggioShape(
   x: number,
   topY: number,
   bottomY: number,
-  hookLength = 0.8,
+  hookLength = NON_ARPEGGIO_HOOK_LENGTH,
 ): NonArpeggioShape {
   return { x, topY, bottomY, hookLength };
 }

@@ -13,6 +13,9 @@ export interface RenderTupletBracketOptions {
  * bracket, up from a "below" one) -- the visual shape a beam's own line
  * replaces when §9.17's tupletBracketNeeded() says a bracket is
  * redundant.
+ *
+ * When `numberGap` is set the line is drawn in two pieces, leaving that
+ * span empty for the number that sits on it.
  */
 export function renderTupletBracket(
   shape: TupletBracketShape,
@@ -21,11 +24,14 @@ export function renderTupletBracket(
   const towardNotes = shape.side === 'above' ? 1 : -1;
   const hookEndY = shape.y + towardNotes * shape.hookLength;
   const attrs = { stroke: options.color, 'stroke-width': options.thickness };
-  return [
-    svgLine(shape.startX, shape.y, shape.endX, shape.y, attrs),
+  const gap = shape.numberGap;
+  const lines = [
+    svgLine(shape.startX, shape.y, gap?.startX ?? shape.endX, shape.y, attrs),
+    ...(gap === undefined ? [] : [svgLine(gap.endX, shape.y, shape.endX, shape.y, attrs)]),
     svgLine(shape.startX, shape.y, shape.startX, hookEndY, attrs),
     svgLine(shape.endX, shape.y, shape.endX, hookEndY, attrs),
-  ].join('\n');
+  ];
+  return lines.join('\n');
 }
 
 export interface RenderTupletNumberOptions {

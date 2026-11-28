@@ -205,9 +205,41 @@ describe('tuplet wiring (Integration I, §9.17)', () => {
     assert.equal(glyphCount(svg, 'tuplet3'), 2);
     // Bravura gives a tuplet bracket and a thin barline the same 0.16
     // thickness, so this counts both: 2 barlines (one per measure) plus
-    // the 3 lines of the ONE bracket the rest-containing tuplet needs.
-    // A bracket on the fully-beamed tuplet too would make it 8.
-    assert.equal(count(svg, /stroke-width="0.16"/g), 5);
+    // the lines of the ONE bracket the rest-containing tuplet needs. That
+    // bracket is 4 lines -- two hooks, plus a spine BROKEN in two so the
+    // number it carries is not struck through -- so 6 in all. A bracket on
+    // the fully-beamed tuplet too would add four more.
+    assert.equal(count(svg, /stroke-width="0.16"/g), 6);
+  });
+
+  test('a bracketed tuplet breaks its spine for the number instead of striking through it', () => {
+    const { svg } = renderFixture('slur-tuplet.musicxml');
+    const digit = NE.getGlyph('tuplet3');
+    const horizontal = [
+      ...svg.matchAll(
+        /<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"[^>]*stroke-width="0.16"/g,
+      ),
+    ]
+      .map((m) => ({ x1: Number(m[1]), y1: Number(m[2]), x2: Number(m[3]), y2: Number(m[4]) }))
+      .filter((l) => Math.abs(l.y1 - l.y2) < 1e-9);
+
+    for (const { x, y } of glyphPlacements(svg, 'tuplet3')) {
+      const inkLeft = x + digit.bBox.bBoxSW[0];
+      const inkRight = x + digit.bBox.bBoxNE[0];
+      const inkTop = y - digit.bBox.bBoxNE[1];
+      const inkBottom = y - digit.bBox.bBoxSW[1];
+      for (const line of horizontal) {
+        const sharesRow = line.y1 > inkTop && line.y1 < inkBottom;
+        if (!sharesRow) continue;
+        const overlaps =
+          Math.min(inkRight, Math.max(line.x1, line.x2)) >
+          Math.max(inkLeft, Math.min(line.x1, line.x2));
+        assert.ok(
+          !overlaps,
+          `a bracket line at y=${line.y1} runs through the number's ink ${inkLeft.toFixed(2)}..${inkRight.toFixed(2)}`,
+        );
+      }
+    }
   });
 
   test("a tuplet's number/bracket sits on the STEM side -- the opposite of a slur's rule (§9.17)", () => {

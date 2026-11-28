@@ -46,6 +46,7 @@ var NotationEngine = (() => {
     GENERIC_PITCHED_PROFILE: () => GENERIC_PITCHED_PROFILE,
     MAX_BEAM_SLOPE: () => MAX_BEAM_SLOPE,
     MappingRegistry: () => MappingRegistry,
+    NON_ARPEGGIO_HOOK_LENGTH: () => NON_ARPEGGIO_HOOK_LENGTH,
     NotationDefaults: () => notation_defaults_exports,
     PERCUSSION_CHANNEL: () => PERCUSSION_CHANNEL,
     PERCUSSION_CLEF: () => PERCUSSION_CLEF,
@@ -72,6 +73,8 @@ var NotationEngine = (() => {
     applyMinimumDistance: () => applyMinimumDistance,
     applyTuplet: () => applyTuplet,
     arcHeightForSpan: () => arcHeightForSpan,
+    arpeggioMaxHalfWidth: () => arpeggioMaxHalfWidth,
+    arpeggioShapeInkRange: () => arpeggioShapeInkRange,
     articulationGlyphName: () => articulationGlyphName,
     articulationSide: () => articulationSide,
     assignAccidentalColumns: () => assignAccidentalColumns,
@@ -69487,8 +69490,8 @@ var NotationEngine = (() => {
     return `tuplet${digit}`;
   }
   var HOOK_LENGTH = 0.5;
-  function computeTupletBracketShape(startX, endX, y, side) {
-    return { startX, endX, y, side, hookLength: HOOK_LENGTH };
+  function computeTupletBracketShape(startX, endX, y, side, numberGap) {
+    return { startX, endX, y, side, hookLength: HOOK_LENGTH, numberGap };
   }
 
   // src/geometry/system.ts
@@ -70063,13 +70066,17 @@ var NotationEngine = (() => {
 
   // src/geometry/arpeggio.ts
   var ARPEGGIO_AMPLITUDE = 0.28;
+  var LEAN_PER_AMPLITUDE = 0.6;
+  function arpeggioMaxHalfWidth() {
+    return ARPEGGIO_AMPLITUDE * (1 + LEAN_PER_AMPLITUDE / 2);
+  }
   var SPACES_PER_WAVE = 0.62;
   var MIN_WAVES = 5;
   function computeArpeggioShape(x2, topY, bottomY, direction = "up") {
     const height = Math.max(bottomY - topY, 0);
     const waves = Math.max(MIN_WAVES, Math.round(height / SPACES_PER_WAVE));
     const points = [];
-    const lean = (direction === "up" ? 1 : -1) * ARPEGGIO_AMPLITUDE * 0.6;
+    const lean = (direction === "up" ? 1 : -1) * ARPEGGIO_AMPLITUDE * LEAN_PER_AMPLITUDE;
     for (let i2 = 0; i2 <= waves; i2++) {
       const t = i2 / waves;
       const y = topY + height * t;
@@ -70079,7 +70086,12 @@ var NotationEngine = (() => {
     }
     return { x: x2, topY, bottomY, direction, points };
   }
-  function computeNonArpeggioShape(x2, topY, bottomY, hookLength = 0.8) {
+  function arpeggioShapeInkRange(shape) {
+    const xs = shape.points.map(([px]) => px);
+    return { left: Math.min(...xs) - shape.x, right: Math.max(...xs) - shape.x };
+  }
+  var NON_ARPEGGIO_HOOK_LENGTH = 0.8;
+  function computeNonArpeggioShape(x2, topY, bottomY, hookLength = NON_ARPEGGIO_HOOK_LENGTH) {
     return { x: x2, topY, bottomY, hookLength };
   }
 
@@ -70504,11 +70516,14 @@ ${denominator}`;
     const towardNotes = shape.side === "above" ? 1 : -1;
     const hookEndY = shape.y + towardNotes * shape.hookLength;
     const attrs = { stroke: options.color, "stroke-width": options.thickness };
-    return [
-      svgLine(shape.startX, shape.y, shape.endX, shape.y, attrs),
+    const gap = shape.numberGap;
+    const lines = [
+      svgLine(shape.startX, shape.y, gap?.startX ?? shape.endX, shape.y, attrs),
+      ...gap === void 0 ? [] : [svgLine(gap.endX, shape.y, shape.endX, shape.y, attrs)],
       svgLine(shape.startX, shape.y, shape.startX, hookEndY, attrs),
       svgLine(shape.endX, shape.y, shape.endX, hookEndY, attrs)
-    ].join("\n");
+    ];
+    return lines.join("\n");
   }
   function renderTupletNumber(glyphName, x2, y, options) {
     const glyph = getGlyph(glyphName);
@@ -78637,7 +78652,7 @@ ${xrefOffset}
   function fermataOffsetFrom(markedGlyph, placement) {
     const marked = glyphInkBoundsY(markedGlyph);
     const fermata = glyphInkBoundsY(fermataGlyphName("normal", placement));
-    return placement === "above" ? -marked.top - FERMATA_GAP + fermata.bottom : -marked.bottom + FERMATA_GAP + fermata.top;
+    return placement === "above" ? -marked.top - FERMATA_INK_GAP + fermata.bottom : -marked.bottom + FERMATA_INK_GAP + fermata.top;
   }
   function accidentalRunMetrics(glyphName, parentheses = false, bracket = false) {
     const leftWrapper = parentheses ? "accidentalParensLeft" : bracket ? "accidentalBracketLeft" : void 0;
@@ -78718,21 +78733,30 @@ ${xrefOffset}
     return spans;
   }
   var STEM_AND_BEAM_ALLOWANCE = 3.5 + 0.5;
-  var ARTICULATION_GAP = 1;
+  var MARK_INK_GAP = 0.5;
+  var ORNAMENT_INK_GAP = 1;
+  var FERMATA_INK_GAP = 1.5;
   var DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
-  var ORNAMENT_GAP = 1.5;
-  var FERMATA_GAP = 1.5;
   var SLUR_GAP = 1.2;
   var TUPLET_GAP = 1.8;
+  var TUPLET_NUMBER_BRACKET_GAP = 0.25;
   var SLUR_MIDPOINT_THICKNESS_FALLBACK = 0.22;
   var TUPLET_BRACKET_THICKNESS_FALLBACK = 0.16;
   var DYNAMIC_GAP = 2.5;
+  var DYNAMIC_TO_HAIRPIN_GAP = 0.5;
   var HAIRPIN_THICKNESS_FALLBACK = 0.16;
   var TEXT_MARK_GAP = 1.2;
   var CHORD_SYMBOL_STACK_CLEARANCE = 0.4;
   var ARPEGGIO_GAP = 0.6;
   var ARPEGGIO_MARGIN = 0.5;
-  var ARPEGGIO_LEADING_WIDTH = 2.5;
+  var ARPEGGIO_LEADING_WIDTH = ARPEGGIO_GAP + Math.max(arpeggioMaxHalfWidth(), NON_ARPEGGIO_HOOK_LENGTH);
+  var GRACE_NOTE_INK_WIDTH = Math.max(
+    ...["graceNoteAcciaccaturaStemUp", "graceNoteAppoggiaturaStemUp"].map(
+      (name) => glyphInkBoundsX(name).right
+    )
+  );
+  var GRACE_NOTE_GAP = 0.4;
+  var GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + GRACE_NOTE_GAP;
   var DEFAULT_CUE_NOTE_SCALE = 0.75;
   function cueScaleForEvent(event, fileDefaults) {
     const cue = event.kind === "note" ? event.isCue === true : event.kind === "chord" && event.notes.some((n) => n.isCue === true);
@@ -78852,6 +78876,7 @@ ${xrefOffset}
     const eventByTick = /* @__PURE__ */ new Map();
     const leadingByTickAndStaff = /* @__PURE__ */ new Map();
     const shortestStartingByTick = /* @__PURE__ */ new Map();
+    const graceRunCountByTickAndStaff = /* @__PURE__ */ new Map();
     for (const voice2 of measure2.voices) {
       const starts = eventStartTicks(voice2.events);
       voice2.events.forEach((event, idx) => {
@@ -78881,7 +78906,25 @@ ${xrefOffset}
         if (own > 0 && (shortest === void 0 || own < shortest)) {
           shortestStartingByTick.set(tick, own);
         }
+        if (event.kind === "note" && event.isGrace === true) {
+          let perStaff = graceRunCountByTickAndStaff.get(tick);
+          if (perStaff === void 0) {
+            perStaff = /* @__PURE__ */ new Map();
+            graceRunCountByTickAndStaff.set(tick, perStaff);
+          }
+          perStaff.set(staff, (perStaff.get(staff) ?? 0) + 1);
+        }
       });
+    }
+    for (const [tick, counts] of graceRunCountByTickAndStaff) {
+      let leading = leadingByTickAndStaff.get(tick);
+      if (leading === void 0) {
+        leading = /* @__PURE__ */ new Map();
+        leadingByTickAndStaff.set(tick, leading);
+      }
+      for (const [staff, count] of counts) {
+        leading.set(staff, (leading.get(staff) ?? 0) + count * GRACE_NOTE_STEP);
+      }
     }
     const transitionLeadingByTickAndStaff = /* @__PURE__ */ new Map();
     for (const transition of attributeTransitions) {
@@ -78957,7 +79000,11 @@ ${xrefOffset}
     const enforced = applyMinimumDistance(proportional, spacingEvents, spacing);
     const firstTick = ticks[0];
     const firstEvent = firstTick === void 0 ? void 0 : eventByTick.get(firstTick);
-    const firstAttackLeading = firstEvent !== void 0 && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0;
+    const firstGraceLeading = firstTick === void 0 ? 0 : [...graceRunCountByTickAndStaff.get(firstTick)?.values() ?? []].reduce(
+      (max2, count) => Math.max(max2, count * GRACE_NOTE_STEP),
+      0
+    );
+    const firstAttackLeading = (firstEvent !== void 0 && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0) + firstGraceLeading;
     const shifted = firstAttackLeading > 0 ? enforced.map((x2) => x2 + firstAttackLeading) : enforced;
     const positionsByTick = /* @__PURE__ */ new Map();
     ticks.forEach((tick, i2) => {
@@ -79169,6 +79216,31 @@ ${xrefOffset}
     }
     return starts;
   }
+  function applyGraceRunOffsets(events, starts, xs) {
+    let index = 0;
+    while (index < events.length) {
+      const first = events[index];
+      if (first === void 0 || first.kind !== "note" || first.isGrace !== true) {
+        index += 1;
+        continue;
+      }
+      const tick = starts[index] ?? 0;
+      const staff = first.staff ?? 1;
+      let end = index;
+      while (end < events.length) {
+        const member = events[end];
+        if (member === void 0 || member.kind !== "note" || member.isGrace !== true) break;
+        if ((starts[end] ?? 0) !== tick || (member.staff ?? 1) !== staff) break;
+        end += 1;
+      }
+      const count = end - index;
+      const baseX = xs[index] ?? 0;
+      for (let i2 = 0; i2 < count; i2++) {
+        xs[index + i2] = baseX - (count - i2) * GRACE_NOTE_STEP;
+      }
+      index = end;
+    }
+  }
   function collectDrumAttackEvents(measure2, staffNumber) {
     const byTick = /* @__PURE__ */ new Map();
     for (const voice2 of measure2.voices) {
@@ -79317,13 +79389,15 @@ ${xrefOffset}
     if (articulations.length === 0 && ornaments.length === 0 && !hasFermata) return "";
     const parts = [];
     const topLine = -(ctx.staffLines - 1);
-    let aboveStaff = Math.min(topPosition, topLine, abovePosition ?? Number.POSITIVE_INFINITY);
-    let aboveNote = topPosition;
-    let belowNote = bottomPosition;
-    const headBottom = Math.min(...headGlyphs.map((name) => glyphInkBoundsY(name).bottom));
-    let belowInk = bottomPosition - headBottom;
+    const noteInkTop = Math.min(...headGlyphs.map((name) => topPosition - glyphInkBoundsY(name).top));
+    const noteInkBottom = Math.max(
+      ...headGlyphs.map((name) => bottomPosition - glyphInkBoundsY(name).bottom)
+    );
+    let aboveStaffInk = Math.min(topLine, noteInkTop, abovePosition ?? Number.POSITIVE_INFINITY);
+    let aboveNoteInk = noteInkTop;
+    let belowInk = noteInkBottom;
     if (isDrum && articulations.length > 0) {
-      aboveStaff -= DRUM_ARTICULATION_BEAM_CLEARANCE;
+      aboveStaffInk -= DRUM_ARTICULATION_BEAM_CLEARANCE;
     }
     const place = (glyphName, position) => {
       const bounds = glyphInkBoundsX(glyphName);
@@ -79337,35 +79411,39 @@ ${xrefOffset}
         })
       );
     };
+    const placeAbove = (glyphName, cursor, gap) => {
+      const bounds = glyphInkBoundsY(glyphName);
+      const origin = (cursor === "staff" ? aboveStaffInk : aboveNoteInk) - gap + bounds.bottom;
+      place(glyphName, origin);
+      if (cursor === "staff") aboveStaffInk = origin - bounds.top;
+      else aboveNoteInk = origin - bounds.top;
+    };
+    const placeBelow = (glyphName, gap) => {
+      const bounds = glyphInkBoundsY(glyphName);
+      const origin = belowInk + gap + bounds.top;
+      place(glyphName, origin);
+      belowInk = origin - bounds.bottom;
+    };
     for (const type of articulations) {
       const side = articulationSide(type, direction);
       if (isDrum) {
-        aboveStaff -= ARTICULATION_GAP;
-        place(articulationGlyphName(type, "above"), aboveStaff);
+        placeAbove(articulationGlyphName(type, "above"), "staff", MARK_INK_GAP);
       } else if (type === "marcato") {
-        aboveStaff -= ARTICULATION_GAP;
-        place(articulationGlyphName(type, side), aboveStaff);
+        placeAbove(articulationGlyphName(type, side), "staff", MARK_INK_GAP);
       } else if (side === "above") {
-        aboveNote -= ARTICULATION_GAP;
-        place(articulationGlyphName(type, side), aboveNote);
+        placeAbove(articulationGlyphName(type, side), "note", MARK_INK_GAP);
       } else {
-        belowNote += ARTICULATION_GAP;
-        const glyph = articulationGlyphName(type, side);
-        place(glyph, belowNote);
-        belowInk = Math.max(belowInk, belowNote - glyphInkBoundsY(glyph).bottom);
+        placeBelow(articulationGlyphName(type, side), MARK_INK_GAP);
       }
     }
     for (const type of ornaments) {
-      aboveStaff -= ORNAMENT_GAP;
-      place(ornamentGlyphName(type), aboveStaff);
+      placeAbove(ornamentGlyphName(type), "staff", ORNAMENT_INK_GAP);
     }
     if (hasFermata) {
       if ((source.fermataPlacement ?? "above") === "above") {
-        aboveStaff -= FERMATA_GAP;
-        place(fermataGlyphName(source.fermataShape, "above"), aboveStaff);
+        placeAbove(fermataGlyphName(source.fermataShape, "above"), "staff", FERMATA_INK_GAP);
       } else {
-        const glyph = fermataGlyphName(source.fermataShape, "below");
-        place(glyph, belowInk + FERMATA_GAP - glyphInkBoundsY(glyph).top);
+        placeBelow(fermataGlyphName(source.fermataShape, "below"), FERMATA_INK_GAP);
       }
     }
     return parts.join("\n");
@@ -79858,6 +79936,7 @@ ${xrefOffset}
     const positionsNeedingAccidentals = positions2.filter((_, i2) => drawFlags[i2] === true);
     const placements = assignAccidentalColumns(positionsNeedingAccidentals);
     let placementIndex = 0;
+    let accidentalInkLeft = Number.POSITIVE_INFINITY;
     drawFlags.forEach((shouldDraw, i2) => {
       if (!shouldDraw) return;
       const placement = placements[placementIndex];
@@ -79869,18 +79948,18 @@ ${xrefOffset}
       if (member === void 0) return;
       const parentheses = member.accidentalParentheses === true;
       const bracket = member.accidentalBracket === true;
+      const originX = accidentalGroupOriginX(x2, glyphName, placement.column, parentheses, bracket);
+      accidentalInkLeft = Math.min(
+        accidentalInkLeft,
+        originX + accidentalRunMetrics(glyphName, parentheses, bracket).left
+      );
       parts.push(
-        renderAccidentalWithWrapper(
-          glyphName,
-          accidentalGroupOriginX(x2, glyphName, placement.column, parentheses, bracket),
-          ctx.measureBottomY + placement.y,
-          {
-            color: ctx.theme.colorOf("accidental"),
-            fontFamily: ctx.theme.musicFont,
-            parentheses,
-            bracket
-          }
-        )
+        renderAccidentalWithWrapper(glyphName, originX, ctx.measureBottomY + placement.y, {
+          color: ctx.theme.colorOf("accidental"),
+          fontFamily: ctx.theme.musicFont,
+          parentheses,
+          bracket
+        })
       );
     });
     let widestGlyph;
@@ -79952,8 +80031,12 @@ ${xrefOffset}
       glyphs,
       widestGlyph: widestGlyph ?? "noteheadBlack",
       newAccidentalState: state,
-      drumStemDirections: resolved.map((r) => r.drumStemDirection)
+      drumStemDirections: resolved.map((r) => r.drumStemDirection),
+      inkLeft: Math.min(accidentalInkLeft, x2 + Math.min(...glyphs.map(inkLeftOf)))
     };
+  }
+  function inkLeftOf(glyphName) {
+    return glyphInkBoundsX(glyphName).left;
   }
   function renderChord(chord2, x2, ctx, accidentalState, forcedDirection) {
     const heads = renderChordHeadsPart(chord2, x2, ctx, accidentalState);
@@ -80001,9 +80084,15 @@ ${xrefOffset}
       const arpeggioDirection = chord2.notes.find((note2) => note2.arpeggiate !== void 0)?.arpeggiate;
       const explicitlyNotRolled = chord2.notes.some((note2) => note2.nonArpeggiate === true);
       if (positions2.length > 1 && (arpeggioDirection !== void 0 || explicitlyNotRolled)) {
-        const topY = ctx.measureBottomY + Math.min(...positions2) - ARPEGGIO_MARGIN;
-        const bottomY = ctx.measureBottomY + Math.max(...positions2) + ARPEGGIO_MARGIN;
-        const markX = x2 - noteheadWidth(heads.widestGlyph) - ARPEGGIO_GAP;
+        const outermostInk = (top) => {
+          const edges = positions2.map((position, i2) => {
+            const bounds = glyphInkBoundsY(heads.glyphs[i2] ?? heads.widestGlyph);
+            return position - (top ? bounds.top : bounds.bottom);
+          });
+          return (top ? Math.min : Math.max)(...edges);
+        };
+        const topY = ctx.measureBottomY + outermostInk(true) - ARPEGGIO_MARGIN;
+        const bottomY = ctx.measureBottomY + outermostInk(false) + ARPEGGIO_MARGIN;
         const markOptions = {
           color: ctx.theme.colorOf("mark"),
           thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK)
@@ -80012,14 +80101,25 @@ ${xrefOffset}
           const offStaffLine = (y, direction2) => Math.abs(y - Math.round(y)) < 0.15 ? y + direction2 * 0.3 : y;
           parts.push(
             renderNonArpeggio(
-              computeNonArpeggioShape(markX, offStaffLine(topY, -1), offStaffLine(bottomY, 1)),
+              computeNonArpeggioShape(
+                heads.inkLeft - ARPEGGIO_GAP,
+                offStaffLine(topY, -1),
+                offStaffLine(bottomY, 1)
+              ),
               markOptions
             )
           );
         } else if (arpeggioDirection !== void 0) {
+          const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection);
+          const { right } = arpeggioShapeInkRange(probe);
           parts.push(
             renderArpeggio(
-              computeArpeggioShape(markX, topY, bottomY, arpeggioDirection),
+              computeArpeggioShape(
+                heads.inkLeft - ARPEGGIO_GAP - right,
+                topY,
+                bottomY,
+                arpeggioDirection
+              ),
               markOptions
             )
           );
@@ -80329,11 +80429,22 @@ ${xrefOffset}
         }
         return side === "above" ? a.beamPosition - beamThickness / 2 : a.beamPosition + beamThickness / 2;
       };
-      const y = side === "above" ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP + digitDescent : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP + digitAscent;
+      const inkHeight = digitAscent - digitDescent;
+      const edge = side === "above" ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP;
+      const inkCentre = side === "above" ? edge - inkHeight / 2 : edge + inkHeight / 2;
+      const y = inkCentre + (digitAscent + digitDescent) / 2;
       const absoluteY = ctx.measureBottomY + y;
+      const bracketY = ctx.measureBottomY + inkCentre;
+      const digitInk = glyphInkBoundsX(digitGlyph);
+      const numberCentreX = (first.x + last.x) / 2;
+      const numberOriginX = numberCentreX - (digitInk.left + digitInk.right) / 2;
+      const numberGap = tupletBracketNeeded(allMembersBeamed) && digitGlyphInfo !== void 0 ? {
+        startX: numberOriginX + digitInk.left - TUPLET_NUMBER_BRACKET_GAP,
+        endX: numberOriginX + digitInk.right + TUPLET_NUMBER_BRACKET_GAP
+      } : void 0;
       if (tupletBracketNeeded(allMembersBeamed)) {
         parts.push(
-          renderTupletBracket(computeTupletBracketShape(first.x, last.x, absoluteY, side), {
+          renderTupletBracket(computeTupletBracketShape(first.x, last.x, bracketY, side, numberGap), {
             thickness: lineWidth(
               ctx.theme,
               "tupletBracket",
@@ -80345,7 +80456,7 @@ ${xrefOffset}
         );
       }
       parts.push(
-        renderTupletNumber(digitGlyph, (first.x + last.x) / 2, absoluteY, {
+        renderTupletNumber(digitGlyph, numberOriginX, absoluteY, {
           color: ctx.theme.colorOf("tuplet"),
           fontFamily: ctx.theme.musicFont
         })
@@ -81228,6 +81339,31 @@ ${xrefOffset}
         return noteAreaX + tick / (measureTicks2 || 1) * (placement.x + placement.width - noteAreaX);
       };
       const partDirections = directions.filter((d) => d.partId === part2.id);
+      const dynamicInkRange = (d) => {
+        const x2 = directionXFor(d.measureNumber, d.tick);
+        if (x2 === void 0 || d.dynamics.length === 0) return void 0;
+        let left = x2;
+        let right = x2;
+        let cursor = x2;
+        d.dynamics.forEach((level, index) => {
+          const bounds = glyphInkBoundsX(dynamicGlyphName(level));
+          if (index === 0) left = cursor + bounds.left;
+          right = cursor + bounds.right;
+          cursor += glyphWidthOf(dynamicGlyphName(level));
+        });
+        return { left, right };
+      };
+      const clearOfDynamics = (x2, staff, side, edge) => {
+        let result = x2;
+        for (const d of partDirections) {
+          if (d.staff !== staff || (d.placement ?? dynamicSide()) !== side) continue;
+          const ink = dynamicInkRange(d);
+          if (ink === void 0) continue;
+          if (!(ink.left <= result && result <= ink.right)) continue;
+          result = edge === "start" ? Math.max(result, ink.right + DYNAMIC_TO_HAIRPIN_GAP) : Math.min(result, ink.left - DYNAMIC_TO_HAIRPIN_GAP);
+        }
+        return result;
+      };
       const partOctaveShiftEvents = octaveShifts.filter((e) => e.partId === part2.id);
       const partOctaveShifts = octaveShiftSpans(partOctaveShiftEvents);
       {
@@ -81260,6 +81396,7 @@ ${xrefOffset}
           const x2 = directionXFor(d.measureNumber, d.tick);
           if (x2 === void 0) continue;
           const systemIndex = placementByMeasureNumber.get(d.measureNumber)?.systemIndex ?? 0;
+          const side = d.placement ?? dynamicSide();
           for (const wedge of d.wedges) {
             const key = `${d.staff}:${wedge.number}`;
             if (wedge.type === "stop") {
@@ -81278,7 +81415,7 @@ ${xrefOffset}
               list.push({
                 staff: open.staff,
                 startX: open.x,
-                endX: x2,
+                endX: clearOfDynamics(x2, open.staff, open.side, "stop"),
                 kind: open.kind,
                 startSystem: open.systemIndex,
                 endSystem: systemIndex
@@ -81288,9 +81425,10 @@ ${xrefOffset}
               openWedges.set(key, {
                 measureNumber: d.measureNumber,
                 staff: d.staff,
-                x: x2,
+                x: clearOfDynamics(x2, d.staff, side, "start"),
                 kind: wedge.type,
-                systemIndex
+                systemIndex,
+                side
               });
             }
           }
@@ -82112,6 +82250,7 @@ ${xrefOffset}
                 const baseX = realX !== void 0 ? noteAreaX + realX : noteAreaX + startTick / total * fallbackNoteAreaWidth;
                 return baseX + (collisionOffsets.get(`${voice2.id}:${startTick}`) ?? 0);
               });
+              applyGraceRunOffsets(voice2.events, starts, eventXs);
               const beamableEvents = voice2.events.map((event, eventIndex) => {
                 const beamSource = event.kind === "chord" ? event.notes[0] : event.kind === "note" ? event : void 0;
                 const isRest = event.kind === "rest" || event.kind === "note" && event.isGrace === true || sharedDrumEventKeys.has(`${voice2.id}:${eventIndex}`);
