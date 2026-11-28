@@ -37,6 +37,56 @@ export interface BarlineEngravingMetrics {
 }
 
 /**
+ * Resolves the six numbers every barline is built from, once.
+ *
+ * The renderer used to compute these at TWO call sites, and they were not
+ * the same arithmetic: the header (which reserves room for a repeat-begin
+ * so the first note clears its dots) read `ENGRAVING_STYLE.stroke.*`,
+ * while the drawing site spelled the same strokes out as bare literals
+ * (`0.16`, `0.5`, `0.4`). Two spellings of one measurement is a standing
+ * invitation to drift, and this one has teeth: the reserved width is what
+ * stands between a repeat barline's dots and the first note drawn after
+ * them.
+ *
+ * Priority per stroke is the engine-wide one -- the file's own
+ * `<line-width>`, then the font's `engravingDefaults`, then the house
+ * number -- with every stroke floored at `minStrokeWidth`.
+ */
+export interface BarlineMetricsInput {
+  /** The file's own `<line-width>` for the thin stroke, if it stated one. */
+  readonly statedThin?: number | undefined;
+  /** The file's own `<line-width>` for the thick stroke, if it stated one. */
+  readonly statedThick?: number | undefined;
+  /** The font's `engravingDefaults` reader. */
+  readonly fontDefault: (key: string) => number | undefined;
+  /** The house numbers, in staff spaces. */
+  readonly style: {
+    readonly thin: number;
+    readonly thick: number;
+    readonly separation: number;
+    readonly dot: number;
+    readonly dashLength: number;
+    readonly gapLength: number;
+  };
+  readonly minStrokeWidth: number;
+}
+
+export function barlineEngravingMetrics(input: BarlineMetricsInput): BarlineEngravingMetrics {
+  const { fontDefault, style, minStrokeWidth } = input;
+  const floored = (value: number): number => Math.max(value, minStrokeWidth);
+  return {
+    thinThickness: floored(input.statedThin ?? fontDefault('thinBarlineThickness') ?? style.thin),
+    thickThickness: floored(
+      input.statedThick ?? fontDefault('thickBarlineThickness') ?? style.thick,
+    ),
+    separation: fontDefault('barlineSeparation') ?? style.separation,
+    dotWidth: style.dot,
+    dashLength: fontDefault('dashedBarlineDashLength') ?? style.dashLength,
+    gapLength: fontDefault('dashedBarlineGapLength') ?? style.gapLength,
+  };
+}
+
+/**
  * Builds the stroke sequence for any BarlineType. Every x-offset is
  * relative to the barline's own left edge (x=0) -- the renderer adds the
  * barline's actual position on the page.

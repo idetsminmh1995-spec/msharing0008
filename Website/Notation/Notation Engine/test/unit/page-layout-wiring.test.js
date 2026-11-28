@@ -324,17 +324,58 @@ describe('page layout wiring (Integration L, §16.2)', () => {
       page: { pageWidth: 120 },
     });
     assert.ok(![...diagnostics].some((d) => d.code === 'UNMATCHED_OCTAVE_SHIFT'));
-    // The bracket is a horizontal line at the mark's thickness; two systems
-    // means two of them, in two different vertical bands.
+    // The bracket is a horizontal line at the mark's thickness -- pulled out
+    // by its LENGTH rather than by an absolute y, because which side of the
+    // staff it sits on depends on the shift's direction (see the next test).
+    // Staff lines are a different thickness, and barlines are vertical, so
+    // this selects exactly the brackets.
     const brackets = [
       ...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g),
     ]
       .filter((m) => m[5].includes('stroke-width="0.16"'))
       .map((m) => m.slice(1, 5).map(Number))
-      .filter(([x1, y1, x2, y2]) => y1 === y2 && Math.abs(x2 - x1) > 2 && y1 < 24);
+      .filter(([x1, y1, x2, y2]) => y1 === y2 && Math.abs(x2 - x1) > 2);
     assert.equal(brackets.length, 2, 'one bracket on each system');
     const ys = brackets.map(([, y]) => y);
     assert.ok(Math.max(...ys) - Math.min(...ys) > 10, 'the two brackets sit on two systems');
+  });
+
+  test('an octave-shift bracket sits BELOW the staff for a "down" shift and ABOVE it for an "up" one', () => {
+    const bracket = (type) => {
+      const shift = `<direction><direction-type><octave-shift type="${type}" size="8" number="1"/></direction-type></direction>`;
+      const xml =
+        '<score-partwise><part-list><score-part id="P1"/></part-list><part id="P1">' +
+        `<measure number="1">${ATTRS}${shift}${whole('C', 5)}</measure>` +
+        '<measure number="2">' +
+        '<direction><direction-type><octave-shift type="stop" size="8" number="1"/></direction-type></direction>' +
+        `${whole('C', 5)}</measure>` +
+        '</part></score-partwise>';
+      const { svg } = render(xml);
+      const staffYs = [
+        ...svg.matchAll(/<line x1="[\d.-]+" y1="([\d.-]+)" x2="[\d.-]+" y2="\1"([^/]*)\/>/g),
+      ]
+        .filter((m) => m[2].includes('stroke-width="0.13"'))
+        .map((m) => Number(m[1]));
+      const [bracketY] = [
+        ...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g),
+      ]
+        .filter((m) => m[5].includes('stroke-width="0.16"'))
+        .map((m) => m.slice(1, 5).map(Number))
+        .filter(([x1, y1, x2, y2]) => y1 === y2 && Math.abs(x2 - x1) > 2)
+        .map(([, y]) => y);
+      return { bracketY, staffYs };
+    };
+
+    const down = bracket('down');
+    assert.ok(
+      down.bracketY > Math.max(...down.staffYs),
+      `a "down" shift belongs below the staff, got y=${down.bracketY}`,
+    );
+    const up = bracket('up');
+    assert.ok(
+      up.bracketY < Math.min(...up.staffYs),
+      `an "up" shift belongs above the staff, got y=${up.bracketY}`,
+    );
   });
 
   test('scroll mode ignores <print> breaks entirely -- it has only one system by definition', () => {

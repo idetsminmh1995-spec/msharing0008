@@ -1,6 +1,7 @@
 import type { DurationType } from '../core/duration.js';
 import type { BeamStyle } from '../config/config.js';
 import { chordStemDirection } from './stem.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export type { BeamStyle };
 export type BeamDirection = 'up' | 'down';
@@ -156,7 +157,21 @@ export function numBeamLines(durationType: DurationType): number {
  * and the length a HOOK is given, since a hook is
  * exactly "a beam with nothing on its other end."
  */
-export const BEAM_HOOK_LENGTH = 1.1;
+export const BEAM_HOOK_LENGTH = ENGRAVING_STYLE.beam.minLength;
+
+/** The beam thickness the geometry assumes when the font states none. */
+export const BEAM_THICKNESS = ENGRAVING_STYLE.beam.width;
+
+/**
+ * Between the CENTRE lines of two stacked beams.
+ *
+ * Read from `beam.distance`, which is `beam.width + beam.spacingGap` --
+ * so this and `BEAM_THICKNESS` move together by construction.
+ */
+export const BEAM_CENTRE_DISTANCE = ENGRAVING_STYLE.beam.distance;
+
+/** Whether a beam is drawn wide (a sheet-music convention for very short beams). */
+export const USE_WIDE_BEAMS = ENGRAVING_STYLE.beam.useWideBeams;
 
 /** One drawn beam line: which level it is, and which notes of the group it runs between. */
 export interface BeamSegment {
