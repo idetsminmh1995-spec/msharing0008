@@ -431,6 +431,33 @@ fail the same way: `$GITHUB_TOKEN` -> `403`, the new `github_pat_…` ->
 token with **Contents: write** on this repository; until one is supplied,
 commits stay local and must be reported as unpushed.
 
+- **2026-11-18 — the URL-scoped helper has to be cleared, not just
+  overridden.** Committing `d6edcc6` (R1–R6 rendering fixes) and then
+  pushing failed five ways with
+  `403 ... Permission to idetsminmh1995-spec/msharing0008.git denied`:
+  plain `git push`, `$GITHUB_TOKEN`, `$OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB`,
+  and `POST /git/refs` with a REAL sha. All of those use
+  `/home/openhands/.gitconfig`'s
+  `credential.https://github.com.helper` -> `ghu_…` installation token,
+  which is read-only in practice even though `GET /repos/...` reports
+  `push: true`.
+  The owner then supplied a fine-grained PAT. Setting `credential.helper`
+  alone still lost: the URL-scoped entry wins, so `credential fill` kept
+  returning `username=x-access-token` / `password=ghu_…`. What works is to
+  BLANK the URL-scoped helper and pin the username in the same command,
+  passing the PAT through an environment variable, never on disk:
+
+      GH_PAT=<owner pat> git \
+        -c credential.https://github.com.helper= \
+        -c credential.helper='!f() { echo "username=idetsminmh1995-spec"; echo "password=$GH_PAT"; }; f' \
+        -c credential.https://github.com.username=idetsminmh1995-spec \
+        push origin feat/guitar-video-adapter
+
+  That landed `8140a37..973c627`. Check with `git ls-remote origin
+  refs/heads/<branch>` against `git rev-parse HEAD`; a plain
+  `git fetch origin <branch>` does NOT refresh the tracking ref here, so
+  fetch `+refs/heads/<branch>:refs/remotes/origin/<branch>` explicitly.
+
 - **Permission is standing — reaffirmed 2026-11-18, twelfth pass.** The
   owner asked again in the same order: check what the Plan still leaves
   open, record the full code-writing permission first, push what is

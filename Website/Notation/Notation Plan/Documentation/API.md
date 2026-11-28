@@ -1672,7 +1672,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | interface | `RenderLedgerLinesOptions` |  |
-| function | `renderLedgerLines` | Draws every ledger line in the list, each spanning the notehead's width plus the configured extension on both sides. |
+| function | `renderLedgerLines` | Draws every ledger line in the list, each spanning the notehead's INK plus the configured extension on both sides. |
 
 ### `src/render/lyric.ts`
 

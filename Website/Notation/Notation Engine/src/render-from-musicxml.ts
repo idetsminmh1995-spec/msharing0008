@@ -1728,6 +1728,15 @@ function renderNoteMarks(
   direction: StemDirection,
   ctx: RenderCtx,
   abovePosition?: number,
+  /**
+   * X the marks' own INK should be centred on. Defaults to `x`, which is
+   * the notehead's glyph ORIGIN -- and since a Bravura mark's ink starts
+   * at its origin while nearly every notehead's ink does too, centring
+   * both on the same origin left every articulation visibly left of the
+   * note (staccato by 0.68sp, marcato by 0.38sp). Callers pass the
+   * notehead's ink centre so the two inks line up.
+   */
+  centreX: number = x,
 ): string {
   const articulations = source.articulations ?? [];
   const ornaments = source.ornaments ?? [];
@@ -1750,9 +1759,15 @@ function renderNoteMarks(
   }
 
   const place = (glyphName: string, position: number): void => {
+    // The mark's ink is centred on `centreX`, not started there: a mark
+    // glyph's own `bBoxSW[0]`/`bBoxNE[0]` give its ink offsets from the
+    // glyph origin, so shifting the origin by half their difference less
+    // the ink's own left bearing puts the INK's centre on `centreX`.
+    const bounds = glyphInkBoundsX(glyphName);
+    const inkCentreOffset = (bounds.left + bounds.right) / 2;
     parts.push(
       renderMark(glyphName, {
-        x,
+        x: centreX - inkCentreOffset,
         y: ctx.measureBottomY + position,
         color: ctx.theme.colorOf('mark'),
         fontFamily: ctx.theme.musicFont,
@@ -1828,6 +1843,15 @@ interface EventAnchor {
   readonly bottomPosition: number;
   readonly direction: StemDirection;
   readonly noteheadGlyph: string;
+  /**
+   * Staff position of this event's beam, when it is one member of a beamed
+   * group. A tuplet's number must clear the BEAM, not just the noteheads:
+   * an up-stem beam sits several spaces above the highest notehead, so a
+   * number placed 1.8sp over the notehead lands in the middle of the beam.
+   * Absent for an unbeamed note, where the notehead's own extent is the
+   * whole obstacle.
+   */
+  readonly beamPosition?: number;
 }
 
 interface RenderCtx {
@@ -2049,7 +2073,8 @@ function renderNoteheadPart(
     parts.push(
       renderLedgerLines(ledgerLines, {
         x,
-        noteheadWidth: noteheadWidth(noteheadGlyph),
+        inkLeft: glyphInkBoundsX(noteheadGlyph).left,
+        inkRight: glyphInkBoundsX(noteheadGlyph).right,
         staffBottomY: ctx.measureBottomY,
         extension: getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK,
         thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
@@ -2298,7 +2323,17 @@ function renderNoteOrRest(
   // Integration H: §9.19/§9.20 marks. Pushed only when there ARE marks --
   // an unconditional push of an empty string would add a stray blank line
   // to every note's output and invalidate every existing snapshot.
-  const marks = renderNoteMarks(ev, x, head.position, head.position, direction, ctx);
+  const headInk = glyphInkBoundsX(head.noteheadGlyph);
+  const marks = renderNoteMarks(
+    ev,
+    x,
+    head.position,
+    head.position,
+    direction,
+    ctx,
+    undefined,
+    x + (headInk.left + headInk.right) / 2,
+  );
   if (marks !== '') parts.push(marks);
 
   return {
@@ -2515,6 +2550,9 @@ function renderBeamGroup(
     const markSource = m.source.kind === 'chord' ? m.source.notes[0] : m.source;
     if (markSource === undefined) return;
     const stemX = stemXs[i] ?? m.x;
+    // The member's own head ink, so a drum accent or a staccato lands on
+    // the notes rather than left of them.
+    const attachInk = glyphInkBoundsX(attachGlyphOf(m));
     const marks = renderNoteMarks(
       markSource,
       m.x,
@@ -2523,17 +2561,24 @@ function renderBeamGroup(
       direction,
       ctx,
       isDrumBeam ? beamYAtX(shape, stemX) : undefined,
+      m.x + (attachInk.left + attachInk.right) / 2,
     );
     if (marks !== '') memberParts[i]?.push(marks);
   });
 
-  const anchors: EventAnchor[] = members.map((m) => ({
-    x: m.x,
-    topPosition: Math.min(...m.positions),
-    bottomPosition: Math.max(...m.positions),
-    direction,
-    noteheadGlyph: attachGlyphOf(m),
-  }));
+  const anchors: EventAnchor[] = members.map((m, i) => {
+    const stemX = stemXs[i] ?? m.x;
+    /** The beam's own outermost ink edge on the side the tuplet number uses. */
+    const beamPosition = beamYAtX(shape, stemX);
+    return {
+      x: m.x,
+      topPosition: Math.min(...m.positions),
+      bottomPosition: Math.max(...m.positions),
+      direction,
+      noteheadGlyph: attachGlyphOf(m),
+      beamPosition,
+    };
+  });
 
   // Every member's own beam count, which is what decides where the
   // SECONDARY lines run. This used to be one number for the whole group
@@ -2704,13 +2749,26 @@ function renderChordHeadsPart(
       ),
     ),
   ];
+  // Same for x: the run must clear the ink of EVERY head it serves, so the
+  // union of the members' ink boxes is what it spans. Members share one
+  // column and, in practice, one notehead glyph, so this usually equals
+  // `widestGlyph`'s box -- the union is what makes it right when a chord
+  // mixes head shapes (a slash head beside a black one).
+  const chordLedgerInk = glyphs.reduce(
+    (acc, name) => {
+      const bounds = glyphInkBoundsX(name);
+      return { left: Math.min(acc.left, bounds.left), right: Math.max(acc.right, bounds.right) };
+    },
+    { left: Number.POSITIVE_INFINITY, right: Number.NEGATIVE_INFINITY },
+  );
   if (ledgerYs.length > 0) {
     parts.push(
       renderLedgerLines(
         ledgerYs.map((y) => ({ y })),
         {
           x,
-          noteheadWidth: noteheadWidth(widestGlyph ?? 'noteheadBlack'),
+          inkLeft: chordLedgerInk.left,
+          inkRight: chordLedgerInk.right,
           staffBottomY: ctx.measureBottomY,
           extension: getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK,
           thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
@@ -2856,6 +2914,16 @@ function renderChord(
     // the first one's own position.
     const firstNote = chord.notes[0];
     if (firstNote !== undefined) {
+      const chordInk = heads.glyphs.reduce(
+        (acc: { left: number; right: number }, name: string) => {
+          const bounds = glyphInkBoundsX(name);
+          return {
+            left: Math.min(acc.left, bounds.left),
+            right: Math.max(acc.right, bounds.right),
+          };
+        },
+        { left: Number.POSITIVE_INFINITY, right: Number.NEGATIVE_INFINITY },
+      );
       const marks = renderNoteMarks(
         firstNote,
         x,
@@ -2863,6 +2931,8 @@ function renderChord(
         Math.max(...positions),
         direction,
         ctx,
+        undefined,
+        x + (chordInk.left + chordInk.right) / 2,
       );
       if (marks !== '') parts.push(marks);
     }
@@ -3357,10 +3427,37 @@ function renderSpans(
     // bracket/number sits on the STEM side. The group shares one stem
     // direction in practice; the first member's is used when it does not.
     const side = tupletSide(first.direction);
+    // §9.17: the number's own glyph has to clear the thing it sits over,
+    // and that is the BEAM on a beamed group, not the notehead. `TUPLET_GAP`
+    // alone measured from `topPosition` left the digit sitting inside the
+    // beam on every beamed triplet. The clearance is therefore taken from
+    // the beam's own outer edge when there is one, and the digit's ascent
+    // (its `bBoxNE[1]`, since `renderTupletNumber` draws from the BASELINE)
+    // is added on top so the INK clears rather than the baseline.
+    const digitGlyphInfo = getGlyph(digitGlyph);
+    const digitAscent = digitGlyphInfo?.bBox?.bBoxNE[1] ?? 0;
+    const digitDescent = digitGlyphInfo?.bBox?.bBoxSW[1] ?? 0;
+    const beamThickness = lineWidth(ctx.theme, 'beam', 'beamThickness', BEAM_THICKNESS_FALLBACK);
+    /** The obstacle's outer edge on `side`, in staff positions. */
+    const obstacleEdge = (a: EventAnchor): number => {
+      if (a.beamPosition === undefined) {
+        return side === 'above' ? a.topPosition : a.bottomPosition;
+      }
+      // A beam's ink spans half its thickness either side of its centre.
+      return side === 'above'
+        ? a.beamPosition - beamThickness / 2
+        : a.beamPosition + beamThickness / 2;
+    };
+    // `renderTupletNumber` draws the digit from its BASELINE, so the ink
+    // extends `digitAscent` above (smaller y) and `digitDescent` below
+    // (larger y) that baseline. Clearing the obstacle by the true gap
+    // therefore means solving for the baseline:
+    //   above: baseline + descent <= edge - gap   (descent is negative)
+    //   below: baseline - ascent  >= edge + gap
     const y =
       side === 'above'
-        ? Math.min(...anchors.map((a) => a.topPosition)) - TUPLET_GAP
-        : Math.max(...anchors.map((a) => a.bottomPosition)) + TUPLET_GAP;
+        ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP + digitDescent
+        : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP + digitAscent;
     const absoluteY = ctx.measureBottomY + y;
 
     if (tupletBracketNeeded(allMembersBeamed)) {
@@ -6338,10 +6435,6 @@ export function renderParsedMusicXml(
               const isGraceNote = event.kind === 'note' && event.isGrace === true;
 
               if (!isGraceNote && beamedIndices.has(idx)) {
-                // Beam-group anchors currently do not expose member tie
-                // geometry. Do not let an earlier single-note tie skip over
-                // this unsupported event and attach to a later note.
-                pendingTiesByVoiceAndStaff.delete(tieKey);
                 const group = groupByFirstIndex.get(idx);
                 if (group === undefined) return; // a non-first member of an already-rendered group
                 // The indices, the notes and the x positions are all
@@ -6382,6 +6475,103 @@ export function renderParsedMusicXml(
                 groupAnchors.forEach((anchor, memberIndex) => {
                   const eventIndex = groupIndices[memberIndex];
                   if (eventIndex !== undefined) anchorByIndex.set(eventIndex, anchor);
+                });
+                // §9.15: a tie between two members of the SAME beam group
+                // is a short curve between their noteheads, so it is drawn
+                // from the group's own member anchors -- which is why the
+                // group is rendered before this pass runs. The beam itself
+                // belongs to no single member, so its geometry never enters
+                // the tie; only the two noteheads' x and staff position do.
+                //
+                // A member whose tie leaves the group (the last member, or
+                // one whose successor is a rest/chord/a different pitch)
+                // leaves its anchor pending for the next event instead of
+                // being dropped, and a tie arriving from before the group
+                // lands on the group's first member.
+                const groupFirstAnchor = groupAnchors[0];
+                const groupFirstIndex = groupIndices[0];
+                const groupFirstEvent =
+                  groupFirstIndex === undefined ? undefined : voice.events[groupFirstIndex];
+                const arrivingTie = pendingTiesByVoiceAndStaff.get(tieKey);
+                if (arrivingTie !== undefined) {
+                  const arrivingX = groupXs[0];
+                  if (
+                    groupFirstEvent?.kind === 'note' &&
+                    groupFirstEvent.tieStop &&
+                    groupFirstAnchor !== undefined &&
+                    arrivingX !== undefined &&
+                    tiePitchesMatch(arrivingTie.pitch, groupFirstEvent.pitch)
+                  ) {
+                    svgParts.push(
+                      renderTie(
+                        computeTieShape(
+                          arrivingTie.x + noteheadWidth(arrivingTie.noteheadGlyph),
+                          arrivingX,
+                          arrivingTie.y,
+                          tieSide(arrivingTie.direction),
+                        ),
+                        {
+                          color: theme.colorOf('tie'),
+                          midpointThickness: lineWidth(
+                            theme,
+                            'tieMiddle',
+                            'tieMidpointThickness',
+                            TIE_MIDPOINT_THICKNESS_FALLBACK,
+                          ),
+                        },
+                      ),
+                    );
+                  }
+                  pendingTiesByVoiceAndStaff.delete(tieKey);
+                }
+                groupIndices.forEach((eventIndex, memberIndex) => {
+                  const memberEvent = voice.events[eventIndex];
+                  const memberAnchor = groupAnchors[memberIndex];
+                  if (memberEvent?.kind !== 'note' || memberAnchor === undefined) return;
+                  if (!memberEvent.tieStart) return;
+                  const memberX = groupXs[memberIndex];
+                  if (memberX === undefined) return;
+                  const nextIndex = groupIndices[memberIndex + 1];
+                  const nextEvent = nextIndex === undefined ? undefined : voice.events[nextIndex];
+                  const nextAnchor = groupAnchors[memberIndex + 1];
+                  const nextX = nextIndex === undefined ? undefined : groupXs[memberIndex + 1];
+                  if (
+                    nextEvent?.kind === 'note' &&
+                    nextAnchor !== undefined &&
+                    nextX !== undefined &&
+                    nextEvent.tieStop &&
+                    tiePitchesMatch(memberEvent.pitch, nextEvent.pitch)
+                  ) {
+                    svgParts.push(
+                      renderTie(
+                        computeTieShape(
+                          memberX + noteheadWidth(memberAnchor.noteheadGlyph),
+                          nextX,
+                          eventCtx.measureBottomY + memberAnchor.topPosition,
+                          tieSide(memberAnchor.direction),
+                        ),
+                        {
+                          color: theme.colorOf('tie'),
+                          midpointThickness: lineWidth(
+                            theme,
+                            'tieMiddle',
+                            'tieMidpointThickness',
+                            TIE_MIDPOINT_THICKNESS_FALLBACK,
+                          ),
+                        },
+                      ),
+                    );
+                    return;
+                  }
+                  pendingTiesByVoiceAndStaff.set(tieKey, {
+                    x: memberX,
+                    y: eventCtx.measureBottomY + memberAnchor.topPosition,
+                    direction: memberAnchor.direction,
+                    noteheadGlyph: memberAnchor.noteheadGlyph,
+                    pitch: memberEvent.pitch,
+                    measureNumber: measure.number,
+                    systemIndex: layout.systemIndex,
+                  });
                 });
                 // Phase 51/§18.3: each member carries its OWN id, not the
                 // group's -- a beam is a relationship between events, and
@@ -6498,16 +6688,28 @@ export function renderParsedMusicXml(
                     // vertical origin. A tie spanning two or more full
                     // systems also gets a whole-system tie on each system
                     // between.
+                    //
+                    // The height within the staff is the tied NOTE's own
+                    // staff position, not the staff's bottom line: a tie
+                    // on C6 must run six spaces above the bottom of every
+                    // system it crosses, exactly as it does on the system
+                    // the note is written on. `pendingTie.y` already holds
+                    // that absolute y on the START system, so the position
+                    // is recovered against the START system's own staff
+                    // bottom and re-applied to each system in turn.
                     const side = tieSide(pendingTie.direction);
                     const startNoteheadWidth = noteheadWidth(pendingTie.noteheadGlyph);
                     const stopSystemY = systemBounds.get(layout.systemIndex)?.y ?? 0;
+                    const staffBottomOffset = eventCtx.measureBottomY - stopSystemY;
+                    const tiePosition =
+                      pendingTie.y -
+                      ((systemBounds.get(pendingTie.systemIndex)?.y ?? 0) + staffBottomOffset);
                     const tied = crossSystemHalves(
                       pendingTie.systemIndex,
                       layout.systemIndex,
                       pendingTie.x + startNoteheadWidth,
                       eventX,
-                      (s) =>
-                        eventCtx.measureBottomY + ((systemBounds.get(s)?.y ?? 0) - stopSystemY),
+                      (s) => (systemBounds.get(s)?.y ?? 0) + staffBottomOffset + tiePosition,
                       (fromX, toX, y) => {
                         if (!(toX > fromX)) return '';
                         return renderTie(computeTieShape(fromX, toX, y, side), {
