@@ -2,7 +2,7 @@
 
 **Repo:** `idetsminmh1995-spec/msharing0008`
 **Branch / HEAD:** `feat/guitar-video-adapter` / `8140a37`
-**Scope:** `Website/Notation/Notation Engine` — ရှိပြီးသား rendering အမှားများကို ရှာဖွေ/တိုင်းတာ စစ်ဆေးခြင်း။ ကုဒ် မပြင်ရသေး။
+**Scope:** `Website/Notation/Notation Engine` — ရှိပြီးသား rendering အမှားများကို ရှာဖွေ/တိုင်းတာ စစ်ဆေးပြီး R1–R8 အားလုံး ပြင်ဆင်ခြင်း။
 
 ---
 
@@ -123,6 +123,16 @@ Committed fixture `v2-elements.musicxml` တွင် grace note ၂ ခု（ac
 
 `MusicXML-Support.md` က "grace notes render without advancing the cursor" ဟု မှတ်တမ်းတင်ထားသည်（documented behavior）။ သို့သော် grace နှစ်ခုအထက် ရှိသော ဂီတတွင် အမြင်အားဖြင့် ဖတ်၍ မရနိုင်ပါ။
 
+**ပြင်ဆင်ပြီး ✓** — `applyGraceRunOffsets()` အသစ်ဖြင့် grace run တစ်ခုကို ၎င်း၏ မူလ tick（principal note ၏ tick）မှ ဘယ်ဘက်သို့ `GRACE_NOTE_STEP` စီ ခွဲချသည်။ ထို နေရာလွတ်ကို spacing pass က `leadingByStaff` ဖြင့် ကြိုတင် သိမ်းထားသည်（grace ၁ ခုလျှင် `GRACE_NOTE_STEP`၊ glyph ink width + 0.4 gap၊ font မှ တွက်）。`GRACE_NOTE_STEP` ကို `graceNoteAcciaccaturaStemUp`/`AppoggiaturaStemUp` ၏ `bBoxNE[0]`（1.428/1.292 → 1.428）မှ ရယူသည်။
+
+| ကွက်လပ် | မပြင် | ပြင်ပြီး |
+|---|---|---|
+| နှစ်ခုလုံး x | 9.5 / 9.5（ထပ် 0.78） | **7.53 / 9.358**（ကွာဟ 1.828 = ink 1.428 + gap 0.4） |
+| grace ၂ ခု ink | 9.5..10.928 / 9.5..10.792 | 7.53..8.958 / 9.358..10.65 — **ထပ်မှု 0.000**（ကွာ 0.4） |
+| principal notehead | 9.5（grace နှင့် ထပ်） | 11.186（grace ညာစွန်း 10.65 မှ 0.536 ကွာ） |
+
+grace run သည် measure ၏ ပထမဆုံး attack ဖြစ်ပါက `firstAttackLeading` တွင်လည်း ထည့်တွက်ပြီး（arpeggio ၏ နည်းလမ်းအတိုင်း）run သည် clef/key/time header ထဲ မဝင်စေရန် ရွှေ့ထားသည်။
+
 ### R8 — Dynamic နှင့် hairpin ထပ်
 
 `dynamics-hairpin.musicxml`（snapshot test ရှိ）တွင် —
@@ -131,6 +141,14 @@ Committed fixture `v2-elements.musicxml` တွင် grace note ၂ ခု（ac
 - crescendo ကျဉ်းသော အစွန်း x = 6၊ y = 10.5
 
 hairpin ၏ ကျဉ်းသောအစွန်းသည် `mf` စာလုံး၏ **ink အတွင်း** တည့်တည့် ဝင်နေသည်။ wedge span ၏ startX ကို dynamic glyph ၏ အကျယ်အတွက် နေရာ မချန်ဘဲ အသုံးပြုထားသည်။
+
+**ပြင်ဆင်ပြီး ✓** — wedge span တည်ဆောက်စဉ် `clearOfDynamics()` ကို ဖြတ်သည်။ ၎င်းသည် တူညီသော staff/side ရှိ dynamic တစ်ခု၏ **တကယ့် ink box**（glyph `bBoxSW[0]`..`bBoxNE[0]`၊ glyph အများစုပါက တစ်ခုချင်း ပေါင်း）ကို တွက်ပြီး ကျဉ်းအစွန်းကို ညာဘက်၊ ကျယ်အစွန်းကို ဘယ်ဘက်သို့ `DYNAMIC_TO_HAIRPIN_GAP`（0.5）ဖြင့် ရွှေ့သည်။ အစွန်း တစ်ခုသည် dynamic ink ထဲ ဝင်မှသာ ရွှေ့သည် — မဝင်ပါက ကိုယ်ပိုင် x အတိုင်း ကျန်သည်။
+
+| တိုင်းတာ | မပြင် | ပြင်ပြီး |
+|---|---|---|
+| ကျဉ်းအစွန်း x | 6.0（`mf` ink 5.92..9.272 ထဲ） | **9.772**（= 9.272 + 0.5） |
+| ကျယ်အစွန်း x | 22.25（`ff` ink 21.71..24.69 ထဲ） | **21.21**（= 21.71 − 0.5） |
+| ထပ်မှု | နှစ်ဖက်လုံး ink ထဲ 3.27 sp | **0.000** |
 
 ---
 
@@ -162,14 +180,14 @@ Snapshot ၈ ခု ပြောင်းသည်（ledger x ၄ ခု၊ mark
 
 ## မပြင်ရသေးသည်
 
-- **R7** — grace note အများအပြား x တစ်ခုတည်းတွင် ထပ်（documented behavior ဟု မှတ်တမ်းရှိ）。
-- **R8** — hairpin ကျဉ်းသောအစွန်းသည် dynamic glyph ink ထဲ ဝင်။
+- မရှိပါ — R1 မှ R8 အထိ အားလုံး ပြင်ပြီး။
 
 ---
 
 ## အခြေအနေ
 
-- R1–R6 ပြင်ပြီး၊ R7/R8 ကို မထိပါ。
-- `npm test` → **1561 pass / 0 fail**；`typecheck`၊ `lint`၊ `format:check`၊ `docs:check`၊ `fixtures:check` အားလုံး အောင် ✅
-- `Website/Plan/README.md` ကို မထိပါ。commit/push မလုပ်ပါ。
-- Probe scripts အားလုံး ဖျက်ပြီး；work log သည် ဤဖိုင် ဖြစ်သည်。
+- **R1–R8 အားလုံး ပြင်ပြီး။**
+- `npm test` → **1570 tests / 1570 pass / 0 fail**；`typecheck`၊ `lint`၊ `format:check`၊ `docs:check`၊ `fixtures:check` အားလုံး အောင် ✅
+- Test အသစ် ၂ ခု — `grace-note.test.js`: grace run ခွဲချမှု（ink မထပ်ကြောင်း တိုက်ရိုက် တိုင်း）；`dynamics-hairpin-wiring.test.js`: wedge အစွန်း ၂ ခုလုံး dynamic ink နှင့် မထပ်ကြောင်း။
+- ရှိပြီးသား assertion ၁ ခု（`Math.abs(hairpin.wideX − ff.x) < 1e-9`）သည် bug ကို ကိုယ်တိုင် encode ထားခဲ့သည် — ယခု "ff မတိုင်မီ ရပ်" ဟု ပြင်ထားသည်။
+- `Website/Plan/README.md` ကို မထိပါ။ Probe scripts အားလုံး ဖျက်ပြီး；work log သည် ဤဖိုင် ဖြစ်သည်။

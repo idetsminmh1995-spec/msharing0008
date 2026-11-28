@@ -78727,12 +78727,20 @@ ${xrefOffset}
   var SLUR_MIDPOINT_THICKNESS_FALLBACK = 0.22;
   var TUPLET_BRACKET_THICKNESS_FALLBACK = 0.16;
   var DYNAMIC_GAP = 2.5;
+  var DYNAMIC_TO_HAIRPIN_GAP = 0.5;
   var HAIRPIN_THICKNESS_FALLBACK = 0.16;
   var TEXT_MARK_GAP = 1.2;
   var CHORD_SYMBOL_STACK_CLEARANCE = 0.4;
   var ARPEGGIO_GAP = 0.6;
   var ARPEGGIO_MARGIN = 0.5;
   var ARPEGGIO_LEADING_WIDTH = 2.5;
+  var GRACE_NOTE_INK_WIDTH = Math.max(
+    ...["graceNoteAcciaccaturaStemUp", "graceNoteAppoggiaturaStemUp"].map(
+      (name) => glyphInkBoundsX(name).right
+    )
+  );
+  var GRACE_NOTE_GAP = 0.4;
+  var GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + GRACE_NOTE_GAP;
   var DEFAULT_CUE_NOTE_SCALE = 0.75;
   function cueScaleForEvent(event, fileDefaults) {
     const cue = event.kind === "note" ? event.isCue === true : event.kind === "chord" && event.notes.some((n) => n.isCue === true);
@@ -78852,6 +78860,7 @@ ${xrefOffset}
     const eventByTick = /* @__PURE__ */ new Map();
     const leadingByTickAndStaff = /* @__PURE__ */ new Map();
     const shortestStartingByTick = /* @__PURE__ */ new Map();
+    const graceRunCountByTickAndStaff = /* @__PURE__ */ new Map();
     for (const voice2 of measure2.voices) {
       const starts = eventStartTicks(voice2.events);
       voice2.events.forEach((event, idx) => {
@@ -78881,7 +78890,25 @@ ${xrefOffset}
         if (own > 0 && (shortest === void 0 || own < shortest)) {
           shortestStartingByTick.set(tick, own);
         }
+        if (event.kind === "note" && event.isGrace === true) {
+          let perStaff = graceRunCountByTickAndStaff.get(tick);
+          if (perStaff === void 0) {
+            perStaff = /* @__PURE__ */ new Map();
+            graceRunCountByTickAndStaff.set(tick, perStaff);
+          }
+          perStaff.set(staff, (perStaff.get(staff) ?? 0) + 1);
+        }
       });
+    }
+    for (const [tick, counts] of graceRunCountByTickAndStaff) {
+      let leading = leadingByTickAndStaff.get(tick);
+      if (leading === void 0) {
+        leading = /* @__PURE__ */ new Map();
+        leadingByTickAndStaff.set(tick, leading);
+      }
+      for (const [staff, count] of counts) {
+        leading.set(staff, (leading.get(staff) ?? 0) + count * GRACE_NOTE_STEP);
+      }
     }
     const transitionLeadingByTickAndStaff = /* @__PURE__ */ new Map();
     for (const transition of attributeTransitions) {
@@ -78957,7 +78984,11 @@ ${xrefOffset}
     const enforced = applyMinimumDistance(proportional, spacingEvents, spacing);
     const firstTick = ticks[0];
     const firstEvent = firstTick === void 0 ? void 0 : eventByTick.get(firstTick);
-    const firstAttackLeading = firstEvent !== void 0 && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0;
+    const firstGraceLeading = firstTick === void 0 ? 0 : [...graceRunCountByTickAndStaff.get(firstTick)?.values() ?? []].reduce(
+      (max2, count) => Math.max(max2, count * GRACE_NOTE_STEP),
+      0
+    );
+    const firstAttackLeading = (firstEvent !== void 0 && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0) + firstGraceLeading;
     const shifted = firstAttackLeading > 0 ? enforced.map((x2) => x2 + firstAttackLeading) : enforced;
     const positionsByTick = /* @__PURE__ */ new Map();
     ticks.forEach((tick, i2) => {
@@ -79168,6 +79199,31 @@ ${xrefOffset}
       tick = start + ev.duration.ticks;
     }
     return starts;
+  }
+  function applyGraceRunOffsets(events, starts, xs) {
+    let index = 0;
+    while (index < events.length) {
+      const first = events[index];
+      if (first === void 0 || first.kind !== "note" || first.isGrace !== true) {
+        index += 1;
+        continue;
+      }
+      const tick = starts[index] ?? 0;
+      const staff = first.staff ?? 1;
+      let end = index;
+      while (end < events.length) {
+        const member = events[end];
+        if (member === void 0 || member.kind !== "note" || member.isGrace !== true) break;
+        if ((starts[end] ?? 0) !== tick || (member.staff ?? 1) !== staff) break;
+        end += 1;
+      }
+      const count = end - index;
+      const baseX = xs[index] ?? 0;
+      for (let i2 = 0; i2 < count; i2++) {
+        xs[index + i2] = baseX - (count - i2) * GRACE_NOTE_STEP;
+      }
+      index = end;
+    }
   }
   function collectDrumAttackEvents(measure2, staffNumber) {
     const byTick = /* @__PURE__ */ new Map();
@@ -81228,6 +81284,31 @@ ${xrefOffset}
         return noteAreaX + tick / (measureTicks2 || 1) * (placement.x + placement.width - noteAreaX);
       };
       const partDirections = directions.filter((d) => d.partId === part2.id);
+      const dynamicInkRange = (d) => {
+        const x2 = directionXFor(d.measureNumber, d.tick);
+        if (x2 === void 0 || d.dynamics.length === 0) return void 0;
+        let left = x2;
+        let right = x2;
+        let cursor = x2;
+        d.dynamics.forEach((level, index) => {
+          const bounds = glyphInkBoundsX(dynamicGlyphName(level));
+          if (index === 0) left = cursor + bounds.left;
+          right = cursor + bounds.right;
+          cursor += glyphWidthOf(dynamicGlyphName(level));
+        });
+        return { left, right };
+      };
+      const clearOfDynamics = (x2, staff, side, edge) => {
+        let result = x2;
+        for (const d of partDirections) {
+          if (d.staff !== staff || (d.placement ?? dynamicSide()) !== side) continue;
+          const ink = dynamicInkRange(d);
+          if (ink === void 0) continue;
+          if (!(ink.left <= result && result <= ink.right)) continue;
+          result = edge === "start" ? Math.max(result, ink.right + DYNAMIC_TO_HAIRPIN_GAP) : Math.min(result, ink.left - DYNAMIC_TO_HAIRPIN_GAP);
+        }
+        return result;
+      };
       const partOctaveShiftEvents = octaveShifts.filter((e) => e.partId === part2.id);
       const partOctaveShifts = octaveShiftSpans(partOctaveShiftEvents);
       {
@@ -81260,6 +81341,7 @@ ${xrefOffset}
           const x2 = directionXFor(d.measureNumber, d.tick);
           if (x2 === void 0) continue;
           const systemIndex = placementByMeasureNumber.get(d.measureNumber)?.systemIndex ?? 0;
+          const side = d.placement ?? dynamicSide();
           for (const wedge of d.wedges) {
             const key = `${d.staff}:${wedge.number}`;
             if (wedge.type === "stop") {
@@ -81278,7 +81360,7 @@ ${xrefOffset}
               list.push({
                 staff: open.staff,
                 startX: open.x,
-                endX: x2,
+                endX: clearOfDynamics(x2, open.staff, open.side, "stop"),
                 kind: open.kind,
                 startSystem: open.systemIndex,
                 endSystem: systemIndex
@@ -81288,9 +81370,10 @@ ${xrefOffset}
               openWedges.set(key, {
                 measureNumber: d.measureNumber,
                 staff: d.staff,
-                x: x2,
+                x: clearOfDynamics(x2, d.staff, side, "start"),
                 kind: wedge.type,
-                systemIndex
+                systemIndex,
+                side
               });
             }
           }
@@ -82112,6 +82195,7 @@ ${xrefOffset}
                 const baseX = realX !== void 0 ? noteAreaX + realX : noteAreaX + startTick / total * fallbackNoteAreaWidth;
                 return baseX + (collisionOffsets.get(`${voice2.id}:${startTick}`) ?? 0);
               });
+              applyGraceRunOffsets(voice2.events, starts, eventXs);
               const beamableEvents = voice2.events.map((event, eventIndex) => {
                 const beamSource = event.kind === "chord" ? event.notes[0] : event.kind === "note" ? event : void 0;
                 const isRest = event.kind === "rest" || event.kind === "note" && event.isGrace === true || sharedDrumEventKeys.has(`${voice2.id}:${eventIndex}`);

@@ -82,7 +82,7 @@ A note on the cross-software corpus: the `cross-software/` fixtures are hand-aut
 | `musicxml/two-voice-drum-groove.musicxml` | partwise | _hand-authored in this repo_ | voices, rests, unpitched percussion | `test/unit/debug.test.js`, `test/unit/export.test.js`, `test/unit/fit-system-height.test.js`, `test/unit/gm-drum-wiring.test.js`, `test/unit/header-width.test.js`, `test/unit/render-from-musicxml.test.js`, `test/unit/theming.test.js`, `test/visual/browser.test.js`, `test/visual/rendering.test.js` |
 | `musicxml/unknown-duration-type.musicxml` | partwise | _hand-authored in this repo_ | -- | `test/unit/musicxml-parser.test.js` |
 | `musicxml/unknown-element.musicxml` | partwise | _hand-authored in this repo_ | directions | `test/unit/musicxml-parser.test.js`, `test/unit/tempo-mark.test.js` |
-| `musicxml/v2-elements.musicxml` | partwise | _hand-authored in this repo_ | unpitched percussion | `test/unit/debug.test.js`, `test/unit/gm-drum-wiring.test.js`, `test/unit/musicxml-parser-v2.test.js`, `test/visual/rendering.test.js` |
+| `musicxml/v2-elements.musicxml` | partwise | _hand-authored in this repo_ | unpitched percussion | `test/unit/debug.test.js`, `test/unit/gm-drum-wiring.test.js`, `test/unit/grace-note.test.js`, `test/unit/musicxml-parser-v2.test.js`, `test/visual/rendering.test.js` |
 | `musicxml/wide-key-signature.musicxml` | partwise | _hand-authored in this repo_ | directions | `test/unit/header-width.test.js` |
 | `cross-software/attributes-mid-measure.musicxml` | partwise | _hand-authored in this repo_ | -- | `test/unit/cross-software-corpus.test.js` |
 | `cross-software/divisions-changed-mid-piece.musicxml` | partwise | _hand-authored in this repo_ | changing attributes, changing divisions | `test/unit/cross-software-corpus.test.js` |

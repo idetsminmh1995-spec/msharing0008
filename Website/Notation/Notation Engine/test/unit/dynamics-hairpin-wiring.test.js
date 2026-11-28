@@ -97,7 +97,26 @@ describe('dynamics + hairpin wiring (Integration J, §9.21)', () => {
     // measure-2 one, i.e. it genuinely crosses the barline.
     assert.ok(hairpin.narrowX >= mf.x);
     assert.ok(hairpin.wideX > mf.x);
-    assert.ok(Math.abs(hairpin.wideX - ff.x) < 1e-9);
+    assert.ok(hairpin.wideX < ff.x + 1e-9, 'the wide end stops before the ff it runs into');
+  });
+
+  test('a wedge endpoint clears the ink of the dynamic printed beside it (R8)', () => {
+    const { svg } = renderFixture('dynamics-hairpin.musicxml');
+    const [hairpin] = hairpins(svg);
+    for (const [glyphName, edge] of [
+      ['dynamicMF', 'narrow'],
+      ['dynamicFF', 'wide'],
+    ]) {
+      const [mark] = glyphPlacements(svg, glyphName);
+      const bounds = NE.getGlyph(glyphName).bBox;
+      const inkLeft = mark.x + bounds.bBoxSW[0];
+      const inkRight = mark.x + bounds.bBoxNE[0];
+      const x = edge === 'narrow' ? hairpin.narrowX : hairpin.wideX;
+      assert.ok(
+        x > inkRight || x < inkLeft,
+        `the wedge's ${edge} end (x=${x}) must not sit inside ${glyphName}'s ink (${inkLeft}..${inkRight})`,
+      );
+    }
   });
 
   test('a dynamic sits BELOW the staff by default (§9.21)', () => {
@@ -297,21 +316,28 @@ describe('a hairpin ramps the notes under it (§17.1)', () => {
         quarter('F'),
       ),
     );
-    assert.ok(heard[0] > heard[1] && heard[1] > heard[2], 'each note is softer than the one before');
+    assert.ok(
+      heard[0] > heard[1] && heard[1] > heard[2],
+      'each note is softer than the one before',
+    );
     assert.equal(heard[0], NE.velocityForDynamic('f'));
     assert.equal(heard[3], NE.velocityForDynamic('p'));
   });
 
   test('a hairpin with no stop ramps nothing, because the writer never said where it ends', () => {
     const heard = velocities(score(dynamic('p'), wedge('crescendo'), quarter('C'), quarter('D')));
-    assert.equal(heard.join(','), [NE.velocityForDynamic('p'), NE.velocityForDynamic('p')].join(','));
+    assert.equal(
+      heard.join(','),
+      [NE.velocityForDynamic('p'), NE.velocityForDynamic('p')].join(','),
+    );
   });
 
   test('a stop with no opening hairpin ramps nothing', () => {
-    const heard = velocities(
-      score(dynamic('mp'), wedge('stop'), quarter('C'), quarter('D')),
+    const heard = velocities(score(dynamic('mp'), wedge('stop'), quarter('C'), quarter('D')));
+    assert.equal(
+      heard.join(','),
+      [NE.velocityForDynamic('mp'), NE.velocityForDynamic('mp')].join(','),
     );
-    assert.equal(heard.join(','), [NE.velocityForDynamic('mp'), NE.velocityForDynamic('mp')].join(','));
   });
 
   test('two overlapping hairpins keep to their own numbers', () => {

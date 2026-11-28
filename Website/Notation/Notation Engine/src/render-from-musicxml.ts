@@ -692,6 +692,13 @@ const TUPLET_BRACKET_THICKNESS_FALLBACK = 0.16;
  * bottom.
  */
 const DYNAMIC_GAP = 2.5;
+/**
+ * §9.21: the clear space between a dynamic and the point of a hairpin that
+ * starts or stops beside it. Both sit on the same baseline, so they collide
+ * horizontally unless the wedge's narrow end is pushed past the dynamic's
+ * ink -- `mf` reaches 3.27 staff spaces right of its origin.
+ */
+const DYNAMIC_TO_HAIRPIN_GAP = 0.5;
 const HAIRPIN_THICKNESS_FALLBACK = 0.16;
 
 /**
@@ -727,6 +734,30 @@ const ARPEGGIO_MARGIN = 0.5;
  * signature. Used by the spacing pass (`leadingByStaff`).
  */
 const ARPEGGIO_LEADING_WIDTH = 2.5;
+
+/**
+ * How far apart two grace notes on the same attack sit, and the room the
+ * whole run reserves before the note it leans on.
+ *
+ * Grace notes share their principal note's tick (a `<grace>` has no
+ * duration), and positions are keyed by tick -- so without a per-run
+ * offset every grace in the run draws on the same x as the note it
+ * leans on and as each other. Two grace notes on D5 and E5 both landed
+ * on x = 9.5 and overlapped by 0.78 x 1.94 staff spaces.
+ *
+ * The step is the widest grace glyph's own ink reach plus the small gap
+ * an accidental uses, so the run reads left to right and its rightmost
+ * grace clears the principal notehead. Measured from the font rather
+ * than written as a number: a down-stem grace reaches further left but
+ * only 0.78 right, while an up-stem one reaches 1.43 right.
+ */
+const GRACE_NOTE_INK_WIDTH = Math.max(
+  ...['graceNoteAcciaccaturaStemUp', 'graceNoteAppoggiaturaStemUp'].map(
+    (name) => glyphInkBoundsX(name).right,
+  ),
+);
+const GRACE_NOTE_GAP = 0.4;
+const GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + GRACE_NOTE_GAP;
 
 /** Whether this event's chord carries an arpeggio or non-arpeggio mark, i.e. needs that leading room. */
 /** MusicXML cue-note optical scale. File appearance note-size='cue' overrides this. */
@@ -1004,6 +1035,12 @@ function computeMeasureLayout(
   const leadingByTickAndStaff = new Map<number, Map<string, number>>();
   /** The shortest thing starting at each attack -- see where it is filled. */
   const shortestStartingByTick = new Map<number, number>();
+  /**
+   * How many grace notes each grace RUN holds, keyed by the attack it
+   * leans on. A run shares its principal's tick, so the run's width has
+   * to be reserved there as leading space -- see `applyGraceRunOffsets`.
+   */
+  const graceRunCountByTickAndStaff = new Map<number, Map<string, number>>();
   for (const voice of measure.voices) {
     const starts = eventStartTicks(voice.events);
     voice.events.forEach((event, idx) => {
@@ -1053,7 +1090,29 @@ function computeMeasureLayout(
       if (own > 0 && (shortest === undefined || own < shortest)) {
         shortestStartingByTick.set(tick, own);
       }
+      if (event.kind === 'note' && event.isGrace === true) {
+        let perStaff = graceRunCountByTickAndStaff.get(tick);
+        if (perStaff === undefined) {
+          perStaff = new Map();
+          graceRunCountByTickAndStaff.set(tick, perStaff);
+        }
+        perStaff.set(staff, (perStaff.get(staff) ?? 0) + 1);
+      }
     });
+  }
+
+  // A grace run draws to the LEFT of the attack it leans on, so its whole
+  // width is room the attack ahead needs -- `applyGraceRunOffsets` then
+  // lays the run out across exactly that space.
+  for (const [tick, counts] of graceRunCountByTickAndStaff) {
+    let leading = leadingByTickAndStaff.get(tick);
+    if (leading === undefined) {
+      leading = new Map();
+      leadingByTickAndStaff.set(tick, leading);
+    }
+    for (const [staff, count] of counts) {
+      leading.set(staff, (leading.get(staff) ?? 0) + count * GRACE_NOTE_STEP);
+    }
   }
 
   const transitionLeadingByTickAndStaff = new Map<number, Map<string, number>>();
@@ -1174,8 +1233,20 @@ function computeMeasureLayout(
    */
   const firstTick = ticks[0];
   const firstEvent = firstTick === undefined ? undefined : eventByTick.get(firstTick);
+  // A grace run opens onto the header the same way: the run itself is
+  // drawn to the LEFT of its principal's x, so its reserved leading has
+  // to push the first attack right too, or the run starts inside the
+  // clef/key/time signature.
+  const firstGraceLeading =
+    firstTick === undefined
+      ? 0
+      : [...(graceRunCountByTickAndStaff.get(firstTick)?.values() ?? [])].reduce(
+          (max, count) => Math.max(max, count * GRACE_NOTE_STEP),
+          0,
+        );
   const firstAttackLeading =
-    firstEvent !== undefined && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0;
+    (firstEvent !== undefined && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0) +
+    firstGraceLeading;
   const shifted = firstAttackLeading > 0 ? enforced.map((x) => x + firstAttackLeading) : enforced;
 
   const positionsByTick = new Map<number, number>();
@@ -1513,6 +1584,46 @@ function eventStartTicks(events: readonly MeasureEvent[]): readonly number[] {
     tick = start + ev.duration.ticks;
   }
   return starts;
+}
+
+/**
+ * Spreads a run of grace notes that share one attack across the space
+ * reserved for it (`GRACE_NOTE_STEP` per grace in `computeMeasureLayout`).
+ *
+ * A `<grace>` carries no duration, so every grace in the run starts at
+ * the principal note's own tick and `positionsByTick` gives them all one
+ * x -- the principal's. `baseX` is that x, already pushed right by the
+ * run's reserved leading, so the run is laid out leftwards from it and
+ * its last member ends one gap short of the principal notehead.
+ */
+function applyGraceRunOffsets(
+  events: readonly MeasureEvent[],
+  starts: readonly number[],
+  xs: number[],
+): void {
+  let index = 0;
+  while (index < events.length) {
+    const first = events[index];
+    if (first === undefined || first.kind !== 'note' || first.isGrace !== true) {
+      index += 1;
+      continue;
+    }
+    const tick = starts[index] ?? 0;
+    const staff = first.staff ?? 1;
+    let end = index;
+    while (end < events.length) {
+      const member = events[end];
+      if (member === undefined || member.kind !== 'note' || member.isGrace !== true) break;
+      if ((starts[end] ?? 0) !== tick || (member.staff ?? 1) !== staff) break;
+      end += 1;
+    }
+    const count = end - index;
+    const baseX = xs[index] ?? 0;
+    for (let i = 0; i < count; i++) {
+      xs[index + i] = baseX - (count - i) * GRACE_NOTE_STEP;
+    }
+    index = end;
+  }
 }
 
 interface DrumAttackEvent {
@@ -5157,6 +5268,56 @@ export function renderParsedMusicXml(
     };
 
     const partDirections = directions.filter((d) => d.partId === part.id);
+    /**
+     * The horizontal ink a dynamic actually occupies, from the first
+     * glyph's left bearing to the last glyph's right bearing. `undefined`
+     * for a direction that prints nothing.
+     */
+    const dynamicInkRange = (
+      d: (typeof partDirections)[number],
+    ): { readonly left: number; readonly right: number } | undefined => {
+      const x = directionXFor(d.measureNumber, d.tick);
+      if (x === undefined || d.dynamics.length === 0) return undefined;
+      let left = x;
+      let right = x;
+      let cursor = x;
+      d.dynamics.forEach((level, index) => {
+        const bounds = glyphInkBoundsX(dynamicGlyphName(level));
+        if (index === 0) left = cursor + bounds.left;
+        right = cursor + bounds.right;
+        cursor += glyphWidthOf(dynamicGlyphName(level));
+      });
+      return { left, right };
+    };
+    /**
+     * §9.21: moves a hairpin's endpoint out of any dynamic's ink box on
+     * the same staff and side. A wedge's narrow end drawn on a dynamic's
+     * own origin lands inside the letters -- `mf`'s ink runs 3.27 staff
+     * spaces right of that origin, and a compound mark like `sfp` is
+     * wider still, so the box is measured rather than assumed.
+     *
+     * `side` is the wedge's own placement; only marks printed where the
+     * wedge sits can collide with it.
+     */
+    const clearOfDynamics = (
+      x: number,
+      staff: number,
+      side: 'above' | 'below',
+      edge: 'start' | 'stop',
+    ): number => {
+      let result = x;
+      for (const d of partDirections) {
+        if (d.staff !== staff || (d.placement ?? dynamicSide()) !== side) continue;
+        const ink = dynamicInkRange(d);
+        if (ink === undefined) continue;
+        if (!(ink.left <= result && result <= ink.right)) continue;
+        result =
+          edge === 'start'
+            ? Math.max(result, ink.right + DYNAMIC_TO_HAIRPIN_GAP)
+            : Math.min(result, ink.left - DYNAMIC_TO_HAIRPIN_GAP);
+      }
+      return result;
+    };
     const partOctaveShiftEvents = octaveShifts.filter((e) => e.partId === part.id);
     const partOctaveShifts = octaveShiftSpans(partOctaveShiftEvents);
     {
@@ -5205,12 +5366,14 @@ export function renderParsedMusicXml(
           x: number;
           kind: 'crescendo' | 'decrescendo';
           systemIndex: number;
+          side: 'above' | 'below';
         }
       >();
       for (const d of partDirections) {
         const x = directionXFor(d.measureNumber, d.tick);
         if (x === undefined) continue;
         const systemIndex = placementByMeasureNumber.get(d.measureNumber)?.systemIndex ?? 0;
+        const side = d.placement ?? dynamicSide();
         for (const wedge of d.wedges) {
           const key = `${d.staff}:${wedge.number}`;
           if (wedge.type === 'stop') {
@@ -5236,7 +5399,7 @@ export function renderParsedMusicXml(
             list.push({
               staff: open.staff,
               startX: open.x,
-              endX: x,
+              endX: clearOfDynamics(x, open.staff, open.side, 'stop'),
               kind: open.kind,
               startSystem: open.systemIndex,
               endSystem: systemIndex,
@@ -5246,9 +5409,10 @@ export function renderParsedMusicXml(
             openWedges.set(key, {
               measureNumber: d.measureNumber,
               staff: d.staff,
-              x,
+              x: clearOfDynamics(x, d.staff, side, 'start'),
               kind: wedge.type,
               systemIndex,
+              side,
             });
           }
         }
@@ -6388,6 +6552,10 @@ export function renderParsedMusicXml(
               // which move with it").
               return baseX + (collisionOffsets.get(`${voice.id}:${startTick}`) ?? 0);
             });
+            // A grace run shares its principal's tick, so every grace in
+            // it would otherwise draw on the principal's own x. Spread
+            // them across the leading space the spacing pass reserved.
+            applyGraceRunOffsets(voice.events, starts, eventXs);
 
             // Phase 23 grouping: treat a rest, a chord, OR a grace note as
             // breaking a beamable run. Chords aren't supported by
