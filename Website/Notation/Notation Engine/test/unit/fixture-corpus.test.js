@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEngine } from '../helpers/load-engine.js';
+import { testDomParser } from '../helpers/dom.js';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURES = path.join(packageDir, 'test', 'fixtures');
@@ -49,5 +51,49 @@ describe('the fixture corpus stays maintained (PLAN.md Part D)', () => {
       [],
       `these fixtures are not referenced by any test -- add a test or delete them:\n${orphans.join('\n')}`,
     );
+  });
+});
+
+/**
+ * Ink outside the viewBox is silently deleted by every SVG renderer: the
+ * music is not merely close to the edge, it is gone. Six fixtures used to
+ * lose a drum beam or a tab clef this way, because the scroll-mode box was
+ * a fixed 16-space reserve and a drum chart stacks a beam above the stem
+ * that reserve was sized for. The box is now a minimum that grows to hold
+ * whatever was drawn, and this guard keeps it that way.
+ */
+describe('no fixture draws outside its own viewBox', () => {
+  const NE = loadEngine();
+  const domParser = testDomParser();
+
+  test('every musicxml fixture keeps all its ink inside the viewBox', () => {
+    const dir = path.join(FIXTURES, 'musicxml');
+    const clipped = [];
+    for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.musicxml')).sort()) {
+      const { svg } = NE.renderFromMusicXml(fs.readFileSync(path.join(dir, name), 'utf8'), {
+        domParser,
+      });
+      const box = svg.match(/viewBox="([^"]+)"/);
+      if (box === null) continue;
+      const [minX, minY, width, height] = box[1].split(/\s+/).map(Number);
+      // The background rect IS the viewBox, so comparing it with itself
+      // proves nothing -- and its edge lands exactly on the boundary.
+      const escaped = NE.measureSvgBoxes(svg).filter(
+        (b) =>
+          b.kind !== 'rect' &&
+          (b.y < minY - 1e-9 ||
+            b.y + b.height > minY + height + 1e-9 ||
+            b.x < minX - 1e-9 ||
+            b.x + b.width > minX + width + 1e-9),
+      );
+      if (escaped.length > 0) {
+        const [{ kind, x, y, width: w, height: h }] = escaped;
+        clipped.push(
+          `${name}: ${escaped.length} element(s) outside the box, e.g. ${kind} ` +
+            `at x=${x.toFixed(2)} y=${y.toFixed(2)} w=${w.toFixed(2)} h=${h.toFixed(2)}`,
+        );
+      }
+    }
+    assert.deepEqual(clipped, [], `these fixtures clip their own ink:\n${clipped.join('\n')}`);
   });
 });

@@ -70649,7 +70649,9 @@ ${denominator}`;
     return {
       advanceWidth: glyph.advanceWidth,
       inkLeft: glyph.bBox.bBoxSW[0],
-      inkRight: glyph.bBox.bBoxNE[0]
+      inkRight: glyph.bBox.bBoxNE[0],
+      inkTop: glyph.bBox.bBoxNE[1],
+      inkBottom: glyph.bBox.bBoxSW[1]
     };
   }
   var MASK_HALF_HEIGHT = 0.42;
@@ -70660,13 +70662,18 @@ ${denominator}`;
     let pen = 0;
     let inkLeft = Number.POSITIVE_INFINITY;
     let inkRight = Number.NEGATIVE_INFINITY;
+    let inkTop = Number.NEGATIVE_INFINITY;
+    let inkBottom = Number.POSITIVE_INFINITY;
     for (const metric of metrics) {
       inkLeft = Math.min(inkLeft, pen + metric.inkLeft);
       inkRight = Math.max(inkRight, pen + metric.inkRight);
+      inkTop = Math.max(inkTop, metric.inkTop);
+      inkBottom = Math.min(inkBottom, metric.inkBottom);
       pen += metric.advanceWidth;
     }
     const inkWidth = inkRight - inkLeft;
     const originX = options.x - (inkLeft + inkRight) / 2;
+    const baselineY = options.y + (inkTop + inkBottom) / 2;
     const parts = hasBackground(options.backgroundColor) ? [
       svgRect(
         originX + inkLeft - MASK_PADDING,
@@ -70683,7 +70690,7 @@ ${denominator}`;
         throw new Error(`No glyph found for tab digit "${name}"`);
       }
       parts.push(
-        svgGlyphText(cursorX, options.y, glyph.char, options.fontFamily, { fill: options.color })
+        svgGlyphText(cursorX, baselineY, glyph.char, options.fontFamily, { fill: options.color })
       );
       cursorX += metrics[i2]?.advanceWidth ?? 0;
     });
@@ -78623,6 +78630,15 @@ ${xrefOffset}
     const box = getGlyph(glyphName)?.bBox;
     return box === void 0 ? { left: 0, right: 0 } : { left: box.bBoxSW[0], right: box.bBoxNE[0] };
   }
+  function glyphInkBoundsY(glyphName) {
+    const box = getGlyph(glyphName)?.bBox;
+    return box === void 0 ? { top: 0, bottom: 0 } : { top: box.bBoxNE[1], bottom: box.bBoxSW[1] };
+  }
+  function fermataOffsetFrom(markedGlyph, placement) {
+    const marked = glyphInkBoundsY(markedGlyph);
+    const fermata = glyphInkBoundsY(fermataGlyphName("normal", placement));
+    return placement === "above" ? -marked.top - FERMATA_GAP + fermata.bottom : -marked.bottom + FERMATA_GAP + fermata.top;
+  }
   function accidentalRunMetrics(glyphName, parentheses = false, bracket = false) {
     const leftWrapper = parentheses ? "accidentalParensLeft" : bracket ? "accidentalBracketLeft" : void 0;
     if (leftWrapper === void 0) {
@@ -79293,7 +79309,7 @@ ${xrefOffset}
       })
     ].join("\n");
   }
-  function renderNoteMarks(source, x2, topPosition, bottomPosition, direction, ctx, abovePosition, centreX = x2) {
+  function renderNoteMarks(source, x2, topPosition, bottomPosition, direction, ctx, abovePosition, centreX = x2, headGlyphs = ["noteheadBlack"]) {
     const articulations = source.articulations ?? [];
     const ornaments = source.ornaments ?? [];
     const hasFermata = source.hasFermata === true;
@@ -79304,6 +79320,8 @@ ${xrefOffset}
     let aboveStaff = Math.min(topPosition, topLine, abovePosition ?? Number.POSITIVE_INFINITY);
     let aboveNote = topPosition;
     let belowNote = bottomPosition;
+    const headBottom = Math.min(...headGlyphs.map((name) => glyphInkBoundsY(name).bottom));
+    let belowInk = bottomPosition - headBottom;
     if (isDrum && articulations.length > 0) {
       aboveStaff -= DRUM_ARTICULATION_BEAM_CLEARANCE;
     }
@@ -79332,7 +79350,9 @@ ${xrefOffset}
         place(articulationGlyphName(type, side), aboveNote);
       } else {
         belowNote += ARTICULATION_GAP;
-        place(articulationGlyphName(type, side), belowNote);
+        const glyph = articulationGlyphName(type, side);
+        place(glyph, belowNote);
+        belowInk = Math.max(belowInk, belowNote - glyphInkBoundsY(glyph).bottom);
       }
     }
     for (const type of ornaments) {
@@ -79344,8 +79364,8 @@ ${xrefOffset}
         aboveStaff -= FERMATA_GAP;
         place(fermataGlyphName(source.fermataShape, "above"), aboveStaff);
       } else {
-        belowNote += FERMATA_GAP;
-        place(fermataGlyphName(source.fermataShape, "below"), belowNote);
+        const glyph = fermataGlyphName(source.fermataShape, "below");
+        place(glyph, belowInk + FERMATA_GAP - glyphInkBoundsY(glyph).top);
       }
     }
     return parts.join("\n");
@@ -79511,7 +79531,7 @@ ${xrefOffset}
         ),
         ev.hasFermata === true ? renderMark(fermataGlyphName(ev.fermataShape, ev.fermataPlacement), {
           x: x2,
-          y: y2 + ((ev.fermataPlacement ?? "above") === "above" ? -FERMATA_GAP : FERMATA_GAP),
+          y: y2 + fermataOffsetFrom(restGlyph, ev.fermataPlacement ?? "above"),
           color: ctx.theme.colorOf("mark"),
           fontFamily: ctx.theme.musicFont
         }) : ""
@@ -79641,7 +79661,8 @@ ${xrefOffset}
       direction,
       ctx,
       void 0,
-      x2 + (headInk.left + headInk.right) / 2
+      x2 + (headInk.left + headInk.right) / 2,
+      [head.noteheadGlyph]
     );
     if (marks !== "") parts.push(marks);
     return {
@@ -79767,7 +79788,8 @@ ${xrefOffset}
         direction,
         ctx,
         isDrumBeam ? beamYAtX(shape, stemX) : void 0,
-        m.x + (attachInk.left + attachInk.right) / 2
+        m.x + (attachInk.left + attachInk.right) / 2,
+        [attachGlyphOf(m)]
       );
       if (marks !== "") memberParts[i2]?.push(marks);
     });
@@ -80023,7 +80045,8 @@ ${xrefOffset}
           direction,
           ctx,
           void 0,
-          x2 + (chordInk.left + chordInk.right) / 2
+          x2 + (chordInk.left + chordInk.right) / 2,
+          heads.glyphs
         );
         if (marks !== "") parts.push(marks);
       }
@@ -80890,7 +80913,6 @@ ${xrefOffset}
       const existingHeadroom = STAFF_BOTTOM_Y - computeStaffGeometry(topStaffLines).height;
       let needed = 0;
       score2.parts.forEach((part2, partIndex) => {
-        const midi = midiInstrumentsByPartMap.get(part2.id);
         part2.measures.forEach((m, measureIndex) => {
           const hasTempoMark = drawnTempoMarks.some(
             (t) => t.partId === part2.id && t.measureNumber === m.number
@@ -80913,21 +80935,8 @@ ${xrefOffset}
             needed = Math.max(needed, textBand + tempoHeadroom);
             return;
           }
-          const a = attributesByPartAndMeasure.get(`${part2.id}:${m.number}`);
-          const timeline = attributeChangesByPartAndMeasure.get(`${part2.id}:${m.number}`) ?? [];
-          const extent = measureNorthExtent(m, 1, (tick) => {
-            const state = attributeStateAt(timeline, tick);
-            const spec = state !== void 0 ? clefSpecAt(state, 1) : void 0;
-            const { clefDef } = mapClef(spec?.sign ?? a?.clefSign ?? "G", spec?.line ?? a?.clefLine);
-            return {
-              clefDef,
-              measureBottomY: 0,
-              staffLines: state?.staffLinesByStaff[1] ?? a?.staffLinesByStaff[1] ?? STAFF_LINES,
-              midiInstrumentsByPart: midi,
-              theme
-            };
-          });
-          needed = Math.max(needed, textBand + extent + tempoHeadroom);
+          const tempoExtent = textBand > 0 ? 0 : northExtentForHeadroom(partIndex);
+          needed = Math.max(needed, textBand + tempoExtent + tempoHeadroom);
         });
       });
       const specsForHeadroom = repeatMeasureSpecs();
@@ -82759,6 +82768,17 @@ ${xrefOffset}
       if (!Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top) return void 0;
       return { minY: top, height: bottom - top };
     })();
+    const reserve = (() => {
+      if (fitted !== void 0) return void 0;
+      if (config.layout.mode === "page") return void 0;
+      const ink = verticalInkSpan(svgParts.join("\n"));
+      if (ink === void 0) return void 0;
+      const top = Math.min(0, ink.top);
+      const bottom = Math.max(systemHeight, ink.bottom);
+      if (!Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top) return void 0;
+      return { minY: top, height: bottom - top };
+    })();
+    const box = fitted ?? reserve;
     const sheetsApart = pageSheetLayout.length > 0 && (config.page.gapBetweenPages ?? 0) > 0;
     const sheetRects = sheetsApart ? pageSheetLayout.map(
       (sheet, index) => svgRect(0, sheet.top, config.page.pageWidth, sheet.height, {
@@ -82780,8 +82800,8 @@ ${xrefOffset}
         // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
         // or the lower ones are simply clipped out of the rendered image.
         // In page mode that means every page, stacked.
-        viewBoxHeight: fitted?.height ?? (config.layout.mode === "page" ? pageCanvasHeight : systemHeight),
-        ...fitted !== void 0 ? { viewBoxMinY: fitted.minY } : {},
+        viewBoxHeight: box?.height ?? (config.layout.mode === "page" ? pageCanvasHeight : systemHeight),
+        ...box !== void 0 ? { viewBoxMinY: box.minY } : {},
         pxPerStaffSpace: config.layout.pxPerStaffSpace,
         backgroundColor: sheetsApart ? "none" : theme.background
       },

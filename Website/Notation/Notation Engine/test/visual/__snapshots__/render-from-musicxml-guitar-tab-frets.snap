@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="540" height="320" viewBox="-1 0 27 16">
-<rect x="-1" y="0" width="27" height="16" fill="#ffffff" />
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="320.28" viewBox="-1 -0.014 27 16.014">
+<rect x="-1" y="-0.014" width="27" height="16.014" fill="#ffffff" />
 <g>
 <line x1="0" y1="8" x2="20" y2="8" stroke="#000000" stroke-width="0.13" />
 <line x1="0" y1="6.5" x2="20" y2="6.5" stroke="#000000" stroke-width="0.13" />
@@ -12,14 +12,14 @@
 <text x="3.5" y="5" font-family="Bravura" font-size="4" fill="#000000"></text>
 <text x="3.5" y="7" font-family="Bravura" font-size="4" fill="#000000"></text>
 <rect x="5.45" y="7.58" width="1.1" height="0.84" fill="#ffffff" />
-<text x="5.49" y="8" font-family="Bravura" font-size="4" fill="#000000"></text>
+<text x="5.49" y="8.5" font-family="Bravura" font-size="4" fill="#000000"></text>
 <rect x="9.01" y="6.08" width="0.98" height="0.84" fill="#ffffff" />
-<text x="9.05" y="6.5" font-family="Bravura" font-size="4" fill="#000000"></text>
+<text x="9.05" y="7.004" font-family="Bravura" font-size="4" fill="#000000"></text>
 <rect x="12.162" y="0.08" width="1.676" height="0.84" fill="#ffffff" />
-<text x="12.202" y="0.5" font-family="Bravura" font-size="4" fill="#000000"></text>
-<text x="12.83" y="0.5" font-family="Bravura" font-size="4" fill="#000000"></text>
+<text x="12.202" y="1.002" font-family="Bravura" font-size="4" fill="#000000"></text>
+<text x="12.83" y="1.002" font-family="Bravura" font-size="4" fill="#000000"></text>
 <rect x="15.986" y="1.58" width="1.028" height="0.84" fill="#ffffff" />
-<text x="16.026" y="2" font-family="Bravura" font-size="4" fill="#000000"></text>
+<text x="16.026" y="2.49" font-family="Bravura" font-size="4" fill="#000000"></text>
 <g>
 <line x1="20" y1="8" x2="20" y2="3" stroke="#000000" stroke-width="0.16" />
 </g>

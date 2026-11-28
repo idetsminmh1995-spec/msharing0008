@@ -1773,7 +1773,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | interface | `RenderTabNumberOptions` |  |
-| function | `renderTabNumber` | Draws a fret number on its string's line: a background-coloured mask to interrupt the line, then the digit glyphs centred over it. |
+| function | `renderTabNumber` | Draws a fret number on its string's line: a background-coloured mask to interrupt the line, then the digit glyphs centred on it. |
 
 ### `src/render/text.ts`
 
