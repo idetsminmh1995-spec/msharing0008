@@ -41,6 +41,15 @@ export interface TupletBracketShape {
   readonly y: number;
   readonly side: 'above' | 'below';
   readonly hookLength: number;
+  /**
+   * Where the number sits along the line, if one is drawn on it.
+   *
+   * §9.17 puts the number ON the bracket, so the line has to be broken
+   * around it -- drawn straight through, the line crossed the digit (a
+   * quarter-note triplet's "3" was bisected by it). `undefined` draws one
+   * unbroken line, which is what a bracket with no number gets.
+   */
+  readonly numberGap?: { readonly startX: number; readonly endX: number } | undefined;
 }
 
 const HOOK_LENGTH = 0.5;
@@ -51,6 +60,7 @@ export function computeTupletBracketShape(
   endX: number,
   y: number,
   side: 'above' | 'below',
+  numberGap?: { readonly startX: number; readonly endX: number },
 ): TupletBracketShape {
-  return { startX, endX, y, side, hookLength: HOOK_LENGTH };
+  return { startX, endX, y, side, hookLength: HOOK_LENGTH, numberGap };
 }

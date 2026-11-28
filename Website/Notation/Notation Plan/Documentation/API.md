@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-737 exported symbols, by module.
+740 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -684,8 +684,11 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | const | `ARPEGGIO_AMPLITUDE` | How far the squiggle's own zigzag swings either side of its centre line. |
+| function | `arpeggioMaxHalfWidth` | The widest the squiggle's ink can reach either side of its centre line: the outermost swing plus the half of the lean that rides on top of it. |
 | interface | `ArpeggioShape` |  |
 | function | `computeArpeggioShape` | The squiggle for a chord spanning `topY`..`bottomY` (y-down, so `topY` is the smaller number). |
+| function | `arpeggioShapeInkRange` | The horizontal ink a shape occupies, as offsets from its own `x`. |
+| const | `NON_ARPEGGIO_HOOK_LENGTH` | How far a non-arpeggio bracket's hooks reach left of its spine. |
 | interface | `NonArpeggioShape` |  |
 | function | `computeNonArpeggioShape` | The bracket for a chord the file explicitly says is NOT rolled. |
 
