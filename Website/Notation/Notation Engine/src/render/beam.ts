@@ -1,5 +1,5 @@
 import type { BeamShape } from '../geometry/beam-shape.js';
-import { beamYAtX, BEAM_HOOK_LENGTH, type BeamSegment } from '../geometry/beam-shape.js';
+import { beamYAtX, type BeamSegment } from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
 import { strokeAttributes, strokedShapeAttributes, type LineInkOptions } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
@@ -32,6 +32,8 @@ export interface RenderBeamOptions extends LineInkOptions {
   readonly wideBeams?: boolean;
   /** `beam.wideDistance`: the minimum drawn length of a wide beam, in staff spaces. */
   readonly wideDistance?: number;
+  /** `beam.minLength`: the drawn length of a hook (a partial beam's stub), in staff spaces. */
+  readonly hookLength?: number;
 }
 
 /**
@@ -42,7 +44,7 @@ export interface RenderBeamOptions extends LineInkOptions {
  * the mirror image.
  *
  * Each line is clipped to its own segment's stems, and a hook is drawn
- * as a `BEAM_HOOK_LENGTH` stub off the one stem it belongs to, following
+ * as a `beam.minLength` stub off the one stem it belongs to, following
  * the beam's own slope so it reads as a piece of the same beam.
  */
 export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string {
@@ -52,6 +54,7 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
   // beams, so successive beam CENTERS are thickness + spacing apart.
   const centerStep = thickness + spacing;
 
+  const hookLengthOption = options.hookLength ?? ENGRAVING_STYLE.beam.minLength;
   const wide = options.wideBeams === true;
   const wideDistance = options.wideDistance ?? ENGRAVING_STYLE.beam.wideDistance;
   const lines: string[] = [];
@@ -63,7 +66,7 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
     if (segment.hook !== undefined) {
       // A hook grows OUTWARD from its own stem -- backward from it,
       // forward past it -- never across it.
-      const hookLength = wide ? Math.max(BEAM_HOOK_LENGTH, wideDistance) : BEAM_HOOK_LENGTH;
+      const hookLength = wide ? Math.max(hookLengthOption, wideDistance) : hookLengthOption;
       if (segment.hook === 'backward') {
         x2 = anchorX;
         x1 = anchorX - hookLength;
