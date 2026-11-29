@@ -145,6 +145,7 @@ var NotationEngine = (() => {
     computeTieShape: () => computeTieShape,
     computeTupletBracketShape: () => computeTupletBracketShape,
     computeVoltaGeometry: () => computeVoltaGeometry,
+    computeWavyLineShape: () => computeWavyLineShape,
     convertTimewiseToPartwise: () => convertTimewiseToPartwise,
     coreNoteRefKey: () => coreNoteRefKey,
     createAccidentalState: () => createAccidentalState,
@@ -319,6 +320,7 @@ var NotationEngine = (() => {
     renderTupletBracket: () => renderTupletBracket,
     renderTupletNumber: () => renderTupletNumber,
     renderVolta: () => renderVolta,
+    renderWavyLine: () => renderWavyLine,
     renderWords: () => renderWords,
     repeatDiagnostic: () => repeatDiagnostic,
     resetMeasure: () => resetMeasure,
@@ -394,6 +396,7 @@ var NotationEngine = (() => {
     voiceForcedDirection: () => voiceForcedDirection,
     voiceRestOffset: () => voiceRestOffset,
     voltaLabel: () => voltaLabel,
+    wavyLinePath: () => wavyLinePath,
     writeMusicXml: () => writeMusicXml,
     writtenTickToPerformanceSeconds: () => writtenTickToPerformanceSeconds,
     writtenTickToPerformanceTicks: () => writtenTickToPerformanceTicks,
@@ -68895,7 +68898,18 @@ var NotationEngine = (() => {
      * a fermata has to both, one step further out again.
      */
     ornament: {
-      inkGap: 1
+      inkGap: 1,
+      /**
+       * §9.20's `<wavy-line>`: how far the zigzag swings above and below its
+       * own centre line, and how long one full wave is. Bravura's own `wiggle`
+       * glyph is the model (0.35 x 1.0 at one staff space), but the span is
+       * DRAWN rather than glyphs tiled, so both are plain numbers: the shape
+       * has to fit an arbitrary span exactly, and a tiled glyph cannot.
+       */
+      wavyAmplitude: 0.35,
+      wavyWavelength: 1,
+      /** The zigzag's own pen -- a trill extension is a hairline, not a stroke. */
+      wavyLineWidth: 0.12
     },
     /**
      * A fermata is read at a glance from across the page, so it takes the
@@ -70491,6 +70505,36 @@ var NotationEngine = (() => {
     return GLYPHS[shape ?? "normal"][placement ?? "above"];
   }
 
+  // src/geometry/wavy-line.ts
+  function computeWavyLineShape(startX, endX, y, style = ENGRAVING_STYLE) {
+    const span = endX - startX;
+    const wavelength = style.ornament.wavyWavelength;
+    if (!(span >= wavelength) || !(wavelength > 0)) return void 0;
+    const halfWaves = Math.max(2, Math.round(span / (wavelength / 2)));
+    return {
+      startX,
+      endX,
+      y,
+      amplitude: style.ornament.wavyAmplitude,
+      halfWave: span / halfWaves
+    };
+  }
+  function wavyLinePath(shape, format = String) {
+    const control = shape.amplitude * 2;
+    const segments = [`M ${format(shape.startX)} ${format(shape.y)}`];
+    let x2 = shape.startX;
+    let up = true;
+    for (let guard = 0; x2 < shape.endX - 1e-9 && guard < 1e4; guard++) {
+      const next = Math.min(x2 + shape.halfWave, shape.endX);
+      const cx = (x2 + next) / 2;
+      const controlY = shape.y - (up ? control : -control);
+      segments.push(`Q ${format(cx)} ${format(controlY)} ${format(next)} ${format(shape.y)}`);
+      x2 = next;
+      up = !up;
+    }
+    return segments.join(" ");
+  }
+
   // src/geometry/tremolo.ts
   var TREMOLO_STROKE_CHOICES = [1, 2, 3];
   function tremoloGlyphName(strokes) {
@@ -71014,6 +71058,16 @@ ${denominator}`;
     const scaleY = nominalHeight !== 0 ? targetHeight / nominalHeight : 1;
     const inner = svgGlyphText(0, 0, glyph.char, options.fontFamily, { fill: options.color });
     return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
+  }
+
+  // src/render/wavy-line.ts
+  function renderWavyLine(shape, options) {
+    return svgPath(wavyLinePath(shape, svgNumber), {
+      fill: "none",
+      stroke: options.color,
+      "stroke-width": svgNumber(options.thickness),
+      "stroke-linecap": "round"
+    });
   }
 
   // src/render/mark.ts
@@ -72099,6 +72153,8 @@ ${denominator}`;
   var EMPTY_NOTATIONS = {
     articulations: [],
     ornaments: [],
+    wavyLineStarts: [],
+    wavyLineStops: [],
     hasFermata: false,
     isHarmonic: false,
     nonArpeggiate: false,
@@ -72121,6 +72177,8 @@ ${denominator}`;
     const diagnostics = [];
     const articulations = [];
     const ornaments = [];
+    const wavyLineStarts = [];
+    const wavyLineStops = [];
     const slurStarts = [];
     const slurStops = [];
     let hasFermata = false;
@@ -72211,6 +72269,23 @@ ${denominator}`;
             const mapped = ORNAMENT_BY_ELEMENT[child.tagName];
             if (mapped !== void 0) {
               ornaments.push(mapped);
+            } else if (child.tagName === "wavy-line") {
+              const type = attrOf(child, "type");
+              const rawNumber = Number.parseInt(attrOf(child, "number") ?? "", 10);
+              const number = Number.isNaN(rawNumber) ? 1 : rawNumber;
+              const location2 = location;
+              if (type === "start") wavyLineStarts.push(number);
+              else if (type === "stop") wavyLineStops.push(number);
+              else if (type !== "continue" && type !== void 0) {
+                diagnostics.push(
+                  diagnostic(
+                    "info",
+                    "UNSUPPORTED_WAVY_LINE_TYPE",
+                    `A <wavy-line> with type="${type}" draws nothing; only start and stop mark a span.`,
+                    location2
+                  )
+                );
+              }
             } else if (child.tagName !== "accidental-mark") {
               diagnostics.push(
                 diagnostic(
@@ -72274,6 +72349,8 @@ ${denominator}`;
       notations: {
         articulations,
         ornaments,
+        wavyLineStarts,
+        wavyLineStops,
         hasFermata,
         ...tremoloStrokes !== void 0 ? { tremoloStrokes } : {},
         ...tremoloType !== void 0 ? { tremoloType } : {},
@@ -73320,6 +73397,8 @@ ${denominator}`;
       // pre-existing snapshot and deep-equality test valid.
       ...ev.notations.articulations.length > 0 ? { articulations: ev.notations.articulations } : {},
       ...ev.notations.ornaments.length > 0 ? { ornaments: ev.notations.ornaments } : {},
+      ...ev.notations.wavyLineStarts.length > 0 ? { wavyLineStarts: ev.notations.wavyLineStarts } : {},
+      ...ev.notations.wavyLineStops.length > 0 ? { wavyLineStops: ev.notations.wavyLineStops } : {},
       ...ev.notations.hasFermata ? { hasFermata: true } : {},
       ...ev.notations.fermataPlacement !== void 0 ? { fermataPlacement: ev.notations.fermataPlacement } : {},
       ...ev.notations.fermataShape !== void 0 ? { fermataShape: ev.notations.fermataShape } : {},
@@ -74150,6 +74229,9 @@ ${denominator}`;
     const element = kind === "glissando" ? "glissando" : "slide";
     return `<${element} type="${type}"/>`;
   }
+  function wavyLineXml(type, number) {
+    return `<wavy-line type="${type}"${number === 1 ? "" : ` number="${number}"`}/>`;
+  }
   function notationsXml(note2) {
     const tied = (note2.tieStart ? '<tied type="start"/>' : "") + (note2.tieStop ? '<tied type="stop"/>' : "");
     const slurs = [
@@ -74162,10 +74244,14 @@ ${denominator}`;
       (mark) => ARTICULATION_ELEMENT[mark] !== void 0
     );
     const ornaments = (note2.ornaments ?? []).filter((mark) => ORNAMENT_ELEMENT[mark] !== void 0);
+    const wavyLines = [
+      ...(note2.wavyLineStarts ?? []).map((n) => wavyLineXml("start", n)),
+      ...(note2.wavyLineStops ?? []).map((n) => wavyLineXml("stop", n))
+    ].join("");
     const technical = note2.stringNumber === void 0 && note2.fret === void 0 && note2.fingering === void 0 ? "" : "<technical>" + (note2.stringNumber === void 0 ? "" : `<string>${note2.stringNumber}</string>`) + (note2.fret === void 0 ? "" : `<fret>${note2.fret}</fret>`) + (note2.fingering === void 0 ? "" : `<fingering>${note2.fingering}</fingering>`) + "</technical>";
     const slides = (note2.slideStart ? slideXml("start", note2.slideStartKind) : "") + (note2.slideStop ? slideXml("stop", note2.slideStopKind) : "");
     const arpeggiate = note2.nonArpeggiate === true ? "<non-arpeggiate/>" : note2.arpeggiate === void 0 ? "" : `<arpeggiate direction="${note2.arpeggiate}"/>`;
-    const inner = tied + slurs + tuplets + tremolo + (articulations.length ? `<articulations>${articulations.map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`).join("")}</articulations>` : "") + (ornaments.length ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join("")}</ornaments>` : "") + technical + slides + arpeggiate + (note2.isHarmonic === true ? "<harmonic/>" : "") + (note2.hasFermata ? fermataXml(note2.fermataPlacement, note2.fermataShape) : "");
+    const inner = tied + slurs + tuplets + tremolo + (articulations.length ? `<articulations>${articulations.map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`).join("")}</articulations>` : "") + (ornaments.length > 0 || wavyLines !== "" ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join("")}${wavyLines}</ornaments>` : "") + technical + slides + arpeggiate + (note2.isHarmonic === true ? "<harmonic/>" : "") + (note2.hasFermata ? fermataXml(note2.fermataPlacement, note2.fermataShape) : "");
     return inner === "" ? "" : `<notations>${inner}</notations>`;
   }
   function timeModificationXml(duration2) {
@@ -81064,6 +81150,7 @@ ${xrefOffset}
     if (first === void 0) return void 0;
     return { ...first, duration: event.duration };
   }
+  var WAVY_LINE_START_GAP = 0.2;
   function renderSlurCurve(anchors, startX, endX, y, theme) {
     if (anchors.length < 2) return "";
     const side = slurSide(anchors.map((a) => a.direction));
@@ -81072,7 +81159,7 @@ ${xrefOffset}
       midpointThickness: lineWidth(theme, "slurMiddle", "slurMidpointThickness")
     });
   }
-  function renderSpans(events, anchorByIndex, beamedIndices, pendingSlurs, ctx, slurCtx, onDiagnostic) {
+  function renderSpans(events, anchorByIndex, beamedIndices, pendingSlurs, pendingWavy, ctx, slurCtx, onDiagnostic) {
     const parts = [];
     const spanAnchors = (startIdx, endIdx) => {
       const out = [];
@@ -81136,6 +81223,55 @@ ${xrefOffset}
       }
     });
     for (const [number, open] of openSlurs) pendingSlurs.set(number, open.start);
+    const openWavy = /* @__PURE__ */ new Map();
+    const trillInk = glyphInkBoundsY(ornamentGlyphName("trill"));
+    const wavyY = -(ctx.staffLines - 1) - ctx.theme.style.ornament.inkGap - (trillInk.top + trillInk.bottom) / 2;
+    const wavySvg = (shape) => shape === void 0 ? "" : renderWavyLine(shape, {
+      color: ctx.theme.colorOf("mark"),
+      thickness: ctx.theme.style.ornament.wavyLineWidth
+    });
+    events.forEach((event, idx) => {
+      const note2 = spanSourceNote(event);
+      if (note2 === void 0) return;
+      const anchor = anchorByIndex.get(idx);
+      if (anchor === void 0) return;
+      for (const number of note2.wavyLineStops ?? []) {
+        const local = openWavy.get(number);
+        const carried = local === void 0 ? pendingWavy.get(number) : void 0;
+        if (local === void 0 && carried === void 0) {
+          onDiagnostic(
+            "UNMATCHED_WAVY_LINE",
+            `A <wavy-line type="stop" number="${number}"> has no matching start in this voice; no trill extension was drawn.`
+          );
+          continue;
+        }
+        const start = local !== void 0 ? local : carried;
+        if (local !== void 0) openWavy.delete(number);
+        else pendingWavy.delete(number);
+        if (start.systemIndex === slurCtx.systemIndex) {
+          parts.push(wavySvg(computeWavyLineShape(start.x, anchor.x, start.y, ctx.theme.style)));
+        } else {
+          const split = slurCtx.splitAcrossSystems(
+            start.systemIndex,
+            slurCtx.systemIndex,
+            start.x,
+            anchor.x,
+            (s) => start.y + (slurCtx.systemYFor(s) - slurCtx.systemYFor(slurCtx.systemIndex)),
+            (fromX, toX, segY) => wavySvg(computeWavyLineShape(fromX, toX, segY, ctx.theme.style))
+          );
+          if (split !== "") parts.push(split);
+        }
+      }
+      for (const number of note2.wavyLineStarts ?? []) {
+        openWavy.set(number, {
+          systemIndex: slurCtx.systemIndex,
+          measureNumber: slurCtx.measureNumber,
+          x: anchor.x + noteheadWidth(anchor.noteheadGlyph) + WAVY_LINE_START_GAP,
+          y: ctx.measureBottomY + wavyY
+        });
+      }
+    });
+    for (const [number, open] of openWavy) pendingWavy.set(number, open);
     let openTuplet;
     events.forEach((event, idx) => {
       const marks = tupletMarksOf(event);
@@ -82267,6 +82403,7 @@ ${xrefOffset}
       const pendingTiesByVoiceAndStaff = /* @__PURE__ */ new Map();
       const pendingSlidesByVoiceAndStaff = /* @__PURE__ */ new Map();
       const pendingSlursByVoiceAndStaff = /* @__PURE__ */ new Map();
+      const pendingWavyByVoiceAndStaff = /* @__PURE__ */ new Map();
       const tiePitchesMatch = (first, second) => {
         if (first.kind === "pitched" && second.kind === "pitched") {
           return first.step === second.step && first.alter === second.alter && first.octave === second.octave;
@@ -83023,6 +83160,11 @@ ${xrefOffset}
                 pendingSlursForVoice = /* @__PURE__ */ new Map();
                 pendingSlursByVoiceAndStaff.set(tieKey, pendingSlursForVoice);
               }
+              let pendingWavyForVoice = pendingWavyByVoiceAndStaff.get(tieKey);
+              if (pendingWavyForVoice === void 0) {
+                pendingWavyForVoice = /* @__PURE__ */ new Map();
+                pendingWavyByVoiceAndStaff.set(tieKey, pendingWavyForVoice);
+              }
               const restOffset = isMultiVoice ? voiceRestOffset(voice2.id, theme.style) + (restPushes.get(voice2.id) ?? 0) : 0;
               const starts = eventStartTicks(voice2.events);
               const total = totalTicks(voice2.events) || 1;
@@ -83309,6 +83451,7 @@ ${xrefOffset}
                 anchorByIndex,
                 beamedIndices,
                 pendingSlursForVoice,
+                pendingWavyForVoice,
                 ctx,
                 {
                   measureNumber: measure2.number,
@@ -83540,6 +83683,14 @@ ${xrefOffset}
           message: `A <${pending.kind}> start has no matching stop; no ${pending.kind} was drawn.`,
           location: { partId: part2.id, measureNumber: pending.measureNumber }
         });
+      for (const wavy of pendingWavyByVoiceAndStaff.values())
+        for (const pending of wavy.values())
+          diagnostics.push({
+            severity: "info",
+            code: "UNMATCHED_WAVY_LINE",
+            message: 'A <wavy-line type="start"> has no matching stop in this part; no trill extension was drawn.',
+            location: { partId: part2.id, measureNumber: pending.measureNumber }
+          });
       for (const slurs of pendingSlursByVoiceAndStaff.values())
         for (const pending of slurs.values())
           diagnostics.push({

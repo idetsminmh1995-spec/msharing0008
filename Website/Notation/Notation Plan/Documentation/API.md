@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-783 exported symbols, by module.
+788 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1077,6 +1077,14 @@ The diagnostics `level` lets through, in their original order.
 | interface | `VoltaSpec` |  |
 | function | `computeVoltaGeometry` |  |
 | function | `voltaLabel` | The bracket's own label from its volta numbers: "1." for a single ending, "1, 2." for one that serves two passes. |
+
+### `src/geometry/wavy-line.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `WavyLineShape` | §9.20's `<wavy-line>`: the extension a trill (or a mordent) is played for. |
+| function | `computeWavyLineShape` | How short a span may be and still read as a wave. |
+| function | `wavyLinePath` | The wave as an SVG path: alternating quadratic arcs above and below the centre line, each control point at the full amplitude, so the crests are exactly `amplitude` away from the line -- a quadratic Bezier reaches half its control point's offset, so the control sits at twice that. |
 
 ### `src/glyphs/glyph-table.ts`
 
@@ -1896,6 +1904,13 @@ The diagnostics `level` lets through, in their original order.
 | function | `renderVolta` | Draws one volta bracket: its horizontal line, whichever end hooks it has, and its number label. |
 | interface | `RenderRepeatCountOptions` |  |
 | function | `renderRepeatCount` | The "×4" over a repeat-end barline that is played more than twice. |
+
+### `src/render/wavy-line.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `RenderWavyLineOptions` |  |
+| function | `renderWavyLine` | Draws §9.20's `<wavy-line>` as a stroked zigzag -- a thin unfilled path, unlike a slur or a tie, which are filled tapered lenses. |
 
 ### `src/soundfont/browser.ts`
 

@@ -47,6 +47,7 @@ import {
   ornamentGlyphName,
   ornamentXOffset,
   computeSlurShape,
+  computeWavyLineShape,
   slurSide,
   computeTupletBracketShape,
   tupletBracketNeeded,
@@ -195,6 +196,7 @@ import {
   renderHairpin,
   renderRest,
   renderSlur,
+  renderWavyLine,
   renderStaff,
   renderStem,
   renderTie,
@@ -3656,6 +3658,24 @@ interface SlurStart {
   readonly x: number;
 }
 
+/** Clearance between a trill's own glyph and the zigzag that extends it, in staff spaces. */
+const WAVY_LINE_START_GAP = 0.2;
+
+/**
+ * §9.20's `<wavy-line>` start, held in its own map so a start survives
+ * barline crossings exactly as a slur's does -- and so a trill extension
+ * and a slur numbered the same cannot be confused for one another.
+ */
+interface WavyStart {
+  readonly systemIndex: number;
+  readonly measureNumber: number;
+  /** Where the zigzag begins: just past the start notehead. */
+  readonly x: number;
+  /** Its centre line, absolute, taken from the START note's staff so the
+   *  zigzag stays level even where the span crosses a staff change. */
+  readonly y: number;
+}
+
 /** One slur curve between two x positions at one absolute y, its side and the notes it covers taken from `anchors`. */
 function renderSlurCurve(
   anchors: readonly EventAnchor[],
@@ -3714,6 +3734,7 @@ function renderSpans(
   anchorByIndex: ReadonlyMap<number, EventAnchor>,
   beamedIndices: ReadonlySet<number>,
   pendingSlurs: Map<number, SlurStart>,
+  pendingWavy: Map<number, WavyStart>,
   ctx: RenderCtx,
   slurCtx: SlurSpanContext,
   onDiagnostic: (code: string, message: string) => void,
@@ -3810,6 +3831,67 @@ function renderSpans(
   });
   // A start that never stopped in this measure continues in a later one.
   for (const [number, open] of openSlurs) pendingSlurs.set(number, open.start);
+
+  // ---- §9.20 <wavy-line> ----------------------------------------------
+  // The trill's own extension: a level zigzag at the ornament cursor's
+  // height, from just past the start notehead to the stop notehead. It is
+  // read and carried exactly like a slur -- a start whose stop lies in a
+  // later measure waits in `pendingWavy` -- because that is what a span is.
+  const openWavy = new Map<number, WavyStart>();
+  const trillInk = glyphInkBoundsY(ornamentGlyphName('trill'));
+  const wavyY =
+    -(ctx.staffLines - 1) - ctx.theme.style.ornament.inkGap - (trillInk.top + trillInk.bottom) / 2;
+  const wavySvg = (shape: ReturnType<typeof computeWavyLineShape>): string =>
+    shape === undefined
+      ? ''
+      : renderWavyLine(shape, {
+          color: ctx.theme.colorOf('mark'),
+          thickness: ctx.theme.style.ornament.wavyLineWidth,
+        });
+  events.forEach((event, idx) => {
+    const note = spanSourceNote(event);
+    if (note === undefined) return;
+    const anchor = anchorByIndex.get(idx);
+    if (anchor === undefined) return;
+
+    for (const number of note.wavyLineStops ?? []) {
+      const local = openWavy.get(number);
+      const carried = local === undefined ? pendingWavy.get(number) : undefined;
+      if (local === undefined && carried === undefined) {
+        onDiagnostic(
+          'UNMATCHED_WAVY_LINE',
+          `A <wavy-line type="stop" number="${number}"> has no matching start in this voice; no trill extension was drawn.`,
+        );
+        continue;
+      }
+      const start = local !== undefined ? local : (carried as WavyStart);
+      if (local !== undefined) openWavy.delete(number);
+      else pendingWavy.delete(number);
+      if (start.systemIndex === slurCtx.systemIndex) {
+        parts.push(wavySvg(computeWavyLineShape(start.x, anchor.x, start.y, ctx.theme.style)));
+      } else {
+        const split = slurCtx.splitAcrossSystems(
+          start.systemIndex,
+          slurCtx.systemIndex,
+          start.x,
+          anchor.x,
+          (s) => start.y + (slurCtx.systemYFor(s) - slurCtx.systemYFor(slurCtx.systemIndex)),
+          (fromX, toX, segY) => wavySvg(computeWavyLineShape(fromX, toX, segY, ctx.theme.style)),
+        );
+        if (split !== '') parts.push(split);
+      }
+    }
+
+    for (const number of note.wavyLineStarts ?? []) {
+      openWavy.set(number, {
+        systemIndex: slurCtx.systemIndex,
+        measureNumber: slurCtx.measureNumber,
+        x: anchor.x + noteheadWidth(anchor.noteheadGlyph) + WAVY_LINE_START_GAP,
+        y: ctx.measureBottomY + wavyY,
+      });
+    }
+  });
+  for (const [number, open] of openWavy) pendingWavy.set(number, open);
 
   // ---- §9.17 tuplets --------------------------------------------------
   // A tuplet is a grouping of BEATS, not of pitches: its first or last
@@ -5822,6 +5904,11 @@ export function renderParsedMusicXml(
     // later measure is drawn when the stop is reached -- whole if the two
     // measures share one system, split at the break if they do not.
     const pendingSlursByVoiceAndStaff = new Map<string, Map<number, SlurStart>>();
+    // §9.20: a trill extension crosses barlines the same way a slur does,
+    // so its starts are carried by staff and voice too -- in their own map,
+    // because a `<wavy-line number="1">` and a `<slur number="1">` are
+    // two different spans that must never close each other.
+    const pendingWavyByVoiceAndStaff = new Map<string, Map<number, WavyStart>>();
     const tiePitchesMatch = (first: Note['pitch'], second: Note['pitch']): boolean => {
       if (first.kind === 'pitched' && second.kind === 'pitched') {
         return (
@@ -6857,6 +6944,11 @@ export function renderParsedMusicXml(
               pendingSlursForVoice = new Map<number, SlurStart>();
               pendingSlursByVoiceAndStaff.set(tieKey, pendingSlursForVoice);
             }
+            let pendingWavyForVoice = pendingWavyByVoiceAndStaff.get(tieKey);
+            if (pendingWavyForVoice === undefined) {
+              pendingWavyForVoice = new Map<number, WavyStart>();
+              pendingWavyByVoiceAndStaff.set(tieKey, pendingWavyForVoice);
+            }
             const restOffset = isMultiVoice
               ? voiceRestOffset(voice.id, theme.style) + (restPushes.get(voice.id) ?? 0)
               : 0;
@@ -7311,6 +7403,7 @@ export function renderParsedMusicXml(
               anchorByIndex,
               beamedIndices,
               pendingSlursForVoice,
+              pendingWavyForVoice,
               ctx,
               {
                 measureNumber: measure.number,
@@ -7655,6 +7748,15 @@ export function renderParsedMusicXml(
         location: { partId: part.id, measureNumber: pending.measureNumber },
       });
     // §9.16: a slur start that never reached a stop in the whole part.
+    for (const wavy of pendingWavyByVoiceAndStaff.values())
+      for (const pending of wavy.values())
+        diagnostics.push({
+          severity: 'info',
+          code: 'UNMATCHED_WAVY_LINE',
+          message:
+            'A <wavy-line type="start"> has no matching stop in this part; no trill extension was drawn.',
+          location: { partId: part.id, measureNumber: pending.measureNumber },
+        });
     for (const slurs of pendingSlursByVoiceAndStaff.values())
       for (const pending of slurs.values())
         diagnostics.push({

@@ -397,6 +397,10 @@ function buildSingle(ev: ParsedNoteEvent, startTick?: number): Note | Rest {
     // pre-existing snapshot and deep-equality test valid.
     ...(ev.notations.articulations.length > 0 ? { articulations: ev.notations.articulations } : {}),
     ...(ev.notations.ornaments.length > 0 ? { ornaments: ev.notations.ornaments } : {}),
+    ...(ev.notations.wavyLineStarts.length > 0
+      ? { wavyLineStarts: ev.notations.wavyLineStarts }
+      : {}),
+    ...(ev.notations.wavyLineStops.length > 0 ? { wavyLineStops: ev.notations.wavyLineStops } : {}),
     ...(ev.notations.hasFermata ? { hasFermata: true } : {}),
     ...(ev.notations.fermataPlacement !== undefined
       ? { fermataPlacement: ev.notations.fermataPlacement }

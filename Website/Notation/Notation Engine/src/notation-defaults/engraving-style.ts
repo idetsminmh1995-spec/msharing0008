@@ -362,6 +362,17 @@ export const ENGRAVING_STYLE = {
    */
   ornament: {
     inkGap: 1.0,
+    /**
+     * §9.20's `<wavy-line>`: how far the zigzag swings above and below its
+     * own centre line, and how long one full wave is. Bravura's own `wiggle`
+     * glyph is the model (0.35 x 1.0 at one staff space), but the span is
+     * DRAWN rather than glyphs tiled, so both are plain numbers: the shape
+     * has to fit an arbitrary span exactly, and a tiled glyph cannot.
+     */
+    wavyAmplitude: 0.35,
+    wavyWavelength: 1.0,
+    /** The zigzag's own pen -- a trill extension is a hairline, not a stroke. */
+    wavyLineWidth: 0.12,
   },
 
   /**

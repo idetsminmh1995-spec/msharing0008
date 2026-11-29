@@ -88,6 +88,9 @@ Run every command from `Website/Notation/Notation Engine/`.
   `chordDotPlacements`, `dotsAdvance`, `restY`/`defaultRestY`,
   `voiceRestOffset`, `computeSystemHeader`/`headerLeadingPad` -- so a direct
   caller keeps the house default without restating it.
+- A SPAN (slur, tie, `<wavy-line>`) is read as two endpoint numbers on the
+  note model, carried across barlines in a pending map keyed by number, and
+  drawn in `renderSpans`' second pass -- never inline in the event loop.
 - `lineWidth(theme, fileKey, smuflKey, fallback?)`: `fallback` is only for a
   key with NO entry in `STROKE_STYLE_PATHS`. A mapped key resolves file →
   style override → font → the resolved table itself, so a style-mapped

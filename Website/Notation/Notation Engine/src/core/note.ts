@@ -215,6 +215,15 @@ export interface Note {
   readonly articulations?: readonly ArticulationType[];
   /** Phase 35 Tier 2/§10.4: `<notations><ornaments>` -- §9.20's marks, in document order. Absent means none. */
   readonly ornaments?: readonly OrnamentType[];
+  /**
+   * §9.20's `<wavy-line type="start">`/`type="stop"`: the zigzag extension
+   * a trill is played for. A SPAN, not a mark -- so it is two endpoint
+   * numbers here rather than a glyph in `ornaments`, exactly the way a
+   * slur is `slurStarts`/`slurStops`. A `<wavy-line>` with no `number` is
+   * number 1, per MusicXML's own default for every spanned notation.
+   */
+  readonly wavyLineStarts?: readonly number[];
+  readonly wavyLineStops?: readonly number[];
   /** MusicXML `<notations><fermata>` presence. */
   readonly hasFermata?: boolean;
   /** MusicXML's upright/inverted fermata orientation; omitted means upright. */
