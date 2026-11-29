@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-788 exported symbols, by module.
+790 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1628,7 +1628,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderAccidentalOptions` |  |
+| type | `RenderAccidentalOptions` |  |
 | function | `renderAccidental` | Draws one accidental glyph (from geometry's accidentalGlyphName) at the given position. |
 
 ### `src/render/arpeggio.ts`
@@ -1724,6 +1724,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `DrawGlyphOptions` |  |
 | function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
+| interface | `GlyphAtPointOptions` |  |
+| function | `renderNamedGlyph` | One SMuFL glyph, looked up by NAME and drawn at a point. |
 | interface | `DrawTextScaledGlyphOptions` |  |
 | function | `drawTextScaledGlyph` | One SMuFL glyph drawn at TEXT scale, beside prose. |
 
@@ -1763,7 +1765,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderMarkOptions` |  |
+| type | `RenderMarkOptions` |  |
 | function | `renderMark` | Draws any single glyph-based mark (an articulation or ornament) at the given position -- both are just "one glyph near a note," differing only in which geometry function chose the glyph name and position. |
 
 ### `src/render/metronome.ts`
@@ -1779,7 +1781,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | function | `noteheadWidth` | Real width (staff-space units) of a notehead glyph, from its Bravura bounding box -- e.g. for Phase 14's ledger lines or a future Phase 16's stem attachment. |
-| interface | `RenderNoteheadOptions` |  |
+| type | `RenderNoteheadOptions` |  |
 | function | `renderNotehead` | Draws one notehead glyph at the given position. |
 
 ### `src/render/octave-shift.ts`
@@ -1800,7 +1802,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderRestOptions` |  |
+| type | `RenderRestOptions` |  |
 | function | `renderRest` | Draws one rest glyph (from restGlyphName or multiMeasureRestGlyphName) at the given position. |
 
 ### `src/render/slide.ts`

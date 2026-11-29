@@ -298,6 +298,7 @@ var NotationEngine = (() => {
     renderLyricRow: () => renderLyricRow,
     renderMark: () => renderMark,
     renderMetronomeMark: () => renderMetronomeMark,
+    renderNamedGlyph: () => renderNamedGlyph,
     renderNonArpeggio: () => renderNonArpeggio,
     renderNotehead: () => renderNotehead,
     renderOctaveShift: () => renderOctaveShift,
@@ -70721,6 +70722,9 @@ ${children.join("\n")}
   function drawGlyph(glyph, x2, y, options) {
     return svgGlyphText(x2, y, glyph.char, options.fontFamily, { fill: options.color });
   }
+  function renderNamedGlyph(glyphName, what, options) {
+    return drawGlyph(requireGlyph(glyphName, what), options.x, options.y, options);
+  }
   function drawTextScaledGlyph(glyph, x2, y, options) {
     return svgText(x2, y, glyph.char, {
       "font-family": options.fontFamily,
@@ -70731,8 +70735,7 @@ ${children.join("\n")}
 
   // src/render/clef.ts
   function renderClef(clefDef, options) {
-    const glyph = requireGlyph(clefDef.glyphName, `clef "${clefDef.name}"`);
-    return drawGlyph(glyph, options.x, options.y, options);
+    return renderNamedGlyph(clefDef.glyphName, `clef "${clefDef.name}"`, options);
   }
 
   // src/render/key-signature.ts
@@ -70957,8 +70960,7 @@ ${denominator}`;
     return glyphInkWidth(glyphName);
   }
   function renderNotehead(glyphName, options) {
-    const glyph = requireGlyph(glyphName, "notehead");
-    return drawGlyph(glyph, options.x, options.y, options);
+    return renderNamedGlyph(glyphName, "notehead", options);
   }
 
   // src/render/stem.ts
@@ -70982,21 +70984,17 @@ ${denominator}`;
 
   // src/render/flag.ts
   function renderFlag(durationType, options) {
-    const glyphName = flagGlyphName(durationType, options.direction);
-    const glyph = requireGlyph(glyphName, "flag");
-    return drawGlyph(glyph, options.x, options.y, options);
+    return renderNamedGlyph(flagGlyphName(durationType, options.direction), "flag", options);
   }
 
   // src/render/rest.ts
   function renderRest(glyphName, options) {
-    const glyph = requireGlyph(glyphName, "rest");
-    return drawGlyph(glyph, options.x, options.y, options);
+    return renderNamedGlyph(glyphName, "rest", options);
   }
 
   // src/render/accidental.ts
   function renderAccidental(glyphName, options) {
-    const glyph = requireGlyph(glyphName, "accidental");
-    return drawGlyph(glyph, options.x, options.y, options);
+    return renderNamedGlyph(glyphName, "accidental", options);
   }
 
   // src/render/beam.ts
@@ -71091,8 +71089,7 @@ ${denominator}`;
 
   // src/render/mark.ts
   function renderMark(glyphName, options) {
-    const glyph = requireGlyph(glyphName, "mark");
-    return drawGlyph(glyph, options.x, options.y, options);
+    return renderNamedGlyph(glyphName, "mark", options);
   }
 
   // src/render/hairpin.ts

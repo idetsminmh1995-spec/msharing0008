@@ -1,4 +1,5 @@
 import type { GlyphInfo } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText, svgText } from './svg-primitives.js';
 
 export interface DrawGlyphOptions {
@@ -29,6 +30,33 @@ export function drawGlyph(
   options: DrawGlyphOptions,
 ): string {
   return svgGlyphText(x, y, glyph.char, options.fontFamily, { fill: options.color });
+}
+
+export interface GlyphAtPointOptions {
+  readonly x: number;
+  /** Y-coordinate the glyph's own origin sits at -- usually the staff's bottom line plus a staff position. */
+  readonly y: number;
+  readonly color: string;
+  /** The SMuFL font the glyph is drawn in -- `config.fonts.musicFont`. */
+  readonly fontFamily: string;
+}
+
+/**
+ * One SMuFL glyph, looked up by NAME and drawn at a point.
+ *
+ * A rest, a notehead, an accidental, a clef, a flag and an articulation
+ * are the same operation with different names, and each used to spell out
+ * its own lookup-then-draw -- four lines that differed only in the word
+ * their error message used, so a glyph added later could say the wrong
+ * thing or say nothing at all. `what` is the one thing a caller still
+ * supplies: the name of the KIND, for a missing glyph's error.
+ */
+export function renderNamedGlyph(
+  glyphName: string,
+  what: string,
+  options: GlyphAtPointOptions,
+): string {
+  return drawGlyph(requireGlyph(glyphName, what), options.x, options.y, options);
 }
 
 export interface DrawTextScaledGlyphOptions {

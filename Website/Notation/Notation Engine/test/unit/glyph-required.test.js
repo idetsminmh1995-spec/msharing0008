@@ -56,6 +56,31 @@ describe('glyph lookup: one failure, one wording', () => {
     );
   });
 
+  test('every named glyph is drawn through the same door', () => {
+    // A notehead, a rest, a clef, a flag, an accidental and an articulation
+    // are one operation with six names. `renderNamedGlyph` is that
+    // operation, so each wrapper's markup is exactly its own name's glyph.
+    const options = { x: 2, y: -3, color: '#abcdef', fontFamily: 'Bravura' };
+    assert.equal(
+      NE.renderNotehead('noteheadBlack', options),
+      NE.renderNamedGlyph('noteheadBlack', 'notehead', options),
+    );
+    assert.equal(
+      NE.renderRest('restQuarter', options),
+      NE.renderNamedGlyph('restQuarter', 'rest', options),
+    );
+    assert.equal(
+      NE.renderMark('articAccentAbove', options),
+      NE.renderNamedGlyph('articAccentAbove', 'mark', options),
+    );
+    // ...and the role it names is the caller's word, so a missing glyph
+    // still says which kind of thing it was meant to be.
+    assert.throws(
+      () => NE.renderNamedGlyph('notARealGlyph', 'flag', { ...options, fontFamily: 'Bravura' }),
+      /No glyph found for flag "notARealGlyph"/,
+    );
+  });
+
   test('a stem asks for the notehead anchor it needs by name', () => {
     assert.throws(
       () =>

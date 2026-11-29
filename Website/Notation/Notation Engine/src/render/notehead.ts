@@ -1,6 +1,6 @@
-import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInkWidth } from '../geometry/glyph-metrics.js';
-import { drawGlyph } from './glyph.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
+import { renderNamedGlyph, type GlyphAtPointOptions } from './glyph.js';
 
 /** Real width (staff-space units) of a notehead glyph, from its Bravura bounding box -- e.g. for Phase 14's ledger lines or a future Phase 16's stem attachment. */
 export function noteheadWidth(glyphName: string): number {
@@ -8,16 +8,9 @@ export function noteheadWidth(glyphName: string): number {
   return glyphInkWidth(glyphName);
 }
 
-export interface RenderNoteheadOptions {
-  readonly x: number;
-  /** Y-coordinate the notehead sits at -- typically staffBottomY + staffPositionForPitch(...) (Phase 9/10). */
-  readonly y: number;
-  readonly color: string;
-  readonly fontFamily: string;
-}
+export type RenderNoteheadOptions = GlyphAtPointOptions;
 
 /** Draws one notehead glyph at the given position. */
 export function renderNotehead(glyphName: string, options: RenderNoteheadOptions): string {
-  const glyph = requireGlyph(glyphName, 'notehead');
-  return drawGlyph(glyph, options.x, options.y, options);
+  return renderNamedGlyph(glyphName, 'notehead', options);
 }
