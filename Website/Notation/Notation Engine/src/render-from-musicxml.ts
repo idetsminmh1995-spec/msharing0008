@@ -5581,6 +5581,39 @@ export function renderParsedMusicXml(
     ? braceLeftBand(requireGlyph('brace', 'brace').advanceWidth ?? 0)
     : 0;
 
+  /**
+   * §N.1: `<print><system-layout><system-margins>` states where a system's
+   * own edges sit, in staff spaces from the page's own edges. It is keyed
+   * by the measure the `<print>` is on because a margin belongs to the
+   * system that measure STARTS -- a `<print>` mid-system cannot move an
+   * edge the system already has. A system is score-wide, so where several
+   * parts state one on the same measure the widest wins.
+   */
+  const widestOf = (a: number | undefined, b: number | undefined): number | undefined =>
+    a === undefined ? b : b === undefined ? a : Math.max(a, b);
+  const statedMargins = new Map<number, { left?: number; right?: number }>();
+  for (const pr of prints) {
+    const left = pr.layout?.systemLeftMargin;
+    const right = pr.layout?.systemRightMargin;
+    if (left === undefined && right === undefined) continue;
+    const existing = statedMargins.get(pr.measureNumber) ?? {};
+    const mergedLeft = widestOf(existing.left, left);
+    const mergedRight = widestOf(existing.right, right);
+    statedMargins.set(pr.measureNumber, {
+      ...(mergedLeft !== undefined ? { left: mergedLeft } : {}),
+      ...(mergedRight !== undefined ? { right: mergedRight } : {}),
+    });
+  }
+  /** Scroll mode is one continuous system, so its own margin is the widest any `<print>` states. */
+  const scrollLeftMargin = [...statedMargins.values()].reduce<number>(
+    (best, margins) => Math.max(best, margins.left ?? 0),
+    0,
+  );
+  const scrollRightMargin = [...statedMargins.values()].reduce<number>(
+    (best, margins) => Math.max(best, margins.right ?? 0),
+    0,
+  );
+
   /** Page mode's canvas height: the sum of every page's own (possibly grown) height. Scroll mode never uses it. */
   let pageCanvasHeight = 0;
   /**
@@ -5604,11 +5637,17 @@ export function renderParsedMusicXml(
     }
     const pageInputs: PageMeasureInput[] = measureNumbersInOrder.map((measureNumber) => {
       const breaks = breaksByMeasure.get(measureNumber);
+      const margins = statedMargins.get(measureNumber);
       return {
         measureNumber,
         width: widthOf(measureNumber),
         ...(breaks?.newSystem === true ? { forceNewSystem: true } : {}),
         ...(breaks?.newPage === true ? { forceNewPage: true } : {}),
+        // Passed as stated: the layout floors it at the page's own margin,
+        // which already includes the brace band, so a margin narrower than
+        // the brace needs cannot run the staves through it.
+        ...(margins?.left !== undefined ? { systemLeftMargin: margins.left } : {}),
+        ...(margins?.right !== undefined ? { systemRightMargin: margins.right } : {}),
       };
     });
     // §16.3: `<print><system-layout>` states the file's own vertical
@@ -5643,10 +5682,12 @@ export function renderParsedMusicXml(
     pageLayout.pages.forEach((page, pageIndex) => {
       page.systems.forEach((system) => {
         const systemY = page.top + system.y;
-        systemOrigins.push({ systemIndex, x: config.page.marginLeft, systemY });
+        // §N.1: the layout owns where this system's left edge sits (a
+        // `<print>` may have widened it); the brace sits a band to its left.
+        systemOrigins.push({ systemIndex, x: system.leftMargin - systemBraceBand, systemY });
         system.measures.forEach((m, i) => {
           placementByMeasureNumber.set(m.measureNumber, {
-            x: config.page.marginLeft + systemBraceBand + m.x,
+            x: system.leftMargin + m.x,
             width: m.width,
             systemY,
             systemIndex,
@@ -5668,10 +5709,19 @@ export function renderParsedMusicXml(
         width: widthOf(measureNumber),
       })),
     );
-    systemOrigins.push({ systemIndex: 0, x: scrollLayout.measures[0]?.x ?? 0, systemY: 0 });
+    // Scroll mode is one continuous system, so a stated margin shifts the
+    // whole timeline right by it -- floored at the brace band for the same
+    // reason page mode floors it, and its right margin becomes trailing
+    // space on the canvas (`totalWidth` below).
+    const scrollContentX = Math.max(systemBraceBand, scrollLeftMargin);
+    systemOrigins.push({
+      systemIndex: 0,
+      x: (scrollLayout.measures[0]?.x ?? 0) + scrollContentX - systemBraceBand,
+      systemY: 0,
+    });
     scrollLayout.measures.forEach((m, i) => {
       placementByMeasureNumber.set(m.measureNumber, {
-        x: m.x + systemBraceBand,
+        x: m.x + scrollContentX,
         width: m.width,
         systemY: 0,
         systemIndex: 0,
@@ -8378,7 +8428,8 @@ export function renderParsedMusicXml(
       // naturally overhangs their nominal x origin; starting the viewBox at
       // zero clipped that ink in small web renders and made the score feel
       // cramped against the edge.
-      viewBoxWidth: config.layout.mode === 'page' ? config.page.pageWidth : totalWidth + 3,
+      viewBoxWidth:
+        config.layout.mode === 'page' ? config.page.pageWidth : totalWidth + 3 + scrollRightMargin,
       ...(config.layout.mode === 'page' ? {} : { viewBoxMinX: -1 }),
       // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
       // or the lower ones are simply clipped out of the rendered image.
