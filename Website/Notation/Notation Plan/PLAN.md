@@ -1,6 +1,6 @@
 # Notation Engine — နောက်ဆုံး Plan (final-engine plan)
 
-**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-11-18
+**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-11-29
 
 **အခြေခံ:** လက်ရှိ `Website/Notation/Notation Engine/` codebase (TypeScript, esbuild bundle)
 
@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် **1683/1683 pass**၊ `API.md` သည် 819 symbols ဖြင့် up-to-date။
+- Verify baseline (historical): 2026-11-29 14:02 UTC ရှိ commit `5c4f310` တွင် `npm run verify` သည် **1683/1683 pass**၊ `API.md` 819 symbols ဖြစ်ခဲ့သည်။ သို့သော် ထိုအခြေအနေသည် နောက်ဆုံး `main` မဟုတ်တော့ပါ။ 2026-11-29 14:12 UTC ၏ merge commit `d40ae9f` (`Merge the engraving branch (#51)`) နောက်ပိုင်း `notation-engine` GitHub Actions run သည် **failure** ဖြစ်သည်။ Merge commit message က **62 tests still fail** ဟု မှတ်တမ်းတင်ထားပြီး ၎င်းတို့သည် branch ဖွင့်နေစဉ် `main` တွင် တိုးလာသော feature tests များဖြစ်ကြောင်း ဖော်ပြထားသည်။ လက်ရှိ main အတွက် green verify မရှိသေးသဖြင့် 1683/1683 ကို current status အဖြစ် မသုံးရ။
 
 ---
 
@@ -95,7 +95,7 @@ Implementation sequence:
 1. `[x]` `GenericPitchedMapping`, `InstrumentProfile`, shared input/context/result types, `MappingRegistry` နှင့် precedence ကို `src/mapping/` (`types.ts`, `generic.ts`, `percussion.ts`, `registry.ts`, `index.ts`) တွင် သတ်မှတ်ပြီး contract/type-level tests ရေးပါ။ `MappingSource` သည် precedence tier တစ်ခုချင်းကို ဖော်ပြသည်: `explicit-file` → `user-override` → `instrument-profile` → `fallback`။
 2. `[x]` Instrument-specific map မရှိသော part များအပါအဝင် ပုံမှန် pitched instrument အားလုံးကို generic mapping ဖြင့် render လုပ်နိုင်ကြောင်း စစ်ပါ။ `GENERIC_PITCHED_PROFILE` သည် registry တွင် အမြဲနောက်ဆုံး tier ဖြစ်ပြီး note တစ်ခုကိုမျှ မပယ်ချပါ။
 3. `[x]` Piano/grand staff, transposition/octave transposition, strings/tablature, pitched/unpitched percussion အတွက် profile/module တိုးချဲ့ပါ။ Unpitched percussion ကို `percussion.ts` (`UNPITCHED_PERCUSSION_PROFILE`) အဖြစ် ခွဲထုတ်ပြီး; ကျန် instrument များ (clef-driven position) ကို generic profile က ကိုင်တွယ်သည်။
-4. `[x]` Orchestra/ensemble fixtures ဖြင့် multi-part, multi-staff, multi-voice, transposing instruments, part names/order, vertical/system layout ကို စမ်းသပ်ပါ။ ရှိပြီးသား `cross-software-corpus` နှင့် snapshot fixtures များ အားလုံး မပြောင်းဘဲ pass ဖြစ်သည်။ Group brackets/barlines နှင့် automatic condensing ကို Part E ၏ ပြင်ပ scope အဖြစ် ချန်ထားသည် (rendered output ကို မထိပါ)။
+4. `[x]` Orchestra/ensemble fixtures ဖြင့် multi-part, multi-staff, multi-voice, transposing instruments, part names/order, vertical/system layout ကို စမ်းသပ်ပါ။ ရှိပြီးသား `cross-software-corpus` နှင့် snapshot fixtures များ အားလုံး မပြောင်းဘဲ pass ဖြစ်သည်။ Group brackets/barlines ကို နောက်ပိုင်း Part L merge တွင် ထည့်သွင်းထားသည်။ Automatic condensing သည် ယခုအထိ မပြီးသေးသော advanced score-layout feature ဖြစ်ပြီး Part N တွင် ဆက်လက်စီစဉ်ထားသည်။
 5. `[x]` `MappingProfile` customization/persistence (`profile.ts`), diagnostics နှင့် renderer bridge (`resolveNoteRendering`, `render-from-musicxml.ts`) ကို ချိတ်ဆက်ပါ။ Precedence: explicit MusicXML display/notehead/stem → user override → instrument profile → documented fallback + diagnostic။ Mapping က sounding pitch/playback ကို မပြောင်းရ။ Renderer ၏ drum-lookup diagnostic pass သည် `drumLookupDiagnostics()` ကို ဖြတ်သုံးသဖြင့် rule သည် mapping layer ထဲတွင်တစ်ခုတည်းရှိသည်; profile တစ်ခု throw လျှင် `MAPPING_PROFILE_FAILED` diagnostic ဖြင့် generic answer သို့ ဆုတ်သည်။ Bridge သည် byte-identical output ထုတ်သည် -- ရှိပြီးသား visual-regression snapshots အားလုံး (1238 tests) မပြောင်းဘဲ pass ဖြစ်သည်။
 
 **ပြီးစီးမှုစံ:** Profile စာရင်းမပါသော instrument ပါဝင် valid note များ မပျောက်ဘဲ render ဖြစ်ရမည်။ Mapping သည် source MusicXML data, rhythm, sounding pitch, playback ကို မပြောင်းရ။
@@ -255,7 +255,7 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 
 ---
 
-### Part L — Notation Engine တစ်ခုတည်းဖြစ်အောင် ပေါင်းစည်းရန် (one consistent engine) — ပြီးစီး ✓
+### Part L — Notation Engine တစ်ခုတည်းဖြစ်အောင် ပေါင်းစည်းရန် (one consistent engine) — implementation merged; post-merge verification pending
 
 **ပြီးစီးမှုစံ:** တူညီသောအလုပ်ကို တစ်နေရာတည်းက သာ ဆုံးဖြတ်ရမည်။ ပုံတူကူးထားသော logic နှစ်ခုရှိနေလျှင် တစ်ခုကို မွမ်းမံလိုက်ချိန် ကျန်တစ်ခုက နောက်ကျကျန်နေနိုင်သည်။ ဤအပိုင်းသည် ထို "တစ်ခုတည်းသောနေရာ" များကို စုစည်းသည်။
 
@@ -284,15 +284,83 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 - [x] **Stem တစ်လမ်းတည်း.** `render-from-musicxml.ts`: `renderStemWithTremolo()` (stem + §9.24 tremolo တစ်ခုတည်းသော လမ်း; note နှင့် chord နှစ်ခုလုံး ကိုးကား) နှင့် `stemInk()` (thickness + colour; လေးနေရာ ကိုးကား)။
 - [x] **Pedal span type တစ်ခုတည်း.** `render-from-musicxml.ts` ထဲက inline pedal span ပုံစံ သုံးမျိုးကို `OpenPedal` နှင့် `PedalSpan` interface နှစ်ခုအဖြစ် အမည်ပေးသည်။
 - [x] Test အသစ်: `test/unit/direction-vocabulary.test.js` (4)၊ `test/unit/ink-options.test.js` (4)၊ `test/unit/notehead-single-table.test.js` (4)။
-- [x] `npm run verify` = **1683/1683 pass**၊ `docs:check` က API.md (819 symbols) ကို up-to-date ဟု အတည်ပြုသည်။
+- [x] Pre-merge verification: commit `5c4f310` တွင် `npm run verify` = **1683/1683 pass**၊ `docs:check` က API.md (819 symbols) ကို up-to-date ဟု အတည်ပြုခဲ့သည်။
+- [ ] Post-merge verification: `main` commit `d40ae9f` တွင် GitHub Actions `notation-engine` workflow သည် failure ဖြစ်သည်။ Merge commit message အရ 62 tests မအောင်သေးပါ။ ထို့ကြောင့် Part L ၏ code consolidation ကို merged/implemented ဟု မှတ်ယူနိုင်သော်လည်း current main ကို verified/complete ဟု မသတ်မှတ်ရ။ Exact failing test names ကို CI log သို့မဟုတ် local `npm run verify` ဖြင့် ထုတ်ယူပြီး cluster အလိုက် ပြန်လည်ပြုပြင်ရန်လိုသည်။
 
 **မှတ်ချက်:** direction sign (`=== 'up' ? 1 : -1`) ကို မပေါင်းစည်းပါ။ mark တစ်ခုချင်းစီတွင် "up" သည် မတူညီသော ဦးတည်ချက်ကို ဆိုလိုသည် (stem က notehead ဆီသို့၊ tuplet က note ဆီသို့၊ arpeggio က ဘယ်/ညာ lean)။ ပေါင်းစည်းလျှင် အဓိပ္ပာယ် ပျောက်မည်။
 
 ---
 
+### Part M — 2026-11-29 merge ပြီးနောက် regression recovery (BLOCKING)
+
+**လက်ရှိအခြေအနေ:** `main` တွင် engraving branch ကို merge လုပ်ပြီးနောက် `notation-engine` GitHub Actions သည် failure ဖြစ်သည်။ Latest commit သည် `d40ae9f3a907315a095bc95e257f80e46b2b2686` ဖြစ်သည်။ Commit message တွင် 62 tests မအောင်သေးကြောင်း တိတိကျကျ မှတ်တမ်းတင်ထားသည်။ ယခင် green result 1683/1683 သည် merge မတိုင်မီ commit `5c4f310` ၏ result သာဖြစ်သည်။
+
+- [ ] Latest `main` ကို clean checkout ဖြင့် `npm ci` ပြီး `npm run verify` ပြန် run လုပ်၍ typecheck, lint, format, docs, fixtures, test တစ်ခုချင်း၏ ရလဒ်ကို သီးခြားမှတ်တမ်းတင်ရန်။
+- [ ] CI failure မှ exact failing test names, assertion messages နှင့် stack traces ကို ထုတ်ယူရန်။ လက်ရှိ commit message က 62 ဟုသာ ဖော်ပြပြီး အမည်စာရင်း မပေးထားသဖြင့် မစစ်ဆေးရသေးသော test အမည်များကို မခန့်မှန်းရ။
+- [ ] Failing tests များကို feature cluster အလိုက် ခွဲရန် — engraving-style table, beam geometry, arc/tie/slur, staff/brace/group layout, page/system layout, SVG/export, API/type contract စသည်။ Actual failure output က အခြား cluster ပြလျှင် ထိုအတိုင်း update လုပ်ရန်။
+- [ ] `main` တွင် merge မတိုင်မီရှိခဲ့သော feature behavior နှင့် engraving branch implementation ကို တိုက်စစ်ပြီး regression root cause ကို ရှာရန်။ Test တစ်ခု fail သည်ဆိုပြီး feature ကို ချက်ချင်းဖျက်ခြင်း၊ snapshot ကို အကြောင်းမဲ့ update လုပ်ခြင်း မပြုရ။
+- [ ] Failing cluster တစ်ခုချင်းစီကို implementation + regression test ဖြင့် ပြင်ရန်။ Shared style table နှင့် geometry source တစ်ခုတည်းကို ဆက်ထိန်းရန်; duplicate constants/parallel implementation မထည့်ရ။
+- [ ] `npm run verify` green ဖြစ်သည်အထိ ပြန် run ရန်။ CI မှာ Chromium visual tests အမှန်တကယ် run ဖြစ်ကြောင်းလည်း စစ်ရန်။
+- [ ] `Documentation/API.md`, `MusicXML-Support.md`, fixture matrix, root README နှင့် ဤ PLAN/DOC တို့ကို နောက်ဆုံး code/test result နှင့် တစ်ပြိုင်တည်း update လုပ်ရန်။
+- [ ] Website bundle sync နှင့် cache key ကို verify လုပ်ရန်။ Notation Engine bundle ကို သုံးသော Website/Video Engine references များ မကျန်ခဲ့ကြောင်း စစ်ရန်။
+
+**ပြီးစီးမှုစံ:** Latest `main` commit တွင် `npm run verify` နှင့် GitHub Actions `notation-engine` workflow နှစ်ခုလုံး green ဖြစ်ရမည်။ Test count တစ်ခုတည်း မဟုတ်ဘဲ failing test မကျန်ကြောင်းနှင့် visual regression မရှိကြောင်း အတည်ပြုရမည်။
+
+---
+
+### Part N — Advanced engraving နှင့် MusicXML follow-up gaps
+
+ဤ Part သည် လက်ရှိ code ရှိပြီးသားကို ပြန်ရေးရန် မဟုတ်ပါ။ DOC နှင့် MusicXML support matrix တွင် ဖော်ပြထားသော မပြီးသေးသည့် behavior များကို ခွဲထုတ်ထားခြင်းဖြစ်သည်။ Part M green ဖြစ်ပြီးမှ အောက်ပါအလုပ်များကို ဦးစားပေးစဉ်အလိုက် ဆောင်ရွက်ရန်။
+
+#### N.1 — System-specific horizontal margins
+
+- [ ] MusicXML `<system-left-margin>` ကို parse → model/layout → SVG အဆုံးအထိ ချိတ်ဆက်ရန်။
+- [ ] MusicXML `<system-right-margin>` ကို parse → model/layout → SVG အဆုံးအထိ ချိတ်ဆက်ရန်။
+- [ ] First system နှင့် subsequent systems အတွက် margin precedence ကို သတ်မှတ်ရန်။
+- [ ] Margin သည် brace/bracket/instrument label/header အတွက် လိုအပ်သော reserved space နှင့် မတိုက်ကြောင်း စမ်းသပ်ရန်။
+- [ ] Explicit margin မပါသော score များ၏ SVG output byte-identical ဖြစ်ကြောင်း regression test ထည့်ရန်။
+
+#### N.2 — Cross-staff notation
+
+- [ ] Cross-staff note positioning ကို score model မှ geometry/render အထိ သယ်ဆောင်ရန်။
+- [ ] Cross-staff stem နှင့် beam ကို source staff / destination staff နှစ်ခုလုံး၏ coordinate system ဖြင့် မှန်ကန်စွာ တွက်ရန်။
+- [ ] Grand staff အတွင်း voice များ staff ပြောင်းသည့် cases ကို စမ်းသပ်ရန်။
+- [ ] Staff gap, brace, barline, skyline collision နှင့် page/system break များနှင့် အပြန်အလှန် စမ်းသပ်ရန်။
+
+#### N.3 — Remaining MusicXML notation coverage
+
+- [ ] `other-articulation` နှင့် `other-ornament` ကို stable diagnostic ထုတ်ရုံသာမက supported extension value များအတွက် explicit mapping policy သတ်မှတ်ရန်။
+- [ ] `MusicXML-Support.md` ထဲရှိ `parsed-not-applied` နှင့် `recovered` အမျိုးအစားများကို item တစ်ခုချင်းစီ စစ်ပြီး renderer/playback behavior လိုအပ်သည့်အရာများကို ခွဲခြားရန်။
+- [ ] Ornament accidental, trill, mordent, turn နှင့် wavy-line behavior ကို fixture + visual + playback tests ဖြင့် ဆက်လက်စစ်ရန်။
+- [ ] Unsupported element များကို တိတ်တဆိတ် ပယ်မချဘဲ diagnostic နှင့် source preservation ကို ဆက်ထိန်းရန်။
+
+#### N.4 — Engraving style coverage
+
+- [ ] `ENGRAVING_STYLE` ထဲရှိ path တစ်ခုချင်းစီကို renderer/layout က တကယ်ဖတ်သလား စစ်ရန်။
+- [ ] `UNWIRED_STYLE_PATHS` ထဲရှိ path များကို current source နှင့် ပြန်တိုက်စစ်ရန်။ ယခင် DOC တွင် မှတ်တမ်းတင်ထားသော count ကို current count ဟု မယူဆရ။
+- [ ] Layout pass နှင့် draw pass သည် resolved style တစ်ခုတည်းကို သုံးကြောင်း test လုပ်ရန်။
+- [ ] Style override တစ်ခုချင်းစီက unrelated score output ကို မပြောင်းကြောင်း regression test ထည့်ရန်။
+
+#### N.5 — Music font metrics
+
+- [ ] Bravura အပြင် SMuFL font များအတွက် metrics provider abstraction လိုအပ်မှုကို design review လုပ်ရန်။
+- [ ] Glyph advance, bounding box, anchors, stem attachment နှင့် notehead attachment metrics ကို font တစ်ခုချင်းအလိုက် ထိန်းရန်။
+- [ ] Metrics မရှိသော font ကို လက်ရှိ `MUSIC_FONT_METRICS` diagnostic ဖြင့် ကန့်သတ်ထားကြောင်း docs တွင် ဆက်လက်ရှင်းပြရန်။
+- [ ] Verified metrics မရှိသေးသော font ကို compatible ဟု မကြေညာရ။
+
+#### N.6 — Automatic condensing (deferred advanced feature)
+
+- [ ] Condensing အတွက် part compatibility, rhythm equivalence, voice separation, unison handling, collision handling နှင့် playback/source mapping ကို သတ်မှတ်ရန်။
+- [ ] Source parts ကို မဖျက်ဘဲ display-only condensed representation တည်ဆောက်ရန်။
+- [ ] Condensing on/off ဖြင့် original part data နှင့် playback မပြောင်းကြောင်း စမ်းသပ်ရန်။
+- [ ] Scope နှင့် design မသတ်မှတ်မီ implementation မစတင်ရ။
+
+**ပြီးစီးမှုစံ:** N.1–N.5 အတွက် MusicXML fixtures, unit/integration/visual tests နှင့် support matrix update ရှိရမည်။ N.6 ကို သီးခြား design approval နှင့် test plan ရှိမှ implementation သို့ ရွှေ့ရန်။
+
+---
 ## လုပ်ဆောင်မှုအစဉ်
 
-အကြံပြုထားသောအစဉ်မှာ **C → A → B → D → F → G → H → E → I → J** ဖြစ်သည်။ Part C (MuseScore-derived အားလုံး ဖယ်ရှားခြင်း) ကို အရင်ပြီးအောင်လုပ်ပြီး clean provenance baseline တစ်ခုရမှ ကျန်အလုပ်များကို ယုံကြည်စိတ်ချစွာ ဆက်လုပ်နိုင်မည်။
+အကြံပြုထားသော လက်ရှိအစဉ်မှာ **M → N.1 → N.2 → N.3 → N.4 → N.5 → N.6 (deferred)** ဖြစ်သည်။ Part A–I, K ကို လက်ရှိ plan အရ ပြီးစီးထားသည်။ Part J သည် R2-side asset rename နှင့် ကိုယ်ပိုင် SoundFont ဖန်တီးမှုအတွက် ပြင်ပလုပ်ဆောင်ချက်များ ကျန်နေသည်။ Part L ၏ code consolidation ကို merge လုပ်ပြီးဖြစ်သော်လည်း post-merge test regression ကြောင့် verification မပြီးသေးပါ။ ထို့ကြောင့် feature အသစ်မစမီ Part M ကို အရင် green ဖြစ်စေရမည်။
 
 ---
 
