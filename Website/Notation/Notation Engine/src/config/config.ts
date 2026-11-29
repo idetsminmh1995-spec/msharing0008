@@ -108,6 +108,10 @@ export interface FontSizeConfig {
   readonly dynamic: number;
   readonly tempo: number;
   readonly chordSymbol: number;
+  /** The work title above the first system. Page mode only. */
+  readonly title: number;
+  /** The composer line, at the page's right margin under the title. */
+  readonly composer: number;
 }
 
 export interface FontsConfig {
@@ -552,6 +556,11 @@ export const DEFAULT_CONFIG: EngineConfig = {
       // Rounded to 2.4.
       tempo: 2.4,
       chordSymbol: 1.8,
+      // The title is the largest thing on a page and the composer the
+      // smallest text that is still a heading; both are house sizes, in
+      // the same staff-space unit as every other size here.
+      title: 2.6,
+      composer: 1.5,
     },
   },
   cursor: {
@@ -719,6 +728,8 @@ const NUMERIC_RULES: readonly NumericRule[] = [
   { path: 'fonts.sizes.dynamic', min: 0, exclusiveMin: true },
   { path: 'fonts.sizes.tempo', min: 0, exclusiveMin: true },
   { path: 'fonts.sizes.chordSymbol', min: 0, exclusiveMin: true },
+  { path: 'fonts.sizes.title', min: 0, exclusiveMin: true },
+  { path: 'fonts.sizes.composer', min: 0, exclusiveMin: true },
   { path: 'cursor.fixedFraction', min: 0, max: 1 },
   { path: 'cursor.thickness', min: 0, exclusiveMin: true },
   { path: 'cursor.opacity', min: 0, max: 1 },

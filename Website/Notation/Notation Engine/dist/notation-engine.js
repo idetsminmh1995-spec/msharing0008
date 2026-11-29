@@ -69128,6 +69128,21 @@ var NotationEngine = (() => {
       /** The span at which the amplitude is at its mid-point between floor and ceiling. */
       amplitudeSpanDivisor: 24
     },
+    /**
+     * The title block in a page's top margin: how far above the margin's
+     * floor each line's baseline sits.
+     *
+     * The layout reserves the margin; these two decide where in it the two
+     * lines are SET. A title sits high in the margin and the composer low,
+     * which is what makes them read as two ranks of one heading rather
+     * than as two unrelated strings.
+     */
+    titleBlock: {
+      /** How far above `top + marginTop` the title's baseline sits. */
+      titleLift: 2.5,
+      /** And the composer's. */
+      composerLift: 0.5
+    },
     /** A tablature digit's mask, which hides the string line behind it. */
     tab: {
       /** Half the mask's height -- enough to clear the digits without eating the neighbouring lines. */
@@ -71498,7 +71513,12 @@ ${denominator}`;
         // 1.75mm; 12pt is 4.2336mm, so one staff space is 2.42 of them.
         // Rounded to 2.4.
         tempo: 2.4,
-        chordSymbol: 1.8
+        chordSymbol: 1.8,
+        // The title is the largest thing on a page and the composer the
+        // smallest text that is still a heading; both are house sizes, in
+        // the same staff-space unit as every other size here.
+        title: 2.6,
+        composer: 1.5
       }
     },
     cursor: {
@@ -71622,6 +71642,8 @@ ${denominator}`;
     { path: "fonts.sizes.dynamic", min: 0, exclusiveMin: true },
     { path: "fonts.sizes.tempo", min: 0, exclusiveMin: true },
     { path: "fonts.sizes.chordSymbol", min: 0, exclusiveMin: true },
+    { path: "fonts.sizes.title", min: 0, exclusiveMin: true },
+    { path: "fonts.sizes.composer", min: 0, exclusiveMin: true },
     { path: "cursor.fixedFraction", min: 0, max: 1 },
     { path: "cursor.thickness", min: 0, exclusiveMin: true },
     { path: "cursor.opacity", min: 0, max: 1 },
@@ -81778,13 +81800,18 @@ ${xrefOffset}
       const composer = score2.composer?.trim() ?? "";
       if (title !== "") {
         svgParts.push(
-          renderText(title, config.page.pageWidth / 2, top + config.page.marginTop - 2.5, {
-            fontFamily: theme.textFont,
-            fontSize: 2.6,
-            color: theme.ink,
-            anchor: "middle",
-            bold: true
-          })
+          renderText(
+            title,
+            config.page.pageWidth / 2,
+            top + config.page.marginTop - ENGRAVING_STYLE.titleBlock.titleLift,
+            {
+              fontFamily: theme.textFont,
+              fontSize: theme.sizes.title,
+              color: theme.ink,
+              anchor: "middle",
+              bold: true
+            }
+          )
         );
       }
       if (composer !== "") {
@@ -81792,10 +81819,10 @@ ${xrefOffset}
           renderText(
             composer,
             config.page.pageWidth - config.page.marginRight,
-            top + config.page.marginTop - 0.5,
+            top + config.page.marginTop - ENGRAVING_STYLE.titleBlock.composerLift,
             {
               fontFamily: theme.textFont,
-              fontSize: 1.5,
+              fontSize: theme.sizes.composer,
               color: theme.ink,
               anchor: "end",
               italic: true

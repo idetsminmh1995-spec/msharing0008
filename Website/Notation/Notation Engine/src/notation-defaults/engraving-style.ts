@@ -594,6 +594,22 @@ export const ENGRAVING_STYLE = {
     amplitudeSpanDivisor: 24,
   },
 
+  /**
+   * The title block in a page's top margin: how far above the margin's
+   * floor each line's baseline sits.
+   *
+   * The layout reserves the margin; these two decide where in it the two
+   * lines are SET. A title sits high in the margin and the composer low,
+   * which is what makes them read as two ranks of one heading rather
+   * than as two unrelated strings.
+   */
+  titleBlock: {
+    /** How far above `top + marginTop` the title's baseline sits. */
+    titleLift: 2.5,
+    /** And the composer's. */
+    composerLift: 0.5,
+  },
+
   /** A tablature digit's mask, which hides the string line behind it. */
   tab: {
     /** Half the mask's height -- enough to clear the digits without eating the neighbouring lines. */
