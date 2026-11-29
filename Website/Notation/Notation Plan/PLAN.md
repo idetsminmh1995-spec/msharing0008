@@ -464,7 +464,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 #### Q.1 — Corpus governance and provenance
 
-- [x] Third-party export များကို **မသုံး**ပါ (ပိုင်ရှင်ဆုံးဖြတ်ချက်)။ �ami တူညီသော ဖွဲ့စည်းပုံကို ကိုယ်တိုင်ရေးသည်: `cross-software/exporter-{finale,sibelius,dorico,lilypond,daw}-shape.musicxml` — element အစီအစဉ်၊ credit၊ defaults၊ part-group၊ pickup၊ tuplet စသည့် exporter တစ်ခုချင်း၏ convention များအတိုင်း။ `<software>` တွင် "OpenHands Notation Engine fixture (modelled on … output shape)" ဟု ရိုးသားစွာ ရေးထားသည်။
+- [x] Third-party export များကို **မသုံး**ပါ (ပိုင်ရှင်ဆုံးဖြတ်ချက်)။ အလားတူ တူညီသော ဖွဲ့စည်းပုံကို ကိုယ်တိုင်ရေးသည်: `cross-software/exporter-{finale,sibelius,dorico,lilypond,daw}-shape.musicxml` — element အစီအစဉ်၊ credit၊ defaults၊ part-group၊ pickup၊ tuplet စသည့် exporter တစ်ခုချင်း၏ convention များအတိုင်း။ `<software>` တွင် "OpenHands Notation Engine fixture (modelled on … output shape)" ဟု ရိုးသားစွာ ရေးထားသည်။
 - [x] `test/fixtures/provenance.json` — directory အလိုက် origin/license/expected + `modelledOn` မြေပုံ။ `test/unit/fixture-provenance.test.js` ၆ tests က စစ်သည်: policy ရှိမှု၊ fixture တိုင်း policy တစ်ခု ရမှု၊ origin/license သည် allowed တန်ဖိုးသာ ဖြစ်မှု၊ `modelledOn` နှင့် ဖိုင်ထဲက `<software>` ကိုက်မှု၊ ဘယ်ဖိုင်မှ အခြား program ၏ export ဟု မ​ဆိုမှု။
 - [x] Test တစ်ခုက `<identification>` ထဲ email/ဖုန်းနံပါတ် ရှိမရှိ စစ်သည် (encoding-date ကို ချန်လှပ်ပြီး)။ Fixture အားလုံး ကိုယ်တိုင်ရေးဖြစ်လို့ copyright-sensitive content မရှိ။
 - [x] `modelledOn` တွင် version ပါသည် (Finale 2014, Sibelius 8, Dorico 4, LilyPond musicxml2ly, DAW)။ မသိသော export ကို known-good ဟု မသတ်မှတ်ပါ — manifest မပါလျှင် test fail။
