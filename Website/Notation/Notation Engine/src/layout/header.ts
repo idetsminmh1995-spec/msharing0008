@@ -1,4 +1,5 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /**
  * header.ts — the head of a system: which items stand there, where each
@@ -50,15 +51,18 @@ export interface SystemHeaderLayout {
  * It is `barlineSpacing.barNoteDistance`, the clear space a note needs
  * after a barline, because a clef stands exactly where that note would.
  */
-export function headerLeadingPad(): number {
-  return ENGRAVING_STYLE.barlineSpacing.barNoteDistance;
+export function headerLeadingPad(style: ResolvedStyle = ENGRAVING_STYLE): number {
+  return style.barlineSpacing.barNoteDistance;
 }
 
 /** One system header's layout. */
-export function computeSystemHeader(input: SystemHeaderInput): SystemHeaderLayout {
+export function computeSystemHeader(
+  input: SystemHeaderInput,
+  style: ResolvedStyle = ENGRAVING_STYLE,
+): SystemHeaderLayout {
   const { clefAdvance, keySignatureAdvance, keySignatureRightMargin, timeSignatureAdvance } =
-    ENGRAVING_STYLE.header;
-  let cursor = headerLeadingPad() + input.openingBarlineWidth;
+    style.header;
+  let cursor = headerLeadingPad(style) + input.openingBarlineWidth;
 
   const clefX = input.drawsClef ? cursor : undefined;
   if (clefX !== undefined) cursor += clefAdvance;

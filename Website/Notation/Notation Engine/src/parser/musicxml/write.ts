@@ -39,6 +39,7 @@ import type { Duration, DurationType } from '../../core/duration.js';
 import type { Measure } from '../../core/measure.js';
 import type { MeasureEvent } from '../../core/measure-event.js';
 import type { Note } from '../../core/note.js';
+import type { PartGroup } from '../../core/score.js';
 import type { FermataPlacement, FermataShape, SlideKind } from '../../core/note.js';
 import type { Part } from '../../core/part.js';
 import type { Pitch } from '../../core/pitch.js';
@@ -273,6 +274,35 @@ function slideXml(type: 'start' | 'stop', kind: SlideKind | undefined): string {
 }
 
 /**
+ * One end of a `<part-group>`. `number` is kept so a nested group's stop
+ * closes the group its start opened, and `<group-name>` is written before
+ * the symbol, as MusicXML's own element order has it.
+ */
+function partGroupXml(group: PartGroup, type: 'start' | 'stop'): string {
+  if (type === 'stop') return `<part-group type="stop" number="${group.number}"/>`;
+  const symbol =
+    group.symbol === 'bracket'
+      ? 'bracket'
+      : group.symbol === 'square'
+        ? 'square'
+        : group.symbol === 'bracketSquare'
+          ? 'bracket-square'
+          : group.symbol;
+  return (
+    `<part-group type="start" number="${group.number}">` +
+    (group.name !== undefined ? `<group-name>${escapeXmlText(group.name)}</group-name>` : '') +
+    `<group-symbol>${symbol}</group-symbol>` +
+    `<group-barline>${group.barline ? 'yes' : 'no'}</group-barline>` +
+    '</part-group>'
+  );
+}
+
+/** One `<wavy-line>` endpoint. MusicXML omits `number` for the single span, so this does too at 1. */
+function wavyLineXml(type: 'start' | 'stop', number: number): string {
+  return `<wavy-line type="${type}"${number === 1 ? '' : ` number="${number}"`}/>`;
+}
+
+/**
  * A note's `<notations>`: ties, slurs, tuplets, tremolo, articulations,
  * ornaments, tablature marks, slides, arpeggiation, harmonic and fermata,
  * in MusicXML's own order. Returns '' for an ordinary note so its output
@@ -297,6 +327,26 @@ function notationsXml(note: Note): string {
     (mark) => ARTICULATION_ELEMENT[mark] !== undefined,
   );
   const ornaments = (note.ornaments ?? []).filter((mark) => ORNAMENT_ELEMENT[mark] !== undefined);
+  // §9.20's accidental for the ornament, written back inside the same
+  // `<ornaments>` element it was read from. The glyph goes back out as the
+  // MusicXML value that draws it, with a `smufl` hint only when no value
+  // does -- the same rule `<accidental>` itself follows.
+  const ornamentAccidentals = (note.ornamentAccidentals ?? [])
+    .map((mark) => {
+      const value = musicXmlAccidentalValueForGlyphName(mark.glyphName) ?? 'other';
+      const smufl =
+        musicXmlAccidentalGlyphName(value) === mark.glyphName
+          ? ''
+          : ` smufl="${escapeXmlAttribute(mark.glyphName)}"`;
+      return `<accidental-mark placement="${mark.placement}"${smufl}>${value}</accidental-mark>`;
+    })
+    .join('');
+  // §9.20's span is written back as the two endpoints it was read as, in
+  // the same `<ornaments>` element the trill glyph itself lives in.
+  const wavyLines = [
+    ...(note.wavyLineStarts ?? []).map((n) => wavyLineXml('start', n)),
+    ...(note.wavyLineStops ?? []).map((n) => wavyLineXml('stop', n)),
+  ].join('');
   const technical =
     note.stringNumber === undefined && note.fret === undefined && note.fingering === undefined
       ? ''
@@ -326,8 +376,8 @@ function notationsXml(note: Note): string {
           .map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`)
           .join('')}</articulations>`
       : '') +
-    (ornaments.length
-      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}</ornaments>`
+    (ornaments.length > 0 || wavyLines !== '' || ornamentAccidentals !== ''
+      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}${ornamentAccidentals}${wavyLines}</ornaments>`
       : '') +
     technical +
     slides +
@@ -938,9 +988,19 @@ export function writeMusicXml(parsed: ParseResult, options: WriteMusicXmlOptions
     );
   }
   lines.push('<part-list>');
-  for (const part of parsed.score.parts) {
+  // §10.4's `<part-group>`s wrap the `<score-part>`s they cover: a start
+  // before the first member, a stop after the last. Outer groups open
+  // first and close last, which is what MusicXML's own nesting means.
+  const groups = [...(parsed.score.partGroups ?? [])].sort(
+    (a, b) => a.firstPartIndex - b.firstPartIndex || b.lastPartIndex - a.lastPartIndex,
+  );
+  parsed.score.parts.forEach((part, index) => {
+    for (const group of groups)
+      if (group.firstPartIndex === index) lines.push(partGroupXml(group, 'start'));
     lines.push(scorePartXml(part, parsed.midiInstrumentInfoByPart.get(part.id)));
-  }
+    for (const group of groups)
+      if (group.lastPartIndex === index) lines.push(partGroupXml(group, 'stop'));
+  });
   lines.push('</part-list>');
   for (const part of parsed.score.parts) {
     lines.push(`<part id="${escapeXmlAttribute(part.id)}">`);

@@ -11,18 +11,74 @@ import type { Pitch } from './pitch.js';
 export type VoiceId = number;
 
 /**
- * §9.19's five articulation types. Declared HERE, in the layer that owns
- * the `Note` they attach to, and re-exported by `geometry/articulation.ts`
- * -- one declaration, not two that can silently drift apart. (The same
- * non-conflicting re-export situation `geometry/flag.ts` already has with
- * `DurationType`, which is why `export *` from both layers in `index.ts`
- * stays unambiguous: both names resolve to this single declaration.)
+ * Every articulation MusicXML's `<articulations>` can state that this
+ * engine draws, in the engine's own vocabulary.
+ *
+ * Declared HERE, in the layer that owns the `Note` they attach to, and
+ * re-exported by `geometry/articulation.ts` -- one declaration, not two
+ * that can silently drift apart. (The same non-conflicting re-export
+ * situation `geometry/flag.ts` already has with `DurationType`, which is
+ * why `export *` from both layers in `index.ts` stays unambiguous: both
+ * names resolve to this single declaration.)
+ *
+ * The set is COMPLETE against MusicXML 4.0's `<articulations>` except
+ * `other-articulation` (a free-form escape hatch with no fixed meaning)
+ * and `scoop`/`plop`'s grandparents in `<technical>` (`fingering`,
+ * `string`, `fret`, ...), which belong to their own model. Each name here
+ * has a real SMuFL glyph in the bundled font -- see
+ * `geometry/articulation.ts` for the glyph and the placement family.
  */
 export type ArticulationType =
-  'accent' | 'staccato' | 'tenuto' | 'marcato' | 'staccatissimo' | 'sforzato';
+  | 'accent'
+  | 'staccato'
+  | 'tenuto'
+  | 'marcato'
+  | 'staccatissimo'
+  | 'sforzato'
+  | 'detachedLegato'
+  | 'stress'
+  | 'unstress'
+  | 'breathMark'
+  | 'caesura'
+  | 'scoop'
+  | 'plop'
+  | 'doit'
+  | 'falloff';
 
-/** §9.20's ornament types -- declared here for the same reason as ArticulationType above. */
-export type OrnamentType = 'trill' | 'mordent' | 'turn' | 'turnInverted';
+/**
+ * Every ornament type this engine draws, in the engine's own vocabulary --
+ * complete against MusicXML 4.0's `<ornaments>` except `other-ornament`
+ * (free-form) and the `<wavy-line>`/`<trill-mark>` continuation, which is
+ * a SPAN rather than a mark (see PLAN.md's open list).
+ *
+ * Declared here for the same reason as ArticulationType above.
+ */
+/**
+ * §9.20's `<ornaments><accidental-mark>`: the accidental a trill or a turn
+ * is played with, drawn BESIDE the ornament rather than on the note.
+ *
+ * Kept as a glyph name plus a placement, not as a MusicXML value: the file
+ * may state either an accidental value or an explicit SMuFL glyph, and both
+ * resolve to one drawable name here, so the renderer has one case.
+ */
+export interface OrnamentAccidental {
+  /** The SMuFL glyph to draw, e.g. `accidentalSharp`. */
+  readonly glyphName: string;
+  /** Which side of the ornament's own ink the mark sits on. */
+  readonly placement: 'above' | 'below';
+}
+
+export type OrnamentType =
+  | 'trill'
+  | 'mordent'
+  | 'invertedMordent'
+  | 'turn'
+  | 'turnInverted'
+  | 'delayedTurn'
+  | 'verticalTurn'
+  | 'shake'
+  | 'schleifer'
+  | 'haydn';
 
 /** Orientation of a fermata relative to its note or rest. */
 export type FermataPlacement = VerticalSide;
@@ -175,6 +231,21 @@ export interface Note {
   readonly articulations?: readonly ArticulationType[];
   /** Phase 35 Tier 2/§10.4: `<notations><ornaments>` -- §9.20's marks, in document order. Absent means none. */
   readonly ornaments?: readonly OrnamentType[];
+  /**
+   * §9.20's `<accidental-mark>`: the accidental the ornaments above are
+   * played with. Absent means every ornament keeps its plain form, which is
+   * what keeps a file with no accidental-mark byte-identical.
+   */
+  readonly ornamentAccidentals?: readonly OrnamentAccidental[];
+  /**
+   * §9.20's `<wavy-line type="start">`/`type="stop"`: the zigzag extension
+   * a trill is played for. A SPAN, not a mark -- so it is two endpoint
+   * numbers here rather than a glyph in `ornaments`, exactly the way a
+   * slur is `slurStarts`/`slurStops`. A `<wavy-line>` with no `number` is
+   * number 1, per MusicXML's own default for every spanned notation.
+   */
+  readonly wavyLineStarts?: readonly number[];
+  readonly wavyLineStops?: readonly number[];
   /** MusicXML `<notations><fermata>` presence. */
   readonly hasFermata?: boolean;
   /** MusicXML's upright/inverted fermata orientation; omitted means upright. */

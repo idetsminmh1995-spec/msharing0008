@@ -1,5 +1,6 @@
 import type { StemDirection } from './stem.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /**
  * §9.14's universal, non-negotiable rule -- confirmed independently
@@ -25,13 +26,12 @@ export function voiceForcedDirection(voiceId: number): StemDirection {
  * kind of choice Phase 24 made for its beam-slope cap where no source gave
  * one universal exact number either.
  */
-export function voiceRestOffset(voiceId: number): number {
+export function voiceRestOffset(voiceId: number, style: ResolvedStyle = ENGRAVING_STYLE): number {
   // A rest moves UP out of the way for the odd (upper) voice and DOWN for
   // the even one, by `rest.multiVoiceOffset`. `multiVoiceTwoSpaceOffset`
   // doubles it for a publisher whose rests clear each other by two whole
   // spaces rather than one.
-  const step =
-    ENGRAVING_STYLE.rest.multiVoiceOffset * (ENGRAVING_STYLE.rest.multiVoiceTwoSpaceOffset ? 2 : 1);
+  const step = style.rest.multiVoiceOffset * (style.rest.multiVoiceTwoSpaceOffset ? 2 : 1);
   return voiceId % 2 === 1 ? -step : step;
 }
 

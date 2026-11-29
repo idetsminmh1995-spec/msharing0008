@@ -72,6 +72,9 @@ const OCTAVE_LINE_THICKNESS = 0.16;
 const PEDAL_LINE_THICKNESS = 0.16;
 const LYRIC_LINE_THICKNESS = 0.16;
 const SLIDE_THICKNESS = 0.13;
+const SLUR_END_THICKNESS = 0.1;
+const H_BAR_THICKNESS = 1.0;
+const BRACKET_THICKNESS = 0.16;
 
 export const ENGRAVING_STYLE = {
   /**
@@ -96,6 +99,11 @@ export const ENGRAVING_STYLE = {
      * their own dynamics, lyrics and chord symbols in that band.
      */
     partDistance: 12,
+    braceDistance: 6.5,
+    bracketDistance: 1.6,
+    bracketHook: 0.6,
+    bracketNestGap: 0.9,
+    maxSystemDistance: 15.0,
   },
 
   note: {
@@ -117,7 +125,7 @@ export const ENGRAVING_STYLE = {
      * accidental's ink. 0.16, the same figure a barline keeps from the
      * note after it, because both are the same optical gap.
      */
-    accidentalNoteDistance: 0.16,
+    accidentalNoteDistance: 0.25,
     /**
      * `house` — how far apart two accidentals in one chord must sit
      * vertically before they can share a column. A second's worth of
@@ -133,6 +141,12 @@ export const ENGRAVING_STYLE = {
      * Bravura ships pre-sized grace glyphs for every notehead shape.
      */
     cueNoteMag: 0.75,
+    dotMag: 1.0,
+    accidentalDistance: 0.25,
+    smallNoteMag: 0.7,
+    graceNoteMag: 0.7,
+    smallStaffMag: 0.7,
+    smallClefMag: 0.8,
   },
 
   /**
@@ -160,6 +174,9 @@ export const ENGRAVING_STYLE = {
      * two without the rule itself moving.
      */
     shortenFrom: 0,
+    slashPosition: 2.0,
+    slashAngleDegrees: 40.0,
+    slashThickness: 0.125,
   },
 
   beam: {
@@ -190,6 +207,8 @@ export const ENGRAVING_STYLE = {
      * small exception for a style that asks for the other reading.
      */
     curveBow: 0.3,
+    wideDistance: 1.0,
+    useWideBeams: false,
   },
 
   barline: {
@@ -215,6 +234,9 @@ export const ENGRAVING_STYLE = {
      */
     repeatDotUpperY: -1.5,
     repeatDotLowerY: -2.5,
+    doubleWidth: THIN_BARLINE_WIDTH,
+    endDistance: BARLINE_SEPARATION,
+    tickLength: 1.0,
   },
 
   measure: {
@@ -270,6 +292,23 @@ export const ENGRAVING_STYLE = {
      * offset, for the same reason the advances above are shared.
      */
     midSystemPad: 0.5,
+    clefLeftMargin: 0.75,
+    keysigLeftMargin: 0.5,
+    timesigLeftMargin: 0.63,
+    clefKeyDistance: 0.75,
+    clefKeyRightMargin: 0.8,
+    midClefKeyRightMargin: 1.0,
+    clefTimesigDistance: 1.0,
+    keyTimesigDistance: 1.0,
+    clefBarlineDistance: 0.5,
+    keyBarlineDistance: 1.0,
+    timesigBarlineDistance: 0.5,
+    systemHeaderDistance: 2.5,
+    systemHeaderTimeSigDistance: 2.0,
+    systemHeaderMinStartOfSystemDistance: 1.25,
+    systemTrailerRightMargin: 0.5,
+    keysigAccidentalDistance: 0.3,
+    keysigNaturalDistance: 0.4,
   },
 
   /**
@@ -304,6 +343,9 @@ export const ENGRAVING_STYLE = {
   barlineSpacing: {
     /** The clear space AFTER a barline, before whatever comes next. */
     barNoteDistance: 0.5,
+    noteBarDistance: 1.5,
+    barAccidentalDistance: 0.65,
+    beginRepeatLeftMargin: 1.0,
   },
 
   slur: {
@@ -336,6 +378,10 @@ export const ENGRAVING_STYLE = {
     shoulderShortSlope: 0.25,
     shoulderBase: 0.5,
     shoulderLogCap: 3.0,
+    endWidth: SLUR_END_THICKNESS,
+    tieEndWidth: SLUR_END_THICKNESS,
+    tieMidWidth: SLUR_MID_THICKNESS,
+    minTieLength: 1.0,
   },
 
   /**
@@ -351,6 +397,9 @@ export const ENGRAVING_STYLE = {
   articulation: {
     /** The ONE ink clearance every articulation keeps, whatever the mark. */
     distanceFromHead: 0.5,
+    minDistance: 0.5,
+    distanceFromStem: 0.5,
+    mag: 1.0,
   },
 
   /**
@@ -362,6 +411,11 @@ export const ENGRAVING_STYLE = {
    */
   ornament: {
     inkGap: 1.0,
+    wavyAmplitude: 0.35,
+    wavyWavelength: 1.0,
+    wavyLineWidth: 0.12,
+    accidentalScale: 0.67,
+    accidentalGap: 0.2,
   },
 
   /**
@@ -506,6 +560,17 @@ export const ENGRAVING_STYLE = {
     lyricLine: LYRIC_LINE_THICKNESS,
     /** `house` — a guitar slide's own line. */
     slide: SLIDE_THICKNESS,
+    staff: STAFF_LINE_WIDTH,
+    stem: STEM_WIDTH,
+    beam: BEAM_WIDTH,
+    leger: LEDGER_THICKNESS,
+    thinBarline: THIN_BARLINE_WIDTH,
+    thickBarline: THICK_BARLINE_WIDTH,
+    barlineSeparation: BARLINE_SEPARATION,
+    slurMiddle: SLUR_MID_THICKNESS,
+    tieMiddle: SLUR_MID_THICKNESS,
+    bracket: BRACKET_THICKNESS,
+    hBar: H_BAR_THICKNESS,
   },
 
   /**
@@ -655,6 +720,7 @@ export const ENGRAVING_STYLE = {
      */
     multiVoiceOffset: 1,
     multiVoiceTwoSpaceOffset: false,
+    naturalLineForFiveLineStaff: 2,
   },
 
   /**

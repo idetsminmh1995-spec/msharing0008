@@ -31,7 +31,7 @@ const render = () => NE.renderFromMusicXml(xml, { domParser });
 function staffLines(svg) {
   return [
     ...new Set(
-      [...svg.matchAll(/<line x1="0" y1="([\d.]+)"[^>]*stroke-width="0\.11"/g)].map((m) =>
+      [...svg.matchAll(/<line x1="[\d.]+" y1="([\d.]+)"[^>]*stroke-width="0\.11"/g)].map((m) =>
         Number(m[1]),
       ),
     ),

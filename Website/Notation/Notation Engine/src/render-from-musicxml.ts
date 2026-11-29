@@ -400,6 +400,7 @@ function barlineMetricsFor(theme: RenderTheme): BarlineEngravingMetrics {
       dot: ENGRAVING_STYLE.stroke.repeatDot,
       dashLength: ENGRAVING_STYLE.stroke.dashLength,
       gapLength: ENGRAVING_STYLE.stroke.gapLength,
+      tickLength: ENGRAVING_STYLE.barline.tickLength,
     },
     minStrokeWidth: theme.minStrokeWidth,
   });

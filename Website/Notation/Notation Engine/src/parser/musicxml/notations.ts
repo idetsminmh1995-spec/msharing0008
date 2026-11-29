@@ -5,9 +5,14 @@ import type {
   FermataPlacement,
   FermataShape,
   LyricSyllable,
+  OrnamentAccidental,
   OrnamentType,
   TremoloType,
 } from '../../core/note.js';
+import {
+  isKnownAccidentalGlyphName,
+  musicXmlAccidentalGlyphName,
+} from '../../geometry/accidental.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
 import { attrOf, childElements, childrenNamed, firstChildNamed, textOf } from './dom-helpers.js';
 
@@ -33,6 +38,12 @@ import { attrOf, childElements, childrenNamed, firstChildNamed, textOf } from '.
  * and the soft wedge "soft-accent", engraving convention calls them
  * "marcato" and "sforzato"), which is exactly why this is a table and not
  * a cast.
+ *
+ * `detached-legato`, `stress` and `unstress` are direct renames; the four
+ * brass gestures (`scoop`, `plop`, `doit`, `falloff`) and the two
+ * phrase marks (`breath-mark`, `caesura`) are the rest of MusicXML 4.0's
+ * set. Only `other-articulation`, which by definition has no fixed
+ * meaning, falls through to the diagnostic.
  */
 const ARTICULATION_BY_ELEMENT: Readonly<Record<string, ArticulationType>> = {
   accent: 'accent',
@@ -41,21 +52,42 @@ const ARTICULATION_BY_ELEMENT: Readonly<Record<string, ArticulationType>> = {
   tenuto: 'tenuto',
   staccatissimo: 'staccatissimo',
   'soft-accent': 'sforzato',
+  'detached-legato': 'detachedLegato',
+  stress: 'stress',
+  unstress: 'unstress',
+  'breath-mark': 'breathMark',
+  caesura: 'caesura',
+  scoop: 'scoop',
+  plop: 'plop',
+  doit: 'doit',
+  falloff: 'falloff',
 };
 
 /**
- * MusicXML's own element names for §9.20's four ornaments.
- * `inverted-mordent` is deliberately absent: §9.20 records that no simple
- * inverted-mordent glyph exists in this SMuFL build, so mapping it to the
- * plain `mordent` glyph would draw a different ornament than the file
- * asked for. It falls through to the UNSUPPORTED_ORNAMENT diagnostic
- * below instead.
+ * MusicXML's own element names for §9.20's ornaments.
+ *
+ * `inverted-mordent` maps to `ornamentShortTrill`, which is SMuFL's own
+ * name for the upper mordent -- the short wave without the vertical
+ * stroke. Mapping it to the plain `mordent` glyph would draw the lower
+ * mordent, a different ornament; the font's own name for the right mark
+ * is what makes this exact. `delayed-turn` shares the turn glyph and is
+ * drawn after the note (see `ornamentXOffset`).
+ *
+ * `<wavy-line>` and `<trill-mark>`'s own extension/acceleration elements
+ * are SPANS, not marks, and are still out of scope -- they fall through to
+ * the diagnostic below, which PLAN.md's open list records.
  */
 const ORNAMENT_BY_ELEMENT: Readonly<Record<string, OrnamentType>> = {
   'trill-mark': 'trill',
   mordent: 'mordent',
+  'inverted-mordent': 'invertedMordent',
   turn: 'turn',
   'inverted-turn': 'turnInverted',
+  'delayed-turn': 'delayedTurn',
+  'vertical-turn': 'verticalTurn',
+  shake: 'shake',
+  schleifer: 'schleifer',
+  haydn: 'haydn',
 };
 
 const BEAM_VALUES: ReadonlySet<string> = new Set([
@@ -81,6 +113,11 @@ export const MAX_TREMOLO_STROKES = 3;
 export interface ParsedNotations {
   readonly articulations: readonly ArticulationType[];
   readonly ornaments: readonly OrnamentType[];
+  /** §9.20's `<accidental-mark>`s, in document order. */
+  readonly ornamentAccidentals: readonly OrnamentAccidental[];
+  /** §9.20's `<wavy-line>` span endpoints, by number. */
+  readonly wavyLineStarts: readonly number[];
+  readonly wavyLineStops: readonly number[];
   readonly hasFermata: boolean;
   /** Phase 56/§9.24: `<tremolo>` stroke count, 1-3, when the note has one. */
   readonly tremoloStrokes?: number;
@@ -104,6 +141,9 @@ export interface ParsedNotations {
 const EMPTY_NOTATIONS: ParsedNotations = {
   articulations: [],
   ornaments: [],
+  ornamentAccidentals: [],
+  wavyLineStarts: [],
+  wavyLineStops: [],
   hasFermata: false,
   isHarmonic: false,
   nonArpeggiate: false,
@@ -140,6 +180,9 @@ export function parseNotations(
   const diagnostics: Diagnostic[] = [];
   const articulations: ArticulationType[] = [];
   const ornaments: OrnamentType[] = [];
+  const ornamentAccidentals: OrnamentAccidental[] = [];
+  const wavyLineStarts: number[] = [];
+  const wavyLineStops: number[] = [];
   const slurStarts: number[] = [];
   const slurStops: number[] = [];
   let hasFermata = false;
@@ -227,7 +270,7 @@ export function parseNotations(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ARTICULATION',
-                `Ignored <${child.tagName}>; §9.19 supports accent, staccato, tenuto, strong-accent (marcato), soft-accent (sforzato) and staccatissimo.`,
+                `Ignored <${child.tagName}>; §9.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff); only <other-articulation> has no fixed meaning.`,
                 location,
               ),
             );
@@ -239,14 +282,61 @@ export function parseNotations(
           const mapped = ORNAMENT_BY_ELEMENT[child.tagName];
           if (mapped !== undefined) {
             ornaments.push(mapped);
-          } else if (child.tagName !== 'accidental-mark') {
-            // <accidental-mark> modifies the ornament above rather than
-            // being one; naming it "unsupported ornament" would be wrong.
+          } else if (child.tagName === 'wavy-line') {
+            // §9.20: the trill's own extension. A `<wavy-line>` says
+            // START or STOP (or CONTINUE, which draws nothing on its own
+            // -- the span it belongs to is already open), and its number
+            // is 1 when absent, MusicXML's default for every span.
+            const type = attrOf(child, 'type');
+            const rawNumber = Number.parseInt(attrOf(child, 'number') ?? '', 10);
+            const number = Number.isNaN(rawNumber) ? 1 : rawNumber;
+            const location2 = location;
+            if (type === 'start') wavyLineStarts.push(number);
+            else if (type === 'stop') wavyLineStops.push(number);
+            else if (type !== 'continue' && type !== undefined) {
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNSUPPORTED_WAVY_LINE_TYPE',
+                  `A <wavy-line> with type="${type}" draws nothing; only start and stop mark a span.`,
+                  location2,
+                ),
+              );
+            }
+          } else if (child.tagName === 'accidental-mark') {
+            // §9.20's accidental for the ornament: a trill played with a
+            // sharp, a turn with a natural. The file may name the accidental
+            // in MusicXML's own vocabulary or hand over an SMuFL glyph
+            // directly; both resolve to the one drawable name here.
+            const smufl = attrOf(child, 'smufl');
+            const value = textOf(child)?.trim();
+            const glyphName =
+              smufl !== undefined && isKnownAccidentalGlyphName(smufl)
+                ? smufl
+                : value !== undefined
+                  ? musicXmlAccidentalGlyphName(value)
+                  : undefined;
+            if (glyphName === undefined) {
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNSUPPORTED_ORNAMENT_ACCIDENTAL',
+                  `Ignored an <accidental-mark> of "${smufl ?? value ?? ''}"; it names no accidental this engine can draw.`,
+                  location,
+                ),
+              );
+            } else {
+              ornamentAccidentals.push({
+                glyphName,
+                placement: attrOf(child, 'placement') === 'below' ? 'below' : 'above',
+              });
+            }
+          } else {
             diagnostics.push(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ORNAMENT',
-                `Ignored <${child.tagName}>; §9.20 supports trill-mark, mordent, turn and inverted-turn.`,
+                `Ignored <${child.tagName}>; §9.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn. A <wavy-line> extension is a span, not a mark, and is not drawn yet.`,
                 location,
               ),
             );
@@ -316,6 +406,9 @@ export function parseNotations(
     notations: {
       articulations,
       ornaments,
+      ornamentAccidentals,
+      wavyLineStarts,
+      wavyLineStops,
       hasFermata,
       ...(tremoloStrokes !== undefined ? { tremoloStrokes } : {}),
       ...(tremoloType !== undefined ? { tremoloType } : {}),

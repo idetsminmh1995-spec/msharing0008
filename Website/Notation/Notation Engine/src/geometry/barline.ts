@@ -1,5 +1,18 @@
 export type BarlineType =
-  'single' | 'double' | 'final' | 'repeatBegin' | 'repeatEnd' | 'repeatBoth' | 'dashed';
+  | 'single'
+  | 'double'
+  | 'final'
+  | 'repeatBegin'
+  | 'repeatEnd'
+  | 'repeatBoth'
+  | 'dashed'
+  | 'dotted'
+  | 'heavy'
+  | 'heavyHeavy'
+  | 'heavyLight'
+  | 'tick'
+  | 'short'
+  | 'none';
 
 /** One drawable piece of a barline -- either a plain/dashed vertical line at a given thickness, or a repeat-dot pair. */
 export type BarlineStroke =
@@ -11,7 +24,14 @@ export type BarlineStroke =
       readonly dashLength: number;
       readonly gapLength: number;
     }
-  | { readonly kind: 'dots'; readonly x: number };
+  | { readonly kind: 'dots'; readonly x: number }
+  /** A "tick" barline: a short stroke hanging from the staff's TOP line. */
+  | {
+      readonly kind: 'tick';
+      readonly x: number;
+      readonly thickness: number;
+      readonly length: number;
+    };
 
 export interface BarlineGeometry {
   readonly type: BarlineType;
@@ -34,6 +54,8 @@ export interface BarlineEngravingMetrics {
   readonly dotWidth: number;
   readonly dashLength: number;
   readonly gapLength: number;
+  /** How far a `tick` barline hangs down from the staff's top line. */
+  readonly tickLength: number;
 }
 
 /**
@@ -67,6 +89,25 @@ export interface BarlineMetricsInput {
     readonly dot: number;
     readonly dashLength: number;
     readonly gapLength: number;
+    readonly tickLength: number;
+  };
+  /**
+   * The caller's `config.style.stroke.*` overrides, if any.
+   *
+   * Above the FONT and below the FILE: a score's own `<line-width>` is the
+   * authority on that score, a host's style is a house preference, and the
+   * font's metadata sits below the host. `undefined` means "not
+   * overridden", which is what keeps a default style value from silently
+   * outranking the font the engine was handed.
+   */
+  readonly styled?: {
+    readonly thin?: number | undefined;
+    readonly thick?: number | undefined;
+    readonly separation?: number | undefined;
+    readonly dot?: number | undefined;
+    readonly dashLength?: number | undefined;
+    readonly gapLength?: number | undefined;
+    readonly tickLength?: number | undefined;
   };
   readonly minStrokeWidth: number;
 }
@@ -75,14 +116,20 @@ export function barlineEngravingMetrics(input: BarlineMetricsInput): BarlineEngr
   const { fontDefault, style, minStrokeWidth } = input;
   const floored = (value: number): number => Math.max(value, minStrokeWidth);
   return {
-    thinThickness: floored(input.statedThin ?? fontDefault('thinBarlineThickness') ?? style.thin),
+    thinThickness: floored(
+      input.statedThin ?? input.styled?.thin ?? fontDefault('thinBarlineThickness') ?? style.thin,
+    ),
     thickThickness: floored(
-      input.statedThick ?? fontDefault('thickBarlineThickness') ?? style.thick,
+      input.statedThick ??
+        input.styled?.thick ??
+        fontDefault('thickBarlineThickness') ??
+        style.thick,
     ),
     separation: fontDefault('barlineSeparation') ?? style.separation,
     dotWidth: style.dot,
     dashLength: fontDefault('dashedBarlineDashLength') ?? style.dashLength,
     gapLength: fontDefault('dashedBarlineGapLength') ?? style.gapLength,
+    tickLength: input.styled?.tickLength ?? style.tickLength,
   };
 }
 
@@ -193,6 +240,75 @@ export function computeBarlineGeometry(
         ],
         width: thin,
       };
+
+    // A dotted barline is the dashed one with its dash shortened to the
+    // stroke's own thickness -- a square dot. Sharing the stroke kind, and
+    // the same gap, is what keeps the two lengths from drifting apart.
+    case 'dotted':
+      return {
+        type,
+        strokes: [
+          {
+            kind: 'dashedLine',
+            x: 0,
+            thickness: thin,
+            dashLength: thin,
+            gapLength: metrics.gapLength,
+          },
+        ],
+        width: thin,
+      };
+
+    // `heavy`: one thick stroke, no thin companion. `heavy-heavy`: two
+    // thick strokes. `heavy-light`: thick then thin -- `final`'s mirror,
+    // which is what MusicXML's own `heavy-light` means.
+    case 'heavy':
+      return { type, strokes: [{ kind: 'line', x: 0, thickness: thick }], width: thick };
+
+    case 'heavyHeavy': {
+      const x2 = thick + sep;
+      return {
+        type,
+        strokes: [
+          { kind: 'line', x: 0, thickness: thick },
+          { kind: 'line', x: x2, thickness: thick },
+        ],
+        width: x2 + thick,
+      };
+    }
+
+    case 'heavyLight': {
+      const x2 = thick + sep;
+      return {
+        type,
+        strokes: [
+          { kind: 'line', x: 0, thickness: thick },
+          { kind: 'line', x: x2, thickness: thin },
+        ],
+        width: x2 + thin,
+      };
+    }
+
+    // `tick` is thin, and short: the renderer hangs it from the staff's top
+    // line instead of running it down to the bottom one, so its geometry
+    // carries the length rather than the caller guessing.
+    case 'tick':
+      return {
+        type,
+        strokes: [{ kind: 'tick', x: 0, thickness: thin, length: metrics.tickLength }],
+        width: thin,
+      };
+
+    // `short` is a plain thin line that reaches only the top staff of a
+    // multi-staff part; the HEIGHT rule is the renderer's, the stroke is
+    // the ordinary one.
+    case 'short':
+      return { type, strokes: [{ kind: 'line', x: 0, thickness: thin }], width: thin };
+
+    // `none`: MusicXML's "draw no barline here". No strokes, no width --
+    // so the header reserves no room for it either.
+    case 'none':
+      return { type, strokes: [], width: 0 };
   }
 }
 

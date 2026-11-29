@@ -76,9 +76,9 @@ describe('augmentation dots end to end (Integration W)', () => {
     // C4 in treble sits on its ledger line below the staff, so its dot
     // moves up half a space -- which means a half-space offset from the
     // staff's own whole-number lines.
-    const staffLines = [...svg.matchAll(/<line x1="0" y1="([\d.]+)"[^>]*stroke-width="0.13"/g)].map(
-      (m) => Number(m[1]),
-    );
+    const staffLines = [
+      ...svg.matchAll(/<line x1="[\d.]+" y1="([\d.]+)"[^>]*stroke-width="0.13"/g),
+    ].map((m) => Number(m[1]));
     assert.ok(staffLines.length >= 5);
     assert.ok(
       staffLines.every((y) => Math.abs(y - dotY) > 0.25),

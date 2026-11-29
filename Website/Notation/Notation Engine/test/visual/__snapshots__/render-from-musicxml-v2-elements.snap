@@ -15,21 +15,25 @@
 <line x1="7.16" y1="3.056" x2="7.16" y2="0.056" stroke="#000000" stroke-width="0.12" />
 </g>
 <g data-id="P1#m1#v1#e1">
+<g transform="translate(7.53 5) scale(0.7) translate(-7.53 -5)">
 <text x="7.53" y="5" font-family="Bravura" font-size="4" fill="#000000"></text>
 </g>
+</g>
 <g data-id="P1#m1#v1#e2">
-<text x="9.358" y="4.5" font-family="Bravura" font-size="4" fill="#000000"></text>
+<g transform="translate(8.9296 4.5) scale(0.7) translate(-8.9296 -4.5)">
+<text x="8.9296" y="4.5" font-family="Bravura" font-size="4" fill="#000000"></text>
+</g>
 </g>
 <g data-id="P1#m1#v1#e3">
-<text x="11.186" y="5.5" font-family="Bravura" font-size="4" fill="#000000"></text>
-<line x1="11.186" y1="5.668" x2="11.186" y2="9" stroke="#000000" stroke-width="0.12" />
+<text x="10.3292" y="5.5" font-family="Bravura" font-size="4" fill="#000000"></text>
+<line x1="10.3292" y1="5.668" x2="10.3292" y2="9" stroke="#000000" stroke-width="0.12" />
 </g>
 <g data-id="P1#m1#v1#e4">
-<text x="12.716" y="5" font-family="Bravura" font-size="4" fill="#000000"></text>
-<line x1="12.716" y1="5.168" x2="12.716" y2="8.5" stroke="#000000" stroke-width="0.12" />
+<text x="12.261" y="5" font-family="Bravura" font-size="4" fill="#000000"></text>
+<line x1="12.261" y1="5.168" x2="12.261" y2="8.5" stroke="#000000" stroke-width="0.12" />
 </g>
 <g>
-<line x1="11.186" y1="9" x2="12.716" y2="8.5" stroke="#000000" stroke-width="0.5" />
+<line x1="10.3292" y1="9" x2="12.261" y2="8.5" stroke="#000000" stroke-width="0.5" />
 </g>
 <g data-id="P1#m1#v1#e5">
 <text x="15.0219" y="4.5" font-family="Bravura" font-size="4" fill="#000000"></text>

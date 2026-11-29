@@ -487,14 +487,30 @@ describe('page mode never clips or overlaps (Phase 47, §16.3 reflow)', () => {
     }
   });
 
-  test('a normal page’s output is unchanged by the height-aware page stacking', () => {
-    // pageHeight 42 comfortably fits the grand staff's 28.8-unit system,
-    // so every page is exactly 42 tall and the canvas is a whole number
-    // of pages -- the byte-for-byte case the fix must not disturb.
+  test('a page ends where its last system ends, never inside it', () => {
+    // pageHeight 42 holds one 28.8-unit grand-staff system, so the canvas
+    // is the stacked pages and nothing more. This fixture states its own
+    // `<top-system-distance>` (17), which the first sheet honours -- see
+    // the test below -- so the canvas is not required to be a whole
+    // number of CONFIGURED pages any more; what must hold is that no ink
+    // runs past it and that a third system's page is not clipped.
     const { svg } = render(grandStaff, { layout: { mode: 'page' } });
     const [, , width, height] = viewBox(svg);
     assert.equal(width, 30);
-    assert.equal(height % 42, 0);
+    assert.ok(maxInkY(svg) <= height, 'the ink fits inside the canvas');
+    assert.ok(height >= 3 * 42, 'every system gets a full sheet');
+  });
+
+  test('a file’s own top-system-distance sets where its first staff line sits', () => {
+    // 17 staff spaces, measured from the page's top edge -- the number this
+    // fixture carries, and what MuseScore drew it with.
+    const { svg } = render(grandStaff, { layout: { mode: 'page' } });
+    const topLine = Math.min(
+      ...[...svg.matchAll(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)]
+        .filter(([, x1, y1, x2, y2]) => Number(x1) < Number(x2) && y1 === y2)
+        .map(([, , y1]) => Number(y1)),
+    );
+    assert.equal(topLine, 17);
   });
 });
 

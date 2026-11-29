@@ -61,9 +61,135 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
 
 **လက်ရှိ integration verification:** `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + unit/visual tests) သည် **1295/1295 pass** ဖြစ်သည်။ Fixture matrix (`Notation Plan/Documentation/MusicXML-Fixture-Matrix.md`) ကို `scripts/generate-fixture-matrix.mjs` မှ generate လုပ်ပြီး `npm run fixtures:check` က drift ကို စစ်သည်။ Build/verify destination ကို `Website/Website/assets/` သို့ reconcile ပြီးဖြစ်ပြီး `test/unit/website-bundle.test.js` က app bundle နှင့် cache key ကို စစ်သည်။ `test/unit/own-provenance.test.js` က engine `src/` ထဲတွင် third-party notation program ၏ provenance ပြန်မဝင်လာစေရန် guard လုပ်သည်။ Runtime config validation (`resolveConfigWithDiagnostics`) နှင့် tempo-event validation (`INVALID_TEMPO_EVENT`) အတွက် tests ပါဝင်သည်။ Instrument transposition (`<transpose>`) ကို sounding pitch အဖြစ် playback/MIDI alignment တွင် အသုံးချပြီး notation ကို written pitch အတိုင်း ဆက်ထားသည် (`test/unit/transposition.test.js`)။ MusicXML element support matrix ကို `Notation Plan/Documentation/MusicXML-Support.md` တွင်၊ fixture တစ်ခုချင်း၏ behavior/provenance matrix ကို `Notation Plan/Documentation/MusicXML-Fixture-Matrix.md` တွင် မှတ်တမ်းတင်ထားသည်။ Performance budget test သည် sandbox runtime တွင် timing overrun ဖြစ်နိုင်သေးသည်။ SoundFont binary ကို R2 runtime asset အဖြစ်သာထားသောကြောင့် local test တွင် actual audio render မပါဝင်သေးပါ။ Notation Lab editor တွင် note ရေးခြင်း (staff click, letter key, duration/accidental/chord, arrow-key transpose) နှင့် **ရေးစဉ် အသံကြားခြင်း** (engine `midiNoteNumber()` + sound engine `preview()`) ပါဝင်သည်; `test/unit/midi-note-number.test.js` က preview နှင့် playback event stream သည် MIDI note တူတူ ရကြောင်း စစ်သည်။ (PLAN.md Part K) Editor သည် `notation-editor.html` ကို `?intent=` မပါဘဲ (သို့) file handoff မပါဘဲ ဖွင့်လျှင်လည်း starter score တစ်ခုကို အမြဲ ဖွင့်ပေးသဖြင့် ရေးစရာ staff အမြဲ ရှိသည်။ Note-input mode တွင် staff click သည် အမြဲ ရေးသည် — ရှိပြီးသား note ပေါ် click လုပ်လျှင် ထို note ကို replace (Shift → chord) ဖြစ်သည်; note ကို select/transpose လုပ်လိုလျှင် note input ကို ပိတ်ရမည် (`test/unit/editor-integration.test.js` တွင် စစ်သည်)။
 
+## Part L — style မျက်နှာပြင် တစ်ခုတည်း နှင့် notation object အပြည့်အစုံ (2026-11-29)
+
+- **`config.style`** (`src/config/style.ts`): `ENGRAVING_STYLE` ကို field တစ်ခုချင်း
+  override လုပ်နိုင်သော deep-partial table အဖြစ် ဖွင့်ထားသည်။ `resolveStyle()` က
+  deep merge + deep freeze လုပ်ပြီး caller ပြောင်းခဲ့သော dotted path များကို
+  `overridden` set အဖြစ် ပြန်ပေးသည်။ `resolveConfig()` က `config.style` နှင့်
+  `config.styleOverrides` ကို သယ်သည်။ Default (override မပါ) သည်
+  `ENGRAVING_STYLE` အတိအကျဖြစ်သဖြင့် ရှိပြီးသား SVG snapshot အားလုံး byte-identical။
+- **Precedence ကို တစ်နေရာတည်း သတ်မှတ်သည်:** file ၏ `<line-width>` > style
+  override > font ၏ `engravingDefaults` > house table။ `STROKE_STYLE_PATHS` က SMuFL
+  stroke key တစ်ခုချင်းကို style path သို့ ချိတ်သည်; `lineWidth()` နှင့်
+  `barlineEngravingMetrics()` (styled tier အသစ်) နှစ်ခုလုံး ထို order ကို ကျင့်သည်။
+- **Renderer က `theme.style` ကို ဖတ်သည်** — ယခင် module-load constant များ
+  (`MARK_INK_GAP`, `SLUR_GAP`, `DYNAMIC_GAP`, `BAR_NUMBER_GAP` ... ) အစား
+  articulation/ornament/fermata gap, slur/tuplet gap, dynamic gap, tempo gap,
+  bar-number band, volta band, accidental leading room, arpeggio gap/margin,
+  grace-note gap နှင့် chord-symbol/words/rehearsal text band အားလုံး style table မှ။
+  Stem အရှည် (`computeStemLength`), slur/tie တံတားအမြင့် (`arcHeightForSpan`),
+  pedal နှင့် octave-shift metrics တို့လည်း resolved table ကို လက်ခံသည်။
+- **System header, dot, rest, voice နှင့် beam:** `computeSystemHeader`/`headerLeadingPad`
+  က `style.header` နှင့် `style.barlineSpacing` ကို ဖတ်ပြီး layout pass နှင့်
+  drawing pass နှစ်ခုစလုံး တစ်ခုတည်းသော table ကို ရသည်။ `dotPlacements`/
+  `chordDotPlacements`/`dotsAdvance` က `note.dot*`, `defaultRestY`/`restY` က
+  `rest.wholeRestLineOffset`, `voiceRestOffset` က `rest.multiVoiceOffset` ကို
+  ဖတ်သည်။ `renderBeam` ၏ hook အရှည်က `style.beam.minLength` မှ။
+- **§9.20 `<wavy-line>` (trill extension):** `<ornaments>` ထဲက `start`/`stop`
+  ကို `wavyLineStarts`/`wavyLineStops` အဖြစ် ဖတ်သည် (slur နှင့် တစ်ပုံစံတည်း)။
+  `computeWavyLineShape()` က span ထဲသို့ half-wave အပြည့်အစုံ ထည့်သည်၊
+  `wavyLinePath()` က quadratic လှိုင်း ဆွဲသည်၊ `renderWavyLine()` က stroked
+  path အဖြစ် ချသည်။ အတိုင်းအတာများသည် `ornament.wavyAmplitude`/
+  `wavyWavelength`/`wavyLineWidth` မှ။ Barline တစ်ခုကို ကျော်နိုင်သည်၊
+  system ကွဲလျှင် ခွဲဆွဲသည်။ `<wavy-line>` ကို write ပြန်လုပ်လျှင်
+  `<ornaments>` ထဲသို့ ပြန်ရေးသည် (roundtrip)။
+- **§9.20 `<accidental-mark>`:** Ornament တစ်ခုကို ဘယ် accidental နှင့်
+  ကစားရသည်ကို `<ornaments><accidental-mark>` က ပြောသည်။ Model တွင်
+  `OrnamentAccidental { glyphName, placement }` အဖြစ် (MusicXML တန်ဖိုး
+  မဟုတ်ဘဲ **SMuFL glyph**) သိမ်းသည်၊ ထို့ကြောင့် `smufl="..."` နှင့်
+  `sharp` ကဲ့သို့ တန်ဖိုး နှစ်မျိုးလုံး တစ်လမ်းတည်း ဖတ်သည်။ Render တွင်
+  ornament ၏ ညာဘက်၊ ink အကွာအဝေးဖြင့် ဆွဲပြီး `placement` က အပေါ်/အောက်
+  ကို ရွေးသည်။ အရွယ်သည် `ornament.accidentalScale` (0.67)၊ အကွာအဝေးက
+  `ornament.accidentalGap`။ မသိတန်ဖိုးအတွက် `UNSUPPORTED_ORNAMENT_ACCIDENTAL`။
+- **§9.7 `<bar-style>`:** MusicXML ၏ style ၁၁ မျိုးလုံးကို ဆွဲသည် —
+  `regular`, `dotted`, `dashed`, `heavy`, `heavy-heavy`, `heavy-light`,
+  `light-heavy`, `light-light`, `tick`, `short`, `none`။ Stroke အားလုံးသည်
+  `barlineEngravingMetrics()` မှလာသည် (file ၏ `<line-width>` → host style →
+  font `engravingDefaults` → house)၊ ထို့ကြောင့် dotted ၏ အစက်သည် dash နှင့်
+  တစ်နေရာတည်းက gap ကို သုံးသည်။ `tick` သည် stroke အမျိုးအစားအသစ်ဖြစ်ပြီး
+  staff ထိပ်လိုင်းမှ `barline.tickLength` အောက်သို့ ဆွဲသည်။ `short` သည်
+  multi-staff part ၏ ပထမ staff တစ်ခုတည်းသာ ဖုံးသည်၊ `none` ဆိုလျှင် လုံးဝ
+  မဆွဲဘဲ header ကလည်း နေရာ မပေးပါ။ မသိ style အတွက် `UNSUPPORTED_BAR_STYLE`။
+- **§10.4 `<part-group>`:** `<part-list>` ထဲက group များကို အစဉ်လိုက် ဖတ်၍
+  member parts များကို INDEX အဖြစ် `Score.partGroups` တွင် သိမ်းသည်။
+  symbol (`bracket`/`square`/`bracket-square`/`brace`/`line`/`none`) တစ်ခုလျှင်
+  system တစ်ခုတွင် bracket တစ်ခု ဆွဲသည် — `computeBracketShape()` +
+  `renderBracket()` (brace အတွက် ရှိပြီးသား SMuFL `brace` glyph)။
+  `group-barline` = yes ဖြစ်လျှင် barline သည် အောက်ရှိ member များအထိ
+  ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
+  အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
+  က ဖုံးအုပ်သည်။
+- **Grand staff ဘယ်ဘက်အနား:** brace ရှိသော system သည် staff ကို brace ၏
+  အကျယ် + 0.15sp ရွှေ့၍ စသည်; brace ကို system ၏ ဘယ်ဘက်အနားတွင် ဆွဲသည်။
+  staff တစ်ခုတည်း score တွင် band မရှိ။
+- **Tempo/words/rehearsal/chord symbol:** beat grid မဟုတ်ဘဲ သက်ဆိုင်ရာ note ၏
+  တကယ့် x တွင် စသည်။
+- **အကွေး တစ်ပုံတည်း — `ArcShape`:** slur နှင့် tie သည် `geometry/arc.ts` ရှိ
+  ကွက်လပ် ၅ ခုတည်းဖြင့် ဆွဲသည်; `SlurShape`/`TieShape`/`TaperedLensGeometry` သည်
+  ထို shape ၏ အမည်တူများ။ အမြင့်ကိုသာ ခေါ်သူက ကိုယ်ပိုင် စည်းမျဉ်းနှင့် တွက်သည်။
+- **ရှည်လျားမှုမရှိသော beam — `beam.useWideBeams`:** beam မျဉ်းတစ်ကြောင်းသည်
+  `beam.wideDistance` (1.0sp) ထက် တိုလျှင် ထိုအလျားအတိုင်း ဆွဲပြီး stem ကို
+  ကျော်လွန်သည်; hook ဖြစ်လျှင် မိမိဘက်သို့သာ ရှည်သည်။ default မှာ ပိတ်ထားသဖြင့်
+  ရှိပြီးသား ပုံများ မပြောင်း။
+- **အစက်နှင့် accidental ကော်လံ — table မှ တိုင်းတာသည်:** augmentation dot ၏ အရွယ်ကို
+  `note.dotMag` က ပေးသည် (မှင်ဗဟိုကို ဗဟိုပြု၍ ချုံ့သည်); chord တစ်ခု၏ accidental
+  နှစ်ခု ကော်လံမျှဝေရန် လိုအပ်သော ဒေါင်လိုက်ကွာဟမှုကို
+  `note.accidentalColumnClearance` (2.5sp) က ပေးသည်။ နှစ်ခုစလုံး၏ default သည်
+  ယခင်ကိန်းဂဏန်းအတိုင်း ဖြစ်သဖြင့် ရှိပြီးသား ပုံများ မပြောင်း။
+- **Slur နှင့် tie — ဆွဲသည့် ပုံစံ တစ်ခုတည်း:** နှစ်ခုစလုံးသည် `renderTaperedLens`
+  (`src/render/tapered-lens.ts`) ကို ခေါ်သည်; `renderTie`/`renderSlur` သည် geometry
+  ပေးပို့သည့် အမည်နှစ်ခုသာ (public API မပြောင်း)။ ကွေးသည် ကြေညာထားသည့် အမြင့်ကို
+  တကယ်မီကြောင်း test က တိုက်ရိုက် တွက်ပြသည်။
+- **Style knob တစ်ခုမျှ တိတ်ဆိတ်စွာ မသေ:** `ENGRAVING_STYLE` ထဲက ဖတ်သူမရှိသေး
+  သော knob ၄၁ ခုကို `UNWIRED_STYLE_PATHS` တွင် အကြောင်းရင်းနှင့်တကွ စာရင်းပြုထားသည်;
+  host က ထို path တစ်ခုကို set လျှင် `styleDiagnostics()` က
+  `UNSUPPORTED_STYLE_PATH` warning ထုတ်သည် (တန်ဖိုးကို resolve လုပ်ပေးသည်)။
+  `test/unit/style-coverage.test.js` က စာရင်းနှင့် source ကို နှစ်ဖက်စလုံးမှ
+  တိုက်စစ်သဖြင့် knob အသစ် တစ်ခု ထည့်လျှင် — ဖတ်သည် သို့မဟုတ် စာရင်းထဲ ထည့်သည် —
+  တစ်ခုခု လုပ်ရမည်။
+- **သေးငယ်သော note (grace/cue) — အရွယ်ကို style table တစ်ခုတည်းမှ:**
+  `reducedNoteScale(kind, fileDefaults, style)` က ဖိုင်၏
+  `<note-size type="cue|grace">` ကို အရင်ယူပြီး၊ မရှိလျှင်
+  `style.note.cueNoteMag` (0.75) / `graceNoteMag` (0.7) ကို ယူသည်။ Grace note
+  သည် ယခင် **အရွယ်အပြည့်** ဆွဲနေခဲ့သည်; ယခု precomposed glyph နှင့် ၎င်း၏
+  accidental ကို notehead ကို ဗဟိုပြု၍ `scale(...)` ဖြင့် ချုံ့သည်၊ ၎င်း run
+  အတွက် ချန်ထားသော ကွက်လပ် (`graceNoteStep`) သည်လည်း scale နှင့်အတူ ကျသည်။
+  Cue note ၏ အရွယ်က ယခင် module-load constant မှ လာခဲ့သဖြင့်
+  `config.style.note.cueNoteMag` override မမီခဲ့ပါ — ယခု မီသည်။ Layout နှင့်
+  draw နှစ်ခုစလုံး တူညီသော scale ကို သုံးသည်။
+  Test: `test/unit/grace-note-size.test.js` (8)။
+- **§16.3 `<system-distance>` / `<top-system-distance>`:** `<print><system-layout>`
+  ထဲက ထို နှစ်တန်ဖိုးကို parse လုပ်ပြီး ယခင် **မသုံး**ခဲ့ပါ။ ယခု
+  `computePageLayout()` က optional `PageVerticalSpacing` (`systemDistance`,
+  `topSystemDistance`, `firstStaffInset`) ကို လက်ခံပြီး —
+  `pitch = max(systemHeight, systemDistance)` (staff stack ထက် ငယ်သော pitch ကို
+  မယူ)၊ ပထမ system ၏ အပေါ် staff မျဉ်းကို page အပေါ်အနားမှ `topSystemDistance`
+  တိတိကျကျ ထားသည်။ Parameter မပါလျှင် output byte-identical။
+  `<top-system-distance>` သည် ပထမ sheet တစ်ခုတည်းအတွက်; page ကြီးထွားမှုနှင့်
+  vertical justification နှစ်ခုစလုံးက ထို pitch ကို အခြေခံသည်။
+  Renderer က `prints` အားလုံးမှ အကြီးဆုံးတန်ဖိုးကို ယူသည် (`staff-distance`
+  နှင့် တူညီသော မူဝါဒ)။ Test: `test/unit/page-vertical-spacing.test.js` (11)။
+  `<system-left-margin>`/`<system-right-margin>` ကို မသုံးသေးပါ (`PLAN.md` L.9)။
+- **`lineWidth()` ၏ နောက်ဆုံးအဆင့်သည် resolved table:** mapped stroke တစ်ခုချင်းအတွက်
+  module-level `*_FALLBACK` constant မလိုတော့ပါ (ဆယ်ခုကို ဖျက်ခဲ့သည်)။
+- **Layout projection:** `spacing`/`staves` ထဲတွင် style table နှင့် ထပ်နေသော
+  ကိန်း ၆ ခုကို `resolveConfig()` က style override မှ ဖြန့်ပေးသည်; caller က
+  knob ကို တိုက်ရိုက်ပေးလျှင် ထို knob က အနိုင်ရသည်။
+- **Articulation ၁၅ မျိုး** (MusicXML 4.0 ၏ fixed set တစ်ခုလုံး) — placement family
+  သုံးမျိုး (`noteheadSide`, `aboveStaff`, `besideHead`), glyph တစ်ခုချင်း bundled
+  Bravura metrics နှင့်။ `other-articulation` သာ diagnostic။
+- **Ornament ၁၀ မျိုး** — `inverted-mordent` ကို `ornamentShortTrill` ဖြင့်
+  ဆွဲသည် (ယခင် "glyph မရှိ" ဆိုသော မှတ်ချက် မှားခဲ့သည်), `delayed-turn` ကို
+  note ၏ ညာဘက်တွင် ဆွဲသည်။ `other-ornament` သာ diagnostic။
+- **Test အသစ်:** `test/unit/style.test.js` (30), `test/unit/notation-marks-full.test.js`
+  (12) နှင့် fixture `articulations-full.musicxml`။ ကျန်သော လိုအပ်ချက်များ
+  (`<system-left-margin>`/`<system-right-margin>`, cross-staff, condensing, style table ၏
+  ကျန် section များ) ကို `PLAN.md` Part L.4 တွင် စာရင်းထားသည်။
+
 ## နောက်ဆုံး engine plan
 
-"နောက်တစ်ဆင့် လုပ်ဆောင်ရန်" အစီအစဉ်ကို [`../Notation Plan/PLAN.md`](../Notation%20Plan/PLAN.md) တွင် **Part A–I** အဖြစ် ပြန်ရေးထားသည်။ Part C (MuseScore-derived အားလုံး ဖယ်ရှားခြင်း) ကို အရင်ပြီးအောင်လုပ်ပြီး clean provenance baseline ရမှ ကျန်အလုပ်များကို ဆက်လုပ်ရမည်။
+"နောက်တစ်ဆင့် လုပ်ဆောင်ရန်" အစီအစဉ်ကို [`../Notation Plan/PLAN.md`](../Notation%20Plan/PLAN.md) တွင် **Part A–L** အဖြစ် ပြန်ရေးထားသည်။ Part C (MuseScore-derived အားလုံး ဖယ်ရှားခြင်း) ကို အရင်ပြီးအောင်လုပ်ပြီး clean provenance baseline ရမှ ကျန်အလုပ်များကို ဆက်လုပ်ရမည်။
 
 ## တွေ့ရှိထားသော follow-up gaps / risks
 

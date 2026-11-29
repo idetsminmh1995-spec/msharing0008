@@ -15,6 +15,7 @@
 
 import type { VerticalSide } from '../core/direction.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /** Whether the bracket lies above the staff (the passage sounds higher) or below it. */
 export type OctaveShiftSide = VerticalSide;
@@ -58,13 +59,16 @@ export interface OctaveShiftMetrics {
  * (`theme.sizes`), and a caller that supplies one should not have to
  * restate the other three to do it.
  */
-export function octaveShiftMetrics(overrides?: Partial<OctaveShiftMetrics>): OctaveShiftMetrics {
+export function octaveShiftMetrics(
+  overrides?: Partial<OctaveShiftMetrics>,
+  style: ResolvedStyle = ENGRAVING_STYLE,
+): OctaveShiftMetrics {
   return {
-    hook: ENGRAVING_STYLE.octaveShift.hook,
-    labelInset: ENGRAVING_STYLE.octaveShift.labelInset,
-    labelLift: ENGRAVING_STYLE.octaveShift.labelLift,
-    labelSize: ENGRAVING_STYLE.octaveShift.labelSize,
-    gapAboveStaff: ENGRAVING_STYLE.octaveShift.gapAboveStaff,
+    hook: style.octaveShift.hook,
+    labelInset: style.octaveShift.labelInset,
+    labelLift: style.octaveShift.labelLift,
+    labelSize: style.octaveShift.labelSize,
+    gapAboveStaff: style.octaveShift.gapAboveStaff,
     ...overrides,
   };
 }

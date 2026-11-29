@@ -176,7 +176,8 @@ describe('clef glyph placement (Integration A bug fix)', () => {
     // configured staff clearance rather than a literal so the two move
     // together: 8 + 6.5 + 4 = 18.5 for the bottom line, 15.5 for F.
     const bassBottom = 8 + NE.DEFAULT_CONFIG.staves.minStaffDistance + 4;
-    assert.match(svg, new RegExp(`x="0\\.5" y="${bassBottom - 3}"[^>]*>\uE062`));
+    // x is not pinned: a braced part starts its staves a brace's width in.
+    assert.match(svg, new RegExp(`x="[0-9.]+" y="${bassBottom - 3}"[^>]*>\uE062`));
   });
 
   test('a percussion clef is centred on the middle line, per its own symmetric SMuFL bounding box', () => {

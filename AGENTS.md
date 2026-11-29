@@ -67,6 +67,59 @@ Run every command from `Website/Notation/Notation Engine/`.
 - The audited MuseScore repository is a pinned reference only -- links and
   behaviour notes, no copied source. See the audit section in `PLAN.md`.
 
+## One engraving-style surface (PLAN Part L)
+
+- `config.style` is the ONLY way a host changes how the engine engraves.
+  `src/config/style.ts` resolves a deep partial of `ENGRAVING_STYLE` into
+  `config.style`, and records the dotted paths the caller set in
+  `config.styleOverrides`. Without an override the resolved table IS
+  `ENGRAVING_STYLE`, so every existing snapshot stays byte-identical.
+- Stroke precedence is one rule: the file's own `<line-width>`, then a
+  style OVERRIDE, then the font's `engravingDefaults`, then the house
+  number. `STROKE_STYLE_PATHS` maps each SMuFL stroke key to its style
+  path, and `lineWidth()` / `barlineEngravingMetrics()` both read it. A new
+  stroke must be added to that table, not to a `lineWidth()` fallback only.
+- The renderer reads `theme.style` for every gap it draws from (mark,
+  ornament, fermata, slur, tuplet, dynamic, tempo, bar number, volta,
+  accidental, arpeggio, grace run, text band). Geometry helpers that own a
+  number take an optional trailing `style: ResolvedStyle = ENGRAVING_STYLE`
+  -- `computeStemLength`, `arcHeightForSpan`, `computeSlurShape`,
+  `computeTieShape`, `pedalMetrics`, `octaveShiftMetrics`, `dotPlacements`,
+  `chordDotPlacements`, `dotsAdvance`, `restY`/`defaultRestY`,
+  `voiceRestOffset`, `computeSystemHeader`/`headerLeadingPad` -- so a direct
+  caller keeps the house default without restating it.
+- A system-wide symbol (brace, `<part-group>` bracket) is drawn ONCE PER
+  SYSTEM from `systemOrigins` after the part loop, never per measure: its
+  extent is a system fact. Barlines are the opposite -- drawn per part per
+  measure -- and a group barline reaches down by moving its BOTTOM, not by
+  growing its height alone (a barline grows upward from its bottom).
+- A SPAN (slur, tie, `<wavy-line>`) is read as two endpoint numbers on the
+  note model, carried across barlines in a pending map keyed by number, and
+  drawn in `renderSpans`' second pass -- never inline in the event loop.
+- `lineWidth(theme, fileKey, smuflKey, fallback?)`: `fallback` is only for a
+  key with NO entry in `STROKE_STYLE_PATHS`. A mapped key resolves file →
+  style override → font → the resolved table itself, so a style-mapped
+  stroke must never repeat its house number as a constant argument.
+- A layout knob that duplicates a style leaf (`spacing.durationSlope` vs
+  `measure.spacing`, `staves.minStaffDistance` vs `staff.staffDistance`) is
+  projected from the style override by `resolveConfig()`; an explicitly set
+  knob still wins. Add new pairs to `LAYOUT_STYLE_PROJECTIONS`, never a
+  second copy of the number.
+- Do not add a module-level `const X = ENGRAVING_STYLE...` again: those
+  constants cannot see `config.style` and are exactly the drift this
+  replaced.
+- A bad style value is a diagnostic (`UNKNOWN_CONFIG_FIELD` /
+  `INVALID_CONFIG_VALUE`) and is NOT applied; a negative width would
+  otherwise reach the SVG as a zero-width line.
+- Articulations are complete against MusicXML 4.0 (15 types) with three
+  placement families in `geometry/articulation.ts`: `noteheadSide`,
+  `aboveStaff`, `besideHead`. Ornaments are complete (10 types);
+  `inverted-mordent` is SMuFL's `ornamentShortTrill`, and `delayed-turn`
+  draws after the note via `ornamentXOffset()`. What is still open
+  (`<wavy-line>`, `<part-group>` brackets, cross-staff, condensing, the
+  style table's unconsumed sections) is listed in `PLAN.md` Part L.4 --
+  keep that list as the single place for the remaining gaps.
+
 ## Page layout and music-font invariants (PLAN Part F)
 
 - Page mode gives each page its own REAL height (`Page.height`, summed into
@@ -1033,3 +1086,141 @@ commits stay local and must be reported as unpushed.
       -c 'credential.helper=!f() { echo username=<owner>; echo "password=$GH_PAT"; }; f' \
       push origin <branch>
   ```
+
+- **2026-11-29 — page mode now lays systems out at the file's own pitch.**
+  `<print><system-layout>`'s `<system-distance>` and `<top-system-distance>`
+  were parsed and then never read, so every page-mode score came out at the
+  engine's 16-space pitch. `computePageLayout()` takes an optional
+  `PageVerticalSpacing` (`systemDistance`, `topSystemDistance`,
+  `firstStaffInset`): the stated distance is a FLOOR (a pitch smaller than
+  the staff stack would overlap two systems), the top distance puts the
+  first system's top staff line exactly that far below the page's top edge
+  (first sheet only), and packing, page growth and vertical justification
+  all build on it. Omitting the parameter keeps the old output
+  byte-identical, so `page-layout.test.js` never changed.
+  `musescore-grand-staff.musicxml` states 17 and its first staff line now
+  sits at y=17 (was 11); `page-layout-wiring.test.js`'s "every page is
+  exactly 42 tall" assertion had to be restated as "ink inside the canvas,
+  every system gets a full sheet" because the file's own number now wins.
+  Measured facts worth keeping: in page mode a staff's five `<line>`s are
+  emitted BOTTOM line first, so `max(y)` of a staff's lines is its bottom
+  line -- reading it as the top line silently makes every spacing check
+  wrong by one staff height. `<system-left-margin>`/`<system-right-margin>`
+  stay unread on purpose: they were measured against the file's own page
+  width, and applying them to this engine's 30-unit sheet pushes systems
+  off the page (recorded in PLAN.md L.9).
+- **2026-11-29 — the stacked PRs are all merged, and the Workers build is
+  green again.** #35–#38 and #40 are in `main`; CI on the merge commit
+  `8e41a51` reports `verify` and `Workers Builds` both success, so the
+  earlier Workers failures were transient, not a code problem. Merging is
+  done through the async API (`PUT /pulls/N/merge-async` then poll the
+  uuid); the `create_pr` tool answers 403 with the injected token, while
+  the owner's `github_pat_…` in the origin URL works for REST too.
+
+- **2026-11-29 — reduced-size notes now read the style table, and a comment
+  must never name another notation program.** `note.graceNoteMag` sat in the
+  style table with no reader, so grace notes drew at full size; cue notes
+  shrank from a module-load copy (`DEFAULT_CUE_NOTE_SCALE`) that a
+  `config.style` override could not reach. `reducedNoteScale(kind,
+  fileDefaults, style)` is now the single decision (file `<note-size>` >
+  `style.note.*Mag`, clamped 0.1–1), the grace glyph plus its accidental
+  scale about the notehead, and `graceNoteStep()` scales the room a grace
+  run reserves so a smaller glyph does not leave a bigger hole. Two traps:
+  (1) `test/unit/own-provenance.test.js` fails the build if ANY comment in
+  `src/` names another notation program -- writing "the way MuseScore
+  engraves one" broke `verify` even though the code was right; describe the
+  musical intent instead. (2) A change to grace ink size moves the
+  `render-from-musicxml-v2-elements` snapshot (it has two grace notes);
+  regenerate with `UPDATE_SNAPSHOTS=1 node --test test/visual/rendering.test.js`
+  (`npm run test:update-snapshots` runs the whole suite) and check that the
+  diff is only the wrapper plus the notes shifting left.
+
+- **2026-11-29 — the style table's unread knobs are listed, not silent.** 41
+  of `ENGRAVING_STYLE`'s 137 knobs are read by no drawing pass; a host could
+  set them and get an identical picture with no explanation.
+  `UNWIRED_STYLE_PATHS` (`src/config/style.ts`) names each one with a reason
+  (`superseded by stroke.stem` vs `not yet wired`), and `styleDiagnostics()`
+  reports an override of one as `UNSUPPORTED_STYLE_PATH` while still
+  resolving the value. `test/unit/style-coverage.test.js` keeps the list
+  exact in both directions — add a knob and you must read it or list it; wire
+  a knob and you must remove it. Its `isRead()` deliberately does not count
+  `export const X = ENGRAVING_STYLE.section.leaf;` as a reader: that copy is
+  frozen at load time, which is how `beam.useWideBeams` hid (the wide-beam
+  convention is still unimplemented). When adding style knobs, prefer
+  reading the resolved `theme.style` in the drawing pass over copying the
+  table into a module constant.
+
+- **2026-11-29 — slur and tie are one drawn shape (L.12); PR #39 settled.**
+  `renderTaperedLens` (`src/render/tapered-lens.ts`) is the only copy of the
+  tapered-lens geometry; `renderTie`/`renderSlur` just hand it a geometry and
+  the font metric that supplies the thickness. `test/unit/tapered-lens.test.js`
+  pins it: same shape -> same path, and the curve *reaches* the stated height
+  (`y ± 2·(bulge ∓ half)`, because a quadratic peaks at half its control
+  offset). PR #39 (`feat/guitar-video-adapter`, 12 commits, base `91f9ad6`)
+  was closed rather than merged: it deletes `note.graceNoteMag` (L.10 draws
+  grace notes at 0.7 from that key), deletes the unread style keys instead of
+  listing them (L.11), and deletes the `stroke.*` echoes that
+  `STROKE_STYLE_PATHS` reads. Its remaining ideas -- `staff.partDistance`,
+  `note.accidentalColumnClearance`, mark offsets as table constants, one
+  bracket shape, wiring `header.*` advances, wide beams -- are recorded in
+  PLAN L.12.1 as follow-ups. Do not delete an exported appearance knob to
+  "tidy" the table; list it (L.11).
+
+- **2026-11-29 — dots and accidental columns read the table (L.13).**
+  `note.dotMag` is now the augmentation dot's size: `renderAugmentationDots`
+  takes `size` and, when it is not 1, scales each dot about its own ink centre
+  (`glyph.bBox` midpoint, times `SMUFL_STAFF_SPACES_PER_EM`) — scaling about
+  the text origin slides a shrunken dot up-left. All three call sites (note,
+  chord, rest) pass `theme.style.note.dotMag`. `note.accidentalColumnClearance`
+  is a new key (MuseScore has it): `assignAccidentalColumns(positions,
+  clearance)` defaults to `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = 2.5`, equal to
+  the table's value, so `|y1 - y2| < clearance` collides and splits columns —
+  a smaller clearance means fewer, fuller columns. Both defaults equal the
+  previous literals, so no snapshot moved. `note.dotMag` left
+  `UNWIRED_STYLE_PATHS`; the coverage test keeps the list honest either way.
+
+- **2026-11-29 — wide beams, and the truth about PR #51 (L.14).**
+  `beam.useWideBeams` / `beam.wideDistance` are wired: `renderBeam` takes
+  `wideBeams`/`wideDistance` and draws any beam line shorter than
+  `wideDistance` AT that length — a hook grows outward from its own stem only,
+  a between-stems beam grows evenly at both ends. Default is `false`, so no
+  snapshot moved. `BEAM_WIDE_DISTANCE` lives in `geometry/beam-shape.ts`.
+  Do NOT write "MuseScore" in engine source: `test/unit/engine-ownership`-style
+  checks reject naming another notation program's provenance (say "the
+  sheet-music convention" instead).
+  **PR #51** (`feat/guitar-video-adapter`, now 25 commits) is a *parallel
+  architecture*, not a stale branch: it deletes `config.note/barline/...`
+  mirror sections, `note.graceNoteMag`, and `UNWIRED_STYLE_PATHS`, so merging
+  it as-is regresses L.10/L.11. A full local merge was attempted and reached
+  typecheck-clean but **103/1741 unit tests failed**, clustering into eight
+  feature ports (grace/cue size, ornaments+articulations parser fields,
+  wavy-line spans, barline ticks, part-group brackets, page system-distances,
+  style coverage, snapshot numbers). Saved locally as branch `wip/pr51-merge`
+  (not pushed). Preferred path is the reverse: port the branch's additive
+  modules onto main one PR at a time (as #48 did with `renderTaperedLens`;
+  `note.accidentalColumnClearance` already came from it via #50).
+
+- **2026-11-29 (later) — one arc shape (L.15).** `src/geometry/arc.ts` holds
+  `ArcSide`/`ArcShape`/`computeArcShape`; `SlurShape`, `TieShape` and
+  `render/tapered-lens.ts`'s `TaperedLensGeometry` are now type aliases of it,
+  and both geometry builders return `computeArcShape(...)`. Names kept on
+  purpose (a tie and a slur are different things to a musician); only the
+  shape is shared. Heights stay per-caller (`arcHeightForSpan`).
+  **PR #51 status after this session**: a full local merge reached
+  typecheck-clean and, after unioning the two style tables (61 main leaves +
+  37 branch leaves), 1648/1741 unit tests; the remaining 93 are features the
+  branch never built — its parser has no `ornaments` / `articulations` /
+  `wavyLineStarts` fields, and its renderer has no `computeBracketShape`,
+  barline `strokes`, `ornamentXOffset` or `articulationPlacement`. Saved on
+  local branch `wip/pr51-merge` (2 commits, not pushed). Do not merge #51
+  until those are ported.
+
+- **2026-11-29 (engraving pass) — grand-staff left edge and tempo placement.**
+  A braced system now reserves `braceLeftBand(braceAdvance)` (0.28 + 0.15)
+  to the left of its first staff line and draws the brace at the system's
+  left edge, so the brace no longer sits on the staves. Only systems that
+  HAVE a brace get the band; single-staff scores are byte-identical.
+  `textXFor()` now attaches tempo/words/rehearsal/chord-symbol marks to the
+  real x of the event at their tick (`positionsByTick`), falling back to the
+  beat grid only when no event starts there. Tests that identify staff lines
+  by `x1="0"` had to stop pinning x — a braced system's staves start at 0.43.

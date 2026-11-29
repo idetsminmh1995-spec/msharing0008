@@ -108,14 +108,19 @@ function groupIntoRawPages(
   rawSystems: readonly PageMeasureInput[][],
   systemHeight: number,
   usableHeight: number,
+  /** Extra space the FIRST page must leave above its first system. */
+  firstPageTopInset = 0,
 ): PageMeasureInput[][][] {
   const pages: PageMeasureInput[][][] = [];
   let current: PageMeasureInput[][] = [];
   let currentHeight = 0;
+  /** Height the current page has to spend on systems. */
+  const capacity = (): number =>
+    pages.length === 0 ? Math.max(0, usableHeight - firstPageTopInset) : usableHeight;
 
   for (const system of rawSystems) {
     const firstMeasure = system[0];
-    const wouldOverflow = current.length > 0 && currentHeight + systemHeight > usableHeight;
+    const wouldOverflow = current.length > 0 && currentHeight + systemHeight > capacity();
     if (current.length > 0 && (firstMeasure?.forceNewPage === true || wouldOverflow)) {
       pages.push(current);
       current = [];
@@ -142,9 +147,32 @@ function pageHeightForSystems(
   configuredPageHeight: number,
   marginTop: number,
   marginBottom: number,
+  /** Top-to-top pitch between systems; defaults to the systems' own height. */
+  pitch = systems[0]?.height ?? 0,
+  firstSystemInset = 0,
 ): number {
-  const contentHeight = systems.reduce((sum, s) => sum + s.height, 0);
+  const contentHeight = firstSystemInset + systems.length * pitch;
   return Math.max(configuredPageHeight, marginTop + contentHeight + marginBottom);
+}
+
+/**
+ * The vertical spacing a FILE itself asked for, in staff spaces.
+ *
+ * Parsed from `<print><system-layout>`. Both numbers are minimums: a
+ * score's own layout is treated the way `staff-distance` is, as a floor
+ * this engine may exceed when its own staff stack needs more room.
+ */
+export interface PageVerticalSpacing {
+  /** `<system-distance>`: top of one system to the top of the next. */
+  readonly systemDistance?: number;
+  /** `<top-system-distance>`: the page's top edge to the first system's top staff line. */
+  readonly topSystemDistance?: number;
+  /**
+   * How far the first staff line sits below the top of a system's box, so
+   * `topSystemDistance` can be measured from the ink the file means rather
+   * than from this engine's own headroom. Absent means the box's top.
+   */
+  readonly firstStaffInset?: number;
 }
 
 /**
@@ -164,12 +192,36 @@ export function computePageLayout(
   systemHeight: number,
   config: PageConfig,
   spacingConfig: SpacingConfig,
+  verticalSpacing?: PageVerticalSpacing,
 ): PageLayout {
   const usableWidth = config.pageWidth - config.marginLeft - config.marginRight;
   const usableHeight = config.pageHeight - config.marginTop - config.marginBottom;
 
+  /**
+   * §16.3's `<system-distance>`: the file's own top-to-top pitch between
+   * systems, in staff spaces. Taken as a FLOOR, never as a replacement --
+   * a pitch smaller than the staff stack would overlap one system's
+   * staves with the next one's, and the file's number was measured
+   * against the file's own engraving, not this engine's.
+   */
+  const pitch = Math.max(systemHeight, verticalSpacing?.systemDistance ?? 0);
+  /**
+   * `<top-system-distance>` is measured, as MusicXML defines it, from the
+   * page's top EDGE to the first system's top STAFF LINE, so that is the
+   * line placed at exactly that distance: the box's own headroom above it
+   * and the page's top margin are both deducted rather than added. The
+   * margin is a floor -- a file asking for less room than the host's own
+   * margin gets the margin.
+   */
+  const firstSystemInset = Math.max(
+    0,
+    (verticalSpacing?.topSystemDistance ?? 0) -
+      (verticalSpacing?.firstStaffInset ?? 0) -
+      config.marginTop,
+  );
+
   const rawSystems = groupIntoRawSystems(measures, usableWidth);
-  const rawPages = groupIntoRawPages(rawSystems, systemHeight, usableHeight);
+  const rawPages = groupIntoRawPages(rawSystems, pitch, usableHeight, firstSystemInset);
 
   const pages: Omit<Page, 'top'>[] = rawPages.map((pageSystems, pageIndex) => {
     const systems: PageSystem[] = pageSystems.map((systemMeasures, systemIndexOnPage) => {
@@ -240,13 +292,21 @@ export function computePageLayout(
 
       return { measures: systemMeasureLayouts, height: systemHeight, y: 0 };
     });
+    // `<top-system-distance>` is the page's own top: it applies to the
+    // FIRST page only, and every later sheet starts at the top margin.
+    const topInset = pageIndex === 0 ? firstSystemInset : 0;
     const pageHeight = pageHeightForSystems(
       systems,
       config.pageHeight,
       config.marginTop,
       config.marginBottom,
+      pitch,
+      topInset,
     );
-    return { systems: spreadSystems(systems, pageHeight, config), height: pageHeight };
+    return {
+      systems: spreadSystems(systems, pageHeight, config, pitch, topInset),
+      height: pageHeight,
+    };
   });
 
   // Pages are stacked by their real heights, with the configured gap
@@ -288,14 +348,16 @@ function spreadSystems(
   systems: readonly PageSystem[],
   pageHeight: number,
   config: PageConfig,
+  /** Top-to-top pitch; defaults to the systems' own height. */
+  pitch = systems[0]?.height ?? 0,
+  firstSystemInset = 0,
 ): PageSystem[] {
-  const pitch = systems[0]?.height ?? 0;
   const placed = systems.map((system, index) => ({
     ...system,
-    y: config.marginTop + index * pitch,
+    y: config.marginTop + firstSystemInset + index * pitch,
   }));
   if (config.verticalJustify !== true || placed.length < 2) return placed;
-  const content = placed.length * pitch;
+  const content = firstSystemInset + placed.length * pitch;
   const usable = pageHeight - config.marginTop - config.marginBottom;
   const slack = usable - content;
   if (!Number.isFinite(slack) || slack <= 0) return placed;
