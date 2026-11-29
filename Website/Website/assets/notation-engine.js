@@ -68754,7 +68754,16 @@ var NotationEngine = (() => {
        * documented value and the drawn one disagreed by 0.03sp. The font is
        * the authority here and the number is now the same one.
        */
-      doubleDistance: BARLINE_SEPARATION
+      doubleDistance: BARLINE_SEPARATION,
+      /**
+       * `house` — where a repeat barline's two dots sit, measured UP from the
+       * staff's bottom line: the second and third spaces. A pair of dots in
+       * those two spaces is what every repeat sign has looked like since
+       * movable type, and the two numbers are here together so they cannot
+       * drift apart into an uneven pair.
+       */
+      repeatDotUpperY: -1.5,
+      repeatDotLowerY: -2.5
     },
     measure: {
       /** `house` — the narrowest a measure may be drawn. */
@@ -68808,6 +68817,21 @@ var NotationEngine = (() => {
        * offset, for the same reason the advances above are shared.
        */
       midSystemPad: 0.5
+    },
+    /**
+     * A time signature's own two baselines, measured from the staff's bottom
+     * line.
+     *
+     * The digits are placed by their BASELINE, not by their box, so each of
+     * these is "the line the digit sits on": the numerator on the top line's
+     * space and the denominator on the bottom line's, half a staff above and
+     * below the middle. A `common`/`cut` symbol is one tall glyph and is
+     * centred on the middle line instead, which is the third number.
+     */
+    timeSignature: {
+      numeratorBaseline: -3,
+      denominatorBaseline: -1,
+      symbolBaseline: -2
     },
     /**
      * How close a barline and the music after it may come.
@@ -69084,6 +69108,25 @@ var NotationEngine = (() => {
       hyphenRise: 0.32,
       /** How far below the baseline the melisma extender line sits, as a fraction of the text size. */
       extenderDrop: 0.15
+    },
+    /**
+     * A guitar slide's own numbers (§ the `<slide>`/`<glissando>` marks).
+     *
+     * A slide is a straight line. A GLISSANDO is the same line with a shallow
+     * wave on it, and the three numbers below decide that wave: how many
+     * staff spaces of span one wave covers, how far it swings either side,
+     * and the span below which it stops shrinking (or the wave would be
+     * invisible on a short slide).
+     */
+    slide: {
+      /** One full wave per this many staff spaces of span. */
+      spacesPerWave: 4,
+      /** The wave's swing either side of the line, at its widest. */
+      maxAmplitude: 0.28,
+      /** The floor, so a short glissando still reads as a wave and not as a line. */
+      minAmplitude: 0.12,
+      /** The span at which the amplitude is at its mid-point between floor and ceiling. */
+      amplitudeSpanDivisor: 24
     },
     /** A tablature digit's mask, which hides the string line behind it. */
     tab: {
@@ -70654,7 +70697,13 @@ ${children.join("\n")}
     if (sig.symbol === "common" || sig.symbol === "cut") {
       const glyphName = sig.symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
       const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
-      return svgGlyphText(x2, staffBottomY - 2, glyph.char, fontFamily, { fill: color });
+      return svgGlyphText(
+        x2,
+        staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline,
+        glyph.char,
+        fontFamily,
+        { fill: color }
+      );
     }
     const numText = numeratorText(sig);
     const denText = denominatorText(sig);
@@ -70663,8 +70712,21 @@ ${children.join("\n")}
     const blockWidth = Math.max(numWidth, denWidth);
     const numX = x2 + (blockWidth - numWidth) / 2;
     const denX = x2 + (blockWidth - denWidth) / 2;
-    const numerator = renderDigitString(numText, numX, staffBottomY - 3, fontFamily, color);
-    const denominator = renderDigitString(denText, denX, staffBottomY - 1, fontFamily, color);
+    const { numeratorBaseline, denominatorBaseline } = ENGRAVING_STYLE.timeSignature;
+    const numerator = renderDigitString(
+      numText,
+      numX,
+      staffBottomY + numeratorBaseline,
+      fontFamily,
+      color
+    );
+    const denominator = renderDigitString(
+      denText,
+      denX,
+      staffBottomY + denominatorBaseline,
+      fontFamily,
+      color
+    );
     return `${numerator}
 ${denominator}`;
   }
@@ -70692,8 +70754,8 @@ ${denominator}`;
   }
 
   // src/render/barline.ts
-  var REPEAT_DOT_UPPER_Y = -1.5;
-  var REPEAT_DOT_LOWER_Y = -2.5;
+  var REPEAT_DOT_UPPER_Y = ENGRAVING_STYLE.barline.repeatDotUpperY;
+  var REPEAT_DOT_LOWER_Y = ENGRAVING_STYLE.barline.repeatDotLowerY;
   function renderBarline(geometry, options) {
     const { x: x2, staffBottomY, height, color, fontFamily } = options;
     const parts = [];
@@ -71340,13 +71402,14 @@ ${denominator}`;
         "stroke-linecap": "round"
       });
     const dx = shape.endX - shape.startX, dy = shape.endY - shape.startY;
+    const { spacesPerWave, maxAmplitude, minAmplitude, amplitudeSpanDivisor } = ENGRAVING_STYLE.slide;
     const steps = Math.max(4, Math.ceil(dx / 1.5));
-    const amp = Math.min(0.28, Math.max(0.12, dx / 24));
+    const amp = Math.min(maxAmplitude, Math.max(minAmplitude, dx / amplitudeSpanDivisor));
     const pts = [`M ${n(shape.startX)} ${n(shape.startY)}`];
     for (let i2 = 1; i2 <= steps; i2++) {
       const t = i2 / steps;
       const x2 = shape.startX + dx * t;
-      const y = shape.startY + dy * t + Math.sin(t * Math.PI * 2 * Math.max(1, dx / 4)) * amp;
+      const y = shape.startY + dy * t + Math.sin(t * Math.PI * 2 * Math.max(1, dx / spacesPerWave)) * amp;
       pts.push(`L ${n(x2)} ${n(y)}`);
     }
     return svgPath(pts.join(" "), {

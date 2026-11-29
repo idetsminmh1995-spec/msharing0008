@@ -2,6 +2,7 @@ import type { BarlineGeometry } from '../geometry/barline.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText, svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderBarlineOptions {
   /** X position of the barline's left edge. */
@@ -14,8 +15,8 @@ export interface RenderBarlineOptions {
   readonly fontFamily: string;
 }
 
-const REPEAT_DOT_UPPER_Y = -1.5; // 2nd space from the bottom
-const REPEAT_DOT_LOWER_Y = -2.5; // 3rd space from the bottom
+const REPEAT_DOT_UPPER_Y = ENGRAVING_STYLE.barline.repeatDotUpperY;
+const REPEAT_DOT_LOWER_Y = ENGRAVING_STYLE.barline.repeatDotLowerY;
 
 /** Draws every stroke (lines, dashed lines, repeat-dot pairs) in a BarlineGeometry. */
 export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineOptions): string {

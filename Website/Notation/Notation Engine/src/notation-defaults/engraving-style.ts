@@ -199,6 +199,15 @@ export const ENGRAVING_STYLE = {
      * the authority here and the number is now the same one.
      */
     doubleDistance: BARLINE_SEPARATION,
+    /**
+     * `house` — where a repeat barline's two dots sit, measured UP from the
+     * staff's bottom line: the second and third spaces. A pair of dots in
+     * those two spaces is what every repeat sign has looked like since
+     * movable type, and the two numbers are here together so they cannot
+     * drift apart into an uneven pair.
+     */
+    repeatDotUpperY: -1.5,
+    repeatDotLowerY: -2.5,
   },
 
   measure: {
@@ -254,6 +263,22 @@ export const ENGRAVING_STYLE = {
      * offset, for the same reason the advances above are shared.
      */
     midSystemPad: 0.5,
+  },
+
+  /**
+   * A time signature's own two baselines, measured from the staff's bottom
+   * line.
+   *
+   * The digits are placed by their BASELINE, not by their box, so each of
+   * these is "the line the digit sits on": the numerator on the top line's
+   * space and the denominator on the bottom line's, half a staff above and
+   * below the middle. A `common`/`cut` symbol is one tall glyph and is
+   * centred on the middle line instead, which is the third number.
+   */
+  timeSignature: {
+    numeratorBaseline: -3,
+    denominatorBaseline: -1,
+    symbolBaseline: -2,
   },
 
   /**
@@ -547,6 +572,26 @@ export const ENGRAVING_STYLE = {
     hyphenRise: 0.32,
     /** How far below the baseline the melisma extender line sits, as a fraction of the text size. */
     extenderDrop: 0.15,
+  },
+
+  /**
+   * A guitar slide's own numbers (§ the `<slide>`/`<glissando>` marks).
+   *
+   * A slide is a straight line. A GLISSANDO is the same line with a shallow
+   * wave on it, and the three numbers below decide that wave: how many
+   * staff spaces of span one wave covers, how far it swings either side,
+   * and the span below which it stops shrinking (or the wave would be
+   * invisible on a short slide).
+   */
+  slide: {
+    /** One full wave per this many staff spaces of span. */
+    spacesPerWave: 4,
+    /** The wave's swing either side of the line, at its widest. */
+    maxAmplitude: 0.28,
+    /** The floor, so a short glissando still reads as a wave and not as a line. */
+    minAmplitude: 0.12,
+    /** The span at which the amplitude is at its mid-point between floor and ceiling. */
+    amplitudeSpanDivisor: 24,
   },
 
   /** A tablature digit's mask, which hides the string line behind it. */

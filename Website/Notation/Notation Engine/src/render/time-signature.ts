@@ -7,6 +7,7 @@ import {
   type TimeSignature,
 } from '../geometry/time-signature.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { svgGlyphText } from './svg-primitives.js';
 
 /** Draws a display string left to right using each glyph's Bravura advance width. Returns markup only -- see textWidth() for total horizontal advance. */
@@ -54,7 +55,13 @@ export function renderTimeSignature(
   if (sig.symbol === 'common' || sig.symbol === 'cut') {
     const glyphName = sig.symbol === 'common' ? 'timeSigCommon' : 'timeSigCutCommon';
     const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
-    return svgGlyphText(x, staffBottomY - 2, glyph.char, fontFamily, { fill: color });
+    return svgGlyphText(
+      x,
+      staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline,
+      glyph.char,
+      fontFamily,
+      { fill: color },
+    );
   }
 
   const numText = numeratorText(sig);
@@ -66,7 +73,20 @@ export function renderTimeSignature(
   const numX = x + (blockWidth - numWidth) / 2;
   const denX = x + (blockWidth - denWidth) / 2;
 
-  const numerator = renderDigitString(numText, numX, staffBottomY - 3, fontFamily, color);
-  const denominator = renderDigitString(denText, denX, staffBottomY - 1, fontFamily, color);
+  const { numeratorBaseline, denominatorBaseline } = ENGRAVING_STYLE.timeSignature;
+  const numerator = renderDigitString(
+    numText,
+    numX,
+    staffBottomY + numeratorBaseline,
+    fontFamily,
+    color,
+  );
+  const denominator = renderDigitString(
+    denText,
+    denX,
+    staffBottomY + denominatorBaseline,
+    fontFamily,
+    color,
+  );
   return `${numerator}\n${denominator}`;
 }
