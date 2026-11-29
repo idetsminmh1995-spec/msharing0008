@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-889 exported symbols, by module.
+895 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -684,6 +684,17 @@ The diagnostics `level` lets through, in their original order.
 | **API** | `exportPng` | The score as a PNG file. |
 | interface | `ExportPdfOptions` |  |
 | **API** | `exportPdf` | The score as a PDF file, one page per slice. |
+
+### `src/export/round-trip.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `ScoreDifference` | One place the score changed across a write. |
+| interface | `RoundTripOptions` |  |
+| interface | `RoundTripReport` |  |
+| function | `diffScores` | Every field path at which two values differ. |
+| function | `roundTripMusicXml` | Writes `parsed` and reads it straight back, then reports every field that did not survive. |
+| function | `isWriteStable` | Whether a second write of the re-read score produces the same bytes. |
 
 ### `src/export/svg.ts`
 

@@ -77,13 +77,28 @@ const ARTICULATION_ELEMENT: Readonly<Record<string, string>> = {
   staccato: 'staccato',
   tenuto: 'tenuto',
   staccatissimo: 'staccatissimo',
+  detachedLegato: 'detached-legato',
+  stress: 'stress',
+  unstress: 'unstress',
+  breathMark: 'breath-mark',
+  caesura: 'caesura',
+  scoop: 'scoop',
+  plop: 'plop',
+  doit: 'doit',
+  falloff: 'falloff',
 };
 
 const ORNAMENT_ELEMENT: Readonly<Record<string, string>> = {
   trill: 'trill-mark',
   mordent: 'mordent',
+  invertedMordent: 'inverted-mordent',
   turn: 'turn',
   turnInverted: 'inverted-turn',
+  delayedTurn: 'delayed-turn',
+  verticalTurn: 'vertical-turn',
+  shake: 'shake',
+  schleifer: 'schleifer',
+  haydn: 'haydn',
 };
 
 /** How `writeMusicXml` writes, for the rare caller that must pin `<divisions>`. */
@@ -453,7 +468,7 @@ function noteXml(note: Note, duration: Duration, divisions: number, chordMember:
     timeModificationXml(duration) +
     stemXml(note) +
     noteheadXml(note) +
-    `<staff>${note.staff ?? 1}</staff>` +
+    (note.staff !== undefined ? `<staff>${note.staff}</staff>` : '') +
     beamsXml(note) +
     notationsXml(note) +
     lyricsXml(note) +
@@ -480,7 +495,7 @@ function restXml(rest: Rest, divisions: number): string {
     durationXml(false, false, rest.duration, divisions) +
     voiceTypeXml(rest.duration, rest.voice) +
     timeModificationXml(rest.duration) +
-    `<staff>${rest.staff ?? 1}</staff>` +
+    (rest.staff !== undefined ? `<staff>${rest.staff}</staff>` : '') +
     notations +
     '</note>'
   );
@@ -973,14 +988,16 @@ function scorePartXml(
  */
 export function writeMusicXml(parsed: ParseResult, options: WriteMusicXmlOptions = {}): string {
   const divisions = options.divisions ?? divisionsFor(parsed);
-  const title = parsed.score.title ?? parsed.identity.workTitle ?? 'Untitled score';
+  const title = parsed.score.title ?? parsed.identity.workTitle;
   const composer = parsed.score.composer ?? parsed.identity.creators.composer;
 
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
     '<score-partwise version="4.0">',
-    `<work><work-title>${escapeXmlText(title)}</work-title></work>`,
+    ...(title !== undefined
+      ? [`<work><work-title>${escapeXmlText(title)}</work-title></work>`]
+      : []),
   ];
   if (composer !== undefined) {
     lines.push(

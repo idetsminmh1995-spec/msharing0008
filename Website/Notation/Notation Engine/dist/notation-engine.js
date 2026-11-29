@@ -168,6 +168,7 @@ var NotationEngine = (() => {
     denominatorText: () => denominatorText,
     diagnostic: () => diagnostic,
     diatonicIndex: () => diatonicIndex,
+    diffScores: () => diffScores,
     dotPlacements: () => dotPlacements,
     dotPosition: () => dotPosition,
     dotsAdvance: () => dotsAdvance,
@@ -240,6 +241,7 @@ var NotationEngine = (() => {
     isStylePath: () => isStylePath,
     isSupportedOmrContractVersion: () => isSupportedOmrContractVersion,
     isUnpitched: () => isUnpitched,
+    isWriteStable: () => isWriteStable,
     justifySystem: () => justifySystem,
     keySignatureAccidentals: () => keySignatureAccidentals,
     layoutLyricRow: () => layoutLyricRow,
@@ -381,6 +383,7 @@ var NotationEngine = (() => {
     rest: () => rest,
     restGlyphName: () => restGlyphName,
     restY: () => restY,
+    roundTripMusicXml: () => roundTripMusicXml,
     score: () => score,
     secondsToTick: () => secondsToTick,
     selectMusicFontMetrics: () => selectMusicFontMetrics,
@@ -75156,13 +75159,28 @@ ${denominator}`;
     sforzato: "soft-accent",
     staccato: "staccato",
     tenuto: "tenuto",
-    staccatissimo: "staccatissimo"
+    staccatissimo: "staccatissimo",
+    detachedLegato: "detached-legato",
+    stress: "stress",
+    unstress: "unstress",
+    breathMark: "breath-mark",
+    caesura: "caesura",
+    scoop: "scoop",
+    plop: "plop",
+    doit: "doit",
+    falloff: "falloff"
   };
   var ORNAMENT_ELEMENT = {
     trill: "trill-mark",
     mordent: "mordent",
+    invertedMordent: "inverted-mordent",
     turn: "turn",
-    turnInverted: "inverted-turn"
+    turnInverted: "inverted-turn",
+    delayedTurn: "delayed-turn",
+    verticalTurn: "vertical-turn",
+    shake: "shake",
+    schleifer: "schleifer",
+    haydn: "haydn"
   };
   function attributeFor(parsed, partId, measureNumber) {
     return parsed.attributes.find((a) => a.partId === partId && a.measureNumber === measureNumber);
@@ -75291,13 +75309,13 @@ ${denominator}`;
     ).join("");
   }
   function noteXml(note2, duration2, divisions, chordMember) {
-    return "<note>" + (note2.isGrace === true ? `<grace${note2.graceSlash === true ? ' slash="yes"' : ""}/>` : "") + (note2.isCue === true ? "<cue/>" : "") + (chordMember ? "<chord/>" : "") + pitchXml(note2.pitch, note2.hasExplicitDisplayPosition) + durationXml(note2.tieStart === true, note2.tieStop === true, duration2, divisions) + instrumentXml(note2) + voiceTypeXml(duration2, note2.voice) + accidentalXml(note2) + timeModificationXml(duration2) + stemXml(note2) + noteheadXml(note2) + `<staff>${note2.staff ?? 1}</staff>` + beamsXml(note2) + notationsXml(note2) + lyricsXml(note2) + "</note>";
+    return "<note>" + (note2.isGrace === true ? `<grace${note2.graceSlash === true ? ' slash="yes"' : ""}/>` : "") + (note2.isCue === true ? "<cue/>" : "") + (chordMember ? "<chord/>" : "") + pitchXml(note2.pitch, note2.hasExplicitDisplayPosition) + durationXml(note2.tieStart === true, note2.tieStop === true, duration2, divisions) + instrumentXml(note2) + voiceTypeXml(duration2, note2.voice) + accidentalXml(note2) + timeModificationXml(duration2) + stemXml(note2) + noteheadXml(note2) + (note2.staff !== void 0 ? `<staff>${note2.staff}</staff>` : "") + beamsXml(note2) + notationsXml(note2) + lyricsXml(note2) + "</note>";
   }
   function restXml(rest2, divisions) {
     const positioned = rest2.displayStep !== void 0 && rest2.displayOctave !== void 0 ? `<display-step>${rest2.displayStep}</display-step><display-octave>${rest2.displayOctave}</display-octave>` : "";
     const inner = (rest2.hasFermata === true ? fermataXml(rest2.fermataPlacement, rest2.fermataShape) : "") + (rest2.tupletStart === true ? '<tuplet type="start"/>' : "") + (rest2.tupletStop === true ? '<tuplet type="stop"/>' : "");
     const notations = inner === "" ? "" : `<notations>${inner}</notations>`;
-    return `<note><rest>${positioned}</rest>` + durationXml(false, false, rest2.duration, divisions) + voiceTypeXml(rest2.duration, rest2.voice) + timeModificationXml(rest2.duration) + `<staff>${rest2.staff ?? 1}</staff>` + notations + "</note>";
+    return `<note><rest>${positioned}</rest>` + durationXml(false, false, rest2.duration, divisions) + voiceTypeXml(rest2.duration, rest2.voice) + timeModificationXml(rest2.duration) + (rest2.staff !== void 0 ? `<staff>${rest2.staff}</staff>` : "") + notations + "</note>";
   }
   function chordXml(chord2, divisions) {
     return chord2.notes.map((note2, index) => noteXml(note2, chord2.duration, divisions, index > 0)).join("");
@@ -75552,13 +75570,13 @@ ${denominator}`;
   }
   function writeMusicXml(parsed, options = {}) {
     const divisions = options.divisions ?? divisionsFor(parsed);
-    const title = parsed.score.title ?? parsed.identity.workTitle ?? "Untitled score";
+    const title = parsed.score.title ?? parsed.identity.workTitle;
     const composer = parsed.score.composer ?? parsed.identity.creators.composer;
     const lines = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
       '<score-partwise version="4.0">',
-      `<work><work-title>${escapeXmlText(title)}</work-title></work>`
+      ...title !== void 0 ? [`<work><work-title>${escapeXmlText(title)}</work-title></work>`] : []
     ];
     if (composer !== void 0) {
       lines.push(
@@ -80765,6 +80783,54 @@ ${xrefOffset}
       },
       { mtime }
     );
+  }
+
+  // src/export/round-trip.ts
+  var isObject = (value) => typeof value === "object" && value !== null;
+  function keysOf(a, b) {
+    const keys = /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)]);
+    return [...keys].filter((key) => a[key] !== void 0 || b[key] !== void 0).sort();
+  }
+  function walk(before, after, path, out) {
+    if (Object.is(before, after)) return;
+    if (isObject(before) && isObject(after)) {
+      const beforeIsArray = Array.isArray(before);
+      const afterIsArray = Array.isArray(after);
+      if (beforeIsArray !== afterIsArray) {
+        out.push({ path: path === "" ? "<root>" : path, before, after });
+        return;
+      }
+      if (beforeIsArray && afterIsArray) {
+        const length = Math.max(before.length, after.length);
+        for (let index = 0; index < length; index += 1) {
+          walk(before[index], after[index], `${path}[${index}]`, out);
+        }
+        return;
+      }
+      for (const key of keysOf(before, after)) {
+        walk(before[key], after[key], path === "" ? key : `${path}.${key}`, out);
+      }
+      return;
+    }
+    out.push({ path: path === "" ? "<root>" : path, before, after });
+  }
+  function diffScores(before, after) {
+    const out = [];
+    walk(before, after, "", out);
+    return out;
+  }
+  function roundTripMusicXml(parsed, options = {}) {
+    const xml = writeMusicXml(parsed, options);
+    const reparsed = parseMusicXml(xml, options);
+    const differences = diffScores(parsed.score, reparsed.score);
+    const before = new Set(parsed.diagnostics.map((d) => d.code));
+    const newDiagnostics = reparsed.diagnostics.filter((d) => !before.has(d.code));
+    return { xml, reparsed, differences, identical: differences.length === 0, newDiagnostics };
+  }
+  function isWriteStable(parsed, options = {}) {
+    const first = writeMusicXml(parsed, options);
+    const second = writeMusicXml(parseMusicXml(first, options), options);
+    return first === second;
   }
 
   // src/render-from-musicxml.ts

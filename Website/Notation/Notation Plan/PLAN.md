@@ -426,7 +426,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part P — MusicXML round-trip fidelity and source preservation
+### Part P — MusicXML round-trip fidelity and source preservation (P.2/P.3 ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Import → edit/normalize → export → re-import လုပ်ရာတွင် supported notation data မပျောက်စေရန်။ Render ပြန်ဆွဲနိုင်ခြင်းနှင့် source XML ကို အတိအကျ ပြန်ထုတ်နိုင်ခြင်းသည် မတူညီသော guarantee ဖြစ်ကြောင်း ခွဲခြားရန်။
 
@@ -440,19 +440,19 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 #### P.2 — Export contract
 
-- [ ] MusicXML export API ကို scope, options, diagnostics, unsupported-loss report တို့ပါသော public contract အဖြစ် design လုပ်ရန်။
-- [ ] Partwise export ကို အရင်သတ်မှတ်ပြီး timewise export လိုအပ်မှုကို evidence အပေါ်မူတည်၍ ဆုံးဖြတ်ရန်။
-- [ ] Export လုပ်ရာတွင် durations/divisions, voices, chords, rests, ties, tuplets, beams, articulations, lyrics, directions, dynamics, transposition, staff details နှင့် layout hints များ၏ mapping ကို item တစ်ခုချင်းစီ စစ်ရန်။
-- [ ] Export မထောက်ပံ့နိုင်သည့် data အတွက် silent loss မဖြစ်စေဘဲ explicit diagnostics/report ပေးရန်။
+- [x] Export contract: `writeMusicXml(parsed, { divisions? })` နှင့် `roundTripMusicXml(parsed, { domParser })` → `{ xml, reparsed, differences, identical, newDiagnostics }`။ Loss report ကို ကြိုတင်ကြေညာသည့် feature list မဟုတ်ဘဲ **တကယ် ပြန်ဖတ်ပြီး တွက်ထားသည့် field-path diff** ဖြင့် ပေးသည် — `src/export/round-trip.ts`။
+- [x] Partwise export သာ (engine ၏ canonical direction)။ Timewise ကို ဖတ်နိုင်သည် (`timewise.ts`); ရေးရန် လိုအပ်ကြောင်း evidence မရှိသေး၍ မထည့်ပါ။
+- [x] Item တစ်ခုချင်း စစ်ပြီး **လေးခု တကယ် ပျောက်နေသည်** ကို ရှာတွေ့၊ ပြင်ပြီး: (၁) articulation ၁၅ မျိုးထဲက ၉ မျိုး ရေးမထုတ်ခြင်း၊ (၂) ornament ၁၀ မျိုးထဲက ၆ မျိုး ရေးမထုတ်ခြင်း၊ (၃) single-staff part တွင် `<staff>1</staff>` ကို ဖန်တီးထည့်ခြင်း၊ (၄) title မရှိသော ဖိုင်တွင် `Untitled score` ကို ဖန်တီးထည့်ခြင်း။ ယခု fixture ၅၃ ခုလုံး round-trip တွင် ဘာမှ မပျောက်တော့ပါ။
+- [x] Silent loss မရှိတော့ပါ — loss ရှိလျှင် `differences` ထဲ field path အတိအကျ ပါလာသည်; `newDiagnostics` က ဒုတိယ သတိပေးချက်။
 - [ ] MXL packaging ကို XML serialization နှင့် သီးခြား boundary အဖြစ်ထားရန်။ ZIP container, container.xml, rootfile selection နှင့် compression error များကို သီးခြားစမ်းသပ်ရန်။
 
 #### P.3 — Round-trip verification
 
-- [ ] Fixture တစ်ခုချင်းအတွက် parse → serialize → parse လုပ်ပြီး semantic score equivalence ကို စစ်ရန်။
-- [ ] Unedited source preservation နှင့် edited-score serialization ကို test group သီးခြားထားရန်။
-- [ ] Unsupported XML fragments ပါသော fixture များကို preservation policy အတိုင်း စစ်ရန်။
-- [ ] Multi-part, multi-staff, multi-voice, transposing instrument, percussion, TAB, lyrics, harmony, repeats, layout breaks တို့ပါသော fixtures ထည့်ရန်။
-- [ ] Round-trip diff ကို field path အလိုက် ဖော်ပြနိုင်သော test helper ထည့်ရန်။ Snapshot string တစ်ခုတည်းဖြင့် မဖုံးကွယ်ရ။
+- [x] Fixture ၅၃ ခုလုံးအတွက် parse → write → parse semantic equivalence — `test/unit/musicxml-round-trip.test.js` (66 tests)။ Diff တစ်ခုမှ မရှိ။
+- [x] Edited-score serialization ကို သီးခြား စမ်းသပ်သည် (articulation/ornament/staff/title test များ)။ Unedited preservation ကို fixture sweep က ဖုံးသည်။
+- [ ] Unsupported XML fragments ကို opaque အဖြစ် သိမ်းခြင်း (P.1) — **မပြီးသေး**။ ယခု diagnostic ဖြင့် ဖော်ပြသည်၊ သိမ်းမထားပါ။
+- [x] Multi-part, multi-staff, multi-voice, percussion, TAB, lyrics, harmony, repeats, layout breaks ပါသော fixture များ sweep ထဲ ပါသည်။ Transposing instrument အတွက် သီးခြား fixture မရှိသေး (ကျန်)။
+- [x] `diffScores(before, after)` — field path အလိုက် (`parts[0].measures[3].voices[0].events[1].staff`) ပြ; snapshot string မသုံးပါ။ `undefined` နှင့် မရှိခြင်းကို တူဟု ယူသည်၊ `null` ကို တန်ဖိုးအဖြစ် ယူသည်။ ထပ်ဆောင်း `isWriteStable()` — ရေးပြီးသား ဖိုင်ကို ပြန်ဖတ် ပြန်ရေးလျှင် byte-identical ဖြစ်ကြောင်း fixture ၅၃ ခုလုံးတွင် စစ်သည်။
 
 **ပြီးစီးမှုစံ:** Supported semantic data မပျောက်ရ။ မထောက်ပံ့သော data များကို preservation သို့မဟုတ် explicit loss diagnostic ဖြင့် ကိုင်တွယ်ရမည်။ Round-trip suite အားလုံး green ဖြစ်ရမည်။
 
