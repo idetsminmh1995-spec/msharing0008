@@ -1119,3 +1119,24 @@ commits stay local and must be reported as unpushed.
   a smaller clearance means fewer, fuller columns. Both defaults equal the
   previous literals, so no snapshot moved. `note.dotMag` left
   `UNWIRED_STYLE_PATHS`; the coverage test keeps the list honest either way.
+
+- **2026-11-29 — wide beams, and the truth about PR #51 (L.14).**
+  `beam.useWideBeams` / `beam.wideDistance` are wired: `renderBeam` takes
+  `wideBeams`/`wideDistance` and draws any beam line shorter than
+  `wideDistance` AT that length — a hook grows outward from its own stem only,
+  a between-stems beam grows evenly at both ends. Default is `false`, so no
+  snapshot moved. `BEAM_WIDE_DISTANCE` lives in `geometry/beam-shape.ts`.
+  Do NOT write "MuseScore" in engine source: `test/unit/engine-ownership`-style
+  checks reject naming another notation program's provenance (say "the
+  sheet-music convention" instead).
+  **PR #51** (`feat/guitar-video-adapter`, now 25 commits) is a *parallel
+  architecture*, not a stale branch: it deletes `config.note/barline/...`
+  mirror sections, `note.graceNoteMag`, and `UNWIRED_STYLE_PATHS`, so merging
+  it as-is regresses L.10/L.11. A full local merge was attempted and reached
+  typecheck-clean but **103/1741 unit tests failed**, clustering into eight
+  feature ports (grace/cue size, ornaments+articulations parser fields,
+  wavy-line spans, barline ticks, part-group brackets, page system-distances,
+  style coverage, snapshot numbers). Saved locally as branch `wip/pr51-merge`
+  (not pushed). Preferred path is the reverse: port the branch's additive
+  modules onto main one PR at a time (as #48 did with `renderTaperedLens`;
+  `note.accidentalColumnClearance` already came from it via #50).

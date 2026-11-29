@@ -3152,6 +3152,8 @@ function renderBeamGroup(
     stemXs,
     thickness: lineWidth(ctx.theme, 'beam', 'beamThickness'),
     spacing: getEngravingDefault('beamSpacing') ?? ctx.theme.style.beam.spacingGap,
+    wideBeams: ctx.theme.style.beam.useWideBeams,
+    wideDistance: ctx.theme.style.beam.wideDistance,
     color: ctx.theme.colorOf('beam'),
   });
 

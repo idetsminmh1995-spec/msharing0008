@@ -296,8 +296,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'stem.slashPosition': 'not yet wired: a grace slash is part of its precomposed glyph',
   'stem.slashAngleDegrees': 'not yet wired: a grace slash is part of its precomposed glyph',
   'stem.slashThickness': 'not yet wired: a grace slash is part of its precomposed glyph',
-  'beam.wideDistance': 'not yet wired: beams stack at beam.distance',
-  'beam.useWideBeams': 'not yet wired: the wide-beam convention is not implemented',
   'barline.doubleWidth': 'superseded by stroke.thinBarline / stroke.thickBarline',
   'barline.endDistance': 'not yet wired: a final barline’s two lines use a fixed gap',
   'header.clefLeftMargin': 'not yet wired: the header uses headerLeadingPad',

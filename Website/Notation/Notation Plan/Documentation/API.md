@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-802 exported symbols, by module.
+803 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -779,6 +779,7 @@ The diagnostics `level` lets through, in their original order.
 | const | `BEAM_THICKNESS` | The beam thickness the geometry assumes when the font states none. |
 | const | `BEAM_CENTRE_DISTANCE` | Between the CENTRE lines of two stacked beams. |
 | const | `USE_WIDE_BEAMS` | Whether a beam is drawn wide (a sheet-music convention for very short beams). |
+| const | `BEAM_WIDE_DISTANCE` | `beam.wideDistance`: the length below which a wide beam is widened to. |
 | interface | `BeamSegment` | One drawn beam line: which level it is, and which notes of the group it runs between. |
 | function | `computeBeamSegments` | Which beam lines a group actually gets. |
 
