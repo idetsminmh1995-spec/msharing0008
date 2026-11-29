@@ -316,6 +316,7 @@ var NotationEngine = (() => {
     renderStaff: () => renderStaff,
     renderStem: () => renderStem,
     renderTabNumber: () => renderTabNumber,
+    renderTaperedLens: () => renderTaperedLens,
     renderText: () => renderText,
     renderTextScaledGlyph: () => renderTextScaledGlyph,
     renderTie: () => renderTie,
@@ -71116,30 +71117,45 @@ ${denominator}`;
     return svgGroup(lines);
   }
 
-  // src/render/tie.ts
+  // src/render/tapered-lens.ts
   var CONTROL_POINT_REACH = 2;
-  function renderTie(shape, options) {
-    const towardBulge = shape.side === "above" ? -1 : 1;
-    const midX = (shape.startX + shape.endX) / 2;
+  function renderTaperedLens(geometry, options) {
+    const towardBulge = geometry.side === "above" ? -1 : 1;
+    const midX = (geometry.startX + geometry.endX) / 2;
     const half = options.midpointThickness / 2;
-    const innerY = shape.y + towardBulge * (shape.bulgeHeight - half) * CONTROL_POINT_REACH;
-    const outerY = shape.y + towardBulge * (shape.bulgeHeight + half) * CONTROL_POINT_REACH;
+    const innerY = geometry.y + towardBulge * (geometry.bulgeHeight - half) * CONTROL_POINT_REACH;
+    const outerY = geometry.y + towardBulge * (geometry.bulgeHeight + half) * CONTROL_POINT_REACH;
     const n = svgNumber;
-    const d = `M ${n(shape.startX)} ${n(shape.y)} Q ${n(midX)} ${n(innerY)} ${n(shape.endX)} ${n(shape.y)} Q ${n(midX)} ${n(outerY)} ${n(shape.startX)} ${n(shape.y)} Z`;
+    const d = `M ${n(geometry.startX)} ${n(geometry.y)} Q ${n(midX)} ${n(innerY)} ${n(geometry.endX)} ${n(geometry.y)} Q ${n(midX)} ${n(outerY)} ${n(geometry.startX)} ${n(geometry.y)} Z`;
     return svgPath(d, { fill: options.color, stroke: "none" });
   }
 
+  // src/render/tie.ts
+  function renderTie(shape, options) {
+    return renderTaperedLens(
+      {
+        startX: shape.startX,
+        endX: shape.endX,
+        y: shape.y,
+        side: shape.side,
+        bulgeHeight: shape.bulgeHeight
+      },
+      { color: options.color, midpointThickness: options.midpointThickness }
+    );
+  }
+
   // src/render/slur.ts
-  var CONTROL_POINT_REACH2 = 2;
   function renderSlur(shape, options) {
-    const towardBulge = shape.side === "above" ? -1 : 1;
-    const midX = (shape.startX + shape.endX) / 2;
-    const half = options.midpointThickness / 2;
-    const innerY = shape.y + towardBulge * (shape.bulgeHeight - half) * CONTROL_POINT_REACH2;
-    const outerY = shape.y + towardBulge * (shape.bulgeHeight + half) * CONTROL_POINT_REACH2;
-    const n = svgNumber;
-    const d = `M ${n(shape.startX)} ${n(shape.y)} Q ${n(midX)} ${n(innerY)} ${n(shape.endX)} ${n(shape.y)} Q ${n(midX)} ${n(outerY)} ${n(shape.startX)} ${n(shape.y)} Z`;
-    return svgPath(d, { fill: options.color, stroke: "none" });
+    return renderTaperedLens(
+      {
+        startX: shape.startX,
+        endX: shape.endX,
+        y: shape.y,
+        side: shape.side,
+        bulgeHeight: shape.bulgeHeight
+      },
+      { color: options.color, midpointThickness: options.midpointThickness }
+    );
   }
 
   // src/render/tuplet.ts

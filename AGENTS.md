@@ -1090,3 +1090,19 @@ commits stay local and must be reported as unpushed.
   convention is still unimplemented). When adding style knobs, prefer
   reading the resolved `theme.style` in the drawing pass over copying the
   table into a module constant.
+
+- **2026-11-29 — slur and tie are one drawn shape (L.12); PR #39 settled.**
+  `renderTaperedLens` (`src/render/tapered-lens.ts`) is the only copy of the
+  tapered-lens geometry; `renderTie`/`renderSlur` just hand it a geometry and
+  the font metric that supplies the thickness. `test/unit/tapered-lens.test.js`
+  pins it: same shape -> same path, and the curve *reaches* the stated height
+  (`y ± 2·(bulge ∓ half)`, because a quadratic peaks at half its control
+  offset). PR #39 (`feat/guitar-video-adapter`, 12 commits, base `91f9ad6`)
+  was closed rather than merged: it deletes `note.graceNoteMag` (L.10 draws
+  grace notes at 0.7 from that key), deletes the unread style keys instead of
+  listing them (L.11), and deletes the `stroke.*` echoes that
+  `STROKE_STYLE_PATHS` reads. Its remaining ideas -- `staff.partDistance`,
+  `note.accidentalColumnClearance`, mark offsets as table constants, one
+  bracket shape, wiring `header.*` advances, wide beams -- are recorded in
+  PLAN L.12.1 as follow-ups. Do not delete an exported appearance knob to
+  "tidy" the table; list it (L.11).
