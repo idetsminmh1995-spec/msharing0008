@@ -71700,9 +71700,7 @@ ${denominator}`;
   function renderWavyLine(shape, options) {
     return svgPath(wavyLinePath(shape, svgNumber), {
       fill: "none",
-      stroke: options.color,
-      "stroke-width": svgNumber(options.thickness),
-      "stroke-linecap": "round"
+      ...strokeAttributes({ ...options, cap: "round" })
     });
   }
 
@@ -72672,6 +72670,18 @@ ${denominator}`;
   function attrOf(el, name) {
     return el.hasAttribute(name) ? el.getAttribute(name) ?? void 0 : void 0;
   }
+  function decimalAttrOf(el, name) {
+    const raw = attrOf(el, name);
+    if (raw === void 0) return void 0;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : void 0;
+  }
+  function numberedAttr(el) {
+    const raw = attrOf(el, "number");
+    if (raw === void 0) return 1;
+    const n = Number.parseInt(raw, 10);
+    return Number.isNaN(n) ? 1 : n;
+  }
 
   // src/parser/musicxml/attributes.ts
   function parseAttributesElement(attributesEl) {
@@ -72813,12 +72823,6 @@ ${denominator}`;
     tupletStart: false,
     tupletStop: false
   };
-  function numberAttr(el) {
-    const raw = attrOf(el, "number");
-    if (raw === void 0) return 1;
-    const n = Number.parseInt(raw, 10);
-    return Number.isNaN(n) ? 1 : n;
-  }
   function parseNotations(noteEl, location) {
     const notationsEl = firstChildNamed(noteEl, "notations");
     if (notationsEl === void 0) {
@@ -72846,8 +72850,8 @@ ${denominator}`;
       switch (el.tagName) {
         case "slur": {
           const type = attrOf(el, "type");
-          if (type === "start") slurStarts.push(numberAttr(el));
-          else if (type === "stop") slurStops.push(numberAttr(el));
+          if (type === "start") slurStarts.push(numberedAttr(el));
+          else if (type === "stop") slurStops.push(numberedAttr(el));
           break;
         }
         case "tuplet": {
@@ -73046,7 +73050,7 @@ ${denominator}`;
     for (const el of els) {
       const value = textOf(el);
       if (value !== void 0 && BEAM_VALUES.has(value)) {
-        beams.push({ number: numberAttr(el), value });
+        beams.push({ number: numberedAttr(el), value });
       } else {
         diagnostics.push(
           diagnostic(
@@ -73069,7 +73073,7 @@ ${denominator}`;
       const rawSyllabic = textOf(firstChildNamed(el, "syllabic"));
       const syllabic = rawSyllabic !== void 0 && SYLLABIC_VALUES.has(rawSyllabic) ? rawSyllabic : void 0;
       lyrics.push({
-        number: numberAttr(el),
+        number: numberedAttr(el),
         ...syllabic !== void 0 ? { syllabic } : {},
         text,
         extend: firstChildNamed(el, "extend") !== void 0
@@ -73615,30 +73619,18 @@ ${denominator}`;
     ending: "ending",
     bracket: "bracket"
   };
-  function numberOf2(el) {
-    const text = textOf(el);
-    if (text === void 0) return void 0;
-    const n = Number(text);
-    return Number.isFinite(n) ? n : void 0;
-  }
-  function numberAttrOf(el, name) {
-    const raw = attrOf(el, name);
-    if (raw === void 0) return void 0;
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : void 0;
-  }
   function tenthsAttr(el, name) {
-    const n = numberAttrOf(el, name);
+    const n = decimalAttrOf(el, name);
     return n === void 0 ? void 0 : tenthsToStaffSpaces(n);
   }
   function tenthsChild(parent, name) {
-    const n = numberOf2(firstChildNamed(parent, name));
+    const n = numberOf(firstChildNamed(parent, name));
     return n === void 0 ? void 0 : tenthsToStaffSpaces(n);
   }
   function parseFont(el) {
     if (el === void 0) return void 0;
     const family = attrOf(el, "font-family");
-    const size = numberAttrOf(el, "font-size");
+    const size = decimalAttrOf(el, "font-size");
     if (family === void 0 && size === void 0) return void 0;
     return { ...family !== void 0 ? { family } : {}, ...size !== void 0 ? { size } : {} };
   }
@@ -73648,8 +73640,8 @@ ${denominator}`;
     let scaling;
     const scalingEl = firstChildNamed(el, "scaling");
     if (scalingEl !== void 0) {
-      const millimetres = numberOf2(firstChildNamed(scalingEl, "millimeters"));
-      const tenths = numberOf2(firstChildNamed(scalingEl, "tenths"));
+      const millimetres = numberOf(firstChildNamed(scalingEl, "millimeters"));
+      const tenths = numberOf(firstChildNamed(scalingEl, "tenths"));
       if (millimetres !== void 0 && tenths !== void 0 && tenths > 0) {
         scaling = {
           millimetres,
@@ -73679,14 +73671,14 @@ ${denominator}`;
     if (appearanceEl !== void 0) {
       for (const widthEl of childrenNamed(appearanceEl, "line-width")) {
         const type = attrOf(widthEl, "type");
-        const value = numberOf2(widthEl);
+        const value = numberOf(widthEl);
         if (type === void 0 || value === void 0) continue;
         const name = LINE_WIDTH_NAMES[type];
         if (name !== void 0) lineWidths[name] = tenthsToStaffSpaces(value);
       }
       for (const sizeEl of childrenNamed(appearanceEl, "note-size")) {
         const type = attrOf(sizeEl, "type");
-        const value = numberOf2(sizeEl);
+        const value = numberOf(sizeEl);
         if (type !== void 0 && value !== void 0) noteSizes[type] = value / 100;
       }
     }
@@ -73743,7 +73735,7 @@ ${denominator}`;
       if (words === "") continue;
       const first = wordsEls[0];
       credits.push({
-        page: (first !== void 0 ? numberAttrOf(el, "page") : void 0) ?? 1,
+        page: (first !== void 0 ? decimalAttrOf(el, "page") : void 0) ?? 1,
         types,
         words,
         ...first !== void 0 ? {
@@ -73751,7 +73743,7 @@ ${denominator}`;
           ...optional("y", tenthsAttr(first, "default-y")),
           ...optional("justify", attrOf(first, "justify")),
           ...optional("valign", attrOf(first, "valign")),
-          ...optional("fontSize", numberAttrOf(first, "font-size"))
+          ...optional("fontSize", decimalAttrOf(first, "font-size"))
         } : {}
       });
     }
@@ -73766,7 +73758,7 @@ ${denominator}`;
   function parsePrintLayout(printEl) {
     const staffDistances = {};
     for (const staffEl of childrenNamed(printEl, "staff-layout")) {
-      const number = numberAttrOf(staffEl, "number") ?? 1;
+      const number = decimalAttrOf(staffEl, "number") ?? 1;
       const distance = tenthsChild(staffEl, "staff-distance");
       if (distance !== void 0) staffDistances[number] = distance;
     }
@@ -73795,12 +73787,6 @@ ${denominator}`;
     diminuendo: "decrescendo",
     stop: "stop"
   };
-  function numberAttr2(el) {
-    const raw = attrOf(el, "number");
-    if (raw === void 0) return 1;
-    const n = Number.parseInt(raw, 10);
-    return Number.isNaN(n) ? 1 : n;
-  }
   function parseSoundTempo(soundEl) {
     const raw = attrOf(soundEl, "tempo");
     if (raw === void 0) return void 0;
@@ -73836,7 +73822,7 @@ ${denominator}`;
           case "pedal": {
             const rawType = attrOf(el, "type");
             if (rawType === "start" || rawType === "change" || rawType === "stop" || rawType === "continue")
-              pedals.push({ type: rawType, number: numberAttr2(el) });
+              pedals.push({ type: rawType, number: numberedAttr(el) });
             else
               diagnostics.push(
                 diagnostic(
@@ -73852,7 +73838,7 @@ ${denominator}`;
             const rawType = attrOf(el, "type");
             const mapped = rawType !== void 0 ? WEDGE_TYPES[rawType] : void 0;
             if (mapped !== void 0) {
-              wedges.push({ type: mapped, number: numberAttr2(el) });
+              wedges.push({ type: mapped, number: numberedAttr(el) });
             } else if (rawType !== "continue") {
               diagnostics.push(
                 diagnostic(
@@ -81324,19 +81310,16 @@ ${xrefOffset}
       };
       parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
       if (needsFlag(ev.duration.type, false)) {
-        const attach = stemAttachPoint(head.noteheadGlyph, direction, x2, y);
-        if (attach !== void 0) {
-          const endY = direction === "up" ? attach.y - length : attach.y + length;
-          parts.push(
-            renderFlag(ev.duration.type, {
-              x: attach.x,
-              y: endY,
-              direction,
-              color: ctx.theme.colorOf("flag"),
-              fontFamily: ctx.theme.musicFont
-            })
-          );
-        }
+        const stem = stemGeometry(stemOptions);
+        parts.push(
+          renderFlag(ev.duration.type, {
+            x: stem.x,
+            y: stem.endY,
+            direction,
+            color: ctx.theme.colorOf("flag"),
+            fontFamily: ctx.theme.musicFont
+          })
+        );
       }
     }
     const headInk = glyphInkBoundsX(head.noteheadGlyph);

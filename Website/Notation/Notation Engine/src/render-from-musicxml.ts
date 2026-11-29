@@ -2626,19 +2626,16 @@ function renderNoteOrRest(
     };
     parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
     if (needsFlag(ev.duration.type, false)) {
-      const attach = stemAttachPoint(head.noteheadGlyph, direction, x, y);
-      if (attach !== undefined) {
-        const endY = direction === 'up' ? attach.y - length : attach.y + length;
-        parts.push(
-          renderFlag(ev.duration.type, {
-            x: attach.x,
-            y: endY,
-            direction,
-            color: ctx.theme.colorOf('flag'),
-            fontFamily: ctx.theme.musicFont,
-          }),
-        );
-      }
+      const stem = stemGeometry(stemOptions);
+      parts.push(
+        renderFlag(ev.duration.type, {
+          x: stem.x,
+          y: stem.endY,
+          direction,
+          color: ctx.theme.colorOf('flag'),
+          fontFamily: ctx.theme.musicFont,
+        }),
+      );
     }
   }
 

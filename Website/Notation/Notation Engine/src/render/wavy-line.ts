@@ -1,12 +1,10 @@
 import type { WavyLineShape } from '../geometry/wavy-line.js';
 import { wavyLinePath } from '../geometry/wavy-line.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderWavyLineOptions {
-  readonly color: string;
-  /** `style.ornament.wavyLineWidth` by default at the call site. */
-  readonly thickness: number;
-}
+/** `thickness` is `style.ornament.wavyLineWidth` by default at the call site. */
+export type RenderWavyLineOptions = LineInkOptions;
 
 /**
  * Draws §9.20's `<wavy-line>` as a stroked zigzag -- a thin unfilled path,
@@ -16,10 +14,10 @@ export interface RenderWavyLineOptions {
  * states that, and it also keeps the wave crisp at any span length.
  */
 export function renderWavyLine(shape: WavyLineShape, options: RenderWavyLineOptions): string {
+  // A trill extension ends in mid-air at both ends, so it asks for the
+  // round cap every other free-ending stroke asks for by name.
   return svgPath(wavyLinePath(shape, svgNumber), {
     fill: 'none',
-    stroke: options.color,
-    'stroke-width': svgNumber(options.thickness),
-    'stroke-linecap': 'round',
+    ...strokeAttributes({ ...options, cap: 'round' }),
   });
 }

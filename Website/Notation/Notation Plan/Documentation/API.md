@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-808 exported symbols, by module.
+853 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -458,6 +458,13 @@ The diagnostics `level` lets through, in their original order.
 | interface | `ChordInit` |  |
 | function | `chord` |  |
 
+### `src/core/direction.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `VerticalDirection` | Up or down: a stem, a beam's slope, an arpeggio's roll. |
+| type | `VerticalSide` | Above or below: an arc's bulge, an articulation's place, a fermata, an octave bracket. |
+
 ### `src/core/duration.ts`
 
 | | Name | Summary |
@@ -472,10 +479,12 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | const | `TICKS_PER_QUARTER` | The engine's internal tick resolution: how many ticks make up one quarter note, REGARDLESS of what <divisions> value the source MusicXML used. |
+| const | `DURATION_TYPES_LONGEST_FIRST` | Every DurationType, ordered longest to shortest. |
 | function | `baseTicksForType` | The base tick length of a duration type, with no dots and no tuplet applied. |
 | function | `ticksWithDots` | Dotted-note expansion: each dot adds half of what the previous dot (or the base note, for the first dot) added. |
 | function | `applyTuplet` | A tuplet ratio scales ticks down: `actualNotes` notes fill the time `normalNotes` of them normally would, so each actual note is shorter by a factor of normalNotes/actualNotes (e.g. a standard triplet: 3 actual notes in the time of 2 normal ones, so each is 2/3 its written length). |
 | function | `ticksForDisplayedDuration` | The full displayed-duration tick length: base type + dots + tuplet. |
+| const | `TICK_EPSILON` | Two tick values close enough to treat as equal, given floating-point tuplet/dot math. |
 | function | `durationTypeAndDotsFromTicks` | The inverse of ticksForDisplayedDuration() for the no-tuplet case: given a tick length, find the (type, dots) pair that produces it exactly (or within floating-point tolerance). |
 | function | `xmlDivisionsToTicks` | Converts a raw MusicXML <duration> value into the engine's normalized ticks (see TICKS_PER_QUARTER above), given that XML file's own <divisions> (ticks-per-quarter-note in ITS units, which the parser reads per-part and which can even change mid-piece in a pathological file). |
 | function | `ticksToXmlDivisions` | The inverse of xmlDivisionsToTicks() -- e.g. useful later for Phase 49's export. |
@@ -590,6 +599,12 @@ The diagnostics `level` lets through, in their original order.
 | interface | `DebugStaffSkyline` |  |
 | **API** | `computeDebugSkylines` | One north and one south skyline per staff, from the measured boxes. |
 
+### `src/diagnostics.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `DiagnosticSeverity` | How serious a diagnostic is. |
+
 ### `src/drums/diagnostic.ts`
 
 | | Name | Summary |
@@ -625,6 +640,12 @@ The diagnostics `level` lets through, in their original order.
 | function | `drumStandIns` | The drums that may stand in for `midiNote`, nearest first. |
 | function | `drumChoiceOrder` | The written drum, then every stand-in: the whole order to try. |
 | function | `drumToLight` | The drum from `available` that should be lit for a written `midiNote`, or undefined when the kit has nothing near enough. |
+
+### `src/errors.ts`
+
+| | Name | Summary |
+|---|---|---|
+| function | `errorMessage` | What a thrown value means, as text. |
 
 ### `src/export/mxl.ts`
 
@@ -684,10 +705,9 @@ The diagnostics `level` lets through, in their original order.
 | function | `isKnownAccidentalGlyphName` | True when the SMuFL canonical glyph name is present in the bundled glyph table. |
 | function | `tryAccidentalGlyphName` | Return a drawable glyph for an alteration, preferring a source-preserved MusicXML/SMuFL glyph. |
 | function | `accidentalGlyphName` | Strict public lookup retained for callers that require a drawable glyph. |
-| const | `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE` | `note.accidentalColumnClearance`'s default, for a call with no style table in hand. |
 | interface | `AccidentalPlacement` |  |
-| function | `assignAccidentalColumns` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide with an already-placed accid... |
-| function | `accidentalX` | §9.11's horizontal placement: immediately left of the notehead's own left edge (`noteX` -- the same drawing-origin convention as every other glyph in this engine, confirmed against noteheadBlack's own bounding box having its left edge at x=0), with a 0.16sp gap, and each additional column (from a... |
+| function | `assignAccidentalColumns` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide (within 2.5sp) with an alrea... |
+| function | `accidentalX` | §9.11's horizontal placement: immediately left of the notehead's own left edge (`noteX` -- the same drawing-origin convention as every other glyph in this engine, confirmed against noteheadBlack's own bounding box having its left edge at x=0), with `accidentalNoteDistance` of air, and each additi... |
 
 ### `src/geometry/accidental-state.ts`
 
@@ -786,8 +806,6 @@ The diagnostics `level` lets through, in their original order.
 | const | `BEAM_HOOK_LENGTH` | The shortest a beam line may be drawn -- the house beam minimum, and the length a HOOK is given, since a hook is exactly "a beam with nothing on its other end." |
 | const | `BEAM_THICKNESS` | The beam thickness the geometry assumes when the font states none. |
 | const | `BEAM_CENTRE_DISTANCE` | Between the CENTRE lines of two stacked beams. |
-| const | `USE_WIDE_BEAMS` | Whether a beam is drawn wide (a sheet-music convention for very short beams). |
-| const | `BEAM_WIDE_DISTANCE` | `beam.wideDistance`: the length below which a wide beam is widened to. |
 | interface | `BeamSegment` | One drawn beam line: which level it is, and which notes of the group it runs between. |
 | function | `computeBeamSegments` | Which beam lines a group actually gets. |
 
@@ -826,6 +844,8 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `DynamicLevel` |  |
+| const | `DYNAMIC_LEVELS` | Every dynamic level MusicXML has an element for, softest first. |
+| function | `isDynamicLevel` | Whether a MusicXML `<dynamics>` child's tag name names a level this engine draws. |
 | function | `dynamicSide` | §9.21's default: dynamics sit below the staff, confirmed by MOLA's own published guidelines and Wikipedia's "Dynamics (music)". |
 | function | `dynamicGlyphName` | The real, precomposed SMuFL glyph for a dynamic level -- confirmed to exist as single glyphs (dynamicPP, dynamicMF, etc.) before assuming individual-letter assembly was needed. |
 
@@ -850,6 +870,15 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | function | `needsFlag` | §9.9: a flag is only drawn for an UNBEAMED note of eighth-or-shorter duration. |
 | function | `flagGlyphName` | The direction-aware flag glyph name (e.g. 'flag8thUp'). |
+
+### `src/geometry/glyph-metrics.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `GlyphInk` | A glyph's ink box, relative to its own origin, in staff spaces. |
+| function | `glyphInk` | A glyph's ink box, or an all-zero box for a name the font does not have. |
+| function | `glyphInkWidth` | A glyph's ink width. |
+| function | `glyphInkHeight` | A glyph's ink height. |
 
 ### `src/geometry/grace-note.ts`
 
@@ -897,7 +926,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `lyricHyphenGlyphName` | The real SMuFL glyph for the centered hyphen drawn between syllables of the same word -- confirmed to exist rather than needing to be drawn as raw geometry. |
 | function | `lyricElisionGlyphName` | The real SMuFL glyph for an elision joining two syllables under one note. |
 | function | `computeHyphenX` | The centered X for a hyphen between two syllables -- simple midpoint, matching the real convention ("the hyphen will be centered between the syllables"). |
-| interface | `ExtenderLineShape` |  |
+| type | `ExtenderLineShape` |  |
 | function | `computeExtenderLine` | A melisma extender line's endpoints -- genuinely drawn geometry (no SMuFL glyph represents an arbitrary-length line), using Bravura's real `lyricLineThickness` (0.16sp) for its stroke width at render time, the same reasoning already applied to hairpins (§9.21), ties (§9.15), and slurs (§9.16). |
 | interface | `LyricSyllableBox` | One syllable as it reaches the row layout: where its note is, how wide the syllable draws, and the two facts that decide the punctuation around it (`<syllabic>`, `<extend/>`). |
 | type | `LyricRenderItem` | One thing a lyric row draws, already positioned in staff spaces. |
@@ -926,8 +955,10 @@ The diagnostics `level` lets through, in their original order.
 | function | `supportedNoteheadShapes` |  |
 | function | `durationDefaultNotehead` | The plain duration-based default notehead glyph -- priority 3 (lowest) in §9.7's selection order. |
 | function | `musicXmlNoteheadToShape` | Maps a MusicXML `<notehead>` element's value to this engine's shape-family key, or `undefined` for "no override, use the ordinary duration-based head". |
-| function | `noteheadMappingKey` | The key used to look up a per-note notehead override in `config.noteheadMapping.overridesByKey` (§9.7, §8's NoteheadMappingConfig). |
+| function | `hasFileStatedNotehead` | Whether the FILE itself stated this note's head, in either of the two ways MusicXML can: a `<notehead>` value or its `smufl` attribute. |
+| function | `noteheadMappingKey` |  |
 | interface | `NoteheadSelectionInput` |  |
+| function | `noteheadSelectionFrom` | The selection input for a mapping context -- the same six optional fields, copied across from where a `MappingContext` keeps them. |
 | function | `selectNoteheadGlyphName` | The full §9.7 selection: explicit XML notehead, then a config override keyed by pitch/MIDI-note, then the plain duration default. |
 
 ### `src/geometry/octave-shift.ts`
@@ -955,7 +986,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `PedalMetrics` | A pedal line's measured numbers, all in staff spaces. |
 | function | `pedalMetrics` | The house metrics for a pedal line. |
-| interface | `PedalLineShape` | One pedal line: where it starts and stops on the page. |
+| type | `PedalLineShape` | One pedal line: where it starts and stops on the page. |
 | function | `computePedalLineShape` | The line between two pedal glyphs. |
 | function | `pedalLineY` | The y a pedal line sits at, given the staff's own bottom line. |
 
@@ -985,6 +1016,19 @@ The diagnostics `level` lets through, in their original order.
 | type | `SlurShape` | The tapered lens, drawn with the slur's own height rule. |
 | function | `computeSlurShape` | A slur's endpoints and curve height -- structurally the same shape as Phase 26's `TieShape` (both render via the same tapered-lens Bezier primitive), kept as a separate type and function because a slur and a tie remain different musical concepts even where the geometry coincides. |
 
+### `src/geometry/span.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `SpanEnds` | Where a marking that runs left to right begins and ends -- the shape every horizontal span in this engine shares. |
+| interface | `HorizontalSpan` | A span that also runs at one height: a tie, a slur, a pedal line. |
+| function | `spanWidth` | How much horizontal room a span covers. |
+| function | `spanHasWidth` | Whether a span has any ink to draw. |
+| interface | `SystemSpanSegment` | One system's piece of a span that crosses a system break. |
+| interface | `SystemEdges` | Where a system's own left and right edges are. |
+| function | `splitSpanAcrossSystems` | The pieces of a marking that runs off one system and continues on another: an outgoing piece ending at the start system's right edge, a whole-system piece on every system the span fully crosses, and an incoming piece beginning at the stop system's left edge. |
+| function | `drawSpanAcrossSystems` | `splitSpanAcrossSystems` for a marking whose pieces are all drawn the same way: `draw` returns the markup for one piece, or an empty string when that piece has no width. |
+
 ### `src/geometry/staff.ts`
 
 | | Name | Summary |
@@ -992,12 +1036,21 @@ The diagnostics `level` lets through, in their original order.
 | interface | `StaffGeometry` | A staff's line positions, in staff-space units. |
 | function | `computeStaffGeometry` | Computes a staff's line geometry for any line count -- 5 for a standard staff, 1 for a single-line percussion staff, 6 for a tab staff, or anything else a particular instrument/notation style calls for (PLAN.md Phase 9 explicitly calls out 1-6 lines as all needing to work from day one, not just t... |
 
+### `src/geometry/staff-extent.ts`
+
+| | Name | Summary |
+|---|---|---|
+| function | `negate` | `0 - value`, never `-0`. |
+| function | `staffHeight` | The gap between the bottom line and the top line: 0 for a 1-line staff, 4 for a standard one. |
+| function | `staffTopLineY` | The TOP line's Y -- the most negative line position on the staff. |
+| function | `middleLineY` | The middle line's Y -- -2 for a standard 5-line staff, 0 for a 1-line one. |
+| function | `requirePositiveInteger` | A count that must be a whole number of at least one, or a clear reason it is not. |
+
 ### `src/geometry/stem.ts`
 
 | | Name | Summary |
 |---|---|---|
 | type | `StemDirection` |  |
-| function | `middleLineY` | The middle line's Y (Phase 9 convention) for a staff of `numLines` lines -- e.g. -2 for a standard 5-line staff. |
 | function | `automaticStemDirection` | §9.8's automatic rule: a note ABOVE the middle line (more negative Y) gets a stem pointing DOWN; a note on or below it gets a stem pointing UP. |
 | function | `chordStemDirection` | For a chord (multiple simultaneous positions sharing one stem), the automatic direction is decided by whichever note sits FURTHEST from the middle line -- not by averaging or by any individual note in isolation. |
 | interface | `StemDirectionInput` |  |
@@ -1042,7 +1095,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `TieSide` |  |
 | function | `tieSide` | §9.15's universal rule, confirmed identically across multiple sources with zero disagreement: a tie is always placed on the OPPOSITE side from the note's own stem direction ("if the stem is pointing down, the tie goes on top, and if the stem is pointing up, the tie goes on the bottom"). |
-| type | `TieShape` | The tapered lens, drawn with the tie's own height rule -- `ArcShape`'s five fields. |
+| type | `TieShape` | The tapered lens, drawn with the tie's own height rule. |
 | function | `computeTieShape` | The tie's endpoints and curve height. |
 
 ### `src/geometry/time-signature.ts`
@@ -1115,6 +1168,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `codepointToChar` | "U+E0A4" -> the actual JS string character at that codepoint. |
 | function | `getGlyph` | Looks up one glyph by its SMuFL name (e.g. "noteheadBlack", "gClef", "accidentalSharp"). |
 | function | `getEngravingDefault` | One Bravura-specific engraving-default metric (e.g. "stemThickness", "beamThickness", "staffLineThickness") in staff-space units. |
+| function | `requireGlyph` | A glyph the caller cannot draw without -- or a clear reason it is absent. |
 | function | `getEngravingDefaults` | The full engraving-defaults table, for callers that want to enumerate every metric. |
 | function | `getFontInfo` | Which font this metadata actually describes -- e.g. "Bravura 1.482". |
 | function | `getGlyphByChar` |  |
@@ -1127,6 +1181,12 @@ The diagnostics `level` lets through, in their original order.
 | interface | `SystemHeaderLayout` |  |
 | function | `headerLeadingPad` | The leading pad before a system's first item. |
 | function | `computeSystemHeader` | One system header's layout. |
+| interface | `HeaderChangeState` | The four facts that decide whether a measure's head redraws an item. |
+| interface | `HeaderChanges` |  |
+| function | `headerChangesBetween` | What changed between the previous measure's head and this one's. |
+| interface | `MidSystemChangeInput` |  |
+| interface | `MidSystemChangeLayout` |  |
+| function | `computeMidSystemChange` | The same head as `computeSystemHeader`, drawn in the middle of a bar instead of at the start of one. |
 
 ### `src/layout/naive.ts`
 
@@ -1211,7 +1271,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `SpacingDiagnosticSeverity` |  |
-| interface | `SpacingDiagnostic` | §14's own error condition: "a measure wider than the available system width even at minimum spacing -> allow the overflow, warn, and let §16 break the system earlier next time." The same "recover with a diagnostic, keep the data" discipline every other module in this codebase already follows -- k... |
+| interface | `SpacingDiagnostic` | §14's own error condition: "a measure wider than the available system width even at minimum spacing -> allow the overflow, warn, and let §16 break the system earlier next time." The same "recover with a diagnostic, keep the data" discipline every other module in this codebase already follows -- i... |
 | function | `spacingDiagnostic` |  |
 
 ### `src/layout/system.ts`
@@ -1228,7 +1288,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `MappingDiagnosticSeverity` | The mapping layer's own diagnostic type. |
+| type | `MappingDiagnosticSeverity` |  |
 | interface | `MappingDiagnostic` |  |
 | function | `mappingDiagnostic` |  |
 
@@ -1365,6 +1425,8 @@ The diagnostics `level` lets through, in their original order.
 | const | `LEDGER_LINE_SOURCE` |  |
 | function | `absStep` | The absolute diatonic step of a written pitch: C-1 = 0, middle C = 35. |
 | function | `lineForPitch` | Which staff line a written pitch lands on under a clef, counted from the TOP line downward in half spaces (0 = top line, +1 = half a space down). |
+| const | `STANDARD_STAFF_LINES` | How many lines a staff has unless the file says otherwise -- a standard five-line staff. |
+| function | `staffLinesFor` | A staff's line count out of the parsed `<staff-lines>` records, in the order they should be consulted, falling back to a standard staff. |
 | function | `staffPositionFromLine` | A line counted from the top, in this engine's own y units. |
 | function | `lineFromStaffPosition` | The inverse, for reading this engine's own numbers back as lines. |
 | function | `staffPositionForPitch` | Where a written pitch sits in this engine's y units, under a clef. |
@@ -1458,7 +1520,6 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `DiagnosticSeverity` |  |
 | interface | `DiagnosticLocation` |  |
 | interface | `Diagnostic` | §10.7: the parser never throws on malformed input -- it records one of these and continues. |
 | function | `diagnostic` |  |
@@ -1467,8 +1528,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `ParsedDynamicLevel` | Structurally identical to `geometry/dynamic.ts`'s `DynamicLevel` -- see this file's header. |
-| type | `ParsedWedgeType` | 'crescendo'/'decrescendo' are structurally identical to `geometry/hairpin.ts`'s `HairpinKind`; 'stop' is this parser's own marker for the wedge's closing element, which has no geometry of its own. |
+| type | `ParsedWedgeType` | A wedge as the FILE spells it: `geometry/hairpin.ts`'s two kinds, plus `'stop'`, which is the closing element rather than a shape. |
 | type | `ParsedPedalType` |  |
 | interface | `ParsedPedal` |  |
 | interface | `ParsedWedge` |  |
@@ -1489,6 +1549,8 @@ The diagnostics `level` lets through, in their original order.
 | function | `intOf` | Text content parsed as an integer, or undefined if missing/unparseable. |
 | function | `numberOf` | Text content parsed as an XML decimal, including fractional semitone values. |
 | function | `attrOf` | An attribute's value, or undefined if absent. |
+| function | `decimalAttrOf` | An attribute read as a DECIMAL, or undefined if absent or unparseable. |
+| function | `numberedAttr` | A `number` attribute as an integer, defaulting to 1. |
 
 ### `src/parser/musicxml/harmony.ts`
 
@@ -1645,7 +1707,6 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `ColorCategory` | Phase 50/§8: every element category `config.colors.overrides` can be keyed by. |
-| const | `STROKE_STYLE_PATHS` | How thick to draw a line, resolved in the order that is actually right: 1. |
 | interface | `RenderParsedMusicXmlOptions` | What `renderParsedMusicXml` takes: everything `renderFromMusicXml` does, minus the parser's own options (parsing already happened). |
 | interface | `RenderFromMusicXmlOptions` |  |
 | interface | `RenderFromMusicXmlResult` |  |
@@ -1656,14 +1717,14 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderAccidentalOptions` |  |
+| type | `RenderAccidentalOptions` |  |
 | function | `renderAccidental` | Draws one accidental glyph (from geometry's accidentalGlyphName) at the given position. |
 
 ### `src/render/arpeggio.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderArpeggioOptions` |  |
+| type | `RenderArpeggioOptions` |  |
 | function | `renderArpeggio` | Draws a rolled chord's squiggle as one open stroked path (§9.25). |
 | function | `renderNonArpeggio` | Draws the bracket that says a chord is explicitly NOT rolled (§9.25): a vertical line with a short hook at each end, hooks pointing away from the noteheads. |
 
@@ -1690,11 +1751,18 @@ The diagnostics `level` lets through, in their original order.
 | interface | `RenderBeamOptions` |  |
 | function | `renderBeam` | Draws every beam line a group gets. |
 
+### `src/render/bracket.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `BracketLinesOptions` |  |
+| function | `bracketLines` | The bracket: one horizontal line with a perpendicular hook at either end, optionally broken around a label. |
+
 ### `src/render/chord-symbol.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderChordSymbolOptions` |  |
+| type | `RenderChordSymbolOptions` | A chord symbol is letters and glyphs on one baseline -- see `MixedInkOptions`. |
 | function | `renderChordSymbol` | Draws one assembled chord symbol, left to right, starting at `x`. |
 
 ### `src/render/clef.ts`
@@ -1739,12 +1807,30 @@ The diagnostics `level` lets through, in their original order.
 | interface | `RenderFlagOptions` |  |
 | function | `renderFlag` | Draws a flag at the stem's free end. |
 
+### `src/render/glyph.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `DrawGlyphOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
+| function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
+| interface | `GlyphAtPointOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
+| function | `renderNamedGlyph` | One SMuFL glyph, looked up by NAME and drawn at a point. |
+| interface | `DrawTextScaledGlyphOptions` | `fontFamily` is the MUSIC font, at TEXT size. |
+| function | `drawTextScaledGlyph` | One SMuFL glyph drawn at TEXT scale, beside prose. |
+
 ### `src/render/hairpin.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderHairpinOptions` |  |
+| type | `RenderHairpinOptions` |  |
 | function | `renderHairpin` | Draws a hairpin as two line segments meeting at its narrow end: for a crescendo the narrow end is `startX` (opening toward `endX`); for a decrescendo the narrow end is `endX` (closing from `startX`) -- mirror images of the same two-line shape, not two independently-built shapes. |
+
+### `src/render/ink.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `InkOptions` | The two facts every drawing call is handed. |
+| interface | `MixedInkOptions` | The ink of a mark that mixes music glyphs with prose. |
 
 ### `src/render/key-signature.ts`
 
@@ -1766,16 +1852,16 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderExtenderLineOptions` |  |
+| type | `RenderExtenderLineOptions` |  |
 | function | `renderExtenderLine` | Draws a melisma extender line as a plain horizontal segment. |
-| interface | `RenderLyricRowOptions` |  |
+| interface | `RenderLyricRowOptions` | `fontFamily` is `config.fonts.lyricFont` -- the words themselves. |
 | function | `renderLyricRow` | Draws one verse's row of lyric items at `y`, which is the row's text BASELINE: syllables, their hyphens and elisions, and any extender lines. |
 
 ### `src/render/mark.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderMarkOptions` |  |
+| type | `RenderMarkOptions` |  |
 | function | `renderMark` | Draws any single glyph-based mark (an articulation or ornament) at the given position -- both are just "one glyph near a note," differing only in which geometry function chose the glyph name and position. |
 
 ### `src/render/metronome.ts`
@@ -1791,7 +1877,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | function | `noteheadWidth` | Real width (staff-space units) of a notehead glyph, from its Bravura bounding box -- e.g. for Phase 14's ledger lines or a future Phase 16's stem attachment. |
-| interface | `RenderNoteheadOptions` |  |
+| type | `RenderNoteheadOptions` |  |
 | function | `renderNotehead` | Draws one notehead glyph at the given position. |
 
 ### `src/render/octave-shift.ts`
@@ -1805,29 +1891,29 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderPedalLineOptions` |  |
+| type | `RenderPedalLineOptions` |  |
 | function | `renderPedalLine` | Draws the line between a Ped. |
 
 ### `src/render/rest.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderRestOptions` |  |
+| type | `RenderRestOptions` |  |
 | function | `renderRest` | Draws one rest glyph (from restGlyphName or multiMeasureRestGlyphName) at the given position. |
 
 ### `src/render/slide.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderSlideOptions` |  |
+| type | `RenderSlideOptions` |  |
 | function | `renderSlide` | Draws a straight slash for <slide>; glissando is visibly distinct with a fine wave. |
 
 ### `src/render/slur.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderSlurOptions` |  |
-| function | `renderSlur` | Draws a slur: the shared tapered lens (`renderTaperedLens`) on the slur's own shape. |
+| type | `RenderSlurOptions` |  |
+| function | `renderSlur` | Draws a slur. |
 
 ### `src/render/staff.ts`
 
@@ -1842,8 +1928,19 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `RenderStemOptions` |  |
 | interface | `StemGeometry` | Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem -- Phase 5's Bravura data, not a bounding-box corner). |
+| function | `stemAttachPoint` | The notehead anchor a stem attaches at, in this engine's Y-down space. |
 | function | `stemGeometry` | Where a stem actually runs, without drawing it. |
 | function | `renderStem` | Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem). |
+
+### `src/render/stroke.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `LineInkOptions` | What a stroked line is made of: an ink colour and a width. |
+| interface | `StrokeOptions` |  |
+| function | `strokeAttributes` | The stroke attributes for one drawn line. |
+| interface | `StrokedShapeOptions` |  |
+| function | `strokedShapeAttributes` | The attributes of an open, stroked, unfilled shape -- a path, a rect outline, a squiggle. |
 
 ### `src/render/svg-primitives.ts`
 
@@ -1851,7 +1948,6 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `SvgAttributes` | Attribute values as passed to the primitives below -- kept to what SVG actually accepts as attribute text. |
 | const | `SMUFL_STAFF_SPACES_PER_EM` | Per the SMuFL specification's "scoring applications" metrics (https://w3c.github.io/smufl/latest/specification/scoring-metrics-glyph-registration.html): "All glyphs should be drawn at a scale consistent with the key measurement that one staff space = 0.25 em." Bravura (Phase 5) is designed to thi... |
-| function | `escapeXmlText` | Escapes text content for safe placement inside an SVG/XML element body. |
 | function | `svgNumber` | A coordinate as it goes into the markup. |
 | function | `svgLine` | A straight line from (x1,y1) to (x2,y2). |
 | function | `svgPath` | An arbitrary path, for beams/ties/slurs/curves -- `d` is passed through as-is (it's already SVG path syntax, not staff-space coordinates this module can validate). |
@@ -1867,10 +1963,8 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderBraceOptions` |  |
+| type | `RenderBraceOptions` |  |
 | function | `renderBrace` | Draws the real SMuFL `brace` glyph, vertically scaled (via an SVG transform) to span exactly the height between the top and bottom staves it connects -- Bravura's own brace glyph is drawn at a nominal height, so a plain unscaled draw would only be correct for one specific staff separation. |
-| interface | `RenderBracketOptions` |  |
-| function | `renderBracket` | Draws a `<part-group>` bracket: a vertical spine with a hook at each end, both hooks the same length and pointing at the music -- the shape every orchestral score uses down the left edge of a family of parts. |
 
 ### `src/render/tab.ts`
 
@@ -1883,25 +1977,24 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `TaperedLensGeometry` | The one curve shape: see `geometry/arc.ts` for why a tie and a slur share it. |
-| interface | `TaperedLensOptions` |  |
-| function | `renderTaperedLens` | Draws the lens. |
+| type | `TaperedLensShape` | The one curve shape: see `geometry/arc.ts` for why a tie and a slur share it. |
+| interface | `RenderTaperedLensOptions` |  |
+| function | `renderTaperedLens` | The tapered lens: two quadratic Beziers sharing the same two endpoints, one peaking `midpointThickness` below the other, filled — thinnest at its tips and thickest at its peak, like Bravura's own slur and tie. |
 
 ### `src/render/text.ts`
 
 | | Name | Summary |
 |---|---|---|
 | type | `TextAnchor` | §19.10's gap, closed: how an ARBITRARY run of ordinary text is drawn. |
-| interface | `RenderTextOptions` |  |
+| interface | `RenderTextOptions` | `fontFamily` is the host's TEXT font (`config.fonts.textFont`, `lyricFont`, ...). |
 | function | `renderText` | One text run, as a single `<text>` element. |
-| function | `renderTextScaledGlyph` | One SMuFL glyph drawn at TEXT scale rather than at the 4x convention. |
 
 ### `src/render/tie.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderTieOptions` |  |
-| function | `renderTie` | Draws a tie: the shared tapered lens (`renderTaperedLens`) on the tie's own shape. |
+| type | `RenderTieOptions` |  |
+| function | `renderTie` | Draws a tie. |
 
 ### `src/render/time-signature.ts`
 
@@ -1914,16 +2007,16 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderTremoloOptions` |  |
+| type | `RenderTremoloOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
 | function | `renderTremolo` | Draws a tremolo's strokes centred on a stem (§9.24). |
 
 ### `src/render/tuplet.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderTupletBracketOptions` |  |
+| type | `RenderTupletBracketOptions` |  |
 | function | `renderTupletBracket` | Draws the bracket as a horizontal line with a short perpendicular hook at each end pointing back toward the notes (down from an "above" bracket, up from a "below" one) -- the visual shape a beam's own line replaces when §9.17's tupletBracketNeeded() says a bracket is redundant. |
-| interface | `RenderTupletNumberOptions` |  |
+| type | `RenderTupletNumberOptions` |  |
 | function | `renderTupletNumber` | Draws the tuplet's digit glyph (from geometry's tupletDigitGlyphName) centered at the given position. |
 
 ### `src/render/volta.ts`
@@ -1939,7 +2032,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderWavyLineOptions` |  |
+| type | `RenderWavyLineOptions` | `thickness` is `style.ornament.wavyLineWidth` by default at the call site. |
 | function | `renderWavyLine` | Draws §9.20's `<wavy-line>` as a stroked zigzag -- a thin unfilled path, unlike a slur or a tie, which are filled tapered lenses. |
 
 ### `src/soundfont/browser.ts`
@@ -2015,4 +2108,11 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | function | `tickToSeconds` | §12.2: find the containing segment (binary search), then one subtraction and one multiply -- never re-accumulated note by note, so error never grows with song length. |
 | function | `secondsToTick` | The exact inverse of tickToSeconds (§12.2's own required property, to within floating-point epsilon). |
+
+### `src/xml.ts`
+
+| | Name | Summary |
+|---|---|---|
+| function | `escapeXmlText` | Escapes a value for XML character data: `&`, `<` and `>`. |
+| function | `escapeXmlAttribute` | Escapes a value for a double-quoted XML attribute: text plus `"`. |
 

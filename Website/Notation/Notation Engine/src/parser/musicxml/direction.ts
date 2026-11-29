@@ -7,6 +7,7 @@ import {
   childrenNamed,
   firstChildNamed,
   intOf,
+  numberedAttr,
   textOf,
 } from './dom-helpers.js';
 
@@ -69,13 +70,6 @@ const WEDGE_TYPES: Readonly<Record<string, ParsedWedgeType>> = {
   stop: 'stop',
 };
 
-function numberAttr(el: Element): number {
-  const raw = attrOf(el, 'number');
-  if (raw === undefined) return 1;
-  const n = Number.parseInt(raw, 10);
-  return Number.isNaN(n) ? 1 : n;
-}
-
 /** `<sound tempo="...">` as a positive number, or undefined. Accepts a decimal (the spec's own type is a decimal, not an integer). */
 export function parseSoundTempo(soundEl: Element): number | undefined {
   const raw = attrOf(soundEl, 'tempo');
@@ -127,7 +121,7 @@ export function parseDirectionElement(
             rawType === 'stop' ||
             rawType === 'continue'
           )
-            pedals.push({ type: rawType, number: numberAttr(el) });
+            pedals.push({ type: rawType, number: numberedAttr(el) });
           else
             diagnostics.push(
               diagnostic(
@@ -143,7 +137,7 @@ export function parseDirectionElement(
           const rawType = attrOf(el, 'type');
           const mapped = rawType !== undefined ? WEDGE_TYPES[rawType] : undefined;
           if (mapped !== undefined) {
-            wedges.push({ type: mapped, number: numberAttr(el) });
+            wedges.push({ type: mapped, number: numberedAttr(el) });
           } else if (rawType !== 'continue') {
             // 'continue' is a legal mid-wedge marker that neither starts
             // nor ends the span -- §9.21 draws only the two endpoints, so

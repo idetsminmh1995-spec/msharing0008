@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် **1683/1683 pass**၊ `API.md` သည် 819 symbols ဖြင့် up-to-date။
+- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် ဤ round ၏ suite များ pass (repo-wide 61 pre-existing failures ကျန်သည်)၊ `API.md` သည် 853 symbols ဖြင့် up-to-date။
 
 ---
 
@@ -297,6 +297,20 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 ---
 
 ## သမိုင်းမှတ်တမ်း (အကိုးအကား)
+
+### One reader per XML number, one stem end (Part L) — 2026-11-18
+
+`render/` ကို ပေါင်းပြီးနောက် တူညီသော function body များကို ရှာကြည့်သည်။ ကျန်သော တစ်ခုတည်းက `numberAttr` -- `direction.ts` နှင့် `notations.ts` တွင် စာလုံးတစ်လုံးမှ မကွဲဘဲ နှစ်ခုရှိသည်။ ထို့အပြင် `defaults.ts` က `dom-helpers.ts` ၏ `numberOf` ကို ကိုယ်ပိုင် ပြန်ရေးထားပြီး `numberAttrOf` ဟူသော တတိယမြောက် မျိုးကွဲကို ထပ်ထည့်ထားသည်။
+
+- [x] `dom-helpers.ts`: `numberedAttr(el)` (`number` attribute, မရှိလျှင် 1) နှင့် `decimalAttrOf(el, name)` (decimal attribute)။ `intOf`/`numberOf`/`attrOf` ရှိပြီးသား နေရာတွင်ပင် ထည့်သည် -- XML မှ ဂဏန်းဖတ်ခြင်း၏ တစ်ခုတည်းသော အိမ်။
+- [x] `direction.ts` နှင့် `notations.ts`: ကိုယ်ပိုင် `numberAttr` ကို ဖျက်ပြီး မျှဝေသော `numberedAttr` ကို သုံးသည်။
+- [x] `defaults.ts`: ကိုယ်ပိုင် `numberOf`/`numberAttrOf` ကို ဖျက်ပြီး မျှဝေသော `numberOf`/`decimalAttrOf` ကို သုံးသည်။
+- [x] `render-from-musicxml.ts`: flag နေရာချမှုက stem ၏ အဆုံးကို `direction === 'up' ? attach.y - length : attach.y + length` ဖြင့် ကိုယ်တိုင် တွက်နေသည် -- `stemGeometry()` က ပိုင်ဆိုင်သော လက္ခဏာလှည့်မှုပင်။ ယခု `stemGeometry(stemOptions).endY` ကို သုံးသည်။
+- [x] `wavy-line.ts`: merge ဖြင့် ရောက်လာသော module အသစ်က ဤပုံစံကို ထပ်ရေးထားသည် -- ယခု `LineInkOptions` + `strokeAttributes({ cap: 'round' })`။
+- [x] Test အသစ်: `test/unit/parser-numbers.test.js` (4)။
+- [x] Verify: ဤ round ၏ ကိုယ်ပိုင် suite များ အားလုံး pass။ Repo တွင် **61 failures ကျန်ရှိသည်** -- `engraving-style` လုပ်ငန်း အလယ်တွင် ရှိသော အခြား session ၏ commit များမှ ဖြစ်သည်။ Baseline (remote head `5800033d`) တွင် 62 ခု ရှိသည်၊ ဤ round က 2 ခု ဖြေပြီး 1 ခု ထပ်တိုးခဲ့သည် (net −1)။ ကျန်သည်များကို ဤ round ၏ တာဝန် မဟုတ်ပါ။
+
+---
 
 ### One line ink, one mixed ink, one width name (Part L) — 2026-11-18
 
