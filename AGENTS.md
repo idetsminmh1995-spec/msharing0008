@@ -1140,3 +1140,18 @@ commits stay local and must be reported as unpushed.
   (not pushed). Preferred path is the reverse: port the branch's additive
   modules onto main one PR at a time (as #48 did with `renderTaperedLens`;
   `note.accidentalColumnClearance` already came from it via #50).
+
+- **2026-11-29 (later) — one arc shape (L.15).** `src/geometry/arc.ts` holds
+  `ArcSide`/`ArcShape`/`computeArcShape`; `SlurShape`, `TieShape` and
+  `render/tapered-lens.ts`'s `TaperedLensGeometry` are now type aliases of it,
+  and both geometry builders return `computeArcShape(...)`. Names kept on
+  purpose (a tie and a slur are different things to a musician); only the
+  shape is shared. Heights stay per-caller (`arcHeightForSpan`).
+  **PR #51 status after this session**: a full local merge reached
+  typecheck-clean and, after unioning the two style tables (61 main leaves +
+  37 branch leaves), 1648/1741 unit tests; the remaining 93 are features the
+  branch never built — its parser has no `ornaments` / `articulations` /
+  `wavyLineStarts` fields, and its renderer has no `computeBracketShape`,
+  barline `strokes`, `ornamentXOffset` or `articulationPlacement`. Saved on
+  local branch `wip/pr51-merge` (2 commits, not pushed). Do not merge #51
+  until those are ported.

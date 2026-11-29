@@ -1,9 +1,10 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { ResolvedStyle } from '../config/style.js';
 import { arcHeightForSpan } from './slur.js';
+import { computeArcShape, type ArcShape, type ArcSide } from './arc.js';
 import type { StemDirection } from './stem.js';
 
-export type TieSide = 'above' | 'below';
+export type TieSide = ArcSide;
 
 /**
  * §9.15's universal rule, confirmed identically across multiple sources
@@ -19,14 +20,8 @@ export function tieSide(stemDirection: StemDirection): TieSide {
   return stemDirection === 'down' ? 'above' : 'below';
 }
 
-export interface TieShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
-  readonly side: TieSide;
-  /** How far the drawn curve's peak stands off `y` -- the height it REACHES, not a control-point height. */
-  readonly bulgeHeight: number;
-}
+/** The tapered lens, drawn with the tie's own height rule -- `ArcShape`'s five fields. */
+export type TieShape = ArcShape;
 
 /**
  * The tie's endpoints and curve height. `y` is the notehead's own Y (both
@@ -47,5 +42,5 @@ export function computeTieShape(
   side: TieSide,
   style: ResolvedStyle = ENGRAVING_STYLE,
 ): TieShape {
-  return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX, style) };
+  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));
 }

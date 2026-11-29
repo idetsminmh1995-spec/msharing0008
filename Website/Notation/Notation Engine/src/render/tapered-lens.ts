@@ -1,3 +1,4 @@
+import type { ArcShape } from '../geometry/arc.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 
 /**
@@ -13,16 +14,11 @@ import { svgPath, svgNumber } from './svg-primitives.js';
  * options they gather (which font metric supplies the thickness) and in the
  * shape type they hand in.
  */
-export interface TaperedLensGeometry {
-  readonly startX: number;
-  readonly endX: number;
-  /** The baseline both endpoints sit on: the notehead's own Y for a tie, the slur's own Y for a slur. */
-  readonly y: number;
-  /** Which way the curve bulges away from `y`: 'above' reaches more-negative Y, 'below' more-positive. */
-  readonly side: 'above' | 'below';
-  /** How far the drawn curve's peak stands off `y` -- the height it REACHES, not a control-point height. */
-  readonly bulgeHeight: number;
-}
+/**
+ * The one curve shape: see `geometry/arc.ts` for why a tie and a slur share
+ * it. The name is kept because the lens is what this renderer draws.
+ */
+export type TaperedLensGeometry = ArcShape;
 
 export interface TaperedLensOptions {
   readonly color: string;

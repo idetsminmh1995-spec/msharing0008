@@ -38,3 +38,4 @@ export * from './tremolo.js';
 export * from './arpeggio.js';
 
 export * from './slide.js';
+export * from './arc.js';

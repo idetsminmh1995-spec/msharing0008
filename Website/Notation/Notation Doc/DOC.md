@@ -120,6 +120,9 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
   အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
   က ဖုံးအုပ်သည်။
+- **အကွေး တစ်ပုံတည်း — `ArcShape`:** slur နှင့် tie သည် `geometry/arc.ts` ရှိ
+  ကွက်လပ် ၅ ခုတည်းဖြင့် ဆွဲသည်; `SlurShape`/`TieShape`/`TaperedLensGeometry` သည်
+  ထို shape ၏ အမည်တူများ။ အမြင့်ကိုသာ ခေါ်သူက ကိုယ်ပိုင် စည်းမျဉ်းနှင့် တွက်သည်။
 - **ရှည်လျားမှုမရှိသော beam — `beam.useWideBeams`:** beam မျဉ်းတစ်ကြောင်းသည်
   `beam.wideDistance` (1.0sp) ထက် တိုလျှင် ထိုအလျားအတိုင်း ဆွဲပြီး stem ကို
   ကျော်လွန်သည်; hook ဖြစ်လျှင် မိမိဘက်သို့သာ ရှည်သည်။ default မှာ ပိတ်ထားသဖြင့်
