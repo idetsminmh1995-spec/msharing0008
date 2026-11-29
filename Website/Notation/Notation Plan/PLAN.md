@@ -585,7 +585,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part U — Accessibility, localization and interaction-neutral output
+### Part U — Accessibility, localization and interaction-neutral output (U.2/U.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Engine output နှင့် diagnostics များကို မတူညီသော host UI, accessibility tooling နှင့် ဘာသာစကားများတွင် အသုံးချနိုင်ရန်။ Engine သည် UI ကို မပိုင်ဆိုင်ဘဲ semantic information ကို ပေးရန်။
 
@@ -598,15 +598,15 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 #### U.2 — Localization-neutral contracts
 
-- [ ] Diagnostic code များကို stable machine-readable code အဖြစ် ထိန်းရန်။ English/Burmese UI message ကို host localization layer က map လုပ်နိုင်ရမည်။
-- [ ] Engine data ထဲတွင် localized display string ကို canonical value အဖြစ် မသိမ်းရ။
-- [ ] Music notation symbol/name နှင့် user-facing label ကို ခွဲခြားရန်။
-- [ ] RTL/text shaping/font fallback ကို Engine ထဲမှာ မပံ့ပိုးသေးပါက limitation ကို docs တွင် အတိအကျ ဖော်ပြရန်။
+- [x] `Notation Plan/Documentation/Diagnostic-Codes.md` — code ၈၄ ခု (severity နှင့် ဘယ်ဖိုင်က ထုတ်သည်ပါ)။ `scripts/generate-diagnostic-codes.mjs` က source မှ ထုတ်ပြီး `npm run diagnostics:check` ကို `npm run verify` ထဲ ချိတ်ထားသည် — code အမည်ပြောင်းလျှင် doc diff အနေဖြင့် ပေါ်လာမည်။
+- [x] စစ်ပြီး: score model တွင် ဘာသာပြန်စာသား မရှိပါ — `<words>`/`<lyric>` စာသားသည် **မူရင်းဖိုင်၏ ဒေတာ** (ဘာသာပြန်ခြင်း မဟုတ်)။ Diagnostic သည် `code` (contract) + English `message` (အဆင်ပြေရေး) ကို ခွဲထားသည်။
+- [x] ခွဲပြီး: `articulations`/`ornaments` သည် SMuFL အမည်/မာက် အမည် (`staccato`, `ornamentTrill`) ဖြစ်ပြီး label မဟုတ်; `PUBLIC_API` တွင်လည်း symbol အမည်ကို သုံးသည်။
+- [x] ကန့်သတ်ချက် ရေးပြီး (MusicXML-Support.md): စာသား (lyric/words) ကို SVG `<text>` အနေဖြင့် တိုက်ရိုက် ရေးသည် — RTL shaping သို့မဟုတ် font fallback ကို engine က မလုပ်ပါ; host/browser က ကိုင်တွယ်ရမည်။
 
 #### U.3 — Verification
 
-- [ ] SVG semantic mapping နှင့် stable IDs အတွက် tests ထည့်ရန်။
-- [ ] Diagnostic code stability ကို contract test ဖြင့် ထိန်းရန်။
+- [ ] SVG semantic mapping နှင့် stable IDs — **မပြီးသေး** (U.1 နှင့်အတူ ကျန်)။
+- [x] `test/unit/diagnostic-codes.test.js` — fixture ၅၄ ခု + malformed ၇ မျိုး sweep လုပ်ပြီး ထွက်လာသည့် code တိုင်းသည် doc ထဲ ရှိမရှိ၊ uppercase pattern နှင့် ကိုက်မကိုက်၊ doc တွင် duplicate မရှိ၊ host များ သုံးလေ့ရှိသည့် code များ အမည်မပြောင်းမှု၊ diagnostic တိုင်းတွင် message ပါမှုကို စစ်သည်။
 - [ ] Color override, high-contrast theme နှင့် text-size/font fallback က geometry မပျက်ကြောင်း visual tests ထည့်ရန်။
 - [ ] Accessibility behavior ကို host UI acceptance test အဖြစ် သီးခြားထားပြီး Engine က မပိုင်ဆိုင်သော UI behavior ကို Engine completion အဖြစ် မတွက်ရ။
 

@@ -123,3 +123,16 @@ those is a playback-model decision rather than a parser gap.
 
 Every code above is stable and meant to be asserted on in tests, not just
 read by a human. The message text may change; the code will not.
+
+## What the engine does not do for text
+
+Lyrics and `<words>` are written into the SVG as `<text>` exactly as the
+file spells them. The engine does not shape or reorder them, does not apply
+font fallback per script, and does not mirror them for right-to-left
+languages: that is the browser's or the host's job, and doing it here would
+mean owning text layout the engine cannot see. A host that needs RTL or
+complex-script shaping should render its own text layer over the SVG.
+
+The same rule applies to diagnostics: `code` is the contract a host
+localizes by (see `Diagnostic-Codes.md`), and the English `message` beside
+it is a convenience for developers, never a value to display untranslated.
