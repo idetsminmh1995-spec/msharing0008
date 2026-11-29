@@ -15,7 +15,7 @@
  */
 
 import { staffPositionForPitch } from '../geometry/clef.js';
-import { selectNoteheadGlyphName } from '../geometry/notehead.js';
+import { hasFileStatedNotehead, selectNoteheadGlyphName } from '../geometry/notehead.js';
 import { isUnpitched } from '../core/pitch.js';
 import { lookupDrumMapEntry, type DrumMapEntry } from '../drums/drum-map.js';
 import { mappingDiagnostic } from './diagnostic.js';
@@ -85,14 +85,13 @@ function percussionNotehead(
     ...(ctx.defaultShape !== undefined ? { defaultShape: ctx.defaultShape } : {}),
   });
 
-  const source: MappingSource =
-    ctx.explicitNotehead !== undefined || ctx.explicitNoteheadSmufl !== undefined
-      ? 'explicit-file'
-      : drumGlyph !== undefined || drumOverride !== undefined
-        ? 'instrument-profile'
-        : configOverrides !== undefined && overridesByKey !== undefined
-          ? 'user-override'
-          : 'fallback';
+  const source: MappingSource = hasFileStatedNotehead(ctx)
+    ? 'explicit-file'
+    : drumGlyph !== undefined || drumOverride !== undefined
+      ? 'instrument-profile'
+      : configOverrides !== undefined && overridesByKey !== undefined
+        ? 'user-override'
+        : 'fallback';
   return { glyph, source };
 }
 

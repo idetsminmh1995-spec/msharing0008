@@ -211,6 +211,7 @@ var NotationEngine = (() => {
     harmonicNoteheadGlyphName: () => harmonicNoteheadGlyphName,
     hasBackground: () => hasBackground,
     hasExplicitBeams: () => hasExplicitBeams,
+    hasFileStatedNotehead: () => hasFileStatedNotehead,
     headerLeadingPad: () => headerLeadingPad,
     isKnownAccidentalGlyphName: () => isKnownAccidentalGlyphName,
     isKnownMusicXmlNotehead: () => isKnownMusicXmlNotehead,
@@ -69541,6 +69542,9 @@ var NotationEngine = (() => {
   function musicXmlNoteheadToShape(value) {
     return MUSICXML_NOTEHEAD_SHAPES[value];
   }
+  function hasFileStatedNotehead(input) {
+    return input.explicitNotehead !== void 0 || input.explicitNoteheadSmufl !== void 0;
+  }
   function noteheadMappingKey(pitch, midiNote) {
     if (isUnpitched(pitch)) {
       return midiNote !== void 0 ? String(midiNote) : `${pitch.displayStep}${pitch.displayOctave}`;
@@ -77358,17 +77362,16 @@ ${denominator}`;
 
   // src/mapping/generic.ts
   function noteheadSource(ctx) {
-    const fileStatedHead = ctx.explicitNotehead !== void 0 || ctx.explicitNoteheadSmufl !== void 0;
-    if (fileStatedHead) return "explicit-file";
+    if (hasFileStatedNotehead(ctx)) return "explicit-file";
     if (ctx.isHarmonic === true && ctx.pitch.kind === "pitched") return "fallback";
-    const key = ctx.pitch.kind === "pitched" ? `${ctx.pitch.step}${ctx.pitch.octave}` : ctx.gmNote !== void 0 ? String(ctx.gmNote) : `${ctx.pitch.displayStep}${ctx.pitch.displayOctave}`;
-    if (ctx.overridesByKey?.[key] !== void 0) return "user-override";
+    if (ctx.overridesByKey?.[noteheadMappingKey(ctx.pitch, ctx.gmNote)] !== void 0) {
+      return "user-override";
+    }
     return "fallback";
   }
   function resolveGenericPitched(ctx) {
     const { step, octave } = ctx.pitch.kind === "pitched" ? { step: ctx.pitch.step, octave: ctx.pitch.octave } : { step: ctx.pitch.displayStep, octave: ctx.pitch.displayOctave };
-    const fileStatedHead = ctx.explicitNotehead !== void 0 || ctx.explicitNoteheadSmufl !== void 0;
-    const glyph = ctx.isHarmonic === true && ctx.pitch.kind === "pitched" && !fileStatedHead ? harmonicNoteheadGlyphName(ctx.durationType, ctx.filled) : selectNoteheadGlyphName({
+    const glyph = ctx.isHarmonic === true && ctx.pitch.kind === "pitched" && !hasFileStatedNotehead(ctx) ? harmonicNoteheadGlyphName(ctx.durationType, ctx.filled) : selectNoteheadGlyphName({
       pitch: ctx.pitch,
       durationType: ctx.durationType,
       ...ctx.filled !== void 0 ? { filled: ctx.filled } : {},
@@ -77416,7 +77419,7 @@ ${denominator}`;
       ...overridesByKey !== void 0 ? { overridesByKey } : {},
       ...ctx.defaultShape !== void 0 ? { defaultShape: ctx.defaultShape } : {}
     });
-    const source = ctx.explicitNotehead !== void 0 || ctx.explicitNoteheadSmufl !== void 0 ? "explicit-file" : drumGlyph !== void 0 || drumOverride !== void 0 ? "instrument-profile" : configOverrides !== void 0 && overridesByKey !== void 0 ? "user-override" : "fallback";
+    const source = hasFileStatedNotehead(ctx) ? "explicit-file" : drumGlyph !== void 0 || drumOverride !== void 0 ? "instrument-profile" : configOverrides !== void 0 && overridesByKey !== void 0 ? "user-override" : "fallback";
     return { glyph, source };
   }
   function resolvePercussion(ctx) {
@@ -77541,7 +77544,7 @@ ${denominator}`;
         const explicitPosition = profile.staffPositionByKey?.[key];
         const { step, octave } = isUnpitched(ctx.pitch) ? { step: ctx.pitch.displayStep, octave: ctx.pitch.displayOctave } : { step: ctx.pitch.step, octave: ctx.pitch.octave };
         const staffPosition = explicitPosition !== void 0 ? explicitPosition : staffPositionForPitch(ctx.clef, step, octave);
-        const fileStatedHead = ctx.explicitNotehead !== void 0 || ctx.explicitNoteheadSmufl !== void 0;
+        const fileStatedHead = hasFileStatedNotehead(ctx);
         const glyph = shape !== void 0 && !fileStatedHead ? selectNoteheadGlyphName({
           pitch: ctx.pitch,
           durationType: ctx.durationType,

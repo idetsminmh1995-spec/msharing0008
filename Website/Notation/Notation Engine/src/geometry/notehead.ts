@@ -340,6 +340,23 @@ export function musicXmlNoteheadToShape(value: string): string | undefined {
  * - unpitched without one -> "<displayStep><displayOctave>";
  * - pitched -> "<step><octave>".
  */
+/**
+ * Whether the FILE itself stated this note's head, in either of the two
+ * ways MusicXML can: a `<notehead>` value or its `smufl` attribute.
+ *
+ * The file outranks every profile and every config override, so this test
+ * decides precedence in the selection rule and in all three mapping
+ * profiles. It is one predicate for that reason: written out per caller,
+ * a profile that forgot one of the two fields would quietly override a
+ * file that had spoken.
+ */
+export function hasFileStatedNotehead(input: {
+  readonly explicitNotehead?: string;
+  readonly explicitNoteheadSmufl?: string;
+}): boolean {
+  return input.explicitNotehead !== undefined || input.explicitNoteheadSmufl !== undefined;
+}
+
 export function noteheadMappingKey(pitch: Pitch, midiNote?: number): string {
   if (isUnpitched(pitch)) {
     return midiNote !== undefined ? String(midiNote) : `${pitch.displayStep}${pitch.displayOctave}`;

@@ -16,7 +16,7 @@
  */
 
 import { staffPositionForPitch } from '../geometry/clef.js';
-import { selectNoteheadGlyphName } from '../geometry/notehead.js';
+import { hasFileStatedNotehead, selectNoteheadGlyphName } from '../geometry/notehead.js';
 import { isUnpitched } from '../core/pitch.js';
 import { mappingDiagnostic } from './diagnostic.js';
 import type { InstrumentProfile, MappingContext, MappingNoteResult } from './types.js';
@@ -105,8 +105,7 @@ export function mappingProfileToInstrumentProfile(profile: MappingProfile): Inst
       // A file's own `<notehead>` outranks the profile's shape, exactly as
       // it outranks every other default -- the profile only speaks where
       // the file was silent.
-      const fileStatedHead =
-        ctx.explicitNotehead !== undefined || ctx.explicitNoteheadSmufl !== undefined;
+      const fileStatedHead = hasFileStatedNotehead(ctx);
       const glyph =
         shape !== undefined && !fileStatedHead
           ? selectNoteheadGlyphName({

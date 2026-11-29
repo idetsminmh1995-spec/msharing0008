@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-808 exported symbols, by module.
+809 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -917,7 +917,8 @@ The diagnostics `level` lets through, in their original order.
 | function | `supportedNoteheadShapes` |  |
 | function | `durationDefaultNotehead` | The plain duration-based default notehead glyph -- priority 3 (lowest) in §9.7's selection order. |
 | function | `musicXmlNoteheadToShape` | Maps a MusicXML `<notehead>` element's value to this engine's shape-family key, or `undefined` for "no override, use the ordinary duration-based head". |
-| function | `noteheadMappingKey` | The key used to look up a per-note notehead override in `config.noteheadMapping.overridesByKey` (§9.7, §8's NoteheadMappingConfig). |
+| function | `hasFileStatedNotehead` | Whether the FILE itself stated this note's head, in either of the two ways MusicXML can: a `<notehead>` value or its `smufl` attribute. |
+| function | `noteheadMappingKey` |  |
 | interface | `NoteheadSelectionInput` |  |
 | function | `selectNoteheadGlyphName` | The full §9.7 selection: explicit XML notehead, then a config override keyed by pitch/MIDI-note, then the plain duration default. |
 

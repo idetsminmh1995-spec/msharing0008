@@ -147,6 +147,18 @@ describe('notehead selection (Phase 15)', () => {
     );
   });
 
+  test('"the file stated a head" is one predicate covering both MusicXML fields', () => {
+    assert.equal(NE.hasFileStatedNotehead({}), false);
+    assert.equal(NE.hasFileStatedNotehead({ explicitNotehead: 'x' }), true);
+    assert.equal(NE.hasFileStatedNotehead({ explicitNoteheadSmufl: 'noteheadDiamond' }), true);
+    assert.equal(
+      NE.hasFileStatedNotehead({ explicitNotehead: 'other', explicitNoteheadSmufl: 'noteheadX' }),
+      true,
+    );
+    // An empty string is still a stated value: the file wrote an attribute.
+    assert.equal(NE.hasFileStatedNotehead({ explicitNotehead: '' }), true);
+  });
+
   test('an unrecognized shape name passed directly throws', () => {
     assert.throws(() => NE.shapeGlyphName('not-a-real-shape', 'quarter'), /Unknown notehead shape/);
   });
