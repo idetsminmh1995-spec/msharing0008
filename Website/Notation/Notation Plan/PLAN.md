@@ -370,12 +370,14 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 - [x] `UNWIRED_STYLE_PATHS` = **၄၈ → ၃၇** path။ ကျန်တာအားလုံး **superseded** (SMuFL key သို့မဟုတ် layout က ကြိုတင်ထားသော နံပါတ်) သို့မဟုတ် မချိတ်ရသေးသော အစစ်အမှန် နံပါတ်များ ဖြစ်သည်; တစ်ခုချင်း အကြောင်းပြချက် ရေးထားပြီး `test/unit/style-coverage.test.js` က နှစ်လမ်းသွား တိတိကျကျ ထိန်းသည်။
 - [x] `npm run verify` = **1886/1886 pass** (ဒုတိယ အသုတ်အပြီး)။
 
-#### N.5 — Music font metrics
+#### N.5 — Music font metrics (ပြီးစီး — 2026-11-29)
 
-- [ ] Bravura အပြင် SMuFL font များအတွက် metrics provider abstraction လိုအပ်မှုကို design review လုပ်ရန်။
-- [ ] Glyph advance, bounding box, anchors, stem attachment နှင့် notehead attachment metrics ကို font တစ်ခုချင်းအလိုက် ထိန်းရန်။
-- [ ] Metrics မရှိသော font ကို လက်ရှိ `MUSIC_FONT_METRICS` diagnostic ဖြင့် ကန့်သတ်ထားကြောင်း docs တွင် ဆက်လက်ရှင်းပြရန်။
-- [ ] Verified metrics မရှိသေးသော font ကို compatible ဟု မကြေညာရ။
+- [x] Metrics provider abstraction — `MusicFontMetricsProvider` (fontName, fontVersion, verified, glyph, engravingDefault, engravingDefaults) ကို `src/glyphs/glyph-table.ts` ထဲ ထည့်ပြီး; Bravura ကို bundled provider အဖြစ် register လုပ်ထားသည်။ `registerMusicFontMetrics`, `musicFontMetricsFor`, `registeredMusicFontMetrics`, `selectMusicFontMetrics`, `resetMusicFontMetrics`, `activeMusicFontMetrics` ဖြင့် host က သူ့ font ရဲ့ metrics ကို ထည့်နိုင်သည်။ `getGlyph`/`getEngravingDefault`/`getEngravingDefaults`/`getFontInfo` အားလုံး active provider ကို ဖတ်သည်။
+- [x] Glyph advance, bBox, anchors နှင့် engraving defaults ကို font တစ်ခုချင်းအလိုက် ထိန်းသည် — provider တစ်ခုစီက သူ့ font ရဲ့ တန်ဖိုးကို ပြန်ပေးသည် (`requireGlyph` မအောင်လျှင် ဘယ် font ရဲ့ metrics က active ဖြစ်နေလဲဆိုတာကို အမည်နှင့်တကွ ဖော်ပြသည်)။
+- [x] Metrics မရှိသော font ကို diagnostic ဖြင့် ကန့်သတ်ထားကြောင်း docs တွင် ရှင်းပြပြီ — `config.fonts.musicFont` ၏ doc comment (generated `API.md` ထဲ ရောက်သည်): provider မရှိ → `MUSIC_FONT_METRICS`, `verified: false` → `MUSIC_FONT_METRICS_UNVERIFIED`။
+- [x] Verified metrics မရှိသေးသော font ကို compatible ဟု မကြေညာရ — `verified: true` ဖြစ်မှသာ diagnostic မထုတ်ပါ; provider က ကိုယ်တိုင် Bravura ကို forward လုပ်လျှင် recursion ဖြစ်ကြောင်း interface doc တွင် သတိပေးထားသည်။
+- [x] `test/unit/font-metrics-provider.test.js` — **7 tests** (register/verify/diagnostic ၂ မျိုး, render တစ်ခုနှင့်တစ်ခု provider မကူးစက်ခြင်း, active provider ပြောင်းလျှင် `getGlyph` ပါ ပြောင်းခြင်း, missing glyph က font အမည် ဖော်ပြခြင်း)။
+- [x] `npm run verify` = **1904/1904 pass**။
 
 #### N.6 — Automatic condensing (deferred advanced feature)
 

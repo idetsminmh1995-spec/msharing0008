@@ -119,13 +119,21 @@ export interface FontSizeConfig {
 export interface FontsConfig {
   /**
    * The SMuFL music font every notehead/clef/rest/flag/accidental is
-   * drawn in. The engine's own glyph METRICS come from Bravura
-   * (`glyphs/data/bravura_metadata.json`), so substituting a
-   * metric-incompatible font moves glyphs relative to their anchors --
-   * a SMuFL-compliant alternative with Bravura-compatible metrics is
-   * the supported case, not any arbitrary font. Setting this to anything
-   * other than the bundled font's own name draws a `MUSIC_FONT_METRICS`
-   * diagnostic saying so.
+   * drawn in.
+   *
+   * Glyph geometry comes from ONE font's metrics: the bundled Bravura
+   * table, unless the host registered a provider for the font it names
+   * (`registerMusicFontMetrics`). Two failure modes, and neither is
+   * silent:
+   *
+   * - a font with no registered metrics draws against Bravura's anchors
+   *   and reports `MUSIC_FONT_METRICS`;
+   * - a font whose registered provider says `verified: false` draws with
+   *   metrics that only ASSUME Bravura compatibility, and reports
+   *   `MUSIC_FONT_METRICS_UNVERIFIED`.
+   *
+   * A provider that says `verified: true` -- measured from that exact
+   * font -- draws with its own numbers and reports nothing.
    */
   readonly musicFont: string;
   /** The ordinary text font for bar numbers and other non-glyph text. */
