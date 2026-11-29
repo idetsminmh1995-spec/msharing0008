@@ -94,6 +94,15 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   `wavyWavelength`/`wavyLineWidth` မှ။ Barline တစ်ခုကို ကျော်နိုင်သည်၊
   system ကွဲလျှင် ခွဲဆွဲသည်။ `<wavy-line>` ကို write ပြန်လုပ်လျှင်
   `<ornaments>` ထဲသို့ ပြန်ရေးသည် (roundtrip)။
+- **§10.4 `<part-group>`:** `<part-list>` ထဲက group များကို အစဉ်လိုက် ဖတ်၍
+  member parts များကို INDEX အဖြစ် `Score.partGroups` တွင် သိမ်းသည်။
+  symbol (`bracket`/`square`/`bracket-square`/`brace`/`line`/`none`) တစ်ခုလျှင်
+  system တစ်ခုတွင် bracket တစ်ခု ဆွဲသည် — `computeBracketShape()` +
+  `renderBracket()` (brace အတွက် ရှိပြီးသား SMuFL `brace` glyph)။
+  `group-barline` = yes ဖြစ်လျှင် barline သည် အောက်ရှိ member များအထိ
+  ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
+  အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
+  က ဖုံးအုပ်သည်။
 - **`lineWidth()` ၏ နောက်ဆုံးအဆင့်သည် resolved table:** mapped stroke တစ်ခုချင်းအတွက်
   module-level `*_FALLBACK` constant မလိုတော့ပါ (ဆယ်ခုကို ဖျက်ခဲ့သည်)။
 - **Layout projection:** `spacing`/`staves` ထဲတွင် style table နှင့် ထပ်နေသော

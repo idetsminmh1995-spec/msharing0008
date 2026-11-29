@@ -28,7 +28,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Engraving style: `config.style` (`src/config/style.ts`) သည် `ENGRAVING_STYLE` ၏ deep partial ကို resolve လုပ်ပြီး `config.styleOverrides` နှင့်အတူ renderer သို့ ရောက်သည်။ Precedence: file `<line-width>` > style override > font `engravingDefaults` > house table။ (Part L)
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1667/1667 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1685/1685 pass**။
 
 ---
 
@@ -364,6 +364,59 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.6 — §10.4 `<part-group>`: bracket, brace, group barline (ပြီး)
+
+MuseScore သည် orchestra score တွင် part များကို အုပ်စုဖွဲ့၍ ဘယ်ဘက်
+အစွန်းတွင် bracket/brace ဆွဲသည်၊ `group-barline` ရှိလျှင် barline သည်
+အုပ်စုတစ်ခုလုံးကို ဖြတ်သည်။ ယခု ဤ engine တွင်လည်း ထိုသို့။
+
+- [x] **Model** (`core/score.ts`): `PartGroup` (`number`, `symbol?`, `barline`,
+      `name?`, `firstPartIndex`, `lastPartIndex`) နှင့် `Score.partGroups?`။
+      Member များကို INDEX ဖြင့် သိမ်းသည် — downstream နှင့် writer နှစ်ခုလုံး
+      MusicXML ၏ `number` စာအုပ်ကို မသိဘဲ အလုပ်လုပ်နိုင်ရန်။
+      `symbol` မပါခြင်း = `<group-symbol>none</group-symbol>` (barline သာ)။
+- [x] **Parser** (`parser/musicxml/parse.ts`): `<part-list>` ကို အစဉ်လိုက်
+      ဖတ်သည် (filter မလုပ်ဘဲ) — group တစ်ခု၏ member များသည် start နှင့်
+      stop ကြားရှိ `<score-part>` များ ဖြစ်သည်၊ ထို့ကြောင့် nested group
+      များ အလိုအလျောက် မှန်သည်။ `bracket`/`square`/`bracket-square`/`brace`/
+      `line`/`none` ကို ခွဲဖတ်သည်၊ မသိသော symbol → 
+      `UNSUPPORTED_PART_GROUP_SYMBOL`; stop မရှိ → `UNMATCHED_PART_GROUP_STOP`;
+      stop မပါဘဲ ကျန် → `UNCLOSED_PART_GROUP`; အခြား type →
+      `UNSUPPORTED_PART_GROUP_TYPE`။
+- [x] **Writer** (`parser/musicxml/write.ts`): `<score-part>` များကို group
+      start/stop ဖြင့် ခြုံပြန်ရေးသည် (အပြင်ဘက် group အရင်ဖွင့်၊ နောက်ဆုံး
+      ပိတ်)။ `<group-name>`, `<group-symbol>`, `<group-barline>` အားလုံး
+      ပြန်ရေးသည် — parse→write→parse roundtrip test ရှိ။
+- [x] **Geometry** (`geometry/system.ts`): `computeBracketShape(topY, bottomY,
+      x, style, withHooks)` — spine + hook နှစ်ခု; `line` group အတွက်
+      `hook: 0`။ Span မ positive လျှင် ငြင်းသည်။ `groupBarlineEnd(groups,
+      partIndex)` — ထို part ၏ barline သည် အောက်ရှိ မည်သည့် member အထိ
+      ရောက်ရမည်ကို ပြန်ပေးသည် (`-1` = မရှိ)။
+- [x] **Render** (`render/system.ts`): `renderBracket()` — ဖြည့်မထားသော
+      stroked path၊ `style.stroke.bracket` အထူ။ Brace group သည်
+      ရှိပြီးသား SMuFL `brace` glyph renderer ကို ပြန်သုံးသည် (part တစ်ခု၏
+      staff များအတွက် သုံးသည့် တူညီသော primitive)။
+- [x] **Style**: `staff.bracketDistance` (1.6), `staff.bracketHook` (0.6),
+      `staff.bracketNestGap` (0.9)။ Nesting depth = group တစ်ခု
+      အတွင်းရှိ group အရေအတွက် — အပြင်ဘက် group သည် ပို၍ အပြင်သို့ ထွက်သည်။
+- [x] **Renderer** (`render-from-musicxml.ts`): bracket တစ်ခုသည် system တစ်ခုလျှင်
+      တစ်ခါ ဆွဲသည် (systemOrigins ကို ဖြတ်၍)၊ group ၏ ပထမ part ၏ ပထမ staff
+      ထိပ်မှ နောက်ဆုံး part ၏ နောက်ဆုံး staff အောက်ခြေအထိ။ `group-barline`
+      ရှိလျှင် barline ကို အောက်သို့ ချဲ့သည် (bottom ကို ရွှေ့ပြီး height
+      ကို တူညီစွာ တိုးသည် — height ကို ချည်း တိုးလျှင် အပေါ်သို့ ထွက်သွားမည်)။
+      `brace` group တစ်ခုတည်းသော part ကို ခြုံလျှင် ထို part ၏ ကိုယ်ပိုင်
+      brace နှင့် ထပ်မဆွဲ။
+- [x] **ViewBox**: scroll mode တွင် group symbol များ ဘယ်ဘက်သို့ ထွက်သလောက်
+      `viewBoxMinX`/`viewBoxWidth` ကို ချဲ့သည် — မချဲ့လျှင် အပြင်ဘက်
+      bracket ကို ဖြတ်ပစ်မည်။
+- [x] **Test** (`test/unit/part-group.test.js`, 18 test): member range၊ nested
+      group၊ symbol ခြောက်မျိုး၊ `none` (symbol မရှိ၊ barline ရှိ)၊ default
+      bracket၊ diagnostic လေးမျိုး၊ writer roundtrip၊ group မရှိသော score
+      မပြောင်းလဲခြင်း၊ `groupBarlineEnd`၊ bracket shape/style၊
+      renderBracket path၊ system တစ်ခုလျှင် bracket တစ်ခု၊ brace glyph vs
+      bracket path၊ nesting offset၊ group barline ချိတ်ဆက်မှု၊ page mode
+      system အရေအတွက်၊ `bracketDistance` reach + viewBox။
+
 #### L.5 — §9.20 `<wavy-line>`: trill extension (ပြီး)
 
 MuseScore တွင် trill သည် သူ့ glyph နှင့်အတူ ညာဘက်သို့ လှိုင်းမျဉ်း ဆွဲသည်။
@@ -408,10 +461,11 @@ MuseScore တွင် ရှိပြီး ဤ engine တွင် မရှ�
 - [ ] **Trill acceleration**: `<wavy-line>` ကို ယခု ဆွဲသည် (အောက် L.5)၊
       သို့သော် အတိုးအလျော့ (accel/rit) ကို မဖော်ပြသေး။
 - [ ] **Ornament accidental**: `<ornaments><accidental-mark>` — အောက်တွင် ရှိပြီးသား။
-- [ ] **`<part-group>`**: bracket/brace/square group နှင့် group barline။ Part E
-      တွင် scope ပြင်ပ ဟု ချန်ထားခဲ့သည်; MuseScore က orchestra score တွင်
-      အမြဲဆွဲသည်။ Part E ၏ brace (`needsBrace`) သည် part တစ်ခုတည်း၏
-      staff များအတွက်သာ။
+- [ ] **Part-group အမည်နှင့် indent**: `<group-name>` ကို ဖတ်ပြီး သိမ်းသည်၊
+      သို့သော် စာသား (group name band) ကို မဆွဲသေး။ Bracket အတွက် system
+      ၏ ဘယ်ဘက် margin ကို ကျယ်ပေးခြင်း (indent) ကို scroll mode တွင်
+      viewBox ဖြင့် ဖြေရှင်းသည်၊ page mode တွင် `page.marginLeft` ကို
+      မတိုးသေး။ (အောက် L.6 တွင် ဆွဲပြီးသားအပိုင်း)။
 - [ ] **Cross-staff notes/beams** (`<staff>` ကို ကျော်လွန်၍ ဆွဲခြင်း)။
 - [ ] **Automatic condensing** (part များကို တစ်လိုင်းတည်း ပေါင်း)။
 - [ ] **Free-form escape**: `<other-articulation>`, `<other-ornament>`,

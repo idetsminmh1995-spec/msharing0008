@@ -1,6 +1,6 @@
-import type { BraceShape } from '../geometry/system.js';
+import type { BraceShape, BracketShape } from '../geometry/system.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { svgGlyphText, svgPath, svgNumber } from './svg-primitives.js';
 
 export interface RenderBraceOptions {
   readonly color: string;
@@ -32,4 +32,32 @@ export function renderBrace(shape: BraceShape, options: RenderBraceOptions): str
   // by Phase 52, reading back an exported PDF of a real piano score.
   const inner = svgGlyphText(0, 0, glyph.char, options.fontFamily, { fill: options.color });
   return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
+}
+
+export interface RenderBracketOptions {
+  readonly color: string;
+}
+
+/**
+ * Draws a `<part-group>` bracket: a vertical spine with a hook at each
+ * end, both hooks the same length and pointing at the music -- the shape
+ * every orchestral score uses down the left edge of a family of parts.
+ *
+ * A `line` group asks for `hook: 0`, which yields a plain vertical line:
+ * the same function, one number different, rather than a second renderer
+ * that would have to keep its own idea of the bracket's thickness.
+ */
+export function renderBracket(shape: BracketShape, options: RenderBracketOptions): string {
+  const n = svgNumber;
+  const d =
+    shape.hook > 0
+      ? `M ${n(shape.x + shape.hook)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.topY)} ` +
+        `L ${n(shape.x)} ${n(shape.bottomY)} L ${n(shape.x + shape.hook)} ${n(shape.bottomY)}`
+      : `M ${n(shape.x)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.bottomY)}`;
+  return svgPath(d, {
+    fill: 'none',
+    stroke: options.color,
+    'stroke-width': n(shape.thickness),
+    'stroke-linejoin': 'miter',
+  });
 }
