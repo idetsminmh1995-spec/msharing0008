@@ -1,5 +1,6 @@
-import { svgLine } from './svg-primitives.js';
+import { svgLine, svgPath, svgNumber } from './svg-primitives.js';
 import { strokeAttributes, type LineInkOptions } from './stroke.js';
+import type { BracketShape } from '../geometry/system.js';
 
 export interface BracketLinesOptions extends LineInkOptions {
   /** The horizontal line, from `x` to `x + width`, at `y`. */
@@ -39,4 +40,34 @@ export function bracketLines(options: BracketLinesOptions): string[] {
   if (options.startHook !== 0) lines.push(svgLine(x, y, x, y + options.startHook, attrs));
   if (options.endHook !== 0) lines.push(svgLine(endX, y, endX, y + options.endHook, attrs));
   return lines;
+}
+
+export interface RenderBracketOptions {
+  /** The ink colour. Width and hook come from the shape, so they cannot disagree with the layout. */
+  readonly color: string;
+}
+
+/**
+ * The system bracket: one spine down the left edge of a group of parts,
+ * with a hook at each end turning toward the music.
+ *
+ * The shape decides the geometry -- `computeBracketShape` has already
+ * resolved the extent, the hook length from `staff.bracketHook` and the
+ * weight from `stroke.bracket` -- so this only strokes it, and a
+ * `<group-symbol>line` group (hook 0) comes out as the bare line it asked
+ * for without a second code path.
+ */
+export function renderBracket(shape: BracketShape, options: RenderBracketOptions): string {
+  const { x, topY, bottomY, hook, thickness } = shape;
+  const n = svgNumber;
+  const d =
+    hook === 0
+      ? `M ${n(x)} ${n(topY)} L ${n(x)} ${n(bottomY)}`
+      : `M ${n(x + hook)} ${n(topY)} L ${n(x)} ${n(topY)} ` +
+        `L ${n(x)} ${n(bottomY)} L ${n(x + hook)} ${n(bottomY)}`;
+  return svgPath(d, {
+    fill: 'none',
+    stroke: options.color,
+    'stroke-width': n(thickness),
+  });
 }

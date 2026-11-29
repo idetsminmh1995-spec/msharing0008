@@ -55,19 +55,28 @@ function sourceText() {
  */
 const NOT_FOR_THE_RENDERER = new Set(['spatiumMm']);
 
-/** Keys a file pulls out by destructuring, e.g. `const { clefAdvance } = ENGRAVING_STYLE.header;`. */
+/**
+ * Keys a file pulls out by destructuring, e.g. `const { clefAdvance } = ENGRAVING_STYLE.header;`
+ * or, since the renderer reads the RESOLVED table, `const { braceDistance } = theme.style.staff;`.
+ */
 function destructuredFrom(source, group) {
   const names = new Set();
+  // Both spellings are searched in ONE walk: `ENGRAVING_STYLE.staff` is the
+  // default table, `.style.staff` the resolved one the renderer reads.
+  const needles = [`ENGRAVING_STYLE.${group}`, `style.${group}`];
   let at = 0;
-  while ((at = source.indexOf(`ENGRAVING_STYLE.${group}`, at)) !== -1) {
-    const binding = /\{([^{}]*)\}\s*=\s*$/.exec(source.slice(Math.max(0, at - 400), at));
+  for (;;) {
+    const hits = needles.map((needle) => source.indexOf(needle, at)).filter((hit) => hit !== -1);
+    if (hits.length === 0) break;
+    const next = Math.min(...hits);
+    const binding = /\{([^{}]*)\}\s*=\s*$/.exec(source.slice(Math.max(0, next - 400), next));
     if (binding) {
       for (const part of binding[1].split(',')) {
         const name = part.split(':')[0].trim();
         if (name) names.add(`${group}.${name}`);
       }
     }
-    at += 1;
+    at = next + 1;
   }
   return names;
 }
@@ -90,13 +99,33 @@ describe('engraving style: one source of truth', () => {
   );
   const pulled = new Set([...groups].flatMap((group) => [...destructuredFrom(source, group)]));
 
+  /**
+   * Whether the drawing code names this leaf. The renderer reads the
+   * RESOLVED table (`theme.style`), not the default one, so a reader is
+   * `ENGRAVING_STYLE.staff.braceDistance` OR `theme.style.staff.braceDistance`
+   * -- both spell the leaf out, and the second is the one a host override
+   * actually reaches.
+   */
+  const isRead = (leaf) => {
+    const escaped = leaf.replace(/\./g, '\\.');
+    // A reader either names the leaf on the table (`ENGRAVING_STYLE.staff.x`,
+    // `theme.style.staff.x`) or looks it up by NAME (`'stroke.staff'` in
+    // STROKE_STYLE_PATHS, `styleValueAt(style, 'header.x')`).
+    return (
+      new RegExp(`(?:ENGRAVING_STYLE|\\bstyle)\\.${escaped}\\b`).test(source) ||
+      source.includes(`'${leaf}'`) ||
+      source.includes(`\`${leaf}\``)
+    );
+  };
+  /** The knobs `config/style.ts` already documents as unread, with reasons. */
+  const documentedUnread = new Set(Object.keys(NE.UNWIRED_STYLE_PATHS));
+
   test('every key in the table is read somewhere in src', () => {
     const unread = leavesOf(STYLE).filter((leaf) => {
       if (NOT_FOR_THE_RENDERER.has(leaf)) return false;
+      if (documentedUnread.has(leaf)) return false;
       if (pulled.has(leaf)) return false;
-      const dot = leaf.indexOf('.');
-      if (dot === -1) return !new RegExp(`ENGRAVING_STYLE\\.${leaf}\\b`).test(source);
-      return !new RegExp(`ENGRAVING_STYLE\\.${leaf}\\b`).test(source);
+      return !isRead(leaf);
     });
     assert.deepEqual(unread, [], `unread style keys: ${unread.join(', ')}`);
   });

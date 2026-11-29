@@ -1,12 +1,14 @@
 import type { WavyLineShape } from '../geometry/wavy-line.js';
 import { wavyLinePath } from '../geometry/wavy-line.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
+import type { LineInkOptions } from './stroke.js';
 
-export interface RenderWavyLineOptions {
-  readonly color: string;
-  /** `style.ornament.wavyLineWidth` by default at the call site. */
-  readonly thickness: number;
-}
+/**
+ * The ink of the wave: `style.ornament.wavyLineWidth` is the `thickness` a
+ * caller passes. A trill extension is a hairline for its whole length, so
+ * there is no second width to name here.
+ */
+export type RenderWavyLineOptions = LineInkOptions;
 
 /**
  * Draws §9.20's `<wavy-line>` as a stroked zigzag -- a thin unfilled path,

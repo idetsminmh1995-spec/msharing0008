@@ -8,6 +8,13 @@ export interface RenderTaperedLensOptions {
   readonly color: string;
   /** The shape's thickness at its peak, in staff spaces. */
   readonly midpointThickness: number;
+  /**
+   * The thickness the shape keeps at its TIPS, in staff spaces --
+   * `slur.endWidth` (a slur) or `slur.tieEndWidth` (a tie). Zero, the
+   * default, tapers to a point; a real engraving leaves a little ink at
+   * the ends so the curve does not vanish at small sizes.
+   */
+  readonly endThickness?: number;
 }
 
 /**
@@ -43,10 +50,16 @@ export function renderTaperedLens(
   const outerY = shape.y + towardBulge * (shape.bulgeHeight + half) * CONTROL_POINT_REACH;
 
   const n = svgNumber;
+  const tip = towardBulge * (options.endThickness ?? 0);
+  // A zero end thickness tapers to a point and needs no blunt edge. A real
+  // one leaves the same thickness at BOTH tips, so the far tip gets its own
+  // edge -- otherwise one end of the lens is blunt and the other a point.
+  const farTipEdge = tip === 0 ? '' : `L ${n(shape.endX)} ${n(shape.y + tip)} `;
   const d =
     `M ${n(shape.startX)} ${n(shape.y)} ` +
     `Q ${n(midX)} ${n(innerY)} ${n(shape.endX)} ${n(shape.y)} ` +
-    `Q ${n(midX)} ${n(outerY)} ${n(shape.startX)} ${n(shape.y)} Z`;
+    farTipEdge +
+    `Q ${n(midX)} ${n(outerY)} ${n(shape.startX)} ${n(shape.y + tip)} Z`;
 
   return svgPath(d, { fill: options.color, stroke: 'none' });
 }

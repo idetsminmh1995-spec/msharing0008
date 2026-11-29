@@ -36,7 +36,11 @@ describe('one span, one set of questions (geometry/span.ts)', () => {
     };
     for (const [name, shape] of Object.entries(spans)) {
       assert.equal(NE.spanWidth(shape), 4, `${name} reports its width through the shared function`);
-      assert.equal(NE.spanHasWidth(shape), true, `${name} reports ink through the shared predicate`);
+      assert.equal(
+        NE.spanHasWidth(shape),
+        true,
+        `${name} reports ink through the shared predicate`,
+      );
     }
   });
 
@@ -58,9 +62,7 @@ describe('splitting a span at a system break (geometry/span.ts)', () => {
 
   test('a span on one system is one piece, unchanged', () => {
     const pieces = NE.splitSpanAcrossSystems(1, 1, 5, 25, yFor, edgesOf);
-    assert.deepEqual(plain(pieces), [
-      { fromX: 5, fromY: 100, toX: 25, toY: 100, systemIndex: 1 },
-    ]);
+    assert.deepEqual(plain(pieces), [{ fromX: 5, fromY: 100, toX: 25, toY: 100, systemIndex: 1 }]);
   });
 
   test('a span across two systems is an outgoing piece and an incoming one', () => {
@@ -87,14 +89,8 @@ describe('splitting a span at a system break (geometry/span.ts)', () => {
 
   test('drawSpanAcrossSystems drops pieces that drew nothing', () => {
     // The outgoing piece starts exactly at the right edge, so it has no width.
-    const parts = NE.drawSpanAcrossSystems(
-      0,
-      1,
-      40,
-      30,
-      yFor,
-      edgesOf,
-      (segment) => (NE.spanHasWidth({ startX: segment.fromX, endX: segment.toX }) ? 'ink' : ''),
+    const parts = NE.drawSpanAcrossSystems(0, 1, 40, 30, yFor, edgesOf, (segment) =>
+      NE.spanHasWidth({ startX: segment.fromX, endX: segment.toX }) ? 'ink' : '',
     );
     assert.equal(parts.length, 1, 'only the incoming piece has ink');
     assert.equal(parts[0], 'ink');

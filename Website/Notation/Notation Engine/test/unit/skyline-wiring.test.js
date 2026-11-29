@@ -15,7 +15,7 @@ const load = (n) => fs.readFileSync(path.join(FIXTURES_DIR, n), 'utf8');
 function staffBottomYs(svg) {
   const ys = [
     ...svg.matchAll(
-      /<line x1="0" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
+      /<line x1="[-\d.]+" y1="([\d.]+)" x2="[-\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
     ),
   ]
     .map((m) => Number(m[1]))
@@ -56,9 +56,12 @@ describe('Phase 44 wired into rendering: content-aware grand-staff distance', ()
     assert.deepEqual([...diagnostics], []);
     const lines = [
       ...svg.matchAll(
-        /<line x1="0" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
+        /<line x1="([-\d.]+)" y1="([\d.]+)" x2="[-\d.]+" y2="\2" stroke="#000000" stroke-width="0\.13"/g,
       ),
-    ];
-    assert.equal(lines.length, 5); // one ordinary 5-line staff
+    ].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+    // Every measure draws its own staff lines; the FIRST measure's five
+    // are the ones at the smallest x -- one ordinary 5-line staff.
+    const firstMeasureX = Math.min(...lines.map((l) => l.x));
+    assert.equal(lines.filter((l) => l.x === firstMeasureX).length, 5);
   });
 });
