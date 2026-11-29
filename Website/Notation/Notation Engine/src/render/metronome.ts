@@ -1,7 +1,8 @@
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { estimateTextWidth } from '../geometry/text-metrics.js';
 import { metronomeTempoText } from '../geometry/metronome.js';
-import { svgGlyphText, svgText } from './svg-primitives.js';
+import { svgGlyphText } from './svg-primitives.js';
+import { renderText } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderMetronomeMarkOptions {
@@ -102,13 +103,13 @@ export function renderMetronomeMark(
 
   cursorX += options.noteToEqualsGap;
   parts.push(
-    svgText(cursorX, options.y, metronomeTempoText(beatsPerMinute), {
-      fill: options.color,
-      'font-family': options.textFont,
-      'font-size': options.fontSize,
-      // The house Tempo text style is bold, and a tempo mark reads as
-      // an instruction to the player rather than as part of the music.
-      'font-weight': 'bold',
+    // The house Tempo text style is bold: a tempo mark reads as an
+    // instruction to the player rather than as part of the music.
+    renderText(metronomeTempoText(beatsPerMinute), cursorX, options.y, {
+      color: options.color,
+      fontFamily: options.textFont,
+      fontSize: options.fontSize,
+      bold: true,
     }),
   );
 

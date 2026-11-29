@@ -93,7 +93,7 @@ describe('Phase 50: the theming API is live (§8)', () => {
       const { svg } = render('simple-single-voice.musicxml', {
         fonts: { sizes: { barNumber: 3 } },
       });
-      assert.match(svg, /font-family="Manrope, sans-serif" font-size="3">1</);
+      assert.match(svg, /<text[^>]*font-family="Manrope, sans-serif"[^>]*font-size="3"[^>]*>1</);
     });
 
     test('overriding one font size keeps the other four at their defaults', () => {

@@ -1,5 +1,6 @@
 import type { VoltaGeometry } from '../geometry/volta.js';
-import { svgGroup, svgText } from './svg-primitives.js';
+import { svgGroup } from './svg-primitives.js';
+import { renderText } from './text.js';
 import { bracketLines } from './bracket.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
@@ -33,10 +34,10 @@ export function renderVolta(geometry: VoltaGeometry, options: RenderVoltaOptions
   });
   if (options.label !== '') {
     parts.push(
-      svgText(x + LABEL_INSET, y + LABEL_DROP, options.label, {
-        'font-family': options.fontFamily,
-        'font-size': options.fontSize,
-        fill: color,
+      renderText(options.label, x + LABEL_INSET, y + LABEL_DROP, {
+        fontFamily: options.fontFamily,
+        fontSize: options.fontSize,
+        color,
       }),
     );
   }
@@ -61,10 +62,10 @@ export interface RenderRepeatCountOptions {
  * undrawn is how a chart silently loses two thirds of its length.
  */
 export function renderRepeatCount(times: number, options: RenderRepeatCountOptions): string {
-  return svgText(options.x, options.y, `×${times}`, {
-    'font-family': options.fontFamily,
-    'font-size': options.fontSize,
-    fill: options.color,
-    'text-anchor': 'end',
+  return renderText(`×${times}`, options.x, options.y, {
+    fontFamily: options.fontFamily,
+    fontSize: options.fontSize,
+    color: options.color,
+    anchor: 'end',
   });
 }

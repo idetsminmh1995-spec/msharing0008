@@ -12,6 +12,14 @@ const FIXTURES_DIR = path.join(__dirname, '..', 'fixtures', 'musicxml');
 const NE = loadEngine();
 const domParser = testDomParser();
 
+/** Attribute order carries no meaning in SVG, so a comparison of drawings ignores it. */
+function canonical(svg) {
+  return svg.replace(/<(text|line|rect|path)\s([^>]*)>/g, (whole, tag, attrs) => {
+    const parts = [...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => `${a[1]}="${a[2]}"`).sort();
+    return `<${tag} ${parts.join(' ')}>`;
+  });
+}
+
 function render(name) {
   const xml = fs.readFileSync(path.join(FIXTURES_DIR, name), 'utf8');
   return NE.renderFromMusicXml(xml, { domParser });
@@ -38,7 +46,7 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
     assert.match(svg, /<\/svg>$/);
   });
 
-  test('renders the treble clef, the 4/4 time signature digits, and every note\'s correct notehead', () => {
+  test("renders the treble clef, the 4/4 time signature digits, and every note's correct notehead", () => {
     const { svg } = render('simple-single-voice.musicxml');
     const codes = glyphCodepoints(svg);
     assert.equal(codes[0], 'U+E050'); // gClef
@@ -93,7 +101,11 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
       'one C-natural in D major plus two key-cancellation naturals',
     );
     assert.equal(codes.filter((code) => code === 'U+E083').length, 1, 'draw the new 3/4 numerator');
-    assert.equal(codes.filter((code) => code === 'U+E084').length, 3, 'two initial 4s and one new denominator');
+    assert.equal(
+      codes.filter((code) => code === 'U+E084').length,
+      3,
+      'two initial 4s and one new denominator',
+    );
   });
 
   test('inferred beams restart with the active mid-measure meter', () => {
@@ -130,7 +142,7 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
     assert.equal(codes.filter((code) => code === 'U+E4C1').length, 2, 'normal inverted fermatas');
   });
 
-  test('every note position matches Phase 10\'s staffPositionForPitch formula exactly', () => {
+  test("every note position matches Phase 10's staffPositionForPitch formula exactly", () => {
     const { svg } = render('simple-single-voice.musicxml');
     // C4 D4 E4 F4 in treble clef -> y = bottomY + {1, 0.5, 0, -0.5}
     // (bottomY=8). This test is about the VERTICAL formula alone -- the
@@ -144,7 +156,9 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
 
   test('a chord renders 3 separate noteheads at one X with one shared stem', () => {
     const { svg } = render('chord.musicxml');
-    const noteheadXs = [...svg.matchAll(/<text x="([^"]+)" y="[^"]*"[^>]*>\uE0A4<\/text>/g)].map((m) => m[1]);
+    const noteheadXs = [...svg.matchAll(/<text x="([^"]+)" y="[^"]*"[^>]*>\uE0A4<\/text>/g)].map(
+      (m) => m[1],
+    );
     assert.deepEqual(noteheadXs, ['6', '6', '6']);
     // Exactly one stem line originating near x=6 (the notehead's stemUpSE anchor at x=6+1.18).
     const stemLines = [...svg.matchAll(/<line x1="7\.18"/g)];
@@ -165,28 +179,42 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
     // get a stem at all, so only voice 1's 4 quarter notes have stems
     // here. The mixed-direction case (both up AND down present) is
     // covered by the drum-groove test below instead.
-    const stems = [...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)" stroke="#000000" stroke-width="0\.12"/g)];
+    const stems = [
+      ...svg.matchAll(
+        /<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)" stroke="#000000" stroke-width="0\.12"/g,
+      ),
+    ];
     assert.equal(stems.length, 4);
     const directions = stems.map((m) => (Number(m[3]) < Number(m[2]) ? 'up' : 'down'));
     assert.ok(directions.every((d) => d === 'up'));
   });
 
   test('Phase 25: single-voice measures are UNCHANGED -- still use automatic (position-based) stem direction, not forced', () => {
+    // The saved rendering, not its attribute order: `renderText` writes one
+    // canonical order for every text run, so a markup diff here would be a
+    // spelling change rather than a drawing one.
     const before = fs.readFileSync(
       path.join(__dirname, '..', 'visual', '__snapshots__', 'render-from-musicxml-simple.snap'),
       'utf8',
     );
     const { svg } = render('simple-single-voice.musicxml');
-    assert.equal(svg, before);
+    assert.equal(canonical(svg), canonical(before));
   });
 
   test('Drum voices keep every kick, snare and hi-hat stem up even when the MusicXML puts them in separate voices', () => {
     const { svg, diagnostics } = render('two-voice-drum-groove.musicxml');
     assert.deepEqual([...diagnostics], []);
-    const stems = [...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)" stroke="#000000" stroke-width="0\.12"/g)];
+    const stems = [
+      ...svg.matchAll(
+        /<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)" stroke="#000000" stroke-width="0\.12"/g,
+      ),
+    ];
     assert.ok(stems.length >= 10, `expected at least 10 stems, got ${stems.length}`);
     const directions = stems.map((m) => (Number(m[3]) < Number(m[2]) ? 'up' : 'down'));
-    assert.ok(directions.every((d) => d === 'up'), 'expected every drum stem to point up');
+    assert.ok(
+      directions.every((d) => d === 'up'),
+      'expected every drum stem to point up',
+    );
   });
 
   test('an unsupported clef (e.g. from an unrecognized sign) does not crash -- notes are skipped with a diagnostic', () => {
@@ -205,10 +233,12 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
     assert.ok([...diagnostics].some((d) => d.code === 'UNSUPPORTED_ROOT'));
   });
 
-  test('Phase 26: a tied pair of notes produces exactly one filled tie path, anchored at the first note\'s right edge and the second note\'s own x', () => {
+  test("Phase 26: a tied pair of notes produces exactly one filled tie path, anchored at the first note's right edge and the second note's own x", () => {
     const { svg, diagnostics } = render('tied-note.musicxml');
     assert.deepEqual([...diagnostics], []);
-    const tiePaths = [...svg.matchAll(/<path d="M ([\d.]+) ([\d.]+) Q [\d.]+ ([\d.]+) ([\d.]+) [\d.]+/g)];
+    const tiePaths = [
+      ...svg.matchAll(/<path d="M ([\d.]+) ([\d.]+) Q [\d.]+ ([\d.]+) ([\d.]+) [\d.]+/g),
+    ];
     assert.equal(tiePaths.length, 1);
     const [, startX, startY, , endX] = tiePaths[0];
     assert.equal(Number(startX), 6 + 1.18); // notehead x (6) + noteheadBlack's own width (1.18)
@@ -221,13 +251,22 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
   test('a tie continues across a barline when both measures share one system', () => {
     const { svg, diagnostics } = render('tie-across-measure.musicxml');
     assert.deepEqual([...diagnostics], []);
-    const tiePaths = [...svg.matchAll(/<path d="M ([\d.]+) ([\d.]+) Q [\d.]+ [-\d.]+ ([\d.]+) [-\d.]+ Q/g)];
+    const tiePaths = [
+      ...svg.matchAll(/<path d="M ([\d.]+) ([\d.]+) Q [\d.]+ [-\d.]+ ([\d.]+) [-\d.]+ Q/g),
+    ];
     assert.equal(tiePaths.length, 1);
     const [, startX, startY, endX] = tiePaths[0];
     assert.ok(Number(endX) > Number(startX), 'tie extends forward from measure 1 to measure 2');
     assert.ok(Number.isFinite(Number(startY)));
-    const crossesBarline = [...svg.matchAll(/<line x1="([\d.]+)" y1="[\d.]+" x2="([\d.]+)" y2="[\d.]+" stroke="#000000" stroke-width="0.16"/g)].some(
-      (match) => Number(match[1]) === Number(match[2]) && Number(startX) < Number(match[1]) && Number(endX) > Number(match[1]),
+    const crossesBarline = [
+      ...svg.matchAll(
+        /<line x1="([\d.]+)" y1="[\d.]+" x2="([\d.]+)" y2="[\d.]+" stroke="#000000" stroke-width="0.16"/g,
+      ),
+    ].some(
+      (match) =>
+        Number(match[1]) === Number(match[2]) &&
+        Number(startX) < Number(match[1]) &&
+        Number(endX) > Number(match[1]),
     );
     assert.ok(crossesBarline, 'tie curve crosses the barline between the two measures');
   });
@@ -245,17 +284,23 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
       '</measure></part></score-partwise>';
     const { svg, diagnostics } = NE.renderFromMusicXml(xml, { domParser });
     assert.ok([...diagnostics].some((d) => d.code === 'TIE_PITCH_MISMATCH'));
-    assert.doesNotMatch(svg, /<path d="M [^\"]* Q /, 'mismatched notes must not be connected by a tie');
+    assert.doesNotMatch(
+      svg,
+      /<path d="M [^\"]* Q /,
+      'mismatched notes must not be connected by a tie',
+    );
   });
 
   test("Phase 26: the tie curves ABOVE for a high note (C5, automatic direction 'down')", () => {
     const { svg } = render('tied-note.musicxml');
-    const controlYs = [...svg.matchAll(/<path d="M [\d.]+ ([\d.]+) Q [\d.]+ (-?[\d.]+)/g)].map((m) => [
-      Number(m[1]),
-      Number(m[2]),
-    ]);
+    const controlYs = [...svg.matchAll(/<path d="M [\d.]+ ([\d.]+) Q [\d.]+ (-?[\d.]+)/g)].map(
+      (m) => [Number(m[1]), Number(m[2])],
+    );
     assert.equal(controlYs.length, 1);
     const [baseline, controlY] = controlYs[0];
-    assert.ok(controlY < baseline, 'the tie should bulge to a smaller (more negative, i.e. above) Y than the notes');
+    assert.ok(
+      controlY < baseline,
+      'the tie should bulge to a smaller (more negative, i.e. above) Y than the notes',
+    );
   });
 });

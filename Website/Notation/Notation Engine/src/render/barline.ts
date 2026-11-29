@@ -1,6 +1,7 @@
 import type { BarlineGeometry } from '../geometry/barline.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText, svgGroup, svgLine, svgText } from './svg-primitives.js';
+import { svgGlyphText, svgGroup, svgLine } from './svg-primitives.js';
+import { renderText } from './text.js';
 
 export interface RenderBarlineOptions {
   /** X position of the barline's left edge. */
@@ -73,9 +74,9 @@ export interface RenderBarNumberOptions {
 /** Draws a measure number as plain text (not a SMuFL glyph -- ordinary digits, any text font) above the staff. */
 export function renderBarNumber(measureNumber: number, options: RenderBarNumberOptions): string {
   const y = options.staffBottomY - options.staffHeight - options.offsetAboveStaff;
-  return svgText(options.x, y, String(measureNumber), {
-    fill: options.color,
-    'font-family': options.fontFamily,
-    'font-size': options.fontSize,
+  return renderText(String(measureNumber), options.x, y, {
+    color: options.color,
+    fontFamily: options.fontFamily,
+    fontSize: options.fontSize,
   });
 }

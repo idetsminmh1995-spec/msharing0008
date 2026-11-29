@@ -70679,6 +70679,28 @@ ${children.join("\n")}
 ${denominator}`;
   }
 
+  // src/render/text.ts
+  function renderText(text, x2, y, options) {
+    const attrs = {
+      "font-family": options.fontFamily,
+      "font-size": options.fontSize,
+      fill: options.color
+    };
+    if (options.anchor !== void 0 && options.anchor !== "start") {
+      attrs["text-anchor"] = options.anchor;
+    }
+    if (options.italic === true) attrs["font-style"] = "italic";
+    if (options.bold === true) attrs["font-weight"] = "bold";
+    return svgText(x2, y, text, attrs);
+  }
+  function renderTextScaledGlyph(char, x2, y, options) {
+    return svgText(x2, y, char, {
+      "font-family": options.fontFamily,
+      "font-size": options.fontSize,
+      fill: options.color
+    });
+  }
+
   // src/render/barline.ts
   var REPEAT_DOT_UPPER_Y = -1.5;
   var REPEAT_DOT_LOWER_Y = -2.5;
@@ -70722,10 +70744,10 @@ ${denominator}`;
   }
   function renderBarNumber(measureNumber, options) {
     const y = options.staffBottomY - options.staffHeight - options.offsetAboveStaff;
-    return svgText(options.x, y, String(measureNumber), {
-      fill: options.color,
-      "font-family": options.fontFamily,
-      "font-size": options.fontSize
+    return renderText(String(measureNumber), options.x, y, {
+      color: options.color,
+      fontFamily: options.fontFamily,
+      fontSize: options.fontSize
     });
   }
 
@@ -70760,21 +70782,21 @@ ${denominator}`;
     });
     if (options.label !== "") {
       parts.push(
-        svgText(x2 + LABEL_INSET, y + LABEL_DROP, options.label, {
-          "font-family": options.fontFamily,
-          "font-size": options.fontSize,
-          fill: color
+        renderText(options.label, x2 + LABEL_INSET, y + LABEL_DROP, {
+          fontFamily: options.fontFamily,
+          fontSize: options.fontSize,
+          color
         })
       );
     }
     return svgGroup(parts);
   }
   function renderRepeatCount(times, options) {
-    return svgText(options.x, options.y, `\xD7${times}`, {
-      "font-family": options.fontFamily,
-      "font-size": options.fontSize,
-      fill: options.color,
-      "text-anchor": "end"
+    return renderText(`\xD7${times}`, options.x, options.y, {
+      fontFamily: options.fontFamily,
+      fontSize: options.fontSize,
+      color: options.color,
+      anchor: "end"
     });
   }
 
@@ -70792,10 +70814,10 @@ ${denominator}`;
     });
     if (geometry.label !== "") {
       parts.push(
-        svgText(x2 + options.labelInset, y - options.labelLift, geometry.label, {
-          "font-family": options.fontFamily,
-          "font-size": options.fontSize,
-          fill: color
+        renderText(geometry.label, x2 + options.labelInset, y - options.labelLift, {
+          fontFamily: options.fontFamily,
+          fontSize: options.fontSize,
+          color
         })
       );
     }
@@ -71026,28 +71048,6 @@ ${denominator}`;
     ].join("\n");
   }
 
-  // src/render/text.ts
-  function renderText(text, x2, y, options) {
-    const attrs = {
-      "font-family": options.fontFamily,
-      "font-size": options.fontSize,
-      fill: options.color
-    };
-    if (options.anchor !== void 0 && options.anchor !== "start") {
-      attrs["text-anchor"] = options.anchor;
-    }
-    if (options.italic === true) attrs["font-style"] = "italic";
-    if (options.bold === true) attrs["font-weight"] = "bold";
-    return svgText(x2, y, text, attrs);
-  }
-  function renderTextScaledGlyph(char, x2, y, options) {
-    return svgText(x2, y, char, {
-      "font-family": options.fontFamily,
-      "font-size": options.fontSize,
-      fill: options.color
-    });
-  }
-
   // src/render/lyric.ts
   function renderExtenderLine(shape, options) {
     return svgLine(shape.startX, shape.y, shape.endX, shape.y, {
@@ -71204,13 +71204,13 @@ ${denominator}`;
     }
     cursorX += options.noteToEqualsGap;
     parts.push(
-      svgText(cursorX, options.y, metronomeTempoText(beatsPerMinute), {
-        fill: options.color,
-        "font-family": options.textFont,
-        "font-size": options.fontSize,
-        // The house Tempo text style is bold, and a tempo mark reads as
-        // an instruction to the player rather than as part of the music.
-        "font-weight": "bold"
+      // The house Tempo text style is bold: a tempo mark reads as an
+      // instruction to the player rather than as part of the music.
+      renderText(metronomeTempoText(beatsPerMinute), cursorX, options.y, {
+        color: options.color,
+        fontFamily: options.textFont,
+        fontSize: options.fontSize,
+        bold: true
       })
     );
     return parts.join("\n");

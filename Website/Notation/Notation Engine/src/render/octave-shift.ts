@@ -1,5 +1,6 @@
 import type { OctaveShiftGeometry } from '../geometry/octave-shift.js';
-import { svgGroup, svgText } from './svg-primitives.js';
+import { svgGroup } from './svg-primitives.js';
+import { renderText } from './text.js';
 import { bracketLines } from './bracket.js';
 
 export interface RenderOctaveShiftOptions {
@@ -43,10 +44,10 @@ export function renderOctaveShift(
   });
   if (geometry.label !== '') {
     parts.push(
-      svgText(x + options.labelInset, y - options.labelLift, geometry.label, {
-        'font-family': options.fontFamily,
-        'font-size': options.fontSize,
-        fill: color,
+      renderText(geometry.label, x + options.labelInset, y - options.labelLift, {
+        fontFamily: options.fontFamily,
+        fontSize: options.fontSize,
+        color,
       }),
     );
   }
