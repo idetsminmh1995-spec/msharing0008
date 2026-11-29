@@ -33,6 +33,7 @@ export * from './metronome.js';
 export * from './text-metrics.js';
 export * from './augmentation-dot.js';
 export * from './fermata.js';
+export * from './wavy-line.js';
 export * from './tremolo.js';
 export * from './arpeggio.js';
 

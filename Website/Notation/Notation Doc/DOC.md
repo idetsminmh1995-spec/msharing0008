@@ -86,6 +86,14 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   `chordDotPlacements`/`dotsAdvance` က `note.dot*`, `defaultRestY`/`restY` က
   `rest.wholeRestLineOffset`, `voiceRestOffset` က `rest.multiVoiceOffset` ကို
   ဖတ်သည်။ `renderBeam` ၏ hook အရှည်က `style.beam.minLength` မှ။
+- **§9.20 `<wavy-line>` (trill extension):** `<ornaments>` ထဲက `start`/`stop`
+  ကို `wavyLineStarts`/`wavyLineStops` အဖြစ် ဖတ်သည် (slur နှင့် တစ်ပုံစံတည်း)။
+  `computeWavyLineShape()` က span ထဲသို့ half-wave အပြည့်အစုံ ထည့်သည်၊
+  `wavyLinePath()` က quadratic လှိုင်း ဆွဲသည်၊ `renderWavyLine()` က stroked
+  path အဖြစ် ချသည်။ အတိုင်းအတာများသည် `ornament.wavyAmplitude`/
+  `wavyWavelength`/`wavyLineWidth` မှ။ Barline တစ်ခုကို ကျော်နိုင်သည်၊
+  system ကွဲလျှင် ခွဲဆွဲသည်။ `<wavy-line>` ကို write ပြန်လုပ်လျှင်
+  `<ornaments>` ထဲသို့ ပြန်ရေးသည် (roundtrip)။
 - **`lineWidth()` ၏ နောက်ဆုံးအဆင့်သည် resolved table:** mapped stroke တစ်ခုချင်းအတွက်
   module-level `*_FALLBACK` constant မလိုတော့ပါ (ဆယ်ခုကို ဖျက်ခဲ့သည်)။
 - **Layout projection:** `spacing`/`staves` ထဲတွင် style table နှင့် ထပ်နေသော

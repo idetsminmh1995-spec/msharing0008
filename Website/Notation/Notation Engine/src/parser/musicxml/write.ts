@@ -279,6 +279,11 @@ function slideXml(type: 'start' | 'stop', kind: SlideKind | undefined): string {
   return `<${element} type="${type}"/>`;
 }
 
+/** One `<wavy-line>` endpoint. MusicXML omits `number` for the single span, so this does too at 1. */
+function wavyLineXml(type: 'start' | 'stop', number: number): string {
+  return `<wavy-line type="${type}"${number === 1 ? '' : ` number="${number}"`}/>`;
+}
+
 /**
  * A note's `<notations>`: ties, slurs, tuplets, tremolo, articulations,
  * ornaments, tablature marks, slides, arpeggiation, harmonic and fermata,
@@ -304,6 +309,12 @@ function notationsXml(note: Note): string {
     (mark) => ARTICULATION_ELEMENT[mark] !== undefined,
   );
   const ornaments = (note.ornaments ?? []).filter((mark) => ORNAMENT_ELEMENT[mark] !== undefined);
+  // §9.20's span is written back as the two endpoints it was read as, in
+  // the same `<ornaments>` element the trill glyph itself lives in.
+  const wavyLines = [
+    ...(note.wavyLineStarts ?? []).map((n) => wavyLineXml('start', n)),
+    ...(note.wavyLineStops ?? []).map((n) => wavyLineXml('stop', n)),
+  ].join('');
   const technical =
     note.stringNumber === undefined && note.fret === undefined && note.fingering === undefined
       ? ''
@@ -333,8 +344,8 @@ function notationsXml(note: Note): string {
           .map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`)
           .join('')}</articulations>`
       : '') +
-    (ornaments.length
-      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}</ornaments>`
+    (ornaments.length > 0 || wavyLines !== ''
+      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}${wavyLines}</ornaments>`
       : '') +
     technical +
     slides +

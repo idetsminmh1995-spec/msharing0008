@@ -28,7 +28,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Engraving style: `config.style` (`src/config/style.ts`) သည် `ENGRAVING_STYLE` ၏ deep partial ကို resolve လုပ်ပြီး `config.styleOverrides` နှင့်အတူ renderer သို့ ရောက်သည်။ Precedence: file `<line-width>` > style override > font `engravingDefaults` > house table။ (Part L)
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1653/1653 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1667/1667 pass**။
 
 ---
 
@@ -364,14 +364,50 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.5 — §9.20 `<wavy-line>`: trill extension (ပြီး)
+
+MuseScore တွင် trill သည် သူ့ glyph နှင့်အတူ ညာဘက်သို့ လှိုင်းမျဉ်း ဆွဲသည်။
+ယခု ဤ engine တွင်လည်း ထိုသို့။
+
+- [x] **Model** (`core/note.ts`): `wavyLineStarts`/`wavyLineStops` — span
+      တစ်ခုကို endpoint နှစ်ခုအဖြစ် ဖတ်သည်၊ slur နှင့် တစ်ပုံစံတည်း။
+      `number` မပါလျှင် 1 (MusicXML ၏ default)။
+- [x] **Parser** (`parser/musicxml/notations.ts`): `start`/`stop` ကို ဖတ်သည်၊
+      `continue` ကို မှတ်တမ်းမတင်ဘဲ လျစ်လျူရှုသည်၊ အခြား type များအတွက်
+      `UNSUPPORTED_WAVY_LINE_TYPE`။ `<wavy-line>` ကို "unsupported ornament"
+      diagnostic မှ ဖယ်ထုတ်ပြီး။
+- [x] **Writer** (`parser/musicxml/write.ts`): `<ornaments>` ထဲသို့
+      `<wavy-line type="start|stop" number="N"/>` ပြန်ရေးသည်၊ `number` ကို 1
+      ဖြစ်လျှင် ချန်ထားသည်။ Parse → write → parse roundtrip test ရှိသည်။
+- [x] **Geometry** (`geometry/wavy-line.ts`): `computeWavyLineShape()` က
+      span ထဲသို့ half-wave အပြည့်အစုံ ထည့်သည် (အစွန်းနှစ်ခုစလုံး centre line
+      ပေါ် ကျသည်)၊ `wavyLinePath()` က quadratic ကို အလှည့်ကျ အပေါ်/အောက်
+      ဆွဲသည်။ တစ် wavelength အောက်တိုလျှင် ပုံသဏ္ဌာန် မဆွဲဘဲ ငြင်းသည်။
+- [x] **Style**: `ornament.wavyAmplitude` (0.35), `ornament.wavyWavelength` (1.0),
+      `ornament.wavyLineWidth` (0.12) — Bravura ၏ `wiggle` glyph ကို စံထား၍၊
+      glyph ကို tile မလုပ်ဘဲ ဆွဲသည် (arbitrary span ကို အလျား တိတိကျကျ
+      ဖြည့်နိုင်ရန်)။
+- [x] **Renderer**: `renderWavyLine()` — ဖြည့်မထားသော stroked path (slur/tie
+      ၏ lens မဟုတ်၊ engraving တွင် trill extension သည် အတူတူ အထူ)။
+      Span သည် slur ကဲ့သို့ `pendingWavy` ဖြင့် barline ကို ကျော်သည်၊
+      system ကွဲလျှင် `splitAcrossSystems` ဖြင့် ခွဲသည်။ Ornament cursor ၏
+      အလယ်အမြင့်တွင် တည့်တည့် ရှိသည်။
+- [x] **Diagnostics**: `UNMATCHED_WAVY_LINE` (stop မရှိသော start၊ measure
+      အတွင်း stop မရှိသော start၊ part အဆုံးတွင် ကျန်သော start)။
+- [x] **Test** (`test/unit/wavy-line.test.js`, 14 test): shape ငြင်းခြင်း၊
+      half-wave fit၊ style reach၊ path ၏ crest/centre line၊ parse (default
+      number, numbered span, continue, diagnostic မဟုတ်ခြင်း)၊ write roundtrip၊
+      render (level၊ တစ်ကြောင်းတည်း)၊ unmatched နှစ်မျိုး၊
+      `wavyAmplitude` reach၊ barline ကျော်သော span။
+
 #### L.4 — အခုမလုပ်ရသေးသော (Plan ထဲ ရေးထည့်ထားသည် — နောက် pass များအတွက်)
 
 ဤစာရင်းသည် "ပြီးပြီ" ဟု မဆိုရသေးသည့် အရာများ၏ တစ်ခုတည်းသော နေရာ ဖြစ်သည်။
 MuseScore တွင် ရှိပြီး ဤ engine တွင် မရှိသေးသော အရာများ —
 
-- [ ] **Ornament span များ**: `<wavy-line>` (trill extension) နှင့်
-      `<trill-mark>` ၏ acceleration/extension။ ယခု diagnostic ဖြင့် ကျန်သည်။
-      Slur/tie ၏ `crossSystemSegments` ကဲ့သို့ span pass တစ်ခု လိုသည်။
+- [ ] **Trill acceleration**: `<wavy-line>` ကို ယခု ဆွဲသည် (အောက် L.5)၊
+      သို့သော် အတိုးအလျော့ (accel/rit) ကို မဖော်ပြသေး။
+- [ ] **Ornament accidental**: `<ornaments><accidental-mark>` — အောက်တွင် ရှိပြီးသား။
 - [ ] **`<part-group>`**: bracket/brace/square group နှင့် group barline။ Part E
       တွင် scope ပြင်ပ ဟု ချန်ထားခဲ့သည်; MuseScore က orchestra score တွင်
       အမြဲဆွဲသည်။ Part E ၏ brace (`needsBrace`) သည် part တစ်ခုတည်း၏

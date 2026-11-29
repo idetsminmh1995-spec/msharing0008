@@ -108,6 +108,9 @@ export const MAX_TREMOLO_STROKES = 3;
 export interface ParsedNotations {
   readonly articulations: readonly ArticulationType[];
   readonly ornaments: readonly OrnamentType[];
+  /** §9.20's `<wavy-line>` span endpoints, by number. */
+  readonly wavyLineStarts: readonly number[];
+  readonly wavyLineStops: readonly number[];
   readonly hasFermata: boolean;
   /** Phase 56/§9.24: `<tremolo>` stroke count, 1-3, when the note has one. */
   readonly tremoloStrokes?: number;
@@ -131,6 +134,8 @@ export interface ParsedNotations {
 const EMPTY_NOTATIONS: ParsedNotations = {
   articulations: [],
   ornaments: [],
+  wavyLineStarts: [],
+  wavyLineStops: [],
   hasFermata: false,
   isHarmonic: false,
   nonArpeggiate: false,
@@ -167,6 +172,8 @@ export function parseNotations(
   const diagnostics: Diagnostic[] = [];
   const articulations: ArticulationType[] = [];
   const ornaments: OrnamentType[] = [];
+  const wavyLineStarts: number[] = [];
+  const wavyLineStops: number[] = [];
   const slurStarts: number[] = [];
   const slurStops: number[] = [];
   let hasFermata = false;
@@ -266,6 +273,27 @@ export function parseNotations(
           const mapped = ORNAMENT_BY_ELEMENT[child.tagName];
           if (mapped !== undefined) {
             ornaments.push(mapped);
+          } else if (child.tagName === 'wavy-line') {
+            // §9.20: the trill's own extension. A `<wavy-line>` says
+            // START or STOP (or CONTINUE, which draws nothing on its own
+            // -- the span it belongs to is already open), and its number
+            // is 1 when absent, MusicXML's default for every span.
+            const type = attrOf(child, 'type');
+            const rawNumber = Number.parseInt(attrOf(child, 'number') ?? '', 10);
+            const number = Number.isNaN(rawNumber) ? 1 : rawNumber;
+            const location2 = location;
+            if (type === 'start') wavyLineStarts.push(number);
+            else if (type === 'stop') wavyLineStops.push(number);
+            else if (type !== 'continue' && type !== undefined) {
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNSUPPORTED_WAVY_LINE_TYPE',
+                  `A <wavy-line> with type="${type}" draws nothing; only start and stop mark a span.`,
+                  location2,
+                ),
+              );
+            }
           } else if (child.tagName !== 'accidental-mark') {
             // <accidental-mark> modifies the ornament above rather than
             // being one; naming it "unsupported ornament" would be wrong.
@@ -343,6 +371,8 @@ export function parseNotations(
     notations: {
       articulations,
       ornaments,
+      wavyLineStarts,
+      wavyLineStops,
       hasFermata,
       ...(tremoloStrokes !== undefined ? { tremoloStrokes } : {}),
       ...(tremoloType !== undefined ? { tremoloType } : {}),
