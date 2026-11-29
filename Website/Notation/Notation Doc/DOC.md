@@ -1,10 +1,56 @@
 # Notation Engine — Code Review နှင့် ပြီးစီးပြီးသားများ
 
-**သုံးသပ်ရက်စွဲ:** 2026-11-13
+**သုံးသပ်ရက်စွဲ:** 2026-11-29
 
-**Source:** chat မှတင်ပေးထားသော `notation-engine.rar`
+**Source:** GitHub repository ၏ `main` branch; latest reviewed commit `d40ae9f3a907315a095bc95e257f80e46b2b2686` (2026-11-29 14:12 UTC)
 **Repository လမ်းကြောင်း:** `Website/Notation/Notation Engine/`
+**Review scope:** `PLAN.md`, `DOC.md`, MusicXML support matrix, latest commit metadata နှင့် GitHub Actions run ကို ပြန်စစ်ခြင်း။
 
+## 2026-11-29 — လက်ရှိ Repository Status (latest main)
+
+**Latest main commit:** `d40ae9f3a907315a095bc95e257f80e46b2b2686` (`Merge the engraving branch (#51): one arc, one beam geometry, one style table`).
+
+**CI status:** latest `notation-engine` workflow run သည် failure ဖြစ်သည်။ GitHub Actions run: https://github.com/idetsminmh1995-spec/msharing0008/actions/runs/46271565983 . Merge commit message တွင် 62 tests မအောင်သေးကြောင်း ဖော်ပြထားသည်။ အဲဒီ message က exact failing test names မပေးထားသဖြင့် ဤ DOC မှာ test names ကို မခန့်မှန်းထားပါ။
+
+**Test count ကို ဘယ်လိုဖတ်ရမလဲ:** `1683/1683 pass` သည် merge မတိုင်မီ commit `5c4f310` ၏ green result ဖြစ်သည်။ Engraving branch ပေါင်းစည်းပြီးနောက် latest main အတွက် အဲဒီ count ကို current passing result ဟု မသုံးရ။ Merge branch မှတ်တမ်းတွင် 1770 pass / 62 fail ဟု ဖော်ပြထားပြီး latest main workflow conclusion သည် failure ဖြစ်သည်။ Current exact count ကို clean `npm run verify` ပြန် run လုပ်မှသာ အတည်ပြုနိုင်သည်။
+
+### လက်ရှိပြီးစီးထားသောအပိုင်းများ
+
+| Part | အခြေအနေ | Source ထဲက အထောက်အထား |
+|---|---|---|
+| A — Build / docs path | ပြီးစီး | Website bundle sync path, generated API docs, CI workflow ရှိသည်။ Latest CI သည် merge regression ကြောင့် fail ဖြစ်နေသော်လည်း build/docs infrastructure ရှိသည်။ |
+| B — Documentation foundation | ပြီးစီး | Root README, module README များ, MusicXML support matrix နှင့် generated API docs ရှိသည်။ |
+| C — Own notation data/provenance | ပြီးစီး | `src/notation-defaults/`, provenance guard နှင့် generated-doc stale-module fix ရှိသည်။ |
+| D — Import compatibility / MIDI boundary | ပြီးစီး (သတ်မှတ်ထားသော scope အတွင်း) | MusicXML fixture matrix, parser recovery diagnostics, transposition, MIDI format 0/1 reader; MIDI→Score ကို intentional non-goal အဖြစ် မှတ်တမ်းတင်ထားသည်။ |
+| E — Instrument-neutral mapping | ပြီးစီး | `MappingRegistry`, generic pitched fallback, percussion profile, user mapping profile နှင့် renderer bridge ရှိသည်။ |
+| F — Staff / TAB / page reflow | ပြီးစီး | Variable staff-line count, TAB clef integration, page dimensions, resize/reflow tests ရှိသည်။ |
+| G — Timing / playback / export correctness | ပြီးစီး | Invalid tempo diagnostics, actual measure ticks, raster slice boundary fix, performance budgets ရှိသည်။ |
+| H — Runtime config validation | ပြီးစီး | `resolveConfigWithDiagnostics()` က invalid range, enum, field များကို diagnostics ဖြင့် ဖော်ပြသည်။ |
+| I — Release / maintenance policy | ပြီးစီး | Internal-only package policy နှင့် third-party notices ရှိသည်။ |
+| J — SoundFont ownership | တစ်စိတ်တစ်ပိုင်း | Repo-side asset ID/path preparation ပြီး; R2 object rename နှင့် post-rename browser test မပြီးသေး။ House SoundFont creation လည်း မစရသေး။ |
+| K — Note input / hear while writing | ပြီးစီး | Note input default, immediate preview, starter score recovery, note replace/chord behavior နှင့် browser E2E မှတ်တမ်းရှိသည်။ |
+| L — One consistent engine / engraving consolidation | Code merge ပြီး; post-merge verify မပြီး | Shared span/arc/beam/style architecture နှင့် brace/group layout changes ပေါင်းထားသည်။ Latest main CI failure ကြောင့် stable completion မသတ်မှတ်ရသေး။ |
+
+### လက်ရှိ မပြီးသေးသောအလုပ်များ
+
+1. **Blocking — post-merge regression recovery:** latest `main` ၏ failing 62 tests ကို exact failure output မှ ခွဲထုတ်၊ root cause ပြင်၊ regression tests ဖြင့် ပြန်အတည်ပြုရန်။
+2. **System horizontal margins:** MusicXML `system-left-margin` နှင့် `system-right-margin` ကို parse/layout/render အဆုံးအထိ အသုံးချရန်။
+3. **Cross-staff notation:** Cross-staff notes, stems နှင့် beams ကို Grand Staff အတွင်း မှန်ကန်စွာ layout/render လုပ်ရန်။
+4. **Remaining MusicXML marks:** `other-articulation` နှင့် `other-ornament` အပါအဝင် support matrix ၏ parsed-not-applied/recovered items ကို တစ်ခုချင်းစီ ဆုံးဖြတ်ရန်။
+5. **Engraving style coverage:** `ENGRAVING_STYLE` နှင့် `UNWIRED_STYLE_PATHS` ကို လက်ရှိ code နှင့် ပြန်တိုက်စစ်ပြီး unwired style path များကို အကောင်အထည်ဖော်ရန် သို့မဟုတ် intentionally unsupported ဟု သတ်မှတ်ရန်။
+6. **Music-font metrics:** လက်ရှိ geometry သည် bundled Bravura metrics ကို အခြေခံသည်။ အခြား SMuFL font များအတွက် metrics provider abstraction မရှိသေး။
+7. **Automatic condensing:** Multi-part score ကို display-only အဖြစ် condense လုပ်မည့် design နှင့် implementation မရှိသေး။
+8. **SoundFont external work:** R2 asset rename/post-rename browser playback နှင့် ကိုယ်ပိုင်/CC0 sample မှ house SoundFont တည်ဆောက်ခြင်း မပြီးသေး။
+
+### ရှိပြီးသားဖြစ်သော်လည်း မရောထွေးသင့်သော scope decisions
+
+- MIDI parser သည် format 0/1 event/meta reader ဖြစ်သည်။ MIDI မှ notation-aware `Score` ဖန်တီးခြင်းကို host policy အဖြစ် ချန်ထားသည်; missing feature ဟု မတွက်ရ။
+- PNG export သည် first slice ကိုသာ ပြန်ပေးပြီး PDF export သည် raster-page based ဖြစ်သည်; vector PDF ကို လက်ရှိ support ဟု မဆိုရ။
+- `theme/` သည် `EngineConfig` ဖြင့် superseded ဖြစ်ပြီး `plugins/` framework ကို concrete integration မရှိသေးသဖြင့် defer လုပ်ထားသည်။
+- Bravura မဟုတ်သော music font ကို metrics မပါဘဲ compatible ဟု မကြေညာရ; `MUSIC_FONT_METRICS` diagnostic က limitation ကို ဖော်ပြသည်။
+- Editor palette catalogue တွင် engine မပံ့ပိုးသေးသော palette များရှိနေသည်။ Parse/render မရှိသော feature ကို UI command အဖြစ် မကြေညာရ။
+
+---
 ## ဤအလုပ်တွင် ပြီးစီးခဲ့သောအရာများ
 
 - [x] RAR archive ကို integrity-test လုပ်ခဲ့သည်။ `unrar t` ၏ရလဒ်မှာ `All OK` ဖြစ်သည်။ Archive စာရင်းတွင် entry 406 ခုရှိပြီး `notation-engine/` root တစ်ခုတည်းအောက်တွင်သာရှိကာ path traversal path မတွေ့ခဲ့ပါ။
@@ -189,7 +235,7 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
 
 ## နောက်ဆုံး engine plan
 
-"နောက်တစ်ဆင့် လုပ်ဆောင်ရန်" အစီအစဉ်ကို [`../Notation Plan/PLAN.md`](../Notation%20Plan/PLAN.md) တွင် **Part A–L** အဖြစ် ပြန်ရေးထားသည်။ Part C (MuseScore-derived အားလုံး ဖယ်ရှားခြင်း) ကို အရင်ပြီးအောင်လုပ်ပြီး clean provenance baseline ရမှ ကျန်အလုပ်များကို ဆက်လုပ်ရမည်။
+"နောက်တစ်ဆင့် လုပ်ဆောင်ရန်" အစီအစဉ်ကို [`../Notation Plan/PLAN.md`](../Notation%20Plan/PLAN.md) တွင် **Part A–N** အဖြစ် ထိန်းထားသည်။ A–I နှင့် K သည် plan အရ ပြီးစီးပြီး၊ J သည် R2-side အလုပ်များကြောင့် တစ်စိတ်တစ်ပိုင်းသာ ပြီးသည်။ L ၏ code merge ပြီးသော်လည်း latest main CI regression ကြောင့် verification မပြီးသေးပါ။ အခုအချိန်တွင် Part M ကို blocking အဖြစ် အရင်ဖြေရှင်းပြီးမှ Part N ၏ advanced engraving gaps ကို ဆက်လုပ်ရမည်။
 
 ## တွေ့ရှိထားသော follow-up gaps / risks
 
@@ -198,15 +244,15 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
 3. **Staff-line/TAB integration (resolved):** `RenderCtx` က staff တစ်ခုချင်း၏ ကိုယ်ပိုင် line count ကို သယ်ဆောင်ပြီး renderer helper အားလုံး ဖတ်သည်; 1–6 line staves နှင့် TAB clef/staff ကို end-to-end test လုပ်ပြီးဖြစ်သည် (`test/unit/staff-line-count.test.js`)။
 4. **Page reflow (resolved):** `planResize()` သည် pure-scale (`resizePureScale`, O(1)) နှင့် re-flow (cached `Score` မှ ပြန်ဆွဲ) ကို ခွဲဖော်ပြသည်။ `Page.height`/`PageLayout.totalHeight` ဖြင့် system တစ်ခုသည် usable height ထက် မြင့်လျှင် page ကို ချဲ့သဖြင့် clipping/overlap မဖြစ်တော့ပါ; ပုံမှန် page output မပြောင်းပါ (snapshots)။
 4b. **Music-font metrics limitation:** glyph geometry (bBox/anchor/advance) သည် bundled Bravura metrics မှ လာသည်။ `config.fonts.musicFont` ကို Bravura မှ ကွဲပြားစွာ set လျှင် renderer က `MUSIC_FONT_METRICS` warning ထုတ်သည်; Bravura-compatible metrics ရှိသော SMuFL font သာ ပံ့ပိုးသည် (metrics provider abstraction မလုပ်ရသေးပါ)။
-5. **Runtime validation:** `resolveConfig()` သည် defaults merge လုပ်သော်လည်း JavaScript caller များမှလာသော value ranges/enums ကို runtime အဆင့်တွင် အပြည့်အဝ validate မလုပ်ပါ။ Timing-map input values အတွက်လည်း zero/negative/non-finite cases ကို harden လုပ်ရန် roadmap ထဲတွင် ထည့်ထားသည်။
-6. **Raster slicing:** `rasterizeSvg()` တွင် slice height rounding ကြောင့် အချို့ non-divisible dimension များတွင် pixel rows ပျောက်/ထပ်နိုင်သည့် risk ကို targeted test ဖြင့်စစ်ရန်လိုသည်။
+5. **Runtime validation (resolved):** PLAN Part H အရ `resolveConfigWithDiagnostics()` သည် out-of-range numeric, unknown enum နှင့် mistyped/unknown field များကို `INVALID_CONFIG_VALUE`, `UNKNOWN_CONFIG_VALUE`, `UNKNOWN_CONFIG_FIELD` diagnostics ဖြင့် ပြန်သည်။ Timing input validation ကိုလည်း Part G တွင် ထည့်ထားသည်။
+6. **Raster slicing (resolved):** PLAN Part G အရ slice boundary များကို floor division ဖြင့် တွက်ပြီး non-divisible slice height အတွက် regression test ထည့်ထားသည်။
 7. **Build path (resolved):** Engine build script သည် bundle ကို `Website/Website/assets/` သို့ကူးပြီး API doc ကို `Website/Notation/Notation Plan/Documentation/API.md` သို့ရေးသည်။ `website-bundle.test.js` က bundle hash နှင့် cache key တိုက်ဆိုင်မှုကို စစ်ဆေးသည်။
-8. **Visual tests:** SVG snapshot များရှိသော်လည်း browser render check သည် Chromium/font မရှိလျှင် skip ဖြစ်နိုင်သည်။ CI မှာ prerequisites ကိုပြတ်သားစွာသတ်မှတ်ရန်လိုသည်။
+8. **Visual tests / current CI:** `.github/workflows/notation-engine.yml` သည် Chromium install လုပ်ပြီး `npm run verify` ကို run သည်။ သို့သော် latest main run သည် Verify step တွ дээр failure ဖြစ်သည်။ CI log ထဲက browser subtest run/skip status ကို failure recovery အတွင်း အတည်ပြုရန်လိုသည်။
 9. **Release / attribution (resolved):** Engine ကို internal-only ဆက်ထားသည် (`package.json` `private`, `0.0.0`) ဖြစ်သဖြင့် outbound LICENSE မထုတ်။ Redistribute လုပ်သည့် third-party component များ (fflate MIT, spessasynth_lib Apache-2.0, Bravura OFL 1.1) ကို `Notation Engine/THIRD-PARTY-NOTICES.md` တွင် မှတ်တမ်းတင်ထားသည်။ Bravura OFL notice ကို font နှင့်အတူ `sync-website-bundle.mjs` က ကူးပေးပြီး `website-bundle.test.js` က guard လုပ်သည်။ SoundFont များသည် R2 host asset ဖြစ်သဖြင့် repo တွင် မပါဝင်ပါ။ (PLAN.md Part I)
 
 ## ဒီ review မှာ မလုပ်ခဲ့သည့်အရာ
 
-- Engine implementation ကို ပြင်ဆင်/feature အသစ်ရေးသားခြင်း မလုပ်ခဲ့ပါ။
-- Project ၏ npm build/test scripts များကို မ run ခဲ့ပါ။
-- Test suite pass/fail ကို အတည်မပြုခဲ့ပါ။
-- Source comments ထဲတွင်ပါသည့် plan/phase ရည်ညွှန်းချက်များကို လက်ရှိ code behavior နှင့်မတူပါက အမှန်တရားအဖြစ် မယူဆခဲ့ပါ။
+- Engine source implementation ကို ဤ documentation refresh တွင် မပြင်ခဲ့ပါ။
+- ဤ environment မှ `npm ci` သို့မဟုတ် `npm run verify` ကို ကိုယ်တိုင် execute မလုပ်ခဲ့ပါ။
+- သို့သော် GitHub Actions latest run ကို ဖတ်ရှုရာ `notation-engine` workflow conclusion သည် failure ဖြစ်ကြောင်းနှင့် merge commit message တွင် 62 failing tests ဟု ဖော်ပြထားကြောင်း အတည်ပြုခဲ့သည်။ Exact failing test names များကို CI logs မှ မရရှိသေးသဖြင့် မခန့်မှန်းထားပါ။
+- Source comments သို့မဟုတ် historical test counts ကို latest main status အဖြစ် မယူဆဘဲ commit/CI evidence နှင့် ခွဲခြားထားသည်။
