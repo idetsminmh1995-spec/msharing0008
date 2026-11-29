@@ -55,9 +55,11 @@ describe('Phase 43/44 wired into rendering: real content-driven spacing', () => 
     // their own widths -- must differ under real content-driven spacing,
     // unlike Phase 21's fixed-width layout where every measure was
     // identical regardless of content.
-    const barlineXs = [...svg.matchAll(/<line x1="([\d.]+)" y1="[\d.]+" x2="\1" y2="[\d.]+" stroke="#000000" stroke-width="0\.16"/g)].map(
-      (m) => Number(m[1]),
-    );
+    const barlineXs = [
+      ...svg.matchAll(
+        /<line x1="([\d.]+)" y1="[\d.]+" x2="\1" y2="[\d.]+" stroke="#000000" stroke-width="0\.16"/g,
+      ),
+    ].map((m) => Number(m[1]));
     assert.equal(barlineXs.length, 2);
     const measure1Width = barlineXs[0];
     const measure2Width = barlineXs[1] - barlineXs[0];
@@ -66,7 +68,9 @@ describe('Phase 43/44 wired into rendering: real content-driven spacing', () => 
 
   test("CROSS-STAFF ALIGNMENT: a grand staff's bass-clef notes land at the EXACT same x as the treble-clef notes sharing their tick", () => {
     const { svg } = NE.renderFromMusicXml(load('piano-grand-staff.musicxml'), { domParser });
-    const notes = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([\uE000-\uFFFF])<\/text>/g)]
+    const notes = [
+      ...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([\uE000-\uFFFF])<\/text>/g),
+    ]
       .filter((m) => m[3] === '\uE0A4' || m[3] === '\uE0A3')
       .map((m) => ({ x: m[1], isBass: Number(m[2]) > 10 }));
     const trebleXs = notes.filter((n) => !n.isBass).map((n) => n.x);
@@ -82,10 +86,16 @@ describe('Phase 43/44 wired into rendering: real content-driven spacing', () => 
   test('a CHORD occupies its own real spacing position, distinct from the note that follows it (regression: chords were once silently excluded from the position map)', () => {
     const { svg, diagnostics } = NE.renderFromMusicXml(load('chord.musicxml'), { domParser });
     assert.deepEqual([...diagnostics], []);
-    const noteheadXs = [...svg.matchAll(/<text x="([^"]+)" y="[^"]*"[^>]*>\uE0A4<\/text>/g)].map((m) => m[1]);
+    const noteheadXs = [...svg.matchAll(/<text x="([^"]+)" y="[^"]*"[^>]*>\uE0A4<\/text>/g)].map(
+      (m) => m[1],
+    );
     assert.deepEqual(noteheadXs, ['6', '6', '6']); // the chord's 3 notes, all at ONE shared x
     const halfNoteX = svg.match(/<text x="([^"]+)" y="[^"]*"[^>]*>\uE0A3<\/text>/)[1];
-    assert.notEqual(halfNoteX, '6', "the note following the chord must NOT collide with the chord's own position");
+    assert.notEqual(
+      halfNoteX,
+      '6',
+      "the note following the chord must NOT collide with the chord's own position",
+    );
   });
 
   test('a REST occupies its own real spacing position too, distinct from the chord before it and the note after it', () => {

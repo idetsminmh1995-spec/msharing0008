@@ -6,7 +6,10 @@ const NE = loadEngine();
 
 describe('SVG primitives layer (Phase 6)', () => {
   test('createSvgDocument scales width/height from viewBox x pxPerStaffSpace', () => {
-    const doc = NE.createSvgDocument({ viewBoxWidth: 20, viewBoxHeight: 8, pxPerStaffSpace: 20 }, []);
+    const doc = NE.createSvgDocument(
+      { viewBoxWidth: 20, viewBoxHeight: 8, pxPerStaffSpace: 20 },
+      [],
+    );
     assert.match(doc, /width="400"/);
     assert.match(doc, /height="160"/);
     assert.match(doc, /viewBox="0 0 20 8"/);

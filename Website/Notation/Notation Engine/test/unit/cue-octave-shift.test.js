@@ -29,7 +29,9 @@ describe('MusicXML cue notes and octave shifts', () => {
       false,
     );
     assert.equal(
-      result.diagnostics.some((d) => d.code === 'UNKNOWN_ELEMENT' && /octave-shift/.test(d.message)),
+      result.diagnostics.some(
+        (d) => d.code === 'UNKNOWN_ELEMENT' && /octave-shift/.test(d.message),
+      ),
       false,
     );
   });

@@ -38,7 +38,10 @@ function loadEditor() {
     fs.readFileSync(path.join(packageDir, 'dist', 'notation-engine.js'), 'utf8'),
     context,
   );
-  vm.runInContext(fs.readFileSync(path.join(appDir, 'assets', 'writer-engine.js'), 'utf8'), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(appDir, 'assets', 'writer-engine.js'), 'utf8'),
+    context,
+  );
   return { window, engine: window.NotationEngine, doc: window.WriterEngine };
 }
 
@@ -70,7 +73,13 @@ const STARTER_XML = `<?xml version="1.0" encoding="UTF-8"?>
  * `requestAnimationFrame` on its own, so the page is opened with the
  * `?intent=create` handoff, whose `loadXml` renders synchronously.
  */
-function loadEditorPage({ url = 'https://example.test/notation-editor.html?intent=create', pendingXml, newScore, globals, localStorage: stored } = {}) {
+function loadEditorPage({
+  url = 'https://example.test/notation-editor.html?intent=create',
+  pendingXml,
+  newScore,
+  globals,
+  localStorage: stored,
+} = {}) {
   const html = fs.readFileSync(path.join(appDir, 'notation-editor.html'), 'utf8');
   const virtualConsole = new VirtualConsole();
   const errors = [];
@@ -109,7 +118,12 @@ function loadEditorPage({ url = 'https://example.test/notation-editor.html?inten
     window.localStorage.setItem(key, value);
   }
   const context = dom.getInternalVMContext();
-  for (const rel of ['assets/notation-engine.js', 'assets/writer-engine.js', 'notation-newscore.js', 'notation-editor.js']) {
+  for (const rel of [
+    'assets/notation-engine.js',
+    'assets/writer-engine.js',
+    'notation-newscore.js',
+    'notation-editor.js',
+  ]) {
     vm.runInContext(fs.readFileSync(path.join(appDir, rel), 'utf8'), context, { filename: rel });
   }
   return { window, errors };
@@ -449,7 +463,22 @@ describe('the editor and the engine agree, end to end', () => {
       .filter((control) => !control.closest('[data-editor-popover-panel]'));
     assert.deepEqual(
       controls.map((control) => control.getAttribute('aria-label')),
-      ['Play', 'Stop', 'Metronome', 'MIDI keyboard', 'Inst.', 'Mixer', 'Page view', 'Horizontal view', 'Score length', 'Zoom out', 'Zoom level', 'Zoom in', 'Save', 'Export'],
+      [
+        'Play',
+        'Stop',
+        'Metronome',
+        'MIDI keyboard',
+        'Inst.',
+        'Mixer',
+        'Page view',
+        'Horizontal view',
+        'Score length',
+        'Zoom out',
+        'Zoom level',
+        'Zoom in',
+        'Save',
+        'Export',
+      ],
     );
 
     // Save and Export are different promises, not two names for one thing:
@@ -462,7 +491,9 @@ describe('the editor and the engine agree, end to end', () => {
     assert.equal(bars[0].querySelector('[data-editor-export-list]').hidden, true);
 
     // They sit at the right-hand end, after zoom.
-    const groups = [...bars[0].children].filter((node) => node.classList.contains('editor-bottombar__group'));
+    const groups = [...bars[0].children].filter((node) =>
+      node.classList.contains('editor-bottombar__group'),
+    );
     assert.deepEqual(
       groups.map((group) => group.getAttribute('aria-label')),
       ['Playback', 'Instrument', 'View', 'Length', 'Zoom', 'File'],
@@ -474,7 +505,7 @@ describe('the editor and the engine agree, end to end', () => {
     assert.match(length.textContent, /^\d+:\d{2}$/);
   });
 
-  test('the count-in bar is four clicks at the score\'s own tempo, and the music starts after it', async () => {
+  test("the count-in bar is four clicks at the score's own tempo, and the music starts after it", async () => {
     const { window } = loadEditorPage();
     const doc = window.document;
     // Count the clicks the editor schedules, and when. A click is an
@@ -486,20 +517,36 @@ describe('the editor and the engine agree, end to end', () => {
       exponentialRampToValueAtTime() {}
     }
     class FakeNode {
-      constructor() { this.gain = new FakeParam(); this.frequency = { value: 0 }; this.type = ''; }
+      constructor() {
+        this.gain = new FakeParam();
+        this.frequency = { value: 0 };
+        this.type = '';
+      }
       connect() {}
       disconnect() {}
-      start(at) { clicks.push({ at, freq: this.frequency.value }); }
+      start(at) {
+        clicks.push({ at, freq: this.frequency.value });
+      }
       stop() {}
     }
     window.AudioContext = class {
-      constructor() { this.destination = {}; this.currentTime = 0; }
-      resume() { return Promise.resolve(); }
-      createOscillator() { return new FakeNode(); }
-      createGain() { return new FakeNode(); }
+      constructor() {
+        this.destination = {};
+        this.currentTime = 0;
+      }
+      resume() {
+        return Promise.resolve();
+      }
+      createOscillator() {
+        return new FakeNode();
+      }
+      createGain() {
+        return new FakeNode();
+      }
     };
 
-    window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(window.performance.now()), 16);
+    window.requestAnimationFrame = (callback) =>
+      window.setTimeout(() => callback(window.performance.now()), 16);
     window.cancelAnimationFrame = (id) => window.clearTimeout(id);
     window.NotationSoundFont = {
       R2SoundFontEngine: { create: async () => ({ play: () => {}, pause: () => {} }) },
@@ -518,7 +565,10 @@ describe('the editor and the engine agree, end to end', () => {
     // music starts. That stray fifth click landing on the first note is
     // exactly what the writer hears as "one more comes in".
     assert.equal(clicks.length, 4, 'one bar of 4/4 is four clicks, not five');
-    assert.deepEqual(clicks.map((click) => click.at), [0, 0.5, 1, 1.5]);
+    assert.deepEqual(
+      clicks.map((click) => click.at),
+      [0, 0.5, 1, 1.5],
+    );
     // The first beat is accented, the rest are not, so the bar is countable.
     assert.ok(clicks[0].freq > clicks[1].freq, 'the downbeat is the accented click');
 
@@ -540,19 +590,35 @@ describe('the editor and the engine agree, end to end', () => {
       exponentialRampToValueAtTime() {}
     }
     class FakeNode {
-      constructor() { this.gain = new FakeParam(); this.frequency = { value: 0 }; this.type = ''; }
+      constructor() {
+        this.gain = new FakeParam();
+        this.frequency = { value: 0 };
+        this.type = '';
+      }
       connect() {}
       disconnect() {}
-      start(at) { clicks.push({ at, freq: this.frequency.value }); }
+      start(at) {
+        clicks.push({ at, freq: this.frequency.value });
+      }
       stop() {}
     }
     window.AudioContext = class {
-      constructor() { this.destination = {}; this.currentTime = 0; }
-      resume() { return Promise.resolve(); }
-      createOscillator() { return new FakeNode(); }
-      createGain() { return new FakeNode(); }
+      constructor() {
+        this.destination = {};
+        this.currentTime = 0;
+      }
+      resume() {
+        return Promise.resolve();
+      }
+      createOscillator() {
+        return new FakeNode();
+      }
+      createGain() {
+        return new FakeNode();
+      }
     };
-    window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(window.performance.now()), 16);
+    window.requestAnimationFrame = (callback) =>
+      window.setTimeout(() => callback(window.performance.now()), 16);
     window.cancelAnimationFrame = (id) => window.clearTimeout(id);
 
     const metronome = doc.querySelector('[data-editor-metronome]');
@@ -564,7 +630,10 @@ describe('the editor and the engine agree, end to end', () => {
     toggle();
     assert.equal(metronome.getAttribute('aria-pressed'), 'true', 'the switch shows it is on');
     assert.ok(clicks.length >= 4, 'a 4/4 bar is heard at once, with no Play');
-    assert.deepEqual(clicks.slice(0, 4).map((click) => click.at), [0, 0.5, 1, 1.5]);
+    assert.deepEqual(
+      clicks.slice(0, 4).map((click) => click.at),
+      [0, 0.5, 1, 1.5],
+    );
     assert.ok(clicks[0].freq > clicks[1].freq, 'the downbeat is the accented click');
 
     // It is a metronome, not a one-bar flourish: the pulse keeps going
@@ -587,7 +656,8 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     // jsdom has no animation clock; the editor asks for one on every frame,
     // so a timer-backed stand-in is enough to watch the count-in run.
-    window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(window.performance.now()), 16);
+    window.requestAnimationFrame = (callback) =>
+      window.setTimeout(() => callback(window.performance.now()), 16);
     window.cancelAnimationFrame = (id) => window.clearTimeout(id);
     // The SoundFont bundle is not part of this test. The editor's contract
     // with it is `create`, `play` and `pause`, so a stand-in that honours
@@ -608,14 +678,30 @@ describe('the editor and the engine agree, end to end', () => {
     // The metronome is a switch, not a transport: it says the next Play will
     // count in, and only Play starts anything.
     metronome.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    assert.equal(metronome.getAttribute('aria-pressed'), 'true', 'the button shows the metronome is on');
-    assert.equal(play.dataset.playing, 'false', 'switching the metronome on does not start the score');
+    assert.equal(
+      metronome.getAttribute('aria-pressed'),
+      'true',
+      'the button shows the metronome is on',
+    );
+    assert.equal(
+      play.dataset.playing,
+      'false',
+      'switching the metronome on does not start the score',
+    );
 
     play.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.equal(play.dataset.playing, 'true', 'Play starts the count-in');
     assert.match(status(), /Counting in/, 'the writer is told the bar is counting');
-    assert.equal(doc.querySelectorAll('.editor-cursor').length, 0, 'the entry cursor gives way to the playhead');
-    assert.equal(doc.querySelectorAll('.editor-playhead').length, 1, 'the playhead holds the first beat through the count');
+    assert.equal(
+      doc.querySelectorAll('.editor-cursor').length,
+      0,
+      'the entry cursor gives way to the playhead',
+    );
+    assert.equal(
+      doc.querySelectorAll('.editor-playhead').length,
+      1,
+      'the playhead holds the first beat through the count',
+    );
 
     // A 4/4 bar at the default 120 lasts two seconds. Half a second in, the
     // playhead must still be on the first beat: the notes have not started.
@@ -631,8 +717,16 @@ describe('the editor and the engine agree, end to end', () => {
     assert.equal(played.length, 1, 'the notes start once, and only after the count-in');
     // The switch stays on through the music: the metronome is the pulse the
     // writer asked for, not a bar of clicks that hands over and quits.
-    assert.equal(metronome.getAttribute('aria-pressed'), 'true', 'the metronome stays on while the score plays');
-    assert.equal(metronome.dataset.metronome, undefined, 'no stray metronome flag is left on the button');
+    assert.equal(
+      metronome.getAttribute('aria-pressed'),
+      'true',
+      'the metronome stays on while the score plays',
+    );
+    assert.equal(
+      metronome.dataset.metronome,
+      undefined,
+      'no stray metronome flag is left on the button',
+    );
     metronome.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   });
 
@@ -643,11 +737,17 @@ describe('the editor and the engine agree, end to end', () => {
     assert.equal(doc.querySelectorAll('.editor-cursor').length, 1);
     assert.equal(doc.querySelectorAll('.editor-playhead').length, 0);
 
-    doc.querySelector('[data-editor-play]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-play]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     // Two vertical lines on the staff, pointing at different beats, read as
     // the editor losing its place, so only the playhead is drawn.
     assert.equal(doc.querySelectorAll('.editor-cursor').length, 0, 'the entry cursor steps aside');
-    assert.equal(doc.querySelectorAll('.editor-playhead').length, 1, 'the playhead is the one cursor');
+    assert.equal(
+      doc.querySelectorAll('.editor-playhead').length,
+      1,
+      'the playhead is the one cursor',
+    );
   });
 
   test('the editor starts in note-input mode', () => {
@@ -673,7 +773,10 @@ describe('the editor and the engine agree, end to end', () => {
       within('[data-editor-duration]').map((button) => button.dataset.editorDuration),
       ['64th', '32nd', '16th', 'eighth', 'quarter', 'half', 'whole'],
     );
-    assert.deepEqual(within('[data-editor-dots]').map((b) => b.dataset.editorDots), ['1', '2', '3']);
+    assert.deepEqual(
+      within('[data-editor-dots]').map((b) => b.dataset.editorDots),
+      ['1', '2', '3'],
+    );
     assert.deepEqual(
       within('[data-editor-accidental]').map((button) => button.dataset.editorAccidental),
       ['double-flat', 'flat', 'natural', 'sharp', 'double-sharp'],
@@ -682,7 +785,12 @@ describe('the editor and the engine agree, end to end', () => {
       within('[data-editor-articulation]').map((button) => button.dataset.editorArticulation),
       ['marcato', 'sforzato', 'tenuto', 'staccato', 'accent'],
     );
-    for (const selector of ['[data-editor-tie]', '[data-editor-slur]', '[data-editor-rest]', '[data-editor-flip]']) {
+    for (const selector of [
+      '[data-editor-tie]',
+      '[data-editor-slur]',
+      '[data-editor-rest]',
+      '[data-editor-flip]',
+    ]) {
       assert.equal(within(selector).length, 1, `the note-input bar is missing ${selector}`);
     }
 
@@ -703,7 +811,9 @@ describe('the editor and the engine agree, end to end', () => {
     const style = doc.querySelector('link[rel="stylesheet"]').getAttribute('href');
     assert.ok(style, 'the editor has no stylesheet');
     const css = fs.readFileSync(path.join(appDir, style.split('?')[0]), 'utf8');
-    const inputCursor = css.match(/\.editor-toolbars\[data-mode='input'\][^{]*\.editor-score\s*\{[^}]*cursor:url\(([^)]*)\)/);
+    const inputCursor = css.match(
+      /\.editor-toolbars\[data-mode='input'\][^{]*\.editor-score\s*\{[^}]*cursor:url\(([^)]*)\)/,
+    );
     assert.ok(inputCursor, 'the staff has no pencil cursor in note-input mode');
     assert.match(inputCursor[1], /svg/, 'the cursor is an SVG pencil');
     assert.match(css, /cursor:default;/, 'the staff still falls back to the plain arrow');
@@ -715,16 +825,27 @@ describe('the editor and the engine agree, end to end', () => {
     // History is the last group on the row, and the box sits before it, so
     // neither the fold nor the tools it swallows can push history off the
     // end where a writer looks for it after a change.
-    const groups = [...row.children].filter((node) => node.classList.contains('editor-toolbar__group'));
+    const groups = [...row.children].filter((node) =>
+      node.classList.contains('editor-toolbar__group'),
+    );
     const last = groups.at(-1);
     assert.equal(last.getAttribute('aria-label'), 'History', 'history closes the row');
-    assert.equal(groups.at(-2).getAttribute('aria-label'), 'More tools', 'the box sits just before history');
+    assert.equal(
+      groups.at(-2).getAttribute('aria-label'),
+      'More tools',
+      'the box sits just before history',
+    );
     assert.deepEqual(
       [...last.querySelectorAll('.editor-tool')].map((node) => node.getAttribute('aria-label')),
       ['Undo', 'Redo'],
     );
-    const labels = [...row.querySelectorAll('.editor-tool')].map((node) => node.getAttribute('aria-label'));
-    assert.ok(labels.indexOf('Note input mode') < labels.indexOf('Undo'), 'history comes after the writing tools');
+    const labels = [...row.querySelectorAll('.editor-tool')].map((node) =>
+      node.getAttribute('aria-label'),
+    );
+    assert.ok(
+      labels.indexOf('Note input mode') < labels.indexOf('Undo'),
+      'history comes after the writing tools',
+    );
   });
 
   test('every tool keeps its written place on the row', () => {
@@ -779,16 +900,22 @@ describe('the editor and the engine agree, end to end', () => {
     const panel = doc.querySelector('[data-editor-popover-panel="overflow"]');
     // Stand in for the fold: the box is empty until the row runs out of
     // room, so move a group in the way the script would.
-    const stemGroup = [...doc.querySelectorAll('.editor-toolbar__group')]
-      .find((node) => node.getAttribute('aria-label') === 'Stem');
+    const stemGroup = [...doc.querySelectorAll('.editor-toolbar__group')].find(
+      (node) => node.getAttribute('aria-label') === 'Stem',
+    );
     panel.append(stemGroup);
-    doc.querySelector('[data-editor-popover="overflow"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-popover="overflow"]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.equal(panel.hidden, false);
 
     const flip = doc.querySelector('[data-editor-flip]');
     flip.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.equal(panel.hidden, true, 'using a tool from the box folds it away');
-    assert.equal(doc.querySelector('[data-editor-popover="overflow"]').getAttribute('aria-expanded'), 'false');
+    assert.equal(
+      doc.querySelector('[data-editor-popover="overflow"]').getAttribute('aria-expanded'),
+      'false',
+    );
   });
 
   test('the row carries the bar controls, the clipboard and the eraser', () => {
@@ -803,17 +930,24 @@ describe('the editor and the engine agree, end to end', () => {
       ['Add measure', 'Remove measure'],
     );
     assert.deepEqual(
-      [...clipboard.querySelectorAll('.editor-tool')].map((node) => node.getAttribute('aria-label')),
+      [...clipboard.querySelectorAll('.editor-tool')].map((node) =>
+        node.getAttribute('aria-label'),
+      ),
       ['Copy', 'Cut', 'Paste', 'Delete'],
     );
     // Every one of them is usable as soon as a score is on screen -- a
     // control that does nothing until something else happens is a dead
     // button, and the bar has no room for one.
     for (const label of ['Add measure', 'Remove measure', 'Copy', 'Cut', 'Paste', 'Delete']) {
-      const button = [...doc.querySelectorAll('.editor-tool')]
-        .find((node) => node.getAttribute('aria-label') === label);
+      const button = [...doc.querySelectorAll('.editor-tool')].find(
+        (node) => node.getAttribute('aria-label') === label,
+      );
       assert.equal(button.disabled, false, `${label} is disabled with a score loaded`);
-      assert.match(button.getAttribute('title'), /\(|measure|bar|selection/, `${label} has no title`);
+      assert.match(
+        button.getAttribute('title'),
+        /\(|measure|bar|selection/,
+        `${label} has no title`,
+      );
     }
   });
 
@@ -822,9 +956,10 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     const status = () => doc.querySelector('[data-editor-status]').textContent;
     const length = () => doc.querySelector('[data-editor-length]').textContent;
-    const click = (label) => [...doc.querySelectorAll('.editor-tool')]
-      .find((node) => node.getAttribute('aria-label') === label)
-      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const click = (label) =>
+      [...doc.querySelectorAll('.editor-tool')]
+        .find((node) => node.getAttribute('aria-label') === label)
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
     // The starter score is four bars of 4/4, which is eight seconds at the
     // tempo the file itself carries.
@@ -880,7 +1015,10 @@ describe('the editor and the engine agree, end to end', () => {
 
     // Removing bar 2 pulls bar 3 back down to 2, with its music intact.
     const shrunk = doc.removeMeasure(grown, 'P1', 2);
-    assert.deepEqual(JSON.parse(JSON.stringify(shrunk.score.parts[0].measures.map((m) => m.number))), [1, 2]);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(shrunk.score.parts[0].measures.map((m) => m.number))),
+      [1, 2],
+    );
     assert.equal(
       doc.attributeFor(shrunk, 'P1', 2).timeNumerator,
       4,
@@ -907,13 +1045,16 @@ describe('the editor and the engine agree, end to end', () => {
     let written = null;
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
-      value: { writeText: async (text) => { written = text; } },
+      value: {
+        writeText: async (text) => {
+          written = text;
+        },
+      },
     });
 
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const press = (key, init = {}) => doc.dispatchEvent(
-      new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }),
-    );
+    const press = (key, init = {}) =>
+      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }));
 
     press('D');
     assert.match(status(), /Inserted D/);
@@ -921,7 +1062,9 @@ describe('the editor and the engine agree, end to end', () => {
     assert.equal(status(), 'Selected 1 note.');
 
     press('c', { ctrlKey: true });
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
 
     assert.equal(status(), 'Copied 1 note.');
     assert.ok(written, 'nothing reached the clipboard');
@@ -931,14 +1074,17 @@ describe('the editor and the engine agree, end to end', () => {
     const parsed = window.NotationEngine.parseMusicXml(written, { domParser: window.DOMParser });
     assert.equal(parsed.score.parts.length, 1);
     assert.equal(parsed.score.parts[0].measures.length, 1, 'the excerpt lost its bar');
-    const notes = parsed.score.parts[0].measures[0].voices[0].events
-      .filter((event) => event.kind !== 'rest');
+    const notes = parsed.score.parts[0].measures[0].voices[0].events.filter(
+      (event) => event.kind !== 'rest',
+    );
     assert.equal(notes.length, 1);
     assert.equal(notes[0].pitch.step, 'D');
     // The bar still adds up, so the excerpt opens as a legal measure rather
     // than a stub the receiving program has to repair.
-    const total = parsed.score.parts[0].measures[0].voices[0].events
-      .reduce((sum, event) => sum + event.duration.ticks, 0);
+    const total = parsed.score.parts[0].measures[0].voices[0].events.reduce(
+      (sum, event) => sum + event.duration.ticks,
+      0,
+    );
     assert.equal(total, 4 * window.NotationEngine.TICKS_PER_QUARTER);
   });
 
@@ -948,15 +1094,20 @@ describe('the editor and the engine agree, end to end', () => {
     let written = null;
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
-      value: { writeText: async (text) => { written = text; } },
+      value: {
+        writeText: async (text) => {
+          written = text;
+        },
+      },
     });
 
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const press = (key, init = {}) => doc.dispatchEvent(
-      new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }),
-    );
-    const tool = (label) => [...doc.querySelectorAll('.editor-tool')]
-      .find((node) => node.getAttribute('aria-label') === label);
+    const press = (key, init = {}) =>
+      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+    const tool = (label) =>
+      [...doc.querySelectorAll('.editor-tool')].find(
+        (node) => node.getAttribute('aria-label') === label,
+      );
 
     // Cut keeps the note on the clipboard and leaves a rest behind: with
     // nothing sounding left, "select all" has nothing to select.
@@ -964,7 +1115,9 @@ describe('the editor and the engine agree, end to end', () => {
     press('a', { ctrlKey: true });
     assert.equal(status(), 'Selected 1 note.');
     press('x', { ctrlKey: true });
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     assert.equal(status(), 'Deleted 1 note.');
     assert.match(written, /<step>E<\/step>/);
     press('a', { ctrlKey: true });
@@ -989,29 +1142,36 @@ describe('the editor and the engine agree, end to end', () => {
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
       value: {
-        writeText: async (text) => { written = text; },
+        writeText: async (text) => {
+          written = text;
+        },
         readText: async () => written,
       },
     });
 
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const press = (key, init = {}) => doc.dispatchEvent(
-      new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }),
-    );
-    const tool = (label) => [...doc.querySelectorAll('.editor-tool')]
-      .find((node) => node.getAttribute('aria-label') === label);
+    const press = (key, init = {}) =>
+      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+    const tool = (label) =>
+      [...doc.querySelectorAll('.editor-tool')].find(
+        (node) => node.getAttribute('aria-label') === label,
+      );
 
     press('D');
     press('a', { ctrlKey: true });
     assert.equal(status(), 'Selected 1 note.');
     press('c', { ctrlKey: true });
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     assert.equal(status(), 'Copied 1 note.');
 
     // Paste lands the copied note at the entry cursor, which has rolled on
     // to the beat after the note that was just written.
     tool('Paste').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     assert.equal(status(), 'Pasted 1 note.');
 
     // The note is really in the score, not just announced: select-all now
@@ -1028,11 +1188,12 @@ describe('the editor and the engine agree, end to end', () => {
       value: { writeText: async () => {}, readText: async () => 'not music at all' },
     });
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const press = (key, init = {}) => doc.dispatchEvent(
-      new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }),
-    );
+    const press = (key, init = {}) =>
+      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }));
     press('v', { ctrlKey: true });
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     assert.equal(status(), 'The clipboard does not hold MusicXML.');
   });
 
@@ -1069,18 +1230,25 @@ describe('the editor and the engine agree, end to end', () => {
     // rather than contents. Copying into this realm is what makes the
     // comparison about the pitches.
     const pitches = (document) =>
-      JSON.parse(JSON.stringify(
-        document.score.parts[0].measures[0].voices[0].events
-          .filter((event) => event.kind !== 'rest')
-          .map((event) => event.pitch.step),
-      ));
+      JSON.parse(
+        JSON.stringify(
+          document.score.parts[0].measures[0].voices[0].events
+            .filter((event) => event.kind !== 'rest')
+            .map((event) => event.pitch.step),
+        ),
+      );
 
     const target = E.parseMusicXml(score(whole('C')), { domParser });
     const clip = E.parseMusicXml(score(whole('D')), { domParser });
 
     // A whole note pasted onto a whole note: the pasted one replaces it, so
     // the bar is still exactly one bar long and sounds one note, not two.
-    const overWhole = D.paste(target, clip, { partId: 'P1', measureNumber: 1, voiceId: 1, tick: 0 });
+    const overWhole = D.paste(target, clip, {
+      partId: 'P1',
+      measureNumber: 1,
+      voiceId: 1,
+      tick: 0,
+    });
     assert.deepEqual(pitches(overWhole), ['D']);
     assert.equal(total(overWhole), capacity(overWhole));
 
@@ -1088,11 +1256,18 @@ describe('the editor and the engine agree, end to end', () => {
     // the rest of the bar becomes rests -- not the old note plus a new one.
     const quarterClip = E.parseMusicXml(score(quarter('E')), { domParser });
     const overQuarter = D.paste(target, quarterClip, {
-      partId: 'P1', measureNumber: 1, voiceId: 1, tick: 0,
+      partId: 'P1',
+      measureNumber: 1,
+      voiceId: 1,
+      tick: 0,
     });
     assert.deepEqual(pitches(overQuarter), ['E']);
     assert.equal(total(overQuarter), capacity(overQuarter));
-    assert.equal(overQuarter.score.parts[0].measures[0].voices[0].events.length, 2, 'a quarter and one rest');
+    assert.equal(
+      overQuarter.score.parts[0].measures[0].voices[0].events.length,
+      2,
+      'a quarter and one rest',
+    );
   });
 
   test('paste next to the barline drops the note rather than throwing', () => {
@@ -1128,7 +1303,10 @@ describe('the editor and the engine agree, end to end', () => {
     // shorten the pasted quarter TO. The old code asked the engine for one,
     // got null, and threw a TypeError reading `.type` off it.
     const pasted = D.paste(target, clip, {
-      partId: 'P1', measureNumber: 1, voiceId: 1, tick: D.ticksPerMeasure(target, 'P1', 1) - 100,
+      partId: 'P1',
+      measureNumber: 1,
+      voiceId: 1,
+      tick: D.ticksPerMeasure(target, 'P1', 1) - 100,
     });
     const events = pasted.score.parts[0].measures[0].voices[0].events;
     assert.equal(
@@ -1161,27 +1339,51 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     const scoreHost = doc.querySelector('[data-editor-score]');
     window.SVGElement.prototype.getBoundingClientRect = () => ({
-      x: 0, y: 0, width: 400, height: 200, top: 0, left: 0, right: 400, bottom: 200,
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 200,
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 200,
     });
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+      inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 100, height: 100 });
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
 
     const status = () => doc.querySelector('[data-editor-status]').textContent;
     const button = (level) => doc.querySelector(`[data-editor-dynamic="${level}"]`);
     assert.ok(button('ff'), 'the note-input bar has no dynamics buttons');
 
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }),
+    );
     doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'D', bubbles: true }));
 
     // A dynamic belongs to a tick, so it needs a note selected to attach to.
-    doc.querySelector('[data-editor-note-input]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }));
+    doc
+      .querySelector('[data-editor-note-input]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }),
+    );
     assert.equal(status(), 'Note selected.');
 
     button('ff').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
@@ -1201,24 +1403,44 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     const scoreHost = doc.querySelector('[data-editor-score]');
     window.SVGElement.prototype.getBoundingClientRect = () => ({
-      x: 0, y: 0, width: 400, height: 200, top: 0, left: 0, right: 400, bottom: 200,
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 200,
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 200,
     });
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+      inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 100, height: 100 });
     // Identity transform, so a client point is already a staff point: the
     // click lands on the beat the coordinate names.
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
 
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const click = () => scoreHost.dispatchEvent(
-      new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }),
-    );
-    const press = (key) => doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+    const click = () =>
+      scoreHost.dispatchEvent(
+        new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }),
+      );
+    const press = (key) =>
+      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
     const slur = doc.querySelector('[data-editor-slur]');
 
     // A click puts the cursor on beat 1; two letter keys write a note each,
@@ -1233,7 +1455,9 @@ describe('the editor and the engine agree, end to end', () => {
     // A staff click in note input WRITES, so selecting the note the slur
     // starts from means leaving note input first -- the same two-step a
     // writer takes in MuseScore.
-    doc.querySelector('[data-editor-note-input]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-note-input]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     click(5);
     assert.equal(status(), 'Note selected.');
 
@@ -1282,15 +1506,20 @@ describe('the editor and the engine agree, end to end', () => {
     const [, , pageWidth] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
     const staffY = Number(
       [...svg.querySelectorAll('line')]
-        .find((line) => line.getAttribute('y1') === line.getAttribute('y2')
-          && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3)
+        .find(
+          (line) =>
+            line.getAttribute('y1') === line.getAttribute('y2') &&
+            Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+        )
         .getAttribute('y1'),
     );
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-      clientX: pageWidth * 0.1,
-      clientY: staffY,
-      bubbles: true,
-    }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        clientX: pageWidth * 0.1,
+        clientY: staffY,
+        bubbles: true,
+      }),
+    );
     const after = doc.querySelector('[data-editor-score] svg').querySelectorAll('[data-id]').length;
     assert.equal(after, before + 1, 'a staff click in note-input mode must add a note');
     assert.match(doc.querySelector('[data-editor-status]').textContent, /Inserted|Replaced/);
@@ -1328,7 +1557,12 @@ describe('the editor and the engine agree, end to end', () => {
       }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0,
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
       inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 1, height: 1 });
@@ -1337,15 +1571,20 @@ describe('the editor and the engine agree, end to end', () => {
     const [, , pageWidth] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
     const staffY = Number(
       [...svg.querySelectorAll('line')]
-        .find((line) => line.getAttribute('y1') === line.getAttribute('y2')
-          && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3)
+        .find(
+          (line) =>
+            line.getAttribute('y1') === line.getAttribute('y2') &&
+            Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+        )
         .getAttribute('y1'),
     );
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-      clientX: pageWidth * 0.1,
-      clientY: staffY,
-      bubbles: true,
-    }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        clientX: pageWidth * 0.1,
+        clientY: staffY,
+        bubbles: true,
+      }),
+    );
     // The preview resolves through a promise chain, so the click's own
     // turn has to end before the audition is recorded.
     await new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -1355,7 +1594,10 @@ describe('the editor and the engine agree, end to end', () => {
     assert.equal(notes.length, 1);
     assert.equal(typeof notes[0], 'number', 'a preview takes MIDI numbers');
     assert.equal(partId, 'P1', 'the audition is attributed to the part being written on');
-    assert.ok(trackSets.length > 0, 'the score tracks reach the sound engine before the first note');
+    assert.ok(
+      trackSets.length > 0,
+      'the score tracks reach the sound engine before the first note',
+    );
     assert.deepEqual(
       [...trackSets[trackSets.length - 1]].map((track) => track.id),
       ['P1'],
@@ -1389,7 +1631,11 @@ describe('the editor and the engine agree, end to end', () => {
       },
     });
     await new Promise((resolve) => window.setTimeout(resolve, 0));
-    assert.equal(creates.length, 1, 'the font load starts when the score opens, not on the first note');
+    assert.equal(
+      creates.length,
+      1,
+      'the font load starts when the score opens, not on the first note',
+    );
 
     const doc = window.document;
     doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'C', bubbles: true }));
@@ -1409,7 +1655,9 @@ describe('the editor and the engine agree, end to end', () => {
 
     const previews = [];
     let landBank;
-    const bankLanded = new Promise((resolve) => { landBank = resolve; });
+    const bankLanded = new Promise((resolve) => {
+      landBank = resolve;
+    });
     window.NotationSoundFont = {
       R2SoundFontEngine: {
         create: async () => ({
@@ -1464,11 +1712,21 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     const scoreHost = doc.querySelector('[data-editor-score]');
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0,
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
       inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 1, height: 1 });
@@ -1476,24 +1734,30 @@ describe('the editor and the engine agree, end to end', () => {
     const staffYs = () => {
       const svg = doc.querySelector('[data-editor-score] svg');
       const ys = [...svg.querySelectorAll('line')]
-        .filter((line) => line.getAttribute('y1') === line.getAttribute('y2')
-          && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3)
+        .filter(
+          (line) =>
+            line.getAttribute('y1') === line.getAttribute('y2') &&
+            Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+        )
         .map((line) => Number(line.getAttribute('y1')));
       return [...new Set(ys)].sort((a, b) => a - b);
     };
     const click = (clientY) => {
       const svg = doc.querySelector('[data-editor-score] svg');
       const [, , pageWidth] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
-      scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-        clientX: pageWidth * 0.1,
-        clientY,
-        bubbles: true,
-      }));
+      scoreHost.dispatchEvent(
+        new window.PointerEvent('pointerdown', {
+          clientX: pageWidth * 0.1,
+          clientY,
+          bubbles: true,
+        }),
+      );
     };
     const groups = () => {
       const svg = doc.querySelector('[data-editor-score] svg');
-      return [...svg.querySelectorAll('[data-id]')]
-        .filter((group) => /m1#/.test(group.getAttribute('data-id')));
+      return [...svg.querySelectorAll('[data-id]')].filter((group) =>
+        /m1#/.test(group.getAttribute('data-id')),
+      );
     };
 
     const ys = staffYs();
@@ -1526,11 +1790,21 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     const scoreHost = doc.querySelector('[data-editor-score]');
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0,
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
       inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 1, height: 1 });
@@ -1538,24 +1812,29 @@ describe('the editor and the engine agree, end to end', () => {
     const staffYs = () => {
       const svg = doc.querySelector('[data-editor-score] svg');
       const ys = [...svg.querySelectorAll('line')]
-        .filter((line) => line.getAttribute('y1') === line.getAttribute('y2')
-          && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3)
+        .filter(
+          (line) =>
+            line.getAttribute('y1') === line.getAttribute('y2') &&
+            Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+        )
         .map((line) => Number(line.getAttribute('y1')));
       return [...new Set(ys)].sort((a, b) => a - b);
     };
     const click = (clientY) => {
       const svg = doc.querySelector('[data-editor-score] svg');
       const [, , pageWidth] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
-      scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-        clientX: pageWidth * 0.1,
-        clientY,
-        bubbles: true,
-      }));
+      scoreHost.dispatchEvent(
+        new window.PointerEvent('pointerdown', {
+          clientX: pageWidth * 0.1,
+          clientY,
+          bubbles: true,
+        }),
+      );
     };
 
-    doc.querySelector('[data-editor-chord]').dispatchEvent(
-      new window.MouseEvent('click', { bubbles: true }),
-    );
+    doc
+      .querySelector('[data-editor-chord]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
     const ys = staffYs();
     click(ys[1]);
@@ -1565,18 +1844,18 @@ describe('the editor and the engine agree, end to end', () => {
     // draws a placeholder rest on each staff, so counting groups would pass
     // whether or not a note was written. Save writes the score as MusicXML,
     // which names each note's staff.
-    doc.querySelector('[data-editor-save]').dispatchEvent(
-      new window.MouseEvent('click', { bubbles: true }),
-    );
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     const saved = JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]');
     const xml = saved[0]?.xml ?? '';
     const measure = xml.match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
     const pitched = [...measure.matchAll(/<note>([\s\S]*?)<\/note>/g)]
       .map((match) => match[1])
       .filter((note) => /<pitch>/.test(note));
-    const staves = [...new Set(
-      pitched.map((note) => note.match(/<staff>(\d+)<\/staff>/)?.[1] ?? '1'),
-    )].sort();
+    const staves = [
+      ...new Set(pitched.map((note) => note.match(/<staff>(\d+)<\/staff>/)?.[1] ?? '1')),
+    ].sort();
     assert.deepEqual(
       staves,
       ['1', '2'],
@@ -1622,7 +1901,12 @@ describe('the editor and the engine agree, end to end', () => {
       }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0,
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
       inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 1, height: 1 });
@@ -1630,32 +1914,41 @@ describe('the editor and the engine agree, end to end', () => {
     const svg = scoreHost.querySelector('svg');
     const [, , pageWidth] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
     const staffYs = [...svg.querySelectorAll('line')]
-      .filter((line) => line.getAttribute('y1') === line.getAttribute('y2')
-        && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3)
+      .filter(
+        (line) =>
+          line.getAttribute('y1') === line.getAttribute('y2') &&
+          Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+      )
       .map((line) => Number(line.getAttribute('y1')))
       .sort((a, b) => a - b);
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-      clientX: pageWidth * 0.1,
-      clientY: staffYs[Math.floor(staffYs.length / 2)],
-      bubbles: true,
-    }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        clientX: pageWidth * 0.1,
+        clientY: staffYs[Math.floor(staffYs.length / 2)],
+        bubbles: true,
+      }),
+    );
     await new Promise((resolve) => window.setTimeout(resolve, 0));
 
     assert.equal(previews.length, 1, 'writing a note auditions it once');
     const auditioned = previews[0][0][0];
 
     // The score as the editor saved it, which is what Play reads.
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     const saved = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]');
     const xml = saved[0]?.xml ?? '';
     assert.match(xml, /<transpose>/, 'the guitar part must carry its octave transposition');
 
     const engine = window.NotationEngine;
     const parsed = engine.parseMusicXml(xml, { domParser: window.DOMParser });
-    const written = parsed.score.parts[0].measures[0].voices[0].events.find((event) => event.kind === 'note');
+    const written = parsed.score.parts[0].measures[0].voices[0].events.find(
+      (event) => event.kind === 'note',
+    );
     const asWritten = engine.midiNoteNumber(written.pitch);
-    const played = engine.renderFromMusicXml(xml, { domParser: window.DOMParser })
-      .playback.events[0].midiNotes[0];
+    const played = engine.renderFromMusicXml(xml, { domParser: window.DOMParser }).playback
+      .events[0].midiNotes[0];
 
     assert.notEqual(auditioned, asWritten, 'the audition must not be the written pitch');
     assert.equal(auditioned, played, 'the audition must be the pitch Play produces');
@@ -1700,7 +1993,12 @@ describe('the editor and the engine agree, end to end', () => {
       }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0,
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
       inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 1, height: 1 });
@@ -1708,20 +2006,29 @@ describe('the editor and the engine agree, end to end', () => {
     const svg = scoreHost.querySelector('svg');
     const [, , pageWidth] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
     const staffYs = [...svg.querySelectorAll('line')]
-      .filter((line) => line.getAttribute('y1') === line.getAttribute('y2')
-        && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3)
+      .filter(
+        (line) =>
+          line.getAttribute('y1') === line.getAttribute('y2') &&
+          Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+      )
       .map((line) => Number(line.getAttribute('y1')))
       .sort((a, b) => a - b);
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-      clientX: pageWidth * 0.1,
-      clientY: staffYs[Math.floor(staffYs.length / 2)],
-      bubbles: true,
-    }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        clientX: pageWidth * 0.1,
+        clientY: staffYs[Math.floor(staffYs.length / 2)],
+        bubbles: true,
+      }),
+    );
     await new Promise((resolve) => window.setTimeout(resolve, 0));
 
     assert.ok(trackSets.length > 0, 'the score tracks reach the sound engine');
     const tracks = trackSets[trackSets.length - 1];
-    assert.equal(tracks[0].percussion, true, 'a declared kit is a percussion track before its first note');
+    assert.equal(
+      tracks[0].percussion,
+      true,
+      'a declared kit is a percussion track before its first note',
+    );
     assert.equal(
       window.NotationEngine.assignTrackRouting(tracks).get('P1').channel,
       9,
@@ -1750,7 +2057,12 @@ describe('the editor and the engine agree, end to end', () => {
     const scoreHost = doc.querySelector('[data-editor-score]');
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 1, height: 1 });
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0,
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
       inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.DOMPoint = class {
@@ -1766,19 +2078,25 @@ describe('the editor and the engine agree, end to end', () => {
     const svg = scoreHost.querySelector('svg');
     const [, , pageWidth] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
     const staffYs = [...svg.querySelectorAll('line')]
-      .filter((line) => line.getAttribute('y1') === line.getAttribute('y2')
-        && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3)
+      .filter(
+        (line) =>
+          line.getAttribute('y1') === line.getAttribute('y2') &&
+          Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+      )
       .map((line) => Number(line.getAttribute('y1')))
       .sort((a, b) => a - b);
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const press = (key) => doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+    const press = (key) =>
+      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
 
     // Place the entry cursor in the kit, then type the kit's own lines.
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-      clientX: pageWidth * 0.1,
-      clientY: staffYs[Math.floor(staffYs.length / 2)],
-      bubbles: true,
-    }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        clientX: pageWidth * 0.1,
+        clientY: staffYs[Math.floor(staffYs.length / 2)],
+        bubbles: true,
+      }),
+    );
     await new Promise((resolve) => window.setTimeout(resolve, 0));
 
     const written = [];
@@ -1789,11 +2107,18 @@ describe('the editor and the engine agree, end to end', () => {
 
     for (const message of written) {
       assert.match(message, /Inserted /, `a kit letter must write a drum, got "${message}"`);
-      assert.doesNotMatch(message, /Inserted [A-G]\d/, 'a kit letter must never write a pitched note');
+      assert.doesNotMatch(
+        message,
+        /Inserted [A-G]\d/,
+        'a kit letter must never write a pitched note',
+      );
     }
 
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const xml = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const xml =
+      JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
     assert.equal((xml.match(/<pitch>/g) ?? []).length, 0, 'a drum part carries no pitched notes');
 
     const engine = window.NotationEngine;
@@ -1801,9 +2126,11 @@ describe('the editor and the engine agree, end to end', () => {
     // The click that placed the cursor wrote a drum of its own, so the
     // letters are the events after it.
     assert.deepEqual(
-      JSON.parse(JSON.stringify(
-        playback.events.map((event) => (event.midiNotes ? [...event.midiNotes] : [])).slice(-6),
-      )),
+      JSON.parse(
+        JSON.stringify(
+          playback.events.map((event) => (event.midiNotes ? [...event.midiNotes] : [])).slice(-6),
+        ),
+      ),
       [[36], [38], [42], [45], [47], [49]],
       'each letter sounds its own drum',
     );
@@ -1826,15 +2153,33 @@ describe('the editor and the engine agree, end to end', () => {
     doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'D', bubbles: true }));
     assert.match(status(), /Inserted D\d/);
 
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const xml = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
-    assert.equal((xml.match(/<unpitched/g) ?? []).length, 0, 'a pitched part carries no unpitched notes');
-    assert.equal((xml.match(/<pitch>/g) ?? []).length, 2, 'the two notes typed, and no drum beside them');
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const xml =
+      JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
+    assert.equal(
+      (xml.match(/<unpitched/g) ?? []).length,
+      0,
+      'a pitched part carries no unpitched notes',
+    );
+    assert.equal(
+      (xml.match(/<pitch>/g) ?? []).length,
+      2,
+      'the two notes typed, and no drum beside them',
+    );
   });
 
   test('the Inst. box shows a keyboard for a pitched part and writes the key that was pressed', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const status = () => doc.querySelector('[data-editor-status]').textContent;
@@ -1865,15 +2210,23 @@ describe('the editor and the engine agree, end to end', () => {
     assert.match(status(), /Inserted G4/);
 
     // A black key writes its accidental.
-    const sharp = [...panel.querySelectorAll('.editor-inst__black')]
-      .find((node) => node.dataset.editorInstKey === 'C#4');
+    const sharp = [...panel.querySelectorAll('.editor-inst__black')].find(
+      (node) => node.dataset.editorInstKey === 'C#4',
+    );
     sharp.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.match(status(), /Inserted C#4/);
   });
 
   test('Shift-clicking the Inst. keys stacks a chord instead of replacing the beat', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const status = () => doc.querySelector('[data-editor-status]').textContent;
@@ -1892,8 +2245,11 @@ describe('the editor and the engine agree, end to end', () => {
     click(key('G4'), { shiftKey: true });
     assert.match(status(), /chord/i);
 
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const xml = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const xml =
+      JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
     const measure = xml.match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
     assert.equal((measure.match(/<chord\/>/g) ?? []).length, 2, 'E and G join the beat C started');
     const steps = [...measure.matchAll(/<step>([A-G])<\/step>/g)].map((match) => match[1]);
@@ -1902,12 +2258,20 @@ describe('the editor and the engine agree, end to end', () => {
 
   test('Shift-clicking a drum pad stacks Kick and Hi-Hat on one beat', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'kit',
+        instrumentIds: ['drum-kit'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const status = () => doc.querySelector('[data-editor-status]').textContent;
     const panel = doc.querySelector('[data-editor-popover-panel="inst"]');
-    const pad = (name) => [...panel.querySelectorAll('.editor-inst__drum')].find((node) => node.textContent === name);
+    const pad = (name) =>
+      [...panel.querySelectorAll('.editor-inst__drum')].find((node) => node.textContent === name);
     const click = (node, init = {}) =>
       node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, ...init }));
 
@@ -1916,8 +2280,11 @@ describe('the editor and the engine agree, end to end', () => {
     click(pad('Closed Hi-Hat'), { shiftKey: true });
     assert.match(status(), /chord/i);
 
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const xml = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const xml =
+      JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
     const measure = xml.match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
     assert.equal((measure.match(/<chord\/>/g) ?? []).length, 1, 'the hi-hat joins the kick');
     // The kit states each drum as its instrument id: GM 36 is Bass Drum 1
@@ -1928,14 +2295,24 @@ describe('the editor and the engine agree, end to end', () => {
 
   test('a toolbar tool leaves the Inst. box open, so a chord can be built from it', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const panel = doc.querySelector('[data-editor-popover-panel="inst"]');
     const chord = doc.querySelector('[data-editor-chord]');
-    const press = (node) => node.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+    const press = (node) =>
+      node.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
 
-    doc.querySelector('[data-editor-popover="inst"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-popover="inst"]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.equal(panel.hidden, false);
 
     // Chord mode and the note values are settings you change while writing
@@ -1952,9 +2329,16 @@ describe('the editor and the engine agree, end to end', () => {
     assert.equal(panel.hidden, true);
   });
 
-  test('the Inst. box shows the guitar\'s own strings and frets, and a fret writes that pitch', () => {
+  test("the Inst. box shows the guitar's own strings and frets, and a fret writes that pitch", () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Guitar', instrumentIds: ['acoustic-guitar'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Guitar',
+        instrumentIds: ['acoustic-guitar'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const status = () => doc.querySelector('[data-editor-status]').textContent;
@@ -1975,15 +2359,25 @@ describe('the editor and the engine agree, end to end', () => {
     fifthFret.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.match(status(), /Inserted A4/);
 
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const xml = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const xml =
+      JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
     assert.match(xml, /<string>1<\/string>/, 'the string is written into the file');
     assert.match(xml, /<fret>5<\/fret>/, 'and so is the fret');
   });
 
   test('Shift-clicking a fret stacks a chord on a fretted part', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Guitar', instrumentIds: ['acoustic-guitar'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Guitar',
+        instrumentIds: ['acoustic-guitar'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const status = () => doc.querySelector('[data-editor-status]').textContent;
@@ -1999,8 +2393,11 @@ describe('the editor and the engine agree, end to end', () => {
     click(panel.querySelector('[data-editor-inst-fret="5:2"]'), { shiftKey: true });
     assert.match(status(), /chord/i);
 
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const xml = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const xml =
+      JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
     const measure = xml.match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
     assert.equal((measure.match(/<chord\/>/g) ?? []).length, 1, 'the second string joins the beat');
     assert.match(measure, /<string>6<\/string>/);
@@ -2009,7 +2406,14 @@ describe('the editor and the engine agree, end to end', () => {
 
   test('the Inst. box shows drum pads for a kit part, and a pad writes that drum', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'kit',
+        instrumentIds: ['drum-kit'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const status = () => doc.querySelector('[data-editor-status]').textContent;
@@ -2019,7 +2423,10 @@ describe('the editor and the engine agree, end to end', () => {
     const pads = [...panel.querySelectorAll('.editor-inst__drum')];
     assert.equal(pads.length, 9, 'the nine drums a new kit declares');
     const names = pads.map((pad) => pad.textContent);
-    assert.ok(names.includes('Bass Drum 1') && names.includes('Acoustic Snare'), `unexpected pads: ${names}`);
+    assert.ok(
+      names.includes('Bass Drum 1') && names.includes('Acoustic Snare'),
+      `unexpected pads: ${names}`,
+    );
 
     // The pad writes its own drum, not whichever drum happens to share the
     // line: Open Hi-Hat and Closed Hi-Hat sit on one line.
@@ -2027,19 +2434,29 @@ describe('the editor and the engine agree, end to end', () => {
     open.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.match(status(), /Inserted Open Hi-Hat/);
 
-    doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const xml = JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
+    doc
+      .querySelector('[data-editor-save]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const xml =
+      JSON.parse(window.localStorage.getItem('msharing-notation-scores') ?? '[]')[0]?.xml ?? '';
     // GM key 46 is Open Hi-Hat, stated 1-based as 47.
     assert.match(xml, /<midi-unpitched>47<\/midi-unpitched>|Open Hi-Hat/);
   });
 
-  test('the Inst. box takes the editor\'s width instead of a box under its button', () => {
+  test("the Inst. box takes the editor's width instead of a box under its button", () => {
     // MuseScore's instrument panel is a strip across the window: a keyboard,
     // a fretboard or a row of pads does not fit a narrow popover, and a box
     // sized to its contents would force every one of them to wrap. The panel
     // is placed from the score workspace's own width instead.
     const { window } = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const panel = doc.querySelector('[data-editor-popover-panel="inst"]');
@@ -2050,11 +2467,18 @@ describe('the editor and the engine agree, end to end', () => {
     // jsdom has no layout, so the widths are stated: the workspace is 900
     // wide and starts at x=20, and the box is opened against it.
     workspace.getBoundingClientRect = () => ({
-      x: 20, y: 0, width: 900, height: 400, top: 0, left: 20, right: 920, bottom: 400,
+      x: 20,
+      y: 0,
+      width: 900,
+      height: 400,
+      top: 0,
+      left: 20,
+      right: 920,
+      bottom: 400,
     });
-    doc.querySelector('[data-editor-popover="inst"]').dispatchEvent(
-      new window.MouseEvent('click', { bubbles: true }),
-    );
+    doc
+      .querySelector('[data-editor-popover="inst"]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.equal(panel.hidden, false);
     assert.equal(panel.style.width, '900px', 'the box spans the score workspace, not its contents');
     assert.equal(panel.style.left, '20px', 'and it lines up with the workspace');
@@ -2073,24 +2497,49 @@ describe('the editor and the engine agree, end to end', () => {
     // panel serve every instrument: a kit gets pads, a guitar gets its own
     // strings and frets, and the pitch instruments get the keyboard.
     const kit = loadEditorPage({
-      newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'kit',
+        instrumentIds: ['drum-kit'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const kitPanel = kit.window.document.querySelector('[data-editor-popover-panel="inst"]');
     assert.equal(kitPanel.querySelector('.editor-inst__title').textContent, 'Percussion');
     assert.equal(kitPanel.querySelectorAll('.editor-inst__drum').length, 9);
 
     const guitar = loadEditorPage({
-      newScore: { title: 'Guitar', instrumentIds: ['acoustic-guitar'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Guitar',
+        instrumentIds: ['acoustic-guitar'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const guitarPanel = guitar.window.document.querySelector('[data-editor-popover-panel="inst"]');
     assert.match(guitarPanel.querySelector('.editor-inst__title').textContent, /Acoustic Guitar/);
     assert.equal(guitarPanel.querySelectorAll('.editor-inst__string').length, 6);
-    assert.equal(guitarPanel.querySelectorAll('.editor-inst__piano').length, 0, 'a guitar is not given a keyboard');
+    assert.equal(
+      guitarPanel.querySelectorAll('.editor-inst__piano').length,
+      0,
+      'a guitar is not given a keyboard',
+    );
   });
 
   test('the sidebar opens from its handle and closes on a press anywhere else', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const sidebar = doc.querySelector('[data-editor-sidebar]');
@@ -2126,7 +2575,14 @@ describe('the editor and the engine agree, end to end', () => {
 
   test('the Inst. box and the sidebar are never open together', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const sidebar = doc.querySelector('[data-editor-sidebar]');
@@ -2150,7 +2606,14 @@ describe('the editor and the engine agree, end to end', () => {
 
   test('the dock comes back open on the tab it was left on', () => {
     const { window } = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
     });
     const doc = window.document;
     const click = (node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
@@ -2160,11 +2623,22 @@ describe('the editor and the engine agree, end to end', () => {
     // A reload is a fresh page reading the same storage, so the dock is
     // asked to come back where the writer left it.
     const reopened = loadEditorPage({
-      newScore: { title: 'Piano', instrumentIds: ['piano'], key: 'C', time: '4/4', tempo: 120, measures: 2 },
+      newScore: {
+        title: 'Piano',
+        instrumentIds: ['piano'],
+        key: 'C',
+        time: '4/4',
+        tempo: 120,
+        measures: 2,
+      },
       localStorage: { 'notation-lab-sidebar': window.localStorage.getItem('notation-lab-sidebar') },
     });
     const again = reopened.window.document;
-    assert.equal(again.querySelector('[data-editor-sidebar]').hidden, false, 'the dock is still open');
+    assert.equal(
+      again.querySelector('[data-editor-sidebar]').hidden,
+      false,
+      'the dock is still open',
+    );
     assert.equal(
       again.querySelector('[data-sidebar-tab="instruments"]').getAttribute('aria-selected'),
       'true',
@@ -2180,12 +2654,23 @@ describe('the editor and the engine agree, end to end', () => {
   test('a first visit still starts with the dock put away', () => {
     const { window } = loadEditorPage();
     const doc = window.document;
-    assert.equal(doc.querySelector('[data-editor-sidebar]').hidden, true, 'nothing is open over the score');
-    assert.equal(doc.querySelector('[data-sidebar-tab="palettes"]').getAttribute('aria-selected'), 'true');
-    assert.equal(window.localStorage.getItem('notation-lab-sidebar'), null, 'and no state is invented');
+    assert.equal(
+      doc.querySelector('[data-editor-sidebar]').hidden,
+      true,
+      'nothing is open over the score',
+    );
+    assert.equal(
+      doc.querySelector('[data-sidebar-tab="palettes"]').getAttribute('aria-selected'),
+      'true',
+    );
+    assert.equal(
+      window.localStorage.getItem('notation-lab-sidebar'),
+      null,
+      'and no state is invented',
+    );
   });
 
-  test('the Mixer box lists the score\'s parts and says its levels are not wired yet', () => {
+  test("the Mixer box lists the score's parts and says its levels are not wired yet", () => {
     const { window } = loadEditorPage();
     const doc = window.document;
     const mixer = doc.querySelector('[data-editor-popover="mixer"]');
@@ -2217,10 +2702,7 @@ describe('the editor and the engine agree, end to end', () => {
     const scoreHost = window.document.querySelector('[data-editor-score]');
     assert.equal(scoreHost.hidden, false, 'the score host must be visible');
     assert.equal(scoreHost.querySelectorAll('svg').length, 1, 'a starter score must be drawn');
-    assert.equal(
-      window.document.querySelector('[data-editor-status]').textContent,
-      'Score ready.',
-    );
+    assert.equal(window.document.querySelector('[data-editor-status]').textContent, 'Score ready.');
   });
 
   test('clicking a note that is already there writes, and only selects with note input off', () => {
@@ -2230,19 +2712,31 @@ describe('the editor and the engine agree, end to end', () => {
     // on the first event in the measure -- the same thing a real click does
     // when the pointer is over a note.
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+      inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 100, height: 100 });
 
     const scoreHost = doc.querySelector('[data-editor-score]');
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const click = () => scoreHost.dispatchEvent(
-      new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }),
-    );
+    const click = () =>
+      scoreHost.dispatchEvent(
+        new window.PointerEvent('pointerdown', { clientX: 5, clientY: 9, bubbles: true }),
+      );
 
     // First click: the beat holds only the placeholder rest, so a note is written.
     click();
@@ -2254,7 +2748,9 @@ describe('the editor and the engine agree, end to end', () => {
     assert.match(status(), /Replaced/, 'clicking an existing note must write, not just select');
 
     // Turning note input off is how a writer selects a note to transpose it.
-    doc.querySelector('[data-editor-note-input]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-note-input]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     click();
     assert.equal(status(), 'Note selected.');
   });
@@ -2264,11 +2760,22 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     const scoreHost = doc.querySelector('[data-editor-score]');
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+      inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     // A tight hit box, so a click only hits a note it is actually over: the
     // note-at-a-line behaviour is the positional placement, not a selection.
@@ -2276,14 +2783,19 @@ describe('the editor and the engine agree, end to end', () => {
 
     const svg = () => scoreHost.querySelector('svg');
     const status = () => doc.querySelector('[data-editor-status]').textContent;
-    const press = (x, y) => scoreHost.dispatchEvent(
-      new window.PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }),
-    );
+    const press = (x, y) =>
+      scoreHost.dispatchEvent(
+        new window.PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }),
+      );
     // The staff geometry comes from the score itself, not a guess.
-    const lines = [...svg().querySelectorAll('line')]
-      .filter((line) => line.getAttribute('y1') === line.getAttribute('y2')
-        && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3);
-    const staffYs = [...new Set(lines.map((line) => Number(line.getAttribute('y1'))))].sort((a, b) => a - b);
+    const lines = [...svg().querySelectorAll('line')].filter(
+      (line) =>
+        line.getAttribute('y1') === line.getAttribute('y2') &&
+        Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+    );
+    const staffYs = [...new Set(lines.map((line) => Number(line.getAttribute('y1'))))].sort(
+      (a, b) => a - b,
+    );
     const topY = staffYs[0];
     const bottomY = staffYs[staffYs.length - 1];
     const middleX = (Number(lines[0].getAttribute('x1')) + Number(lines[0].getAttribute('x2'))) / 2;
@@ -2294,7 +2806,11 @@ describe('the editor and the engine agree, end to end', () => {
     for (const y of [topY - 1, topY, (topY + bottomY) / 2, bottomY, bottomY + 1]) {
       press(middleX, y);
       pitches.push(status());
-      assert.match(status(), /Inserted|Replaced/, `a click on the staff at y=${y} must write a note`);
+      assert.match(
+        status(),
+        /Inserted|Replaced/,
+        `a click on the staff at y=${y} must write a note`,
+      );
     }
     assert.equal(new Set(pitches).size, pitches.length, 'each line must give its own pitch');
 
@@ -2302,13 +2818,25 @@ describe('the editor and the engine agree, end to end', () => {
     const written = svg().querySelectorAll('[data-id]').length;
     const before = status();
     press(middleX, topY - 12);
-    assert.equal(svg().querySelectorAll('[data-id]').length, written, 'a click above the staff must not write');
+    assert.equal(
+      svg().querySelectorAll('[data-id]').length,
+      written,
+      'a click above the staff must not write',
+    );
     assert.equal(status(), before, 'a click above the staff must not move the cursor');
 
     press(1, (topY + bottomY) / 2);
-    assert.equal(svg().querySelectorAll('[data-id]').length, written, 'a click left of the staff must not write');
+    assert.equal(
+      svg().querySelectorAll('[data-id]').length,
+      written,
+      'a click left of the staff must not write',
+    );
     press(200, (topY + bottomY) / 2);
-    assert.equal(svg().querySelectorAll('[data-id]').length, written, 'a click right of the staff must not write');
+    assert.equal(
+      svg().querySelectorAll('[data-id]').length,
+      written,
+      'a click right of the staff must not write',
+    );
   });
 
   test('a click writes into the part and staff whose lines it landed on', async () => {
@@ -2327,8 +2855,10 @@ describe('the editor and the engine agree, end to end', () => {
     const whole = (step, octave, staff) =>
       `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch>` +
       `<duration>16</duration><voice>1</voice><type>whole</type>` +
-      (staff > 1 ? `<staff>${staff}</staff>` : '') + '</note>';
-    const emptyMeasure = '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note>';
+      (staff > 1 ? `<staff>${staff}</staff>` : '') +
+      '</note>';
+    const emptyMeasure =
+      '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note>';
     const xml =
       '<?xml version="1.0"?><score-partwise version="4.0"><part-list>' +
       '<score-part id="P1"><part-name>Piano</part-name></score-part>' +
@@ -2346,11 +2876,22 @@ describe('the editor and the engine agree, end to end', () => {
     const doc = window.document;
     const scoreHost = doc.querySelector('[data-editor-score]');
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+      inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     // A tight hit box, so the click is the positional placement and not a
     // selection of the note the placeholder rest draws.
@@ -2364,7 +2905,9 @@ describe('the editor and the engine agree, end to end', () => {
           line.getAttribute('y1') === line.getAttribute('y2') &&
           Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
       );
-      const ys = [...new Set(lines.map((line) => Number(line.getAttribute('y1'))))].sort((a, b) => a - b);
+      const ys = [...new Set(lines.map((line) => Number(line.getAttribute('y1'))))].sort(
+        (a, b) => a - b,
+      );
       const found = [];
       let run = [];
       const close = () => {
@@ -2373,7 +2916,10 @@ describe('the editor and the engine agree, end to end', () => {
       };
       for (const y of ys) {
         if (run.length === 0 || Math.abs(y - run[run.length - 1] - 1) < 0.01) run.push(y);
-        else { close(); run = [y]; }
+        else {
+          close();
+          run = [y];
+        }
       }
       close();
       return found;
@@ -2418,7 +2964,9 @@ describe('the editor and the engine agree, end to end', () => {
     );
     // The note belongs to the FLUTE, which is the second part: a click on
     // its staff must not write into the piano instead.
-    const ids = [...svg().querySelectorAll('[data-id]')].map((group) => group.getAttribute('data-id'));
+    const ids = [...svg().querySelectorAll('[data-id]')].map((group) =>
+      group.getAttribute('data-id'),
+    );
     assert.ok(
       ids.some((id) => id.startsWith('P2#m2#')),
       'the note written on the flute staff belongs to the flute part',
@@ -2436,9 +2984,11 @@ describe('the editor and the engine agree, end to end', () => {
     // Every bar is a rest: the marker then moves with no note to highlight,
     // which is the frame path that used to re-set only `x` and so left the
     // playhead on the system it started on.
-    const measures = Array.from({ length: 24 }, (_, index) =>
-      `<measure number="${index + 1}">${index === 0 ? attributes : ''}` +
-      '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note></measure>',
+    const measures = Array.from(
+      { length: 24 },
+      (_, index) =>
+        `<measure number="${index + 1}">${index === 0 ? attributes : ''}` +
+        '<note><rest measure="yes"/><duration>16</duration><voice>1</voice></note></measure>',
     ).join('');
     const xml =
       '<?xml version="1.0"?><score-partwise version="4.0"><part-list>' +
@@ -2456,7 +3006,9 @@ describe('the editor and the engine agree, end to end', () => {
           line.getAttribute('y1') === line.getAttribute('y2') &&
           Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
       );
-      const ys = [...new Set(lines.map((line) => Number(line.getAttribute('y1'))))].sort((a, b) => a - b);
+      const ys = [...new Set(lines.map((line) => Number(line.getAttribute('y1'))))].sort(
+        (a, b) => a - b,
+      );
       const found = [];
       let run = [];
       const close = () => {
@@ -2465,7 +3017,10 @@ describe('the editor and the engine agree, end to end', () => {
       };
       for (const y of ys) {
         if (run.length === 0 || Math.abs(y - run[run.length - 1] - 1) < 0.01) run.push(y);
-        else { close(); run = [y]; }
+        else {
+          close();
+          run = [y];
+        }
       }
       close();
       return found;
@@ -2477,15 +3032,22 @@ describe('the editor and the engine agree, end to end', () => {
     let clock = 0;
     window.performance.now = () => clock;
     let pending = [];
-    window.requestAnimationFrame = (callback) => { pending.push(callback); return pending.length; };
-    window.cancelAnimationFrame = () => { pending = []; };
+    window.requestAnimationFrame = (callback) => {
+      pending.push(callback);
+      return pending.length;
+    };
+    window.cancelAnimationFrame = () => {
+      pending = [];
+    };
     const runFrame = () => {
       const due = pending;
       pending = [];
       for (const callback of due) callback(clock);
     };
 
-    doc.querySelector('[data-editor-play]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-play]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     runFrame();
     const first = doc.querySelector('.editor-playhead');
     assert.ok(first, 'the playhead is drawn while the score plays');
@@ -2501,7 +3063,9 @@ describe('the editor and the engine agree, end to end', () => {
       Number(later.getAttribute('y')) > firstY,
       'the playhead moved down to the system the music reached',
     );
-    doc.querySelector('[data-editor-stop]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    doc
+      .querySelector('[data-editor-stop]')
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   });
 
   describe('writing more than one note on a beat', () => {
@@ -2514,12 +3078,22 @@ describe('the editor and the engine agree, end to end', () => {
 
     function installPointer(window) {
       window.SVGElement.prototype.getScreenCTM = () => ({
-        a: SCALE, b: 0, c: 0, d: SCALE, e: 0, f: 0,
+        a: SCALE,
+        b: 0,
+        c: 0,
+        d: SCALE,
+        e: 0,
+        f: 0,
         inverse: () => ({ a: 1 / SCALE, b: 0, c: 0, d: 1 / SCALE, e: 0, f: 0 }),
       });
       window.DOMPoint = class {
-        constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-        matrixTransform(m) { return new window.DOMPoint(this.x * m.a + m.e, this.y * m.d + m.f); }
+        constructor(x = 0, y = 0) {
+          this.x = x;
+          this.y = y;
+        }
+        matrixTransform(m) {
+          return new window.DOMPoint(this.x * m.a + m.e, this.y * m.d + m.f);
+        }
       };
       window.SVGElement.prototype.getBBox = function () {
         const points = [...this.querySelectorAll('text')].map((text) => ({
@@ -2531,7 +3105,12 @@ describe('the editor and the engine agree, end to end', () => {
         const ys = points.map((point) => point.y);
         const x = Math.min(...xs);
         const y = Math.min(...ys);
-        return { x: x - 0.3, y: y - 0.3, width: Math.max(...xs) - x + 0.6, height: Math.max(...ys) - y + 0.6 };
+        return {
+          x: x - 0.3,
+          y: y - 0.3,
+          width: Math.max(...xs) - x + 0.6,
+          height: Math.max(...ys) - y + 0.6,
+        };
       };
     }
 
@@ -2545,15 +3124,24 @@ describe('the editor and the engine agree, end to end', () => {
         window,
         doc,
         status: () => doc.querySelector('[data-editor-status]').textContent,
-        press: (x, y, shiftKey = false) => host.dispatchEvent(
-          new window.PointerEvent('pointerdown', {
-            clientX: x * SCALE, clientY: y * SCALE, shiftKey, bubbles: true,
-          }),
-        ),
+        press: (x, y, shiftKey = false) =>
+          host.dispatchEvent(
+            new window.PointerEvent('pointerdown', {
+              clientX: x * SCALE,
+              clientY: y * SCALE,
+              shiftKey,
+              bubbles: true,
+            }),
+          ),
         /** Saves through the page's own Save button and returns the XML. */
         saved: () => {
-          doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-          return JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+          doc
+            .querySelector('[data-editor-save]')
+            .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+          return (
+            JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ??
+            ''
+          );
         },
       };
     }
@@ -2579,7 +3167,11 @@ describe('the editor and the engine agree, end to end', () => {
       const chordButton = page.doc.querySelector('[data-editor-chord]');
       assert.ok(chordButton, 'the row has no chord control');
       chordButton.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      assert.equal(chordButton.getAttribute('aria-pressed'), 'true', 'the control shows chord mode is on');
+      assert.equal(
+        chordButton.getAttribute('aria-pressed'),
+        'true',
+        'the control shows chord mode is on',
+      );
 
       page.press(9, 11.7);
       assert.equal(page.status(), 'Inserted B4.');
@@ -2622,16 +3214,27 @@ describe('the editor and the engine agree, end to end', () => {
     test('Shift and a note letter stacks a note on the beat the cursor is on', () => {
       const page = openForClicking();
       page.press(9, 11.7);
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', {
-        key: 'E', shiftKey: true, bubbles: true,
-      }));
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', {
+          key: 'E',
+          shiftKey: true,
+          bubbles: true,
+        }),
+      );
       assert.equal(page.status(), 'Note added to chord.');
       assert.deepEqual(barOneNotes(page.saved()), ['B4', '+E4']);
     });
 
     test('a drum kit stacks two drums on one beat', () => {
       const page = openForClicking({
-        newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 1 },
+        newScore: {
+          title: 'kit',
+          instrumentIds: ['drum-kit'],
+          key: 'C',
+          time: '4/4',
+          tempo: 120,
+          measures: 1,
+        },
       });
       // The kit's staff has its bottom line at y 14, so a drum's staff
       // position p is drawn at y = 14 + p: bass drum -0.5, snare -2.5.
@@ -2639,8 +3242,11 @@ describe('the editor and the engine agree, end to end', () => {
       assert.equal(page.status(), 'Inserted Bass Drum 1.');
       page.press(9, 14 - 2.5, true);
       assert.match(page.status(), /^Added .+ to the chord\.$/);
-      const instruments = [...(page.saved().match(/<measure number="1">[\s\S]*?<\/measure>/) || [''])[0]
-        .matchAll(/<instrument id="([^"]+)"\/>/g)].map((match) => match[1]);
+      const instruments = [
+        ...(page.saved().match(/<measure number="1">[\s\S]*?<\/measure>/) || [''])[0].matchAll(
+          /<instrument id="([^"]+)"\/>/g,
+        ),
+      ].map((match) => match[1]);
       assert.equal(instruments.length, 2, 'both drums are written on the one beat');
       assert.notEqual(instruments[0], instruments[1], 'and they are different drums');
     });
@@ -2651,7 +3257,14 @@ describe('the editor and the engine agree, end to end', () => {
       // landed on a line that was no longer where it had been aimed --
       // which is what made kick + hi-hat chords impossible.
       const page = openForClicking({
-        newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 4 },
+        newScore: {
+          title: 'kit',
+          instrumentIds: ['drum-kit'],
+          key: 'C',
+          time: '4/4',
+          tempo: 120,
+          measures: 4,
+        },
       });
       const staffLines = () => {
         const lines = [...page.doc.querySelectorAll('[data-editor-score] svg line')]
@@ -2663,8 +3276,9 @@ describe('the editor and the engine agree, end to end', () => {
           }))
           .filter((line) => line.y === line.end);
         const widest = Math.max(...lines.map((line) => Math.abs(line.x2 - line.x1)));
-        return [...new Set(lines.filter((l) => Math.abs(l.x2 - l.x1) > widest * 0.8).map((l) => l.y))]
-          .sort((a, b) => a - b);
+        return [
+          ...new Set(lines.filter((l) => Math.abs(l.x2 - l.x1) > widest * 0.8).map((l) => l.y)),
+        ].sort((a, b) => a - b);
       };
       const before = staffLines();
       assert.equal(before.length, 5);
@@ -2681,7 +3295,14 @@ describe('the editor and the engine agree, end to end', () => {
       // the ride. Keying the kit by line alone kept only the last drum of
       // each pair, so the other could never be reached at all.
       const page = openForClicking({
-        newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 1 },
+        newScore: {
+          title: 'kit',
+          instrumentIds: ['drum-kit'],
+          key: 'C',
+          time: '4/4',
+          tempo: 120,
+          measures: 1,
+        },
       });
       page.press(9, 14 - 4.5);
       assert.equal(page.status(), 'Inserted Closed Hi-Hat.');
@@ -2691,8 +3312,11 @@ describe('the editor and the engine agree, end to end', () => {
       assert.equal(page.status(), 'Added High Tom to the chord.');
       page.press(9, 14 - 4, true);
       assert.equal(page.status(), 'Added Ride Cymbal 1 to the chord.');
-      const instruments = [...(page.saved().match(/<measure number="1">[\s\S]*?<\/measure>/) || [''])[0]
-        .matchAll(/<instrument id="([^"]+)"\/>/g)].map((match) => match[1]);
+      const instruments = [
+        ...(page.saved().match(/<measure number="1">[\s\S]*?<\/measure>/) || [''])[0].matchAll(
+          /<instrument id="([^"]+)"\/>/g,
+        ),
+      ].map((match) => match[1]);
       assert.equal(instruments.length, 4, 'all four drums are on the one beat');
       assert.equal(new Set(instruments).size, 4, 'and they are four different drums');
     });
@@ -2714,7 +3338,11 @@ describe('the editor and the engine agree, end to end', () => {
       page.press(15, 11.7);
       assert.equal(page.status(), 'Inserted B4.');
       const notes = barOneNotes(page.saved());
-      assert.deepEqual(notes.slice(0, 3), ['B4', '+D5', 'B4'], 'a second chord opens on the next beat');
+      assert.deepEqual(
+        notes.slice(0, 3),
+        ['B4', '+D5', 'B4'],
+        'a second chord opens on the next beat',
+      );
     });
 
     test('the beat under the pointer decides, so an eighth-note offbeat is reachable', () => {
@@ -2723,7 +3351,8 @@ describe('the editor and the engine agree, end to end', () => {
       // clicked this note", so the press aimed at the '&' replaced the
       // note on the beat and an eighth-note groove could never be written.
       const page = openForClicking();
-      page.doc.querySelector('[data-editor-duration="eighth"]')
+      page.doc
+        .querySelector('[data-editor-duration="eighth"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
 
       page.press(9, 11.7);
@@ -2740,9 +3369,17 @@ describe('the editor and the engine agree, end to end', () => {
 
     test('a drum groove writes kick and hi-hat on 1 and the hi-hat on the &', () => {
       const page = openForClicking({
-        newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 1 },
+        newScore: {
+          title: 'kit',
+          instrumentIds: ['drum-kit'],
+          key: 'C',
+          time: '4/4',
+          tempo: 120,
+          measures: 1,
+        },
       });
-      page.doc.querySelector('[data-editor-duration="eighth"]')
+      page.doc
+        .querySelector('[data-editor-duration="eighth"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       const chordButton = page.doc.querySelector('[data-editor-chord]');
       chordButton.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
@@ -2758,11 +3395,16 @@ describe('the editor and the engine agree, end to end', () => {
       assert.equal(page.status(), 'Inserted Closed Hi-Hat.');
 
       const measure = (page.saved().match(/<measure number="1">[\s\S]*?<\/measure>/) || [''])[0];
-      const events = [...measure.matchAll(/<note>[\s\S]*?<\/note>/g)].map((match) => match[0].replace(/\s+/g, ''));
+      const events = [...measure.matchAll(/<note>[\s\S]*?<\/note>/g)].map((match) =>
+        match[0].replace(/\s+/g, ''),
+      );
       const onBeatOne = events.filter((note) => !note.includes('<rest'));
       assert.equal(onBeatOne.length, 3, 'kick, hi-hat and the offbeat hi-hat are three notes');
-      assert.equal(onBeatOne.filter((note) => note.includes('<chord/>')).length, 1,
-        'the kick and the hi-hat share beat 1, and the offbeat stands alone');
+      assert.equal(
+        onBeatOne.filter((note) => note.includes('<chord/>')).length,
+        1,
+        'the kick and the hi-hat share beat 1, and the offbeat stands alone',
+      );
     });
   });
 
@@ -2772,7 +3414,12 @@ describe('the editor and the engine agree, end to end', () => {
       schemaVersion: 1,
       assets: [
         { id: 'ms-basic', displayName: 'MS Basic', format: 'sf3', version: 'deprecated' },
-        { id: 'musescore-general-sf3', displayName: 'MuseScore General', format: 'sf3', version: '0.2' },
+        {
+          id: 'musescore-general-sf3',
+          displayName: 'MuseScore General',
+          format: 'sf3',
+          version: '0.2',
+        },
         { id: 'generaluser-gs', displayName: 'GeneralUser GS', format: 'sf2', version: '1.472' },
       ],
       runtime: {
@@ -2795,9 +3442,10 @@ describe('the editor and the engine agree, end to end', () => {
             assetBaseUrl: 'https://fonts.test/soundfonts',
             ...configure,
           },
-          fetch: async () => (fetchOk
-            ? { ok: true, status: 200, json: async () => manifest }
-            : { ok: false, status: 503, json: async () => ({}) }),
+          fetch: async () =>
+            fetchOk
+              ? { ok: true, status: 200, json: async () => manifest }
+              : { ok: false, status: 503, json: async () => ({}) },
           NotationSoundFont: {
             R2SoundFontEngine: {
               create: async (options) => {
@@ -2855,7 +3503,11 @@ describe('the editor and the engine agree, end to end', () => {
       const { window, created } = openWithManifest({ manifest });
       await playAndSettle(window);
 
-      assert.equal(created[0].assetId, 'ms-basic', 'with no default stated, the first listed asset is used');
+      assert.equal(
+        created[0].assetId,
+        'ms-basic',
+        'with no default stated, the first listed asset is used',
+      );
     });
 
     test('an unreachable manifest still lets the score play', async () => {
@@ -2883,15 +3535,24 @@ describe('the editor and the engine agree, end to end', () => {
       const { window } = loadEditorPage();
       const doc = window.document;
       const saved = [];
-      window.URL.createObjectURL = (blob) => { saved.push(blob); return 'blob:test'; };
+      window.URL.createObjectURL = (blob) => {
+        saved.push(blob);
+        return 'blob:test';
+      };
       window.URL.revokeObjectURL = () => {};
-      window.HTMLAnchorElement.prototype.click = function click() { saved.filename = this.download; };
+      window.HTMLAnchorElement.prototype.click = function click() {
+        saved.filename = this.download;
+      };
 
-      doc.querySelector('[data-editor-export-toggle]')
+      doc
+        .querySelector('[data-editor-export-toggle]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      doc.querySelector('[data-editor-export-mxl]')
+      doc
+        .querySelector('[data-editor-export-mxl]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
 
       assert.match(saved.filename, /^Untitled score\.mxl$/, 'the file is named after the score');
       const bytes = new Uint8Array(await saved[0].arrayBuffer());
@@ -2943,15 +3604,27 @@ describe('the editor and the engine agree, end to end', () => {
       assert.equal(sidebar.hidden, true, 'and it starts out of the way');
       assert.ok(handle, 'the handle is what opens it');
       assert.equal(handle.getAttribute('aria-expanded'), 'false');
-      assert.equal(handle.getAttribute('aria-controls'), sidebar.id, 'the handle names the dock it opens');
-      assert.equal(doc.querySelector('[data-editor-canvas]'), null, 'the canvas is folded into the score host');
+      assert.equal(
+        handle.getAttribute('aria-controls'),
+        sidebar.id,
+        'the handle names the dock it opens',
+      );
+      assert.equal(
+        doc.querySelector('[data-editor-canvas]'),
+        null,
+        'the canvas is folded into the score host',
+      );
 
       const workspace = doc.querySelector('main.editor-workspace');
       assert.deepEqual(
         [...workspace.children].map((node) => node.className),
         ['editor-sidebar__handle', 'editor-sidebar', 'editor-score', 'editor-status'],
       );
-      assert.equal(doc.querySelector('[data-editor-score]').dataset.layout, 'page', 'the score host carries the layout');
+      assert.equal(
+        doc.querySelector('[data-editor-score]').dataset.layout,
+        'page',
+        'the score host carries the layout',
+      );
     });
   });
 
@@ -2975,7 +3648,11 @@ describe('the editor and the engine agree, end to end', () => {
       for (const number of [2]) {
         assert.equal(next.attributes.find((a) => a.measureNumber === number).clefSign, 'F');
       }
-      assert.equal(next.attributes.find((a) => a.measureNumber === 1).clefSign, 'G', 'the bars before it keep theirs');
+      assert.equal(
+        next.attributes.find((a) => a.measureNumber === 1).clefSign,
+        'G',
+        'the bars before it keep theirs',
+      );
       // The renderer draws from `attributeChanges`, so the change has to be
       // there as well or nothing moves on the page.
       const change = next.attributeChanges.find((entry) => entry.measureNumber === 2);
@@ -3034,7 +3711,11 @@ describe('the editor and the engine agree, end to end', () => {
         tick: 0,
         merge: (direction) => ({ ...direction, pedals: [{ type: 'start', number: 1 }] }),
       });
-      assert.equal(withPedal.directions.length, 1, 'a word and a pedal on one beat are one direction');
+      assert.equal(
+        withPedal.directions.length,
+        1,
+        'a word and a pedal on one beat are one direction',
+      );
       assert.deepEqual(withPedal.directions[0].words, ['dolce']);
       assert.deepEqual(withPedal.directions[0].pedals, [{ type: 'start', number: 1 }]);
 
@@ -3066,13 +3747,21 @@ describe('the editor and the engine agree, end to end', () => {
         measureNumber: 1,
         patch: { clefSign: 'F', clefLine: 4, clefsByStaff: { 1: { sign: 'F', line: 4 } } },
       });
-      next = doc.setBarline(next, { partId: 'P1', measureNumber: 2, patch: { barlineStyle: 'light-heavy' } });
+      next = doc.setBarline(next, {
+        partId: 'P1',
+        measureNumber: 2,
+        patch: { barlineStyle: 'light-heavy' },
+      });
       next = doc.setTempo(next, { partId: 'P1', measureNumber: 1, perMinute: 72 });
       next = doc.setDirection(next, {
         partId: 'P1',
         measureNumber: 1,
         tick: 0,
-        merge: (direction) => ({ ...direction, words: ['dolce'], pedals: [{ type: 'start', number: 1 }] }),
+        merge: (direction) => ({
+          ...direction,
+          words: ['dolce'],
+          pedals: [{ type: 'start', number: 1 }],
+        }),
       });
       next = doc.setPrint(next, { partId: 'P1', measureNumber: 2, newSystem: true });
 
@@ -3110,7 +3799,8 @@ describe('the editor and the engine agree, end to end', () => {
     function openPalettes() {
       const opened = loadEditorPage({ newScore: PALETTE_SCORE });
       const doc = opened.window.document;
-      doc.querySelector('[data-editor-sidebar-handle]')
+      doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new opened.window.MouseEvent('click', { bubbles: true }));
       return { ...opened, doc, panel: doc.querySelector('.editor-sidebar__panel') };
     }
@@ -3120,12 +3810,20 @@ describe('the editor and the engine agree, end to end', () => {
 <score-partwise version="4.0">
   <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
   <part id="P1">
-    ${[1, 2, 3, 4].map((number) => `<measure number="${number}">
-      ${number === 1 ? `<attributes><divisions>4</divisions><key><fifths>0</fifths></key>
+    ${[1, 2, 3, 4]
+      .map(
+        (number) => `<measure number="${number}">
+      ${
+        number === 1
+          ? `<attributes><divisions>4</divisions><key><fifths>0</fifths></key>
         <time><beats>4</beats><beat-type>4</beat-type></time>
-        <clef><sign>G</sign><line>2</line></clef></attributes>` : ''}
+        <clef><sign>G</sign><line>2</line></clef></attributes>`
+          : ''
+      }
       <note><pitch><step>C</step><octave>4</octave></pitch><duration>16</duration><type>whole</type></note>
-    </measure>`).join('')}
+    </measure>`,
+      )
+      .join('')}
   </part>
 </score-partwise>`;
 
@@ -3133,7 +3831,8 @@ describe('the editor and the engine agree, end to end', () => {
     function openPalettesWithNotes() {
       const opened = loadEditorPage({ pendingXml: NOTED_XML });
       const doc = opened.window.document;
-      doc.querySelector('[data-editor-sidebar-handle]')
+      doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new opened.window.MouseEvent('click', { bubbles: true }));
       return { ...opened, doc };
     }
@@ -3150,17 +3849,35 @@ describe('the editor and the engine agree, end to end', () => {
       const { doc, panel } = openPalettes();
       assert.ok(panel, 'the dock renders a panel');
 
-      const tabs = [...doc.querySelectorAll('[data-sidebar-tab]')].map((tab) => tab.dataset.sidebarTab);
+      const tabs = [...doc.querySelectorAll('[data-sidebar-tab]')].map(
+        (tab) => tab.dataset.sidebarTab,
+      );
       assert.deepEqual(tabs, ['palettes', 'more', 'properties', 'instruments']);
-      assert.equal(doc.querySelector('[data-sidebar-tab="palettes"]').getAttribute('aria-selected'), 'true');
+      assert.equal(
+        doc.querySelector('[data-sidebar-tab="palettes"]').getAttribute('aria-selected'),
+        'true',
+      );
       assert.ok(doc.querySelector('[data-palette-search]'), 'the search field is there');
       assert.ok(doc.querySelector('[data-palette-add]'), 'and the Add Palettes button');
 
       // MuseScore's own thirteen groups in its own order, and every one folds.
-      const groups = [...doc.querySelectorAll('[data-palette-group]')].map((group) => group.dataset.paletteGroup);
+      const groups = [...doc.querySelectorAll('[data-palette-group]')].map(
+        (group) => group.dataset.paletteGroup,
+      );
       assert.deepEqual(groups, [
-        'clefs', 'keys', 'times', 'tempo', 'pitch', 'accidentals', 'dynamics',
-        'articulations', 'text', 'pedal', 'repeats', 'barlines', 'breaks',
+        'clefs',
+        'keys',
+        'times',
+        'tempo',
+        'pitch',
+        'accidentals',
+        'dynamics',
+        'articulations',
+        'text',
+        'pedal',
+        'repeats',
+        'barlines',
+        'breaks',
       ]);
       for (const header of doc.querySelectorAll('[data-palette-toggle]')) {
         assert.equal(header.getAttribute('aria-expanded'), 'true');
@@ -3182,7 +3899,9 @@ describe('the editor and the engine agree, end to end', () => {
       assert.ok(doc.querySelector('[data-editor-score] svg'), 'the score is drawn');
 
       // Ctrl+A selects the score's notes; a palette mark acts on all of them.
-      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+      doc.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
 
       const button = clickItem(window, doc, 'staccato');
       assert.equal(button.getAttribute('aria-pressed'), 'true', 'the button shows the mark is on');
@@ -3194,8 +3913,11 @@ describe('the editor and the engine agree, end to end', () => {
       // And the mark really reached the notes, not just the button: the
       // saved MusicXML is what the engine would read back.
       clickItem(window, doc, 'staccato');
-      doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      const saved = JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+      doc
+        .querySelector('[data-editor-save]')
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      const saved =
+        JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
       assert.match(saved, /<staccato\/>/, 'the articulation is in the score');
     });
 
@@ -3205,20 +3927,27 @@ describe('the editor and the engine agree, end to end', () => {
         localStorage: { 'notation-lab-palette-groups': JSON.stringify(['clefs']) },
       });
       const doc = window.document;
-      doc.querySelector('[data-editor-sidebar-handle]')
+      doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       assert.deepEqual(
-        [...doc.querySelectorAll('[data-palette-group]')].map((group) => group.dataset.paletteGroup),
+        [...doc.querySelectorAll('[data-palette-group]')].map(
+          (group) => group.dataset.paletteGroup,
+        ),
         ['clefs'],
         'a trimmed dock opens with only what it was left holding',
       );
 
-      doc.querySelector('[data-palette-add]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      doc
+        .querySelector('[data-palette-add]')
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       const choice = doc.querySelector('[data-palette-add-group="noteheads"]');
       assert.ok(choice, 'the groups the dock is missing are offered');
       choice.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
-      const groups = [...doc.querySelectorAll('[data-palette-group]')].map((group) => group.dataset.paletteGroup);
+      const groups = [...doc.querySelectorAll('[data-palette-group]')].map(
+        (group) => group.dataset.paletteGroup,
+      );
       assert.ok(groups.includes('noteheads'), 'the added palette is in the dock');
       assert.deepEqual(
         JSON.parse(window.localStorage.getItem('notation-lab-palette-groups')),
@@ -3230,7 +3959,9 @@ describe('the editor and the engine agree, end to end', () => {
     test('an ottava is written as a start/stop pair and toggles away', async () => {
       const { window, doc } = openPalettesWithNotes();
       await new Promise((resolve) => window.setTimeout(resolve, 50));
-      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+      doc.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
 
       const button = clickItem(window, doc, 'ottava-8va');
       assert.match(doc.querySelector('[data-editor-status]').textContent, /8va added\./);
@@ -3238,16 +3969,26 @@ describe('the editor and the engine agree, end to end', () => {
 
       // The bracket only draws when the stop exists too, so the saved score
       // has to hold both halves of the pair.
-      doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      const saved = JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
-      assert.match(saved, /<octave-shift type="down" size="8" number="1"\/>/, 'the start is written');
+      doc
+        .querySelector('[data-editor-save]')
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      const saved =
+        JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+      assert.match(
+        saved,
+        /<octave-shift type="down" size="8" number="1"\/>/,
+        'the start is written',
+      );
       assert.match(saved, /<octave-shift type="stop" size="8" number="1"\/>/, 'and its stop');
 
       // Clicking the same item takes the whole bracket away again.
       button.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       assert.match(doc.querySelector('[data-editor-status]').textContent, /8va removed\./);
-      doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      const cleared = JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+      doc
+        .querySelector('[data-editor-save]')
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      const cleared =
+        JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
       assert.doesNotMatch(cleared, /<octave-shift/, 'both halves are gone');
     });
 
@@ -3260,8 +4001,11 @@ describe('the editor and the engine agree, end to end', () => {
       const visible = (id) => !doc.querySelector(`[data-palette-item="${id}"]`).hidden;
       assert.equal(visible('staccato'), true);
       assert.equal(visible('accent'), false, 'an unmatched mark is hidden');
-      assert.equal(doc.querySelector('[data-palette-group="clefs"]').hidden, true,
-        'a group with nothing left is hidden too');
+      assert.equal(
+        doc.querySelector('[data-palette-group="clefs"]').hidden,
+        true,
+        'a group with nothing left is hidden too',
+      );
     });
   });
 
@@ -3278,9 +4022,11 @@ describe('the editor and the engine agree, end to end', () => {
     const openMore = () => {
       const opened = loadEditorPage({ newScore: SCORE });
       const doc = opened.window.document;
-      doc.querySelector('[data-editor-sidebar-handle]')
+      doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new opened.window.MouseEvent('click', { bubbles: true }));
-      doc.querySelector('[data-sidebar-tab="more"]')
+      doc
+        .querySelector('[data-sidebar-tab="more"]')
         .dispatchEvent(new opened.window.MouseEvent('click', { bubbles: true }));
       return { ...opened, doc, panel: doc.querySelector('.editor-sidebar__panel') };
     };
@@ -3291,23 +4037,37 @@ describe('the editor and the engine agree, end to end', () => {
       assert.equal(tab.getAttribute('aria-selected'), 'true');
       assert.equal(tab.dataset.pending, undefined, 'the tab no longer says it is unwired');
       assert.doesNotMatch(doc.querySelector('[data-editor-status]').textContent, /not wired up/);
-      assert.ok(panel.querySelector('.editor-more'), 'and it draws a panel rather than folding away');
+      assert.ok(
+        panel.querySelector('.editor-more'),
+        'and it draws a panel rather than folding away',
+      );
     });
 
     test('it holds the instrument surface and the mixer', () => {
       const { doc, panel } = openMore();
-      assert.ok(panel.querySelector('[data-more-panel="instrument"]'), 'the instrument surface is there');
-      assert.ok(panel.querySelector('[data-more-panel="instrument"] [data-editor-piano]'),
-        'a piano part gets the 88-key strip');
+      assert.ok(
+        panel.querySelector('[data-more-panel="instrument"]'),
+        'the instrument surface is there',
+      );
+      assert.ok(
+        panel.querySelector('[data-more-panel="instrument"] [data-editor-piano]'),
+        'a piano part gets the 88-key strip',
+      );
       assert.ok(panel.querySelector('[data-more-panel="mixer"]'), 'and the mixer');
-      assert.equal(panel.querySelectorAll('[data-more-panel="mixer"] .editor-inst__row').length, 1,
-        'one row per part');
+      assert.equal(
+        panel.querySelectorAll('[data-more-panel="mixer"] .editor-inst__row').length,
+        1,
+        'one row per part',
+      );
     });
 
     test('it is remembered across a reload, like the other tabs', () => {
       const { window, doc } = openMore();
       assert.match(window.localStorage.getItem('notation-lab-sidebar') ?? '', /"tab":"more"/);
-      assert.equal(doc.querySelector('[data-sidebar-tab="palettes"]').getAttribute('aria-selected'), 'false');
+      assert.equal(
+        doc.querySelector('[data-sidebar-tab="palettes"]').getAttribute('aria-selected'),
+        'false',
+      );
     });
   });
 
@@ -3316,12 +4076,20 @@ describe('the editor and the engine agree, end to end', () => {
 <score-partwise version="4.0">
   <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
   <part id="P1">
-    ${[1, 2].map((number) => `<measure number="${number}">
-      ${number === 1 ? `<attributes><divisions>4</divisions><key><fifths>0</fifths></key>
+    ${[1, 2]
+      .map(
+        (number) => `<measure number="${number}">
+      ${
+        number === 1
+          ? `<attributes><divisions>4</divisions><key><fifths>0</fifths></key>
         <time><beats>4</beats><beat-type>4</beat-type></time>
-        <clef><sign>G</sign><line>2</line></clef></attributes>` : ''}
+        <clef><sign>G</sign><line>2</line></clef></attributes>`
+          : ''
+      }
       <note><pitch><step>C</step><octave>4</octave></pitch><duration>16</duration><type>whole</type></note>
-    </measure>`).join('')}
+    </measure>`,
+      )
+      .join('')}
   </part>
 </score-partwise>`;
 
@@ -3331,10 +4099,14 @@ describe('the editor and the engine agree, end to end', () => {
       const { window } = opened;
       const doc = window.document;
       await new Promise((resolve) => window.setTimeout(resolve, 50));
-      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-      doc.querySelector('[data-editor-sidebar-handle]')
+      doc.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
+      doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      doc.querySelector('[data-sidebar-tab="properties"]')
+      doc
+        .querySelector('[data-sidebar-tab="properties"]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       const panel = doc.querySelector('.editor-sidebar__panel');
       return {
@@ -3343,8 +4115,13 @@ describe('the editor and the engine agree, end to end', () => {
         panel,
         field: (name) => panel.querySelector(`[data-props-field="${name}"]`),
         saved: () => {
-          doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-          return JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+          doc
+            .querySelector('[data-editor-save]')
+            .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+          return (
+            JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ??
+            ''
+          );
         },
       };
     }
@@ -3360,10 +4137,14 @@ describe('the editor and the engine agree, end to end', () => {
 
       // A score with nothing selected says so rather than showing blank
       // fields that would write nowhere.
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      page.doc.querySelector('[data-sidebar-tab="instruments"]')
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      page.doc
+        .querySelector('[data-sidebar-tab="instruments"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.querySelector('[data-sidebar-tab="properties"]')
+      page.doc
+        .querySelector('[data-sidebar-tab="properties"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       const empty = page.doc.querySelector('.editor-sidebar__panel');
       assert.match(empty.textContent, /Select a note/, 'an empty selection is stated plainly');
@@ -3379,7 +4160,9 @@ describe('the editor and the engine agree, end to end', () => {
 
       // The edit went through the same command path as every other one, so
       // one undo puts the note back.
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
+      );
       assert.match(page.saved(), /<step>C<\/step>/, 'undo restores the old pitch');
     });
 
@@ -3393,7 +4176,11 @@ describe('the editor and the engine agree, end to end', () => {
       // A shorter note leaves the rest of the bar as rests, so the bar still
       // holds exactly four beats.
       assert.match(measure, /<rest(\s*\/)?>/, 'the gap became a rest');
-      assert.equal((measure.match(/<type>half<\/type>/g) ?? []).length, 2, 'two halves fill the bar');
+      assert.equal(
+        (measure.match(/<type>half<\/type>/g) ?? []).length,
+        2,
+        'two halves fill the bar',
+      );
     });
 
     test('a syllable typed into the panel becomes a lyric in the file', async () => {
@@ -3407,13 +4194,19 @@ describe('the editor and the engine agree, end to end', () => {
       assert.match(page.doc.querySelector('[data-editor-status]').textContent, /Wrote "Twin-"/);
       const measure = page.saved().match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
       assert.match(measure, /<lyric number="1">/, 'the syllable is written as a lyric');
-      assert.match(measure, /<text>Twin<\/text>/, 'the continuation hyphen is not part of the word');
+      assert.match(
+        measure,
+        /<text>Twin<\/text>/,
+        'the continuation hyphen is not part of the word',
+      );
       // A trailing hyphen is the writer's way of saying "this word carries
       // on", which is exactly what <syllabic>begin</syllabic> means.
       assert.match(measure, /<syllabic>begin<\/syllabic>/, 'the hyphen became the syllabic value');
 
       // The edit is a command like any other, so one undo takes it away.
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
+      );
       assert.doesNotMatch(page.saved(), /<lyric/, 'undo removes the syllable');
     });
 
@@ -3424,9 +4217,11 @@ describe('the editor and the engine agree, end to end', () => {
       first.dispatchEvent(new page.window.Event('change', { bubbles: true }));
 
       // Re-opening the panel lists the verse that exists and offers the next.
-      page.doc.querySelector('[data-sidebar-tab="instruments"]')
+      page.doc
+        .querySelector('[data-sidebar-tab="instruments"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.querySelector('[data-sidebar-tab="properties"]')
+      page.doc
+        .querySelector('[data-sidebar-tab="properties"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       const panel = page.doc.querySelector('.editor-sidebar__panel');
       const verse2 = panel.querySelector('[data-props-field="lyric-2"]');
@@ -3501,15 +4296,26 @@ describe('the editor and the engine agree, end to end', () => {
       // after the boot's own stack returns.
       await new Promise((resolve) => window.setTimeout(resolve, 50));
       window.DOMPoint = class {
-        constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-        matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+        constructor(x = 0, y = 0) {
+          this.x = x;
+          this.y = y;
+        }
+        matrixTransform() {
+          return new window.DOMPoint(this.x, this.y);
+        }
       };
       window.SVGElement.prototype.getScreenCTM = () => ({
-        a: 20, b: 0, c: 0, d: 20, e: 0, f: 0,
+        a: 20,
+        b: 0,
+        c: 0,
+        d: 20,
+        e: 0,
+        f: 0,
         inverse: () => ({ a: 1 / 20, b: 0, c: 0, d: 1 / 20, e: 0, f: 0 }),
       });
       window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 1, height: 1 });
-      doc.querySelector('[data-editor-popover="inst"]')
+      doc
+        .querySelector('[data-editor-popover="inst"]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       return {
         window,
@@ -3517,8 +4323,13 @@ describe('the editor and the engine agree, end to end', () => {
         panel: doc.querySelector('[data-editor-popover-panel="inst"]'),
         status: () => doc.querySelector('[data-editor-status]').textContent,
         saved: () => {
-          doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-          return JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+          doc
+            .querySelector('[data-editor-save]')
+            .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+          return (
+            JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ??
+            ''
+          );
         },
       };
     }
@@ -3527,57 +4338,94 @@ describe('the editor and the engine agree, end to end', () => {
       const page = await openGuitar();
       // The fretboard writes a string and a fret; the notation staff above
       // it has to carry the same note, or the two staves disagree.
-      page.panel.querySelector('[data-editor-inst-fret="1:5"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="1:5"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       assert.match(page.status(), /Inserted A4/);
 
       // One sounding note on each staff, and both name the same string and
       // fret: the notation staff and the tab staff say the same thing.
       const sounding = soundingNotes(page.saved());
-      assert.deepEqual(sounding.map((note) => note.staff), ['1', '2'], 'one note on each staff');
-      assert.deepEqual(sounding.map((note) => note.fret), ['5', '5'], 'both name the fret');
-      assert.deepEqual(sounding.map((note) => note.string), ['1', '1'], 'and the string');
+      assert.deepEqual(
+        sounding.map((note) => note.staff),
+        ['1', '2'],
+        'one note on each staff',
+      );
+      assert.deepEqual(
+        sounding.map((note) => note.fret),
+        ['5', '5'],
+        'both name the fret',
+      );
+      assert.deepEqual(
+        sounding.map((note) => note.string),
+        ['1', '1'],
+        'and the string',
+      );
     });
 
     test('a note written from the notation staff reaches the tab staff', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="1:0"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="1:0"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       // The cursor moved on to the next beat; write a second note there.
-      page.panel.querySelector('[data-editor-inst-fret="2:3"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="2:3"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       assert.match(page.status(), /Inserted /);
 
       // Both beats are written twice: once per staff.
       const sounding = soundingNotes(page.saved());
-      assert.equal(sounding.filter((note) => note.staff === '1').length, 2, 'two notes on the notation staff');
-      assert.equal(sounding.filter((note) => note.staff === '2').length, 2, 'and two on the tab staff');
+      assert.equal(
+        sounding.filter((note) => note.staff === '1').length,
+        2,
+        'two notes on the notation staff',
+      );
+      assert.equal(
+        sounding.filter((note) => note.staff === '2').length,
+        2,
+        'and two on the tab staff',
+      );
     });
 
     test('a rest clears both staves', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="1:5"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="1:5"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       // Deleting the beat has to clear the tab note too, or the tab staff
       // would keep sounding a note the notation staff no longer holds.
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+      );
 
       const measure = page.saved().match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
-      assert.equal((measure.match(/<fret>5<\/fret>/g) ?? []).length, 0, 'the note is gone from both staves');
+      assert.equal(
+        (measure.match(/<fret>5<\/fret>/g) ?? []).length,
+        0,
+        'the note is gone from both staves',
+      );
       assert.match(measure, /<rest/, 'and the beat is a rest');
     });
 
     test('the Staff field moves a note between the two staves', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="1:5"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="1:5"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       // The fretboard leaves the cursor on the next beat, so select the
       // note that was just written before asking Properties about it.
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-      page.doc.querySelector('[data-editor-sidebar-handle]')
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
+      page.doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.querySelector('[data-sidebar-tab="properties"]')
+      page.doc
+        .querySelector('[data-sidebar-tab="properties"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       const staff = page.doc.querySelector('[data-props-field="staff"]');
       assert.ok(staff, 'a two-staff part offers the Staff field');
@@ -3589,7 +4437,11 @@ describe('the editor and the engine agree, end to end', () => {
       assert.match(page.status(), /Moved to staff 2/);
 
       const sounding = soundingNotes(page.saved());
-      assert.deepEqual(sounding.map((note) => note.staff), ['2'], 'the note sits on the tab staff');
+      assert.deepEqual(
+        sounding.map((note) => note.staff),
+        ['2'],
+        'the note sits on the tab staff',
+      );
       assert.equal(sounding[0].fret, '5', 'and still names its fret');
     });
 
@@ -3608,9 +4460,10 @@ describe('the editor and the engine agree, end to end', () => {
         .filter((note) => !note.startsWith('<rest'))
         .map((note) => ({
           staff: note.match(/<staff>(\d+)<\/staff>/)?.[1] ?? '1',
-          name: `${note.match(/<step>(\w)<\/step>/)?.[1] ?? '?'}`
-            + `${note.match(/<alter>(-?\d+)<\/alter>/)?.[1] ?? ''}`
-            + `${note.match(/<octave>(\d)<\/octave>/)?.[1] ?? ''}`,
+          name:
+            `${note.match(/<step>(\w)<\/step>/)?.[1] ?? '?'}` +
+            `${note.match(/<alter>(-?\d+)<\/alter>/)?.[1] ?? ''}` +
+            `${note.match(/<octave>(\d)<\/octave>/)?.[1] ?? ''}`,
           type: note.match(/<type>(\w+)<\/type>/)?.[1] ?? null,
           fret: note.match(/<fret>(\d+)<\/fret>/)?.[1] ?? null,
         }));
@@ -3618,16 +4471,21 @@ describe('the editor and the engine agree, end to end', () => {
 
     /** Selects every note, then opens the Properties tab on the selection. */
     function openProperties(page) {
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-      page.doc.querySelector('[data-editor-sidebar-handle]')
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
+      page.doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.querySelector('[data-sidebar-tab="properties"]')
+      page.doc
+        .querySelector('[data-sidebar-tab="properties"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
     }
 
     test('a pitch typed into Properties reaches the tab staff', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="1:0"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="1:0"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       openProperties(page);
 
@@ -3638,13 +4496,22 @@ describe('the editor and the engine agree, end to end', () => {
       step.dispatchEvent(new page.window.Event('change', { bubbles: true }));
 
       const written = pitches(page.saved());
-      assert.deepEqual(written.map((note) => note.name), ['G4', 'G4'], 'both staves say G4');
-      assert.deepEqual(written.map((note) => note.fret), [null, '3'], 'and the tab names the new fret');
+      assert.deepEqual(
+        written.map((note) => note.name),
+        ['G4', 'G4'],
+        'both staves say G4',
+      );
+      assert.deepEqual(
+        written.map((note) => note.fret),
+        [null, '3'],
+        'and the tab names the new fret',
+      );
     });
 
     test('a duration chosen in Properties reaches the tab staff', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="1:0"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="1:0"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       openProperties(page);
 
@@ -3653,65 +4520,129 @@ describe('the editor and the engine agree, end to end', () => {
       duration.dispatchEvent(new page.window.Event('change', { bubbles: true }));
 
       const written = pitches(page.saved());
-      assert.deepEqual(written.map((note) => note.type), ['half', 'half'], 'both staves hold a half note');
+      assert.deepEqual(
+        written.map((note) => note.type),
+        ['half', 'half'],
+        'both staves hold a half note',
+      );
     });
 
     test('an accidental applied to the selection reaches the tab staff', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="3:0"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="3:0"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-      page.doc.querySelector('[data-palette-item="sharp"]')
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
+      page.doc
+        .querySelector('[data-palette-item="sharp"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
 
       // Open G3 becomes G sharp 3, which is fret 1 on the same string.
       const written = pitches(page.saved());
-      assert.deepEqual(written.map((note) => note.name), ['G13', 'G13'], 'both staves carry the sharp');
-      assert.deepEqual(written.map((note) => note.fret), [null, '1'], 'and the tab names the new fret');
+      assert.deepEqual(
+        written.map((note) => note.name),
+        ['G13', 'G13'],
+        'both staves carry the sharp',
+      );
+      assert.deepEqual(
+        written.map((note) => note.fret),
+        [null, '1'],
+        'and the tab names the new fret',
+      );
     });
 
     test('transposing the selection moves the tab with it', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="3:0"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="3:0"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
       // MuseScore's Up is a semitone, so the diatonic step is Alt+Shift+Up.
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', {
-        key: 'ArrowUp', altKey: true, shiftKey: true, bubbles: true,
-      }));
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', {
+          key: 'ArrowUp',
+          altKey: true,
+          shiftKey: true,
+          bubbles: true,
+        }),
+      );
 
       // Open G3 up one step is A3, fret 2 on the same string.
       const written = pitches(page.saved());
-      assert.deepEqual(written.map((note) => note.name), ['A3', 'A3'], 'both staves move up');
-      assert.deepEqual(written.map((note) => note.fret), [null, '2'], 'and the tab follows the new pitch');
+      assert.deepEqual(
+        written.map((note) => note.name),
+        ['A3', 'A3'],
+        'both staves move up',
+      );
+      assert.deepEqual(
+        written.map((note) => note.fret),
+        [null, '2'],
+        'and the tab follows the new pitch',
+      );
     });
 
     test('Up moves a semitone and spells it with a sharp', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="3:0"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="3:0"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-      assert.match(page.doc.querySelector('[data-editor-status]').textContent, /Moved 2 notes up a semitone/);
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
+      );
+      assert.match(
+        page.doc.querySelector('[data-editor-status]').textContent,
+        /Moved 2 notes up a semitone/,
+      );
 
       const written = pitches(page.saved());
-      assert.deepEqual(written.map((note) => note.name), ['G13', 'G13'], 'G3 up a semitone is G sharp 3');
-      assert.deepEqual(written.map((note) => note.fret), [null, '1'], 'and the tab names fret 1');
+      assert.deepEqual(
+        written.map((note) => note.name),
+        ['G13', 'G13'],
+        'G3 up a semitone is G sharp 3',
+      );
+      assert.deepEqual(
+        written.map((note) => note.fret),
+        [null, '1'],
+        'and the tab names fret 1',
+      );
     });
 
     test('Down moves a semitone and spells it with a flat', async () => {
       const page = await openGuitar();
-      page.panel.querySelector('[data-editor-inst-fret="3:0"]')
+      page.panel
+        .querySelector('[data-editor-inst-fret="3:0"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-      page.doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-      assert.match(page.doc.querySelector('[data-editor-status]').textContent, /Moved 2 notes down a semitone/);
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }),
+      );
+      page.doc.dispatchEvent(
+        new page.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+      assert.match(
+        page.doc.querySelector('[data-editor-status]').textContent,
+        /Moved 2 notes down a semitone/,
+      );
 
       const written = pitches(page.saved());
-      assert.deepEqual(written.map((note) => note.name), ['G-13', 'G-13'], 'G3 down a semitone is G flat 3');
+      assert.deepEqual(
+        written.map((note) => note.name),
+        ['G-13', 'G-13'],
+        'G3 down a semitone is G flat 3',
+      );
       // Below the open G string, so the fretboard moves to the D string:
       // D3 plus four frets is G flat 3.
-      assert.deepEqual(written.map((note) => note.fret), [null, '4'], 'and the tab finds the fret that sounds it');
+      assert.deepEqual(
+        written.map((note) => note.fret),
+        [null, '4'],
+        'and the tab finds the fret that sounds it',
+      );
     });
   });
 
@@ -3746,30 +4677,41 @@ describe('the editor and the engine agree, end to end', () => {
       const { window } = opened;
       const doc = window.document;
       await new Promise((resolve) => window.setTimeout(resolve, 50));
-      doc.querySelector('[data-editor-sidebar-handle]')
+      doc
+        .querySelector('[data-editor-sidebar-handle]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      doc.querySelector('[data-sidebar-tab="instruments"]')
+      doc
+        .querySelector('[data-sidebar-tab="instruments"]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       return {
         window,
         doc,
         panel: () => doc.querySelector('.editor-sidebar__panel'),
         saved: () => {
-          doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-          return JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+          doc
+            .querySelector('[data-editor-save]')
+            .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+          return (
+            JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ??
+            ''
+          );
         },
       };
     }
 
     test('it lists the score\u2019s parts and switches which one is written into', async () => {
       const page = await openInstruments();
-      const rows = [...page.panel().querySelectorAll('[data-part-row]')].map((row) => row.dataset.partRow);
+      const rows = [...page.panel().querySelectorAll('[data-part-row]')].map(
+        (row) => row.dataset.partRow,
+      );
       assert.deepEqual(rows, ['P1', 'P2'], 'one row per part, in score order');
       assert.equal(page.panel().querySelector('[data-part-name="P1"]').value, 'Piano');
       assert.equal(page.panel().querySelector('[data-part-name="P2"]').value, 'Flute');
       assert.equal(page.panel().querySelector('[data-part-row="P1"]').dataset.active, 'true');
 
-      page.panel().querySelector('[data-part-select="P2"]')
+      page
+        .panel()
+        .querySelector('[data-part-select="P2"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       assert.equal(
         page.doc.querySelector('[data-editor-part]')?.value ?? 'P2',
@@ -3792,25 +4734,37 @@ describe('the editor and the engine agree, end to end', () => {
       const page = await openInstruments();
       const select = page.panel().querySelector('[data-instrument-add-select]');
       select.value = 'violin';
-      page.panel().querySelector('[data-instrument-add]')
+      page
+        .panel()
+        .querySelector('[data-instrument-add]')
         .dispatchEvent(new page.window.Event('submit', { bubbles: true, cancelable: true }));
 
-      let rows = [...page.panel().querySelectorAll('[data-part-row]')].map((row) => row.dataset.partRow);
+      let rows = [...page.panel().querySelectorAll('[data-part-row]')].map(
+        (row) => row.dataset.partRow,
+      );
       assert.deepEqual(rows, ['P1', 'P2', 'P3'], 'the new part is appended');
       assert.match(page.saved(), /<part-name>Violin<\/part-name>/, 'and it is in the file');
 
-      page.panel().querySelector('[data-part-remove="P3"]')
+      page
+        .panel()
+        .querySelector('[data-part-remove="P3"]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
-      rows = [...page.panel().querySelectorAll('[data-part-row]')].map((row) => row.dataset.partRow);
+      rows = [...page.panel().querySelectorAll('[data-part-row]')].map(
+        (row) => row.dataset.partRow,
+      );
       assert.deepEqual(rows, ['P1', 'P2'], 'the part is taken away again');
 
       // Two more removals leave the score with its first part and a disabled
       // button: a score with no parts has nothing to draw.
       for (const id of ['P2', 'P1']) {
-        page.panel().querySelector(`[data-part-remove="${id}"]`)
+        page
+          .panel()
+          .querySelector(`[data-part-remove="${id}"]`)
           ?.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       }
-      rows = [...page.panel().querySelectorAll('[data-part-row]')].map((row) => row.dataset.partRow);
+      rows = [...page.panel().querySelectorAll('[data-part-row]')].map(
+        (row) => row.dataset.partRow,
+      );
       assert.deepEqual(rows, ['P1'], 'the last part stays');
       assert.equal(page.panel().querySelector('[data-part-remove="P1"]').disabled, true);
     });
@@ -3831,7 +4785,9 @@ describe('the editor and the engine agree, end to end', () => {
       const access = {
         inputs: new Map([[port.id, port]]),
         listeners: [],
-        addEventListener(type, listener) { if (type === 'statechange') this.listeners.push(listener); },
+        addEventListener(type, listener) {
+          if (type === 'statechange') this.listeners.push(listener);
+        },
         removeEventListener(type, listener) {
           if (type !== 'statechange') return;
           this.listeners = this.listeners.filter((entry) => entry !== listener);
@@ -3866,8 +4822,13 @@ describe('the editor and the engine agree, end to end', () => {
         on: (midi, velocity = 90) => fake.port.onmidimessage?.({ data: [0x90, midi, velocity] }),
         off: (midi) => fake.port.onmidimessage?.({ data: [0x80, midi, 0] }),
         saved: () => {
-          doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-          return JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+          doc
+            .querySelector('[data-editor-save]')
+            .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+          return (
+            JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ??
+            ''
+          );
         },
       };
     }
@@ -3888,7 +4849,11 @@ describe('the editor and the engine agree, end to end', () => {
 
     test('the button asks the browser for access and shows it is on', async () => {
       const page = await openWithMidi();
-      assert.equal(page.button.getAttribute('aria-pressed'), 'true', 'the control shows the keyboard is on');
+      assert.equal(
+        page.button.getAttribute('aria-pressed'),
+        'true',
+        'the control shows the keyboard is on',
+      );
       assert.match(page.status(), /MIDI on/);
 
       // Pressing it again hands the ports back rather than leaving a
@@ -3922,7 +4887,9 @@ describe('the editor and the engine agree, end to end', () => {
       assert.deepEqual(notesOfBarOne(page.saved()), ['C4', '+E4', '+G4']);
 
       // Lifting them all and pressing again is a new beat, not more chord.
-      page.off(60); page.off(64); page.off(67);
+      page.off(60);
+      page.off(64);
+      page.off(67);
       page.on(65);
       assert.equal(page.status(), 'Inserted F4.');
       assert.deepEqual(notesOfBarOne(page.saved()), ['C4', '+E4', '+G4', 'F4']);
@@ -3943,7 +4910,14 @@ describe('the editor and the engine agree, end to end', () => {
     test('a drum kit writes the drum the key names', async () => {
       const fake = fakeMidiAccess();
       const opened = loadEditorPage({
-        newScore: { title: 'kit', instrumentIds: ['drum-kit'], key: 'C', time: '4/4', tempo: 120, measures: 1 },
+        newScore: {
+          title: 'kit',
+          instrumentIds: ['drum-kit'],
+          key: 'C',
+          time: '4/4',
+          tempo: 120,
+          measures: 1,
+        },
       });
       const { window } = opened;
       Object.defineProperty(window.navigator, 'requestMIDIAccess', {
@@ -3951,13 +4925,17 @@ describe('the editor and the engine agree, end to end', () => {
         value: async () => fake.access,
       });
       await new Promise((resolve) => window.setTimeout(resolve, 50));
-      window.document.querySelector('[data-editor-midi]')
+      window.document
+        .querySelector('[data-editor-midi]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       await new Promise((resolve) => window.setTimeout(resolve, 10));
 
       // 36 is GM's bass drum, 38 the snare -- the two a kit is built around.
       fake.port.onmidimessage({ data: [0x90, 36, 90] });
-      assert.equal(window.document.querySelector('[data-editor-status]').textContent, 'Inserted Bass Drum 1.');
+      assert.equal(
+        window.document.querySelector('[data-editor-status]').textContent,
+        'Inserted Bass Drum 1.',
+      );
       fake.port.onmidimessage({ data: [0x90, 38, 90] });
       assert.match(
         window.document.querySelector('[data-editor-status]').textContent,
@@ -3965,25 +4943,31 @@ describe('the editor and the engine agree, end to end', () => {
         'the snare joins the bass drum on the same beat',
       );
 
-      window.document.querySelector('[data-editor-save]')
+      window.document
+        .querySelector('[data-editor-save]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      const saved = JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+      const saved =
+        JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
       const measure = (saved.match(/<measure number="1">[\s\S]*?<\/measure>/) || [''])[0];
-      const instruments = [...measure.matchAll(/<instrument id="([^"]+)"\/>/g)].map((match) => match[1]);
+      const instruments = [...measure.matchAll(/<instrument id="([^"]+)"\/>/g)].map(
+        (match) => match[1],
+      );
       assert.equal(instruments.length, 2, 'both drums reached the file');
       assert.notEqual(instruments[0], instruments[1], 'and they are different drums');
     });
 
     test('notes are only written while note input is on', async () => {
       const page = await openWithMidi();
-      page.doc.querySelector('[data-editor-note-input]')
+      page.doc
+        .querySelector('[data-editor-note-input]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       page.on(60);
       assert.match(page.status(), /Turn note input on/);
       page.off(60);
       assert.deepEqual(notesOfBarOne(page.saved()), [], 'nothing was written');
 
-      page.doc.querySelector('[data-editor-note-input]')
+      page.doc
+        .querySelector('[data-editor-note-input]')
         .dispatchEvent(new page.window.MouseEvent('click', { bubbles: true }));
       page.on(60);
       assert.equal(page.status(), 'Inserted C4.');
@@ -3993,16 +4977,22 @@ describe('the editor and the engine agree, end to end', () => {
       const { window } = loadEditorPage();
       const doc = window.document;
       await new Promise((resolve) => window.setTimeout(resolve, 50));
-      doc.querySelector('[data-editor-midi]')
+      doc
+        .querySelector('[data-editor-midi]')
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       await new Promise((resolve) => window.setTimeout(resolve, 10));
-      assert.match(doc.querySelector('[data-editor-status]').textContent, /cannot reach a MIDI keyboard/);
+      assert.match(
+        doc.querySelector('[data-editor-status]').textContent,
+        /cannot reach a MIDI keyboard/,
+      );
       assert.equal(doc.querySelector('[data-editor-midi]').getAttribute('aria-pressed'), 'false');
     });
 
     test('a refused request leaves the editor writable by hand', async () => {
       const page = await openWithMidi({
-        request: async () => { throw new Error('NotAllowedError'); },
+        request: async () => {
+          throw new Error('NotAllowedError');
+        },
       });
       assert.match(page.status(), /MIDI access was refused/);
       assert.equal(page.button.getAttribute('aria-pressed'), 'false');
@@ -4021,12 +5011,15 @@ describe('the editor and the engine agree, end to end', () => {
       const { window } = loadEditorPage();
       const doc = window.document;
       const status = () => doc.querySelector('[data-editor-status]').textContent;
-      const press = (key, init = {}) => doc.dispatchEvent(
-        new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }),
-      );
+      const press = (key, init = {}) =>
+        doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, ...init }));
       const saved = () => {
-        doc.querySelector('[data-editor-save]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-        return JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? '';
+        doc
+          .querySelector('[data-editor-save]')
+          .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+        return (
+          JSON.parse(window.localStorage.getItem('msharing-notation-scores') || '[]')[0]?.xml ?? ''
+        );
       };
       /** Every sounding note of bar 1, as `step+alter+octave`. */
       const bar = () => {
@@ -4034,9 +5027,12 @@ describe('the editor and the engine agree, end to end', () => {
         return [...measure.matchAll(/<note>([\s\S]*?)<\/note>/g)]
           .map((match) => match[1].replace(/\s+/g, ''))
           .filter((note) => !note.startsWith('<rest'))
-          .map((note) => `${note.match(/<step>(\w)<\/step>/)?.[1]}`
-            + `${note.match(/<alter>(-?\d+)<\/alter>/)?.[1] ?? ''}`
-            + `${note.match(/<octave>(\d)<\/octave>/)?.[1]}`);
+          .map(
+            (note) =>
+              `${note.match(/<step>(\w)<\/step>/)?.[1]}` +
+              `${note.match(/<alter>(-?\d+)<\/alter>/)?.[1] ?? ''}` +
+              `${note.match(/<octave>(\d)<\/octave>/)?.[1]}`,
+          );
       };
       return { window, doc, status, press, saved, bar };
     }
@@ -4120,7 +5116,12 @@ describe('the editor and the engine agree, end to end', () => {
 
     test('the duration digits count up from a 64th, the way MuseScore numbers them', () => {
       const page = openKeys();
-      const values = [['1', '64th'], ['3', '16th'], ['5', 'quarter'], ['7', 'whole']];
+      const values = [
+        ['1', '64th'],
+        ['3', '16th'],
+        ['5', 'quarter'],
+        ['7', 'whole'],
+      ];
       for (const [key, name] of values) {
         page.press(key);
         assert.equal(page.status(), `Note value: ${name}.`, `${key} is a ${name}`);
@@ -4163,7 +5164,11 @@ describe('the editor and the engine agree, end to end', () => {
       page.press('4', { ctrlKey: true });
       const xml = page.saved();
       assert.match(xml, /<actual-notes>4<\/actual-notes><normal-notes>2<\/normal-notes>/);
-      assert.equal((xml.match(/<type>eighth<\/type>/g) ?? []).length, 4, 'four eighths fill a quarter');
+      assert.equal(
+        (xml.match(/<type>eighth<\/type>/g) ?? []).length,
+        4,
+        'four eighths fill a quarter',
+      );
     });
 
     test('a tuplet that does not divide the note value is refused rather than miswritten', () => {
@@ -4171,7 +5176,11 @@ describe('the editor and the engine agree, end to end', () => {
       page.press('5');
       page.press('7', { ctrlKey: true });
       assert.match(page.status(), /does not fit the current note value/);
-      assert.equal((page.saved().match(/<time-modification>/g) ?? []).length, 0, 'nothing was written');
+      assert.equal(
+        (page.saved().match(/<time-modification>/g) ?? []).length,
+        0,
+        'nothing was written',
+      );
     });
 
     test('undo takes the whole tuplet back in one step', () => {
@@ -4248,7 +5257,8 @@ describe('the editor and the engine agree, end to end', () => {
 
     test('Shift+Left and Shift+Right move the selected beats one beat over', () => {
       const page = openKeys();
-      const barOne = () => page.saved().match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
+      const barOne = () =>
+        page.saved().match(/<measure number="1">([\s\S]*?)<\/measure>/)?.[1] ?? '';
       page.press('C');
       page.press('E');
       page.press('a', { ctrlKey: true });
@@ -4257,11 +5267,19 @@ describe('the editor and the engine agree, end to end', () => {
       // bar begins with a rest -- the rhythm keeps its shape.
       page.press('ArrowRight', { shiftKey: true });
       assert.equal(page.status(), 'Moved 2 beats.');
-      assert.match(barOne(), /<attributes>[\s\S]*<\/attributes><note><rest/, 'the bar now opens with a rest');
+      assert.match(
+        barOne(),
+        /<attributes>[\s\S]*<\/attributes><note><rest/,
+        'the bar now opens with a rest',
+      );
 
       // And they come back with the opposite key.
       page.press('ArrowLeft', { shiftKey: true });
-      assert.match(barOne(), /<\/attributes><note><pitch><step>C<\/step>/, 'the C is back on beat 1');
+      assert.match(
+        barOne(),
+        /<\/attributes><note><pitch><step>C<\/step>/,
+        'the C is back on beat 1',
+      );
     });
 
     test('Alt+1 is a unison, so it adds nothing', () => {
@@ -4312,27 +5330,34 @@ describe("the writer's own commands", () => {
   /** A one-bar 4/4 score whose bar is filled with the given notes. */
   function scoreOf(window, engine, steps) {
     const body = steps
-      .map((step) => `<note><pitch><step>${step}</step><octave>4</octave></pitch>`
-        + '<duration>4</duration><voice>1</voice><type>quarter</type></note>')
+      .map(
+        (step) =>
+          `<note><pitch><step>${step}</step><octave>4</octave></pitch>` +
+          '<duration>4</duration><voice>1</voice><type>quarter</type></note>',
+      )
       .join('');
-    const xml = '<?xml version="1.0"?><score-partwise version="4.0"><part-list>'
-      + '<score-part id="P1"><part-name>M</part-name></score-part></part-list>'
-      + '<part id="P1"><measure number="1"><attributes><divisions>4</divisions>'
-      + '<time><beats>4</beats><beat-type>4</beat-type></time>'
-      + '<clef><sign>G</sign><line>2</line></clef></attributes>'
-      + body
-      + '</measure></part></score-partwise>';
+    const xml =
+      '<?xml version="1.0"?><score-partwise version="4.0"><part-list>' +
+      '<score-part id="P1"><part-name>M</part-name></score-part></part-list>' +
+      '<part id="P1"><measure number="1"><attributes><divisions>4</divisions>' +
+      '<time><beats>4</beats><beat-type>4</beat-type></time>' +
+      '<clef><sign>G</sign><line>2</line></clef></attributes>' +
+      body +
+      '</measure></part></score-partwise>';
     return engine.parseMusicXml(xml, window.DOMParser);
   }
 
   const eventsOf = (document) => document.score.parts[0].measures[0].voices[0].events;
   // The document lives in the page's realm, so its arrays are not this
   // realm's; copying them makes the comparison about the music.
-  const readBack = (document) => JSON.parse(JSON.stringify(
-    eventsOf(document)
-      .filter((event) => event.kind !== 'rest')
-      .map((event) => `${event.pitch.step}${event.pitch.alter ?? 0}${event.pitch.octave}`),
-  ));
+  const readBack = (document) =>
+    JSON.parse(
+      JSON.stringify(
+        eventsOf(document)
+          .filter((event) => event.kind !== 'rest')
+          .map((event) => `${event.pitch.step}${event.pitch.alter ?? 0}${event.pitch.octave}`),
+      ),
+    );
 
   test('moveBeats trades a beat with its neighbour and keeps the bar full', () => {
     const { window, engine, doc } = loadEditor();
@@ -4367,7 +5392,11 @@ describe("the writer's own commands", () => {
     assert.equal(flat.step, 'D');
     assert.equal(flat.alter, -1);
     assert.equal(flat.octave, 4);
-    assert.equal(engine.midiNoteNumber(flat), engine.midiNoteNumber(sharp), 'the sounding pitch is unchanged');
+    assert.equal(
+      engine.midiNoteNumber(flat),
+      engine.midiNoteNumber(sharp),
+      'the sounding pitch is unchanged',
+    );
 
     // And back again: a flat becomes the sharp below it.
     assert.deepEqual(
@@ -4384,14 +5413,23 @@ describe("the writer's own commands", () => {
     const C4 = { kind: 'pitched', step: 'C', alter: 0, octave: 4 };
 
     const third = doc.pitchAtInterval(C4, 3, treble, 0);
-    assert.equal(`${third.step}${third.octave}`, 'E4', 'a third above C is E, not a semitone count');
+    assert.equal(
+      `${third.step}${third.octave}`,
+      'E4',
+      'a third above C is E, not a semitone count',
+    );
     const fifth = doc.pitchAtInterval(C4, 5, treble, 0);
     assert.equal(`${fifth.step}${fifth.octave}`, 'G4');
     const octave = doc.pitchAtInterval(C4, 8, treble, 0);
     assert.equal(`${octave.step}${octave.octave}`, 'C5', 'Alt+8 is the octave');
 
     // In D major the third above D is F sharp -- the key's own note.
-    const inD = doc.pitchAtInterval({ kind: 'pitched', step: 'D', alter: 0, octave: 4 }, 3, treble, 2);
+    const inD = doc.pitchAtInterval(
+      { kind: 'pitched', step: 'D', alter: 0, octave: 4 },
+      3,
+      treble,
+      2,
+    );
     assert.equal(`${inD.step}${inD.alter}${inD.octave}`, 'F14');
     // In B flat major the third above C is E flat, the key's own flat.
     const inBb = doc.pitchAtInterval(C4, 3, treble, -2);

@@ -150,6 +150,7 @@ import {
   verticalInkSpan,
 } from './debug/index.js';
 import {
+  braceLeftBand,
   computeBraceShape,
   computeBracketShape,
   groupBarlineEnd,
@@ -5418,6 +5419,16 @@ export function renderParsedMusicXml(
   }
   const placementByMeasureNumber = new Map<number, MeasurePlacement>();
   /** Each system's own left edge and vertical origin -- what a brace needs, once per system rather than once per part. */
+  /**
+   * The room a brace needs to the LEFT of the first staff line. Reserved by
+   * shifting every measure's x right by this much and drawing the brace at
+   * the system's own left edge -- so the brace no longer lies on top of the
+   * staves it connects (see `braceLeftBand`). Zero for a score with no
+   * braced part, which keeps a single-staff layout byte-identical.
+   */
+  const leftSymbolBand = partStaffCounts.some((count) => needsBrace(count))
+    ? braceLeftBand(getGlyph('brace')?.advanceWidth ?? 0.28)
+    : 0;
   const systemOrigins: { systemIndex: number; x: number; systemY: number }[] = [];
 
   // One system's full vertical extent: the tallest staff stack in the
@@ -5546,10 +5557,10 @@ export function renderParsedMusicXml(
     pageLayout.pages.forEach((page, pageIndex) => {
       page.systems.forEach((system) => {
         const systemY = page.top + system.y;
-        systemOrigins.push({ systemIndex, x: config.page.marginLeft, systemY });
+        systemOrigins.push({ systemIndex, x: config.page.marginLeft + leftSymbolBand, systemY });
         system.measures.forEach((m, i) => {
           placementByMeasureNumber.set(m.measureNumber, {
-            x: config.page.marginLeft + m.x,
+            x: config.page.marginLeft + leftSymbolBand + m.x,
             width: m.width,
             systemY,
             systemIndex,
@@ -5571,10 +5582,14 @@ export function renderParsedMusicXml(
         width: widthOf(measureNumber),
       })),
     );
-    systemOrigins.push({ systemIndex: 0, x: scrollLayout.measures[0]?.x ?? 0, systemY: 0 });
+    systemOrigins.push({
+      systemIndex: 0,
+      x: (scrollLayout.measures[0]?.x ?? 0) + leftSymbolBand,
+      systemY: 0,
+    });
     scrollLayout.measures.forEach((m, i) => {
       placementByMeasureNumber.set(m.measureNumber, {
-        x: m.x,
+        x: m.x + leftSymbolBand,
         width: m.width,
         systemY: 0,
         systemIndex: 0,
@@ -6314,8 +6329,22 @@ export function renderParsedMusicXml(
         const chordSymbolY = rowY(rows.chordSymbolOffset);
         const wordsY = rowY(rows.wordsOffset);
         const rehearsalY = rowY(rows.rehearsalOffset);
-        const textXFor = (tick: number): number =>
-          noteAreaX + (tick / (measureTotalTicks || 1)) * noteAreaWidth;
+        /**
+         * Where a mark above the staff starts: at the x of the event it
+         * belongs to, not at the beat's share of the measure's width.
+         *
+         * The two differ as soon as §14's spacing gives the notes unequal
+         * room, and the difference is visible: a tempo mark on beat 1 sat
+         * at the linear beat grid while the first note it describes stood
+         * a good staff space further right. A mark belongs to the note it
+         * describes, so this attaches to that note's own x and falls back
+         * to the grid only for a tick with no event of its own.
+         */
+        const textXFor = (tick: number): number => {
+          const realX = measureLayoutsByNumber.get(measure.number)?.positionsByTick.get(tick);
+          if (realX !== undefined) return noteAreaX + realX;
+          return noteAreaX + (tick / (measureTotalTicks || 1)) * noteAreaWidth;
+        };
 
         // §9.23: chord symbols, centred over the beat their <harmony>
         // begins on, closest to the staff of everything above it.
@@ -8041,7 +8070,9 @@ export function renderParsedMusicXml(
         const braceShape = computeBraceShape(
           staffBottomY + origin.systemY + firstOffset - topStaffHeight,
           staffBottomY + origin.systemY + lastOffset,
-          origin.x,
+          // The band this system reserved is the brace's own room: draw it
+          // at the system's left edge, not on the first staff line.
+          origin.x - leftSymbolBand,
         );
         svgParts.push(
           renderBrace(braceShape, { color: theme.colorOf('brace'), fontFamily: theme.musicFont }),

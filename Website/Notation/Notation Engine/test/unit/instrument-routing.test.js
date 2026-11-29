@@ -114,7 +114,11 @@ describe('MIDI instrument program/bank/channel routing (§10.5)', () => {
       { id: 'P1', name: 'P1', program: 0, channel: 9, percussion: true },
     ]);
     const routing = NE.assignTrackRouting(playback.tracks);
-    assert.equal(routing.get('P1').channel, 9, 'the empty kit must land on the GM percussion channel');
+    assert.equal(
+      routing.get('P1').channel,
+      9,
+      'the empty kit must land on the GM percussion channel',
+    );
   });
 
   test('a part whose instruments declare no <midi-unpitched> is not percussion', () => {

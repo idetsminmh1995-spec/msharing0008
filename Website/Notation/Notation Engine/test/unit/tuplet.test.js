@@ -13,7 +13,7 @@ describe('tuplets (Phase 28)', () => {
     assert.equal(NE.tupletBracketNeeded(false), true);
   });
 
-  test("tupletSide: up-stem group -> bracket ABOVE (same side as the stem, opposite ties/slurs)", () => {
+  test('tupletSide: up-stem group -> bracket ABOVE (same side as the stem, opposite ties/slurs)', () => {
     assert.equal(NE.tupletSide('up'), 'above');
   });
 
@@ -75,7 +75,10 @@ describe('tuplets (Phase 28)', () => {
   });
 
   test('renderTupletNumber draws the correct glyph at the given position', () => {
-    const svg = NE.renderTupletNumber('tuplet3', 10, 5, { color: '#000000', fontFamily: 'Bravura' });
+    const svg = NE.renderTupletNumber('tuplet3', 10, 5, {
+      color: '#000000',
+      fontFamily: 'Bravura',
+    });
     assert.match(svg, /x="10" y="5"/);
     assert.match(svg, /fill="#000000"/);
   });

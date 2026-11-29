@@ -18,7 +18,12 @@ describe('lyrics (Phase 32)', () => {
   });
 
   test('a hyphen renders via the shared renderMark function (no new rendering function needed)', () => {
-    const svg = NE.renderMark(NE.lyricHyphenGlyphName(), { x: 5, y: 12, color: '#000000', fontFamily: 'Bravura' });
+    const svg = NE.renderMark(NE.lyricHyphenGlyphName(), {
+      x: 5,
+      y: 12,
+      color: '#000000',
+      fontFamily: 'Bravura',
+    });
     assert.match(svg, /x="5" y="12"/);
   });
 

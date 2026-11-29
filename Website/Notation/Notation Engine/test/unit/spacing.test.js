@@ -40,7 +40,15 @@ describe('computeReferenceDuration (Phase 43, §14.1)', () => {
   test('a single stray 32nd note among many 8th notes does NOT become the reference -- frequency wins over rarity', () => {
     const eighth = 240;
     const thirtySecond = 60;
-    const events = [ev(eighth), ev(eighth), ev(eighth), ev(eighth), ev(eighth), ev(eighth), ev(thirtySecond)];
+    const events = [
+      ev(eighth),
+      ev(eighth),
+      ev(eighth),
+      ev(eighth),
+      ev(eighth),
+      ev(eighth),
+      ev(thirtySecond),
+    ];
     assert.equal(NE.computeReferenceDuration(events, TICKS_PER_QUARTER), eighth);
   });
 
@@ -142,7 +150,11 @@ describe('justifySystem (Phase 43, §14.3)', () => {
     const positions = [0, 1, 2, 6]; // gaps: 1, 1, 4
     const stretched = [...NE.justifySystem(positions, 24, CONFIG)];
     const originalGaps = [1, 1, 4];
-    const stretchedGaps = [stretched[1] - stretched[0], stretched[2] - stretched[1], stretched[3] - stretched[2]];
+    const stretchedGaps = [
+      stretched[1] - stretched[0],
+      stretched[2] - stretched[1],
+      stretched[3] - stretched[2],
+    ];
     // The 4-wide gap must have grown by 4x as much as either 1-wide gap.
     const growth0 = stretchedGaps[0] - originalGaps[0];
     const growth2 = stretchedGaps[2] - originalGaps[2];

@@ -103,10 +103,7 @@ describe('alignNotes: unmatched (Phase 42, §13.2 tier 4)', () => {
     assert.ok(codes.includes('UNMATCHED_CORE_NOTE'));
     assert.ok(codes.includes('UNMATCHED_MIDI_NOTE'));
     // Both unmatched core notes get their own diagnostic -- nothing silently dropped.
-    assert.equal(
-      codes.filter((c) => c === 'UNMATCHED_CORE_NOTE').length,
-      2,
-    );
+    assert.equal(codes.filter((c) => c === 'UNMATCHED_CORE_NOTE').length, 2);
   });
 
   test('a core note with no resolvable note number (neither pitched nor a known GM number) can still align via ordinal, or reports unmatched otherwise', () => {

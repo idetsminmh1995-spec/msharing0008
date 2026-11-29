@@ -364,6 +364,33 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.16 — Grand staff ဘယ်ဘက်အနား: brace ကို နေရာသီးသန့် ပေးခြင်း (ပြီး)
+
+Grand staff တွင် brace ကို staff line စတင်သည့် x တည်းတွင် ဆွဲထားခဲ့သည်။
+ထိုကြောင့် brace ၏ အကျယ် (Bravura `brace` advance 0.28sp) သည် staff ၏
+ပထမ space ပေါ် တိုက်ရိုက် ကျပ်နေသည် — piano score တိုင်းတွင် မြင်ရသည်။
+
+- [x] `geometry/system.ts` — `LEFT_SYMBOL_GAP` (0.15) နှင့်
+      `braceLeftBand(advance)`။
+- [x] brace ရှိသော system တွင်သာ band ကို ကြိုတင်ချန်သည် (measure x အားလုံး
+      band ဖြင့် ရွှေ့; brace ကို system ဘယ်ဘက်အနားတွင် ဆွဲ)။
+- [x] staff တစ်ခုတည်း score များ **လုံးဝ မပြောင်း** (band = 0)။
+- [x] `test/unit/brace-band.test.js` (4 test): brace ၏ ညာဘက်အနား = staff ၏
+      ဘယ်ဘက်အနား − gap; brace က အောက် staff ၏ အောက်ဆုံးလိုင်းတွင် anchor;
+      single-staff မပြောင်း; staff နှစ်ခု ဘယ်ဘက် x တူ။
+- [x] snapshot ၃ ခု (piano grand staff / page mode / crossing hands) update —
+      ပြောင်းလဲမှုက x ရွှေ့ခြင်းသာ၊ y နှင့် glyph များ မပြောင်း။
+
+#### L.17 — Tempo mark ကို သူဖော်ပြသည့် note ပေါ် ချိန်ညှိခြင်း (ပြီး)
+
+Tempo / words / rehearsal / chord symbol များကို beat grid (tick အချိုးကျ
+x) ဖြင့် နေရာချထားခဲ့သည်။ §14 spacing က note များကို မညီမျှ ခွဲဝေသည်နှင့်
+mark သည် သူ့ note နှင့် ကွာဟသွားသည် (တိုင်းတာချက်: ♩ က x=6၊ note က x=11.25)။
+
+- [x] `textXFor(tick)` က `positionsByTick` ရှိလျှင် ထို real x ကို သုံးသည်;
+      event မရှိသော tick တွင်သာ grid သို့ ပြန်ကျသည်။
+- [x] `test/unit/tempo-position.test.js` (2 test): ♩ ၏ x = ပထမ notehead ၏ x;
+      "= 120" က ♩ ၏ ညာဘက်မှ စ။
 #### L.15 — slur နှင့် tie: တစ်ပုံစံတည်း အကွေး (`ArcShape`) (ပြီး)
 
 slur နှင့် tie သည် ဂီတသဘောအားဖြင့် မတူသော်လည်း **ဆွဲသည့်ပုံ တစ်ပုံတည်း** ဖြစ်သည်။

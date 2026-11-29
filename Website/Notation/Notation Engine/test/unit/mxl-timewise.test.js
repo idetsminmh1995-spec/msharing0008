@@ -25,9 +25,14 @@ describe('.mxl support (Phase 36/38)', () => {
   test('an unzipped .mxl file renders BYTE-IDENTICAL output to the original uncompressed .musicxml file', () => {
     const bytes = fs.readFileSync(path.join(MXL_DIR, 'simple-single-voice.mxl'));
     const { xmlText } = NE.unzipMxl(new Uint8Array(bytes), domParser);
-    const { svg: mxlSvg, diagnostics: mxlDiagnostics } = NE.renderFromMusicXml(xmlText, { domParser });
+    const { svg: mxlSvg, diagnostics: mxlDiagnostics } = NE.renderFromMusicXml(xmlText, {
+      domParser,
+    });
 
-    const originalXml = fs.readFileSync(path.join(MUSICXML_DIR, 'simple-single-voice.musicxml'), 'utf8');
+    const originalXml = fs.readFileSync(
+      path.join(MUSICXML_DIR, 'simple-single-voice.musicxml'),
+      'utf8',
+    );
     const { svg: originalSvg } = NE.renderFromMusicXml(originalXml, { domParser });
 
     assert.deepEqual([...mxlDiagnostics], []);
@@ -41,7 +46,7 @@ describe('.mxl support (Phase 36/38)', () => {
     assert.ok([...diagnostics].some((d) => d.code === 'MXL_MISSING_CONTAINER'));
   });
 
-  test("unzipMxl NEVER throws -- a container.xml with no <rootfile> pointer at all produces a diagnostic and undefined xmlText", () => {
+  test('unzipMxl NEVER throws -- a container.xml with no <rootfile> pointer at all produces a diagnostic and undefined xmlText', () => {
     const containerXml = '<?xml version="1.0"?><container><rootfiles></rootfiles></container>';
     const bytes = zipSync({ 'META-INF/container.xml': strToU8(containerXml) });
     const { xmlText, diagnostics } = NE.unzipMxl(bytes, domParser);
@@ -68,7 +73,10 @@ describe('.mxl support (Phase 36/38)', () => {
 
 describe('<score-timewise> conversion (Phase 36)', () => {
   test('a real score-timewise fixture renders with zero diagnostics', () => {
-    const xml = fs.readFileSync(path.join(MUSICXML_DIR, 'simple-single-voice-timewise.musicxml'), 'utf8');
+    const xml = fs.readFileSync(
+      path.join(MUSICXML_DIR, 'simple-single-voice-timewise.musicxml'),
+      'utf8',
+    );
     const result = NE.parseMusicXml(xml, { domParser });
     assert.deepEqual([...result.diagnostics], []);
   });
@@ -78,12 +86,18 @@ describe('<score-timewise> conversion (Phase 36)', () => {
       path.join(MUSICXML_DIR, 'simple-single-voice-timewise.musicxml'),
       'utf8',
     );
-    const partwiseXml = fs.readFileSync(path.join(MUSICXML_DIR, 'simple-single-voice.musicxml'), 'utf8');
+    const partwiseXml = fs.readFileSync(
+      path.join(MUSICXML_DIR, 'simple-single-voice.musicxml'),
+      'utf8',
+    );
     const timewiseResult = NE.parseMusicXml(timewiseXml, { domParser });
     const partwiseResult = NE.parseMusicXml(partwiseXml, { domParser });
 
     assert.equal(timewiseResult.score.parts.length, partwiseResult.score.parts.length);
-    assert.equal(timewiseResult.score.parts[0].measures.length, partwiseResult.score.parts[0].measures.length);
+    assert.equal(
+      timewiseResult.score.parts[0].measures.length,
+      partwiseResult.score.parts[0].measures.length,
+    );
     assert.equal(
       timewiseResult.score.parts[0].measures[0].voices[0].events.length,
       partwiseResult.score.parts[0].measures[0].voices[0].events.length,
@@ -95,7 +109,10 @@ describe('<score-timewise> conversion (Phase 36)', () => {
       path.join(MUSICXML_DIR, 'simple-single-voice-timewise.musicxml'),
       'utf8',
     );
-    const partwiseXml = fs.readFileSync(path.join(MUSICXML_DIR, 'simple-single-voice.musicxml'), 'utf8');
+    const partwiseXml = fs.readFileSync(
+      path.join(MUSICXML_DIR, 'simple-single-voice.musicxml'),
+      'utf8',
+    );
     const timewiseRender = NE.renderFromMusicXml(timewiseXml, { domParser });
     const partwiseRender = NE.renderFromMusicXml(partwiseXml, { domParser });
     assert.equal(timewiseRender.svg, partwiseRender.svg);

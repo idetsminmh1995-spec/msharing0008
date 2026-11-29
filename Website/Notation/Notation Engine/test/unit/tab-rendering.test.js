@@ -109,7 +109,9 @@ describe('tab rendering end to end (Integration C)', () => {
     const centresOn = (line, glyphName) => {
       const glyph = NE.getGlyph(glyphName);
       const found = [
-        ...svg.matchAll(new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*>${glyph.char}</text>`, 'g')),
+        ...svg.matchAll(
+          new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*>${glyph.char}</text>`, 'g'),
+        ),
       ].map((m) => {
         const baseline = Number(m[2]);
         return (baseline - glyph.bBox.bBoxNE[1] + (baseline - glyph.bBox.bBoxSW[1])) / 2;

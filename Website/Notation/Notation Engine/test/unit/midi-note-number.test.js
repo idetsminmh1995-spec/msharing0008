@@ -25,10 +25,19 @@ describe('midiNoteNumber', () => {
   });
 
   test('an unpitched position has no MIDI note, and out-of-range pitches return undefined', () => {
-    assert.equal(NE.midiNoteNumber({ kind: 'unpitched', displayStep: 'C', displayOctave: 4 }), undefined);
+    assert.equal(
+      NE.midiNoteNumber({ kind: 'unpitched', displayStep: 'C', displayOctave: 4 }),
+      undefined,
+    );
     // MIDI stops at 127 (G9); C10 would be 132 and C-2 would be -12.
-    assert.equal(NE.midiNoteNumber({ kind: 'pitched', step: 'C', alter: 0, octave: 10 }), undefined);
-    assert.equal(NE.midiNoteNumber({ kind: 'pitched', step: 'C', alter: 0, octave: -2 }), undefined);
+    assert.equal(
+      NE.midiNoteNumber({ kind: 'pitched', step: 'C', alter: 0, octave: 10 }),
+      undefined,
+    );
+    assert.equal(
+      NE.midiNoteNumber({ kind: 'pitched', step: 'C', alter: 0, octave: -2 }),
+      undefined,
+    );
     // The extremes of the valid range still resolve.
     assert.equal(NE.midiNoteNumber({ kind: 'pitched', step: 'G', alter: 0, octave: 9 }), 127);
     assert.equal(NE.midiNoteNumber({ kind: 'pitched', step: 'C', alter: 0, octave: -1 }), 0);

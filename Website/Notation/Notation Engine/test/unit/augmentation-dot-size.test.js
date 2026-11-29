@@ -32,7 +32,9 @@ describe('an augmentation dot’s size is `note.dotMag` (PLAN L.13)', () => {
 
   test('a smaller size scales each dot, and scales it about its own ink', () => {
     const svg = draw(0.5);
-    const transforms = [...svg.matchAll(/transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([-\d.]+)\)/g)];
+    const transforms = [
+      ...svg.matchAll(/transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([-\d.]+)\)/g),
+    ];
     assert.equal(transforms.length, DOTS.length);
     const glyph = NE.getGlyph('augmentationDot');
     const [swX, swY] = glyph.bBox.bBoxSW;

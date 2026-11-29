@@ -83,7 +83,9 @@ describe('reduced-size notes draw at the style table’s own scale', () => {
   test('scaling is anchored on the notehead, so the grace stays on its own line', () => {
     const body = grace('A', 4) + quarter('D', 5);
     const [plain] = scaledGroups(render(scoreXml(body)));
-    const [small] = scaledGroups(render(scoreXml(body), { style: { note: { graceNoteMag: 0.4 } } }));
+    const [small] = scaledGroups(
+      render(scoreXml(body), { style: { note: { graceNoteMag: 0.4 } } }),
+    );
     assert.equal(small.y, plain.y);
     assert.equal(small.x, plain.x);
   });
@@ -94,7 +96,10 @@ describe('reduced-size notes draw at the style table’s own scale', () => {
       '<duration>4</duration><type>quarter</type></note>' +
       quarter('D', 5);
     assert.deepEqual(scales(render(scoreXml(body))), [0.75]);
-    assert.deepEqual(scales(render(scoreXml(body), { style: { note: { cueNoteMag: 0.5 } } })), [0.5]);
+    assert.deepEqual(
+      scales(render(scoreXml(body), { style: { note: { cueNoteMag: 0.5 } } })),
+      [0.5],
+    );
   });
 
   test('the file’s own <note-size type="cue"> wins for cue notes too', () => {

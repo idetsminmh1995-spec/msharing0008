@@ -27,7 +27,8 @@ describe('the shipped API reference only documents real modules (PLAN.md Part C)
     const modules = [...text.matchAll(/^### `src\/(.+?)\.ts`$/gm)].map((m) => m[1]);
     assert.ok(modules.length > 0, 'the API reference should document at least one module');
     const ghosts = modules.filter(
-      (module) => !fs.existsSync(path.join(SRC, `${module}.ts`)) && !fs.existsSync(path.join(SRC, module)),
+      (module) =>
+        !fs.existsSync(path.join(SRC, `${module}.ts`)) && !fs.existsSync(path.join(SRC, module)),
     );
     assert.deepEqual(
       ghosts,

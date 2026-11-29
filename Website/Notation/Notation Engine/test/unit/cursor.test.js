@@ -84,11 +84,18 @@ describe('cursor (Phase 49, PLAN.md §17.2)', () => {
     assert.equal(placement.markerX, viewportWidth * NE.DEFAULT_CURSOR_FIXED_FRACTION);
   });
 
-  test('page mode: the placement carries the system AND page the tick lands on, plus that system\'s own y', () => {
+  test("page mode: the placement carries the system AND page the tick lands on, plus that system's own y", () => {
     // A 4-measure fixture forced into narrow pages breaks into several systems.
     const { playback } = renderFixture('simple-single-voice.musicxml', {
       layout: { mode: 'page' },
-      page: { pageWidth: 40, pageHeight: 60, marginLeft: 2, marginTop: 2, marginRight: 2, marginBottom: 2 },
+      page: {
+        pageWidth: 40,
+        pageHeight: 60,
+        marginLeft: 2,
+        marginTop: 2,
+        marginRight: 2,
+        marginBottom: 2,
+      },
     });
     const events = NE.getEventStream(playback);
     const last = events[events.length - 1];
@@ -103,7 +110,7 @@ describe('cursor (Phase 49, PLAN.md §17.2)', () => {
     assert.equal(placement.pageIndex, expected.pageIndex);
   });
 
-  test('renderCursor draws one marker line at the placement, offset by that system\'s own y', () => {
+  test("renderCursor draws one marker line at the placement, offset by that system's own y", () => {
     const { playback } = renderFixture('simple-single-voice.musicxml');
     const placement = NE.computeCursorPlacement(playback, 0, { mode: 'cursorMoves' });
     const svg = NE.renderCursor(placement, {
@@ -124,9 +131,13 @@ describe('cursor (Phase 49, PLAN.md §17.2)', () => {
   test('a repeat jump needs no special case: the same tick always gives the same placement, whatever order a host plays ticks in', () => {
     const { playback } = renderFixture('simple-single-voice.musicxml');
     const events = NE.getEventStream(playback);
-    const forward = events.map((e) => NE.computeCursorPlacement(playback, e.tick, { mode: 'cursorMoves' }).markerX);
+    const forward = events.map(
+      (e) => NE.computeCursorPlacement(playback, e.tick, { mode: 'cursorMoves' }).markerX,
+    );
     // A host that jumped BACK (a repeat) simply asks for an earlier tick again.
-    const jumpedBack = [...events].reverse().map((e) => NE.computeCursorPlacement(playback, e.tick, { mode: 'cursorMoves' }).markerX);
+    const jumpedBack = [...events]
+      .reverse()
+      .map((e) => NE.computeCursorPlacement(playback, e.tick, { mode: 'cursorMoves' }).markerX);
     assert.deepEqual(jumpedBack, [...forward].reverse());
   });
 
@@ -137,7 +148,11 @@ describe('cursor (Phase 49, PLAN.md §17.2)', () => {
 
     const overridden = NE.resolveConfig({ cursor: { mode: 'cursorMoves' } });
     assert.equal(overridden.cursor.mode, 'cursorMoves');
-    assert.equal(overridden.cursor.fixedFraction, 1 / 3, 'siblings must survive a single-field override');
+    assert.equal(
+      overridden.cursor.fixedFraction,
+      1 / 3,
+      'siblings must survive a single-field override',
+    );
     assert.equal(overridden.cursor.thickness, defaults.cursor.thickness);
   });
 });

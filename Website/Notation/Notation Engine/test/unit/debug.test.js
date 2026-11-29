@@ -139,8 +139,12 @@ describe('Phase 51: debug overlays and the diagnostics surface (§18.3)', () => 
     });
 
     test('ids are stable across renders of the same file (§4.4)', () => {
-      const a = [...render('v2-elements.musicxml').svg.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]);
-      const b = [...render('v2-elements.musicxml').svg.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]);
+      const a = [...render('v2-elements.musicxml').svg.matchAll(/data-id="([^"]+)"/g)].map(
+        (m) => m[1],
+      );
+      const b = [...render('v2-elements.musicxml').svg.matchAll(/data-id="([^"]+)"/g)].map(
+        (m) => m[1],
+      );
       assert.deepEqual(b, a);
     });
   });
@@ -228,7 +232,8 @@ describe('Phase 51: debug overlays and the diagnostics surface (§18.3)', () => 
     });
 
     test('a group with no data-id does not shadow the one above it', () => {
-      const svg = '<g data-id="a">\n<g class="plain">\n<rect x="0" y="0" width="1" height="1" />\n</g>\n</g>';
+      const svg =
+        '<g data-id="a">\n<g class="plain">\n<rect x="0" y="0" width="1" height="1" />\n</g>\n</g>';
       assert.equal(NE.measureSvgBoxes(svg)[0].id, 'a');
     });
 
@@ -237,7 +242,10 @@ describe('Phase 51: debug overlays and the diagnostics surface (§18.3)', () => 
       const boxes = NE.measureSvgBoxes(svg);
       const drawn = (svg.match(/<(text|line|rect|path)[ >]/g) ?? []).length;
       assert.equal(boxes.length, drawn, 'one box per drawn element, none missed');
-      assert.ok(boxes.some((b) => b.id !== undefined), 'notes carry their event id');
+      assert.ok(
+        boxes.some((b) => b.id !== undefined),
+        'notes carry their event id',
+      );
       assert.ok(
         boxes.some((b) => b.id === undefined),
         'staff lines and barlines belong to no single event',
@@ -400,7 +408,7 @@ describe('Phase 51: debug overlays and the diagnostics surface (§18.3)', () => 
       assert.deepEqual(c.colors, NE.DEFAULT_CONFIG.colors);
     });
 
-    test("the default logLevel keeps every diagnostic, as callers had before the section existed", () => {
+    test('the default logLevel keeps every diagnostic, as callers had before the section existed', () => {
       assert.equal(NE.DEFAULT_CONFIG.debug.logLevel, 'info');
       assert.equal(NE.DEFAULT_CONFIG.debug.drawBoundingBoxes, false);
       assert.equal(NE.DEFAULT_CONFIG.debug.drawSkyline, false);

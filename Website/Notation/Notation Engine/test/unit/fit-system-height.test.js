@@ -15,7 +15,11 @@ const load = (n) => fs.readFileSync(path.join(FIXTURES, n), 'utf8');
 const render = (name, config) =>
   NE.renderFromMusicXml(load(name), { domParser, ...(config ? { config } : {}) }).svg;
 
-const viewBox = (svg) => svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
+const viewBox = (svg) =>
+  svg
+    .match(/viewBox="([^"]+)"/)[1]
+    .split(/\s+/)
+    .map(Number);
 const boxHeight = (svg) => viewBox(svg)[3];
 /**
  * Where the top of the picture sits. The fit moves the BOX and never
@@ -91,7 +95,10 @@ describe('config.layout.fitSystemHeight', () => {
       const bottom = top + boxHeight(svg);
       const ys = drawnYs(svg);
       assert.ok(Math.min(...ys) >= top - 0.001, `${file}: ${Math.min(...ys)} is above ${top}`);
-      assert.ok(Math.max(...ys) <= bottom + 0.001, `${file}: ${Math.max(...ys)} is below ${bottom}`);
+      assert.ok(
+        Math.max(...ys) <= bottom + 0.001,
+        `${file}: ${Math.max(...ys)} is below ${bottom}`,
+      );
     }
   });
 

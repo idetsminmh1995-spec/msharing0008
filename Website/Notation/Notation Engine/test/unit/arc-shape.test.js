@@ -8,8 +8,14 @@ describe('one arc shape for a tie and a slur (PLAN L.15)', () => {
   test('the shape is declared once, and both names are that shape', () => {
     const arc = NE.computeArcShape(1, 5, 3, 'above', 0.7);
     assert.deepEqual({ ...arc }, { startX: 1, endX: 5, y: 3, side: 'above', bulgeHeight: 0.7 });
-    assert.deepEqual({ ...NE.computeTieShape(1, 5, 3, 'above') }, { ...arc, bulgeHeight: NE.arcHeightForSpan(4) });
-    assert.deepEqual({ ...NE.computeSlurShape(1, 5, 3, 'above') }, { ...arc, bulgeHeight: NE.arcHeightForSpan(4) });
+    assert.deepEqual(
+      { ...NE.computeTieShape(1, 5, 3, 'above') },
+      { ...arc, bulgeHeight: NE.arcHeightForSpan(4) },
+    );
+    assert.deepEqual(
+      { ...NE.computeSlurShape(1, 5, 3, 'above') },
+      { ...arc, bulgeHeight: NE.arcHeightForSpan(4) },
+    );
   });
 
   test('a tie and a slur of the same span carry the same fields, in the same order', () => {

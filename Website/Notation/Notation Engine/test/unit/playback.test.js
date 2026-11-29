@@ -76,7 +76,11 @@ describe('playback (Phase 48, PLAN.md §17.1)', () => {
     assert.equal(events.length, 2);
     assert.equal(events[0].tick, 0);
     assert.equal(events[0].noteIds.length, 3);
-    assert.equal(new Set(events[0].noteIds).size, 3, 'a chord\'s own noteIds must be distinct from each other');
+    assert.equal(
+      new Set(events[0].noteIds).size,
+      3,
+      "a chord's own noteIds must be distinct from each other",
+    );
     assert.equal(events[1].noteIds.length, 1);
     assert.ok(events[1].tick > events[0].tick, 'the rest must still have advanced the tick cursor');
 
@@ -115,7 +119,7 @@ describe('playback (Phase 48, PLAN.md §17.1)', () => {
     assert.equal(resolved.position.measureNumber, lastEvent.measureNumber);
   });
 
-  test('positionToX/xToPosition round-trip: seeking back to an event\'s own x (in its own system) returns exactly that event\'s tick', () => {
+  test("positionToX/xToPosition round-trip: seeking back to an event's own x (in its own system) returns exactly that event's tick", () => {
     const { playback } = renderFixture('simple-single-voice.musicxml');
     const events = NE.getEventStream(playback);
     assert.ok(events.length >= 2);
@@ -137,7 +141,10 @@ describe('playback (Phase 48, PLAN.md §17.1)', () => {
     let lastX = -Infinity;
     for (const event of events) {
       const pos = NE.positionToX(playback, event.tick);
-      assert.ok(pos.x > lastX, `x must strictly increase: tick ${event.tick} gave x=${pos.x}, previous was ${lastX}`);
+      assert.ok(
+        pos.x > lastX,
+        `x must strictly increase: tick ${event.tick} gave x=${pos.x}, previous was ${lastX}`,
+      );
       lastX = pos.x;
     }
   });
@@ -151,10 +158,14 @@ describe('playback (Phase 48, PLAN.md §17.1)', () => {
     assert.ok(midTick > first.tick && midTick < second.tick);
     const atFirst = NE.positionToX(playback, first.tick);
     const atMid = NE.positionToX(playback, midTick);
-    assert.equal(atMid.x, atFirst.x, 'mid-note tick should still show the note that started sounding, not glide toward the next one');
+    assert.equal(
+      atMid.x,
+      atFirst.x,
+      'mid-note tick should still show the note that started sounding, not glide toward the next one',
+    );
   });
 
-  test('xToPosition on an x before the first measure of a system clamps to that system\'s first measure, never throws or returns a negative surprise', () => {
+  test("xToPosition on an x before the first measure of a system clamps to that system's first measure, never throws or returns a negative surprise", () => {
     const { playback } = renderFixture('simple-single-voice.musicxml');
     const tick = NE.xToPosition(playback, -1000, 0);
     assert.equal(tick, 0);

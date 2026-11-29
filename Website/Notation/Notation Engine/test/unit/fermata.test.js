@@ -91,20 +91,41 @@ describe('fermata clearance from the glyph it marks', () => {
   // over a notehead -- while the above side was both flush against a
   // quarter rest and 2.49 over a note. Every case must read as one gap.
   for (const [label, body, placement] of [
-    ['a quarter rest below', `${restNote('quarter', 4)}<notations><fermata type="upright" placement="below"/></notations></note><note><rest/><duration>12</duration><voice>1</voice><type>half</type></note>`, 'below'],
-    ['a whole rest below', `${restNote('whole', 16)}<notations><fermata type="upright" placement="below"/></notations></note>`, 'below'],
-    ['a half rest below', `${restNote('half', 8)}<notations><fermata type="upright" placement="below"/></notations></note><note><rest/><duration>8</duration><voice>1</voice><type>half</type></note>`, 'below'],
-    ['a quarter rest above', `${restNote('quarter', 4)}<notations><fermata type="upright" placement="above"/></notations></note><note><rest/><duration>12</duration><voice>1</voice><type>half</type></note>`, 'above'],
-    ['a notehead below', `${pitchedNote('C', 4)}<notations><fermata type="upright" placement="below"/></notations></note>`, 'below'],
-    ['an accent below', `${pitchedNote('C', 4)}<notations><articulations><accent/></articulations><fermata type="upright" placement="below"/></notations></note>`, 'below'],
+    [
+      'a quarter rest below',
+      `${restNote('quarter', 4)}<notations><fermata type="upright" placement="below"/></notations></note><note><rest/><duration>12</duration><voice>1</voice><type>half</type></note>`,
+      'below',
+    ],
+    [
+      'a whole rest below',
+      `${restNote('whole', 16)}<notations><fermata type="upright" placement="below"/></notations></note>`,
+      'below',
+    ],
+    [
+      'a half rest below',
+      `${restNote('half', 8)}<notations><fermata type="upright" placement="below"/></notations></note><note><rest/><duration>8</duration><voice>1</voice><type>half</type></note>`,
+      'below',
+    ],
+    [
+      'a quarter rest above',
+      `${restNote('quarter', 4)}<notations><fermata type="upright" placement="above"/></notations></note><note><rest/><duration>12</duration><voice>1</voice><type>half</type></note>`,
+      'above',
+    ],
+    [
+      'a notehead below',
+      `${pitchedNote('C', 4)}<notations><fermata type="upright" placement="below"/></notations></note>`,
+      'below',
+    ],
+    [
+      'an accent below',
+      `${pitchedNote('C', 4)}<notations><articulations><accent/></articulations><fermata type="upright" placement="below"/></notations></note>`,
+      'below',
+    ],
   ]) {
     test(`a fermata clears ${label} by exactly one gap`, () => {
       const { svg } = NE.renderFromMusicXml(score(body), { domParser });
       const gap = clearanceFrom(svg, placement);
-      assert.ok(
-        Math.abs(gap - 1.5) < 0.01,
-        `expected a 1.5 staff-space ink gap, got ${gap}`,
-      );
+      assert.ok(Math.abs(gap - 1.5) < 0.01, `expected a 1.5 staff-space ink gap, got ${gap}`);
     });
   }
 });

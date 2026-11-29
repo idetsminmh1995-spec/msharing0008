@@ -42,7 +42,9 @@ describe('TempoMap construction (Phase 40, §12.1/§12.2)', () => {
   });
 
   test('a tempo map starting after tick 0 gets an implicit 120 BPM segment prepended, with no warning (this is normal, not malformed)', () => {
-    const { tempoMap, diagnostics } = NE.buildTempoMap([{ tick: 1920, microsecondsPerQuarter: 400000 }]);
+    const { tempoMap, diagnostics } = NE.buildTempoMap([
+      { tick: 1920, microsecondsPerQuarter: 400000 },
+    ]);
     assert.equal(tempoMap.segments.length, 2);
     assert.equal(tempoMap.segments[0].startTick, 0);
     assert.equal(tempoMap.segments[0].microsecondsPerQuarter, 500000);
@@ -106,7 +108,10 @@ describe('tickToSeconds / secondsToTick (Phase 40, §12.2)', () => {
       const backToSeconds = NE.tickToSeconds(tempoMap, backToTick);
       maxErrorSeconds = Math.max(maxErrorSeconds, Math.abs(backToSeconds - seconds));
     }
-    assert.ok(maxErrorSeconds < 0.001, `max round-trip error was ${maxErrorSeconds * 1000}ms, expected < 1ms`);
+    assert.ok(
+      maxErrorSeconds < 0.001,
+      `max round-trip error was ${maxErrorSeconds * 1000}ms, expected < 1ms`,
+    );
   });
 
   test('boundary clamping: a negative tick still resolves via the first segment, not an out-of-range crash', () => {

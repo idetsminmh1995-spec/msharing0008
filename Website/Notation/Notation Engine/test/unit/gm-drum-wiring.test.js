@@ -47,7 +47,7 @@ describe('GM drum mapping wired into rendering (Phase 41, §13.1/§13.3)', () =>
     });
     const staffLineYs = [
       ...svg.matchAll(
-        /<line x1="0" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
+        /<line x1="[\d.]+" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
       ),
     ]
       .map((match) => Number(match[1]))

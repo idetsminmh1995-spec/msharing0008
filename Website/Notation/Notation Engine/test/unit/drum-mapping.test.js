@@ -4,7 +4,9 @@ import { loadEngine } from '../helpers/load-engine.js';
 
 const NE = loadEngine();
 
-const STANDARD_KIT_NOTES = [35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 59];
+const STANDARD_KIT_NOTES = [
+  35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 59,
+];
 
 describe('default GM drum mapping table (Phase 41, §13.3)', () => {
   test('every note §13.3 explicitly names has a table entry with a real staff position and notehead shape', () => {
@@ -17,7 +19,7 @@ describe('default GM drum mapping table (Phase 41, §13.3)', () => {
     }
   });
 
-  test("every default entry draws something real -- a shape family, or one exact glyph", () => {
+  test('every default entry draws something real -- a shape family, or one exact glyph', () => {
     for (const note of STANDARD_KIT_NOTES) {
       const entry = NE.DEFAULT_DRUM_MAPPING_TABLE[note];
       assert.doesNotThrow(
@@ -100,7 +102,10 @@ describe('lookupDrumMapEntry (Phase 41, §13.3)', () => {
     assert.equal(entry.staffPosition, -2);
     assert.ok([...diagnostics].some((d) => d.code === 'DRUM_NOTE_OUT_OF_RANGE'));
 
-    const { diagnostics: highDiagnostics } = NE.lookupDrumMapEntry(90, NE.DEFAULT_DRUM_MAPPING_TABLE);
+    const { diagnostics: highDiagnostics } = NE.lookupDrumMapEntry(
+      90,
+      NE.DEFAULT_DRUM_MAPPING_TABLE,
+    );
     assert.ok([...highDiagnostics].some((d) => d.code === 'DRUM_NOTE_OUT_OF_RANGE'));
   });
 });

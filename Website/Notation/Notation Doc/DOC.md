@@ -120,6 +120,11 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
   အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
   က ဖုံးအုပ်သည်။
+- **Grand staff ဘယ်ဘက်အနား:** brace ရှိသော system သည် staff ကို brace ၏
+  အကျယ် + 0.15sp ရွှေ့၍ စသည်; brace ကို system ၏ ဘယ်ဘက်အနားတွင် ဆွဲသည်။
+  staff တစ်ခုတည်း score တွင် band မရှိ။
+- **Tempo/words/rehearsal/chord symbol:** beat grid မဟုတ်ဘဲ သက်ဆိုင်ရာ note ၏
+  တကယ့် x တွင် စသည်။
 - **အကွေး တစ်ပုံတည်း — `ArcShape`:** slur နှင့် tie သည် `geometry/arc.ts` ရှိ
   ကွက်လပ် ၅ ခုတည်းဖြင့် ဆွဲသည်; `SlurShape`/`TieShape`/`TaperedLensGeometry` သည်
   ထို shape ၏ အမည်တူများ။ အမြင့်ကိုသာ ခေါ်သူက ကိုယ်ပိုင် စည်းမျဉ်းနှင့် တွက်သည်။
