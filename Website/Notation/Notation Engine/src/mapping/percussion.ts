@@ -15,7 +15,11 @@
  */
 
 import { staffPositionForPitch } from '../geometry/clef.js';
-import { hasFileStatedNotehead, selectNoteheadGlyphName } from '../geometry/notehead.js';
+import {
+  hasFileStatedNotehead,
+  noteheadSelectionFrom,
+  selectNoteheadGlyphName,
+} from '../geometry/notehead.js';
 import { isUnpitched } from '../core/pitch.js';
 import { lookupDrumMapEntry, type DrumMapEntry } from '../drums/drum-map.js';
 import { mappingDiagnostic } from './diagnostic.js';
@@ -70,20 +74,20 @@ function percussionNotehead(
       ? { ...drumOverride, ...configOverrides }
       : undefined;
 
-  const glyph = selectNoteheadGlyphName({
-    pitch: ctx.pitch,
-    durationType: ctx.durationType,
-    ...(ctx.filled !== undefined ? { filled: ctx.filled } : {}),
-    ...(ctx.explicitNotehead !== undefined ? { explicitNotehead: ctx.explicitNotehead } : {}),
-    ...(ctx.explicitNoteheadSmufl !== undefined
-      ? { explicitNoteheadSmufl: ctx.explicitNoteheadSmufl }
-      : drumGlyph !== undefined
-        ? { explicitNoteheadSmufl: drumGlyph }
-        : {}),
-    ...(ctx.gmNote !== undefined ? { midiNote: ctx.gmNote } : {}),
-    ...(overridesByKey !== undefined ? { overridesByKey } : {}),
-    ...(ctx.defaultShape !== undefined ? { defaultShape: ctx.defaultShape } : {}),
-  });
+  const glyph = selectNoteheadGlyphName(
+    noteheadSelectionFrom({
+      pitch: ctx.pitch,
+      durationType: ctx.durationType,
+      filled: ctx.filled,
+      explicitNotehead: ctx.explicitNotehead,
+      // The file's `smufl` wins; a drum table's single glyph is the
+      // fallback the table states, and travels the same road.
+      explicitNoteheadSmufl: ctx.explicitNoteheadSmufl ?? drumGlyph,
+      midiNote: ctx.gmNote,
+      overridesByKey,
+      defaultShape: ctx.defaultShape,
+    }),
+  );
 
   const source: MappingSource = hasFileStatedNotehead(ctx)
     ? 'explicit-file'

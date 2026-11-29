@@ -159,6 +159,27 @@ describe('notehead selection (Phase 15)', () => {
     assert.equal(NE.hasFileStatedNotehead({ explicitNotehead: '' }), true);
   });
 
+  test('the selection input builder drops absent fields and keeps stated ones', () => {
+    const pitch = { kind: 'pitched', step: 'C', octave: 4 };
+    const bare = NE.noteheadSelectionFrom({ pitch, durationType: 'quarter' });
+    assert.deepEqual(Object.keys(bare).sort(), ['durationType', 'pitch']);
+
+    const full = NE.noteheadSelectionFrom({
+      pitch,
+      durationType: 'quarter',
+      filled: false,
+      explicitNotehead: 'x',
+      explicitNoteheadSmufl: 'noteheadXBlack',
+      midiNote: 42,
+      overridesByKey: { C4: 'diamond' },
+      defaultShape: 'x',
+    });
+    assert.equal(full.filled, false);
+    assert.equal(full.explicitNoteheadSmufl, 'noteheadXBlack');
+    assert.equal(full.midiNote, 42);
+    assert.deepEqual(full.overridesByKey, { C4: 'diamond' });
+  });
+
   test('an unrecognized shape name passed directly throws', () => {
     assert.throws(() => NE.shapeGlyphName('not-a-real-shape', 'quarter'), /Unknown notehead shape/);
   });

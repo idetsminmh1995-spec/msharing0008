@@ -401,6 +401,43 @@ export interface NoteheadSelectionInput {
 }
 
 /**
+ * The selection input for a mapping context -- the same six optional
+ * fields, copied across from where a `MappingContext` keeps them.
+ *
+ * Every mapping profile needs exactly this, and each used to spread the
+ * six conditionally by hand; the copy is mechanical, so it lives here
+ * once. `explicitNoteheadSmufl` and `overridesByKey` are the only ones a
+ * profile may need to substitute (a drum table's single glyph, the kit's
+ * shape families), so they are overridable.
+ */
+export function noteheadSelectionFrom(input: {
+  readonly pitch: Pitch;
+  readonly durationType: DurationType;
+  // `| undefined` is deliberate: callers hand these straight through from
+  // a context whose fields are optional, and the builder's job is to drop
+  // the absent ones rather than make every caller re-test them.
+  readonly filled?: boolean | undefined;
+  readonly explicitNotehead?: string | undefined;
+  readonly explicitNoteheadSmufl?: string | undefined;
+  readonly midiNote?: number | undefined;
+  readonly overridesByKey?: Readonly<Record<string, string>> | undefined;
+  readonly defaultShape?: string | undefined;
+}): NoteheadSelectionInput {
+  return {
+    pitch: input.pitch,
+    durationType: input.durationType,
+    ...(input.filled !== undefined ? { filled: input.filled } : {}),
+    ...(input.explicitNotehead !== undefined ? { explicitNotehead: input.explicitNotehead } : {}),
+    ...(input.explicitNoteheadSmufl !== undefined
+      ? { explicitNoteheadSmufl: input.explicitNoteheadSmufl }
+      : {}),
+    ...(input.midiNote !== undefined ? { midiNote: input.midiNote } : {}),
+    ...(input.overridesByKey !== undefined ? { overridesByKey: input.overridesByKey } : {}),
+    ...(input.defaultShape !== undefined ? { defaultShape: input.defaultShape } : {}),
+  };
+}
+
+/**
  * The full §9.7 selection: explicit XML notehead, then a config override
  * keyed by pitch/MIDI-note, then the plain duration default. Returns a real
  * SMuFL glyph name ready for Phase 5's getGlyph.

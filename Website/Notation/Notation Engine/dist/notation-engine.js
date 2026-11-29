@@ -252,6 +252,7 @@ var NotationEngine = (() => {
     notationEventId: () => notationEventId,
     note: () => note,
     noteheadMappingKey: () => noteheadMappingKey,
+    noteheadSelectionFrom: () => noteheadSelectionFrom,
     noteheadWidth: () => noteheadWidth,
     numBeamLines: () => numBeamLines,
     numeratorText: () => numeratorText,
@@ -69551,6 +69552,18 @@ var NotationEngine = (() => {
     }
     return `${pitch.step}${pitch.octave}`;
   }
+  function noteheadSelectionFrom(input) {
+    return {
+      pitch: input.pitch,
+      durationType: input.durationType,
+      ...input.filled !== void 0 ? { filled: input.filled } : {},
+      ...input.explicitNotehead !== void 0 ? { explicitNotehead: input.explicitNotehead } : {},
+      ...input.explicitNoteheadSmufl !== void 0 ? { explicitNoteheadSmufl: input.explicitNoteheadSmufl } : {},
+      ...input.midiNote !== void 0 ? { midiNote: input.midiNote } : {},
+      ...input.overridesByKey !== void 0 ? { overridesByKey: input.overridesByKey } : {},
+      ...input.defaultShape !== void 0 ? { defaultShape: input.defaultShape } : {}
+    };
+  }
   function selectNoteheadGlyphName(input) {
     if (input.explicitNoteheadSmufl !== void 0 && isKnownSmuflNoteheadGlyphName(input.explicitNoteheadSmufl)) {
       return input.explicitNoteheadSmufl;
@@ -77371,16 +77384,18 @@ ${denominator}`;
   }
   function resolveGenericPitched(ctx) {
     const { step, octave } = ctx.pitch.kind === "pitched" ? { step: ctx.pitch.step, octave: ctx.pitch.octave } : { step: ctx.pitch.displayStep, octave: ctx.pitch.displayOctave };
-    const glyph = ctx.isHarmonic === true && ctx.pitch.kind === "pitched" && !hasFileStatedNotehead(ctx) ? harmonicNoteheadGlyphName(ctx.durationType, ctx.filled) : selectNoteheadGlyphName({
-      pitch: ctx.pitch,
-      durationType: ctx.durationType,
-      ...ctx.filled !== void 0 ? { filled: ctx.filled } : {},
-      ...ctx.explicitNotehead !== void 0 ? { explicitNotehead: ctx.explicitNotehead } : {},
-      ...ctx.explicitNoteheadSmufl !== void 0 ? { explicitNoteheadSmufl: ctx.explicitNoteheadSmufl } : {},
-      ...ctx.gmNote !== void 0 ? { midiNote: ctx.gmNote } : {},
-      ...ctx.overridesByKey !== void 0 ? { overridesByKey: ctx.overridesByKey } : {},
-      ...ctx.defaultShape !== void 0 ? { defaultShape: ctx.defaultShape } : {}
-    });
+    const glyph = ctx.isHarmonic === true && ctx.pitch.kind === "pitched" && !hasFileStatedNotehead(ctx) ? harmonicNoteheadGlyphName(ctx.durationType, ctx.filled) : selectNoteheadGlyphName(
+      noteheadSelectionFrom({
+        pitch: ctx.pitch,
+        durationType: ctx.durationType,
+        filled: ctx.filled,
+        explicitNotehead: ctx.explicitNotehead,
+        explicitNoteheadSmufl: ctx.explicitNoteheadSmufl,
+        midiNote: ctx.gmNote,
+        overridesByKey: ctx.overridesByKey,
+        defaultShape: ctx.defaultShape
+      })
+    );
     return {
       // No `staffLines` argument: the renderer positions pitched notes with
       // this function's own 5-line default and handles a shorter/taller staff
@@ -77409,16 +77424,20 @@ ${denominator}`;
     const drumGlyph = ctx.gmNote !== void 0 && drumEntry?.noteheadGlyph !== void 0 && !positionedByFile && ctx.explicitNotehead === void 0 && ctx.explicitNoteheadSmufl === void 0 ? drumEntry.noteheadGlyph : void 0;
     const configOverrides = ctx.overridesByKey;
     const overridesByKey = drumOverride !== void 0 || configOverrides !== void 0 ? { ...drumOverride, ...configOverrides } : void 0;
-    const glyph = selectNoteheadGlyphName({
-      pitch: ctx.pitch,
-      durationType: ctx.durationType,
-      ...ctx.filled !== void 0 ? { filled: ctx.filled } : {},
-      ...ctx.explicitNotehead !== void 0 ? { explicitNotehead: ctx.explicitNotehead } : {},
-      ...ctx.explicitNoteheadSmufl !== void 0 ? { explicitNoteheadSmufl: ctx.explicitNoteheadSmufl } : drumGlyph !== void 0 ? { explicitNoteheadSmufl: drumGlyph } : {},
-      ...ctx.gmNote !== void 0 ? { midiNote: ctx.gmNote } : {},
-      ...overridesByKey !== void 0 ? { overridesByKey } : {},
-      ...ctx.defaultShape !== void 0 ? { defaultShape: ctx.defaultShape } : {}
-    });
+    const glyph = selectNoteheadGlyphName(
+      noteheadSelectionFrom({
+        pitch: ctx.pitch,
+        durationType: ctx.durationType,
+        filled: ctx.filled,
+        explicitNotehead: ctx.explicitNotehead,
+        // The file's `smufl` wins; a drum table's single glyph is the
+        // fallback the table states, and travels the same road.
+        explicitNoteheadSmufl: ctx.explicitNoteheadSmufl ?? drumGlyph,
+        midiNote: ctx.gmNote,
+        overridesByKey,
+        defaultShape: ctx.defaultShape
+      })
+    );
     const source = hasFileStatedNotehead(ctx) ? "explicit-file" : drumGlyph !== void 0 || drumOverride !== void 0 ? "instrument-profile" : configOverrides !== void 0 && overridesByKey !== void 0 ? "user-override" : "fallback";
     return { glyph, source };
   }
@@ -77545,20 +77564,24 @@ ${denominator}`;
         const { step, octave } = isUnpitched(ctx.pitch) ? { step: ctx.pitch.displayStep, octave: ctx.pitch.displayOctave } : { step: ctx.pitch.step, octave: ctx.pitch.octave };
         const staffPosition = explicitPosition !== void 0 ? explicitPosition : staffPositionForPitch(ctx.clef, step, octave);
         const fileStatedHead = hasFileStatedNotehead(ctx);
-        const glyph = shape !== void 0 && !fileStatedHead ? selectNoteheadGlyphName({
-          pitch: ctx.pitch,
-          durationType: ctx.durationType,
-          defaultShape: shape,
-          ...ctx.filled !== void 0 ? { filled: ctx.filled } : {}
-        }) : selectNoteheadGlyphName({
-          pitch: ctx.pitch,
-          durationType: ctx.durationType,
-          ...ctx.filled !== void 0 ? { filled: ctx.filled } : {},
-          ...ctx.explicitNotehead !== void 0 ? { explicitNotehead: ctx.explicitNotehead } : {},
-          ...ctx.explicitNoteheadSmufl !== void 0 ? { explicitNoteheadSmufl: ctx.explicitNoteheadSmufl } : {},
-          ...ctx.overridesByKey !== void 0 ? { overridesByKey: ctx.overridesByKey } : {},
-          ...ctx.defaultShape !== void 0 ? { defaultShape: ctx.defaultShape } : {}
-        });
+        const glyph = shape !== void 0 && !fileStatedHead ? selectNoteheadGlyphName(
+          noteheadSelectionFrom({
+            pitch: ctx.pitch,
+            durationType: ctx.durationType,
+            filled: ctx.filled,
+            defaultShape: shape
+          })
+        ) : selectNoteheadGlyphName(
+          noteheadSelectionFrom({
+            pitch: ctx.pitch,
+            durationType: ctx.durationType,
+            filled: ctx.filled,
+            explicitNotehead: ctx.explicitNotehead,
+            explicitNoteheadSmufl: ctx.explicitNoteheadSmufl,
+            overridesByKey: ctx.overridesByKey,
+            defaultShape: ctx.defaultShape
+          })
+        );
         return {
           staffPosition,
           staffPositionSource: explicitPosition !== void 0 ? "instrument-profile" : "fallback",

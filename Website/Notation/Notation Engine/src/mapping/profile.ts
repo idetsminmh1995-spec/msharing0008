@@ -16,7 +16,11 @@
  */
 
 import { staffPositionForPitch } from '../geometry/clef.js';
-import { hasFileStatedNotehead, selectNoteheadGlyphName } from '../geometry/notehead.js';
+import {
+  hasFileStatedNotehead,
+  noteheadSelectionFrom,
+  selectNoteheadGlyphName,
+} from '../geometry/notehead.js';
 import { isUnpitched } from '../core/pitch.js';
 import { mappingDiagnostic } from './diagnostic.js';
 import type { InstrumentProfile, MappingContext, MappingNoteResult } from './types.js';
@@ -108,25 +112,25 @@ export function mappingProfileToInstrumentProfile(profile: MappingProfile): Inst
       const fileStatedHead = hasFileStatedNotehead(ctx);
       const glyph =
         shape !== undefined && !fileStatedHead
-          ? selectNoteheadGlyphName({
-              pitch: ctx.pitch,
-              durationType: ctx.durationType,
-              defaultShape: shape,
-              ...(ctx.filled !== undefined ? { filled: ctx.filled } : {}),
-            })
-          : selectNoteheadGlyphName({
-              pitch: ctx.pitch,
-              durationType: ctx.durationType,
-              ...(ctx.filled !== undefined ? { filled: ctx.filled } : {}),
-              ...(ctx.explicitNotehead !== undefined
-                ? { explicitNotehead: ctx.explicitNotehead }
-                : {}),
-              ...(ctx.explicitNoteheadSmufl !== undefined
-                ? { explicitNoteheadSmufl: ctx.explicitNoteheadSmufl }
-                : {}),
-              ...(ctx.overridesByKey !== undefined ? { overridesByKey: ctx.overridesByKey } : {}),
-              ...(ctx.defaultShape !== undefined ? { defaultShape: ctx.defaultShape } : {}),
-            });
+          ? selectNoteheadGlyphName(
+              noteheadSelectionFrom({
+                pitch: ctx.pitch,
+                durationType: ctx.durationType,
+                filled: ctx.filled,
+                defaultShape: shape,
+              }),
+            )
+          : selectNoteheadGlyphName(
+              noteheadSelectionFrom({
+                pitch: ctx.pitch,
+                durationType: ctx.durationType,
+                filled: ctx.filled,
+                explicitNotehead: ctx.explicitNotehead,
+                explicitNoteheadSmufl: ctx.explicitNoteheadSmufl,
+                overridesByKey: ctx.overridesByKey,
+                defaultShape: ctx.defaultShape,
+              }),
+            );
 
       return {
         staffPosition,

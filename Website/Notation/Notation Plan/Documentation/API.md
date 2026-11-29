@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-809 exported symbols, by module.
+810 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -920,6 +920,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `hasFileStatedNotehead` | Whether the FILE itself stated this note's head, in either of the two ways MusicXML can: a `<notehead>` value or its `smufl` attribute. |
 | function | `noteheadMappingKey` |  |
 | interface | `NoteheadSelectionInput` |  |
+| function | `noteheadSelectionFrom` | The selection input for a mapping context -- the same six optional fields, copied across from where a `MappingContext` keeps them. |
 | function | `selectNoteheadGlyphName` | The full §9.7 selection: explicit XML notehead, then a config override keyed by pitch/MIDI-note, then the plain duration default. |
 
 ### `src/geometry/octave-shift.ts`
