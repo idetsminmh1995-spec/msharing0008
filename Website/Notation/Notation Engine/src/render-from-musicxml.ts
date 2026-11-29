@@ -2931,6 +2931,40 @@ function explicitStemDirectionOf(event: Note | Chord): StemDirection | undefined
 }
 
 /**
+ * Which staff a beam group's beam belongs on (§N.2).
+ *
+ * A group that stays on one staff answers itself. A group that crosses
+ * staves -- MusicXML's cross-staff notation, where `<staff>` moves a
+ * notehead onto the other staff of a grand staff -- takes the staff MOST of
+ * its members are drawn on, so the beam stays with the bulk of the ink and
+ * one borrowed note reaches back to it. A tie goes to the voice's own staff
+ * (`crossStaffFrom`), then to the first member's: a group split evenly
+ * between the two staves belongs where its voice is written.
+ */
+function beamHomeStaff(members: readonly (Note | Chord)[]): number {
+  const counts = new Map<number, number>();
+  for (const member of members) {
+    const staff = member.staff ?? 1;
+    counts.set(staff, (counts.get(staff) ?? 0) + 1);
+  }
+  let best = 1;
+  let bestCount = 0;
+  let tied = false;
+  for (const [staff, count] of counts) {
+    if (count > bestCount) {
+      best = staff;
+      bestCount = count;
+      tied = false;
+    } else if (count === bestCount) {
+      tied = true;
+    }
+  }
+  if (!tied) return best;
+  const first = members[0];
+  return first?.crossStaffFrom ?? first?.staff ?? 1;
+}
+
+/**
  * Draws a full beam group (Phase 23's grouping + Phase 24's shape):
  * every member note's accidental/notehead/ledger-lines (via
  * `renderNoteheadPart`, no individual stem/flag), then one shared beam
@@ -2947,6 +2981,13 @@ function renderBeamGroup(
   memberFifths: readonly number[],
   beamStyle: BeamStyleOption,
   forcedDirection: StemDirection | undefined,
+  /**
+   * Per-member drawing context, for a group that crosses staves: `ctx` is
+   * the HOME staff's (the one the beam belongs to), and `memberCtxs[i]` is
+   * the staff member `i` is actually drawn on. Omitted for the ordinary
+   * group, whose every member shares `ctx`.
+   */
+  memberCtxs?: readonly RenderCtx[],
 ): {
   /**
    * Phase 51/§18.3: each member's OWN drawn content (its noteheads,
@@ -2974,7 +3015,18 @@ function renderBeamGroup(
    */
   interface BeamMember {
     readonly x: number;
+    /** Positions on the staff this member's noteheads are DRAWN on -- what its own marks are placed against. */
     readonly positions: readonly number[];
+    /**
+     * The same positions measured on the HOME staff, which is the only frame
+     * the beam itself can live in: a cross-staff member sits some whole
+     * number of spaces away, and the beam has to know where that is.
+     */
+    readonly homePositions: readonly number[];
+    /** This member's staff origin relative to the home staff's, in staff spaces -- 0 for a member on the home staff. */
+    readonly staffOffset: number;
+    /** The staff this member is drawn on -- the frame its own y values are absolute in. */
+    readonly ctx: RenderCtx;
     /** Every chord member's glyph, so the stem can use the actual outermost head. */
     readonly glyphs: readonly string[];
     /** The widest notehead, used for the shared dot column. */
@@ -2988,6 +3040,11 @@ function renderBeamGroup(
   events.forEach((event, i) => {
     const x = xs[i];
     if (x === undefined) return;
+    // §N.2: the member's own staff, not the group's. A cross-staff member's
+    // notehead belongs to the staff `<staff>` names -- its clef, its line
+    // count, its y -- and only the beam reaches back to the home staff.
+    const memberCtx = memberCtxs?.[i] ?? ctx;
+    const staffOffset = memberCtx.measureBottomY - ctx.measureBottomY;
     const memberFifthsAtIndex = memberFifths[i] ?? activeFifths;
     if (memberFifthsAtIndex !== activeFifths) {
       activeFifths = memberFifthsAtIndex;
@@ -2998,24 +3055,30 @@ function renderBeamGroup(
       // from these (hi-hat + snare struck together), so excluding them
       // left a stray flag on every beamed chord -- 62 of them on this
       // project's own drum fixture, one for every chord the file beams.
-      const heads = renderChordHeadsPart(event, x, ctx, state);
+      const heads = renderChordHeadsPart(event, x, memberCtx, state);
       memberParts.push([heads.svg]);
       state = heads.newAccidentalState;
       members.push({
         x,
         positions: heads.positions,
+        homePositions: heads.positions.map((position) => position + staffOffset),
+        staffOffset,
+        ctx: memberCtx,
         glyphs: heads.glyphs,
         widestGlyph: heads.widestGlyph,
         drumStemDirections: heads.drumStemDirections,
         source: event,
       });
     } else {
-      const head = renderNoteheadPart(event, x, ctx, state);
+      const head = renderNoteheadPart(event, x, memberCtx, state);
       memberParts.push([head.svg]);
       state = head.newAccidentalState;
       members.push({
         x,
         positions: [head.position],
+        homePositions: [head.position + staffOffset],
+        staffOffset,
+        ctx: memberCtx,
         glyphs: [head.noteheadGlyph],
         widestGlyph: head.noteheadGlyph,
         drumStemDirections: [head.drumStemDirection],
@@ -3028,7 +3091,7 @@ function renderBeamGroup(
   // Every notehead in the group votes on the shared direction (§9.13),
   // not just one per event -- a chord's own spread is exactly the kind of
   // thing that decides which way a beam should go.
-  const allPositions = members.flatMap((m) => [...m.positions]);
+  const allPositions = members.flatMap((m) => [...m.homePositions]);
   // §10.8 again: if the FILE states a `<stem>` on any group member and
   // all stated directions agree, that is the group's direction. Omitted
   // stems on neighboring events do not veto an explicit choice. A group
@@ -3056,20 +3119,28 @@ function renderBeamGroup(
 
   /** The notehead nearest the beam: the beam must clear it. */
   const beamPositionOf = (m: BeamMember): number =>
-    direction === 'up' ? Math.min(...m.positions) : Math.max(...m.positions);
+    direction === 'up' ? Math.min(...m.homePositions) : Math.max(...m.homePositions);
   /** The notehead the stem attaches to: the far end of the chord from the beam. */
   const attachPositionOf = (m: BeamMember): number =>
-    direction === 'up' ? Math.max(...m.positions) : Math.min(...m.positions);
+    direction === 'up' ? Math.max(...m.homePositions) : Math.min(...m.homePositions);
+  /** The member's own index of the head its stem attaches to, so its y can be read in ITS staff's frame. */
+  const attachIndexOf = (m: BeamMember): number =>
+    m.homePositions.findIndex((position) => position === attachPositionOf(m));
   const attachGlyphOf = (m: BeamMember): string => {
-    const attachPosition = attachPositionOf(m);
-    const attachIndex = m.positions.findIndex((position) => position === attachPosition);
+    const attachIndex = attachIndexOf(m);
     return m.glyphs[attachIndex] ?? m.widestGlyph;
   };
 
   const beamPositions = members.map(beamPositionOf);
+  // §N.2: the natural length comes from the members that sit ON the home
+  // staff. A cross-staff member's own distance from its staff says nothing
+  // about where this beam belongs -- it is the beam's job to stay on the
+  // staff the group is written on, and the borrowed note's stem to reach it.
   const naturalLength = Math.max(
     DEFAULT_UNBEAMED_STEM_LENGTH,
-    ...beamPositions.map((p) => computeStemLength(p, middle, direction, ctx.theme.style)),
+    ...members
+      .filter((m) => m.staffOffset === 0)
+      .map((m) => computeStemLength(beamPositionOf(m), middle, direction, ctx.theme.style)),
   );
   // Integration P: the beam's own endpoints must land where the stems
   // actually attach (the notehead's own stem-side corner -- e.g. an X
@@ -3089,9 +3160,12 @@ function renderBeamGroup(
   const shape = computeBeamShape(beamPositions, stemXs, direction, beamStyle, naturalLength);
 
   members.forEach((m, i) => {
-    const attachPosition = attachPositionOf(m);
-    const y = ctx.measureBottomY + attachPosition;
+    const attachLocal = m.positions[attachIndexOf(m)] ?? attachPositionOf(m) - m.staffOffset;
+    const y = m.ctx.measureBottomY + attachLocal;
     const stemX = stemXs[i] ?? m.x;
+    // The beam lives on the home staff; the stem's other end is the
+    // notehead's own y on its own staff. Their difference IS the length a
+    // cross-staff stem has to cover, which is why both are absolute here.
     const beamY = ctx.measureBottomY + beamYAtX(shape, stemX);
     const stemGlyph = attachGlyphOf(m);
     const attach = stemAttachPoint(stemGlyph, direction, m.x, y);
@@ -3130,8 +3204,8 @@ function renderBeamGroup(
       Math.min(...m.positions),
       Math.max(...m.positions),
       direction,
-      ctx,
-      isDrumBeam ? beamYAtX(shape, stemX) : undefined,
+      m.ctx,
+      isDrumBeam ? beamYAtX(shape, stemX) - m.staffOffset : undefined,
       m.x + (attachInk.left + attachInk.right) / 2,
       [attachGlyphOf(m)],
     );
@@ -3144,8 +3218,8 @@ function renderBeamGroup(
     const beamPosition = beamYAtX(shape, stemX);
     return {
       x: m.x,
-      topPosition: Math.min(...m.positions),
-      bottomPosition: Math.max(...m.positions),
+      topPosition: Math.min(...m.homePositions),
+      bottomPosition: Math.max(...m.homePositions),
       direction,
       noteheadGlyph: attachGlyphOf(m),
       beamPosition,
@@ -6981,19 +7055,37 @@ export function renderParsedMusicXml(
           // the constant being too small.
           const noteAreaX = noteAreaXOf(layout.x, measure.number);
           const measureLayout = measureLayoutsByNumber.get(measure.number);
-          const ctxAtTick = (tick: number): RenderCtx => {
+          const ctxAtTick = (tick: number): RenderCtx =>
+            ctxOfStaffAtTick(staffNumber, tick, bottomY);
+          /**
+           * §N.2: the same ctx for ANY staff of this part. A cross-staff beam
+           * group is drawn once, on its home staff, but its members sit on
+           * other staves -- each of those needs its own clef, line count and
+           * origin, which is exactly what this builds.
+           */
+          const ctxOfStaffAtTick = (
+            staffNo: number,
+            tick: number,
+            staffBottom: number,
+          ): RenderCtx => {
             const state = stateAtTick(tick);
-            const spec = clefSpecAt(state, staffNumber);
+            const spec = clefSpecAt(state, staffNo);
             return {
               clefDef: mapClef(spec.sign, spec.line).clefDef,
-              measureBottomY: bottomY,
-              staffLines: state.staffLinesByStaff[staffNumber] ?? staffLines,
+              measureBottomY: staffBottom,
+              staffLines:
+                state.staffLinesByStaff[staffNo] ?? staffLinesFor(staffNo, attrs.staffLinesByStaff),
               midiInstrumentsByPart,
               theme,
               ...(part.name !== undefined ? { instrumentName: part.name } : {}),
               ...(fileDefaults !== undefined ? { fileDefaults } : {}),
             };
           };
+          /** The origin of another staff of this part, in this measure's system. */
+          const staffBottomOf = (staffNo: number): number =>
+            staffNo === staffNumber
+              ? bottomY
+              : staffBottomY + systemY + staffOffsetFor(partIndex, staffNo - 1);
           for (const transition of attributeTransitions) {
             if (transition.staffNumber !== staffNumber) continue;
             const tickX = measureLayout?.positionsByTick.get(transition.tick);
@@ -7368,12 +7460,15 @@ export function renderParsedMusicXml(
               // timeline, so a bass note stays aligned under the treble note
               // it sounds with.
               const eventStaff = event.staff ?? 1;
-              if (eventStaff !== staffNumber) return;
               if (sharedDrumEventKeys.has(`${voice.id}:${idx}`)) return;
               const eventX = eventXs[idx] ?? 0;
               const eventTick = starts[idx] ?? 0;
               const eventAttributes = stateAtTick(eventTick);
-              if (eventAttributes.fifths !== activeFifths) {
+              // Only a note this pass actually DRAWS moves the accidental
+              // cursor: an event of the other staff passing through here (a
+              // cross-staff member, or any event of a grand staff's lower
+              // voice) must not reset this staff's state behind its back.
+              if (eventStaff === staffNumber && eventAttributes.fifths !== activeFifths) {
                 activeFifths = eventAttributes.fifths;
                 accidentalState = createAccidentalState(activeFifths);
               }
@@ -7390,6 +7485,18 @@ export function renderParsedMusicXml(
               if (!isGraceNote && beamedIndices.has(idx)) {
                 const group = groupByFirstIndex.get(idx);
                 if (group === undefined) return; // a non-first member of an already-rendered group
+                // §N.2: a cross-staff group is drawn ONCE, in the pass of the
+                // staff its beam belongs to -- not in the pass of its first
+                // member, which is what used to leave a borrowed notehead
+                // either drawn twice or not at all.
+                const groupNotesForStaff = group.eventIndices
+                  .map((i) => voice.events[i])
+                  .filter(
+                    (e): e is Note | Chord =>
+                      e !== undefined && (e.kind === 'note' || e.kind === 'chord'),
+                  );
+                const homeStaff = beamHomeStaff(groupNotesForStaff);
+                if (homeStaff !== staffNumber) return;
                 // The indices, the notes and the x positions are all
                 // derived from ONE filtered list. They used to be derived
                 // separately -- `groupNotes` filtered to real notes while
@@ -7424,6 +7531,16 @@ export function renderParsedMusicXml(
                   groupIndices.map((groupIndex) => stateAtTick(starts[groupIndex] ?? 0).fifths),
                   theme.beamStyle,
                   forcedDirection,
+                  // Every member is drawn on its OWN staff; the group's beam
+                  // stays on `eventCtx`'s (see `beamHomeStaff`).
+                  groupNotes.map((member, memberIndex) => {
+                    const groupIndex = groupIndices[memberIndex] ?? 0;
+                    return ctxOfStaffAtTick(
+                      member.staff ?? 1,
+                      starts[groupIndex] ?? 0,
+                      staffBottomOf(member.staff ?? 1),
+                    );
+                  }),
                 );
                 groupAnchors.forEach((anchor, memberIndex) => {
                   const eventIndex = groupIndices[memberIndex];
@@ -7547,6 +7664,8 @@ export function renderParsedMusicXml(
                 }
                 return;
               }
+
+              if (eventStaff !== staffNumber) return;
 
               if (event.kind === 'chord') {
                 // Chord-member ties need independent anchors and side rules;

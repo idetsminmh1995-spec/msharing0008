@@ -55,7 +55,7 @@ Three states:
 | `accidental` | Implemented | `UNSUPPORTED_ACCIDENTAL`, `CONTRADICTORY_ACCIDENTAL_WRAPPERS`, `UNKNOWN_ACCIDENTAL_SMUFL`. |
 | `notehead` | Implemented | `UNKNOWN_NOTEHEAD`, `UNKNOWN_NOTEHEAD_SMUFL`. |
 | `stem`, `beam` | Implemented | `UNSUPPORTED_BEAM_VALUE` for an unknown beam state. |
-| `staff` | Implemented | Which staff of the part. |
+| `staff` | Implemented | Which staff of the part the notehead is drawn on. A note whose `<staff>` differs from its voice's own staff is cross-staff notation: the notehead stays on the staff it names, the beam stays on the staff most of the group is written on, and the stem crosses the gap to reach it (Part N.2). |
 | unknown notes | Recovered | `UNSUPPORTED_NOTE`, `INVALID_CHORD`. |
 
 ## Notations

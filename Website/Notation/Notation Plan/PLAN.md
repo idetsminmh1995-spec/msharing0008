@@ -333,12 +333,17 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 - [x] Scroll mode တွင်လည်း ဖတ်သည်: ဘယ် margin က timeline တစ်ခုလုံးကို ရွှေ့ပြီး ညာ margin က canvas ၏ နောက်ဆုံး padding ဖြစ်သည် (scroll mode တွင် page အနား မရှိသဖြင့် တစ်ခုတည်းသော system အဖြစ် ယူသည်)။
 - [x] Test အသစ်: `test/unit/system-margins.test.js` (9 tests) — page/scroll၊ floor၊ first/subsequent precedence၊ brace collision၊ writer round-trip။ `npm run verify` = **1847/1847 pass**။
 
-#### N.2 — Cross-staff notation
+#### N.2 — Cross-staff notation (ပြီးစီး — 2026-11-29)
 
-- [ ] Cross-staff note positioning ကို score model မှ geometry/render အထိ သယ်ဆောင်ရန်။
-- [ ] Cross-staff stem နှင့် beam ကို source staff / destination staff နှစ်ခုလုံး၏ coordinate system ဖြင့် မှန်ကန်စွာ တွက်ရန်။
-- [ ] Grand staff အတွင်း voice များ staff ပြောင်းသည့် cases ကို စမ်းသပ်ရန်။
-- [ ] Staff gap, brace, barline, skyline collision နှင့် page/system break များနှင့် အပြန်အလှန် စမ်းသပ်ရန်။
+MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff ပေါ် ရေးဆွဲမည်** ကို ပြောသည်; ၎င်းသည် voice က ဘယ် staff တွင် နေထိုင်သည် ကို မပြောပါ။ Grand staff ပေါ်တွင် လက် ကူးသည့် အပိုင်းများ (beamed group တစ်ခုအတွင်း note တစ်ခုက အောက် staff ပေါ် ရောက်နေခြင်း) ကို ယခင်က renderer က မှားသည်: ထို note ကို သူ့ staff pass တွင် တစ်ခါမှ မဆွဲဘဲ (group ၏ ပထမ member မဟုတ်သဖြင့်) လုံးဝ ပျောက်သွားသည်။ ယခု အဆုံးအထိ ချိတ်ပြီးဖြစ်သည်။
+
+- [x] Model: `Note.crossStaffFrom` / `Chord.crossStaffFrom` — `<staff>` က notehead ၏ staff ဖြစ်ပြီး ဤ field က voice ၏ staff ဖြစ်သည် (နှစ်ခု မတူမှသာ ရှိသည်)။ Parser က voice တစ်ခုချင်း၏ ပထမ event ကို voice staff အဖြစ် သတ်မှတ်ပြီး (`markCrossStaffEvents`) ကျန်တာများကို ထိုနှင့် နှိုင်းယှဉ်သည်။ Voice တစ်ခုတည်း staff ပေါ်တွင် နေလျှင် object များ လုံးဝ မပြောင်းပါ (byte-identical)။
+- [x] Geometry/render: `renderBeamGroup` သည် member တစ်ခုချင်းကို **သူ့ staff ၏ ctx** (clef, line count, origin) ဖြင့် ဆွဲပြီး beam ကို **home staff ၏ coordinate system** တွင် တွက်သည် — member ၏ position ကို `staffOffset` (spaces) ဖြင့် home space သို့ ပြောင်းသည်။ Stem သည် notehead ၏ absolute y မှ beam ၏ absolute y အထိ ဆွဲသဖြင့် ကွာဟချက်ကို အလိုအလျောက် ဖြတ်သည် (cross-staff stem သည် 3.5sp မဟုတ်တော့ဘဲ ကွက်တိ တိုးသည်)။
+- [x] Home staff သတ်မှတ်ချက် (`beamHomeStaff`): group ၏ member အများစု ရေးထားသော staff; အတူတူဖြစ်လျှင် voice ၏ staff (`crossStaffFrom`) → ပထမ member ၏ staff။ Group ကို home staff ၏ pass တွင်သာ **တစ်ခါ** ဆွဲသည် (အရင်က နှစ်ခါဆွဲ/လုံးဝမဆွဲ ဖြစ်နိုင်သည်)။
+- [x] Accidental cursor: ဤ pass က အမှန်တကယ် ဆွဲသော event သာ staff ၏ accidental state ကို ရွှေ့သည်; အခြား staff ၏ event များ ဖြတ်သွားရုံဖြင့် မရွှေ့ပါ။
+- [x] Grand staff အတွင်း voice ပြောင်းသည့် case များ စမ်းသပ်ပြီး: `test/fixtures/musicxml/cross-staff-grand-staff.musicxml` + `test/unit/cross-staff.test.js` (13 tests) — model flag၊ notehead က သူ့ staff ပေါ် (bass C3 နှင့် တူညီသော y)၊ တစ်ခါတည်း ဆွဲခြင်း၊ beam က home staff ပေါ်၊ ရောက်လာသော stem က beam ပေါ် ကွက်တိဆုံး၊ unbeamed ရောက်လာသူ ပုံမှန် stem၊ အတူတူခွဲထားသော group က voice staff သို့။
+- [x] Staff gap, brace, barline, skyline နှင့် page/system break အပြန်အလှန်: ရောက်လာသော note များကို rest ဖြင့် အစားထိုးထားသော score နှင့် staff အကွာအဝေး တူညီကြောင်း၊ `<print new-system="yes">` ဖြင့် system ကွဲသော်လည်း beam က မိမိ system ၏ home staff ပေါ် ရှိကြောင်း၊ page mode တွင် notehead က page အတွင်း ရှိကြောင်း စစ်ထားသည်။
+- [x] Scope limit (မှတ်တမ်း): cross-staff member ၏ accidental ကို home staff ၏ accidental state ဖြင့် ဆုံးဖြတ်သည် (staff နှစ်ခု၏ key/accidental ကွာခြားလျှင် ကွဲနိုင်သည်); unbeamed ရောက်လာသော note သည် ပုံမှန် stem ကို ထိန်းသည် (beam ရှိမှသာ ကြားကို ဖြတ်သည်); cross-staff slur/tuplet geometry နှင့် writer round-trip ကို N.3/P တွင် ဆက်လုပ်ရန်။ `npm run verify` = **1863/1863 pass**။
 
 #### N.3 — Remaining MusicXML notation coverage
 

@@ -150,8 +150,22 @@ export interface Note {
   /**
    * Staff number within the Part, for multi-staff instruments like piano
    * (Phase 15's grand staff). Omitted means "the part's only staff."
+   *
+   * On a CROSS-STAFF note this is the staff the notehead is DRAWN on; see
+   * `crossStaffFrom` for where the voice it belongs to lives.
    */
   readonly staff?: number;
+  /**
+   * MusicXML's cross-staff notation: the staff this note's VOICE belongs to,
+   * when `<staff>` puts the notehead on a different one.
+   *
+   * Absent on the ordinary note, whose voice and notehead share a staff --
+   * the case where `staff` alone says everything. Present only when the two
+   * differ, which is what a beam has to know: the beam belongs to the staff
+   * the voice is written on, and a note borrowed onto the other staff
+   * reaches back to it with a longer stem.
+   */
+  readonly crossStaffFrom?: number;
   /**
    * Where this event starts within its measure, in ticks.
    *
