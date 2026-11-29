@@ -54,6 +54,7 @@ var NotationEngine = (() => {
     MappingRegistry: () => MappingRegistry,
     NON_ARPEGGIO_HOOK_LENGTH: () => NON_ARPEGGIO_HOOK_LENGTH,
     NotationDefaults: () => notation_defaults_exports,
+    OMR_CONTRACT_VERSION: () => OMR_CONTRACT_VERSION,
     PERCUSSION_CHANNEL: () => PERCUSSION_CHANNEL,
     PERCUSSION_CLEF: () => PERCUSSION_CLEF,
     SHARP_ORDER: () => SHARP_ORDER,
@@ -85,6 +86,7 @@ var NotationEngine = (() => {
     arcHeightForSpan: () => arcHeightForSpan,
     arpeggioMaxHalfWidth: () => arpeggioMaxHalfWidth,
     arpeggioShapeInkRange: () => arpeggioShapeInkRange,
+    articulationFromOtherArticulation: () => articulationFromOtherArticulation,
     articulationGlyphName: () => articulationGlyphName,
     articulationIsSideSymmetric: () => articulationIsSideSymmetric,
     articulationPlacement: () => articulationPlacement,
@@ -157,6 +159,7 @@ var NotationEngine = (() => {
     computeTupletBracketShape: () => computeTupletBracketShape,
     computeVoltaGeometry: () => computeVoltaGeometry,
     computeWavyLineShape: () => computeWavyLineShape,
+    confidenceFor: () => confidenceFor,
     convertTimewiseToPartwise: () => convertTimewiseToPartwise,
     coreNoteRefKey: () => coreNoteRefKey,
     createAccidentalState: () => createAccidentalState,
@@ -227,12 +230,15 @@ var NotationEngine = (() => {
     hasFileStatedNotehead: () => hasFileStatedNotehead,
     headerChangesBetween: () => headerChangesBetween,
     headerLeadingPad: () => headerLeadingPad,
+    importFromOmrAdapter: () => importFromOmrAdapter,
+    importOmrResult: () => importOmrResult,
     isDynamicLevel: () => isDynamicLevel,
     isKnownAccidentalGlyphName: () => isKnownAccidentalGlyphName,
     isKnownMusicXmlNotehead: () => isKnownMusicXmlNotehead,
     isKnownSmuflNoteheadGlyphName: () => isKnownSmuflNoteheadGlyphName,
     isPitched: () => isPitched,
     isStylePath: () => isStylePath,
+    isSupportedOmrContractVersion: () => isSupportedOmrContractVersion,
     isUnpitched: () => isUnpitched,
     justifySystem: () => justifySystem,
     keySignatureAccidentals: () => keySignatureAccidentals,
@@ -266,6 +272,7 @@ var NotationEngine = (() => {
     needsFlag: () => needsFlag,
     needsReflow: () => needsReflow,
     negate: () => negate,
+    normalizeOtherNotationText: () => normalizeOtherNotationText,
     notationEventId: () => notationEventId,
     note: () => note,
     noteheadMappingKey: () => noteheadMappingKey,
@@ -276,8 +283,11 @@ var NotationEngine = (() => {
     octaveShiftLabel: () => octaveShiftLabel,
     octaveShiftMetrics: () => octaveShiftMetrics,
     octaveShiftOffsetFromStaff: () => octaveShiftOffsetFromStaff,
+    ornamentFromOtherOrnament: () => ornamentFromOtherOrnament,
     ornamentGlyphName: () => ornamentGlyphName,
     ornamentXOffset: () => ornamentXOffset,
+    otherArticulationPolicyTexts: () => otherArticulationPolicyTexts,
+    otherOrnamentPolicyTexts: () => otherOrnamentPolicyTexts,
     pageUsableHeight: () => pageUsableHeight,
     pageUsableWidth: () => pageUsableWidth,
     parseCredits: () => parseCredits,
@@ -424,6 +434,7 @@ var NotationEngine = (() => {
     tremoloGlyphName: () => tremoloGlyphName,
     tremoloPlacement: () => tremoloPlacement,
     tryAccidentalGlyphName: () => tryAccidentalGlyphName,
+    tryImportOmrResult: () => tryImportOmrResult,
     tupletBracketNeeded: () => tupletBracketNeeded,
     tupletDigitGlyphName: () => tupletDigitGlyphName,
     tupletSide: () => tupletSide,
@@ -432,6 +443,7 @@ var NotationEngine = (() => {
     unzipMxl: () => unzipMxl,
     validateConfig: () => validateConfig,
     validateMappingProfile: () => validateMappingProfile,
+    validateOmrResult: () => validateOmrResult,
     velocityForDynamic: () => velocityForDynamic,
     velocityWithinWedge: () => velocityWithinWedge,
     verticalInkSpan: () => verticalInkSpan,
@@ -72893,6 +72905,78 @@ ${denominator}`;
     return result;
   }
 
+  // src/parser/musicxml/other-notation.ts
+  function normalizeOtherNotationText(text) {
+    return text.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  }
+  var OTHER_ARTICULATION_POLICY = [
+    {
+      texts: ["accent", "articaccent", "articaccentabove", "articaccentbelow"],
+      articulation: "accent"
+    },
+    {
+      texts: ["strongaccent", "marcato", "articmarcato", "articmarcatoabove", "articmarcatobelow"],
+      articulation: "marcato"
+    },
+    { texts: ["softaccent", "sforzato", "sforzando", "sfz"], articulation: "sforzato" },
+    {
+      texts: ["staccato", "articstaccato", "articstaccatoabove", "articstaccatobelow"],
+      articulation: "staccato"
+    },
+    {
+      texts: ["staccatissimo", "articstaccatissimo", "articstaccatissimoabove"],
+      articulation: "staccatissimo"
+    },
+    {
+      texts: ["tenuto", "artictenuto", "artictenutoabove", "artictenutobelow"],
+      articulation: "tenuto"
+    },
+    {
+      texts: ["detachedlegato", "portato", "artictenutostaccato", "artictenutostaccatoabove"],
+      articulation: "detachedLegato"
+    },
+    { texts: ["stress", "articstress"], articulation: "stress" },
+    { texts: ["unstress", "articunstress"], articulation: "unstress" },
+    { texts: ["breathmark", "breath", "breathmarkcomma"], articulation: "breathMark" },
+    { texts: ["caesura", "caesuracurved"], articulation: "caesura" },
+    { texts: ["scoop"], articulation: "scoop" },
+    { texts: ["plop"], articulation: "plop" },
+    { texts: ["doit"], articulation: "doit" },
+    { texts: ["falloff"], articulation: "falloff" }
+  ];
+  var OTHER_ORNAMENT_POLICY = [
+    { texts: ["trill", "trillmark", "ornamenttrill"], ornament: "trill" },
+    { texts: ["mordent", "lowermordent", "ornamentmordent"], ornament: "mordent" },
+    {
+      texts: ["invertedmordent", "uppermordent", "shorttrill", "ornamentshorttrill"],
+      ornament: "invertedMordent"
+    },
+    { texts: ["turn", "ornamentturn"], ornament: "turn" },
+    { texts: ["invertedturn", "ornamentturninverted"], ornament: "turnInverted" },
+    { texts: ["delayedturn", "turnslash", "ornamentturnslashed"], ornament: "delayedTurn" },
+    { texts: ["verticalturn", "ornamentturnup"], ornament: "verticalTurn" },
+    { texts: ["shake", "ornamentshake"], ornament: "shake" },
+    { texts: ["schleifer", "ornamentschleifer"], ornament: "schleifer" },
+    { texts: ["haydn", "ornamenthaydn"], ornament: "haydn" }
+  ];
+  function lookup(policy, text) {
+    const key = normalizeOtherNotationText(text);
+    if (key === "") return void 0;
+    return policy.find((entry) => entry.texts.includes(key));
+  }
+  function articulationFromOtherArticulation(text) {
+    return lookup(OTHER_ARTICULATION_POLICY, text)?.articulation;
+  }
+  function ornamentFromOtherOrnament(text) {
+    return lookup(OTHER_ORNAMENT_POLICY, text)?.ornament;
+  }
+  function otherArticulationPolicyTexts() {
+    return OTHER_ARTICULATION_POLICY.flatMap((entry) => entry.texts);
+  }
+  function otherOrnamentPolicyTexts() {
+    return OTHER_ORNAMENT_POLICY.flatMap((entry) => entry.texts);
+  }
+
   // src/parser/musicxml/notations.ts
   var ARTICULATION_BY_ELEMENT = {
     accent: "accent",
@@ -73030,12 +73114,35 @@ ${denominator}`;
             const mapped = ARTICULATION_BY_ELEMENT[child.tagName];
             if (mapped !== void 0) {
               articulations.push(mapped);
+            } else if (child.tagName === "other-articulation") {
+              const text = textOf(child)?.trim() ?? "";
+              const named = articulationFromOtherArticulation(text);
+              if (named !== void 0) {
+                articulations.push(named);
+                diagnostics.push(
+                  diagnostic(
+                    "info",
+                    "OTHER_ARTICULATION_MAPPED",
+                    `Drew <other-articulation>"${text}"</other-articulation> as the ${named} articulation: the text names that mark.`,
+                    location
+                  )
+                );
+              } else {
+                diagnostics.push(
+                  diagnostic(
+                    "info",
+                    "UNSUPPORTED_OTHER_ARTICULATION",
+                    text === "" ? "Ignored an empty <other-articulation>; it names no mark." : `Ignored <other-articulation>"${text}"</other-articulation>; the text names no articulation this engine can draw.`,
+                    location
+                  )
+                );
+              }
             } else {
               diagnostics.push(
                 diagnostic(
                   "info",
                   "UNSUPPORTED_ARTICULATION",
-                  `Ignored <${child.tagName}>; \xA79.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff); only <other-articulation> has no fixed meaning.`,
+                  `Ignored <${child.tagName}>; \xA79.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff).`,
                   location
                 )
               );
@@ -73083,12 +73190,35 @@ ${denominator}`;
                   placement: attrOf(child, "placement") === "below" ? "below" : "above"
                 });
               }
+            } else if (child.tagName === "other-ornament") {
+              const text = textOf(child)?.trim() ?? "";
+              const named = ornamentFromOtherOrnament(text);
+              if (named !== void 0) {
+                ornaments.push(named);
+                diagnostics.push(
+                  diagnostic(
+                    "info",
+                    "OTHER_ORNAMENT_MAPPED",
+                    `Drew <other-ornament>"${text}"</other-ornament> as the ${named} ornament: the text names that mark.`,
+                    location
+                  )
+                );
+              } else {
+                diagnostics.push(
+                  diagnostic(
+                    "info",
+                    "UNSUPPORTED_OTHER_ORNAMENT",
+                    text === "" ? "Ignored an empty <other-ornament>; it names no mark." : `Ignored <other-ornament>"${text}"</other-ornament>; the text names no ornament this engine can draw.`,
+                    location
+                  )
+                );
+              }
             } else {
               diagnostics.push(
                 diagnostic(
                   "info",
                   "UNSUPPORTED_ORNAMENT",
-                  `Ignored <${child.tagName}>; \xA79.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn. A <wavy-line> extension is a span, not a mark, and is not drawn yet.`,
+                  `Ignored <${child.tagName}>; \xA79.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn.`,
                   location
                 )
               );
@@ -76889,6 +77019,297 @@ ${denominator}`;
       meta.keySignatureEvents.push({ tick: rawTick, sharpsFlats, isMinor });
     }
     return true;
+  }
+
+  // src/omr/contract.ts
+  var OMR_CONTRACT_VERSION = "1.0";
+  var ACCEPTED_MAJOR = 1;
+  var KNOWN_FIELDS = /* @__PURE__ */ new Set([
+    "contractVersion",
+    "source",
+    "musicXml",
+    "confidence",
+    "diagnostics",
+    "partial"
+  ]);
+  function omrDiagnostic(severity, code, message) {
+    return { severity, code, message };
+  }
+  function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+  function isSupportedOmrContractVersion(version) {
+    const major = Number.parseInt(version.split(".")[0] ?? "", 10);
+    return !Number.isNaN(major) && major === ACCEPTED_MAJOR;
+  }
+  function validateSource(raw, diagnostics) {
+    if (!isRecord(raw)) {
+      diagnostics.push(
+        omrDiagnostic(
+          "error",
+          "OMR_MISSING_SOURCE",
+          "An OMR result must name its source (provider and documentId)."
+        )
+      );
+      return void 0;
+    }
+    const provider = typeof raw.provider === "string" ? raw.provider.trim() : "";
+    const documentId = typeof raw.documentId === "string" ? raw.documentId.trim() : "";
+    if (provider === "" || documentId === "") {
+      diagnostics.push(
+        omrDiagnostic(
+          "error",
+          "OMR_MISSING_SOURCE",
+          'An OMR result must name its source: "provider" and "documentId" are both required.'
+        )
+      );
+      return void 0;
+    }
+    const page = typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page > 0 ? raw.page : void 0;
+    const imageHash = typeof raw.imageHash === "string" ? raw.imageHash : void 0;
+    if (raw.page !== void 0 && page === void 0) {
+      diagnostics.push(
+        omrDiagnostic(
+          "warning",
+          "OMR_INVALID_PAGE",
+          `Ignored source.page=${JSON.stringify(raw.page)}; pages are 1-based integers.`
+        )
+      );
+    }
+    return {
+      provider,
+      documentId,
+      ...page !== void 0 ? { page } : {},
+      ...imageHash !== void 0 ? { imageHash } : {}
+    };
+  }
+  var CONFIDENCE_LEVELS = /* @__PURE__ */ new Set([
+    "note",
+    "rest",
+    "measure",
+    "clef",
+    "key",
+    "time",
+    "part"
+  ]);
+  function validateConfidence(raw, diagnostics) {
+    if (raw === void 0) return [];
+    if (!Array.isArray(raw)) {
+      diagnostics.push(
+        omrDiagnostic(
+          "warning",
+          "OMR_INVALID_CONFIDENCE",
+          'Ignored "confidence"; it must be an array of entries.'
+        )
+      );
+      return [];
+    }
+    const entries = [];
+    for (const [index, entry] of raw.entries()) {
+      if (!isRecord(entry) || !isRecord(entry.target)) {
+        diagnostics.push(
+          omrDiagnostic(
+            "warning",
+            "OMR_INVALID_CONFIDENCE",
+            `Ignored confidence[${index}]; it has no target.`
+          )
+        );
+        continue;
+      }
+      const level = typeof entry.target.level === "string" ? entry.target.level : "";
+      if (!CONFIDENCE_LEVELS.has(level)) {
+        diagnostics.push(
+          omrDiagnostic(
+            "warning",
+            "OMR_INVALID_CONFIDENCE",
+            `Ignored confidence[${index}]; level "${level}" is not one of ${[...CONFIDENCE_LEVELS].join(", ")}.`
+          )
+        );
+        continue;
+      }
+      const value = typeof entry.value === "number" ? entry.value : Number.NaN;
+      if (Number.isNaN(value)) {
+        diagnostics.push(
+          omrDiagnostic(
+            "warning",
+            "OMR_INVALID_CONFIDENCE",
+            `Ignored confidence[${index}]; its value is not a number.`
+          )
+        );
+        continue;
+      }
+      const clamped = Math.min(1, Math.max(0, value));
+      if (clamped !== value) {
+        diagnostics.push(
+          omrDiagnostic(
+            "warning",
+            "OMR_INVALID_CONFIDENCE",
+            `Clamped confidence[${index}] from ${value} to ${clamped}; values run 0 to 1.`
+          )
+        );
+      }
+      const target = entry.target;
+      entries.push({
+        target: {
+          level,
+          ...typeof target.partId === "string" ? { partId: target.partId } : {},
+          ...typeof target.measureNumber === "number" ? { measureNumber: target.measureNumber } : {},
+          ...typeof target.voiceId === "number" ? { voiceId: target.voiceId } : {},
+          ...typeof target.eventIndex === "number" ? { eventIndex: target.eventIndex } : {}
+        },
+        value: clamped,
+        ...typeof entry.comment === "string" ? { comment: entry.comment } : {}
+      });
+    }
+    return entries;
+  }
+  function validateOmrDiagnostics(raw, diagnostics) {
+    if (raw === void 0) return [];
+    if (!Array.isArray(raw)) {
+      diagnostics.push(
+        omrDiagnostic(
+          "warning",
+          "OMR_INVALID_DIAGNOSTICS",
+          'Ignored "diagnostics"; it must be an array.'
+        )
+      );
+      return [];
+    }
+    const kept = [];
+    for (const [index, entry] of raw.entries()) {
+      if (!isRecord(entry) || typeof entry.code !== "string" || typeof entry.message !== "string") {
+        diagnostics.push(
+          omrDiagnostic(
+            "warning",
+            "OMR_INVALID_DIAGNOSTICS",
+            `Ignored diagnostics[${index}]; it needs code and message.`
+          )
+        );
+        continue;
+      }
+      const severity = entry.severity === "error" || entry.severity === "warning" ? entry.severity : "info";
+      kept.push({
+        code: entry.code,
+        severity,
+        message: entry.message,
+        ...typeof entry.page === "number" ? { page: entry.page } : {},
+        ...typeof entry.system === "number" ? { system: entry.system } : {}
+      });
+    }
+    return kept;
+  }
+  function validateOmrResult(input) {
+    const diagnostics = [];
+    const unknownFields = {};
+    if (!isRecord(input)) {
+      diagnostics.push(
+        omrDiagnostic("error", "OMR_INVALID_PAYLOAD", "An OMR result must be an object.")
+      );
+      return { diagnostics, unknownFields };
+    }
+    for (const [key, value] of Object.entries(input)) {
+      if (!KNOWN_FIELDS.has(key)) unknownFields[key] = value;
+    }
+    if (Object.keys(unknownFields).length > 0) {
+      diagnostics.push(
+        omrDiagnostic(
+          "info",
+          "OMR_UNKNOWN_FIELD",
+          `Kept unknown field(s) ${Object.keys(unknownFields).join(", ")} as sent; this contract does not read them.`
+        )
+      );
+    }
+    const version = typeof input.contractVersion === "string" ? input.contractVersion : "";
+    let versionOk = true;
+    if (version === "") {
+      versionOk = false;
+      diagnostics.push(
+        omrDiagnostic(
+          "error",
+          "OMR_CONTRACT_UNSUPPORTED_VERSION",
+          `An OMR result must state contractVersion; this engine speaks ${OMR_CONTRACT_VERSION}.`
+        )
+      );
+    } else if (!isSupportedOmrContractVersion(version)) {
+      versionOk = false;
+      diagnostics.push(
+        omrDiagnostic(
+          "error",
+          "OMR_CONTRACT_UNSUPPORTED_VERSION",
+          `contractVersion "${version}" is not supported; this engine speaks ${OMR_CONTRACT_VERSION} (any 1.x).`
+        )
+      );
+    }
+    const source = validateSource(input.source, diagnostics);
+    const confidence = validateConfidence(input.confidence, diagnostics);
+    const omrDiagnostics = validateOmrDiagnostics(input.diagnostics, diagnostics);
+    const musicXml = typeof input.musicXml === "string" ? input.musicXml : void 0;
+    const hasScore = musicXml !== void 0 && musicXml.trim() !== "";
+    if (!hasScore) {
+      diagnostics.push(
+        omrDiagnostic(
+          "error",
+          "OMR_MISSING_MUSICXML",
+          "An OMR result must carry the recognised score as MusicXML text; this engine imports no other score model."
+        )
+      );
+    }
+    if (input.partial === true) {
+      diagnostics.push(
+        omrDiagnostic(
+          "warning",
+          "OMR_PARTIAL_RECOGNITION",
+          "The recogniser reported a partial result; the score that follows is incomplete by its own account."
+        )
+      );
+    }
+    if (source === void 0 || !hasScore || !versionOk) {
+      return { diagnostics, unknownFields };
+    }
+    const result = {
+      contractVersion: version,
+      source,
+      musicXml,
+      confidence,
+      diagnostics: omrDiagnostics,
+      ...input.partial === true ? { partial: true } : {},
+      ...unknownFields
+    };
+    return { result, diagnostics, unknownFields };
+  }
+  function confidenceFor(imported, target) {
+    return imported.confidence.find(
+      (entry) => entry.target.level === target.level && entry.target.partId === target.partId && entry.target.measureNumber === target.measureNumber && entry.target.voiceId === target.voiceId && entry.target.eventIndex === target.eventIndex
+    );
+  }
+  function importOmrResult(input, options = {}) {
+    const validation = validateOmrResult(input);
+    if (validation.result === void 0) {
+      const reason = validation.diagnostics.filter((d) => d.severity === "error").map((d) => d.message).join(" ");
+      throw new Error(`OMR result cannot be imported: ${reason}`);
+    }
+    const parsed = parseMusicXml(validation.result.musicXml ?? "", options);
+    return {
+      parsed,
+      source: validation.result.source,
+      confidence: validation.result.confidence ?? [],
+      omrDiagnostics: validation.result.diagnostics ?? [],
+      contractDiagnostics: validation.diagnostics,
+      engineDiagnostics: parsed.diagnostics,
+      unknownFields: validation.unknownFields,
+      partial: validation.result.partial === true
+    };
+  }
+  function tryImportOmrResult(input, options = {}) {
+    const validation = validateOmrResult(input);
+    if (validation.result === void 0) return { diagnostics: validation.diagnostics };
+    return {
+      imported: importOmrResult(validation.result, options),
+      diagnostics: validation.diagnostics
+    };
+  }
+  function importFromOmrAdapter(adapter, raw, options = {}) {
+    return importOmrResult(adapter.toOmrResult(raw), options);
   }
 
   // src/layout/naive.ts

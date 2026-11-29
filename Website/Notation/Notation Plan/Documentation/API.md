@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-866 exported symbols, by module.
+889 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1459,6 +1459,28 @@ The diagnostics `level` lets through, in their original order.
 | interface | `StaffTypePreset` |  |
 | const | `STAFF_TYPES` | The staff presets this engine draws for. |
 
+### `src/omr/contract.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `OMR_CONTRACT_VERSION` | Bumped when a change would break an existing provider's payload. |
+| type | `OmrSeverity` |  |
+| interface | `OmrSourceRef` | Where a recognised document came from. |
+| interface | `OmrConfidenceTarget` | What a confidence value is about. |
+| interface | `OmrConfidenceEntry` | One recogniser confidence, 0 (no idea) to 1 (certain). |
+| interface | `OmrDiagnostic` | A recogniser's own complaint, kept separate from the engine's. |
+| interface | `OmrResult` | The payload a provider hands over. |
+| interface | `OmrProviderAdapter` | A provider adapter: turns one vendor's payload into the contract above. |
+| interface | `OmrValidation` |  |
+| function | `isSupportedOmrContractVersion` | Whether `version` is a version of the contract this build accepts. |
+| function | `validateOmrResult` | Checks a payload from a provider -- or from `JSON.parse` of whatever the provider wrote -- against the contract. |
+| type | `OmrImportOptions` |  |
+| interface | `OmrImport` | A completed import: the score the engine will draw, the metadata that came with it, and the complaints kept apart by who made them. |
+| function | `confidenceFor` | Confidence for one element, or undefined when the recogniser gave none. |
+| function | `importOmrResult` | Validates a payload and imports its score. |
+| function | `tryImportOmrResult` | Validates and imports in one step, with no exception on a bad payload. |
+| function | `importFromOmrAdapter` | Runs a vendor adapter and imports what it produced. |
+
 ### `src/parser/midi/byte-reader.ts`
 
 | | Name | Summary |
@@ -1599,6 +1621,17 @@ The diagnostics `level` lets through, in their original order.
 | function | `isKnownDurationType` |  |
 | interface | `ParsedNoteEvent` |  |
 | function | `parseNoteElement` | Parses one `<note>` element. |
+
+### `src/parser/musicxml/other-notation.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `OtherNotationPolicyEntry` | `<other-articulation>` and `<other-ornament>` are MusicXML's escape hatch: they carry free TEXT, not a mark name, so a reader that only knows the fixed element names has nothing to look up. |
+| function | `normalizeOtherNotationText` | Lowercase, drop everything that is not a letter or digit, so `Strong Accent`, `strong-accent` and `strong_accent` are one key. |
+| function | `articulationFromOtherArticulation` | The articulation `<other-articulation>TEXT</other-articulation>` names, if it names one. |
+| function | `ornamentFromOtherOrnament` | The ornament `<other-ornament>TEXT</other-ornament>` names, if it names one. |
+| function | `otherArticulationPolicyTexts` | Every spelling the articulation policy answers to -- for docs and tests. |
+| function | `otherOrnamentPolicyTexts` | Every spelling the ornament policy answers to -- for docs and tests. |
 
 ### `src/parser/musicxml/parse.ts`
 

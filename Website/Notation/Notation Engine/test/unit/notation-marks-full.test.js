@@ -86,12 +86,13 @@ describe('the full MusicXML articulation set (PLAN Part L)', () => {
     }
   });
 
-  test('only <other-articulation> is reported as unsupported', () => {
+  test('<other-articulation> gets its own code, so "free text" and "unknown element" stay apart', () => {
     const { diagnostics } = renderInline(
       note('C', 5, '<articulations><other-articulation/></articulations>'),
     );
     const codes = Array.from(diagnostics, (d) => d.code);
-    assert.ok(codes.includes('UNSUPPORTED_ARTICULATION'));
+    assert.ok(codes.includes('UNSUPPORTED_OTHER_ARTICULATION'));
+    assert.ok(!codes.includes('UNSUPPORTED_ARTICULATION'));
   });
 
   test('every articulation type resolves to a real glyph on both sides', () => {
@@ -150,8 +151,8 @@ describe('placement of the newer marks on the page (PLAN Part L)', () => {
   test('the fixture parses and draws with exactly two diagnostics -- the two free-form escapes', () => {
     const { diagnostics } = renderFixture('articulations-full.musicxml');
     assert.deepEqual(Array.from(diagnostics, (d) => d.code).sort(), [
-      'UNSUPPORTED_ARTICULATION',
-      'UNSUPPORTED_ORNAMENT',
+      'UNSUPPORTED_OTHER_ARTICULATION',
+      'UNSUPPORTED_OTHER_ORNAMENT',
     ]);
   });
 

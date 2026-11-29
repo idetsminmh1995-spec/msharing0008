@@ -14,6 +14,7 @@ import {
   musicXmlAccidentalGlyphName,
 } from '../../geometry/accidental.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
+import { articulationFromOtherArticulation, ornamentFromOtherOrnament } from './other-notation.js';
 import {
   attrOf,
   childElements,
@@ -264,12 +265,39 @@ export function parseNotations(
           const mapped = ARTICULATION_BY_ELEMENT[child.tagName];
           if (mapped !== undefined) {
             articulations.push(mapped);
+          } else if (child.tagName === 'other-articulation') {
+            // Free text, but often the name of a fixed mark -- see
+            // other-notation.ts for the policy and why it only renames.
+            const text = textOf(child)?.trim() ?? '';
+            const named = articulationFromOtherArticulation(text);
+            if (named !== undefined) {
+              articulations.push(named);
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'OTHER_ARTICULATION_MAPPED',
+                  `Drew <other-articulation>"${text}"</other-articulation> as the ${named} articulation: the text names that mark.`,
+                  location,
+                ),
+              );
+            } else {
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNSUPPORTED_OTHER_ARTICULATION',
+                  text === ''
+                    ? 'Ignored an empty <other-articulation>; it names no mark.'
+                    : `Ignored <other-articulation>"${text}"</other-articulation>; the text names no articulation this engine can draw.`,
+                  location,
+                ),
+              );
+            }
           } else {
             diagnostics.push(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ARTICULATION',
-                `Ignored <${child.tagName}>; §9.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff); only <other-articulation> has no fixed meaning.`,
+                `Ignored <${child.tagName}>; §9.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff).`,
                 location,
               ),
             );
@@ -330,12 +358,37 @@ export function parseNotations(
                 placement: attrOf(child, 'placement') === 'below' ? 'below' : 'above',
               });
             }
+          } else if (child.tagName === 'other-ornament') {
+            const text = textOf(child)?.trim() ?? '';
+            const named = ornamentFromOtherOrnament(text);
+            if (named !== undefined) {
+              ornaments.push(named);
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'OTHER_ORNAMENT_MAPPED',
+                  `Drew <other-ornament>"${text}"</other-ornament> as the ${named} ornament: the text names that mark.`,
+                  location,
+                ),
+              );
+            } else {
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNSUPPORTED_OTHER_ORNAMENT',
+                  text === ''
+                    ? 'Ignored an empty <other-ornament>; it names no mark.'
+                    : `Ignored <other-ornament>"${text}"</other-ornament>; the text names no ornament this engine can draw.`,
+                  location,
+                ),
+              );
+            }
           } else {
             diagnostics.push(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ORNAMENT',
-                `Ignored <${child.tagName}>; §9.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn. A <wavy-line> extension is a span, not a mark, and is not drawn yet.`,
+                `Ignored <${child.tagName}>; §9.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn.`,
                 location,
               ),
             );

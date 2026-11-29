@@ -347,7 +347,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 #### N.3 — Remaining MusicXML notation coverage
 
-- [ ] `other-articulation` နှင့် `other-ornament` ကို stable diagnostic ထုတ်ရုံသာမက supported extension value များအတွက် explicit mapping policy သတ်မှတ်ရန်။
+- [x] `other-articulation`/`other-ornament` mapping policy — `src/parser/musicxml/other-notation.ts` တွင် စာသား (free text) ကို fixed mark အမည်နှင့် နှိုင်းယှဉ်သည့် table ၂ ခု။ စည်းမျဉ်းက ကျဉ်းသည်: ဆွဲနိုင်တဲ့ mark အမည် ဖြစ်လျှင် ထို mark ကို ဆွဲသည် (rename သာ)၊ မဟုတ်လျှင် `UNSUPPORTED_OTHER_ARTICULATION`/`UNSUPPORTED_OTHER_ORNAMENT` ဖြင့် စာသားကို ပြန်ဖော်ပြသည် — ခန့်မှန်း မဆွဲပါ။ Normalize က case/space/ဒက်ရှ် မခွဲခြားဘဲ SMuFL glyph အမည် (`articStaccatissimoAbove`, `ornamentTrill`) ကိုပါ ဖတ်သည်။ Element အမည် မသိလျှင် ယခင် code များ (`UNSUPPORTED_ARTICULATION`/`UNSUPPORTED_ORNAMENT`) အတိုင်း။ `test/unit/other-notation-policy.test.js` = 13 tests။
 - [ ] `MusicXML-Support.md` ထဲရှိ `parsed-not-applied` နှင့် `recovered` အမျိုးအစားများကို item တစ်ခုချင်းစီ စစ်ပြီး renderer/playback behavior လိုအပ်သည့်အရာများကို ခွဲခြားရန်။
 - [ ] Ornament accidental, trill, mordent, turn နှင့် wavy-line behavior ကို fixture + visual + playback tests ဖြင့် ဆက်လက်စစ်ရန်။
 - [ ] Unsupported element များကို တိတ်တဆိတ် ပယ်မချဘဲ diagnostic နှင့် source preservation ကို ဆက်ထိန်းရန်။
@@ -389,13 +389,19 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 **ပြီးစီးမှုစံ:** N.1–N.5 အတွက် MusicXML fixtures, unit/integration/visual tests နှင့် support matrix update ရှိရမည်။ N.6 ကို သီးခြား design approval နှင့် test plan ရှိမှ implementation သို့ ရွှေ့ရန်။
 
 ---
-### Part O — OMR input integration contract (design + boundary)
+### Part O — OMR input integration contract (ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** ဓာတ်ပုံ/scan မှ notation ဖတ်သည့် OMR subsystem ကို Notation Engine ထဲသို့ မရောထွေးစေဘဲ OMR output ကို Engine က စံတကျ လက်ခံနိုင်ရန်။ OMR recognition algorithm, image preprocessing နှင့် camera UI သည် Engine scope မဟုတ်ပါ။
 
-#### O.1 — Input boundary and normalized result
+#### O.1 — Input boundary and normalized result (ပြီးစီး — 2026-11-29)
 
-- [ ] OMR output အတွက် version ပါသော typed input contract သတ်မှတ်ရန်။ Input တွင် recognized score data, optional opaque source/page reference, optional page/system coordinates, confidence values နှင့် recognition diagnostics ပါဝင်နိုင်ရမည်။
+`src/omr/contract.ts` — `OMR_CONTRACT_VERSION = '1.0'`။
+
+- [x] Version ပါ typed contract — `OmrResult { contractVersion, source { provider, documentId, page?, imageHash? }, musicXml?, confidence?, diagnostics?, partial?, ...unknown }`။ `validateOmrResult()` က ဘယ်တော့မှ မ throw ပါ; မသုံးနိုင်လျှင် `result: undefined` နှင့် အကြောင်းရင်း ပြန်ပေးသည်။ 1.x အားလုံး လက်ခံ၊ major အသစ် ဆိုလျှင် payload တစ်ခုလုံးကို မယုံ (`OMR_CONTRACT_UNSUPPORTED_VERSION`)။
+- [x] Engine ရဲ့ internal object ကို OMR က တိုက်ရိုက် mutate မလုပ်နိုင် — `importOmrResult()` က validate ပြီးမှ `parseMusicXml()` ကို ခေါ်သည်။ Test က `viaOmr.score` နှင့် `parseMusicXml().score` ကို နှိုင်းယှဉ်ပြီး score model တစ်ခုတည်း ဖြစ်ကြောင်း သက်သေပြသည်။
+- [x] MusicXML ကို ဦးစားပေးသည် (တစ်ခုတည်းသော လမ်း): `musicXml` မပါလျှင် `OMR_MISSING_MUSICXML`။ Engine-specific OMR JSON ကို ဒုတိယ model အဖြစ် မတည်ဆောက်ပါ။
+- [x] Confidence — `OmrConfidenceEntry { target { level: note|rest|measure|clef|key|time|part, partId?, measureNumber?, voiceId?, eventIndex? }, value, comment? }`။ Engine ရဲ့ ကိုယ်ပိုင် coordinate ကို သုံးသည် (id စနစ် ဒုတိယခု မဖန်တီး)။ မပါလျှင်လည်း လက်ခံ။ `confidenceFor(imported, target)`။
+- [x] Diagnostic ခွဲခြား — `OmrImport` တွင် `omrDiagnostics` (recogniser ရဲ့ စကား)၊ `contractDiagnostics` (contract ရဲ့ စကား)၊ `engineDiagnostics` (parser ရဲ့ စကား) သုံးမျိုး သီးခြား။ Engine က OMR ဖတ်ထားတဲ့ note ကို "မှန်" ဟု မကြေညာ (`verified` flag မရှိ)။ Input တွင် recognized score data, optional opaque source/page reference, optional page/system coordinates, confidence values နှင့် recognition diagnostics ပါဝင်နိုင်ရမည်။
 - [ ] OMR က Engine ၏ internal object ကို တိုက်ရိုက် mutate မလုပ်စေရ။ Validated public import boundary မှတစ်ဆင့် normalized score representation သို့ ပြောင်းရန်။
 - [ ] OMR result မှ MusicXML ရရှိနိုင်လျှင် ရှိပြီးသား MusicXML parser ကို ဦးစားပေးသုံးရန်။ Engine-specific OMR JSON ကို ဒုတိယ score model အဖြစ် မတည်ဆောက်ရ။
 - [ ] Confidence value များကို note/rest/clef/key/time/measure အဆင့်တွင် ချိတ်နိုင်မည့် extensible metadata contract သတ်မှတ်ရန်။ Confidence မပါသော input ကိုလည်း လက်ခံနိုင်ရမည်။
@@ -403,18 +409,18 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 #### O.2 — Validation, recovery and editing handoff
 
-- [ ] Missing/invalid measure, duration, pitch, staff, voice, clef စသည်တို့ကို deterministic validation ဖြင့် စစ်ရန်။
-- [ ] Valid notes များကို မပျောက်စေဘဲ invalid item များကို stable diagnostic code ဖြင့် သီးခြားဖော်ပြရန်။
-- [ ] Confidence threshold သည် Engine rendering behavior ကို မပြောင်းစေရ။ UI က review လုပ်ရန် သုံးနိုင်သည့် metadata သာဖြစ်ရမည်။
-- [ ] OMR result → normalized score → SVG render → editable score data အထိ identity/provenance ကို ဆက်ထိန်းရန်။
-- [ ] OMR source metadata မပါသော ပုံမှန် MusicXML import/render output သည် byte-identical သို့မဟုတ် သတ်မှတ်ထားသော semantic equivalence ဖြစ်ကြောင်း regression test ထည့်ရန်။
+- [x] Missing/invalid measure, duration, pitch, staff, voice, clef စသည်တို့ကို deterministic validation — contract က `source`/`musicXml`/`contractVersion`/confidence ကို စစ်ပြီး၊ ကျန် musical validation ကို ရှိပြီးသား parser က လုပ်သည် (diagnostics ကို `engineDiagnostics` ထဲ ထည့်)။
+- [x] Valid notes များ မပျောက်စေဘဲ invalid item များကို stable code ဖြင့် ခွဲပြသည် — `OMR_MISSING_SOURCE`, `OMR_MISSING_MUSICXML`, `OMR_INVALID_CONFIDENCE`, `OMR_INVALID_DIAGNOSTICS`, `OMR_INVALID_PAGE`, `OMR_INVALID_PAYLOAD`, `OMR_UNKNOWN_FIELD`, `OMR_PARTIAL_RECOGNITION`, `OMR_CONTRACT_UNSUPPORTED_VERSION`။ Confidence entry မကောင်းလျှင် ထို entry သာ ကျ၊ score က ဆက် ဝင်သည်။
+- [x] Confidence က rendering ကို မပြောင်း — test က confidence ပါ/မပါ SVG ကို byte-identical ဟု စစ်သည်။
+- [x] Identity/provenance — `OmrImport.source` ကို render အထိ လိုက်ပါလာသည်; multi-page ကို page တစ်ခုချင်း source ဖြင့် ခွဲ import နိုင်သည်။
+- [x] OMR မပါသော ပုံမှန် MusicXML render သည် OMR လမ်းကြောင်းနှင့် byte-identical — regression test ပါသည်။
 
 #### O.3 — Contract tests and non-goals
 
-- [ ] OMR fixture များကို synthetic test data အဖြစ် သီးခြားထားရန်။ အမှန်တကယ် recognition accuracy ကို Engine unit test အဖြစ် မတိုင်းတာရ။
-- [ ] Version compatibility, unknown fields, missing confidence, malformed payload, partial recognition နှင့် multi-page handoff ကို စမ်းသပ်ရန်။
-- [ ] OMR provider တစ်ခုကို Engine ထဲ hardcode မလုပ်ဘဲ adapter boundary ဖြင့် ချိတ်နိုင်ရန်။
-- [ ] OMR image processing, ML model, camera capture, image storage နှင့် user correction UI တို့ကို Engine ထဲ မထည့်ရ။
+- [x] `test/unit/omr-contract.test.js` — **23 tests**, synthetic payload များသာ; recognition accuracy ကို မတိုင်းတာပါ။
+- [x] Version compatibility (1.0/1.7/2.0/မပါ)၊ unknown fields၊ missing confidence၊ malformed payload၊ partial recognition၊ multi-page handoff — အားလုံး စမ်းသပ်ပြီး။
+- [x] `OmrProviderAdapter<Raw>` + `importFromOmrAdapter()` — Engine ထဲ provider တစ်ခုမှ hardcode မရှိ။
+- [x] Image processing / ML / camera / storage / correction UI မပါ — test က `recogni|ocr|camera|image` အမည်ရှိ export မရှိကြောင်း စစ်သည်။
 
 **ပြီးစီးမှုစံ:** OMR adapter မရှိသော်လည်း Engine သည် ပုံမှန် MusicXML workflow အတိုင်း အလုပ်လုပ်ရမည်။ Contract versioning, validation, diagnostics နှင့် normalized score handoff ကို automated tests ဖြင့် အတည်ပြုရမည်။
 

@@ -18,3 +18,4 @@ export type {
 } from './direction.js';
 export type { ParsedHarmony } from './harmony.js';
 export * from './defaults.js';
+export * from './other-notation.js';
