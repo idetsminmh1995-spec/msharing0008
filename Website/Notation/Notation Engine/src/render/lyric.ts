@@ -2,7 +2,8 @@ import type { ExtenderLineShape, LyricRenderItem } from '../geometry/lyric.js';
 import { lyricElisionGlyphName, lyricHyphenGlyphName } from '../geometry/lyric.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
-import { renderText, renderTextScaledGlyph } from './text.js';
+import { renderText } from './text.js';
+import { drawTextScaledGlyph } from './glyph.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { strokeAttributes } from './stroke.js';
 
@@ -68,8 +69,8 @@ export function renderLyricRow(
   y: number,
   options: RenderLyricRowOptions,
 ): string {
-  const hyphenChar = getGlyph(lyricHyphenGlyphName())?.char;
-  const elisionChar = getGlyph(lyricElisionGlyphName())?.char;
+  const hyphen = getGlyph(lyricHyphenGlyphName());
+  const elision = getGlyph(lyricElisionGlyphName());
   const children: string[] = [];
   for (const item of items) {
     switch (item.kind) {
@@ -84,10 +85,10 @@ export function renderLyricRow(
         );
         break;
       case 'hyphen':
-        if (hyphenChar !== undefined) {
+        if (hyphen !== undefined) {
           children.push(
-            renderTextScaledGlyph(
-              hyphenChar,
+            drawTextScaledGlyph(
+              hyphen,
               item.x - options.hyphenWidth / 2,
               y - options.fontSize * HYPHEN_RISE,
               {
@@ -100,9 +101,9 @@ export function renderLyricRow(
         }
         break;
       case 'elision':
-        if (elisionChar !== undefined) {
+        if (elision !== undefined) {
           children.push(
-            renderTextScaledGlyph(elisionChar, item.x - options.elisionWidth / 2, y, {
+            drawTextScaledGlyph(elision, item.x - options.elisionWidth / 2, y, {
               fontFamily: options.musicFont,
               fontSize: options.fontSize,
               color: options.color,

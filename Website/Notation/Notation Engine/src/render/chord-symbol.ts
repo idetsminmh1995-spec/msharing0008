@@ -1,7 +1,8 @@
 import type { ChordSymbolLayout } from '../geometry/chord-symbol.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup } from './svg-primitives.js';
-import { renderText, renderTextScaledGlyph } from './text.js';
+import { renderText } from './text.js';
+import { drawTextScaledGlyph } from './glyph.js';
 
 export interface RenderChordSymbolOptions {
   /** Ordinary text font -- the root letter, the bass letter and any text suffix. */
@@ -48,7 +49,7 @@ export function renderChordSymbol(
       const glyph = getGlyph(part.glyphName);
       if (glyph !== undefined) {
         children.push(
-          renderTextScaledGlyph(glyph.char, cursor, y, {
+          drawTextScaledGlyph(glyph, cursor, y, {
             fontFamily: options.musicFont,
             fontSize: options.fontSize,
             color: options.color,

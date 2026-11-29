@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-781 exported symbols, by module.
+782 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1715,6 +1715,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `DrawGlyphOptions` |  |
 | function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
+| interface | `DrawTextScaledGlyphOptions` |  |
+| function | `drawTextScaledGlyph` | One SMuFL glyph drawn at TEXT scale, beside prose. |
 
 ### `src/render/hairpin.ts`
 
@@ -1876,7 +1878,6 @@ The diagnostics `level` lets through, in their original order.
 | type | `TextAnchor` | §19.10's gap, closed: how an ARBITRARY run of ordinary text is drawn. |
 | interface | `RenderTextOptions` |  |
 | function | `renderText` | One text run, as a single `<text>` element. |
-| function | `renderTextScaledGlyph` | One SMuFL glyph drawn at TEXT scale rather than at the 4x convention. |
 
 ### `src/render/tie.ts`
 

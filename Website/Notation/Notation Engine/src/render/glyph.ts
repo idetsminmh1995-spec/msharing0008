@@ -1,5 +1,5 @@
 import type { GlyphInfo } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { svgGlyphText, svgText } from './svg-primitives.js';
 
 export interface DrawGlyphOptions {
   /** The SMuFL font the glyph is drawn in -- `config.fonts.musicFont`. */
@@ -29,4 +29,39 @@ export function drawGlyph(
   options: DrawGlyphOptions,
 ): string {
   return svgGlyphText(x, y, glyph.char, options.fontFamily, { fill: options.color });
+}
+
+export interface DrawTextScaledGlyphOptions {
+  /** The SMuFL font the glyph is drawn in -- `config.fonts.musicFont`. */
+  readonly fontFamily: string;
+  /** Size in staff spaces, from `config.fonts.sizes.*` -- the size of the TEXT it sits beside. */
+  readonly fontSize: number;
+  readonly color: string;
+}
+
+/**
+ * One SMuFL glyph drawn at TEXT scale, beside prose.
+ *
+ * SMuFL's `csym*` and `lyrics*` glyphs are designed to sit beside ordinary
+ * text at the text's own size -- `csymDiminished`'s circle is 0.47 staff
+ * spaces across at text scale, and 1.9 at the 4x scoring scale, which is
+ * taller than the gap between two staff lines next to a 1.8-space letter.
+ * So a chord symbol's quality mark and a lyric hyphen need the second
+ * door, and only they do.
+ *
+ * The size is a staff-space measurement like every other size in the
+ * engine, so `fonts.sizes.chordSymbol` sizes both the letters and the
+ * glyphs beside them without a second number.
+ */
+export function drawTextScaledGlyph(
+  glyph: GlyphInfo,
+  x: number,
+  y: number,
+  options: DrawTextScaledGlyphOptions,
+): string {
+  return svgText(x, y, glyph.char, {
+    'font-family': options.fontFamily,
+    'font-size': options.fontSize,
+    fill: options.color,
+  });
 }

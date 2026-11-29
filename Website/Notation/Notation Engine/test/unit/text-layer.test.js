@@ -53,8 +53,8 @@ describe('text layer: the generic text renderer (Phase 55/§19.10)', () => {
     assert.match(svg, /a&lt;b&amp;c/);
   });
 
-  test('a scaled glyph is drawn at the text size, not at the 4x SMuFL convention', () => {
-    const svg = NE.renderTextScaledGlyph('\uE870', 0, 0, {
+  test('a glyph beside text is drawn at the text size, not at the 4x SMuFL convention', () => {
+    const svg = NE.drawTextScaledGlyph(NE.getGlyph('csymMajorSeventh'), 0, 0, {
       fontFamily: 'Bravura',
       fontSize: 1.8,
       color: '#000',

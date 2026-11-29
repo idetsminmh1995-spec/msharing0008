@@ -154,6 +154,7 @@ var NotationEngine = (() => {
     dotPlacements: () => dotPlacements,
     dotPosition: () => dotPosition,
     drawGlyph: () => drawGlyph,
+    drawTextScaledGlyph: () => drawTextScaledGlyph,
     drumChoiceOrder: () => drumChoiceOrder,
     drumDiagnostic: () => drumDiagnostic,
     drumLookupDiagnostics: () => drumLookupDiagnostics,
@@ -312,7 +313,6 @@ var NotationEngine = (() => {
     renderTabNumber: () => renderTabNumber,
     renderTaperedLens: () => renderTaperedLens,
     renderText: () => renderText,
-    renderTextScaledGlyph: () => renderTextScaledGlyph,
     renderTie: () => renderTie,
     renderTimeSignature: () => renderTimeSignature,
     renderTremolo: () => renderTremolo,
@@ -70674,6 +70674,13 @@ ${children.join("\n")}
   function drawGlyph(glyph, x2, y, options) {
     return svgGlyphText(x2, y, glyph.char, options.fontFamily, { fill: options.color });
   }
+  function drawTextScaledGlyph(glyph, x2, y, options) {
+    return svgText(x2, y, glyph.char, {
+      "font-family": options.fontFamily,
+      "font-size": options.fontSize,
+      fill: options.color
+    });
+  }
 
   // src/render/clef.ts
   function renderClef(clefDef, options) {
@@ -70756,13 +70763,6 @@ ${denominator}`;
     if (options.italic === true) attrs["font-style"] = "italic";
     if (options.bold === true) attrs["font-weight"] = "bold";
     return svgText(x2, y, text, attrs);
-  }
-  function renderTextScaledGlyph(char, x2, y, options) {
-    return svgText(x2, y, char, {
-      "font-family": options.fontFamily,
-      "font-size": options.fontSize,
-      fill: options.color
-    });
   }
 
   // src/render/barline.ts
@@ -71069,8 +71069,8 @@ ${denominator}`;
   var HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
   var EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
   function renderLyricRow(items, y, options) {
-    const hyphenChar = getGlyph(lyricHyphenGlyphName())?.char;
-    const elisionChar = getGlyph(lyricElisionGlyphName())?.char;
+    const hyphen = getGlyph(lyricHyphenGlyphName());
+    const elision = getGlyph(lyricElisionGlyphName());
     const children = [];
     for (const item of items) {
       switch (item.kind) {
@@ -71085,10 +71085,10 @@ ${denominator}`;
           );
           break;
         case "hyphen":
-          if (hyphenChar !== void 0) {
+          if (hyphen !== void 0) {
             children.push(
-              renderTextScaledGlyph(
-                hyphenChar,
+              drawTextScaledGlyph(
+                hyphen,
                 item.x - options.hyphenWidth / 2,
                 y - options.fontSize * HYPHEN_RISE,
                 {
@@ -71101,9 +71101,9 @@ ${denominator}`;
           }
           break;
         case "elision":
-          if (elisionChar !== void 0) {
+          if (elision !== void 0) {
             children.push(
-              renderTextScaledGlyph(elisionChar, item.x - options.elisionWidth / 2, y, {
+              drawTextScaledGlyph(elision, item.x - options.elisionWidth / 2, y, {
                 fontFamily: options.musicFont,
                 fontSize: options.fontSize,
                 color: options.color
@@ -71302,7 +71302,7 @@ ${denominator}`;
         const glyph = getGlyph(part2.glyphName);
         if (glyph !== void 0) {
           children.push(
-            renderTextScaledGlyph(glyph.char, cursor, y, {
+            drawTextScaledGlyph(glyph, cursor, y, {
               fontFamily: options.musicFont,
               fontSize: options.fontSize,
               color: options.color
