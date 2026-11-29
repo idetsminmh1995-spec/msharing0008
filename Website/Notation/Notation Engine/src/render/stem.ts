@@ -1,18 +1,15 @@
 import type { StemDirection } from '../geometry/stem.js';
 import { getGlyph, requireGlyph } from '../glyphs/glyph-table.js';
 import { svgLine } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderStemOptions {
+export interface RenderStemOptions extends LineInkOptions {
   readonly noteheadGlyphName: string;
   /** The notehead's own drawing position (matches whatever x/y renderNotehead was called with). */
   readonly noteX: number;
   readonly noteY: number;
   readonly direction: StemDirection;
   readonly length: number;
-  /** Typically Phase 5's getEngravingDefault('stemThickness'). */
-  readonly thickness: number;
-  readonly color: string;
 }
 
 /**

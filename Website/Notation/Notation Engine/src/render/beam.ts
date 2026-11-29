@@ -1,10 +1,10 @@
 import type { BeamShape } from '../geometry/beam-shape.js';
 import { beamYAtX, BEAM_HOOK_LENGTH, type BeamSegment } from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
-import { strokeAttributes, strokedShapeAttributes } from './stroke.js';
+import { strokeAttributes, strokedShapeAttributes, type LineInkOptions } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
-export interface RenderBeamOptions {
+export interface RenderBeamOptions extends LineInkOptions {
   /**
    * Which lines to draw, from `computeBeamSegments` -- the primary beam
    * across the whole group, plus a line or a hook for every level a
@@ -15,8 +15,6 @@ export interface RenderBeamOptions {
   readonly segments: readonly BeamSegment[];
   /** Each group member's stem X, in the group's own order -- `segments` indexes into this. */
   readonly stemXs: readonly number[];
-  /** Typically Phase 5's getEngravingDefault('beamThickness'). */
-  readonly thickness: number;
   /**
    * Typically Phase 5's getEngravingDefault('beamSpacing') -- per the SMuFL
    * spec this is "the distance between the inner edge of the primary and
@@ -26,7 +24,6 @@ export interface RenderBeamOptions {
    * the house "regular" beam distance.
    */
   readonly spacing: number;
-  readonly color: string;
 }
 
 /**

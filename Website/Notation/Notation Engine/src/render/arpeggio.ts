@@ -1,12 +1,8 @@
 import type { ArpeggioShape, NonArpeggioShape } from '../geometry/arpeggio.js';
 import { svgLine, svgPath } from './svg-primitives.js';
-import { strokeAttributes, strokedShapeAttributes } from './stroke.js';
+import { strokeAttributes, strokedShapeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderArpeggioOptions {
-  readonly color: string;
-  /** Stroke weight, typically the font's own `stemThickness`-class value. */
-  readonly thickness: number;
-}
+export type RenderArpeggioOptions = LineInkOptions;
 
 /** Draws a rolled chord's squiggle as one open stroked path (§9.25). */
 export function renderArpeggio(shape: ArpeggioShape, options: RenderArpeggioOptions): string {

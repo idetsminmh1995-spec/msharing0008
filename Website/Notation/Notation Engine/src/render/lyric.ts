@@ -6,13 +6,9 @@ import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { drawTextScaledGlyph } from './glyph.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderExtenderLineOptions {
-  /** Typically Phase 5's getEngravingDefault('lyricLineThickness'). */
-  readonly thickness: number;
-  readonly color: string;
-}
+export type RenderExtenderLineOptions = LineInkOptions;
 
 /** Draws a melisma extender line as a plain horizontal segment. */
 export function renderExtenderLine(
@@ -48,8 +44,8 @@ export interface RenderLyricRowOptions extends InkOptions {
   readonly hyphenWidth: number;
   /** Advance of the elision glyph at `fontSize`. */
   readonly elisionWidth: number;
-  /** `lyricLineThickness` from the font, for an extender line. */
-  readonly lineThickness: number;
+  /** `lyricLineThickness` from the font -- the melisma extender's stroke width. */
+  readonly extenderLineThickness: number;
 }
 
 /**
@@ -114,7 +110,7 @@ export function renderLyricRow(
         children.push(
           renderExtenderLine(
             { startX: item.startX, endX: item.endX, y: y + options.fontSize * EXTENDER_DROP },
-            { thickness: options.lineThickness, color: options.color },
+            { thickness: options.extenderLineThickness, color: options.color },
           ),
         );
         break;

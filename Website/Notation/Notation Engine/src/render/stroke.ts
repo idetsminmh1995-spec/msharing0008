@@ -1,9 +1,26 @@
 import type { SvgAttributes } from './svg-primitives.js';
 
-export interface StrokeOptions {
+/**
+ * What a stroked line is made of: an ink colour and a width.
+ *
+ * Twelve option interfaces in `render/` spelled this pair out themselves
+ * -- a stem, a beam, a hairpin, a pedal line, a slide, a bracket, a
+ * ledger line, a tuplet bracket, a cursor, an arpeggio, a lyric extender.
+ * Every one of them asked the theme the same question and every one of
+ * them had to remember the same rule: the width comes from `lineWidth()`,
+ * so a file's `<line-width>` and `minStrokeWidth` both apply.
+ *
+ * Stated once, a caller that draws a line cannot quietly pass a raw
+ * number where a resolved width belongs without the name of the field
+ * telling it so.
+ */
+export interface LineInkOptions {
   readonly color: string;
-  /** Stroke width in staff spaces. Every caller resolves it from `lineWidth()` or the geometry it was handed. */
+  /** Stroke width in staff spaces, resolved from `lineWidth()` or the geometry it was handed. */
   readonly thickness: number;
+}
+
+export interface StrokeOptions extends LineInkOptions {
   /** `round` for a stroke that ends in mid-air (a slide, an arpeggio squiggle, a cursor), where a butt end would look cut off. Omitted for a line that meets something. */
   readonly cap?: 'round' | 'butt';
 }

@@ -1,12 +1,8 @@
 import type { HairpinShape } from '../geometry/hairpin.js';
 import { svgLine } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderHairpinOptions {
-  /** Typically Phase 5's getEngravingDefault('hairpinThickness'). */
-  readonly thickness: number;
-  readonly color: string;
-}
+export type RenderHairpinOptions = LineInkOptions;
 
 /**
  * Draws a hairpin as two line segments meeting at its narrow end: for a

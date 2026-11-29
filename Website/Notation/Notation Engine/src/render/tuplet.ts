@@ -1,3 +1,4 @@
+import type { LineInkOptions } from './stroke.js';
 import type { InkOptions } from './ink.js';
 import type { TupletBracketShape } from '../geometry/tuplet.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
@@ -5,10 +6,7 @@ import { spanWidth } from '../geometry/span.js';
 import { bracketLines } from './bracket.js';
 import { drawGlyph } from './glyph.js';
 
-export interface RenderTupletBracketOptions {
-  readonly thickness: number;
-  readonly color: string;
-}
+export type RenderTupletBracketOptions = LineInkOptions;
 
 /**
  * Draws the bracket as a horizontal line with a short perpendicular hook

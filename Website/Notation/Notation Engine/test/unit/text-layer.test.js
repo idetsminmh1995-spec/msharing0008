@@ -208,7 +208,7 @@ describe('text layer: lyrics (§9.22)', () => {
       color: '#000',
       hyphenWidth: 0.5,
       elisionWidth: 1,
-      lineThickness: 0.16,
+      extenderLineThickness: 0.16,
     });
     assert.match(svg, /data-lyric-row="true"/);
     assert.match(svg, />Hal</);

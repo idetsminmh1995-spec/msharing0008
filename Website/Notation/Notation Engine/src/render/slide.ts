@@ -2,11 +2,8 @@ import type { SlideShape } from '../geometry/slide.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { spanWidth } from '../geometry/span.js';
-import { strokedShapeAttributes } from './stroke.js';
-export interface RenderSlideOptions {
-  readonly color: string;
-  readonly thickness: number;
-}
+import { strokedShapeAttributes, type LineInkOptions } from './stroke.js';
+export type RenderSlideOptions = LineInkOptions;
 /** Draws a straight slash for <slide>; glissando is visibly distinct with a fine wave. */
 export function renderSlide(shape: SlideShape, options: RenderSlideOptions): string {
   const n = svgNumber;

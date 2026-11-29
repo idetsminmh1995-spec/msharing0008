@@ -1,14 +1,12 @@
 import type { CursorPlacement } from '../playback/cursor.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderCursorOptions {
+export interface RenderCursorOptions extends LineInkOptions {
   /** How tall the marker is, in staff spaces -- typically one system's own height plus whatever margin a host wants above/below. */
   readonly height: number;
   /** The y the marker's TOP sits at, before `placement.systemY` is added. A host that wants the marker to span exactly one staff passes that staff's own top y. */
   readonly top: number;
-  readonly thickness: number;
-  readonly color: string;
   /** 0..1. A cursor is an overlay on the music, not part of it -- a host that wants it subtler passes less. */
   readonly opacity?: number;
 }

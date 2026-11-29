@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-817 exported symbols, by module.
+819 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1684,7 +1684,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderArpeggioOptions` |  |
+| type | `RenderArpeggioOptions` |  |
 | function | `renderArpeggio` | Draws a rolled chord's squiggle as one open stroked path (§9.25). |
 | function | `renderNonArpeggio` | Draws the bracket that says a chord is explicitly NOT rolled (§9.25): a vertical line with a short hook at each end, hooks pointing away from the noteheads. |
 
@@ -1722,7 +1722,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderChordSymbolOptions` |  |
+| type | `RenderChordSymbolOptions` | A chord symbol is letters and glyphs on one baseline -- see `MixedInkOptions`. |
 | function | `renderChordSymbol` | Draws one assembled chord symbol, left to right, starting at `x`. |
 
 ### `src/render/clef.ts`
@@ -1782,7 +1782,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderHairpinOptions` |  |
+| type | `RenderHairpinOptions` |  |
 | function | `renderHairpin` | Draws a hairpin as two line segments meeting at its narrow end: for a crescendo the narrow end is `startX` (opening toward `endX`); for a decrescendo the narrow end is `endX` (closing from `startX`) -- mirror images of the same two-line shape, not two independently-built shapes. |
 
 ### `src/render/ink.ts`
@@ -1790,6 +1790,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | interface | `InkOptions` | The two facts every drawing call is handed. |
+| interface | `MixedInkOptions` | The ink of a mark that mixes music glyphs with prose. |
 
 ### `src/render/key-signature.ts`
 
@@ -1811,7 +1812,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderExtenderLineOptions` |  |
+| type | `RenderExtenderLineOptions` |  |
 | function | `renderExtenderLine` | Draws a melisma extender line as a plain horizontal segment. |
 | interface | `RenderLyricRowOptions` | `fontFamily` is `config.fonts.lyricFont` -- the words themselves. |
 | function | `renderLyricRow` | Draws one verse's row of lyric items at `y`, which is the row's text BASELINE: syllables, their hyphens and elisions, and any extender lines. |
@@ -1850,7 +1851,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderPedalLineOptions` |  |
+| type | `RenderPedalLineOptions` |  |
 | function | `renderPedalLine` | Draws the line between a Ped. |
 
 ### `src/render/rest.ts`
@@ -1864,7 +1865,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderSlideOptions` |  |
+| type | `RenderSlideOptions` |  |
 | function | `renderSlide` | Draws a straight slash for <slide>; glissando is visibly distinct with a fine wave. |
 
 ### `src/render/slur.ts`
@@ -1895,6 +1896,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
+| interface | `LineInkOptions` | What a stroked line is made of: an ink colour and a width. |
 | interface | `StrokeOptions` |  |
 | function | `strokeAttributes` | The stroke attributes for one drawn line. |
 | interface | `StrokedShapeOptions` |  |
@@ -1972,7 +1974,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderTupletBracketOptions` |  |
+| type | `RenderTupletBracketOptions` |  |
 | function | `renderTupletBracket` | Draws the bracket as a horizontal line with a short perpendicular hook at each end pointing back toward the notes (down from an "above" bracket, up from a "below" one) -- the visual shape a beam's own line replaces when §9.17's tupletBracketNeeded() says a bracket is redundant. |
 | type | `RenderTupletNumberOptions` |  |
 | function | `renderTupletNumber` | Draws the tuplet's digit glyph (from geometry's tupletDigitGlyphName) centered at the given position. |

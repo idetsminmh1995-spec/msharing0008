@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် **1675/1675 pass**၊ `API.md` သည် 817 symbols ဖြင့် up-to-date။
+- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် **1683/1683 pass**၊ `API.md` သည် 819 symbols ဖြင့် up-to-date။
 
 ---
 
@@ -284,7 +284,7 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 - [x] **Stem တစ်လမ်းတည်း.** `render-from-musicxml.ts`: `renderStemWithTremolo()` (stem + §9.24 tremolo တစ်ခုတည်းသော လမ်း; note နှင့် chord နှစ်ခုလုံး ကိုးကား) နှင့် `stemInk()` (thickness + colour; လေးနေရာ ကိုးကား)။
 - [x] **Pedal span type တစ်ခုတည်း.** `render-from-musicxml.ts` ထဲက inline pedal span ပုံစံ သုံးမျိုးကို `OpenPedal` နှင့် `PedalSpan` interface နှစ်ခုအဖြစ် အမည်ပေးသည်။
 - [x] Test အသစ်: `test/unit/direction-vocabulary.test.js` (4)၊ `test/unit/ink-options.test.js` (4)၊ `test/unit/notehead-single-table.test.js` (4)။
-- [x] `npm run verify` = **1675/1675 pass**၊ `docs:check` က API.md (817 symbols) ကို up-to-date ဟု အတည်ပြုသည်။
+- [x] `npm run verify` = **1683/1683 pass**၊ `docs:check` က API.md (819 symbols) ကို up-to-date ဟု အတည်ပြုသည်။
 
 **မှတ်ချက်:** direction sign (`=== 'up' ? 1 : -1`) ကို မပေါင်းစည်းပါ။ mark တစ်ခုချင်းစီတွင် "up" သည် မတူညီသော ဦးတည်ချက်ကို ဆိုလိုသည် (stem က notehead ဆီသို့၊ tuplet က note ဆီသို့၊ arpeggio က ဘယ်/ညာ lean)။ ပေါင်းစည်းလျှင် အဓိပ္ပာယ် ပျောက်မည်။
 
@@ -297,6 +297,21 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 ---
 
 ## သမိုင်းမှတ်တမ်း (အကိုးအကား)
+
+### One line ink, one mixed ink, one width name (Part L) — 2026-11-18
+
+ယခင်အကြိမ်က `InkOptions` (colour + fontFamily) ကို ပေါင်းသည်။ ထိုအခါ ကျန်နေသော ပုံတူများက ပိုသိသာလာသည် -- `render/` ထဲတွင် "မျဉ်းတစ်ကြောင်း၏ မင်" (colour + thickness) ကို option interface ဆယ့်နှစ်ခုက ကိုယ်တိုင်ကြေညာနေဆဲ၊ "glyph နှင့် စာသား ရောသော မင်" (musicFont + textFont) ကို နှစ်ခုက ကိုယ်တိုင်ကြေညာနေဆဲ၊ ပြီး တူညီသော stroke width ကို အမည် သုံးမျိုး (`thickness`, `lineThickness`, `extenderLineThickness`) ဖြင့် ခေါ်နေဆဲ ဖြစ်သည်။
+
+- [x] `render/stroke.ts`: `LineInkOptions` (`color` + `thickness`)။ `StrokeOptions` က ၎င်းကို extend လုပ်ပြီး `cap` ကိုသာ ထပ်သည်။
+- [x] alias ဖြစ်သွားသော ငါးခု (`RenderArpeggioOptions`, `RenderHairpinOptions`, `RenderPedalLineOptions`, `RenderSlideOptions`, `RenderTupletBracketOptions`) နှင့် `RenderExtenderLineOptions`; extend လုပ်သော ခြောက်ခု (`RenderStemOptions`, `RenderBeamOptions`, `BracketLinesOptions`, `RenderCursorOptions`, `RenderLedgerLinesOptions`, `RenderStaffOptions`)။
+- [x] `render/ink.ts`: `MixedInkOptions` (`color` + `musicFont` + `textFont` + `fontSize`)။ `RenderChordSymbolOptions` သည် alias; `RenderMetronomeMarkOptions` က extend လုပ်သည်။ ဤနှစ်ခုသည် SMuFL glyph နှင့် စာသားကို တစ် baseline တည်းတွင် ရောသော တစ်ခုတည်းသော နေရာနှစ်ခု ဖြစ်သည်။
+- [x] `renderStaff` ၏ `lineThickness` ကို `thickness` ဟု ပြောင်းသည် (stroke တစ်ခုစီ၏ width ကို ခေါ်သော အမည် တစ်မျိုးတည်း)။ lyric extender ၏ `lineThickness` ကို `extenderLineThickness` ဟု ပြောင်းသည် -- ထို field သည် extender ၏ width ဖြစ်ကြောင်း အမည်က ပြောသည်။
+- [x] Test အသစ်: `test/unit/line-ink-options.test.js` (4)၊ `test/unit/mixed-ink-options.test.js` (4)။
+- [x] `npm run verify` = **1683/1683 pass**; `API.md` 819 symbols, up-to-date။
+
+**မှတ်ချက်:** `lineWidth()` ကို မပြောင်းပါ။ ၎င်းသည် "ဖိုင်က ပြောသလား၊ font က ပြောသလား၊ house style က ပြောသလား" ကို ဖြေပြီး `minStrokeWidth` ကို အောက်ကန့်သတ်ချက်အဖြစ် ကိုယ်တိုင်ကျင့်သုံးသည် -- stroke တစ်ခုစီသည် ထို function ကို ဖြတ်သွားခြင်းက `minStrokeWidth` ကို တစ်ကြောင်းတည်း ဖြစ်စေသည်။
+
+---
 
 ### One vocabulary, one ink pair, one notehead table (Part L) — 2026-11-18
 

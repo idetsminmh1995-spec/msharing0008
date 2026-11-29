@@ -1,13 +1,9 @@
 import type { PedalLineShape } from '../geometry/pedal.js';
 import { spanHasWidth } from '../geometry/span.js';
 import { svgLine } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderPedalLineOptions {
-  /** Stroke width, from `lineWidth()` -- so the file's `<line-width>` and `minStrokeWidth` both apply. */
-  readonly thickness: number;
-  readonly color: string;
-}
+export type RenderPedalLineOptions = LineInkOptions;
 
 /**
  * Draws the line between a Ped. and its star.

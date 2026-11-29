@@ -1,8 +1,8 @@
 import type { LedgerLine } from '../geometry/ledger-line.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderLedgerLinesOptions {
+export interface RenderLedgerLinesOptions extends LineInkOptions {
   /** X the notehead GLYPH ORIGIN is drawn at (i.e. the `x` passed to `renderNotehead`). */
   readonly x: number;
   /**
@@ -19,9 +19,6 @@ export interface RenderLedgerLinesOptions {
   readonly staffBottomY: number;
   /** How far each line extends beyond the notehead on each side -- typically Phase 5's getEngravingDefault('legerLineExtension'). */
   readonly extension: number;
-  /** Typically Phase 5's getEngravingDefault('legerLineThickness'). */
-  readonly thickness: number;
-  readonly color: string;
 }
 
 /**

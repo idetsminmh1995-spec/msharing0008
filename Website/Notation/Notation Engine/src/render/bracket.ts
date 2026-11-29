@@ -1,13 +1,11 @@
 import { svgLine } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface BracketLinesOptions {
+export interface BracketLinesOptions extends LineInkOptions {
   /** The horizontal line, from `x` to `x + width`, at `y`. */
   readonly x: number;
   readonly y: number;
   readonly width: number;
-  readonly thickness: number;
-  readonly color: string;
   /** Hook depth at each end, signed: positive turns DOWN the page. 0 draws no hook there. */
   readonly startHook: number;
   readonly endHook: number;

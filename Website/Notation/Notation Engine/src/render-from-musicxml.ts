@@ -6178,7 +6178,7 @@ export function renderParsedMusicXml(
             y: bottomY,
             width: layout.width,
             color: theme.colorOf('staff'),
-            lineThickness: lineWidth(
+            thickness: lineWidth(
               theme,
               'staff',
               'staffLineThickness',
@@ -7393,7 +7393,7 @@ export function renderParsedMusicXml(
                     color: theme.colorOf('lyric'),
                     hyphenWidth,
                     elisionWidth,
-                    lineThickness: lineWidth(
+                    extenderLineThickness: lineWidth(
                       theme,
                       undefined,
                       'lyricLineThickness',

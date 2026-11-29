@@ -1,3 +1,4 @@
+import type { MixedInkOptions } from './ink.js';
 import { estimateTextWidth } from '../geometry/text-metrics.js';
 import { metronomeTempoText } from '../geometry/metronome.js';
 import { renderText } from './text.js';
@@ -5,17 +6,10 @@ import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { renderNamedGlyph } from './glyph.js';
 
-export interface RenderMetronomeMarkOptions {
+export interface RenderMetronomeMarkOptions extends MixedInkOptions {
   readonly x: number;
   /** The shared baseline. The note glyph straddles it (its notehead sits half above, half below) and the "= 120" sits ON it, exactly as a music symbol embedded in a line of text does. */
   readonly y: number;
-  readonly color: string;
-  /** The SMuFL font the note glyph (and its dot) is drawn in. */
-  readonly musicFont: string;
-  /** The ordinary text font the "= 120" is set in -- `config.fonts.textFont`. */
-  readonly textFont: string;
-  /** The text's size in staff spaces -- `config.fonts.sizes.tempo`. */
-  readonly fontSize: number;
   /** A small horizontal gap inserted after the note glyph (and its dot, if any), before the "=" -- real engraving leaves visible space here rather than crowding the two together. */
   readonly noteToEqualsGap: number;
 }

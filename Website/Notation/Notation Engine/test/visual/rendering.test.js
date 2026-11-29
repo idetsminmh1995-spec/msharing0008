@@ -58,21 +58,21 @@ describe('visual regression (Phase 8)', () => {
       y: 0,
       width: 20,
       color: '#000000',
-      lineThickness: NE.getEngravingDefault('staffLineThickness'),
+      thickness: NE.getEngravingDefault('staffLineThickness'),
     });
     const fiveLine = NE.renderStaff(NE.computeStaffGeometry(5), {
       x: 0,
       y: 6,
       width: 20,
       color: '#000000',
-      lineThickness: NE.getEngravingDefault('staffLineThickness'),
+      thickness: NE.getEngravingDefault('staffLineThickness'),
     });
     const sixLine = NE.renderStaff(NE.computeStaffGeometry(6), {
       x: 0,
       y: 15,
       width: 20,
       color: '#000000',
-      lineThickness: NE.getEngravingDefault('staffLineThickness'),
+      thickness: NE.getEngravingDefault('staffLineThickness'),
     });
     const doc = NE.createSvgDocument(
       { viewBoxWidth: 20, viewBoxHeight: 16, pxPerStaffSpace: 20, backgroundColor: '#ffffff' },
@@ -98,7 +98,7 @@ describe('visual regression (Phase 8)', () => {
           y: bottomY,
           width: 20,
           color: '#000000',
-          lineThickness: NE.getEngravingDefault('staffLineThickness'),
+          thickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
       parts.push(
@@ -138,7 +138,7 @@ describe('visual regression (Phase 8)', () => {
           y: bottomY,
           width: 20,
           color: '#000000',
-          lineThickness: NE.getEngravingDefault('staffLineThickness'),
+          thickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
       parts.push(
@@ -183,7 +183,7 @@ describe('visual regression (Phase 8)', () => {
           y: bottomY,
           width: 20,
           color: '#000000',
-          lineThickness: NE.getEngravingDefault('staffLineThickness'),
+          thickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
       parts.push(
@@ -232,7 +232,7 @@ describe('visual regression (Phase 8)', () => {
         y: staffBottomY,
         width: 40,
         color: '#000000',
-        lineThickness: NE.getEngravingDefault('staffLineThickness'),
+        thickness: NE.getEngravingDefault('staffLineThickness'),
       }),
     ];
     let x = 2;
@@ -283,7 +283,7 @@ describe('visual regression (Phase 8)', () => {
           y: bottomY,
           width: 20,
           color: '#000000',
-          lineThickness: NE.getEngravingDefault('staffLineThickness'),
+          thickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
       parts.push(
@@ -328,7 +328,7 @@ describe('visual regression (Phase 8)', () => {
         y: bottomY,
         width: 20,
         color: '#000000',
-        lineThickness: NE.getEngravingDefault('staffLineThickness'),
+        thickness: NE.getEngravingDefault('staffLineThickness'),
       }),
       NE.renderClef(NE.PERCUSSION_CLEF, {
         x: 0.5,
@@ -380,7 +380,7 @@ describe('visual regression (Phase 8)', () => {
         y: bottomY,
         width: 20,
         color: '#000000',
-        lineThickness: NE.getEngravingDefault('staffLineThickness'),
+        thickness: NE.getEngravingDefault('staffLineThickness'),
       }),
       NE.renderClef(NE.TREBLE_CLEF, {
         x: 0.5,
@@ -440,7 +440,7 @@ describe('visual regression (Phase 8)', () => {
         y: bottomY,
         width: 20,
         color: '#000000',
-        lineThickness: NE.getEngravingDefault('staffLineThickness'),
+        thickness: NE.getEngravingDefault('staffLineThickness'),
       }),
       NE.renderClef(NE.TREBLE_CLEF, {
         x: 0.5,
@@ -510,7 +510,7 @@ describe('visual regression (Phase 8)', () => {
         y: bottomY,
         width: 20,
         color: '#000000',
-        lineThickness: NE.getEngravingDefault('staffLineThickness'),
+        thickness: NE.getEngravingDefault('staffLineThickness'),
       }),
       NE.renderClef(NE.TREBLE_CLEF, {
         x: 0.5,
@@ -562,7 +562,7 @@ describe('visual regression (Phase 8)', () => {
         y: bottomY,
         width: 24,
         color: '#000000',
-        lineThickness: NE.getEngravingDefault('staffLineThickness'),
+        thickness: NE.getEngravingDefault('staffLineThickness'),
       }),
       NE.renderClef(NE.TREBLE_CLEF, {
         x: 0.5,

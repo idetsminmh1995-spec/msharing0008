@@ -71043,8 +71043,8 @@ ${children.join("\n")}
 
   // src/render/staff.ts
   function renderStaff(geometry, options) {
-    const { x: x2, y, width, color, lineThickness } = options;
-    const stroke = strokeAttributes({ color, thickness: lineThickness });
+    const { x: x2, y, width } = options;
+    const stroke = strokeAttributes(options);
     const lines = geometry.lineYPositions.map(
       (lineY) => svgLine(x2, y + lineY, x2 + width, y + lineY, stroke)
     );
@@ -71498,7 +71498,7 @@ ${denominator}`;
           children.push(
             renderExtenderLine(
               { startX: item.startX, endX: item.endX, y: y + options.fontSize * EXTENDER_DROP },
-              { thickness: options.lineThickness, color: options.color }
+              { thickness: options.extenderLineThickness, color: options.color }
             )
           );
           break;
@@ -82693,7 +82693,7 @@ ${xrefOffset}
               y: bottomY,
               width: layout.width,
               color: theme.colorOf("staff"),
-              lineThickness: lineWidth(
+              thickness: lineWidth(
                 theme,
                 "staff",
                 "staffLineThickness",
@@ -83569,7 +83569,7 @@ ${xrefOffset}
                       color: theme.colorOf("lyric"),
                       hyphenWidth,
                       elisionWidth,
-                      lineThickness: lineWidth(
+                      extenderLineThickness: lineWidth(
                         theme,
                         void 0,
                         "lyricLineThickness",
