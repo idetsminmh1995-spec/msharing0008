@@ -78,3 +78,37 @@ export function strokedShapeAttributes(options: StrokedShapeOptions): SvgAttribu
   if (options.dash !== undefined) attrs['stroke-dasharray'] = options.dash.join(' ');
   return attrs;
 }
+
+/**
+ * Every SMuFL `engravingDefaults` stroke key this engine resolves, and the
+ * style leaf each one reads.
+ *
+ * A key is a name for a line's weight; the leaf is where that weight lives.
+ * Keeping the two side by side is what lets a test walk the table and say
+ * "nothing here is a number the renderer invented", and it is why a new
+ * line weight is added to the table first and read through this map
+ * second, never spelled as a literal at the call site.
+ */
+export const STROKE_STYLE_PATHS = {
+  staffLineThickness: 'stroke.staff',
+  stemThickness: 'stroke.stem',
+  beamThickness: 'stroke.beam',
+  legerLineThickness: 'stroke.leger',
+  thinBarlineThickness: 'stroke.thinBarline',
+  thickBarlineThickness: 'stroke.thickBarline',
+  barlineSeparation: 'stroke.barlineSeparation',
+  hBarThickness: 'stroke.hBar',
+  bracketThickness: 'stroke.bracket',
+  tupletBracketThickness: 'stroke.tupletBracket',
+  hairpinThickness: 'stroke.hairpin',
+  endingBarlineThickness: 'stroke.ending',
+  octaveLineThickness: 'stroke.octaveLine',
+  pedalLineThickness: 'stroke.pedalLine',
+  lyricLineThickness: 'stroke.lyricLine',
+  slideThickness: 'stroke.slide',
+  slurMidThickness: 'stroke.slurMiddle',
+  tieMidThickness: 'stroke.tieMiddle',
+  repeatBarlineDotSeparation: 'stroke.repeatDot',
+  dashLength: 'stroke.dashLength',
+  gapLength: 'stroke.gapLength',
+} as const satisfies Record<string, `stroke.${string}`>;

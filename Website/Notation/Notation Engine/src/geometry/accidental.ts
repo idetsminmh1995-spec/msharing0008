@@ -1,5 +1,6 @@
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /**
  * MusicXML 4.0's accidental-value glyphs mapped to their SMuFL canonical names.
@@ -149,10 +150,13 @@ export interface AccidentalPlacement {
  * (not sorted order) so callers can zip the result back against their
  * original note list directly.
  */
+export const DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = ENGRAVING_STYLE.note.accidentalColumnClearance;
+
 export function assignAccidentalColumns(
   positions: readonly number[],
+  clearance: number = DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE,
 ): readonly AccidentalPlacement[] {
-  const COLLISION_DISTANCE = ENGRAVING_STYLE.note.accidentalColumnClearance;
+  const COLLISION_DISTANCE = clearance;
 
   const entries = positions.map((y, index) => ({ y, index }));
   entries.sort((a, b) => a.y - b.y); // ascending Y = descending pitch (highest/most-negative first)
@@ -192,6 +196,11 @@ export function assignAccidentalColumns(
  * each additional column (from assignAccidentalColumns) stepping one more
  * accidental-width further left again.
  */
-export function accidentalX(noteX: number, accidentalWidth: number, column: number): number {
-  return noteX - ENGRAVING_STYLE.note.accidentalNoteDistance - accidentalWidth * (column + 1);
+export function accidentalX(
+  noteX: number,
+  accidentalWidth: number,
+  column: number,
+  style: ResolvedStyle = ENGRAVING_STYLE,
+): number {
+  return noteX - style.note.accidentalNoteDistance - accidentalWidth * (column + 1);
 }

@@ -125,7 +125,7 @@ export const ENGRAVING_STYLE = {
      * accidental's ink. 0.16, the same figure a barline keeps from the
      * note after it, because both are the same optical gap.
      */
-    accidentalNoteDistance: 0.25,
+    accidentalNoteDistance: 0.16,
     /**
      * `house` — how far apart two accidentals in one chord must sit
      * vertically before they can share a column. A second's worth of
