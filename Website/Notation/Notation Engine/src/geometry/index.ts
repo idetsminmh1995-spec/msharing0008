@@ -1,3 +1,4 @@
+export * from './glyph-metrics.js';
 export * from './staff.js';
 export * from './clef.js';
 export * from './key-signature.js';

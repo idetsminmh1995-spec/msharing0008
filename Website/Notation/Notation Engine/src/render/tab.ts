@@ -1,4 +1,5 @@
 import { getGlyph } from '../glyphs/glyph-table.js';
+import { glyphInk } from '../geometry/glyph-metrics.js';
 import { hasBackground, svgGlyphText, svgRect } from './svg-primitives.js';
 
 export interface RenderTabNumberOptions {
@@ -43,12 +44,13 @@ function tabGlyphMetrics(glyphName: string): TabGlyphMetrics {
   if (glyph.advanceWidth === undefined || glyph.bBox === undefined) {
     throw new Error(`Incomplete Bravura metrics for tab digit "${glyphName}"`);
   }
+  const ink = glyphInk(glyphName);
   return {
     advanceWidth: glyph.advanceWidth,
-    inkLeft: glyph.bBox.bBoxSW[0],
-    inkRight: glyph.bBox.bBoxNE[0],
-    inkTop: glyph.bBox.bBoxNE[1],
-    inkBottom: glyph.bBox.bBoxSW[1],
+    inkLeft: ink.left,
+    inkRight: ink.right,
+    inkTop: ink.top,
+    inkBottom: ink.bottom,
   };
 }
 

@@ -193,6 +193,9 @@ var NotationEngine = (() => {
     getKeySignaturePositions: () => getKeySignaturePositions,
     getTrackEventStream: () => getTrackEventStream,
     glyphForTimeSigChar: () => glyphForTimeSigChar,
+    glyphInk: () => glyphInk,
+    glyphInkHeight: () => glyphInkHeight,
+    glyphInkWidth: () => glyphInkWidth,
     glyphNameForTimeSigChar: () => glyphNameForTimeSigChar,
     graceNoteGlyphName: () => graceNoteGlyphName,
     groupBeams: () => groupBeams,
@@ -68210,6 +68213,22 @@ var NotationEngine = (() => {
     return name === void 0 ? void 0 : getGlyph(name);
   }
 
+  // src/geometry/glyph-metrics.ts
+  var EMPTY = { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
+  function glyphInk(glyphName) {
+    const box = getGlyph(glyphName)?.bBox;
+    if (box === void 0) return EMPTY;
+    const [left, bottom] = box.bBoxSW;
+    const [right, top] = box.bBoxNE;
+    return { left, right, top, bottom, width: right - left, height: top - bottom };
+  }
+  function glyphInkWidth(glyphName) {
+    return glyphInk(glyphName).width;
+  }
+  function glyphInkHeight(glyphName) {
+    return glyphInk(glyphName).height;
+  }
+
   // src/geometry/staff.ts
   function computeStaffGeometry(numLines, lineDistance = 1) {
     if (!Number.isInteger(numLines) || numLines < 1) {
@@ -70079,9 +70098,7 @@ var NotationEngine = (() => {
     Tristan: [{ text: "Tristan" }]
   };
   function glyphAdvance(glyphName, fontSize) {
-    const bbox = getGlyph(glyphName)?.bBox;
-    if (bbox === void 0) return 0;
-    return (bbox.bBoxNE[0] - bbox.bBoxSW[0]) * (fontSize / 4);
+    return glyphInkWidth(glyphName) * (fontSize / 4);
   }
   function chordSymbolLayout(source, fontSize) {
     const parts = [];
@@ -70732,8 +70749,8 @@ ${denominator}`;
     return glyph;
   }
   function noteheadWidth(glyphName) {
-    const bbox = requireGlyph(glyphName).bBox;
-    return bbox !== void 0 ? bbox.bBoxNE[0] - bbox.bBoxSW[0] : 0;
+    requireGlyph(glyphName);
+    return glyphInkWidth(glyphName);
   }
   function renderNotehead(glyphName, options) {
     const glyph = requireGlyph(glyphName);
@@ -70894,7 +70911,7 @@ ${denominator}`;
     if (glyph === void 0) {
       throw new Error('No glyph found for "brace"');
     }
-    const nominalHeight = glyph.bBox !== void 0 ? glyph.bBox.bBoxNE[1] - glyph.bBox.bBoxSW[1] : 1;
+    const nominalHeight = glyphInkHeight("brace") || 1;
     const targetHeight = shape.bottomY - shape.topY;
     const scaleY = nominalHeight !== 0 ? targetHeight / nominalHeight : 1;
     const inner = svgGlyphText(0, 0, glyph.char, options.fontFamily, { fill: options.color });
@@ -71016,12 +71033,13 @@ ${denominator}`;
     if (glyph.advanceWidth === void 0 || glyph.bBox === void 0) {
       throw new Error(`Incomplete Bravura metrics for tab digit "${glyphName}"`);
     }
+    const ink = glyphInk(glyphName);
     return {
       advanceWidth: glyph.advanceWidth,
-      inkLeft: glyph.bBox.bBoxSW[0],
-      inkRight: glyph.bBox.bBoxNE[0],
-      inkTop: glyph.bBox.bBoxNE[1],
-      inkBottom: glyph.bBox.bBoxSW[1]
+      inkLeft: ink.left,
+      inkRight: ink.right,
+      inkTop: ink.top,
+      inkBottom: ink.bottom
     };
   }
   var MASK_HALF_HEIGHT = 0.42;
@@ -79055,12 +79073,12 @@ ${xrefOffset}
     return notehead + DOT_NOTE_DISTANCE + dots * DOT_DOT_DISTANCE;
   }
   function glyphInkBoundsX(glyphName) {
-    const box = getGlyph(glyphName)?.bBox;
-    return box === void 0 ? { left: 0, right: 0 } : { left: box.bBoxSW[0], right: box.bBoxNE[0] };
+    const ink = glyphInk(glyphName);
+    return { left: ink.left, right: ink.right };
   }
   function glyphInkBoundsY(glyphName) {
-    const box = getGlyph(glyphName)?.bBox;
-    return box === void 0 ? { top: 0, bottom: 0 } : { top: box.bBoxNE[1], bottom: box.bBoxSW[1] };
+    const ink = glyphInk(glyphName);
+    return { top: ink.top, bottom: ink.bottom };
   }
   function fermataOffsetFrom(markedGlyph, placement) {
     const marked = glyphInkBoundsY(markedGlyph);
@@ -79741,8 +79759,7 @@ ${xrefOffset}
     return events.reduce((end, ev, i2) => Math.max(end, (starts[i2] ?? 0) + ev.duration.ticks), 0);
   }
   function glyphWidthOf(glyphName) {
-    const bbox = getGlyph(glyphName)?.bBox;
-    return bbox !== void 0 ? bbox.bBoxNE[0] - bbox.bBoxSW[0] : 0;
+    return glyphInkWidth(glyphName);
   }
   function renderNoteheadWithParentheses(glyphName, x2, y, options) {
     if (!options.parentheses) {

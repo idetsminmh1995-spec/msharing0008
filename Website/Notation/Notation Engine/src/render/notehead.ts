@@ -1,4 +1,5 @@
 import { getGlyph, type GlyphInfo } from '../glyphs/glyph-table.js';
+import { glyphInkWidth } from '../geometry/glyph-metrics.js';
 import { svgGlyphText } from './svg-primitives.js';
 
 function requireGlyph(name: string): GlyphInfo {
@@ -11,8 +12,8 @@ function requireGlyph(name: string): GlyphInfo {
 
 /** Real width (staff-space units) of a notehead glyph, from its Bravura bounding box -- e.g. for Phase 14's ledger lines or a future Phase 16's stem attachment. */
 export function noteheadWidth(glyphName: string): number {
-  const bbox = requireGlyph(glyphName).bBox;
-  return bbox !== undefined ? bbox.bBoxNE[0] - bbox.bBoxSW[0] : 0;
+  requireGlyph(glyphName);
+  return glyphInkWidth(glyphName);
 }
 
 export interface RenderNoteheadOptions {

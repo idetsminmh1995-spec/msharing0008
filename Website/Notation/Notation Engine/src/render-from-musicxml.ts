@@ -99,6 +99,8 @@ import {
   lyricElisionGlyphName,
   estimateTextWidth,
   TEXT_ASCENT_PER_EM,
+  glyphInk,
+  glyphInkWidth,
   type LyricSyllableBox,
 } from './geometry/index.js';
 import { renderSlide } from './render/slide.js';
@@ -482,14 +484,14 @@ interface AccidentalRunMetrics {
 }
 
 function glyphInkBoundsX(glyphName: string): { readonly left: number; readonly right: number } {
-  const box = getGlyph(glyphName)?.bBox;
-  return box === undefined ? { left: 0, right: 0 } : { left: box.bBoxSW[0], right: box.bBoxNE[0] };
+  const ink = glyphInk(glyphName);
+  return { left: ink.left, right: ink.right };
 }
 
 /** A glyph's vertical ink, relative to its own origin -- negative is below. */
 function glyphInkBoundsY(glyphName: string): { readonly top: number; readonly bottom: number } {
-  const box = getGlyph(glyphName)?.bBox;
-  return box === undefined ? { top: 0, bottom: 0 } : { top: box.bBoxNE[1], bottom: box.bBoxSW[1] };
+  const ink = glyphInk(glyphName);
+  return { top: ink.top, bottom: ink.bottom };
 }
 
 /**
@@ -1869,8 +1871,7 @@ function totalTicks(events: readonly MeasureEvent[]): number {
 }
 
 function glyphWidthOf(glyphName: string): number {
-  const bbox = getGlyph(glyphName)?.bBox;
-  return bbox !== undefined ? bbox.bBoxNE[0] - bbox.bBoxSW[0] : 0;
+  return glyphInkWidth(glyphName);
 }
 
 /** Draw a notehead together with the SMuFL left/right notehead-parenthesis glyph pair. */

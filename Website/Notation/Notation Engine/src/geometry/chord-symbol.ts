@@ -1,5 +1,5 @@
 import type { PitchStep } from '../core/pitch.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { glyphInkWidth } from './glyph-metrics.js';
 import { estimateTextWidth } from './text-metrics.js';
 
 /**
@@ -161,9 +161,7 @@ const KIND_SUFFIXES: Readonly<Record<string, readonly SuffixSpec[]>> = {
  * drawing them at 4 would make a `dim` circle taller than the staff.
  */
 function glyphAdvance(glyphName: string, fontSize: number): number {
-  const bbox = getGlyph(glyphName)?.bBox;
-  if (bbox === undefined) return 0;
-  return (bbox.bBoxNE[0] - bbox.bBoxSW[0]) * (fontSize / 4);
+  return glyphInkWidth(glyphName) * (fontSize / 4);
 }
 
 /**

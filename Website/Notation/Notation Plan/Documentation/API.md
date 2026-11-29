@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-772 exported symbols, by module.
+776 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -816,6 +816,15 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | function | `needsFlag` | §9.9: a flag is only drawn for an UNBEAMED note of eighth-or-shorter duration. |
 | function | `flagGlyphName` | The direction-aware flag glyph name (e.g. 'flag8thUp'). |
+
+### `src/geometry/glyph-metrics.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `GlyphInk` | A glyph's ink box, relative to its own origin, in staff spaces. |
+| function | `glyphInk` | A glyph's ink box, or an all-zero box for a name the font does not have. |
+| function | `glyphInkWidth` | A glyph's ink width. |
+| function | `glyphInkHeight` | A glyph's ink height. |
 
 ### `src/geometry/grace-note.ts`
 
