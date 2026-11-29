@@ -1075,3 +1075,18 @@ commits stay local and must be reported as unpushed.
   regenerate with `UPDATE_SNAPSHOTS=1 node --test test/visual/rendering.test.js`
   (`npm run test:update-snapshots` runs the whole suite) and check that the
   diff is only the wrapper plus the notes shifting left.
+
+- **2026-11-29 — the style table's unread knobs are listed, not silent.** 41
+  of `ENGRAVING_STYLE`'s 137 knobs are read by no drawing pass; a host could
+  set them and get an identical picture with no explanation.
+  `UNWIRED_STYLE_PATHS` (`src/config/style.ts`) names each one with a reason
+  (`superseded by stroke.stem` vs `not yet wired`), and `styleDiagnostics()`
+  reports an override of one as `UNSUPPORTED_STYLE_PATH` while still
+  resolving the value. `test/unit/style-coverage.test.js` keeps the list
+  exact in both directions — add a knob and you must read it or list it; wire
+  a knob and you must remove it. Its `isRead()` deliberately does not count
+  `export const X = ENGRAVING_STYLE.section.leaf;` as a reader: that copy is
+  frozen at load time, which is how `beam.useWideBeams` hid (the wide-beam
+  convention is still unimplemented). When adding style knobs, prefer
+  reading the resolved `theme.style` in the drawing pass over copying the
+  table into a module constant.
