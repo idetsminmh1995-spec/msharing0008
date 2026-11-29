@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-801 exported symbols, by module.
+802 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -684,8 +684,9 @@ The diagnostics `level` lets through, in their original order.
 | function | `isKnownAccidentalGlyphName` | True when the SMuFL canonical glyph name is present in the bundled glyph table. |
 | function | `tryAccidentalGlyphName` | Return a drawable glyph for an alteration, preferring a source-preserved MusicXML/SMuFL glyph. |
 | function | `accidentalGlyphName` | Strict public lookup retained for callers that require a drawable glyph. |
+| const | `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE` | `note.accidentalColumnClearance`'s default, for a call with no style table in hand. |
 | interface | `AccidentalPlacement` |  |
-| function | `assignAccidentalColumns` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide (within 2.5sp) with an alrea... |
+| function | `assignAccidentalColumns` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide with an already-placed accid... |
 | function | `accidentalX` | §9.11's horizontal placement: immediately left of the notehead's own left edge (`noteX` -- the same drawing-origin convention as every other glyph in this engine, confirmed against noteheadBlack's own bounding box having its left edge at x=0), with a 0.16sp gap, and each additional column (from a... |
 
 ### `src/geometry/accidental-state.ts`

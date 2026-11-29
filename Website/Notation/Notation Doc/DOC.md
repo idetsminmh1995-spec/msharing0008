@@ -120,6 +120,11 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
   အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
   က ဖုံးအုပ်သည်။
+- **အစက်နှင့် accidental ကော်လံ — table မှ တိုင်းတာသည်:** augmentation dot ၏ အရွယ်ကို
+  `note.dotMag` က ပေးသည် (မှင်ဗဟိုကို ဗဟိုပြု၍ ချုံ့သည်); chord တစ်ခု၏ accidental
+  နှစ်ခု ကော်လံမျှဝေရန် လိုအပ်သော ဒေါင်လိုက်ကွာဟမှုကို
+  `note.accidentalColumnClearance` (2.5sp) က ပေးသည်။ နှစ်ခုစလုံး၏ default သည်
+  ယခင်ကိန်းဂဏန်းအတိုင်း ဖြစ်သဖြင့် ရှိပြီးသား ပုံများ မပြောင်း။
 - **Slur နှင့် tie — ဆွဲသည့် ပုံစံ တစ်ခုတည်း:** နှစ်ခုစလုံးသည် `renderTaperedLens`
   (`src/render/tapered-lens.ts`) ကို ခေါ်သည်; `renderTie`/`renderSlur` သည် geometry
   ပေးပို့သည့် အမည်နှစ်ခုသာ (public API မပြောင်း)။ ကွေးသည် ကြေညာထားသည့် အမြင့်ကို

@@ -1106,3 +1106,16 @@ commits stay local and must be reported as unpushed.
   bracket shape, wiring `header.*` advances, wide beams -- are recorded in
   PLAN L.12.1 as follow-ups. Do not delete an exported appearance knob to
   "tidy" the table; list it (L.11).
+
+- **2026-11-29 — dots and accidental columns read the table (L.13).**
+  `note.dotMag` is now the augmentation dot's size: `renderAugmentationDots`
+  takes `size` and, when it is not 1, scales each dot about its own ink centre
+  (`glyph.bBox` midpoint, times `SMUFL_STAFF_SPACES_PER_EM`) — scaling about
+  the text origin slides a shrunken dot up-left. All three call sites (note,
+  chord, rest) pass `theme.style.note.dotMag`. `note.accidentalColumnClearance`
+  is a new key (MuseScore has it): `assignAccidentalColumns(positions,
+  clearance)` defaults to `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = 2.5`, equal to
+  the table's value, so `|y1 - y2| < clearance` collides and splits columns —
+  a smaller clearance means fewer, fuller columns. Both defaults equal the
+  previous literals, so no snapshot moved. `note.dotMag` left
+  `UNWIRED_STYLE_PATHS`; the coverage test keeps the list honest either way.

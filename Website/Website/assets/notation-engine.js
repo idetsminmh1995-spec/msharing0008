@@ -28,6 +28,7 @@ var NotationEngine = (() => {
     BEAM_HOOK_LENGTH: () => BEAM_HOOK_LENGTH,
     BEAM_THICKNESS: () => BEAM_THICKNESS,
     ByteReader: () => ByteReader,
+    DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE: () => DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE,
     DEFAULT_ADVANCE_PER_EM: () => DEFAULT_ADVANCE_PER_EM,
     DEFAULT_CONFIG: () => DEFAULT_CONFIG,
     DEFAULT_CURSOR_FIXED_FRACTION: () => DEFAULT_CURSOR_FIXED_FRACTION,
@@ -68730,6 +68731,12 @@ var NotationEngine = (() => {
       dotMag: 1,
       /** `house` — between an accidental and its notehead, and between two accidentals. */
       accidentalNoteDistance: 0.25,
+      /**
+       * `house` — how far apart two accidentals in one chord must sit vertically
+       * before they can share a column. A second's worth of vertical ink, so a
+       * stacked pair always splits into two columns.
+       */
+      accidentalColumnClearance: 2.5,
       accidentalDistance: 0.25,
       /**
        * `house` — a cue note, as a multiplier on full size.
@@ -69723,8 +69730,9 @@ var NotationEngine = (() => {
     }
     return name;
   }
-  function assignAccidentalColumns(positions2) {
-    const COLLISION_DISTANCE = 2.5;
+  var DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = 2.5;
+  function assignAccidentalColumns(positions2, collisionDistance = DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE) {
+    const COLLISION_DISTANCE = collisionDistance;
     const entries = positions2.map((y, index) => ({ y, index }));
     entries.sort((a, b) => a.y - b.y);
     const columnContents = [];
@@ -71490,11 +71498,23 @@ ${denominator}`;
     if (glyph === void 0) {
       throw new Error("No glyph found for the augmentation dot.");
     }
-    return placements.map(
-      (p) => svgGlyphText(p.x, options.staffBottomY + p.position, glyph.char, options.fontFamily, {
+    const size = options.size ?? 1;
+    const em = SMUFL_STAFF_SPACES_PER_EM;
+    const [boxSwX, boxSwY] = glyph.bBox?.bBoxSW ?? [0, 0];
+    const [boxNeX, boxNeY] = glyph.bBox?.bBoxNE ?? [0, 0];
+    const centreDX = (boxSwX + boxNeX) / 2 * em;
+    const centreDY = -((boxSwY + boxNeY) / 2) * em;
+    return placements.map((p) => {
+      const y = options.staffBottomY + p.position;
+      const text = svgGlyphText(p.x, y, glyph.char, options.fontFamily, {
         fill: options.color
-      })
-    ).join("\n");
+      });
+      if (size === 1) return text;
+      const cx = p.x + centreDX;
+      const cy = y + centreDY;
+      const transform = `translate(${svgNumber(cx)} ${svgNumber(cy)}) scale(${svgNumber(size)}) translate(${svgNumber(-cx)} ${svgNumber(-cy)})`;
+      return svgGroup([text], { transform });
+    }).join("\n");
   }
 
   // src/render/chord-symbol.ts
@@ -71822,7 +71842,6 @@ ${denominator}`;
     "staff.maxSystemDistance": "not yet wired: page growth has no ceiling",
     "note.stemWidth": "superseded by stroke.stem",
     "note.ledgerLineWidth": "superseded by stroke.leger",
-    "note.dotMag": "not yet wired: augmentation dots draw at full size",
     "note.accidentalDistance": "not yet wired: use note.accidentalNoteDistance",
     "note.smallNoteMag": 'not yet wired: a <note-size type="small"> note draws full size',
     "note.smallStaffMag": "not yet wired: a cue staff draws at full size",
@@ -80835,7 +80854,8 @@ ${xrefOffset}
         {
           staffBottomY: ctx.measureBottomY,
           color: ctx.theme.colorOf("notehead"),
-          fontFamily: ctx.theme.musicFont
+          fontFamily: ctx.theme.musicFont,
+          size: ctx.theme.style.note.dotMag
         }
       )
     );
@@ -80872,7 +80892,8 @@ ${xrefOffset}
           {
             staffBottomY: ctx.measureBottomY,
             color: ctx.theme.colorOf("rest"),
-            fontFamily: ctx.theme.musicFont
+            fontFamily: ctx.theme.musicFont,
+            size: ctx.theme.style.note.dotMag
           }
         ),
         ev.hasFermata === true ? renderMark(fermataGlyphName(ev.fermataShape, ev.fermataPlacement), {
@@ -81207,7 +81228,10 @@ ${xrefOffset}
       }
     }
     const positionsNeedingAccidentals = positions2.filter((_, i2) => drawFlags[i2] === true);
-    const placements = assignAccidentalColumns(positionsNeedingAccidentals);
+    const placements = assignAccidentalColumns(
+      positionsNeedingAccidentals,
+      ctx.theme.style.note.accidentalColumnClearance
+    );
     let placementIndex = 0;
     let accidentalInkLeft = Number.POSITIVE_INFINITY;
     drawFlags.forEach((shouldDraw, i2) => {
@@ -81294,7 +81318,8 @@ ${xrefOffset}
         {
           staffBottomY: ctx.measureBottomY,
           color: ctx.theme.colorOf("notehead"),
-          fontFamily: ctx.theme.musicFont
+          fontFamily: ctx.theme.musicFont,
+          size: ctx.theme.style.note.dotMag
         }
       )
     );

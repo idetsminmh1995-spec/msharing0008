@@ -2607,6 +2607,7 @@ function renderNoteheadPart(
         staffBottomY: ctx.measureBottomY,
         color: ctx.theme.colorOf('notehead'),
         fontFamily: ctx.theme.musicFont,
+        size: ctx.theme.style.note.dotMag,
       },
     ),
   );
@@ -2670,6 +2671,7 @@ function renderNoteOrRest(
           staffBottomY: ctx.measureBottomY,
           color: ctx.theme.colorOf('rest'),
           fontFamily: ctx.theme.musicFont,
+          size: ctx.theme.style.note.dotMag,
         },
       ),
       ev.hasFermata === true
@@ -3226,7 +3228,10 @@ function renderChordHeadsPart(
   }
 
   const positionsNeedingAccidentals = positions.filter((_, i) => drawFlags[i] === true);
-  const placements = assignAccidentalColumns(positionsNeedingAccidentals);
+  const placements = assignAccidentalColumns(
+    positionsNeedingAccidentals,
+    ctx.theme.style.note.accidentalColumnClearance,
+  );
   let placementIndex = 0;
   let accidentalInkLeft = Number.POSITIVE_INFINITY;
   drawFlags.forEach((shouldDraw, i) => {
@@ -3337,6 +3342,7 @@ function renderChordHeadsPart(
         staffBottomY: ctx.measureBottomY,
         color: ctx.theme.colorOf('notehead'),
         fontFamily: ctx.theme.musicFont,
+        size: ctx.theme.style.note.dotMag,
       },
     ),
   );
