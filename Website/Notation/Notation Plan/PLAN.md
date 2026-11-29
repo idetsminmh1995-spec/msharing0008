@@ -364,6 +364,47 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.12 — slur နှင့် tie: ဆွဲသည့် ပုံစံ တစ်ခုတည်း (ပြီး)
+
+`renderTie` နှင့် `renderSlur` သည် **တစ်ထပ်တည်း** ကုဒ်နှစ်ခု ဖြစ်ခဲ့သည် — quadratic
+Bezier နှစ်ကြောင်း၊ endpoint နှစ်ခုတည်း၊ offset ကို နှစ်ဆတိုးသည့် အတိုင်းအတာ
+အတူတူ။ တစ်ခုကို ပြင်လျှင် ကျန်တစ်ခုကို လွတ်နိုင်သည်။ ယခု ပုံစံသည်
+`renderTaperedLens` (`src/render/tapered-lens.ts`) တစ်ခုတည်း; `renderTie`/`renderSlur`
+သည် ၎င်းထံ geometry ကို ပေးပို့သည့် **အမည်နှစ်ခု** အဖြစ်သာ ကျန်သည် (public API
+မပြောင်း၊ နှစ်ခုစလုံး ဆက်လက် export ဖြစ်သည်၊ ကွဲပြားချက်မှာ မည်သည့် font
+metric က အထူကို ပေးသည်သာ)။
+
+- [x] `renderTaperedLens(geometry, { color, midpointThickness })` — control point
+      ကို နှစ်ဆတိုးသည့် အကြောင်းရင်း (quadratic သည် control ၏ ထက်ဝက်ကိုသာ မီသည်)
+      ကို ဤနေရာတစ်ခုတည်းတွင် ရှင်းပြထားသည်။
+- [x] `test/unit/tapered-lens.test.js` (4 test): shape တူလျှင် tie နှင့် slur သည်
+      **ပုံတူ path** ထုတ်သည်; `side` အတိုင်း ဘက်မှန်သည်; ကွေးသည် ကြေညာထားသည့်
+      အမြင့်ကို **တကယ်မီသည်** (`y ± 2·(bulge ∓ half)`); အထူ တိုးလျှင် လင်စ်
+      ကျယ်လာပြီး အမြင့်ထိပ် မရွေ့။ Snapshot တစ်ခုမျှ မပြောင်း (ဆွဲသည့်ပုံ မရွေ့)။
+
+#### L.12.1 — PR #39 (branch `feat/guitar-video-adapter`) ကို ဤနေရာတွင် ဖြေရှင်းသည်
+
+ထို branch သည် ၂၀၂၆-၁၁-၂၉ နံနက်တွင် `91f9ad6` မှ ခွဲထွက်ပြီး commit ၁၂ ခု၊
+ဖိုင် ၉၀ ဖြင့် "အားလုံး တစ်ပုံစံတည်း" ကို ရှေ့ဆက် လုပ်ခဲ့သည်။ `main` သည်
+ထို့နောက် L.10/L.11 (#42, #45) ဖြင့် **တူညီသော ပြဿနာကို အခြားလမ်းဖြင့်**
+ဖြေခဲ့သည်၊ ထို့ကြောင့် တိုက်ရိုက် merge လုပ်လျှင် အောက်ပါ အလုပ်များ ပြန်ပျက်မည်:
+
+| #39 ၏ အဆိုပြုချက် | `main` တွင် ယခု ဖြစ်နေသည့်အတိုင်း | ဆုံးဖြတ်ချက် |
+| --- | --- | --- |
+| `graceNoteMag` ကို ဖျက်ပြီး "Bravura က grace glyph ကို အရွယ်ချပြီးသား" ဟု ဆို | L.10 တွင် grace ကို 0.7 ဖြင့် ဆွဲသည် (MuseScore နှင့် တူ)၊ `note.graceNoteMag` ကို ဖတ်သည် | **L.10 က အနိုင်ရ** — ဖျက်လျှင် အလုပ်ပြီးသား code ပျက်မည် |
+| ဖတ်သူမရှိသော knob များကို **ဖျက်ခြင်း** (`dotMag`, `smallNoteMag`, `smallStaffMag`, `smallClefMag`, `maxSystemDistance`, `staff.brace/bracket*`) | L.11 တွင် စာရင်းပြုပြီး `UNSUPPORTED_STYLE_PATH` ဖြင့် **အသိပေး**သည် | **L.11 က အနိုင်ရ** — host ကို တိတ်ဆိတ်စွာ မဖျက်ပါ |
+| `stroke.*` echo များကို ဖျက်၍ `staff.lineWidth` ကို တိုက်ရိုက်ဖတ် | `stroke.*` ကို `STROKE_STYLE_PATHS` က ဖတ်နေသည် (ဖျက်လျှင် stroke section သည် ဖတ်သူမရှိ ဖြစ်မည်) | **မလုပ်ရ** — section တစ်ခုလုံး သေမည် |
+| `renderTaperedLens` (slur/tie တစ်ပုံစံ) | **port လုပ်ပြီး** (L.12) | ယူသည် |
+| `staff.partDistance`, `note.accidentalColumnClearance` — key အသစ် | `main` တွင် မရှိ | နောက် pass တွင် ထည့်ရန် (ဆွဲသည့်နေရာ ပါ တစ်ခါတည်း) |
+| mark offset များကို style table ထဲ ရွှေ့ခြင်း | တစ်စိတ်တစ်ပိုင်း — `main` တွင် `render/mark.ts` ရှိပြီး၊ ကိန်းဂဏန်း အချို့ ကျန်နေသည် | နောက် pass |
+| tuplet/volta/octave အတွက် bracket ပုံစံ တစ်ခု | `renderBracket` သည် `render/system.ts` တွင်သာ | နောက် pass |
+| "mid-system clef/key/time reservation ကို `header` advance နှင့် ချိတ်သည့် test" | `header.*` knob ၁၄ ခုကို မဖတ်ရသေး (L.11 စာရင်း) | နောက် pass (၎င်း knob များကို အရင် wire ရမည်) |
+| `engraving-style-single-source` test ("key publish ဖြစ်ပြီး ဖတ်သူမရှိ" ဆိုလျှင် ကျ) | **ပိုမိုတိကျသော** test ရှိပြီး — `test/unit/style-coverage.test.js` (နှစ်ဖက်စုံ တိုက်စစ် + အကြောင်းရင်း လိုအပ်) | L.11 က ဖုံးပြီး |
+
+branch ကို **မဖျက်**ပါ — `origin/feat/guitar-video-adapter` (`61e1bd4`) အတိုင်း
+ကျန်ရှိသည်၊ အထက်ပါ "နောက် pass" များအတွက် ရည်ညွှန်း ကုဒ်အဖြစ် သိမ်းထားသည်။
+PR #39 ကို ဤဆုံးဖြတ်ချက်ဖြင့် ပိတ်သည်။
+
 #### L.11 — style knob တစ်ခုမျှ တိတ်ဆိတ်စွာ အလုပ်မလုပ်ခြင်း မရှိရ (ပြီး)
 
 `ENGRAVING_STYLE` သည် engine ၏ **style မျက်နှာပြင် တစ်ခုလုံး** ဖြစ်ပြီး

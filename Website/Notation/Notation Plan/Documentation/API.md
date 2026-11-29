@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-798 exported symbols, by module.
+801 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1815,7 +1815,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | interface | `RenderSlurOptions` |  |
-| function | `renderSlur` | Draws a slur as a filled, tapered lens shape -- the identical technique to Phase 26's `renderTie` (two quadratic Béziers sharing the same two endpoints, one peaking `midpointThickness` below the other), kept as its own function rather than shared code because a slur and a tie are different musica... |
+| function | `renderSlur` | Draws a slur: the shared tapered lens (`renderTaperedLens`) on the slur's own shape. |
 
 ### `src/render/staff.ts`
 
@@ -1867,6 +1867,14 @@ The diagnostics `level` lets through, in their original order.
 | interface | `RenderTabNumberOptions` |  |
 | function | `renderTabNumber` | Draws a fret number on its string's line: a background-coloured mask to interrupt the line, then the digit glyphs centred on it. |
 
+### `src/render/tapered-lens.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `TaperedLensGeometry` | The curve a slur and a tie are both drawn as: one filled, tapered lens -- two quadratic Béziers sharing the same two endpoints, one peaking `midpointThickness` below the other, so the shape is thinnest at its tips and thickest at its peak. |
+| interface | `TaperedLensOptions` |  |
+| function | `renderTaperedLens` | Draws the lens. |
+
 ### `src/render/text.ts`
 
 | | Name | Summary |
@@ -1881,7 +1889,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | interface | `RenderTieOptions` |  |
-| function | `renderTie` | Draws a tie as a filled, tapered lens shape rather than a single uniform-width stroke: two quadratic Béziers sharing the same two endpoints, one peaking `midpointThickness` below the other, so the shape is thinnest at its very tips and thickest at its peak -- matching Bravura's own distinction be... |
+| function | `renderTie` | Draws a tie: the shared tapered lens (`renderTaperedLens`) on the tie's own shape. |
 
 ### `src/render/time-signature.ts`
 
