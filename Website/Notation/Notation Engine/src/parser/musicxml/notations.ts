@@ -2,6 +2,7 @@ import type {
   ArpeggioDirection,
   ArticulationType,
   BeamHint,
+  ExtensionMark,
   FermataPlacement,
   FermataShape,
   LyricSyllable,
@@ -13,6 +14,7 @@ import {
   isKnownAccidentalGlyphName,
   musicXmlAccidentalGlyphName,
 } from '../../geometry/accidental.js';
+import { isDrawableMarkGlyphName } from '../../geometry/ornament.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
 import {
   attrOf,
@@ -97,6 +99,54 @@ const ORNAMENT_BY_ELEMENT: Readonly<Record<string, OrnamentType>> = {
   haydn: 'haydn',
 };
 
+/**
+ * §9.19's `<other-articulation>` and §9.20's `<other-ornament>`, which are
+ * MusicXML's escape hatch for a mark the fixed enumerations have no element
+ * for. The schema gives them a `smufl` attribute for exactly this ("allowing
+ * application interoperability without requiring every SMuFL articulation to
+ * have a MusicXML element equivalent"), so the policy is:
+ *
+ *   - a `smufl` naming a glyph this font has and that is a note-attached mark
+ *     becomes an `ExtensionMark` on the stated side, and draws;
+ *   - anything else -- no `smufl`, an unknown glyph, or a glyph from a family
+ *     that is not a mark (a clef, a notehead, an instrument pictogram) -- has
+ *     nothing drawable behind it, so it reports `unsupportedCode` and the
+ *     parser keeps going, per §10.7.
+ *
+ * The element's own text is a free-form human description in both cases; it
+ * is read only to make the diagnostic name what the file said.
+ */
+function readOtherMark(
+  el: Element,
+  kind: ExtensionMark['kind'],
+  unsupportedCode: 'UNSUPPORTED_ARTICULATION' | 'UNSUPPORTED_ORNAMENT',
+  diagnostics: Diagnostic[],
+  extensionMarks: ExtensionMark[],
+  location: DiagnosticLocation,
+): void {
+  const glyphName = attrOf(el, 'smufl');
+  const described = textOf(el)?.trim();
+  if (glyphName !== undefined && isDrawableMarkGlyphName(glyphName)) {
+    extensionMarks.push({
+      glyphName,
+      placement: attrOf(el, 'placement') === 'below' ? 'below' : 'above',
+      kind,
+    });
+    return;
+  }
+  const what = described === undefined || described === '' ? '' : ` (${described})`;
+  diagnostics.push(
+    diagnostic(
+      'info',
+      unsupportedCode,
+      glyphName === undefined
+        ? `Ignored <${el.tagName}>${what}; it names no smufl glyph, so there is no mark to draw -- its text is a free-form description for a human.`
+        : `Ignored <${el.tagName} smufl="${glyphName}">${what}; that glyph is not a note-attached mark this font can draw.`,
+      location,
+    ),
+  );
+}
+
 const BEAM_VALUES: ReadonlySet<string> = new Set([
   'begin',
   'continue',
@@ -120,6 +170,8 @@ export const MAX_TREMOLO_STROKES = 3;
 export interface ParsedNotations {
   readonly articulations: readonly ArticulationType[];
   readonly ornaments: readonly OrnamentType[];
+  /** §9.19/§9.20's `<other-*>` marks that named a drawable SMuFL glyph -- see `ExtensionMark`. */
+  readonly extensionMarks: readonly ExtensionMark[];
   /** §9.20's `<accidental-mark>`s, in document order. */
   readonly ornamentAccidentals: readonly OrnamentAccidental[];
   /** §9.20's `<wavy-line>` span endpoints, by number. */
@@ -148,6 +200,7 @@ export interface ParsedNotations {
 const EMPTY_NOTATIONS: ParsedNotations = {
   articulations: [],
   ornaments: [],
+  extensionMarks: [],
   ornamentAccidentals: [],
   wavyLineStarts: [],
   wavyLineStops: [],
@@ -179,6 +232,7 @@ export function parseNotations(
   const diagnostics: Diagnostic[] = [];
   const articulations: ArticulationType[] = [];
   const ornaments: OrnamentType[] = [];
+  const extensionMarks: ExtensionMark[] = [];
   const ornamentAccidentals: OrnamentAccidental[] = [];
   const wavyLineStarts: number[] = [];
   const wavyLineStops: number[] = [];
@@ -264,6 +318,15 @@ export function parseNotations(
           const mapped = ARTICULATION_BY_ELEMENT[child.tagName];
           if (mapped !== undefined) {
             articulations.push(mapped);
+          } else if (child.tagName === 'other-articulation') {
+            readOtherMark(
+              child,
+              'articulation',
+              'UNSUPPORTED_ARTICULATION',
+              diagnostics,
+              extensionMarks,
+              location,
+            );
           } else {
             diagnostics.push(
               diagnostic(
@@ -330,6 +393,15 @@ export function parseNotations(
                 placement: attrOf(child, 'placement') === 'below' ? 'below' : 'above',
               });
             }
+          } else if (child.tagName === 'other-ornament') {
+            readOtherMark(
+              child,
+              'ornament',
+              'UNSUPPORTED_ORNAMENT',
+              diagnostics,
+              extensionMarks,
+              location,
+            );
           } else {
             diagnostics.push(
               diagnostic(
@@ -405,6 +477,7 @@ export function parseNotations(
     notations: {
       articulations,
       ornaments,
+      extensionMarks,
       ornamentAccidentals,
       wavyLineStarts,
       wavyLineStops,

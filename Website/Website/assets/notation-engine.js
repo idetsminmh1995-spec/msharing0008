@@ -225,6 +225,7 @@ var NotationEngine = (() => {
     hasFileStatedNotehead: () => hasFileStatedNotehead,
     headerChangesBetween: () => headerChangesBetween,
     headerLeadingPad: () => headerLeadingPad,
+    isDrawableMarkGlyphName: () => isDrawableMarkGlyphName,
     isDynamicLevel: () => isDynamicLevel,
     isKnownAccidentalGlyphName: () => isKnownAccidentalGlyphName,
     isKnownMusicXmlNotehead: () => isKnownMusicXmlNotehead,
@@ -70604,6 +70605,37 @@ var NotationEngine = (() => {
   function ornamentXOffset(type) {
     return type === "delayedTurn" ? 1.6 : 0;
   }
+  var MARK_GLYPH_RANGES = [
+    [58528, 58559],
+    // articulation
+    [58560, 58591],
+    // holdsAndPauses (breathMarkComma, caesura)
+    [58720, 58735],
+    // commonOrnaments
+    [58736, 58767],
+    // otherBaroqueOrnaments
+    [58768, 58799],
+    // combiningStrokesForTrillsAndMordents
+    [58800, 58831],
+    // precomposedTrillsAndMordents
+    [58832, 58863],
+    // brassTechniques
+    [58864, 58895],
+    // windTechniques
+    [58896, 58927],
+    // stringTechniques
+    [58928, 58943],
+    // pluckedTechniques
+    [60736, 60751]
+    // articulationSupplement (soft-accent)
+  ];
+  function isDrawableMarkGlyphName(name) {
+    const glyph = getGlyph(name);
+    if (glyph === void 0) return false;
+    const code = glyph.char.codePointAt(0);
+    if (code === void 0) return false;
+    return MARK_GLYPH_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
+  }
 
   // src/geometry/dynamic.ts
   var DYNAMIC_LEVELS = [
@@ -72931,6 +72963,27 @@ ${denominator}`;
     schleifer: "schleifer",
     haydn: "haydn"
   };
+  function readOtherMark(el, kind, unsupportedCode, diagnostics, extensionMarks, location) {
+    const glyphName = attrOf(el, "smufl");
+    const described = textOf(el)?.trim();
+    if (glyphName !== void 0 && isDrawableMarkGlyphName(glyphName)) {
+      extensionMarks.push({
+        glyphName,
+        placement: attrOf(el, "placement") === "below" ? "below" : "above",
+        kind
+      });
+      return;
+    }
+    const what = described === void 0 || described === "" ? "" : ` (${described})`;
+    diagnostics.push(
+      diagnostic(
+        "info",
+        unsupportedCode,
+        glyphName === void 0 ? `Ignored <${el.tagName}>${what}; it names no smufl glyph, so there is no mark to draw -- its text is a free-form description for a human.` : `Ignored <${el.tagName} smufl="${glyphName}">${what}; that glyph is not a note-attached mark this font can draw.`,
+        location
+      )
+    );
+  }
   var BEAM_VALUES = /* @__PURE__ */ new Set([
     "begin",
     "continue",
@@ -72943,6 +72996,7 @@ ${denominator}`;
   var EMPTY_NOTATIONS = {
     articulations: [],
     ornaments: [],
+    extensionMarks: [],
     ornamentAccidentals: [],
     wavyLineStarts: [],
     wavyLineStops: [],
@@ -72962,6 +73016,7 @@ ${denominator}`;
     const diagnostics = [];
     const articulations = [];
     const ornaments = [];
+    const extensionMarks = [];
     const ornamentAccidentals = [];
     const wavyLineStarts = [];
     const wavyLineStops = [];
@@ -73038,6 +73093,15 @@ ${denominator}`;
             const mapped = ARTICULATION_BY_ELEMENT[child.tagName];
             if (mapped !== void 0) {
               articulations.push(mapped);
+            } else if (child.tagName === "other-articulation") {
+              readOtherMark(
+                child,
+                "articulation",
+                "UNSUPPORTED_ARTICULATION",
+                diagnostics,
+                extensionMarks,
+                location
+              );
             } else {
               diagnostics.push(
                 diagnostic(
@@ -73091,6 +73155,15 @@ ${denominator}`;
                   placement: attrOf(child, "placement") === "below" ? "below" : "above"
                 });
               }
+            } else if (child.tagName === "other-ornament") {
+              readOtherMark(
+                child,
+                "ornament",
+                "UNSUPPORTED_ORNAMENT",
+                diagnostics,
+                extensionMarks,
+                location
+              );
             } else {
               diagnostics.push(
                 diagnostic(
@@ -73154,6 +73227,7 @@ ${denominator}`;
       notations: {
         articulations,
         ornaments,
+        extensionMarks,
         ornamentAccidentals,
         wavyLineStarts,
         wavyLineStops,
@@ -73924,6 +73998,38 @@ ${denominator}`;
     const value = Number.parseFloat(raw);
     return Number.isFinite(value) && value > 0 ? value : void 0;
   }
+  var UNAPPLIED_SOUND_ATTRIBUTES = [
+    "dynamics",
+    "dacapo",
+    "segno",
+    "dalsegno",
+    "coda",
+    "tocoda",
+    "divisions",
+    "forward-repeat",
+    "fine",
+    "time-only",
+    "pizzicato",
+    "pan",
+    "elevation",
+    "damper-pedal",
+    "soft-pedal",
+    "sostenuto-pedal"
+  ];
+  function soundAttributeDiagnostics(soundEl, location) {
+    const unapplied = UNAPPLIED_SOUND_ATTRIBUTES.filter(
+      (name) => attrOf(soundEl, name) !== void 0
+    );
+    if (unapplied.length === 0) return [];
+    return [
+      diagnostic(
+        "info",
+        "UNSUPPORTED_SOUND_ATTRIBUTE",
+        `<sound> attributes ${unapplied.map((name) => `"${name}"`).join(", ")} affect playback or pedal state only and are not applied; only <sound tempo> is.`,
+        location
+      )
+    ];
+  }
   function parseDirectionElement(directionEl, location) {
     const diagnostics = [];
     const dynamics = [];
@@ -74010,6 +74116,7 @@ ${denominator}`;
     }
     const soundEl = firstChildNamed(directionEl, "sound");
     const soundTempo = soundEl !== void 0 ? parseSoundTempo(soundEl) : void 0;
+    if (soundEl !== void 0) diagnostics.push(...soundAttributeDiagnostics(soundEl, location));
     return {
       content: {
         dynamics,
@@ -74183,6 +74290,7 @@ ${denominator}`;
       // pre-existing snapshot and deep-equality test valid.
       ...ev.notations.articulations.length > 0 ? { articulations: ev.notations.articulations } : {},
       ...ev.notations.ornaments.length > 0 ? { ornaments: ev.notations.ornaments } : {},
+      ...ev.notations.extensionMarks.length > 0 ? { extensionMarks: ev.notations.extensionMarks } : {},
       ...ev.notations.ornamentAccidentals.length > 0 ? { ornamentAccidentals: ev.notations.ornamentAccidentals } : {},
       ...ev.notations.wavyLineStarts.length > 0 ? { wavyLineStarts: ev.notations.wavyLineStarts } : {},
       ...ev.notations.wavyLineStops.length > 0 ? { wavyLineStops: ev.notations.wavyLineStops } : {},
@@ -74735,6 +74843,7 @@ ${denominator}`;
                 perMinute: soundTempo
               });
             }
+            diagnostics.push(...soundAttributeDiagnostics(child, location));
           } else {
             diagnostics.push(
               diagnostic(
@@ -75020,13 +75129,28 @@ ${denominator}`;
     sforzato: "soft-accent",
     staccato: "staccato",
     tenuto: "tenuto",
-    staccatissimo: "staccatissimo"
+    staccatissimo: "staccatissimo",
+    detachedLegato: "detached-legato",
+    stress: "stress",
+    unstress: "unstress",
+    breathMark: "breath-mark",
+    caesura: "caesura",
+    scoop: "scoop",
+    plop: "plop",
+    doit: "doit",
+    falloff: "falloff"
   };
   var ORNAMENT_ELEMENT = {
     trill: "trill-mark",
     mordent: "mordent",
+    invertedMordent: "inverted-mordent",
     turn: "turn",
-    turnInverted: "inverted-turn"
+    turnInverted: "inverted-turn",
+    delayedTurn: "delayed-turn",
+    verticalTurn: "vertical-turn",
+    shake: "shake",
+    schleifer: "schleifer",
+    haydn: "haydn"
   };
   function attributeFor(parsed, partId, measureNumber) {
     return parsed.attributes.find((a) => a.partId === partId && a.measureNumber === measureNumber);
@@ -75120,6 +75244,13 @@ ${denominator}`;
       (mark) => ARTICULATION_ELEMENT[mark] !== void 0
     );
     const ornaments = (note2.ornaments ?? []).filter((mark) => ORNAMENT_ELEMENT[mark] !== void 0);
+    const extensionMarks = note2.extensionMarks ?? [];
+    const otherArticulationXml = extensionMarks.filter((mark) => mark.kind === "articulation").map(
+      (mark) => `<other-articulation placement="${mark.placement}" smufl="${escapeXmlAttribute(mark.glyphName)}"/>`
+    ).join("");
+    const otherOrnamentXml = extensionMarks.filter((mark) => mark.kind === "ornament").map(
+      (mark) => `<other-ornament placement="${mark.placement}" smufl="${escapeXmlAttribute(mark.glyphName)}"/>`
+    ).join("");
     const ornamentAccidentals = (note2.ornamentAccidentals ?? []).map((mark) => {
       const value = musicXmlAccidentalValueForGlyphName(mark.glyphName) ?? "other";
       const smufl = musicXmlAccidentalGlyphName(value) === mark.glyphName ? "" : ` smufl="${escapeXmlAttribute(mark.glyphName)}"`;
@@ -75132,7 +75263,7 @@ ${denominator}`;
     const technical = note2.stringNumber === void 0 && note2.fret === void 0 && note2.fingering === void 0 ? "" : "<technical>" + (note2.stringNumber === void 0 ? "" : `<string>${note2.stringNumber}</string>`) + (note2.fret === void 0 ? "" : `<fret>${note2.fret}</fret>`) + (note2.fingering === void 0 ? "" : `<fingering>${note2.fingering}</fingering>`) + "</technical>";
     const slides = (note2.slideStart ? slideXml("start", note2.slideStartKind) : "") + (note2.slideStop ? slideXml("stop", note2.slideStopKind) : "");
     const arpeggiate = note2.nonArpeggiate === true ? "<non-arpeggiate/>" : note2.arpeggiate === void 0 ? "" : `<arpeggiate direction="${note2.arpeggiate}"/>`;
-    const inner = tied + slurs + tuplets + tremolo + (articulations.length ? `<articulations>${articulations.map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`).join("")}</articulations>` : "") + (ornaments.length > 0 || wavyLines !== "" || ornamentAccidentals !== "" ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join("")}${ornamentAccidentals}${wavyLines}</ornaments>` : "") + technical + slides + arpeggiate + (note2.isHarmonic === true ? "<harmonic/>" : "") + (note2.hasFermata ? fermataXml(note2.fermataPlacement, note2.fermataShape) : "");
+    const inner = tied + slurs + tuplets + tremolo + (articulations.length > 0 || otherArticulationXml !== "" ? `<articulations>${articulations.map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`).join("")}${otherArticulationXml}</articulations>` : "") + (ornaments.length > 0 || otherOrnamentXml !== "" || wavyLines !== "" || ornamentAccidentals !== "" ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join("")}${otherOrnamentXml}${ornamentAccidentals}${wavyLines}</ornaments>` : "") + technical + slides + arpeggiate + (note2.isHarmonic === true ? "<harmonic/>" : "") + (note2.hasFermata ? fermataXml(note2.fermataPlacement, note2.fermataShape) : "");
     return inner === "" ? "" : `<notations>${inner}</notations>`;
   }
   function timeModificationXml(duration2) {
@@ -81161,9 +81292,12 @@ ${xrefOffset}
   function renderNoteMarks(source, x2, topPosition, bottomPosition, direction, ctx, abovePosition, centreX = x2, headGlyphs = ["noteheadBlack"]) {
     const articulations = source.articulations ?? [];
     const ornaments = source.ornaments ?? [];
+    const extensionMarks = source.extensionMarks ?? [];
     const hasFermata = source.hasFermata === true;
     const isDrum = source.pitch.kind === "unpitched";
-    if (articulations.length === 0 && ornaments.length === 0 && !hasFermata) return "";
+    if (articulations.length === 0 && ornaments.length === 0 && extensionMarks.length === 0 && !hasFermata) {
+      return "";
+    }
     const parts = [];
     const markGap = ctx.theme.style.articulation.distanceFromHead;
     const stackGap = Math.max(markGap, ctx.theme.style.articulation.minDistance);
@@ -81285,6 +81419,13 @@ ${xrefOffset}
             }
           )
         );
+      }
+    }
+    for (const mark of extensionMarks) {
+      if (mark.placement === "below") {
+        placeBelow(mark.glyphName, ctx.theme.style.ornament.inkGap);
+      } else {
+        placeAbove(mark.glyphName, "staff", ctx.theme.style.ornament.inkGap);
       }
     }
     if (hasFermata) {

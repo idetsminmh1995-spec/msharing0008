@@ -45,6 +45,7 @@ import {
   directionStaff,
   parseDirectionElement,
   parseSoundTempo,
+  soundAttributeDiagnostics,
   type ParsedDynamicLevel,
   type ParsedWedge,
   type ParsedPedal,
@@ -470,6 +471,9 @@ function buildSingle(ev: ParsedNoteEvent, startTick?: number): Note | Rest {
     // pre-existing snapshot and deep-equality test valid.
     ...(ev.notations.articulations.length > 0 ? { articulations: ev.notations.articulations } : {}),
     ...(ev.notations.ornaments.length > 0 ? { ornaments: ev.notations.ornaments } : {}),
+    ...(ev.notations.extensionMarks.length > 0
+      ? { extensionMarks: ev.notations.extensionMarks }
+      : {}),
     ...(ev.notations.ornamentAccidentals.length > 0
       ? { ornamentAccidentals: ev.notations.ornamentAccidentals }
       : {}),
@@ -1213,6 +1217,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
               perMinute: soundTempo,
             });
           }
+          diagnostics.push(...soundAttributeDiagnostics(child, location));
         } else {
           // §10.7: an unknown element is ignored but recorded at 'info'
           // severity -- not silently dropped without a trace. Covers

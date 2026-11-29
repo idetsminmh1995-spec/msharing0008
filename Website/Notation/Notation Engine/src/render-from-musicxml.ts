@@ -2112,9 +2112,17 @@ function renderNoteMarks(
 ): string {
   const articulations = source.articulations ?? [];
   const ornaments = source.ornaments ?? [];
+  const extensionMarks = source.extensionMarks ?? [];
   const hasFermata = source.hasFermata === true;
   const isDrum = source.pitch.kind === 'unpitched';
-  if (articulations.length === 0 && ornaments.length === 0 && !hasFermata) return '';
+  if (
+    articulations.length === 0 &&
+    ornaments.length === 0 &&
+    extensionMarks.length === 0 &&
+    !hasFermata
+  ) {
+    return '';
+  }
 
   const parts: string[] = [];
   const markGap = ctx.theme.style.articulation.distanceFromHead;
@@ -2312,6 +2320,19 @@ function renderNoteMarks(
           },
         ),
       );
+    }
+  }
+
+  // §9.19/§9.20's `<other-articulation>`/`<other-ornament>`: a mark the file
+  // named by SMuFL glyph rather than by MusicXML's enumeration. Its side is
+  // the file's own `placement`, not the stem's, so it never flips; a mark
+  // above shares the ornaments' staff cursor so the two stack instead of
+  // colliding, and a mark below stacks outward from the deepest ink.
+  for (const mark of extensionMarks) {
+    if (mark.placement === 'below') {
+      placeBelow(mark.glyphName, ctx.theme.style.ornament.inkGap);
+    } else {
+      placeAbove(mark.glyphName, 'staff', ctx.theme.style.ornament.inkGap);
     }
   }
 

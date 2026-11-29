@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-858 exported symbols, by module.
+861 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -518,6 +518,7 @@ The diagnostics `level` lets through, in their original order.
 | type | `ArticulationType` | Every articulation MusicXML's `<articulations>` can state that this engine draws, in the engine's own vocabulary. |
 | interface | `OrnamentAccidental` | §9.20's `<ornaments><accidental-mark>`: the accidental a trill or a turn is played with, drawn BESIDE the ornament rather than on the note. |
 | type | `OrnamentType` |  |
+| interface | `ExtensionMark` | §9.19's `<other-articulation>` / §9.20's `<other-ornament>`: a mark the file names through SMuFL instead of through MusicXML's fixed enumeration. |
 | type | `FermataPlacement` | Orientation of a fermata relative to its note or rest. |
 | type | `FermataShape` | MusicXML fermata shapes with an exact bundled Bravura glyph mapping. |
 | type | `TremoloType` | Phase 56/§9.24: `<tremolo type>`. |
@@ -979,6 +980,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | function | `ornamentGlyphName` | §9.20's real, pre-drawn SMuFL glyph for an ornament type. |
 | function | `ornamentXOffset` | How far to the RIGHT of the notehead this ornament's ink starts, in staff spaces. |
+| function | `isDrawableMarkGlyphName` | True when `name` is a glyph this font has AND that glyph is a note-attached mark. |
 
 ### `src/geometry/pedal.ts`
 
@@ -1534,6 +1536,7 @@ The diagnostics `level` lets through, in their original order.
 | interface | `ParsedWedge` |  |
 | interface | `ParsedDirectionContent` |  |
 | function | `parseSoundTempo` | `<sound tempo="...">` as a positive number, or undefined. |
+| function | `soundAttributeDiagnostics` | The diagnostic for a `<sound>` whose attributes this engine cannot apply. |
 | function | `parseDirectionElement` | Parses one `<direction>`'s recognized content. |
 | function | `directionStaff` | `<direction staff="N">`'s staff, defaulting to 1 -- which staff of a grand staff the marking belongs under. |
 | function | `directionPlacement` | `<direction placement="above\|below">`, if stated. |

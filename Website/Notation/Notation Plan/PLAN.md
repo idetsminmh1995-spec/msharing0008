@@ -342,10 +342,10 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 
 #### N.3 — Remaining MusicXML notation coverage
 
-- [ ] `other-articulation` နှင့် `other-ornament` ကို stable diagnostic ထုတ်ရုံသာမက supported extension value များအတွက် explicit mapping policy သတ်မှတ်ရန်။
-- [ ] `MusicXML-Support.md` ထဲရှိ `parsed-not-applied` နှင့် `recovered` အမျိုးအစားများကို item တစ်ခုချင်းစီ စစ်ပြီး renderer/playback behavior လိုအပ်သည့်အရာများကို ခွဲခြားရန်။
-- [ ] Ornament accidental, trill, mordent, turn နှင့် wavy-line behavior ကို fixture + visual + playback tests ဖြင့် ဆက်လက်စစ်ရန်။
-- [ ] Unsupported element များကို တိတ်တဆိတ် ပယ်မချဘဲ diagnostic နှင့် source preservation ကို ဆက်ထိန်းရန်။
+- [x] `other-articulation` နှင့် `other-ornament` ကို stable diagnostic ထုတ်ရုံသာမက supported extension value များအတွက် explicit mapping policy သတ်မှတ်ရန်။ — `smufl` က note-attached mark glyph ကို ညွှန်းလျှင် `ExtensionMark` အဖြစ် ဆွဲသည် (placement ကို ဖိုင်မှ ယူသည်)။ `smufl` မရှိ / glyph မသိ / အခြား family ဖြစ်လျှင် `UNSUPPORTED_ARTICULATION` / `UNSUPPORTED_ORNAMENT` diagnostic ဖြင့် ရပ်သည်။ `isDrawableMarkGlyphName` က SMuFL range ဖြင့် ဆုံးဖြတ်သည်။ စမ်းသပ်မှု: `test/unit/other-mark-policy.test.js` (8)။
+- [x] `MusicXML-Support.md` ထဲရှိ `parsed-not-applied` နှင့် `recovered` အမျိုးအစားများကို item တစ်ခုချင်း စစ်ပြီး renderer/playback behavior လိုအပ်သည့်အရာများကို ခွဲခြားရန်။ — `parsed-not-applied` row တစ်ခုသာ ကျန်ခဲ့သည် (`sound`)၊ စစ်ကြည့်ရာ `<sound tempo>` က playback tempo အဖြစ် အမှန်တကယ် အသုံးချပြီးဖြစ်သဖြင့် row သည် မှားနေသည်။ `articulations`/`ornaments` row များလည်း `<wavy-line>` နှင့် `<accidental-mark>` ကို "မဆွဲရသေး" ဟု ဆိုထားသော်လည်း ဆွဲပြီးဖြစ်သည်။ သုံးခုလုံး ပြင်ပြီး။
+- [x] Ornament accidental, trill, mordent, turn နှင့် wavy-line behavior ကို fixture + visual + playback tests ဖြင့် ဆက်လက်စစ်ရန်။ — `test/fixtures/musicxml/ornament-surface.musicxml` (mark တစ်မျိုးစီအတွက် note တစ်ခု၊ ရည်ရွယ်ချက်ရှိသော negative case တစ်ခု) နှင့် `test/unit/ornament-surface.test.js` (8)။ playback သည် ornament များကို realize မလုပ်ဘဲ ရေးထားသော duration အတိုင်း ရှိကြောင်း သက်သေပြသည်။
+- [x] Unsupported element များကို တိတ်တဆိတ် ပယ်မချဘဲ diagnostic နှင့် source preservation ကို ဆက်ထိန်းရန်။ — `<sound>` ၏ attribute ၁၇ ခုအနက် `tempo` တစ်ခုသာ အသုံးချသည်။ ကျန် ၁၆ ခု (`dynamics`, D.C./D.S. jump set, `pizzicato`, `pan`, `elevation`, pedal level သုံးခု ...) ကို အသံမထွက်စေဘဲ တိတ်တဆိတ် ပယ်ချနေခဲ့သည်။ ယခု `UNSUPPORTED_SOUND_ATTRIBUTE` ဖြင့် element တစ်ခုလျှင် diagnostic တစ်ခု (attribute အားလုံးကို အမည်တပ်ပြီး) ထုတ်သည်။ စမ်းသပ်မှု: `test/unit/sound-attributes.test.js` (7)၊ MusicXML 4.0 ၏ attribute စာရင်းတစ်ခုလုံးကို လွှမ်းခြုံသည်။
 
 #### N.4 — Engraving style coverage
 

@@ -24,7 +24,7 @@ Three states:
 | `attributes` | Implemented | See the table below. |
 | `backup`, `forward` | Implemented | Cursor moves; the event onset (`startTick`) comes from here. |
 | `print` | Implemented | New-system / new-page breaks and staff layout. |
-| `sound` | Implemented | `<sound tempo="...">` becomes a tempo event (quarter-notes per minute). Other `sound` attributes are not read. |
+| `sound` | Implemented | `<sound tempo="...">` becomes a tempo event (quarter-notes per minute). The other attributes are not applied and report `UNSUPPORTED_SOUND_ATTRIBUTE` -- see Directions, harmony, lyrics. |
 | unknown elements | Recovered | `UNKNOWN_ELEMENT`. |
 
 ## Attributes
@@ -64,8 +64,8 @@ Three states:
 | --- | --- | --- |
 | `tied`, `tie`, `slur` | Implemented | Ties and slurs; `INVALID_OFFSET` for a bad number. A tie, slur or slide that spans a system break is drawn as two halves, one on each system. A slur (like a tie) also continues across a barline within one system. |
 | `tuplet` | Implemented | Bracket/number display. |
-| `articulations` | Implemented | The whole fixed set: `accent`, `strong-accent`, `staccato`, `tenuto`, `staccatissimo`, `soft-accent`, `detached-legato`, `stress`, `unstress`, `breath-mark`, `caesura`, `scoop`, `plop`, `doit`, `falloff`. Three placement families (`noteheadSide`, `aboveStaff`, `besideHead`) and real SMuFL glyphs for each. Only `other-articulation` reports `UNSUPPORTED_ARTICULATION`. |
-| `ornaments` | Implemented | `trill-mark`, `mordent`, `inverted-mordent`, `turn`, `inverted-turn`, `delayed-turn`, `vertical-turn`, `shake`, `schleifer`, `haydn`, each with its own SMuFL glyph (`inverted-mordent` is `ornamentShortTrill`). A `delayed-turn` is drawn after its note. `<wavy-line>` and `<accidental-mark>` are still not drawn; `other-ornament` reports `UNSUPPORTED_ORNAMENT`. |
+| `articulations` | Implemented | The whole fixed set: `accent`, `strong-accent`, `staccato`, `tenuto`, `staccatissimo`, `soft-accent`, `detached-legato`, `stress`, `unstress`, `breath-mark`, `caesura`, `scoop`, `plop`, `doit`, `falloff`. Three placement families (`noteheadSide`, `aboveStaff`, `besideHead`) and real SMuFL glyphs for each. `<other-articulation smufl="...">` is drawn as the named glyph on its stated side when that glyph is a note-attached mark; with no `smufl`, an unknown glyph, or a glyph from another family it reports `UNSUPPORTED_ARTICULATION`. |
+| `ornaments` | Implemented | `trill-mark`, `mordent`, `inverted-mordent`, `turn`, `inverted-turn`, `delayed-turn`, `vertical-turn`, `shake`, `schleifer`, `haydn`, each with its own SMuFL glyph (`inverted-mordent` is `ornamentShortTrill`). A `delayed-turn` is drawn after its note. `<wavy-line type="start|stop">` draws the trill's zigzag span (`UNSUPPORTED_WAVY_LINE_TYPE` for a type that marks no endpoint), and `<accidental-mark>` draws beside the ornament (`UNSUPPORTED_ORNAMENT_ACCIDENTAL`). `<other-ornament>` follows the same policy as `<other-articulation>`, reporting `UNSUPPORTED_ORNAMENT` when nothing is drawable. |
 | `fermata` | Implemented | `UNSUPPORTED_FERMATA_TYPE`, `UNSUPPORTED_FERMATA_SHAPE`. |
 | `tremolo` | Implemented | `TREMOLO_STROKES_CLAMPED` when the count is out of range. |
 | `slide`, `glissando` | Implemented | Straight slide / wavy glissando; `UNMATCHED_SLIDE_STOP`, `SLIDE_ENDPOINT_MISMATCH`. Split across a system break. |
@@ -84,7 +84,7 @@ Three states:
 | `harmony` | Partly implemented | Chord symbols; `UNSUPPORTED_HARMONY_FEATURE`. |
 | `lyric` | Implemented | Verse/chorus lines. |
 | `barline` | Implemented | Styles, repeats, endings. |
-| `sound` | Parsed, not applied | See Score structure. |
+| `sound` | Partly implemented | `<sound tempo>` becomes a playback tempo. The other sixteen attributes (`dynamics`, the D.C./D.S. jump set, `pizzicato`, `pan`, `elevation`, the three pedal levels, ...) affect playback or pedal state only and are not applied; they report `UNSUPPORTED_SOUND_ATTRIBUTE` rather than vanishing. |
 
 ## Containers and recovery
 

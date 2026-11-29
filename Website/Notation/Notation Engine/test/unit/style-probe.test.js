@@ -64,3 +64,50 @@ describe('the style probe fixture', () => {
     assert.equal(renderWith({}), BASE);
   });
 });
+
+/**
+ * PLAN N.4: a knob must move its own ink and nothing else.
+ *
+ * "It changed the SVG" is a weak proof -- an override that reflowed the
+ * whole page would pass it. The strong statement is that the page still
+ * contains the same marks: the same glyphs in the same order, and the same
+ * number of lines, paths and rects. Only the geometry and the weights of
+ * those marks may differ. That is what separates "this knob is read" from
+ * "this knob perturbed the layout".
+ */
+function glyphSequence(svg) {
+  return [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+}
+
+/** Counts of the primitive shapes, which no style override may add or drop. */
+function shapeCounts(svg) {
+  const count = (tag) => (svg.match(new RegExp(`<${tag}[ >]`, 'g')) ?? []).length;
+  return { line: count('line'), path: count('path'), rect: count('rect') };
+}
+
+describe('a knob moves its own ink and leaves the rest of the page alone', () => {
+  test('the probe fixture has a page worth protecting', () => {
+    // A fixture that drew one note would make the invariance below trivial.
+    const glyphs = glyphSequence(BASE);
+    assert.ok(glyphs.length > 20, `only ${glyphs.length} glyphs to compare`);
+    assert.ok(shapeCounts(BASE).line > 5, 'the staff lines are drawn');
+  });
+
+  for (const [path, value] of Object.entries(MOVES)) {
+    const [section, field] = path.split('.');
+    test(`style.${path} changes the ink, not the content`, () => {
+      const svg = renderWith({ [section]: { [field]: value } });
+      assert.notEqual(svg, BASE, 'the override drew the house picture');
+      assert.deepEqual(
+        glyphSequence(svg),
+        glyphSequence(BASE),
+        'the same glyphs must still be there, in the same order',
+      );
+      assert.deepEqual(
+        shapeCounts(svg),
+        shapeCounts(BASE),
+        'no line, path or rect may appear or vanish',
+      );
+    });
+  }
+});
