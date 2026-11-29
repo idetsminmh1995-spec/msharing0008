@@ -347,17 +347,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   // constant, so the engine's own default is honoured but a host override is
   // frozen out -- the same silence as a missing reader, one step later. Each
   // becomes live when its draw call takes the value from `theme.style`.
-  'note.ledgerLineLength': 'frozen into LEDGER_EXTENSION_FALLBACK at load time',
-  'note.accidentalColumnClearance': 'frozen into DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE at load time',
-  'measure.trailingMargin': 'frozen into MEASURE_TRAILING_MARGIN at load time',
-  'marks.tempoGap': 'frozen into TEMPO_MARK_GAP at load time',
-  'marks.tempoHeight': 'frozen into TEMPO_MARK_HEIGHT at load time',
-  'marks.tempoNoteToEqualsGap': 'frozen into TEMPO_NOTE_TO_EQUALS_GAP at load time',
-  'marks.barNumberGap': 'frozen into BAR_NUMBER_GAP at load time',
-  'marks.voltaBarNumberClearance': 'frozen into VOLTA_BAR_NUMBER_CLEARANCE at load time',
-  'arpeggio.leanPerAmplitude': 'frozen into LEAN_PER_AMPLITUDE at load time',
-  'arpeggio.minWaves': 'frozen into MIN_WAVES at load time',
-  'voice.noteheadCollisionThreshold': 'frozen into NOTEHEAD_COLLISION_THRESHOLD at load time',
 });
 
 /** Reads a dotted style path from a resolved table. */

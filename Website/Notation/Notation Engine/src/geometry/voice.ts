@@ -35,8 +35,6 @@ export function voiceRestOffset(voiceId: number, style: ResolvedStyle = ENGRAVIN
   return voiceId % 2 === 1 ? -step : step;
 }
 
-const NOTEHEAD_COLLISION_THRESHOLD = ENGRAVING_STYLE.voice.noteheadCollisionThreshold;
-
 export interface NoteheadCollisionResolution {
   readonly offsetA: number;
   readonly offsetB: number;
@@ -44,7 +42,7 @@ export interface NoteheadCollisionResolution {
 
 /**
  * §9.14's horizontal-collision rule: at the same tick, if two different
- * voices' notes sit within `NOTEHEAD_COLLISION_THRESHOLD` staff-spaces of
+ * voices' notes sit within `voice.noteheadCollisionThreshold` staff-spaces of
  * each other (confirmed by an independent source -- Clairnote, citing
  * LilyPond's own collision engine -- that the real threshold is notes one
  * vertical staff position apart or closer; this engine's 1.0sp is chosen
@@ -63,9 +61,10 @@ export function resolveNoteheadCollision(
   positionB: number,
   voiceIdB: number,
   noteheadWidth: number,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): NoteheadCollisionResolution {
   const distance = Math.abs(positionA - positionB);
-  if (distance >= NOTEHEAD_COLLISION_THRESHOLD) {
+  if (distance >= style.voice.noteheadCollisionThreshold) {
     return { offsetA: 0, offsetB: 0 };
   }
   if (voiceIdA < voiceIdB) {
