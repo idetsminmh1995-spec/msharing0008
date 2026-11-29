@@ -58,6 +58,7 @@ var NotationEngine = (() => {
     SHARP_ORDER: () => SHARP_ORDER,
     SMUFL_STAFF_SPACES_PER_EM: () => SMUFL_STAFF_SPACES_PER_EM,
     SOPRANO_CLEF: () => SOPRANO_CLEF,
+    STROKE_STYLE_PATHS: () => STROKE_STYLE_PATHS,
     TAB_CLEF: () => TAB_CLEF,
     TENOR_CLEF: () => TENOR_CLEF,
     TENTHS_PER_STAFF_SPACE: () => TENTHS_PER_STAFF_SPACE,
@@ -307,6 +308,7 @@ var NotationEngine = (() => {
     renderBeam: () => renderBeam,
     renderBoundingBoxOverlay: () => renderBoundingBoxOverlay,
     renderBrace: () => renderBrace,
+    renderBracket: () => renderBracket,
     renderCancellationNaturals: () => renderCancellationNaturals,
     renderChordSymbol: () => renderChordSymbol,
     renderClef: () => renderClef,
@@ -71695,6 +71697,16 @@ ${denominator}`;
     const inner = drawGlyph(glyph, 0, 0, options);
     return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
   }
+  function renderBracket(shape, options) {
+    const n = svgNumber;
+    const d = shape.hook > 0 ? `M ${n(shape.x + shape.hook)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.bottomY)} L ${n(shape.x + shape.hook)} ${n(shape.bottomY)}` : `M ${n(shape.x)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.bottomY)}`;
+    return svgPath(d, {
+      fill: "none",
+      stroke: options.color,
+      "stroke-width": n(shape.thickness),
+      "stroke-linejoin": "miter"
+    });
+  }
 
   // src/render/wavy-line.ts
   function renderWavyLine(shape, options) {
@@ -80187,9 +80199,36 @@ ${xrefOffset}
   var STAFF_BOTTOM_Y = 8;
   var SYSTEM_HEIGHT = 16;
   var MEASURE_WIDTH = 24;
+  var STROKE_STYLE_PATHS = {
+    staffLineThickness: "stroke.staff",
+    stemThickness: "stroke.stem",
+    beamThickness: "stroke.beam",
+    legerLineThickness: "stroke.leger",
+    thinBarlineThickness: "stroke.thinBarline",
+    thickBarlineThickness: "stroke.thickBarline",
+    dashedBarlineDashLength: "stroke.dashLength",
+    dashedBarlineGapLength: "stroke.gapLength",
+    slurMidpointThickness: "stroke.slurMiddle",
+    slideThickness: "stroke.slide",
+    tieMidpointThickness: "stroke.tieMiddle",
+    tupletBracketThickness: "stroke.tupletBracket",
+    hairpinThickness: "stroke.hairpin",
+    repeatEndingLineThickness: "stroke.ending",
+    bracketThickness: "stroke.bracket",
+    octaveLineThickness: "stroke.octaveLine",
+    pedalLineThickness: "stroke.pedalLine",
+    lyricLineThickness: "stroke.lyricLine",
+    hBarThickness: "stroke.hBar"
+  };
   function lineWidth(theme, fileKey, smuflKey, fallback) {
     const stated = fileKey === void 0 ? void 0 : theme.fileLineWidths[fileKey];
-    const width = stated ?? getEngravingDefault(smuflKey) ?? fallback;
+    const stylePath = STROKE_STYLE_PATHS[smuflKey];
+    const tableValue = stylePath === void 0 ? void 0 : styleValueAt(theme.style, stylePath);
+    const styled = stylePath !== void 0 && theme.styleOverrides.has(stylePath) ? tableValue : void 0;
+    const width = stated ?? (typeof styled === "number" ? styled : void 0) ?? getEngravingDefault(smuflKey) ?? // The resolved table itself is the last resort for a mapped key: with
+    // no override it IS the house number, so the caller need not repeat
+    // it as an argument and a host override can never fall through here.
+    (typeof tableValue === "number" ? tableValue : void 0) ?? fallback ?? theme.style.stroke.staff;
     return Math.max(width, theme.minStrokeWidth);
   }
   function barlineMetricsFor(theme) {
@@ -80223,7 +80262,9 @@ ${xrefOffset}
       colorOf: (category) => overrides?.[category] ?? config.colors.ink,
       fileLineWidths: fileDefaults?.lineWidths ?? {},
       minStrokeWidth: Math.max(0, config.layout.minStrokeWidth ?? 0),
-      mappingRegistry
+      mappingRegistry,
+      style: config.style,
+      styleOverrides: new Set(config.styleOverrides)
     };
   }
   function withinMeasureSpacing(spacing) {
@@ -82499,13 +82540,16 @@ ${xrefOffset}
                 keyAccidentalCount = 0;
               }
             }
-            const header = computeSystemHeader({
-              openingBarlineWidth: openingBarlineAllowance(measure2.number),
-              drawsClef: systemStart || clefChanged,
-              drawsKeySignature: drawsKeySignature && keyAccidentalCount > 0,
-              keyAccidentalCount,
-              drawsTimeSignature: measureIndex === 0 || timeChanged
-            });
+            const header = computeSystemHeader(
+              {
+                openingBarlineWidth: openingBarlineAllowance(measure2.number),
+                drawsClef: systemStart || clefChanged,
+                drawsKeySignature: drawsKeySignature && keyAccidentalCount > 0,
+                keyAccidentalCount,
+                drawsTimeSignature: measureIndex === 0 || timeChanged
+              },
+              theme.style
+            );
             widthByMeasure.set(
               measure2.number,
               Math.max(widthByMeasure.get(measure2.number) ?? 0, header.width)
@@ -82734,7 +82778,7 @@ ${xrefOffset}
     });
     const partGapForPart = (partIndex) => {
       const lastStaff = partStaffCounts[partIndex] ?? 1;
-      return DEFAULT_PART_GAP + southTextBand(partIndex, lastStaff) + northTextBandFor(partIndex + 1, 1);
+      return theme.style.staff.partDistance + southTextBand(partIndex, lastStaff) + northTextBandFor(partIndex + 1, 1);
     };
     const scoreLayout = computeSystemLayoutVariableGaps(
       partStaffCounts,
@@ -82747,6 +82791,7 @@ ${xrefOffset}
     )?.y ?? 0;
     const placementByMeasureNumber = /* @__PURE__ */ new Map();
     const systemOrigins = [];
+    const leftSymbolBand = partStaffCounts.some((count) => needsBrace(count)) ? braceLeftBand(getGlyph("brace")?.advanceWidth ?? 0.28) : 0;
     const lowestStaffOffset = scoreLayout.positions[scoreLayout.positions.length - 1]?.y ?? 0;
     const lastPart = score2.parts[score2.parts.length - 1];
     const lastStaffNumber = lastPart !== void 0 ? partStaffCounts[score2.parts.length - 1] ?? 1 : 1;
@@ -82785,10 +82830,10 @@ ${xrefOffset}
       pageLayout.pages.forEach((page, pageIndex) => {
         page.systems.forEach((system) => {
           const systemY = page.top + system.y;
-          systemOrigins.push({ systemIndex, x: config.page.marginLeft, systemY });
+          systemOrigins.push({ systemIndex, x: config.page.marginLeft + leftSymbolBand, systemY });
           system.measures.forEach((m, i2) => {
             placementByMeasureNumber.set(m.measureNumber, {
-              x: config.page.marginLeft + m.x,
+              x: config.page.marginLeft + leftSymbolBand + m.x,
               width: m.width,
               systemY,
               systemIndex,
@@ -82810,10 +82855,14 @@ ${xrefOffset}
           width: widthOf(measureNumber)
         }))
       );
-      systemOrigins.push({ systemIndex: 0, x: scrollLayout.measures[0]?.x ?? 0, systemY: 0 });
+      systemOrigins.push({
+        systemIndex: 0,
+        x: (scrollLayout.measures[0]?.x ?? 0) + leftSymbolBand,
+        systemY: 0
+      });
       scrollLayout.measures.forEach((m, i2) => {
         placementByMeasureNumber.set(m.measureNumber, {
-          x: m.x,
+          x: m.x + leftSymbolBand,
           width: m.width,
           systemY: 0,
           systemIndex: 0,
@@ -82880,6 +82929,18 @@ ${xrefOffset}
     for (const placement of placementByMeasureNumber.values()) {
       totalWidth = Math.max(totalWidth, placement.x + placement.width);
     }
+    const groupSymbolsLeft = (() => {
+      const groups = score2.partGroups ?? [];
+      if (groups.length === 0) return 0;
+      const depths = groups.map(
+        (group) => groups.filter(
+          (other) => other !== group && other.firstPartIndex >= group.firstPartIndex && other.lastPartIndex <= group.lastPartIndex && (other.firstPartIndex !== group.firstPartIndex || other.lastPartIndex !== group.lastPartIndex)
+        ).length
+      );
+      const maxDepth = Math.max(...depths);
+      const style = theme.style.staff;
+      return style.bracketDistance + maxDepth * (style.bracketHook + style.bracketNestGap) + style.bracketHook + theme.style.stroke.bracket;
+    })();
     const systemBounds = /* @__PURE__ */ new Map();
     for (const origin of systemOrigins) {
       systemBounds.set(origin.systemIndex, { left: origin.x, right: origin.x, y: origin.systemY });
@@ -83528,13 +83589,16 @@ ${xrefOffset}
               keyAccidentalCountForHeader = 0;
             }
           }
-          const headerLayout = computeSystemHeader({
-            openingBarlineWidth: openingBarlineAllowance(measure2.number),
-            drawsClef: isSystemStart || clefChanged,
-            drawsKeySignature: drawsKeySignature && keyAccidentalCountForHeader > 0,
-            keyAccidentalCount: keyAccidentalCountForHeader,
-            drawsTimeSignature: isFirstMeasureOfPart || timeChanged
-          });
+          const headerLayout = computeSystemHeader(
+            {
+              openingBarlineWidth: openingBarlineAllowance(measure2.number),
+              drawsClef: isSystemStart || clefChanged,
+              drawsKeySignature: drawsKeySignature && keyAccidentalCountForHeader > 0,
+              keyAccidentalCount: keyAccidentalCountForHeader,
+              drawsTimeSignature: isFirstMeasureOfPart || timeChanged
+            },
+            theme.style
+          );
           if (headerLayout.clefX !== void 0) {
             svgParts.push(
               renderClef(clefDef, {
@@ -83560,7 +83624,7 @@ ${xrefOffset}
               svgParts.push(
                 renderKeySignature(accidentals, {
                   x: layout.x + headerLayout.keySignatureX,
-                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  spacing: theme.style.header.keySignatureAdvance,
                   staffBottomY: bottomY,
                   color: theme.colorOf("keySignature"),
                   fontFamily: theme.musicFont
@@ -83651,7 +83715,7 @@ ${xrefOffset}
                 svgParts.push(
                   renderCancellationNaturals(naturals, {
                     x: changeX(change.naturalsX),
-                    spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                    spacing: theme.style.header.keySignatureAdvance,
                     staffBottomY: bottomY,
                     color: theme.colorOf("keySignature"),
                     fontFamily: theme.musicFont
@@ -83662,7 +83726,7 @@ ${xrefOffset}
                 svgParts.push(
                   renderKeySignature(accidentals, {
                     x: changeX(change.keySignatureX),
-                    spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                    spacing: theme.style.header.keySignatureAdvance,
                     staffBottomY: bottomY,
                     color: theme.colorOf("keySignature"),
                     fontFamily: theme.musicFont
@@ -84305,8 +84369,10 @@ ${xrefOffset}
         );
         const firstStaffOffset = staffOffsetFor(partIndex, 0);
         const lastStaffOffset = staffOffsetFor(partIndex, staffNumbers.length - 1);
-        const barlineBottomY = staffBottomY + systemY + lastStaffOffset;
-        const barlineHeight = needsContinuousBarline(staffNumbers.length) ? outerStaffGeometry.height + (lastStaffOffset - firstStaffOffset) : outerStaffGeometry.height;
+        const groupEnd = groupBarlineEnd(score2.partGroups ?? [], partIndex);
+        const barlineLastOffset = groupEnd > partIndex ? staffOffsetFor(groupEnd, (partStaffCounts[groupEnd] ?? 1) - 1) : lastStaffOffset;
+        const barlineBottomY = staffBottomY + systemY + barlineLastOffset;
+        const barlineHeight = needsContinuousBarline(staffNumbers.length) ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset) : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
         svgParts.push(
           renderBarline(barlineGeometry, {
             x: layout.x + layout.width,
@@ -84384,7 +84450,9 @@ ${xrefOffset}
           const braceShape = computeBraceShape(
             staffBottomY + origin.systemY + firstOffset - topStaffHeight,
             staffBottomY + origin.systemY + lastOffset,
-            origin.x
+            // The band this system reserved is the brace's own room: draw it
+            // at the system's left edge, not on the first staff line.
+            origin.x - leftSymbolBand
           );
           svgParts.push(
             renderBrace(braceShape, { color: theme.colorOf("brace"), fontFamily: theme.musicFont })
@@ -84392,6 +84460,56 @@ ${xrefOffset}
         }
       }
     });
+    {
+      const groups = score2.partGroups ?? [];
+      if (groups.length > 0) {
+        const ordered = [...groups].sort(
+          (a, b) => a.firstPartIndex - b.firstPartIndex || b.lastPartIndex - a.lastPartIndex
+        );
+        const contains = (outer, inner) => outer !== inner && outer.firstPartIndex <= inner.firstPartIndex && outer.lastPartIndex >= inner.lastPartIndex && (outer.firstPartIndex !== inner.firstPartIndex || outer.lastPartIndex !== inner.lastPartIndex);
+        const depthOf = (group) => ordered.filter((other) => contains(group, other)).length;
+        for (const group of ordered) {
+          const firstPart = score2.parts[group.firstPartIndex];
+          const lastPart2 = score2.parts[group.lastPartIndex];
+          if (firstPart === void 0 || lastPart2 === void 0) continue;
+          const topAttrs = firstAttributesByPart.get(firstPart.id);
+          const topStaffHeight = computeStaffGeometry(
+            staffLinesFor(1, topAttrs?.staffLinesByStaff)
+          ).height;
+          const topOffset = staffOffsetFor(group.firstPartIndex, 0);
+          const lastStaffIndex = (partStaffCounts[group.lastPartIndex] ?? 1) - 1;
+          const bottomOffset = staffOffsetFor(group.lastPartIndex, lastStaffIndex);
+          const depth = depthOf(group);
+          const x2 = theme.style.staff.bracketDistance + depth * (theme.style.staff.bracketHook + theme.style.staff.bracketNestGap);
+          for (const origin of systemOrigins) {
+            const topY = staffBottomY + origin.systemY + topOffset - topStaffHeight;
+            const bottomY = staffBottomY + origin.systemY + bottomOffset;
+            const spineX = config.layout.mode === "page" ? Math.max(origin.x - x2, 0.15) : origin.x - x2;
+            if (group.symbol === void 0) continue;
+            const redundantPartBrace = group.symbol === "brace" && group.firstPartIndex === group.lastPartIndex && needsBrace(partStaffCounts[group.firstPartIndex] ?? 1);
+            if (redundantPartBrace) continue;
+            if (group.symbol === "brace") {
+              svgParts.push(
+                renderBrace(computeBraceShape(topY, bottomY, spineX), {
+                  color: theme.colorOf("brace"),
+                  fontFamily: theme.musicFont
+                })
+              );
+              continue;
+            }
+            const shape = computeBracketShape(
+              topY,
+              bottomY,
+              spineX,
+              theme.style,
+              group.symbol !== "line"
+            );
+            if (shape !== void 0)
+              svgParts.push(renderBracket(shape, { color: theme.colorOf("brace") }));
+          }
+        }
+      }
+    }
     {
       const topPart = score2.parts[0];
       const specs = topPart !== void 0 ? repeatMeasureSpecs() : [];
@@ -84533,7 +84651,7 @@ ${xrefOffset}
         // naturally overhangs their nominal x origin; starting the viewBox at
         // zero clipped that ink in small web renders and made the score feel
         // cramped against the edge.
-        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + 3,
+        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + groupSymbolsLeft + 3,
         ...config.layout.mode === "page" ? {} : { viewBoxMinX: -1 },
         // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
         // or the lower ones are simply clipped out of the rendered image.

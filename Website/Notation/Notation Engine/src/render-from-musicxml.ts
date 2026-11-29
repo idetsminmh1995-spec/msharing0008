@@ -122,7 +122,6 @@ import {
   emptySkyline,
   addToSkyline,
   computeStaffDistance,
-  DEFAULT_PART_GAP,
   computeSystemHeader,
   computeMidSystemChange,
   headerChangesBetween,
@@ -139,6 +138,7 @@ import {
   DOT_DOT_DISTANCE,
 } from './geometry/augmentation-dot.js';
 import { ENGRAVING_STYLE } from './notation-defaults/engraving-style.js';
+import { styleValueAt, type ResolvedStyle } from './config/style.js';
 import { STANDARD_STAFF_LINES, staffLinesFor } from './notation-defaults/staff-position.js';
 import { renderAugmentationDots } from './render/augmentation-dot.js';
 import { renderMetronomeMark, metronomeMarkWidth } from './render/metronome.js';
@@ -150,7 +150,7 @@ import {
   type PlaybackData,
   type RepeatMeasureSpec,
 } from './playback/index.js';
-import { renderTabNumber, svgGroup } from './render/index.js';
+import { renderBrace, renderBracket, renderTabNumber, svgGroup } from './render/index.js';
 import { renderBoundingBoxOverlay, renderSkylineOverlay } from './render/debug-overlay.js';
 import {
   computeDebugSkylines,
@@ -158,7 +158,14 @@ import {
   measureSvgBoxes,
   verticalInkSpan,
 } from './debug/index.js';
-import { computeBraceShape, needsBrace, needsContinuousBarline } from './geometry/index.js';
+import {
+  braceLeftBand,
+  computeBraceShape,
+  computeBracketShape,
+  groupBarlineEnd,
+  needsBrace,
+  needsContinuousBarline,
+} from './geometry/index.js';
 import {
   drawSpanAcrossSystems,
   spanHasWidth,
@@ -166,7 +173,6 @@ import {
   type SystemEdges,
   type SystemSpanSegment,
 } from './geometry/span.js';
-import { renderBrace } from './render/index.js';
 import type {
   Diagnostic,
   MeasureAttributes,
@@ -348,6 +354,16 @@ interface RenderTheme {
    * `RenderCtx`'s every construction site.
    */
   readonly mappingRegistry: MappingRegistry;
+  /**
+   * The render's own engraving-style table: `ENGRAVING_STYLE` with the
+   * caller's `config.style` merged on top (see `config/style.ts`). Every
+   * line thickness, ink gap and glyph size is read from here rather than
+   * from a module-level copy, so a host can change the engraving without
+   * patching the engine.
+   */
+  readonly style: ResolvedStyle;
+  /** The dotted style paths the caller actually set -- see `config.styleOverrides`. */
+  readonly styleOverrides: ReadonlySet<string>;
 }
 
 /**
@@ -366,14 +382,53 @@ interface RenderTheme {
  * a dashed barline's dashes), which then resolve from the font as
  * before.
  */
+export const STROKE_STYLE_PATHS: Readonly<Record<string, string>> = {
+  staffLineThickness: 'stroke.staff',
+  stemThickness: 'stroke.stem',
+  beamThickness: 'stroke.beam',
+  legerLineThickness: 'stroke.leger',
+  thinBarlineThickness: 'stroke.thinBarline',
+  thickBarlineThickness: 'stroke.thickBarline',
+  dashedBarlineDashLength: 'stroke.dashLength',
+  dashedBarlineGapLength: 'stroke.gapLength',
+  slurMidpointThickness: 'stroke.slurMiddle',
+  slideThickness: 'stroke.slide',
+  tieMidpointThickness: 'stroke.tieMiddle',
+  tupletBracketThickness: 'stroke.tupletBracket',
+  hairpinThickness: 'stroke.hairpin',
+  repeatEndingLineThickness: 'stroke.ending',
+  bracketThickness: 'stroke.bracket',
+  octaveLineThickness: 'stroke.octaveLine',
+  pedalLineThickness: 'stroke.pedalLine',
+  lyricLineThickness: 'stroke.lyricLine',
+  hBarThickness: 'stroke.hBar',
+};
+
 function lineWidth(
   theme: RenderTheme,
   fileKey: keyof ScoreLineWidths | undefined,
   smuflKey: string,
-  fallback: number,
+  fallback?: number,
 ): number {
   const stated = fileKey === undefined ? undefined : theme.fileLineWidths[fileKey];
-  const width = stated ?? getEngravingDefault(smuflKey) ?? fallback;
+  // A style value outranks the FONT but not the FILE. A score that states
+  // its own `<line-width>` is still the authority on its own appearance;
+  // a host's style is a house preference, and the font's metadata must
+  // not outrank it -- which is why only an explicit override counts here.
+  const stylePath = STROKE_STYLE_PATHS[smuflKey];
+  const tableValue = stylePath === undefined ? undefined : styleValueAt(theme.style, stylePath);
+  const styled =
+    stylePath !== undefined && theme.styleOverrides.has(stylePath) ? tableValue : undefined;
+  const width =
+    stated ??
+    (typeof styled === 'number' ? styled : undefined) ??
+    getEngravingDefault(smuflKey) ??
+    // The resolved table itself is the last resort for a mapped key: with
+    // no override it IS the house number, so the caller need not repeat
+    // it as an argument and a host override can never fall through here.
+    (typeof tableValue === 'number' ? tableValue : undefined) ??
+    fallback ??
+    theme.style.stroke.staff;
   // Every stroke in the engine comes through here, which is what makes
   // `minStrokeWidth` one line rather than thirty. See its own comment
   // in `config.ts` for why a floor and not a multiplier.
@@ -425,6 +480,8 @@ function buildTheme(
     fileLineWidths: fileDefaults?.lineWidths ?? {},
     minStrokeWidth: Math.max(0, config.layout.minStrokeWidth ?? 0),
     mappingRegistry,
+    style: config.style,
+    styleOverrides: new Set(config.styleOverrides),
   };
 }
 
@@ -4683,13 +4740,16 @@ export function renderParsedMusicXml(
           // including the room a barline at this measure's LEFT edge takes,
           // since it extends RIGHT into the measure and a repeat-begin
           // (heavy line, thin line, two dots) is nearly two spaces wide.
-          const header = computeSystemHeader({
-            openingBarlineWidth: openingBarlineAllowance(measure.number),
-            drawsClef: systemStart || clefChanged,
-            drawsKeySignature: drawsKeySignature && keyAccidentalCount > 0,
-            keyAccidentalCount,
-            drawsTimeSignature: measureIndex === 0 || timeChanged,
-          });
+          const header = computeSystemHeader(
+            {
+              openingBarlineWidth: openingBarlineAllowance(measure.number),
+              drawsClef: systemStart || clefChanged,
+              drawsKeySignature: drawsKeySignature && keyAccidentalCount > 0,
+              keyAccidentalCount,
+              drawsTimeSignature: measureIndex === 0 || timeChanged,
+            },
+            theme.style,
+          );
           widthByMeasure.set(
             measure.number,
             Math.max(widthByMeasure.get(measure.number) ?? 0, header.width),
@@ -5111,7 +5171,9 @@ export function renderParsedMusicXml(
   const partGapForPart = (partIndex: number): number => {
     const lastStaff = partStaffCounts[partIndex] ?? 1;
     return (
-      DEFAULT_PART_GAP + southTextBand(partIndex, lastStaff) + northTextBandFor(partIndex + 1, 1)
+      theme.style.staff.partDistance +
+      southTextBand(partIndex, lastStaff) +
+      northTextBandFor(partIndex + 1, 1)
     );
   };
   const scoreLayout = computeSystemLayoutVariableGaps(
@@ -5138,6 +5200,16 @@ export function renderParsedMusicXml(
   const placementByMeasureNumber = new Map<number, MeasurePlacement>();
   /** Each system's own left edge and vertical origin -- what a brace needs, once per system rather than once per part. */
   const systemOrigins: { systemIndex: number; x: number; systemY: number }[] = [];
+  /**
+   * The room a brace needs to the LEFT of the first staff line. Reserved by
+   * shifting every measure's x right by this much and drawing the brace at
+   * the system's own left edge -- so the brace no longer lies on top of the
+   * staves it connects (see `braceLeftBand`). Zero for a score with no
+   * braced part, which keeps a single-staff layout byte-identical.
+   */
+  const leftSymbolBand = partStaffCounts.some((count) => needsBrace(count))
+    ? braceLeftBand(getGlyph('brace')?.advanceWidth ?? 0.28)
+    : 0;
 
   // One system's full vertical extent: the tallest staff stack in the
   // score (every part, every staff) plus the room STAFF_BOTTOM_Y already
@@ -5222,10 +5294,10 @@ export function renderParsedMusicXml(
     pageLayout.pages.forEach((page, pageIndex) => {
       page.systems.forEach((system) => {
         const systemY = page.top + system.y;
-        systemOrigins.push({ systemIndex, x: config.page.marginLeft, systemY });
+        systemOrigins.push({ systemIndex, x: config.page.marginLeft + leftSymbolBand, systemY });
         system.measures.forEach((m, i) => {
           placementByMeasureNumber.set(m.measureNumber, {
-            x: config.page.marginLeft + m.x,
+            x: config.page.marginLeft + leftSymbolBand + m.x,
             width: m.width,
             systemY,
             systemIndex,
@@ -5247,10 +5319,14 @@ export function renderParsedMusicXml(
         width: widthOf(measureNumber),
       })),
     );
-    systemOrigins.push({ systemIndex: 0, x: scrollLayout.measures[0]?.x ?? 0, systemY: 0 });
+    systemOrigins.push({
+      systemIndex: 0,
+      x: (scrollLayout.measures[0]?.x ?? 0) + leftSymbolBand,
+      systemY: 0,
+    });
     scrollLayout.measures.forEach((m, i) => {
       placementByMeasureNumber.set(m.measureNumber, {
-        x: m.x,
+        x: m.x + leftSymbolBand,
         width: m.width,
         systemY: 0,
         systemIndex: 0,
@@ -5382,6 +5458,37 @@ export function renderParsedMusicXml(
   for (const placement of placementByMeasureNumber.values()) {
     totalWidth = Math.max(totalWidth, placement.x + placement.width);
   }
+
+  /**
+   * How far the group symbols reach LEFT of a system's first measure.
+   * A bracket is drawn in that space, not in the music's, so scroll
+   * mode's viewBox has to widen by the same amount or the outermost
+   * spine is clipped off the page -- exactly the way a long tie used to
+   * be, and for the same reason: ink outside the computed box.
+   */
+  const groupSymbolsLeft = (() => {
+    const groups = score.partGroups ?? [];
+    if (groups.length === 0) return 0;
+    const depths = groups.map(
+      (group) =>
+        groups.filter(
+          (other) =>
+            other !== group &&
+            other.firstPartIndex >= group.firstPartIndex &&
+            other.lastPartIndex <= group.lastPartIndex &&
+            (other.firstPartIndex !== group.firstPartIndex ||
+              other.lastPartIndex !== group.lastPartIndex),
+        ).length,
+    );
+    const maxDepth = Math.max(...depths);
+    const style = theme.style.staff;
+    return (
+      style.bracketDistance +
+      maxDepth * (style.bracketHook + style.bracketNestGap) +
+      style.bracketHook +
+      theme.style.stroke.bracket
+    );
+  })();
 
   /**
    * Each system's own horizontal span and vertical origin, keyed by
@@ -6333,13 +6440,16 @@ export function renderParsedMusicXml(
             keyAccidentalCountForHeader = 0;
           }
         }
-        const headerLayout = computeSystemHeader({
-          openingBarlineWidth: openingBarlineAllowance(measure.number),
-          drawsClef: isSystemStart || clefChanged,
-          drawsKeySignature: drawsKeySignature && keyAccidentalCountForHeader > 0,
-          keyAccidentalCount: keyAccidentalCountForHeader,
-          drawsTimeSignature: isFirstMeasureOfPart || timeChanged,
-        });
+        const headerLayout = computeSystemHeader(
+          {
+            openingBarlineWidth: openingBarlineAllowance(measure.number),
+            drawsClef: isSystemStart || clefChanged,
+            drawsKeySignature: drawsKeySignature && keyAccidentalCountForHeader > 0,
+            keyAccidentalCount: keyAccidentalCountForHeader,
+            drawsTimeSignature: isFirstMeasureOfPart || timeChanged,
+          },
+          theme.style,
+        );
         if (headerLayout.clefX !== undefined) {
           svgParts.push(
             renderClef(clefDef, {
@@ -6376,7 +6486,7 @@ export function renderParsedMusicXml(
             svgParts.push(
               renderKeySignature(accidentals, {
                 x: layout.x + headerLayout.keySignatureX,
-                spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                spacing: theme.style.header.keySignatureAdvance,
                 staffBottomY: bottomY,
                 color: theme.colorOf('keySignature'),
                 fontFamily: theme.musicFont,
@@ -6488,7 +6598,7 @@ export function renderParsedMusicXml(
               svgParts.push(
                 renderCancellationNaturals(naturals, {
                   x: changeX(change.naturalsX),
-                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  spacing: theme.style.header.keySignatureAdvance,
                   staffBottomY: bottomY,
                   color: theme.colorOf('keySignature'),
                   fontFamily: theme.musicFont,
@@ -6500,7 +6610,7 @@ export function renderParsedMusicXml(
               svgParts.push(
                 renderKeySignature(accidentals, {
                   x: changeX(change.keySignatureX),
-                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  spacing: theme.style.header.keySignatureAdvance,
                   staffBottomY: bottomY,
                   color: theme.colorOf('keySignature'),
                   fontFamily: theme.musicFont,
@@ -7437,10 +7547,24 @@ export function renderParsedMusicXml(
       );
       const firstStaffOffset = staffOffsetFor(partIndex, 0);
       const lastStaffOffset = staffOffsetFor(partIndex, staffNumbers.length - 1);
-      const barlineBottomY = staffBottomY + systemY + lastStaffOffset;
+      // §10.4: `<part-group><group-barline>yes</group-barline>` -- the
+      // barline carries on through the parts below this one, so the group
+      // reads as one system-wide division. Only parts with a member BELOW
+      // them extend; the group's last member stops at its own last staff,
+      // as every other part does.
+      const groupEnd = groupBarlineEnd(score.partGroups ?? [], partIndex);
+      const barlineLastOffset =
+        groupEnd > partIndex
+          ? staffOffsetFor(groupEnd, (partStaffCounts[groupEnd] ?? 1) - 1)
+          : lastStaffOffset;
+      // A barline is drawn UPWARD from its own bottom, so reaching a part
+      // further down the system means moving that bottom down first and
+      // growing the height by the same distance -- not growing the height
+      // alone, which would stretch the line off the top of the page.
+      const barlineBottomY = staffBottomY + systemY + barlineLastOffset;
       const barlineHeight = needsContinuousBarline(staffNumbers.length)
-        ? outerStaffGeometry.height + (lastStaffOffset - firstStaffOffset)
-        : outerStaffGeometry.height;
+        ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset)
+        : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
       svgParts.push(
         renderBarline(barlineGeometry, {
           x: layout.x + layout.width,
@@ -7555,7 +7679,9 @@ export function renderParsedMusicXml(
         const braceShape = computeBraceShape(
           staffBottomY + origin.systemY + firstOffset - topStaffHeight,
           staffBottomY + origin.systemY + lastOffset,
-          origin.x,
+          // The band this system reserved is the brace's own room: draw it
+          // at the system's left edge, not on the first staff line.
+          origin.x - leftSymbolBand,
         );
         svgParts.push(
           renderBrace(braceShape, { color: theme.colorOf('brace'), fontFamily: theme.musicFont }),
@@ -7563,6 +7689,91 @@ export function renderParsedMusicXml(
       }
     }
   });
+
+  // §10.4: `<part-group>`s. Drawn once per SYSTEM, after every part has
+  // contributed its staff offsets -- for the same reason the brace above
+  // is: the span is a system-wide fact, not a measure's. A group is drawn
+  // with the SAME two primitives a single part's own brace uses: the SMuFL
+  // `brace` glyph for a brace group, and one bracketed path for a bracket
+  // (`square`/`bracket-square` included, and `line` as that same path with
+  // no hooks).
+  {
+    const groups = score.partGroups ?? [];
+    if (groups.length > 0) {
+      // Nesting depth drives how far out the symbol sits: an inner group
+      // must not be drawn on top of the outer group's spine.
+      const ordered = [...groups].sort(
+        (a, b) => a.firstPartIndex - b.firstPartIndex || b.lastPartIndex - a.lastPartIndex,
+      );
+      // How far out a group's symbol sits is set by how much it CONTAINS:
+      // the outer "strings" bracket has to clear the "violins" bracket it
+      // wraps, exactly the way a grand staff's brace clears the brackets
+      // inside an orchestral group.
+      const contains = (outer: (typeof ordered)[number], inner: (typeof ordered)[number]): boolean =>
+        outer !== inner &&
+        outer.firstPartIndex <= inner.firstPartIndex &&
+        outer.lastPartIndex >= inner.lastPartIndex &&
+        (outer.firstPartIndex !== inner.firstPartIndex ||
+          outer.lastPartIndex !== inner.lastPartIndex);
+      const depthOf = (group: (typeof ordered)[number]): number =>
+        ordered.filter((other) => contains(group, other)).length;
+
+      for (const group of ordered) {
+        const firstPart = score.parts[group.firstPartIndex];
+        const lastPart = score.parts[group.lastPartIndex];
+        if (firstPart === undefined || lastPart === undefined) continue;
+        const topAttrs = firstAttributesByPart.get(firstPart.id);
+        const topStaffHeight = computeStaffGeometry(
+          staffLinesFor(1, topAttrs?.staffLinesByStaff),
+        ).height;
+        const topOffset = staffOffsetFor(group.firstPartIndex, 0);
+        const lastStaffIndex = (partStaffCounts[group.lastPartIndex] ?? 1) - 1;
+        const bottomOffset = staffOffsetFor(group.lastPartIndex, lastStaffIndex);
+        const depth = depthOf(group);
+        const x =
+          theme.style.staff.bracketDistance +
+          depth * (theme.style.staff.bracketHook + theme.style.staff.bracketNestGap);
+        for (const origin of systemOrigins) {
+          const topY = staffBottomY + origin.systemY + topOffset - topStaffHeight;
+          const bottomY = staffBottomY + origin.systemY + bottomOffset;
+          // Scroll mode widened its viewBox by exactly this much, so the
+          // symbol may sit left of x = 0 there. Page mode cannot: its
+          // canvas starts at the page edge, so a deeply nested group's
+          // spine is held just inside it rather than drawn off the paper.
+          const spineX =
+            config.layout.mode === 'page' ? Math.max(origin.x - x, 0.15) : origin.x - x;
+          // `<group-symbol>none</group-symbol>`: this group exists for its
+          // barlines only, so it draws no symbol at all.
+          if (group.symbol === undefined) continue;
+          // A one-part brace group is the SAME mark the part already draws
+          // for its own staves (§9.18), so it is not drawn twice.
+          const redundantPartBrace =
+            group.symbol === 'brace' &&
+            group.firstPartIndex === group.lastPartIndex &&
+            needsBrace(partStaffCounts[group.firstPartIndex] ?? 1);
+          if (redundantPartBrace) continue;
+          if (group.symbol === 'brace') {
+            svgParts.push(
+              renderBrace(computeBraceShape(topY, bottomY, spineX), {
+                color: theme.colorOf('brace'),
+                fontFamily: theme.musicFont,
+              }),
+            );
+            continue;
+          }
+          const shape = computeBracketShape(
+            topY,
+            bottomY,
+            spineX,
+            theme.style,
+            group.symbol !== 'line',
+          );
+          if (shape !== undefined)
+            svgParts.push(renderBracket(shape, { color: theme.colorOf('brace') }));
+        }
+      }
+    }
+  }
 
   /**
    * §9.18: the two things a repeat structure draws ABOVE the staff --
@@ -7798,7 +8009,8 @@ export function renderParsedMusicXml(
       // naturally overhangs their nominal x origin; starting the viewBox at
       // zero clipped that ink in small web renders and made the score feel
       // cramped against the edge.
-      viewBoxWidth: config.layout.mode === 'page' ? config.page.pageWidth : totalWidth + 3,
+      viewBoxWidth:
+        config.layout.mode === 'page' ? config.page.pageWidth : totalWidth + groupSymbolsLeft + 3,
       ...(config.layout.mode === 'page' ? {} : { viewBoxMinX: -1 }),
       // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
       // or the lower ones are simply clipped out of the rendered image.
