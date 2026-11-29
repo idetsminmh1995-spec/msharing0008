@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-806 exported symbols, by module.
+807 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1881,7 +1881,6 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `SvgAttributes` | Attribute values as passed to the primitives below -- kept to what SVG actually accepts as attribute text. |
 | const | `SMUFL_STAFF_SPACES_PER_EM` | Per the SMuFL specification's "scoring applications" metrics (https://w3c.github.io/smufl/latest/specification/scoring-metrics-glyph-registration.html): "All glyphs should be drawn at a scale consistent with the key measurement that one staff space = 0.25 em." Bravura (Phase 5) is designed to thi... |
-| function | `escapeXmlText` | Escapes text content for safe placement inside an SVG/XML element body. |
 | function | `svgNumber` | A coordinate as it goes into the markup. |
 | function | `svgLine` | A straight line from (x1,y1) to (x2,y2). |
 | function | `svgPath` | An arbitrary path, for beams/ties/slurs/curves -- `d` is passed through as-is (it's already SVG path syntax, not staff-space coordinates this module can validate). |
@@ -2035,4 +2034,11 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | function | `tickToSeconds` | §12.2: find the containing segment (binary search), then one subtraction and one multiply -- never re-accumulated note by note, so error never grows with song length. |
 | function | `secondsToTick` | The exact inverse of tickToSeconds (§12.2's own required property, to within floating-point epsilon). |
+
+### `src/xml.ts`
+
+| | Name | Summary |
+|---|---|---|
+| function | `escapeXmlText` | Escapes a value for XML character data: `&`, `<` and `>`. |
+| function | `escapeXmlAttribute` | Escapes a value for a double-quoted XML attribute: text plus `"`. |
 

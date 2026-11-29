@@ -33,6 +33,7 @@
  */
 
 import { TICKS_PER_QUARTER, ticksToXmlDivisions } from '../../core/duration-math.js';
+import { escapeXmlAttribute, escapeXmlText } from '../../xml.js';
 import type { Chord } from '../../core/chord.js';
 import type { Duration, DurationType } from '../../core/duration.js';
 import type { Measure } from '../../core/measure.js';
@@ -92,14 +93,6 @@ export interface WriteMusicXmlOptions {
    * number", which is what a file has to do to stay readable.
    */
   readonly divisions?: number;
-}
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function attributeFor(
@@ -216,7 +209,7 @@ function accidentalXml(note: Note): string {
   const smufl =
     glyph === undefined || musicXmlAccidentalGlyphName(value) === glyph
       ? ''
-      : ` smufl="${escapeXml(glyph)}"`;
+      : ` smufl="${escapeXmlAttribute(glyph)}"`;
   const parentheses =
     note.accidentalParentheses === undefined
       ? ''
@@ -225,7 +218,7 @@ function accidentalXml(note: Note): string {
     note.accidentalBracket === undefined
       ? ''
       : ` bracket="${note.accidentalBracket ? 'yes' : 'no'}"`;
-  return `<accidental${smufl}${parentheses}${bracket}>${escapeXml(value)}</accidental>`;
+  return `<accidental${smufl}${parentheses}${bracket}>${escapeXmlText(value)}</accidental>`;
 }
 
 /** `<duration>` and `<tie>`, in MusicXML's order: duration first, then tie. */
@@ -249,7 +242,7 @@ function durationXml(
 function instrumentXml(note: Note): string {
   return note.instrumentId === undefined
     ? ''
-    : `<instrument id="${escapeXml(note.instrumentId)}"/>`;
+    : `<instrument id="${escapeXmlAttribute(note.instrumentId)}"/>`;
 }
 
 /** `<voice>`, `<type>` and `<dot>`, in MusicXML's order. */
@@ -367,12 +360,12 @@ function noteheadXml(note: Note): string {
   const attributes =
     (note.explicitNoteheadSmufl === undefined
       ? ''
-      : ` smufl="${escapeXml(note.explicitNoteheadSmufl)}"`) +
+      : ` smufl="${escapeXmlAttribute(note.explicitNoteheadSmufl)}"`) +
     (note.noteheadFilled === undefined ? '' : ` filled="${note.noteheadFilled ? 'yes' : 'no'}"`) +
     (note.noteheadParentheses === undefined
       ? ''
       : ` parentheses="${note.noteheadParentheses ? 'yes' : 'no'}"`);
-  return `<notehead${attributes}>${escapeXml(value)}</notehead>`;
+  return `<notehead${attributes}>${escapeXmlText(value)}</notehead>`;
 }
 
 /** `<beam>` hints, in the order the file gave them. */
@@ -389,7 +382,7 @@ function lyricsXml(note: Note): string {
       (lyric) =>
         `<lyric number="${lyric.number}">` +
         (lyric.syllabic === undefined ? '' : `<syllabic>${lyric.syllabic}</syllabic>`) +
-        `<text>${escapeXml(lyric.text)}</text>` +
+        `<text>${escapeXmlText(lyric.text)}</text>` +
         (lyric.extend ? '<extend/>' : '') +
         '</lyric>',
     )
@@ -555,10 +548,12 @@ function fullDirectionXml(event: DirectionEvent): string {
     );
   }
   for (const text of event.rehearsals) {
-    parts.push(wrap(`<direction-type><rehearsal>${escapeXml(text)}</rehearsal></direction-type>`));
+    parts.push(
+      wrap(`<direction-type><rehearsal>${escapeXmlText(text)}</rehearsal></direction-type>`),
+    );
   }
   for (const text of event.words) {
-    parts.push(wrap(`<direction-type><words>${escapeXml(text)}</words></direction-type>`));
+    parts.push(wrap(`<direction-type><words>${escapeXmlText(text)}</words></direction-type>`));
   }
   return parts.join('');
 }
@@ -619,8 +614,8 @@ function harmonyXml(event: HarmonyEvent): string {
   const kind =
     event.kind === undefined
       ? ''
-      : `<kind${event.kindText === undefined ? '' : ` text="${escapeXml(event.kindText)}"`}>` +
-        `${escapeXml(event.kind)}</kind>`;
+      : `<kind${event.kindText === undefined ? '' : ` text="${escapeXmlAttribute(event.kindText)}"`}>` +
+        `${escapeXmlText(event.kind)}</kind>`;
   const bass =
     event.bassStep === undefined
       ? ''
@@ -696,7 +691,7 @@ function barlineXml(
   endingType: 'start' | 'stop' | 'discontinue' | undefined,
 ): string {
   const children: string[] = [];
-  if (style !== undefined) children.push(`<bar-style>${escapeXml(style)}</bar-style>`);
+  if (style !== undefined) children.push(`<bar-style>${escapeXmlText(style)}</bar-style>`);
   if (endingNumbers !== undefined && endingNumbers.length > 0) {
     children.push(`<ending number="${endingNumbers.join(',')}" type="${endingType ?? 'start'}"/>`);
   }
@@ -881,15 +876,15 @@ function scorePartXml(
   part: Part,
   instruments: ReadonlyMap<string, MidiInstrumentInfo> | undefined,
 ): string {
-  const partName = escapeXml(part.name ?? 'Music');
+  const partName = escapeXmlAttribute(part.name ?? 'Music');
   const entries = [...(instruments ?? new Map<string, MidiInstrumentInfo>())];
   if (entries.length === 0) {
-    return `<score-part id="${escapeXml(part.id)}"><part-name>${partName}</part-name></score-part>`;
+    return `<score-part id="${escapeXmlAttribute(part.id)}"><part-name>${partName}</part-name></score-part>`;
   }
   const children = entries
     .map(([instrumentId, info]) => {
       const kitName = info.gmNote === undefined ? undefined : drumKitEntry(info.gmNote)?.name;
-      const name = escapeXml(kitName ?? part.name ?? 'Music');
+      const name = escapeXmlAttribute(kitName ?? part.name ?? 'Music');
       const routing: string[] = [];
       // Every one of these is 1-based on the wire; the parser stored them
       // decremented, so writing them back adds one.
@@ -906,16 +901,16 @@ function scorePartXml(
       const midi =
         routing.length === 0
           ? ''
-          : `<midi-instrument id="${escapeXml(instrumentId)}">${routing.join('')}</midi-instrument>`;
+          : `<midi-instrument id="${escapeXmlAttribute(instrumentId)}">${routing.join('')}</midi-instrument>`;
       return (
-        `<score-instrument id="${escapeXml(instrumentId)}">` +
+        `<score-instrument id="${escapeXmlAttribute(instrumentId)}">` +
         `<instrument-name>${name}</instrument-name>` +
         '</score-instrument>' +
         midi
       );
     })
     .join('');
-  return `<score-part id="${escapeXml(part.id)}"><part-name>${partName}</part-name>${children}</score-part>`;
+  return `<score-part id="${escapeXmlAttribute(part.id)}"><part-name>${partName}</part-name>${children}</score-part>`;
 }
 
 /**
@@ -935,11 +930,11 @@ export function writeMusicXml(parsed: ParseResult, options: WriteMusicXmlOptions
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
     '<score-partwise version="4.0">',
-    `<work><work-title>${escapeXml(title)}</work-title></work>`,
+    `<work><work-title>${escapeXmlText(title)}</work-title></work>`,
   ];
   if (composer !== undefined) {
     lines.push(
-      `<identification><creator type="composer">${escapeXml(composer)}</creator></identification>`,
+      `<identification><creator type="composer">${escapeXmlAttribute(composer)}</creator></identification>`,
     );
   }
   lines.push('<part-list>');
@@ -948,7 +943,7 @@ export function writeMusicXml(parsed: ParseResult, options: WriteMusicXmlOptions
   }
   lines.push('</part-list>');
   for (const part of parsed.score.parts) {
-    lines.push(`<part id="${escapeXml(part.id)}">`);
+    lines.push(`<part id="${escapeXmlAttribute(part.id)}">`);
     let previous: MeasureAttributes | undefined;
     for (const measure of part.measures) {
       lines.push(measureXml(parsed, part.id, measure, divisions, previous));

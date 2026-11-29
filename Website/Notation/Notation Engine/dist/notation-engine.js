@@ -173,6 +173,7 @@ var NotationEngine = (() => {
     encodePdf: () => encodePdf,
     encodePng: () => encodePng,
     errorMessage: () => errorMessage,
+    escapeXmlAttribute: () => escapeXmlAttribute,
     escapeXmlText: () => escapeXmlText,
     estimateCharWidth: () => estimateCharWidth,
     estimateTextWidth: () => estimateTextWidth,
@@ -416,6 +417,14 @@ var NotationEngine = (() => {
   // src/errors.ts
   function errorMessage(error) {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  // src/xml.ts
+  function escapeXmlText(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function escapeXmlAttribute(value) {
+    return escapeXmlText(value).replace(/"/g, "&quot;");
   }
 
   // src/core/pitch.ts
@@ -70694,12 +70703,6 @@ var NotationEngine = (() => {
 
   // src/render/svg-primitives.ts
   var SMUFL_STAFF_SPACES_PER_EM = 4;
-  function escapeXmlText(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-  function escapeXmlAttribute(value) {
-    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
   function svgNumber(value) {
     return String(Number(value.toFixed(4)));
   }
@@ -73984,9 +73987,6 @@ ${denominator}`;
     turn: "turn",
     turnInverted: "inverted-turn"
   };
-  function escapeXml(value) {
-    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
   function attributeFor(parsed, partId, measureNumber) {
     return parsed.attributes.find((a) => a.partId === partId && a.measureNumber === measureNumber);
   }
@@ -74034,17 +74034,17 @@ ${denominator}`;
     const glyph = note2.accidentalGlyphName;
     if (glyph === void 0 && note2.hasExplicitAccidental !== true) return "";
     const value = glyph === void 0 ? "natural" : musicXmlAccidentalValueForGlyphName(glyph) ?? "other";
-    const smufl = glyph === void 0 || musicXmlAccidentalGlyphName(value) === glyph ? "" : ` smufl="${escapeXml(glyph)}"`;
+    const smufl = glyph === void 0 || musicXmlAccidentalGlyphName(value) === glyph ? "" : ` smufl="${escapeXmlAttribute(glyph)}"`;
     const parentheses = note2.accidentalParentheses === void 0 ? "" : ` parentheses="${note2.accidentalParentheses ? "yes" : "no"}"`;
     const bracket = note2.accidentalBracket === void 0 ? "" : ` bracket="${note2.accidentalBracket ? "yes" : "no"}"`;
-    return `<accidental${smufl}${parentheses}${bracket}>${escapeXml(value)}</accidental>`;
+    return `<accidental${smufl}${parentheses}${bracket}>${escapeXmlText(value)}</accidental>`;
   }
   function durationXml(tieStart, tieStop, duration2, divisions) {
     const ties = (tieStart ? '<tie type="start"/>' : "") + (tieStop ? '<tie type="stop"/>' : "");
     return `<duration>${toDivisions(duration2.ticks, divisions)}</duration>${ties}`;
   }
   function instrumentXml(note2) {
-    return note2.instrumentId === void 0 ? "" : `<instrument id="${escapeXml(note2.instrumentId)}"/>`;
+    return note2.instrumentId === void 0 ? "" : `<instrument id="${escapeXmlAttribute(note2.instrumentId)}"/>`;
   }
   function voiceTypeXml(duration2, voice2) {
     const dots = "<dot/>".repeat(duration2.dots || 0);
@@ -74085,15 +74085,15 @@ ${denominator}`;
   function noteheadXml(note2) {
     const value = note2.explicitNotehead;
     if (value === void 0) return "";
-    const attributes = (note2.explicitNoteheadSmufl === void 0 ? "" : ` smufl="${escapeXml(note2.explicitNoteheadSmufl)}"`) + (note2.noteheadFilled === void 0 ? "" : ` filled="${note2.noteheadFilled ? "yes" : "no"}"`) + (note2.noteheadParentheses === void 0 ? "" : ` parentheses="${note2.noteheadParentheses ? "yes" : "no"}"`);
-    return `<notehead${attributes}>${escapeXml(value)}</notehead>`;
+    const attributes = (note2.explicitNoteheadSmufl === void 0 ? "" : ` smufl="${escapeXmlAttribute(note2.explicitNoteheadSmufl)}"`) + (note2.noteheadFilled === void 0 ? "" : ` filled="${note2.noteheadFilled ? "yes" : "no"}"`) + (note2.noteheadParentheses === void 0 ? "" : ` parentheses="${note2.noteheadParentheses ? "yes" : "no"}"`);
+    return `<notehead${attributes}>${escapeXmlText(value)}</notehead>`;
   }
   function beamsXml(note2) {
     return (note2.beams ?? []).map((beam) => `<beam number="${beam.number}">${beam.value}</beam>`).join("");
   }
   function lyricsXml(note2) {
     return (note2.lyrics ?? []).map(
-      (lyric) => `<lyric number="${lyric.number}">` + (lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`) + `<text>${escapeXml(lyric.text)}</text>` + (lyric.extend ? "<extend/>" : "") + "</lyric>"
+      (lyric) => `<lyric number="${lyric.number}">` + (lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`) + `<text>${escapeXmlText(lyric.text)}</text>` + (lyric.extend ? "<extend/>" : "") + "</lyric>"
     ).join("");
   }
   function noteXml(note2, duration2, divisions, chordMember) {
@@ -74152,10 +74152,12 @@ ${denominator}`;
       );
     }
     for (const text of event.rehearsals) {
-      parts.push(wrap(`<direction-type><rehearsal>${escapeXml(text)}</rehearsal></direction-type>`));
+      parts.push(
+        wrap(`<direction-type><rehearsal>${escapeXmlText(text)}</rehearsal></direction-type>`)
+      );
     }
     for (const text of event.words) {
-      parts.push(wrap(`<direction-type><words>${escapeXml(text)}</words></direction-type>`));
+      parts.push(wrap(`<direction-type><words>${escapeXmlText(text)}</words></direction-type>`));
     }
     return parts.join("");
   }
@@ -74184,7 +74186,7 @@ ${denominator}`;
   }
   function harmonyXml(event) {
     const root = event.rootStep === void 0 ? "" : `<root><root-step>${event.rootStep}</root-step>` + (event.rootAlter ? `<root-alter>${event.rootAlter}</root-alter>` : "") + "</root>";
-    const kind = event.kind === void 0 ? "" : `<kind${event.kindText === void 0 ? "" : ` text="${escapeXml(event.kindText)}"`}>${escapeXml(event.kind)}</kind>`;
+    const kind = event.kind === void 0 ? "" : `<kind${event.kindText === void 0 ? "" : ` text="${escapeXmlAttribute(event.kindText)}"`}>${escapeXmlText(event.kind)}</kind>`;
     const bass = event.bassStep === void 0 ? "" : `<bass><bass-step>${event.bassStep}</bass-step>` + (event.bassAlter ? `<bass-alter>${event.bassAlter}</bass-alter>` : "") + "</bass>";
     if (root === "" && kind === "") return "";
     return `<harmony>${root}${kind}${bass}</harmony>`;
@@ -74212,7 +74214,7 @@ ${denominator}`;
   }
   function barlineXml(side, style, repeatDirection, repeatTimes, endingNumbers, endingType) {
     const children = [];
-    if (style !== void 0) children.push(`<bar-style>${escapeXml(style)}</bar-style>`);
+    if (style !== void 0) children.push(`<bar-style>${escapeXmlText(style)}</bar-style>`);
     if (endingNumbers !== void 0 && endingNumbers.length > 0) {
       children.push(`<ending number="${endingNumbers.join(",")}" type="${endingType ?? "start"}"/>`);
     }
@@ -74330,14 +74332,14 @@ ${denominator}`;
     return `<measure number="${measure2.number}">${head}${body.join("")}</measure>`;
   }
   function scorePartXml(part2, instruments) {
-    const partName = escapeXml(part2.name ?? "Music");
+    const partName = escapeXmlAttribute(part2.name ?? "Music");
     const entries = [...instruments ?? /* @__PURE__ */ new Map()];
     if (entries.length === 0) {
-      return `<score-part id="${escapeXml(part2.id)}"><part-name>${partName}</part-name></score-part>`;
+      return `<score-part id="${escapeXmlAttribute(part2.id)}"><part-name>${partName}</part-name></score-part>`;
     }
     const children = entries.map(([instrumentId, info]) => {
       const kitName = info.gmNote === void 0 ? void 0 : drumKitEntry(info.gmNote)?.name;
-      const name = escapeXml(kitName ?? part2.name ?? "Music");
+      const name = escapeXmlAttribute(kitName ?? part2.name ?? "Music");
       const routing = [];
       if (info.channel !== void 0) {
         routing.push(`<midi-channel>${info.channel + 1}</midi-channel>`);
@@ -74349,10 +74351,10 @@ ${denominator}`;
       if (info.gmNote !== void 0) {
         routing.push(`<midi-unpitched>${info.gmNote + 1}</midi-unpitched>`);
       }
-      const midi = routing.length === 0 ? "" : `<midi-instrument id="${escapeXml(instrumentId)}">${routing.join("")}</midi-instrument>`;
-      return `<score-instrument id="${escapeXml(instrumentId)}"><instrument-name>${name}</instrument-name></score-instrument>` + midi;
+      const midi = routing.length === 0 ? "" : `<midi-instrument id="${escapeXmlAttribute(instrumentId)}">${routing.join("")}</midi-instrument>`;
+      return `<score-instrument id="${escapeXmlAttribute(instrumentId)}"><instrument-name>${name}</instrument-name></score-instrument>` + midi;
     }).join("");
-    return `<score-part id="${escapeXml(part2.id)}"><part-name>${partName}</part-name>${children}</score-part>`;
+    return `<score-part id="${escapeXmlAttribute(part2.id)}"><part-name>${partName}</part-name>${children}</score-part>`;
   }
   function writeMusicXml(parsed, options = {}) {
     const divisions = options.divisions ?? divisionsFor(parsed);
@@ -74362,11 +74364,11 @@ ${denominator}`;
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
       '<score-partwise version="4.0">',
-      `<work><work-title>${escapeXml(title)}</work-title></work>`
+      `<work><work-title>${escapeXmlText(title)}</work-title></work>`
     ];
     if (composer !== void 0) {
       lines.push(
-        `<identification><creator type="composer">${escapeXml(composer)}</creator></identification>`
+        `<identification><creator type="composer">${escapeXmlAttribute(composer)}</creator></identification>`
       );
     }
     lines.push("<part-list>");
@@ -74375,7 +74377,7 @@ ${denominator}`;
     }
     lines.push("</part-list>");
     for (const part2 of parsed.score.parts) {
-      lines.push(`<part id="${escapeXml(part2.id)}">`);
+      lines.push(`<part id="${escapeXmlAttribute(part2.id)}">`);
       let previous;
       for (const measure2 of part2.measures) {
         lines.push(measureXml(parsed, part2.id, measure2, divisions, previous));
@@ -78819,9 +78821,6 @@ ${denominator}`;
     opentype: "font/otf",
     truetype: "font/ttf"
   };
-  function escapeXmlText2(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
   function fontFaceRule(font) {
     const format = font.format ?? "woff2";
     const mime = MIME_BY_FORMAT[format] ?? "application/octet-stream";
@@ -78838,9 +78837,9 @@ ${denominator}`;
       throw new Error("exportSvg expects a string starting with an <svg ...> element.");
     }
     const head = [];
-    if (options.title !== void 0) head.push(`<title>${escapeXmlText2(options.title)}</title>`);
+    if (options.title !== void 0) head.push(`<title>${escapeXmlText(options.title)}</title>`);
     if (options.description !== void 0) {
-      head.push(`<desc>${escapeXmlText2(options.description)}</desc>`);
+      head.push(`<desc>${escapeXmlText(options.description)}</desc>`);
     }
     const fonts = options.fonts ?? [];
     if (fonts.length > 0) {
