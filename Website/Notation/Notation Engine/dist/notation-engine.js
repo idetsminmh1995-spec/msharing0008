@@ -67,6 +67,7 @@ var NotationEngine = (() => {
     TREBLE_CLEF: () => TREBLE_CLEF,
     TREMOLO_STROKE_CHOICES: () => TREMOLO_STROKE_CHOICES,
     UNPITCHED_PERCUSSION_PROFILE: () => UNPITCHED_PERCUSSION_PROFILE,
+    UNWIRED_STYLE_PATHS: () => UNWIRED_STYLE_PATHS,
     USE_WIDE_BEAMS: () => USE_WIDE_BEAMS,
     accidentalGlyphName: () => accidentalGlyphName,
     accidentalX: () => accidentalX,
@@ -71768,6 +71769,15 @@ ${denominator}`;
           });
           continue;
         }
+        const unwired = UNWIRED_STYLE_PATHS[`${section}.${field}`];
+        if (unwired !== void 0) {
+          out.push({
+            severity: "warning",
+            code: "UNSUPPORTED_STYLE_PATH",
+            path,
+            message: `${path} was accepted but nothing reads it yet (${unwired}).`
+          });
+        }
         if (typeof sectionDefaults[field] === "boolean") {
           if (typeof fieldValue !== "boolean") {
             out.push({
@@ -71791,6 +71801,49 @@ ${denominator}`;
     }
     return out;
   }
+  var UNWIRED_STYLE_PATHS = Object.freeze({
+    "staff.braceDistance": "not yet wired: a brace sits at the system\u2019s left edge",
+    "staff.maxSystemDistance": "not yet wired: page growth has no ceiling",
+    "note.stemWidth": "superseded by stroke.stem",
+    "note.ledgerLineWidth": "superseded by stroke.leger",
+    "note.dotMag": "not yet wired: augmentation dots draw at full size",
+    "note.accidentalDistance": "not yet wired: use note.accidentalNoteDistance",
+    "note.smallNoteMag": 'not yet wired: a <note-size type="small"> note draws full size',
+    "note.smallStaffMag": "not yet wired: a cue staff draws at full size",
+    "note.smallClefMag": "not yet wired: a mid-staff clef draws at full size",
+    "stem.slashPosition": "not yet wired: a grace slash is part of its precomposed glyph",
+    "stem.slashAngleDegrees": "not yet wired: a grace slash is part of its precomposed glyph",
+    "stem.slashThickness": "not yet wired: a grace slash is part of its precomposed glyph",
+    "beam.wideDistance": "not yet wired: beams stack at beam.distance",
+    "beam.useWideBeams": "not yet wired: the wide-beam convention is not implemented",
+    "barline.doubleWidth": "superseded by stroke.thinBarline / stroke.thickBarline",
+    "barline.endDistance": "not yet wired: a final barline\u2019s two lines use a fixed gap",
+    "header.clefLeftMargin": "not yet wired: the header uses headerLeadingPad",
+    "header.keysigLeftMargin": "not yet wired: the header uses headerLeadingPad",
+    "header.timesigLeftMargin": "not yet wired: the header uses headerLeadingPad",
+    "header.clefKeyDistance": "not yet wired: header advances come from clefAdvance/keySignatureAdvance",
+    "header.clefKeyRightMargin": "not yet wired: header advances come from clefAdvance/keySignatureAdvance",
+    "header.midClefKeyRightMargin": "not yet wired: header advances come from clefAdvance/keySignatureAdvance",
+    "header.clefTimesigDistance": "not yet wired: header advances come from clefAdvance/keySignatureAdvance",
+    "header.keyTimesigDistance": "not yet wired: header advances come from clefAdvance/keySignatureAdvance",
+    "header.clefBarlineDistance": "not yet wired: the header\u2019s own width is measured from its glyphs",
+    "header.keyBarlineDistance": "not yet wired: the header\u2019s own width is measured from its glyphs",
+    "header.timesigBarlineDistance": "not yet wired: the header\u2019s own width is measured from its glyphs",
+    "header.systemHeaderDistance": "not yet wired: systemHeaderMinStartOfSystemDistance is the one in use",
+    "header.systemHeaderTimeSigDistance": "not yet wired: systemHeaderMinStartOfSystemDistance is the one in use",
+    "header.systemHeaderMinStartOfSystemDistance": "not yet wired",
+    "header.systemTrailerRightMargin": "not yet wired",
+    "header.keysigAccidentalDistance": "not yet wired: key accidentals use the glyphs\u2019 own advances",
+    "header.keysigNaturalDistance": "not yet wired: key accidentals use the glyphs\u2019 own advances",
+    "barlineSpacing.noteBarDistance": "not yet wired: barline padding comes from barlineSpacing",
+    "barlineSpacing.barAccidentalDistance": "not yet wired: barline padding comes from barlineSpacing",
+    "barlineSpacing.beginRepeatLeftMargin": "not yet wired: a repeat sign sits on the barline",
+    "slur.tieEndWidth": "not yet wired: a tie uses the slur\u2019s own lens",
+    "slur.tieMidWidth": "not yet wired: a tie uses the slur\u2019s own lens",
+    "slur.minTieLength": "not yet wired: a tie\u2019s arc height comes from its span",
+    "articulation.distanceFromStem": "not yet wired: marks clear the notehead\u2019s own ink",
+    "rest.naturalLineForFiveLineStaff": "not yet wired: rest lines come from rest.wholeRestLineOffset"
+  });
   function styleValueAt(style, path) {
     let node = style;
     for (const key of path.split(".")) {

@@ -753,7 +753,12 @@ export function resolveConfig(overrides?: PartialEngineConfig): EngineConfig {
  */
 export interface ConfigDiagnostic {
   readonly severity: 'warning';
-  readonly code: 'INVALID_CONFIG_VALUE' | 'UNKNOWN_CONFIG_VALUE' | 'UNKNOWN_CONFIG_FIELD';
+  readonly code:
+    | 'INVALID_CONFIG_VALUE'
+    | 'UNKNOWN_CONFIG_VALUE'
+    | 'UNKNOWN_CONFIG_FIELD'
+    /** A real style path nothing reads yet -- accepted, but reported rather than ignored in silence. */
+    | 'UNSUPPORTED_STYLE_PATH';
   /** Dotted path to the offending value, e.g. `layout.pxPerStaffSpace`. */
   readonly path: string;
   readonly message: string;
