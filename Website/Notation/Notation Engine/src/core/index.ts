@@ -1,3 +1,4 @@
+export * from './direction.js';
 export * from './pitch.js';
 export * from './duration.js';
 export * from './duration-math.js';

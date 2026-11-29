@@ -1,12 +1,14 @@
 /**
  * The mapping layer's own diagnostic type.
  *
- * Kept independent from the parser, timing, alignment and drum modules'
- * diagnostic types for the same reason those are independent from each
- * other: a module that recovers from a bad input states the finding in
- * its own terms, and the renderer is the one place they meet.
+ * Its own shape, like the parser, timing, alignment and drum modules' --
+ * a module that recovers from a bad input states the finding in its own
+ * terms, and the renderer is the one place they meet. The severity
+ * vocabulary is shared, from `src/diagnostics.ts`.
  */
-export type MappingDiagnosticSeverity = 'error' | 'warning' | 'info';
+import type { DiagnosticSeverity } from '../diagnostics.js';
+
+export type MappingDiagnosticSeverity = DiagnosticSeverity;
 
 export interface MappingDiagnostic {
   readonly severity: MappingDiagnosticSeverity;

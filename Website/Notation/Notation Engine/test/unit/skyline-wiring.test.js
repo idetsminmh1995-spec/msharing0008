@@ -13,18 +13,13 @@ const domParser = testDomParser();
 const load = (n) => fs.readFileSync(path.join(FIXTURES_DIR, n), 'utf8');
 
 function staffBottomYs(svg) {
-  // Unique y values: every measure redraws the same five lines, and a
-  // braced system starts its staves a brace's width in from the left, so
-  // neither the x nor the raw line count identifies "one staff's lines".
   const ys = [
-    ...new Set(
-      [
-        ...svg.matchAll(
-          /<line x1="[\d.]+" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
-        ),
-      ].map((m) => Number(m[1])),
+    ...svg.matchAll(
+      /<line x1="0" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
     ),
-  ].sort((a, b) => a - b);
+  ]
+    .map((m) => Number(m[1]))
+    .sort((a, b) => a - b);
   // Each staff draws 5 consecutive-integer lines; the FIRST staff's own
   // bottom line is the largest of the first 5 (lowest y-values = the
   // topmost staff, since smaller y is higher up), and the SECOND
@@ -59,13 +54,11 @@ describe('Phase 44 wired into rendering: content-aware grand-staff distance', ()
       domParser,
     });
     assert.deepEqual([...diagnostics], []);
-    const lines = new Set(
-      [
-        ...svg.matchAll(
-          /<line x1="[\d.]+" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
-        ),
-      ].map((m) => m[1]),
-    );
-    assert.equal(lines.size, 5); // one ordinary 5-line staff
+    const lines = [
+      ...svg.matchAll(
+        /<line x1="0" y1="([\d.]+)" x2="[\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
+      ),
+    ];
+    assert.equal(lines.length, 5); // one ordinary 5-line staff
   });
 });

@@ -12,7 +12,7 @@ describe('staff rendering (Phase 9)', () => {
       y: 10,
       width: 20,
       color: '#000000',
-      lineThickness: 0.13,
+      thickness: 0.13,
     });
     assert.equal((svg5.match(/<line/g) || []).length, 5);
 
@@ -22,7 +22,7 @@ describe('staff rendering (Phase 9)', () => {
       y: 10,
       width: 20,
       color: '#000000',
-      lineThickness: 0.13,
+      thickness: 0.13,
     });
     assert.equal((svg1.match(/<line/g) || []).length, 1);
   });
@@ -34,7 +34,7 @@ describe('staff rendering (Phase 9)', () => {
       y: 20,
       width: 20,
       color: '#000000',
-      lineThickness: 0.13,
+      thickness: 0.13,
     });
     // Bottom line should sit exactly at y=20 (the option's y, + geometry's 0 offset).
     assert.match(svg, /y1="20"/);
@@ -44,7 +44,7 @@ describe('staff rendering (Phase 9)', () => {
 
   test('renderStaff uses the given color and thickness for every line', () => {
     const g = NE.computeStaffGeometry(3);
-    const svg = NE.renderStaff(g, { x: 0, y: 0, width: 10, color: '#ff0000', lineThickness: 0.2 });
+    const svg = NE.renderStaff(g, { x: 0, y: 0, width: 10, color: '#ff0000', thickness: 0.2 });
     const lineCount = (svg.match(/<line/g) || []).length;
     const coloredCount = (svg.match(/stroke="#ff0000"/g) || []).length;
     const thicknessCount = (svg.match(/stroke-width="0\.2"/g) || []).length;

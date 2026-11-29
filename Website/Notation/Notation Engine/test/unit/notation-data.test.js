@@ -389,10 +389,17 @@ describe('notation data: spacing and style', () => {
   });
 
   test('a rest sits on the middle line, and a whole rest a space above it', () => {
-    const rest = D.ENGRAVING_STYLE.rest;
-    assert.equal(rest.naturalLineForFiveLineStaff, 2);
-    assert.equal(rest.wholeRestLineOffset, -1);
-    assert.equal(rest.multiVoiceOffset, 1);
+    // The middle line is derived from the staff's own line count, so this
+    // checks the drawn position on a 5-line and a 4-line staff rather
+    // than a per-staff-size constant.
+    assert.equal(NE.defaultRestY('quarter', 5), NE.middleLineY(5));
+    assert.equal(NE.defaultRestY('half', 5), NE.middleLineY(5));
+    assert.equal(
+      NE.defaultRestY('whole', 5),
+      NE.middleLineY(5) + D.ENGRAVING_STYLE.rest.wholeRestLineOffset,
+    );
+    assert.equal(NE.defaultRestY('quarter', 4), NE.middleLineY(4));
+    assert.equal(D.ENGRAVING_STYLE.rest.multiVoiceOffset, 1);
   });
 });
 

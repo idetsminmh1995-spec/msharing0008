@@ -39,6 +39,36 @@ function discoverEmittedCodes() {
   return [...codes].sort();
 }
 
+describe('one severity vocabulary for every module that reports findings', () => {
+  test('all eight diagnostic modules spell severity the same way', () => {
+    const files = [
+      'src/parser/musicxml/diagnostic.ts',
+      'src/parser/midi/diagnostic.ts',
+      'src/timing/diagnostic.ts',
+      'src/timing/alignment/diagnostic.ts',
+      'src/drums/diagnostic.ts',
+      'src/layout/spacing-diagnostic.ts',
+      'src/playback/repeats.ts',
+      'src/mapping/diagnostic.ts',
+    ];
+    const severityUnion = /severity: 'error' \| 'warning' \| 'info'/;
+    for (const file of files) {
+      const source = fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
+      assert.ok(
+        !severityUnion.test(source),
+        `${file} declares its own severity union instead of using src/diagnostics.ts`,
+      );
+    }
+    // The one place it lives, and the root barrel re-exports it.
+    const shared = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'src', 'diagnostics.ts'),
+      'utf8',
+    );
+    assert.match(shared, /export type DiagnosticSeverity = 'error' \| 'warning' \| 'info';/);
+    assert.equal(typeof NE.DiagnosticSeverity, 'undefined'); // a type, not a value
+  });
+});
+
 describe('diagnostics and partial-render hardening (Phase 38, §10.7)', () => {
   test('every diagnostic code any parser or module (MusicXML, MIDI, timing, alignment, drums, spacing) can emit is asserted SOMEWHERE across the whole test suite', () => {
     const codes = discoverEmittedCodes();

@@ -1,28 +1,22 @@
-import { getGlyph } from '../glyphs/glyph-table.js';
+import type { MixedInkOptions } from './ink.js';
 import { estimateTextWidth } from '../geometry/text-metrics.js';
 import { metronomeTempoText } from '../geometry/metronome.js';
-import { svgGlyphText, svgText } from './svg-primitives.js';
+import { renderText } from './text.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
+import { renderNamedGlyph } from './glyph.js';
 
-export interface RenderMetronomeMarkOptions {
+export interface RenderMetronomeMarkOptions extends MixedInkOptions {
   readonly x: number;
   /** The shared baseline. The note glyph straddles it (its notehead sits half above, half below) and the "= 120" sits ON it, exactly as a music symbol embedded in a line of text does. */
   readonly y: number;
-  readonly color: string;
-  /** The SMuFL font the note glyph (and its dot) is drawn in. */
-  readonly musicFont: string;
-  /** The ordinary text font the "= 120" is set in -- `config.fonts.textFont`. */
-  readonly textFont: string;
-  /** The text's size in staff spaces -- `config.fonts.sizes.tempo`. */
-  readonly fontSize: number;
   /** A small horizontal gap inserted after the note glyph (and its dot, if any), before the "=" -- real engraving leaves visible space here rather than crowding the two together. */
   readonly noteToEqualsGap: number;
 }
 
 /** Bravura's published font advance; ink bounds are not used as cursor movement. */
 function glyphAdvanceWidth(glyphName: string): number {
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined)
-    throw new Error(`No glyph found for metronome mark component "${glyphName}"`);
+  const glyph = requireGlyph(glyphName, 'metronome mark component');
   if (glyph.advanceWidth === undefined) {
     throw new Error(
       `No Bravura advance width is available for metronome mark component "${glyphName}"`,
@@ -40,7 +34,7 @@ function glyphAdvanceWidth(glyphName: string): number {
  * notehead by the time the glyph ends; this is just enough space to keep
  * it off the stem.
  */
-const DOT_GAP = 0.25;
+const DOT_GAP = ENGRAVING_STYLE.metronome.dotGap;
 
 /**
  * The full metronome mark's total rendered width -- note glyph (+dot, if
@@ -90,34 +84,36 @@ export function renderMetronomeMark(
   const parts: string[] = [];
   let cursorX = options.x;
 
-  parts.push(drawGlyph(noteGlyphName, cursorX, options));
+  parts.push(glyphAt(noteGlyphName, cursorX, options));
   cursorX += glyphAdvanceWidth(noteGlyphName);
 
   if (dotGlyphName !== undefined) {
     cursorX += DOT_GAP;
-    parts.push(drawGlyph(dotGlyphName, cursorX, options));
+    parts.push(glyphAt(dotGlyphName, cursorX, options));
     cursorX += glyphAdvanceWidth(dotGlyphName);
   }
 
   cursorX += options.noteToEqualsGap;
   parts.push(
-    svgText(cursorX, options.y, metronomeTempoText(beatsPerMinute), {
-      fill: options.color,
-      'font-family': options.textFont,
-      'font-size': options.fontSize,
-      // The house Tempo text style is bold, and a tempo mark reads as
-      // an instruction to the player rather than as part of the music.
-      'font-weight': 'bold',
+    // The house Tempo text style is bold: a tempo mark reads as an
+    // instruction to the player rather than as part of the music.
+    renderText(metronomeTempoText(beatsPerMinute), cursorX, options.y, {
+      color: options.color,
+      fontFamily: options.textFont,
+      fontSize: options.fontSize,
+      bold: true,
     }),
   );
 
   return parts.join('\n');
 }
 
-function drawGlyph(name: string, x: number, options: RenderMetronomeMarkOptions): string {
-  const glyph = getGlyph(name);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for metronome mark component "${name}"`);
-  }
-  return svgGlyphText(x, options.y, glyph.char, options.musicFont, { fill: options.color });
+/** One named metronome glyph on the mark's shared baseline. */
+function glyphAt(name: string, x: number, options: RenderMetronomeMarkOptions): string {
+  return renderNamedGlyph(name, 'metronome mark component', {
+    x,
+    y: options.y,
+    fontFamily: options.musicFont,
+    color: options.color,
+  });
 }

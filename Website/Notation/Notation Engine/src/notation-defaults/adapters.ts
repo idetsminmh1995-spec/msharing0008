@@ -10,7 +10,7 @@
 
 import type { DrumMapEntryOverride } from '../config/config.js';
 import { STANDARD_DRUM_KIT, applyDrumOverrides, type DrumKitOverrides } from './drum-kit.js';
-import { staffPositionFromLine } from './staff-position.js';
+import { STANDARD_STAFF_LINES, staffPositionFromLine } from './staff-position.js';
 
 /**
  * The standard drum kit, as `config.drums.mapping`.
@@ -24,7 +24,7 @@ import { staffPositionFromLine } from './staff-position.js';
  */
 export function drumMapping(
   overrides?: DrumKitOverrides,
-  staffLines = 5,
+  staffLines = STANDARD_STAFF_LINES,
 ): Readonly<Record<number, DrumMapEntryOverride>> {
   const mapping: Record<number, DrumMapEntryOverride> = {};
   for (const drum of applyDrumOverrides(STANDARD_DRUM_KIT, overrides)) {

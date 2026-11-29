@@ -1,12 +1,10 @@
+import type { InkOptions } from './ink.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
 import type { TremoloPlacement } from '../geometry/tremolo.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
-export interface RenderTremoloOptions {
-  /** The SMuFL font the `tremolo*` glyphs come from. */
-  readonly fontFamily: string;
-  readonly color: string;
-}
+/** `fontFamily` is the MUSIC font (`config.fonts.musicFont`). */
+export type RenderTremoloOptions = InkOptions;
 
 /**
  * Draws a tremolo's strokes centred on a stem (§9.24).
@@ -26,7 +24,5 @@ export function renderTremolo(
 ): string {
   const glyph = getGlyph(glyphName);
   if (glyph === undefined) return '';
-  return svgGlyphText(placement.x, placement.y, glyph.char, options.fontFamily, {
-    fill: options.color,
-  });
+  return drawGlyph(glyph, placement.x, placement.y, options);
 }

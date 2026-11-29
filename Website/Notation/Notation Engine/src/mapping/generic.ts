@@ -17,7 +17,13 @@
  */
 
 import { staffPositionForPitch } from '../geometry/clef.js';
-import { selectNoteheadGlyphName, harmonicNoteheadGlyphName } from '../geometry/notehead.js';
+import {
+  selectNoteheadGlyphName,
+  harmonicNoteheadGlyphName,
+  hasFileStatedNotehead,
+  noteheadMappingKey,
+  noteheadSelectionFrom,
+} from '../geometry/notehead.js';
 import type {
   InstrumentProfile,
   MappingContext,
@@ -32,18 +38,15 @@ import type {
  * which glyph is chosen.
  */
 function noteheadSource(ctx: MappingContext): MappingSource {
-  const fileStatedHead =
-    ctx.explicitNotehead !== undefined || ctx.explicitNoteheadSmufl !== undefined;
-  if (fileStatedHead) return 'explicit-file';
+  if (hasFileStatedNotehead(ctx)) return 'explicit-file';
   if (ctx.isHarmonic === true && ctx.pitch.kind === 'pitched') return 'fallback';
 
-  const key =
-    ctx.pitch.kind === 'pitched'
-      ? `${ctx.pitch.step}${ctx.pitch.octave}`
-      : ctx.gmNote !== undefined
-        ? String(ctx.gmNote)
-        : `${ctx.pitch.displayStep}${ctx.pitch.displayOctave}`;
-  if (ctx.overridesByKey?.[key] !== undefined) return 'user-override';
+  // The same key the selection rule looked up, from the same function --
+  // a second spelling of it here is exactly how "which tier spoke" would
+  // start disagreeing with "which glyph was chosen".
+  if (ctx.overridesByKey?.[noteheadMappingKey(ctx.pitch, ctx.gmNote)] !== undefined) {
+    return 'user-override';
+  }
   return 'fallback';
 }
 
@@ -54,23 +57,21 @@ export function resolveGenericPitched(ctx: MappingContext): MappingNoteResult {
       ? { step: ctx.pitch.step, octave: ctx.pitch.octave }
       : { step: ctx.pitch.displayStep, octave: ctx.pitch.displayOctave };
 
-  const fileStatedHead =
-    ctx.explicitNotehead !== undefined || ctx.explicitNoteheadSmufl !== undefined;
   const glyph =
-    ctx.isHarmonic === true && ctx.pitch.kind === 'pitched' && !fileStatedHead
+    ctx.isHarmonic === true && ctx.pitch.kind === 'pitched' && !hasFileStatedNotehead(ctx)
       ? harmonicNoteheadGlyphName(ctx.durationType, ctx.filled)
-      : selectNoteheadGlyphName({
-          pitch: ctx.pitch,
-          durationType: ctx.durationType,
-          ...(ctx.filled !== undefined ? { filled: ctx.filled } : {}),
-          ...(ctx.explicitNotehead !== undefined ? { explicitNotehead: ctx.explicitNotehead } : {}),
-          ...(ctx.explicitNoteheadSmufl !== undefined
-            ? { explicitNoteheadSmufl: ctx.explicitNoteheadSmufl }
-            : {}),
-          ...(ctx.gmNote !== undefined ? { midiNote: ctx.gmNote } : {}),
-          ...(ctx.overridesByKey !== undefined ? { overridesByKey: ctx.overridesByKey } : {}),
-          ...(ctx.defaultShape !== undefined ? { defaultShape: ctx.defaultShape } : {}),
-        });
+      : selectNoteheadGlyphName(
+          noteheadSelectionFrom({
+            pitch: ctx.pitch,
+            durationType: ctx.durationType,
+            filled: ctx.filled,
+            explicitNotehead: ctx.explicitNotehead,
+            explicitNoteheadSmufl: ctx.explicitNoteheadSmufl,
+            midiNote: ctx.gmNote,
+            overridesByKey: ctx.overridesByKey,
+            defaultShape: ctx.defaultShape,
+          }),
+        );
 
   return {
     // No `staffLines` argument: the renderer positions pitched notes with

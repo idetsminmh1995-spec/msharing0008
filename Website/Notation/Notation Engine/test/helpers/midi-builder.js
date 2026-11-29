@@ -54,7 +54,15 @@ function runningStatusDataEvent(deltaTicks, note, velocity) {
 
 function tempoMetaEvent(deltaTicks, microsecondsPerQuarter) {
   const mpq = microsecondsPerQuarter;
-  return [...encodeVlq(deltaTicks), 0xff, 0x51, 0x03, (mpq >> 16) & 0xff, (mpq >> 8) & 0xff, mpq & 0xff];
+  return [
+    ...encodeVlq(deltaTicks),
+    0xff,
+    0x51,
+    0x03,
+    (mpq >> 16) & 0xff,
+    (mpq >> 8) & 0xff,
+    mpq & 0xff,
+  ];
 }
 
 function timeSignatureMetaEvent(deltaTicks, numerator, denominatorPowerOf2) {

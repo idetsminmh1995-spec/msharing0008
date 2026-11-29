@@ -1,3 +1,4 @@
+import type { InkOptions } from './ink.js';
 import { svgText } from './svg-primitives.js';
 
 /**
@@ -19,12 +20,10 @@ import { svgText } from './svg-primitives.js';
  */
 export type TextAnchor = 'start' | 'middle' | 'end';
 
-export interface RenderTextOptions {
-  /** The host's ordinary text font (`config.fonts.textFont`, `lyricFont`, ...). */
-  readonly fontFamily: string;
+/** `fontFamily` is the host's TEXT font (`config.fonts.textFont`, `lyricFont`, ...). */
+export interface RenderTextOptions extends InkOptions {
   /** Size in staff spaces (`config.fonts.sizes.*`). */
   readonly fontSize: number;
-  readonly color: string;
   /** Defaults to `start`, which is SVG's own default. */
   readonly anchor?: TextAnchor;
   readonly italic?: boolean;
@@ -53,27 +52,4 @@ export function renderText(text: string, x: number, y: number, options: RenderTe
   if (options.italic === true) attrs['font-style'] = 'italic';
   if (options.bold === true) attrs['font-weight'] = 'bold';
   return svgText(x, y, text, attrs);
-}
-
-/**
- * One SMuFL glyph drawn at TEXT scale rather than at the 4x convention.
- *
- * `svgGlyphText` draws at one em = 4 staff spaces, which is right for a
- * notehead and wrong for a chord-symbol quality mark or a lyric hyphen:
- * SMuFL designs those (`csym*`, `lyrics*`) to sit beside ordinary text
- * at the text's own size. Drawing `csymDiminished` at 4 would make its
- * circle 1.9 staff spaces across -- taller than the gap between two
- * staff lines, next to a 1.8-space letter.
- */
-export function renderTextScaledGlyph(
-  char: string,
-  x: number,
-  y: number,
-  options: { readonly fontFamily: string; readonly fontSize: number; readonly color: string },
-): string {
-  return svgText(x, y, char, {
-    'font-family': options.fontFamily,
-    'font-size': options.fontSize,
-    fill: options.color,
-  });
 }

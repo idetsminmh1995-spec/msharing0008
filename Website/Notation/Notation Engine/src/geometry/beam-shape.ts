@@ -1,10 +1,11 @@
+import type { VerticalDirection } from '../core/direction.js';
 import type { DurationType } from '../core/duration.js';
 import type { BeamStyle } from '../config/config.js';
 import { chordStemDirection } from './stem.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export type { BeamStyle };
-export type BeamDirection = 'up' | 'down';
+export type BeamDirection = VerticalDirection;
 
 /**
  * Max total vertical change across a beam, in staff-spaces. §9.13: no
@@ -169,12 +170,6 @@ export const BEAM_THICKNESS = ENGRAVING_STYLE.beam.width;
  * so this and `BEAM_THICKNESS` move together by construction.
  */
 export const BEAM_CENTRE_DISTANCE = ENGRAVING_STYLE.beam.distance;
-
-/** Whether a beam is drawn wide (a sheet-music convention for very short beams). */
-export const USE_WIDE_BEAMS = ENGRAVING_STYLE.beam.useWideBeams;
-
-/** `beam.wideDistance`: the length below which a wide beam is widened to. */
-export const BEAM_WIDE_DISTANCE = ENGRAVING_STYLE.beam.wideDistance;
 
 /** One drawn beam line: which level it is, and which notes of the group it runs between. */
 export interface BeamSegment {

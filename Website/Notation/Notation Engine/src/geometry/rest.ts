@@ -1,7 +1,6 @@
 import type { DurationType } from '../core/duration.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import type { ResolvedStyle } from '../config/style.js';
-import { middleLineY } from './stem.js';
+import { middleLineY } from './staff-extent.js';
 
 /**
  * The real SMuFL rest glyph for each duration -- verified against
@@ -53,14 +52,10 @@ export function multiMeasureRestGlyphName(): string {
  * -- which is also exactly the plain default, so half rest doesn't
  * actually need a numeric exception, only whole does).
  */
-export function defaultRestY(
-  durationType: DurationType,
-  numLines: number,
-  style: ResolvedStyle = ENGRAVING_STYLE,
-): number {
+export function defaultRestY(durationType: DurationType, numLines: number): number {
   const middle = middleLineY(numLines);
   if (durationType === 'whole') {
-    return middle + style.rest.wholeRestLineOffset;
+    return middle + ENGRAVING_STYLE.rest.wholeRestLineOffset;
   }
   return middle;
 }
@@ -74,11 +69,6 @@ export function defaultRestY(
  * making the offset a first-class parameter here rather than leaving
  * every future caller to remember to separate them by hand.
  */
-export function restY(
-  durationType: DurationType,
-  numLines: number,
-  voiceOffset = 0,
-  style: ResolvedStyle = ENGRAVING_STYLE,
-): number {
-  return defaultRestY(durationType, numLines, style) + voiceOffset;
+export function restY(durationType: DurationType, numLines: number, voiceOffset = 0): number {
+  return defaultRestY(durationType, numLines) + voiceOffset;
 }

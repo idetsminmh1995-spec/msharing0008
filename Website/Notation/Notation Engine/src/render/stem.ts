@@ -1,17 +1,15 @@
 import type { StemDirection } from '../geometry/stem.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { getGlyph, requireGlyph } from '../glyphs/glyph-table.js';
 import { svgLine } from './svg-primitives.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderStemOptions {
+export interface RenderStemOptions extends LineInkOptions {
   readonly noteheadGlyphName: string;
   /** The notehead's own drawing position (matches whatever x/y renderNotehead was called with). */
   readonly noteX: number;
   readonly noteY: number;
   readonly direction: StemDirection;
   readonly length: number;
-  /** Typically Phase 5's getEngravingDefault('stemThickness'). */
-  readonly thickness: number;
-  readonly color: string;
 }
 
 /**
@@ -32,6 +30,31 @@ export interface StemGeometry {
 }
 
 /**
+ * The notehead anchor a stem attaches at, in this engine's Y-down space.
+ *
+ * `undefined` when the glyph carries no such anchor, so a caller that can
+ * carry on without a stem (a beam computing where its ends meet, a flag
+ * that is only drawn when it has somewhere to sit) can say so, while
+ * `stemGeometry` below turns the same absence into the error it is for a
+ * stem that has to be drawn.
+ *
+ * Bravura's anchors are in font design space, where Y increases upward;
+ * this negates it, which is the same flip the staff geometry itself makes.
+ */
+export function stemAttachPoint(
+  noteheadGlyphName: string,
+  direction: StemDirection,
+  noteX: number,
+  noteY: number,
+): { readonly x: number; readonly y: number } | undefined {
+  const anchorName = direction === 'up' ? 'stemUpSE' : 'stemDownNW';
+  const anchor = getGlyph(noteheadGlyphName)?.anchors?.[anchorName];
+  if (anchor === undefined) return undefined;
+  const [anchorX, anchorY] = anchor;
+  return { x: noteX + anchorX, y: noteY - anchorY };
+}
+
+/**
  * Where a stem actually runs, without drawing it.
  *
  * Exported because a mark that sits ON the stem -- a tremolo, most of all
@@ -40,27 +63,23 @@ export interface StemGeometry {
  * fraction of a space off the line it is meant to be centred on.
  */
 export function stemGeometry(options: RenderStemOptions): StemGeometry {
-  const glyph = getGlyph(options.noteheadGlyphName);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for notehead "${options.noteheadGlyphName}"`);
-  }
-  const anchorName = options.direction === 'up' ? 'stemUpSE' : 'stemDownNW';
-  const anchor = glyph.anchors?.[anchorName];
-  if (anchor === undefined) {
+  requireGlyph(options.noteheadGlyphName, 'notehead');
+  const attach = stemAttachPoint(
+    options.noteheadGlyphName,
+    options.direction,
+    options.noteX,
+    options.noteY,
+  );
+  if (attach === undefined) {
+    const anchorName = options.direction === 'up' ? 'stemUpSE' : 'stemDownNW';
     throw new Error(`Notehead "${options.noteheadGlyphName}" has no ${anchorName} anchor`);
   }
-  const [anchorX, anchorY] = anchor;
-  const x = options.noteX + anchorX;
-  const attachY = options.noteY - anchorY;
-  const endY = options.direction === 'up' ? attachY - options.length : attachY + options.length;
-  return { x, attachY, endY };
+  const endY = options.direction === 'up' ? attach.y - options.length : attach.y + options.length;
+  return { x: attach.x, attachY: attach.y, endY };
 }
 
 /** Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem). */
 export function renderStem(options: RenderStemOptions): string {
   const { x, attachY, endY } = stemGeometry(options);
-  return svgLine(x, attachY, x, endY, {
-    stroke: options.color,
-    'stroke-width': options.thickness,
-  });
+  return svgLine(x, attachY, x, endY, strokeAttributes(options));
 }

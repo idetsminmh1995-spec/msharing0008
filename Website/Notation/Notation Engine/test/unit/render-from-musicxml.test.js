@@ -12,6 +12,14 @@ const FIXTURES_DIR = path.join(__dirname, '..', 'fixtures', 'musicxml');
 const NE = loadEngine();
 const domParser = testDomParser();
 
+/** Attribute order carries no meaning in SVG, so a comparison of drawings ignores it. */
+function canonical(svg) {
+  return svg.replace(/<(text|line|rect|path)\s([^>]*)>/g, (whole, tag, attrs) => {
+    const parts = [...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => `${a[1]}="${a[2]}"`).sort();
+    return `<${tag} ${parts.join(' ')}>`;
+  });
+}
+
 function render(name) {
   const xml = fs.readFileSync(path.join(FIXTURES_DIR, name), 'utf8');
   return NE.renderFromMusicXml(xml, { domParser });
@@ -182,12 +190,15 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
   });
 
   test('Phase 25: single-voice measures are UNCHANGED -- still use automatic (position-based) stem direction, not forced', () => {
+    // The saved rendering, not its attribute order: `renderText` writes one
+    // canonical order for every text run, so a markup diff here would be a
+    // spelling change rather than a drawing one.
     const before = fs.readFileSync(
       path.join(__dirname, '..', 'visual', '__snapshots__', 'render-from-musicxml-simple.snap'),
       'utf8',
     );
     const { svg } = render('simple-single-voice.musicxml');
-    assert.equal(svg, before);
+    assert.equal(canonical(svg), canonical(before));
   });
 
   test('Drum voices keep every kick, snare and hi-hat stem up even when the MusicXML puts them in separate voices', () => {

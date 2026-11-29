@@ -42,6 +42,55 @@ describe('SVG primitives layer (Phase 6)', () => {
     assert.match(rect, /&amp; more/);
   });
 
+  test('a stroke is a colour and a width, and every drawn line says so the same way', () => {
+    const attrs = NE.strokeAttributes({ color: '#abcdef', thickness: 0.16 });
+    // Compared as JSON: the engine is loaded in its own context, so its
+    // objects do not share this file's prototypes.
+    assert.equal(
+      JSON.stringify(attrs),
+      JSON.stringify({ stroke: '#abcdef', 'stroke-width': 0.16 }),
+    );
+    // A round cap is the exception, so it has to be asked for by name --
+    // otherwise every line is capped the way every other line is.
+    assert.equal(
+      NE.strokeAttributes({ color: '#abcdef', thickness: 0.16 }).hasOwnProperty('stroke-linecap'),
+      false,
+    );
+    assert.equal(
+      NE.strokeAttributes({ color: '#abcdef', thickness: 0.16, cap: 'round' })['stroke-linecap'],
+      'round',
+    );
+  });
+
+  test('an open stroked shape is never filled, whatever the site forgot', () => {
+    // The one that used to be remembered per site: an SVG path fills black
+    // by default, so a stroked path without `fill` draws a blob behind its
+    // own stroke.
+    const plain = NE.strokedShapeAttributes({ color: '#123456', thickness: 0.1 });
+    assert.equal(
+      JSON.stringify(plain),
+      JSON.stringify({ fill: 'none', stroke: '#123456', 'stroke-width': 0.1 }),
+    );
+    assert.equal(
+      NE.strokedShapeAttributes({ color: '#123456', thickness: 0.1, cap: 'round' })[
+        'stroke-linecap'
+      ],
+      'round',
+    );
+    assert.equal(
+      NE.strokedShapeAttributes({ color: '#123456', thickness: 0.1, join: 'round' })[
+        'stroke-linejoin'
+      ],
+      'round',
+    );
+    assert.equal(
+      NE.strokedShapeAttributes({ color: '#123456', thickness: 0.1, dash: [0.2, 0.2] })[
+        'stroke-dasharray'
+      ],
+      '0.2 0.2',
+    );
+  });
+
   test('svgGroup wraps its children in a single <g>', () => {
     const group = NE.svgGroup([NE.svgLine(0, 0, 1, 1), NE.svgLine(1, 1, 2, 2)]);
     assert.match(group, /^<g>/);

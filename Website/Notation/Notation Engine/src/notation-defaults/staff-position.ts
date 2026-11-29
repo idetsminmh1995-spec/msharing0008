@@ -83,6 +83,36 @@ export function lineForPitch(clef: ClefDefinition, step: string, octave: number)
 }
 
 /**
+ * How many lines a staff has unless the file says otherwise -- a
+ * standard five-line staff. Named once here so that "the default staff"
+ * is a single fact: the renderer used to carry its own `STAFF_LINES = 5`
+ * beside this module's `staffLines = 5` default, and a percussion or tab
+ * staff is exactly the case where the two must agree.
+ */
+export const STANDARD_STAFF_LINES = 5;
+
+/**
+ * A staff's line count out of the parsed `<staff-lines>` records, in the
+ * order they should be consulted, falling back to a standard staff.
+ *
+ * Every caller wrote `record?.[staffNumber] ?? STAFF_LINES` -- or a chain
+ * of two records, where the later one is the fallback for a staff the
+ * earlier never mentions -- so "which record, and what if neither has it"
+ * is stated here rather than eleven times. Records are passed most
+ * authoritative first.
+ */
+export function staffLinesFor(
+  staffNumber: number,
+  ...records: ReadonlyArray<Readonly<Record<number, number>> | undefined>
+): number {
+  for (const record of records) {
+    const lines = record?.[staffNumber];
+    if (lines !== undefined) return lines;
+  }
+  return STANDARD_STAFF_LINES;
+}
+
+/**
  * A line counted from the top, in this engine's own y units.
  *
  * `staffLines` is how many lines the staff has, because the two
@@ -90,12 +120,15 @@ export function lineForPitch(clef: ClefDefinition, step: string, octave: number)
  * four staff spaces above the bottom one, a six-line tab staff five, a
  * one-line percussion staff none at all.
  */
-export function staffPositionFromLine(line: number, staffLines = 5): number {
+export function staffPositionFromLine(line: number, staffLines = STANDARD_STAFF_LINES): number {
   return line * 0.5 - (staffLines - 1);
 }
 
 /** The inverse, for reading this engine's own numbers back as lines. */
-export function lineFromStaffPosition(staffPosition: number, staffLines = 5): number {
+export function lineFromStaffPosition(
+  staffPosition: number,
+  staffLines = STANDARD_STAFF_LINES,
+): number {
   return (staffPosition + (staffLines - 1)) * 2;
 }
 
@@ -104,7 +137,7 @@ export function staffPositionForPitch(
   clef: ClefDefinition,
   step: string,
   octave: number,
-  staffLines = 5,
+  staffLines = STANDARD_STAFF_LINES,
 ): number {
   return staffPositionFromLine(lineForPitch(clef, step, octave), staffLines);
 }
@@ -116,7 +149,7 @@ export function staffPositionForPitch(
  * to it and needs nothing drawn; the first ledger line appears one half
  * space further out.
  */
-export function needsLedgerLines(line: number, staffLines = 5): boolean {
+export function needsLedgerLines(line: number, staffLines = STANDARD_STAFF_LINES): boolean {
   const lineBelow = (staffLines - 1) * 2;
   return line > lineBelow + 1 || line < -1;
 }

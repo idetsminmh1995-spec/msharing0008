@@ -1,4 +1,6 @@
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
+import { isDynamicLevel, type DynamicLevel } from '../../geometry/dynamic.js';
+import type { HairpinKind } from '../../geometry/hairpin.js';
 import {
   attrOf,
   childElements,
@@ -16,45 +18,23 @@ import {
  * in `parse.ts`, feeding the `tempoMarks` side-table, and moving it now
  * would churn working code for no gain.)
  *
- * Per §4.1 the parser depends on `core/` only, so the level/kind unions
- * below are declared structurally here rather than imported from
- * `geometry/` -- the same explicitly-documented arrangement
- * `config/config.ts` already uses for `DrumMapEntryOverride`. They are
- * written to match `geometry/dynamic.ts`'s `DynamicLevel` and
- * `geometry/hairpin.ts`'s `HairpinKind` exactly, so a renderer can pass
- * one straight to the other with no cast.
+ * The dynamic level union and the table of `<dynamics>` child names are
+ * `geometry/dynamic.ts`'s -- the renderer already draws those levels, and
+ * a second copy of the same twenty-five names is how a level could exist
+ * in one and not the other. `ParsedDynamicLevel` is re-exported under its
+ * old name so callers (playback) keep the parser-facing spelling.
  */
 
-/** Structurally identical to `geometry/dynamic.ts`'s `DynamicLevel` -- see this file's header. */
-export type ParsedDynamicLevel =
-  | 'pppppp'
-  | 'ppppp'
-  | 'pppp'
-  | 'ppp'
-  | 'pp'
-  | 'p'
-  | 'mp'
-  | 'mf'
-  | 'f'
-  | 'ff'
-  | 'fff'
-  | 'ffff'
-  | 'fffff'
-  | 'ffffff'
-  | 'sf'
-  | 'sfp'
-  | 'sfpp'
-  | 'fp'
-  | 'rf'
-  | 'sfz'
-  | 'sffz'
-  | 'fz'
-  | 'n'
-  | 'pf'
-  | 'sfzp';
+export type { DynamicLevel as ParsedDynamicLevel } from '../../geometry/dynamic.js';
 
-/** 'crescendo'/'decrescendo' are structurally identical to `geometry/hairpin.ts`'s `HairpinKind`; 'stop' is this parser's own marker for the wedge's closing element, which has no geometry of its own. */
-export type ParsedWedgeType = 'crescendo' | 'decrescendo' | 'stop';
+/**
+ * A wedge as the FILE spells it: `geometry/hairpin.ts`'s two kinds, plus
+ * `'stop'`, which is the closing element rather than a shape. Built on
+ * `HairpinKind` so a renderer still takes a wedge straight through with
+ * no cast -- and so a third hairpin kind could not be added to the
+ * geometry without this union following.
+ */
+export type ParsedWedgeType = HairpinKind | 'stop';
 
 export type ParsedPedalType = 'start' | 'change' | 'stop' | 'continue';
 export interface ParsedPedal {
@@ -69,7 +49,7 @@ export interface ParsedWedge {
 }
 
 export interface ParsedDirectionContent {
-  readonly dynamics: readonly ParsedDynamicLevel[];
+  readonly dynamics: readonly DynamicLevel[];
   readonly wedges: readonly ParsedWedge[];
   readonly pedals: readonly ParsedPedal[];
   /** `<words>` text, preserved though §9.21 cannot draw arbitrary text yet (no text-font system) -- §10.7's no-silent-loss rule. */
@@ -79,34 +59,6 @@ export interface ParsedDirectionContent {
   /** `<sound tempo="...">` -- a playback tempo with no `<beat-unit>`; MusicXML defines it as quarter-notes per minute. */
   readonly soundTempo?: number;
 }
-
-const DYNAMIC_ELEMENTS: Readonly<Record<string, ParsedDynamicLevel>> = {
-  pppppp: 'pppppp',
-  ppppp: 'ppppp',
-  pppp: 'pppp',
-  ppp: 'ppp',
-  pp: 'pp',
-  p: 'p',
-  mp: 'mp',
-  mf: 'mf',
-  f: 'f',
-  ff: 'ff',
-  fff: 'fff',
-  ffff: 'ffff',
-  fffff: 'fffff',
-  ffffff: 'ffffff',
-  sf: 'sf',
-  sfp: 'sfp',
-  sfpp: 'sfpp',
-  fp: 'fp',
-  rf: 'rf',
-  sfz: 'sfz',
-  sffz: 'sffz',
-  fz: 'fz',
-  n: 'n',
-  pf: 'pf',
-  sfzp: 'sfzp',
-};
 
 const WEDGE_TYPES: Readonly<Record<string, ParsedWedgeType>> = {
   crescendo: 'crescendo',
@@ -142,7 +94,7 @@ export function parseDirectionElement(
   location: DiagnosticLocation,
 ): { content: ParsedDirectionContent; diagnostics: readonly Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
-  const dynamics: ParsedDynamicLevel[] = [];
+  const dynamics: DynamicLevel[] = [];
   const wedges: ParsedWedge[] = [];
   const pedals: ParsedPedal[] = [];
   const words: string[] = [];
@@ -153,9 +105,8 @@ export function parseDirectionElement(
       switch (el.tagName) {
         case 'dynamics':
           for (const child of childElements(el)) {
-            const level = DYNAMIC_ELEMENTS[child.tagName];
-            if (level !== undefined) {
-              dynamics.push(level);
+            if (isDynamicLevel(child.tagName)) {
+              dynamics.push(child.tagName);
             } else {
               diagnostics.push(
                 diagnostic(

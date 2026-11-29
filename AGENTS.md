@@ -194,6 +194,65 @@ Run every command from `Website/Notation/Notation Engine/`.
   MIDI-to-notation policy is the host's. Documented in the root README's
   "MIDI scope" section.
 
+## One job, one place (PLAN Part L)
+
+The Notation Engine is one system, not a set of similar ones. When the same
+question is answered in two places, one of them goes stale, so these live in
+exactly one:
+
+- **A horizontal span** -- `src/geometry/span.ts`. `SpanEnds` (`startX`/`endX`)
+  is what a tie, slur, hairpin, tuplet bracket, pedal line, lyric extender and
+  slide share; `HorizontalSpan` adds the single `y` the one-height marks share.
+  `spanWidth()` and `spanHasWidth()` answer "how wide" and "is there ink" for
+  all of them, and `splitSpanAcrossSystems()` / `drawSpanAcrossSystems()` decide
+  where a span that crosses a system break is cut. Do not write a
+  `!(toX > fromX)` guard or a per-mark system split; call these.
+- **A diagnostic** -- `diagnostic()` in `parser/musicxml/diagnostics.ts`. The
+  renderer used to build the object literal by hand 24 times.
+- **A caught error's text** -- `errorMessage()` in `src/errors.ts`.
+- **The default staff's line count** -- `STANDARD_STAFF_LINES` in
+  `notation-defaults/staff-position.ts`.
+- **A staff's top line** -- `staffTopLineY()`. Open-coding `-(numLines - 1)`
+  yields `-0` on a one-line staff, which fails `Object.is` and
+  `deepStrictEqual`; that is why the function exists.
+- **A glyph drawn by name** -- `renderNamedGlyph(name, what, {x, y, ...})` in
+  `render/glyph.ts`. Do not pair `requireGlyph` with `drawGlyph` by hand.
+- **The curve a tie and a slur are drawn with** -- `ArcShape` and
+  `computeArcShape()` in `geometry/arc.ts`. `TieShape`, `SlurShape` and the
+  renderer's `TaperedLensShape` are aliases of it. The height rules stay
+  separate (`arcHeightForSpan`), because the two differ in meaning, not shape.
+- **Which staff line count applies** -- `staffLinesFor(staffNumber, ...records)`
+  in `notation-defaults/staff-position.ts`, records most-authoritative-first,
+  falling back to `STANDARD_STAFF_LINES`. A mid-score `<staff-lines>` change
+  has to beat the part's opening attributes, so the order is the whole point;
+  do not re-derive it with `??` chains.
+- **XML escaping** -- `escapeXmlText()` and `escapeXmlAttribute()` in
+  `src/xml.ts`, shared by the renderer, the MusicXML writer and the SVG
+  exporter. The attribute form is defined in terms of the text form.
+- **Tick tolerance** -- `TICK_EPSILON` in `core/duration-math.ts`. "Does this
+  tick length match a dotted duration" and "is this voice past the bar" are
+  the same comparison on the same floating-point grid.
+- **The dynamic levels** -- `DYNAMIC_LEVELS` and `isDynamicLevel()` in
+  `geometry/dynamic.ts`, beside the glyph table they must agree with. The
+  MusicXML parser reads them; a level the renderer can draw but the parser
+  rejects (or the reverse) is the bug this prevents. `ParsedDynamicLevel` is
+  an alias of `DynamicLevel`, kept for playback's naming.
+- **The wedge kinds** -- `ParsedWedgeType` is `HairpinKind | 'stop'`, so a
+  hairpin kind added to `geometry/hairpin.ts` cannot go missing from the
+  parser.
+- **A note's mapping key** -- `noteheadMappingKey(pitch, gmNote)` in
+  `geometry/notehead.ts`. `mapping/profile.ts`'s `keyFor()` calls it rather
+  than mirroring it, so a profile's `noteheadByKey` and a
+  `config.noteheadMapping` override always address the same note.
+- **Whether a measure head redraws its clef, key or time** --
+  `headerChangesBetween(previous, current)` in `layout/header.ts`. It counts
+  the additive-meter display (`3+2+2` vs `7`) as a change, which the width
+  pass used not to. Use it in both the width pass and the drawing pass.
+
+Deliberately NOT unified: direction signs (`=== 'up' ? 1 : -1`). "Up" means a
+different axis for a stem, a tuplet and an arpeggio, so one helper would erase
+the distinction rather than remove duplication.
+
 ## SoundFont routing and unpitched percussion
 
 - Unpitched percussion SOUNDS: `buildEventStream` emits `midiNotes` for an

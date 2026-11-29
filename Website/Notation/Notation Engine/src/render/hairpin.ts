@@ -1,11 +1,8 @@
 import type { HairpinShape } from '../geometry/hairpin.js';
 import { svgLine } from './svg-primitives.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderHairpinOptions {
-  /** Typically Phase 5's getEngravingDefault('hairpinThickness'). */
-  readonly thickness: number;
-  readonly color: string;
-}
+export type RenderHairpinOptions = LineInkOptions;
 
 /**
  * Draws a hairpin as two line segments meeting at its narrow end: for a
@@ -16,7 +13,7 @@ export interface RenderHairpinOptions {
 export function renderHairpin(shape: HairpinShape, options: RenderHairpinOptions): string {
   const narrowX = shape.kind === 'crescendo' ? shape.startX : shape.endX;
   const wideX = shape.kind === 'crescendo' ? shape.endX : shape.startX;
-  const attrs = { stroke: options.color, 'stroke-width': options.thickness };
+  const attrs = strokeAttributes(options);
   return [
     svgLine(narrowX, shape.y, wideX, shape.y - shape.spread, attrs),
     svgLine(narrowX, shape.y, wideX, shape.y + shape.spread, attrs),

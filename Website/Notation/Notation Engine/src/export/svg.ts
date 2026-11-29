@@ -17,6 +17,8 @@
  * rather than producing a broken one silently.
  */
 
+import { escapeXmlText } from '../xml.js';
+
 export interface EmbeddedFont {
   /** The family name the SVG's own `font-family` attributes use (e.g. `'Bravura'`). */
   readonly family: string;
@@ -45,10 +47,6 @@ const MIME_BY_FORMAT: Readonly<Record<string, string>> = {
   opentype: 'font/otf',
   truetype: 'font/ttf',
 };
-
-function escapeXmlText(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 function fontFaceRule(font: EmbeddedFont): string {
   const format = font.format ?? 'woff2';

@@ -1,3 +1,4 @@
+import type { InkOptions } from './ink.js';
 import {
   charAdvance,
   denominatorText,
@@ -6,8 +7,9 @@ import {
   textWidth,
   type TimeSignature,
 } from '../geometry/time-signature.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { drawGlyph } from './glyph.js';
 
 /** Draws a display string left to right using each glyph's Bravura advance width. Returns markup only -- see textWidth() for total horizontal advance. */
 function renderDigitString(
@@ -21,19 +23,17 @@ function renderDigitString(
   let cursor = x;
   for (const ch of text) {
     const glyph = glyphForTimeSigChar(ch);
-    parts.push(svgGlyphText(cursor, y, glyph.char, fontFamily, { fill: color }));
+    parts.push(drawGlyph(glyph, cursor, y, { fontFamily, color }));
     cursor += charAdvance(ch);
   }
   return parts.join('\n');
 }
 
-export interface RenderTimeSignatureOptions {
+export interface RenderTimeSignatureOptions extends InkOptions {
   /** X position the (wider of the two, horizontally centered) numerator/denominator block starts at. */
   readonly x: number;
   /** Y-coordinate of the staff's bottom line (Phase 9/10 convention). */
   readonly staffBottomY: number;
-  readonly color: string;
-  readonly fontFamily: string;
 }
 
 /**
@@ -53,13 +53,11 @@ export function renderTimeSignature(
 
   if (sig.symbol === 'common' || sig.symbol === 'cut') {
     const glyphName = sig.symbol === 'common' ? 'timeSigCommon' : 'timeSigCutCommon';
-    const glyph = getGlyph(glyphName);
-    if (glyph === undefined) {
-      throw new Error(
-        `No glyph found for time signature symbol "${sig.symbol}" (glyph name "${glyphName}")`,
-      );
-    }
-    return svgGlyphText(x, staffBottomY - 2, glyph.char, fontFamily, { fill: color });
+    const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
+    return drawGlyph(glyph, x, staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline, {
+      fontFamily,
+      color,
+    });
   }
 
   const numText = numeratorText(sig);
@@ -71,7 +69,20 @@ export function renderTimeSignature(
   const numX = x + (blockWidth - numWidth) / 2;
   const denX = x + (blockWidth - denWidth) / 2;
 
-  const numerator = renderDigitString(numText, numX, staffBottomY - 3, fontFamily, color);
-  const denominator = renderDigitString(denText, denX, staffBottomY - 1, fontFamily, color);
+  const { numeratorBaseline, denominatorBaseline } = ENGRAVING_STYLE.timeSignature;
+  const numerator = renderDigitString(
+    numText,
+    numX,
+    staffBottomY + numeratorBaseline,
+    fontFamily,
+    color,
+  );
+  const denominator = renderDigitString(
+    denText,
+    denX,
+    staffBottomY + denominatorBaseline,
+    fontFamily,
+    color,
+  );
   return `${numerator}\n${denominator}`;
 }

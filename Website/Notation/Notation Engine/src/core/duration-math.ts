@@ -29,8 +29,13 @@ const BASE_TICKS_FOR_TYPE: Readonly<Record<DurationType, number>> = {
   '1024th': TICKS_PER_QUARTER / 256,
 };
 
-/** Every DurationType, ordered longest to shortest -- used by durationTypeAndDotsFromTicks()'s search below. */
-const TYPES_LONGEST_FIRST: readonly DurationType[] = [
+/**
+ * Every DurationType, ordered longest to shortest. The order is what
+ * `durationTypeAndDotsFromTicks()` searches, and the membership is what
+ * the parser checks a file's `<type>` against, so both read this one list
+ * rather than each writing the eleven names out.
+ */
+export const DURATION_TYPES_LONGEST_FIRST: readonly DurationType[] = [
   'whole',
   'half',
   'quarter',
@@ -83,8 +88,13 @@ export function ticksForDisplayedDuration(d: Duration): number {
   return applyTuplet(ticksWithDots(baseTicksForType(d.type), d.dots), d.tuplet);
 }
 
-/** Two tick values close enough to treat as equal, given floating-point tuplet/dot math. */
-const TICK_EPSILON = 1e-6;
+/**
+ * Two tick values close enough to treat as equal, given floating-point
+ * tuplet/dot math. Exported because "is this voice past the bar" is the
+ * same comparison in the parser, and a second 1e-6 would drift from this
+ * one the first time either is tuned.
+ */
+export const TICK_EPSILON = 1e-6;
 
 /**
  * The inverse of ticksForDisplayedDuration() for the no-tuplet case: given
@@ -103,7 +113,7 @@ export function durationTypeAndDotsFromTicks(
   ticks: number,
   maxDots = 3,
 ): { type: DurationType; dots: number } | null {
-  for (const type of TYPES_LONGEST_FIRST) {
+  for (const type of DURATION_TYPES_LONGEST_FIRST) {
     const base = baseTicksForType(type);
     for (let dots = 0; dots <= maxDots; dots++) {
       if (Math.abs(ticksWithDots(base, dots) - ticks) < TICK_EPSILON) {

@@ -1,11 +1,12 @@
+import type { LineInkOptions } from './stroke.js';
+import type { InkOptions } from './ink.js';
 import type { TupletBracketShape } from '../geometry/tuplet.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
-import { svgLine, svgGlyphText } from './svg-primitives.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
+import { spanWidth } from '../geometry/span.js';
+import { bracketLines } from './bracket.js';
+import { drawGlyph } from './glyph.js';
 
-export interface RenderTupletBracketOptions {
-  readonly thickness: number;
-  readonly color: string;
-}
+export type RenderTupletBracketOptions = LineInkOptions;
 
 /**
  * Draws the bracket as a horizontal line with a short perpendicular hook
@@ -22,22 +23,20 @@ export function renderTupletBracket(
   options: RenderTupletBracketOptions,
 ): string {
   const towardNotes = shape.side === 'above' ? 1 : -1;
-  const hookEndY = shape.y + towardNotes * shape.hookLength;
-  const attrs = { stroke: options.color, 'stroke-width': options.thickness };
-  const gap = shape.numberGap;
-  const lines = [
-    svgLine(shape.startX, shape.y, gap?.startX ?? shape.endX, shape.y, attrs),
-    ...(gap === undefined ? [] : [svgLine(gap.endX, shape.y, shape.endX, shape.y, attrs)]),
-    svgLine(shape.startX, shape.y, shape.startX, hookEndY, attrs),
-    svgLine(shape.endX, shape.y, shape.endX, hookEndY, attrs),
-  ];
-  return lines.join('\n');
+  const hook = towardNotes * shape.hookLength;
+  return bracketLines({
+    x: shape.startX,
+    y: shape.y,
+    width: spanWidth(shape),
+    thickness: options.thickness,
+    color: options.color,
+    startHook: hook,
+    endHook: hook,
+    gap: shape.numberGap,
+  }).join('\n');
 }
 
-export interface RenderTupletNumberOptions {
-  readonly color: string;
-  readonly fontFamily: string;
-}
+export type RenderTupletNumberOptions = InkOptions;
 
 /** Draws the tuplet's digit glyph (from geometry's tupletDigitGlyphName) centered at the given position. */
 export function renderTupletNumber(
@@ -46,9 +45,6 @@ export function renderTupletNumber(
   y: number,
   options: RenderTupletNumberOptions,
 ): string {
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for tuplet number "${glyphName}"`);
-  }
-  return svgGlyphText(x, y, glyph.char, options.fontFamily, { fill: options.color });
+  const glyph = requireGlyph(glyphName, 'tuplet number');
+  return drawGlyph(glyph, x, y, options);
 }

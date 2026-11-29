@@ -1,8 +1,8 @@
+import type { InkOptions } from './ink.js';
 import type { ClefDefinition } from '../geometry/clef.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { renderNamedGlyph } from './glyph.js';
 
-export interface RenderClefOptions {
+export interface RenderClefOptions extends InkOptions {
   readonly x: number;
   /**
    * Y-coordinate of the staff's BOTTOM line -- matches Phase 9's
@@ -19,19 +19,9 @@ export interface RenderClefOptions {
    * placing the clef glyph itself.)
    */
   readonly y: number;
-  readonly color: string;
-  readonly fontFamily: string;
 }
 
 /** Draws a clef's glyph at the staff's bottom line. Throws if the clef's glyphName isn't a real SMuFL glyph (should never happen for the built-in clef constants -- only relevant if a caller defines a custom ClefDefinition with a typo). */
 export function renderClef(clefDef: ClefDefinition, options: RenderClefOptions): string {
-  const glyph = getGlyph(clefDef.glyphName);
-  if (glyph === undefined) {
-    throw new Error(
-      `No glyph found for clef "${clefDef.name}" (glyph name "${clefDef.glyphName}")`,
-    );
-  }
-  return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-    fill: options.color,
-  });
+  return renderNamedGlyph(clefDef.glyphName, `clef "${clefDef.name}"`, options);
 }

@@ -1,4 +1,6 @@
 /** One ledger line, at a given staff-space Y (Phase 9's bottom-line-at-0 convention). */
+
+import { requirePositiveInteger, staffTopLineY } from './staff-extent.js';
 export interface LedgerLine {
   readonly y: number;
 }
@@ -18,17 +20,8 @@ export interface LedgerLine {
  * don't need lines redrawn under them).
  */
 export function computeLedgerLines(position: number, numLines: number): readonly LedgerLine[] {
-  if (!Number.isInteger(numLines) || numLines < 1) {
-    throw new Error(`numLines must be a positive integer, got ${numLines}`);
-  }
-  // `0 - (numLines - 1)` rather than `-(numLines - 1)`: at numLines=1
-  // that's `-(0)`, JavaScript's -0. Doesn't currently escape into any
-  // returned value here (only used in a comparison and as a subtraction
-  // base, both of which normalize away from -0), but kept consistent
-  // with the same fix in Phase 9's computeStaffGeometry and Phase 16's
-  // middleLineY rather than leaving a third differently-styled instance
-  // of the identical shape.
-  const topLine = 0 - (numLines - 1);
+  requirePositiveInteger(numLines, 'numLines');
+  const topLine = staffTopLineY(numLines);
   const lines: LedgerLine[] = [];
 
   if (position > 0) {

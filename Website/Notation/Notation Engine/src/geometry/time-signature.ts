@@ -1,4 +1,5 @@
-import { getGlyph, type GlyphInfo } from '../glyphs/glyph-table.js';
+import { requireGlyph, type GlyphInfo } from '../glyphs/glyph-table.js';
+import { requirePositiveInteger } from './staff-extent.js';
 
 /**
  * A time signature. `numerator`/`denominator` are the actual numeric
@@ -42,9 +43,7 @@ export function timeSignature(
   denominator: number,
   options?: TimeSignatureOptions,
 ): TimeSignature {
-  if (!Number.isInteger(numerator) || numerator <= 0) {
-    throw new Error(`Time signature numerator must be a positive integer, got ${numerator}`);
-  }
+  requirePositiveInteger(numerator, 'Time signature numerator');
   if (!isPositivePowerOfTwo(denominator)) {
     throw new Error(
       `Time signature denominator must be a positive power of 2 (1,2,4,8,16,32,64...), got ${denominator}`,
@@ -90,10 +89,7 @@ export function glyphNameForTimeSigChar(ch: string): string {
 /** Looks up the glyph for one time-signature character, throwing if it isn't a real SMuFL glyph. */
 export function glyphForTimeSigChar(ch: string): GlyphInfo {
   const name = glyphNameForTimeSigChar(ch);
-  const glyph = getGlyph(name);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for time signature character "${ch}" (glyph name "${name}")`);
-  }
+  const glyph = requireGlyph(name, `time signature character "${ch}"`);
   return glyph;
 }
 

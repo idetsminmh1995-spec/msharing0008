@@ -25,18 +25,9 @@ export type SvgAttributes = Readonly<Record<string, string | number>>;
 export const SMUFL_STAFF_SPACES_PER_EM = 4;
 
 /** Escapes text content for safe placement inside an SVG/XML element body. */
-export function escapeXmlText(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
+import { escapeXmlAttribute, escapeXmlText } from '../xml.js';
 
-/** Escapes a value for safe placement inside a double-quoted XML attribute. */
-function escapeXmlAttribute(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+export { escapeXmlText };
 
 /**
  * A coordinate as it goes into the markup.

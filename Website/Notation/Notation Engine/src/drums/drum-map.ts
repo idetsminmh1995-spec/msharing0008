@@ -1,7 +1,10 @@
 import { drumDiagnostic, type DrumDiagnostic } from './diagnostic.js';
 import type { DrumMapEntryOverride } from '../config/config.js';
 import { STANDARD_DRUM_KIT } from '../notation-defaults/drum-kit.js';
-import { staffPositionFromLine } from '../notation-defaults/staff-position.js';
+import {
+  STANDARD_STAFF_LINES,
+  staffPositionFromLine,
+} from '../notation-defaults/staff-position.js';
 
 /**
  * §13.3's own specified shape. `staffPosition` uses the exact same
@@ -62,7 +65,7 @@ export const DRUM_FALLBACK_NOTEHEAD_SHAPE = 'normal';
  * `NotationDefaults.drumMapping({ overrides })`. What the default table
  * gives is the answer to someone who says nothing.
  */
-function standardDrumTable(staffLines = 5): DrumMappingTable {
+function standardDrumTable(staffLines = STANDARD_STAFF_LINES): DrumMappingTable {
   const table: Record<number, DrumMapEntry> = {};
   for (const drum of STANDARD_DRUM_KIT) {
     table[drum.pitch] = {

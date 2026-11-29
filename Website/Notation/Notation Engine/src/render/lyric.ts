@@ -1,24 +1,21 @@
+import type { InkOptions } from './ink.js';
 import type { ExtenderLineShape, LyricRenderItem } from '../geometry/lyric.js';
 import { lyricElisionGlyphName, lyricHyphenGlyphName } from '../geometry/lyric.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
-import { renderText, renderTextScaledGlyph } from './text.js';
+import { renderText } from './text.js';
+import { drawTextScaledGlyph } from './glyph.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-export interface RenderExtenderLineOptions {
-  /** Typically Phase 5's getEngravingDefault('lyricLineThickness'). */
-  readonly thickness: number;
-  readonly color: string;
-}
+export type RenderExtenderLineOptions = LineInkOptions;
 
 /** Draws a melisma extender line as a plain horizontal segment. */
 export function renderExtenderLine(
   shape: ExtenderLineShape,
   options: RenderExtenderLineOptions,
 ): string {
-  return svgLine(shape.startX, shape.y, shape.endX, shape.y, {
-    stroke: options.color,
-    'stroke-width': options.thickness,
-  });
+  return svgLine(shape.startX, shape.y, shape.endX, shape.y, strokeAttributes(options));
 }
 
 /**
@@ -32,22 +29,23 @@ export function renderExtenderLine(
  * half the x-height puts it where a reader expects, which is the
  * conventional placement for the same glyph.
  */
-const HYPHEN_RISE = 0.32;
+const HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
 
-export interface RenderLyricRowOptions {
-  /** `config.fonts.lyricFont` -- the words themselves. */
-  readonly fontFamily: string;
+/** How far below the baseline the melisma line sits, as a fraction of the text size. */
+const EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
+
+/** `fontFamily` is `config.fonts.lyricFont` -- the words themselves. */
+export interface RenderLyricRowOptions extends InkOptions {
   /** `config.fonts.sizes.lyric`, in staff spaces. */
   readonly fontSize: number;
   /** The SMuFL font the hyphen and elision glyphs come from. */
   readonly musicFont: string;
-  readonly color: string;
   /** Advance of the hyphen glyph at `fontSize` (see `chordSymbolLayout`'s own scaling note). */
   readonly hyphenWidth: number;
   /** Advance of the elision glyph at `fontSize`. */
   readonly elisionWidth: number;
-  /** `lyricLineThickness` from the font, for an extender line. */
-  readonly lineThickness: number;
+  /** `lyricLineThickness` from the font -- the melisma extender's stroke width. */
+  readonly extenderLineThickness: number;
 }
 
 /**
@@ -66,8 +64,8 @@ export function renderLyricRow(
   y: number,
   options: RenderLyricRowOptions,
 ): string {
-  const hyphenChar = getGlyph(lyricHyphenGlyphName())?.char;
-  const elisionChar = getGlyph(lyricElisionGlyphName())?.char;
+  const hyphen = getGlyph(lyricHyphenGlyphName());
+  const elision = getGlyph(lyricElisionGlyphName());
   const children: string[] = [];
   for (const item of items) {
     switch (item.kind) {
@@ -82,10 +80,10 @@ export function renderLyricRow(
         );
         break;
       case 'hyphen':
-        if (hyphenChar !== undefined) {
+        if (hyphen !== undefined) {
           children.push(
-            renderTextScaledGlyph(
-              hyphenChar,
+            drawTextScaledGlyph(
+              hyphen,
               item.x - options.hyphenWidth / 2,
               y - options.fontSize * HYPHEN_RISE,
               {
@@ -98,9 +96,9 @@ export function renderLyricRow(
         }
         break;
       case 'elision':
-        if (elisionChar !== undefined) {
+        if (elision !== undefined) {
           children.push(
-            renderTextScaledGlyph(elisionChar, item.x - options.elisionWidth / 2, y, {
+            drawTextScaledGlyph(elision, item.x - options.elisionWidth / 2, y, {
               fontFamily: options.musicFont,
               fontSize: options.fontSize,
               color: options.color,
@@ -111,8 +109,8 @@ export function renderLyricRow(
       case 'extender':
         children.push(
           renderExtenderLine(
-            { startX: item.startX, endX: item.endX, y: y + options.fontSize * 0.15 },
-            { thickness: options.lineThickness, color: options.color },
+            { startX: item.startX, endX: item.endX, y: y + options.fontSize * EXTENDER_DROP },
+            { thickness: options.extenderLineThickness, color: options.color },
           ),
         );
         break;

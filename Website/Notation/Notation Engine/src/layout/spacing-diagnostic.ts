@@ -1,13 +1,14 @@
-export type SpacingDiagnosticSeverity = 'error' | 'warning' | 'info';
+import type { DiagnosticSeverity } from '../diagnostics.js';
+
+export type SpacingDiagnosticSeverity = DiagnosticSeverity;
 
 /**
  * §14's own error condition: "a measure wider than the available system
  * width even at minimum spacing -> allow the overflow, warn, and let §16
  * break the system earlier next time." The same "recover with a
  * diagnostic, keep the data" discipline every other module in this
- * codebase already follows -- kept independent from the others'
- * diagnostic types for the same reason those are independent from each
- * other.
+ * codebase already follows -- its own shape, like the others'; the
+ * severity vocabulary is shared, from `src/diagnostics.ts`.
  */
 export interface SpacingDiagnostic {
   readonly severity: SpacingDiagnosticSeverity;

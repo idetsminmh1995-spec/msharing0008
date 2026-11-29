@@ -1,3 +1,4 @@
+export * from './glyph-metrics.js';
 export * from './staff.js';
 export * from './clef.js';
 export * from './key-signature.js';
@@ -9,6 +10,9 @@ export * from './pedal.js';
 export * from './ledger-line.js';
 export * from './notehead.js';
 export * from './stem.js';
+export * from './staff-extent.js';
+export * from './span.js';
+export * from './arc.js';
 export * from './flag.js';
 export * from './rest.js';
 export * from './accidental-state.js';

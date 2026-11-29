@@ -1,8 +1,6 @@
-import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import type { ResolvedStyle } from '../config/style.js';
 import { arcHeightForSpan } from './slur.js';
-import { computeArcShape, type ArcShape, type ArcSide } from './arc.js';
 import type { StemDirection } from './stem.js';
+import { computeArcShape, type ArcShape, type ArcSide } from './arc.js';
 
 export type TieSide = ArcSide;
 
@@ -20,7 +18,7 @@ export function tieSide(stemDirection: StemDirection): TieSide {
   return stemDirection === 'down' ? 'above' : 'below';
 }
 
-/** The tapered lens, drawn with the tie's own height rule -- `ArcShape`'s five fields. */
+/** The tapered lens, drawn with the tie's own height rule. */
 export type TieShape = ArcShape;
 
 /**
@@ -35,12 +33,6 @@ export type TieShape = ArcShape;
  * across half a bar are not the same shape, and drawing them as though
  * they were made the short ones look like scratches.
  */
-export function computeTieShape(
-  startX: number,
-  endX: number,
-  y: number,
-  side: TieSide,
-  style: ResolvedStyle = ENGRAVING_STYLE,
-): TieShape {
-  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));
+export function computeTieShape(startX: number, endX: number, y: number, side: TieSide): TieShape {
+  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX));
 }

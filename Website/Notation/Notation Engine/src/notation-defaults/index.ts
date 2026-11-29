@@ -27,6 +27,8 @@ export type { ClefDefinition, ClefStaffGroup } from './clefs.js';
 export {
   absStep,
   lineForPitch,
+  STANDARD_STAFF_LINES,
+  staffLinesFor,
   staffPositionFromLine,
   lineFromStaffPosition,
   staffPositionForPitch,

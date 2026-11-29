@@ -1,4 +1,5 @@
 import { getGlyph } from '../glyphs/glyph-table.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 /**
  * MusicXML 4.0's accidental-value glyphs mapped to their SMuFL canonical names.
@@ -129,9 +130,6 @@ export function accidentalGlyphName(alter: number, preferredGlyphName?: string):
   return name;
 }
 
-/** `note.accidentalColumnClearance`'s default, for a call with no style table in hand. */
-export const DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = 2.5;
-
 export interface AccidentalPlacement {
   /** Which column this accidental sits in: 0 is closest to the notehead, higher numbers are further left. */
   readonly column: number;
@@ -143,15 +141,9 @@ export interface AccidentalPlacement {
  * §9.11's stacking rule for a chord's several accidentals: sort by pitch
  * descending (highest Y magnitude toward the top first -- i.e. most
  * negative Y first, since higher pitch = more negative Y), then place
- * each in the leftmost column where it doesn't vertically collide with an
- * already-placed accidental in that column, opening a new column if none
- * fits.
- *
- * How far apart two accidentals must sit to share a column is
- * `note.accidentalColumnClearance` (2.5sp by default) -- a second's worth of
- * vertical ink, so a stacked second always splits into two columns. It is a
- * style knob rather than a literal because a theme that draws larger
- * accidentals needs a larger clearance to match.
+ * each in the leftmost column where it doesn't vertically collide (within
+ * 2.5sp) with an already-placed accidental in that column, opening a new
+ * column if none fits.
  *
  * Returns placements in the SAME order as the input `positions` array
  * (not sorted order) so callers can zip the result back against their
@@ -159,9 +151,8 @@ export interface AccidentalPlacement {
  */
 export function assignAccidentalColumns(
   positions: readonly number[],
-  collisionDistance: number = DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE,
 ): readonly AccidentalPlacement[] {
-  const COLLISION_DISTANCE = collisionDistance;
+  const COLLISION_DISTANCE = ENGRAVING_STYLE.note.accidentalColumnClearance;
 
   const entries = positions.map((y, index) => ({ y, index }));
   entries.sort((a, b) => a.y - b.y); // ascending Y = descending pitch (highest/most-negative first)
@@ -197,11 +188,10 @@ export function assignAccidentalColumns(
  * §9.11's horizontal placement: immediately left of the notehead's own
  * left edge (`noteX` -- the same drawing-origin convention as every other
  * glyph in this engine, confirmed against noteheadBlack's own bounding box
- * having its left edge at x=0), with a 0.16sp gap, and each additional
- * column (from assignAccidentalColumns) stepping one more accidental-width
- * further left again.
+ * having its left edge at x=0), with `accidentalNoteDistance` of air, and
+ * each additional column (from assignAccidentalColumns) stepping one more
+ * accidental-width further left again.
  */
 export function accidentalX(noteX: number, accidentalWidth: number, column: number): number {
-  const GAP = 0.16;
-  return noteX - GAP - accidentalWidth * (column + 1);
+  return noteX - ENGRAVING_STYLE.note.accidentalNoteDistance - accidentalWidth * (column + 1);
 }

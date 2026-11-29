@@ -1,3 +1,5 @@
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+
 export interface PartStaffPosition {
   readonly partIndex: number;
   readonly staffIndexInPart: number;
@@ -8,14 +10,14 @@ export interface SystemLayout {
   readonly positions: readonly PartStaffPosition[];
 }
 
-const DEFAULT_STAFF_GAP = 8;
+const DEFAULT_STAFF_GAP = ENGRAVING_STYLE.staff.staffDistance;
 /**
  * The gap between two PARTS in the same system, exported because a caller
  * that has to grow it for its own content (Phase 55's lyric rows below
  * one part and chord symbols above the next) needs the floor it is
  * growing FROM, not a second copy of the number.
  */
-export const DEFAULT_PART_GAP = 12;
+export const DEFAULT_PART_GAP = ENGRAVING_STYLE.staff.partDistance;
 
 /**
  * §9.18's vertical stacking: every part's own staff (or staves, for a

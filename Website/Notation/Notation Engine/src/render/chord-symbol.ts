@@ -1,17 +1,12 @@
+import type { MixedInkOptions } from './ink.js';
 import type { ChordSymbolLayout } from '../geometry/chord-symbol.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup } from './svg-primitives.js';
-import { renderText, renderTextScaledGlyph } from './text.js';
+import { renderText } from './text.js';
+import { drawTextScaledGlyph } from './glyph.js';
 
-export interface RenderChordSymbolOptions {
-  /** Ordinary text font -- the root letter, the bass letter and any text suffix. */
-  readonly textFont: string;
-  /** The SMuFL font the `csym*` accidental/quality/slash glyphs come from. */
-  readonly musicFont: string;
-  /** `config.fonts.sizes.chordSymbol`, in staff spaces. */
-  readonly fontSize: number;
-  readonly color: string;
-}
+/** A chord symbol is letters and glyphs on one baseline -- see `MixedInkOptions`. */
+export type RenderChordSymbolOptions = MixedInkOptions;
 
 /**
  * Draws one assembled chord symbol, left to right, starting at `x`.
@@ -48,7 +43,7 @@ export function renderChordSymbol(
       const glyph = getGlyph(part.glyphName);
       if (glyph !== undefined) {
         children.push(
-          renderTextScaledGlyph(glyph.char, cursor, y, {
+          drawTextScaledGlyph(glyph, cursor, y, {
             fontFamily: options.musicFont,
             fontSize: options.fontSize,
             color: options.color,

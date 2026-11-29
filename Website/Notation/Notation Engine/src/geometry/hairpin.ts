@@ -1,11 +1,11 @@
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { HorizontalSpan } from './span.js';
+
 export type HairpinKind = 'crescendo' | 'decrescendo';
 
-const HAIRPIN_SPREAD = 1.0;
+const HAIRPIN_SPREAD = ENGRAVING_STYLE.hairpin.spread;
 
-export interface HairpinShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
+export interface HairpinShape extends HorizontalSpan {
   readonly kind: HairpinKind;
   readonly spread: number;
 }

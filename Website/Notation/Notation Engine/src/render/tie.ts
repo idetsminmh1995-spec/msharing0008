@@ -1,26 +1,13 @@
 import type { TieShape } from '../geometry/tie.js';
-import { renderTaperedLens } from './tapered-lens.js';
+import { renderTaperedLens, type RenderTaperedLensOptions } from './tapered-lens.js';
 
-export interface RenderTieOptions {
-  readonly color: string;
-  /** Typically Phase 5's getEngravingDefault('tieMidpointThickness'). */
-  readonly midpointThickness: number;
-}
+export type RenderTieOptions = RenderTaperedLensOptions;
 
 /**
- * Draws a tie: the shared tapered lens (`renderTaperedLens`) on the tie's own
- * shape. A beam, by contrast, is uniform thickness throughout, which is why
- * beam rendering is a plain stroked line/path instead of a lens.
+ * Draws a tie. The shape is the engine's one tapered lens -- the same
+ * curve a slur is drawn with -- because a tie and a slur differ in what
+ * they MEAN, not in what they look like.
  */
 export function renderTie(shape: TieShape, options: RenderTieOptions): string {
-  return renderTaperedLens(
-    {
-      startX: shape.startX,
-      endX: shape.endX,
-      y: shape.y,
-      side: shape.side,
-      bulgeHeight: shape.bulgeHeight,
-    },
-    { color: options.color, midpointThickness: options.midpointThickness },
-  );
+  return renderTaperedLens(shape, options);
 }

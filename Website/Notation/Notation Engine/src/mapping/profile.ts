@@ -16,7 +16,12 @@
  */
 
 import { staffPositionForPitch } from '../geometry/clef.js';
-import { selectNoteheadGlyphName } from '../geometry/notehead.js';
+import {
+  hasFileStatedNotehead,
+  noteheadMappingKey,
+  noteheadSelectionFrom,
+  selectNoteheadGlyphName,
+} from '../geometry/notehead.js';
 import { isUnpitched } from '../core/pitch.js';
 import { mappingDiagnostic } from './diagnostic.js';
 import type { InstrumentProfile, MappingContext, MappingNoteResult } from './types.js';
@@ -58,14 +63,15 @@ export interface MappingProfile {
   readonly stemDirection?: 'up' | 'down';
 }
 
-/** The key a `MappingProfile`'s per-note maps use -- mirrors `noteheadMappingKey`. */
+/**
+ * The key a `MappingProfile`'s per-note maps use. It IS
+ * `noteheadMappingKey` -- a profile's `noteheadByKey` entry and a
+ * `config.noteheadMapping` override have to address the same note, and
+ * the only way to guarantee that is for both to compute the key with the
+ * same function rather than with two that look alike.
+ */
 function keyFor(ctx: MappingContext): string {
-  if (isUnpitched(ctx.pitch)) {
-    return ctx.gmNote !== undefined
-      ? String(ctx.gmNote)
-      : `${ctx.pitch.displayStep}${ctx.pitch.displayOctave}`;
-  }
-  return `${ctx.pitch.step}${ctx.pitch.octave}`;
+  return noteheadMappingKey(ctx.pitch, ctx.gmNote);
 }
 
 function matchesProfile(profile: MappingProfile, ctx: MappingContext): boolean {
@@ -105,29 +111,28 @@ export function mappingProfileToInstrumentProfile(profile: MappingProfile): Inst
       // A file's own `<notehead>` outranks the profile's shape, exactly as
       // it outranks every other default -- the profile only speaks where
       // the file was silent.
-      const fileStatedHead =
-        ctx.explicitNotehead !== undefined || ctx.explicitNoteheadSmufl !== undefined;
+      const fileStatedHead = hasFileStatedNotehead(ctx);
       const glyph =
         shape !== undefined && !fileStatedHead
-          ? selectNoteheadGlyphName({
-              pitch: ctx.pitch,
-              durationType: ctx.durationType,
-              defaultShape: shape,
-              ...(ctx.filled !== undefined ? { filled: ctx.filled } : {}),
-            })
-          : selectNoteheadGlyphName({
-              pitch: ctx.pitch,
-              durationType: ctx.durationType,
-              ...(ctx.filled !== undefined ? { filled: ctx.filled } : {}),
-              ...(ctx.explicitNotehead !== undefined
-                ? { explicitNotehead: ctx.explicitNotehead }
-                : {}),
-              ...(ctx.explicitNoteheadSmufl !== undefined
-                ? { explicitNoteheadSmufl: ctx.explicitNoteheadSmufl }
-                : {}),
-              ...(ctx.overridesByKey !== undefined ? { overridesByKey: ctx.overridesByKey } : {}),
-              ...(ctx.defaultShape !== undefined ? { defaultShape: ctx.defaultShape } : {}),
-            });
+          ? selectNoteheadGlyphName(
+              noteheadSelectionFrom({
+                pitch: ctx.pitch,
+                durationType: ctx.durationType,
+                filled: ctx.filled,
+                defaultShape: shape,
+              }),
+            )
+          : selectNoteheadGlyphName(
+              noteheadSelectionFrom({
+                pitch: ctx.pitch,
+                durationType: ctx.durationType,
+                filled: ctx.filled,
+                explicitNotehead: ctx.explicitNotehead,
+                explicitNoteheadSmufl: ctx.explicitNoteheadSmufl,
+                overridesByKey: ctx.overridesByKey,
+                defaultShape: ctx.defaultShape,
+              }),
+            );
 
       return {
         staffPosition,

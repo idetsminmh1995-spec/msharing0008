@@ -1,12 +1,12 @@
+import type { InkOptions } from './ink.js';
 import type { RehearsalMarkBox } from '../geometry/expression-mark.js';
 import { svgGroup, svgRect } from './svg-primitives.js';
-import { renderText } from './text.js';
+import { renderText, type TextAnchor } from './text.js';
+import { strokedShapeAttributes } from './stroke.js';
 
-export interface RenderRehearsalMarkOptions {
+export interface RenderRehearsalMarkOptions extends InkOptions {
   readonly box: RehearsalMarkBox;
-  readonly fontFamily: string;
   readonly fontSize: number;
-  readonly color: string;
   /** The frame's own colour, which a caller may keep separate from the letter's. */
   readonly frameColor: string;
 }
@@ -28,11 +28,13 @@ export function renderRehearsalMark(
   options: RenderRehearsalMarkOptions,
 ): string {
   const { box } = options;
-  const frame = svgRect(x - box.width / 2, y - box.ascent - box.padding, box.width, box.height, {
-    fill: 'none',
-    stroke: options.frameColor,
-    'stroke-width': box.thickness,
-  });
+  const frame = svgRect(
+    x - box.width / 2,
+    y - box.ascent - box.padding,
+    box.width,
+    box.height,
+    strokedShapeAttributes({ color: options.frameColor, thickness: box.thickness }),
+  );
   const label = renderText(text, x, y, {
     fontFamily: options.fontFamily,
     fontSize: options.fontSize,
@@ -42,12 +44,10 @@ export function renderRehearsalMark(
   return svgGroup([frame, label], { 'data-rehearsal-mark': 'true' });
 }
 
-export interface RenderWordsOptions {
-  readonly fontFamily: string;
+export interface RenderWordsOptions extends InkOptions {
   readonly fontSize: number;
-  readonly color: string;
   /** Where `x` sits relative to the text. A direction at a beat is `middle`. */
-  readonly anchor?: 'start' | 'middle' | 'end';
+  readonly anchor?: TextAnchor;
   /** `<words>` is conventionally italic (an expression, not a label). */
   readonly italic?: boolean;
 }

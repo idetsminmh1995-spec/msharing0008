@@ -1,4 +1,6 @@
-export type DiagnosticSeverity = 'error' | 'warning' | 'info';
+import type { DiagnosticSeverity } from '../../diagnostics.js';
+
+export type { DiagnosticSeverity };
 
 export interface DiagnosticLocation {
   readonly partId?: string;

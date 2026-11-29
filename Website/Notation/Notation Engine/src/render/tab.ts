@@ -1,11 +1,14 @@
-import { getGlyph } from '../glyphs/glyph-table.js';
-import { hasBackground, svgGlyphText, svgRect } from './svg-primitives.js';
+import type { InkOptions } from './ink.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
+import { glyphInk } from '../geometry/glyph-metrics.js';
+import { hasBackground, svgRect } from './svg-primitives.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { drawGlyph } from './glyph.js';
 
-export interface RenderTabNumberOptions {
+export interface RenderTabNumberOptions extends InkOptions {
   readonly x: number;
   /** The Y of the string's own line -- the digits sit centred ON it. */
   readonly y: number;
-  readonly color: string;
   /**
    * Page colour, painted as a small rectangle behind the digits so the
    * staff line does not run through them. Real engraving BREAKS the line
@@ -25,7 +28,6 @@ export interface RenderTabNumberOptions {
    * leaving the reader to notice.
    */
   readonly backgroundColor: string;
-  readonly fontFamily: string;
 }
 
 interface TabGlyphMetrics {
@@ -38,24 +40,24 @@ interface TabGlyphMetrics {
 
 /** Both font advance and ink bounds are required; one must not be inferred from the other. */
 function tabGlyphMetrics(glyphName: string): TabGlyphMetrics {
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined) throw new Error(`No glyph found for tab digit "${glyphName}"`);
+  const glyph = requireGlyph(glyphName, 'tab digit');
   if (glyph.advanceWidth === undefined || glyph.bBox === undefined) {
     throw new Error(`Incomplete Bravura metrics for tab digit "${glyphName}"`);
   }
+  const ink = glyphInk(glyphName);
   return {
     advanceWidth: glyph.advanceWidth,
-    inkLeft: glyph.bBox.bBoxSW[0],
-    inkRight: glyph.bBox.bBoxNE[0],
-    inkTop: glyph.bBox.bBoxNE[1],
-    inkBottom: glyph.bBox.bBoxSW[1],
+    inkLeft: ink.left,
+    inkRight: ink.right,
+    inkTop: ink.top,
+    inkBottom: ink.bottom,
   };
 }
 
 /** Vertical half-height of the mask, in staff spaces -- enough to clear the digits without eating the neighbouring lines. */
-const MASK_HALF_HEIGHT = 0.42;
+const MASK_HALF_HEIGHT = ENGRAVING_STYLE.tab.maskHalfHeight;
 /** Horizontal padding either side of the digits, so the line stops slightly clear of the glyphs. */
-const MASK_PADDING = 0.12;
+const MASK_PADDING = ENGRAVING_STYLE.tab.maskPadding;
 
 /**
  * Draws a fret number on its string's line: a background-coloured mask
@@ -106,13 +108,8 @@ export function renderTabNumber(
 
   let cursorX = originX;
   glyphNames.forEach((name, i) => {
-    const glyph = getGlyph(name);
-    if (glyph === undefined) {
-      throw new Error(`No glyph found for tab digit "${name}"`);
-    }
-    parts.push(
-      svgGlyphText(cursorX, baselineY, glyph.char, options.fontFamily, { fill: options.color }),
-    );
+    const glyph = requireGlyph(name, 'tab digit');
+    parts.push(drawGlyph(glyph, cursorX, baselineY, options));
     cursorX += metrics[i]?.advanceWidth ?? 0;
   });
 

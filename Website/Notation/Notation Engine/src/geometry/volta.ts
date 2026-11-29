@@ -19,7 +19,7 @@ export interface VoltaGeometry {
 export interface VoltaEngravingMetrics {
   /** `getEngravingDefault('repeatEndingLineThickness')`, or a fallback. */
   readonly thickness: number;
-  /** How far the hooks drop, in staff spaces. Bravura's own `repeatEndingLineThickness` says nothing about this; 1.5 staff spaces matches standard practice and every other program's output. */
+  /** How far the hooks drop, in staff spaces. Bravura's `repeatEndingLineThickness` covers the line's weight, not its hooks, so the depth is `ENGRAVING_STYLE.marks.voltaHookDepth`. */
   readonly hookDepth: number;
 }
 

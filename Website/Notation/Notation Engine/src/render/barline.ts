@@ -1,20 +1,23 @@
+import type { InkOptions } from './ink.js';
 import type { BarlineGeometry } from '../geometry/barline.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText, svgGroup, svgLine, svgText } from './svg-primitives.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
+import { svgGroup, svgLine } from './svg-primitives.js';
+import { renderText } from './text.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { drawGlyph } from './glyph.js';
+import { strokeAttributes } from './stroke.js';
 
-export interface RenderBarlineOptions {
+export interface RenderBarlineOptions extends InkOptions {
   /** X position of the barline's left edge. */
   readonly x: number;
   /** Y-coordinate of the staff's bottom line. */
   readonly staffBottomY: number;
   /** How tall the barline spans -- typically the staff's height (Phase 9's StaffGeometry.height), but can extend further for a multi-staff system in a later phase. */
   readonly height: number;
-  readonly color: string;
-  readonly fontFamily: string;
 }
 
-const REPEAT_DOT_UPPER_Y = -1.5; // 2nd space from the bottom
-const REPEAT_DOT_LOWER_Y = -2.5; // 3rd space from the bottom
+const REPEAT_DOT_UPPER_Y = ENGRAVING_STYLE.barline.repeatDotUpperY;
+const REPEAT_DOT_LOWER_Y = ENGRAVING_STYLE.barline.repeatDotLowerY;
 
 /** Draws every stroke (lines, dashed lines, repeat-dot pairs) in a BarlineGeometry. */
 export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineOptions): string {
@@ -24,16 +27,18 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
   for (const stroke of geometry.strokes) {
     if (stroke.kind === 'line') {
       parts.push(
-        svgLine(x + stroke.x, staffBottomY, x + stroke.x, staffBottomY - height, {
-          stroke: color,
-          'stroke-width': stroke.thickness,
-        }),
+        svgLine(
+          x + stroke.x,
+          staffBottomY,
+          x + stroke.x,
+          staffBottomY - height,
+          strokeAttributes({ color, thickness: stroke.thickness }),
+        ),
       );
     } else if (stroke.kind === 'dashedLine') {
       parts.push(
         svgLine(x + stroke.x, staffBottomY, x + stroke.x, staffBottomY - height, {
-          stroke: color,
-          'stroke-width': stroke.thickness,
+          ...strokeAttributes({ color, thickness: stroke.thickness }),
           'stroke-dasharray': `${stroke.dashLength},${stroke.gapLength}`,
         }),
       );
@@ -49,44 +54,32 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
         }),
       );
     } else {
-      const glyph = getGlyph('repeatDot');
-      if (glyph === undefined) {
-        throw new Error('No glyph found for repeatDot');
-      }
-      parts.push(
-        svgGlyphText(x + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, glyph.char, fontFamily, {
-          fill: color,
-        }),
-      );
-      parts.push(
-        svgGlyphText(x + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, glyph.char, fontFamily, {
-          fill: color,
-        }),
-      );
+      const glyph = requireGlyph('repeatDot', 'repeat dot');
+      const dotOptions = { fontFamily, color };
+      parts.push(drawGlyph(glyph, x + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, dotOptions));
+      parts.push(drawGlyph(glyph, x + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, dotOptions));
     }
   }
 
   return svgGroup(parts);
 }
 
-export interface RenderBarNumberOptions {
+export interface RenderBarNumberOptions extends InkOptions {
   readonly x: number;
   /** Y-coordinate of the staff's bottom line. */
   readonly staffBottomY: number;
   /** How far ABOVE the top line the number sits, in staff-space units (added on top of the staff's own height). */
   readonly offsetAboveStaff: number;
   readonly staffHeight: number;
-  readonly color: string;
-  readonly fontFamily: string;
   readonly fontSize: number;
 }
 
 /** Draws a measure number as plain text (not a SMuFL glyph -- ordinary digits, any text font) above the staff. */
 export function renderBarNumber(measureNumber: number, options: RenderBarNumberOptions): string {
   const y = options.staffBottomY - options.staffHeight - options.offsetAboveStaff;
-  return svgText(options.x, y, String(measureNumber), {
-    fill: options.color,
-    'font-family': options.fontFamily,
-    'font-size': options.fontSize,
+  return renderText(String(measureNumber), options.x, y, {
+    color: options.color,
+    fontFamily: options.fontFamily,
+    fontSize: options.fontSize,
   });
 }

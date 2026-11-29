@@ -106,6 +106,24 @@ export function getEngravingDefault(key: string): number | undefined {
   return bravuraMetadata.engravingDefaults[key];
 }
 
+/**
+ * A glyph the caller cannot draw without -- or a clear reason it is absent.
+ *
+ * `getGlyph` returns undefined on purpose, because a renderer that can carry
+ * on without a mark should. The renderers that CANNOT (a clef, a notehead, a
+ * rest) each used to spell out the same two lines and their own wording for
+ * the failure, so the same missing glyph produced thirteen different
+ * messages. `role` is what the glyph was going to be drawn as.
+ */
+export function requireGlyph(name: string, role: string): GlyphInfo {
+  const glyph = getGlyph(name);
+  if (glyph === undefined) {
+    const font = getFontInfo();
+    throw new Error(`No glyph found for ${role} "${name}" in ${font.name} ${font.version}.`);
+  }
+  return glyph;
+}
+
 /** The full engraving-defaults table, for callers that want to enumerate every metric. */
 export function getEngravingDefaults(): Readonly<Record<string, number>> {
   return bravuraMetadata.engravingDefaults;
