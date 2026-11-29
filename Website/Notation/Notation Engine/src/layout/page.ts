@@ -17,6 +17,16 @@ export interface PageMeasureInput {
   readonly forceNewSystem?: boolean;
   /** From `<print new-page="yes">` on this measure -- forces a page break BEFORE this measure (which also forces a system break). */
   readonly forceNewPage?: boolean;
+  /**
+   * §N.1: `<print><system-layout><system-margins><left-margin>`, in staff
+   * spaces, measured from the PAGE's own left edge to the system's left
+   * edge. It belongs to the system this measure STARTS: a `<print>` in the
+   * middle of a system cannot move an edge that system already has, so
+   * only the first measure of each system is asked for one.
+   */
+  readonly systemLeftMargin?: number;
+  /** §N.1: the same for `<right-margin>`, measured from the page's right edge. */
+  readonly systemRightMargin?: number;
 }
 
 export interface PageSystemMeasureLayout {
@@ -44,6 +54,21 @@ export interface PageSystem {
    * pitch, or the drawing and the placement API would disagree.
    */
   readonly y: number;
+  /**
+   * §N.1: where this system's own left edge sits, in staff spaces from the
+   * page's left edge. Normally `config.marginLeft`, but a `<print>` that
+   * starts the system may state a wider one. A renderer must add THIS to a
+   * measure's local `x` rather than the page's own margin, or a system with
+   * a stated margin would be drawn where the layout did not place it.
+   */
+  readonly leftMargin: number;
+  /**
+   * §N.1: this system's own usable width -- `pageWidth` minus its own two
+   * margins, which is what its measures were packed and justified against.
+   * Narrower than `PageLayout.usableWidth` when the file asked for wider
+   * margins.
+   */
+  readonly width: number;
 }
 
 export interface Page {
@@ -77,17 +102,43 @@ export interface PageLayout {
   readonly totalHeight: number;
 }
 
-/** One system's own measures, before justification -- x-positions are LOCAL to this system (each one starts fresh at 0), unlike scroll mode's single continuous timeline. */
+/**
+ * §N.1: one system's own horizontal extent -- where its left edge sits and
+ * how much width it has to pack measures into.
+ *
+ * The `<print>` that starts a system may state `<system-margins>`. Both
+ * numbers are FLOORS on the page's own margins rather than replacements: a
+ * file asking for a margin narrower than the host's leaves the host's
+ * margin in place (the alternative would run the staves off the sheet or
+ * through the brace), while a wider one is honoured. A page is a page: the
+ * margins cannot exceed its width, so the result is clamped at zero.
+ */
+function systemExtent(
+  measure: PageMeasureInput | undefined,
+  config: PageConfig,
+): { leftMargin: number; width: number } {
+  const leftMargin = Math.max(config.marginLeft, measure?.systemLeftMargin ?? 0);
+  const rightMargin = Math.max(config.marginRight, measure?.systemRightMargin ?? 0);
+  return { leftMargin, width: Math.max(0, config.pageWidth - leftMargin - rightMargin) };
+}
+
+/**
+ * One system's own measures, before justification -- x-positions are LOCAL
+ * to this system (each one starts fresh at 0), unlike scroll mode's single
+ * continuous timeline. A system's width comes from its FIRST measure, which
+ * is the one whose `<print>` starts it.
+ */
 function groupIntoRawSystems(
   measures: readonly PageMeasureInput[],
-  usableWidth: number,
+  config: PageConfig,
 ): PageMeasureInput[][] {
   const systems: PageMeasureInput[][] = [];
   let current: PageMeasureInput[] = [];
   let currentWidth = 0;
+  let currentUsable = 0;
 
   for (const m of measures) {
-    const wouldOverflow = current.length > 0 && currentWidth + m.width > usableWidth;
+    const wouldOverflow = current.length > 0 && currentWidth + m.width > currentUsable;
     if (
       current.length > 0 &&
       (m.forceNewSystem === true || m.forceNewPage === true || wouldOverflow)
@@ -96,6 +147,7 @@ function groupIntoRawSystems(
       current = [];
       currentWidth = 0;
     }
+    if (current.length === 0) currentUsable = systemExtent(m, config).width;
     current.push(m);
     currentWidth += m.width;
   }
@@ -220,13 +272,18 @@ export function computePageLayout(
       config.marginTop,
   );
 
-  const rawSystems = groupIntoRawSystems(measures, usableWidth);
+  const rawSystems = groupIntoRawSystems(measures, config);
   const rawPages = groupIntoRawPages(rawSystems, pitch, usableHeight, firstSystemInset);
 
   const pages: Omit<Page, 'top'>[] = rawPages.map((pageSystems, pageIndex) => {
     const systems: PageSystem[] = pageSystems.map((systemMeasures, systemIndexOnPage) => {
       const isLastSystemOfPiece =
         pageIndex === rawPages.length - 1 && systemIndexOnPage === pageSystems.length - 1;
+      // §N.1: this system's own edges, which its first measure's `<print>`
+      // may have widened. Everything below -- packing, the single-measure
+      // fill, the justification target -- uses THIS width, not the page's.
+      const extent = systemExtent(systemMeasures[0], config);
+      const usable = extent.width;
 
       const scrollInput: ScrollLayoutMeasureInput[] = systemMeasures.map((m) => ({
         measureNumber: m.measureNumber,
@@ -246,13 +303,22 @@ export function computePageLayout(
       // even further).
       if (local.measures.length === 1) {
         const only = local.measures[0];
-        if (only === undefined) return { measures: [], height: systemHeight, y: 0 };
-        const shouldFillWidth = !isLastSystemOfPiece && only.width < usableWidth;
-        const width = shouldFillWidth ? usableWidth : only.width;
+        if (only === undefined)
+          return {
+            measures: [],
+            height: systemHeight,
+            y: 0,
+            leftMargin: extent.leftMargin,
+            width: usable,
+          };
+        const shouldFillWidth = !isLastSystemOfPiece && only.width < usable;
+        const width = shouldFillWidth ? usable : only.width;
         return {
           measures: [{ measureNumber: only.measureNumber, x: 0, width }],
           height: systemHeight,
           y: 0,
+          leftMargin: extent.leftMargin,
+          width: usable,
         };
       }
 
@@ -264,7 +330,7 @@ export function computePageLayout(
       // keeps its own natural width instead, so the target is the margin
       // minus that width.
       const lastOwnWidth = originalWidths[originalWidths.length - 1] ?? 0;
-      const justifyTarget = Math.max(0, usableWidth - lastOwnWidth);
+      const justifyTarget = Math.max(0, usable - lastOwnWidth);
       const finalPositions = isLastSystemOfPiece
         ? positions
         : justifySystem(positions, justifyTarget, spacingConfig);
@@ -285,12 +351,18 @@ export function computePageLayout(
         if (!wasActuallyJustified) {
           return { measureNumber: m.measureNumber, x, width: originalWidths[i] ?? m.width };
         }
-        const nextX = i + 1 < finalPositions.length ? finalPositions[i + 1] : usableWidth;
-        const width = (nextX ?? usableWidth) - x;
+        const nextX = i + 1 < finalPositions.length ? finalPositions[i + 1] : usable;
+        const width = (nextX ?? usable) - x;
         return { measureNumber: m.measureNumber, x, width };
       });
 
-      return { measures: systemMeasureLayouts, height: systemHeight, y: 0 };
+      return {
+        measures: systemMeasureLayouts,
+        height: systemHeight,
+        y: 0,
+        leftMargin: extent.leftMargin,
+        width: usable,
+      };
     });
     // `<top-system-distance>` is the page's own top: it applies to the
     // FIRST page only, and every later sheet starts at the top margin.

@@ -77128,17 +77128,24 @@ ${denominator}`;
   }
 
   // src/layout/page.ts
-  function groupIntoRawSystems(measures, usableWidth) {
+  function systemExtent(measure2, config) {
+    const leftMargin = Math.max(config.marginLeft, measure2?.systemLeftMargin ?? 0);
+    const rightMargin = Math.max(config.marginRight, measure2?.systemRightMargin ?? 0);
+    return { leftMargin, width: Math.max(0, config.pageWidth - leftMargin - rightMargin) };
+  }
+  function groupIntoRawSystems(measures, config) {
     const systems = [];
     let current = [];
     let currentWidth = 0;
+    let currentUsable = 0;
     for (const m of measures) {
-      const wouldOverflow = current.length > 0 && currentWidth + m.width > usableWidth;
+      const wouldOverflow = current.length > 0 && currentWidth + m.width > currentUsable;
       if (current.length > 0 && (m.forceNewSystem === true || m.forceNewPage === true || wouldOverflow)) {
         systems.push(current);
         current = [];
         currentWidth = 0;
       }
+      if (current.length === 0) currentUsable = systemExtent(m, config).width;
       current.push(m);
       currentWidth += m.width;
     }
@@ -77176,11 +77183,13 @@ ${denominator}`;
       0,
       (verticalSpacing?.topSystemDistance ?? 0) - (verticalSpacing?.firstStaffInset ?? 0) - config.marginTop
     );
-    const rawSystems = groupIntoRawSystems(measures, usableWidth);
+    const rawSystems = groupIntoRawSystems(measures, config);
     const rawPages = groupIntoRawPages(rawSystems, pitch, usableHeight, firstSystemInset);
     const pages = rawPages.map((pageSystems, pageIndex) => {
       const systems = pageSystems.map((systemMeasures, systemIndexOnPage) => {
         const isLastSystemOfPiece = pageIndex === rawPages.length - 1 && systemIndexOnPage === pageSystems.length - 1;
+        const extent = systemExtent(systemMeasures[0], config);
+        const usable = extent.width;
         const scrollInput = systemMeasures.map((m) => ({
           measureNumber: m.measureNumber,
           width: m.width
@@ -77190,17 +77199,26 @@ ${denominator}`;
         const originalWidths = local.measures.map((m) => m.width);
         if (local.measures.length === 1) {
           const only = local.measures[0];
-          if (only === void 0) return { measures: [], height: systemHeight, y: 0 };
-          const shouldFillWidth = !isLastSystemOfPiece && only.width < usableWidth;
-          const width = shouldFillWidth ? usableWidth : only.width;
+          if (only === void 0)
+            return {
+              measures: [],
+              height: systemHeight,
+              y: 0,
+              leftMargin: extent.leftMargin,
+              width: usable
+            };
+          const shouldFillWidth = !isLastSystemOfPiece && only.width < usable;
+          const width = shouldFillWidth ? usable : only.width;
           return {
             measures: [{ measureNumber: only.measureNumber, x: 0, width }],
             height: systemHeight,
-            y: 0
+            y: 0,
+            leftMargin: extent.leftMargin,
+            width: usable
           };
         }
         const lastOwnWidth = originalWidths[originalWidths.length - 1] ?? 0;
-        const justifyTarget = Math.max(0, usableWidth - lastOwnWidth);
+        const justifyTarget = Math.max(0, usable - lastOwnWidth);
         const finalPositions = isLastSystemOfPiece ? positions2 : justifySystem(positions2, justifyTarget, spacingConfig);
         const wasActuallyJustified = !isLastSystemOfPiece && finalPositions !== positions2;
         const systemMeasureLayouts = local.measures.map((m, i2) => {
@@ -77208,11 +77226,17 @@ ${denominator}`;
           if (!wasActuallyJustified) {
             return { measureNumber: m.measureNumber, x: x2, width: originalWidths[i2] ?? m.width };
           }
-          const nextX = i2 + 1 < finalPositions.length ? finalPositions[i2 + 1] : usableWidth;
-          const width = (nextX ?? usableWidth) - x2;
+          const nextX = i2 + 1 < finalPositions.length ? finalPositions[i2 + 1] : usable;
+          const width = (nextX ?? usable) - x2;
           return { measureNumber: m.measureNumber, x: x2, width };
         });
-        return { measures: systemMeasureLayouts, height: systemHeight, y: 0 };
+        return {
+          measures: systemMeasureLayouts,
+          height: systemHeight,
+          y: 0,
+          leftMargin: extent.leftMargin,
+          width: usable
+        };
       });
       const topInset = pageIndex === 0 ? firstSystemInset : 0;
       const pageHeight = pageHeightForSystems(
@@ -83100,6 +83124,28 @@ ${xrefOffset}
     ).height;
     const widthOf = (measureNumber) => measureLayoutsByNumber.get(measureNumber)?.width ?? MEASURE_WIDTH;
     const systemBraceBand = partStaffCounts.some((count) => needsBrace(count ?? 1)) ? braceLeftBand(requireGlyph("brace", "brace").advanceWidth ?? 0) : 0;
+    const widestOf = (a, b) => a === void 0 ? b : b === void 0 ? a : Math.max(a, b);
+    const statedMargins = /* @__PURE__ */ new Map();
+    for (const pr of prints) {
+      const left = pr.layout?.systemLeftMargin;
+      const right = pr.layout?.systemRightMargin;
+      if (left === void 0 && right === void 0) continue;
+      const existing = statedMargins.get(pr.measureNumber) ?? {};
+      const mergedLeft = widestOf(existing.left, left);
+      const mergedRight = widestOf(existing.right, right);
+      statedMargins.set(pr.measureNumber, {
+        ...mergedLeft !== void 0 ? { left: mergedLeft } : {},
+        ...mergedRight !== void 0 ? { right: mergedRight } : {}
+      });
+    }
+    const scrollLeftMargin = [...statedMargins.values()].reduce(
+      (best, margins) => Math.max(best, margins.left ?? 0),
+      0
+    );
+    const scrollRightMargin = [...statedMargins.values()].reduce(
+      (best, margins) => Math.max(best, margins.right ?? 0),
+      0
+    );
     let pageCanvasHeight = 0;
     let pageSheetLayout = [];
     if (config.layout.mode === "page") {
@@ -83113,11 +83159,17 @@ ${xrefOffset}
       }
       const pageInputs = measureNumbersInOrder.map((measureNumber) => {
         const breaks = breaksByMeasure.get(measureNumber);
+        const margins = statedMargins.get(measureNumber);
         return {
           measureNumber,
           width: widthOf(measureNumber),
           ...breaks?.newSystem === true ? { forceNewSystem: true } : {},
-          ...breaks?.newPage === true ? { forceNewPage: true } : {}
+          ...breaks?.newPage === true ? { forceNewPage: true } : {},
+          // Passed as stated: the layout floors it at the page's own margin,
+          // which already includes the brace band, so a margin narrower than
+          // the brace needs cannot run the staves through it.
+          ...margins?.left !== void 0 ? { systemLeftMargin: margins.left } : {},
+          ...margins?.right !== void 0 ? { systemRightMargin: margins.right } : {}
         };
       });
       const statedSpacing = {
@@ -83137,10 +83189,10 @@ ${xrefOffset}
       pageLayout.pages.forEach((page, pageIndex) => {
         page.systems.forEach((system) => {
           const systemY = page.top + system.y;
-          systemOrigins.push({ systemIndex, x: config.page.marginLeft, systemY });
+          systemOrigins.push({ systemIndex, x: system.leftMargin - systemBraceBand, systemY });
           system.measures.forEach((m, i2) => {
             placementByMeasureNumber.set(m.measureNumber, {
-              x: config.page.marginLeft + systemBraceBand + m.x,
+              x: system.leftMargin + m.x,
               width: m.width,
               systemY,
               systemIndex,
@@ -83162,10 +83214,15 @@ ${xrefOffset}
           width: widthOf(measureNumber)
         }))
       );
-      systemOrigins.push({ systemIndex: 0, x: scrollLayout.measures[0]?.x ?? 0, systemY: 0 });
+      const scrollContentX = Math.max(systemBraceBand, scrollLeftMargin);
+      systemOrigins.push({
+        systemIndex: 0,
+        x: (scrollLayout.measures[0]?.x ?? 0) + scrollContentX - systemBraceBand,
+        systemY: 0
+      });
       scrollLayout.measures.forEach((m, i2) => {
         placementByMeasureNumber.set(m.measureNumber, {
-          x: m.x + systemBraceBand,
+          x: m.x + scrollContentX,
           width: m.width,
           systemY: 0,
           systemIndex: 0,
@@ -84990,7 +85047,7 @@ ${xrefOffset}
         // naturally overhangs their nominal x origin; starting the viewBox at
         // zero clipped that ink in small web renders and made the score feel
         // cramped against the edge.
-        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + 3,
+        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + 3 + scrollRightMargin,
         ...config.layout.mode === "page" ? {} : { viewBoxMinX: -1 },
         // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
         // or the lower ones are simply clipped out of the rendered image.

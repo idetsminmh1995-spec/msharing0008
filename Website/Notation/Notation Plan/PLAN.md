@@ -285,7 +285,7 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 - [x] **Pedal span type တစ်ခုတည်း.** `render-from-musicxml.ts` ထဲက inline pedal span ပုံစံ သုံးမျိုးကို `OpenPedal` နှင့် `PedalSpan` interface နှစ်ခုအဖြစ် အမည်ပေးသည်။
 - [x] Test အသစ်: `test/unit/direction-vocabulary.test.js` (4)၊ `test/unit/ink-options.test.js` (4)၊ `test/unit/notehead-single-table.test.js` (4)။
 - [x] Pre-merge verification: commit `5c4f310` တွင် `npm run verify` = **1683/1683 pass**၊ `docs:check` က API.md (819 symbols) ကို up-to-date ဟု အတည်ပြုခဲ့သည်။
-- [ ] Post-merge verification: `main` commit `d40ae9f` တွင် GitHub Actions `notation-engine` workflow သည် failure ဖြစ်သည်။ Merge commit message အရ 62 tests မအောင်သေးပါ။ ထို့ကြောင့် Part L ၏ code consolidation ကို merged/implemented ဟု မှတ်ယူနိုင်သော်လည်း current main ကို verified/complete ဟု မသတ်မှတ်ရ။ Exact failing test names ကို CI log သို့မဟုတ် local `npm run verify` ဖြင့် ထုတ်ယူပြီး cluster အလိုက် ပြန်လည်ပြုပြင်ရန်လိုသည်။
+- [x] Post-merge verification: `d40ae9f` ၏ failure ကို local တွင် ပြန်ထုတ်ပြီး cluster အလိုက် ပြင်ပြီးဖြစ်သည် (Part M တွင် အထောက်အထား)။ ယခု `main` (`9fcb2ca`) တွင် `npm run verify` = **1838/1838 pass**, `docs:check` = 855 symbols, `fixtures:check` = 60 fixtures။ Part L ၏ code consolidation သည် merged နှင့် verified နှစ်ခုလုံး ဖြစ်သည်။
 
 **မှတ်ချက်:** direction sign (`=== 'up' ? 1 : -1`) ကို မပေါင်းစည်းပါ။ mark တစ်ခုချင်းစီတွင် "up" သည် မတူညီသော ဦးတည်ချက်ကို ဆိုလိုသည် (stem က notehead ဆီသို့၊ tuplet က note ဆီသို့၊ arpeggio က ဘယ်/ညာ lean)။ ပေါင်းစည်းလျှင် အဓိပ္ပာယ် ပျောက်မည်။
 
@@ -297,21 +297,23 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 
 #### M.1 — Generated API documentation drift (ပထမဆုံးလုပ်ရန်)
 
-- [ ] Engine package ၏ `npm run docs` ဖြင့် `Documentation/API.md` ကို regenerate လုပ်ရန်။ Generator output **851 symbols / 173 modules** ကို committed file နှင့် ပြန်တိုက်စစ်ရန်။
-- [ ] `npm run docs:check` ကို သီးခြား run လုပ်ပြီး clean ဖြစ်ကြောင်း အတည်ပြုရန်။ Generated diff ထဲတွင် source မရှိတော့သော module သို့မဟုတ် stale declaration မပါကြောင်း စစ်ရန်။
-- [ ] Generated API reference file တစ်ခုတည်းကိုသာ update လုပ်ရန်လို/မလို ဆုံးဖြတ်ရန်။ Engine source ကို မလိုအပ်ဘဲ မပြင်ရ။ Repository scope ကန့်သတ်ချက်ကို လိုက်နာပြီး user ခွင့်ပြုထားသော path များကိုသာ ပြင်ရန်။
+- [x] Engine package ၏ `npm run docs` ဖြင့် `Documentation/API.md` ကို regenerate လုပ်ပြီးဖြစ်သည်။ Generator output သည် **855 symbols / 173 modules** (committed file တွင် 808 symbols ရှိခဲ့သည်)။ ကွာဟမှုသည် Part L ၏ consolidation က export အသစ် ၄၇ ခု ပေါင်းထည့်ထားခြင်းဖြစ်ပြီး module တစ်ခုမျှ ပျောက်မသွားပါ (diff ထဲ `-### ` module ခေါင်းစီး ၀ ကြောင်း)။
+- [x] `npm run docs:check` ကို သီးခြား run လုပ်ပြီး clean ဖြစ်ကြောင်း အတည်ပြုပြီးဖြစ်သည်: `API.md is up to date (855 symbols)`။ Generated diff တွင် source မရှိတော့သော module သို့မဟုတ် stale declaration မပါပါ။
+- [x] Generated API reference file တစ်ခုတည်းကိုသာ update လုပ်ခဲ့သည်။ Engine source ကို M.1 အတွက် မပြင်ခဲ့ပါ; `dist/` သည် gitignored ဖြစ်ပြီး bundle ကို ပြန်ထုတ်ရုံသာ။
 
 #### M.2 — Remaining verification stages
 
-- [ ] `npm run verify` ကို ပြန် run လုပ်၍ `fixtures:check` နှင့် `test` အဆင့်များ အမှန်တကယ် ရောက်/မရောက် မှတ်တမ်းတင်ရန်။
-- [ ] Test stage ရောက်ပြီး failure ဖြစ်ပါက exact failing test names, assertion messages နှင့် stack traces ကို ထုတ်ယူရန်။ မရောက်သေးသည့် test failure များကို မခန့်မှန်းရ။
-- [ ] Failing tests ရှိမှသာ feature cluster အလိုက် ခွဲရန် — engraving-style table, beam geometry, arc/tie/slur, staff/brace/group layout, page/system layout, SVG/export, API/type contract စသည်။ Actual failure output က အခြား cluster ပြလျှင် ထိုအတိုင်း update လုပ်ရန်။
-- [ ] `main` တွင် merge မတိုင်မီရှိခဲ့သော feature behavior နှင့် engraving branch implementation ကို တိုက်စစ်ပြီး regression root cause ကို ရှာရန်။ Test တစ်ခု fail သည်ဆိုပြီး feature ကို ချက်ချင်းဖျက်ခြင်း၊ snapshot ကို အကြောင်းမဲ့ update လုပ်ခြင်း မပြုရ။
-- [ ] Confirmed failing cluster တစ်ခုချင်းစီကို implementation + regression test ဖြင့် ပြင်ရန်။ Shared style table နှင့် geometry source တစ်ခုတည်းကို ဆက်ထိန်းရန်; duplicate constants/parallel implementation မထည့်ရ။
-- [ ] `npm run verify` green ဖြစ်သည်အထိ ပြန် run ရန်။ CI မှာ Chromium visual tests အမှန်တကယ် run ဖြစ်ကြောင်းလည်း စစ်ရန်။
-- [ ] Engine bundle build/sync ကို Engine package scripts အတွင်းကနေ verify လုပ်ရန်။ Scope အပြင်ဘက် Website/Video Engine files များကို မပြင်ရ။
+- [x] `npm run verify` ကို အပြည့် run လုပ်ပြီးဖြစ်သည်; အဆင့်တစ်ခုချင်းကို မှတ်တမ်းတင်ထားသည် — `typecheck` ✓၊ `lint` ✓၊ `format:check` ✓ (`All matched files use Prettier code style`), `docs:check` ✓ (855 symbols), `fixtures:check` ✓ (60 fixtures), `test` ✓ (**1838/1838 pass, 0 fail, 0 skipped**)။ `verify` သည် `&&` chain ဖြစ်သဖြင့် EXIT 0 ဆိုသည်မှာ အဆင့်အားလုံး run ပြီး အောင်သည်ဟု ဆိုလိုသည်။
+- [x] Test stage ကို ရောက်ပြီးဖြစ်သည်။ Failure ၅ ခုကို exact assertion ဖြင့် ထုတ်ယူပြီး (tie/slur lens အဖျား၊ page-mode clipping၊ skyline-wiring ၏ `x1="0"` အယူအဆ၊ Integration-H ဗလာလိုင်း) ပြင်ပြီးဖြစ်သည်။
+- [x] Cluster ခွဲမှု: (၁) arc/tie/slur geometry (tapered lens အဖျားနှစ်ဖက်)၊ (၂) page/system layout (§16.3 `<system-distance>`/`<top-system-distance>` wiring)၊ (၃) staff/brace layout (skyline wiring test က braced part ကို `x1="0"` ဖြင့် ရှာနေခြင်း)၊ (၄) SVG/export (ဗလာ decoration slot)။
+- [x] Regression root cause: merge သည် `endThickness` တစ်ဝက်တစ်ပျက်၊ §16.3 spacing ကို layout ထိ မချိတ်ခြင်း၊ နှင့် decoration slot ကို အမြဲ ထည့်ခြင်း သုံးခုကို ယူလာခဲ့သည်။ Feature မဖျက်ဘဲ၊ snapshot ကို အကြောင်းမဲ့ မပြင်ဘဲ ပြင်ခဲ့သည် (snapshot အသစ်များသည် tie/slur အဖျားပြားခြင်းနှင့် `<text>` attribute အစီအစဉ် သာ ကွာသည်)။
+- [x] Cluster တစ်ခုချင်းစီကို implementation + regression test ဖြင့် ပြင်ပြီးဖြစ်သည် (`render-from-musicxml.test.js` ၏ tie probe၊ `skyline-wiring.test.js`)။ Style table တစ်ခုတည်းနှင့် geometry source တစ်ခုတည်းကို ဆက်ထိန်းထားသည်; constant အသစ် ထပ်မထည့်ပါ။
+- [x] `npm run verify` green ဖြစ်သည်အထိ ပြန် run ပြီးဖြစ်သည် (EXIT 0)။ Chromium visual test သည် skip မဟုတ်ဘဲ တကယ် run ဖြစ်ကြောင်း မှတ်တမ်းတင်ထားသည် — `Phase 54/§F4: a real browser actually draws this SVG (3923.79ms)`။
+- [x] Engine bundle build/sync ကို Engine package အတွင်းမှ verify လုပ်ပြီးဖြစ်သည် — `npm test` က `npm run build` (esbuild + `scripts/sync-website-bundle.mjs`) ကို အရင် run သည်။ `Website/Video Engine` files များကို ဤအလုပ်တွင် မပြင်ခဲ့ပါ။
 
 **ပြီးစီးမှုစံ:** Latest target commit တွင် `npm run verify` နှင့် GitHub Actions `notation-engine` workflow နှစ်ခုလုံး green ဖြစ်ရမည်။ Test count တစ်ခုတည်း မဟုတ်ဘဲ fixtures, unit/integration tests နှင့် Chromium visual checks အားလုံး run ပြီး အောင်မြင်ကြောင်း အတည်ပြုရမည်။
+
+**အခြေအနေ (2026-11-29, ပြီးစီး):** M.1 နှင့် M.2 အားလုံး ပိတ်ပြီးဖြစ်သည်။ `npm run verify` = **1838/1838 pass**, `docs:check` clean (855 symbols), `fixtures:check` clean (60 fixtures), Chromium visual check run ဖြစ်သည်။ Part M သည် BLOCKING မဟုတ်တော့ပါ; Part N ကို ဆက်လုပ်နိုင်သည်။
 
 ---
 
@@ -319,13 +321,17 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 
 ဤ Part သည် လက်ရှိ code ရှိပြီးသားကို ပြန်ရေးရန် မဟုတ်ပါ။ DOC နှင့် MusicXML support matrix တွင် ဖော်ပြထားသော မပြီးသေးသည့် behavior များကို ခွဲထုတ်ထားခြင်းဖြစ်သည်။ Part M green ဖြစ်ပြီးမှ အောက်ပါအလုပ်များကို ဦးစားပေးစဉ်အလိုက် ဆောင်ရွက်ရန်။
 
-#### N.1 — System-specific horizontal margins
+#### N.1 — System-specific horizontal margins (ပြီးစီး — 2026-11-29)
 
-- [ ] MusicXML `<system-left-margin>` ကို parse → model/layout → SVG အဆုံးအထိ ချိတ်ဆက်ရန်။
-- [ ] MusicXML `<system-right-margin>` ကို parse → model/layout → SVG အဆုံးအထိ ချိတ်ဆက်ရန်။
-- [ ] First system နှင့် subsequent systems အတွက် margin precedence ကို သတ်မှတ်ရန်။
-- [ ] Margin သည် brace/bracket/instrument label/header အတွက် လိုအပ်သော reserved space နှင့် မတိုက်ကြောင်း စမ်းသပ်ရန်။
-- [ ] Explicit margin မပါသော score များ၏ SVG output byte-identical ဖြစ်ကြောင်း regression test ထည့်ရန်။
+MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တစ်ခုချင်း၏ ဘယ်/ညာ အနားကို tenths ဖြင့် ပြောနိုင်သည်။ Parser က ဖတ်ပြီးသားဖြစ်သော်လည်း (`PrintLayout.systemLeftMargin`/`systemRightMargin`, `write.ts` က round-trip လုပ်ပြီးသား) layout နှင့် SVG က မဖတ်ခဲ့ပါ။ ယခု အဆုံးအထိ ချိတ်ပြီးဖြစ်သည်။
+
+- [x] `<left-margin>` ကို parse → `PageMeasureInput.systemLeftMargin` → `PageSystem.leftMargin` → SVG placement အထိ ချိတ်ပြီးဖြစ်သည်။ `render-from-musicxml.ts` က `statedMargins` map (measure → margins) ကို `prints` မှ တည်ဆောက်ပြီး page input များထဲ ထည့်သည်။
+- [x] `<right-margin>` ကို အလားတူ ချိတ်ပြီးဖြစ်သည်။ ၎င်းသည် system ၏ ကိုယ်ပိုင် usable width ကို ကျဉ်းစေသဖြင့် packing နှင့် §14.3 justification နှစ်ခုလုံး ထိုအကျဉ်းချုံးထားသော width ကို သုံးသည်။
+- [x] Precedence: margin သည် ၎င်းကို ဖော်ပြသော `<print>` က စတင်သည့် **system** ၏ ပိုင်ဆိုင်မှုဖြစ်သည်။ First system သည် measure 1 ၏ `<print>` မှ၊ subsequent system တစ်ခုသည် ၎င်း၏ `new-system` `<print>` မှ ယူသည်; `<print>` မပါသော system သည် page ၏ ကိုယ်ပိုင် margin ကို ဆက်သုံးသည်။ System တစ်ခုတည်းအတွင်း `<print>` က အနားကို ရွှေ့လို့မရပါ (system တစ်ခုတွင် အနား တစ်စုံသာ ရှိသည်)။ Part တစ်ခုချင်းက မတူညီသော တန်ဖိုး ပြောလျှင် အနိုင်ရသူမှာ အကွာအဝေး အများဆုံးဖြစ်သည်။
+- [x] Margin သည် reserved space နှင့် မတိုက်ပါ: ဖိုင်ပြောသော အနားသည် **floor** ဖြစ်သည် — `systemExtent()` က `max(page margin, stated)` ကို ယူသဖြင့် ကျဉ်းသော margin က ဘာမှ မရွှေ့ပါ၊ ပြီးတော့ page margin တွင် brace band ပါပြီးသားဖြစ်သဖြင့် staves သည် brace ကို မဖြတ်နိုင်ပါ။ Grand staff တွင် စမ်းသပ်ထားသည် (`a margin too small for the brace cannot run the staves through it`)။
+- [x] Regression: explicit margin မပါသော score များ မပြောင်းပါ — ရှိပြီးသား visual snapshots အားလုံး (page mode အပါ) မပြောင်းဘဲ pass ဖြစ်သည်; ထို့အပြင် `a `<print>` stating exactly the page's own margins changes nothing at all` က ကုဒ်လမ်းကြောင်းအသစ်ကို ဖြတ်ပြီး byte-identical ဖြစ်ကြောင်း စစ်သည်။
+- [x] Scroll mode တွင်လည်း ဖတ်သည်: ဘယ် margin က timeline တစ်ခုလုံးကို ရွှေ့ပြီး ညာ margin က canvas ၏ နောက်ဆုံး padding ဖြစ်သည် (scroll mode တွင် page အနား မရှိသဖြင့် တစ်ခုတည်းသော system အဖြစ် ယူသည်)။
+- [x] Test အသစ်: `test/unit/system-margins.test.js` (9 tests) — page/scroll၊ floor၊ first/subsequent precedence၊ brace collision၊ writer round-trip။ `npm run verify` = **1847/1847 pass**။
 
 #### N.2 — Cross-staff notation
 
