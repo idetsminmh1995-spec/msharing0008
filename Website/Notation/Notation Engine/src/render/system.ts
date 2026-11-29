@@ -1,12 +1,10 @@
+import type { InkOptions } from './ink.js';
 import type { BraceShape } from '../geometry/system.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInkHeight } from '../geometry/glyph-metrics.js';
 import { drawGlyph } from './glyph.js';
 
-export interface RenderBraceOptions {
-  readonly color: string;
-  readonly fontFamily: string;
-}
+export type RenderBraceOptions = InkOptions;
 
 /**
  * Draws the real SMuFL `brace` glyph, vertically scaled (via an SVG

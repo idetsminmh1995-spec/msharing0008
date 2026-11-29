@@ -1,3 +1,4 @@
+import type { InkOptions } from './ink.js';
 import {
   charAdvance,
   denominatorText,
@@ -28,13 +29,11 @@ function renderDigitString(
   return parts.join('\n');
 }
 
-export interface RenderTimeSignatureOptions {
+export interface RenderTimeSignatureOptions extends InkOptions {
   /** X position the (wider of the two, horizontally centered) numerator/denominator block starts at. */
   readonly x: number;
   /** Y-coordinate of the staff's bottom line (Phase 9/10 convention). */
   readonly staffBottomY: number;
-  readonly color: string;
-  readonly fontFamily: string;
 }
 
 /**

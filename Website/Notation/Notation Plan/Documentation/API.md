@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-814 exported symbols, by module.
+817 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -441,6 +441,13 @@ The diagnostics `level` lets through, in their original order.
 | interface | `Chord` | Two or more Notes sounding together at the same tick, in the same voice. |
 | interface | `ChordInit` |  |
 | function | `chord` |  |
+
+### `src/core/direction.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `VerticalDirection` | Up or down: a stem, a beam's slope, an arpeggio's roll. |
+| type | `VerticalSide` | Above or below: an arc's bulge, an articulation's place, a fermata, an octave bracket. |
 
 ### `src/core/duration.ts`
 
@@ -572,6 +579,12 @@ The diagnostics `level` lets through, in their original order.
 | interface | `DebugSkylineSegment` | Phase 51/§18.3: "`config.debug.drawSkyline` overlays the north/south skylines (§15)." §15's skyline is "the highest point of content at every x", per staff and per side. |
 | interface | `DebugStaffSkyline` |  |
 | **API** | `computeDebugSkylines` | One north and one south skyline per staff, from the measured boxes. |
+
+### `src/diagnostics.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `DiagnosticSeverity` | How serious a diagnostic is. |
 
 ### `src/drums/diagnostic.ts`
 
@@ -1220,7 +1233,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `SpacingDiagnosticSeverity` |  |
-| interface | `SpacingDiagnostic` | §14's own error condition: "a measure wider than the available system width even at minimum spacing -> allow the overflow, warn, and let §16 break the system earlier next time." The same "recover with a diagnostic, keep the data" discipline every other module in this codebase already follows -- k... |
+| interface | `SpacingDiagnostic` | §14's own error condition: "a measure wider than the available system width even at minimum spacing -> allow the overflow, warn, and let §16 break the system earlier next time." The same "recover with a diagnostic, keep the data" discipline every other module in this codebase already follows -- i... |
 | function | `spacingDiagnostic` |  |
 
 ### `src/layout/system.ts`
@@ -1237,7 +1250,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `MappingDiagnosticSeverity` | The mapping layer's own diagnostic type. |
+| type | `MappingDiagnosticSeverity` |  |
 | interface | `MappingDiagnostic` |  |
 | function | `mappingDiagnostic` |  |
 
@@ -1469,7 +1482,6 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `DiagnosticSeverity` |  |
 | interface | `DiagnosticLocation` |  |
 | interface | `Diagnostic` | §10.7: the parser never throws on malformed input -- it records one of these and continues. |
 | function | `diagnostic` |  |
@@ -1759,11 +1771,11 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `DrawGlyphOptions` |  |
+| type | `DrawGlyphOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
 | function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
-| interface | `GlyphAtPointOptions` |  |
+| interface | `GlyphAtPointOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
 | function | `renderNamedGlyph` | One SMuFL glyph, looked up by NAME and drawn at a point. |
-| interface | `DrawTextScaledGlyphOptions` |  |
+| interface | `DrawTextScaledGlyphOptions` | `fontFamily` is the MUSIC font, at TEXT size. |
 | function | `drawTextScaledGlyph` | One SMuFL glyph drawn at TEXT scale, beside prose. |
 
 ### `src/render/hairpin.ts`
@@ -1772,6 +1784,12 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `RenderHairpinOptions` |  |
 | function | `renderHairpin` | Draws a hairpin as two line segments meeting at its narrow end: for a crescendo the narrow end is `startX` (opening toward `endX`); for a decrescendo the narrow end is `endX` (closing from `startX`) -- mirror images of the same two-line shape, not two independently-built shapes. |
+
+### `src/render/ink.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `InkOptions` | The two facts every drawing call is handed. |
 
 ### `src/render/key-signature.ts`
 
@@ -1795,7 +1813,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `RenderExtenderLineOptions` |  |
 | function | `renderExtenderLine` | Draws a melisma extender line as a plain horizontal segment. |
-| interface | `RenderLyricRowOptions` |  |
+| interface | `RenderLyricRowOptions` | `fontFamily` is `config.fonts.lyricFont` -- the words themselves. |
 | function | `renderLyricRow` | Draws one verse's row of lyric items at `y`, which is the row's text BASELINE: syllables, their hyphens and elisions, and any extender lines. |
 
 ### `src/render/mark.ts`
@@ -1903,7 +1921,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderBraceOptions` |  |
+| type | `RenderBraceOptions` |  |
 | function | `renderBrace` | Draws the real SMuFL `brace` glyph, vertically scaled (via an SVG transform) to span exactly the height between the top and bottom staves it connects -- Bravura's own brace glyph is drawn at a nominal height, so a plain unscaled draw would only be correct for one specific staff separation. |
 
 ### `src/render/tab.ts`
@@ -1926,7 +1944,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `TextAnchor` | §19.10's gap, closed: how an ARBITRARY run of ordinary text is drawn. |
-| interface | `RenderTextOptions` |  |
+| interface | `RenderTextOptions` | `fontFamily` is the host's TEXT font (`config.fonts.textFont`, `lyricFont`, ...). |
 | function | `renderText` | One text run, as a single `<text>` element. |
 
 ### `src/render/tie.ts`
@@ -1947,7 +1965,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderTremoloOptions` |  |
+| type | `RenderTremoloOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
 | function | `renderTremolo` | Draws a tremolo's strokes centred on a stem (§9.24). |
 
 ### `src/render/tuplet.ts`
@@ -1956,7 +1974,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `RenderTupletBracketOptions` |  |
 | function | `renderTupletBracket` | Draws the bracket as a horizontal line with a short perpendicular hook at each end pointing back toward the notes (down from an "above" bracket, up from a "below" one) -- the visual shape a beam's own line replaces when §9.17's tupletBracketNeeded() says a bracket is redundant. |
-| interface | `RenderTupletNumberOptions` |  |
+| type | `RenderTupletNumberOptions` |  |
 | function | `renderTupletNumber` | Draws the tuplet's digit glyph (from geometry's tupletDigitGlyphName) centered at the given position. |
 
 ### `src/render/volta.ts`

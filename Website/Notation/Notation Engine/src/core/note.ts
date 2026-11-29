@@ -1,3 +1,4 @@
+import type { VerticalDirection, VerticalSide } from './direction.js';
 import type { Duration } from './duration.js';
 import { assertValidStartTick } from './event-position.js';
 import type { Pitch } from './pitch.js';
@@ -24,7 +25,7 @@ export type ArticulationType =
 export type OrnamentType = 'trill' | 'mordent' | 'turn' | 'turnInverted';
 
 /** Orientation of a fermata relative to its note or rest. */
-export type FermataPlacement = 'above' | 'below';
+export type FermataPlacement = VerticalSide;
 
 /** MusicXML fermata shapes with an exact bundled Bravura glyph mapping. */
 export type FermataShape = 'normal';
@@ -45,7 +46,7 @@ export type TremoloType = 'single' | 'start' | 'stop';
  * MusicXML's `<arpeggiate direction="up|down">`; absent means up, which
  * is both MusicXML's own default and the overwhelming convention.
  */
-export type ArpeggioDirection = 'up' | 'down';
+export type ArpeggioDirection = VerticalDirection;
 /** MusicXML notation gesture kind, preserved so slide and glissando render distinctly. */
 export type SlideKind = 'slide' | 'glissando';
 

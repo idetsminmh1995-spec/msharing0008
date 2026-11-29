@@ -1,17 +1,16 @@
+import type { InkOptions } from './ink.js';
 import type { OctaveShiftGeometry } from '../geometry/octave-shift.js';
 import { svgGroup } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { bracketLines } from './bracket.js';
 
-export interface RenderOctaveShiftOptions {
+export interface RenderOctaveShiftOptions extends InkOptions {
   /** X of the bracket's left end. */
   readonly x: number;
   /** Y of its horizontal line. The hooks turn toward the staff from here. */
   readonly y: number;
   /** Stroke width, from `lineWidth()` -- so the file's `<line-width>` and `minStrokeWidth` both apply. */
   readonly thickness: number;
-  readonly color: string;
-  readonly fontFamily: string;
   /** The label's type size, in staff spaces. */
   readonly fontSize: number;
   /** How far the label sits in from the left end, and above the line. */

@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် **1649/1649 pass**၊ `API.md` သည် 800 symbols ဖြင့် up-to-date။
+- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် **1675/1675 pass**၊ `API.md` သည် 817 symbols ဖြင့် up-to-date။
 
 ---
 
@@ -278,7 +278,13 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 - [x] **Wedge အမျိုးအစား တစ်နေရာတည်း.** `ParsedWedgeType` သည် `'crescendo' | 'decrescendo' | 'stop'` ကို ကိုယ်တိုင်ရေးထားရာမှ ယခု `HairpinKind | 'stop'`။
 - [x] **Mapping key တစ်နေရာတည်း.** `mapping/profile.ts` ၏ `keyFor()` သည် `noteheadMappingKey` ကို "ပုံတူ" ရေးထားသည်ဟု မှတ်ချက်ရှိခဲ့သည်; ယခု တိုက်ရိုက် ခေါ်သည်။ profile ၏ `noteheadByKey` နှင့် `config.noteheadMapping` သည် မတူညီသော key ကို မည်သည့်အခါမျှ မညွှန်နိုင်တော့ပါ။
 - [x] **Header အပြောင်းအလဲ စစ်ဆေးမှု တစ်နေရာတည်း.** "clef/key/time ပြောင်းသလား" ကို renderer တွင် သုံးနေရာ သုံးမျိုး ရေးထားခဲ့သည် -- width pass နှင့် drawing pass က `clefSign`/`clefLine`/`fifths`/numerator/denominator ကို နှိုင်းယှဉ်ပြီး၊ mid-system change finder က per-staff clef နှင့် additive-meter display ပါ နှိုင်းယှဉ်သည်။ ထို့ကြောင့် `3+2+2` ကို `7` ဟု ပြန်ရေးလျှင် အလယ်တွင် ပြန်ဆွဲပြီး အစတွင် မဆွဲခဲ့ပါ။ ယခု `layout/header.ts` မှ `headerChangesBetween()` တစ်ခုတည်း။
-- [x] `npm run verify` = **1662/1662 pass**၊ `docs:check` က API.md ကို up-to-date ဟု အတည်ပြုသည်။
+- [x] **ဘာသာစကား တစ်မျိုးတည်း (vocabulary).** `src/diagnostics.ts` (`DiagnosticSeverity = 'error' | 'warning' | 'info'`) နှင့် `src/core/direction.ts` (`VerticalDirection = 'up' | 'down'`, `VerticalSide = 'above' | 'below'`)။ severity alias ရှစ်ခုနှင့် direction/side alias ခြောက်ခုက ထို type နှစ်ခုကို ကိုးကားသည်။
+- [x] **Ink တစ်မျိုးတည်း.** `src/render/ink.ts`: `InkOptions` (`color` + `fontFamily`)။ `render/` ထဲက option interface ၂၂ ခုက ထို pair ကို ကိုယ်တိုင်ကြေညာနေရာမှ ယခု extend သို့မဟုတ် alias လုပ်သည်; `RenderWordsOptions.anchor` က `TextAnchor` ကို ကိုးကားသည်။ မည်သည့် font ဆိုသည်ကို ခေါ်သူသာ ဆုံးဖြတ်သည်။
+- [x] **Notehead glyph တစ်ခုတည်း.** `geometry/notehead.ts` ၏ shape table သည် ယခု `notation-defaults/noteheads.ts` ၏ `NOTEHEAD_GROUPS` မှ glyph များကို ဖတ်သည် (family ၁၁ ခု နှစ်နေရာ ရေးထားရာမှ တစ်နေရာ)။ ကျန်တာများသည် group set မပါသော shape-note head များသာ။
+- [x] **Stem တစ်လမ်းတည်း.** `render-from-musicxml.ts`: `renderStemWithTremolo()` (stem + §9.24 tremolo တစ်ခုတည်းသော လမ်း; note နှင့် chord နှစ်ခုလုံး ကိုးကား) နှင့် `stemInk()` (thickness + colour; လေးနေရာ ကိုးကား)။
+- [x] **Pedal span type တစ်ခုတည်း.** `render-from-musicxml.ts` ထဲက inline pedal span ပုံစံ သုံးမျိုးကို `OpenPedal` နှင့် `PedalSpan` interface နှစ်ခုအဖြစ် အမည်ပေးသည်။
+- [x] Test အသစ်: `test/unit/direction-vocabulary.test.js` (4)၊ `test/unit/ink-options.test.js` (4)၊ `test/unit/notehead-single-table.test.js` (4)။
+- [x] `npm run verify` = **1675/1675 pass**၊ `docs:check` က API.md (817 symbols) ကို up-to-date ဟု အတည်ပြုသည်။
 
 **မှတ်ချက်:** direction sign (`=== 'up' ? 1 : -1`) ကို မပေါင်းစည်းပါ။ mark တစ်ခုချင်းစီတွင် "up" သည် မတူညီသော ဦးတည်ချက်ကို ဆိုလိုသည် (stem က notehead ဆီသို့၊ tuplet က note ဆီသို့၊ arpeggio က ဘယ်/ညာ lean)။ ပေါင်းစည်းလျှင် အဓိပ္ပာယ် ပျောက်မည်။
 
@@ -291,6 +297,22 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 ---
 
 ## သမိုင်းမှတ်တမ်း (အကိုးအကား)
+
+### One vocabulary, one ink pair, one notehead table (Part L) — 2026-11-18
+
+Part L က "တစ်နေရာတည်း" ကို span, diagnostic, glyph လမ်းကြောင်းတွင် ပြီးခဲ့သည်။ ဤအကြိမ်က ကျန်နေသော သုံးမျိုးကို ပေါင်းသည် -- **စကားလုံး** (severity, direction, side, anchor), **မင်** (colour + fontFamily), နှင့် **notehead glyph**။ သုံးမျိုးလုံးတွင် ပြဿနာသည် typing မဟုတ်၊ ကွဲလွဲမှုဖြစ်သည် -- alias တစ်ခုက နောက်ကျကျန်လျှင် သို့မဟုတ် fontFamily တစ်ခုကို "music font" ဟု တစ်နေရာ၊ "text font" ဟု အခြားတစ်နေရာ မှတ်ချက်ပေးထားလျှင် type စစ်ဆေးမှု အားလုံး အောင်နေသော်လည်း ရလဒ်က မတူပါ။
+
+- [x] `src/diagnostics.ts` — `DiagnosticSeverity`။ alias ရှစ်ခု (`SpacingDiagnosticSeverity`, `DrumDiagnosticSeverity`, `MappingDiagnosticSeverity`, `TimingDiagnosticSeverity`, `AlignmentDiagnosticSeverity`, `RepeatDiagnosticSeverity`, `MidiDiagnosticSeverity`, MusicXML ၏ `DiagnosticSeverity`) က ကိုးကားသည်။
+- [x] `src/core/direction.ts` — `VerticalDirection` (`'up' | 'down'`), `VerticalSide` (`'above' | 'below'`)။ `FermataPlacement`, `ArpeggioDirection`, `StemDirection` (drum kit), beam/stem/arc/octave-shift ၏ side type များ က ကိုးကားသည်။
+- [x] `src/render/ink.ts` — `InkOptions`။ `render/` ၏ option interface ၂၂ ခုက ထို pair ကို ကိုယ်တိုင်ကြေညာခြင်း မရှိတော့ပါ; ကွက်လပ်ဖြစ်နေသော လေးခု (`DrawGlyphOptions`, `RenderBraceOptions`, `RenderTremoloOptions`, `RenderTupletNumberOptions`) သည် `= InkOptions` alias ဖြစ်သည်။ `RenderWordsOptions.anchor` က `TextAnchor` ကို ကိုးကားသည်။
+- [x] `geometry/notehead.ts` — shape family ၁၁ ခု (normal, x, circle-x, diamond, triangle, inverted-triangle, slash, slashed, back-slashed, plus, circled) သည် ယခု `NOTEHEAD_GROUPS` မှ `fromGroup()` ဖြင့် ဖတ်သည်။ `GROUP_OF_SHAPE` တစ်ခုတည်းက shape အမည်နှင့် group အမည် ကွာသည့် တစ်ခုတည်းသော ကိစ္စကို ဖော်ပြသည် (MusicXML ၏ `x` သည် `cross` group)။
+- [x] `render-from-musicxml.ts` — `renderStemWithTremolo()` (note နှင့် chord နှစ်ခုလုံး; §9.24 tremolo ကို stem ၏ ကိုယ်ပိုင် geometry မှ နေရာချသည်), `stemInk()` (လေးနေရာ), `OpenPedal`/`PedalSpan` (inline ပုံစံ သုံးမျိုး ကို အမည်ပေးသည်)။
+- [x] Test အသစ် သုံးခု: `direction-vocabulary` (4), `ink-options` (4), `notehead-single-table` (4)။
+- [x] `npm run verify` = **1675/1675 pass**; `API.md` 817 symbols, up-to-date။
+
+**မှတ်ချက်:** `render-from-musicxml.ts` ထဲက `ctx.measureBottomY + <staff position>` (၁၇ ကြိမ်) ကို မပေါင်းစည်းပါ -- တစ်ကြိမ်ချင်းစီတွင် position က မတူညီသော အရာတစ်ခု (notehead, stem attach, arpeggio ink, volta bracket) ဖြစ်ပြီး helper တစ်ခုတည်းသို့ ထည့်လျှင် "ဘယ် position လဲ" ဆိုသည့် အချက်ကို ဖုံးကွယ်သွားမည်။
+
+---
 
 ### One span primitive for every marking that crosses a system (Part L) — 2026-11-18
 

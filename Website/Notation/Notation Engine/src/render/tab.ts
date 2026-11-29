@@ -1,14 +1,14 @@
+import type { InkOptions } from './ink.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInk } from '../geometry/glyph-metrics.js';
 import { hasBackground, svgRect } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { drawGlyph } from './glyph.js';
 
-export interface RenderTabNumberOptions {
+export interface RenderTabNumberOptions extends InkOptions {
   readonly x: number;
   /** The Y of the string's own line -- the digits sit centred ON it. */
   readonly y: number;
-  readonly color: string;
   /**
    * Page colour, painted as a small rectangle behind the digits so the
    * staff line does not run through them. Real engraving BREAKS the line
@@ -28,7 +28,6 @@ export interface RenderTabNumberOptions {
    * leaving the reader to notice.
    */
   readonly backgroundColor: string;
-  readonly fontFamily: string;
 }
 
 interface TabGlyphMetrics {

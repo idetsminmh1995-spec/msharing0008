@@ -1,4 +1,5 @@
 export * from './svg-primitives.js';
+export * from './ink.js';
 export * from './staff.js';
 export * from './clef.js';
 export * from './key-signature.js';

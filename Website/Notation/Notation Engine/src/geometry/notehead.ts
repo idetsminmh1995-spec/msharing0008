@@ -1,6 +1,7 @@
 import { isUnpitched, type Pitch } from '../core/pitch.js';
 import type { DurationType } from '../core/duration.js';
 import { getGlyph } from '../glyphs/index.js';
+import { NOTEHEAD_GROUPS, type NoteheadGroup } from '../notation-defaults/noteheads.js';
 
 type NoteheadFill = 'whole' | 'half' | 'black';
 
@@ -14,36 +15,70 @@ function fillForDuration(type: DurationType, explicitlyFilled?: boolean): Notehe
 }
 
 /**
+ * The notehead GROUPS, by group name -- the same table `notation-defaults`
+ * publishes, indexed once.
+ */
+const GROUP_BY_NAME: ReadonlyMap<string, NoteheadGroup> = new Map(
+  NOTEHEAD_GROUPS.map((group) => [group.group, group]),
+);
+
+/**
+ * The shape families whose three fill variants ARE a notehead group's own.
+ *
+ * There used to be two tables holding these glyph names -- one here keyed
+ * by shape family, one in `notation-defaults/noteheads.ts` keyed by group
+ * -- and eleven of the families appeared in both with identical values. A
+ * glyph rename had to be made in two places, and the second one to be
+ * missed drew a different notehead for the same shape depending on
+ * whether it came from a `<notehead>` value or from a drum kit.
+ *
+ * Only the KEY differs, and only for `x`: MusicXML calls the X `x` while
+ * this table's `plus` is MusicXML's `cross`, so the family is named after
+ * the shape it draws.
+ */
+const GROUP_OF_SHAPE = {
+  normal: 'normal',
+  x: 'cross',
+  'circle-x': 'circle-x',
+  diamond: 'diamond',
+  triangle: 'triangle',
+  'inverted-triangle': 'inverted-triangle',
+  slash: 'slash',
+  slashed: 'slashed',
+  'back-slashed': 'back-slashed',
+  plus: 'plus',
+  circled: 'circled',
+} as const satisfies Readonly<Record<string, string>>;
+
+/** One group's whole/half/black glyphs, as a shape family's three variants. */
+function fromGroup(shape: keyof typeof GROUP_OF_SHAPE): Readonly<Record<NoteheadFill, string>> {
+  const groupName: string = GROUP_OF_SHAPE[shape];
+  const group = GROUP_BY_NAME.get(groupName);
+  if (group === undefined) {
+    throw new Error(`Notehead group "${groupName}" is missing from NOTEHEAD_GROUPS.`);
+  }
+  return { whole: group.glyphs.whole, half: group.glyphs.half, black: group.glyphs.quarter };
+}
+
+/**
  * Every notehead SHAPE this phase supports, each as its 3 real SMuFL glyph
  * names (whole/half/black variant) -- verified against glyphnames.json
  * before writing this table, including the shapes that don't follow the
- * obvious naming pattern (circle-x's filled variant is plain
- * "noteheadCircleX", not "...Black"; square has no half-specific glyph, so
- * half falls back to the white/open one).
+ * obvious naming pattern (square has no half-specific glyph, so half falls
+ * back to the white/open one).
+ *
+ * The eleven families that a MusicXML file can also reach through a
+ * `<notehead>` value read their glyphs from `NOTEHEAD_GROUPS` (see
+ * `fromGroup`). The rest are shapes only a shape-note system or a
+ * MusicXML value outside the group set reaches, so they are stated here.
  */
 const SHAPE_GLYPHS: Readonly<Record<string, Readonly<Record<NoteheadFill, string>>>> = {
-  normal: { whole: 'noteheadWhole', half: 'noteheadHalf', black: 'noteheadBlack' },
-  x: { whole: 'noteheadXWhole', half: 'noteheadXHalf', black: 'noteheadXBlack' },
-  'circle-x': {
-    whole: 'noteheadCircleXWhole',
-    half: 'noteheadCircleXHalf',
-    black: 'noteheadCircleX',
-  },
-  diamond: {
-    whole: 'noteheadDiamondWhole',
-    half: 'noteheadDiamondHalf',
-    black: 'noteheadDiamondBlack',
-  },
-  triangle: {
-    whole: 'noteheadTriangleUpWhole',
-    half: 'noteheadTriangleUpHalf',
-    black: 'noteheadTriangleUpBlack',
-  },
-  'inverted-triangle': {
-    whole: 'noteheadTriangleDownWhole',
-    half: 'noteheadTriangleDownHalf',
-    black: 'noteheadTriangleDownBlack',
-  },
+  normal: fromGroup('normal'),
+  x: fromGroup('x'),
+  'circle-x': fromGroup('circle-x'),
+  diamond: fromGroup('diamond'),
+  triangle: fromGroup('triangle'),
+  'inverted-triangle': fromGroup('inverted-triangle'),
   // MusicXML's "left triangle" points RIGHT when drawn -- the name
   // describes the vertical edge on its left, not where the apex points.
   // SMuFL names the same glyph from the apex, hence TriangleRight.
@@ -72,30 +107,14 @@ const SHAPE_GLYPHS: Readonly<Record<string, Readonly<Record<NoteheadFill, string
   // the same way but is cut square top and bottom, and against a printed
   // page it reads as a different symbol rather than a different weight of
   // the same one.
-  slash: {
-    whole: 'noteheadSlashWhiteWhole',
-    half: 'noteheadSlashWhiteHalf',
-    black: 'noteheadSlashHorizontalEnds',
-  },
-  slashed: {
-    whole: 'noteheadSlashedWhole1',
-    half: 'noteheadSlashedHalf1',
-    black: 'noteheadSlashedBlack1',
-  },
-  'back-slashed': {
-    whole: 'noteheadSlashedWhole2',
-    half: 'noteheadSlashedHalf2',
-    black: 'noteheadSlashedBlack2',
-  },
+  slash: fromGroup('slash'),
+  slashed: fromGroup('slashed'),
+  'back-slashed': fromGroup('back-slashed'),
   // MusicXML's "cross" is the PLUS shape (+); its "x" is the other one.
   // Getting these two the wrong way round is the classic mistake here,
   // so `plus` stays the shape-family key and `cross` maps onto it.
-  plus: { whole: 'noteheadPlusWhole', half: 'noteheadPlusHalf', black: 'noteheadPlusBlack' },
-  circled: {
-    whole: 'noteheadCircledWhole',
-    half: 'noteheadCircledHalf',
-    black: 'noteheadCircledBlack',
-  },
+  plus: fromGroup('plus'),
+  circled: fromGroup('circled'),
   'circle-dot': {
     whole: 'noteheadRoundWhiteWithDot',
     half: 'noteheadRoundWhiteWithDot',

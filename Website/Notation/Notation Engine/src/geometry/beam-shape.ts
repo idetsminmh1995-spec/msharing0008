@@ -1,10 +1,11 @@
+import type { VerticalDirection } from '../core/direction.js';
 import type { DurationType } from '../core/duration.js';
 import type { BeamStyle } from '../config/config.js';
 import { chordStemDirection } from './stem.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export type { BeamStyle };
-export type BeamDirection = 'up' | 'down';
+export type BeamDirection = VerticalDirection;
 
 /**
  * Max total vertical change across a beam, in staff-spaces. §9.13: no

@@ -1,3 +1,4 @@
+import type { InkOptions } from './ink.js';
 import { svgText } from './svg-primitives.js';
 
 /**
@@ -19,12 +20,10 @@ import { svgText } from './svg-primitives.js';
  */
 export type TextAnchor = 'start' | 'middle' | 'end';
 
-export interface RenderTextOptions {
-  /** The host's ordinary text font (`config.fonts.textFont`, `lyricFont`, ...). */
-  readonly fontFamily: string;
+/** `fontFamily` is the host's TEXT font (`config.fonts.textFont`, `lyricFont`, ...). */
+export interface RenderTextOptions extends InkOptions {
   /** Size in staff spaces (`config.fonts.sizes.*`). */
   readonly fontSize: number;
-  readonly color: string;
   /** Defaults to `start`, which is SVG's own default. */
   readonly anchor?: TextAnchor;
   readonly italic?: boolean;

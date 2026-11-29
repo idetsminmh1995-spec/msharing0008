@@ -12,10 +12,11 @@
  * a musician; only the shape they are drawn with is shared.
  */
 
+import type { VerticalSide } from '../core/direction.js';
 import type { HorizontalSpan } from './span.js';
 
 /** Which way the curve bulges. Y is down, so 'above' is the smaller number. */
-export type ArcSide = 'above' | 'below';
+export type ArcSide = VerticalSide;
 
 export interface ArcShape extends HorizontalSpan {
   readonly side: ArcSide;

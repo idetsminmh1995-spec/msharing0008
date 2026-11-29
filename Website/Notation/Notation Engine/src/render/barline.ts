@@ -1,3 +1,4 @@
+import type { InkOptions } from './ink.js';
 import type { BarlineGeometry } from '../geometry/barline.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
@@ -6,15 +7,13 @@ import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { drawGlyph } from './glyph.js';
 import { strokeAttributes } from './stroke.js';
 
-export interface RenderBarlineOptions {
+export interface RenderBarlineOptions extends InkOptions {
   /** X position of the barline's left edge. */
   readonly x: number;
   /** Y-coordinate of the staff's bottom line. */
   readonly staffBottomY: number;
   /** How tall the barline spans -- typically the staff's height (Phase 9's StaffGeometry.height), but can extend further for a multi-staff system in a later phase. */
   readonly height: number;
-  readonly color: string;
-  readonly fontFamily: string;
 }
 
 const REPEAT_DOT_UPPER_Y = ENGRAVING_STYLE.barline.repeatDotUpperY;
@@ -54,15 +53,13 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
   return svgGroup(parts);
 }
 
-export interface RenderBarNumberOptions {
+export interface RenderBarNumberOptions extends InkOptions {
   readonly x: number;
   /** Y-coordinate of the staff's bottom line. */
   readonly staffBottomY: number;
   /** How far ABOVE the top line the number sits, in staff-space units (added on top of the staff's own height). */
   readonly offsetAboveStaff: number;
   readonly staffHeight: number;
-  readonly color: string;
-  readonly fontFamily: string;
   readonly fontSize: number;
 }
 

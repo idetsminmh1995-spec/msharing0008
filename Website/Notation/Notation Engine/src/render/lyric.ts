@@ -1,3 +1,4 @@
+import type { InkOptions } from './ink.js';
 import type { ExtenderLineShape, LyricRenderItem } from '../geometry/lyric.js';
 import { lyricElisionGlyphName, lyricHyphenGlyphName } from '../geometry/lyric.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
@@ -37,14 +38,12 @@ const HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
 /** How far below the baseline the melisma line sits, as a fraction of the text size. */
 const EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
 
-export interface RenderLyricRowOptions {
-  /** `config.fonts.lyricFont` -- the words themselves. */
-  readonly fontFamily: string;
+/** `fontFamily` is `config.fonts.lyricFont` -- the words themselves. */
+export interface RenderLyricRowOptions extends InkOptions {
   /** `config.fonts.sizes.lyric`, in staff spaces. */
   readonly fontSize: number;
   /** The SMuFL font the hyphen and elision glyphs come from. */
   readonly musicFont: string;
-  readonly color: string;
   /** Advance of the hyphen glyph at `fontSize` (see `chordSymbolLayout`'s own scaling note). */
   readonly hyphenWidth: number;
   /** Advance of the elision glyph at `fontSize`. */

@@ -32,6 +32,7 @@
  * record of the standard kit.
  */
 
+import type { VerticalDirection } from '../core/direction.js';
 import type { DefaultsSource } from './sources.js';
 
 export const DRUM_KIT_SOURCE: DefaultsSource = {
@@ -47,7 +48,7 @@ export const DRUM_NOTATION_SOURCE: DefaultsSource = {
 };
 
 /** Which way a drum stem points. */
-export type StemDirection = 'up' | 'down';
+export type StemDirection = VerticalDirection;
 
 /**
  * The notehead shape families this engine draws, matching the keys of

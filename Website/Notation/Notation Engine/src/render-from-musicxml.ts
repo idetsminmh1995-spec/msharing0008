@@ -2141,6 +2141,33 @@ interface SlideEndpoint {
   readonly measureNumber: number;
   readonly systemIndex: number;
 }
+
+/**
+ * A pedal mark this part has seen, still waiting for its partner.
+ *
+ * `<pedal>` comes in four types; only `start` and `change` open a span,
+ * and a `change` closes the previous one while opening the next, so what
+ * is held here is always a span's near end. Keyed by staff and by the
+ * mark's own `number` attribute, because a score can hold two pedals at
+ * once.
+ */
+interface OpenPedal {
+  readonly measureNumber: number;
+  readonly staff: number;
+  readonly x: number;
+  readonly type: 'start' | 'change';
+}
+
+/** One resolved pedal line: where it starts and ends, and on which systems. */
+interface PedalSpan {
+  readonly staff: number;
+  readonly startX: number;
+  readonly endX: number;
+  readonly startSystem: number;
+  readonly endSystem: number;
+  /** Whether the ink at the left end is the `Ped.` start or the shorter `change` mark. */
+  readonly startType: 'start' | 'change';
+}
 function slideEndpointsMatch(a: SlideEndpoint, note: Note, kind: SlideKind): boolean {
   if (a.kind !== kind) return false;
   // Tablature slides are string-bound; pitched glissandi intentionally change pitch.
@@ -2594,24 +2621,9 @@ function renderNoteOrRest(
       noteY: y,
       direction,
       length,
-      thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
-      color: ctx.theme.colorOf('stem'),
+      ...stemInk(ctx),
     };
-    parts.push(renderStem(stemOptions));
-    // §9.24: a tremolo's strokes are drawn ON the stem, centred on it --
-    // which is why the stem's own geometry is asked for rather than
-    // recomputed here.
-    const tremoloGlyph =
-      ev.tremoloStrokes !== undefined ? tremoloGlyphName(ev.tremoloStrokes) : undefined;
-    if (tremoloGlyph !== undefined) {
-      const stem = stemGeometry(stemOptions);
-      parts.push(
-        renderTremolo(tremoloGlyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
-          fontFamily: ctx.theme.musicFont,
-          color: ctx.theme.colorOf('mark'),
-        }),
-      );
-    }
+    parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
     if (needsFlag(ev.duration.type, false)) {
       const attach = stemAttachPoint(head.noteheadGlyph, direction, x, y);
       if (attach !== undefined) {
@@ -2845,8 +2857,7 @@ function renderBeamGroup(
         // beam. Measured from the ATTACH notehead, so a chord's stem
         // spans the whole chord and still ends exactly on the beam.
         length: Math.abs(beamY - attach.y),
-        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
-        color: ctx.theme.colorOf('stem'),
+        ...stemInk(ctx),
       }),
     );
   });
@@ -3128,6 +3139,55 @@ function renderChordHeadsPart(
   };
 }
 
+/**
+ * A stem's ink: how thick the line is and what colour it is.
+ *
+ * Four places draw a stem -- a note, a chord, and a beamed member in each
+ * of the two beam passes -- and all four asked the theme the same two
+ * questions. Asking them in one function is what keeps a file's
+ * `<line-width>` and its stem colour reaching every stem it should.
+ */
+function stemInk(ctx: RenderCtx): { thickness: number; color: string } {
+  return {
+    thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
+    color: ctx.theme.colorOf('stem'),
+  };
+}
+
+/**
+ * A stem and its tremolo, drawn together.
+ *
+ * §9.24's tremolo strokes sit ON the stem and are centred on it, so they
+ * are placed from the stem's own geometry rather than recomputed -- which
+ * is why the two always agree. A note and a chord both draw this, and
+ * both used to spell out the same eight lines: build the stem options,
+ * render the stem, ask the stem where it is, render the tremolo there.
+ * The only difference was where the tremolo's stroke count came from (a
+ * note's own field, or a chord's first member, because MusicXML attaches
+ * a chord's notations to its first note).
+ *
+ * `strokes` is undefined for an untremoloed stem, which then draws the
+ * stem alone.
+ */
+function renderStemWithTremolo(
+  stemOptions: Parameters<typeof renderStem>[0],
+  strokes: number | undefined,
+  ctx: RenderCtx,
+): string {
+  const parts = [renderStem(stemOptions)];
+  const glyph = strokes === undefined ? undefined : tremoloGlyphName(strokes);
+  if (glyph !== undefined) {
+    const stem = stemGeometry(stemOptions);
+    parts.push(
+      renderTremolo(glyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
+        fontFamily: ctx.theme.musicFont,
+        color: ctx.theme.colorOf('mark'),
+      }),
+    );
+  }
+  return parts.join('\n');
+}
+
 /** How far left of its own origin a glyph's ink starts (negative = leftward). */
 function inkLeftOf(glyphName: string): number {
   return glyphInkBoundsX(glyphName).left;
@@ -3175,26 +3235,12 @@ function renderChord(
         noteY: ctx.measureBottomY + outermost,
         direction,
         length,
-        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
-        color: ctx.theme.colorOf('stem'),
+        ...stemInk(ctx),
       };
-      parts.push(renderStem(stemOptions));
       // §9.24: MusicXML attaches a chord's notations to its FIRST note, so
       // that is where a chord's tremolo is read from.
       const chordTremolo = chord.notes.find((note) => note.tremoloStrokes !== undefined);
-      const tremoloGlyph =
-        chordTremolo?.tremoloStrokes !== undefined
-          ? tremoloGlyphName(chordTremolo.tremoloStrokes)
-          : undefined;
-      if (tremoloGlyph !== undefined) {
-        const stem = stemGeometry(stemOptions);
-        parts.push(
-          renderTremolo(tremoloGlyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
-            fontFamily: ctx.theme.musicFont,
-            color: ctx.theme.colorOf('mark'),
-          }),
-        );
-      }
+      parts.push(renderStemWithTremolo(stemOptions, chordTremolo?.tremoloStrokes, ctx));
     }
 
     // §9.25: one arpeggio mark for the WHOLE chord, not one per member --
@@ -5571,24 +5617,25 @@ export function renderParsedMusicXml(
         );
       }
     }
-    const pedalSpansByMeasure = new Map<
-      number,
-      {
-        staff: number;
-        startX: number;
-        endX: number;
-        startSystem: number;
-        endSystem: number;
-        startType: 'start' | 'change';
-      }[]
-    >();
+    const pedalSpansByMeasure = new Map<number, PedalSpan[]>();
     {
       const systemOf = (measureNumber: number): number =>
         placementByMeasureNumber.get(measureNumber)?.systemIndex ?? 0;
-      const open = new Map<
-        string,
-        { measureNumber: number; staff: number; x: number; type: 'start' | 'change' }
-      >();
+      const open = new Map<string, OpenPedal>();
+      // A pedal span closes the same way whether a `change` superseded its
+      // start or a `stop` ended it, so the closing record is built once.
+      const closeSpan = (prior: OpenPedal, endX: number, endMeasure: number): void => {
+        const list = pedalSpansByMeasure.get(prior.measureNumber) ?? [];
+        list.push({
+          staff: prior.staff,
+          startX: prior.x,
+          endX,
+          startSystem: systemOf(prior.measureNumber),
+          endSystem: systemOf(endMeasure),
+          startType: prior.type,
+        });
+        pedalSpansByMeasure.set(prior.measureNumber, list);
+      };
       for (const d of partDirections) {
         const x = directionXFor(d.measureNumber, d.tick);
         if (x === undefined) continue;
@@ -5596,18 +5643,7 @@ export function renderParsedMusicXml(
           const key = `${d.staff}:${pedal.number}`;
           if (pedal.type === 'start' || pedal.type === 'change') {
             const prior = open.get(key);
-            if (prior !== undefined) {
-              const list = pedalSpansByMeasure.get(prior.measureNumber) ?? [];
-              list.push({
-                staff: prior.staff,
-                startX: prior.x,
-                endX: x,
-                startSystem: systemOf(prior.measureNumber),
-                endSystem: systemOf(d.measureNumber),
-                startType: prior.type,
-              });
-              pedalSpansByMeasure.set(prior.measureNumber, list);
-            }
+            if (prior !== undefined) closeSpan(prior, x, d.measureNumber);
             open.set(key, { measureNumber: d.measureNumber, staff: d.staff, x, type: pedal.type });
           } else if (pedal.type === 'stop') {
             const prior = open.get(key);
@@ -5622,16 +5658,7 @@ export function renderParsedMusicXml(
               );
             } else {
               open.delete(key);
-              const list = pedalSpansByMeasure.get(prior.measureNumber) ?? [];
-              list.push({
-                staff: prior.staff,
-                startX: prior.x,
-                endX: x,
-                startSystem: systemOf(prior.measureNumber),
-                endSystem: systemOf(d.measureNumber),
-                startType: prior.type,
-              });
-              pedalSpansByMeasure.set(prior.measureNumber, list);
+              closeSpan(prior, x, d.measureNumber);
             }
           }
         }

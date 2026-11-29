@@ -1,7 +1,8 @@
+import type { VerticalDirection } from '../core/direction.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { middleLineY } from './staff-extent.js';
 
-export type StemDirection = 'up' | 'down';
+export type StemDirection = VerticalDirection;
 
 /**
  * §9.8's automatic rule: a note ABOVE the middle line (more negative Y)

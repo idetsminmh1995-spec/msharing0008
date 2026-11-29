@@ -1,5 +1,6 @@
-import type { StemDirection } from './stem.js';
+import type { VerticalSide } from '../core/direction.js';
 import type { ArticulationType } from '../core/note.js';
+import type { StemDirection } from './stem.js';
 
 // §9.19's type is DECLARED in core/note.ts (the layer that owns the Note
 // these attach to) and re-exported here, so geometry callers keep
@@ -7,7 +8,7 @@ import type { ArticulationType } from '../core/note.js';
 // two that can drift. Same shape as geometry/flag.ts's DurationType
 // re-export.
 export type { ArticulationType };
-export type ArticulationSide = 'above' | 'below';
+export type ArticulationSide = VerticalSide;
 
 /**
  * §9.19's default rule ("notehead side") is the exact same relationship

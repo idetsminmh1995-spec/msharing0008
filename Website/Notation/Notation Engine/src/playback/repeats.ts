@@ -1,15 +1,18 @@
 import type { TempoMap } from '../timing/tempo-map.js';
 import { secondsToTick, tickToSeconds } from '../timing/tick-seconds.js';
 
-export type RepeatDiagnosticSeverity = 'error' | 'warning' | 'info';
+import type { DiagnosticSeverity } from '../diagnostics.js';
+
+export type RepeatDiagnosticSeverity = DiagnosticSeverity;
 
 /**
  * A repeat structure this engine could not resolve exactly.
  *
- * Its own type rather than the MusicXML parser's `Diagnostic`, for the
+ * Its own shape rather than the MusicXML parser's `Diagnostic`, for the
  * same reason `timing/diagnostic.ts` is its own: repeat resolution
  * consumes barline DATA from a parser but has no business depending on
- * that parser's reporting shape. `renderParsedMusicXml` translates
+ * that parser's reporting shape. The severity vocabulary is shared, from
+ * `src/diagnostics.ts`. `renderParsedMusicXml` translates
  * these into the render's diagnostics, so a caller still sees one list.
  */
 export interface RepeatDiagnostic {

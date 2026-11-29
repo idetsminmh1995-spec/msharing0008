@@ -1,18 +1,17 @@
+import type { InkOptions } from './ink.js';
 import type { VoltaGeometry } from '../geometry/volta.js';
 import { svgGroup } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { bracketLines } from './bracket.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
-export interface RenderVoltaOptions {
+export interface RenderVoltaOptions extends InkOptions {
   /** X of the bracket's left end. */
   readonly x: number;
   /** Y of its horizontal line. The hooks drop BELOW this, toward the staff. */
   readonly y: number;
   /** "1." / "1, 2." -- see `voltaLabel`. Empty draws the bracket alone. */
   readonly label: string;
-  readonly color: string;
-  readonly fontFamily: string;
   readonly fontSize: number;
 }
 
@@ -44,12 +43,10 @@ export function renderVolta(geometry: VoltaGeometry, options: RenderVoltaOptions
   return svgGroup(parts);
 }
 
-export interface RenderRepeatCountOptions {
+export interface RenderRepeatCountOptions extends InkOptions {
   /** X of the repeat-end barline this count belongs to -- the text is right-aligned to it. */
   readonly x: number;
   readonly y: number;
-  readonly color: string;
-  readonly fontFamily: string;
   readonly fontSize: number;
 }
 

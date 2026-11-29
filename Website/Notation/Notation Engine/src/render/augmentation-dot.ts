@@ -1,12 +1,11 @@
+import type { InkOptions } from './ink.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { augmentationDotGlyphName, type DotPlacement } from '../geometry/augmentation-dot.js';
 import { drawGlyph } from './glyph.js';
 
-export interface RenderDotsOptions {
+export interface RenderDotsOptions extends InkOptions {
   /** The staff's bottom line, which a `DotPlacement.position` is measured from. */
   readonly staffBottomY: number;
-  readonly color: string;
-  readonly fontFamily: string;
 }
 
 /** Draws one note's (or chord's, or rest's) augmentation dots. */

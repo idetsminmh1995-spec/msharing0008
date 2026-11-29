@@ -13,10 +13,11 @@
  * bracket cannot end up drawn from five unrelated literals.
  */
 
+import type { VerticalSide } from '../core/direction.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 /** Whether the bracket lies above the staff (the passage sounds higher) or below it. */
-export type OctaveShiftSide = 'above' | 'below';
+export type OctaveShiftSide = VerticalSide;
 
 /**
  * The bracket as drawn: its length, which way each hook turns, and the

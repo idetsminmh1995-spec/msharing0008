@@ -1,12 +1,10 @@
+import type { InkOptions } from './ink.js';
 import type { GlyphInfo } from '../glyphs/glyph-table.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText, svgText } from './svg-primitives.js';
 
-export interface DrawGlyphOptions {
-  /** The SMuFL font the glyph is drawn in -- `config.fonts.musicFont`. */
-  readonly fontFamily: string;
-  readonly color: string;
-}
+/** `fontFamily` is the MUSIC font (`config.fonts.musicFont`). */
+export type DrawGlyphOptions = InkOptions;
 
 /**
  * One SMuFL glyph, drawn at a position.
@@ -32,13 +30,11 @@ export function drawGlyph(
   return svgGlyphText(x, y, glyph.char, options.fontFamily, { fill: options.color });
 }
 
-export interface GlyphAtPointOptions {
+/** `fontFamily` is the MUSIC font (`config.fonts.musicFont`). */
+export interface GlyphAtPointOptions extends InkOptions {
   readonly x: number;
   /** Y-coordinate the glyph's own origin sits at -- usually the staff's bottom line plus a staff position. */
   readonly y: number;
-  readonly color: string;
-  /** The SMuFL font the glyph is drawn in -- `config.fonts.musicFont`. */
-  readonly fontFamily: string;
 }
 
 /**
@@ -59,12 +55,10 @@ export function renderNamedGlyph(
   return drawGlyph(requireGlyph(glyphName, what), options.x, options.y, options);
 }
 
-export interface DrawTextScaledGlyphOptions {
-  /** The SMuFL font the glyph is drawn in -- `config.fonts.musicFont`. */
-  readonly fontFamily: string;
+/** `fontFamily` is the MUSIC font, at TEXT size. */
+export interface DrawTextScaledGlyphOptions extends InkOptions {
   /** Size in staff spaces, from `config.fonts.sizes.*` -- the size of the TEXT it sits beside. */
   readonly fontSize: number;
-  readonly color: string;
 }
 
 /**

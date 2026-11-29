@@ -1,3 +1,4 @@
+import type { InkOptions } from './ink.js';
 import type { TupletBracketShape } from '../geometry/tuplet.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { spanWidth } from '../geometry/span.js';
@@ -37,10 +38,7 @@ export function renderTupletBracket(
   }).join('\n');
 }
 
-export interface RenderTupletNumberOptions {
-  readonly color: string;
-  readonly fontFamily: string;
-}
+export type RenderTupletNumberOptions = InkOptions;
 
 /** Draws the tuplet's digit glyph (from geometry's tupletDigitGlyphName) centered at the given position. */
 export function renderTupletNumber(

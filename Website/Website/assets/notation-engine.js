@@ -69328,6 +69328,230 @@ var NotationEngine = (() => {
     return lines;
   }
 
+  // src/notation-defaults/noteheads.ts
+  var NOTEHEAD_GROUP_SOURCE = {
+    source: "smufl",
+    symbol: "noteheadBlack / noteheadHalf / noteheadWhole and the notehead* families",
+    what: "the SMuFL glyph name for each notehead shape and duration"
+  };
+  var MUSICXML_NOTEHEAD_SOURCE = {
+    source: "musicxml",
+    symbol: "<notehead> (notehead-value)",
+    what: "the set of notehead shape names a file may ask for"
+  };
+  var NOTEHEAD_GROUPS = [
+    {
+      group: "normal",
+      glyphs: {
+        whole: "noteheadWhole",
+        half: "noteheadHalf",
+        quarter: "noteheadBlack",
+        breve: "noteheadDoubleWhole"
+      }
+    },
+    {
+      group: "cross",
+      glyphs: {
+        whole: "noteheadXWhole",
+        half: "noteheadXHalf",
+        quarter: "noteheadXBlack",
+        breve: "noteheadXDoubleWhole"
+      }
+    },
+    {
+      group: "plus",
+      glyphs: {
+        whole: "noteheadPlusWhole",
+        half: "noteheadPlusHalf",
+        quarter: "noteheadPlusBlack",
+        breve: "noteheadPlusDoubleWhole"
+      }
+    },
+    {
+      group: "circle-x",
+      glyphs: {
+        whole: "noteheadCircleXWhole",
+        half: "noteheadCircleXHalf",
+        quarter: "noteheadCircleX",
+        breve: "noteheadCircleXDoubleWhole"
+      }
+    },
+    {
+      group: "with-x",
+      glyphs: {
+        whole: "noteheadWholeWithX",
+        half: "noteheadHalfWithX",
+        quarter: "noteheadVoidWithX",
+        breve: "noteheadDoubleWholeWithX"
+      }
+    },
+    {
+      group: "triangle",
+      glyphs: {
+        whole: "noteheadTriangleUpWhole",
+        half: "noteheadTriangleUpHalf",
+        quarter: "noteheadTriangleUpBlack",
+        breve: "noteheadTriangleUpDoubleWhole"
+      }
+    },
+    {
+      group: "inverted-triangle",
+      glyphs: {
+        whole: "noteheadTriangleDownWhole",
+        half: "noteheadTriangleDownHalf",
+        quarter: "noteheadTriangleDownBlack",
+        breve: "noteheadTriangleDownDoubleWhole"
+      }
+    },
+    {
+      group: "slashed",
+      glyphs: {
+        whole: "noteheadSlashedWhole1",
+        half: "noteheadSlashedHalf1",
+        quarter: "noteheadSlashedBlack1",
+        breve: "noteheadSlashedDoubleWhole1"
+      }
+    },
+    {
+      group: "back-slashed",
+      glyphs: {
+        whole: "noteheadSlashedWhole2",
+        half: "noteheadSlashedHalf2",
+        quarter: "noteheadSlashedBlack2",
+        breve: "noteheadSlashedDoubleWhole2"
+      }
+    },
+    {
+      group: "diamond",
+      glyphs: {
+        whole: "noteheadDiamondWhole",
+        half: "noteheadDiamondHalf",
+        quarter: "noteheadDiamondBlack",
+        breve: "noteheadDiamondDoubleWhole"
+      }
+    },
+    {
+      group: "diamond-old",
+      glyphs: {
+        whole: "noteheadDiamondWholeOld",
+        half: "noteheadDiamondHalfOld",
+        quarter: "noteheadDiamondBlackOld",
+        breve: "noteheadDiamondDoubleWholeOld"
+      }
+    },
+    {
+      group: "circled",
+      glyphs: {
+        whole: "noteheadCircledWhole",
+        half: "noteheadCircledHalf",
+        quarter: "noteheadCircledBlack",
+        breve: "noteheadCircledDoubleWhole"
+      }
+    },
+    {
+      group: "circled-large",
+      glyphs: {
+        whole: "noteheadCircledWholeLarge",
+        half: "noteheadCircledHalfLarge",
+        quarter: "noteheadCircledBlackLarge",
+        breve: "noteheadCircledDoubleWholeLarge"
+      }
+    },
+    {
+      group: "arrow",
+      glyphs: {
+        whole: "noteheadLargeArrowUpWhole",
+        half: "noteheadLargeArrowUpHalf",
+        quarter: "noteheadLargeArrowUpBlack",
+        breve: "noteheadLargeArrowUpDoubleWhole"
+      },
+      upStem: {
+        whole: "noteheadLargeArrowDownWhole",
+        half: "noteheadLargeArrowDownHalf",
+        quarter: "noteheadLargeArrowDownBlack",
+        breve: "noteheadLargeArrowDownDoubleWhole"
+      }
+    },
+    {
+      group: "brevis-square",
+      glyphs: {
+        whole: "noteheadWhole",
+        half: "noteheadHalf",
+        quarter: "noteheadBlack",
+        breve: "noteheadDoubleWholeSquare"
+      }
+    },
+    {
+      group: "slash",
+      glyphs: {
+        whole: "noteheadSlashWhiteWhole",
+        half: "noteheadSlashWhiteHalf",
+        quarter: "noteheadSlashHorizontalEnds",
+        breve: "noteheadSlashWhiteWhole"
+      },
+      upStem: {
+        whole: "noteheadSlashWhiteWhole",
+        half: "noteheadSlashWhiteHalf",
+        quarter: "noteheadSlashHorizontalEnds",
+        breve: "noteheadSlashWhiteDoubleWhole"
+      }
+    },
+    {
+      group: "slash-diamond",
+      glyphs: {
+        whole: "noteheadSlashDiamondWhite",
+        half: "noteheadSlashDiamondWhite",
+        quarter: "noteheadSlashHorizontalEnds",
+        breve: "noteheadSlashWhiteWhole"
+      },
+      upStem: {
+        whole: "noteheadSlashDiamondWhite",
+        half: "noteheadSlashDiamondWhite",
+        quarter: "noteheadSlashHorizontalEnds",
+        breve: "noteheadSlashWhiteDoubleWhole"
+      }
+    },
+    {
+      group: "heavy-x",
+      glyphs: {
+        whole: "noteheadHeavyX",
+        half: "noteheadHeavyX",
+        quarter: "noteheadHeavyX",
+        breve: "noteheadHeavyX"
+      }
+    },
+    {
+      group: "heavy-x-hat",
+      glyphs: {
+        whole: "noteheadHeavyXHat",
+        half: "noteheadHeavyXHat",
+        quarter: "noteheadHeavyXHat",
+        breve: "noteheadHeavyXHat"
+      }
+    }
+  ];
+  var BY_GROUP = new Map(NOTEHEAD_GROUPS.map((g) => [g.group, g]));
+  function noteheadGlyph(group, headType, stem = "down") {
+    const row = BY_GROUP.get(group);
+    if (row === void 0) return void 0;
+    return (stem === "up" ? row.upStem ?? row.glyphs : row.glyphs)[headType];
+  }
+  var MUSICXML_NOTEHEAD_TO_GROUP = {
+    normal: "normal",
+    slash: "slash",
+    triangle: "triangle",
+    diamond: "diamond",
+    cross: "plus",
+    x: "cross",
+    "circle-x": "circle-x",
+    "inverted triangle": "inverted-triangle",
+    slashed: "slashed",
+    "back slashed": "back-slashed"
+  };
+  function groupForMusicXmlNotehead(value) {
+    return MUSICXML_NOTEHEAD_TO_GROUP[value.trim().toLowerCase()];
+  }
+
   // src/geometry/notehead.ts
   function fillForDuration(type, explicitlyFilled) {
     if (explicitlyFilled === true) return "black";
@@ -69336,29 +69560,37 @@ var NotationEngine = (() => {
     if (type === "half") return "half";
     return "black";
   }
+  var GROUP_BY_NAME = new Map(
+    NOTEHEAD_GROUPS.map((group) => [group.group, group])
+  );
+  var GROUP_OF_SHAPE = {
+    normal: "normal",
+    x: "cross",
+    "circle-x": "circle-x",
+    diamond: "diamond",
+    triangle: "triangle",
+    "inverted-triangle": "inverted-triangle",
+    slash: "slash",
+    slashed: "slashed",
+    "back-slashed": "back-slashed",
+    plus: "plus",
+    circled: "circled"
+  };
+  function fromGroup(shape) {
+    const groupName = GROUP_OF_SHAPE[shape];
+    const group = GROUP_BY_NAME.get(groupName);
+    if (group === void 0) {
+      throw new Error(`Notehead group "${groupName}" is missing from NOTEHEAD_GROUPS.`);
+    }
+    return { whole: group.glyphs.whole, half: group.glyphs.half, black: group.glyphs.quarter };
+  }
   var SHAPE_GLYPHS = {
-    normal: { whole: "noteheadWhole", half: "noteheadHalf", black: "noteheadBlack" },
-    x: { whole: "noteheadXWhole", half: "noteheadXHalf", black: "noteheadXBlack" },
-    "circle-x": {
-      whole: "noteheadCircleXWhole",
-      half: "noteheadCircleXHalf",
-      black: "noteheadCircleX"
-    },
-    diamond: {
-      whole: "noteheadDiamondWhole",
-      half: "noteheadDiamondHalf",
-      black: "noteheadDiamondBlack"
-    },
-    triangle: {
-      whole: "noteheadTriangleUpWhole",
-      half: "noteheadTriangleUpHalf",
-      black: "noteheadTriangleUpBlack"
-    },
-    "inverted-triangle": {
-      whole: "noteheadTriangleDownWhole",
-      half: "noteheadTriangleDownHalf",
-      black: "noteheadTriangleDownBlack"
-    },
+    normal: fromGroup("normal"),
+    x: fromGroup("x"),
+    "circle-x": fromGroup("circle-x"),
+    diamond: fromGroup("diamond"),
+    triangle: fromGroup("triangle"),
+    "inverted-triangle": fromGroup("inverted-triangle"),
     // MusicXML's "left triangle" points RIGHT when drawn -- the name
     // describes the vertical edge on its left, not where the apex points.
     // SMuFL names the same glyph from the apex, hence TriangleRight.
@@ -69387,30 +69619,14 @@ var NotationEngine = (() => {
     // the same way but is cut square top and bottom, and against a printed
     // page it reads as a different symbol rather than a different weight of
     // the same one.
-    slash: {
-      whole: "noteheadSlashWhiteWhole",
-      half: "noteheadSlashWhiteHalf",
-      black: "noteheadSlashHorizontalEnds"
-    },
-    slashed: {
-      whole: "noteheadSlashedWhole1",
-      half: "noteheadSlashedHalf1",
-      black: "noteheadSlashedBlack1"
-    },
-    "back-slashed": {
-      whole: "noteheadSlashedWhole2",
-      half: "noteheadSlashedHalf2",
-      black: "noteheadSlashedBlack2"
-    },
+    slash: fromGroup("slash"),
+    slashed: fromGroup("slashed"),
+    "back-slashed": fromGroup("back-slashed"),
     // MusicXML's "cross" is the PLUS shape (+); its "x" is the other one.
     // Getting these two the wrong way round is the classic mistake here,
     // so `plus` stays the shape-family key and `cross` maps onto it.
-    plus: { whole: "noteheadPlusWhole", half: "noteheadPlusHalf", black: "noteheadPlusBlack" },
-    circled: {
-      whole: "noteheadCircledWhole",
-      half: "noteheadCircledHalf",
-      black: "noteheadCircledBlack"
-    },
+    plus: fromGroup("plus"),
+    circled: fromGroup("circled"),
     "circle-dot": {
       whole: "noteheadRoundWhiteWithDot",
       half: "noteheadRoundWhiteWithDot",
@@ -80376,20 +80592,9 @@ ${xrefOffset}
         noteY: y,
         direction,
         length,
-        thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK),
-        color: ctx.theme.colorOf("stem")
+        ...stemInk(ctx)
       };
-      parts.push(renderStem(stemOptions));
-      const tremoloGlyph = ev.tremoloStrokes !== void 0 ? tremoloGlyphName(ev.tremoloStrokes) : void 0;
-      if (tremoloGlyph !== void 0) {
-        const stem = stemGeometry(stemOptions);
-        parts.push(
-          renderTremolo(tremoloGlyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
-            fontFamily: ctx.theme.musicFont,
-            color: ctx.theme.colorOf("mark")
-          })
-        );
-      }
+      parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
       if (needsFlag(ev.duration.type, false)) {
         const attach = stemAttachPoint(head.noteheadGlyph, direction, x2, y);
         if (attach !== void 0) {
@@ -80523,8 +80728,7 @@ ${xrefOffset}
           // beam. Measured from the ATTACH notehead, so a chord's stem
           // spans the whole chord and still ends exactly on the beam.
           length: Math.abs(beamY - attach.y),
-          thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK),
-          color: ctx.theme.colorOf("stem")
+          ...stemInk(ctx)
         })
       );
     });
@@ -80710,6 +80914,26 @@ ${xrefOffset}
       inkLeft: Math.min(accidentalInkLeft, x2 + Math.min(...glyphs.map(inkLeftOf)))
     };
   }
+  function stemInk(ctx) {
+    return {
+      thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK),
+      color: ctx.theme.colorOf("stem")
+    };
+  }
+  function renderStemWithTremolo(stemOptions, strokes, ctx) {
+    const parts = [renderStem(stemOptions)];
+    const glyph = strokes === void 0 ? void 0 : tremoloGlyphName(strokes);
+    if (glyph !== void 0) {
+      const stem = stemGeometry(stemOptions);
+      parts.push(
+        renderTremolo(glyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
+          fontFamily: ctx.theme.musicFont,
+          color: ctx.theme.colorOf("mark")
+        })
+      );
+    }
+    return parts.join("\n");
+  }
   function inkLeftOf(glyphName) {
     return glyphInkBoundsX(glyphName).left;
   }
@@ -80740,21 +80964,10 @@ ${xrefOffset}
           noteY: ctx.measureBottomY + outermost,
           direction,
           length,
-          thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK),
-          color: ctx.theme.colorOf("stem")
+          ...stemInk(ctx)
         };
-        parts.push(renderStem(stemOptions));
         const chordTremolo = chord2.notes.find((note2) => note2.tremoloStrokes !== void 0);
-        const tremoloGlyph = chordTremolo?.tremoloStrokes !== void 0 ? tremoloGlyphName(chordTremolo.tremoloStrokes) : void 0;
-        if (tremoloGlyph !== void 0) {
-          const stem = stemGeometry(stemOptions);
-          parts.push(
-            renderTremolo(tremoloGlyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
-              fontFamily: ctx.theme.musicFont,
-              color: ctx.theme.colorOf("mark")
-            })
-          );
-        }
+        parts.push(renderStemWithTremolo(stemOptions, chordTremolo?.tremoloStrokes, ctx));
       }
       const arpeggioDirection = chord2.notes.find((note2) => note2.arpeggiate !== void 0)?.arpeggiate;
       const explicitlyNotRolled = chord2.notes.some((note2) => note2.nonArpeggiate === true);
@@ -82102,6 +82315,18 @@ ${xrefOffset}
       {
         const systemOf = (measureNumber) => placementByMeasureNumber.get(measureNumber)?.systemIndex ?? 0;
         const open = /* @__PURE__ */ new Map();
+        const closeSpan = (prior, endX, endMeasure) => {
+          const list = pedalSpansByMeasure.get(prior.measureNumber) ?? [];
+          list.push({
+            staff: prior.staff,
+            startX: prior.x,
+            endX,
+            startSystem: systemOf(prior.measureNumber),
+            endSystem: systemOf(endMeasure),
+            startType: prior.type
+          });
+          pedalSpansByMeasure.set(prior.measureNumber, list);
+        };
         for (const d of partDirections) {
           const x2 = directionXFor(d.measureNumber, d.tick);
           if (x2 === void 0) continue;
@@ -82109,18 +82334,7 @@ ${xrefOffset}
             const key = `${d.staff}:${pedal.number}`;
             if (pedal.type === "start" || pedal.type === "change") {
               const prior = open.get(key);
-              if (prior !== void 0) {
-                const list = pedalSpansByMeasure.get(prior.measureNumber) ?? [];
-                list.push({
-                  staff: prior.staff,
-                  startX: prior.x,
-                  endX: x2,
-                  startSystem: systemOf(prior.measureNumber),
-                  endSystem: systemOf(d.measureNumber),
-                  startType: prior.type
-                });
-                pedalSpansByMeasure.set(prior.measureNumber, list);
-              }
+              if (prior !== void 0) closeSpan(prior, x2, d.measureNumber);
               open.set(key, { measureNumber: d.measureNumber, staff: d.staff, x: x2, type: pedal.type });
             } else if (pedal.type === "stop") {
               const prior = open.get(key);
@@ -82135,16 +82349,7 @@ ${xrefOffset}
                 );
               } else {
                 open.delete(key);
-                const list = pedalSpansByMeasure.get(prior.measureNumber) ?? [];
-                list.push({
-                  staff: prior.staff,
-                  startX: prior.x,
-                  endX: x2,
-                  startSystem: systemOf(prior.measureNumber),
-                  endSystem: systemOf(d.measureNumber),
-                  startType: prior.type
-                });
-                pedalSpansByMeasure.set(prior.measureNumber, list);
+                closeSpan(prior, x2, d.measureNumber);
               }
             }
           }
@@ -83757,230 +83962,6 @@ ${xrefOffset}
   };
   function sourceUrl(id) {
     return PUBLIC_SOURCES[id].url;
-  }
-
-  // src/notation-defaults/noteheads.ts
-  var NOTEHEAD_GROUP_SOURCE = {
-    source: "smufl",
-    symbol: "noteheadBlack / noteheadHalf / noteheadWhole and the notehead* families",
-    what: "the SMuFL glyph name for each notehead shape and duration"
-  };
-  var MUSICXML_NOTEHEAD_SOURCE = {
-    source: "musicxml",
-    symbol: "<notehead> (notehead-value)",
-    what: "the set of notehead shape names a file may ask for"
-  };
-  var NOTEHEAD_GROUPS = [
-    {
-      group: "normal",
-      glyphs: {
-        whole: "noteheadWhole",
-        half: "noteheadHalf",
-        quarter: "noteheadBlack",
-        breve: "noteheadDoubleWhole"
-      }
-    },
-    {
-      group: "cross",
-      glyphs: {
-        whole: "noteheadXWhole",
-        half: "noteheadXHalf",
-        quarter: "noteheadXBlack",
-        breve: "noteheadXDoubleWhole"
-      }
-    },
-    {
-      group: "plus",
-      glyphs: {
-        whole: "noteheadPlusWhole",
-        half: "noteheadPlusHalf",
-        quarter: "noteheadPlusBlack",
-        breve: "noteheadPlusDoubleWhole"
-      }
-    },
-    {
-      group: "circle-x",
-      glyphs: {
-        whole: "noteheadCircleXWhole",
-        half: "noteheadCircleXHalf",
-        quarter: "noteheadCircleX",
-        breve: "noteheadCircleXDoubleWhole"
-      }
-    },
-    {
-      group: "with-x",
-      glyphs: {
-        whole: "noteheadWholeWithX",
-        half: "noteheadHalfWithX",
-        quarter: "noteheadVoidWithX",
-        breve: "noteheadDoubleWholeWithX"
-      }
-    },
-    {
-      group: "triangle",
-      glyphs: {
-        whole: "noteheadTriangleUpWhole",
-        half: "noteheadTriangleUpHalf",
-        quarter: "noteheadTriangleUpBlack",
-        breve: "noteheadTriangleUpDoubleWhole"
-      }
-    },
-    {
-      group: "inverted-triangle",
-      glyphs: {
-        whole: "noteheadTriangleDownWhole",
-        half: "noteheadTriangleDownHalf",
-        quarter: "noteheadTriangleDownBlack",
-        breve: "noteheadTriangleDownDoubleWhole"
-      }
-    },
-    {
-      group: "slashed",
-      glyphs: {
-        whole: "noteheadSlashedWhole1",
-        half: "noteheadSlashedHalf1",
-        quarter: "noteheadSlashedBlack1",
-        breve: "noteheadSlashedDoubleWhole1"
-      }
-    },
-    {
-      group: "back-slashed",
-      glyphs: {
-        whole: "noteheadSlashedWhole2",
-        half: "noteheadSlashedHalf2",
-        quarter: "noteheadSlashedBlack2",
-        breve: "noteheadSlashedDoubleWhole2"
-      }
-    },
-    {
-      group: "diamond",
-      glyphs: {
-        whole: "noteheadDiamondWhole",
-        half: "noteheadDiamondHalf",
-        quarter: "noteheadDiamondBlack",
-        breve: "noteheadDiamondDoubleWhole"
-      }
-    },
-    {
-      group: "diamond-old",
-      glyphs: {
-        whole: "noteheadDiamondWholeOld",
-        half: "noteheadDiamondHalfOld",
-        quarter: "noteheadDiamondBlackOld",
-        breve: "noteheadDiamondDoubleWholeOld"
-      }
-    },
-    {
-      group: "circled",
-      glyphs: {
-        whole: "noteheadCircledWhole",
-        half: "noteheadCircledHalf",
-        quarter: "noteheadCircledBlack",
-        breve: "noteheadCircledDoubleWhole"
-      }
-    },
-    {
-      group: "circled-large",
-      glyphs: {
-        whole: "noteheadCircledWholeLarge",
-        half: "noteheadCircledHalfLarge",
-        quarter: "noteheadCircledBlackLarge",
-        breve: "noteheadCircledDoubleWholeLarge"
-      }
-    },
-    {
-      group: "arrow",
-      glyphs: {
-        whole: "noteheadLargeArrowUpWhole",
-        half: "noteheadLargeArrowUpHalf",
-        quarter: "noteheadLargeArrowUpBlack",
-        breve: "noteheadLargeArrowUpDoubleWhole"
-      },
-      upStem: {
-        whole: "noteheadLargeArrowDownWhole",
-        half: "noteheadLargeArrowDownHalf",
-        quarter: "noteheadLargeArrowDownBlack",
-        breve: "noteheadLargeArrowDownDoubleWhole"
-      }
-    },
-    {
-      group: "brevis-square",
-      glyphs: {
-        whole: "noteheadWhole",
-        half: "noteheadHalf",
-        quarter: "noteheadBlack",
-        breve: "noteheadDoubleWholeSquare"
-      }
-    },
-    {
-      group: "slash",
-      glyphs: {
-        whole: "noteheadSlashWhiteWhole",
-        half: "noteheadSlashWhiteHalf",
-        quarter: "noteheadSlashHorizontalEnds",
-        breve: "noteheadSlashWhiteWhole"
-      },
-      upStem: {
-        whole: "noteheadSlashWhiteWhole",
-        half: "noteheadSlashWhiteHalf",
-        quarter: "noteheadSlashHorizontalEnds",
-        breve: "noteheadSlashWhiteDoubleWhole"
-      }
-    },
-    {
-      group: "slash-diamond",
-      glyphs: {
-        whole: "noteheadSlashDiamondWhite",
-        half: "noteheadSlashDiamondWhite",
-        quarter: "noteheadSlashHorizontalEnds",
-        breve: "noteheadSlashWhiteWhole"
-      },
-      upStem: {
-        whole: "noteheadSlashDiamondWhite",
-        half: "noteheadSlashDiamondWhite",
-        quarter: "noteheadSlashHorizontalEnds",
-        breve: "noteheadSlashWhiteDoubleWhole"
-      }
-    },
-    {
-      group: "heavy-x",
-      glyphs: {
-        whole: "noteheadHeavyX",
-        half: "noteheadHeavyX",
-        quarter: "noteheadHeavyX",
-        breve: "noteheadHeavyX"
-      }
-    },
-    {
-      group: "heavy-x-hat",
-      glyphs: {
-        whole: "noteheadHeavyXHat",
-        half: "noteheadHeavyXHat",
-        quarter: "noteheadHeavyXHat",
-        breve: "noteheadHeavyXHat"
-      }
-    }
-  ];
-  var BY_GROUP = new Map(NOTEHEAD_GROUPS.map((g) => [g.group, g]));
-  function noteheadGlyph(group, headType, stem = "down") {
-    const row = BY_GROUP.get(group);
-    if (row === void 0) return void 0;
-    return (stem === "up" ? row.upStem ?? row.glyphs : row.glyphs)[headType];
-  }
-  var MUSICXML_NOTEHEAD_TO_GROUP = {
-    normal: "normal",
-    slash: "slash",
-    triangle: "triangle",
-    diamond: "diamond",
-    cross: "plus",
-    x: "cross",
-    "circle-x": "circle-x",
-    "inverted triangle": "inverted-triangle",
-    slashed: "slashed",
-    "back slashed": "back-slashed"
-  };
-  function groupForMusicXmlNotehead(value) {
-    return MUSICXML_NOTEHEAD_TO_GROUP[value.trim().toLowerCase()];
   }
 
   // src/notation-defaults/strings.ts
