@@ -28,7 +28,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Engraving style: `config.style` (`src/config/style.ts`) သည် `ENGRAVING_STYLE` ၏ deep partial ကို resolve လုပ်ပြီး `config.styleOverrides` နှင့်အတူ renderer သို့ ရောက်သည်။ Precedence: file `<line-width>` > style override > font `engravingDefaults` > house table။ (Part L)
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1685/1685 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1697/1697 pass**။
 
 ---
 
@@ -363,6 +363,40 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
       ဆွဲသည် (နောက်ကျမှ ကစားကြောင်း မြင်သာအောင်); ကျန် ornament အားလုံး 0။
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
+
+#### L.7 — §9.7 `<bar-style>` အားလုံး: heavy, dotted, tick, short, none (ပြီး)
+
+MusicXML တွင် bar style ၁၁ မျိုး ရှိသည်။ ဤ engine က အရင်က ၄ မျိုးသာ
+(`regular`, `light-light`, `light-heavy`, `dashed`) ဆွဲပြီး ကျန်တာအားလုံးကို
+တိတ်တဆိတ် single line အဖြစ် ပြောင်းပစ်ခဲ့သည် — file ရဲ့ ညွှန်ကြားချက်ကို
+နားမထောင်ဘဲ။ ယခု ၁၁ မျိုးလုံး။
+
+- [x] **Geometry** (`geometry/barline.ts`): `BarlineType` တွင် `heavy`,
+      `heavyHeavy`, `heavyLight`, `dotted`, `tick`, `short`, `none` ထည့်သည်။
+      `heavy` = thick stroke တစ်ခု; `heavyHeavy` = thick နှစ်ခု; `heavyLight` =
+      thick ပြီး thin (`final` ရဲ့ မှန်ပြောင်း); `dotted` = `dashed` ပဲ dash ကို
+      stroke အထူအထိ ချုံ့သည် (စတုရန်းအစက်); `tick` = stroke အမျိုးအစားအသစ်
+      `tick` (အပေါ်လိုင်းမှ အောက်သို့ `tickLength`); `none` = stroke မရှိ၊
+      width ၀ (header ကလည်း နေရာ မပေးတော့)။
+- [x] **Style**: `barline.tickLength` (1.0 sp) — `styled('barline.tickLength')`
+      အဖြစ် host override လုပ်နိုင်သည်။ Dotted သည် `stroke.gapLength` ကို
+      ပြန်သုံးသည်၊ ဒါကြောင့် dash နှင့် dot တို့ တစ်နေရာတည်းက လာသည်။
+- [x] **Render** (`render/barline.ts`): `tick` stroke ကို staff ၏ ထိပ်လိုင်းမှ
+      အောက်သို့ ဆွဲသည် (အခြား stroke အားလုံး အောက်ခြေမှ အပေါ်သို့ ဆွဲသလို
+      မဟုတ်)။
+- [x] **Renderer** (`render-from-musicxml.ts`): `mapBarline()` က ၁၁ မျိုးလုံးကို
+      တိုက်ရိုက် ဖတ်သည် (repeat က style ကို ဦးစားပေးဆဲ); `short` သည်
+      multi-staff part တွင် ပထမ staff တစ်ခုတည်းကိုသာ ဖုံးသည် (brace group
+      ဖြစ်နေလည်း); `none` ဆိုလျှင် barline ကို လုံးဝ မဆွဲ။
+- [x] **Parser** (`parser/musicxml/parse.ts`): မသိသော `<bar-style>` အတွက်
+      `UNSUPPORTED_BAR_STYLE` diagnostic (raw text ကို မဖျက်ဘဲ သိမ်း၊ writer
+      က ပြန်ရေးနိုင်ဆဲ)။ `KNOWN_BAR_STYLES` set တစ်ခုတည်းက diagnostic နှင့်
+      mapping နှစ်ခုလုံးအတွက် အမှန်တရား။
+- [x] **Test** (`test/unit/barline-styles.test.js`, 12 test): stroke အထူ/အကွာအဝေး၊
+      dotted vs dashed dash length၊ `tick` length (default + override)၊
+      `none` (stroke မရှိ၊ နေရာမယူ)၊ စာမျက်နှာပေါ်တွင် style တစ်ခုစီ၏ ပုံသဏ္ဌာန်၊
+      `short` သည် ပထမ staff တစ်ခုတည်း၊ မသိ style diagnostic၊ roundtrip ၇ မျိုး၊
+      ဘယ်ဘက် barline ပိုထူလျှင် clef ပိုရွေ့ခြေ။
 
 #### L.6 — §10.4 `<part-group>`: bracket, brace, group barline (ပြီး)
 

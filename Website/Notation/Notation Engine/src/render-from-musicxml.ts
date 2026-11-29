@@ -442,6 +442,7 @@ function barlineMetricsFor(theme: RenderTheme): BarlineEngravingMetrics {
       dot: theme.style.stroke.repeatDot,
       dashLength: theme.style.stroke.dashLength,
       gapLength: theme.style.stroke.gapLength,
+      tickLength: theme.style.barline.tickLength,
     },
     styled: {
       thin: styled('stroke.thinBarline'),
@@ -450,6 +451,7 @@ function barlineMetricsFor(theme: RenderTheme): BarlineEngravingMetrics {
       dot: styled('stroke.repeatDot'),
       dashLength: styled('stroke.dashLength'),
       gapLength: styled('stroke.gapLength'),
+      tickLength: styled('barline.tickLength'),
     },
     minStrokeWidth: theme.minStrokeWidth,
   });
@@ -1701,16 +1703,51 @@ function groupBeamsWithAttributeChanges(
   return groups;
 }
 
+/**
+ * MusicXML `<bar-style>` -> the type this engine draws.
+ *
+ * A `<repeat>` element outranks the style: the file is saying "a repeat
+ * starts/ends here", which is a stronger statement than how the strokes
+ * should look. Everything else is the style table's own vocabulary:
+ *
+ * - `regular`/`light-light`/`light-heavy` -- one thin, two thin, thin+thick.
+ * - `heavy`/`heavy-heavy`/`heavy-light` -- the same three shapes with the
+ *   thick stroke on the left instead of the right.
+ * - `dashed`/`dotted` -- one thin stroke, dash or dot.
+ * - `tick` -- thin, hanging from the staff's top line (one space long).
+ * - `short` -- thin, reaching only the top staff of a multi-staff part.
+ * - `none` -- nothing at all.
+ */
 function mapBarline(
   style: string | undefined,
   repeatDirection: 'forward' | 'backward' | undefined,
 ): BarlineType {
   if (repeatDirection === 'forward') return 'repeatBegin';
   if (repeatDirection === 'backward') return 'repeatEnd';
-  if (style === 'light-heavy') return 'final';
-  if (style === 'light-light') return 'double';
-  if (style === 'dashed') return 'dashed';
-  return 'single';
+  switch (style) {
+    case 'light-heavy':
+      return 'final';
+    case 'light-light':
+      return 'double';
+    case 'heavy':
+      return 'heavy';
+    case 'heavy-heavy':
+      return 'heavyHeavy';
+    case 'heavy-light':
+      return 'heavyLight';
+    case 'dashed':
+      return 'dashed';
+    case 'dotted':
+      return 'dotted';
+    case 'tick':
+      return 'tick';
+    case 'short':
+      return 'short';
+    case 'none':
+      return 'none';
+    default:
+      return 'single';
+  }
 }
 
 /** Cumulative start-tick of each event within a voice, recomputed from each event's own Duration.ticks -- Phase 3's Voice doesn't store per-event tick positions itself, so this reconstructs them from durations in order. */
@@ -7710,19 +7747,29 @@ export function renderParsedMusicXml(
       // further down the system means moving that bottom down first and
       // growing the height by the same distance -- not growing the height
       // alone, which would stretch the line off the top of the page.
-      const barlineBottomY = staffBottomY + systemY + barlineLastOffset;
-      const barlineHeight = needsContinuousBarline(staffNumbers.length)
-        ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset)
-        : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
-      svgParts.push(
-        renderBarline(barlineGeometry, {
-          x: layout.x + layout.width,
-          staffBottomY: barlineBottomY,
-          height: barlineHeight,
-          color: theme.colorOf('barline'),
-          fontFamily: theme.musicFont,
-        }),
-      );
+      // MusicXML's `short` barline is the height rule's odd one out: it
+      // reaches the TOP staff only, even inside a brace group, which is
+      // how a part that changes instrumentation mid-system divides itself.
+      const shortBarline = barlineType === 'short';
+      const barlineBottomY =
+        staffBottomY + systemY + (shortBarline ? firstStaffOffset : barlineLastOffset);
+      const barlineHeight = shortBarline
+        ? outerStaffGeometry.height
+        : needsContinuousBarline(staffNumbers.length)
+          ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset)
+          : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
+      // `bar-style none` is a stated absence, not a barline to draw.
+      if (barlineGeometry.strokes.length > 0) {
+        svgParts.push(
+          renderBarline(barlineGeometry, {
+            x: layout.x + layout.width,
+            staffBottomY: barlineBottomY,
+            height: barlineHeight,
+            color: theme.colorOf('barline'),
+            fontFamily: theme.musicFont,
+          }),
+        );
+      }
 
       // This measure's OWN left edge, drawn only where no measure before
       // it could have: the first measure of the score, and any measure
@@ -7737,21 +7784,21 @@ export function renderParsedMusicXml(
         isSystemStart &&
         (attrs.leftBarlineStyle !== undefined || attrs.leftRepeatDirection !== undefined)
       ) {
-        svgParts.push(
-          renderBarline(
-            computeBarlineGeometry(
-              mapBarline(attrs.leftBarlineStyle, attrs.leftRepeatDirection),
-              BARLINE_METRICS,
-            ),
-            {
+        const openingGeometry = computeBarlineGeometry(
+          mapBarline(attrs.leftBarlineStyle, attrs.leftRepeatDirection),
+          BARLINE_METRICS,
+        );
+        if (openingGeometry.strokes.length > 0) {
+          svgParts.push(
+            renderBarline(openingGeometry, {
               x: layout.x,
               staffBottomY: barlineBottomY,
               height: barlineHeight,
               color: theme.colorOf('barline'),
               fontFamily: theme.musicFont,
-            },
-          ),
-        );
+            }),
+          );
+        }
       }
 
       // Phase 50/§13.1: the bar number, drawn per `config.barNumbers`

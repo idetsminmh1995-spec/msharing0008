@@ -207,6 +207,12 @@ export const ENGRAVING_STYLE = {
      */
     doubleDistance: BARLINE_SEPARATION,
     endDistance: BARLINE_SEPARATION,
+    /**
+     * `house` — how far a `tick` barline hangs down from the staff's top
+     * line. One staff space: a tick divides a section, it does not close
+     * one, and a full-height stroke would read as a barline.
+     */
+    tickLength: 1.0,
   },
 
   measure: {
