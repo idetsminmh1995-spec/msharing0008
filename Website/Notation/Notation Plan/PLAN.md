@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify baseline (historical): 2026-11-29 14:02 UTC ရှိ commit `5c4f310` တွင် `npm run verify` သည် **1683/1683 pass**၊ `API.md` 819 symbols ဖြစ်ခဲ့သည်။ သို့သော် ထိုအခြေအနေသည် နောက်ဆုံး `main` မဟုတ်တော့ပါ။ 2026-11-29 14:12 UTC ၏ merge commit `d40ae9f` (`Merge the engraving branch (#51)`) နောက်ပိုင်း `notation-engine` GitHub Actions run သည် **failure** ဖြစ်သည်။ Merge commit message က **62 tests still fail** ဟု မှတ်တမ်းတင်ထားပြီး ၎င်းတို့သည် branch ဖွင့်နေစဉ် `main` တွင် တိုးလာသော feature tests များဖြစ်ကြောင်း ဖော်ပြထားသည်။ လက်ရှိ main အတွက် green verify မရှိသေးသဖြင့် 1683/1683 ကို current status အဖြစ် မသုံးရ။
+- Verify baseline (historical): 2026-11-29 14:02 UTC ရှိ commit `5c4f310` တွင် `npm run verify` သည် **1683/1683 pass**၊ `API.md` 819 symbols ဖြစ်ခဲ့သည်။ သို့သော် ထိုအခြေအနေသည် နောက်ဆုံး `main` မဟုတ်တော့ပါ။ 2026-11-29 14:12 UTC ၏ merge commit `d40ae9f` (`Merge the engraving branch (#51)`) နောက်ပိုင်း `notation-engine` GitHub Actions run သည် **failure** ဖြစ်သည်။ Merge commit message တွင် **62 tests still fail** ဟု ရေးထားသော်လည်း CI run `46271565983` ၏ အမှန်တကယ် log တွင် `npm run verify` သည် `docs:check` အဆင့်၌ `API.md is out of date` ကြောင့် ရပ်သွားသည်။ ထို့ကြောင့် ဤ CI run က test suite ထဲရှိ 62 failures ကို အတည်မပြုပါ — `fixtures:check` နှင့် `test` အဆင့်များ မရောက်ခဲ့ပါ။ လက်ရှိ main အတွက် green verify မရှိသေးသဖြင့် 1683/1683 ကို current status အဖြစ် မသုံးရ။
 
 ---
 
@@ -293,18 +293,25 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 
 ### Part M — 2026-11-29 merge ပြီးနောက် regression recovery (BLOCKING)
 
-**လက်ရှိအခြေအနေ:** `main` တွင် engraving branch ကို merge လုပ်ပြီးနောက် `notation-engine` GitHub Actions သည် failure ဖြစ်သည်။ Latest commit သည် `d40ae9f3a907315a095bc95e257f80e46b2b2686` ဖြစ်သည်။ Commit message တွင် 62 tests မအောင်သေးကြောင်း တိတိကျကျ မှတ်တမ်းတင်ထားသည်။ ယခင် green result 1683/1683 သည် merge မတိုင်မီ commit `5c4f310` ၏ result သာဖြစ်သည်။
+**လက်ရှိအခြေအနေ (CI evidence checked — 2026-11-29):** `main` commit `d40ae9f3a907315a095bc95e257f80e46b2b2686` ၏ workflow run `46271565983` သည် failure ဖြစ်သည်။ Job `141373413215` တွင် `typecheck`, `lint`, `format:check` အောင်မြင်ပြီး `docs:check` တွင် `Notation/Notation Plan/Documentation/API.md is out of date` ကြောင့် ရပ်သွားသည်။ `npm run docs` ဖြင့် ပြန်ထုတ်သော API index သည် **851 symbols / 173 modules** ဖြစ်ပြီး committed API.md တွင် **808 symbols** ဟု ရှိသည်။ ထို့နောက် CI ၏ diagnostic step က fixture matrix ကို **60 fixtures** ဟု generate လုပ်နိုင်ခဲ့သည်။ သို့သော် workflow ၏ `npm run verify` သည် `&&` chain ဖြစ်သောကြောင့် ထို verify attempt တွင် `fixtures:check` နှင့် `test` များ မရောက်ခဲ့ပါ။ Merge commit message ၏ “62 tests still fail” ကို ဤ CI log တစ်ခုတည်းဖြင့် အတည်မပြုနိုင်ပါ။ ယခင် green result 1683/1683 သည် merge မတိုင်မီ commit `5c4f310` ၏ result သာဖြစ်သည်။
 
-- [ ] Latest `main` ကို clean checkout ဖြင့် `npm ci` ပြီး `npm run verify` ပြန် run လုပ်၍ typecheck, lint, format, docs, fixtures, test တစ်ခုချင်း၏ ရလဒ်ကို သီးခြားမှတ်တမ်းတင်ရန်။
-- [ ] CI failure မှ exact failing test names, assertion messages နှင့် stack traces ကို ထုတ်ယူရန်။ လက်ရှိ commit message က 62 ဟုသာ ဖော်ပြပြီး အမည်စာရင်း မပေးထားသဖြင့် မစစ်ဆေးရသေးသော test အမည်များကို မခန့်မှန်းရ။
-- [ ] Failing tests များကို feature cluster အလိုက် ခွဲရန် — engraving-style table, beam geometry, arc/tie/slur, staff/brace/group layout, page/system layout, SVG/export, API/type contract စသည်။ Actual failure output က အခြား cluster ပြလျှင် ထိုအတိုင်း update လုပ်ရန်။
+#### M.1 — Generated API documentation drift (ပထမဆုံးလုပ်ရန်)
+
+- [ ] Engine package ၏ `npm run docs` ဖြင့် `Documentation/API.md` ကို regenerate လုပ်ရန်။ Generator output **851 symbols / 173 modules** ကို committed file နှင့် ပြန်တိုက်စစ်ရန်။
+- [ ] `npm run docs:check` ကို သီးခြား run လုပ်ပြီး clean ဖြစ်ကြောင်း အတည်ပြုရန်။ Generated diff ထဲတွင် source မရှိတော့သော module သို့မဟုတ် stale declaration မပါကြောင်း စစ်ရန်။
+- [ ] Generated API reference file တစ်ခုတည်းကိုသာ update လုပ်ရန်လို/မလို ဆုံးဖြတ်ရန်။ Engine source ကို မလိုအပ်ဘဲ မပြင်ရ။ Repository scope ကန့်သတ်ချက်ကို လိုက်နာပြီး user ခွင့်ပြုထားသော path များကိုသာ ပြင်ရန်။
+
+#### M.2 — Remaining verification stages
+
+- [ ] `npm run verify` ကို ပြန် run လုပ်၍ `fixtures:check` နှင့် `test` အဆင့်များ အမှန်တကယ် ရောက်/မရောက် မှတ်တမ်းတင်ရန်။
+- [ ] Test stage ရောက်ပြီး failure ဖြစ်ပါက exact failing test names, assertion messages နှင့် stack traces ကို ထုတ်ယူရန်။ မရောက်သေးသည့် test failure များကို မခန့်မှန်းရ။
+- [ ] Failing tests ရှိမှသာ feature cluster အလိုက် ခွဲရန် — engraving-style table, beam geometry, arc/tie/slur, staff/brace/group layout, page/system layout, SVG/export, API/type contract စသည်။ Actual failure output က အခြား cluster ပြလျှင် ထိုအတိုင်း update လုပ်ရန်။
 - [ ] `main` တွင် merge မတိုင်မီရှိခဲ့သော feature behavior နှင့် engraving branch implementation ကို တိုက်စစ်ပြီး regression root cause ကို ရှာရန်။ Test တစ်ခု fail သည်ဆိုပြီး feature ကို ချက်ချင်းဖျက်ခြင်း၊ snapshot ကို အကြောင်းမဲ့ update လုပ်ခြင်း မပြုရ။
-- [ ] Failing cluster တစ်ခုချင်းစီကို implementation + regression test ဖြင့် ပြင်ရန်။ Shared style table နှင့် geometry source တစ်ခုတည်းကို ဆက်ထိန်းရန်; duplicate constants/parallel implementation မထည့်ရ။
+- [ ] Confirmed failing cluster တစ်ခုချင်းစီကို implementation + regression test ဖြင့် ပြင်ရန်။ Shared style table နှင့် geometry source တစ်ခုတည်းကို ဆက်ထိန်းရန်; duplicate constants/parallel implementation မထည့်ရ။
 - [ ] `npm run verify` green ဖြစ်သည်အထိ ပြန် run ရန်။ CI မှာ Chromium visual tests အမှန်တကယ် run ဖြစ်ကြောင်းလည်း စစ်ရန်။
-- [ ] `Documentation/API.md`, `MusicXML-Support.md`, fixture matrix, root README နှင့် ဤ PLAN/DOC တို့ကို နောက်ဆုံး code/test result နှင့် တစ်ပြိုင်တည်း update လုပ်ရန်။
-- [ ] Website bundle sync နှင့် cache key ကို verify လုပ်ရန်။ Notation Engine bundle ကို သုံးသော Website/Video Engine references များ မကျန်ခဲ့ကြောင်း စစ်ရန်။
+- [ ] Engine bundle build/sync ကို Engine package scripts အတွင်းကနေ verify လုပ်ရန်။ Scope အပြင်ဘက် Website/Video Engine files များကို မပြင်ရ။
 
-**ပြီးစီးမှုစံ:** Latest `main` commit တွင် `npm run verify` နှင့် GitHub Actions `notation-engine` workflow နှစ်ခုလုံး green ဖြစ်ရမည်။ Test count တစ်ခုတည်း မဟုတ်ဘဲ failing test မကျန်ကြောင်းနှင့် visual regression မရှိကြောင်း အတည်ပြုရမည်။
+**ပြီးစီးမှုစံ:** Latest target commit တွင် `npm run verify` နှင့် GitHub Actions `notation-engine` workflow နှစ်ခုလုံး green ဖြစ်ရမည်။ Test count တစ်ခုတည်း မဟုတ်ဘဲ fixtures, unit/integration tests နှင့် Chromium visual checks အားလုံး run ပြီး အောင်မြင်ကြောင်း အတည်ပြုရမည်။
 
 ---
 
