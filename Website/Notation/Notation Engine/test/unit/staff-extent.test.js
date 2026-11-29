@@ -38,6 +38,24 @@ describe("staff extent: one place for a staff's own vertical numbers", () => {
     assert.equal(tab.lineYPositions[5], NE.staffTopLineY(6) * 1.5);
   });
 
+  test('a staff line count falls back to the standard staff, most authoritative first', () => {
+    const file = { 1: 5, 2: 6 };
+    const { STANDARD_STAFF_LINES, staffLinesFor } = NE.NotationDefaults;
+    assert.equal(STANDARD_STAFF_LINES, 5);
+    assert.equal(staffLinesFor(2, file), 6);
+    // A staff the record never mentions is the standard staff, not 0 or NaN.
+    assert.equal(staffLinesFor(3, file), 5);
+    // No records at all is still the standard staff.
+    assert.equal(staffLinesFor(1), 5);
+    assert.equal(staffLinesFor(1, undefined, undefined), 5);
+    // The first record that has the staff wins, which is what makes the
+    // mid-score <staff-lines> change read as the current one.
+    assert.equal(staffLinesFor(1, { 1: 1 }, { 1: 6 }), 1);
+    assert.equal(staffLinesFor(1, { 2: 6 }, { 1: 1 }), 1);
+    // An explicit 1 is a real answer, not a missing one.
+    assert.equal(staffLinesFor(1, { 1: 1 }), 1);
+  });
+
   test('every count that must be a whole number says so the same way', () => {
     for (const bad of [0, -3, 2.5, Number.NaN]) {
       assert.throws(() => NE.computeStaffGeometry(bad), /numLines must be a positive integer/);

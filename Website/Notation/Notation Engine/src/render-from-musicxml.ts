@@ -138,7 +138,7 @@ import {
   DOT_DOT_DISTANCE,
 } from './geometry/augmentation-dot.js';
 import { ENGRAVING_STYLE } from './notation-defaults/engraving-style.js';
-import { STANDARD_STAFF_LINES } from './notation-defaults/staff-position.js';
+import { STANDARD_STAFF_LINES, staffLinesFor } from './notation-defaults/staff-position.js';
 import { renderAugmentationDots } from './render/augmentation-dot.js';
 import { renderMetronomeMark, metronomeMarkWidth } from './render/metronome.js';
 import { TICKS_PER_QUARTER } from './core/duration-math.js';
@@ -235,13 +235,6 @@ import {
   svgRect,
 } from './render/index.js';
 
-/**
- * The default staff's line count, from the data layer rather than a
- * second literal here: this module and `notation-defaults` both mean
- * "five unless the file says otherwise", and a percussion or tab staff
- * is where a disagreement between them would show.
- */
-const STAFF_LINES = STANDARD_STAFF_LINES;
 /** How far down from the SVG's top the staff's BOTTOM line sits -- leaves room above for stems/ledger lines/accidentals in this deliberately naive layout. */
 /** A staff space of air between the outermost ink and the edge of a fitted picture. */
 const FIT_MARGIN = 1;
@@ -925,7 +918,7 @@ function worstCaseStaffExtent(
   const firstAttrs = allAttributes.find((a) => a.partId === part.id);
   if (firstAttrs === undefined) return 0;
 
-  const staffLines = firstAttrs?.staffLinesByStaff[staffNumber] ?? STAFF_LINES;
+  const staffLines = staffLinesFor(staffNumber, firstAttrs?.staffLinesByStaff);
   const topLineY = staffTopLineY(staffLines);
 
   let worst: number | undefined;
@@ -2278,7 +2271,7 @@ function measureNorthExtent(
   // The staff's top line, taken from the tallest staff this measure uses
   // (a mid-measure <staff-lines> change is rare, but the extent must clear
   // the topmost staff line of whichever one is taller).
-  let topLineY = staffTopLineY(STAFF_LINES);
+  let topLineY = staffTopLineY(STANDARD_STAFF_LINES);
   let highest: number | undefined;
   const consider = (position: number): void => {
     const reach = position - STEM_AND_BEAM_ALLOWANCE;
@@ -4238,8 +4231,11 @@ export function renderParsedMusicXml(
           return {
             clefDef,
             measureBottomY: 0,
-            staffLines:
-              state?.staffLinesByStaff[1] ?? attrsOfMeasure?.staffLinesByStaff[1] ?? STAFF_LINES,
+            staffLines: staffLinesFor(
+              1,
+              state?.staffLinesByStaff,
+              attrsOfMeasure?.staffLinesByStaff,
+            ),
             midiInstrumentsByPart: midiInstrumentsByPartMap.get(part.id),
             theme,
             ...(part.name !== undefined ? { instrumentName: part.name } : {}),
@@ -4854,10 +4850,10 @@ export function renderParsedMusicXml(
     // right room. A plain 5-line score yields the same number as before,
     // which is what keeps its output byte-identical.
     const topPart = score.parts[0];
-    const topStaffLines =
-      (topPart !== undefined
-        ? firstAttributesByPart.get(topPart.id)?.staffLinesByStaff[1]
-        : undefined) ?? STAFF_LINES;
+    const topStaffLines = staffLinesFor(
+      1,
+      topPart === undefined ? undefined : firstAttributesByPart.get(topPart.id)?.staffLinesByStaff,
+    );
     const existingHeadroom = STAFF_BOTTOM_Y - computeStaffGeometry(topStaffLines).height;
     let needed = 0;
     score.parts.forEach((part, partIndex) => {
@@ -5026,9 +5022,10 @@ export function renderParsedMusicXml(
     // already a bottom-to-bottom offset, which under-allocated by exactly
     // one staff height -- visible on the crossing-hands fixture, where 16
     // units of required clearance were granted only 12.
-    const lowerStaffLines =
-      attributes.find((a) => a.partId === part.id)?.staffLinesByStaff[lowerStaffNumber] ??
-      STAFF_LINES;
+    const lowerStaffLines = staffLinesFor(
+      lowerStaffNumber,
+      attributes.find((a) => a.partId === part.id)?.staffLinesByStaff,
+    );
     const lowerStaffHeight = computeStaffGeometry(lowerStaffLines).height;
     // Integration W: a `<print><staff-layout number="N"><staff-distance>`
     // is the exporting program stating the gap it drew above staff N --
@@ -5125,10 +5122,10 @@ export function renderParsedMusicXml(
   const lastPart = score.parts[score.parts.length - 1];
   const lastStaffNumber =
     lastPart !== undefined ? (partStaffCounts[score.parts.length - 1] ?? 1) : 1;
-  const lastStaffLines =
-    (lastPart !== undefined
-      ? firstAttributesByPart.get(lastPart.id)?.staffLinesByStaff[lastStaffNumber]
-      : undefined) ?? STAFF_LINES;
+  const lastStaffLines = staffLinesFor(
+    lastStaffNumber,
+    lastPart === undefined ? undefined : firstAttributesByPart.get(lastPart.id)?.staffLinesByStaff,
+  );
   const systemBottomRoom =
     SYSTEM_HEIGHT - STAFF_BOTTOM_Y - computeStaffGeometry(lastStaffLines).height;
   const lastPartIndex = Math.max(0, score.parts.length - 1);
@@ -5760,7 +5757,7 @@ export function renderParsedMusicXml(
       let topStaffCache: { topStaffY: number; staffHeight: number } | undefined;
       const topStaff = (): { topStaffY: number; staffHeight: number } => {
         if (topStaffCache === undefined) {
-          const topStaffGeometry = computeStaffGeometry(attrs.staffLinesByStaff[1] ?? STAFF_LINES);
+          const topStaffGeometry = computeStaffGeometry(staffLinesFor(1, attrs.staffLinesByStaff));
           topStaffCache = {
             topStaffY: staffBottomY + systemY - topStaffGeometry.height,
             staffHeight: topStaffGeometry.height,
@@ -5791,7 +5788,7 @@ export function renderParsedMusicXml(
             return {
               clefDef,
               measureBottomY: 0,
-              staffLines: state.staffLinesByStaff[1] ?? attrs.staffLinesByStaff[1] ?? STAFF_LINES,
+              staffLines: staffLinesFor(1, state.staffLinesByStaff, attrs.staffLinesByStaff),
               midiInstrumentsByPart: midiInstrumentsByPartMap.get(part.id),
               theme,
               ...(part.name !== undefined ? { instrumentName: part.name } : {}),
@@ -6004,7 +6001,7 @@ export function renderParsedMusicXml(
           placementByMeasureNumber.get(span.start.measureNumber)?.systemIndex ?? 0;
         const endSystem = placementByMeasureNumber.get(span.stop.measureNumber)?.systemIndex ?? 0;
         const topStaffHeight = computeStaffGeometry(
-          attrs.staffLinesByStaff[1] ?? STAFF_LINES,
+          staffLinesFor(1, attrs.staffLinesByStaff),
         ).height;
         // A "down" shift sounds lower, so its bracket hangs BELOW the
         // staff and hooks UP toward it; an "up" shift is the mirror.
@@ -6146,7 +6143,7 @@ export function renderParsedMusicXml(
         // its notes correctly. A tab staff's notes are skipped entirely
         // (see the UNSUPPORTED_CLEF diagnostic), so its own line count only
         // reaches the staff geometry and the tab note path.
-        const staffLines = attrs.staffLinesByStaff[staffNumber] ?? STAFF_LINES;
+        const staffLines = staffLinesFor(staffNumber, attrs.staffLinesByStaff);
         const staffGeometry = computeStaffGeometry(
           staffLines,
           clefDef.name === 'tab' ? TAB_LINE_DISTANCE : 1,
@@ -7428,7 +7425,7 @@ export function renderParsedMusicXml(
       // the barline runs CONTINUOUSLY through every staff and the gaps
       // between them -- one tall barline, not one per staff.
       const outerStaffGeometry = computeStaffGeometry(
-        attrs.staffLinesByStaff[staffNumbers[0] ?? 1] ?? STAFF_LINES,
+        staffLinesFor(staffNumbers[0] ?? 1, attrs.staffLinesByStaff),
       );
       const firstStaffOffset = staffOffsetFor(partIndex, 0);
       const lastStaffOffset = staffOffsetFor(partIndex, staffNumbers.length - 1);
@@ -7544,7 +7541,7 @@ export function renderParsedMusicXml(
       // own first <attributes> rather than a per-measure `attrs`.
       const partFirstAttrs = firstAttributesByPart.get(part.id);
       const topStaffHeight = computeStaffGeometry(
-        partFirstAttrs?.staffLinesByStaff[1] ?? STAFF_LINES,
+        staffLinesFor(1, partFirstAttrs?.staffLinesByStaff),
       ).height;
       for (const origin of systemOrigins) {
         const braceShape = computeBraceShape(
@@ -7581,7 +7578,7 @@ export function renderParsedMusicXml(
     if (topPart !== undefined && (spans.length > 0 || repeatCounts.length > 0)) {
       const topAttrs = firstAttributesByPart.get(topPart.id);
       const topStaffHeight = computeStaffGeometry(
-        topAttrs?.staffLinesByStaff[1] ?? STAFF_LINES,
+        staffLinesFor(1, topAttrs?.staffLinesByStaff),
       ).height;
       const voltaGap = voltaGapAboveStaff(theme.sizes);
       const lineYFor = (measureNumber: number): number | undefined => {
@@ -7737,7 +7734,7 @@ export function renderParsedMusicXml(
     const staffTop =
       staffTopYs.size > 0
         ? Math.min(...staffTopYs)
-        : Math.min(...lines) - computeStaffGeometry(STAFF_LINES).height;
+        : Math.min(...lines) - computeStaffGeometry(STANDARD_STAFF_LINES).height;
     const staffBottom = Math.max(...lines);
     const top = Math.min(ink.top, staffTop - PLAYHEAD_OVERHANG) - FIT_MARGIN;
     const bottom = Math.max(ink.bottom, staffBottom + PLAYHEAD_OVERHANG) + FIT_MARGIN;

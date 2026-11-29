@@ -268,8 +268,9 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 - [x] **Glyph တစ်လမ်းတည်း.** metronome mark ၏ ကိုယ်ပိုင် `glyphAt()` သည် `requireGlyph` + `drawGlyph` ကို ကိုယ်တိုင်တွဲရေးနေရာမှ `renderNamedGlyph(name, what, {x, y, ...})` သို့ ပြောင်းသည်။ ယခု "အမည်ဖြင့် ရေးထားသော glyph" အားလုံး တစ်လမ်းတည်း ဖြစ်သည်။
 - [x] **Staff line count တစ်နေရာတည်း.** `notation-defaults/staff-position.ts` တွင် `STANDARD_STAFF_LINES = 5` ကို အမည်ပေး၍ `staffPositionFromLine`, `lineFromStaffPosition`, `needsLedgerLines`, `staffPositionForPitch`, `adapters.drumMapping`, `drums/drum-map.ts` နှင့် renderer ၏ `STAFF_LINES` အားလုံး ထိုကို ကိုးကားသည်။
 - [x] **Staff top line တစ်နေရာတည်း.** renderer ထဲတွင် `-(staffLines - 1)` ကို လက်ဖြင့် လေးကြိမ် ရေးထားရာမှ ရှိပြီးသား `staffTopLineY()` သို့ ပြောင်းသည်။ ထို open-coded ပုံစံသည် one-line staff တွင် `-0` ထုတ်သဖြင့် `Object.is` နှင့် deep-equality ကို ချိုးဖျက်နိုင်သည်။
+- [x] **Staff line count ရှာမှု တစ်နေရာတည်း.** renderer ထဲတွင် `record?.[staffNumber] ?? STAFF_LINES` ကို ဆယ့်တစ်ကြိမ် (တစ်ခါတစ်ရံ record နှစ်ခု ဆင့်၍) ရေးထားသည်။ ယခု `staffLinesFor(staffNumber, ...records)` -- ပထမဆုံး တွေ့သော record က အနိုင်ရသည်၊ မည်သည့် record မှ မပါလျှင် standard staff ဖြစ်သည်။ mid-score `<staff-lines>` အပြောင်းအလဲကို မှန်ကန်စွာ ဖတ်နိုင်ရန် အစီအစဉ်သည် အရေးပါသည်။
 - [x] **Tick tolerance တစ်နေရာတည်း.** `TICK_EPSILON` သည် `core/duration-math.ts` နှင့် `parser/musicxml/parse.ts` နှစ်ခုတွင် `1e-6` အဖြစ် သီးခြား ရှိခဲ့သည်။ ယခု `core/duration-math.ts` မှ export လုပ်ပြီး parser က ကိုးကားသည် -- "ဒီ voice က bar ကို ကျော်နေသလား" နှင့် "ဒီ ticks ကို duration အဖြစ် ဖတ်နိုင်သလား" သည် တူညီသော သည်းခံမှုကို သုံးသည်။
-- [x] `npm run verify` = **1649/1649 pass**၊ `docs:check` က API.md ကို 800 symbols ဖြင့် up-to-date ဟု အတည်ပြုသည်။
+- [x] `npm run verify` = **1650/1650 pass**၊ `docs:check` က API.md ကို up-to-date ဟု အတည်ပြုသည်။
 
 **မှတ်ချက်:** direction sign (`=== 'up' ? 1 : -1`) ကို မပေါင်းစည်းပါ။ mark တစ်ခုချင်းစီတွင် "up" သည် မတူညီသော ဦးတည်ချက်ကို ဆိုလိုသည် (stem က notehead ဆီသို့၊ tuplet က note ဆီသို့၊ arpeggio က ဘယ်/ညာ lean)။ ပေါင်းစည်းလျှင် အဓိပ္ပာယ် ပျောက်မည်။
 

@@ -92,6 +92,27 @@ export function lineForPitch(clef: ClefDefinition, step: string, octave: number)
 export const STANDARD_STAFF_LINES = 5;
 
 /**
+ * A staff's line count out of the parsed `<staff-lines>` records, in the
+ * order they should be consulted, falling back to a standard staff.
+ *
+ * Every caller wrote `record?.[staffNumber] ?? STAFF_LINES` -- or a chain
+ * of two records, where the later one is the fallback for a staff the
+ * earlier never mentions -- so "which record, and what if neither has it"
+ * is stated here rather than eleven times. Records are passed most
+ * authoritative first.
+ */
+export function staffLinesFor(
+  staffNumber: number,
+  ...records: ReadonlyArray<Readonly<Record<number, number>> | undefined>
+): number {
+  for (const record of records) {
+    const lines = record?.[staffNumber];
+    if (lines !== undefined) return lines;
+  }
+  return STANDARD_STAFF_LINES;
+}
+
+/**
  * A line counted from the top, in this engine's own y units.
  *
  * `staffLines` is how many lines the staff has, because the two

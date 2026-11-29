@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-802 exported symbols, by module.
+803 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1359,6 +1359,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `absStep` | The absolute diatonic step of a written pitch: C-1 = 0, middle C = 35. |
 | function | `lineForPitch` | Which staff line a written pitch lands on under a clef, counted from the TOP line downward in half spaces (0 = top line, +1 = half a space down). |
 | const | `STANDARD_STAFF_LINES` | How many lines a staff has unless the file says otherwise -- a standard five-line staff. |
+| function | `staffLinesFor` | A staff's line count out of the parsed `<staff-lines>` records, in the order they should be consulted, falling back to a standard staff. |
 | function | `staffPositionFromLine` | A line counted from the top, in this engine's own y units. |
 | function | `lineFromStaffPosition` | The inverse, for reading this engine's own numbers back as lines. |
 | function | `staffPositionForPitch` | Where a written pitch sits in this engine's y units, under a clef. |

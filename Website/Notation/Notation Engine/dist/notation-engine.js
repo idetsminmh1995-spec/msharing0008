@@ -77110,6 +77110,13 @@ ${denominator}`;
     return clef2.pitchOffset - absStep(step, octave);
   }
   var STANDARD_STAFF_LINES = 5;
+  function staffLinesFor(staffNumber, ...records) {
+    for (const record of records) {
+      const lines = record?.[staffNumber];
+      if (lines !== void 0) return lines;
+    }
+    return STANDARD_STAFF_LINES;
+  }
   function staffPositionFromLine(line, staffLines = STANDARD_STAFF_LINES) {
     return line * 0.5 - (staffLines - 1);
   }
@@ -79215,7 +79222,6 @@ ${xrefOffset}
   }
 
   // src/render-from-musicxml.ts
-  var STAFF_LINES = STANDARD_STAFF_LINES;
   var FIT_MARGIN = 1;
   var PLAYHEAD_OVERHANG = 1.25;
   var STAFF_BOTTOM_Y = 8;
@@ -79408,7 +79414,7 @@ ${xrefOffset}
   function worstCaseStaffExtent(part2, staffNumber, allAttributes, side, theme, midiInstrumentsByPart, attributeTimelines) {
     const firstAttrs = allAttributes.find((a) => a.partId === part2.id);
     if (firstAttrs === void 0) return 0;
-    const staffLines = firstAttrs?.staffLinesByStaff[staffNumber] ?? STAFF_LINES;
+    const staffLines = staffLinesFor(staffNumber, firstAttrs?.staffLinesByStaff);
     const topLineY = staffTopLineY(staffLines);
     let worst;
     const consider = (position) => {
@@ -80125,7 +80131,7 @@ ${xrefOffset}
     };
   }
   function measureNorthExtent(measure2, staffNumber, ctxAtTick) {
-    let topLineY = staffTopLineY(STAFF_LINES);
+    let topLineY = staffTopLineY(STANDARD_STAFF_LINES);
     let highest;
     const consider = (position) => {
       const reach = position - STEM_AND_BEAM_ALLOWANCE;
@@ -81301,7 +81307,11 @@ ${xrefOffset}
             return {
               clefDef,
               measureBottomY: 0,
-              staffLines: state?.staffLinesByStaff[1] ?? attrsOfMeasure?.staffLinesByStaff[1] ?? STAFF_LINES,
+              staffLines: staffLinesFor(
+                1,
+                state?.staffLinesByStaff,
+                attrsOfMeasure?.staffLinesByStaff
+              ),
               midiInstrumentsByPart: midiInstrumentsByPartMap.get(part2.id),
               theme,
               ...part2.name !== void 0 ? { instrumentName: part2.name } : {}
@@ -81655,7 +81665,10 @@ ${xrefOffset}
     const northExtentForHeadroom = (partIndex) => config.layout.mode === "page" ? 0 : partNorthExtent(partIndex);
     const aboveStaff = (() => {
       const topPart = score2.parts[0];
-      const topStaffLines = (topPart !== void 0 ? firstAttributesByPart.get(topPart.id)?.staffLinesByStaff[1] : void 0) ?? STAFF_LINES;
+      const topStaffLines = staffLinesFor(
+        1,
+        topPart === void 0 ? void 0 : firstAttributesByPart.get(topPart.id)?.staffLinesByStaff
+      );
       const existingHeadroom = STAFF_BOTTOM_Y - computeStaffGeometry(topStaffLines).height;
       let needed = 0;
       score2.parts.forEach((part2, partIndex) => {
@@ -81732,7 +81745,10 @@ ${xrefOffset}
       );
       const upperSouth = addToSkyline(emptySkyline("south"), { xStart: 0, xEnd: 1, y: upperExtent });
       const lowerNorth = addToSkyline(emptySkyline("north"), { xStart: 0, xEnd: 1, y: lowerExtent });
-      const lowerStaffLines = attributes.find((a) => a.partId === part2.id)?.staffLinesByStaff[lowerStaffNumber] ?? STAFF_LINES;
+      const lowerStaffLines = staffLinesFor(
+        lowerStaffNumber,
+        attributes.find((a) => a.partId === part2.id)?.staffLinesByStaff
+      );
       const lowerStaffHeight = computeStaffGeometry(lowerStaffLines).height;
       const statedDistance = prints.reduce((best, print) => {
         if (print.partId !== part2.id) return best;
@@ -81780,7 +81796,10 @@ ${xrefOffset}
     const lowestStaffOffset = scoreLayout.positions[scoreLayout.positions.length - 1]?.y ?? 0;
     const lastPart = score2.parts[score2.parts.length - 1];
     const lastStaffNumber = lastPart !== void 0 ? partStaffCounts[score2.parts.length - 1] ?? 1 : 1;
-    const lastStaffLines = (lastPart !== void 0 ? firstAttributesByPart.get(lastPart.id)?.staffLinesByStaff[lastStaffNumber] : void 0) ?? STAFF_LINES;
+    const lastStaffLines = staffLinesFor(
+      lastStaffNumber,
+      lastPart === void 0 ? void 0 : firstAttributesByPart.get(lastPart.id)?.staffLinesByStaff
+    );
     const systemBottomRoom = SYSTEM_HEIGHT - STAFF_BOTTOM_Y - computeStaffGeometry(lastStaffLines).height;
     const lastPartIndex = Math.max(0, score2.parts.length - 1);
     const lastStaffSouthBand = southTextBand(lastPartIndex, partStaffCounts[lastPartIndex] ?? 1);
@@ -82154,7 +82173,7 @@ ${xrefOffset}
         let topStaffCache;
         const topStaff = () => {
           if (topStaffCache === void 0) {
-            const topStaffGeometry = computeStaffGeometry(attrs.staffLinesByStaff[1] ?? STAFF_LINES);
+            const topStaffGeometry = computeStaffGeometry(staffLinesFor(1, attrs.staffLinesByStaff));
             topStaffCache = {
               topStaffY: staffBottomY + systemY - topStaffGeometry.height,
               staffHeight: topStaffGeometry.height
@@ -82172,7 +82191,7 @@ ${xrefOffset}
               return {
                 clefDef,
                 measureBottomY: 0,
-                staffLines: state.staffLinesByStaff[1] ?? attrs.staffLinesByStaff[1] ?? STAFF_LINES,
+                staffLines: staffLinesFor(1, state.staffLinesByStaff, attrs.staffLinesByStaff),
                 midiInstrumentsByPart: midiInstrumentsByPartMap.get(part2.id),
                 theme,
                 ...part2.name !== void 0 ? { instrumentName: part2.name } : {}
@@ -82317,7 +82336,7 @@ ${xrefOffset}
           const startSystem = placementByMeasureNumber.get(span.start.measureNumber)?.systemIndex ?? 0;
           const endSystem = placementByMeasureNumber.get(span.stop.measureNumber)?.systemIndex ?? 0;
           const topStaffHeight = computeStaffGeometry(
-            attrs.staffLinesByStaff[1] ?? STAFF_LINES
+            staffLinesFor(1, attrs.staffLinesByStaff)
           ).height;
           const side = span.start.type === "down" ? "below" : "above";
           const metrics = octaveShiftMetrics();
@@ -82425,7 +82444,7 @@ ${xrefOffset}
           const startState = stateAtTick(0);
           const staffClef = clefSpecAt(startState, staffNumber);
           const { clefDef, keySigClefName } = mapClef(staffClef.sign, staffClef.line);
-          const staffLines = attrs.staffLinesByStaff[staffNumber] ?? STAFF_LINES;
+          const staffLines = staffLinesFor(staffNumber, attrs.staffLinesByStaff);
           const staffGeometry = computeStaffGeometry(
             staffLines,
             clefDef.name === "tab" ? TAB_LINE_DISTANCE : 1
@@ -83338,7 +83357,7 @@ ${xrefOffset}
         );
         const barlineGeometry = computeBarlineGeometry(barlineType, BARLINE_METRICS);
         const outerStaffGeometry = computeStaffGeometry(
-          attrs.staffLinesByStaff[staffNumbers[0] ?? 1] ?? STAFF_LINES
+          staffLinesFor(staffNumbers[0] ?? 1, attrs.staffLinesByStaff)
         );
         const firstStaffOffset = staffOffsetFor(partIndex, 0);
         const lastStaffOffset = staffOffsetFor(partIndex, staffNumbers.length - 1);
@@ -83415,7 +83434,7 @@ ${xrefOffset}
         const lastOffset = staffOffsetFor(partIndex, partStaffCount - 1);
         const partFirstAttrs = firstAttributesByPart.get(part2.id);
         const topStaffHeight = computeStaffGeometry(
-          partFirstAttrs?.staffLinesByStaff[1] ?? STAFF_LINES
+          staffLinesFor(1, partFirstAttrs?.staffLinesByStaff)
         ).height;
         for (const origin of systemOrigins) {
           const braceShape = computeBraceShape(
@@ -83439,7 +83458,7 @@ ${xrefOffset}
       if (topPart !== void 0 && (spans.length > 0 || repeatCounts.length > 0)) {
         const topAttrs = firstAttributesByPart.get(topPart.id);
         const topStaffHeight = computeStaffGeometry(
-          topAttrs?.staffLinesByStaff[1] ?? STAFF_LINES
+          staffLinesFor(1, topAttrs?.staffLinesByStaff)
         ).height;
         const voltaGap = voltaGapAboveStaff(theme.sizes);
         const lineYFor = (measureNumber) => {
@@ -83536,7 +83555,7 @@ ${xrefOffset}
       const ink = verticalInkSpan(svgParts.join("\n"));
       if (ink === void 0) return void 0;
       const lines = [...staffBottomYs];
-      const staffTop = staffTopYs.size > 0 ? Math.min(...staffTopYs) : Math.min(...lines) - computeStaffGeometry(STAFF_LINES).height;
+      const staffTop = staffTopYs.size > 0 ? Math.min(...staffTopYs) : Math.min(...lines) - computeStaffGeometry(STANDARD_STAFF_LINES).height;
       const staffBottom = Math.max(...lines);
       const top = Math.min(ink.top, staffTop - PLAYHEAD_OVERHANG) - FIT_MARGIN;
       const bottom = Math.max(ink.bottom, staffBottom + PLAYHEAD_OVERHANG) + FIT_MARGIN;
@@ -83654,6 +83673,7 @@ ${xrefOffset}
     segmentSpace: () => segmentSpace,
     segmentStretch: () => segmentStretch,
     sourceUrl: () => sourceUrl,
+    staffLinesFor: () => staffLinesFor,
     staffPositionForPitch: () => staffPositionForPitch2,
     staffPositionFromLine: () => staffPositionFromLine,
     stringData: () => stringData,
