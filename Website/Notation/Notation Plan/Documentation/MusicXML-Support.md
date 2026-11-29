@@ -13,6 +13,12 @@ Three states:
 - **Recovered** -- the parser does not act on it, records a stable diagnostic
   code, and keeps going. It never throws on malformed input.
 
+A measure-level element the parser does not understand is both reported
+(`UNKNOWN_ELEMENT`) and kept: its markup is carried on
+`ParseResult.preservedFragments` and written back into the same measure on
+export, so reading and writing a file does not quietly delete what the
+engine cannot draw.
+
 ## Score structure
 
 | Element | State | Notes |
@@ -25,7 +31,7 @@ Three states:
 | `backup`, `forward` | Implemented | Cursor moves; the event onset (`startTick`) comes from here. |
 | `print` | Implemented | New-system / new-page breaks and staff layout. |
 | `sound` | Implemented | `<sound tempo="...">` becomes a tempo event (quarter-notes per minute). Other `sound` attributes are not read. |
-| unknown elements | Recovered | `UNKNOWN_ELEMENT`. |
+| unknown elements | Recovered, and kept | `UNKNOWN_ELEMENT`, plus the element's own markup in `ParseResult.preservedFragments` (part, measure, xml). `writeMusicXml` puts it back in its own measure; `writeMusicXml(parsed, { preserveUnknown: false })` drops it for a host that edited that measure and knows the fragment is stale. |
 
 ## Attributes
 

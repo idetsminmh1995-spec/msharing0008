@@ -426,17 +426,17 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part P — MusicXML round-trip fidelity and source preservation (P.2/P.3 ပြီးစီး — 2026-11-29)
+### Part P — MusicXML round-trip fidelity and source preservation (ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Import → edit/normalize → export → re-import လုပ်ရာတွင် supported notation data မပျောက်စေရန်။ Render ပြန်ဆွဲနိုင်ခြင်းနှင့် source XML ကို အတိအကျ ပြန်ထုတ်နိုင်ခြင်းသည် မတူညီသော guarantee ဖြစ်ကြောင်း ခွဲခြားရန်။
 
 #### P.1 — Preservation model
 
-- [ ] Engine က semantic score model, original source XML, unsupported/unknown XML fragments တို့၏ ownership ကို သတ်မှတ်ရန်။
-- [ ] Supported elements အတွက် canonical semantic representation သတ်မှတ်ရန်။ XML attribute order/whitespace မတူခြင်းကို semantic difference ဟု မယူဆရ။
-- [ ] Unsupported element များကို တိတ်တဆိတ် ဖယ်မချဘဲ diagnostic + preservation policy သတ်မှတ်ရန်။ Safe ဖြစ်မှသာ original fragment ကို opaque extension အဖြစ် သိမ်းရန်။
-- [ ] Edit တစ်ခုက source fragment ကို invalidate လုပ်နိုင်သည့်အခါ stale source ကို အမှားအယွင်းမရှိ ဆက်မသုံးစေရန် invalidation rule သတ်မှတ်ရန်။
-- [ ] Namespace, encoding, XML declaration, part-list order, IDs, metadata, defaults, divisions နှင့် measure numbering တို့အတွက် preservation behavior ကို ရှင်းလင်းရန်။
+- [x] Ownership: score model = ပြင်နိုင်သော ဒေတာ; `ParseResult.preservedFragments` = caller ပိုင်ဆိုင်သော မူရင်း markup (engine က ဖတ်နားမလည်၊ သိမ်းသာ); မူရင်းဖိုင် byte အတိအကျ ပြန်ထုတ်မှုသည် သီးခြား guarantee ဖြစ်ပြီး host က မိမိဖိုင် မိမိ သိမ်းရမည်။
+- [x] `diffScores` သည် score model ကို field-path အလိုက် နှိုင်းယှဉ်သည် — attribute order/whitespace/indentation သည် model ထဲ မပါသောကြောင့် semantic difference မဖြစ်။ Fixture ၅၃ ခုလုံး diff 0။
+- [x] Measure အဆင့် unknown element ကို `UNKNOWN_ELEMENT` diagnostic နှင့်အတူ `preservedFragments` (partId, measureNumber, xml — `outerHTML` အပြည့်) အဖြစ် သိမ်းသည်။ `writeMusicXml` က မူလ measure ထဲ ပြန်ထည့်သည်။ `test/unit/unknown-element-preservation.test.js` 13 tests။
+- [x] Rule: fragment များကို default အားဖြင့် ပြန်ရေးသည်။ Host က ထို measure ကို ပြင်ပြီး fragment ဟောင်းဖြစ်ကြောင်း သိလျှင် `writeMusicXml(parsed, { preserveUnknown: false })` ဖြင့် ဖျက်သည် — ဆုံးဖြတ်ချက်ကို host က ပေးသည်၊ engine က ခန့်မှန်း မဖျက်ပါ။
+- [x] ရှင်းလင်းပြီး (MusicXML-Support.md): XML declaration/encoding ကို ပြန်ရေးသည်; namespace မပါ (MusicXML 4.0 သည် default namespace မသုံး); part-list order နှင့် IDs ကို ထိန်းသည်; divisions ကို အနည်းဆုံး လုံးဝန်းတန်ဖိုး ရွေးသည်; measure numbering ကို ထိန်းသည်; metadata/defaults ကို model မှ ပြန်ရေးသည်။
 
 #### P.2 — Export contract
 

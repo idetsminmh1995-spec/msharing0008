@@ -35,8 +35,6 @@ export function renderParsedMusicXml(parsed: ParseResult, options?: RenderParsed
 export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): ParseResult;
 ```
 
-Turns a MusicXML `<score-partwise>` document into a `Score` (§6) plus the `MeasureAttributes` side-table and any `Diagnostic`s.
-
 *(`src/parser/musicxml/parse.ts`)*
 
 #### `unzipMxl`
@@ -393,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-902 exported symbols, by module.
+903 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1668,10 +1666,11 @@ The diagnostics `level` lets through, in their original order.
 | interface | `HarmonyEvent` | Phase 35 Tier 2/§10.4: one `<harmony>` (chord symbol) at a measure-local tick. |
 | interface | `PrintEvent` | Phase 35 Tier 2/§10.4: one `<print>`'s system/page break request. |
 | interface | `PrintLayout` | The layout hints one `<print>` carries, in staff spaces. |
+| interface | `PreservedFragment` | §10.7 / PLAN.md P.1: a piece of the source file the parser did not understand, kept verbatim so a host can hand it back on export instead of losing it. |
 | interface | `ParseResult` |  |
 | interface | `DomParserLike` | Minimal shape of what a DOMParser needs to provide -- lets tests inject jsdom's (or any other) implementation, per §10's "tests inject a parser so Node can run them." */ |
 | interface | `ParseMusicXmlOptions` |  |
-| **API** | `parseMusicXml` | Turns a MusicXML `<score-partwise>` document into a `Score` (§6) plus the `MeasureAttributes` side-table and any `Diagnostic`s. |
+| **API** | `parseMusicXml` |  |
 
 ### `src/parser/musicxml/timewise.ts`
 

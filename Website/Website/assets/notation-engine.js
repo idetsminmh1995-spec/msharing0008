@@ -74391,8 +74391,15 @@ ${denominator}`;
       return buildSingle(first, startTick);
     }
   }
+  function serializeUnknownElement(element) {
+    const markup = element.outerHTML;
+    if (typeof markup !== "string") return void 0;
+    const trimmed = markup.trim();
+    return trimmed === "" ? void 0 : trimmed;
+  }
   function parseMusicXml(xmlText, options) {
     const diagnostics = [];
+    const preservedFragments = [];
     const DOMParserCtor = options?.domParser ?? (typeof DOMParser !== "undefined" ? DOMParser : void 0);
     if (DOMParserCtor === void 0) {
       throw new Error(
@@ -74423,7 +74430,8 @@ ${denominator}`;
         harmonies: [],
         prints: [],
         identity: { creators: {}, rights: [], software: [] },
-        credits: []
+        credits: [],
+        preservedFragments: []
       };
     }
     const partListEl = firstChildNamed(root, "part-list");
@@ -74889,6 +74897,10 @@ ${denominator}`;
                 location
               )
             );
+            const preserved = serializeUnknownElement(child);
+            if (preserved !== void 0) {
+              preservedFragments.push({ partId, measureNumber, xml: preserved });
+            }
           }
         }
         const byVoice = /* @__PURE__ */ new Map();
@@ -75015,7 +75027,8 @@ ${denominator}`;
       prints,
       ...fileDefaults !== void 0 ? { defaults: fileDefaults } : {},
       identity,
-      credits: parseCredits(root)
+      credits: parseCredits(root),
+      preservedFragments
     };
   }
 
@@ -75467,7 +75480,7 @@ ${denominator}`;
     return `<transpose>${diatonic}<chromatic>${transpose.chromatic}</chromatic>${octave}</transpose>`;
   }
   var sortEvents = (events) => [...events].sort((a, b) => (a.startTick ?? 0) - (b.startTick ?? 0));
-  function measureXml(parsed, partId, measure2, divisions, previous) {
+  function measureXml(parsed, partId, measure2, divisions, previous, preserveUnknown) {
     const attribute = attributeFor(parsed, partId, measure2.number);
     const head = attributesXml(attribute, divisions, previous);
     const body = [];
@@ -75546,7 +75559,10 @@ ${denominator}`;
       );
       if (right !== "") body.push(right);
     }
-    return `<measure number="${measure2.number}">${head}${body.join("")}</measure>`;
+    const preserved = preserveUnknown ? parsed.preservedFragments.filter(
+      (fragment) => fragment.partId === partId && fragment.measureNumber === measure2.number
+    ).map((fragment) => fragment.xml).join("") : "";
+    return `<measure number="${measure2.number}">${head}${body.join("")}${preserved}</measure>`;
   }
   function scorePartXml(part2, instruments) {
     const partName = escapeXmlAttribute(part2.name ?? "Music");
@@ -75575,6 +75591,7 @@ ${denominator}`;
   }
   function writeMusicXml(parsed, options = {}) {
     const divisions = options.divisions ?? divisionsFor(parsed);
+    const preserveUnknown = options.preserveUnknown ?? true;
     const title = parsed.score.title ?? parsed.identity.workTitle;
     const composer = parsed.score.composer ?? parsed.identity.creators.composer;
     const lines = [
@@ -75604,7 +75621,7 @@ ${denominator}`;
       lines.push(`<part id="${escapeXmlAttribute(part2.id)}">`);
       let previous;
       for (const measure2 of part2.measures) {
-        lines.push(measureXml(parsed, part2.id, measure2, divisions, previous));
+        lines.push(measureXml(parsed, part2.id, measure2, divisions, previous, preserveUnknown));
         previous = attributeFor(parsed, part2.id, measure2.number);
       }
       lines.push("</part>");

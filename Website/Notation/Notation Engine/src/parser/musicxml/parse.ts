@@ -321,8 +321,26 @@ export interface PrintLayout {
   readonly systemRightMargin?: number;
 }
 
+/**
+ * §10.7 / PLAN.md P.1: a piece of the source file the parser did not
+ * understand, kept verbatim so a host can hand it back on export instead of
+ * losing it. `xml` is the element's own markup, children included.
+ */
+export interface PreservedFragment {
+  readonly partId: string;
+  readonly measureNumber: number;
+  readonly xml: string;
+}
+
 export interface ParseResult {
   readonly score: Score;
+  /**
+   * Unknown measure-level elements, in document order, exactly as they were
+   * written. The score model never holds them -- they are not music the
+   * engine understands -- but dropping them on export would be silent data
+   * loss, so `writeMusicXml` puts them back where they came from.
+   */
+  readonly preservedFragments: readonly PreservedFragment[];
   readonly attributes: readonly MeasureAttributes[];
   /** Effective clef/key/time state at each in-measure `<attributes>` cursor position. */
   readonly attributeChanges: readonly PositionedAttributeChange[];
@@ -608,8 +626,23 @@ void isPitchStepText; // reserved (e.g. for richer future diagnostics) -- refere
  * conversion is Phase 36, and `.mxl` (compressed) input is Phase 36 too --
  * pass this function the already-decompressed XML text.
  */
+/**
+ * The element's own markup, children included, for `preservedFragments`.
+ * `outerHTML` is the only serializer both a browser Element and the
+ * injected test DOM agree on; a caller that wants the exact original bytes
+ * keeps its own copy of the file, which is what PLAN.md P.1 says is a
+ * different guarantee from this one.
+ */
+function serializeUnknownElement(element: Element): string | undefined {
+  const markup = element.outerHTML;
+  if (typeof markup !== 'string') return undefined;
+  const trimmed = markup.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): ParseResult {
   const diagnostics: Diagnostic[] = [];
+  const preservedFragments: PreservedFragment[] = [];
 
   const DOMParserCtor: (new () => DomParserLike) | undefined =
     options?.domParser ?? (typeof DOMParser !== 'undefined' ? DOMParser : undefined);
@@ -651,6 +684,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
       prints: [],
       identity: { creators: {}, rights: [], software: [] },
       credits: [],
+      preservedFragments: [],
     };
   }
 
@@ -1254,6 +1288,13 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
               location,
             ),
           );
+          // PLAN.md P.1: say it AND keep it. The diagnostic tells the caller
+          // what was not understood; this keeps the caller able to write the
+          // file back out without losing the element.
+          const preserved = serializeUnknownElement(child);
+          if (preserved !== undefined) {
+            preservedFragments.push({ partId, measureNumber, xml: preserved });
+          }
         }
       }
 
@@ -1416,5 +1457,6 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
     ...(fileDefaults !== undefined ? { defaults: fileDefaults } : {}),
     identity,
     credits: parseCredits(root),
+    preservedFragments,
   };
 }
