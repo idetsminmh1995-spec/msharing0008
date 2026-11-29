@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-797 exported symbols, by module.
+798 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -447,6 +447,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `styleDefault` | The style table's default value at `path`, or `undefined` for an unknown path. |
 | function | `resolveStyle` | Merges a style override onto the default table. |
 | function | `styleDiagnostics` | Everything wrong with a caller's style override, as config diagnostics. |
+| const | `UNWIRED_STYLE_PATHS` | Style paths a caller may set that change nothing yet, and why. |
 | function | `styleValueAt` | Reads a dotted style path from a resolved table. |
 
 ### `src/core/chord.ts`

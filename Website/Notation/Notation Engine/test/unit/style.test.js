@@ -437,9 +437,12 @@ describe('a bad style value is a diagnostic, never a throw (PLAN Part H and L)',
 
   test('a boolean field given a number is reported rather than coerced', () => {
     const diagnostics = NE.styleDiagnostics({ beam: { useWideBeams: 1 } });
-    assert.equal(diagnostics.length, 1);
-    assert.equal(diagnostics[0].path, 'style.beam.useWideBeams');
-    assert.equal(diagnostics[0].code, 'INVALID_CONFIG_VALUE');
+    // Two complaints, and both are true: the value is not a boolean, and
+    // nothing reads this knob yet (it is on UNWIRED_STYLE_PATHS).
+    const invalid = diagnostics.find((d) => d.code === 'INVALID_CONFIG_VALUE');
+    assert.notEqual(invalid, undefined);
+    assert.equal(invalid.path, 'style.beam.useWideBeams');
+    assert.equal(diagnostics.length, 2);
   });
 
   test('a valid override produces no style diagnostic', () => {

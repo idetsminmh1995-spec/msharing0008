@@ -120,6 +120,13 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
   အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
   က ဖုံးအုပ်သည်။
+- **Style knob တစ်ခုမျှ တိတ်ဆိတ်စွာ မသေ:** `ENGRAVING_STYLE` ထဲက ဖတ်သူမရှိသေး
+  သော knob ၄၁ ခုကို `UNWIRED_STYLE_PATHS` တွင် အကြောင်းရင်းနှင့်တကွ စာရင်းပြုထားသည်;
+  host က ထို path တစ်ခုကို set လျှင် `styleDiagnostics()` က
+  `UNSUPPORTED_STYLE_PATH` warning ထုတ်သည် (တန်ဖိုးကို resolve လုပ်ပေးသည်)။
+  `test/unit/style-coverage.test.js` က စာရင်းနှင့် source ကို နှစ်ဖက်စလုံးမှ
+  တိုက်စစ်သဖြင့် knob အသစ် တစ်ခု ထည့်လျှင် — ဖတ်သည် သို့မဟုတ် စာရင်းထဲ ထည့်သည် —
+  တစ်ခုခု လုပ်ရမည်။
 - **သေးငယ်သော note (grace/cue) — အရွယ်ကို style table တစ်ခုတည်းမှ:**
   `reducedNoteScale(kind, fileDefaults, style)` က ဖိုင်၏
   `<note-size type="cue|grace">` ကို အရင်ယူပြီး၊ မရှိလျှင်
