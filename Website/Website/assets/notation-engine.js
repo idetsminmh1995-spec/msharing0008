@@ -74262,6 +74262,50 @@ ${denominator}`;
     const playbackTick = attrOf(offsetEl, "sound") === "yes" ? visualTick : cursorTick;
     return { visualTick, playbackTick };
   }
+  var DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
+  var DEFAULT_MAX_DEPTH = 512;
+  function elementDepth(xmlText) {
+    let depth = 0;
+    let deepest = 0;
+    for (let index = 0; index < xmlText.length; index += 1) {
+      if (xmlText[index] !== "<") continue;
+      const next = xmlText[index + 1];
+      if (next === "!" || next === "?") {
+        const end2 = xmlText.indexOf(">", index);
+        if (end2 === -1) break;
+        index = end2;
+        continue;
+      }
+      const end = xmlText.indexOf(">", index);
+      if (end === -1) break;
+      if (next === "/") {
+        depth = Math.max(0, depth - 1);
+      } else if (xmlText[end - 1] !== "/") {
+        depth += 1;
+        if (depth > deepest) deepest = depth;
+      }
+      index = end;
+    }
+    return deepest;
+  }
+  function emptyResult(diagnostics) {
+    return {
+      score: score({ parts: [] }),
+      attributes: [],
+      attributeChanges: [],
+      diagnostics,
+      tempoMarks: [],
+      midiInstrumentsByPart: /* @__PURE__ */ new Map(),
+      midiInstrumentInfoByPart: /* @__PURE__ */ new Map(),
+      directions: [],
+      octaveShifts: [],
+      harmonies: [],
+      prints: [],
+      identity: { creators: {}, rights: [], software: [] },
+      credits: [],
+      preservedFragments: []
+    };
+  }
   function buildDuration(ev) {
     const tuplet = ev.tupletActualNotes !== void 0 && ev.tupletNormalNotes !== void 0 ? { actualNotes: ev.tupletActualNotes, normalNotes: ev.tupletNormalNotes } : void 0;
     return duration(ev.durationType, ev.dots, ev.ticks, tuplet);
@@ -74406,6 +74450,29 @@ ${denominator}`;
   function parseMusicXml(xmlText, options) {
     const diagnostics = [];
     const preservedFragments = [];
+    const maxBytes = options?.maxBytes ?? DEFAULT_MAX_BYTES;
+    const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+    if (xmlText.length > maxBytes) {
+      diagnostics.push(
+        diagnostic(
+          "error",
+          "INPUT_TOO_LARGE",
+          `Input is ${xmlText.length} characters; this parser refuses more than ${maxBytes}.`
+        )
+      );
+      return emptyResult(diagnostics);
+    }
+    const depth = elementDepth(xmlText);
+    if (depth > maxDepth) {
+      diagnostics.push(
+        diagnostic(
+          "error",
+          "INPUT_TOO_DEEP",
+          `Input nests ${depth} elements; this parser refuses more than ${maxDepth}.`
+        )
+      );
+      return emptyResult(diagnostics);
+    }
     const DOMParserCtor = options?.domParser ?? (typeof DOMParser !== "undefined" ? DOMParser : void 0);
     if (DOMParserCtor === void 0) {
       throw new Error(
@@ -74423,22 +74490,7 @@ ${denominator}`;
           `Expected <score-partwise> or <score-timewise>, got "${root?.tagName ?? "nothing"}".`
         )
       );
-      return {
-        score: score({ parts: [] }),
-        attributes: [],
-        attributeChanges: [],
-        diagnostics,
-        tempoMarks: [],
-        midiInstrumentsByPart: /* @__PURE__ */ new Map(),
-        midiInstrumentInfoByPart: /* @__PURE__ */ new Map(),
-        directions: [],
-        octaveShifts: [],
-        harmonies: [],
-        prints: [],
-        identity: { creators: {}, rights: [], software: [] },
-        credits: [],
-        preservedFragments: []
-      };
+      return emptyResult(diagnostics);
     }
     const partListEl = firstChildNamed(root, "part-list");
     const partNames = /* @__PURE__ */ new Map();

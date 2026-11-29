@@ -458,32 +458,32 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part Q — Real-world MusicXML compatibility corpus
+### Part Q — Real-world MusicXML compatibility corpus (Q.1/Q.2/Q.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Synthetic fixture များအပေါ်သာ မမှီခိုဘဲ မတူညီသော notation software များမှ ထုတ်လုပ်ထားသော real-world MusicXML ကို အခြေခံ၍ compatibility တိုင်းတာရန်။
 
 #### Q.1 — Corpus governance and provenance
 
-- [ ] MuseScore အပြင် အခြား notation software များမှ တကယ့် export fixture များကို တဖြည်းဖြည်း ထည့်ရန်။ Source software/version ကို fixture metadata တွင် မှတ်တမ်းတင်ရန်။
-- [ ] Fixture တစ်ခုချင်းအတွက် license/permission, origin, provenance, expected behavior နှင့် test owner ကို မှတ်တမ်းတင်ရန်။ ခွင့်ပြုချက်မရှင်းသော score များကို repo ထဲ မထည့်ရ။
-- [ ] Fixture များတွင် personal data/copyright-sensitive content ပါမပါ စစ်ရန်။ Public-domain သို့မဟုတ် permission ရှင်းလင်းသော material ကို ဦးစားပေးရန်။
-- [ ] Fixture ကို source software version အလိုက် tag လုပ်ပြီး အမည်မသိ export ကို known-good အဖြစ် မသတ်မှတ်ရ။
-- [ ] Corpus ကြီးလာလျှင် CI fast subset နှင့် scheduled/full corpus suite ကို ခွဲရန်။
+- [x] Third-party export များကို **မသုံး**ပါ (ပိုင်ရှင်ဆုံးဖြတ်ချက်)။ �ami တူညီသော ဖွဲ့စည်းပုံကို ကိုယ်တိုင်ရေးသည်: `cross-software/exporter-{finale,sibelius,dorico,lilypond,daw}-shape.musicxml` — element အစီအစဉ်၊ credit၊ defaults၊ part-group၊ pickup၊ tuplet စသည့် exporter တစ်ခုချင်း၏ convention များအတိုင်း။ `<software>` တွင် "OpenHands Notation Engine fixture (modelled on … output shape)" ဟု ရိုးသားစွာ ရေးထားသည်။
+- [x] `test/fixtures/provenance.json` — directory အလိုက် origin/license/expected + `modelledOn` မြေပုံ။ `test/unit/fixture-provenance.test.js` ၆ tests က စစ်သည်: policy ရှိမှု၊ fixture တိုင်း policy တစ်ခု ရမှု၊ origin/license သည် allowed တန်ဖိုးသာ ဖြစ်မှု၊ `modelledOn` နှင့် ဖိုင်ထဲက `<software>` ကိုက်မှု၊ ဘယ်ဖိုင်မှ အခြား program ၏ export ဟု မ​ဆိုမှု။
+- [x] Test တစ်ခုက `<identification>` ထဲ email/ဖုန်းနံပါတ် ရှိမရှိ စစ်သည် (encoding-date ကို ချန်လှပ်ပြီး)။ Fixture အားလုံး ကိုယ်တိုင်ရေးဖြစ်လို့ copyright-sensitive content မရှိ။
+- [x] `modelledOn` တွင် version ပါသည် (Finale 2014, Sibelius 8, Dorico 4, LilyPond musicxml2ly, DAW)။ မသိသော export ကို known-good ဟု မသတ်မှတ်ပါ — manifest မပါလျှင် test fail။
+- [ ] **မပြီးသေး** — ယခု corpus သည် လုံးလုံး ၂ မိနစ်အောက် ပြေးသည်။ ကြီးလာလျှင် `NOTATION_FULL_CORPUS=1` ဖြင့် ခွဲရန်။
 
 #### Q.2 — Compatibility matrix
 
-- [ ] Software × feature matrix တည်ဆောက်ရန်: parts/staves, voices, tuplets, beams, ties/slurs, articulations, lyrics, dynamics, repeats, transposition, percussion, TAB, page layout။
+- [ ] **တစ်စိတ်တစ်ပိုင်း** — `MusicXML-Fixture-Matrix.md` (generate လုပ်ထားသည်) က feature အလိုက် fixture ကို ပြသည်။ Software ကို ဒေါင်လိုက်၊ feature ကို အလျားလိုက် ဇယား မရသေးပါ။
 - [ ] Result ကို supported, partial, recovered, unsupported, invalid input အဖြစ် သတ်မှတ်ရန်။ Parser က မပျက်ဘဲ render လုပ်နိုင်ခြင်းကို feature support အပြည့်ဟု မယူဆရ။
-- [ ] Fixture တစ်ခုချင်းစီတွင် parser diagnostics, semantic assertions, SVG visual snapshots နှင့် playback assertions လိုအပ်သလို ချိတ်ရန်။
+- [x] Exporter-shape fixture ၅ ခုတွင် semantic assertion ရှိသည် (`test/unit/exporter-shape.test.js` ၁၆ tests): system break၊ bracket group၊ tempo နှစ်မျိုး၊ triplet tick ၃ ခု၊ measure 0 pickup၊ dotted half၊ `<backup>` voice ၂ ခု၊ divisions=480။
 - [ ] Known divergence များကို MusicXML-Support.md နှင့် fixture matrix နှစ်ခုလုံးတွင် တစ်သမတ်တည်း မှတ်တမ်းတင်ရန်။
-- [ ] Real fixture အသစ်တစ်ခုက behavior အသစ်ကို ဖော်ပြလျှင် fixture + regression test + support matrix ကို တစ်ပြိုင်နက် update လုပ်ရန်။
+- [x] `fixture-corpus.test.js` က fixture တိုင်း test တစ်ခုက ရည်ညွှန်းမှုကို စစ်သည် (orphan fixture fail); `fixtures:check` က matrix ကို verify ထဲ ချိတ်ထားသည် — ထို့ကြောင့် fixture အသစ်တစ်ခုသည် matrix update မပါဘဲ ဝင်လာနိုင်မည် မဟုတ်။
 
 #### Q.3 — Robustness and security
 
-- [ ] Malformed XML, oversized input, excessive nesting, invalid ZIP/MXL, duplicate IDs, missing rootfile နှင့် unsupported compression များအတွက် defensive tests ထည့်ရန်။
-- [ ] XML external entity/network resolution ကို ပိတ်ထားကြောင်း verify လုပ်ရန်။ Parser က input file ပြင်ပ resource ကို မဖတ်ရ။
-- [ ] Resource limit များ (input bytes, XML depth, part/measure/note count) လိုအပ်မှုကို သတ်မှတ်ပြီး predictable diagnostic ဖြင့် reject/recover လုပ်ရန်။
-- [ ] Corpus အတွင်း fixture တစ်ခုကြောင့် CI အချိန်မတန်တဆ တိုးမလာစေရန် runtime budget သတ်မှတ်ရန်။
+- [x] `test/unit/corpus-robustness.test.js` ၁၃ tests: XXE (file:///etc/passwd)၊ entity bomb၊ ၂၀၀၀ အထပ် nesting၊ measure ၄၀၀၊ duplicate part id၊ empty/non-score root၊ MXL မက်ထရစ် ၄ မျိုး (invalid archive, missing container, missing score file, valid)။
+- [x] Test က `file:///etc/passwd` entity ကို ဖတ်ကြည့်ပြီး score/direction ထဲ `/bin/` သို့မဟုတ် `root:` မပါမှုကို စစ်သည်။ Entity bomb ကလည်း ၃ စက္ကန့်အောက် ပြီးသည်။
+- [x] `parseMusicXml(xml, { maxBytes, maxDepth })` — default 16 MB နှင့် ၅၁၂ အထပ်။ ကျော်လျှင် `INPUT_TOO_LARGE` / `INPUT_TOO_DEEP` diagnostic ဖြင့် ပြန်သည် (DOM မဆောက်ခင် တိုင်းတာသည်)။ Part/measure/note count limit မပါသေး။
+- [x] Test တစ်ခုချင်းတွင် bound ရှိသည်: ၂၀၀၀ အထပ် < 5 s၊ measure ၄၀၀ < 10 s၊ entity bomb < 3 s။ `scalability.test.js` က tier ၃ ခုအတွက် wall-clock budget ကို `NOTATION_BENCH=1` အောက်တွင် စစ်သည်။
 
 **ပြီးစီးမှုစံ:** Software/version provenance ရှင်းလင်းသော corpus၊ feature matrix နှင့် regression suite ရှိရမည်။ Fixture တစ်ခုချင်းသည် test တစ်ခုနှင့် ချိတ်ထားပြီး license/permission မရှင်းသော asset မပါရ။
 

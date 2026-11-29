@@ -395,6 +395,68 @@ export interface DomParserLike {
 
 export interface ParseMusicXmlOptions {
   readonly domParser?: new () => DomParserLike;
+  /**
+   * PLAN.md Q.3: predictable limits, so a hostile file is refused with a
+   * diagnostic instead of exhausting the stack or the heap. Both are far
+   * above any real score -- the deepest real MusicXML nests a few dozen
+   * elements, and the largest published files are a few megabytes.
+   */
+  readonly maxBytes?: number;
+  readonly maxDepth?: number;
+}
+
+/** 16 MB of XML, and 512 levels of element nesting. */
+const DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
+const DEFAULT_MAX_DEPTH = 512;
+
+/**
+ * The deepest element nesting in a text, without building a DOM -- the
+ * point is to refuse the input before the DOM parser recurses into it.
+ * Self-closing tags close themselves, comments and declarations are skipped.
+ */
+function elementDepth(xmlText: string): number {
+  let depth = 0;
+  let deepest = 0;
+  for (let index = 0; index < xmlText.length; index += 1) {
+    if (xmlText[index] !== '<') continue;
+    const next = xmlText[index + 1];
+    if (next === '!' || next === '?') {
+      const end = xmlText.indexOf('>', index);
+      if (end === -1) break;
+      index = end;
+      continue;
+    }
+    const end = xmlText.indexOf('>', index);
+    if (end === -1) break;
+    if (next === '/') {
+      depth = Math.max(0, depth - 1);
+    } else if (xmlText[end - 1] !== '/') {
+      depth += 1;
+      if (depth > deepest) deepest = depth;
+    }
+    index = end;
+  }
+  return deepest;
+}
+
+/** The result for input the parser cannot read at all. */
+function emptyResult(diagnostics: readonly Diagnostic[]): ParseResult {
+  return {
+    score: makeScore({ parts: [] }),
+    attributes: [],
+    attributeChanges: [],
+    diagnostics,
+    tempoMarks: [],
+    midiInstrumentsByPart: new Map(),
+    midiInstrumentInfoByPart: new Map(),
+    directions: [],
+    octaveShifts: [],
+    harmonies: [],
+    prints: [],
+    identity: { creators: {}, rights: [], software: [] },
+    credits: [],
+    preservedFragments: [],
+  };
 }
 
 /** One note/rest event at a specific tick, in a specific voice -- the intermediate record the tick-cursor traversal produces before chord-grouping and Score assembly. */
@@ -644,6 +706,30 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
   const diagnostics: Diagnostic[] = [];
   const preservedFragments: PreservedFragment[] = [];
 
+  const maxBytes = options?.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+  if (xmlText.length > maxBytes) {
+    diagnostics.push(
+      diagnostic(
+        'error',
+        'INPUT_TOO_LARGE',
+        `Input is ${xmlText.length} characters; this parser refuses more than ${maxBytes}.`,
+      ),
+    );
+    return emptyResult(diagnostics);
+  }
+  const depth = elementDepth(xmlText);
+  if (depth > maxDepth) {
+    diagnostics.push(
+      diagnostic(
+        'error',
+        'INPUT_TOO_DEEP',
+        `Input nests ${depth} elements; this parser refuses more than ${maxDepth}.`,
+      ),
+    );
+    return emptyResult(diagnostics);
+  }
+
   const DOMParserCtor: (new () => DomParserLike) | undefined =
     options?.domParser ?? (typeof DOMParser !== 'undefined' ? DOMParser : undefined);
   if (DOMParserCtor === undefined) {
@@ -670,22 +756,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
         `Expected <score-partwise> or <score-timewise>, got "${root?.tagName ?? 'nothing'}".`,
       ),
     );
-    return {
-      score: makeScore({ parts: [] }),
-      attributes: [],
-      attributeChanges: [],
-      diagnostics,
-      tempoMarks: [],
-      midiInstrumentsByPart: new Map(),
-      midiInstrumentInfoByPart: new Map(),
-      directions: [],
-      octaveShifts: [],
-      harmonies: [],
-      prints: [],
-      identity: { creators: {}, rights: [], software: [] },
-      credits: [],
-      preservedFragments: [],
-    };
+    return emptyResult(diagnostics);
   }
 
   const partListEl = firstChildNamed(root, 'part-list');

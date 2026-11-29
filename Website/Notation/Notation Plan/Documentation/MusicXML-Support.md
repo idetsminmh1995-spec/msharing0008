@@ -160,3 +160,33 @@ The engine also writes no colour state: no `selected`, `active`, `hover`
 or `focus` class, no `data-state`. Selection, playback position and
 diagnostic emphasis are the host's, and the host should carry them in an
 attribute (`data-selected`, `aria-selected`) rather than in colour alone.
+
+## Where the fixtures come from
+
+Every file in `test/fixtures/` is written in this repository. No export from
+another program, no published edition and no user's score is copied into the
+corpus; `test/fixtures/provenance.json` states that policy and records, per
+directory, the origin, the license and what the fixtures are expected to
+prove.
+
+Five fixtures reproduce the *shape* a named program writes -- Finale's
+credit block and defaults, Sibelius's bracket group and implicit pickup,
+Dorico's tuplet-actual/normal, LilyPond's measure 0 and credits, a DAW's
+backup-heavy tracks -- because a parser is only compatible with a program
+if it reads that program's conventions. Each says so in its own
+`<software>` string, so nothing in the corpus pretends to be something it
+is not, and `fixture-provenance.test.js` fails if a file and the manifest
+disagree.
+
+## What the parser refuses, and why
+
+Two limits protect the process, both far above any real score: 16 MB of
+input and 512 levels of element nesting. Crossing either returns
+`INPUT_TOO_LARGE` or `INPUT_TOO_DEEP` with an empty score rather than
+recursing into a stack overflow. A caller can tighten them with
+`parseMusicXml(xml, { maxBytes, maxDepth })`.
+
+External entities are never resolved: a `file:///` or `http://` entity in
+a DOCTYPE does not become text in the score. Entity expansion bombs are
+not defended against by a count -- the byte limit is what stops them --
+but the parser completes rather than hanging.

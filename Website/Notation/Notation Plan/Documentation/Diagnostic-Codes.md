@@ -9,7 +9,7 @@ checked by `npm run diagnostics:check`, which is part of `npm run verify`.
 A renamed code therefore shows up as a doc diff in the commit that renames
 it, and a host maintainer can see exactly what broke.
 
-Codes: 84 (7 error, 35 warning, 36 info, 6 other).
+Codes: 86 (9 error, 35 warning, 36 info, 6 other).
 
 | Code | Severity | Where it is raised |
 | --- | --- | --- |
@@ -17,6 +17,8 @@ Codes: 84 (7 error, 35 warning, 36 info, 6 other).
 | `CONTRADICTORY_ACCIDENTAL_WRAPPERS` | warning | src/parser/musicxml/note.ts |
 | `DRUM_NOTE_OUT_OF_RANGE` | -- | src/drums/drum-map.ts |
 | `DRUM_NOTE_UNMAPPED` | -- | src/drums/drum-map.ts |
+| `INPUT_TOO_DEEP` | error | src/parser/musicxml/parse.ts |
+| `INPUT_TOO_LARGE` | error | src/parser/musicxml/parse.ts |
 | `INVALID_BOOLEAN_ATTRIBUTE` | warning | src/parser/musicxml/note.ts |
 | `INVALID_CHORD` | warning | src/parser/musicxml/parse.ts |
 | `INVALID_CONFIG_VALUE` | warning | src/config/config.ts, src/config/style.ts |
