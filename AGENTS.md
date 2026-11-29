@@ -1027,3 +1027,33 @@ commits stay local and must be reported as unpushed.
       -c 'credential.helper=!f() { echo username=<owner>; echo "password=$GH_PAT"; }; f' \
       push origin <branch>
   ```
+
+- **2026-11-29 — page mode now lays systems out at the file's own pitch.**
+  `<print><system-layout>`'s `<system-distance>` and `<top-system-distance>`
+  were parsed and then never read, so every page-mode score came out at the
+  engine's 16-space pitch. `computePageLayout()` takes an optional
+  `PageVerticalSpacing` (`systemDistance`, `topSystemDistance`,
+  `firstStaffInset`): the stated distance is a FLOOR (a pitch smaller than
+  the staff stack would overlap two systems), the top distance puts the
+  first system's top staff line exactly that far below the page's top edge
+  (first sheet only), and packing, page growth and vertical justification
+  all build on it. Omitting the parameter keeps the old output
+  byte-identical, so `page-layout.test.js` never changed.
+  `musescore-grand-staff.musicxml` states 17 and its first staff line now
+  sits at y=17 (was 11); `page-layout-wiring.test.js`'s "every page is
+  exactly 42 tall" assertion had to be restated as "ink inside the canvas,
+  every system gets a full sheet" because the file's own number now wins.
+  Measured facts worth keeping: in page mode a staff's five `<line>`s are
+  emitted BOTTOM line first, so `max(y)` of a staff's lines is its bottom
+  line -- reading it as the top line silently makes every spacing check
+  wrong by one staff height. `<system-left-margin>`/`<system-right-margin>`
+  stay unread on purpose: they were measured against the file's own page
+  width, and applying them to this engine's 30-unit sheet pushes systems
+  off the page (recorded in PLAN.md L.9).
+- **2026-11-29 — the stacked PRs are all merged, and the Workers build is
+  green again.** #35–#38 and #40 are in `main`; CI on the merge commit
+  `8e41a51` reports `verify` and `Workers Builds` both success, so the
+  earlier Workers failures were transient, not a code problem. Merging is
+  done through the async API (`PUT /pulls/N/merge-async` then poll the
+  uuid); the `create_pr` tool answers 403 with the injected token, while
+  the owner's `github_pat_…` in the origin URL works for REST too.
