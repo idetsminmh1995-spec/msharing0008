@@ -1,4 +1,5 @@
 import { svgLine } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface BracketLinesOptions {
   /** The horizontal line, from `x` to `x + width`, at `y`. */
@@ -30,7 +31,7 @@ export interface BracketLinesOptions {
  */
 export function bracketLines(options: BracketLinesOptions): string[] {
   const { x, y, width, thickness, color } = options;
-  const attrs = { stroke: color, 'stroke-width': thickness };
+  const attrs = strokeAttributes({ color, thickness });
   const endX = x + width;
   const gap = options.gap;
   const lines = [

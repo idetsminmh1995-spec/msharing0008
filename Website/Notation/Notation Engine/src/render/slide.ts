@@ -1,6 +1,7 @@
 import type { SlideShape } from '../geometry/slide.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { strokeAttributes } from './stroke.js';
 export interface RenderSlideOptions {
   readonly color: string;
   readonly thickness: number;
@@ -11,9 +12,7 @@ export function renderSlide(shape: SlideShape, options: RenderSlideOptions): str
   if (shape.kind === 'slide')
     return svgPath(`M ${n(shape.startX)} ${n(shape.startY)} L ${n(shape.endX)} ${n(shape.endY)}`, {
       fill: 'none',
-      stroke: options.color,
-      'stroke-width': options.thickness,
-      'stroke-linecap': 'round',
+      ...strokeAttributes({ ...options, cap: 'round' }),
     });
   const dx = shape.endX - shape.startX,
     dy = shape.endY - shape.startY;
@@ -30,9 +29,7 @@ export function renderSlide(shape: SlideShape, options: RenderSlideOptions): str
   }
   return svgPath(pts.join(' '), {
     fill: 'none',
-    stroke: options.color,
-    'stroke-width': options.thickness,
-    'stroke-linecap': 'round',
+    ...strokeAttributes({ ...options, cap: 'round' }),
     'stroke-dasharray': '0.01 0',
   });
 }

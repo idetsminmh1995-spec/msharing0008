@@ -1,5 +1,6 @@
 import type { HairpinShape } from '../geometry/hairpin.js';
 import { svgLine } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderHairpinOptions {
   /** Typically Phase 5's getEngravingDefault('hairpinThickness'). */
@@ -16,7 +17,7 @@ export interface RenderHairpinOptions {
 export function renderHairpin(shape: HairpinShape, options: RenderHairpinOptions): string {
   const narrowX = shape.kind === 'crescendo' ? shape.startX : shape.endX;
   const wideX = shape.kind === 'crescendo' ? shape.endX : shape.startX;
-  const attrs = { stroke: options.color, 'stroke-width': options.thickness };
+  const attrs = strokeAttributes(options);
   return [
     svgLine(narrowX, shape.y, wideX, shape.y - shape.spread, attrs),
     svgLine(narrowX, shape.y, wideX, shape.y + shape.spread, attrs),

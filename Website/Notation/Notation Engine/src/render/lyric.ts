@@ -4,6 +4,7 @@ import { getGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText, renderTextScaledGlyph } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderExtenderLineOptions {
   /** Typically Phase 5's getEngravingDefault('lyricLineThickness'). */
@@ -16,10 +17,7 @@ export function renderExtenderLine(
   shape: ExtenderLineShape,
   options: RenderExtenderLineOptions,
 ): string {
-  return svgLine(shape.startX, shape.y, shape.endX, shape.y, {
-    stroke: options.color,
-    'stroke-width': options.thickness,
-  });
+  return svgLine(shape.startX, shape.y, shape.endX, shape.y, strokeAttributes(options));
 }
 
 /**

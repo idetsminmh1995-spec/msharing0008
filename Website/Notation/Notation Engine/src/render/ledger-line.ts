@@ -1,5 +1,6 @@
 import type { LedgerLine } from '../geometry/ledger-line.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderLedgerLinesOptions {
   /** X the notehead GLYPH ORIGIN is drawn at (i.e. the `x` passed to `renderNotehead`). */
@@ -41,10 +42,13 @@ export function renderLedgerLines(
   const x2 = x + inkRight + extension;
   return svgGroup(
     lines.map((line) =>
-      svgLine(x1, staffBottomY + line.y, x2, staffBottomY + line.y, {
-        stroke: color,
-        'stroke-width': thickness,
-      }),
+      svgLine(
+        x1,
+        staffBottomY + line.y,
+        x2,
+        staffBottomY + line.y,
+        strokeAttributes({ color, thickness }),
+      ),
     ),
   );
 }

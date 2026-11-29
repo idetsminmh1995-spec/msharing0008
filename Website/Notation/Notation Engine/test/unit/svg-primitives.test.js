@@ -6,7 +6,10 @@ const NE = loadEngine();
 
 describe('SVG primitives layer (Phase 6)', () => {
   test('createSvgDocument scales width/height from viewBox x pxPerStaffSpace', () => {
-    const doc = NE.createSvgDocument({ viewBoxWidth: 20, viewBoxHeight: 8, pxPerStaffSpace: 20 }, []);
+    const doc = NE.createSvgDocument(
+      { viewBoxWidth: 20, viewBoxHeight: 8, pxPerStaffSpace: 20 },
+      [],
+    );
     assert.match(doc, /width="400"/);
     assert.match(doc, /height="160"/);
     assert.match(doc, /viewBox="0 0 20 8"/);
@@ -37,6 +40,26 @@ describe('SVG primitives layer (Phase 6)', () => {
     assert.ok(!rect.includes('value"'));
     assert.match(rect, /&quot;quoted&quot;/);
     assert.match(rect, /&amp; more/);
+  });
+
+  test('a stroke is a colour and a width, and every drawn line says so the same way', () => {
+    const attrs = NE.strokeAttributes({ color: '#abcdef', thickness: 0.16 });
+    // Compared as JSON: the engine is loaded in its own context, so its
+    // objects do not share this file's prototypes.
+    assert.equal(
+      JSON.stringify(attrs),
+      JSON.stringify({ stroke: '#abcdef', 'stroke-width': 0.16 }),
+    );
+    // A round cap is the exception, so it has to be asked for by name --
+    // otherwise every line is capped the way every other line is.
+    assert.equal(
+      NE.strokeAttributes({ color: '#abcdef', thickness: 0.16 }).hasOwnProperty('stroke-linecap'),
+      false,
+    );
+    assert.equal(
+      NE.strokeAttributes({ color: '#abcdef', thickness: 0.16, cap: 'round' })['stroke-linecap'],
+      'round',
+    );
   });
 
   test('svgGroup wraps its children in a single <g>', () => {

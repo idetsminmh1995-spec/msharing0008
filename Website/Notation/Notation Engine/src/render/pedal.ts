@@ -1,5 +1,6 @@
 import type { PedalLineShape } from '../geometry/pedal.js';
 import { svgLine } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderPedalLineOptions {
   /** Stroke width, from `lineWidth()` -- so the file's `<line-width>` and `minStrokeWidth` both apply. */
@@ -16,8 +17,5 @@ export interface RenderPedalLineOptions {
  */
 export function renderPedalLine(shape: PedalLineShape, options: RenderPedalLineOptions): string {
   if (shape.endX <= shape.startX) return '';
-  return svgLine(shape.startX, shape.y, shape.endX, shape.y, {
-    stroke: options.color,
-    'stroke-width': options.thickness,
-  });
+  return svgLine(shape.startX, shape.y, shape.endX, shape.y, strokeAttributes(options));
 }

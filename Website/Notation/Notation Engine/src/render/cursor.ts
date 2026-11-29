@@ -1,5 +1,6 @@
 import type { CursorPlacement } from '../playback/cursor.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderCursorOptions {
   /** How tall the marker is, in staff spaces -- typically one system's own height plus whatever margin a host wants above/below. */
@@ -29,9 +30,7 @@ export interface RenderCursorOptions {
 export function renderCursor(placement: CursorPlacement, options: RenderCursorOptions): string {
   const top = options.top + placement.systemY;
   const line = svgLine(placement.markerX, top, placement.markerX, top + options.height, {
-    stroke: options.color,
-    'stroke-width': options.thickness,
-    'stroke-linecap': 'round',
+    ...strokeAttributes({ ...options, cap: 'round' }),
     ...(options.opacity !== undefined ? { opacity: options.opacity } : {}),
   });
   return svgGroup([line], { class: 'notation-cursor' });

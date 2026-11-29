@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-777 exported symbols, by module.
+781 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1709,6 +1709,13 @@ The diagnostics `level` lets through, in their original order.
 | interface | `RenderFlagOptions` |  |
 | function | `renderFlag` | Draws a flag at the stem's free end. |
 
+### `src/render/glyph.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `DrawGlyphOptions` |  |
+| function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
+
 ### `src/render/hairpin.ts`
 
 | | Name | Summary |
@@ -1814,6 +1821,13 @@ The diagnostics `level` lets through, in their original order.
 | interface | `StemGeometry` | Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem -- Phase 5's Bravura data, not a bounding-box corner). |
 | function | `stemGeometry` | Where a stem actually runs, without drawing it. |
 | function | `renderStem` | Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem). |
+
+### `src/render/stroke.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `StrokeOptions` |  |
+| function | `strokeAttributes` | The stroke attributes for one drawn line. |
 
 ### `src/render/svg-primitives.ts`
 

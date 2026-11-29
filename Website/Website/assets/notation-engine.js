@@ -349,6 +349,7 @@ var NotationEngine = (() => {
     staffPositionForPitch: () => staffPositionForPitch,
     stemGeometry: () => stemGeometry,
     stringToUtf8: () => stringToUtf8,
+    strokeAttributes: () => strokeAttributes,
     sumTicks: () => sumTicks,
     supportedMusicXmlNoteheads: () => supportedMusicXmlNoteheads,
     supportedNoteheadShapes: () => supportedNoteheadShapes,
@@ -70649,11 +70650,22 @@ ${children.join("\n")}
 </svg>`;
   }
 
+  // src/render/stroke.ts
+  function strokeAttributes(options) {
+    const attrs = {
+      stroke: options.color,
+      "stroke-width": options.thickness
+    };
+    if (options.cap === "round") attrs["stroke-linecap"] = "round";
+    return attrs;
+  }
+
   // src/render/staff.ts
   function renderStaff(geometry, options) {
     const { x: x2, y, width, color, lineThickness } = options;
+    const stroke = strokeAttributes({ color, thickness: lineThickness });
     const lines = geometry.lineYPositions.map(
-      (lineY) => svgLine(x2, y + lineY, x2 + width, y + lineY, { stroke: color, "stroke-width": lineThickness })
+      (lineY) => svgLine(x2, y + lineY, x2 + width, y + lineY, stroke)
     );
     return svgGroup(lines);
   }
@@ -70762,16 +70774,18 @@ ${denominator}`;
     for (const stroke of geometry.strokes) {
       if (stroke.kind === "line") {
         parts.push(
-          svgLine(x2 + stroke.x, staffBottomY, x2 + stroke.x, staffBottomY - height, {
-            stroke: color,
-            "stroke-width": stroke.thickness
-          })
+          svgLine(
+            x2 + stroke.x,
+            staffBottomY,
+            x2 + stroke.x,
+            staffBottomY - height,
+            strokeAttributes({ color, thickness: stroke.thickness })
+          )
         );
       } else if (stroke.kind === "dashedLine") {
         parts.push(
           svgLine(x2 + stroke.x, staffBottomY, x2 + stroke.x, staffBottomY - height, {
-            stroke: color,
-            "stroke-width": stroke.thickness,
+            ...strokeAttributes({ color, thickness: stroke.thickness }),
             "stroke-dasharray": `${stroke.dashLength},${stroke.gapLength}`
           })
         );
@@ -70796,7 +70810,7 @@ ${denominator}`;
   // src/render/bracket.ts
   function bracketLines(options) {
     const { x: x2, y, width, thickness, color } = options;
-    const attrs = { stroke: color, "stroke-width": thickness };
+    const attrs = strokeAttributes({ color, thickness });
     const endX = x2 + width;
     const gap = options.gap;
     const lines = [
@@ -70869,10 +70883,7 @@ ${denominator}`;
   // src/render/pedal.ts
   function renderPedalLine(shape, options) {
     if (shape.endX <= shape.startX) return "";
-    return svgLine(shape.startX, shape.y, shape.endX, shape.y, {
-      stroke: options.color,
-      "stroke-width": options.thickness
-    });
+    return svgLine(shape.startX, shape.y, shape.endX, shape.y, strokeAttributes(options));
   }
 
   // src/render/ledger-line.ts
@@ -70882,10 +70893,13 @@ ${denominator}`;
     const x22 = x2 + inkRight + extension;
     return svgGroup(
       lines.map(
-        (line) => svgLine(x1, staffBottomY + line.y, x22, staffBottomY + line.y, {
-          stroke: color,
-          "stroke-width": thickness
-        })
+        (line) => svgLine(
+          x1,
+          staffBottomY + line.y,
+          x22,
+          staffBottomY + line.y,
+          strokeAttributes({ color, thickness })
+        )
       )
     );
   }
@@ -70916,10 +70930,7 @@ ${denominator}`;
   }
   function renderStem(options) {
     const { x: x2, attachY, endY } = stemGeometry(options);
-    return svgLine(x2, attachY, x2, endY, {
-      stroke: options.color,
-      "stroke-width": options.thickness
-    });
+    return svgLine(x2, attachY, x2, endY, strokeAttributes(options));
   }
 
   // src/render/flag.ts
@@ -70969,14 +70980,13 @@ ${denominator}`;
           svgPath(
             `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,
             {
-              stroke: color,
-              "stroke-width": thickness,
+              ...strokeAttributes({ color, thickness }),
               fill: "none"
             }
           )
         );
       } else {
-        lines.push(svgLine(x1, y1, x2, y2, { stroke: color, "stroke-width": thickness }));
+        lines.push(svgLine(x1, y1, x2, y2, strokeAttributes({ color, thickness })));
       }
     }
     return svgGroup(lines);
@@ -71045,7 +71055,7 @@ ${denominator}`;
   function renderHairpin(shape, options) {
     const narrowX = shape.kind === "crescendo" ? shape.startX : shape.endX;
     const wideX = shape.kind === "crescendo" ? shape.endX : shape.startX;
-    const attrs = { stroke: options.color, "stroke-width": options.thickness };
+    const attrs = strokeAttributes(options);
     return [
       svgLine(narrowX, shape.y, wideX, shape.y - shape.spread, attrs),
       svgLine(narrowX, shape.y, wideX, shape.y + shape.spread, attrs)
@@ -71054,10 +71064,7 @@ ${denominator}`;
 
   // src/render/lyric.ts
   function renderExtenderLine(shape, options) {
-    return svgLine(shape.startX, shape.y, shape.endX, shape.y, {
-      stroke: options.color,
-      "stroke-width": options.thickness
-    });
+    return svgLine(shape.startX, shape.y, shape.endX, shape.y, strokeAttributes(options));
   }
   var HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
   var EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
@@ -71222,9 +71229,7 @@ ${denominator}`;
   function renderCursor(placement, options) {
     const top = options.top + placement.systemY;
     const line = svgLine(placement.markerX, top, placement.markerX, top + options.height, {
-      stroke: options.color,
-      "stroke-width": options.thickness,
-      "stroke-linecap": "round",
+      ...strokeAttributes({ ...options, cap: "round" }),
       ...options.opacity !== void 0 ? { opacity: options.opacity } : {}
     });
     return svgGroup([line], { class: "notation-cursor" });
@@ -71237,8 +71242,7 @@ ${denominator}`;
     const rects = boxes.map(
       (box) => svgRect(box.x, box.y, box.width, box.height, {
         fill: "none",
-        stroke: options.color,
-        "stroke-width": thickness,
+        ...strokeAttributes({ color: options.color, thickness }),
         ...box.approximate === true ? { "stroke-dasharray": `${thickness * 4} ${thickness * 4}` } : {}
       })
     );
@@ -71266,7 +71270,9 @@ ${denominator}`;
       for (const side of [skyline.north, skyline.south]) {
         const d = skylinePath(side);
         if (d === "") continue;
-        paths.push(svgPath(d, { fill: "none", stroke: options.color, "stroke-width": thickness }));
+        paths.push(
+          svgPath(d, { fill: "none", ...strokeAttributes({ color: options.color, thickness }) })
+        );
       }
     }
     return svgGroup(paths, { class: "debug-skyline" });
@@ -71314,8 +71320,7 @@ ${denominator}`;
     const { box } = options;
     const frame = svgRect(x2 - box.width / 2, y - box.ascent - box.padding, box.width, box.height, {
       fill: "none",
-      stroke: options.frameColor,
-      "stroke-width": box.thickness
+      ...strokeAttributes({ color: options.frameColor, thickness: box.thickness })
     });
     const label = renderText(text, x2, y, {
       fontFamily: options.fontFamily,
@@ -71352,14 +71357,12 @@ ${denominator}`;
     );
     return svgPath(d, {
       fill: "none",
-      stroke: options.color,
-      "stroke-width": options.thickness,
-      "stroke-linecap": "round",
+      ...strokeAttributes({ ...options, cap: "round" }),
       "stroke-linejoin": "round"
     });
   }
   function renderNonArpeggio(shape, options) {
-    const stroke = { stroke: options.color, "stroke-width": options.thickness };
+    const stroke = strokeAttributes(options);
     const hookX = shape.x - shape.hookLength;
     return [
       svgLine(shape.x, shape.topY, shape.x, shape.bottomY, stroke),
@@ -71374,9 +71377,7 @@ ${denominator}`;
     if (shape.kind === "slide")
       return svgPath(`M ${n(shape.startX)} ${n(shape.startY)} L ${n(shape.endX)} ${n(shape.endY)}`, {
         fill: "none",
-        stroke: options.color,
-        "stroke-width": options.thickness,
-        "stroke-linecap": "round"
+        ...strokeAttributes({ ...options, cap: "round" })
       });
     const dx = shape.endX - shape.startX, dy = shape.endY - shape.startY;
     const { spacesPerWave, maxAmplitude, minAmplitude, amplitudeSpanDivisor } = ENGRAVING_STYLE.slide;
@@ -71391,9 +71392,7 @@ ${denominator}`;
     }
     return svgPath(pts.join(" "), {
       fill: "none",
-      stroke: options.color,
-      "stroke-width": options.thickness,
-      "stroke-linecap": "round",
+      ...strokeAttributes({ ...options, cap: "round" }),
       "stroke-dasharray": "0.01 0"
     });
   }

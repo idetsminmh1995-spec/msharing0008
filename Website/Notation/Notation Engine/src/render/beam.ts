@@ -1,6 +1,7 @@
 import type { BeamShape } from '../geometry/beam-shape.js';
 import { beamYAtX, BEAM_HOOK_LENGTH, type BeamSegment } from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderBeamOptions {
   /**
@@ -71,14 +72,13 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
         svgPath(
           `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,
           {
-            stroke: color,
-            'stroke-width': thickness,
+            ...strokeAttributes({ color, thickness }),
             fill: 'none',
           },
         ),
       );
     } else {
-      lines.push(svgLine(x1, y1, x2, y2, { stroke: color, 'stroke-width': thickness }));
+      lines.push(svgLine(x1, y1, x2, y2, strokeAttributes({ color, thickness })));
     }
   }
 

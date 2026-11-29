@@ -1,5 +1,6 @@
 import type { ArpeggioShape, NonArpeggioShape } from '../geometry/arpeggio.js';
 import { svgLine, svgPath } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderArpeggioOptions {
   readonly color: string;
@@ -17,9 +18,7 @@ export function renderArpeggio(shape: ArpeggioShape, options: RenderArpeggioOpti
   );
   return svgPath(d, {
     fill: 'none',
-    stroke: options.color,
-    'stroke-width': options.thickness,
-    'stroke-linecap': 'round',
+    ...strokeAttributes({ ...options, cap: 'round' }),
     'stroke-linejoin': 'round',
   });
 }
@@ -30,7 +29,7 @@ export function renderArpeggio(shape: ArpeggioShape, options: RenderArpeggioOpti
  * from the noteheads.
  */
 export function renderNonArpeggio(shape: NonArpeggioShape, options: RenderArpeggioOptions): string {
-  const stroke = { stroke: options.color, 'stroke-width': options.thickness };
+  const stroke = strokeAttributes(options);
   const hookX = shape.x - shape.hookLength;
   return [
     svgLine(shape.x, shape.topY, shape.x, shape.bottomY, stroke),

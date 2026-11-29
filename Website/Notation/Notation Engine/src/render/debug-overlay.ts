@@ -1,4 +1,5 @@
 import { svgGroup, svgPath, svgRect, svgNumber } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 /**
  * Phase 51/§18.3: the two debug overlays, drawn from already-measured
@@ -43,8 +44,7 @@ export function renderBoundingBoxOverlay(
   const rects = boxes.map((box) =>
     svgRect(box.x, box.y, box.width, box.height, {
       fill: 'none',
-      stroke: options.color,
-      'stroke-width': thickness,
+      ...strokeAttributes({ color: options.color, thickness }),
       ...(box.approximate === true
         ? { 'stroke-dasharray': `${thickness * 4} ${thickness * 4}` }
         : {}),
@@ -99,7 +99,9 @@ export function renderSkylineOverlay(
     for (const side of [skyline.north, skyline.south]) {
       const d = skylinePath(side);
       if (d === '') continue;
-      paths.push(svgPath(d, { fill: 'none', stroke: options.color, 'stroke-width': thickness }));
+      paths.push(
+        svgPath(d, { fill: 'none', ...strokeAttributes({ color: options.color, thickness }) }),
+      );
     }
   }
   return svgGroup(paths, { class: 'debug-skyline' });

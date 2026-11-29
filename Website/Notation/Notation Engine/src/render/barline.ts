@@ -4,6 +4,7 @@ import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { drawGlyph } from './glyph.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderBarlineOptions {
   /** X position of the barline's left edge. */
@@ -27,16 +28,18 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
   for (const stroke of geometry.strokes) {
     if (stroke.kind === 'line') {
       parts.push(
-        svgLine(x + stroke.x, staffBottomY, x + stroke.x, staffBottomY - height, {
-          stroke: color,
-          'stroke-width': stroke.thickness,
-        }),
+        svgLine(
+          x + stroke.x,
+          staffBottomY,
+          x + stroke.x,
+          staffBottomY - height,
+          strokeAttributes({ color, thickness: stroke.thickness }),
+        ),
       );
     } else if (stroke.kind === 'dashedLine') {
       parts.push(
         svgLine(x + stroke.x, staffBottomY, x + stroke.x, staffBottomY - height, {
-          stroke: color,
-          'stroke-width': stroke.thickness,
+          ...strokeAttributes({ color, thickness: stroke.thickness }),
           'stroke-dasharray': `${stroke.dashLength},${stroke.gapLength}`,
         }),
       );

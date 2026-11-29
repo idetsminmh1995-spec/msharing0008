@@ -1,6 +1,7 @@
 import type { StemDirection } from '../geometry/stem.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgLine } from './svg-primitives.js';
+import { strokeAttributes } from './stroke.js';
 
 export interface RenderStemOptions {
   readonly noteheadGlyphName: string;
@@ -56,8 +57,5 @@ export function stemGeometry(options: RenderStemOptions): StemGeometry {
 /** Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem). */
 export function renderStem(options: RenderStemOptions): string {
   const { x, attachY, endY } = stemGeometry(options);
-  return svgLine(x, attachY, x, endY, {
-    stroke: options.color,
-    'stroke-width': options.thickness,
-  });
+  return svgLine(x, attachY, x, endY, strokeAttributes(options));
 }
