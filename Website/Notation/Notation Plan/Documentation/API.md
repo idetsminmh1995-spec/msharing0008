@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-855 exported symbols, by module.
+859 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1550,6 +1550,8 @@ The diagnostics `level` lets through, in their original order.
 | function | `intOf` | Text content parsed as an integer, or undefined if missing/unparseable. |
 | function | `numberOf` | Text content parsed as an XML decimal, including fractional semitone values. |
 | function | `attrOf` | An attribute's value, or undefined if absent. |
+| function | `decimalAttrOf` | An attribute read as a DECIMAL, or undefined if absent or unparseable. |
+| function | `numberedAttr` | A `number` attribute as an integer, defaulting to 1. |
 
 ### `src/parser/musicxml/harmony.ts`
 
@@ -1967,6 +1969,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `RenderBraceOptions` |  |
 | function | `renderBrace` | Draws the real SMuFL `brace` glyph, vertically scaled (via an SVG transform) to span exactly the height between the top and bottom staves it connects -- Bravura's own brace glyph is drawn at a nominal height, so a plain unscaled draw would only be correct for one specific staff separation. |
+| interface | `RenderSystemBracketOptions` |  |
+| function | `renderSystemBracket` | Draws a `<part-group>` bracket: a vertical spine with a hook at each end, both hooks the same length and pointing at the music -- the shape every orchestral score uses down the left edge of a family of parts. |
 
 ### `src/render/tab.ts`
 

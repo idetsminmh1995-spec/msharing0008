@@ -13,13 +13,18 @@ const domParser = testDomParser();
 const load = (n) => fs.readFileSync(path.join(FIXTURES_DIR, n), 'utf8');
 
 function staffBottomYs(svg) {
+  // Unique y values: every measure redraws the same five lines, and a
+  // braced system starts its staves a brace's width in from the left, so
+  // neither the x nor the raw line count identifies "one staff's lines".
   const ys = [
-    ...svg.matchAll(
-      /<line x1="[-\d.]+" y1="([\d.]+)" x2="[-\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
+    ...new Set(
+      [
+        ...svg.matchAll(
+          /<line x1="[-\d.]+" y1="([\d.]+)" x2="[-\d.]+" y2="\1" stroke="#000000" stroke-width="0\.13"/g,
+        ),
+      ].map((m) => Number(m[1])),
     ),
-  ]
-    .map((m) => Number(m[1]))
-    .sort((a, b) => a - b);
+  ].sort((a, b) => a - b);
   // Each staff draws 5 consecutive-integer lines; the FIRST staff's own
   // bottom line is the largest of the first 5 (lowest y-values = the
   // topmost staff, since smaller y is higher up), and the SECOND

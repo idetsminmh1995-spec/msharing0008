@@ -1,7 +1,7 @@
 import type { WavyLineShape } from '../geometry/wavy-line.js';
 import { wavyLinePath } from '../geometry/wavy-line.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
-import type { LineInkOptions } from './stroke.js';
+import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
 /**
  * The ink of the wave: `style.ornament.wavyLineWidth` is the `thickness` a
@@ -18,10 +18,10 @@ export type RenderWavyLineOptions = LineInkOptions;
  * states that, and it also keeps the wave crisp at any span length.
  */
 export function renderWavyLine(shape: WavyLineShape, options: RenderWavyLineOptions): string {
+  // A trill extension ends in mid-air at both ends, so it asks for the
+  // round cap every other free-ending stroke asks for by name.
   return svgPath(wavyLinePath(shape, svgNumber), {
     fill: 'none',
-    stroke: options.color,
-    'stroke-width': svgNumber(options.thickness),
-    'stroke-linecap': 'round',
+    ...strokeAttributes({ ...options, cap: 'round' }),
   });
 }

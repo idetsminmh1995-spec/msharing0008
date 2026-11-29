@@ -20,7 +20,14 @@
  * between the host's config and the music font's built-in defaults.
  */
 
-import { attrOf, childrenNamed, firstChildNamed, textOf } from './dom-helpers.js';
+import {
+  attrOf,
+  childrenNamed,
+  decimalAttrOf,
+  firstChildNamed,
+  numberOf,
+  textOf,
+} from './dom-helpers.js';
 
 /** How many MusicXML tenths make one staff space. Fixed by the format, not by any file. */
 export const TENTHS_PER_STAFF_SPACE = 10;
@@ -139,22 +146,8 @@ export interface ScoreCredit {
   readonly fontSize?: number;
 }
 
-function numberOf(el: Element | undefined): number | undefined {
-  const text = textOf(el);
-  if (text === undefined) return undefined;
-  const n = Number(text);
-  return Number.isFinite(n) ? n : undefined;
-}
-
-function numberAttrOf(el: Element, name: string): number | undefined {
-  const raw = attrOf(el, name);
-  if (raw === undefined) return undefined;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 function tenthsAttr(el: Element, name: string): number | undefined {
-  const n = numberAttrOf(el, name);
+  const n = decimalAttrOf(el, name);
   return n === undefined ? undefined : tenthsToStaffSpaces(n);
 }
 
@@ -166,7 +159,7 @@ function tenthsChild(parent: Element, name: string): number | undefined {
 function parseFont(el: Element | undefined): ScoreFont | undefined {
   if (el === undefined) return undefined;
   const family = attrOf(el, 'font-family');
-  const size = numberAttrOf(el, 'font-size');
+  const size = decimalAttrOf(el, 'font-size');
   if (family === undefined && size === undefined) return undefined;
   return { ...(family !== undefined ? { family } : {}), ...(size !== undefined ? { size } : {}) };
 }
@@ -299,7 +292,7 @@ export function parseCredits(root: Element): readonly ScoreCredit[] {
     if (words === '') continue;
     const first = wordsEls[0];
     credits.push({
-      page: (first !== undefined ? numberAttrOf(el, 'page') : undefined) ?? 1,
+      page: (first !== undefined ? decimalAttrOf(el, 'page') : undefined) ?? 1,
       types,
       words,
       ...(first !== undefined
@@ -308,7 +301,7 @@ export function parseCredits(root: Element): readonly ScoreCredit[] {
             ...optional('y', tenthsAttr(first, 'default-y')),
             ...optional('justify', attrOf(first, 'justify')),
             ...optional('valign', attrOf(first, 'valign')),
-            ...optional('fontSize', numberAttrOf(first, 'font-size')),
+            ...optional('fontSize', decimalAttrOf(first, 'font-size')),
           }
         : {}),
     });
@@ -346,7 +339,7 @@ export function parsePrintLayout(printEl: Element):
   | undefined {
   const staffDistances: Record<number, number> = {};
   for (const staffEl of childrenNamed(printEl, 'staff-layout')) {
-    const number = numberAttrOf(staffEl, 'number') ?? 1;
+    const number = decimalAttrOf(staffEl, 'number') ?? 1;
     const distance = tenthsChild(staffEl, 'staff-distance');
     if (distance !== undefined) staffDistances[number] = distance;
   }

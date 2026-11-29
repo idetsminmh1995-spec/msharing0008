@@ -14,7 +14,14 @@ import {
   musicXmlAccidentalGlyphName,
 } from '../../geometry/accidental.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
-import { attrOf, childElements, childrenNamed, firstChildNamed, textOf } from './dom-helpers.js';
+import {
+  attrOf,
+  childElements,
+  childrenNamed,
+  firstChildNamed,
+  numberedAttr,
+  textOf,
+} from './dom-helpers.js';
 
 /**
  * Phase 35 Tier 2/§10.4 -- every v2 element that hangs off a single
@@ -153,14 +160,6 @@ const EMPTY_NOTATIONS: ParsedNotations = {
   tupletStop: false,
 };
 
-/** A `number` attribute as an integer, defaulting to 1 -- MusicXML's own default for `<slur>`/`<tuplet>`/`<beam>`/`<lyric>` numbering. */
-function numberAttr(el: Element): number {
-  const raw = attrOf(el, 'number');
-  if (raw === undefined) return 1;
-  const n = Number.parseInt(raw, 10);
-  return Number.isNaN(n) ? 1 : n;
-}
-
 /**
  * Parses one `<note>`'s `<notations>` child, if it has one. `<tied>` and
  * `<technical>` are deliberately NOT read here -- `parseNoteElement`
@@ -200,8 +199,8 @@ export function parseNotations(
     switch (el.tagName) {
       case 'slur': {
         const type = attrOf(el, 'type');
-        if (type === 'start') slurStarts.push(numberAttr(el));
-        else if (type === 'stop') slurStops.push(numberAttr(el));
+        if (type === 'start') slurStarts.push(numberedAttr(el));
+        else if (type === 'stop') slurStops.push(numberedAttr(el));
         // 'continue' needs no record: the span is defined by its start and
         // stop, and §9.16 draws only those two endpoints anyway.
         break;
@@ -444,7 +443,7 @@ export function parseBeamHints(
   for (const el of els) {
     const value = textOf(el);
     if (value !== undefined && BEAM_VALUES.has(value)) {
-      beams.push({ number: numberAttr(el), value: value as BeamHint['value'] });
+      beams.push({ number: numberedAttr(el), value: value as BeamHint['value'] });
     } else {
       diagnostics.push(
         diagnostic(
@@ -483,7 +482,7 @@ export function parseLyrics(noteEl: Element): readonly LyricSyllable[] {
         ? (rawSyllabic as LyricSyllable['syllabic'])
         : undefined;
     lyrics.push({
-      number: numberAttr(el),
+      number: numberedAttr(el),
       ...(syllabic !== undefined ? { syllabic } : {}),
       text,
       extend: firstChildNamed(el, 'extend') !== undefined,

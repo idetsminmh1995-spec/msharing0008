@@ -124,7 +124,6 @@ import {
   emptySkyline,
   addToSkyline,
   computeStaffDistance,
-  DEFAULT_PART_GAP,
   computeSystemHeader,
   computeMidSystemChange,
   headerChangesBetween,
@@ -152,7 +151,16 @@ import {
   type PlaybackData,
   type RepeatMeasureSpec,
 } from './playback/index.js';
-import { renderTabNumber, svgGroup, svgNumber } from './render/index.js';
+import {
+  renderBrace,
+  renderSystemBracket,
+  renderTabNumber,
+  renderWavyLine,
+  svgGlyphText,
+  svgGroup,
+  svgNumber,
+  SMUFL_STAFF_SPACES_PER_EM,
+} from './render/index.js';
 import { renderBoundingBoxOverlay, renderSkylineOverlay } from './render/debug-overlay.js';
 import {
   computeDebugSkylines,
@@ -162,10 +170,10 @@ import {
 } from './debug/index.js';
 import {
   braceLeftBand,
+  computeBraceShape,
   computeBracketShape,
   computeWavyLineShape,
   groupBarlineEnd,
-  computeBraceShape,
   needsBrace,
   needsContinuousBarline,
 } from './geometry/index.js';
@@ -177,13 +185,6 @@ import {
   type SystemSpanSegment,
 } from './geometry/span.js';
 import { requireGlyph } from './glyphs/glyph-table.js';
-import {
-  renderBrace,
-  renderBracket,
-  renderWavyLine,
-  svgGlyphText,
-  SMUFL_STAFF_SPACES_PER_EM,
-} from './render/index.js';
 import type {
   Diagnostic,
   MeasureAttributes,
@@ -2878,19 +2879,16 @@ function renderNoteOrRest(
     };
     parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
     if (needsFlag(ev.duration.type, false)) {
-      const attach = stemAttachPoint(head.noteheadGlyph, direction, x, y);
-      if (attach !== undefined) {
-        const endY = direction === 'up' ? attach.y - length : attach.y + length;
-        parts.push(
-          renderFlag(ev.duration.type, {
-            x: attach.x,
-            y: endY,
-            direction,
-            color: ctx.theme.colorOf('flag'),
-            fontFamily: ctx.theme.musicFont,
-          }),
-        );
-      }
+      const stem = stemGeometry(stemOptions);
+      parts.push(
+        renderFlag(ev.duration.type, {
+          x: stem.x,
+          y: stem.endY,
+          direction,
+          color: ctx.theme.colorOf('flag'),
+          fontFamily: ctx.theme.musicFont,
+        }),
+      );
     }
   }
 
@@ -5471,7 +5469,9 @@ export function renderParsedMusicXml(
   const partGapForPart = (partIndex: number): number => {
     const lastStaff = partStaffCounts[partIndex] ?? 1;
     return (
-      DEFAULT_PART_GAP + southTextBand(partIndex, lastStaff) + northTextBandFor(partIndex + 1, 1)
+      theme.style.staff.partDistance +
+      southTextBand(partIndex, lastStaff) +
+      northTextBandFor(partIndex + 1, 1)
     );
   };
   const scoreLayout = computeSystemLayoutVariableGaps(
@@ -5498,7 +5498,6 @@ export function renderParsedMusicXml(
   const placementByMeasureNumber = new Map<number, MeasurePlacement>();
   /** Each system's own left edge and vertical origin -- what a brace needs, once per system rather than once per part. */
   const systemOrigins: { systemIndex: number; x: number; systemY: number }[] = [];
-
   // One system's full vertical extent: the tallest staff stack in the
   // score (every part, every staff) plus the room STAFF_BOTTOM_Y already
   // reserves above the first staff.
@@ -5853,6 +5852,37 @@ export function renderParsedMusicXml(
   for (const placement of placementByMeasureNumber.values()) {
     totalWidth = Math.max(totalWidth, placement.x + placement.width);
   }
+
+  /**
+   * How far the group symbols reach LEFT of a system's first measure.
+   * A bracket is drawn in that space, not in the music's, so scroll
+   * mode's viewBox has to widen by the same amount or the outermost
+   * spine is clipped off the page -- exactly the way a long tie used to
+   * be, and for the same reason: ink outside the computed box.
+   */
+  const groupSymbolsLeft = (() => {
+    const groups = score.partGroups ?? [];
+    if (groups.length === 0) return 0;
+    const depths = groups.map(
+      (group) =>
+        groups.filter(
+          (other) =>
+            other !== group &&
+            other.firstPartIndex >= group.firstPartIndex &&
+            other.lastPartIndex <= group.lastPartIndex &&
+            (other.firstPartIndex !== group.firstPartIndex ||
+              other.lastPartIndex !== group.lastPartIndex),
+        ).length,
+    );
+    const maxDepth = Math.max(...depths);
+    const style = theme.style.staff;
+    return (
+      style.bracketDistance +
+      maxDepth * (style.bracketHook + style.bracketNestGap) +
+      style.bracketHook +
+      theme.style.stroke.bracket
+    );
+  })();
 
   /**
    * Each system's own horizontal span and vertical origin, keyed by
@@ -6881,7 +6911,7 @@ export function renderParsedMusicXml(
             svgParts.push(
               renderKeySignature(accidentals, {
                 x: layout.x + headerLayout.keySignatureX,
-                spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                spacing: theme.style.header.keySignatureAdvance,
                 staffBottomY: bottomY,
                 color: theme.colorOf('keySignature'),
                 fontFamily: theme.musicFont,
@@ -6995,7 +7025,7 @@ export function renderParsedMusicXml(
               svgParts.push(
                 renderCancellationNaturals(naturals, {
                   x: changeX(change.naturalsX),
-                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  spacing: theme.style.header.keySignatureAdvance,
                   staffBottomY: bottomY,
                   color: theme.colorOf('keySignature'),
                   fontFamily: theme.musicFont,
@@ -7007,7 +7037,7 @@ export function renderParsedMusicXml(
               svgParts.push(
                 renderKeySignature(accidentals, {
                   x: changeX(change.keySignatureX),
-                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  spacing: theme.style.header.keySignatureAdvance,
                   staffBottomY: bottomY,
                   color: theme.colorOf('keySignature'),
                   fontFamily: theme.musicFont,
@@ -8124,6 +8154,8 @@ export function renderParsedMusicXml(
         const braceShape = computeBraceShape(
           staffBottomY + origin.systemY + firstOffset - topStaffHeight,
           staffBottomY + origin.systemY + lastOffset,
+          // `origin.x` is the brace's own room: the layout put it a band
+          // left of the staff's edge, not on the first staff line.
           origin.x,
         );
         svgParts.push(
@@ -8187,7 +8219,7 @@ export function renderParsedMusicXml(
             group.symbol === 'bracket',
           );
           if (shape !== undefined)
-            decorations.push(renderBracket(shape, { color: theme.colorOf('brace') }));
+            decorations.push(renderSystemBracket(shape, { color: theme.colorOf('brace') }));
         }
       }
     }
@@ -8429,7 +8461,9 @@ export function renderParsedMusicXml(
       // zero clipped that ink in small web renders and made the score feel
       // cramped against the edge.
       viewBoxWidth:
-        config.layout.mode === 'page' ? config.page.pageWidth : totalWidth + 3 + scrollRightMargin,
+        config.layout.mode === 'page'
+          ? config.page.pageWidth
+          : totalWidth + groupSymbolsLeft + 3 + scrollRightMargin,
       ...(config.layout.mode === 'page' ? {} : { viewBoxMinX: -1 }),
       // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
       // or the lower ones are simply clipped out of the rendered image.

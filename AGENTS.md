@@ -1224,3 +1224,34 @@ commits stay local and must be reported as unpushed.
   real x of the event at their tick (`positionsByTick`), falling back to the
   beat grid only when no event starts there. Tests that identify staff lines
   by `x1="0"` had to stop pinning x — a braced system's staves start at 0.43.
+
+- **2026-11-18 — concurrent sessions on one branch: rebase, then check ancestry.**
+  Another session pushed to `feat/guitar-video-adapter` while this one was
+  working, so `git push` was rejected as non-fast-forward. Two traps cost
+  real time:
+  1. `git fetch origin <branch>` without a refspec updates only `FETCH_HEAD`,
+     leaving `origin/<branch>` stale. Fetch with the explicit refspec
+     `git fetch origin <branch>:refs/remotes/origin/<branch>` before judging
+     ancestry, or `git merge-base --is-ancestor` answers about an old commit.
+  2. `git rebase` + `git commit --amend` leaves you on a DETACHED commit until
+     `git rebase --continue` runs; pushing at that point fails, and amending
+     mid-rebase can flatten the commit onto the wrong parent (the pre-merge
+     side), silently dropping the merge that was just rebased onto. Check
+     `git log --format='%h %p'` — the commit should have ONE parent, the remote
+     head — and `git merge-base --is-ancestor origin/<branch> HEAD` must say yes
+     before pushing.
+  Safer route for a single commit: `git reset --hard origin/<branch>` then
+  `git cherry-pick -m 1 <old-head>` (the `-m 1` is needed because the commit
+  had become a merge). During a cherry-pick, `--ours` means the BASE branch,
+  not your commit — the opposite of a rebase, where it means the commit being
+  replayed. Resolve source files by hand and re-run the generator for
+  artifacts.
+  Baseline first: `git worktree add /tmp/base <remote-head>`, symlink
+  `node_modules`, build, run the suite, and diff the failing-test names against
+  yours. Another session's in-flight `engraving-style` work left 62 failures on
+  the remote head; without that baseline the 61 remaining would look like this
+  round's regression. Diff the failure NAMES with timings stripped
+  (`sed -E 's/ \([0-9.]+ms\)//'`) — timings always differ.
+  `dist/notation-engine.js`, `Website/Website/assets/*.js`,
+  `API.md` and the cache-bust hashes in the HTML files are generated: take the
+  remote side for conflicts and regenerate with `npm run build` / `npm run docs`.

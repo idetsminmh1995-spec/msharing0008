@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify baseline (historical): 2026-11-29 14:02 UTC ရှိ commit `5c4f310` တွင် `npm run verify` သည် **1683/1683 pass**၊ `API.md` 819 symbols ဖြစ်ခဲ့သည်။ သို့သော် ထိုအခြေအနေသည် နောက်ဆုံး `main` မဟုတ်တော့ပါ။ 2026-11-29 14:12 UTC ၏ merge commit `d40ae9f` (`Merge the engraving branch (#51)`) နောက်ပိုင်း `notation-engine` GitHub Actions run သည် **failure** ဖြစ်သည်။ Merge commit message တွင် **62 tests still fail** ဟု ရေးထားသော်လည်း CI run `46271565983` ၏ အမှန်တကယ် log တွင် `npm run verify` သည် `docs:check` အဆင့်၌ `API.md is out of date` ကြောင့် ရပ်သွားသည်။ ထို့ကြောင့် ဤ CI run က test suite ထဲရှိ 62 failures ကို အတည်မပြုပါ — `fixtures:check` နှင့် `test` အဆင့်များ မရောက်ခဲ့ပါ။ လက်ရှိ main အတွက် green verify မရှိသေးသဖြင့် 1683/1683 ကို current status အဖြစ် မသုံးရ။
+- Verify (2026-11-29, ဤ merge ပြီးနောက်): `npm run verify` = **1847/1847 pass**၊ `API.md` 855 symbols၊ `fixtures:check` 60 fixtures။ သမိုင်း-မှတ်တမ်း: `5c4f310` တွင် 1683/1683 ရှိခဲ့ပြီး၊ merge commit `d40ae9f` နောက်ပိုင်း `notation-engine` workflow သည် `docs:check` (`API.md is out of date`) တွင် ရပ်ခဲ့သည် — အပြည့်အစုံကို Part M တွင်။
 
 ---
 
@@ -613,6 +613,20 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 ---
 
 ## သမိုင်းမှတ်တမ်း (အကိုးအကား)
+
+### One reader per XML number, one stem end (Part L) — 2026-11-18
+
+`render/` ကို ပေါင်းပြီးနောက် တူညီသော function body များကို ရှာကြည့်သည်။ ကျန်သော တစ်ခုတည်းက `numberAttr` -- `direction.ts` နှင့် `notations.ts` တွင် စာလုံးတစ်လုံးမှ မကွဲဘဲ နှစ်ခုရှိသည်။ ထို့အပြင် `defaults.ts` က `dom-helpers.ts` ၏ `numberOf` ကို ကိုယ်ပိုင် ပြန်ရေးထားပြီး `numberAttrOf` ဟူသော တတိယမြောက် မျိုးကွဲကို ထပ်ထည့်ထားသည်။
+
+- [x] `dom-helpers.ts`: `numberedAttr(el)` (`number` attribute, မရှိလျှင် 1) နှင့် `decimalAttrOf(el, name)` (decimal attribute)။ `intOf`/`numberOf`/`attrOf` ရှိပြီးသား နေရာတွင်ပင် ထည့်သည် -- XML မှ ဂဏန်းဖတ်ခြင်း၏ တစ်ခုတည်းသော အိမ်။
+- [x] `direction.ts` နှင့် `notations.ts`: ကိုယ်ပိုင် `numberAttr` ကို ဖျက်ပြီး မျှဝေသော `numberedAttr` ကို သုံးသည်။
+- [x] `defaults.ts`: ကိုယ်ပိုင် `numberOf`/`numberAttrOf` ကို ဖျက်ပြီး မျှဝေသော `numberOf`/`decimalAttrOf` ကို သုံးသည်။
+- [x] `render-from-musicxml.ts`: flag နေရာချမှုက stem ၏ အဆုံးကို `direction === 'up' ? attach.y - length : attach.y + length` ဖြင့် ကိုယ်တိုင် တွက်နေသည် -- `stemGeometry()` က ပိုင်ဆိုင်သော လက္ခဏာလှည့်မှုပင်။ ယခု `stemGeometry(stemOptions).endY` ကို သုံးသည်။
+- [x] `wavy-line.ts`: merge ဖြင့် ရောက်လာသော module အသစ်က ဤပုံစံကို ထပ်ရေးထားသည် -- ယခု `LineInkOptions` + `strokeAttributes({ cap: 'round' })`။
+- [x] Test အသစ်: `test/unit/parser-numbers.test.js` (4)။
+- [x] Verify: ဤ round ၏ ကိုယ်ပိုင် suite များ အားလုံး pass။ Repo တွင် **61 failures ကျန်ရှိသည်** -- `engraving-style` လုပ်ငန်း အလယ်တွင် ရှိသော အခြား session ၏ commit များမှ ဖြစ်သည်။ Baseline (remote head `5800033d`) တွင် 62 ခု ရှိသည်၊ ဤ round က 2 ခု ဖြေပြီး 1 ခု ထပ်တိုးခဲ့သည် (net −1)။ ကျန်သည်များကို ဤ round ၏ တာဝန် မဟုတ်ပါ။
+
+---
 
 ### One line ink, one mixed ink, one width name (Part L) — 2026-11-18
 

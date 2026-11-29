@@ -93,7 +93,7 @@ export interface BracketShape {
  * The system bracket: one vertical spine down the left edge of a group of
  * parts, with a short hook at the top and the bottom pointing at the
  * music. (A `<group-symbol>line` group takes the same shape with
- * `hook: 0` -- see `renderBracket`.) Height is the group's own extent,
+ * `hook: 0` -- see `renderSystemBracket`.) Height is the group's own extent,
  * exactly as the brace's is for one part's staves.
  *
  * Declines (`undefined`) a group whose extent is not positive: a group of

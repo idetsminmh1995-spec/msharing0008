@@ -336,7 +336,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   // constant, so the engine's own default is honoured but a host override is
   // frozen out -- the same silence as a missing reader, one step later. Each
   // becomes live when its draw call takes the value from `theme.style`.
-  'staff.partDistance': 'frozen into DEFAULT_PART_GAP at load time',
   'note.ledgerLineLength': 'frozen into LEDGER_EXTENSION_FALLBACK at load time',
   'note.accidentalColumnClearance': 'frozen into DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE at load time',
   'beam.minLength': 'frozen into BEAM_HOOK_LENGTH at load time',

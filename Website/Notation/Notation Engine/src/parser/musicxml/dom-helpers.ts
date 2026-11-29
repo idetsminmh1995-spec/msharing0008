@@ -47,3 +47,32 @@ export function numberOf(el: Element | undefined): number | undefined {
 export function attrOf(el: Element, name: string): string | undefined {
   return el.hasAttribute(name) ? (el.getAttribute(name) ?? undefined) : undefined;
 }
+
+/**
+ * An attribute read as a DECIMAL, or undefined if absent or unparseable.
+ *
+ * Used for `<defaults>`' own numbers -- `<font-size>`, `<page>` -- which
+ * the format types as decimals, not integers.
+ */
+export function decimalAttrOf(el: Element, name: string): number | undefined {
+  const raw = attrOf(el, name);
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * A `number` attribute as an integer, defaulting to 1.
+ *
+ * One is MusicXML's own default for the numbering on `<slur>`, `<tuplet>`,
+ * `<beam>`, `<lyric>` and a direction's `<pedal>`/`<wedge>`: an element
+ * that states no number is the first of its kind, not an unknown. The
+ * default lives here rather than in each caller because three parsers
+ * read `number` and all three mean the same thing by its absence.
+ */
+export function numberedAttr(el: Element): number {
+  const raw = attrOf(el, 'number');
+  if (raw === undefined) return 1;
+  const n = Number.parseInt(raw, 10);
+  return Number.isNaN(n) ? 1 : n;
+}

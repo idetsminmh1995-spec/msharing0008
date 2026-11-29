@@ -337,6 +337,7 @@ var NotationEngine = (() => {
     renderSlur: () => renderSlur,
     renderStaff: () => renderStaff,
     renderStem: () => renderStem,
+    renderSystemBracket: () => renderSystemBracket,
     renderTabNumber: () => renderTabNumber,
     renderTaperedLens: () => renderTaperedLens,
     renderText: () => renderText,
@@ -71744,14 +71745,22 @@ ${denominator}`;
     const inner = drawGlyph(glyph, 0, 0, options);
     return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
   }
+  function renderSystemBracket(shape, options) {
+    const n = svgNumber;
+    const d = shape.hook > 0 ? `M ${n(shape.x + shape.hook)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.bottomY)} L ${n(shape.x + shape.hook)} ${n(shape.bottomY)}` : `M ${n(shape.x)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.bottomY)}`;
+    return svgPath(d, {
+      fill: "none",
+      stroke: options.color,
+      "stroke-width": n(shape.thickness),
+      "stroke-linejoin": "miter"
+    });
+  }
 
   // src/render/wavy-line.ts
   function renderWavyLine(shape, options) {
     return svgPath(wavyLinePath(shape, svgNumber), {
       fill: "none",
-      stroke: options.color,
-      "stroke-width": svgNumber(options.thickness),
-      "stroke-linecap": "round"
+      ...strokeAttributes({ ...options, cap: "round" })
     });
   }
 
@@ -72374,7 +72383,6 @@ ${denominator}`;
     // constant, so the engine's own default is honoured but a host override is
     // frozen out -- the same silence as a missing reader, one step later. Each
     // becomes live when its draw call takes the value from `theme.style`.
-    "staff.partDistance": "frozen into DEFAULT_PART_GAP at load time",
     "note.ledgerLineLength": "frozen into LEDGER_EXTENSION_FALLBACK at load time",
     "note.accidentalColumnClearance": "frozen into DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE at load time",
     "beam.minLength": "frozen into BEAM_HOOK_LENGTH at load time",
@@ -72769,6 +72777,18 @@ ${denominator}`;
   function attrOf(el, name) {
     return el.hasAttribute(name) ? el.getAttribute(name) ?? void 0 : void 0;
   }
+  function decimalAttrOf(el, name) {
+    const raw = attrOf(el, name);
+    if (raw === void 0) return void 0;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : void 0;
+  }
+  function numberedAttr(el) {
+    const raw = attrOf(el, "number");
+    if (raw === void 0) return 1;
+    const n = Number.parseInt(raw, 10);
+    return Number.isNaN(n) ? 1 : n;
+  }
 
   // src/parser/musicxml/attributes.ts
   function parseAttributesElement(attributesEl) {
@@ -72910,12 +72930,6 @@ ${denominator}`;
     tupletStart: false,
     tupletStop: false
   };
-  function numberAttr(el) {
-    const raw = attrOf(el, "number");
-    if (raw === void 0) return 1;
-    const n = Number.parseInt(raw, 10);
-    return Number.isNaN(n) ? 1 : n;
-  }
   function parseNotations(noteEl, location) {
     const notationsEl = firstChildNamed(noteEl, "notations");
     if (notationsEl === void 0) {
@@ -72943,8 +72957,8 @@ ${denominator}`;
       switch (el.tagName) {
         case "slur": {
           const type = attrOf(el, "type");
-          if (type === "start") slurStarts.push(numberAttr(el));
-          else if (type === "stop") slurStops.push(numberAttr(el));
+          if (type === "start") slurStarts.push(numberedAttr(el));
+          else if (type === "stop") slurStops.push(numberedAttr(el));
           break;
         }
         case "tuplet": {
@@ -73143,7 +73157,7 @@ ${denominator}`;
     for (const el of els) {
       const value = textOf(el);
       if (value !== void 0 && BEAM_VALUES.has(value)) {
-        beams.push({ number: numberAttr(el), value });
+        beams.push({ number: numberedAttr(el), value });
       } else {
         diagnostics.push(
           diagnostic(
@@ -73166,7 +73180,7 @@ ${denominator}`;
       const rawSyllabic = textOf(firstChildNamed(el, "syllabic"));
       const syllabic = rawSyllabic !== void 0 && SYLLABIC_VALUES.has(rawSyllabic) ? rawSyllabic : void 0;
       lyrics.push({
-        number: numberAttr(el),
+        number: numberedAttr(el),
         ...syllabic !== void 0 ? { syllabic } : {},
         text,
         extend: firstChildNamed(el, "extend") !== void 0
@@ -73712,30 +73726,18 @@ ${denominator}`;
     ending: "ending",
     bracket: "bracket"
   };
-  function numberOf2(el) {
-    const text = textOf(el);
-    if (text === void 0) return void 0;
-    const n = Number(text);
-    return Number.isFinite(n) ? n : void 0;
-  }
-  function numberAttrOf(el, name) {
-    const raw = attrOf(el, name);
-    if (raw === void 0) return void 0;
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : void 0;
-  }
   function tenthsAttr(el, name) {
-    const n = numberAttrOf(el, name);
+    const n = decimalAttrOf(el, name);
     return n === void 0 ? void 0 : tenthsToStaffSpaces(n);
   }
   function tenthsChild(parent, name) {
-    const n = numberOf2(firstChildNamed(parent, name));
+    const n = numberOf(firstChildNamed(parent, name));
     return n === void 0 ? void 0 : tenthsToStaffSpaces(n);
   }
   function parseFont(el) {
     if (el === void 0) return void 0;
     const family = attrOf(el, "font-family");
-    const size = numberAttrOf(el, "font-size");
+    const size = decimalAttrOf(el, "font-size");
     if (family === void 0 && size === void 0) return void 0;
     return { ...family !== void 0 ? { family } : {}, ...size !== void 0 ? { size } : {} };
   }
@@ -73745,8 +73747,8 @@ ${denominator}`;
     let scaling;
     const scalingEl = firstChildNamed(el, "scaling");
     if (scalingEl !== void 0) {
-      const millimetres = numberOf2(firstChildNamed(scalingEl, "millimeters"));
-      const tenths = numberOf2(firstChildNamed(scalingEl, "tenths"));
+      const millimetres = numberOf(firstChildNamed(scalingEl, "millimeters"));
+      const tenths = numberOf(firstChildNamed(scalingEl, "tenths"));
       if (millimetres !== void 0 && tenths !== void 0 && tenths > 0) {
         scaling = {
           millimetres,
@@ -73776,14 +73778,14 @@ ${denominator}`;
     if (appearanceEl !== void 0) {
       for (const widthEl of childrenNamed(appearanceEl, "line-width")) {
         const type = attrOf(widthEl, "type");
-        const value = numberOf2(widthEl);
+        const value = numberOf(widthEl);
         if (type === void 0 || value === void 0) continue;
         const name = LINE_WIDTH_NAMES[type];
         if (name !== void 0) lineWidths[name] = tenthsToStaffSpaces(value);
       }
       for (const sizeEl of childrenNamed(appearanceEl, "note-size")) {
         const type = attrOf(sizeEl, "type");
-        const value = numberOf2(sizeEl);
+        const value = numberOf(sizeEl);
         if (type !== void 0 && value !== void 0) noteSizes[type] = value / 100;
       }
     }
@@ -73840,7 +73842,7 @@ ${denominator}`;
       if (words === "") continue;
       const first = wordsEls[0];
       credits.push({
-        page: (first !== void 0 ? numberAttrOf(el, "page") : void 0) ?? 1,
+        page: (first !== void 0 ? decimalAttrOf(el, "page") : void 0) ?? 1,
         types,
         words,
         ...first !== void 0 ? {
@@ -73848,7 +73850,7 @@ ${denominator}`;
           ...optional("y", tenthsAttr(first, "default-y")),
           ...optional("justify", attrOf(first, "justify")),
           ...optional("valign", attrOf(first, "valign")),
-          ...optional("fontSize", numberAttrOf(first, "font-size"))
+          ...optional("fontSize", decimalAttrOf(first, "font-size"))
         } : {}
       });
     }
@@ -73863,7 +73865,7 @@ ${denominator}`;
   function parsePrintLayout(printEl) {
     const staffDistances = {};
     for (const staffEl of childrenNamed(printEl, "staff-layout")) {
-      const number = numberAttrOf(staffEl, "number") ?? 1;
+      const number = decimalAttrOf(staffEl, "number") ?? 1;
       const distance = tenthsChild(staffEl, "staff-distance");
       if (distance !== void 0) staffDistances[number] = distance;
     }
@@ -73892,12 +73894,6 @@ ${denominator}`;
     diminuendo: "decrescendo",
     stop: "stop"
   };
-  function numberAttr2(el) {
-    const raw = attrOf(el, "number");
-    if (raw === void 0) return 1;
-    const n = Number.parseInt(raw, 10);
-    return Number.isNaN(n) ? 1 : n;
-  }
   function parseSoundTempo(soundEl) {
     const raw = attrOf(soundEl, "tempo");
     if (raw === void 0) return void 0;
@@ -73933,7 +73929,7 @@ ${denominator}`;
           case "pedal": {
             const rawType = attrOf(el, "type");
             if (rawType === "start" || rawType === "change" || rawType === "stop" || rawType === "continue")
-              pedals.push({ type: rawType, number: numberAttr2(el) });
+              pedals.push({ type: rawType, number: numberedAttr(el) });
             else
               diagnostics.push(
                 diagnostic(
@@ -73949,7 +73945,7 @@ ${denominator}`;
             const rawType = attrOf(el, "type");
             const mapped = rawType !== void 0 ? WEDGE_TYPES[rawType] : void 0;
             if (mapped !== void 0) {
-              wedges.push({ type: mapped, number: numberAttr2(el) });
+              wedges.push({ type: mapped, number: numberedAttr(el) });
             } else if (rawType !== "continue") {
               diagnostics.push(
                 diagnostic(
@@ -81575,19 +81571,16 @@ ${xrefOffset}
       };
       parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
       if (needsFlag(ev.duration.type, false)) {
-        const attach = stemAttachPoint(head.noteheadGlyph, direction, x2, y);
-        if (attach !== void 0) {
-          const endY = direction === "up" ? attach.y - length : attach.y + length;
-          parts.push(
-            renderFlag(ev.duration.type, {
-              x: attach.x,
-              y: endY,
-              direction,
-              color: ctx.theme.colorOf("flag"),
-              fontFamily: ctx.theme.musicFont
-            })
-          );
-        }
+        const stem = stemGeometry(stemOptions);
+        parts.push(
+          renderFlag(ev.duration.type, {
+            x: stem.x,
+            y: stem.endY,
+            direction,
+            color: ctx.theme.colorOf("flag"),
+            fontFamily: ctx.theme.musicFont
+          })
+        );
       }
     }
     const headInk = glyphInkBoundsX(head.noteheadGlyph);
@@ -83079,7 +83072,7 @@ ${xrefOffset}
     });
     const partGapForPart = (partIndex) => {
       const lastStaff = partStaffCounts[partIndex] ?? 1;
-      return DEFAULT_PART_GAP + southTextBand(partIndex, lastStaff) + northTextBandFor(partIndex + 1, 1);
+      return theme.style.staff.partDistance + southTextBand(partIndex, lastStaff) + northTextBandFor(partIndex + 1, 1);
     };
     const scoreLayout = computeSystemLayoutVariableGaps(
       partStaffCounts,
@@ -83289,6 +83282,18 @@ ${xrefOffset}
     for (const placement of placementByMeasureNumber.values()) {
       totalWidth = Math.max(totalWidth, placement.x + placement.width);
     }
+    const groupSymbolsLeft = (() => {
+      const groups = score2.partGroups ?? [];
+      if (groups.length === 0) return 0;
+      const depths = groups.map(
+        (group) => groups.filter(
+          (other) => other !== group && other.firstPartIndex >= group.firstPartIndex && other.lastPartIndex <= group.lastPartIndex && (other.firstPartIndex !== group.firstPartIndex || other.lastPartIndex !== group.lastPartIndex)
+        ).length
+      );
+      const maxDepth = Math.max(...depths);
+      const style = theme.style.staff;
+      return style.bracketDistance + maxDepth * (style.bracketHook + style.bracketNestGap) + style.bracketHook + theme.style.stroke.bracket;
+    })();
     const systemBounds = /* @__PURE__ */ new Map();
     for (const origin of systemOrigins) {
       systemBounds.set(origin.systemIndex, { left: origin.x, right: origin.x, y: origin.systemY });
@@ -83988,7 +83993,7 @@ ${xrefOffset}
               svgParts.push(
                 renderKeySignature(accidentals, {
                   x: layout.x + headerLayout.keySignatureX,
-                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  spacing: theme.style.header.keySignatureAdvance,
                   staffBottomY: bottomY,
                   color: theme.colorOf("keySignature"),
                   fontFamily: theme.musicFont
@@ -84081,7 +84086,7 @@ ${xrefOffset}
                 svgParts.push(
                   renderCancellationNaturals(naturals, {
                     x: changeX(change.naturalsX),
-                    spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                    spacing: theme.style.header.keySignatureAdvance,
                     staffBottomY: bottomY,
                     color: theme.colorOf("keySignature"),
                     fontFamily: theme.musicFont
@@ -84092,7 +84097,7 @@ ${xrefOffset}
                 svgParts.push(
                   renderKeySignature(accidentals, {
                     x: changeX(change.keySignatureX),
-                    spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                    spacing: theme.style.header.keySignatureAdvance,
                     staffBottomY: bottomY,
                     color: theme.colorOf("keySignature"),
                     fontFamily: theme.musicFont
@@ -84861,6 +84866,8 @@ ${xrefOffset}
           const braceShape = computeBraceShape(
             staffBottomY + origin.systemY + firstOffset - topStaffHeight,
             staffBottomY + origin.systemY + lastOffset,
+            // `origin.x` is the brace's own room: the layout put it a band
+            // left of the staff's edge, not on the first staff line.
             origin.x
           );
           svgParts.push(
@@ -84900,7 +84907,7 @@ ${xrefOffset}
               group.symbol === "bracket"
             );
             if (shape !== void 0)
-              decorations.push(renderBracket(shape, { color: theme.colorOf("brace") }));
+              decorations.push(renderSystemBracket(shape, { color: theme.colorOf("brace") }));
           }
         }
       }
@@ -85047,7 +85054,7 @@ ${xrefOffset}
         // naturally overhangs their nominal x origin; starting the viewBox at
         // zero clipped that ink in small web renders and made the score feel
         // cramped against the edge.
-        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + 3 + scrollRightMargin,
+        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + groupSymbolsLeft + 3 + scrollRightMargin,
         ...config.layout.mode === "page" ? {} : { viewBoxMinX: -1 },
         // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
         // or the lower ones are simply clipped out of the rendered image.
