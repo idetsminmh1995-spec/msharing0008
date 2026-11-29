@@ -1,6 +1,6 @@
+import type { ResolvedStyle } from '../config/style.js';
 import type { DurationType } from '../core/duration.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import type { ResolvedStyle } from '../config/style.js';
 import { middleLineY } from './staff-extent.js';
 
 /**

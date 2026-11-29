@@ -69985,18 +69985,22 @@ var NotationEngine = (() => {
   }
   var DEFAULT_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
   function computeStemLength(notePosition, staffMiddleLineY, direction, style = ENGRAVING_STYLE) {
-    const defaultLength = style.stem.length;
-    const shortest = style.stem.shortest;
+    const {
+      length: defaultLength,
+      shortest: minimumLength,
+      shorten: mayShorten,
+      shortenFrom
+    } = style.stem;
     const signedDistance = notePosition - staffMiddleLineY;
     const requiredToReachMiddle = Math.abs(signedDistance);
     const headingTowardMiddle = direction === "down" && signedDistance <= 0 || direction === "up" && signedDistance >= 0;
     if (headingTowardMiddle) {
-      return Math.max(defaultLength, requiredToReachMiddle, shortest);
+      return Math.max(defaultLength, requiredToReachMiddle, minimumLength);
     }
-    if (!style.stem.shorten) return defaultLength;
+    if (!mayShorten) return defaultLength;
     const staffHalfExtent = Math.abs(staffMiddleLineY);
-    const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - style.stem.shortenFrom);
-    return Math.max(defaultLength - beyondStaff, shortest);
+    const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - shortenFrom);
+    return Math.max(defaultLength - beyondStaff, minimumLength);
   }
 
   // src/geometry/span.ts
@@ -70444,13 +70448,13 @@ var NotationEngine = (() => {
     const allUp = stemDirections.every((d) => d === "up");
     return allUp ? "below" : "above";
   }
-  var MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
   function arcHeightForSpan(span, style = ENGRAVING_STYLE) {
     const { shoulderShortSlope, shoulderBase, shoulderLogCap } = style.slur;
+    const minimumArcHeight = style.slur.midWidth * 2;
     const length = Math.abs(span);
     const shoulder = length <= 2 ? length * shoulderShortSlope : Math.min(Math.log10(1 + (length - 2) / 2) * 2, shoulderLogCap) + shoulderBase;
     const CUBIC_APEX_OF_SHOULDER = 0.75;
-    return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
+    return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, minimumArcHeight);
   }
   function computeSlurShape(startX, endX, y, side, style = ENGRAVING_STYLE) {
     return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));

@@ -25,15 +25,6 @@ export function slurSide(stemDirections: readonly StemDirection[]): SlurSide {
 }
 
 /**
- * This engine's own floor: a curve shorter than about
- * one staff space would otherwise arc less than it is thick, and a lens
- * flatter than it is wide does not read as a curve at all -- it reads as
- * a smudge between two noteheads. Twice the midpoint thickness is the
- * point at which the shape is unmistakably an arc.
- */
-const MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
-
-/**
  * How high a slur or tie arcs over its own span, in staff spaces.
  *
  * Shared by both because both are shaped from the same rule, and
@@ -54,6 +45,13 @@ const MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
  */
 export function arcHeightForSpan(span: number, style: ResolvedStyle = ENGRAVING_STYLE): number {
   const { shoulderShortSlope, shoulderBase, shoulderLogCap } = style.slur;
+  // This engine's own floor: a curve shorter than about one staff space
+  // would otherwise arc less than it is thick, and a lens flatter than it
+  // is wide does not read as a curve at all -- it reads as a smudge
+  // between two noteheads. Twice the midpoint thickness is the point at
+  // which the shape is unmistakably an arc. Read from `style`, not from a
+  // module constant, so a host's `slur.midWidth` reaches the ink.
+  const minimumArcHeight = style.slur.midWidth * 2;
   const length = Math.abs(span);
   const shoulder =
     length <= 2
@@ -61,7 +59,7 @@ export function arcHeightForSpan(span: number, style: ResolvedStyle = ENGRAVING_
       : Math.min(Math.log10(1 + (length - 2) / 2) * 2, shoulderLogCap) + shoulderBase;
   // A cubic peaks at three quarters of its shoulders (see above).
   const CUBIC_APEX_OF_SHOULDER = 0.75;
-  return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
+  return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, minimumArcHeight);
 }
 
 /** The tapered lens, drawn with the slur's own height rule. */
