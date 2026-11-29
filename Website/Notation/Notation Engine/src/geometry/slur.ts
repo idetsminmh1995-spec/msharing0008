@@ -2,6 +2,7 @@ import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { ResolvedStyle } from '../config/style.js';
 import type { StemDirection } from './stem.js';
 import type { TieSide } from './tie.js';
+import { computeArcShape, type ArcShape } from './arc.js';
 
 export type SlurSide = TieSide;
 
@@ -64,13 +65,12 @@ export function arcHeightForSpan(span: number, style: ResolvedStyle = ENGRAVING_
   return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, minimumArcHeight);
 }
 
-export interface SlurShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
-  readonly side: SlurSide;
-  readonly bulgeHeight: number;
-}
+/**
+ * The tapered lens, drawn with the slur's own height rule. The fields are
+ * `ArcShape`'s -- a slur and a tie are drawn with one curve -- and the name
+ * stays because a slur is still its own thing to a musician.
+ */
+export type SlurShape = ArcShape;
 
 /**
  * A slur's endpoints and curve height -- structurally the same shape as
@@ -89,5 +89,5 @@ export function computeSlurShape(
   side: SlurSide,
   style: ResolvedStyle = ENGRAVING_STYLE,
 ): SlurShape {
-  return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX, style) };
+  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));
 }

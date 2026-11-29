@@ -364,6 +364,23 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.15 — slur နှင့် tie: တစ်ပုံစံတည်း အကွေး (`ArcShape`) (ပြီး)
+
+slur နှင့် tie သည် ဂီတသဘောအားဖြင့် မတူသော်လည်း **ဆွဲသည့်ပုံ တစ်ပုံတည်း** ဖြစ်သည်။
+ကွက်လပ် ၅ ခု (`startX`, `endX`, `y`, `side`, `bulgeHeight`) ကို နေရာ ၃ ခုတွင်
+သီးခြား ကြေညာထားခဲ့သည် — `TieShape`, `SlurShape`, နှင့် renderer ၏
+`TaperedLensGeometry`။ ထိုကြောင့် control point ကို ၂ ဆ တွန်းသည့် ပြင်ဆင်မှုက
+တစ်ခုတွင် ရောက်ပြီး အခြားတစ်ခုတွင် မရောက်ခဲ့။
+
+- [x] `src/geometry/arc.ts` — `ArcSide`, `ArcShape`, `computeArcShape()`။
+- [x] `SlurShape` / `TieShape` / `TaperedLensGeometry` သည် `ArcShape` ၏ **အမည်တူ**
+      (type alias) များသာ; နာမည်များ မဖျက် — ဂီတသဘောအရ slur နှင့် tie ကွဲသည်။
+- [x] အမြင့်စည်းမျဉ်းက ခေါ်သူ၏ ကိုယ်ပိုင် (`arcHeightForSpan`) — ပုံတူ၊ အမြင့်
+      မတူနိုင်။
+- [x] `test/unit/arc-shape.test.js` (5 test): shape တစ်ခုတည်း; field အစဉ် တူ;
+      lens က path တူ; `side` ပြောင်းလျှင် ဘက်ပြောင်း။
+- [x] default ပုံ မရွေ့ — snapshot အားလုံး မပြောင်း (296 suites / 1759 test)။
+
 #### L.14 — ရှည်လျားသော အလျားမရှိသော beam: `beam.useWideBeams` (ပြီး)
 
 L.11 ၏ စာရင်းတွင် "wide-beam convention ကို မလုပ်ရသေး" ဟု ရေးထားခဲ့သည်။ ယခု

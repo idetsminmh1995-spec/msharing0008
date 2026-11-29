@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-803 exported symbols, by module.
+806 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -699,6 +699,14 @@ The diagnostics `level` lets through, in their original order.
 | interface | `AccidentalDecision` |  |
 | function | `evaluateAccidental` | Decides whether THIS note needs a drawn accidental, and returns the state updated to reflect it (so the NEXT note at the same step+octave in this measure compares against the pitch that's now actually sounding, not the key signature again). |
 
+### `src/geometry/arc.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `ArcSide` | Which way the curve bulges. |
+| interface | `ArcShape` |  |
+| function | `computeArcShape` | An arc's endpoints and curve height. |
+
 ### `src/geometry/arpeggio.ts`
 
 | | Name | Summary |
@@ -974,7 +982,7 @@ The diagnostics `level` lets through, in their original order.
 | type | `SlurSide` |  |
 | function | `slurSide` | §9.16's rule -- one decision for the WHOLE span, confirmed identically across Wikipedia's "Slur (music)" and Dorico's own published engraving conventions: all up-stem notes -> below; anything else (all down-stem, or a mix of both) -> above. |
 | function | `arcHeightForSpan` | How high a slur or tie arcs over its own span, in staff spaces. |
-| interface | `SlurShape` |  |
+| type | `SlurShape` | The tapered lens, drawn with the slur's own height rule. |
 | function | `computeSlurShape` | A slur's endpoints and curve height -- structurally the same shape as Phase 26's `TieShape` (both render via the same tapered-lens Bezier primitive), kept as a separate type and function because a slur and a tie remain different musical concepts even where the geometry coincides. |
 
 ### `src/geometry/staff.ts`
@@ -1032,7 +1040,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `TieSide` |  |
 | function | `tieSide` | §9.15's universal rule, confirmed identically across multiple sources with zero disagreement: a tie is always placed on the OPPOSITE side from the note's own stem direction ("if the stem is pointing down, the tie goes on top, and if the stem is pointing up, the tie goes on the bottom"). |
-| interface | `TieShape` |  |
+| type | `TieShape` | The tapered lens, drawn with the tie's own height rule -- `ArcShape`'s five fields. |
 | function | `computeTieShape` | The tie's endpoints and curve height. |
 
 ### `src/geometry/time-signature.ts`
@@ -1873,7 +1881,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `TaperedLensGeometry` | The curve a slur and a tie are both drawn as: one filled, tapered lens -- two quadratic Béziers sharing the same two endpoints, one peaking `midpointThickness` below the other, so the shape is thinnest at its tips and thickest at its peak. |
+| type | `TaperedLensGeometry` | The one curve shape: see `geometry/arc.ts` for why a tie and a slur share it. |
 | interface | `TaperedLensOptions` |  |
 | function | `renderTaperedLens` | Draws the lens. |
 
