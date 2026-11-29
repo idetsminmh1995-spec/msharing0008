@@ -64,8 +64,8 @@ Three states:
 | --- | --- | --- |
 | `tied`, `tie`, `slur` | Implemented | Ties and slurs; `INVALID_OFFSET` for a bad number. A tie, slur or slide that spans a system break is drawn as two halves, one on each system. A slur (like a tie) also continues across a barline within one system. |
 | `tuplet` | Implemented | Bracket/number display. |
-| `articulations` | Implemented | Known marks drawn; `UNSUPPORTED_ARTICULATION` otherwise. |
-| `ornaments` | Partly implemented | Trill etc. where known; `UNSUPPORTED_ORNAMENT` otherwise. |
+| `articulations` | Implemented | The whole fixed set: `accent`, `strong-accent`, `staccato`, `tenuto`, `staccatissimo`, `soft-accent`, `detached-legato`, `stress`, `unstress`, `breath-mark`, `caesura`, `scoop`, `plop`, `doit`, `falloff`. Three placement families (`noteheadSide`, `aboveStaff`, `besideHead`) and real SMuFL glyphs for each. Only `other-articulation` reports `UNSUPPORTED_ARTICULATION`. |
+| `ornaments` | Implemented | `trill-mark`, `mordent`, `inverted-mordent`, `turn`, `inverted-turn`, `delayed-turn`, `vertical-turn`, `shake`, `schleifer`, `haydn`, each with its own SMuFL glyph (`inverted-mordent` is `ornamentShortTrill`). A `delayed-turn` is drawn after its note. `<wavy-line>` and `<accidental-mark>` are still not drawn; `other-ornament` reports `UNSUPPORTED_ORNAMENT`. |
 | `fermata` | Implemented | `UNSUPPORTED_FERMATA_TYPE`, `UNSUPPORTED_FERMATA_SHAPE`. |
 | `tremolo` | Implemented | `TREMOLO_STROKES_CLAMPED` when the count is out of range. |
 | `slide`, `glissando` | Implemented | Straight slide / wavy glissando; `UNMATCHED_SLIDE_STOP`, `SLIDE_ENDPOINT_MISMATCH`. Split across a system break. |

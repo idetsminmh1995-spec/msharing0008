@@ -10,6 +10,8 @@
 
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { QUARTER_NOTE_SPACE } from '../notation-defaults/spacing-law.js';
+import { resolveStyle, styleDiagnostics } from './style.js';
+import type { ResolvedStyle, StyleConfig } from './style.js';
 
 // ---- colors (Phase 18: note color system; Phase 48: full theming) ----
 
@@ -494,6 +496,23 @@ export interface EngineConfig {
   readonly drums: DrumsConfig;
   readonly text: TextConfig;
   readonly debug: DebugConfig;
+  /**
+   * The engraving-style table every line, gap and glyph size is drawn
+   * from -- `ENGRAVING_STYLE` with the caller's `style` override merged
+   * on top. One resolved table per render, read by the renderer as
+   * `theme.style`; see `config/style.ts`.
+   */
+  readonly style: ResolvedStyle;
+  /**
+   * The dotted style paths the caller actually set (e.g.
+   * `stroke.staff`), derived by `resolveStyle` -- not a user input.
+   *
+   * The renderer needs the distinction: a stroke is resolved as the
+   * file's own `<line-width>`, then a style OVERRIDE, then the font's
+   * `engravingDefaults`, then the built-in number. Without this list a
+   * default style value would outrank the font the engine was handed.
+   */
+  readonly styleOverrides: readonly string[];
 }
 
 /** Same shape as EngineConfig, but every section and every field within it is optional -- what callers pass to resolveConfig(). */
@@ -515,6 +534,8 @@ export interface PartialEngineConfig {
   readonly drums?: Partial<DrumsConfig>;
   readonly text?: Partial<TextConfig>;
   readonly debug?: Partial<DebugConfig>;
+  /** Any subset of the engraving-style table; unknown fields are reported, not applied. */
+  readonly style?: StyleConfig;
 }
 
 /**
@@ -629,6 +650,8 @@ export const DEFAULT_CONFIG: EngineConfig = {
     rehearsalMarksDisplay: 'on',
     wordsDisplay: 'on',
   },
+  style: ENGRAVING_STYLE,
+  styleOverrides: [],
   debug: {
     // 'info' keeps every diagnostic the engine produces, which is what
     // every caller got before this section existed -- a filter whose
@@ -652,6 +675,7 @@ export const DEFAULT_CONFIG: EngineConfig = {
  * should read DEFAULT_CONFIG directly or hardcode a fallback value.
  */
 export function resolveConfig(overrides?: PartialEngineConfig): EngineConfig {
+  const resolvedStyle = resolveStyle(overrides?.style);
   return {
     colors: { ...DEFAULT_CONFIG.colors, ...overrides?.colors },
     layout: { ...DEFAULT_CONFIG.layout, ...overrides?.layout },
@@ -675,6 +699,10 @@ export function resolveConfig(overrides?: PartialEngineConfig): EngineConfig {
     drums: { ...DEFAULT_CONFIG.drums, ...overrides?.drums },
     text: { ...DEFAULT_CONFIG.text, ...overrides?.text },
     debug: { ...DEFAULT_CONFIG.debug, ...overrides?.debug },
+    // `style` is the one section that is deep-merged rather than
+    // shallow-merged: naming one stroke must keep the other thirty.
+    style: resolvedStyle.style,
+    styleOverrides: [...resolvedStyle.overridden],
   };
 }
 
@@ -883,6 +911,10 @@ export function resolveConfigWithDiagnostics(overrides?: PartialEngineConfig): {
   readonly diagnostics: readonly ConfigDiagnostic[];
 } {
   const config = resolveConfig(overrides);
-  const diagnostics = [...unknownFieldDiagnostics(overrides ?? {}), ...validateConfig(config)];
+  const diagnostics = [
+    ...unknownFieldDiagnostics(overrides ?? {}),
+    ...styleDiagnostics(overrides?.style),
+    ...validateConfig(config),
+  ];
   return { config, diagnostics };
 }

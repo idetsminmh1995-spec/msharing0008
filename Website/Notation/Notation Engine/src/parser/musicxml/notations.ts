@@ -33,6 +33,12 @@ import { attrOf, childElements, childrenNamed, firstChildNamed, textOf } from '.
  * and the soft wedge "soft-accent", engraving convention calls them
  * "marcato" and "sforzato"), which is exactly why this is a table and not
  * a cast.
+ *
+ * `detached-legato`, `stress` and `unstress` are direct renames; the four
+ * brass gestures (`scoop`, `plop`, `doit`, `falloff`) and the two
+ * phrase marks (`breath-mark`, `caesura`) are the rest of MusicXML 4.0's
+ * set. Only `other-articulation`, which by definition has no fixed
+ * meaning, falls through to the diagnostic.
  */
 const ARTICULATION_BY_ELEMENT: Readonly<Record<string, ArticulationType>> = {
   accent: 'accent',
@@ -41,21 +47,42 @@ const ARTICULATION_BY_ELEMENT: Readonly<Record<string, ArticulationType>> = {
   tenuto: 'tenuto',
   staccatissimo: 'staccatissimo',
   'soft-accent': 'sforzato',
+  'detached-legato': 'detachedLegato',
+  stress: 'stress',
+  unstress: 'unstress',
+  'breath-mark': 'breathMark',
+  caesura: 'caesura',
+  scoop: 'scoop',
+  plop: 'plop',
+  doit: 'doit',
+  falloff: 'falloff',
 };
 
 /**
- * MusicXML's own element names for §9.20's four ornaments.
- * `inverted-mordent` is deliberately absent: §9.20 records that no simple
- * inverted-mordent glyph exists in this SMuFL build, so mapping it to the
- * plain `mordent` glyph would draw a different ornament than the file
- * asked for. It falls through to the UNSUPPORTED_ORNAMENT diagnostic
- * below instead.
+ * MusicXML's own element names for §9.20's ornaments.
+ *
+ * `inverted-mordent` maps to `ornamentShortTrill`, which is SMuFL's own
+ * name for the upper mordent -- the short wave without the vertical
+ * stroke. Mapping it to the plain `mordent` glyph would draw the lower
+ * mordent, a different ornament; the font's own name for the right mark
+ * is what makes this exact. `delayed-turn` shares the turn glyph and is
+ * drawn after the note (see `ornamentXOffset`).
+ *
+ * `<wavy-line>` and `<trill-mark>`'s own extension/acceleration elements
+ * are SPANS, not marks, and are still out of scope -- they fall through to
+ * the diagnostic below, which PLAN.md's open list records.
  */
 const ORNAMENT_BY_ELEMENT: Readonly<Record<string, OrnamentType>> = {
   'trill-mark': 'trill',
   mordent: 'mordent',
+  'inverted-mordent': 'invertedMordent',
   turn: 'turn',
   'inverted-turn': 'turnInverted',
+  'delayed-turn': 'delayedTurn',
+  'vertical-turn': 'verticalTurn',
+  shake: 'shake',
+  schleifer: 'schleifer',
+  haydn: 'haydn',
 };
 
 const BEAM_VALUES: ReadonlySet<string> = new Set([
@@ -227,7 +254,7 @@ export function parseNotations(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ARTICULATION',
-                `Ignored <${child.tagName}>; §9.19 supports accent, staccato, tenuto, strong-accent (marcato), soft-accent (sforzato) and staccatissimo.`,
+                `Ignored <${child.tagName}>; §9.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff); only <other-articulation> has no fixed meaning.`,
                 location,
               ),
             );
@@ -246,7 +273,7 @@ export function parseNotations(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ORNAMENT',
-                `Ignored <${child.tagName}>; §9.20 supports trill-mark, mordent, turn and inverted-turn.`,
+                `Ignored <${child.tagName}>; §9.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn. A <wavy-line> extension is a span, not a mark, and is not drawn yet.`,
                 location,
               ),
             );

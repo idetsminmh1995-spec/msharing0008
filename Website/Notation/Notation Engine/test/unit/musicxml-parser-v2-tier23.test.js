@@ -63,7 +63,7 @@ describe('MusicXML parser v2 Tier 2/3 -- <notations> (Phase 35, §10.4)', () => 
     assert.ok(codes(result).includes('UNSUPPORTED_ARTICULATION'));
   });
 
-  test("all four of §9.20's ornaments parse from their MusicXML element names", () => {
+  test("§9.20's original four ornaments parse from their MusicXML element names", () => {
     const result = parse(
       score(
         `<note>${C4}<type>quarter</type><notations><ornaments>` +
@@ -77,14 +77,35 @@ describe('MusicXML parser v2 Tier 2/3 -- <notations> (Phase 35, §10.4)', () => 
     );
   });
 
-  test("<inverted-mordent> reports UNSUPPORTED_ORNAMENT rather than drawing the plain mordent glyph (§9.20's stated gap)", () => {
+  test('<inverted-mordent> parses as its own ornament -- the glyph IS in this font (PLAN Part L)', () => {
+    // This test used to assert the opposite, on §9.20's own claim that the
+    // bundled font had no inverted-mordent glyph. That claim was wrong:
+    // SMuFL names the mark `ornamentShortTrill`, so the parser can keep the
+    // distinction (an inverted mordent is not a mordent) and the renderer
+    // has a real glyph to draw. Drawing the plain mordent glyph would still
+    // be wrong; not drawing it at all was the bug.
     const result = parse(
       score(
         `<note>${C4}<type>quarter</type><notations><ornaments><inverted-mordent/></ornaments></notations></note>`,
       ),
     );
-    assert.equal(firstEvent(result).ornaments, undefined);
-    assert.ok(codes(result).includes('UNSUPPORTED_ORNAMENT'));
+    assert.deepEqual([...firstEvent(result).ornaments], ['invertedMordent']);
+    assert.ok(!codes(result).includes('UNSUPPORTED_ORNAMENT'));
+  });
+
+  test('every remaining fixed ornament element parses without a diagnostic', () => {
+    const result = parse(
+      score(
+        `<note>${C4}<type>quarter</type><notations><ornaments>` +
+          '<delayed-turn/><vertical-turn/><shake/><schleifer/><haydn/>' +
+          '</ornaments></notations></note>',
+      ),
+    );
+    assert.deepEqual(
+      [...firstEvent(result).ornaments],
+      ['delayedTurn', 'verticalTurn', 'shake', 'schleifer', 'haydn'],
+    );
+    assert.ok(!codes(result).includes('UNSUPPORTED_ORNAMENT'));
   });
 
   test('<accidental-mark> inside <ornaments> is not reported as an unsupported ornament -- it modifies one, it is not one', () => {

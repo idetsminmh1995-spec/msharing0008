@@ -25,9 +25,10 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Package: `notation-engine` (`private: true`, version `0.0.0`)။ Public API ကို `src/index.ts` (barrel) မှ export လုပ်ထားသည်။
 - Main flow: `parseMusicXml()` → `ParseResult` → `renderParsedMusicXml()`; shortcut `renderFromMusicXml()` က `{ svg, diagnostics, playback }` ပြန်ပေးသည်။ `unzipMxl()` က သီးခြား function။
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
+- Engraving style: `config.style` (`src/config/style.ts`) သည် `ENGRAVING_STYLE` ၏ deep partial ကို resolve လုပ်ပြီး `config.styleOverrides` နှင့်အတူ renderer သို့ ရောက်သည်။ Precedence: file `<line-width>` > style override > font `engravingDefaults` > house table။ (Part L)
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1341/1341 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1642/1642 pass**။
 
 ---
 
@@ -254,6 +255,112 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 - [x] Browser E2E (headless Chromium, local + deployed): bare load → staff ပေါ်; click ၂ ချက် → note ၂ ခု; ရှိပြီးသား note ပေါ် click → "Replaced with B4."; note input off → "Note selected." ✓
 
 ---
+### Part L — Notation object အပြည့်အစုံ နှင့် "တစ်ခုတည်းသော style" မျက်နှာပြင် (2026-11-29)
+
+**ဘာကြောင့် ဒီအပိုင်း ရှိသလဲ။** Engine သည် MuseScore လို အလုပ်လုပ်ရမည်ဆိုလျှင်
+အခြေခံနှစ်ချက် လိုသည် — (၁) MusicXML က ပြောနိုင်တဲ့ mark တစ်ခုချင်းကို
+ဆွဲနိုင်ရမည် (မဟုတ်လျှင် "ဒီ score ကို ဒီ engine မဖတ်နိုင်" ဆိုတဲ့ အခြေအနေ
+ကျန်နေမည်)၊ (၂) line အထူ၊ glyph အရွယ်၊ ကွက်လပ် တစ်ခုချင်းသည် **တစ်ခုတည်းသော
+table** မှ လာရမည် (မဟုတ်လျှင် တစ်နေရာပြောင်းလိုက်တိုင်း ကျန်တစ်နေရာ
+လိုက်မပြောင်းဘဲ "တစ်ပုံစံတည်း" မဖြစ်တော့ပါ)။ ဤအပိုင်းသည် ထို နှစ်ချက်ကို
+ပိတ်သည်။
+
+#### L.1 — `config.style`: ကိုယ်ပိုင် engraving-style မျက်နှာပြင်
+
+- [x] `src/config/style.ts` အသစ်: `ENGRAVING_STYLE` ၏ deep-partial ဖြစ်သော `StyleConfig`,
+      `resolveStyle()` (field-by-field deep merge + deep freeze), `styleFields()` /
+      `isStylePath()` / `styleValueAt()` နှင့် `styleDiagnostics()`။
+- [x] `EngineConfig.style` (resolved table) နှင့် `EngineConfig.styleOverrides`
+      (caller တကယ်ပြောင်းခဲ့သော dotted path စာရင်း) ကို `resolveConfig()` က ထုတ်သည်။
+      `config.style` မပါလျှင် table သည် `ENGRAVING_STYLE` အတိုင်း **byte-identical**။
+- [x] Diagnostic သုံးမျိုး ထပ်တိုးသည် — `style.<section>` မရှိ (`UNKNOWN_CONFIG_FIELD`),
+      section အတွင်း field မရှိ (`UNKNOWN_CONFIG_FIELD`), အနုတ်ဂဏန်း/မဟုတ်သော
+      တန်ဖိုး (`INVALID_CONFIG_VALUE`)။ မကောင်းသော တန်ဖိုးကို **မသုံး**ဘဲ house
+      တန်ဖိုးသို့ ဆုတ်သည် (အနုတ် stroke တစ်ခုကို SVG ဆီ မပို့ရ)။ throw မလုပ်ပါ။
+- [x] Precedence တစ်ခုတည်း: **file ၏ `<line-width>` > style override > font ၏
+      `engravingDefaults` > house table**။ ထို order ကို သိရန် `styleOverrides`
+      set လိုသည် — default style တန်ဖိုးတစ်ခုက host ပေးလိုက်သော font ကို
+      မကျော်ရ။ `barlineEngravingMetrics()` တွင်လည်း `styled` tier အသစ်ဖြင့်
+      တူညီသော order ကို ကျင့်သည်။
+- [x] `STROKE_STYLE_PATHS`: SMuFL stroke key တစ်ခုချင်းကို style path သို့ ချိတ်သော
+      **တစ်ခုတည်းသော** table (18 key)။ `lineWidth()` က ထို table ကို ဖတ်သဖြင့်
+      stroke အသစ်တစ်ခုကို တစ်ဖက်တည်း ထည့်၍ မရ။ `test/unit/style.test.js` က
+      value တစ်ခုချင်းသည် တကယ့် style path ဖြစ်ကြောင်း စစ်သည်။
+- [x] Renderer က module-load ချိန်တွင် ကူးထားသော constant များအစား
+      `theme.style` ကို ဖတ်သည် — articulation/ornament/fermata ink gap, slur/tuplet gap,
+      dynamic gap, tempo gap, bar-number band, volta band, accidental leading room,
+      arpeggio gap/margin (နှင့် ၎င်း၏ leading room), grace-note gap, chord-symbol/
+      words/rehearsal text band ၏ gap နှင့် clearance။
+      (ယခင် `const MARK_INK_GAP = ENGRAVING_STYLE...` ကဲ့သို့ value များက
+      `config.style` ကို မမီနိုင်ခဲ့ပါ။)
+- [x] Test 17 ခု — table identity, deep merge, freeze, override list, stroke
+      reach (staff/beam), mark gap reach, slur gap reach, file-wins-over-style,
+      နှင့် diagnostic ငါးမျိုး။
+
+#### L.2 — Articulation အပြည့်အစုံ (MusicXML 4.0)
+
+- [x] Type ၁၅ မျိုး: `accent` `staccato` `tenuto` `marcato` `staccatissimo` `sforzato`
+      `detachedLegato` `stress` `unstress` `breathMark` `caesura` `scoop` `plop`
+      `doit` `falloff`။ MusicXML ၏ fixed set အားလုံး ပါသည်; `other-articulation`
+      တစ်ခုတည်းသာ diagnostic (`UNSUPPORTED_ARTICULATION`) ဖြင့် ကျန်သည်။
+- [x] **Placement family သုံးမျိုး** (`ArticulationPlacement`): `noteheadSide`
+      (stem နှင့် ပြောင်း), `aboveStaff` (မပြောင်း — marcato, breath, caesura),
+      `besideHead` (head ၏ ဘေး — scoop/plop ဘယ်, doit/falloff ညာ)။ Renderer က
+      family တစ်ခုချင်းကို switch လုပ်သဖြင့် type အသစ်တစ်ခုသည် မိမိ family ကို
+      ကြေညာမှသာ ဆွဲနိုင်သည်။
+- [x] SMuFL glyph တစ်ခုချင်း တကယ့် metrics ပါသည် (bBox + advance ကို bundled
+      Bravura မှ စစ်ပြီး) — `articTenutoStaccato*`, `articStress*`,
+      `articUnstress*`, `breathMarkComma`, `caesura`, `brassScoop`, `brassPlop`,
+      `brassDoitMedium`, `brassFallSmoothMedium`။ Above/Below နှစ်မျိုးမရှိသော
+      mark များကို `articulationIsSideSymmetric()` က ပြောသည်။
+- [x] Test: fixture အသစ် `articulations-full.musicxml` (5 measure) နှင့်
+      `test/unit/notation-marks-full.test.js` (12 test) — parse, glyph, family,
+      above-staff နေရာ, head ဘေးဘယ်/ညာ, နှင့် free-form diagnostic နှစ်ခုသာ။
+
+#### L.3 — Ornament အပြည့်အစုံ
+
+- [x] Type ၁၀ မျိုး: `trill` `mordent` `invertedMordent` `turn` `turnInverted`
+      `delayedTurn` `verticalTurn` `shake` `schleifer` `haydn`။
+      `other-ornament` သာ diagnostic ဖြင့် ကျန်သည်။
+- [x] **အမှားတစ်ခု ပြင်သည်:** ယခင် note က "inverted-mordent glyph မရှိ" ဟု
+      ဆို၍ ထို ornament ကို မဆွဲခဲ့ပါ။ SMuFL တွင် ၎င်း၏ နာမည်မှာ
+      `ornamentShortTrill` (vertical stroke မပါသော အတိုဆွဲမျဉ်း) ဖြစ်သည်။
+      ယခု မှန်ကန်သော glyph ကို ဆွဲသည်၊ `mordent` နှင့် မတူ။
+- [x] `ornamentXOffset()` — `delayedTurn` ကို notehead ၏ ညာ 1.6sp တွင်
+      ဆွဲသည် (နောက်ကျမှ ကစားကြောင်း မြင်သာအောင်); ကျန် ornament အားလုံး 0။
+- [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
+      x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
+
+#### L.4 — အခုမလုပ်ရသေးသော (Plan ထဲ ရေးထည့်ထားသည် — နောက် pass များအတွက်)
+
+ဤစာရင်းသည် "ပြီးပြီ" ဟု မဆိုရသေးသည့် အရာများ၏ တစ်ခုတည်းသော နေရာ ဖြစ်သည်။
+MuseScore တွင် ရှိပြီး ဤ engine တွင် မရှိသေးသော အရာများ —
+
+- [ ] **Ornament span များ**: `<wavy-line>` (trill extension) နှင့်
+      `<trill-mark>` ၏ acceleration/extension။ ယခု diagnostic ဖြင့် ကျန်သည်။
+      Slur/tie ၏ `crossSystemSegments` ကဲ့သို့ span pass တစ်ခု လိုသည်။
+- [ ] **`<part-group>`**: bracket/brace/square group နှင့် group barline။ Part E
+      တွင် scope ပြင်ပ ဟု ချန်ထားခဲ့သည်; MuseScore က orchestra score တွင်
+      အမြဲဆွဲသည်။ Part E ၏ brace (`needsBrace`) သည် part တစ်ခုတည်း၏
+      staff များအတွက်သာ။
+- [ ] **Cross-staff notes/beams** (`<staff>` ကို ကျော်လွန်၍ ဆွဲခြင်း)။
+- [ ] **Automatic condensing** (part များကို တစ်လိုင်းတည်း ပေါင်း)။
+- [ ] **Free-form escape**: `<other-articulation>`, `<other-ornament>`,
+      `<other-dynamics>` တို့၏ စာသား/text ကို မဆွဲ။
+- [ ] **Ornament accidental**: `<ornaments><accidental-mark>` ကို ဖတ်သည်
+      မဟုတ်၊ မဆွဲ။
+- [ ] **Trill/mordent playback**: mark များကို အသံမထုတ် (notation-only)။
+- [ ] **Articulation multi-voice rule**: §9.19 ၏ voice နှစ်ခုရှိလျှင် stem ဘက်သို့
+      ရွှေ့သော exception ကို မလုပ်ရသေး (single-voice default သာ)။
+- [ ] **Style table ၏ ကျန် section များ**: stroke, mark/span/text gap များသာ
+      renderer သို့ ရောက်သည်။ `header`, `barline` spacing, `spacing` (law ၏
+      slope/density), `stem`/`beam` geometry, `rest` band, `measure` ၏
+      width floor တို့သည် table ထဲ ရှိသော်လည်း layout pass များက မဖတ်သေး။
+      ရောက်ရန် layout helper များထံ `ResolvedStyle` ကို ဆက်ပို့ရမည်
+      (`computeStylingLaw` နှင့် `resolveSpacing` မှာ `ENGRAVING_STYLE` ကို
+      တိုက်ရိုက်ဖတ်နေဆဲ)။
+
+
 
 ## လုပ်ဆောင်မှုအစဉ်
 

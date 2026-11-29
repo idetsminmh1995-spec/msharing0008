@@ -67,6 +67,35 @@ Run every command from `Website/Notation/Notation Engine/`.
 - The audited MuseScore repository is a pinned reference only -- links and
   behaviour notes, no copied source. See the audit section in `PLAN.md`.
 
+## One engraving-style surface (PLAN Part L)
+
+- `config.style` is the ONLY way a host changes how the engine engraves.
+  `src/config/style.ts` resolves a deep partial of `ENGRAVING_STYLE` into
+  `config.style`, and records the dotted paths the caller set in
+  `config.styleOverrides`. Without an override the resolved table IS
+  `ENGRAVING_STYLE`, so every existing snapshot stays byte-identical.
+- Stroke precedence is one rule: the file's own `<line-width>`, then a
+  style OVERRIDE, then the font's `engravingDefaults`, then the house
+  number. `STROKE_STYLE_PATHS` maps each SMuFL stroke key to its style
+  path, and `lineWidth()` / `barlineEngravingMetrics()` both read it. A new
+  stroke must be added to that table, not to a `lineWidth()` fallback only.
+- The renderer reads `theme.style` for every gap it draws from (mark,
+  ornament, fermata, slur, tuplet, dynamic, tempo, bar number, volta,
+  accidental). Do not add a module-level `const X = ENGRAVING_STYLE...`
+  again: those constants cannot see `config.style` and are exactly the
+  drift this replaced.
+- A bad style value is a diagnostic (`UNKNOWN_CONFIG_FIELD` /
+  `INVALID_CONFIG_VALUE`) and is NOT applied; a negative width would
+  otherwise reach the SVG as a zero-width line.
+- Articulations are complete against MusicXML 4.0 (15 types) with three
+  placement families in `geometry/articulation.ts`: `noteheadSide`,
+  `aboveStaff`, `besideHead`. Ornaments are complete (10 types);
+  `inverted-mordent` is SMuFL's `ornamentShortTrill`, and `delayed-turn`
+  draws after the note via `ornamentXOffset()`. What is still open
+  (`<wavy-line>`, `<part-group>` brackets, cross-staff, condensing, the
+  style table's unconsumed sections) is listed in `PLAN.md` Part L.4 --
+  keep that list as the single place for the remaining gaps.
+
 ## Page layout and music-font invariants (PLAN Part F)
 
 - Page mode gives each page its own REAL height (`Page.height`, summed into

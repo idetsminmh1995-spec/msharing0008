@@ -1,0 +1,266 @@
+/**
+ * style.ts — the one engraving-style surface a host may override.
+ *
+ * `notation-defaults/engraving-style.ts` holds the numbers; this module
+ * turns that table into the single object a render reads, so a host can
+ * change how the engine engraves without touching the engine's source:
+ *
+ *   renderFromMusicXml(xml, { config: { style: { stroke: { staff: 0.2 } } } })
+ *
+ * Three properties are deliberate, and each one is why this is a module
+ * of its own rather than a field on the renderer:
+ *
+ *   - **One table.** Every line thickness, every ink gap and every glyph
+ *     size the engine draws from lives in `ENGRAVING_STYLE`; `style` is a
+ *     deep PARTIAL of that same table, so a new style number is reachable
+ *     by construction and cannot be added to the drawing code without
+ *     also existing here.
+ *   - **Known overrides.** `resolveStyle` reports the dotted paths the
+ *     caller actually set. The renderer needs that distinction: a stroke's
+ *     precedence is the file's own `<line-width>`, then a style override,
+ *     then the font's own `engravingDefaults`, then the built-in number.
+ *     Without the set, a default style value would silently outrank the
+ *     font the engine was handed.
+ *   - **Never throws.** A theme is user input like a score file is: a bad
+ *     value becomes a diagnostic on the render's own channel, exactly the
+ *     rule `resolveConfigWithDiagnostics` follows for every other section.
+ */
+
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ConfigDiagnostic } from './config.js';
+
+/** The full style table, as `engraving-style.ts` declares it. */
+export type EngravingStyle = typeof ENGRAVING_STYLE;
+
+/**
+ * The same table with every field optional at every depth.
+ *
+ * Sections in `ENGRAVING_STYLE` are either a number (the table's own
+ * `spatiumMm`) or a flat object of numbers and booleans, so one level of
+ * partiality per section is all a caller can express -- which keeps a
+ * typo from being silently accepted as a deeper merge.
+ */
+export type DeepPartial<T> = {
+  readonly [K in keyof T]?: T[K] extends number
+    ? number
+    : T[K] extends boolean
+      ? boolean
+      : T[K] extends object
+        ? { readonly [P in keyof T[K]]?: T[K][P] }
+        : never;
+};
+
+export type StyleConfig = DeepPartial<EngravingStyle>;
+
+/** The style table a render actually reads, with every field resolved. */
+export type ResolvedStyle = EngravingStyle;
+
+export interface StyleResolution {
+  /** The fully resolved table. Frozen; safe to share between renders. */
+  readonly style: ResolvedStyle;
+  /**
+   * Dotted paths (`stroke.staff`, `articulation.distanceFromHead`) whose
+   * value came from the caller rather than from the default table.
+   *
+   * A PARENT path counts: setting any field of `stroke` puts no parent
+   * entry in this set, but setting `stroke` wholesale is not expressible
+   * (`StyleConfig` is field-level), so each field the caller names is
+   * recorded individually.
+   */
+  readonly overridden: ReadonlySet<string>;
+}
+
+/** One entry of the style table, as a dotted path and its default value. */
+export interface StyleField {
+  readonly path: string;
+  readonly value: number | boolean;
+}
+
+/**
+ * Every leaf in the style table, as a flat list.
+ *
+ * Used by the resolver and by validation, and exposed so a host can ask
+ * what is themeable instead of reading the source. The top-level
+ * `spatiumMm` scalar is included; section names are not.
+ */
+export function styleFields(style: ResolvedStyle = ENGRAVING_STYLE): readonly StyleField[] {
+  const out: StyleField[] = [];
+  for (const [section, value] of Object.entries(style)) {
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      out.push({ path: section, value });
+      continue;
+    }
+    if (value === null || typeof value !== 'object') continue;
+    for (const [field, leaf] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof leaf === 'number' || typeof leaf === 'boolean') {
+        out.push({ path: `${section}.${field}`, value: leaf });
+      }
+    }
+  }
+  return out;
+}
+
+const FIELD_BY_PATH: ReadonlyMap<string, StyleField> = new Map(
+  styleFields().map((field) => [field.path, field]),
+);
+
+/** True when `path` is a real leaf of the style table (e.g. `stroke.staff`). */
+export function isStylePath(path: string): boolean {
+  return FIELD_BY_PATH.has(path);
+}
+
+/** The style table's default value at `path`, or `undefined` for an unknown path. */
+export function styleDefault(path: string): number | boolean | undefined {
+  return FIELD_BY_PATH.get(path)?.value;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object') {
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+/**
+ * Merges a style override onto the default table.
+ *
+ * Field by field, per section: naming one stroke or one gap keeps every
+ * other number at its house value. Unknown sections and unknown fields
+ * are IGNORED here and reported by `styleDiagnostics` -- a resolver that
+ * threw on a typo would take a whole render down over a cosmetic hint.
+ */
+export function resolveStyle(overrides?: StyleConfig): StyleResolution {
+  const overridden = new Set<string>();
+  if (overrides === undefined) {
+    return { style: ENGRAVING_STYLE, overridden };
+  }
+
+  const merged: Record<string, unknown> = {};
+  for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
+    const override = (overrides as Record<string, unknown>)[section];
+    if (typeof defaultValue === 'number') {
+      if (typeof override === 'number' && Number.isFinite(override) && override >= 0) {
+        merged[section] = override;
+        overridden.add(section);
+      } else {
+        merged[section] = defaultValue;
+      }
+      continue;
+    }
+    if (defaultValue === null || typeof defaultValue !== 'object') {
+      merged[section] = defaultValue;
+      continue;
+    }
+    const sectionOut: Record<string, unknown> = { ...(defaultValue as Record<string, unknown>) };
+    if (override !== null && typeof override === 'object') {
+      for (const [field, value] of Object.entries(override as Record<string, unknown>)) {
+        const defaults = defaultValue as Record<string, unknown>;
+        if (!(field in defaults)) continue;
+        const expected = defaults[field];
+        if (typeof expected === 'boolean') {
+          if (typeof value !== 'boolean') continue;
+        } else if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+          // A value that fails validation is not applied at all: a
+          // negative stroke width would otherwise reach the SVG as a
+          // zero-width line, which looks like a rendering bug rather than
+          // the bad config it is.
+          continue;
+        }
+        sectionOut[field] = value;
+        overridden.add(`${section}.${field}`);
+      }
+    }
+    merged[section] = Object.freeze(sectionOut);
+  }
+
+  return { style: deepFreeze(merged) as ResolvedStyle, overridden };
+}
+
+/**
+ * Everything wrong with a caller's style override, as config diagnostics.
+ *
+ * Codes match the rest of `config.ts` on purpose: a host that already
+ * handles `UNKNOWN_CONFIG_FIELD` and `INVALID_CONFIG_VALUE` needs no new
+ * branch for a bad style value. The `path` is always rooted at `style`.
+ */
+export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagnostic[] {
+  if (overrides === undefined) return [];
+  const out: ConfigDiagnostic[] = [];
+
+  for (const [section, value] of Object.entries(overrides)) {
+    const defaults = (ENGRAVING_STYLE as Record<string, unknown>)[section];
+    if (defaults === undefined) {
+      out.push({
+        severity: 'warning',
+        code: 'UNKNOWN_CONFIG_FIELD',
+        path: `style.${section}`,
+        message: `style has no section "${section}", so it was ignored.`,
+      });
+      continue;
+    }
+    if (typeof defaults === 'number') {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        out.push({
+          severity: 'warning',
+          code: 'INVALID_CONFIG_VALUE',
+          path: `style.${section}`,
+          message: `style.${section} must be a non-negative number, but is ${JSON.stringify(value)}.`,
+        });
+      }
+      continue;
+    }
+    if (value === null || typeof value !== 'object') {
+      out.push({
+        severity: 'warning',
+        code: 'INVALID_CONFIG_VALUE',
+        path: `style.${section}`,
+        message: `style.${section} must be an object of style fields, but is ${JSON.stringify(value)}.`,
+      });
+      continue;
+    }
+    const sectionDefaults = defaults as Record<string, unknown>;
+    for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
+      const path = `style.${section}.${field}`;
+      if (!(field in sectionDefaults)) {
+        out.push({
+          severity: 'warning',
+          code: 'UNKNOWN_CONFIG_FIELD',
+          path,
+          message: `${section} has no style field "${field}", so it was ignored.`,
+        });
+        continue;
+      }
+      if (typeof sectionDefaults[field] === 'boolean') {
+        if (typeof fieldValue !== 'boolean') {
+          out.push({
+            severity: 'warning',
+            code: 'INVALID_CONFIG_VALUE',
+            path,
+            message: `${path} must be true or false, but is ${JSON.stringify(fieldValue)}.`,
+          });
+        }
+        continue;
+      }
+      if (typeof fieldValue !== 'number' || !Number.isFinite(fieldValue) || fieldValue < 0) {
+        out.push({
+          severity: 'warning',
+          code: 'INVALID_CONFIG_VALUE',
+          path,
+          message: `${path} must be a non-negative number, but is ${JSON.stringify(fieldValue)}.`,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Reads a dotted style path from a resolved table. */
+export function styleValueAt(style: ResolvedStyle, path: string): number | boolean | undefined {
+  let node: unknown = style;
+  for (const key of path.split('.')) {
+    if (node === null || typeof node !== 'object') return undefined;
+    node = (node as Record<string, unknown>)[key];
+  }
+  return typeof node === 'number' || typeof node === 'boolean' ? node : undefined;
+}

@@ -61,9 +61,37 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
 
 **လက်ရှိ integration verification:** `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + unit/visual tests) သည် **1295/1295 pass** ဖြစ်သည်။ Fixture matrix (`Notation Plan/Documentation/MusicXML-Fixture-Matrix.md`) ကို `scripts/generate-fixture-matrix.mjs` မှ generate လုပ်ပြီး `npm run fixtures:check` က drift ကို စစ်သည်။ Build/verify destination ကို `Website/Website/assets/` သို့ reconcile ပြီးဖြစ်ပြီး `test/unit/website-bundle.test.js` က app bundle နှင့် cache key ကို စစ်သည်။ `test/unit/own-provenance.test.js` က engine `src/` ထဲတွင် third-party notation program ၏ provenance ပြန်မဝင်လာစေရန် guard လုပ်သည်။ Runtime config validation (`resolveConfigWithDiagnostics`) နှင့် tempo-event validation (`INVALID_TEMPO_EVENT`) အတွက် tests ပါဝင်သည်။ Instrument transposition (`<transpose>`) ကို sounding pitch အဖြစ် playback/MIDI alignment တွင် အသုံးချပြီး notation ကို written pitch အတိုင်း ဆက်ထားသည် (`test/unit/transposition.test.js`)။ MusicXML element support matrix ကို `Notation Plan/Documentation/MusicXML-Support.md` တွင်၊ fixture တစ်ခုချင်း၏ behavior/provenance matrix ကို `Notation Plan/Documentation/MusicXML-Fixture-Matrix.md` တွင် မှတ်တမ်းတင်ထားသည်။ Performance budget test သည် sandbox runtime တွင် timing overrun ဖြစ်နိုင်သေးသည်။ SoundFont binary ကို R2 runtime asset အဖြစ်သာထားသောကြောင့် local test တွင် actual audio render မပါဝင်သေးပါ။ Notation Lab editor တွင် note ရေးခြင်း (staff click, letter key, duration/accidental/chord, arrow-key transpose) နှင့် **ရေးစဉ် အသံကြားခြင်း** (engine `midiNoteNumber()` + sound engine `preview()`) ပါဝင်သည်; `test/unit/midi-note-number.test.js` က preview နှင့် playback event stream သည် MIDI note တူတူ ရကြောင်း စစ်သည်။ (PLAN.md Part K) Editor သည် `notation-editor.html` ကို `?intent=` မပါဘဲ (သို့) file handoff မပါဘဲ ဖွင့်လျှင်လည်း starter score တစ်ခုကို အမြဲ ဖွင့်ပေးသဖြင့် ရေးစရာ staff အမြဲ ရှိသည်။ Note-input mode တွင် staff click သည် အမြဲ ရေးသည် — ရှိပြီးသား note ပေါ် click လုပ်လျှင် ထို note ကို replace (Shift → chord) ဖြစ်သည်; note ကို select/transpose လုပ်လိုလျှင် note input ကို ပိတ်ရမည် (`test/unit/editor-integration.test.js` တွင် စစ်သည်)။
 
+## Part L — style မျက်နှာပြင် တစ်ခုတည်း နှင့် notation object အပြည့်အစုံ (2026-11-29)
+
+- **`config.style`** (`src/config/style.ts`): `ENGRAVING_STYLE` ကို field တစ်ခုချင်း
+  override လုပ်နိုင်သော deep-partial table အဖြစ် ဖွင့်ထားသည်။ `resolveStyle()` က
+  deep merge + deep freeze လုပ်ပြီး caller ပြောင်းခဲ့သော dotted path များကို
+  `overridden` set အဖြစ် ပြန်ပေးသည်။ `resolveConfig()` က `config.style` နှင့်
+  `config.styleOverrides` ကို သယ်သည်။ Default (override မပါ) သည်
+  `ENGRAVING_STYLE` အတိအကျဖြစ်သဖြင့် ရှိပြီးသား SVG snapshot အားလုံး byte-identical။
+- **Precedence ကို တစ်နေရာတည်း သတ်မှတ်သည်:** file ၏ `<line-width>` > style
+  override > font ၏ `engravingDefaults` > house table။ `STROKE_STYLE_PATHS` က SMuFL
+  stroke key တစ်ခုချင်းကို style path သို့ ချိတ်သည်; `lineWidth()` နှင့်
+  `barlineEngravingMetrics()` (styled tier အသစ်) နှစ်ခုလုံး ထို order ကို ကျင့်သည်။
+- **Renderer က `theme.style` ကို ဖတ်သည်** — ယခင် module-load constant များ
+  (`MARK_INK_GAP`, `SLUR_GAP`, `DYNAMIC_GAP`, `BAR_NUMBER_GAP` ... ) အစား
+  articulation/ornament/fermata gap, slur/tuplet gap, dynamic gap, tempo gap,
+  bar-number band, volta band, accidental leading room, arpeggio gap/margin,
+  grace-note gap နှင့် chord-symbol/words/rehearsal text band အားလုံး style table မှ။
+- **Articulation ၁၅ မျိုး** (MusicXML 4.0 ၏ fixed set တစ်ခုလုံး) — placement family
+  သုံးမျိုး (`noteheadSide`, `aboveStaff`, `besideHead`), glyph တစ်ခုချင်း bundled
+  Bravura metrics နှင့်။ `other-articulation` သာ diagnostic။
+- **Ornament ၁၀ မျိုး** — `inverted-mordent` ကို `ornamentShortTrill` ဖြင့်
+  ဆွဲသည် (ယခင် "glyph မရှိ" ဆိုသော မှတ်ချက် မှားခဲ့သည်), `delayed-turn` ကို
+  note ၏ ညာဘက်တွင် ဆွဲသည်။ `other-ornament` သာ diagnostic။
+- **Test အသစ်:** `test/unit/style.test.js` (19), `test/unit/notation-marks-full.test.js`
+  (12) နှင့် fixture `articulations-full.musicxml`။ ကျန်သော လိုအပ်ချက်များ
+  (`<wavy-line>`, `<part-group>` bracket, cross-staff, condensing, style table ၏
+  ကျန် section များ) ကို `PLAN.md` Part L.4 တွင် စာရင်းထားသည်။
+
 ## နောက်ဆုံး engine plan
 
-"နောက်တစ်ဆင့် လုပ်ဆောင်ရန်" အစီအစဉ်ကို [`../Notation Plan/PLAN.md`](../Notation%20Plan/PLAN.md) တွင် **Part A–I** အဖြစ် ပြန်ရေးထားသည်။ Part C (MuseScore-derived အားလုံး ဖယ်ရှားခြင်း) ကို အရင်ပြီးအောင်လုပ်ပြီး clean provenance baseline ရမှ ကျန်အလုပ်များကို ဆက်လုပ်ရမည်။
+"နောက်တစ်ဆင့် လုပ်ဆောင်ရန်" အစီအစဉ်ကို [`../Notation Plan/PLAN.md`](../Notation%20Plan/PLAN.md) တွင် **Part A–L** အဖြစ် ပြန်ရေးထားသည်။ Part C (MuseScore-derived အားလုံး ဖယ်ရှားခြင်း) ကို အရင်ပြီးအောင်လုပ်ပြီး clean provenance baseline ရမှ ကျန်အလုပ်များကို ဆက်လုပ်ရမည်။
 
 ## တွေ့ရှိထားသော follow-up gaps / risks
 
