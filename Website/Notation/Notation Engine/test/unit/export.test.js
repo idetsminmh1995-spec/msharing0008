@@ -140,9 +140,10 @@ describe('Phase 52: export (§3)', () => {
     test('svgToDataUri survives non-ASCII (every SMuFL glyph is non-ASCII)', () => {
       const uri = NE.svgToDataUri('<svg>\u{E0A4}</svg>');
       assert.ok(uri.startsWith('data:image/svg+xml;base64,'));
-      const decoded = Buffer.from(uri.slice('data:image/svg+xml;base64,'.length), 'base64').toString(
-        'utf8',
-      );
+      const decoded = Buffer.from(
+        uri.slice('data:image/svg+xml;base64,'.length),
+        'base64',
+      ).toString('utf8');
       assert.equal(decoded, '<svg>\u{E0A4}</svg>');
     });
 
@@ -197,7 +198,9 @@ describe('Phase 52: export (§3)', () => {
     });
 
     test('dpi is recorded as a pHYs chunk', () => {
-      const decoded = decodePng(NE.encodePng(solid(2, 2, [0, 0, 0, 255]), { pixelsPerMetre: 3780 }));
+      const decoded = decodePng(
+        NE.encodePng(solid(2, 2, [0, 0, 0, 255]), { pixelsPerMetre: 3780 }),
+      );
       assert.ok(decoded.chunks.pHYs !== undefined);
       const view = new DataView(decoded.chunks.pHYs.buffer, decoded.chunks.pHYs.byteOffset);
       assert.equal(view.getUint32(0), 3780);
@@ -205,7 +208,10 @@ describe('Phase 52: export (§3)', () => {
     });
 
     test('it rejects an empty image and a wrong-sized buffer rather than writing a broken file', () => {
-      assert.throws(() => NE.encodePng({ width: 0, height: 1, data: new Uint8Array(0) }), /non-empty/);
+      assert.throws(
+        () => NE.encodePng({ width: 0, height: 1, data: new Uint8Array(0) }),
+        /non-empty/,
+      );
       assert.throws(
         () => NE.encodePng({ width: 2, height: 2, data: new Uint8Array(4) }),
         /expects RGBA data of 16 bytes/,
@@ -316,14 +322,22 @@ describe('Phase 52: export (§3)', () => {
   });
 
   describe('rasterizeSvg', () => {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 5 2"></svg>';
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 5 2"></svg>';
 
     test('scales the raster by `scale`, not the SVG s own units', async () => {
       const { backend, record } = stubBackend();
       const [image] = await NE.rasterizeSvg(svg, { backend, scale: 3 });
       assert.equal(image.width, 300);
       assert.equal(image.height, 120);
-      assert.deepEqual(record[0], { canvasWidth: 300, canvasHeight: 120, x: 0, y: 0, w: 300, h: 120 });
+      assert.deepEqual(record[0], {
+        canvasWidth: 300,
+        canvasHeight: 120,
+        x: 0,
+        y: 0,
+        w: 300,
+        h: 120,
+      });
     });
 
     test('slicing draws the WHOLE image at a negative offset, one canvas per page', async () => {

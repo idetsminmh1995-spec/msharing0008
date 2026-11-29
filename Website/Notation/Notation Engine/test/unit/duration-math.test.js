@@ -30,7 +30,9 @@ describe('duration/tick math (Phase 4)', () => {
     assert.ok(close(NE.ticksForDisplayedDuration(NE.duration('quarter', 1, 0)), 720));
     assert.ok(
       close(
-        NE.ticksForDisplayedDuration(NE.duration('eighth', 0, 0, { actualNotes: 3, normalNotes: 2 })),
+        NE.ticksForDisplayedDuration(
+          NE.duration('eighth', 0, 0, { actualNotes: 3, normalNotes: 2 }),
+        ),
         160,
       ),
     );

@@ -16,8 +16,17 @@ describe('rests (Phase 18)', () => {
 
   test('every rest glyph name actually resolves via getGlyph', () => {
     const types = [
-      'whole', 'half', 'quarter', 'eighth', '16th', '32nd',
-      '64th', '128th', '256th', '512th', '1024th',
+      'whole',
+      'half',
+      'quarter',
+      'eighth',
+      '16th',
+      '32nd',
+      '64th',
+      '128th',
+      '256th',
+      '512th',
+      '1024th',
     ];
     for (const type of types) {
       const name = NE.restGlyphName(type);

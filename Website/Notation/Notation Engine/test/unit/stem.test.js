@@ -21,7 +21,7 @@ describe('stem direction (Phase 16)', () => {
     assert.equal(NE.automaticStemDirection(2, -2), 'up'); // below the staff
   });
 
-  test("forced direction (tier 1) overrides everything, even an explicit XML direction", () => {
+  test('forced direction (tier 1) overrides everything, even an explicit XML direction', () => {
     const d = NE.resolveStemDirection({
       positions: [-4], // would automatically be 'down'
       numLines: 5,
@@ -110,6 +110,9 @@ describe('stem length (Phase 16, extended by Integration O)', () => {
     // purely on which way the stem points.
     const toward = NE.computeStemLength(-4.5, -2, 'down'); // -4.5 is above middle; 'down' heads toward it
     const away = NE.computeStemLength(-4.5, -2, 'up'); // 'up' heads further away
-    assert.ok(away < toward, `expected the away-heading stem (${away}) shorter than the toward-heading one (${toward})`);
+    assert.ok(
+      away < toward,
+      `expected the away-heading stem (${away}) shorter than the toward-heading one (${toward})`,
+    );
   });
 });

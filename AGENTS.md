@@ -1155,3 +1155,13 @@ commits stay local and must be reported as unpushed.
   barline `strokes`, `ornamentXOffset` or `articulationPlacement`. Saved on
   local branch `wip/pr51-merge` (2 commits, not pushed). Do not merge #51
   until those are ported.
+
+- **2026-11-29 (engraving pass) — grand-staff left edge and tempo placement.**
+  A braced system now reserves `braceLeftBand(braceAdvance)` (0.28 + 0.15)
+  to the left of its first staff line and draws the brace at the system's
+  left edge, so the brace no longer sits on the staves. Only systems that
+  HAVE a brace get the band; single-staff scores are byte-identical.
+  `textXFor()` now attaches tempo/words/rehearsal/chord-symbol marks to the
+  real x of the event at their tick (`positionsByTick`), falling back to the
+  beat grid only when no event starts there. Tests that identify staff lines
+  by `x1="0"` had to stop pinning x — a braced system's staves start at 0.43.

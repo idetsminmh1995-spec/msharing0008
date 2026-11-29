@@ -119,7 +119,7 @@ describe('articulation + ornament wiring (Integration H, §9.19/§9.20)', () => 
     assert.ok(marcatos[0].y < beamY, 'strong accent should be above the beam');
   });
 
-  test('marcato is above even on an UP-stem note -- §9.19\'s one named exception', () => {
+  test("marcato is above even on an UP-stem note -- §9.19's one named exception", () => {
     // The fixture's third note is E4 (up stem). If the ordinary
     // opposite-of-stem rule had been applied to it, this would be
     // articMarcatoBelow instead.
@@ -129,7 +129,9 @@ describe('articulation + ornament wiring (Integration H, §9.19/§9.20)', () => 
   });
 
   test('marcato sits above the STAFF, not merely above its own notehead', () => {
-    const { svg } = renderInline(note('E', 4, 'quarter', '<articulations><strong-accent/></articulations>'));
+    const { svg } = renderInline(
+      note('E', 4, 'quarter', '<articulations><strong-accent/></articulations>'),
+    );
     const [marcato] = glyphPlacements(svg, 'articMarcatoAbove');
     const [notehead] = glyphPlacements(svg, 'noteheadBlack');
     assert.ok(marcato !== undefined && notehead !== undefined);
@@ -147,7 +149,9 @@ describe('articulation + ornament wiring (Integration H, §9.19/§9.20)', () => 
       ['C', 5],
       ['E', 4],
     ]) {
-      const { svg } = renderInline(note(step, octave, 'quarter', '<ornaments><trill-mark/></ornaments>'));
+      const { svg } = renderInline(
+        note(step, octave, 'quarter', '<ornaments><trill-mark/></ornaments>'),
+      );
       const [trill] = glyphPlacements(svg, 'ornamentTrill');
       const [notehead] = glyphPlacements(svg, 'noteheadBlack');
       assert.ok(trill !== undefined, `no trill drawn for ${step}${octave}`);
@@ -181,7 +185,7 @@ describe('articulation + ornament wiring (Integration H, §9.19/§9.20)', () => 
     assert.notEqual(staccato.y, tenuto.y);
   });
 
-  test('a BEAMED note carries its marks, using the beam\'s shared stem direction', () => {
+  test("a BEAMED note carries its marks, using the beam's shared stem direction", () => {
     const body =
       note('C', 5, 'eighth', '<articulations><accent/></articulations>') +
       note('D', 5, 'eighth', '<articulations><accent/></articulations>') +

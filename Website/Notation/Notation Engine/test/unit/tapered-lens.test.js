@@ -18,8 +18,14 @@ function controlYs(d) {
 
 describe('the slur and the tie are one drawn shape (PLAN L.12)', () => {
   test('the same shape and thickness draw the same path, whichever name it came in as', () => {
-    const tie = NE.renderTie({ ...SHAPE, side: 'above' }, { color: '#000', midpointThickness: 0.21 });
-    const slur = NE.renderSlur({ ...SHAPE, side: 'above' }, { color: '#000', midpointThickness: 0.21 });
+    const tie = NE.renderTie(
+      { ...SHAPE, side: 'above' },
+      { color: '#000', midpointThickness: 0.21 },
+    );
+    const slur = NE.renderSlur(
+      { ...SHAPE, side: 'above' },
+      { color: '#000', midpointThickness: 0.21 },
+    );
     assert.equal(pathOf(tie), pathOf(slur));
   });
 
@@ -36,7 +42,12 @@ describe('the slur and the tie are one drawn shape (PLAN L.12)', () => {
 
   test('the curve REACHES the stated height: a quadratic peaks at half its control offset', () => {
     const thickness = 0.2;
-    const d = pathOf(NE.renderTaperedLens({ ...SHAPE, side: 'below' }, { color: '#000', midpointThickness: thickness }));
+    const d = pathOf(
+      NE.renderTaperedLens(
+        { ...SHAPE, side: 'below' },
+        { color: '#000', midpointThickness: thickness },
+      ),
+    );
     const [inner, outer] = controlYs(d);
     // B(0.5) = (P0 + 2*P1 + P2)/4, so with both endpoints on y a control point
     // at y + 2h draws a peak at y + h. The inner curve must peak squarely on
@@ -47,10 +58,20 @@ describe('the slur and the tie are one drawn shape (PLAN L.12)', () => {
 
   test('a thicker lens is a wider lens, and its peak does not move', () => {
     const thin = controlYs(
-      pathOf(NE.renderTaperedLens({ ...SHAPE, side: 'below' }, { color: '#000', midpointThickness: 0.1 })),
+      pathOf(
+        NE.renderTaperedLens(
+          { ...SHAPE, side: 'below' },
+          { color: '#000', midpointThickness: 0.1 },
+        ),
+      ),
     );
     const thick = controlYs(
-      pathOf(NE.renderTaperedLens({ ...SHAPE, side: 'below' }, { color: '#000', midpointThickness: 0.4 })),
+      pathOf(
+        NE.renderTaperedLens(
+          { ...SHAPE, side: 'below' },
+          { color: '#000', midpointThickness: 0.4 },
+        ),
+      ),
     );
     assert.ok(thick[1] - thick[0] > thin[1] - thin[0], 'thickness should open the lens');
     assert.equal((thin[0] + thin[1]) / 2, (thick[0] + thick[1]) / 2);

@@ -62,7 +62,9 @@ describe('config runtime validation (Part H)', () => {
     const { config, diagnostics } = NE.resolveConfigWithDiagnostics({
       layout: { mode: 'sideways' },
     });
-    assert.ok([...diagnostics].some((d) => d.code === 'UNKNOWN_CONFIG_VALUE' && d.path === 'layout.mode'));
+    assert.ok(
+      [...diagnostics].some((d) => d.code === 'UNKNOWN_CONFIG_VALUE' && d.path === 'layout.mode'),
+    );
     // The bad value is kept (the caller can see it) but the rest is intact.
     assert.equal(config.colors.ink, NE.DEFAULT_CONFIG.colors.ink);
   });

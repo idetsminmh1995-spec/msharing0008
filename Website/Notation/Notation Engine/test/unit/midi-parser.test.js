@@ -58,7 +58,8 @@ describe('MIDI parser: header and error conditions (Phase 39, §11.2)', () => {
     // for one -- the second track's chunk header is genuine garbage,
     // exercising the exact recovery path this test targets.
     const header = buildMidiFile({ format: 1, ppq: 480, tracks: [validTrack, validTrack] });
-    const firstTrackByteLength = buildMidiFile({ format: 1, ppq: 480, tracks: [validTrack] }).length - 14; // minus the MThd header
+    const firstTrackByteLength =
+      buildMidiFile({ format: 1, ppq: 480, tracks: [validTrack] }).length - 14; // minus the MThd header
     const bytes = new Uint8Array([...header.slice(0, 14 + firstTrackByteLength), 0, 1, 2, 3]);
     assert.doesNotThrow(() => NE.parseMidiFile(bytes));
     const { midiFile, diagnostics } = NE.parseMidiFile(bytes);
@@ -262,7 +263,14 @@ describe('MIDI parser: unknown meta events are skipped by declared length (Phase
     const bytes = buildMidiFile({
       format: 0,
       ppq: 480,
-      tracks: [[unknownMeta, noteEvent(0, 0x90, 72, 100), noteEvent(240, 0x80, 72, 0), endOfTrackMetaEvent()]],
+      tracks: [
+        [
+          unknownMeta,
+          noteEvent(0, 0x90, 72, 100),
+          noteEvent(240, 0x80, 72, 0),
+          endOfTrackMetaEvent(),
+        ],
+      ],
     });
     const { midiFile, diagnostics } = NE.parseMidiFile(bytes);
     assert.deepEqual([...diagnostics], []);
@@ -280,11 +288,7 @@ describe('MIDI parser: the file’s own length (endTicks)', () => {
       format: 0,
       ppq: 480,
       tracks: [
-        [
-          noteEvent(0, 0x90, 60, 100),
-          noteEvent(480, 0x80, 60, 0),
-          endOfTrackMetaEvent(1440),
-        ],
+        [noteEvent(0, 0x90, 60, 100), noteEvent(480, 0x80, 60, 0), endOfTrackMetaEvent(1440)],
       ],
     });
     const { midiFile } = NE.parseMidiFile(bytes);

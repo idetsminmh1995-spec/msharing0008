@@ -67,6 +67,8 @@ describe('mark rendering (Phase 30)', () => {
   });
 
   test('renderMark throws for an unknown glyph name rather than silently drawing nothing', () => {
-    assert.throws(() => NE.renderMark('notARealGlyph', { x: 0, y: 0, color: '#000000', fontFamily: 'Bravura' }));
+    assert.throws(() =>
+      NE.renderMark('notARealGlyph', { x: 0, y: 0, color: '#000000', fontFamily: 'Bravura' }),
+    );
   });
 });

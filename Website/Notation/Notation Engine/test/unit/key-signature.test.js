@@ -41,7 +41,7 @@ describe('key signature engine (Phase 11)', () => {
     assert.deepEqual([...NE.keySignatureAccidentals(0, 'treble')], []);
   });
 
-  test('bass clef key signature is treble\'s shape shifted by exactly +1', () => {
+  test("bass clef key signature is treble's shape shifted by exactly +1", () => {
     const treble = NE.keySignatureAccidentals(7, 'treble'); // all 7 sharps
     const bass = NE.keySignatureAccidentals(7, 'bass');
     for (let i = 0; i < 7; i++) {
@@ -54,7 +54,7 @@ describe('key signature engine (Phase 11)', () => {
     }
   });
 
-  test('alto clef key signature is treble\'s shape shifted by exactly +0.5', () => {
+  test("alto clef key signature is treble's shape shifted by exactly +0.5", () => {
     const treble = NE.keySignatureAccidentals(7, 'treble');
     const alto = NE.keySignatureAccidentals(7, 'alto');
     for (let i = 0; i < 7; i++) {
@@ -131,7 +131,9 @@ describe('key signature engine (Phase 11)', () => {
       assert.deepEqual([...diagnostics], [], 'no UNSUPPORTED_KEY_SIGNATURE_CLEF warning');
       // Three sharps drawn, at the staff-relative positions above
       // (the renderer's staff bottom line sits at y=8).
-      const sharps = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)" font-family="Bravura"[^>]*>\uE262</g)];
+      const sharps = [
+        ...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)" font-family="Bravura"[^>]*>\uE262</g),
+      ];
       assert.deepEqual(
         sharps.map((m) => Number(m[1]) - 8),
         [Y.F3, Y.C4, Y.G3],

@@ -89,7 +89,7 @@ describe('clef engine (Phase 10)', () => {
     );
   });
 
-  test('percussion clef matches treble clef\'s reference positions', () => {
+  test("percussion clef matches treble clef's reference positions", () => {
     assert.equal(
       NE.staffPositionForPitch(NE.PERCUSSION_CLEF, 'G', 4),
       NE.staffPositionForPitch(NE.TREBLE_CLEF, 'G', 4),
@@ -98,7 +98,10 @@ describe('clef engine (Phase 10)', () => {
 
   test('tab clef has positionsByPitch: false and throws if asked to position a pitch', () => {
     assert.equal(NE.TAB_CLEF.positionsByPitch, false);
-    assert.throws(() => NE.staffPositionForPitch(NE.TAB_CLEF, 'C', 4), /does not position notes by pitch/);
+    assert.throws(
+      () => NE.staffPositionForPitch(NE.TAB_CLEF, 'C', 4),
+      /does not position notes by pitch/,
+    );
   });
 
   test('accidentals (alter) never affect staff position -- only step+octave matter', () => {

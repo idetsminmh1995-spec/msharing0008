@@ -55,9 +55,9 @@ describe('MusicXML slide/glissando', () => {
       'the slide is now drawn, so the not-implemented diagnostic is gone',
     );
     // Two straight slide segments (one per system), both L-shaped `M .. L ..`.
-    const slidePaths = [...out.svg.matchAll(/<path[^>]*d="(M [\d.-]+ [\d.-]+ L [\d.-]+ [\d.-]+)"/g)].map(
-      (m) => m[1],
-    );
+    const slidePaths = [
+      ...out.svg.matchAll(/<path[^>]*d="(M [\d.-]+ [\d.-]+ L [\d.-]+ [\d.-]+)"/g),
+    ].map((m) => m[1]);
     assert.equal(slidePaths.length, 2, 'one slide half on each system');
   });
 });

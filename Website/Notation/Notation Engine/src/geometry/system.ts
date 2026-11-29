@@ -36,6 +36,26 @@ export function computeBraceShape(topStaffY: number, bottomStaffY: number, x: nu
 }
 
 /**
+ * The air between a left-edge symbol and the first staff line, in staff
+ * spaces: a brace or a bracket sits just clear of the staves rather than
+ * touching them.
+ */
+export const LEFT_SYMBOL_GAP = 0.15;
+
+/**
+ * How much horizontal room a system's left-edge symbols need BEFORE its
+ * first staff line: the brace's own width, plus the gap.
+ *
+ * A grand staff used to be drawn with the brace starting exactly where the
+ * staff lines do, so the brace's own width lay on top of the staves' first
+ * space -- visible on any exported piano score. The band is reserved only
+ * when there IS a brace, so a single-staff score's layout is untouched.
+ */
+export function braceLeftBand(braceAdvanceWidth: number): number {
+  return braceAdvanceWidth + LEFT_SYMBOL_GAP;
+}
+
+/**
  * `<part-group><group-barline>yes`: the parts whose barlines must run
  * through to the next member instead of stopping at their own last staff.
  * Returns, per part index, the LAST member of the group it belongs to --

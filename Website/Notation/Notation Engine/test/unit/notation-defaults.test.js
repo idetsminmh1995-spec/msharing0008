@@ -144,13 +144,18 @@ test('noteheads: every group names a glyph for every head type', () => {
 });
 
 test('noteheads: an up stem changes the head only for the arrow group', () => {
-  const groupsWithUpStem = [...D.NOTEHEAD_GROUPS.filter((g) => g.upStem !== undefined).map((g) => g.group)];
+  const groupsWithUpStem = [
+    ...D.NOTEHEAD_GROUPS.filter((g) => g.upStem !== undefined).map((g) => g.group),
+  ];
   assert.deepEqual(groupsWithUpStem.sort(), ['arrow', 'slash', 'slash-diamond'].sort());
   assert.notEqual(
     D.noteheadGlyph('arrow', 'quarter', 'up'),
     D.noteheadGlyph('arrow', 'quarter', 'down'),
   );
-  assert.equal(D.noteheadGlyph('normal', 'quarter', 'up'), D.noteheadGlyph('normal', 'quarter', 'down'));
+  assert.equal(
+    D.noteheadGlyph('normal', 'quarter', 'up'),
+    D.noteheadGlyph('normal', 'quarter', 'down'),
+  );
 });
 
 test('drum kit: the standard kit covers the GM percussion key range', () => {

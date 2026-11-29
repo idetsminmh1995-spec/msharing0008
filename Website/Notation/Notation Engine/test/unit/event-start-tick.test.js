@@ -76,7 +76,7 @@ describe('<forward> gaps and a voice that starts late (§10.1)', () => {
     );
   });
 
-  describe("the real drum file this was found on", () => {
+  describe('the real drum file this was found on', () => {
     // Measure 2, voice 2 is the kick: a quarter on beat 1, a <forward>
     // over beat 2, then two beamed eighths on beats 3 and 3.5, then a
     // <forward> over beat 4. Summing durations put the pair on beat 2.
@@ -102,7 +102,9 @@ describe('<forward> gaps and a voice that starts late (§10.1)', () => {
       const { svg } = render(DRUM);
       const xOf = (id) => {
         const at = svg.indexOf(`data-id="${id}"`);
-        return at === -1 ? undefined : Number(/<text x="([\d.]+)"/.exec(svg.slice(at, at + 400))[1]);
+        return at === -1
+          ? undefined
+          : Number(/<text x="([\d.]+)"/.exec(svg.slice(at, at + 400))[1]);
       };
       // Beat 3 and beat 3.5 in voice 1 are events 4 and 5.
       assert.equal(xOf('P1#m2#v2#e1'), xOf('P1#m2#v1#e4'));

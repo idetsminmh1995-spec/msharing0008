@@ -156,14 +156,21 @@ describe('computeStaffDistance (Phase 44, §15.1 staff distance)', () => {
   test('STAFF DISTANCE GROWING WHEN THE UPPER STAFF HAS LOW-HANGING CONTENT', () => {
     const lowerNorth = NE.addToSkyline(NE.emptySkyline('north'), { xStart: 0, xEnd: 10, y: 1 });
 
-    const smallUpperSouth = NE.addToSkyline(NE.emptySkyline('south'), { xStart: 0, xEnd: 10, y: 1 });
+    const smallUpperSouth = NE.addToSkyline(NE.emptySkyline('south'), {
+      xStart: 0,
+      xEnd: 10,
+      y: 1,
+    });
     const withoutMuchContent = NE.computeStaffDistance(smallUpperSouth, lowerNorth, 3.5);
     assert.equal(withoutMuchContent, 3.5); // required (1+1=2) is below the floor, so the floor wins
 
     // Now the upper staff has something hanging much lower (e.g. a dynamic mark).
     const bigUpperSouth = NE.addToSkyline(NE.emptySkyline('south'), { xStart: 0, xEnd: 10, y: 6 });
     const withContent = NE.computeStaffDistance(bigUpperSouth, lowerNorth, 3.5);
-    assert.ok(withContent > withoutMuchContent, 'distance should grow to accommodate the low-hanging content');
+    assert.ok(
+      withContent > withoutMuchContent,
+      'distance should grow to accommodate the low-hanging content',
+    );
     assert.equal(withContent, 7); // 6 + 1 = 7, exceeding the 3.5 floor
   });
 

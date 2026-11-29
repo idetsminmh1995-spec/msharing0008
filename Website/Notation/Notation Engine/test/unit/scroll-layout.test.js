@@ -89,7 +89,9 @@ describe('computeScrollLayout wired into rendering (Phase 45)', () => {
     // confirming neither measure was stretched/justified to match the
     // other.
     const barlineXs = [
-      ...svg.matchAll(/<line x1="([\d.]+)" y1="[\d.]+" x2="\1" y2="[\d.]+" stroke="#000000" stroke-width="0\.16"/g),
+      ...svg.matchAll(
+        /<line x1="([\d.]+)" y1="[\d.]+" x2="\1" y2="[\d.]+" stroke="#000000" stroke-width="0\.16"/g,
+      ),
     ].map((m) => Number(m[1]));
     assert.equal(barlineXs.length, 2);
     const measure1Width = barlineXs[0];

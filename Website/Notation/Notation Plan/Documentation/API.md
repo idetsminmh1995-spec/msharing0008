@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-806 exported symbols, by module.
+808 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1013,6 +1013,8 @@ The diagnostics `level` lets through, in their original order.
 | function | `needsContinuousBarline` | §9.18's barline rule: within a brace group, the barline runs continuously through every staff and the gap between them -- the SAME test as `needsBrace`, by design (both follow from "is this one instrument's own multiple staves?"). |
 | interface | `BraceShape` |  |
 | function | `computeBraceShape` | The brace's vertical extent -- spans from the top staff's own top line to the bottom staff's own bottom line, at a fixed X to the left of the system's first barline/clef. |
+| const | `LEFT_SYMBOL_GAP` | The air between a left-edge symbol and the first staff line, in staff spaces: a brace or a bracket sits just clear of the staves rather than touching them. |
+| function | `braceLeftBand` | How much horizontal room a system's left-edge symbols need BEFORE its first staff line: the brace's own width, plus the gap. |
 | function | `groupBarlineEnd` | `<part-group><group-barline>yes`: the parts whose barlines must run through to the next member instead of stopping at their own last staff. |
 | interface | `BracketShape` |  |
 | function | `computeBracketShape` | The system bracket: one vertical spine down the left edge of a group of parts, with a short hook at the top and the bottom pointing at the music. |

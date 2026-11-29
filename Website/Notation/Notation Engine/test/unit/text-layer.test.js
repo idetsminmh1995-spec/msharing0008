@@ -75,7 +75,10 @@ describe('text layer: chord symbols (§9.23)', () => {
   });
 
   test('a minor seventh is csymMinor followed by a plain "7", not a made-up glyph', () => {
-    const layout = NE.chordSymbolLayout({ rootStep: 'A', rootAlter: 0, kind: 'minor-seventh' }, 1.8);
+    const layout = NE.chordSymbolLayout(
+      { rootStep: 'A', rootAlter: 0, kind: 'minor-seventh' },
+      1.8,
+    );
     assert.equal(drawnParts(layout), 'A|csymMinor|7');
   });
 
@@ -167,13 +170,11 @@ describe('text layer: lyrics (§9.22)', () => {
   });
 
   test('an <extend/> syllable gets a melisma line that stops before the next syllable', () => {
-    const items = NE.layoutLyricRow(
-      [
-        box('lu', 4, 2, { extend: true }),
-        box('jah', 12, 2),
-      ],
-      { hyphenWidth: 0.5, elisionWidth: 1, punctuationGap: 0 },
-    );
+    const items = NE.layoutLyricRow([box('lu', 4, 2, { extend: true }), box('jah', 12, 2)], {
+      hyphenWidth: 0.5,
+      elisionWidth: 1,
+      punctuationGap: 0,
+    });
     const extender = items.find((i) => i.kind === 'extender');
     assert.equal(extender.startX, 5);
     assert.equal(extender.endX, 11);
@@ -282,7 +283,9 @@ describe('text layer: end to end through renderFromMusicXml (Phase 55)', () => {
     assert.ok(result.svg.includes(hyphen));
     // The extender is a line, not a glyph: a horizontal segment below the
     // staff that no staff line accounts for.
-    const lines = [...result.svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g)]
+    const lines = [
+      ...result.svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g),
+    ]
       .map((m) => ({ x1: Number(m[1]), y1: Number(m[2]), x2: Number(m[3]), y2: Number(m[4]) }))
       .filter((l) => l.y1 === l.y2 && l.x2 > l.x1);
     assert.ok(lines.length > 0);

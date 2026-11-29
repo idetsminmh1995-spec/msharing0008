@@ -95,7 +95,10 @@ describe('ties (Phase 26)', () => {
     const shape = NE.computeTieShape(5, 10, 8, 'above');
     const svg = NE.renderTie(shape, { color: '#000000', midpointThickness: 0.21 });
     const [inner, outer] = controlYs(svg).map((c) => quadPeak(8, c));
-    assert.ok(Math.abs(Math.abs(inner - outer) - 0.21) < 1e-4, `drawn ${String(Math.abs(inner - outer))}`);
+    assert.ok(
+      Math.abs(Math.abs(inner - outer) - 0.21) < 1e-4,
+      `drawn ${String(Math.abs(inner - outer))}`,
+    );
   });
 
   test('a longer tie arcs higher than a short one, and a very short one still arcs', () => {
@@ -219,8 +222,16 @@ describe('ties inside a chord (§17.1)', () => {
       { midi: 60, strike: true, ticks: 1920 },
       { midi: 64, strike: false, ticks: 3840 },
     ]);
-    assert.notEqual(second.tiedFromPrevious, true, 'one notehead is struck again, so the event is not wholly held');
-    assert.equal(first.tieChainDurationTicks, undefined, 'the two noteheads have different lengths');
+    assert.notEqual(
+      second.tiedFromPrevious,
+      true,
+      'one notehead is struck again, so the event is not wholly held',
+    );
+    assert.equal(
+      first.tieChainDurationTicks,
+      undefined,
+      'the two noteheads have different lengths',
+    );
   });
 
   test('a chord with no ties is struck whole, twice', () => {

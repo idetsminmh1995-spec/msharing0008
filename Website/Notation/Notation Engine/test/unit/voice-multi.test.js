@@ -26,7 +26,7 @@ describe('multi-voice per staff (Phase 25)', () => {
     assert.equal(Math.abs(upperOffset - lowerOffset), 2);
   });
 
-  test('two voices\' rests actually land 2sp apart via Phase 18\'s restY, not just the offsets in isolation', () => {
+  test("two voices' rests actually land 2sp apart via Phase 18's restY, not just the offsets in isolation", () => {
     const numLines = 5;
     const upperY = NE.restY('quarter', numLines, NE.voiceRestOffset(1));
     const lowerY = NE.restY('quarter', numLines, NE.voiceRestOffset(2));

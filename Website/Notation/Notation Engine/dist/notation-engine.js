@@ -48,6 +48,7 @@ var NotationEngine = (() => {
     ENGINE_VERSION: () => ENGINE_VERSION,
     FLAT_ORDER: () => FLAT_ORDER,
     GENERIC_PITCHED_PROFILE: () => GENERIC_PITCHED_PROFILE,
+    LEFT_SYMBOL_GAP: () => LEFT_SYMBOL_GAP,
     MAX_BEAM_SLOPE: () => MAX_BEAM_SLOPE,
     MappingRegistry: () => MappingRegistry,
     NON_ARPEGGIO_HOOK_LENGTH: () => NON_ARPEGGIO_HOOK_LENGTH,
@@ -96,6 +97,7 @@ var NotationEngine = (() => {
     beamDirection: () => beamDirection,
     beamYAtX: () => beamYAtX,
     beamedEventIndices: () => beamedEventIndices,
+    braceLeftBand: () => braceLeftBand,
     browserRasterBackend: () => browserRasterBackend,
     buildEventStream: () => buildEventStream,
     buildMeasureMap: () => buildMeasureMap,
@@ -70001,6 +70003,10 @@ var NotationEngine = (() => {
   function computeBraceShape(topStaffY, bottomStaffY, x2) {
     return { x: x2, topY: topStaffY, bottomY: bottomStaffY };
   }
+  var LEFT_SYMBOL_GAP = 0.15;
+  function braceLeftBand(braceAdvanceWidth) {
+    return braceAdvanceWidth + LEFT_SYMBOL_GAP;
+  }
   function groupBarlineEnd(groups, partIndex) {
     let end = -1;
     for (const group of groups) {
@@ -82511,6 +82517,7 @@ ${xrefOffset}
       (pos) => pos.partIndex === partIndex && pos.staffIndexInPart === staffIndexInPart
     )?.y ?? 0;
     const placementByMeasureNumber = /* @__PURE__ */ new Map();
+    const leftSymbolBand = partStaffCounts.some((count) => needsBrace(count)) ? braceLeftBand(getGlyph("brace")?.advanceWidth ?? 0.28) : 0;
     const systemOrigins = [];
     const lowestStaffOffset = scoreLayout.positions[scoreLayout.positions.length - 1]?.y ?? 0;
     const lastPart = score2.parts[score2.parts.length - 1];
@@ -82566,10 +82573,10 @@ ${xrefOffset}
       pageLayout.pages.forEach((page, pageIndex) => {
         page.systems.forEach((system) => {
           const systemY = page.top + system.y;
-          systemOrigins.push({ systemIndex, x: config.page.marginLeft, systemY });
+          systemOrigins.push({ systemIndex, x: config.page.marginLeft + leftSymbolBand, systemY });
           system.measures.forEach((m, i2) => {
             placementByMeasureNumber.set(m.measureNumber, {
-              x: config.page.marginLeft + m.x,
+              x: config.page.marginLeft + leftSymbolBand + m.x,
               width: m.width,
               systemY,
               systemIndex,
@@ -82591,10 +82598,14 @@ ${xrefOffset}
           width: widthOf(measureNumber)
         }))
       );
-      systemOrigins.push({ systemIndex: 0, x: scrollLayout.measures[0]?.x ?? 0, systemY: 0 });
+      systemOrigins.push({
+        systemIndex: 0,
+        x: (scrollLayout.measures[0]?.x ?? 0) + leftSymbolBand,
+        systemY: 0
+      });
       scrollLayout.measures.forEach((m, i2) => {
         placementByMeasureNumber.set(m.measureNumber, {
-          x: m.x,
+          x: m.x + leftSymbolBand,
           width: m.width,
           systemY: 0,
           systemIndex: 0,
@@ -83011,7 +83022,11 @@ ${xrefOffset}
           const chordSymbolY = rowY(rows.chordSymbolOffset);
           const wordsY = rowY(rows.wordsOffset);
           const rehearsalY = rowY(rows.rehearsalOffset);
-          const textXFor = (tick) => noteAreaX + tick / (measureTotalTicks || 1) * noteAreaWidth;
+          const textXFor = (tick) => {
+            const realX = measureLayoutsByNumber.get(measure2.number)?.positionsByTick.get(tick);
+            if (realX !== void 0) return noteAreaX + realX;
+            return noteAreaX + tick / (measureTotalTicks || 1) * noteAreaWidth;
+          };
           if (chordSymbolY !== void 0) {
             for (const harmony of measureHarmonies) {
               if (harmony.rootStep === void 0) continue;
@@ -84240,7 +84255,9 @@ ${xrefOffset}
           const braceShape = computeBraceShape(
             staffBottomY + origin.systemY + firstOffset - topStaffHeight,
             staffBottomY + origin.systemY + lastOffset,
-            origin.x
+            // The band this system reserved is the brace's own room: draw it
+            // at the system's left edge, not on the first staff line.
+            origin.x - leftSymbolBand
           );
           svgParts.push(
             renderBrace(braceShape, { color: theme.colorOf("brace"), fontFamily: theme.musicFont })

@@ -180,7 +180,7 @@ describe('MusicXML parser v1 (Phase 20)', () => {
     assert.equal(result.attributes[1].barlineStyle, 'light-heavy');
   });
 
-  test('durations convert to the engine\'s normalized ticks correctly (divisions=2 -> quarter=480)', () => {
+  test("durations convert to the engine's normalized ticks correctly (divisions=2 -> quarter=480)", () => {
     const result = loadFixture('simple-single-voice.musicxml');
     const firstNote = result.score.parts[0].measures[0].voices[0].events[0];
     assert.equal(firstNote.duration.ticks, 480);
@@ -377,5 +377,4 @@ describe('MusicXML parser v1 (Phase 20)', () => {
   // the WHOLE test suite, not just this one file's hardcoded list --
   // strictly more robust, so kept in one place instead of two
   // diverging mechanisms for the same concern.
-
 });

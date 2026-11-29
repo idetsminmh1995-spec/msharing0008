@@ -187,7 +187,10 @@ describe('notation data: noteheads', () => {
 
   test('every MusicXML value the spec maps names a group this table has', () => {
     for (const [value, group] of Object.entries(D.MUSICXML_NOTEHEAD_TO_GROUP)) {
-      assert.ok(D.noteheadGlyph(group, 'quarter'), `${value} maps to ${group}, which has no glyphs`);
+      assert.ok(
+        D.noteheadGlyph(group, 'quarter'),
+        `${value} maps to ${group}, which has no glyphs`,
+      );
     }
   });
 });
@@ -579,7 +582,8 @@ describe('notation data → MusicXML → this engine, end to end', () => {
     const { svg } = NE.renderFromMusicXml(xml, { domParser });
     const perc = D.clefById('percussion');
     const bottomLine = bottomLineOf(svg);
-    const yFor = (step, octave) => asDrawn(bottomLine + D.staffPositionForPitch(perc, step, octave));
+    const yFor = (step, octave) =>
+      asDrawn(bottomLine + D.staffPositionForPitch(perc, step, octave));
 
     // Pedal hi-hat: the file puts it on D4, BELOW the staff.
     assert.match(svg, new RegExp(`y="${yFor('D', 4)}"[^>]*>\uE0A9`), 'pedal hi-hat');

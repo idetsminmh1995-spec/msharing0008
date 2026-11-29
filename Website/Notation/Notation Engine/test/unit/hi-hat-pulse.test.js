@@ -84,7 +84,9 @@ describe('engine-side closed-hi-hat eighth-pulse mode', () => {
         Array.from(hats, (note) => note.startTick),
         [0, 240, 480, 720, 960, 1200, 1440, 1680],
       );
-      assert.ok(hats.every((note) => note.duration.type === 'eighth' && note.duration.ticks === 240));
+      assert.ok(
+        hats.every((note) => note.duration.type === 'eighth' && note.duration.ticks === 240),
+      );
     }
 
     const overfull = measureOf(normalized, partId, 88);
@@ -105,9 +107,9 @@ describe('engine-side closed-hi-hat eighth-pulse mode', () => {
   test('render config activates the engine transform while preserving snare hits and source score', () => {
     const before = measureOf(parsed.score, partId, 2);
     const snareCountBefore = countGmNotes(before, partId, 38);
-    const sourceChordCount = before.voices.flatMap((voice) => voice.events).filter(
-      (event) => event.kind === 'chord',
-    ).length;
+    const sourceChordCount = before.voices
+      .flatMap((voice) => voice.events)
+      .filter((event) => event.kind === 'chord').length;
 
     const asWritten = NE.renderParsedMusicXml(parsed);
     const rendered = NE.renderParsedMusicXml(parsed, {
@@ -120,9 +122,9 @@ describe('engine-side closed-hi-hat eighth-pulse mode', () => {
     );
     assert.equal(countGmNotes(measureOf(parsed.score, partId, 2), partId, 38), snareCountBefore);
     assert.equal(
-      measureOf(parsed.score, partId, 2).voices.flatMap((voice) => voice.events).filter(
-        (event) => event.kind === 'chord',
-      ).length,
+      measureOf(parsed.score, partId, 2)
+        .voices.flatMap((voice) => voice.events)
+        .filter((event) => event.kind === 'chord').length,
       sourceChordCount,
       'rendering does not mutate the originally parsed MusicXML score',
     );

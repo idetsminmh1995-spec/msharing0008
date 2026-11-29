@@ -62,9 +62,11 @@ describe('augmentation dot placement (Integration W)', () => {
 });
 
 describe('augmentation dots end to end (Integration W)', () => {
-  test("a dotted note is DRAWN dotted -- the defect this closes, where `duration.dots` reached the tick maths and never the page", () => {
+  test('a dotted note is DRAWN dotted -- the defect this closes, where `duration.dots` reached the tick maths and never the page', () => {
     const { svg } = NE.renderFromMusicXml(load('dotted-eighth-sixteenth.musicxml'), { domParser });
-    const dots = [...svg.matchAll(new RegExp(`<text x="([\\d.]+)" y="([\\d.-]+)"[^>]*>${DOT}<`, 'g'))];
+    const dots = [
+      ...svg.matchAll(new RegExp(`<text x="([\\d.]+)" y="([\\d.-]+)"[^>]*>${DOT}<`, 'g')),
+    ];
     assert.equal(dots.length, 1, 'the bar has exactly one dotted note');
     const dotX = Number(dots[0][1]);
     const dotY = Number(dots[0][2]);
@@ -74,9 +76,9 @@ describe('augmentation dots end to end (Integration W)', () => {
     // C4 in treble sits on its ledger line below the staff, so its dot
     // moves up half a space -- which means a half-space offset from the
     // staff's own whole-number lines.
-    const staffLines = [...svg.matchAll(/<line x1="0" y1="([\d.]+)"[^>]*stroke-width="0.13"/g)].map(
-      (m) => Number(m[1]),
-    );
+    const staffLines = [
+      ...svg.matchAll(/<line x1="[\d.]+" y1="([\d.]+)"[^>]*stroke-width="0.13"/g),
+    ].map((m) => Number(m[1]));
     assert.ok(staffLines.length >= 5);
     assert.ok(
       staffLines.every((y) => Math.abs(y - dotY) > 0.25),

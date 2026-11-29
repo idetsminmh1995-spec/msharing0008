@@ -210,7 +210,10 @@ describe('the writer keeps the markings that attach to a position', () => {
     assert.equal(attribute.barlineStyle, 'light-heavy');
     assert.equal(attribute.repeatDirection, 'backward');
     assert.equal(attribute.repeatTimes, 3);
-    assert.equal(NE.renderParsedMusicXml(after, { domParser: DOMParser }).playback.performance.hasRepeats, true);
+    assert.equal(
+      NE.renderParsedMusicXml(after, { domParser: DOMParser }).playback.performance.hasRepeats,
+      true,
+    );
   });
 
   test('a forward repeat on a left-edge barline survives', () => {
@@ -464,7 +467,10 @@ describe('the writer keeps a grand staff grand', () => {
           <voice>1</voice><type>whole</type></note>
       </measure></part></score-partwise>`;
     const written = NE.writeMusicXml(NE.parseMusicXml(source, { domParser: DOMParser }));
-    assert.match(written, /<transpose><diatonic>-1<\/diatonic><chromatic>-2<\/chromatic><\/transpose>/);
+    assert.match(
+      written,
+      /<transpose><diatonic>-1<\/diatonic><chromatic>-2<\/chromatic><\/transpose>/,
+    );
   });
 
   test('a part with no <transpose> gains none: zero is the parser’s default, not a fact', () => {
@@ -493,7 +499,10 @@ describe('the writer keeps a grand staff grand', () => {
           <voice>1</voice><type>whole</type></note>
       </measure></part></score-partwise>`;
     const written = NE.writeMusicXml(NE.parseMusicXml(source, { domParser: DOMParser }));
-    assert.match(written, /<staff-details number="1"><staff-lines>6<\/staff-lines><\/staff-details>/);
+    assert.match(
+      written,
+      /<staff-details number="1"><staff-lines>6<\/staff-lines><\/staff-details>/,
+    );
   });
 });
 
@@ -546,7 +555,9 @@ describe('note-level marks survive a write/read round trip', () => {
   });
 
   test('a cue note stays a cue note', () => {
-    const { after, written } = roundTrip(whole(pitch('C', 5), '') .replace('<note>', '<note><cue/>'));
+    const { after, written } = roundTrip(
+      whole(pitch('C', 5), '').replace('<note>', '<note><cue/>'),
+    );
     assert.equal(after.isCue, true);
     assert.match(written, /<cue\/>/);
   });
@@ -566,7 +577,10 @@ describe('note-level marks survive a write/read round trip', () => {
       'without the ratio the triplet reads back as three plain eighths',
     );
     assert.equal(after.tupletStart, true);
-    assert.match(written, /<time-modification><actual-notes>3<\/actual-notes><normal-notes>2<\/normal-notes><\/time-modification>/);
+    assert.match(
+      written,
+      /<time-modification><actual-notes>3<\/actual-notes><normal-notes>2<\/normal-notes><\/time-modification>/,
+    );
   });
 
   test('a lyric keeps its syllable, its text and its extender', () => {
@@ -579,7 +593,10 @@ describe('note-level marks survive a write/read round trip', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(after.lyrics)), [
       { number: 1, text: 'la', syllabic: 'begin', extend: true },
     ]);
-    assert.match(written, /<lyric number="1"><syllabic>begin<\/syllabic><text>la<\/text><extend\/><\/lyric>/);
+    assert.match(
+      written,
+      /<lyric number="1"><syllabic>begin<\/syllabic><text>la<\/text><extend\/><\/lyric>/,
+    );
   });
 
   test('a lyric with XML-significant characters stays readable', () => {
@@ -623,7 +640,9 @@ describe('note-level marks survive a write/read round trip', () => {
   });
 
   test('a harmonic stays a harmonic', () => {
-    const { after, written } = roundTrip(whole(pitch('C', 5), '<notations><harmonic/></notations>'));
+    const { after, written } = roundTrip(
+      whole(pitch('C', 5), '<notations><harmonic/></notations>'),
+    );
     assert.equal(after.isHarmonic, true);
     assert.match(written, /<harmonic\/>/);
   });
@@ -758,15 +777,17 @@ describe('an unpitched note keeps only the position the file stated', () => {
 
   const roundTrip = (xml) => {
     const written = NE.writeMusicXml(NE.parseMusicXml(xml, { domParser: DOMParser }));
-    const event = NE.parseMusicXml(written, { domParser: DOMParser }).score.parts[0].measures[0].voices[0]
-      .events[0];
+    const event = NE.parseMusicXml(written, { domParser: DOMParser }).score.parts[0].measures[0]
+      .voices[0].events[0];
     return { written, event };
   };
 
   test('a note with no stated position is written without one', () => {
     const { written, event } = roundTrip(
-      kit('<note><unpitched/><duration>16</duration><voice>1</voice><type>whole</type>' +
-        '<instrument id="I36"/></note>'),
+      kit(
+        '<note><unpitched/><duration>16</duration><voice>1</voice><type>whole</type>' +
+          '<instrument id="I36"/></note>',
+      ),
     );
     assert.match(written, /<unpitched\/>/);
     assert.equal(
@@ -778,10 +799,15 @@ describe('an unpitched note keeps only the position the file stated', () => {
 
   test('a stated position is written back exactly', () => {
     const { written, event } = roundTrip(
-      kit('<note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched>' +
-        '<duration>16</duration><voice>1</voice><type>whole</type><instrument id="I36"/></note>'),
+      kit(
+        '<note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched>' +
+          '<duration>16</duration><voice>1</voice><type>whole</type><instrument id="I36"/></note>',
+      ),
     );
-    assert.match(written, /<unpitched><display-step>F<\/display-step><display-octave>4<\/display-octave><\/unpitched>/);
+    assert.match(
+      written,
+      /<unpitched><display-step>F<\/display-step><display-octave>4<\/display-octave><\/unpitched>/,
+    );
     assert.equal(event.hasExplicitDisplayPosition, true);
   });
 
@@ -793,8 +819,8 @@ describe('an unpitched note keeps only the position the file stated', () => {
     const { written } = roundTrip(source);
     // The position the kit table puts the bass drum on, before and after.
     const positionOf = (xml) => {
-      const event = NE.parseMusicXml(xml, { domParser: DOMParser }).score.parts[0].measures[0].voices[0]
-        .events[0];
+      const event = NE.parseMusicXml(xml, { domParser: DOMParser }).score.parts[0].measures[0]
+        .voices[0].events[0];
       return { explicit: event.hasExplicitDisplayPosition, pitch: event.pitch };
     };
     const before = positionOf(source);
@@ -890,9 +916,12 @@ describe('an accidental is written only where the file marked one', () => {
   test('a note the key signature already sharpens gets no accidental', () => {
     // E major has F#, C#, G#, D#: every one of these is in the key.
     const written = NE.writeMusicXml(
-      NE.parseMusicXml(score(4, pitched('F', 1), pitched('C', 1), pitched('G', 1), pitched('D', 1)), {
-        domParser: DOMParser,
-      }),
+      NE.parseMusicXml(
+        score(4, pitched('F', 1), pitched('C', 1), pitched('G', 1), pitched('D', 1)),
+        {
+          domParser: DOMParser,
+        },
+      ),
     );
     assert.equal(written.includes('<accidental'), false);
   });
@@ -900,7 +929,11 @@ describe('an accidental is written only where the file marked one', () => {
   test('a mark the file did write survives, including a canceling natural', () => {
     const written = NE.writeMusicXml(
       NE.parseMusicXml(
-        score(4, pitched('F', 1, '<accidental>sharp</accidental>'), pitched('B', 0, '<accidental>natural</accidental>')),
+        score(
+          4,
+          pitched('F', 1, '<accidental>sharp</accidental>'),
+          pitched('B', 0, '<accidental>natural</accidental>'),
+        ),
         { domParser: DOMParser },
       ),
     );
@@ -909,7 +942,9 @@ describe('an accidental is written only where the file marked one', () => {
   });
 
   test('saving a key-signature score twice changes nothing', () => {
-    const first = NE.parseMusicXml(score(4, pitched('F', 1), pitched('C', 1)), { domParser: DOMParser });
+    const first = NE.parseMusicXml(score(4, pitched('F', 1), pitched('C', 1)), {
+      domParser: DOMParser,
+    });
     const once = NE.writeMusicXml(first);
     const twice = NE.writeMusicXml(NE.parseMusicXml(once, { domParser: DOMParser }));
     assert.equal(twice, once);
