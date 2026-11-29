@@ -173,6 +173,9 @@ exactly one:
   falling back to `STANDARD_STAFF_LINES`. A mid-score `<staff-lines>` change
   has to beat the part's opening attributes, so the order is the whole point;
   do not re-derive it with `??` chains.
+- **XML escaping** -- `escapeXmlText()` and `escapeXmlAttribute()` in
+  `src/xml.ts`, shared by the renderer, the MusicXML writer and the SVG
+  exporter. The attribute form is defined in terms of the text form.
 - **Tick tolerance** -- `TICK_EPSILON` in `core/duration-math.ts`. "Does this
   tick length match a dotted duration" and "is this voice past the bar" are
   the same comparison on the same floating-point grid.
