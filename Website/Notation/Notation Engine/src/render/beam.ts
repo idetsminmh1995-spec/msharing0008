@@ -1,7 +1,7 @@
 import type { BeamShape } from '../geometry/beam-shape.js';
 import { beamYAtX, BEAM_HOOK_LENGTH, type BeamSegment } from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, strokedShapeAttributes } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderBeamOptions {
@@ -72,10 +72,7 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
       lines.push(
         svgPath(
           `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,
-          {
-            ...strokeAttributes({ color, thickness }),
-            fill: 'none',
-          },
+          strokedShapeAttributes({ color, thickness }),
         ),
       );
     } else {

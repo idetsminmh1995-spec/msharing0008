@@ -216,10 +216,7 @@ describe('xToTick: page -> time, the continuous inverse (§17.1)', () => {
     for (const event of NE.getEventStream(playback)) {
       const x = NE.playheadX(playback, event.tick).x;
       const back = NE.xToTick(playback, x, NE.playheadX(playback, event.tick).systemIndex);
-      assert.ok(
-        Math.abs(back - event.tick) < 1e-6,
-        `tick ${event.tick} -> x ${x} -> tick ${back}`,
-      );
+      assert.ok(Math.abs(back - event.tick) < 1e-6, `tick ${event.tick} -> x ${x} -> tick ${back}`);
     }
   });
 

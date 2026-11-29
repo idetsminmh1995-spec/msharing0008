@@ -34,10 +34,7 @@ describe('mid-system change layout', () => {
     });
     assert.equal(change.naturalsX, 0);
     assert.equal(change.keySignatureX, 2 * H.keySignatureAdvance + H.keySignatureRightMargin);
-    assert.equal(
-      change.width,
-      5 * H.keySignatureAdvance + 2 * H.keySignatureRightMargin,
-    );
+    assert.equal(change.width, 5 * H.keySignatureAdvance + 2 * H.keySignatureRightMargin);
   });
 
   test('a time change stacks after whatever came before it', () => {
@@ -49,8 +46,14 @@ describe('mid-system change layout', () => {
     });
     assert.equal(change.clefX, 0);
     assert.equal(change.keySignatureX, H.clefAdvance);
-    assert.equal(change.timeSignatureX, H.clefAdvance + H.keySignatureAdvance + H.keySignatureRightMargin);
-    assert.equal(change.width, H.clefAdvance + H.keySignatureAdvance + H.keySignatureRightMargin + H.timeSignatureAdvance);
+    assert.equal(
+      change.timeSignatureX,
+      H.clefAdvance + H.keySignatureAdvance + H.keySignatureRightMargin,
+    );
+    assert.equal(
+      change.width,
+      H.clefAdvance + H.keySignatureAdvance + H.keySignatureRightMargin + H.timeSignatureAdvance,
+    );
   });
 
   test('nothing drawn reserves nothing', () => {

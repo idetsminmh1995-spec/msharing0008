@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-782 exported symbols, by module.
+788 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -966,12 +966,21 @@ The diagnostics `level` lets through, in their original order.
 | interface | `StaffGeometry` | A staff's line positions, in staff-space units. |
 | function | `computeStaffGeometry` | Computes a staff's line geometry for any line count -- 5 for a standard staff, 1 for a single-line percussion staff, 6 for a tab staff, or anything else a particular instrument/notation style calls for (PLAN.md Phase 9 explicitly calls out 1-6 lines as all needing to work from day one, not just t... |
 
+### `src/geometry/staff-extent.ts`
+
+| | Name | Summary |
+|---|---|---|
+| function | `negate` | `0 - value`, never `-0`. |
+| function | `staffHeight` | The gap between the bottom line and the top line: 0 for a 1-line staff, 4 for a standard one. |
+| function | `staffTopLineY` | The TOP line's Y -- the most negative line position on the staff. |
+| function | `middleLineY` | The middle line's Y -- -2 for a standard 5-line staff, 0 for a 1-line one. |
+| function | `requirePositiveInteger` | A count that must be a whole number of at least one, or a clear reason it is not. |
+
 ### `src/geometry/stem.ts`
 
 | | Name | Summary |
 |---|---|---|
 | type | `StemDirection` |  |
-| function | `middleLineY` | The middle line's Y (Phase 9 convention) for a staff of `numLines` lines -- e.g. -2 for a standard 5-line staff. |
 | function | `automaticStemDirection` | §9.8's automatic rule: a note ABOVE the middle line (more negative Y) gets a stem pointing DOWN; a note on or below it gets a stem pointing UP. |
 | function | `chordStemDirection` | For a chord (multiple simultaneous positions sharing one stem), the automatic direction is decided by whichever note sits FURTHEST from the middle line -- not by averaging or by any individual note in isolation. |
 | interface | `StemDirectionInput` |  |
@@ -1830,6 +1839,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `StrokeOptions` |  |
 | function | `strokeAttributes` | The stroke attributes for one drawn line. |
+| interface | `StrokedShapeOptions` |  |
+| function | `strokedShapeAttributes` | The attributes of an open, stroked, unfilled shape -- a path, a rect outline, a squiggle. |
 
 ### `src/render/svg-primitives.ts`
 

@@ -28,3 +28,36 @@ export function strokeAttributes(options: StrokeOptions): SvgAttributes {
   if (options.cap === 'round') attrs['stroke-linecap'] = 'round';
   return attrs;
 }
+
+export interface StrokedShapeOptions extends StrokeOptions {
+  /**
+   * `round` for a path that turns sharply -- an arpeggio's zigzag or a
+   * glissando's wave. A mitre join grows a spike on the outside of every
+   * turn, which on a 0.16-space stroke is a visible burr.
+   */
+  readonly join?: 'round' | 'miter';
+  /** A dash pattern, in staff spaces: `[on, off]`. */
+  readonly dash?: readonly [number, number];
+}
+
+/**
+ * The attributes of an open, stroked, unfilled shape -- a path, a rect
+ * outline, a squiggle.
+ *
+ * `fill: 'none'` is the part that used to be forgotten. An SVG path fills
+ * black by default, so a stroked path with no `fill` attribute draws a
+ * solid blob behind its own stroke; every site that wanted a line had to
+ * remember to say "not filled" for itself, and one that forgot looked
+ * correct until the shape curved back on itself. Now the unfilled-ness
+ * and the stroke are one decision, so a stroked shape cannot be
+ * accidentally filled.
+ */
+export function strokedShapeAttributes(options: StrokedShapeOptions): SvgAttributes {
+  const attrs: Record<string, string | number> = {
+    fill: 'none',
+    ...strokeAttributes(options),
+  };
+  if (options.join === 'round') attrs['stroke-linejoin'] = 'round';
+  if (options.dash !== undefined) attrs['stroke-dasharray'] = options.dash.join(' ');
+  return attrs;
+}

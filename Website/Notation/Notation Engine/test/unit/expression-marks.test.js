@@ -11,9 +11,31 @@ describe('dynamics (Phase 31)', () => {
 
   test('every dynamic level resolves to its own real, distinct glyph', () => {
     const levels = [
-      'pppppp', 'ppppp', 'pppp', 'ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff',
-      'ffff', 'fffff', 'ffffff', 'sf', 'sfp', 'sfpp', 'fp', 'rf', 'sfz', 'sffz',
-      'fz', 'n', 'pf', 'sfzp',
+      'pppppp',
+      'ppppp',
+      'pppp',
+      'ppp',
+      'pp',
+      'p',
+      'mp',
+      'mf',
+      'f',
+      'ff',
+      'fff',
+      'ffff',
+      'fffff',
+      'ffffff',
+      'sf',
+      'sfp',
+      'sfpp',
+      'fp',
+      'rf',
+      'sfz',
+      'sffz',
+      'fz',
+      'n',
+      'pf',
+      'sfzp',
     ];
     const seen = new Set();
     for (const level of levels) {
@@ -26,7 +48,12 @@ describe('dynamics (Phase 31)', () => {
   });
 
   test('a dynamic renders via the shared renderMark function', () => {
-    const svg = NE.renderMark(NE.dynamicGlyphName('mf'), { x: 5, y: 10, color: '#000000', fontFamily: 'Bravura' });
+    const svg = NE.renderMark(NE.dynamicGlyphName('mf'), {
+      x: 5,
+      y: 10,
+      color: '#000000',
+      fontFamily: 'Bravura',
+    });
     assert.match(svg, /x="5" y="10"/);
   });
 });

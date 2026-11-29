@@ -52,11 +52,32 @@ describe('every MusicXML notehead value, and none of them fatal (§9.7)', () => 
   test('the drum-chart values that used to be fatal now draw their own shapes', () => {
     // slashed and slash are DIFFERENT shapes, and getting them confused
     // is the easy mistake here.
-    assert.equal(NE.selectNoteheadGlyphName({ pitch: NE.unpitchedPitch('F', 4), durationType: 'quarter', explicitNotehead: 'slashed' }), 'noteheadSlashedBlack1');
+    assert.equal(
+      NE.selectNoteheadGlyphName({
+        pitch: NE.unpitchedPitch('F', 4),
+        durationType: 'quarter',
+        explicitNotehead: 'slashed',
+      }),
+      'noteheadSlashedBlack1',
+    );
     // The filled rhythm slash is the one with horizontal ends, not the
     // square-cut vertical-ended glyph.
-    assert.equal(NE.selectNoteheadGlyphName({ pitch: NE.unpitchedPitch('F', 4), durationType: 'quarter', explicitNotehead: 'slash' }), 'noteheadSlashHorizontalEnds');
-    assert.equal(NE.selectNoteheadGlyphName({ pitch: NE.unpitchedPitch('F', 4), durationType: 'quarter', explicitNotehead: 'back slashed' }), 'noteheadSlashedBlack2');
+    assert.equal(
+      NE.selectNoteheadGlyphName({
+        pitch: NE.unpitchedPitch('F', 4),
+        durationType: 'quarter',
+        explicitNotehead: 'slash',
+      }),
+      'noteheadSlashHorizontalEnds',
+    );
+    assert.equal(
+      NE.selectNoteheadGlyphName({
+        pitch: NE.unpitchedPitch('F', 4),
+        durationType: 'quarter',
+        explicitNotehead: 'back slashed',
+      }),
+      'noteheadSlashedBlack2',
+    );
   });
 
   test('MusicXML "cross" is the PLUS shape, and "x" is the other one', () => {
@@ -112,7 +133,11 @@ describe('a measure has a standard minimum width (§14)', () => {
   const widths = (name, config) => {
     const xml = fs.readFileSync(path.join(FIXTURES_DIR, name), 'utf8');
     const { playback } = NE.renderFromMusicXml(xml, { domParser, ...(config ? { config } : {}) });
-    return [...playback.measureLayoutsByNumber.entries()].map(([n, l]) => [n, l.width, l.headerWidth]);
+    return [...playback.measureLayoutsByNumber.entries()].map(([n, l]) => [
+      n,
+      l.width,
+      l.headerWidth,
+    ]);
   };
 
   test('a 4/4 bar is never narrower than config.spacing.minMeasureWidth past its header', () => {
@@ -143,9 +168,12 @@ describe('a measure has a standard minimum width (§14)', () => {
     // equality here was this engine's own invention. A caller who wants
     // that look back has one number for it; the test below is it.
     const bars = [
-      '<note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched><duration>1</duration><voice>1</voice><type>quarter</type></note>'.repeat(4),
-      '<note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched><duration>1</duration><voice>1</voice><type>quarter</type></note>'.repeat(3) +
-        '<note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>',
+      '<note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched><duration>1</duration><voice>1</voice><type>quarter</type></note>'.repeat(
+        4,
+      ),
+      '<note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched><duration>1</duration><voice>1</voice><type>quarter</type></note>'.repeat(
+        3,
+      ) + '<note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>',
       '<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>',
     ];
     const xml =

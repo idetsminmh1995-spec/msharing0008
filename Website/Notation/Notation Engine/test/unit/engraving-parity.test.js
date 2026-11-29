@@ -49,13 +49,15 @@ function noteBlocks() {
     }));
 }
 
-describe("cross-software parity: a foreign export, against what its own exporter says it drew", () => {
+describe('cross-software parity: a foreign export, against what its own exporter says it drew', () => {
   test('every notehead lands EXACTLY where the exporter put it -- all 185 of them', () => {
     const { svg } = render();
     const topLine = staffLines(svg)[0];
     const expected = noteBlocks()
       .filter((n) => !n.body.includes('<rest') && /default-y="/.test(n.head))
-      .map((n) => Number((topLine - Number(/default-y="(-?[\d.]+)"/.exec(n.head)[1]) / 10).toFixed(4)))
+      .map((n) =>
+        Number((topLine - Number(/default-y="(-?[\d.]+)"/.exec(n.head)[1]) / 10).toFixed(4)),
+      )
       .sort((a, b) => a - b);
     const drawn = [...svg.matchAll(/<text x="[\d.]+" y="([\d.-]+)"[^>]*>(.)</g)]
       .filter((m) => {
@@ -78,7 +80,9 @@ describe("cross-software parity: a foreign export, against what its own exporter
     const topLine = staffLines(svg)[0];
     const expected = noteBlocks()
       .filter((n) => n.body.includes('<rest') && /default-y="/.test(n.head))
-      .map((n) => Number((topLine - Number(/default-y="(-?[\d.]+)"/.exec(n.head)[1]) / 10).toFixed(4)))
+      .map((n) =>
+        Number((topLine - Number(/default-y="(-?[\d.]+)"/.exec(n.head)[1]) / 10).toFixed(4)),
+      )
       .sort((a, b) => a - b);
     const RESTS = new Set([0xe4e3, 0xe4e4, 0xe4e5, 0xe4e6, 0xe4e7, 0xe4e8]);
     const drawn = [...svg.matchAll(/<text x="[\d.]+" y="([\d.-]+)"[^>]*>(.)</g)]
@@ -89,15 +93,17 @@ describe("cross-software parity: a foreign export, against what its own exporter
     assert.deepEqual(drawn, expected);
   });
 
-  test("every stem goes the way the FILE says, beamed groups included", () => {
+  test('every stem goes the way the FILE says, beamed groups included', () => {
     // The same bug flipped stems too, and overrode the <stem> on every
     // note of the piece: voice 1 forced up, voice 5 forced down. Three
     // more were overridden by the beam group deciding its own direction
     // from its noteheads where the file had already stated one.
     const { svg } = render();
-    const stems = [...svg.matchAll(
-      /<line x1="([\d.]+)" y1="([\d.-]+)" x2="([\d.]+)" y2="([\d.-]+)" stroke="[^"]*" stroke-width="0\.1" \/>/g,
-    )]
+    const stems = [
+      ...svg.matchAll(
+        /<line x1="([\d.]+)" y1="([\d.-]+)" x2="([\d.]+)" y2="([\d.-]+)" stroke="[^"]*" stroke-width="0\.1" \/>/g,
+      ),
+    ]
       .filter((m) => Math.abs(Number(m[1]) - Number(m[3])) < 1e-9)
       .map((m) => Number(m[4]) < Number(m[2]));
     const stated = noteBlocks()
@@ -140,7 +146,10 @@ describe("cross-software parity: a foreign export, against what its own exporter
         (museScoreXs[museScoreXs.length - 1] - museScoreXs[0]) / (ours[ours.length - 1] - ours[0]);
       let worst = 0;
       for (let i = 0; i < ours.length; i++) {
-        worst = Math.max(worst, Math.abs(museScoreXs[i] - museScoreXs[0] - (ours[i] - ours[0]) * scale));
+        worst = Math.max(
+          worst,
+          Math.abs(museScoreXs[i] - museScoreXs[0] - (ours[i] - ours[0]) * scale),
+        );
       }
       errors.push({ number, worst });
     }

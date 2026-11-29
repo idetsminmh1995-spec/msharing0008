@@ -20,11 +20,20 @@ const appDir = path.join(repoDir, 'Website');
  * steps, the handoff -- because the wiring is what a user touches.
  */
 function loadBuilder() {
-  const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only' });
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    runScripts: 'outside-only',
+  });
   const context = dom.getInternalVMContext();
-  vm.runInContext(fs.readFileSync(path.join(packageDir, 'dist', 'notation-engine.js'), 'utf8'), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(packageDir, 'dist', 'notation-engine.js'), 'utf8'),
+    context,
+  );
   vm.runInContext(fs.readFileSync(path.join(appDir, 'notation-newscore.js'), 'utf8'), context);
-  return { window: dom.window, engine: dom.window.NotationEngine, NewScore: dom.window.NotationNewScore };
+  return {
+    window: dom.window,
+    engine: dom.window.NotationEngine,
+    NewScore: dom.window.NotationNewScore,
+  };
 }
 
 function loadEntryPage() {
@@ -42,7 +51,9 @@ function loadEntryPage() {
 
 /** Total ticks one measure's voices hold. */
 const measureTicks = (measure) =>
-  measure.voices.flatMap((voice) => voice.events).reduce((sum, event) => sum + event.duration.ticks, 0);
+  measure.voices
+    .flatMap((voice) => voice.events)
+    .reduce((sum, event) => sum + event.duration.ticks, 0);
 
 /** Ticks each voice of a measure holds, one entry per voice. */
 const voiceTicks = (measure) =>
@@ -60,9 +71,17 @@ describe('the new-score builder writes MusicXML the engine accepts', () => {
       const xml = NewScore.buildMusicXml({ instrumentIds: [instrument.id], measures: 2 });
       const parsed = engine.parseMusicXml(xml, window.DOMParser);
       const errors = parsed.diagnostics.filter((item) => item.severity === 'error');
-      assert.deepEqual([...errors.map((item) => item.message)], [], `${instrument.name} must parse cleanly`);
+      assert.deepEqual(
+        [...errors.map((item) => item.message)],
+        [],
+        `${instrument.name} must parse cleanly`,
+      );
       assert.equal(parsed.score.parts.length, 1, `${instrument.name} must build one part`);
-      assert.equal(parsed.score.parts[0].measures.length, 2, `${instrument.name} must build two bars`);
+      assert.equal(
+        parsed.score.parts[0].measures.length,
+        2,
+        `${instrument.name} must build two bars`,
+      );
     }
   });
 
@@ -128,7 +147,9 @@ describe('the new-score builder writes MusicXML the engine accepts', () => {
       domParser: window.DOMParser,
       config: { layout: { mode: 'page' } },
     });
-    const quarters = Math.round(60000000 / rendered.playback.tempoMap.segments[0].microsecondsPerQuarter);
+    const quarters = Math.round(
+      60000000 / rendered.playback.tempoMap.segments[0].microsecondsPerQuarter,
+    );
     assert.equal(quarters, 180);
     assert.equal(engine.parseMusicXml(xml, window.DOMParser).tempoMarks[0].perMinute, 120);
   });
@@ -148,7 +169,10 @@ describe('the new-score builder writes MusicXML the engine accepts', () => {
 
   test('each chosen instrument becomes its own part, in the chosen order', () => {
     const { window, engine, NewScore } = loadBuilder();
-    const xml = NewScore.buildMusicXml({ instrumentIds: ['cello', 'piano', 'drum-kit'], measures: 1 });
+    const xml = NewScore.buildMusicXml({
+      instrumentIds: ['cello', 'piano', 'drum-kit'],
+      measures: 1,
+    });
     const parsed = engine.parseMusicXml(xml, window.DOMParser);
     assert.deepEqual(
       [...parsed.score.parts.map((part) => part.name)],
@@ -203,7 +227,10 @@ describe('the new-score builder writes MusicXML the engine accepts', () => {
         domParser: window.DOMParser,
         config: { layout: { mode: 'page' } },
       });
-      assert.deepEqual([...rendered.playback.events.flatMap((event) => event.midiNotes ?? [])], [48]);
+      assert.deepEqual(
+        [...rendered.playback.events.flatMap((event) => event.midiNotes ?? [])],
+        [48],
+      );
     }
   });
 
@@ -242,8 +269,7 @@ describe('the new-score builder writes MusicXML the engine accepts', () => {
 describe('the Create wizard asks for a score before the editor opens', () => {
   const chipFor = (window, id) =>
     window.document.querySelector(`[data-newscore-groups] [data-instrument-id="${id}"]`);
-  const stepOf = (window, name) =>
-    window.document.querySelector(`[data-newscore-step="${name}"]`);
+  const stepOf = (window, name) => window.document.querySelector(`[data-newscore-step="${name}"]`);
 
   test('Create opens the wizard instead of navigating straight to the editor', () => {
     const window = loadEntryPage();
@@ -251,7 +277,11 @@ describe('the Create wizard asks for a score before the editor opens', () => {
     assert.equal(wizard.hidden, true, 'the wizard starts closed');
     window.document.querySelector('[data-notation-create]').click();
     assert.equal(wizard.hidden, false, 'Create opens the wizard');
-    assert.equal(window.location.pathname.endsWith('notation-editor.html'), false, 'Create does not navigate away');
+    assert.equal(
+      window.location.pathname.endsWith('notation-editor.html'),
+      false,
+      'Create does not navigate away',
+    );
   });
 
   test('the instrument step lists every catalog instrument, grouped', () => {
@@ -261,7 +291,9 @@ describe('the Create wizard asks for a score before the editor opens', () => {
     for (const instrument of NewScore.INSTRUMENTS) {
       assert.ok(chipFor(window, instrument.id), `${instrument.name} must be offered`);
     }
-    const groups = [...window.document.querySelectorAll('.newscore__group-label')].map((node) => node.textContent);
+    const groups = [...window.document.querySelectorAll('.newscore__group-label')].map(
+      (node) => node.textContent,
+    );
     assert.ok(groups.includes('Drums'), 'drums must be its own group');
     assert.ok(groups.includes('Keyboards'), 'keyboards must be its own group');
   });
@@ -289,20 +321,30 @@ describe('the Create wizard asks for a score before the editor opens', () => {
     const window = loadEntryPage();
     window.document.querySelector('[data-notation-create]').click();
     const staffKinds = () =>
-      [...window.document.querySelectorAll('[data-newscore-staff-kinds] [data-staff-kind]')]
-        .map((chip) => chip.dataset.staffKind);
+      [...window.document.querySelectorAll('[data-newscore-staff-kinds] [data-staff-kind]')].map(
+        (chip) => chip.dataset.staffKind,
+      );
     const staffSide = window.document.querySelector('[data-newscore-staff-side]');
 
-    assert.deepEqual(staffKinds(), ['grand', 'single'], 'a piano writes on a grand or a single staff');
+    assert.deepEqual(
+      staffKinds(),
+      ['grand', 'single'],
+      'a piano writes on a grand or a single staff',
+    );
     assert.equal(staffSide.hidden, false);
     assert.equal(
-      window.document.querySelector('[data-newscore-staff-kinds] [aria-pressed="true"]').dataset.staffKind,
+      window.document.querySelector('[data-newscore-staff-kinds] [aria-pressed="true"]').dataset
+        .staffKind,
       'grand',
       'a piano starts on a grand staff',
     );
 
     chipFor(window, 'acoustic-guitar').click();
-    assert.deepEqual(staffKinds(), ['single', 'tab', 'grand-tab'], 'a guitar is offered tab as well');
+    assert.deepEqual(
+      staffKinds(),
+      ['single', 'tab', 'grand-tab'],
+      'a guitar is offered tab as well',
+    );
 
     chipFor(window, 'drum-kit').click();
     assert.equal(staffSide.hidden, true, 'a kit has one staff, so there is nothing to choose');
@@ -349,8 +391,14 @@ describe('the Create wizard asks for a score before the editor opens', () => {
     const NewScore = window.NotationNewScore;
     const key = window.document.querySelector('[data-newscore-key]');
     const time = window.document.querySelector('[data-newscore-time]');
-    assert.deepEqual([...key.options].map((option) => option.value), Object.keys(NewScore.KEY_LABELS));
-    assert.deepEqual([...time.options].map((option) => option.value), [...NewScore.TIME_SIGNATURES]);
+    assert.deepEqual(
+      [...key.options].map((option) => option.value),
+      Object.keys(NewScore.KEY_LABELS),
+    );
+    assert.deepEqual(
+      [...time.options].map((option) => option.value),
+      [...NewScore.TIME_SIGNATURES],
+    );
     assert.equal(window.document.querySelector('[data-newscore-tempo]').value, '120');
   });
 
@@ -389,22 +437,32 @@ describe('the Create wizard asks for a score before the editor opens', () => {
     const window = loadEntryPage();
     const wizard = window.document.querySelector('[data-newscore]');
     for (const close of [
-      () => wizard.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
-      () => window.document.querySelector('[data-newscore-foot], .newscore__foot [data-newscore-dismiss]').click(),
+      () =>
+        wizard.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      () =>
+        window.document
+          .querySelector('[data-newscore-foot], .newscore__foot [data-newscore-dismiss]')
+          .click(),
     ]) {
       window.document.querySelector('[data-notation-create]').click();
       assert.equal(wizard.hidden, false);
       close();
       assert.equal(wizard.hidden, true, 'the wizard closes');
     }
-    assert.equal(window.sessionStorage.getItem('notation-lab-new-score'), null, 'nothing was handed over');
+    assert.equal(
+      window.sessionStorage.getItem('notation-lab-new-score'),
+      null,
+      'nothing was handed over',
+    );
   });
 
   test('Create score hands the spec to the editor', () => {
     const window = loadEntryPage();
     window.document.querySelector('[data-notation-create]').click();
     chipFor(window, 'acoustic-guitar').click();
-    window.document.querySelector('[data-newscore-staff-kinds] [data-staff-kind="grand-tab"]').click();
+    window.document
+      .querySelector('[data-newscore-staff-kinds] [data-staff-kind="grand-tab"]')
+      .click();
     window.document.querySelector('[data-newscore-next]').click();
     window.document.querySelector('[data-newscore-time]').value = '6/8';
     window.document.querySelector('[data-newscore-next]').click();
@@ -432,7 +490,12 @@ function loadEditorWithHandoff(spec, url = 'https://example.test/notation-editor
   const { window } = dom;
   window.sessionStorage.setItem('notation-lab-new-score', JSON.stringify(spec));
   const context = dom.getInternalVMContext();
-  for (const rel of ['assets/notation-engine.js', 'assets/writer-engine.js', 'notation-newscore.js', 'notation-editor.js']) {
+  for (const rel of [
+    'assets/notation-engine.js',
+    'assets/writer-engine.js',
+    'notation-newscore.js',
+    'notation-editor.js',
+  ]) {
     vm.runInContext(fs.readFileSync(path.join(appDir, rel), 'utf8'), context, { filename: rel });
   }
   return window;
@@ -453,7 +516,10 @@ describe('the editor opens the score the wizard created', () => {
     assert.equal(scoreHost.hidden, false, 'the score must be drawn');
     assert.equal(scoreHost.querySelectorAll('svg').length, 1);
     assert.equal(doc.querySelector('[data-editor-status]').textContent, 'Score ready.');
-    assert.equal(doc.querySelector('[data-editor-file], [data-editor-filename]')?.textContent, 'My Song.musicxml');
+    assert.equal(
+      doc.querySelector('[data-editor-file], [data-editor-filename]')?.textContent,
+      'My Song.musicxml',
+    );
     assert.equal(
       window.sessionStorage.getItem('notation-lab-new-score'),
       null,
@@ -472,7 +538,11 @@ describe('the editor opens the score the wizard created', () => {
     });
     const doc = window.document;
     for (const selector of ['[data-editor-key]', '[data-editor-time]', '[data-editor-clef]']) {
-      assert.equal(doc.querySelector(selector), null, `${selector} must be gone from the bottom bar`);
+      assert.equal(
+        doc.querySelector(selector),
+        null,
+        `${selector} must be gone from the bottom bar`,
+      );
     }
     const svg = doc.querySelector('[data-editor-score] svg');
     assert.ok(svg, 'the wizard score must be drawn');
@@ -488,11 +558,22 @@ describe('the editor opens the score the wizard created', () => {
     // Identity transform and a generous hit box, so a click lands on a
     // real staff position rather than wherever the browser would paint.
     window.DOMPoint = class {
-      constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-      matrixTransform() { return new window.DOMPoint(this.x, this.y); }
+      constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+      }
+      matrixTransform() {
+        return new window.DOMPoint(this.x, this.y);
+      }
     };
     window.SVGElement.prototype.getScreenCTM = () => ({
-      a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+      inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     });
     window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 100, height: 100 });
 
@@ -501,18 +582,29 @@ describe('the editor opens the score the wizard created', () => {
     // past its last bar is not on the score, so the click has to land on the
     // staff itself -- the same geometry the pointer code reads.
     const svg = scoreHost.querySelector('svg');
-    const staffLines = [...svg.querySelectorAll('line')].filter((line) => line.getAttribute('y1') === line.getAttribute('y2')
-      && Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3);
-    const staffXs = staffLines.flatMap((line) => [Number(line.getAttribute('x1')), Number(line.getAttribute('x2'))]);
+    const staffLines = [...svg.querySelectorAll('line')].filter(
+      (line) =>
+        line.getAttribute('y1') === line.getAttribute('y2') &&
+        Math.abs(Number(line.getAttribute('x2')) - Number(line.getAttribute('x1'))) > 3,
+    );
+    const staffXs = staffLines.flatMap((line) => [
+      Number(line.getAttribute('x1')),
+      Number(line.getAttribute('x2')),
+    ]);
     const staffYs = staffLines.map((line) => Number(line.getAttribute('y1')));
-    scoreHost.dispatchEvent(new window.PointerEvent('pointerdown', {
-      clientX: (Math.min(...staffXs) + Math.max(...staffXs)) / 2,
-      clientY: Math.min(...staffYs),
-      bubbles: true,
-    }));
+    scoreHost.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        clientX: (Math.min(...staffXs) + Math.max(...staffXs)) / 2,
+        clientY: Math.min(...staffYs),
+        bubbles: true,
+      }),
+    );
     // The status names the drum, which is the proof the click resolved to
     // a real kit instrument rather than to a pitch or to nothing.
-    assert.match(doc.querySelector('[data-editor-status]').textContent, /Inserted .*(Snare|Hat|Tom|Cymbal|Drum)/);
+    assert.match(
+      doc.querySelector('[data-editor-status]').textContent,
+      /Inserted .*(Snare|Hat|Tom|Cymbal|Drum)/,
+    );
     const drawn = scoreHost.querySelector('svg').querySelectorAll('[data-id]').length;
     assert.ok(drawn >= 2, 'the written drum must be drawn on the staff');
   });
@@ -526,14 +618,23 @@ describe('the editor opens the score the wizard created', () => {
 
   test('a multi-part score draws every part, and offers no part picker', () => {
     const one = loadEditorWithHandoff({ instrumentIds: ['piano'], measures: 1 });
-    assert.equal(one.document.querySelector('[data-editor-part]'), null, 'the part dropdown is gone');
+    assert.equal(
+      one.document.querySelector('[data-editor-part]'),
+      null,
+      'the part dropdown is gone',
+    );
 
     const many = loadEditorWithHandoff({ instrumentIds: ['piano', 'drum-kit'], measures: 1 });
     const doc = many.document;
-    assert.equal(doc.querySelector('[data-editor-instrument]'), null, 'the Instruments panel went with the sidebar');
+    assert.equal(
+      doc.querySelector('[data-editor-instrument]'),
+      null,
+      'the Instruments panel went with the sidebar',
+    );
 
-    const drawn = [...doc.querySelectorAll('[data-editor-score] svg [data-id]')]
-      .map((node) => node.getAttribute('data-id').split('#')[0]);
+    const drawn = [...doc.querySelectorAll('[data-editor-score] svg [data-id]')].map(
+      (node) => node.getAttribute('data-id').split('#')[0],
+    );
     assert.deepEqual([...new Set(drawn)].sort(), ['P1', 'P2'], 'both parts must still be drawn');
   });
 });
@@ -560,17 +661,36 @@ describe('the entry page opens a file from the keyboard', () => {
   test('the off-screen file picker is not a tab stop, and Open File still reaches it', () => {
     const window = loadEntryPage();
     const input = window.document.querySelector('[data-notation-open-input]');
-    assert.equal(input.getAttribute('tabindex'), '-1', 'a control nobody can see must not take focus');
-    assert.match(input.getAttribute('aria-label') ?? '', /score/i, 'a file input needs a name of its own');
-    assert.equal(input.getAttribute('aria-hidden'), null, 'hiding it from assistive tech would hide the picker too');
+    assert.equal(
+      input.getAttribute('tabindex'),
+      '-1',
+      'a control nobody can see must not take focus',
+    );
+    assert.match(
+      input.getAttribute('aria-label') ?? '',
+      /score/i,
+      'a file input needs a name of its own',
+    );
+    assert.equal(
+      input.getAttribute('aria-hidden'),
+      null,
+      'hiding it from assistive tech would hide the picker too',
+    );
   });
 
   test('a supported file is handed to the editor as bytes', async () => {
     const window = loadEntryPage();
-    await pick(window, new window.File(['<score-partwise/>'], 'song.MusicXML', { type: 'application/xml' }));
+    await pick(
+      window,
+      new window.File(['<score-partwise/>'], 'song.MusicXML', { type: 'application/xml' }),
+    );
     const stored = JSON.parse(window.sessionStorage.getItem('notation-lab-pending-file'));
     assert.equal(stored.name, 'song.MusicXML', 'the editor shows the name the user chose');
-    assert.equal(window.atob(stored.data), '<score-partwise/>', 'the bytes must survive the handoff');
+    assert.equal(
+      window.atob(stored.data),
+      '<score-partwise/>',
+      'the bytes must survive the handoff',
+    );
     assert.equal(feedbackOf(window).hidden, true, 'a good file says nothing');
   });
 
@@ -584,10 +704,12 @@ describe('the entry page opens a file from the keyboard', () => {
 
   test('an oversized file is refused and cleared too', async () => {
     const window = loadEntryPage();
-    const input = await pick(window, new window.File([new Uint8Array(3 * 1024 * 1024 + 1)], 'huge.musicxml'));
+    const input = await pick(
+      window,
+      new window.File([new Uint8Array(3 * 1024 * 1024 + 1)], 'huge.musicxml'),
+    );
     assert.match(feedbackOf(window).textContent, /too large/);
     assert.equal(input.value, '', 'a kept selection would swallow the next change event');
     assert.equal(window.sessionStorage.getItem('notation-lab-pending-file'), null);
   });
 });
-

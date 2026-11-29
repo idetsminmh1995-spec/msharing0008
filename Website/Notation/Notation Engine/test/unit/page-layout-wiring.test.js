@@ -249,7 +249,11 @@ describe('page layout wiring (Integration L, §16.2)', () => {
 
   /** Horizontal lines drawn at the pedal line's own thickness -- the sustain-span segments. */
   function horizontalPedalLines(svg) {
-    return [...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g)]
+    return [
+      ...svg.matchAll(
+        /<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g,
+      ),
+    ]
       .filter((m) => m[5].includes('stroke-width="0.16"'))
       .map((m) => m.slice(1, 5).map(Number))
       .filter(([x1, y1, x2, y2]) => y1 === y2 && Math.abs(x2 - x1) > 2);
@@ -279,7 +283,11 @@ describe('page layout wiring (Integration L, §16.2)', () => {
     });
     assert.ok(![...diagnostics].some((d) => d.code === 'UNMATCHED_PEDAL'));
     const lines = horizontalPedalLines(svg);
-    assert.equal(lines.length, 2, 'one outgoing half on the start system, one incoming on the stop');
+    assert.equal(
+      lines.length,
+      2,
+      'one outgoing half on the start system, one incoming on the stop',
+    );
     for (const [x1, , x2] of lines) {
       assert.ok(x2 > x1, `a pedal half must run forward, got ${x1} -> ${x2}`);
     }
@@ -330,7 +338,9 @@ describe('page layout wiring (Integration L, §16.2)', () => {
     // Staff lines are a different thickness, and barlines are vertical, so
     // this selects exactly the brackets.
     const brackets = [
-      ...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g),
+      ...svg.matchAll(
+        /<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g,
+      ),
     ]
       .filter((m) => m[5].includes('stroke-width="0.16"'))
       .map((m) => m.slice(1, 5).map(Number))
@@ -357,7 +367,9 @@ describe('page layout wiring (Integration L, §16.2)', () => {
         .filter((m) => m[2].includes('stroke-width="0.13"'))
         .map((m) => Number(m[1]));
       const [bracketY] = [
-        ...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g),
+        ...svg.matchAll(
+          /<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"([^/]*)\/>/g,
+        ),
       ]
         .filter((m) => m[5].includes('stroke-width="0.16"'))
         .map((m) => m.slice(1, 5).map(Number))
@@ -488,7 +500,10 @@ describe('page mode never clips or overlaps (Phase 47, §16.3 reflow)', () => {
 
 describe('page sheets from the renderer (§16.2)', () => {
   const rectsOf = (svg) =>
-    [...svg.matchAll(/<rect [^>]*data-page="(\d+)"[^>]*\/>/g)].map((m) => ({ page: Number(m[1]), tag: m[0] }));
+    [...svg.matchAll(/<rect [^>]*data-page="(\d+)"[^>]*\/>/g)].map((m) => ({
+      page: Number(m[1]),
+      tag: m[0],
+    }));
 
   test('with a gap, each page gets its own labelled background rectangle', () => {
     const { svg } = render(onePart(8), { layout: { mode: 'page' }, page: { gapBetweenPages: 2 } });
@@ -509,9 +524,9 @@ describe('page sheets from the renderer (§16.2)', () => {
 
   test('sheets are page-height tall and separated by exactly the gap', () => {
     const { svg } = render(onePart(8), { layout: { mode: 'page' }, page: { gapBetweenPages: 3 } });
-    const boxes = [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)].map(
-      (m) => ({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4]) }),
-    );
+    const boxes = [
+      ...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g),
+    ].map((m) => ({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4]) }));
     assert.ok(boxes.length >= 2);
     for (const box of boxes) {
       assert.equal(box.x, 0);
@@ -526,10 +541,12 @@ describe('page sheets from the renderer (§16.2)', () => {
 
   test('the canvas is every sheet plus the gaps between them, and nothing after the last', () => {
     const { svg } = render(onePart(8), { layout: { mode: 'page' }, page: { gapBetweenPages: 4 } });
-    const boxes = [...svg.matchAll(/<rect x="0" y="([\d.-]+)" width="30" height="([\d.-]+)"/g)].map((m) => ({
-      y: Number(m[1]),
-      h: Number(m[2]),
-    }));
+    const boxes = [...svg.matchAll(/<rect x="0" y="([\d.-]+)" width="30" height="([\d.-]+)"/g)].map(
+      (m) => ({
+        y: Number(m[1]),
+        h: Number(m[2]),
+      }),
+    );
     const last = boxes[boxes.length - 1];
     assert.equal(viewBox(svg)[3], last.y + last.h);
   });
@@ -539,13 +556,20 @@ describe('page sheets from the renderer (§16.2)', () => {
       layout: { mode: 'page' },
       page: { verticalJustify: true, gapBetweenPages: 2 },
     });
-    const boxes = [...svg.matchAll(/<rect x="0" y="([\d.-]+)" width="30" height="([\d.-]+)"/g)].map((m) => ({
-      y: Number(m[1]),
-      h: Number(m[2]),
-    }));
-    const clefs = [...svg.matchAll(new RegExp(`<text x="[\\d.]+" y="(-?[\\d.]+)"[^>]*>${NE.getGlyph('gClef').char}</text>`, 'g'))].map(
-      (m) => Number(m[1]),
+    const boxes = [...svg.matchAll(/<rect x="0" y="([\d.-]+)" width="30" height="([\d.-]+)"/g)].map(
+      (m) => ({
+        y: Number(m[1]),
+        h: Number(m[2]),
+      }),
     );
+    const clefs = [
+      ...svg.matchAll(
+        new RegExp(
+          `<text x="[\\d.]+" y="(-?[\\d.]+)"[^>]*>${NE.getGlyph('gClef').char}</text>`,
+          'g',
+        ),
+      ),
+    ].map((m) => Number(m[1]));
     assert.ok(clefs.length > 1);
     for (const clefY of clefs) {
       const sheet = boxes.find((box) => clefY >= box.y && clefY <= box.y + box.h);

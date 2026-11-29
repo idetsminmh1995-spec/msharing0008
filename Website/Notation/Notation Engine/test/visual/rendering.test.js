@@ -101,7 +101,9 @@ describe('visual regression (Phase 8)', () => {
           lineThickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
-      parts.push(NE.renderClef(row.clef, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderClef(row.clef, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      );
       if (row.note) {
         const [step, octave] = row.note;
         const noteY = bottomY + NE.staffPositionForPitch(row.clef, step, octave);
@@ -110,7 +112,12 @@ describe('visual regression (Phase 8)', () => {
       }
     });
     const doc = NE.createSvgDocument(
-      { viewBoxWidth: 20, viewBoxHeight: rowHeight * rows.length, pxPerStaffSpace: 20, backgroundColor: '#ffffff' },
+      {
+        viewBoxWidth: 20,
+        viewBoxHeight: rowHeight * rows.length,
+        pxPerStaffSpace: 20,
+        backgroundColor: '#ffffff',
+      },
       parts,
     );
     matchSnapshot('clef-engine-all-clefs', doc, SNAPSHOT_DIR);
@@ -134,7 +141,9 @@ describe('visual regression (Phase 8)', () => {
           lineThickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
-      parts.push(NE.renderClef(row.clef, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderClef(row.clef, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      );
       const accidentals = NE.keySignatureAccidentals(2, row.clefName); // D major: F# C#
       parts.push(
         NE.renderKeySignature(accidentals, {
@@ -147,7 +156,12 @@ describe('visual regression (Phase 8)', () => {
       );
     });
     const doc = NE.createSvgDocument(
-      { viewBoxWidth: 20, viewBoxHeight: rowHeight * rows.length, pxPerStaffSpace: 20, backgroundColor: '#ffffff' },
+      {
+        viewBoxWidth: 20,
+        viewBoxHeight: rowHeight * rows.length,
+        pxPerStaffSpace: 20,
+        backgroundColor: '#ffffff',
+      },
       parts,
     );
     matchSnapshot('key-signature-d-major', doc, SNAPSHOT_DIR);
@@ -172,13 +186,30 @@ describe('visual regression (Phase 8)', () => {
           lineThickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
-      parts.push(NE.renderClef(NE.TREBLE_CLEF, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }));
       parts.push(
-        NE.renderTimeSignature(sig, { x: 3, staffBottomY: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+        NE.renderClef(NE.TREBLE_CLEF, {
+          x: 0.5,
+          y: bottomY,
+          color: '#000000',
+          fontFamily: 'Bravura',
+        }),
+      );
+      parts.push(
+        NE.renderTimeSignature(sig, {
+          x: 3,
+          staffBottomY: bottomY,
+          color: '#000000',
+          fontFamily: 'Bravura',
+        }),
       );
     });
     const doc = NE.createSvgDocument(
-      { viewBoxWidth: 20, viewBoxHeight: rowHeight * sigs.length, pxPerStaffSpace: 20, backgroundColor: '#ffffff' },
+      {
+        viewBoxWidth: 20,
+        viewBoxHeight: rowHeight * sigs.length,
+        pxPerStaffSpace: 20,
+        backgroundColor: '#ffffff',
+      },
       parts,
     );
     matchSnapshot('time-signature-variants', doc, SNAPSHOT_DIR);
@@ -208,7 +239,13 @@ describe('visual regression (Phase 8)', () => {
     types.forEach((type) => {
       const g = NE.computeBarlineGeometry(type, metrics);
       parts.push(
-        NE.renderBarline(g, { x, staffBottomY, height: 4, color: '#000000', fontFamily: 'Bravura' }),
+        NE.renderBarline(g, {
+          x,
+          staffBottomY,
+          height: 4,
+          color: '#000000',
+          fontFamily: 'Bravura',
+        }),
       );
       x += g.width + 3;
     });
@@ -249,7 +286,9 @@ describe('visual regression (Phase 8)', () => {
           lineThickness: NE.getEngravingDefault('staffLineThickness'),
         }),
       );
-      parts.push(NE.renderClef(row.clef, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderClef(row.clef, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      );
       const position = NE.staffPositionForPitch(row.clef, 'C', 4);
       const noteX = 6;
       const ledgerLines = NE.computeLedgerLines(position, 5);
@@ -265,10 +304,17 @@ describe('visual regression (Phase 8)', () => {
         }),
       );
       const notehead = NE.getGlyph('noteheadBlack');
-      parts.push(NE.svgGlyphText(noteX, bottomY + position, notehead.char, 'Bravura', { fill: '#000000' }));
+      parts.push(
+        NE.svgGlyphText(noteX, bottomY + position, notehead.char, 'Bravura', { fill: '#000000' }),
+      );
     });
     const doc = NE.createSvgDocument(
-      { viewBoxWidth: 20, viewBoxHeight: rowHeight * rows.length, pxPerStaffSpace: 20, backgroundColor: '#ffffff' },
+      {
+        viewBoxWidth: 20,
+        viewBoxHeight: rowHeight * rows.length,
+        pxPerStaffSpace: 20,
+        backgroundColor: '#ffffff',
+      },
       parts,
     );
     matchSnapshot('ledger-line-middle-c', doc, SNAPSHOT_DIR);
@@ -284,7 +330,12 @@ describe('visual regression (Phase 8)', () => {
         color: '#000000',
         lineThickness: NE.getEngravingDefault('staffLineThickness'),
       }),
-      NE.renderClef(NE.PERCUSSION_CLEF, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      NE.renderClef(NE.PERCUSSION_CLEF, {
+        x: 0.5,
+        y: bottomY,
+        color: '#000000',
+        fontFamily: 'Bravura',
+      }),
     ];
     // Three drum voices on the same staff: a kick (plain duration default),
     // a hi-hat (config override -> X notehead), and a note with an explicit
@@ -292,7 +343,12 @@ describe('visual regression (Phase 8)', () => {
     const notes = [
       { pitch: NE.unpitchedPitch('F', 4), x: 3, overridesByKey: {} },
       { pitch: NE.unpitchedPitch('G', 5), x: 6, overridesByKey: { G5: 'x' } },
-      { pitch: NE.unpitchedPitch('A', 4), x: 9, overridesByKey: { A4: 'x' }, explicitNotehead: 'diamond' },
+      {
+        pitch: NE.unpitchedPitch('A', 4),
+        x: 9,
+        overridesByKey: { A4: 'x' },
+        explicitNotehead: 'diamond',
+      },
     ];
     notes.forEach((n) => {
       const glyphName = NE.selectNoteheadGlyphName({
@@ -301,8 +357,12 @@ describe('visual regression (Phase 8)', () => {
         overridesByKey: n.overridesByKey,
         explicitNotehead: n.explicitNotehead,
       });
-      const y = bottomY + NE.staffPositionForPitch(NE.PERCUSSION_CLEF, n.pitch.displayStep, n.pitch.displayOctave);
-      parts.push(NE.renderNotehead(glyphName, { x: n.x, y, color: '#000000', fontFamily: 'Bravura' }));
+      const y =
+        bottomY +
+        NE.staffPositionForPitch(NE.PERCUSSION_CLEF, n.pitch.displayStep, n.pitch.displayOctave);
+      parts.push(
+        NE.renderNotehead(glyphName, { x: n.x, y, color: '#000000', fontFamily: 'Bravura' }),
+      );
     });
     const doc = NE.createSvgDocument(
       { viewBoxWidth: 20, viewBoxHeight: 8, pxPerStaffSpace: 20, backgroundColor: '#ffffff' },
@@ -322,14 +382,21 @@ describe('visual regression (Phase 8)', () => {
         color: '#000000',
         lineThickness: NE.getEngravingDefault('staffLineThickness'),
       }),
-      NE.renderClef(NE.TREBLE_CLEF, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      NE.renderClef(NE.TREBLE_CLEF, {
+        x: 0.5,
+        y: bottomY,
+        color: '#000000',
+        fontFamily: 'Bravura',
+      }),
     ];
     const notehead = NE.getGlyph('noteheadBlack');
     const stemThickness = NE.getEngravingDefault('stemThickness');
 
     function drawNote(x, position, direction) {
       const y = bottomY + position;
-      parts.push(NE.renderNotehead('noteheadBlack', { x, y, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderNotehead('noteheadBlack', { x, y, color: '#000000', fontFamily: 'Bravura' }),
+      );
       const length = NE.computeStemLength(position, NE.middleLineY(numLines));
       parts.push(
         NE.renderStem({
@@ -351,7 +418,11 @@ describe('visual regression (Phase 8)', () => {
     // position, opposite forced directions regardless of what automatic
     // would have chosen.
     drawNote(11, -1, NE.resolveStemDirection({ positions: [-1], numLines, forcedDirection: 'up' }));
-    drawNote(14, -1, NE.resolveStemDirection({ positions: [-1], numLines, forcedDirection: 'down' }));
+    drawNote(
+      14,
+      -1,
+      NE.resolveStemDirection({ positions: [-1], numLines, forcedDirection: 'down' }),
+    );
 
     const doc = NE.createSvgDocument(
       { viewBoxWidth: 20, viewBoxHeight: 10, pxPerStaffSpace: 20, backgroundColor: '#ffffff' },
@@ -371,13 +442,20 @@ describe('visual regression (Phase 8)', () => {
         color: '#000000',
         lineThickness: NE.getEngravingDefault('staffLineThickness'),
       }),
-      NE.renderClef(NE.TREBLE_CLEF, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      NE.renderClef(NE.TREBLE_CLEF, {
+        x: 0.5,
+        y: bottomY,
+        color: '#000000',
+        fontFamily: 'Bravura',
+      }),
     ];
     const stemThickness = NE.getEngravingDefault('stemThickness');
 
     function drawNote(x, position, durationType, isBeamed) {
       const y = bottomY + position;
-      parts.push(NE.renderNotehead('noteheadBlack', { x, y, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderNotehead('noteheadBlack', { x, y, color: '#000000', fontFamily: 'Bravura' }),
+      );
       const direction = NE.automaticStemDirection(position, NE.middleLineY(numLines));
       const length = NE.computeStemLength(position, NE.middleLineY(numLines));
       parts.push(
@@ -392,7 +470,8 @@ describe('visual regression (Phase 8)', () => {
         }),
       );
       if (NE.needsFlag(durationType, isBeamed)) {
-        const anchor = NE.getGlyph('noteheadBlack').anchors[direction === 'up' ? 'stemUpSE' : 'stemDownNW'];
+        const anchor =
+          NE.getGlyph('noteheadBlack').anchors[direction === 'up' ? 'stemUpSE' : 'stemDownNW'];
         const stemX = x + anchor[0];
         const attachY = y - anchor[1];
         const endY = direction === 'up' ? attachY - length : attachY + length;
@@ -433,12 +512,24 @@ describe('visual regression (Phase 8)', () => {
         color: '#000000',
         lineThickness: NE.getEngravingDefault('staffLineThickness'),
       }),
-      NE.renderClef(NE.TREBLE_CLEF, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      NE.renderClef(NE.TREBLE_CLEF, {
+        x: 0.5,
+        y: bottomY,
+        color: '#000000',
+        fontFamily: 'Bravura',
+      }),
     ];
 
     function drawRest(x, durationType, voiceOffset) {
       const y = bottomY + NE.restY(durationType, numLines, voiceOffset);
-      parts.push(NE.renderRest(NE.restGlyphName(durationType), { x, y, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderRest(NE.restGlyphName(durationType), {
+          x,
+          y,
+          color: '#000000',
+          fontFamily: 'Bravura',
+        }),
+      );
     }
 
     // The three named cases: whole (hangs from the 4th line, one above
@@ -473,7 +564,12 @@ describe('visual regression (Phase 8)', () => {
         color: '#000000',
         lineThickness: NE.getEngravingDefault('staffLineThickness'),
       }),
-      NE.renderClef(NE.TREBLE_CLEF, { x: 0.5, y: bottomY, color: '#000000', fontFamily: 'Bravura' }),
+      NE.renderClef(NE.TREBLE_CLEF, {
+        x: 0.5,
+        y: bottomY,
+        color: '#000000',
+        fontFamily: 'Bravura',
+      }),
     ];
     const notehead = NE.getGlyph('noteheadBlack');
     const accWidth = (alter) => {
@@ -488,11 +584,20 @@ describe('visual regression (Phase 8)', () => {
     const noteX1 = 4;
     const y1 = bottomY + NE.staffPositionForPitch(NE.TREBLE_CLEF, 'F', 5);
     const decision = NE.evaluateAccidental(state, 'F', 5, 0);
-    parts.push(NE.renderNotehead('noteheadBlack', { x: noteX1, y: y1, color: '#000000', fontFamily: 'Bravura' }));
+    parts.push(
+      NE.renderNotehead('noteheadBlack', {
+        x: noteX1,
+        y: y1,
+        color: '#000000',
+        fontFamily: 'Bravura',
+      }),
+    );
     if (decision.shouldDraw) {
       const glyphName = NE.accidentalGlyphName(0);
       const x = NE.accidentalX(noteX1, accWidth(0), 0);
-      parts.push(NE.renderAccidental(glyphName, { x, y: y1, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderAccidental(glyphName, { x, y: y1, color: '#000000', fontFamily: 'Bravura' }),
+      );
     }
 
     // A 3-note chord with close accidentals needing 3 separate columns.
@@ -502,11 +607,20 @@ describe('visual regression (Phase 8)', () => {
       ['B', 4, 0], // B natural (close to Cb5)
       ['A', 4, 1], // A#4 (close to B4)
     ];
-    const chordYs = chordPitches.map(([step, octave]) => bottomY + NE.staffPositionForPitch(NE.TREBLE_CLEF, step, octave));
+    const chordYs = chordPitches.map(
+      ([step, octave]) => bottomY + NE.staffPositionForPitch(NE.TREBLE_CLEF, step, octave),
+    );
     const placements = NE.assignAccidentalColumns(chordYs.map((y) => y - bottomY));
     chordPitches.forEach(([, , alter], i) => {
       const y = chordYs[i];
-      parts.push(NE.renderNotehead('noteheadBlack', { x: chordX, y, color: '#000000', fontFamily: 'Bravura' }));
+      parts.push(
+        NE.renderNotehead('noteheadBlack', {
+          x: chordX,
+          y,
+          color: '#000000',
+          fontFamily: 'Bravura',
+        }),
+      );
       const glyphName = NE.accidentalGlyphName(alter);
       const x = NE.accidentalX(chordX, accWidth(alter), placements[i].column);
       parts.push(NE.renderAccidental(glyphName, { x, y, color: '#000000', fontFamily: 'Bravura' }));
@@ -640,7 +754,10 @@ describe('visual regression (Phase 8)', () => {
   });
 
   test('Integration D: a real tempo-mark fixture (dotted quarter = 96, assembled from real glyphs above the staff) renders identically to the saved snapshot', () => {
-    const xml = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'musicxml', 'tempo-mark.musicxml'), 'utf8');
+    const xml = fs.readFileSync(
+      path.join(__dirname, '..', 'fixtures', 'musicxml', 'tempo-mark.musicxml'),
+      'utf8',
+    );
     const { svg } = NE.renderFromMusicXml(xml, { domParser: testDomParser() });
     matchSnapshot('render-from-musicxml-tempo-mark', svg, SNAPSHOT_DIR);
   });

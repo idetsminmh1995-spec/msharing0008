@@ -1,7 +1,7 @@
 import type { SlideShape } from '../geometry/slide.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import { strokeAttributes } from './stroke.js';
+import { strokedShapeAttributes } from './stroke.js';
 export interface RenderSlideOptions {
   readonly color: string;
   readonly thickness: number;
@@ -10,10 +10,10 @@ export interface RenderSlideOptions {
 export function renderSlide(shape: SlideShape, options: RenderSlideOptions): string {
   const n = svgNumber;
   if (shape.kind === 'slide')
-    return svgPath(`M ${n(shape.startX)} ${n(shape.startY)} L ${n(shape.endX)} ${n(shape.endY)}`, {
-      fill: 'none',
-      ...strokeAttributes({ ...options, cap: 'round' }),
-    });
+    return svgPath(
+      `M ${n(shape.startX)} ${n(shape.startY)} L ${n(shape.endX)} ${n(shape.endY)}`,
+      strokedShapeAttributes({ ...options, cap: 'round' }),
+    );
   const dx = shape.endX - shape.startX,
     dy = shape.endY - shape.startY;
   const {
@@ -34,9 +34,10 @@ export function renderSlide(shape: SlideShape, options: RenderSlideOptions): str
       shape.startY + dy * t + Math.sin(t * Math.PI * 2 * Math.max(1, dx / spacesPerWave)) * amp;
     pts.push(`L ${n(x)} ${n(y)}`);
   }
-  return svgPath(pts.join(' '), {
-    fill: 'none',
-    ...strokeAttributes({ ...options, cap: 'round' }),
-    'stroke-dasharray': '0.01 0',
-  });
+  // A near-zero dash keeps a long glissando's wave from being simplified
+  // away by a renderer that treats it as a nearly-straight line.
+  return svgPath(
+    pts.join(' '),
+    strokedShapeAttributes({ ...options, cap: 'round', dash: [0.01, 0] }),
+  );
 }

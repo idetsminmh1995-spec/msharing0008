@@ -241,6 +241,7 @@ var NotationEngine = (() => {
     needsContinuousBarline: () => needsContinuousBarline,
     needsFlag: () => needsFlag,
     needsReflow: () => needsReflow,
+    negate: () => negate,
     notationEventId: () => notationEventId,
     note: () => note,
     noteheadMappingKey: () => noteheadMappingKey,
@@ -322,6 +323,7 @@ var NotationEngine = (() => {
     renderWords: () => renderWords,
     repeatDiagnostic: () => repeatDiagnostic,
     requireGlyph: () => requireGlyph,
+    requirePositiveInteger: () => requirePositiveInteger,
     resetMeasure: () => resetMeasure,
     resizePureScale: () => resizePureScale,
     resolveConfig: () => resolveConfig,
@@ -346,10 +348,13 @@ var NotationEngine = (() => {
     slurSide: () => slurSide,
     soundingPitch: () => soundingPitch,
     spacingDiagnostic: () => spacingDiagnostic,
+    staffHeight: () => staffHeight,
     staffPositionForPitch: () => staffPositionForPitch,
+    staffTopLineY: () => staffTopLineY,
     stemGeometry: () => stemGeometry,
     stringToUtf8: () => stringToUtf8,
     strokeAttributes: () => strokeAttributes,
+    strokedShapeAttributes: () => strokedShapeAttributes,
     sumTicks: () => sumTicks,
     supportedMusicXmlNoteheads: () => supportedMusicXmlNoteheads,
     supportedNoteheadShapes: () => supportedNoteheadShapes,
@@ -68240,19 +68245,37 @@ var NotationEngine = (() => {
     return glyphInk(glyphName).height;
   }
 
+  // src/geometry/staff-extent.ts
+  function negate(value) {
+    return 0 - value;
+  }
+  function staffHeight(numLines) {
+    return numLines - 1;
+  }
+  function staffTopLineY(numLines) {
+    return negate(staffHeight(numLines));
+  }
+  function middleLineY(numLines) {
+    return negate(staffHeight(numLines) / 2);
+  }
+  function requirePositiveInteger(value, what) {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`${what} must be a positive integer, got ${value}`);
+    }
+    return value;
+  }
+
   // src/geometry/staff.ts
   function computeStaffGeometry(numLines, lineDistance = 1) {
-    if (!Number.isInteger(numLines) || numLines < 1) {
-      throw new Error(`numLines must be a positive integer, got ${numLines}`);
-    }
+    requirePositiveInteger(numLines, "numLines");
     if (!(lineDistance > 0)) {
       throw new Error(`lineDistance must be greater than zero, got ${lineDistance}`);
     }
     const lineYPositions = [];
     for (let i2 = 0; i2 < numLines; i2++) {
-      lineYPositions.push(0 - i2 * lineDistance);
+      lineYPositions.push(negate(i2 * lineDistance));
     }
-    return { numLines, lineYPositions, height: (numLines - 1) * lineDistance, lineDistance };
+    return { numLines, lineYPositions, height: staffHeight(numLines) * lineDistance, lineDistance };
   }
 
   // src/geometry/clef.ts
@@ -68418,9 +68441,7 @@ var NotationEngine = (() => {
     return Number.isInteger(n) && n > 0 && (n & n - 1) === 0;
   }
   function timeSignature(numerator, denominator, options) {
-    if (!Number.isInteger(numerator) || numerator <= 0) {
-      throw new Error(`Time signature numerator must be a positive integer, got ${numerator}`);
-    }
+    requirePositiveInteger(numerator, "Time signature numerator");
     if (!isPositivePowerOfTwo(denominator)) {
       throw new Error(
         `Time signature denominator must be a positive power of 2 (1,2,4,8,16,32,64...), got ${denominator}`
@@ -69261,10 +69282,8 @@ var NotationEngine = (() => {
 
   // src/geometry/ledger-line.ts
   function computeLedgerLines(position, numLines) {
-    if (!Number.isInteger(numLines) || numLines < 1) {
-      throw new Error(`numLines must be a positive integer, got ${numLines}`);
-    }
-    const topLine = 0 - (numLines - 1);
+    requirePositiveInteger(numLines, "numLines");
+    const topLine = staffTopLineY(numLines);
     const lines = [];
     if (position > 0) {
       const last = Math.floor(position);
@@ -69527,9 +69546,6 @@ var NotationEngine = (() => {
   }
 
   // src/geometry/stem.ts
-  function middleLineY(numLines) {
-    return 0 - (numLines - 1) / 2;
-  }
   function automaticStemDirection(position, staffMiddleLineY) {
     return position < staffMiddleLineY ? "down" : "up";
   }
@@ -70681,6 +70697,15 @@ ${children.join("\n")}
     if (options.cap === "round") attrs["stroke-linecap"] = "round";
     return attrs;
   }
+  function strokedShapeAttributes(options) {
+    const attrs = {
+      fill: "none",
+      ...strokeAttributes(options)
+    };
+    if (options.join === "round") attrs["stroke-linejoin"] = "round";
+    if (options.dash !== void 0) attrs["stroke-dasharray"] = options.dash.join(" ");
+    return attrs;
+  }
 
   // src/render/staff.ts
   function renderStaff(geometry, options) {
@@ -71001,10 +71026,7 @@ ${denominator}`;
         lines.push(
           svgPath(
             `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,
-            {
-              ...strokeAttributes({ color, thickness }),
-              fill: "none"
-            }
+            strokedShapeAttributes({ color, thickness })
           )
         );
       } else {
@@ -71262,11 +71284,17 @@ ${denominator}`;
   function renderBoundingBoxOverlay(boxes, options) {
     const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS;
     const rects = boxes.map(
-      (box) => svgRect(box.x, box.y, box.width, box.height, {
-        fill: "none",
-        ...strokeAttributes({ color: options.color, thickness }),
-        ...box.approximate === true ? { "stroke-dasharray": `${thickness * 4} ${thickness * 4}` } : {}
-      })
+      (box) => svgRect(
+        box.x,
+        box.y,
+        box.width,
+        box.height,
+        strokedShapeAttributes({
+          color: options.color,
+          thickness,
+          ...box.approximate === true ? { dash: [thickness * 4, thickness * 4] } : {}
+        })
+      )
     );
     return svgGroup(rects, { class: "debug-bounding-boxes" });
   }
@@ -71292,9 +71320,7 @@ ${denominator}`;
       for (const side of [skyline.north, skyline.south]) {
         const d = skylinePath(side);
         if (d === "") continue;
-        paths.push(
-          svgPath(d, { fill: "none", ...strokeAttributes({ color: options.color, thickness }) })
-        );
+        paths.push(svgPath(d, strokedShapeAttributes({ color: options.color, thickness })));
       }
     }
     return svgGroup(paths, { class: "debug-skyline" });
@@ -71340,10 +71366,13 @@ ${denominator}`;
   // src/render/expression-mark.ts
   function renderRehearsalMark(text, x2, y, options) {
     const { box } = options;
-    const frame = svgRect(x2 - box.width / 2, y - box.ascent - box.padding, box.width, box.height, {
-      fill: "none",
-      ...strokeAttributes({ color: options.frameColor, thickness: box.thickness })
-    });
+    const frame = svgRect(
+      x2 - box.width / 2,
+      y - box.ascent - box.padding,
+      box.width,
+      box.height,
+      strokedShapeAttributes({ color: options.frameColor, thickness: box.thickness })
+    );
     const label = renderText(text, x2, y, {
       fontFamily: options.fontFamily,
       fontSize: options.fontSize,
@@ -71377,11 +71406,7 @@ ${denominator}`;
     const d = [`M ${first[0]} ${first[1]}`, ...rest2.map((point) => `L ${point[0]} ${point[1]}`)].join(
       " "
     );
-    return svgPath(d, {
-      fill: "none",
-      ...strokeAttributes({ ...options, cap: "round" }),
-      "stroke-linejoin": "round"
-    });
+    return svgPath(d, strokedShapeAttributes({ ...options, cap: "round", join: "round" }));
   }
   function renderNonArpeggio(shape, options) {
     const stroke = strokeAttributes(options);
@@ -71397,10 +71422,10 @@ ${denominator}`;
   function renderSlide(shape, options) {
     const n = svgNumber;
     if (shape.kind === "slide")
-      return svgPath(`M ${n(shape.startX)} ${n(shape.startY)} L ${n(shape.endX)} ${n(shape.endY)}`, {
-        fill: "none",
-        ...strokeAttributes({ ...options, cap: "round" })
-      });
+      return svgPath(
+        `M ${n(shape.startX)} ${n(shape.startY)} L ${n(shape.endX)} ${n(shape.endY)}`,
+        strokedShapeAttributes({ ...options, cap: "round" })
+      );
     const dx = shape.endX - shape.startX, dy = shape.endY - shape.startY;
     const {
       spacesPerWave,
@@ -71419,11 +71444,10 @@ ${denominator}`;
       const y = shape.startY + dy * t + Math.sin(t * Math.PI * 2 * Math.max(1, dx / spacesPerWave)) * amp;
       pts.push(`L ${n(x2)} ${n(y)}`);
     }
-    return svgPath(pts.join(" "), {
-      fill: "none",
-      ...strokeAttributes({ ...options, cap: "round" }),
-      "stroke-dasharray": "0.01 0"
-    });
+    return svgPath(
+      pts.join(" "),
+      strokedShapeAttributes({ ...options, cap: "round", dash: [0.01, 0] })
+    );
   }
 
   // src/notation-defaults/spacing-law.ts
@@ -83315,12 +83339,12 @@ ${xrefOffset}
           );
         }
         if (partIndex === 0 && shouldShowBarNumber(measure2.number, config.barNumbers, isSystemStart)) {
-          const { topStaffY, staffHeight } = topStaff();
+          const { topStaffY, staffHeight: staffHeight2 } = topStaff();
           svgParts.push(
             renderBarNumber(measure2.number, {
               x: layout.x,
-              staffBottomY: topStaffY + staffHeight,
-              staffHeight,
+              staffBottomY: topStaffY + staffHeight2,
+              staffHeight: staffHeight2,
               // A fixed gap above the TOP LINE, not above the measure's
               // content the way Integration M clears a tempo mark: the
               // number is at the measure's left edge, where no note, stem or

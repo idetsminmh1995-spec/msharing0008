@@ -8,6 +8,8 @@
  * glyph placed "on line N" uses exactly this geometry's lineYPositions[N]
  * with no separate offset/flip to reconcile between the two.
  */
+
+import { negate, requirePositiveInteger, staffHeight } from './staff-extent.js';
 export interface StaffGeometry {
   readonly numLines: number;
   /** Y-coordinates of each line, ordered bottom-to-top: index 0 is the bottom line (y=0), later indices are higher (more negative). */
@@ -32,19 +34,13 @@ export interface StaffGeometry {
  * are 1, which is why that is the default.
  */
 export function computeStaffGeometry(numLines: number, lineDistance = 1): StaffGeometry {
-  if (!Number.isInteger(numLines) || numLines < 1) {
-    throw new Error(`numLines must be a positive integer, got ${numLines}`);
-  }
+  requirePositiveInteger(numLines, 'numLines');
   if (!(lineDistance > 0)) {
     throw new Error(`lineDistance must be greater than zero, got ${lineDistance}`);
   }
   const lineYPositions: number[] = [];
   for (let i = 0; i < numLines; i++) {
-    // `0 - i` rather than `-i`: at i=0 that produces a clean positive 0,
-    // not -0 (JavaScript's unary negation of 0 yields -0, which prints
-    // identically but fails strict/deep-equality checks against a plain
-    // 0 -- caught by this phase's own test suite).
-    lineYPositions.push(0 - i * lineDistance);
+    lineYPositions.push(negate(i * lineDistance));
   }
-  return { numLines, lineYPositions, height: (numLines - 1) * lineDistance, lineDistance };
+  return { numLines, lineYPositions, height: staffHeight(numLines) * lineDistance, lineDistance };
 }

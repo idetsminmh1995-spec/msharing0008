@@ -1,14 +1,7 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { middleLineY } from './staff-extent.js';
 
 export type StemDirection = 'up' | 'down';
-
-/** The middle line's Y (Phase 9 convention) for a staff of `numLines` lines -- e.g. -2 for a standard 5-line staff. */
-export function middleLineY(numLines: number): number {
-  // `0 - (numLines - 1) / 2` rather than `-(numLines - 1) / 2`: at
-  // numLines=1 that's `-(0)/2` which is JavaScript's -0, not a clean 0
-  // (same issue Phase 9's computeStaffGeometry hit and fixed the same way).
-  return 0 - (numLines - 1) / 2;
-}
 
 /**
  * §9.8's automatic rule: a note ABOVE the middle line (more negative Y)

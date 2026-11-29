@@ -41,7 +41,7 @@ describe('glyph lookup: one failure, one wording', () => {
     );
   });
 
-  test('every glyph is drawn the same way: the music font, the 4x em, the caller\'s ink', () => {
+  test("every glyph is drawn the same way: the music font, the 4x em, the caller's ink", () => {
     const options = { fontFamily: 'Bravura', color: '#123456' };
     const drawn = NE.drawGlyph(NE.getGlyph('noteheadBlack'), 3, 7, options);
     // One <text>, the music font, one em = four staff spaces (SMuFL's

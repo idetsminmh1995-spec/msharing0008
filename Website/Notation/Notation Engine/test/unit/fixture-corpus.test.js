@@ -69,7 +69,10 @@ describe('no fixture draws outside its own viewBox', () => {
   test('every musicxml fixture keeps all its ink inside the viewBox', () => {
     const dir = path.join(FIXTURES, 'musicxml');
     const clipped = [];
-    for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.musicxml')).sort()) {
+    for (const name of fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith('.musicxml'))
+      .sort()) {
       const { svg } = NE.renderFromMusicXml(fs.readFileSync(path.join(dir, name), 'utf8'), {
         domParser,
       });

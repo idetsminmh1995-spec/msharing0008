@@ -1,5 +1,5 @@
 import { svgGroup, svgPath, svgRect, svgNumber } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokedShapeAttributes } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 /**
@@ -43,13 +43,17 @@ export function renderBoundingBoxOverlay(
 ): string {
   const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS;
   const rects = boxes.map((box) =>
-    svgRect(box.x, box.y, box.width, box.height, {
-      fill: 'none',
-      ...strokeAttributes({ color: options.color, thickness }),
-      ...(box.approximate === true
-        ? { 'stroke-dasharray': `${thickness * 4} ${thickness * 4}` }
-        : {}),
-    }),
+    svgRect(
+      box.x,
+      box.y,
+      box.width,
+      box.height,
+      strokedShapeAttributes({
+        color: options.color,
+        thickness,
+        ...(box.approximate === true ? { dash: [thickness * 4, thickness * 4] as const } : {}),
+      }),
+    ),
   );
   return svgGroup(rects, { class: 'debug-bounding-boxes' });
 }
@@ -101,9 +105,7 @@ export function renderSkylineOverlay(
     for (const side of [skyline.north, skyline.south]) {
       const d = skylinePath(side);
       if (d === '') continue;
-      paths.push(
-        svgPath(d, { fill: 'none', ...strokeAttributes({ color: options.color, thickness }) }),
-      );
+      paths.push(svgPath(d, strokedShapeAttributes({ color: options.color, thickness })));
     }
   }
   return svgGroup(paths, { class: 'debug-skyline' });

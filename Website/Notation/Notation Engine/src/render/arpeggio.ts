@@ -1,6 +1,6 @@
 import type { ArpeggioShape, NonArpeggioShape } from '../geometry/arpeggio.js';
 import { svgLine, svgPath } from './svg-primitives.js';
-import { strokeAttributes } from './stroke.js';
+import { strokeAttributes, strokedShapeAttributes } from './stroke.js';
 
 export interface RenderArpeggioOptions {
   readonly color: string;
@@ -16,11 +16,7 @@ export function renderArpeggio(shape: ArpeggioShape, options: RenderArpeggioOpti
   const d = [`M ${first[0]} ${first[1]}`, ...rest.map((point) => `L ${point[0]} ${point[1]}`)].join(
     ' ',
   );
-  return svgPath(d, {
-    fill: 'none',
-    ...strokeAttributes({ ...options, cap: 'round' }),
-    'stroke-linejoin': 'round',
-  });
+  return svgPath(d, strokedShapeAttributes({ ...options, cap: 'round', join: 'round' }));
 }
 
 /**

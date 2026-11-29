@@ -25,10 +25,7 @@ export function generateScore(measureCount, { parts = 1 } = {}) {
   const partIds = Array.from({ length: parts }, (_, p) => `P${p + 1}`);
 
   const partList = partIds
-    .map(
-      (id, p) =>
-        `<score-part id="${id}"><part-name>Part ${p + 1}</part-name></score-part>`,
-    )
+    .map((id, p) => `<score-part id="${id}"><part-name>Part ${p + 1}</part-name></score-part>`)
     .join('');
 
   const body = partIds
@@ -40,7 +37,7 @@ export function generateScore(measureCount, { parts = 1 } = {}) {
           // A slowly walking line, so stem directions and ledger lines
           // vary across the score instead of every measure being identical.
           const index = (m * 3 + n + p * 2) % STEPS.length;
-          const octave = 4 + (((m + n) / 7) | 0) % 2;
+          const octave = 4 + ((((m + n) / 7) | 0) % 2);
           const beam =
             n % 4 === 0
               ? '<beam number="1">begin</beam>'

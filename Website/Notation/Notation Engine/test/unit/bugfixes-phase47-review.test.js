@@ -6,7 +6,8 @@ import { testDomParser } from '../helpers/dom.js';
 const NE = loadEngine();
 const domParser = testDomParser();
 
-const viewBoxHeight = (svg) => Number(/viewBox="[^"]+"/.exec(svg)[0].split(' ')[3].replace('"', ''));
+const viewBoxHeight = (svg) =>
+  Number(/viewBox="[^"]+"/.exec(svg)[0].split(' ')[3].replace('"', ''));
 const glyphCount = (svg, glyphName) => svg.split(NE.getGlyph(glyphName).char).length - 1;
 const render = (xml, config) =>
   NE.renderFromMusicXml(xml, { domParser, ...(config ? { config } : {}) });
@@ -76,7 +77,7 @@ describe('regressions found reviewing Phases 1-47', () => {
     assert.equal(viewBoxHeight(asChord.svg), viewBoxHeight(separate.svg));
   });
 
-  test('a part whose measures are filled very differently still shares the score\'s horizontal timeline', () => {
+  test("a part whose measures are filled very differently still shares the score's horizontal timeline", () => {
     // Regression for parts laying themselves out independently: part 1's
     // busy measure 1 made ITS measure 1 wide while part 2's whole-note
     // measure 1 stayed narrow, so the two parts' barlines diverged and

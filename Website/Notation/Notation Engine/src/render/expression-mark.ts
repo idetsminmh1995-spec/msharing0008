@@ -1,7 +1,7 @@
 import type { RehearsalMarkBox } from '../geometry/expression-mark.js';
 import { svgGroup, svgRect } from './svg-primitives.js';
 import { renderText } from './text.js';
-import { strokeAttributes } from './stroke.js';
+import { strokedShapeAttributes } from './stroke.js';
 
 export interface RenderRehearsalMarkOptions {
   readonly box: RehearsalMarkBox;
@@ -29,10 +29,13 @@ export function renderRehearsalMark(
   options: RenderRehearsalMarkOptions,
 ): string {
   const { box } = options;
-  const frame = svgRect(x - box.width / 2, y - box.ascent - box.padding, box.width, box.height, {
-    fill: 'none',
-    ...strokeAttributes({ color: options.frameColor, thickness: box.thickness }),
-  });
+  const frame = svgRect(
+    x - box.width / 2,
+    y - box.ascent - box.padding,
+    box.width,
+    box.height,
+    strokedShapeAttributes({ color: options.frameColor, thickness: box.thickness }),
+  );
   const label = renderText(text, x, y, {
     fontFamily: options.fontFamily,
     fontSize: options.fontSize,

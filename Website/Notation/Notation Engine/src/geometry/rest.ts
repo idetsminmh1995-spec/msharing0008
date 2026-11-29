@@ -1,6 +1,6 @@
 import type { DurationType } from '../core/duration.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import { middleLineY } from './stem.js';
+import { middleLineY } from './staff-extent.js';
 
 /**
  * The real SMuFL rest glyph for each duration -- verified against
