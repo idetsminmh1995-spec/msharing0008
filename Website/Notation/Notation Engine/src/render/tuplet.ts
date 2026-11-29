@@ -1,6 +1,7 @@
 import type { TupletBracketShape } from '../geometry/tuplet.js';
 import { getGlyph } from '../glyphs/glyph-table.js';
-import { svgLine, svgGlyphText } from './svg-primitives.js';
+import { svgGlyphText } from './svg-primitives.js';
+import { bracketLines } from './bracket.js';
 
 export interface RenderTupletBracketOptions {
   readonly thickness: number;
@@ -22,16 +23,17 @@ export function renderTupletBracket(
   options: RenderTupletBracketOptions,
 ): string {
   const towardNotes = shape.side === 'above' ? 1 : -1;
-  const hookEndY = shape.y + towardNotes * shape.hookLength;
-  const attrs = { stroke: options.color, 'stroke-width': options.thickness };
-  const gap = shape.numberGap;
-  const lines = [
-    svgLine(shape.startX, shape.y, gap?.startX ?? shape.endX, shape.y, attrs),
-    ...(gap === undefined ? [] : [svgLine(gap.endX, shape.y, shape.endX, shape.y, attrs)]),
-    svgLine(shape.startX, shape.y, shape.startX, hookEndY, attrs),
-    svgLine(shape.endX, shape.y, shape.endX, hookEndY, attrs),
-  ];
-  return lines.join('\n');
+  const hook = towardNotes * shape.hookLength;
+  return bracketLines({
+    x: shape.startX,
+    y: shape.y,
+    width: shape.endX - shape.startX,
+    thickness: options.thickness,
+    color: options.color,
+    startHook: hook,
+    endHook: hook,
+    gap: shape.numberGap,
+  }).join('\n');
 }
 
 export interface RenderTupletNumberOptions {

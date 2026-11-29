@@ -15,6 +15,7 @@ export * from './rest.js';
 export * from './accidental.js';
 export * from './beam.js';
 export * from './tapered-lens.js';
+export * from './bracket.js';
 export * from './tie.js';
 export * from './slur.js';
 export * from './tuplet.js';

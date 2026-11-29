@@ -89,6 +89,7 @@ var NotationEngine = (() => {
     beamDirection: () => beamDirection,
     beamYAtX: () => beamYAtX,
     beamedEventIndices: () => beamedEventIndices,
+    bracketLines: () => bracketLines,
     browserRasterBackend: () => browserRasterBackend,
     buildEventStream: () => buildEventStream,
     buildMeasureMap: () => buildMeasureMap,
@@ -70625,30 +70626,35 @@ ${denominator}`;
     });
   }
 
+  // src/render/bracket.ts
+  function bracketLines(options) {
+    const { x: x2, y, width, thickness, color } = options;
+    const attrs = { stroke: color, "stroke-width": thickness };
+    const endX = x2 + width;
+    const gap = options.gap;
+    const lines = [
+      svgLine(x2, y, gap?.startX ?? endX, y, attrs),
+      ...gap === void 0 ? [] : [svgLine(gap.endX, y, endX, y, attrs)]
+    ];
+    if (options.startHook !== 0) lines.push(svgLine(x2, y, x2, y + options.startHook, attrs));
+    if (options.endHook !== 0) lines.push(svgLine(endX, y, endX, y + options.endHook, attrs));
+    return lines;
+  }
+
   // src/render/volta.ts
   var LABEL_INSET = 0.45;
   var LABEL_DROP = 1.15;
   function renderVolta(geometry, options) {
     const { x: x2, y, color } = options;
-    const parts = [
-      svgLine(x2, y, x2 + geometry.width, y, { stroke: color, "stroke-width": geometry.thickness })
-    ];
-    if (geometry.startHookDepth > 0) {
-      parts.push(
-        svgLine(x2, y, x2, y + geometry.startHookDepth, {
-          stroke: color,
-          "stroke-width": geometry.thickness
-        })
-      );
-    }
-    if (geometry.endHookDepth > 0) {
-      parts.push(
-        svgLine(x2 + geometry.width, y, x2 + geometry.width, y + geometry.endHookDepth, {
-          stroke: color,
-          "stroke-width": geometry.thickness
-        })
-      );
-    }
+    const parts = bracketLines({
+      x: x2,
+      y,
+      width: geometry.width,
+      thickness: geometry.thickness,
+      color,
+      startHook: geometry.startHookDepth,
+      endHook: geometry.endHookDepth
+    });
     if (options.label !== "") {
       parts.push(
         svgText(x2 + LABEL_INSET, y + LABEL_DROP, options.label, {
@@ -70672,14 +70678,15 @@ ${denominator}`;
   // src/render/octave-shift.ts
   function renderOctaveShift(geometry, options) {
     const { x: x2, y, thickness, color } = options;
-    const parts = [
-      svgLine(x2, y, x2 + geometry.width, y, { stroke: color, "stroke-width": thickness }),
-      svgLine(x2, y, x2, y + geometry.hook, { stroke: color, "stroke-width": thickness }),
-      svgLine(x2 + geometry.width, y, x2 + geometry.width, y + geometry.hook, {
-        stroke: color,
-        "stroke-width": thickness
-      })
-    ];
+    const parts = bracketLines({
+      x: x2,
+      y,
+      width: geometry.width,
+      thickness,
+      color,
+      startHook: geometry.hook,
+      endHook: geometry.hook
+    });
     if (geometry.label !== "") {
       parts.push(
         svgText(x2 + options.labelInset, y - options.labelLift, geometry.label, {
@@ -70861,16 +70868,17 @@ ${denominator}`;
   // src/render/tuplet.ts
   function renderTupletBracket(shape, options) {
     const towardNotes = shape.side === "above" ? 1 : -1;
-    const hookEndY = shape.y + towardNotes * shape.hookLength;
-    const attrs = { stroke: options.color, "stroke-width": options.thickness };
-    const gap = shape.numberGap;
-    const lines = [
-      svgLine(shape.startX, shape.y, gap?.startX ?? shape.endX, shape.y, attrs),
-      ...gap === void 0 ? [] : [svgLine(gap.endX, shape.y, shape.endX, shape.y, attrs)],
-      svgLine(shape.startX, shape.y, shape.startX, hookEndY, attrs),
-      svgLine(shape.endX, shape.y, shape.endX, hookEndY, attrs)
-    ];
-    return lines.join("\n");
+    const hook = towardNotes * shape.hookLength;
+    return bracketLines({
+      x: shape.startX,
+      y: shape.y,
+      width: shape.endX - shape.startX,
+      thickness: options.thickness,
+      color: options.color,
+      startHook: hook,
+      endHook: hook,
+      gap: shape.numberGap
+    }).join("\n");
   }
   function renderTupletNumber(glyphName, x2, y, options) {
     const glyph = getGlyph(glyphName);

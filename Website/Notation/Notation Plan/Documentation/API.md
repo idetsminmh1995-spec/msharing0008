@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-770 exported symbols, by module.
+772 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1642,6 +1642,13 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `RenderBeamOptions` |  |
 | function | `renderBeam` | Draws every beam line a group gets. |
+
+### `src/render/bracket.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `BracketLinesOptions` |  |
+| function | `bracketLines` | The bracket: one horizontal line with a perpendicular hook at either end, optionally broken around a label. |
 
 ### `src/render/chord-symbol.ts`
 

@@ -1,5 +1,6 @@
 import type { VoltaGeometry } from '../geometry/volta.js';
-import { svgGroup, svgLine, svgText } from './svg-primitives.js';
+import { svgGroup, svgText } from './svg-primitives.js';
+import { bracketLines } from './bracket.js';
 
 export interface RenderVoltaOptions {
   /** X of the bracket's left end. */
@@ -20,25 +21,15 @@ const LABEL_DROP = 1.15;
 /** Draws one volta bracket: its horizontal line, whichever end hooks it has, and its number label. */
 export function renderVolta(geometry: VoltaGeometry, options: RenderVoltaOptions): string {
   const { x, y, color } = options;
-  const parts: string[] = [
-    svgLine(x, y, x + geometry.width, y, { stroke: color, 'stroke-width': geometry.thickness }),
-  ];
-  if (geometry.startHookDepth > 0) {
-    parts.push(
-      svgLine(x, y, x, y + geometry.startHookDepth, {
-        stroke: color,
-        'stroke-width': geometry.thickness,
-      }),
-    );
-  }
-  if (geometry.endHookDepth > 0) {
-    parts.push(
-      svgLine(x + geometry.width, y, x + geometry.width, y + geometry.endHookDepth, {
-        stroke: color,
-        'stroke-width': geometry.thickness,
-      }),
-    );
-  }
+  const parts: string[] = bracketLines({
+    x,
+    y,
+    width: geometry.width,
+    thickness: geometry.thickness,
+    color,
+    startHook: geometry.startHookDepth,
+    endHook: geometry.endHookDepth,
+  });
   if (options.label !== '') {
     parts.push(
       svgText(x + LABEL_INSET, y + LABEL_DROP, options.label, {
