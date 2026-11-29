@@ -4,7 +4,7 @@
 
 **အခြေခံ:** လက်ရှိ `Website/Notation/Notation Engine/` codebase (TypeScript, esbuild bundle)
 
-**အခြေအနေ:** engine သည် ကိုယ်ပိုင် data layer (`src/notation-defaults/`) နှင့် ကိုယ်ပိုင် provenance ကို သုံးပြီးဖြစ်သည်။ ဤ Plan သည် "MuseScore ကို ကျွန်ုပ်တို့၏ ကိုယ်ပိုင် Notation Engine အဖြစ် ပြောင်းခြင်း" ၏ နောက်ဆုံးအဆင့် ကျန်ရှိသော အလုပ်ကို အပိုင်း (parts) လိုက် ခွဲထားသည်။
+**အခြေအနေ:** engine သည် ကိုယ်ပိုင် data layer (`src/notation-defaults/`) နှင့် ကိုယ်ပိုင် provenance ကို သုံးပြီးဖြစ်သည်။ ဤ Plan သည် လက်ရှိ implementation ကို ထပ်မံတည်ဆောက်ခြင်းမဟုတ်ဘဲ verified gap များ၊ interoperability contract များ၊ runtime quality နှင့် long-term advanced notation roadmap ကို အပိုင်း (parts) လိုက် ခွဲထားသည်။ `[ ]` သည် အလုပ်မပြီးသေးကြောင်းသာ ဆိုလိုပြီး feature မရှိကြောင်းကို အထောက်အထားမရှိဘဲ မဆိုလိုပါ။ `[x]` သို့ ပြောင်းမီ source, tests နှင့် CI evidence ကို စစ်ဆေးရမည်။
 
 > **မှတ်ချက် — ဤ Plan က အရေးကြီးသည်။** ယခင်က ရေးထားသော audit/remediation မှတ်တမ်းများသည် သမိုင်းအဖြစ် ဆက်တည်ရှိသည်။ သို့သော် လုပ်ဆောင်ရမည့် ဦးစားပေးအစီအစဉ်က ဤနောက်ဆုံး plan ဖြစ်သည်။
 
@@ -365,9 +365,244 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 **ပြီးစီးမှုစံ:** N.1–N.5 အတွက် MusicXML fixtures, unit/integration/visual tests နှင့် support matrix update ရှိရမည်။ N.6 ကို သီးခြား design approval နှင့် test plan ရှိမှ implementation သို့ ရွှေ့ရန်။
 
 ---
+### Part O — OMR input integration contract (design + boundary)
+
+**ရည်ရွယ်ချက်:** ဓာတ်ပုံ/scan မှ notation ဖတ်သည့် OMR subsystem ကို Notation Engine ထဲသို့ မရောထွေးစေဘဲ OMR output ကို Engine က စံတကျ လက်ခံနိုင်ရန်။ OMR recognition algorithm, image preprocessing နှင့် camera UI သည် Engine scope မဟုတ်ပါ။
+
+#### O.1 — Input boundary and normalized result
+
+- [ ] OMR output အတွက် version ပါသော typed input contract သတ်မှတ်ရန်။ Input တွင် recognized score data, optional opaque source/page reference, optional page/system coordinates, confidence values နှင့် recognition diagnostics ပါဝင်နိုင်ရမည်။
+- [ ] OMR က Engine ၏ internal object ကို တိုက်ရိုက် mutate မလုပ်စေရ။ Validated public import boundary မှတစ်ဆင့် normalized score representation သို့ ပြောင်းရန်။
+- [ ] OMR result မှ MusicXML ရရှိနိုင်လျှင် ရှိပြီးသား MusicXML parser ကို ဦးစားပေးသုံးရန်။ Engine-specific OMR JSON ကို ဒုတိယ score model အဖြစ် မတည်ဆောက်ရ။
+- [ ] Confidence value များကို note/rest/clef/key/time/measure အဆင့်တွင် ချိတ်နိုင်မည့် extensible metadata contract သတ်မှတ်ရန်။ Confidence မပါသော input ကိုလည်း လက်ခံနိုင်ရမည်။
+- [ ] Recognition diagnostics နှင့် Engine parse/render diagnostics ကို source/category ခွဲထားရန်။ OMR က မှားဖတ်ထားသော note ကို Engine က အမှန်ဟု မကြေညာရ။
+
+#### O.2 — Validation, recovery and editing handoff
+
+- [ ] Missing/invalid measure, duration, pitch, staff, voice, clef စသည်တို့ကို deterministic validation ဖြင့် စစ်ရန်။
+- [ ] Valid notes များကို မပျောက်စေဘဲ invalid item များကို stable diagnostic code ဖြင့် သီးခြားဖော်ပြရန်။
+- [ ] Confidence threshold သည် Engine rendering behavior ကို မပြောင်းစေရ။ UI က review လုပ်ရန် သုံးနိုင်သည့် metadata သာဖြစ်ရမည်။
+- [ ] OMR result → normalized score → SVG render → editable score data အထိ identity/provenance ကို ဆက်ထိန်းရန်။
+- [ ] OMR source metadata မပါသော ပုံမှန် MusicXML import/render output သည် byte-identical သို့မဟုတ် သတ်မှတ်ထားသော semantic equivalence ဖြစ်ကြောင်း regression test ထည့်ရန်။
+
+#### O.3 — Contract tests and non-goals
+
+- [ ] OMR fixture များကို synthetic test data အဖြစ် သီးခြားထားရန်။ အမှန်တကယ် recognition accuracy ကို Engine unit test အဖြစ် မတိုင်းတာရ။
+- [ ] Version compatibility, unknown fields, missing confidence, malformed payload, partial recognition နှင့် multi-page handoff ကို စမ်းသပ်ရန်။
+- [ ] OMR provider တစ်ခုကို Engine ထဲ hardcode မလုပ်ဘဲ adapter boundary ဖြင့် ချိတ်နိုင်ရန်။
+- [ ] OMR image processing, ML model, camera capture, image storage နှင့် user correction UI တို့ကို Engine ထဲ မထည့်ရ။
+
+**ပြီးစီးမှုစံ:** OMR adapter မရှိသော်လည်း Engine သည် ပုံမှန် MusicXML workflow အတိုင်း အလုပ်လုပ်ရမည်။ Contract versioning, validation, diagnostics နှင့် normalized score handoff ကို automated tests ဖြင့် အတည်ပြုရမည်။
+
+---
+
+### Part P — MusicXML round-trip fidelity and source preservation
+
+**ရည်ရွယ်ချက်:** Import → edit/normalize → export → re-import လုပ်ရာတွင် supported notation data မပျောက်စေရန်။ Render ပြန်ဆွဲနိုင်ခြင်းနှင့် source XML ကို အတိအကျ ပြန်ထုတ်နိုင်ခြင်းသည် မတူညီသော guarantee ဖြစ်ကြောင်း ခွဲခြားရန်။
+
+#### P.1 — Preservation model
+
+- [ ] Engine က semantic score model, original source XML, unsupported/unknown XML fragments တို့၏ ownership ကို သတ်မှတ်ရန်။
+- [ ] Supported elements အတွက် canonical semantic representation သတ်မှတ်ရန်။ XML attribute order/whitespace မတူခြင်းကို semantic difference ဟု မယူဆရ။
+- [ ] Unsupported element များကို တိတ်တဆိတ် ဖယ်မချဘဲ diagnostic + preservation policy သတ်မှတ်ရန်။ Safe ဖြစ်မှသာ original fragment ကို opaque extension အဖြစ် သိမ်းရန်။
+- [ ] Edit တစ်ခုက source fragment ကို invalidate လုပ်နိုင်သည့်အခါ stale source ကို အမှားအယွင်းမရှိ ဆက်မသုံးစေရန် invalidation rule သတ်မှတ်ရန်။
+- [ ] Namespace, encoding, XML declaration, part-list order, IDs, metadata, defaults, divisions နှင့် measure numbering တို့အတွက် preservation behavior ကို ရှင်းလင်းရန်။
+
+#### P.2 — Export contract
+
+- [ ] MusicXML export API ကို scope, options, diagnostics, unsupported-loss report တို့ပါသော public contract အဖြစ် design လုပ်ရန်။
+- [ ] Partwise export ကို အရင်သတ်မှတ်ပြီး timewise export လိုအပ်မှုကို evidence အပေါ်မူတည်၍ ဆုံးဖြတ်ရန်။
+- [ ] Export လုပ်ရာတွင် durations/divisions, voices, chords, rests, ties, tuplets, beams, articulations, lyrics, directions, dynamics, transposition, staff details နှင့် layout hints များ၏ mapping ကို item တစ်ခုချင်းစီ စစ်ရန်။
+- [ ] Export မထောက်ပံ့နိုင်သည့် data အတွက် silent loss မဖြစ်စေဘဲ explicit diagnostics/report ပေးရန်။
+- [ ] MXL packaging ကို XML serialization နှင့် သီးခြား boundary အဖြစ်ထားရန်။ ZIP container, container.xml, rootfile selection နှင့် compression error များကို သီးခြားစမ်းသပ်ရန်။
+
+#### P.3 — Round-trip verification
+
+- [ ] Fixture တစ်ခုချင်းအတွက် parse → serialize → parse လုပ်ပြီး semantic score equivalence ကို စစ်ရန်။
+- [ ] Unedited source preservation နှင့် edited-score serialization ကို test group သီးခြားထားရန်။
+- [ ] Unsupported XML fragments ပါသော fixture များကို preservation policy အတိုင်း စစ်ရန်။
+- [ ] Multi-part, multi-staff, multi-voice, transposing instrument, percussion, TAB, lyrics, harmony, repeats, layout breaks တို့ပါသော fixtures ထည့်ရန်။
+- [ ] Round-trip diff ကို field path အလိုက် ဖော်ပြနိုင်သော test helper ထည့်ရန်။ Snapshot string တစ်ခုတည်းဖြင့် မဖုံးကွယ်ရ။
+
+**ပြီးစီးမှုစံ:** Supported semantic data မပျောက်ရ။ မထောက်ပံ့သော data များကို preservation သို့မဟုတ် explicit loss diagnostic ဖြင့် ကိုင်တွယ်ရမည်။ Round-trip suite အားလုံး green ဖြစ်ရမည်။
+
+---
+
+### Part Q — Real-world MusicXML compatibility corpus
+
+**ရည်ရွယ်ချက်:** Synthetic fixture များအပေါ်သာ မမှီခိုဘဲ မတူညီသော notation software များမှ ထုတ်လုပ်ထားသော real-world MusicXML ကို အခြေခံ၍ compatibility တိုင်းတာရန်။
+
+#### Q.1 — Corpus governance and provenance
+
+- [ ] MuseScore အပြင် အခြား notation software များမှ တကယ့် export fixture များကို တဖြည်းဖြည်း ထည့်ရန်။ Source software/version ကို fixture metadata တွင် မှတ်တမ်းတင်ရန်။
+- [ ] Fixture တစ်ခုချင်းအတွက် license/permission, origin, provenance, expected behavior နှင့် test owner ကို မှတ်တမ်းတင်ရန်။ ခွင့်ပြုချက်မရှင်းသော score များကို repo ထဲ မထည့်ရ။
+- [ ] Fixture များတွင် personal data/copyright-sensitive content ပါမပါ စစ်ရန်။ Public-domain သို့မဟုတ် permission ရှင်းလင်းသော material ကို ဦးစားပေးရန်။
+- [ ] Fixture ကို source software version အလိုက် tag လုပ်ပြီး အမည်မသိ export ကို known-good အဖြစ် မသတ်မှတ်ရ။
+- [ ] Corpus ကြီးလာလျှင် CI fast subset နှင့် scheduled/full corpus suite ကို ခွဲရန်။
+
+#### Q.2 — Compatibility matrix
+
+- [ ] Software × feature matrix တည်ဆောက်ရန်: parts/staves, voices, tuplets, beams, ties/slurs, articulations, lyrics, dynamics, repeats, transposition, percussion, TAB, page layout။
+- [ ] Result ကို supported, partial, recovered, unsupported, invalid input အဖြစ် သတ်မှတ်ရန်။ Parser က မပျက်ဘဲ render လုပ်နိုင်ခြင်းကို feature support အပြည့်ဟု မယူဆရ။
+- [ ] Fixture တစ်ခုချင်းစီတွင် parser diagnostics, semantic assertions, SVG visual snapshots နှင့် playback assertions လိုအပ်သလို ချိတ်ရန်။
+- [ ] Known divergence များကို MusicXML-Support.md နှင့် fixture matrix နှစ်ခုလုံးတွင် တစ်သမတ်တည်း မှတ်တမ်းတင်ရန်။
+- [ ] Real fixture အသစ်တစ်ခုက behavior အသစ်ကို ဖော်ပြလျှင် fixture + regression test + support matrix ကို တစ်ပြိုင်နက် update လုပ်ရန်။
+
+#### Q.3 — Robustness and security
+
+- [ ] Malformed XML, oversized input, excessive nesting, invalid ZIP/MXL, duplicate IDs, missing rootfile နှင့် unsupported compression များအတွက် defensive tests ထည့်ရန်။
+- [ ] XML external entity/network resolution ကို ပိတ်ထားကြောင်း verify လုပ်ရန်။ Parser က input file ပြင်ပ resource ကို မဖတ်ရ။
+- [ ] Resource limit များ (input bytes, XML depth, part/measure/note count) လိုအပ်မှုကို သတ်မှတ်ပြီး predictable diagnostic ဖြင့် reject/recover လုပ်ရန်။
+- [ ] Corpus အတွင်း fixture တစ်ခုကြောင့် CI အချိန်မတန်တဆ တိုးမလာစေရန် runtime budget သတ်မှတ်ရန်။
+
+**ပြီးစီးမှုစံ:** Software/version provenance ရှင်းလင်းသော corpus၊ feature matrix နှင့် regression suite ရှိရမည်။ Fixture တစ်ခုချင်းသည် test တစ်ခုနှင့် ချိတ်ထားပြီး license/permission မရှင်းသော asset မပါရ။
+
+---
+
+### Part R — Runtime audio and SoundFont verification
+
+**ရည်ရွယ်ချက်:** Playback event data မှ browser ထဲက အသံထွက်မှုအထိ အဆင့်ဆင့် verify လုပ်ရန်။ Core notation/score model ကို WebAudio implementation နှင့် မချိတ်ဆက်ရ။
+
+#### R.1 — Layered audio test strategy
+
+- [ ] Core timing/event-stream tests ကို audio device မလိုသော deterministic unit tests အဖြစ် ဆက်ထိန်းရန်။
+- [ ] SoundFont loader, manifest resolution, cache, sample decoding နှင့် synth adapter ကို mock/integration tests ဖြင့် ခွဲစမ်းရန်။
+- [ ] Real browser test တွင် AudioContext, AudioWorklet, SoundFont load, noteOn/noteOff နှင့် audible output ကို စစ်ရန်။
+- [ ] Browser test က sample peak/signal presence ကို စစ်နိုင်သော်လည်း အဲဒါတစ်ခုတည်းကို အသံအရည်အသွေး သို့မဟုတ် instrument correctness အထောက်အထားအဖြစ် မယူဆရ။
+- [ ] Browser/OS မတူညီမှုများကြောင့် flaky မဖြစ်စေရန် deterministic test conditions နှင့် tolerance သတ်မှတ်ရန်။
+
+#### R.2 — Instrument and asset coverage
+
+- [ ] Piano, guitar, bass, strings, winds, brass, synth နှင့် percussion အပါအဝင် ရရှိနိုင်သော instrument family များကို representative test set ဖြင့် စစ်ရန်။
+- [ ] SoundFont preset/program mapping, bank, percussion channel, note range နှင့် unsupported preset fallback ကို စစ်ရန်။
+- [ ] Manifest asset ID, R2 path, MIME/content type, byte size, checksum/version နှင့် cache invalidation ကို contract အဖြစ် စစ်ရန်။
+- [ ] Missing/corrupt/timeout asset များအတွက် user-visible host error နှင့် recoverable state သတ်မှတ်ရန်။ Engine core ထဲတွင် R2 URL hardcode မလုပ်ရ။
+- [ ] License/provenance မရှင်းသော SoundFont ကို release asset အဖြစ် မသုံးရ။
+
+#### R.3 — Timing, synchronization and lifecycle
+
+- [ ] Tempo changes, pickup measures, repeats, ties, grace notes, swing (if supported), transposition နှင့် long score playback ကို timing tests ဖြင့် စစ်ရန်။
+- [ ] Notation cursor/highlight position သည် playback event timeline နှင့် တူညီသော tick/time mapping ကို အသုံးပြုကြောင်း verify လုပ်ရန်။
+- [ ] Pause/resume/seek/stop, tab backgrounding, AudioContext suspend/resume နှင့် repeated play/stop lifecycle ကို စမ်းရန်။
+- [ ] Audio duration နှင့် score duration ကွာဟမှု၊ scheduling drift နှင့် noteOff မပျောက်ခြင်းကို regression tests ဖြင့် စစ်ရန်။
+- [ ] Audio output unavailable ဖြစ်လျှင် notation rendering နှင့် editing ကို ဆက်အသုံးပြုနိုင်ရမည်။
+
+**ပြီးစီးမှုစံ:** Core deterministic tests, browser integration tests, representative instrument coverage နှင့် asset failure tests အားလုံး အောင်မြင်ရမည်။ Audible output စစ်ဆေးမှုကို CI environment အလိုက် pass/skip အကြောင်းပြချက်ရှင်းလင်းစွာ မှတ်တမ်းတင်ရမည်။
+
+---
+
+### Part S — Public API stability and host integration contract
+
+**ရည်ရွယ်ချက်:** Notation Engine ကို Notation Lab, Video Engine သို့မဟုတ် အခြား host များက internal source ကို တိုက်ရိုက် import မလုပ်ဘဲ stable public API မှတစ်ဆင့် အသုံးပြုနိုင်ရန်။
+
+#### S.1 — Public API boundary
+
+- [ ] src/index.ts public barrel မှ ထုတ်ပေးသော API ကို canonical public surface အဖြစ် သတ်မှတ်ရန်။ Internal module path ကို host က import လုပ်ခြင်း မပြုရ။
+- [ ] Parse, render, layout, playback mapping, export, diagnostics, config, font/soundfont adapter တို့၏ public contract ကို အမျိုးအစားအလိုက် စာရင်းပြုစုရန်။
+- [ ] Host-specific DOM, Cloudflare R2, browser global, storage, network code ကို core score/engraving layer ထဲ မထည့်ရ။
+- [ ] Browser-only API လိုအပ်သော function များနှင့် pure/server-safe function များကို ခွဲခြားပြီး runtime requirements ကို docs တွင် ဖော်ပြရန်။
+- [ ] Async API, cancellation, error/diagnostic behavior နှင့် ownership (caller က bytes/object ကို ပြင်နိုင်/မပြင်နိုင်) ကို သတ်မှတ်ရန်။
+
+#### S.2 — Versioning and compatibility
+
+- [ ] Public API change အားလုံးအတွက် compatibility policy သတ်မှတ်ရန်။ Package private ဖြစ်နေသော်လည်း host integration contract ကို versioned အဖြစ် စီမံရန်။
+- [ ] Breaking change, additive change, behavior change နှင့် deprecation တို့၏ စည်းမျဉ်း သတ်မှတ်ရန်။
+- [ ] Generated API docs ကို source နဲ့ တစ်ပြိုင်နက် update လုပ်ပြီး CI drift check ဖြင့် ထိန်းရန်။
+- [ ] Public API consumer contract tests ထည့်ရန်။ Host က အသုံးပြုသော documented import path များကိုသာ စမ်းရန်။
+- [ ] Bundle global (NotationEngine, NotationSoundFont) နှင့် ESM/module entry များအကြား exported capability ကွာဟမှု မရှိကြောင်း စစ်ရန်။
+
+#### S.3 — Host adapters and isolation
+
+- [ ] Core Engine သည် score parse/render/layout/playback event mapping ကို ပိုင်ဆိုင်ပြီး host adapter သည် file I/O, R2, WebAudio, DOM mount, download နှင့် UI interaction ကို ပိုင်ဆိုင်ကြောင်း ရှင်းလင်းရန်။
+- [ ] Notation Lab နှင့် Video Engine တို့အတွက် integration example/contract tests ရှိရန်။ Host တစ်ခု၏ dependency ကို အခြား host တစ်ခုထဲ မဆွဲသွင်းရ။
+- [ ] Engine output ကို immutable/owned data အဖြစ် ဘယ်လိုပေးမည်ကို သတ်မှတ်ရန်။ SVG string, layout result, playback events တို့၏ lifecycle ကို docs ဖြင့် ရှင်းရန်။
+- [ ] Engine ကို UI framework တစ်ခုခုနှင့် မချိတ်ဆက်ရ။ React/DOM-specific component များကို core package ထဲ မထည့်ရ။
+- [ ] Host bundle sync လိုအပ်ပါက build artifact generation နှင့် hash verification ကို Engine-owned script/test မှသာ စီမံရန်။ Scope အပြင်ဘက် host source files ကို ဤ Part အတွက် မပြင်ရ။
+
+**ပြီးစီးမှုစံ:** Public API documentation, generated declaration/docs check, consumer contract tests နှင့် host adapter boundary tests အားလုံး အောင်မြင်ရမည်။ Host တစ်ခုကို ပြင်ခြင်းမရှိဘဲ Engine public contract ကို စစ်နိုင်ရမည်။
+
+---
+
+### Part T — Performance, scalability and resource budgets
+
+**ရည်ရွယ်ချက်:** စာမျက်နှာများစွာ၊ part/staff များစွာနှင့် note အရေအတွက်များသော score များတွင် predictable runtime/memory အသုံးပြုမှုကို ထိန်းရန်။ Benchmark မရှိဘဲ performance claim မပြုရ။
+
+#### T.1 — Representative benchmark corpus
+
+- [ ] Small, medium, large score tiers ကို measure count, part/staff count, note count, page count ဖြင့် တိတိကျကျ သတ်မှတ်ရန်။
+- [ ] Real-world corpus မှ license-safe representative score များကို benchmark set ထဲ ထည့်ရန်။
+- [ ] Parse, layout, SVG render, playback event generation, export တို့ကို သီးခြားတိုင်းတာရန်။
+- [ ] Cold/warm run, cache hit/miss, browser/server runtime တို့ကို ခွဲခြားမှတ်တမ်းတင်ရန်။
+- [ ] Benchmark result တွင် environment, runtime version, CPU, memory limit နှင့် commit SHA ကို ထည့်ရန်။
+
+#### T.2 — Performance budgets and regression
+
+- [ ] Target environment ကို အတည်ပြုပြီးမှ parse/render latency, peak memory, SVG size နှင့် export time အတွက် budget သတ်မှတ်ရန်။
+- [ ] Existing performance test ၏ sandbox timing overrun ကို environment noise နှင့် real regression ခွဲခြားနိုင်အောင် ပြန်လည်စစ်ရန်။
+- [ ] Benchmark ကို stable runner ပေါ်တွင် run လုပ်ရန်။ မတည်ငြိမ်သော timing test ကို unit test suite ထဲတွင် hard fail မဖြစ်စေရန် policy သတ်မှတ်ရန်။
+- [ ] Baseline ထက် regression ဖြစ်လျှင် threshold နှင့် artifact report ဖြင့် ပြသရန်။ Performance snapshot ကို အကြောင်းမဲ့ update မလုပ်ရ။
+- [ ] Memory growth, repeated render leak, cache growth နှင့် large SVG DOM cost ကို stress test လုပ်ရန်။
+
+#### T.3 — Scalability and graceful degradation
+
+- [ ] Layout/render pipeline တွင် avoidable repeated work နှင့် quadratic behavior ရှိမရှိ profile လုပ်ရန်။
+- [ ] Resize/zoom/scroll အတွက် pure scale နှင့် full reflow boundary ကို verify လုပ်ရန်။ Score content ပြောင်းလဲမှုမရှိဘဲ layout recompute မလုပ်ရသည့် case များကို စစ်ရန်။
+- [ ] Cancellation/worker offload လိုအပ်မှုကို benchmark evidence အပေါ်မူတည်၍ design review လုပ်ရန်။ Worker implementation ကို ကြိုတင်မထည့်ရ။
+- [ ] Resource budget ကျော်သည့် score များအတွက် deterministic warning/limit behavior သတ်မှတ်ရန်။ Silent truncation မလုပ်ရ။
+- [ ] Performance optimization တစ်ခုချင်းစီတွင် output correctness/visual regression tests မပျက်ကြောင်း စစ်ရန်။
+
+**ပြီးစီးမှုစံ:** Reproducible benchmark baseline, documented target budgets, CI regression policy နှင့် large-score stress tests ရှိရမည်။ Target hardware မသတ်မှတ်ရသေးလျှင် budget ကို provisional ဟုသာ မှတ်တမ်းတင်ရမည်။
+
+---
+
+### Part U — Accessibility, localization and interaction-neutral output
+
+**ရည်ရွယ်ချက်:** Engine output နှင့် diagnostics များကို မတူညီသော host UI, accessibility tooling နှင့် ဘာသာစကားများတွင် အသုံးချနိုင်ရန်။ Engine သည် UI ကို မပိုင်ဆိုင်ဘဲ semantic information ကို ပေးရန်။
+
+#### U.1 — Semantic output
+
+- [ ] Rendered notation object များတွင် stable semantic identifiers/data attributes လိုအပ်မှုကို သတ်မှတ်ရန်။ Note ID, part/staff/measure/voice identity ကို host က playback/edit selection နှင့် ချိတ်နိုင်ရမည်။
+- [ ] SVG element တစ်ခုနှင့် source score object တို့အကြား mapping ကို public API မှ ရနိုင်ရန်။
+- [ ] SVG title/description/role/ARIA metadata ကို Engine က ပေးမလား၊ host က ပေးမလား ownership သတ်မှတ်ရန်။
+- [ ] Color တစ်ခုတည်းဖြင့် state မဖော်ပြရ။ Selection, playback, diagnostic emphasis တို့အတွက် semantic state သို့မဟုတ် non-color cue ထည့်နိုင်ရန်။
+
+#### U.2 — Localization-neutral contracts
+
+- [ ] Diagnostic code များကို stable machine-readable code အဖြစ် ထိန်းရန်။ English/Burmese UI message ကို host localization layer က map လုပ်နိုင်ရမည်။
+- [ ] Engine data ထဲတွင် localized display string ကို canonical value အဖြစ် မသိမ်းရ။
+- [ ] Music notation symbol/name နှင့် user-facing label ကို ခွဲခြားရန်။
+- [ ] RTL/text shaping/font fallback ကို Engine ထဲမှာ မပံ့ပိုးသေးပါက limitation ကို docs တွင် အတိအကျ ဖော်ပြရန်။
+
+#### U.3 — Verification
+
+- [ ] SVG semantic mapping နှင့် stable IDs အတွက် tests ထည့်ရန်။
+- [ ] Diagnostic code stability ကို contract test ဖြင့် ထိန်းရန်။
+- [ ] Color override, high-contrast theme နှင့် text-size/font fallback က geometry မပျက်ကြောင်း visual tests ထည့်ရန်။
+- [ ] Accessibility behavior ကို host UI acceptance test အဖြစ် သီးခြားထားပြီး Engine က မပိုင်ဆိုင်သော UI behavior ကို Engine completion အဖြစ် မတွက်ရ။
+
+**ပြီးစီးမှုစံ:** Host က notation element, playback position နှင့် diagnostic ကို stable identifier/code ဖြင့် ချိတ်နိုင်ရမည်။ Localization string များသည် Engine core ကို မပြောင်းဘဲ host မှ စီမံနိုင်ရမည်။
+
+---
+
+### Part V — Automatic condensing and advanced ensemble layout (deferred)
+
+**ရည်ရွယ်ချက်:** Orchestra score များအတွက် compatible parts များကို display-only condensed staff များအဖြစ် ပြသနိုင်ရန်။ ဤအပိုင်းသည် အဆင့်မြင့် feature ဖြစ်ပြီး Part M–U ၏ အခြေခံ contract များပြီးမှသာ စတင်ရန်။
+
+- [ ] Condensing candidate part များအတွက် rhythm equivalence, pitch/unison, instrument transposition, voice count, rests, divisi နှင့် articulation compatibility စည်းမျဉ်း သတ်မှတ်ရန်။
+- [ ] Source part identity နှင့် condensed display voice identity ကို ခွဲထားရန်။
+- [ ] Condensing on/off ပြောင်းလဲခြင်းက source score, playback event stream, export data ကို မပြောင်းကြောင်း အတည်ပြုရန်။
+- [ ] Collision, stem direction, voice separation, labels, brackets, page/system breaks နှင့် part extraction behavior ကို design လုပ်ရန်။
+- [ ] Condensed notation မှ source part တစ်ခုချင်းသို့ selection/playback mapping ကို ထိန်းရန်။
+- [ ] Ambiguous score များကို အလိုအလျောက် condense မလုပ်ဘဲ diagnostic/review path ပေးရန်။
+- [ ] Design document, compatibility matrix နှင့် dedicated visual fixture corpus မရှိမချင်း implementation မစတင်ရ။
+
+**ပြီးစီးမှုစံ:** Condensed display သည် reversible, source-preserving, playback-safe ဖြစ်ပြီး ensemble visual regression corpus ဖြင့် စစ်ဆေးထားရမည်။
+
+---
+
 ## လုပ်ဆောင်မှုအစဉ်
 
-အကြံပြုထားသော လက်ရှိအစဉ်မှာ **M → N.1 → N.2 → N.3 → N.4 → N.5 → N.6 (deferred)** ဖြစ်သည်။ Part A–I, K ကို လက်ရှိ plan အရ ပြီးစီးထားသည်။ Part J သည် R2-side asset rename နှင့် ကိုယ်ပိုင် SoundFont ဖန်တီးမှုအတွက် ပြင်ပလုပ်ဆောင်ချက်များ ကျန်နေသည်။ Part L ၏ code consolidation ကို merge လုပ်ပြီးဖြစ်သော်လည်း post-merge test regression ကြောင့် verification မပြီးသေးပါ။ ထို့ကြောင့် feature အသစ်မစမီ Part M ကို အရင် green ဖြစ်စေရမည်။
+အကြံပြုထားသော လက်ရှိအစဉ်မှာ **M → N.1 → N.2 → N.3 → N.4 → N.5 → O → P → Q → R → S → T → U → N.6/V (deferred)** ဖြစ်သည်။ Part M သည် blocking ဖြစ်ပြီး green မဖြစ်မချင်း feature အသစ် မစရ။ Part N.1–N.5 သည် core engraving/MusicXML correctness ဖြစ်သောကြောင့် O–U integration contracts မတိုင်မီ ဦးစားပေးသည်။ Part O (OMR) ကို parser/score contract တည်ငြိမ်ပြီးမှ design/adapter အဖြစ် ဆောင်ရွက်ရန်; OMR recognition ကို Engine scope ထဲ မထည့်ရ။ Part P (round-trip) နှင့် Q (real-world corpus) ကို အပြန်အလှန် အသုံးပြုပြီး coverage gap များကို ဖြည့်ရန်။ Part R (audio) သည် R2/SoundFont runtime asset များနှင့် browser test အပေါ် မူတည်သည်။ Part S (API) သည် host integration ကို stable လုပ်ပြီး T (performance) နှင့် U (accessibility/localization-neutral semantics) ကို benchmark/evidence အပေါ်မူတည်၍ ဆောင်ရွက်ရန်။ Automatic condensing ကို N.6/V အဖြစ် deferred ထားရန်; design approval နှင့် dedicated fixtures မရှိဘဲ implementation မစရ။ Part J ၏ R2-side asset rename နှင့် house SoundFont အလုပ်များသည် သီးခြား external dependency ဖြစ်ပြီး Part R ၏ runtime verification နှင့် ချိတ်ဆက်မှတ်တမ်းတင်ရန်။ Part L code merge ဖြစ်ပြီးဖြစ်သော်လည်း post-merge verification သည် Part M အောက်တွင်သာ ပိတ်သိမ်းရမည်။
 
 ---
 
