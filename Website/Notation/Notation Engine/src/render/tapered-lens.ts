@@ -1,14 +1,8 @@
+import type { ArcShape } from '../geometry/arc.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 
-export interface TaperedLensShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
-  /** 'above' bulges to more-negative Y, 'below' to more-positive -- this engine's Y-down convention. */
-  readonly side: 'above' | 'below';
-  /** How far the drawn curve's peak stands off `y` -- the height it REACHES. */
-  readonly bulgeHeight: number;
-}
+/** The one curve shape: see `geometry/arc.ts` for why a tie and a slur share it. */
+export type TaperedLensShape = ArcShape;
 
 export interface RenderTaperedLensOptions {
   readonly color: string;

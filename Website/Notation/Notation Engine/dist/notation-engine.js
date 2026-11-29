@@ -109,6 +109,7 @@ var NotationEngine = (() => {
     chordSymbolSide: () => chordSymbolSide,
     chromaticNoteNumber: () => chromaticNoteNumber,
     codepointToChar: () => codepointToChar,
+    computeArcShape: () => computeArcShape,
     computeArpeggioShape: () => computeArpeggioShape,
     computeAttackSpace: () => computeAttackSpace,
     computeBarlineGeometry: () => computeBarlineGeometry,
@@ -69644,6 +69645,11 @@ var NotationEngine = (() => {
     return parts;
   }
 
+  // src/geometry/arc.ts
+  function computeArcShape(startX, endX, y, side, bulgeHeight) {
+    return { startX, endX, y, side, bulgeHeight };
+  }
+
   // src/geometry/flag.ts
   var FLAG_SUFFIX = {
     eighth: "8th",
@@ -70048,7 +70054,7 @@ var NotationEngine = (() => {
     return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
   }
   function computeSlurShape(startX, endX, y, side) {
-    return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX) };
+    return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX));
   }
 
   // src/geometry/tie.ts
@@ -70056,7 +70062,7 @@ var NotationEngine = (() => {
     return stemDirection === "down" ? "above" : "below";
   }
   function computeTieShape(startX, endX, y, side) {
-    return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX) };
+    return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX));
   }
 
   // src/geometry/tuplet.ts

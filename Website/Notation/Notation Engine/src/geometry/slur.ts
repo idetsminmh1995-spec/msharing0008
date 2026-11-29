@@ -1,7 +1,7 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { StemDirection } from './stem.js';
 import type { TieSide } from './tie.js';
-import type { HorizontalSpan } from './span.js';
+import { computeArcShape, type ArcShape } from './arc.js';
 
 export type SlurSide = TieSide;
 
@@ -63,10 +63,8 @@ export function arcHeightForSpan(span: number): number {
   return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
 }
 
-export interface SlurShape extends HorizontalSpan {
-  readonly side: SlurSide;
-  readonly bulgeHeight: number;
-}
+/** The tapered lens, drawn with the slur's own height rule. */
+export type SlurShape = ArcShape;
 
 /**
  * A slur's endpoints and curve height -- structurally the same shape as
@@ -84,5 +82,5 @@ export function computeSlurShape(
   y: number,
   side: SlurSide,
 ): SlurShape {
-  return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX) };
+  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX));
 }

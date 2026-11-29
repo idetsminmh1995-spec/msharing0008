@@ -1,8 +1,8 @@
 import { arcHeightForSpan } from './slur.js';
 import type { StemDirection } from './stem.js';
-import type { HorizontalSpan } from './span.js';
+import { computeArcShape, type ArcShape, type ArcSide } from './arc.js';
 
-export type TieSide = 'above' | 'below';
+export type TieSide = ArcSide;
 
 /**
  * §9.15's universal rule, confirmed identically across multiple sources
@@ -18,11 +18,8 @@ export function tieSide(stemDirection: StemDirection): TieSide {
   return stemDirection === 'down' ? 'above' : 'below';
 }
 
-export interface TieShape extends HorizontalSpan {
-  readonly side: TieSide;
-  /** How far the drawn curve's peak stands off `y` -- the height it REACHES, not a control-point height. */
-  readonly bulgeHeight: number;
-}
+/** The tapered lens, drawn with the tie's own height rule. */
+export type TieShape = ArcShape;
 
 /**
  * The tie's endpoints and curve height. `y` is the notehead's own Y (both
@@ -37,5 +34,5 @@ export interface TieShape extends HorizontalSpan {
  * they were made the short ones look like scratches.
  */
 export function computeTieShape(startX: number, endX: number, y: number, side: TieSide): TieShape {
-  return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX) };
+  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX));
 }

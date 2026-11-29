@@ -20,3 +20,10 @@ bracket, a pedal line, a lyric extender and a slide all have in common;
 for every one of them, and `splitSpanAcrossSystems()` decides where a span
 that runs off one system and back in on the next is cut -- so a fix to the
 split fixes every marking at once.
+
+`arc.ts`: the tapered lens -- the one curve shape in the engine. A tie and
+a slur are different musical ideas drawn with the same curve, so they
+share `ArcShape` (a `HorizontalSpan` plus the `side` it bulges to and the
+`bulgeHeight` it reaches) and `computeArcShape()`. Their names stay, and
+so do their height rules: `computeTieShape` and `computeSlurShape` each
+compute `bulgeHeight` their own way and pass it in.
