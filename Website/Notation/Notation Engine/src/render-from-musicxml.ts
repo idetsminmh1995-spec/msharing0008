@@ -55,6 +55,8 @@ import {
   dynamicSide,
   cancellationNaturals,
   keySignatureAccidentals,
+  type CancellationNatural,
+  type KeySignatureAccidental,
   middleLineY,
   needsFlag,
   numBeamLines,
@@ -119,7 +121,9 @@ import {
   computeStaffDistance,
   DEFAULT_PART_GAP,
   computeSystemHeader,
+  computeMidSystemChange,
   headerLeadingPad,
+  type MidSystemChangeLayout,
   type Skyline,
 } from './layout/index.js';
 import { fretDigitGlyphNames, tabStringPosition } from './geometry/index.js';
@@ -574,11 +578,11 @@ function attackLeading(accidentalWidth: number | undefined): number {
   return accidentalWidth + ACCIDENTAL_NOTE_DISTANCE;
 }
 /** Trailing room after a measure's last event, so it isn't flush against the barline. */
-const MEASURE_TRAILING_MARGIN = 2.0;
+const MEASURE_TRAILING_MARGIN = ENGRAVING_STYLE.measure.trailingMargin;
 /** The house `minRestToRestClearance`, also the floor for a whole or half rest against a chord. */
-const REST_TO_REST_CLEARANCE = 0.55;
+const REST_TO_REST_CLEARANCE = ENGRAVING_STYLE.rest.toRestClearance;
 /** The house floor for any shorter rest against a chord. */
-const REST_TO_CHORD_CLEARANCE = 0.35;
+const REST_TO_CHORD_CLEARANCE = ENGRAVING_STYLE.rest.toChordClearance;
 /**
  * How far apart a tablature staff's lines sit, in staff spaces.
  *
@@ -697,7 +701,7 @@ function voltaSpans(specs: readonly RepeatMeasureSpec[]): readonly VoltaSpan[] {
   return spans;
 }
 /** Added to a note's own position when estimating how high its stem and beam can reach: DEFAULT_UNBEAMED_STEM_LENGTH (declared below, next to the other stem constants) plus one beam's thickness. */
-const STEM_AND_BEAM_ALLOWANCE = 3.5 + 0.5;
+const STEM_AND_BEAM_ALLOWANCE = ENGRAVING_STYLE.stem.length + ENGRAVING_STYLE.beam.width;
 
 /**
  * §9.19/§9.20 specify each mark's SIDE, not its distance -- no source
@@ -1373,7 +1377,7 @@ function computeMeasureLayout(
 const LEDGER_EXTENSION_FALLBACK = ENGRAVING_STYLE.note.ledgerLineLength;
 const LEDGER_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.ledgerLineWidth;
 const STEM_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.stemWidth;
-const TIE_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tieMiddle;
+const TIE_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
 const SLIDE_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.slide;
 const BEAM_THICKNESS_FALLBACK = ENGRAVING_STYLE.beam.width;
 const BEAM_SPACING_FALLBACK = ENGRAVING_STYLE.beam.spacingGap;
@@ -1537,27 +1541,57 @@ function attributesAtMeasureStart(
   };
 }
 
-function attributeTransitionWidth(transition: PositionedAttributeTransition): number {
-  let width = transition.clefChanged ? 3 : 0;
+/**
+ * What a mid-measure clef/key/time change actually draws, resolved once
+ * so the reserving pass and the drawing pass cannot disagree.
+ *
+ * An unsupported key-signature clef is reported at the draw site, so its
+ * cancellation and key accidentals are simply absent here -- reserving
+ * room for a glyph that will not be drawn is how the following note ends
+ * up floating away from the barline.
+ */
+function midSystemChangeOf(transition: PositionedAttributeTransition): {
+  readonly layout: MidSystemChangeLayout;
+  readonly naturals: readonly CancellationNatural[];
+  readonly accidentals: readonly KeySignatureAccidental[];
+  readonly newClef: ReturnType<typeof mapClef>;
+  /** Set when the file's key change cannot be engraved; the draw site reports it. */
+  readonly keyError: string | undefined;
+} {
   const clefSpec = clefSpecAt(transition.current, transition.staffNumber);
-  const { clefDef, keySigClefName } = mapClef(clefSpec.sign, clefSpec.line);
-  if (transition.keyChanged && clefDef.takesKeySignature) {
-    try {
-      const naturals = cancellationNaturals(
-        transition.previous.fifths,
-        transition.current.fifths,
-        keySigClefName,
-      );
-      const accidentals = keySignatureAccidentals(transition.current.fifths, keySigClefName);
-      if (naturals.length > 0) width += naturals.length + 0.5;
-      if (accidentals.length > 0) width += accidentals.length + 0.5;
-    } catch {
-      // The renderer reports unsupported key-signature clefs at the draw
-      // site; an unsupported glyph must not reserve imaginary width here.
+  const newClef = mapClef(clefSpec.sign, clefSpec.line);
+  let naturals: readonly CancellationNatural[] = [];
+  let accidentals: readonly KeySignatureAccidental[] = [];
+  let keyError: string | undefined;
+  if (transition.keyChanged) {
+    if (!newClef.clefDef.takesKeySignature) {
+      keyError = `A key change cannot be drawn on a clef that carries no key signature.`;
+    } else {
+      try {
+        naturals = cancellationNaturals(
+          transition.previous.fifths,
+          transition.current.fifths,
+          newClef.keySigClefName,
+        );
+        accidentals = keySignatureAccidentals(transition.current.fifths, newClef.keySigClefName);
+      } catch (err) {
+        keyError = err instanceof Error ? err.message : String(err);
+      }
     }
   }
-  if (transition.timeChanged) width += 2.5;
-  return width;
+  const layout = computeMidSystemChange({
+    clefChanged: transition.clefChanged,
+    naturalCount: naturals.length,
+    accidentalCount: accidentals.length,
+    timeChanged: transition.timeChanged,
+  });
+  return { layout, naturals, accidentals, newClef, keyError };
+}
+
+/** The room a mid-measure change needs before the attack it precedes. */
+function attributeTransitionWidth(transition: PositionedAttributeTransition): number {
+  const { width, pad } = midSystemChangeOf(transition).layout;
+  return width > 0 ? width + pad : 0;
 }
 
 function groupBeamsWithAttributeChanges(
@@ -6380,7 +6414,7 @@ export function renderParsedMusicXml(
             svgParts.push(
               renderKeySignature(accidentals, {
                 x: layout.x + headerLayout.keySignatureX,
-                spacing: 1,
+                spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
                 staffBottomY: bottomY,
                 color: theme.colorOf('keySignature'),
                 fontFamily: theme.musicFont,
@@ -6465,70 +6499,65 @@ export function renderParsedMusicXml(
             if (transition.staffNumber !== staffNumber) continue;
             const tickX = measureLayout?.positionsByTick.get(transition.tick);
             if (tickX === undefined) continue;
-            const changeWidth = attributeTransitionWidth(transition);
+            const {
+              layout: change,
+              naturals,
+              accidentals,
+              newClef,
+              keyError,
+            } = midSystemChangeOf(transition);
+            const changeWidth = change.width > 0 ? change.width + change.pad : 0;
             if (changeWidth <= 0) continue;
-            let changeX = noteAreaX + tickX - changeWidth - 0.5;
-            const newClefSpec = clefSpecAt(transition.current, staffNumber);
-            const newClef = mapClef(newClefSpec.sign, newClefSpec.line);
+            const groupX = noteAreaX + tickX - changeWidth;
+            const changeX = (dx: number): number => groupX + dx;
 
-            if (transition.clefChanged) {
+            if (change.clefX !== undefined) {
               svgParts.push(
                 renderClef(newClef.clefDef, {
-                  x: changeX,
+                  x: changeX(change.clefX),
                   y: bottomY + newClef.clefDef.glyphY * staffGeometry.lineDistance,
                   color: theme.colorOf('clef'),
                   fontFamily: theme.musicFont,
                 }),
               );
-              changeX += 3;
             }
 
-            if (transition.keyChanged && newClef.clefDef.takesKeySignature) {
-              try {
-                const naturals = cancellationNaturals(
-                  transition.previous.fifths,
-                  transition.current.fifths,
-                  newClef.keySigClefName,
-                );
-                if (naturals.length > 0) {
-                  svgParts.push(
-                    renderCancellationNaturals(naturals, {
-                      x: changeX,
-                      spacing: 1,
-                      staffBottomY: bottomY,
-                      color: theme.colorOf('keySignature'),
-                      fontFamily: theme.musicFont,
-                    }),
-                  );
-                  changeX += naturals.length + 0.5;
-                }
-                const accidentals = keySignatureAccidentals(
-                  transition.current.fifths,
-                  newClef.keySigClefName,
-                );
-                if (accidentals.length > 0) {
-                  svgParts.push(
-                    renderKeySignature(accidentals, {
-                      x: changeX,
-                      spacing: 1,
-                      staffBottomY: bottomY,
-                      color: theme.colorOf('keySignature'),
-                      fontFamily: theme.musicFont,
-                    }),
-                  );
-                  changeX += accidentals.length + 0.5;
-                }
-              } catch (err) {
-                diagnostics.push({
-                  severity: 'warning',
-                  code: 'UNSUPPORTED_KEY_SIGNATURE_CLEF',
-                  message: err instanceof Error ? err.message : String(err),
-                  location: { partId: part.id, measureNumber: measure.number },
-                });
-              }
+            if (change.naturalsX !== undefined) {
+              svgParts.push(
+                renderCancellationNaturals(naturals, {
+                  x: changeX(change.naturalsX),
+                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  staffBottomY: bottomY,
+                  color: theme.colorOf('keySignature'),
+                  fontFamily: theme.musicFont,
+                }),
+              );
             }
 
-            if (transition.timeChanged) {
+            if (change.keySignatureX !== undefined) {
+              svgParts.push(
+                renderKeySignature(accidentals, {
+                  x: changeX(change.keySignatureX),
+                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                  staffBottomY: bottomY,
+                  color: theme.colorOf('keySignature'),
+                  fontFamily: theme.musicFont,
+                }),
+              );
+            }
+
+            // A key change this engine cannot engrave is still reported: a
+            // silent drop hides that the file asked for something missing.
+            if (keyError !== undefined) {
+              diagnostics.push({
+                severity: 'warning',
+                code: 'UNSUPPORTED_KEY_SIGNATURE_CLEF',
+                message: keyError,
+                location: { partId: part.id, measureNumber: measure.number },
+              });
+            }
+
+            if (change.timeSignatureX !== undefined) {
               try {
                 const sig = timeSignature(
                   transition.current.timeNumerator,
@@ -6541,7 +6570,7 @@ export function renderParsedMusicXml(
                 );
                 svgParts.push(
                   renderTimeSignature(sig, {
-                    x: changeX,
+                    x: changeX(change.timeSignatureX),
                     staffBottomY: bottomY,
                     color: theme.colorOf('timeSignature'),
                     fontFamily: theme.musicFont,

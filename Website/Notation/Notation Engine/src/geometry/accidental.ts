@@ -1,4 +1,5 @@
 import { getGlyph } from '../glyphs/glyph-table.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 /**
  * MusicXML 4.0's accidental-value glyphs mapped to their SMuFL canonical names.
@@ -151,7 +152,7 @@ export interface AccidentalPlacement {
 export function assignAccidentalColumns(
   positions: readonly number[],
 ): readonly AccidentalPlacement[] {
-  const COLLISION_DISTANCE = 2.5;
+  const COLLISION_DISTANCE = ENGRAVING_STYLE.note.accidentalColumnClearance;
 
   const entries = positions.map((y, index) => ({ y, index }));
   entries.sort((a, b) => a.y - b.y); // ascending Y = descending pitch (highest/most-negative first)
@@ -187,11 +188,10 @@ export function assignAccidentalColumns(
  * §9.11's horizontal placement: immediately left of the notehead's own
  * left edge (`noteX` -- the same drawing-origin convention as every other
  * glyph in this engine, confirmed against noteheadBlack's own bounding box
- * having its left edge at x=0), with a 0.16sp gap, and each additional
- * column (from assignAccidentalColumns) stepping one more accidental-width
- * further left again.
+ * having its left edge at x=0), with `accidentalNoteDistance` of air, and
+ * each additional column (from assignAccidentalColumns) stepping one more
+ * accidental-width further left again.
  */
 export function accidentalX(noteX: number, accidentalWidth: number, column: number): number {
-  const GAP = 0.16;
-  return noteX - GAP - accidentalWidth * (column + 1);
+  return noteX - ENGRAVING_STYLE.note.accidentalNoteDistance - accidentalWidth * (column + 1);
 }

@@ -73,3 +73,63 @@ export function computeSystemHeader(input: SystemHeaderInput): SystemHeaderLayou
 
   return { clefX, keySignatureX, timeSignatureX, width: cursor };
 }
+
+export interface MidSystemChangeInput {
+  readonly clefChanged: boolean;
+  /** Naturals cancelling the old key. They stand where a key signature would. */
+  readonly naturalCount: number;
+  readonly accidentalCount: number;
+  readonly timeChanged: boolean;
+}
+
+export interface MidSystemChangeLayout {
+  /** Each item's own x, from the change group's left edge. `undefined` means "not drawn". */
+  readonly clefX: number | undefined;
+  readonly naturalsX: number | undefined;
+  readonly keySignatureX: number | undefined;
+  readonly timeSignatureX: number | undefined;
+  /** The group's own width, and the air it keeps from the note it precedes. */
+  readonly width: number;
+  readonly pad: number;
+}
+
+/**
+ * The same head as `computeSystemHeader`, drawn in the middle of a bar
+ * instead of at the start of one.
+ *
+ * It exists so the two cannot disagree. A clef change used to be written
+ * `3` here and `2.5` there, and a key change `n + 0.5`, in the reserving
+ * pass AND again in the drawing pass -- four literals for two sums. Now
+ * one function answers both: the layout pass asks for `width + pad`, the
+ * drawing pass asks where each item goes, and neither restates a number.
+ */
+export function computeMidSystemChange(input: MidSystemChangeInput): MidSystemChangeLayout {
+  const { clefAdvance, keySignatureAdvance, keySignatureRightMargin, timeSignatureAdvance } =
+    ENGRAVING_STYLE.header;
+  let cursor = 0;
+
+  const clefX = input.clefChanged ? cursor : undefined;
+  if (clefX !== undefined) cursor += clefAdvance;
+
+  const naturalsX = input.naturalCount > 0 ? cursor : undefined;
+  if (naturalsX !== undefined) {
+    cursor += input.naturalCount * keySignatureAdvance + keySignatureRightMargin;
+  }
+
+  const keySignatureX = input.accidentalCount > 0 ? cursor : undefined;
+  if (keySignatureX !== undefined) {
+    cursor += input.accidentalCount * keySignatureAdvance + keySignatureRightMargin;
+  }
+
+  const timeSignatureX = input.timeChanged ? cursor : undefined;
+  if (timeSignatureX !== undefined) cursor += timeSignatureAdvance;
+
+  return {
+    clefX,
+    naturalsX,
+    keySignatureX,
+    timeSignatureX,
+    width: cursor,
+    pad: ENGRAVING_STYLE.header.midSystemPad,
+  };
+}

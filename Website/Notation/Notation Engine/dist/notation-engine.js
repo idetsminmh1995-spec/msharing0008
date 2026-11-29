@@ -66,7 +66,6 @@ var NotationEngine = (() => {
     TREBLE_CLEF: () => TREBLE_CLEF,
     TREMOLO_STROKE_CHOICES: () => TREMOLO_STROKE_CHOICES,
     UNPITCHED_PERCUSSION_PROFILE: () => UNPITCHED_PERCUSSION_PROFILE,
-    USE_WIDE_BEAMS: () => USE_WIDE_BEAMS,
     accidentalGlyphName: () => accidentalGlyphName,
     accidentalX: () => accidentalX,
     addToSkyline: () => addToSkyline,
@@ -121,6 +120,7 @@ var NotationEngine = (() => {
     computeHairpinShape: () => computeHairpinShape,
     computeHyphenX: () => computeHyphenX,
     computeLedgerLines: () => computeLedgerLines,
+    computeMidSystemChange: () => computeMidSystemChange,
     computeNonArpeggioShape: () => computeNonArpeggioShape,
     computeOctaveShiftGeometry: () => computeOctaveShiftGeometry,
     computePageLayout: () => computePageLayout,
@@ -305,6 +305,7 @@ var NotationEngine = (() => {
     renderStaff: () => renderStaff,
     renderStem: () => renderStem,
     renderTabNumber: () => renderTabNumber,
+    renderTaperedLens: () => renderTaperedLens,
     renderText: () => renderText,
     renderTextScaledGlyph: () => renderTextScaledGlyph,
     renderTie: () => renderTie,
@@ -68600,28 +68601,35 @@ var NotationEngine = (() => {
   var BARLINE_SEPARATION = 0.4;
   var REPEAT_DOT_DIAMETER = 0.4;
   var SLUR_MID_THICKNESS = 0.22;
-  var SLUR_END_THICKNESS = 0.1;
   var TUPLET_BRACKET_THICKNESS = 0.16;
   var HAIRPIN_THICKNESS = 0.16;
   var ENDING_LINE_THICKNESS = 0.16;
-  var BRACKET_THICKNESS = 0.16;
   var OCTAVE_LINE_THICKNESS = 0.16;
   var PEDAL_LINE_THICKNESS = 0.16;
   var LYRIC_LINE_THICKNESS = 0.16;
-  var H_BAR_THICKNESS = 1;
   var SLIDE_THICKNESS = 0.13;
   var ENGRAVING_STYLE = {
-    /** One staff space, in millimetres: the default page scale. */
+    /**
+     * One staff space, in millimetres, at the default page scale.
+     *
+     * The one value here the renderer does not read: the engine draws in
+     * staff spaces and never converts to physical units, so this exists
+     * for a host that has to place the drawing on paper. It is a mirror of
+     * the exported `SPATIUM_MM` rather than a second number.
+     */
     spatiumMm: SPATIUM_MM,
     staff: {
       /** `smufl` — staffLineThickness. */
       lineWidth: STAFF_LINE_WIDTH,
-      /** `house` — between the staves of two different instruments. */
+      /** `house` — the clearance between two staves, and the floor between two systems. */
       staffDistance: 6.5,
-      /** `house` — between the two staves of one grand staff. */
-      braceDistance: 6.5,
       minSystemDistance: 8.5,
-      maxSystemDistance: 15
+      /**
+       * `house` — between two PARTS of one system, measured between their
+       * bottom lines. Wider than `staffDistance` because two parts carry
+       * their own dynamics, lyrics and chord symbols in that band.
+       */
+      partDistance: 12
     },
     note: {
       /** `smufl` — stemThickness. */
@@ -68636,26 +68644,28 @@ var NotationEngine = (() => {
       dotDotDistance: 0.65,
       /** `house` — a rest's dot sits closer: a rest has no head to clear. */
       dotRestDistance: 0.25,
-      /** `house` — the dot itself, as a multiplier on full size. */
-      dotMag: 1,
-      /** `house` — between an accidental and its notehead, and between two accidentals. */
-      accidentalNoteDistance: 0.25,
-      accidentalDistance: 0.25,
+      /**
+       * `smufl` — accidentalNoteDistance is not a font number; this is the
+       * gap the engine draws: from the notehead's own left edge to the
+       * accidental's ink. 0.16, the same figure a barline keeps from the
+       * note after it, because both are the same optical gap.
+       */
+      accidentalNoteDistance: 0.16,
+      /**
+       * `house` — how far apart two accidentals in one chord must sit
+       * vertically before they can share a column. A second's worth of
+       * vertical ink, so a stacked pair always splits into two columns.
+       */
+      accidentalColumnClearance: 2.5,
       /**
        * `house` — a cue note, as a multiplier on full size.
        *
        * A cue is the conductor's reminder of another part's music, drawn
        * small and light so no one mistakes it for the part being played.
-       * 0.75 is the drawn value; `smallNoteMag` below is the general
-       * "small note" ratio a theme may prefer for other reduced-size music.
+       * 0.75 is the drawn value; grace notes are not scaled at all, since
+       * Bravura ships pre-sized grace glyphs for every notehead shape.
        */
-      cueNoteMag: 0.75,
-      /** `house` — cue and grace notes, as a multiplier on full size. */
-      smallNoteMag: 0.7,
-      graceNoteMag: 0.7,
-      /** `house` — a cue staff, and a clef drawn mid-staff. */
-      smallStaffMag: 0.7,
-      smallClefMag: 0.8
+      cueNoteMag: 0.75
     },
     /**
      * Stems.
@@ -68681,11 +68691,7 @@ var NotationEngine = (() => {
        * The field exists so a theme can hold the shortening back a space or
        * two without the rule itself moving.
        */
-      shortenFrom: 0,
-      /** The slash through an acciaccatura's stem. */
-      slashPosition: 2,
-      slashAngleDegrees: 40,
-      slashThickness: 0.125
+      shortenFrom: 0
     },
     beam: {
       /** `smufl` — beamThickness. */
@@ -68706,16 +68712,12 @@ var NotationEngine = (() => {
        * being read as if they were the same measurement.
        */
       distance: BEAM_WIDTH + BEAM_SPACING_GAP,
-      wideDistance: 1,
-      useWideBeams: false,
       /** The shortest a beam may be. */
       minLength: 1.1
     },
     barline: {
       /** `smufl` — thinBarlineThickness / barlineThickness. */
       width: THIN_BARLINE_WIDTH,
-      /** `smufl` — thinBarlineThickness, on a double barline's own thin stroke. */
-      doubleWidth: THIN_BARLINE_WIDTH,
       /** `smufl` — thickBarlineThickness. */
       endWidth: THICK_BARLINE_WIDTH,
       /**
@@ -68726,8 +68728,7 @@ var NotationEngine = (() => {
        * documented value and the drawn one disagreed by 0.03sp. The font is
        * the authority here and the number is now the same one.
        */
-      doubleDistance: BARLINE_SEPARATION,
-      endDistance: BARLINE_SEPARATION
+      doubleDistance: BARLINE_SEPARATION
     },
     measure: {
       /** `house` — the narrowest a measure may be drawn. */
@@ -68738,105 +68739,79 @@ var NotationEngine = (() => {
        * doubles.
        */
       spacing: 1.5,
-      spacingDensity: 1
+      spacingDensity: 1,
+      /**
+       * `house` — air after a measure's last event, so nothing sits flush
+       * against the closing barline. Part of the measure's own minimum
+       * width, not of the note spacing law.
+       */
+      trailingMargin: 2
     },
     /**
-     * What sits at the head of a system, and how far apart.
+     * The head of a system, and the same head repeated mid-system.
      *
-     * A `*LeftMargin` is the gap BEFORE the thing; a `*Distance` is the gap
-     * between two of them; a `*RightMargin` is the gap after the thing
-     * before whatever follows. They are not interchangeable, and getting a
-     * clef's left margin where its right margin belongs shifts every
-     * system's first note.
+     * Five numbers, and they are the WHOLE of it: an item's advance is its
+     * own slot (ink plus the gap after it), so there is no separate "left
+     * margin" or "right margin" to fall out of step with the advance. That
+     * is deliberate. A table with both a clef's advance and a clef's left
+     * margin invites the layout to read one and the drawing to read the
+     * other, and the symptom is a first note printed under a clef.
+     *
+     * `layout/header.ts` states the sum once; the mid-system clef/key/time
+     * change in the renderer reads the same four advances, so a system's
+     * first clef and a clef change halfway through a bar cannot drift apart.
      */
     header: {
       /**
-       * The three items' own advances, in staff spaces.
-       *
-       * A clef's advance is the room it takes before the key signature can
-       * start; a key signature's advance is per accidental (so a seven-sharp
-       * key is seven times as wide as a one-sharp key, plus its own right
-       * margin); a time signature's is the width of the two stacked digits.
-       *
-       * These are WIDTHS, not margins -- the `*Margin` and `*Distance` fields
-       * below the gaps between them. Separating the two is what lets the
-       * layout and the drawing share one sum instead of each restating it.
+       * A clef's slot: its ink plus the air before the key signature.
        */
       clefAdvance: 3,
-      keySignatureAdvance: 1,
-      keySignatureRightMargin: 0.5,
-      timeSignatureAdvance: 2.5,
-      clefLeftMargin: 0.75,
-      keysigLeftMargin: 0.5,
-      timesigLeftMargin: 0.63,
-      clefKeyDistance: 0.75,
-      clefKeyRightMargin: 0.8,
-      /** A clef or key change in the MIDDLE of a system is given more room. */
-      midClefKeyRightMargin: 1,
-      clefTimesigDistance: 1,
-      keyTimesigDistance: 1,
-      clefBarlineDistance: 0.5,
-      keyBarlineDistance: 1,
-      timesigBarlineDistance: 0.5,
       /**
-       * The whole header to the first note, and the least it may be.
-       *
-       * `systemHeaderDistance` is the clear gap between the last header item
-       * and the first note; the layout adds it on top of the items' own
-       * advances, so a header is never merely the sum of its parts.
+       * One key-signature accidental's slot. A seven-sharp key is seven of
+       * these; the renderer spaces its accidentals by exactly this, so the
+       * room reserved and the ink drawn are the same number.
        */
-      systemHeaderDistance: 2.5,
-      systemHeaderTimeSigDistance: 2,
-      systemHeaderMinStartOfSystemDistance: 1.25,
-      /** The closing clef/key of a system to the right-hand margin. */
-      systemTrailerRightMargin: 0.5,
-      /** Between two accidentals of a key signature, and before a natural. */
-      keysigAccidentalDistance: 0.3,
-      keysigNaturalDistance: 0.4
+      keySignatureAdvance: 1,
+      /** The air after a key signature, before the time signature. */
+      keySignatureRightMargin: 0.5,
+      /** A time signature's slot: the two stacked digits plus their air. */
+      timeSignatureAdvance: 2.5,
+      /**
+       * The air between a mid-system clef/key/time change and the note it
+       * precedes. Reserved before the change and used as its drawing
+       * offset, for the same reason the advances above are shared.
+       */
+      midSystemPad: 0.5
     },
     /**
-     * How close a barline and the music either side of it may come.
+     * How close a barline and the music after it may come.
      *
-     * Asymmetric on purpose: a note needs more room after it before a
-     * barline (`noteBarDistance`) than a barline needs before the next note
-     * (`barNoteDistance`), and an accidental on that next note needs more
-     * again.
+     * One number, because a barline only ever meets music on one side in
+     * this engine: the note before a barline is placed by the spacing law,
+     * which already prices its own duration's trailing room, and the note
+     * after it starts from this clearance.
+     *
+     * It is also the pad at the head of a system, because a clef stands
+     * exactly where that first note would. `layout/header.ts` reads it for
+     * both, so the two cannot disagree -- they used to (a documented 1.25
+     * against a drawn 0.5 on every measure of every system).
      */
     barlineSpacing: {
-      /**
-       * The clear space AFTER a barline, before whatever comes next.
-       *
-       * This is also the pad at the head of a measure, because a clef stands
-       * exactly where that first note would: `layout/header.ts` reads it for
-       * both. It said 1.25 while the renderer padded by 0.5 -- the documented
-       * number and the drawn one disagreed by three quarters of a staff
-       * space on every measure of every system. The drawn value wins here for
-       * the same reason `barline.doubleDistance` does: changing it would move
-       * every note in every score, and 0.5 is what the layout was tuned
-       * against.
-       */
-      barNoteDistance: 0.5,
-      noteBarDistance: 1.5,
-      barAccidentalDistance: 0.65,
-      beginRepeatLeftMargin: 1
+      /** The clear space AFTER a barline, before whatever comes next. */
+      barNoteDistance: 0.5
     },
     slur: {
       /**
-       * `smufl` — slurEndpointThickness / tieEndpointThickness.
+       * `smufl` — slurMidpointThickness / tieMidpointThickness, which the
+       * font gives the same value.
        *
-       * 0.1, not the 0.05 the table used to say: the font's own value was
-       * read straight out of `bravura_metadata.json`, and 0.05 was a typo
-       * that made the "tapered lens" shape taper to half the thickness a
-       * reader's eye expects at a slur's tip.
+       * A slur and a tie are drawn as the same tapered lens, so they are
+       * the same thickness at the peak. There is no separate endpoint
+       * thickness here: `renderSlur`/`renderTie` taper the lens to a POINT
+       * rather than to the font's 0.1 -- under half a pixel at the sizes
+       * this engine draws, and the difference is not visible on the page.
        */
-      endWidth: SLUR_END_THICKNESS,
-      /** `smufl` — slurMidpointThickness. */
       midWidth: SLUR_MID_THICKNESS,
-      /** `smufl` — tieEndpointThickness. */
-      tieEndWidth: SLUR_END_THICKNESS,
-      /** `smufl` — tieMidpointThickness. */
-      tieMidWidth: SLUR_MID_THICKNESS,
-      minTieLength: 1,
       /**
        * How high a slur (or tie) arcs, as a function of how long it is.
        *
@@ -68867,12 +68842,8 @@ var NotationEngine = (() => {
      * `renderNoteMarks` for the measurement itself.
      */
     articulation: {
-      /** Between an articulation and whatever it is placed against. */
-      minDistance: 0.5,
-      distanceFromHead: 0.5,
-      distanceFromStem: 0.5,
-      /** The mark itself, as a multiplier on full size. */
-      mag: 1
+      /** The ONE ink clearance every articulation keeps, whatever the mark. */
+      distanceFromHead: 0.5
     },
     /**
      * Ornaments.
@@ -68921,6 +68892,9 @@ var NotationEngine = (() => {
       chordSymbolStackClearance: 0.4,
       /** How far a volta's end hooks drop toward the staff. */
       voltaHookDepth: 1,
+      /** A rehearsal mark's frame: the air inside it, and its own stroke. */
+      rehearsalFramePadding: 0.45,
+      rehearsalFrameThickness: 0.16,
       /** Between a volta bracket's line and the bar-number band beneath it. */
       voltaBarNumberClearance: 0.4
     },
@@ -68986,58 +68960,45 @@ var NotationEngine = (() => {
      * each is named after the SMuFL key it stands in for.
      */
     stroke: {
-      /** `smufl` — staffLineThickness. */
-      staff: STAFF_LINE_WIDTH,
-      /** `smufl` — stemThickness. */
-      stem: STEM_WIDTH,
-      /** `smufl` — beamThickness. */
-      beam: BEAM_WIDTH,
-      /** `smufl` — legerLineThickness. */
-      leger: LEDGER_THICKNESS,
-      /** `smufl` — thinBarlineThickness. */
-      thinBarline: THIN_BARLINE_WIDTH,
-      /** `smufl` — thickBarlineThickness. */
-      thickBarline: THICK_BARLINE_WIDTH,
-      /** `smufl` — barlineSeparation. A gap, not a stroke, but it is the same table's business. */
-      barlineSeparation: BARLINE_SEPARATION,
       /** `smufl` — repeatBarlineDotSeparation, used here as the dot's own diameter. */
       repeatDot: REPEAT_DOT_DIAMETER,
       /** `smufl` — dashedBarlineDashLength / dashedBarlineGapLength. */
       dashLength: 0.5,
       gapLength: 0.25,
-      /** `smufl` — slurMidpointThickness. */
-      slurMiddle: SLUR_MID_THICKNESS,
-      /** `smufl` — tieMidpointThickness. */
-      tieMiddle: SLUR_MID_THICKNESS,
       /** `smufl` — tupletBracketThickness. */
       tupletBracket: TUPLET_BRACKET_THICKNESS,
       /** `smufl` — hairpinThickness. */
       hairpin: HAIRPIN_THICKNESS,
       /** `smufl` — repeatEndingLineThickness. */
       ending: ENDING_LINE_THICKNESS,
-      /** `smufl` — bracketThickness. The octave-shift bracket, and any other square bracket. */
-      bracket: BRACKET_THICKNESS,
       /** `smufl` — octaveLineThickness. */
       octaveLine: OCTAVE_LINE_THICKNESS,
       /** `smufl` — pedalLineThickness. */
       pedalLine: PEDAL_LINE_THICKNESS,
       /** `smufl` — lyricLineThickness. */
       lyricLine: LYRIC_LINE_THICKNESS,
-      /** `smufl` — hBarThickness. A multi-measure rest's bar. */
-      hBar: H_BAR_THICKNESS,
       /** `house` — a guitar slide's own line. */
       slide: SLIDE_THICKNESS
     },
     rest: {
       /**
-       * Where a rest sits with no other voice in the way, as a count of
-       * whole staff spaces DOWN from the top line: `lines % 2 ? floor(lines
-       * / 2) : ceil(lines / 2)`, which on a five-line staff is 2 — the
-       * middle line.
+       * A whole rest hangs from the line ABOVE the middle one: its glyph's
+       * ink sits almost entirely below its own baseline, so one space up is
+       * what puts the block on the line a reader expects.
+       *
+       * Every other rest sits on the middle line, which is derived from the
+       * staff's own line count by `middleLineY` — there is no per-staff-size
+       * constant to keep in step.
        */
-      naturalLineForFiveLineStaff: 2,
-      /** A whole rest moves one space UP from that. */
       wholeRestLineOffset: -1,
+      /**
+       * `house` — the least vertical gap two voices' rests keep, and the
+       * floor for a whole or half rest against a chord: those two are tall
+       * glyphs and read as a block, so they take the wider gap.
+       */
+      toRestClearance: 0.55,
+      /** `house` — the same floor for a shorter rest against a chord. */
+      toChordClearance: 0.35,
       /**
        * How far a rest moves out of the way when the staff has more than
        * one voice: up for voices 1 and 3, down for 2 and 4, by this many
@@ -69598,7 +69559,7 @@ var NotationEngine = (() => {
     return name;
   }
   function assignAccidentalColumns(positions2) {
-    const COLLISION_DISTANCE = 2.5;
+    const COLLISION_DISTANCE = ENGRAVING_STYLE.note.accidentalColumnClearance;
     const entries = positions2.map((y, index) => ({ y, index }));
     entries.sort((a, b) => a.y - b.y);
     const columnContents = [];
@@ -69626,8 +69587,7 @@ var NotationEngine = (() => {
     return result;
   }
   function accidentalX(noteX, accidentalWidth, column) {
-    const GAP = 0.16;
-    return noteX - GAP - accidentalWidth * (column + 1);
+    return noteX - ENGRAVING_STYLE.note.accidentalNoteDistance - accidentalWidth * (column + 1);
   }
 
   // src/geometry/beam.ts
@@ -69968,7 +69928,7 @@ var NotationEngine = (() => {
   function rehearsalMarkSide() {
     return "above";
   }
-  function computeRehearsalMarkBox(text, fontSize, padding = 0.45, thickness = 0.16) {
+  function computeRehearsalMarkBox(text, fontSize, padding = ENGRAVING_STYLE.marks.rehearsalFramePadding, thickness = ENGRAVING_STYLE.marks.rehearsalFrameThickness) {
     const textWidth2 = estimateTextWidth(text, fontSize);
     const ascent = fontSize * TEXT_ASCENT_PER_EM;
     const descent = fontSize * TEXT_DESCENT_PER_EM;
@@ -70263,7 +70223,6 @@ var NotationEngine = (() => {
   var BEAM_HOOK_LENGTH = ENGRAVING_STYLE.beam.minLength;
   var BEAM_THICKNESS = ENGRAVING_STYLE.beam.width;
   var BEAM_CENTRE_DISTANCE = ENGRAVING_STYLE.beam.distance;
-  var USE_WIDE_BEAMS = ENGRAVING_STYLE.beam.useWideBeams;
   function computeBeamSegments(beamLevels2, hints) {
     const count = beamLevels2.length;
     if (count === 0) return [];
@@ -70876,9 +70835,9 @@ ${denominator}`;
     return svgGroup(lines);
   }
 
-  // src/render/tie.ts
+  // src/render/tapered-lens.ts
   var CONTROL_POINT_REACH = 2;
-  function renderTie(shape, options) {
+  function renderTaperedLens(shape, options) {
     const towardBulge = shape.side === "above" ? -1 : 1;
     const midX = (shape.startX + shape.endX) / 2;
     const half = options.midpointThickness / 2;
@@ -70889,17 +70848,14 @@ ${denominator}`;
     return svgPath(d, { fill: options.color, stroke: "none" });
   }
 
+  // src/render/tie.ts
+  function renderTie(shape, options) {
+    return renderTaperedLens(shape, options);
+  }
+
   // src/render/slur.ts
-  var CONTROL_POINT_REACH2 = 2;
   function renderSlur(shape, options) {
-    const towardBulge = shape.side === "above" ? -1 : 1;
-    const midX = (shape.startX + shape.endX) / 2;
-    const half = options.midpointThickness / 2;
-    const innerY = shape.y + towardBulge * (shape.bulgeHeight - half) * CONTROL_POINT_REACH2;
-    const outerY = shape.y + towardBulge * (shape.bulgeHeight + half) * CONTROL_POINT_REACH2;
-    const n = svgNumber;
-    const d = `M ${n(shape.startX)} ${n(shape.y)} Q ${n(midX)} ${n(innerY)} ${n(shape.endX)} ${n(shape.y)} Q ${n(midX)} ${n(outerY)} ${n(shape.startX)} ${n(shape.y)} Z`;
-    return svgPath(d, { fill: options.color, stroke: "none" });
+    return renderTaperedLens(shape, options);
   }
 
   // src/render/tuplet.ts
@@ -75646,8 +75602,8 @@ ${denominator}`;
   }
 
   // src/layout/system.ts
-  var DEFAULT_STAFF_GAP = 8;
-  var DEFAULT_PART_GAP = 12;
+  var DEFAULT_STAFF_GAP = ENGRAVING_STYLE.staff.staffDistance;
+  var DEFAULT_PART_GAP = ENGRAVING_STYLE.staff.partDistance;
   function computeSystemLayout(partStaffCounts, staffGap = DEFAULT_STAFF_GAP, partGap = DEFAULT_PART_GAP) {
     const positions2 = [];
     let y = 0;
@@ -76092,6 +76048,30 @@ ${denominator}`;
     const timeSignatureX = input.drawsTimeSignature ? cursor : void 0;
     if (timeSignatureX !== void 0) cursor += timeSignatureAdvance;
     return { clefX, keySignatureX, timeSignatureX, width: cursor };
+  }
+  function computeMidSystemChange(input) {
+    const { clefAdvance, keySignatureAdvance, keySignatureRightMargin, timeSignatureAdvance } = ENGRAVING_STYLE.header;
+    let cursor = 0;
+    const clefX = input.clefChanged ? cursor : void 0;
+    if (clefX !== void 0) cursor += clefAdvance;
+    const naturalsX = input.naturalCount > 0 ? cursor : void 0;
+    if (naturalsX !== void 0) {
+      cursor += input.naturalCount * keySignatureAdvance + keySignatureRightMargin;
+    }
+    const keySignatureX = input.accidentalCount > 0 ? cursor : void 0;
+    if (keySignatureX !== void 0) {
+      cursor += input.accidentalCount * keySignatureAdvance + keySignatureRightMargin;
+    }
+    const timeSignatureX = input.timeChanged ? cursor : void 0;
+    if (timeSignatureX !== void 0) cursor += timeSignatureAdvance;
+    return {
+      clefX,
+      naturalsX,
+      keySignatureX,
+      timeSignatureX,
+      width: cursor,
+      pad: ENGRAVING_STYLE.header.midSystemPad
+    };
   }
 
   // src/timing/diagnostic.ts
@@ -79121,9 +79101,9 @@ ${xrefOffset}
     if (accidentalWidth === void 0) return 0;
     return accidentalWidth + ACCIDENTAL_NOTE_DISTANCE;
   }
-  var MEASURE_TRAILING_MARGIN = 2;
-  var REST_TO_REST_CLEARANCE = 0.55;
-  var REST_TO_CHORD_CLEARANCE = 0.35;
+  var MEASURE_TRAILING_MARGIN = ENGRAVING_STYLE.measure.trailingMargin;
+  var REST_TO_REST_CLEARANCE = ENGRAVING_STYLE.rest.toRestClearance;
+  var REST_TO_CHORD_CLEARANCE = ENGRAVING_STYLE.rest.toChordClearance;
   var TAB_LINE_DISTANCE = 1.5;
   var MEASURE_LEADING_PAD = headerLeadingPad();
   var MEASURE_HEADER_ALLOWANCE = 6;
@@ -79157,7 +79137,7 @@ ${xrefOffset}
     }
     return spans;
   }
-  var STEM_AND_BEAM_ALLOWANCE = 3.5 + 0.5;
+  var STEM_AND_BEAM_ALLOWANCE = ENGRAVING_STYLE.stem.length + ENGRAVING_STYLE.beam.width;
   var MARK_INK_GAP = ENGRAVING_STYLE.articulation.distanceFromHead;
   var ORNAMENT_INK_GAP = ENGRAVING_STYLE.ornament.inkGap;
   var FERMATA_INK_GAP = ENGRAVING_STYLE.fermata.inkGap;
@@ -79454,7 +79434,7 @@ ${xrefOffset}
   var LEDGER_EXTENSION_FALLBACK = ENGRAVING_STYLE.note.ledgerLineLength;
   var LEDGER_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.ledgerLineWidth;
   var STEM_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.stemWidth;
-  var TIE_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tieMiddle;
+  var TIE_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
   var SLIDE_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.slide;
   var BEAM_THICKNESS_FALLBACK = ENGRAVING_STYLE.beam.width;
   var BEAM_SPACING_FALLBACK = ENGRAVING_STYLE.beam.spacingGap;
@@ -79545,25 +79525,39 @@ ${xrefOffset}
       ...summary.leftEndingType !== void 0 ? { leftEndingType: summary.leftEndingType } : {}
     };
   }
-  function attributeTransitionWidth(transition) {
-    let width = transition.clefChanged ? 3 : 0;
+  function midSystemChangeOf(transition) {
     const clefSpec = clefSpecAt(transition.current, transition.staffNumber);
-    const { clefDef, keySigClefName } = mapClef(clefSpec.sign, clefSpec.line);
-    if (transition.keyChanged && clefDef.takesKeySignature) {
-      try {
-        const naturals = cancellationNaturals(
-          transition.previous.fifths,
-          transition.current.fifths,
-          keySigClefName
-        );
-        const accidentals = keySignatureAccidentals(transition.current.fifths, keySigClefName);
-        if (naturals.length > 0) width += naturals.length + 0.5;
-        if (accidentals.length > 0) width += accidentals.length + 0.5;
-      } catch {
+    const newClef = mapClef(clefSpec.sign, clefSpec.line);
+    let naturals = [];
+    let accidentals = [];
+    let keyError;
+    if (transition.keyChanged) {
+      if (!newClef.clefDef.takesKeySignature) {
+        keyError = `A key change cannot be drawn on a clef that carries no key signature.`;
+      } else {
+        try {
+          naturals = cancellationNaturals(
+            transition.previous.fifths,
+            transition.current.fifths,
+            newClef.keySigClefName
+          );
+          accidentals = keySignatureAccidentals(transition.current.fifths, newClef.keySigClefName);
+        } catch (err2) {
+          keyError = err2 instanceof Error ? err2.message : String(err2);
+        }
       }
     }
-    if (transition.timeChanged) width += 2.5;
-    return width;
+    const layout = computeMidSystemChange({
+      clefChanged: transition.clefChanged,
+      naturalCount: naturals.length,
+      accidentalCount: accidentals.length,
+      timeChanged: transition.timeChanged
+    });
+    return { layout, naturals, accidentals, newClef, keyError };
+  }
+  function attributeTransitionWidth(transition) {
+    const { width, pad } = midSystemChangeOf(transition).layout;
+    return width > 0 ? width + pad : 0;
   }
   function groupBeamsWithAttributeChanges(events, startTicks, transitions, stateAtTick) {
     const explicit = hasExplicitBeams(events);
@@ -82418,7 +82412,7 @@ ${xrefOffset}
               svgParts.push(
                 renderKeySignature(accidentals, {
                   x: layout.x + headerLayout.keySignatureX,
-                  spacing: 1,
+                  spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
                   staffBottomY: bottomY,
                   color: theme.colorOf("keySignature"),
                   fontFamily: theme.musicFont
@@ -82484,67 +82478,58 @@ ${xrefOffset}
               if (transition.staffNumber !== staffNumber) continue;
               const tickX = measureLayout?.positionsByTick.get(transition.tick);
               if (tickX === void 0) continue;
-              const changeWidth = attributeTransitionWidth(transition);
+              const {
+                layout: change,
+                naturals,
+                accidentals,
+                newClef,
+                keyError
+              } = midSystemChangeOf(transition);
+              const changeWidth = change.width > 0 ? change.width + change.pad : 0;
               if (changeWidth <= 0) continue;
-              let changeX = noteAreaX + tickX - changeWidth - 0.5;
-              const newClefSpec = clefSpecAt(transition.current, staffNumber);
-              const newClef = mapClef(newClefSpec.sign, newClefSpec.line);
-              if (transition.clefChanged) {
+              const groupX = noteAreaX + tickX - changeWidth;
+              const changeX = (dx) => groupX + dx;
+              if (change.clefX !== void 0) {
                 svgParts.push(
                   renderClef(newClef.clefDef, {
-                    x: changeX,
+                    x: changeX(change.clefX),
                     y: bottomY + newClef.clefDef.glyphY * staffGeometry.lineDistance,
                     color: theme.colorOf("clef"),
                     fontFamily: theme.musicFont
                   })
                 );
-                changeX += 3;
               }
-              if (transition.keyChanged && newClef.clefDef.takesKeySignature) {
-                try {
-                  const naturals = cancellationNaturals(
-                    transition.previous.fifths,
-                    transition.current.fifths,
-                    newClef.keySigClefName
-                  );
-                  if (naturals.length > 0) {
-                    svgParts.push(
-                      renderCancellationNaturals(naturals, {
-                        x: changeX,
-                        spacing: 1,
-                        staffBottomY: bottomY,
-                        color: theme.colorOf("keySignature"),
-                        fontFamily: theme.musicFont
-                      })
-                    );
-                    changeX += naturals.length + 0.5;
-                  }
-                  const accidentals = keySignatureAccidentals(
-                    transition.current.fifths,
-                    newClef.keySigClefName
-                  );
-                  if (accidentals.length > 0) {
-                    svgParts.push(
-                      renderKeySignature(accidentals, {
-                        x: changeX,
-                        spacing: 1,
-                        staffBottomY: bottomY,
-                        color: theme.colorOf("keySignature"),
-                        fontFamily: theme.musicFont
-                      })
-                    );
-                    changeX += accidentals.length + 0.5;
-                  }
-                } catch (err2) {
-                  diagnostics.push({
-                    severity: "warning",
-                    code: "UNSUPPORTED_KEY_SIGNATURE_CLEF",
-                    message: err2 instanceof Error ? err2.message : String(err2),
-                    location: { partId: part2.id, measureNumber: measure2.number }
-                  });
-                }
+              if (change.naturalsX !== void 0) {
+                svgParts.push(
+                  renderCancellationNaturals(naturals, {
+                    x: changeX(change.naturalsX),
+                    spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                    staffBottomY: bottomY,
+                    color: theme.colorOf("keySignature"),
+                    fontFamily: theme.musicFont
+                  })
+                );
               }
-              if (transition.timeChanged) {
+              if (change.keySignatureX !== void 0) {
+                svgParts.push(
+                  renderKeySignature(accidentals, {
+                    x: changeX(change.keySignatureX),
+                    spacing: ENGRAVING_STYLE.header.keySignatureAdvance,
+                    staffBottomY: bottomY,
+                    color: theme.colorOf("keySignature"),
+                    fontFamily: theme.musicFont
+                  })
+                );
+              }
+              if (keyError !== void 0) {
+                diagnostics.push({
+                  severity: "warning",
+                  code: "UNSUPPORTED_KEY_SIGNATURE_CLEF",
+                  message: keyError,
+                  location: { partId: part2.id, measureNumber: measure2.number }
+                });
+              }
+              if (change.timeSignatureX !== void 0) {
                 try {
                   const sig = timeSignature(
                     transition.current.timeNumerator,
@@ -82555,7 +82540,7 @@ ${xrefOffset}
                   );
                   svgParts.push(
                     renderTimeSignature(sig, {
-                      x: changeX,
+                      x: changeX(change.timeSignatureX),
                       staffBottomY: bottomY,
                       color: theme.colorOf("timeSignature"),
                       fontFamily: theme.musicFont

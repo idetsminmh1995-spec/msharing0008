@@ -1,4 +1,5 @@
 import { estimateTextWidth, TEXT_ASCENT_PER_EM, TEXT_DESCENT_PER_EM } from './text-metrics.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 /**
  * §9.21's placement rule -- confirmed directly (Finale's own tutorial:
@@ -51,8 +52,8 @@ export interface RehearsalMarkBox {
 export function computeRehearsalMarkBox(
   text: string,
   fontSize: number,
-  padding = 0.45,
-  thickness = 0.16,
+  padding = ENGRAVING_STYLE.marks.rehearsalFramePadding,
+  thickness = ENGRAVING_STYLE.marks.rehearsalFrameThickness,
 ): RehearsalMarkBox {
   const textWidth = estimateTextWidth(text, fontSize);
   const ascent = fontSize * TEXT_ASCENT_PER_EM;

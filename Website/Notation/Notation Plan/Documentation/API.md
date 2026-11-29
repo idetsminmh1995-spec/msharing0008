@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-765 exported symbols, by module.
+770 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -667,7 +667,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `accidentalGlyphName` | Strict public lookup retained for callers that require a drawable glyph. |
 | interface | `AccidentalPlacement` |  |
 | function | `assignAccidentalColumns` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide (within 2.5sp) with an alrea... |
-| function | `accidentalX` | §9.11's horizontal placement: immediately left of the notehead's own left edge (`noteX` -- the same drawing-origin convention as every other glyph in this engine, confirmed against noteheadBlack's own bounding box having its left edge at x=0), with a 0.16sp gap, and each additional column (from a... |
+| function | `accidentalX` | §9.11's horizontal placement: immediately left of the notehead's own left edge (`noteX` -- the same drawing-origin convention as every other glyph in this engine, confirmed against noteheadBlack's own bounding box having its left edge at x=0), with `accidentalNoteDistance` of air, and each additi... |
 
 ### `src/geometry/accidental-state.ts`
 
@@ -754,7 +754,6 @@ The diagnostics `level` lets through, in their original order.
 | const | `BEAM_HOOK_LENGTH` | The shortest a beam line may be drawn -- the house beam minimum, and the length a HOOK is given, since a hook is exactly "a beam with nothing on its other end." |
 | const | `BEAM_THICKNESS` | The beam thickness the geometry assumes when the font states none. |
 | const | `BEAM_CENTRE_DISTANCE` | Between the CENTRE lines of two stacked beams. |
-| const | `USE_WIDE_BEAMS` | Whether a beam is drawn wide (a sheet-music convention for very short beams). |
 | interface | `BeamSegment` | One drawn beam line: which level it is, and which notes of the group it runs between. |
 | function | `computeBeamSegments` | Which beam lines a group actually gets. |
 
@@ -1080,6 +1079,9 @@ The diagnostics `level` lets through, in their original order.
 | interface | `SystemHeaderLayout` |  |
 | function | `headerLeadingPad` | The leading pad before a system's first item. |
 | function | `computeSystemHeader` | One system header's layout. |
+| interface | `MidSystemChangeInput` |  |
+| interface | `MidSystemChangeLayout` |  |
+| function | `computeMidSystemChange` | The same head as `computeSystemHeader`, drawn in the middle of a bar instead of at the start of one. |
 
 ### `src/layout/naive.ts`
 
@@ -1777,8 +1779,8 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderSlurOptions` |  |
-| function | `renderSlur` | Draws a slur as a filled, tapered lens shape -- the identical technique to Phase 26's `renderTie` (two quadratic Béziers sharing the same two endpoints, one peaking `midpointThickness` below the other), kept as its own function rather than shared code because a slur and a tie are different musica... |
+| type | `RenderSlurOptions` |  |
+| function | `renderSlur` | Draws a slur. |
 
 ### `src/render/staff.ts`
 
@@ -1828,6 +1830,14 @@ The diagnostics `level` lets through, in their original order.
 | interface | `RenderTabNumberOptions` |  |
 | function | `renderTabNumber` | Draws a fret number on its string's line: a background-coloured mask to interrupt the line, then the digit glyphs centred on it. |
 
+### `src/render/tapered-lens.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `TaperedLensShape` |  |
+| interface | `RenderTaperedLensOptions` |  |
+| function | `renderTaperedLens` | The tapered lens: two quadratic Beziers sharing the same two endpoints, one peaking `midpointThickness` below the other, filled — thinnest at its tips and thickest at its peak, like Bravura's own slur and tie. |
+
 ### `src/render/text.ts`
 
 | | Name | Summary |
@@ -1841,8 +1851,8 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `RenderTieOptions` |  |
-| function | `renderTie` | Draws a tie as a filled, tapered lens shape rather than a single uniform-width stroke: two quadratic Béziers sharing the same two endpoints, one peaking `midpointThickness` below the other, so the shape is thinnest at its very tips and thickest at its peak -- matching Bravura's own distinction be... |
+| type | `RenderTieOptions` |  |
+| function | `renderTie` | Draws a tie. |
 
 ### `src/render/time-signature.ts`
 
