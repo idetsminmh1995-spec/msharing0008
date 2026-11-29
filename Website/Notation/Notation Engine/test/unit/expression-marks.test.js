@@ -10,33 +10,7 @@ describe('dynamics (Phase 31)', () => {
   });
 
   test('every dynamic level resolves to its own real, distinct glyph', () => {
-    const levels = [
-      'pppppp',
-      'ppppp',
-      'pppp',
-      'ppp',
-      'pp',
-      'p',
-      'mp',
-      'mf',
-      'f',
-      'ff',
-      'fff',
-      'ffff',
-      'fffff',
-      'ffffff',
-      'sf',
-      'sfp',
-      'sfpp',
-      'fp',
-      'rf',
-      'sfz',
-      'sffz',
-      'fz',
-      'n',
-      'pf',
-      'sfzp',
-    ];
+    const levels = NE.DYNAMIC_LEVELS;
     const seen = new Set();
     for (const level of levels) {
       const name = NE.dynamicGlyphName(level);
@@ -45,6 +19,15 @@ describe('dynamics (Phase 31)', () => {
       seen.add(name);
     }
     assert.equal(seen.size, levels.length);
+  });
+
+  test('the parser accepts exactly the levels the glyph table can draw', () => {
+    assert.equal(NE.DYNAMIC_LEVELS.length, 25);
+    assert.equal(new Set(NE.DYNAMIC_LEVELS).size, 25, 'no duplicates');
+    for (const level of NE.DYNAMIC_LEVELS) assert.equal(NE.isDynamicLevel(level), true, level);
+    assert.equal(NE.isDynamicLevel('fffffff'), false);
+    assert.equal(NE.isDynamicLevel('dynamics'), false);
+    assert.equal(NE.isDynamicLevel(''), false);
   });
 
   test('a dynamic renders via the shared renderMark function', () => {

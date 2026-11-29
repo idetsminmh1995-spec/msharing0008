@@ -26,6 +26,52 @@ export type DynamicLevel =
   | 'sfzp';
 
 /**
+ * Every dynamic level MusicXML has an element for, softest first.
+ *
+ * The union above is the type; this is the same list as data, so the
+ * parser can ask "is this `<dynamics>` child a level I know" without
+ * writing the twenty-five names out a second time -- which is exactly
+ * what `parser/musicxml/direction.ts` used to do, as a structurally
+ * identical union plus an identity table mapping each name to itself.
+ * A name added to the union and not to this list would be a level the
+ * renderer can draw and the reader silently drops.
+ */
+export const DYNAMIC_LEVELS: readonly DynamicLevel[] = [
+  'pppppp',
+  'ppppp',
+  'pppp',
+  'ppp',
+  'pp',
+  'p',
+  'mp',
+  'mf',
+  'f',
+  'ff',
+  'fff',
+  'ffff',
+  'fffff',
+  'ffffff',
+  'sf',
+  'sfp',
+  'sfpp',
+  'fp',
+  'rf',
+  'sfz',
+  'sffz',
+  'fz',
+  'n',
+  'pf',
+  'sfzp',
+];
+
+const DYNAMIC_LEVEL_SET: ReadonlySet<string> = new Set(DYNAMIC_LEVELS);
+
+/** Whether a MusicXML `<dynamics>` child's tag name names a level this engine draws. */
+export function isDynamicLevel(tagName: string): tagName is DynamicLevel {
+  return DYNAMIC_LEVEL_SET.has(tagName);
+}
+
+/**
  * §9.21's default: dynamics sit below the staff, confirmed by MOLA's own
  * published guidelines and Wikipedia's "Dynamics (music)". The one named
  * exception (vocal music, placed above to clear the lyrics) is out of

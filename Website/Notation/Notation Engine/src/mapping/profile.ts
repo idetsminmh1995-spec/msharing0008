@@ -18,6 +18,7 @@
 import { staffPositionForPitch } from '../geometry/clef.js';
 import {
   hasFileStatedNotehead,
+  noteheadMappingKey,
   noteheadSelectionFrom,
   selectNoteheadGlyphName,
 } from '../geometry/notehead.js';
@@ -62,14 +63,15 @@ export interface MappingProfile {
   readonly stemDirection?: 'up' | 'down';
 }
 
-/** The key a `MappingProfile`'s per-note maps use -- mirrors `noteheadMappingKey`. */
+/**
+ * The key a `MappingProfile`'s per-note maps use. It IS
+ * `noteheadMappingKey` -- a profile's `noteheadByKey` entry and a
+ * `config.noteheadMapping` override have to address the same note, and
+ * the only way to guarantee that is for both to compute the key with the
+ * same function rather than with two that look alike.
+ */
 function keyFor(ctx: MappingContext): string {
-  if (isUnpitched(ctx.pitch)) {
-    return ctx.gmNote !== undefined
-      ? String(ctx.gmNote)
-      : `${ctx.pitch.displayStep}${ctx.pitch.displayOctave}`;
-  }
-  return `${ctx.pitch.step}${ctx.pitch.octave}`;
+  return noteheadMappingKey(ctx.pitch, ctx.gmNote);
 }
 
 function matchesProfile(profile: MappingProfile, ctx: MappingContext): boolean {

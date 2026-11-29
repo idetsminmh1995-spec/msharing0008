@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-810 exported symbols, by module.
+811 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -808,6 +808,8 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `DynamicLevel` |  |
+| const | `DYNAMIC_LEVELS` | Every dynamic level MusicXML has an element for, softest first. |
+| function | `isDynamicLevel` | Whether a MusicXML `<dynamics>` child's tag name names a level this engine draws. |
 | function | `dynamicSide` | §9.21's default: dynamics sit below the staff, confirmed by MOLA's own published guidelines and Wikipedia's "Dynamics (music)". |
 | function | `dynamicGlyphName` | The real, precomposed SMuFL glyph for a dynamic level -- confirmed to exist as single glyphs (dynamicPP, dynamicMF, etc.) before assuming individual-letter assembly was needed. |
 
@@ -1473,8 +1475,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `ParsedDynamicLevel` | Structurally identical to `geometry/dynamic.ts`'s `DynamicLevel` -- see this file's header. |
-| type | `ParsedWedgeType` | 'crescendo'/'decrescendo' are structurally identical to `geometry/hairpin.ts`'s `HairpinKind`; 'stop' is this parser's own marker for the wedge's closing element, which has no geometry of its own. |
+| type | `ParsedWedgeType` | A wedge as the FILE spells it: `geometry/hairpin.ts`'s two kinds, plus `'stop'`, which is the closing element rather than a shape. |
 | type | `ParsedPedalType` |  |
 | interface | `ParsedPedal` |  |
 | interface | `ParsedWedge` |  |

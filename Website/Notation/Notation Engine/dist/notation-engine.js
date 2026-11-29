@@ -44,6 +44,7 @@ var NotationEngine = (() => {
     DRUM_FALLBACK_NOTEHEAD_SHAPE: () => DRUM_FALLBACK_NOTEHEAD_SHAPE,
     DRUM_FALLBACK_STAFF_POSITION: () => DRUM_FALLBACK_STAFF_POSITION,
     DURATION_TYPES_LONGEST_FIRST: () => DURATION_TYPES_LONGEST_FIRST,
+    DYNAMIC_LEVELS: () => DYNAMIC_LEVELS,
     ENGINE_VERSION: () => ENGINE_VERSION,
     FLAT_ORDER: () => FLAT_ORDER,
     GENERIC_PITCHED_PROFILE: () => GENERIC_PITCHED_PROFILE,
@@ -213,6 +214,7 @@ var NotationEngine = (() => {
     hasExplicitBeams: () => hasExplicitBeams,
     hasFileStatedNotehead: () => hasFileStatedNotehead,
     headerLeadingPad: () => headerLeadingPad,
+    isDynamicLevel: () => isDynamicLevel,
     isKnownAccidentalGlyphName: () => isKnownAccidentalGlyphName,
     isKnownMusicXmlNotehead: () => isKnownMusicXmlNotehead,
     isKnownSmuflNoteheadGlyphName: () => isKnownSmuflNoteheadGlyphName,
@@ -70152,6 +70154,37 @@ var NotationEngine = (() => {
   }
 
   // src/geometry/dynamic.ts
+  var DYNAMIC_LEVELS = [
+    "pppppp",
+    "ppppp",
+    "pppp",
+    "ppp",
+    "pp",
+    "p",
+    "mp",
+    "mf",
+    "f",
+    "ff",
+    "fff",
+    "ffff",
+    "fffff",
+    "ffffff",
+    "sf",
+    "sfp",
+    "sfpp",
+    "fp",
+    "rf",
+    "sfz",
+    "sffz",
+    "fz",
+    "n",
+    "pf",
+    "sfzp"
+  ];
+  var DYNAMIC_LEVEL_SET = new Set(DYNAMIC_LEVELS);
+  function isDynamicLevel(tagName) {
+    return DYNAMIC_LEVEL_SET.has(tagName);
+  }
   function dynamicSide() {
     return "below";
   }
@@ -72970,33 +73003,6 @@ ${denominator}`;
   }
 
   // src/parser/musicxml/direction.ts
-  var DYNAMIC_ELEMENTS = {
-    pppppp: "pppppp",
-    ppppp: "ppppp",
-    pppp: "pppp",
-    ppp: "ppp",
-    pp: "pp",
-    p: "p",
-    mp: "mp",
-    mf: "mf",
-    f: "f",
-    ff: "ff",
-    fff: "fff",
-    ffff: "ffff",
-    fffff: "fffff",
-    ffffff: "ffffff",
-    sf: "sf",
-    sfp: "sfp",
-    sfpp: "sfpp",
-    fp: "fp",
-    rf: "rf",
-    sfz: "sfz",
-    sffz: "sffz",
-    fz: "fz",
-    n: "n",
-    pf: "pf",
-    sfzp: "sfzp"
-  };
   var WEDGE_TYPES = {
     crescendo: "crescendo",
     // MusicXML's own name for the closing wedge is "diminuendo"; §9.21's
@@ -73029,9 +73035,8 @@ ${denominator}`;
         switch (el.tagName) {
           case "dynamics":
             for (const child of childElements(el)) {
-              const level = DYNAMIC_ELEMENTS[child.tagName];
-              if (level !== void 0) {
-                dynamics.push(level);
+              if (isDynamicLevel(child.tagName)) {
+                dynamics.push(child.tagName);
               } else {
                 diagnostics.push(
                   diagnostic(
@@ -77539,10 +77544,7 @@ ${denominator}`;
 
   // src/mapping/profile.ts
   function keyFor(ctx) {
-    if (isUnpitched(ctx.pitch)) {
-      return ctx.gmNote !== void 0 ? String(ctx.gmNote) : `${ctx.pitch.displayStep}${ctx.pitch.displayOctave}`;
-    }
-    return `${ctx.pitch.step}${ctx.pitch.octave}`;
+    return noteheadMappingKey(ctx.pitch, ctx.gmNote);
   }
   function matchesProfile(profile, ctx) {
     const m = profile.match;
