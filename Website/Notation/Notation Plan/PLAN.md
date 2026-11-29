@@ -28,7 +28,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Engraving style: `config.style` (`src/config/style.ts`) သည် `ENGRAVING_STYLE` ၏ deep partial ကို resolve လုပ်ပြီး `config.styleOverrides` နှင့်အတူ renderer သို့ ရောက်သည်။ Precedence: file `<line-width>` > style override > font `engravingDefaults` > house table။ (Part L)
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1642/1642 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1649/1649 pass**။
 
 ---
 
@@ -293,9 +293,21 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
       words/rehearsal text band ၏ gap နှင့် clearance။
       (ယခင် `const MARK_INK_GAP = ENGRAVING_STYLE...` ကဲ့သို့ value များက
       `config.style` ကို မမီနိုင်ခဲ့ပါ။)
-- [x] Test 17 ခု — table identity, deep merge, freeze, override list, stroke
-      reach (staff/beam), mark gap reach, slur gap reach, file-wins-over-style,
-      နှင့် diagnostic ငါးမျိုး။
+- [x] Geometry နှင့် layout ထဲပါ ကိန်းဂဏန်းများကိုပါ `ResolvedStyle` ဖြင့် ဖတ်သည် —
+      `computeStemLength()` (stem `length`/`shortest`/`shorten`/`shortenFrom`),
+      `arcHeightForSpan()`/`computeSlurShape()`/`computeTieShape()` (slur တံတား
+      အမြင့်), `pedalMetrics()`, `octaveShiftMetrics()`။ ဤ function များသည်
+      optional parameter တစ်ခုဖြင့် လက်ခံသဖြင့် တိုက်ရိုက်ခေါ်သူ (test, host) က
+      မပြောင်းဘဲ အတူတူ ရနိုင်သည်။
+- [x] **Layout knob နှစ်ထပ် မဖြစ်စေရန် projection**: `spacing`/`staves` ထဲတွင်
+      style table နှင့် ထပ်နေသော ကိန်း ၆ ခုကို `resolveConfig()` က တစ်နေရာတည်းမှ
+      ဖြန့်သည် (`measure.spacing` → `spacing.durationSlope` စသည်)။ Caller က
+      knob ကို တိုက်ရိုက်ပေးလျှင် ထို knob က အနိုင်ရသည်; style နှင့် knob
+      နှစ်မျိုးရေးလျှင် ရလဒ် **byte-identical** (test က စစ်သည်)။
+- [x] Test 26 ခု — table identity, deep merge, freeze, override list, stroke
+      reach (staff/beam), mark gap reach, slur gap နှင့် arc height reach,
+      stem length reach, pedal/octave-shift reach, layout projection (နှစ်မျိုး
+      ရေးပုံတူညီမှု အပါ), file-wins-over-style, နှင့် diagnostic ငါးမျိုး။
 
 #### L.2 — Articulation အပြည့်အစုံ (MusicXML 4.0)
 
@@ -352,13 +364,14 @@ MuseScore တွင် ရှိပြီး ဤ engine တွင် မရှ�
 - [ ] **Trill/mordent playback**: mark များကို အသံမထုတ် (notation-only)။
 - [ ] **Articulation multi-voice rule**: §9.19 ၏ voice နှစ်ခုရှိလျှင် stem ဘက်သို့
       ရွှေ့သော exception ကို မလုပ်ရသေး (single-voice default သာ)။
-- [ ] **Style table ၏ ကျန် section များ**: stroke, mark/span/text gap များသာ
-      renderer သို့ ရောက်သည်။ `header`, `barline` spacing, `spacing` (law ၏
-      slope/density), `stem`/`beam` geometry, `rest` band, `measure` ၏
-      width floor တို့သည် table ထဲ ရှိသော်လည်း layout pass များက မဖတ်သေး။
-      ရောက်ရန် layout helper များထံ `ResolvedStyle` ကို ဆက်ပို့ရမည်
-      (`computeStylingLaw` နှင့် `resolveSpacing` မှာ `ENGRAVING_STYLE` ကို
-      တိုက်ရိုက်ဖတ်နေဆဲ)။
+- [ ] **Style table ၏ ကျန် section များ** (L.1 ပြီးနောက် ကျန်သည်များ):
+      `layout/header.ts` က `ENGRAVING_STYLE.header` နှင့် `barlineSpacing` ကို
+      တိုက်ရိုက်ဖတ်နေဆဲ (system header ၏ advance/margin)၊ beam geometry က
+      `BEAM_CENTRE_DISTANCE`/`BEAM_HOOK_LENGTH`/`useWideBeams` ကို module constant
+      အဖြစ် ဖတ်နေဆဲ၊ `rest` band (`rest.multiVoiceOffset` စသည်)၊ augmentation
+      dot အကွာအဝေး (`note.dot*`), `note.small*Mag`/`graceNoteMag`/`cueNoteMag`,
+      `stem.slash*`, `staff.braceDistance` တို့ မရောက်သေး။ ဤ section တွေကို
+      ဖတ်ရန် layout pass များထံ `ResolvedStyle` ဆက်ပို့ရမည်။
 
 
 

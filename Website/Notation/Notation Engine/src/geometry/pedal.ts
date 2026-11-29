@@ -8,6 +8,7 @@
  */
 
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /** A pedal line's measured numbers, all in staff spaces. */
 export interface PedalMetrics {
@@ -26,11 +27,14 @@ export interface PedalMetrics {
  * in that same band -- it is a below-staff mark, and every below-staff
  * mark stacks off one number so two of them cannot disagree.
  */
-export function pedalMetrics(overrides?: Partial<PedalMetrics>): PedalMetrics {
+export function pedalMetrics(
+  overrides?: Partial<PedalMetrics>,
+  style: ResolvedStyle = ENGRAVING_STYLE,
+): PedalMetrics {
   return {
-    lineGap: ENGRAVING_STYLE.marks.dynamicGap,
-    lineLift: ENGRAVING_STYLE.pedal.lineLift,
-    startInset: ENGRAVING_STYLE.pedal.startInset,
+    lineGap: style.marks.dynamicGap,
+    lineLift: style.pedal.lineLift,
+    startInset: style.pedal.startInset,
     ...overrides,
   };
 }

@@ -78,13 +78,18 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   articulation/ornament/fermata gap, slur/tuplet gap, dynamic gap, tempo gap,
   bar-number band, volta band, accidental leading room, arpeggio gap/margin,
   grace-note gap နှင့် chord-symbol/words/rehearsal text band အားလုံး style table မှ။
+  Stem အရှည် (`computeStemLength`), slur/tie တံတားအမြင့် (`arcHeightForSpan`),
+  pedal နှင့် octave-shift metrics တို့လည်း resolved table ကို လက်ခံသည်။
+- **Layout projection:** `spacing`/`staves` ထဲတွင် style table နှင့် ထပ်နေသော
+  ကိန်း ၆ ခုကို `resolveConfig()` က style override မှ ဖြန့်ပေးသည်; caller က
+  knob ကို တိုက်ရိုက်ပေးလျှင် ထို knob က အနိုင်ရသည်။
 - **Articulation ၁၅ မျိုး** (MusicXML 4.0 ၏ fixed set တစ်ခုလုံး) — placement family
   သုံးမျိုး (`noteheadSide`, `aboveStaff`, `besideHead`), glyph တစ်ခုချင်း bundled
   Bravura metrics နှင့်။ `other-articulation` သာ diagnostic။
 - **Ornament ၁၀ မျိုး** — `inverted-mordent` ကို `ornamentShortTrill` ဖြင့်
   ဆွဲသည် (ယခင် "glyph မရှိ" ဆိုသော မှတ်ချက် မှားခဲ့သည်), `delayed-turn` ကို
   note ၏ ညာဘက်တွင် ဆွဲသည်။ `other-ornament` သာ diagnostic။
-- **Test အသစ်:** `test/unit/style.test.js` (19), `test/unit/notation-marks-full.test.js`
+- **Test အသစ်:** `test/unit/style.test.js` (26), `test/unit/notation-marks-full.test.js`
   (12) နှင့် fixture `articulations-full.musicxml`။ ကျန်သော လိုအပ်ချက်များ
   (`<wavy-line>`, `<part-group>` bracket, cross-staff, condensing, style table ၏
   ကျန် section များ) ကို `PLAN.md` Part L.4 တွင် စာရင်းထားသည်။

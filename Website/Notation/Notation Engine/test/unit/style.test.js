@@ -156,6 +156,117 @@ describe('a style override reaches the ink (PLAN Part L)', () => {
     assert.notEqual(slurY(plain.svg), slurY(loose.svg));
   });
 
+  test('stem.length changes the geometry, not just a stroke', () => {
+    // `computeStemLength` is the ONE length rule -- beams take their
+    // natural length from it too -- so a style override has to reach the
+    // function itself, not a copy of its default.
+    const house = NE.computeStemLength(0, -2, 'up');
+    const long = NE.computeStemLength(
+      0,
+      -2,
+      'up',
+      NE.resolveStyle({ stem: { length: 5.0 } }).style,
+    );
+    assert.equal(house, 3.5);
+    assert.equal(long, 5.0);
+  });
+
+  test('stem.length reaches the drawn stem', () => {
+    const stemLine = (svg) => {
+      // A stem is the `<line>` that is not a staff line (shorter than the
+      // staff's own span) and not a ledger line (never at a staff pitch).
+      const lines = [...svg.matchAll(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)];
+      const staffTop = Math.min(...lines.map((l) => Number(l[2])));
+      const candidates = lines.filter((l) => Number(l[2]) !== Number(l[4]));
+      return candidates[0]?.[0];
+    };
+    const plain = render();
+    const long = render({ style: { stem: { length: 5.0 } } });
+    assert.notEqual(stemLine(plain.svg), stemLine(long.svg));
+  });
+
+  test('slur.shoulderBase reshapes the arc from the geometry module', () => {
+    const house = NE.arcHeightForSpan(10);
+    const tall = NE.arcHeightForSpan(10, NE.resolveStyle({ slur: { shoulderBase: 2 } }).style);
+    assert.ok(tall > house, 'a higher shoulder draws a taller arc');
+    const plain = render();
+    const deep = render({ style: { slur: { shoulderBase: 2 } } });
+    const path = (svg) => /<path d="([^"]*)"/.exec(svg)?.[1];
+    assert.notEqual(path(plain.svg), path(deep.svg));
+  });
+
+  test('style.measure.spacing is projected onto the layout spacing law', () => {
+    const config = NE.resolveConfig({ style: { measure: { spacing: 2.0 } } });
+    assert.equal(config.spacing.durationSlope, 2.0);
+    // Untouched knobs follow their own house values, not the style table's.
+    assert.equal(config.spacing.spacingDensity, NE.DEFAULT_CONFIG.spacing.spacingDensity);
+  });
+
+  test('an explicitly set layout knob outranks the style projection', () => {
+    const explicitWins = NE.resolveConfig({
+      style: { measure: { spacing: 2.0 } },
+      spacing: { durationSlope: 1.2 },
+    });
+    assert.equal(explicitWins.spacing.durationSlope, 1.2);
+    assert.equal(explicitWins.style.measure.spacing, 2.0, 'the style keeps what it was told');
+  });
+
+  test('style.note.minNoteDistance widens the spacing, exactly like the layout knob', () => {
+    // Four sixteenths in one bar, unjustified: the minimum-gap floor is
+    // what sets their distance, so the override has a visible effect.
+    const sixteenths =
+      '<score-partwise><part-list><score-part id="P1"/></part-list><part id="P1">' +
+      '<measure number="1"><attributes><divisions>4</divisions>' +
+      '<time><beats>4</beats><beat-type>4</beat-type></time>' +
+      '<clef><sign>G</sign><line>2</line></clef></attributes>' +
+      ['C', 'D', 'E', 'F']
+        .map(
+          (step) =>
+            `<note><pitch><step>${step}</step><octave>5</octave></pitch>` +
+            '<duration>1</duration><voice>1</voice><type>sixteenth</type></note>',
+        )
+        .join('') +
+      '</measure></part></score-partwise>';
+    const noteXs = (svg) =>
+      [...svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)]
+        .filter((m) => m[2] === NE.getGlyph('noteheadBlack').char)
+        .map((m) => Number(/x="([^"]+)"/.exec(m[1])?.[1]));
+
+    const house = NE.renderFromMusicXml(sixteenths, {
+      domParser,
+      config: { spacing: { justify: false } },
+    });
+    const viaStyle = NE.renderFromMusicXml(sixteenths, {
+      domParser,
+      config: { spacing: { justify: false }, style: { note: { minNoteDistance: 3 } } },
+    });
+    const viaKnob = NE.renderFromMusicXml(sixteenths, {
+      domParser,
+      config: { spacing: { justify: false, minNoteDistance: 3 } },
+    });
+
+    assert.ok(noteXs(viaStyle.svg)[3] > noteXs(house.svg)[3], 'the notes spread out');
+    // The two spellings of one number must agree byte for byte.
+    assert.equal(viaStyle.svg, viaKnob.svg);
+  });
+
+  test('pedal and octave-shift metrics read the resolved table', () => {
+    const style = NE.resolveStyle({
+      pedal: { lineLift: 1.0, startInset: 2.0 },
+      octaveShift: { hook: 1.5, gapAboveStaff: 5.0 },
+      marks: { dynamicGap: 4.0 },
+    }).style;
+    const pedal = NE.pedalMetrics(undefined, style);
+    assert.equal(pedal.lineGap, 4.0, 'the pedal band is the dynamic band');
+    assert.equal(pedal.lineLift, 1.0);
+    assert.equal(pedal.startInset, 2.0);
+    const shift = NE.octaveShiftMetrics(undefined, style);
+    assert.equal(shift.hook, 1.5);
+    assert.equal(shift.gapAboveStaff, 5.0);
+    // An explicit override still outranks the table it was resolved from.
+    assert.equal(NE.octaveShiftMetrics({ hook: 0.2 }, style).hook, 0.2);
+  });
+
   test('spans.arpeggioGap reserves more leading room for an arpeggio mark', () => {
     const rolled =
       '<score-partwise><part-list><score-part id="P1"/></part-list><part id="P1">' +
