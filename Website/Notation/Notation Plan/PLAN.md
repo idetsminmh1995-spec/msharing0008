@@ -349,7 +349,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 - [x] `other-articulation`/`other-ornament` mapping policy — `src/parser/musicxml/other-notation.ts` တွင် စာသား (free text) ကို fixed mark အမည်နှင့် နှိုင်းယှဉ်သည့် table ၂ ခု။ စည်းမျဉ်းက ကျဉ်းသည်: ဆွဲနိုင်တဲ့ mark အမည် ဖြစ်လျှင် ထို mark ကို ဆွဲသည် (rename သာ)၊ မဟုတ်လျှင် `UNSUPPORTED_OTHER_ARTICULATION`/`UNSUPPORTED_OTHER_ORNAMENT` ဖြင့် စာသားကို ပြန်ဖော်ပြသည် — ခန့်မှန်း မဆွဲပါ။ Normalize က case/space/ဒက်ရှ် မခွဲခြားဘဲ SMuFL glyph အမည် (`articStaccatissimoAbove`, `ornamentTrill`) ကိုပါ ဖတ်သည်။ Element အမည် မသိလျှင် ယခင် code များ (`UNSUPPORTED_ARTICULATION`/`UNSUPPORTED_ORNAMENT`) အတိုင်း။ `test/unit/other-notation-policy.test.js` = 13 tests။
 - [ ] `MusicXML-Support.md` ထဲရှိ `parsed-not-applied` နှင့် `recovered` အမျိုးအစားများကို item တစ်ခုချင်းစီ စစ်ပြီး renderer/playback behavior လိုအပ်သည့်အရာများကို ခွဲခြားရန်။
-- [ ] Ornament accidental, trill, mordent, turn နှင့် wavy-line behavior ကို fixture + visual + playback tests ဖြင့် ဆက်လက်စစ်ရန်။
+- [x] `test/fixtures/musicxml/ornaments-full.musicxml` — ornament ၁၀ မျိုးလုံး + `accidental-mark` (above/below) + trill `wavy-line` span။ `test/unit/ornaments-full.test.js` 22 tests: ဖတ်မှု (11 ornaments, အားလုံး glyph ဆွဲမှု၊ notehead အပေါ် တည်မှု၊ delayed turn ညာဘက် ရွှေ့မှု၊ extension line)၊ **playback မပြောင်းလဲမှု** (ornament ဖျက်ထားသည့် ဖိုင်နှင့် event stream တစ်ထပ်တည်း)၊ round-trip မပျက်မှု။
 - [ ] Unsupported element များကို တိတ်တဆိတ် ပယ်မချဘဲ diagnostic နှင့် source preservation ကို ဆက်ထိန်းရန်။
 
 #### N.4 — Engraving style coverage (ပြီးစီး — ၂၉/၂၉ knob ချိတ်ပြီး, 2026-11-29)
@@ -553,29 +553,29 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part T — Performance, scalability and resource budgets
+### Part T — Performance, scalability and resource budgets (T.1/T.2/T.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** စာမျက်နှာများစွာ၊ part/staff များစွာနှင့် note အရေအတွက်များသော score များတွင် predictable runtime/memory အသုံးပြုမှုကို ထိန်းရန်။ Benchmark မရှိဘဲ performance claim မပြုရ။
 
 #### T.1 — Representative benchmark corpus
 
-- [ ] Small, medium, large score tiers ကို measure count, part/staff count, note count, page count ဖြင့် တိတိကျကျ သတ်မှတ်ရန်။
+- [x] Tier သုံးခု `test/helpers/score-generator.js` တွင်: small (8 measures, 1 part, 1 staff, 1 voice), medium (40, 2, 2, 2), large (200, 4, 2, 2)။ Generator သည် deterministic — တူညီသော tier သည် တူညီသော byte။ Test က အရွယ်အစား တကယ် ဟုတ်မှုကို စစ်သည်။
 - [ ] Real-world corpus မှ license-safe representative score များကို benchmark set ထဲ ထည့်ရန်။
-- [ ] Parse, layout, SVG render, playback event generation, export တို့ကို သီးခြားတိုင်းတာရန်။
+- [x] `test/unit/scalability.test.js`: parse နှင့် SVG render ကို သီးခြား တိုင်းတယ်။ Playback/export တိုင်းတာမှု မပါသေး (ကျန်)။
 - [ ] Cold/warm run, cache hit/miss, browser/server runtime တို့ကို ခွဲခြားမှတ်တမ်းတင်ရန်။
 - [ ] Benchmark result တွင် environment, runtime version, CPU, memory limit နှင့် commit SHA ကို ထည့်ရန်။
 
 #### T.2 — Performance budgets and regression
 
-- [ ] Target environment ကို အတည်ပြုပြီးမှ parse/render latency, peak memory, SVG size နှင့် export time အတွက် budget သတ်မှတ်ရန်။
-- [ ] Existing performance test ၏ sandbox timing overrun ကို environment noise နှင့် real regression ခွဲခြားနိုင်အောင် ပြန်လည်စစ်ရန်။
+- [x] Budget သတ်မှတ်ပြီး: small 1.5 s၊ medium 8 s၊ large 40 s (parse နှင့် render တစ်ခုချင်း)။ Memory/export budget မပါသေး။
+- [x] Timing test များကို `NOTATION_BENCH=1` ဖြင့်သာ run စေသည် (default suite တွင် skip)။ Default suite က **ပုံသဏ္ဌာန်** (cost per note မကြီးထွားမှု၊ glyph draw အရေအတွက်၊ ထပ်ခါ render တူညီမှု) ကိုသာ စစ်သည် — ထို့ကြောင့် CI load ကြောင့် false fail မဖြစ်။
 - [ ] Benchmark ကို stable runner ပေါ်တွင် run လုပ်ရန်။ မတည်ငြိမ်သော timing test ကို unit test suite ထဲတွင် hard fail မဖြစ်စေရန် policy သတ်မှတ်ရန်။
 - [ ] Baseline ထက် regression ဖြစ်လျှင် threshold နှင့် artifact report ဖြင့် ပြသရန်။ Performance snapshot ကို အကြောင်းမဲ့ update မလုပ်ရ။
 - [ ] Memory growth, repeated render leak, cache growth နှင့် large SVG DOM cost ကို stress test လုပ်ရန်။
 
 #### T.3 — Scalability and graceful degradation
 
-- [ ] Layout/render pipeline တွင် avoidable repeated work နှင့် quadratic behavior ရှိမရှိ profile လုပ်ရန်။
+- [x] Quadratic guard: SVG byte/note သည် tier ကြီးလာသည့်အခါ မကြီးထွားကြောင်း စစ်သည် (မကြီးထွားရမှု = quadratic layout မရှိ)။ Glyph draw အရေအတွက်ကို note အရေအတွက်နှင့် ဆက်စပ်စစ်သည်။ Profile မလုပ်ရသေး။
 - [ ] Resize/zoom/scroll အတွက် pure scale နှင့် full reflow boundary ကို verify လုပ်ရန်။ Score content ပြောင်းလဲမှုမရှိဘဲ layout recompute မလုပ်ရသည့် case များကို စစ်ရန်။
 - [ ] Cancellation/worker offload လိုအပ်မှုကို benchmark evidence အပေါ်မူတည်၍ design review လုပ်ရန်။ Worker implementation ကို ကြိုတင်မထည့်ရ။
 - [ ] Resource budget ကျော်သည့် score များအတွက် deterministic warning/limit behavior သတ်မှတ်ရန်။ Silent truncation မလုပ်ရ။

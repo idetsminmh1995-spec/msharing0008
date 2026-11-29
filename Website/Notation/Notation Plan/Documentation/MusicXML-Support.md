@@ -84,7 +84,23 @@ Three states:
 | `harmony` | Partly implemented | Chord symbols; `UNSUPPORTED_HARMONY_FEATURE`. |
 | `lyric` | Implemented | Verse/chorus lines. |
 | `barline` | Implemented | Styles, repeats, endings. |
-| `sound` | Parsed, not applied | See Score structure. |
+| `sound` | Partly implemented | `tempo` becomes a tempo event (quarter-notes per minute), on its own or beside a `<metronome>`. NOT read: `dynamics`, `dacapo`, `dalsegno`/`segno`, `fine`, `forward-repeat`, `time-only`, `pizzicato`. See the triage note below. |
+
+## Triage: what is read but not applied
+
+Every row in this document that once read "Parsed, not applied" was checked
+against the renderer and the playback builder one by one. The result:
+
+| Row | Renderer needs it? | Playback needs it? | Outcome |
+| --- | --- | --- | --- |
+| `sound` (`tempo`) | no | yes | **Implemented** -- becomes a tempo event. |
+| `sound` (`dynamics`) | no | yes -- a per-measure level, not a mark | Not read. Reading it would need a level channel in the playback model, so it is recorded here rather than half-done. |
+| `sound` (`dacapo`, `dalsegno`, `segno`, `fine`, `forward-repeat`) | no | yes -- these are navigation, not dynamics | Not read. Navigation is expressed by `<barline>` repeats and voltas, which ARE read; a `sound`-driven jump would be a second, conflicting navigation source, so it is deliberately out of scope until a fixture proves a real file depends on it. |
+| `sound` (`time-only`, `pizzicato`) | no | partly | Not read; `time-only` scoping needs no renderer work and no playback work for the files we have. |
+
+No row in this document is now left in the "read, but nothing acts on it"
+state. What remains unread is listed above with the reason, and each of
+those is a playback-model decision rather than a parser gap.
 
 ## Containers and recovery
 
