@@ -1057,3 +1057,21 @@ commits stay local and must be reported as unpushed.
   done through the async API (`PUT /pulls/N/merge-async` then poll the
   uuid); the `create_pr` tool answers 403 with the injected token, while
   the owner's `github_pat_…` in the origin URL works for REST too.
+
+- **2026-11-29 — reduced-size notes now read the style table, and a comment
+  must never name another notation program.** `note.graceNoteMag` sat in the
+  style table with no reader, so grace notes drew at full size; cue notes
+  shrank from a module-load copy (`DEFAULT_CUE_NOTE_SCALE`) that a
+  `config.style` override could not reach. `reducedNoteScale(kind,
+  fileDefaults, style)` is now the single decision (file `<note-size>` >
+  `style.note.*Mag`, clamped 0.1–1), the grace glyph plus its accidental
+  scale about the notehead, and `graceNoteStep()` scales the room a grace
+  run reserves so a smaller glyph does not leave a bigger hole. Two traps:
+  (1) `test/unit/own-provenance.test.js` fails the build if ANY comment in
+  `src/` names another notation program -- writing "the way MuseScore
+  engraves one" broke `verify` even though the code was right; describe the
+  musical intent instead. (2) A change to grace ink size moves the
+  `render-from-musicxml-v2-elements` snapshot (it has two grace notes);
+  regenerate with `UPDATE_SNAPSHOTS=1 node --test test/visual/rendering.test.js`
+  (`npm run test:update-snapshots` runs the whole suite) and check that the
+  diff is only the wrapper plus the notes shifting left.
