@@ -84,8 +84,14 @@ Run every command from `Website/Notation/Notation Engine/`.
   accidental, arpeggio, grace run, text band). Geometry helpers that own a
   number take an optional trailing `style: ResolvedStyle = ENGRAVING_STYLE`
   -- `computeStemLength`, `arcHeightForSpan`, `computeSlurShape`,
-  `computeTieShape`, `pedalMetrics`, `octaveShiftMetrics` -- so a direct
+  `computeTieShape`, `pedalMetrics`, `octaveShiftMetrics`, `dotPlacements`,
+  `chordDotPlacements`, `dotsAdvance`, `restY`/`defaultRestY`,
+  `voiceRestOffset`, `computeSystemHeader`/`headerLeadingPad` -- so a direct
   caller keeps the house default without restating it.
+- `lineWidth(theme, fileKey, smuflKey, fallback?)`: `fallback` is only for a
+  key with NO entry in `STROKE_STYLE_PATHS`. A mapped key resolves file →
+  style override → font → the resolved table itself, so a style-mapped
+  stroke must never repeat its house number as a constant argument.
 - A layout knob that duplicates a style leaf (`spacing.durationSlope` vs
   `measure.spacing`, `staves.minStaffDistance` vs `staff.staffDistance`) is
   projected from the style override by `resolveConfig()`; an explicitly set

@@ -19,6 +19,7 @@
  */
 
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /** The SMuFL glyph for one augmentation dot. */
 export function augmentationDotGlyphName(): string {
@@ -65,15 +66,27 @@ export function dotPlacements(
   rightEdge: number,
   position: number,
   kind: 'note' | 'rest' = 'note',
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): readonly DotPlacement[] {
   if (dots <= 0) return [];
-  const first = rightEdge + (kind === 'rest' ? DOT_REST_DISTANCE : DOT_NOTE_DISTANCE);
+  const first =
+    rightEdge + (kind === 'rest' ? style.note.dotRestDistance : style.note.dotNoteDistance);
   const y = dotPosition(position);
   const placements: DotPlacement[] = [];
   for (let i = 0; i < dots; i++) {
-    placements.push({ x: first + i * DOT_DOT_DISTANCE, position: y });
+    placements.push({ x: first + i * style.note.dotDotDistance, position: y });
   }
   return placements;
+}
+
+/**
+ * How much horizontal room a dotted note's dots take past its own right
+ * edge -- the number the spacing pass reserves so the dots cannot land
+ * under the next note.
+ */
+export function dotsAdvance(dots: number, style: ResolvedStyle = ENGRAVING_STYLE): number {
+  if (dots <= 0) return 0;
+  return style.note.dotNoteDistance + (dots - 1) * style.note.dotDotDistance;
 }
 
 /**
@@ -95,6 +108,7 @@ export function chordDotPlacements(
   dots: number,
   rightEdge: number,
   positions: readonly number[],
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): readonly DotPlacement[] {
   if (dots <= 0 || positions.length === 0) return [];
   // Highest first (a smaller position is higher up the staff), so a
@@ -109,11 +123,11 @@ export function chordDotPlacements(
     rows.push(y);
   }
 
-  const first = rightEdge + DOT_NOTE_DISTANCE;
+  const first = rightEdge + style.note.dotNoteDistance;
   const placements: DotPlacement[] = [];
   for (const y of rows) {
     for (let i = 0; i < dots; i++) {
-      placements.push({ x: first + i * DOT_DOT_DISTANCE, position: y });
+      placements.push({ x: first + i * style.note.dotDotDistance, position: y });
     }
   }
   return placements;

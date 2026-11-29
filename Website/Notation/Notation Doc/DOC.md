@@ -80,6 +80,14 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   grace-note gap နှင့် chord-symbol/words/rehearsal text band အားလုံး style table မှ။
   Stem အရှည် (`computeStemLength`), slur/tie တံတားအမြင့် (`arcHeightForSpan`),
   pedal နှင့် octave-shift metrics တို့လည်း resolved table ကို လက်ခံသည်။
+- **System header, dot, rest, voice နှင့် beam:** `computeSystemHeader`/`headerLeadingPad`
+  က `style.header` နှင့် `style.barlineSpacing` ကို ဖတ်ပြီး layout pass နှင့်
+  drawing pass နှစ်ခုစလုံး တစ်ခုတည်းသော table ကို ရသည်။ `dotPlacements`/
+  `chordDotPlacements`/`dotsAdvance` က `note.dot*`, `defaultRestY`/`restY` က
+  `rest.wholeRestLineOffset`, `voiceRestOffset` က `rest.multiVoiceOffset` ကို
+  ဖတ်သည်။ `renderBeam` ၏ hook အရှည်က `style.beam.minLength` မှ။
+- **`lineWidth()` ၏ နောက်ဆုံးအဆင့်သည် resolved table:** mapped stroke တစ်ခုချင်းအတွက်
+  module-level `*_FALLBACK` constant မလိုတော့ပါ (ဆယ်ခုကို ဖျက်ခဲ့သည်)။
 - **Layout projection:** `spacing`/`staves` ထဲတွင် style table နှင့် ထပ်နေသော
   ကိန်း ၆ ခုကို `resolveConfig()` က style override မှ ဖြန့်ပေးသည်; caller က
   knob ကို တိုက်ရိုက်ပေးလျှင် ထို knob က အနိုင်ရသည်။
@@ -89,7 +97,7 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
 - **Ornament ၁၀ မျိုး** — `inverted-mordent` ကို `ornamentShortTrill` ဖြင့်
   ဆွဲသည် (ယခင် "glyph မရှိ" ဆိုသော မှတ်ချက် မှားခဲ့သည်), `delayed-turn` ကို
   note ၏ ညာဘက်တွင် ဆွဲသည်။ `other-ornament` သာ diagnostic။
-- **Test အသစ်:** `test/unit/style.test.js` (26), `test/unit/notation-marks-full.test.js`
+- **Test အသစ်:** `test/unit/style.test.js` (30), `test/unit/notation-marks-full.test.js`
   (12) နှင့် fixture `articulations-full.musicxml`။ ကျန်သော လိုအပ်ချက်များ
   (`<wavy-line>`, `<part-group>` bracket, cross-staff, condensing, style table ၏
   ကျန် section များ) ကို `PLAN.md` Part L.4 တွင် စာရင်းထားသည်။

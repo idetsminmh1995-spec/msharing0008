@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-782 exported symbols, by module.
+783 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -729,6 +729,7 @@ The diagnostics `level` lets through, in their original order.
 | interface | `DotPlacement` |  |
 | function | `dotPosition` | The staff position a dot takes for a note (or rest) sitting at `position`. |
 | function | `dotPlacements` | Every dot for one note or rest, left to right. |
+| function | `dotsAdvance` | How much horizontal room a dotted note's dots take past its own right edge -- the number the spacing pass reserves so the dots cannot land under the next note. |
 | function | `chordDotPlacements` | A chord's dots. |
 
 ### `src/geometry/barline.ts`
