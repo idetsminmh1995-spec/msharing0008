@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-776 exported symbols, by module.
+777 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1076,6 +1076,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `codepointToChar` | "U+E0A4" -> the actual JS string character at that codepoint. |
 | function | `getGlyph` | Looks up one glyph by its SMuFL name (e.g. "noteheadBlack", "gClef", "accidentalSharp"). |
 | function | `getEngravingDefault` | One Bravura-specific engraving-default metric (e.g. "stemThickness", "beamThickness", "staffLineThickness") in staff-space units. |
+| function | `requireGlyph` | A glyph the caller cannot draw without -- or a clear reason it is absent. |
 | function | `getEngravingDefaults` | The full engraving-defaults table, for callers that want to enumerate every metric. |
 | function | `getFontInfo` | Which font this metadata actually describes -- e.g. "Bravura 1.482". |
 | function | `getGlyphByChar` |  |

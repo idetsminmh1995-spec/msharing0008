@@ -1,6 +1,6 @@
 import type { StemDirection } from '../geometry/stem.js';
 import { flagGlyphName, type DurationType } from '../geometry/flag.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText } from './svg-primitives.js';
 
 export interface RenderFlagOptions {
@@ -16,10 +16,7 @@ export interface RenderFlagOptions {
 /** Draws a flag at the stem's free end. Throws (via flagGlyphName) if the duration never has a flag -- callers should check geometry's needsFlag() first. */
 export function renderFlag(durationType: DurationType, options: RenderFlagOptions): string {
   const glyphName = flagGlyphName(durationType, options.direction);
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for flag "${glyphName}"`);
-  }
+  const glyph = requireGlyph(glyphName, 'flag');
   return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
     fill: options.color,
   });

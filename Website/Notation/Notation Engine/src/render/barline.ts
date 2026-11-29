@@ -1,5 +1,5 @@
 import type { BarlineGeometry } from '../geometry/barline.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText, svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
 
@@ -39,10 +39,7 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
         }),
       );
     } else {
-      const glyph = getGlyph('repeatDot');
-      if (glyph === undefined) {
-        throw new Error('No glyph found for repeatDot');
-      }
+      const glyph = requireGlyph('repeatDot', 'repeat dot');
       parts.push(
         svgGlyphText(x + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, glyph.char, fontFamily, {
           fill: color,

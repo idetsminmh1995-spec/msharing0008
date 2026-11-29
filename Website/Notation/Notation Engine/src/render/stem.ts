@@ -1,5 +1,5 @@
 import type { StemDirection } from '../geometry/stem.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgLine } from './svg-primitives.js';
 
 export interface RenderStemOptions {
@@ -40,10 +40,7 @@ export interface StemGeometry {
  * fraction of a space off the line it is meant to be centred on.
  */
 export function stemGeometry(options: RenderStemOptions): StemGeometry {
-  const glyph = getGlyph(options.noteheadGlyphName);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for notehead "${options.noteheadGlyphName}"`);
-  }
+  const glyph = requireGlyph(options.noteheadGlyphName, 'notehead');
   const anchorName = options.direction === 'up' ? 'stemUpSE' : 'stemDownNW';
   const anchor = glyph.anchors?.[anchorName];
   if (anchor === undefined) {

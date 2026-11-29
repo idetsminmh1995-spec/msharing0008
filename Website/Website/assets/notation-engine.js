@@ -320,6 +320,7 @@ var NotationEngine = (() => {
     renderVolta: () => renderVolta,
     renderWords: () => renderWords,
     repeatDiagnostic: () => repeatDiagnostic,
+    requireGlyph: () => requireGlyph,
     resetMeasure: () => resetMeasure,
     resizePureScale: () => resizePureScale,
     resolveConfig: () => resolveConfig,
@@ -68193,6 +68194,14 @@ var NotationEngine = (() => {
   function getEngravingDefault(key) {
     return bravuraMetadata.engravingDefaults[key];
   }
+  function requireGlyph(name, role) {
+    const glyph = getGlyph(name);
+    if (glyph === void 0) {
+      const font = getFontInfo();
+      throw new Error(`No glyph found for ${role} "${name}" in ${font.name} ${font.version}.`);
+    }
+    return glyph;
+  }
   function getEngravingDefaults() {
     return bravuraMetadata.engravingDefaults;
   }
@@ -68444,10 +68453,7 @@ var NotationEngine = (() => {
   }
   function glyphForTimeSigChar(ch) {
     const name = glyphNameForTimeSigChar(ch);
-    const glyph = getGlyph(name);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for time signature character "${ch}" (glyph name "${name}")`);
-    }
+    const glyph = requireGlyph(name, `time signature character "${ch}"`);
     return glyph;
   }
   function charAdvance(ch) {
@@ -70595,12 +70601,7 @@ ${children.join("\n")}
 
   // src/render/clef.ts
   function renderClef(clefDef, options) {
-    const glyph = getGlyph(clefDef.glyphName);
-    if (glyph === void 0) {
-      throw new Error(
-        `No glyph found for clef "${clefDef.name}" (glyph name "${clefDef.glyphName}")`
-      );
-    }
+    const glyph = requireGlyph(clefDef.glyphName, `clef "${clefDef.name}"`);
     return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
       fill: options.color
     });
@@ -70609,10 +70610,7 @@ ${children.join("\n")}
   // src/render/key-signature.ts
   function renderKeySignature(accidentals, options) {
     const glyphName = accidentals[0]?.type === "flat" ? "accidentalFlat" : "accidentalSharp";
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for accidental type (glyph name "${glyphName}")`);
-    }
+    const glyph = requireGlyph(glyphName, "key-signature accidental");
     return accidentals.map(
       (acc, i2) => svgGlyphText(
         options.x + i2 * options.spacing,
@@ -70626,10 +70624,7 @@ ${children.join("\n")}
     ).join("\n");
   }
   function renderCancellationNaturals(naturals, options) {
-    const glyph = getGlyph("accidentalNatural");
-    if (glyph === void 0) {
-      throw new Error("No glyph found for accidentalNatural");
-    }
+    const glyph = requireGlyph("accidentalNatural", "cancellation natural");
     return naturals.map(
       (n, i2) => svgGlyphText(
         options.x + i2 * options.spacing,
@@ -70658,12 +70653,7 @@ ${children.join("\n")}
     const { x: x2, staffBottomY, color, fontFamily } = options;
     if (sig.symbol === "common" || sig.symbol === "cut") {
       const glyphName = sig.symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
-      const glyph = getGlyph(glyphName);
-      if (glyph === void 0) {
-        throw new Error(
-          `No glyph found for time signature symbol "${sig.symbol}" (glyph name "${glyphName}")`
-        );
-      }
+      const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
       return svgGlyphText(x2, staffBottomY - 2, glyph.char, fontFamily, { fill: color });
     }
     const numText = numeratorText(sig);
@@ -70724,10 +70714,7 @@ ${denominator}`;
           })
         );
       } else {
-        const glyph = getGlyph("repeatDot");
-        if (glyph === void 0) {
-          throw new Error("No glyph found for repeatDot");
-        }
+        const glyph = requireGlyph("repeatDot", "repeat dot");
         parts.push(
           svgGlyphText(x2 + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, glyph.char, fontFamily, {
             fill: color
@@ -70849,19 +70836,12 @@ ${denominator}`;
   }
 
   // src/render/notehead.ts
-  function requireGlyph(name) {
-    const glyph = getGlyph(name);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for notehead "${name}"`);
-    }
-    return glyph;
-  }
   function noteheadWidth(glyphName) {
-    requireGlyph(glyphName);
+    requireGlyph(glyphName, "notehead");
     return glyphInkWidth(glyphName);
   }
   function renderNotehead(glyphName, options) {
-    const glyph = requireGlyph(glyphName);
+    const glyph = requireGlyph(glyphName, "notehead");
     return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
       fill: options.color
     });
@@ -70869,10 +70849,7 @@ ${denominator}`;
 
   // src/render/stem.ts
   function stemGeometry(options) {
-    const glyph = getGlyph(options.noteheadGlyphName);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for notehead "${options.noteheadGlyphName}"`);
-    }
+    const glyph = requireGlyph(options.noteheadGlyphName, "notehead");
     const anchorName = options.direction === "up" ? "stemUpSE" : "stemDownNW";
     const anchor = glyph.anchors?.[anchorName];
     if (anchor === void 0) {
@@ -70895,10 +70872,7 @@ ${denominator}`;
   // src/render/flag.ts
   function renderFlag(durationType, options) {
     const glyphName = flagGlyphName(durationType, options.direction);
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for flag "${glyphName}"`);
-    }
+    const glyph = requireGlyph(glyphName, "flag");
     return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
       fill: options.color
     });
@@ -70906,10 +70880,7 @@ ${denominator}`;
 
   // src/render/rest.ts
   function renderRest(glyphName, options) {
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for rest "${glyphName}"`);
-    }
+    const glyph = requireGlyph(glyphName, "rest");
     return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
       fill: options.color
     });
@@ -70917,10 +70888,7 @@ ${denominator}`;
 
   // src/render/accidental.ts
   function renderAccidental(glyphName, options) {
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for accidental "${glyphName}"`);
-    }
+    const glyph = requireGlyph(glyphName, "accidental");
     return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
       fill: options.color
     });
@@ -71006,19 +70974,13 @@ ${denominator}`;
     }).join("\n");
   }
   function renderTupletNumber(glyphName, x2, y, options) {
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for tuplet number "${glyphName}"`);
-    }
+    const glyph = requireGlyph(glyphName, "tuplet number");
     return svgGlyphText(x2, y, glyph.char, options.fontFamily, { fill: options.color });
   }
 
   // src/render/system.ts
   function renderBrace(shape, options) {
-    const glyph = getGlyph("brace");
-    if (glyph === void 0) {
-      throw new Error('No glyph found for "brace"');
-    }
+    const glyph = requireGlyph("brace", "brace");
     const nominalHeight = glyphInkHeight("brace") || 1;
     const targetHeight = shape.bottomY - shape.topY;
     const scaleY = nominalHeight !== 0 ? targetHeight / nominalHeight : 1;
@@ -71028,10 +70990,7 @@ ${denominator}`;
 
   // src/render/mark.ts
   function renderMark(glyphName, options) {
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for mark "${glyphName}"`);
-    }
+    const glyph = requireGlyph(glyphName, "mark");
     return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
       fill: options.color
     });
@@ -71115,8 +71074,7 @@ ${denominator}`;
 
   // src/render/tab.ts
   function tabGlyphMetrics(glyphName) {
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0) throw new Error(`No glyph found for tab digit "${glyphName}"`);
+    const glyph = requireGlyph(glyphName, "tab digit");
     if (glyph.advanceWidth === void 0 || glyph.bBox === void 0) {
       throw new Error(`Incomplete Bravura metrics for tab digit "${glyphName}"`);
     }
@@ -71160,10 +71118,7 @@ ${denominator}`;
     ] : [];
     let cursorX = originX;
     glyphNames.forEach((name, i2) => {
-      const glyph = getGlyph(name);
-      if (glyph === void 0) {
-        throw new Error(`No glyph found for tab digit "${name}"`);
-      }
+      const glyph = requireGlyph(name, "tab digit");
       parts.push(
         svgGlyphText(cursorX, baselineY, glyph.char, options.fontFamily, { fill: options.color })
       );
@@ -71174,9 +71129,7 @@ ${denominator}`;
 
   // src/render/metronome.ts
   function glyphAdvanceWidth(glyphName) {
-    const glyph = getGlyph(glyphName);
-    if (glyph === void 0)
-      throw new Error(`No glyph found for metronome mark component "${glyphName}"`);
+    const glyph = requireGlyph(glyphName, "metronome mark component");
     if (glyph.advanceWidth === void 0) {
       throw new Error(
         `No Bravura advance width is available for metronome mark component "${glyphName}"`
@@ -71216,10 +71169,7 @@ ${denominator}`;
     return parts.join("\n");
   }
   function drawGlyph(name, x2, options) {
-    const glyph = getGlyph(name);
-    if (glyph === void 0) {
-      throw new Error(`No glyph found for metronome mark component "${name}"`);
-    }
+    const glyph = requireGlyph(name, "metronome mark component");
     return svgGlyphText(x2, options.y, glyph.char, options.musicFont, { fill: options.color });
   }
 
@@ -71280,10 +71230,7 @@ ${denominator}`;
   // src/render/augmentation-dot.ts
   function renderAugmentationDots(placements, options) {
     if (placements.length === 0) return "";
-    const glyph = getGlyph(augmentationDotGlyphName());
-    if (glyph === void 0) {
-      throw new Error("No glyph found for the augmentation dot.");
-    }
+    const glyph = requireGlyph(augmentationDotGlyphName(), "augmentation dot");
     return placements.map(
       (p) => svgGlyphText(p.x, options.staffBottomY + p.position, glyph.char, options.fontFamily, {
         fill: options.color

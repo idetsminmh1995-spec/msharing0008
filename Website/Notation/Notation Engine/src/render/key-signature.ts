@@ -1,5 +1,5 @@
 import type { CancellationNatural, KeySignatureAccidental } from '../geometry/key-signature.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText } from './svg-primitives.js';
 
 export interface RenderKeySignatureOptions {
@@ -19,10 +19,7 @@ export function renderKeySignature(
   options: RenderKeySignatureOptions,
 ): string {
   const glyphName = accidentals[0]?.type === 'flat' ? 'accidentalFlat' : 'accidentalSharp';
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for accidental type (glyph name "${glyphName}")`);
-  }
+  const glyph = requireGlyph(glyphName, 'key-signature accidental');
   return accidentals
     .map((acc, i) =>
       svgGlyphText(
@@ -51,10 +48,7 @@ export function renderCancellationNaturals(
   naturals: readonly CancellationNatural[],
   options: RenderCancellationOptions,
 ): string {
-  const glyph = getGlyph('accidentalNatural');
-  if (glyph === undefined) {
-    throw new Error('No glyph found for accidentalNatural');
-  }
+  const glyph = requireGlyph('accidentalNatural', 'cancellation natural');
   return naturals
     .map((n, i) =>
       svgGlyphText(

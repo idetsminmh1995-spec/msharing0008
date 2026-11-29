@@ -1,4 +1,4 @@
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { estimateTextWidth } from '../geometry/text-metrics.js';
 import { metronomeTempoText } from '../geometry/metronome.js';
 import { svgGlyphText } from './svg-primitives.js';
@@ -22,9 +22,7 @@ export interface RenderMetronomeMarkOptions {
 
 /** Bravura's published font advance; ink bounds are not used as cursor movement. */
 function glyphAdvanceWidth(glyphName: string): number {
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined)
-    throw new Error(`No glyph found for metronome mark component "${glyphName}"`);
+  const glyph = requireGlyph(glyphName, 'metronome mark component');
   if (glyph.advanceWidth === undefined) {
     throw new Error(
       `No Bravura advance width is available for metronome mark component "${glyphName}"`,
@@ -117,9 +115,6 @@ export function renderMetronomeMark(
 }
 
 function drawGlyph(name: string, x: number, options: RenderMetronomeMarkOptions): string {
-  const glyph = getGlyph(name);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for metronome mark component "${name}"`);
-  }
+  const glyph = requireGlyph(name, 'metronome mark component');
   return svgGlyphText(x, options.y, glyph.char, options.musicFont, { fill: options.color });
 }

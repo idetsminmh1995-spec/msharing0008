@@ -6,7 +6,7 @@ import {
   textWidth,
   type TimeSignature,
 } from '../geometry/time-signature.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText } from './svg-primitives.js';
 
 /** Draws a display string left to right using each glyph's Bravura advance width. Returns markup only -- see textWidth() for total horizontal advance. */
@@ -53,12 +53,7 @@ export function renderTimeSignature(
 
   if (sig.symbol === 'common' || sig.symbol === 'cut') {
     const glyphName = sig.symbol === 'common' ? 'timeSigCommon' : 'timeSigCutCommon';
-    const glyph = getGlyph(glyphName);
-    if (glyph === undefined) {
-      throw new Error(
-        `No glyph found for time signature symbol "${sig.symbol}" (glyph name "${glyphName}")`,
-      );
-    }
+    const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
     return svgGlyphText(x, staffBottomY - 2, glyph.char, fontFamily, { fill: color });
   }
 

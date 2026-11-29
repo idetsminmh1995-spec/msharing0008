@@ -1,4 +1,4 @@
-import { getGlyph, type GlyphInfo } from '../glyphs/glyph-table.js';
+import { requireGlyph, type GlyphInfo } from '../glyphs/glyph-table.js';
 
 /**
  * A time signature. `numerator`/`denominator` are the actual numeric
@@ -90,10 +90,7 @@ export function glyphNameForTimeSigChar(ch: string): string {
 /** Looks up the glyph for one time-signature character, throwing if it isn't a real SMuFL glyph. */
 export function glyphForTimeSigChar(ch: string): GlyphInfo {
   const name = glyphNameForTimeSigChar(ch);
-  const glyph = getGlyph(name);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for time signature character "${ch}" (glyph name "${name}")`);
-  }
+  const glyph = requireGlyph(name, `time signature character "${ch}"`);
   return glyph;
 }
 

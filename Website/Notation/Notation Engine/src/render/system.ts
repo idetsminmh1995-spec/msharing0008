@@ -1,5 +1,5 @@
 import type { BraceShape } from '../geometry/system.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInkHeight } from '../geometry/glyph-metrics.js';
 import { svgGlyphText } from './svg-primitives.js';
 
@@ -16,10 +16,7 @@ export interface RenderBraceOptions {
  * specific staff separation.
  */
 export function renderBrace(shape: BraceShape, options: RenderBraceOptions): string {
-  const glyph = getGlyph('brace');
-  if (glyph === undefined) {
-    throw new Error('No glyph found for "brace"');
-  }
+  const glyph = requireGlyph('brace', 'brace');
   const nominalHeight = glyphInkHeight('brace') || 1;
   const targetHeight = shape.bottomY - shape.topY;
   const scaleY = nominalHeight !== 0 ? targetHeight / nominalHeight : 1;

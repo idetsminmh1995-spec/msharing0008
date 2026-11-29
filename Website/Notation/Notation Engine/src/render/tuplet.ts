@@ -1,5 +1,5 @@
 import type { TupletBracketShape } from '../geometry/tuplet.js';
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText } from './svg-primitives.js';
 import { bracketLines } from './bracket.js';
 
@@ -48,9 +48,6 @@ export function renderTupletNumber(
   y: number,
   options: RenderTupletNumberOptions,
 ): string {
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for tuplet number "${glyphName}"`);
-  }
+  const glyph = requireGlyph(glyphName, 'tuplet number');
   return svgGlyphText(x, y, glyph.char, options.fontFamily, { fill: options.color });
 }

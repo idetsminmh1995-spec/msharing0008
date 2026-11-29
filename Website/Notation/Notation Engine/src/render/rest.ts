@@ -1,4 +1,4 @@
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGlyphText } from './svg-primitives.js';
 
 export interface RenderRestOptions {
@@ -11,10 +11,7 @@ export interface RenderRestOptions {
 
 /** Draws one rest glyph (from restGlyphName or multiMeasureRestGlyphName) at the given position. */
 export function renderRest(glyphName: string, options: RenderRestOptions): string {
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined) {
-    throw new Error(`No glyph found for rest "${glyphName}"`);
-  }
+  const glyph = requireGlyph(glyphName, 'rest');
   return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
     fill: options.color,
   });

@@ -1,4 +1,4 @@
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInk } from '../geometry/glyph-metrics.js';
 import { hasBackground, svgGlyphText, svgRect } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
@@ -40,8 +40,7 @@ interface TabGlyphMetrics {
 
 /** Both font advance and ink bounds are required; one must not be inferred from the other. */
 function tabGlyphMetrics(glyphName: string): TabGlyphMetrics {
-  const glyph = getGlyph(glyphName);
-  if (glyph === undefined) throw new Error(`No glyph found for tab digit "${glyphName}"`);
+  const glyph = requireGlyph(glyphName, 'tab digit');
   if (glyph.advanceWidth === undefined || glyph.bBox === undefined) {
     throw new Error(`Incomplete Bravura metrics for tab digit "${glyphName}"`);
   }
@@ -109,10 +108,7 @@ export function renderTabNumber(
 
   let cursorX = originX;
   glyphNames.forEach((name, i) => {
-    const glyph = getGlyph(name);
-    if (glyph === undefined) {
-      throw new Error(`No glyph found for tab digit "${name}"`);
-    }
+    const glyph = requireGlyph(name, 'tab digit');
     parts.push(
       svgGlyphText(cursorX, baselineY, glyph.char, options.fontFamily, { fill: options.color }),
     );

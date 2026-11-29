@@ -1,4 +1,4 @@
-import { getGlyph } from '../glyphs/glyph-table.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
 import { augmentationDotGlyphName, type DotPlacement } from '../geometry/augmentation-dot.js';
 import { svgGlyphText } from './svg-primitives.js';
 
@@ -15,10 +15,7 @@ export function renderAugmentationDots(
   options: RenderDotsOptions,
 ): string {
   if (placements.length === 0) return '';
-  const glyph = getGlyph(augmentationDotGlyphName());
-  if (glyph === undefined) {
-    throw new Error('No glyph found for the augmentation dot.');
-  }
+  const glyph = requireGlyph(augmentationDotGlyphName(), 'augmentation dot');
   return placements
     .map((p) =>
       svgGlyphText(p.x, options.staffBottomY + p.position, glyph.char, options.fontFamily, {
