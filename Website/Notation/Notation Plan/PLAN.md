@@ -585,16 +585,16 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part U — Accessibility, localization and interaction-neutral output (U.2/U.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
+### Part U — Accessibility, localization and interaction-neutral output (ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Engine output နှင့် diagnostics များကို မတူညီသော host UI, accessibility tooling နှင့် ဘာသာစကားများတွင် အသုံးချနိုင်ရန်။ Engine သည် UI ကို မပိုင်ဆိုင်ဘဲ semantic information ကို ပေးရန်။
 
 #### U.1 — Semantic output
 
 - [ ] Rendered notation object များတွင် stable semantic identifiers/data attributes လိုအပ်မှုကို သတ်မှတ်ရန်။ Note ID, part/staff/measure/voice identity ကို host က playback/edit selection နှင့် ချိတ်နိုင်ရမည်။
-- [ ] SVG element တစ်ခုနှင့် source score object တို့အကြား mapping ကို public API မှ ရနိုင်ရန်။
+- [x] `src/semantics/index.ts`: `SEMANTIC_ATTRIBUTES` (attribute အမည် ၂ ခု), `eventRefId()` (id ဆောက်), `notationEventRef()` (id → part/measure/voice/event, မဟုတ်လျှင် `undefined`), `collectEventIds(svg)` (SVG ထဲမှ အားလုံး + duplicate ရှာမှု)။ `PUBLIC_API` ထဲ group `semantics` အဖြစ် မှတ်ပုံတင်ထားသည်။
 - [ ] SVG title/description/role/ARIA metadata ကို Engine က ပေးမလား၊ host က ပေးမလား ownership သတ်မှတ်ရန်။
-- [ ] Color တစ်ခုတည်းဖြင့် state မဖော်ပြရ။ Selection, playback, diagnostic emphasis တို့အတွက် semantic state သို့မဟုတ် non-color cue ထည့်နိုင်ရန်။
+- [x] Engine သည် selection/hover/active class သို့မဟုတ် colour state ကို လုံးဝ မ​ရေးပါ (test က စစ်သည်)။ Host က `[data-id]` ကို ရွေးပြီး မိမိ state ကို attribute (`data-selected`, `aria-selected`) ဖြင့် ထည့်ရသည် — အရောင် တစ်ခုတည်းဖြင့် မဟုတ်။
 
 #### U.2 — Localization-neutral contracts
 

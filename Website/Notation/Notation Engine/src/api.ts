@@ -28,7 +28,8 @@ export type PublicApiGroup =
   | 'diagnostics'
   | 'config'
   | 'font'
-  | 'metadata';
+  | 'metadata'
+  | 'semantics';
 
 /**
  * Every entry point a host may rely on.
@@ -271,6 +272,50 @@ export const PUBLIC_API: readonly PublicApiEntry[] = [
     runtime: 'both',
     summary: 'The engraving the exporting program used.',
   },
+  // semantics (PLAN.md U.1)
+  {
+    name: 'SEMANTIC_ATTRIBUTES',
+    kind: 'object',
+    group: 'semantics',
+    runtime: 'both',
+    summary: 'The attribute names the renderer writes: data-id on an event, data-page on a page.',
+  },
+  {
+    name: 'eventRefId',
+    kind: 'function',
+    group: 'semantics',
+    runtime: 'both',
+    summary: 'The one id scheme shared by the SVG and the playback stream.',
+  },
+  {
+    name: 'notationEventRef',
+    kind: 'function',
+    group: 'semantics',
+    runtime: 'both',
+    summary: 'An id back to part/measure/voice/event; undefined for an id that is not ours.',
+  },
+  {
+    name: 'collectEventIds',
+    kind: 'function',
+    group: 'semantics',
+    runtime: 'both',
+    summary: 'Every event id in a rendered SVG, plus any duplicate.',
+  },
+  {
+    name: 'scoreLabelFacts',
+    kind: 'function',
+    group: 'semantics',
+    runtime: 'both',
+    summary: 'The structured facts a host localizes an accessible label from.',
+  },
+  {
+    name: 'scoreAccessibilityLabel',
+    kind: 'function',
+    group: 'semantics',
+    runtime: 'both',
+    summary: 'An English label for hosts that have no localization yet.',
+  },
+
   // OMR boundary
   {
     name: 'validateOmrResult',
@@ -314,6 +359,7 @@ export function describePublicApi(): Readonly<Record<PublicApiGroup, readonly st
     config: [],
     font: [],
     metadata: [],
+    semantics: [],
   };
   for (const entry of PUBLIC_API) groups[entry.group].push(entry.name);
   return groups;

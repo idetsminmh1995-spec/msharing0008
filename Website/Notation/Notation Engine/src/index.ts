@@ -17,6 +17,7 @@ export * from './config/index.js';
 export * from './parser/index.js';
 export * from './omr/index.js';
 export * from './api.js';
+export * from './semantics/index.js';
 export * from './layout/index.js';
 export * from './timing/index.js';
 export * from './drums/index.js';

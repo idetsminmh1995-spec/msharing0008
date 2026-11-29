@@ -136,3 +136,27 @@ complex-script shaping should render its own text layer over the SVG.
 The same rule applies to diagnostics: `code` is the contract a host
 localizes by (see `Diagnostic-Codes.md`), and the English `message` beside
 it is a convenience for developers, never a value to display untranslated.
+
+## Semantic ids, selection and accessible labels
+
+Every event group in the SVG carries `data-id="<part>#m<measure>#v<voice>#e<index>"`,
+the same string the playback stream uses in `noteIds`. That is the whole
+contract a host needs for selection and for following playback: find
+`[data-id]`, read the id, and ask `notationEventRef()` which event it is.
+`collectEventIds(svg)` walks a rendered document the other way and reports
+any id that appears twice, which is a layout bug rather than a host bug.
+
+Pages carry `data-page`.
+
+What the engine deliberately does not write: `role`, `aria-*`, `<title>`
+or `<desc>`. Those describe the page a drawing is placed in, and only the
+host knows that context. The engine supplies the facts a label is built
+from -- `scoreLabelFacts()` returns the title, part count, measure count
+and staff count as data, so a host localizes its own sentence;
+`scoreAccessibilityLabel()` is an English convenience for hosts that have
+no localization yet, not a contract.
+
+The engine also writes no colour state: no `selected`, `active`, `hover`
+or `focus` class, no `data-state`. Selection, playback position and
+diagnostic emphasis are the host's, and the host should carry them in an
+attribute (`data-selected`, `aria-selected`) rather than in colour alone.

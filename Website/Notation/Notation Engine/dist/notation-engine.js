@@ -59,6 +59,7 @@ var NotationEngine = (() => {
     PERCUSSION_CHANNEL: () => PERCUSSION_CHANNEL,
     PERCUSSION_CLEF: () => PERCUSSION_CLEF,
     PUBLIC_API: () => PUBLIC_API,
+    SEMANTIC_ATTRIBUTES: () => SEMANTIC_ATTRIBUTES,
     SHARP_ORDER: () => SHARP_ORDER,
     SMUFL_STAFF_SPACES_PER_EM: () => SMUFL_STAFF_SPACES_PER_EM,
     SOPRANO_CLEF: () => SOPRANO_CLEF,
@@ -123,6 +124,7 @@ var NotationEngine = (() => {
     chordSymbolSide: () => chordSymbolSide,
     chromaticNoteNumber: () => chromaticNoteNumber,
     codepointToChar: () => codepointToChar,
+    collectEventIds: () => collectEventIds,
     computeArcShape: () => computeArcShape,
     computeArpeggioShape: () => computeArpeggioShape,
     computeAttackSpace: () => computeAttackSpace,
@@ -199,6 +201,7 @@ var NotationEngine = (() => {
     estimateCharWidth: () => estimateCharWidth,
     estimateTextWidth: () => estimateTextWidth,
     evaluateAccidental: () => evaluateAccidental,
+    eventRefId: () => eventRefId,
     expandClosedHiHatQuarterNotesToEighthPulse: () => expandClosedHiHatQuarterNotesToEighthPulse,
     exportMxl: () => exportMxl,
     exportPdf: () => exportPdf,
@@ -280,6 +283,7 @@ var NotationEngine = (() => {
     negate: () => negate,
     normalizeOtherNotationText: () => normalizeOtherNotationText,
     notationEventId: () => notationEventId,
+    notationEventRef: () => notationEventRef,
     note: () => note,
     noteheadMappingKey: () => noteheadMappingKey,
     noteheadSelectionFrom: () => noteheadSelectionFrom,
@@ -390,6 +394,8 @@ var NotationEngine = (() => {
     restY: () => restY,
     roundTripMusicXml: () => roundTripMusicXml,
     score: () => score,
+    scoreAccessibilityLabel: () => scoreAccessibilityLabel,
+    scoreLabelFacts: () => scoreLabelFacts,
     secondsToTick: () => secondsToTick,
     selectMusicFontMetrics: () => selectMusicFontMetrics,
     selectNoteheadGlyphName: () => selectNoteheadGlyphName,
@@ -77586,6 +77592,49 @@ ${denominator}`;
       runtime: "both",
       summary: "The engraving the exporting program used."
     },
+    // semantics (PLAN.md U.1)
+    {
+      name: "SEMANTIC_ATTRIBUTES",
+      kind: "object",
+      group: "semantics",
+      runtime: "both",
+      summary: "The attribute names the renderer writes: data-id on an event, data-page on a page."
+    },
+    {
+      name: "eventRefId",
+      kind: "function",
+      group: "semantics",
+      runtime: "both",
+      summary: "The one id scheme shared by the SVG and the playback stream."
+    },
+    {
+      name: "notationEventRef",
+      kind: "function",
+      group: "semantics",
+      runtime: "both",
+      summary: "An id back to part/measure/voice/event; undefined for an id that is not ours."
+    },
+    {
+      name: "collectEventIds",
+      kind: "function",
+      group: "semantics",
+      runtime: "both",
+      summary: "Every event id in a rendered SVG, plus any duplicate."
+    },
+    {
+      name: "scoreLabelFacts",
+      kind: "function",
+      group: "semantics",
+      runtime: "both",
+      summary: "The structured facts a host localizes an accessible label from."
+    },
+    {
+      name: "scoreAccessibilityLabel",
+      kind: "function",
+      group: "semantics",
+      runtime: "both",
+      summary: "An English label for hosts that have no localization yet."
+    },
     // OMR boundary
     {
       name: "validateOmrResult",
@@ -77626,7 +77675,8 @@ ${denominator}`;
       diagnostics: [],
       config: [],
       font: [],
-      metadata: []
+      metadata: [],
+      semantics: []
     };
     for (const entry of PUBLIC_API) groups[entry.group].push(entry.name);
     return groups;
@@ -77636,6 +77686,388 @@ ${denominator}`;
   }
   function describeEngineBuild(engineVersion) {
     return { engineVersion, apiVersion: ENGINE_API_VERSION };
+  }
+
+  // src/timing/tick-seconds.ts
+  function findSegmentForTick(tempoMap, tick) {
+    const segments = tempoMap.segments;
+    const first = segments[0];
+    if (first === void 0) {
+      throw new Error("TempoMap has no segments -- buildTempoMap should never produce this.");
+    }
+    if (tick <= first.startTick) return first;
+    let low = 0;
+    let high = segments.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      const midSegment = segments[mid];
+      if (midSegment !== void 0 && midSegment.startTick <= tick) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return segments[low] ?? first;
+  }
+  function findSegmentForSeconds(tempoMap, seconds) {
+    const segments = tempoMap.segments;
+    const first = segments[0];
+    if (first === void 0) {
+      throw new Error("TempoMap has no segments -- buildTempoMap should never produce this.");
+    }
+    if (seconds <= first.startSeconds) return first;
+    let low = 0;
+    let high = segments.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      const midSegment = segments[mid];
+      if (midSegment !== void 0 && midSegment.startSeconds <= seconds) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return segments[low] ?? first;
+  }
+  function tickToSeconds(tempoMap, tick) {
+    const s = findSegmentForTick(tempoMap, tick);
+    return s.startSeconds + (tick - s.startTick) / TICKS_PER_QUARTER * (s.microsecondsPerQuarter / 1e6);
+  }
+  function secondsToTick(tempoMap, seconds) {
+    const s = findSegmentForSeconds(tempoMap, seconds);
+    return s.startTick + (seconds - s.startSeconds) * 1e6 * TICKS_PER_QUARTER / s.microsecondsPerQuarter;
+  }
+
+  // src/playback/dynamics.ts
+  var VELOCITY_BY_LEVEL = {
+    pppppp: 8,
+    ppppp: 12,
+    pppp: 20,
+    ppp: 30,
+    pp: 40,
+    p: 52,
+    mp: 64,
+    mf: 80,
+    f: 96,
+    ff: 112,
+    fff: 120,
+    ffff: 126,
+    fffff: 127,
+    ffffff: 127,
+    // The accented markings: the note they sit on is struck hard, and the
+    // ones after it fall back to the level the marking implies. `sf`-family
+    // accents carry no level of their own, so they take the forte attack.
+    sf: 112,
+    sfz: 112,
+    sffz: 120,
+    fz: 112,
+    rf: 112,
+    sfzp: 112,
+    // "loud, then immediately soft" -- the attack is what a single note's
+    // velocity can express, so that is what it gets.
+    sfp: 112,
+    sfpp: 112,
+    fp: 96,
+    pf: 88,
+    n: 8
+  };
+  var DEFAULT_VELOCITY = VELOCITY_BY_LEVEL.mf;
+  function velocityForDynamic(level) {
+    return VELOCITY_BY_LEVEL[level] ?? DEFAULT_VELOCITY;
+  }
+  function velocityWithinWedge(from, to, progress) {
+    const t = Math.max(0, Math.min(1, progress));
+    return Math.round(from + (to - from) * t);
+  }
+
+  // src/playback/event-stream.ts
+  function noteheadsFor(event, transposeSemitones, instruments) {
+    const notes = event.kind === "chord" ? event.notes : event.kind === "note" ? [event] : [];
+    return notes.flatMap((note2) => {
+      if (isPitched(note2.pitch)) {
+        const midi = midiNoteNumber(note2.pitch, transposeSemitones);
+        return midi === void 0 ? [] : [{ midi, tieStart: note2.tieStart === true, tieStop: note2.tieStop === true }];
+      }
+      const instrumentId = note2.instrumentId;
+      const gmNote = instrumentId === void 0 ? void 0 : instruments?.get(instrumentId)?.gmNote;
+      return gmNote === void 0 ? [] : [{ midi: gmNote, tieStart: note2.tieStart === true, tieStop: note2.tieStop === true }];
+    });
+  }
+  function notationEventId(partId, measureNumber, voiceId, eventIndex) {
+    return `${partId}#m${measureNumber}#v${voiceId}#e${eventIndex}`;
+  }
+  function elementIdForNoteId(noteId) {
+    const cut = noteId.lastIndexOf("#n");
+    return cut === -1 ? noteId : noteId.slice(0, cut);
+  }
+  function noteIdsForEvent(partId, measureNumber, voiceId, eventIndex, event) {
+    const base = notationEventId(partId, measureNumber, voiceId, eventIndex);
+    if (event.kind === "note") return [base];
+    if (event.kind === "chord") return event.notes.map((_, i2) => `${base}#n${i2}`);
+    return [];
+  }
+  function buildEventStream(score2, globalTickOffsetByMeasure, tempoMap, transposeSemitonesByPartAndMeasure, midiInstrumentsByPart, directions) {
+    const events = [];
+    const written = [];
+    for (const part2 of score2.parts) {
+      const instruments = midiInstrumentsByPart?.get(part2.id);
+      for (const measure2 of part2.measures) {
+        const offset = globalTickOffsetByMeasure.get(measure2.number) ?? 0;
+        const transposeSemitones = transposeSemitonesByPartAndMeasure?.get(`${part2.id}:${measure2.number}`) ?? 0;
+        for (const voice2 of measure2.voices) {
+          let tickInMeasure = 0;
+          voice2.events.forEach((event, index) => {
+            const startTick = event.startTick ?? tickInMeasure;
+            const noteIds = noteIdsForEvent(part2.id, measure2.number, voice2.id, index, event);
+            const noteheads = noteheadsFor(event, transposeSemitones, instruments);
+            if (noteIds.length > 0) {
+              const tick = offset + startTick;
+              events.push({
+                tick,
+                seconds: tickToSeconds(tempoMap, tick),
+                durationTicks: event.duration.ticks,
+                partId: part2.id,
+                noteIds,
+                ...noteheads.length > 0 ? { midiNotes: noteheads.map((note2) => note2.midi) } : {},
+                measureNumber: measure2.number,
+                velocity: DEFAULT_VELOCITY
+              });
+              written.push(noteheads);
+            }
+            tickInMeasure = startTick + event.duration.ticks;
+          });
+        }
+      }
+    }
+    const order = events.map((_, index) => index).sort((a, b) => (events[a]?.tick ?? 0) - (events[b]?.tick ?? 0));
+    const sortedEvents = order.flatMap((index) => {
+      const event = events[index];
+      return event === void 0 ? [] : [event];
+    });
+    const sortedWritten = order.flatMap((index) => {
+      const event = written[index];
+      return event === void 0 ? [] : [event];
+    });
+    applyDynamics(sortedEvents, sortedWritten, directions, globalTickOffsetByMeasure);
+    return sortedEvents;
+  }
+  function resolveTies(voiceEvents, written) {
+    const groups = /* @__PURE__ */ new Map();
+    voiceEvents.forEach((event, index) => {
+      const key = voiceKeyOf(event);
+      const list = groups.get(key) ?? [];
+      list.push(index);
+      groups.set(key, list);
+    });
+    for (const indices of groups.values()) resolveTiesInVoice(voiceEvents, written, indices);
+  }
+  function voiceKeyOf(event) {
+    const id = event.noteIds[0] ?? "";
+    const match = /^(.*)#m\d+#v(\d+)#e\d+(?:#n\d+)?$/.exec(id);
+    return match ? `${match[1]}#v${match[2]}` : id;
+  }
+  function resolveTiesInVoice(voiceEvents, written, indices) {
+    const open = /* @__PURE__ */ new Map();
+    for (const index of indices) {
+      const event = voiceEvents[index];
+      const noteheads = written[index];
+      if (event === void 0 || noteheads === void 0 || noteheads.length === 0) continue;
+      const sounding = [];
+      for (let position = 0; position < noteheads.length; position += 1) {
+        const notehead = noteheads[position];
+        if (notehead === void 0) continue;
+        const head = open.get(notehead.midi);
+        const headEvent = head === void 0 ? void 0 : voiceEvents[head.event];
+        const headSounding = headEvent === void 0 ? void 0 : mutableSounding(headEvent);
+        if (notehead.tieStop && head !== void 0 && headEvent !== void 0) {
+          const carried = headSounding?.[head.notehead];
+          const held = (carried?.ticks ?? headEvent.durationTicks) + event.durationTicks;
+          if (headSounding !== void 0 && carried !== void 0) {
+            headSounding[head.notehead] = { ...carried, ticks: held };
+          }
+          sounding.push({ midi: notehead.midi, strike: false, ticks: held });
+          if (!notehead.tieStart) open.delete(notehead.midi);
+          continue;
+        }
+        if (notehead.tieStart) open.set(notehead.midi, { event: index, notehead: position });
+        else open.delete(notehead.midi);
+        sounding.push({ midi: notehead.midi, strike: true, ticks: event.durationTicks });
+      }
+      event.sounding = sounding;
+    }
+    for (const index of indices) {
+      const event = voiceEvents[index];
+      const notes = event === void 0 ? void 0 : event.sounding;
+      if (event === void 0 || notes === void 0 || notes.length === 0) continue;
+      if (notes.every((note2) => !note2.strike)) {
+        event.tiedFromPrevious = true;
+      }
+      const lengths = new Set(notes.filter((note2) => note2.strike).map((note2) => note2.ticks));
+      const [only] = [...lengths];
+      if (lengths.size === 1 && only !== void 0 && only !== event.durationTicks) {
+        event.tieChainDurationTicks = only;
+      }
+    }
+  }
+  function mutableSounding(event) {
+    return event.sounding === void 0 ? void 0 : event.sounding;
+  }
+  function wedgeSpans(marks) {
+    const open = /* @__PURE__ */ new Map();
+    const spans = [];
+    for (const mark of marks) {
+      if (mark.type === "stop") {
+        const startTick = open.get(mark.number);
+        if (startTick === void 0) continue;
+        open.delete(mark.number);
+        if (mark.tick > startTick) spans.push({ startTick, endTick: mark.tick });
+        continue;
+      }
+      open.set(mark.number, mark.tick);
+    }
+    return spans;
+  }
+  function levelAt(marks, tick) {
+    let low = 0;
+    let high = marks.length - 1;
+    let found;
+    while (low <= high) {
+      const middle = low + high >> 1;
+      const mark = marks[middle];
+      if (mark === void 0) break;
+      if (mark.tick <= tick) {
+        found = mark.level;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    return found;
+  }
+  function applyDynamics(events, written, directions, globalTickOffsetByMeasure) {
+    resolveTies(events, written);
+    if (directions === void 0 || directions.length === 0) return;
+    const byPart = /* @__PURE__ */ new Map();
+    const wedgesByPart = /* @__PURE__ */ new Map();
+    for (const direction of directions) {
+      const tick = (globalTickOffsetByMeasure.get(direction.measureNumber) ?? 0) + direction.tick;
+      const level = direction.dynamics[0];
+      if (level !== void 0) {
+        const list = byPart.get(direction.partId) ?? [];
+        list.push({ tick, level });
+        byPart.set(direction.partId, list);
+      }
+      for (const wedge of direction.wedges) {
+        const list = wedgesByPart.get(direction.partId) ?? [];
+        list.push({ tick, type: wedge.type, number: wedge.number });
+        wedgesByPart.set(direction.partId, list);
+      }
+    }
+    for (const list of byPart.values()) list.sort((a, b) => a.tick - b.tick);
+    for (const list of wedgesByPart.values()) list.sort((a, b) => a.tick - b.tick);
+    const spansByPart = /* @__PURE__ */ new Map();
+    for (const [partId, marks] of wedgesByPart) spansByPart.set(partId, wedgeSpans(marks));
+    const cursorByPart = /* @__PURE__ */ new Map();
+    const levelByPart = /* @__PURE__ */ new Map();
+    for (const event of events) {
+      const marks = byPart.get(event.partId);
+      let cursor = cursorByPart.get(event.partId) ?? 0;
+      let level = levelByPart.get(event.partId);
+      for (; ; ) {
+        const mark = marks?.[cursor];
+        if (mark === void 0 || mark.tick > event.tick) break;
+        level = mark.level;
+        cursor += 1;
+      }
+      cursorByPart.set(event.partId, cursor);
+      if (level !== void 0) levelByPart.set(event.partId, level);
+      const spans = spansByPart.get(event.partId);
+      const span = spans?.find(
+        (candidate) => event.tick >= candidate.startTick && event.tick < candidate.endTick
+      );
+      if (span !== void 0) {
+        const own = byPart.get(event.partId) ?? [];
+        const from = levelAt(own, span.startTick);
+        const to = levelAt(own, span.endTick);
+        if (from !== void 0 && to !== void 0) {
+          const progress = (event.tick - span.startTick) / (span.endTick - span.startTick);
+          event.velocity = velocityWithinWedge(
+            velocityForDynamic(from),
+            velocityForDynamic(to),
+            progress
+          );
+          continue;
+        }
+      }
+      if (level !== void 0) {
+        event.velocity = velocityForDynamic(level);
+      }
+    }
+  }
+  function getEventStream(playback) {
+    return playback.events;
+  }
+  function getTrackEventStream(playback, partId) {
+    return playback.events.filter((event) => event.partId === partId);
+  }
+
+  // src/semantics/index.ts
+  var SEMANTIC_ATTRIBUTES = {
+    /** On the `<g>` that wraps one event's own drawing. */
+    event: "data-id",
+    /** On the `<g>` that wraps one page. */
+    page: "data-page"
+  };
+  function eventRefId(partId, measureNumber, voice2, eventIndex) {
+    return notationEventId(partId, measureNumber, voice2, eventIndex);
+  }
+  function notationEventRef(id) {
+    const match = /^(.*)#m(\d+)#v(\d+)#e(\d+)(?:#n\d+)?$/.exec(id);
+    const partId = match?.[1];
+    if (match === null || partId === void 0) return void 0;
+    return {
+      id,
+      partId,
+      measureNumber: Number(match[2]),
+      voice: Number(match[3]),
+      eventIndex: Number(match[4])
+    };
+  }
+  function collectEventIds(svg) {
+    const seen = /* @__PURE__ */ new Map();
+    const refs = [];
+    const pattern = new RegExp(`\\s${SEMANTIC_ATTRIBUTES.event}="([^"]+)"`, "g");
+    for (const match of svg.matchAll(pattern)) {
+      const value = match[1];
+      if (value === void 0) continue;
+      const ref = notationEventRef(value);
+      if (ref === void 0) continue;
+      refs.push(ref);
+      seen.set(ref.id, (seen.get(ref.id) ?? 0) + 1);
+    }
+    const duplicates = [...seen.entries()].filter(([, count]) => count > 1).map(([id]) => id);
+    return { refs, duplicates };
+  }
+  function scoreLabelFacts(parsed) {
+    const parts = parsed.score.parts;
+    const measures = parts.reduce((most, part2) => Math.max(most, part2.measures.length), 0);
+    const staves = parsed.attributes.reduce(
+      (most, attribute) => Math.max(most, attribute.staves ?? 1),
+      1
+    );
+    return {
+      ...parsed.score.title !== void 0 ? { title: parsed.score.title } : {},
+      parts: parts.length,
+      measures,
+      staves
+    };
+  }
+  function scoreAccessibilityLabel(parsed) {
+    const facts = scoreLabelFacts(parsed);
+    const title = facts.title ?? "Untitled score";
+    const partWord = facts.parts === 1 ? "part" : "parts";
+    const measureWord = facts.measures === 1 ? "measure" : "measures";
+    return `${title}: ${facts.parts} ${partWord}, ${facts.measures} ${measureWord}`;
   }
 
   // src/layout/naive.ts
@@ -78236,56 +78668,6 @@ ${denominator}`;
       previousMicrosecondsPerQuarter = microsecondsPerQuarter;
     });
     return { tempoMap: { segments }, diagnostics };
-  }
-
-  // src/timing/tick-seconds.ts
-  function findSegmentForTick(tempoMap, tick) {
-    const segments = tempoMap.segments;
-    const first = segments[0];
-    if (first === void 0) {
-      throw new Error("TempoMap has no segments -- buildTempoMap should never produce this.");
-    }
-    if (tick <= first.startTick) return first;
-    let low = 0;
-    let high = segments.length - 1;
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      const midSegment = segments[mid];
-      if (midSegment !== void 0 && midSegment.startTick <= tick) {
-        low = mid;
-      } else {
-        high = mid - 1;
-      }
-    }
-    return segments[low] ?? first;
-  }
-  function findSegmentForSeconds(tempoMap, seconds) {
-    const segments = tempoMap.segments;
-    const first = segments[0];
-    if (first === void 0) {
-      throw new Error("TempoMap has no segments -- buildTempoMap should never produce this.");
-    }
-    if (seconds <= first.startSeconds) return first;
-    let low = 0;
-    let high = segments.length - 1;
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      const midSegment = segments[mid];
-      if (midSegment !== void 0 && midSegment.startSeconds <= seconds) {
-        low = mid;
-      } else {
-        high = mid - 1;
-      }
-    }
-    return segments[low] ?? first;
-  }
-  function tickToSeconds(tempoMap, tick) {
-    const s = findSegmentForTick(tempoMap, tick);
-    return s.startSeconds + (tick - s.startTick) / TICKS_PER_QUARTER * (s.microsecondsPerQuarter / 1e6);
-  }
-  function secondsToTick(tempoMap, seconds) {
-    const s = findSegmentForSeconds(tempoMap, seconds);
-    return s.startTick + (seconds - s.startSeconds) * 1e6 * TICKS_PER_QUARTER / s.microsecondsPerQuarter;
   }
 
   // src/timing/measure-position.ts
@@ -79465,279 +79847,6 @@ ${denominator}`;
       );
     }
     return findings;
-  }
-
-  // src/playback/dynamics.ts
-  var VELOCITY_BY_LEVEL = {
-    pppppp: 8,
-    ppppp: 12,
-    pppp: 20,
-    ppp: 30,
-    pp: 40,
-    p: 52,
-    mp: 64,
-    mf: 80,
-    f: 96,
-    ff: 112,
-    fff: 120,
-    ffff: 126,
-    fffff: 127,
-    ffffff: 127,
-    // The accented markings: the note they sit on is struck hard, and the
-    // ones after it fall back to the level the marking implies. `sf`-family
-    // accents carry no level of their own, so they take the forte attack.
-    sf: 112,
-    sfz: 112,
-    sffz: 120,
-    fz: 112,
-    rf: 112,
-    sfzp: 112,
-    // "loud, then immediately soft" -- the attack is what a single note's
-    // velocity can express, so that is what it gets.
-    sfp: 112,
-    sfpp: 112,
-    fp: 96,
-    pf: 88,
-    n: 8
-  };
-  var DEFAULT_VELOCITY = VELOCITY_BY_LEVEL.mf;
-  function velocityForDynamic(level) {
-    return VELOCITY_BY_LEVEL[level] ?? DEFAULT_VELOCITY;
-  }
-  function velocityWithinWedge(from, to, progress) {
-    const t = Math.max(0, Math.min(1, progress));
-    return Math.round(from + (to - from) * t);
-  }
-
-  // src/playback/event-stream.ts
-  function noteheadsFor(event, transposeSemitones, instruments) {
-    const notes = event.kind === "chord" ? event.notes : event.kind === "note" ? [event] : [];
-    return notes.flatMap((note2) => {
-      if (isPitched(note2.pitch)) {
-        const midi = midiNoteNumber(note2.pitch, transposeSemitones);
-        return midi === void 0 ? [] : [{ midi, tieStart: note2.tieStart === true, tieStop: note2.tieStop === true }];
-      }
-      const instrumentId = note2.instrumentId;
-      const gmNote = instrumentId === void 0 ? void 0 : instruments?.get(instrumentId)?.gmNote;
-      return gmNote === void 0 ? [] : [{ midi: gmNote, tieStart: note2.tieStart === true, tieStop: note2.tieStop === true }];
-    });
-  }
-  function notationEventId(partId, measureNumber, voiceId, eventIndex) {
-    return `${partId}#m${measureNumber}#v${voiceId}#e${eventIndex}`;
-  }
-  function elementIdForNoteId(noteId) {
-    const cut = noteId.lastIndexOf("#n");
-    return cut === -1 ? noteId : noteId.slice(0, cut);
-  }
-  function noteIdsForEvent(partId, measureNumber, voiceId, eventIndex, event) {
-    const base = notationEventId(partId, measureNumber, voiceId, eventIndex);
-    if (event.kind === "note") return [base];
-    if (event.kind === "chord") return event.notes.map((_, i2) => `${base}#n${i2}`);
-    return [];
-  }
-  function buildEventStream(score2, globalTickOffsetByMeasure, tempoMap, transposeSemitonesByPartAndMeasure, midiInstrumentsByPart, directions) {
-    const events = [];
-    const written = [];
-    for (const part2 of score2.parts) {
-      const instruments = midiInstrumentsByPart?.get(part2.id);
-      for (const measure2 of part2.measures) {
-        const offset = globalTickOffsetByMeasure.get(measure2.number) ?? 0;
-        const transposeSemitones = transposeSemitonesByPartAndMeasure?.get(`${part2.id}:${measure2.number}`) ?? 0;
-        for (const voice2 of measure2.voices) {
-          let tickInMeasure = 0;
-          voice2.events.forEach((event, index) => {
-            const startTick = event.startTick ?? tickInMeasure;
-            const noteIds = noteIdsForEvent(part2.id, measure2.number, voice2.id, index, event);
-            const noteheads = noteheadsFor(event, transposeSemitones, instruments);
-            if (noteIds.length > 0) {
-              const tick = offset + startTick;
-              events.push({
-                tick,
-                seconds: tickToSeconds(tempoMap, tick),
-                durationTicks: event.duration.ticks,
-                partId: part2.id,
-                noteIds,
-                ...noteheads.length > 0 ? { midiNotes: noteheads.map((note2) => note2.midi) } : {},
-                measureNumber: measure2.number,
-                velocity: DEFAULT_VELOCITY
-              });
-              written.push(noteheads);
-            }
-            tickInMeasure = startTick + event.duration.ticks;
-          });
-        }
-      }
-    }
-    const order = events.map((_, index) => index).sort((a, b) => (events[a]?.tick ?? 0) - (events[b]?.tick ?? 0));
-    const sortedEvents = order.flatMap((index) => {
-      const event = events[index];
-      return event === void 0 ? [] : [event];
-    });
-    const sortedWritten = order.flatMap((index) => {
-      const event = written[index];
-      return event === void 0 ? [] : [event];
-    });
-    applyDynamics(sortedEvents, sortedWritten, directions, globalTickOffsetByMeasure);
-    return sortedEvents;
-  }
-  function resolveTies(voiceEvents, written) {
-    const groups = /* @__PURE__ */ new Map();
-    voiceEvents.forEach((event, index) => {
-      const key = voiceKeyOf(event);
-      const list = groups.get(key) ?? [];
-      list.push(index);
-      groups.set(key, list);
-    });
-    for (const indices of groups.values()) resolveTiesInVoice(voiceEvents, written, indices);
-  }
-  function voiceKeyOf(event) {
-    const id = event.noteIds[0] ?? "";
-    const match = /^(.*)#m\d+#v(\d+)#e\d+(?:#n\d+)?$/.exec(id);
-    return match ? `${match[1]}#v${match[2]}` : id;
-  }
-  function resolveTiesInVoice(voiceEvents, written, indices) {
-    const open = /* @__PURE__ */ new Map();
-    for (const index of indices) {
-      const event = voiceEvents[index];
-      const noteheads = written[index];
-      if (event === void 0 || noteheads === void 0 || noteheads.length === 0) continue;
-      const sounding = [];
-      for (let position = 0; position < noteheads.length; position += 1) {
-        const notehead = noteheads[position];
-        if (notehead === void 0) continue;
-        const head = open.get(notehead.midi);
-        const headEvent = head === void 0 ? void 0 : voiceEvents[head.event];
-        const headSounding = headEvent === void 0 ? void 0 : mutableSounding(headEvent);
-        if (notehead.tieStop && head !== void 0 && headEvent !== void 0) {
-          const carried = headSounding?.[head.notehead];
-          const held = (carried?.ticks ?? headEvent.durationTicks) + event.durationTicks;
-          if (headSounding !== void 0 && carried !== void 0) {
-            headSounding[head.notehead] = { ...carried, ticks: held };
-          }
-          sounding.push({ midi: notehead.midi, strike: false, ticks: held });
-          if (!notehead.tieStart) open.delete(notehead.midi);
-          continue;
-        }
-        if (notehead.tieStart) open.set(notehead.midi, { event: index, notehead: position });
-        else open.delete(notehead.midi);
-        sounding.push({ midi: notehead.midi, strike: true, ticks: event.durationTicks });
-      }
-      event.sounding = sounding;
-    }
-    for (const index of indices) {
-      const event = voiceEvents[index];
-      const notes = event === void 0 ? void 0 : event.sounding;
-      if (event === void 0 || notes === void 0 || notes.length === 0) continue;
-      if (notes.every((note2) => !note2.strike)) {
-        event.tiedFromPrevious = true;
-      }
-      const lengths = new Set(notes.filter((note2) => note2.strike).map((note2) => note2.ticks));
-      const [only] = [...lengths];
-      if (lengths.size === 1 && only !== void 0 && only !== event.durationTicks) {
-        event.tieChainDurationTicks = only;
-      }
-    }
-  }
-  function mutableSounding(event) {
-    return event.sounding === void 0 ? void 0 : event.sounding;
-  }
-  function wedgeSpans(marks) {
-    const open = /* @__PURE__ */ new Map();
-    const spans = [];
-    for (const mark of marks) {
-      if (mark.type === "stop") {
-        const startTick = open.get(mark.number);
-        if (startTick === void 0) continue;
-        open.delete(mark.number);
-        if (mark.tick > startTick) spans.push({ startTick, endTick: mark.tick });
-        continue;
-      }
-      open.set(mark.number, mark.tick);
-    }
-    return spans;
-  }
-  function levelAt(marks, tick) {
-    let low = 0;
-    let high = marks.length - 1;
-    let found;
-    while (low <= high) {
-      const middle = low + high >> 1;
-      const mark = marks[middle];
-      if (mark === void 0) break;
-      if (mark.tick <= tick) {
-        found = mark.level;
-        low = middle + 1;
-      } else {
-        high = middle - 1;
-      }
-    }
-    return found;
-  }
-  function applyDynamics(events, written, directions, globalTickOffsetByMeasure) {
-    resolveTies(events, written);
-    if (directions === void 0 || directions.length === 0) return;
-    const byPart = /* @__PURE__ */ new Map();
-    const wedgesByPart = /* @__PURE__ */ new Map();
-    for (const direction of directions) {
-      const tick = (globalTickOffsetByMeasure.get(direction.measureNumber) ?? 0) + direction.tick;
-      const level = direction.dynamics[0];
-      if (level !== void 0) {
-        const list = byPart.get(direction.partId) ?? [];
-        list.push({ tick, level });
-        byPart.set(direction.partId, list);
-      }
-      for (const wedge of direction.wedges) {
-        const list = wedgesByPart.get(direction.partId) ?? [];
-        list.push({ tick, type: wedge.type, number: wedge.number });
-        wedgesByPart.set(direction.partId, list);
-      }
-    }
-    for (const list of byPart.values()) list.sort((a, b) => a.tick - b.tick);
-    for (const list of wedgesByPart.values()) list.sort((a, b) => a.tick - b.tick);
-    const spansByPart = /* @__PURE__ */ new Map();
-    for (const [partId, marks] of wedgesByPart) spansByPart.set(partId, wedgeSpans(marks));
-    const cursorByPart = /* @__PURE__ */ new Map();
-    const levelByPart = /* @__PURE__ */ new Map();
-    for (const event of events) {
-      const marks = byPart.get(event.partId);
-      let cursor = cursorByPart.get(event.partId) ?? 0;
-      let level = levelByPart.get(event.partId);
-      for (; ; ) {
-        const mark = marks?.[cursor];
-        if (mark === void 0 || mark.tick > event.tick) break;
-        level = mark.level;
-        cursor += 1;
-      }
-      cursorByPart.set(event.partId, cursor);
-      if (level !== void 0) levelByPart.set(event.partId, level);
-      const spans = spansByPart.get(event.partId);
-      const span = spans?.find(
-        (candidate) => event.tick >= candidate.startTick && event.tick < candidate.endTick
-      );
-      if (span !== void 0) {
-        const own = byPart.get(event.partId) ?? [];
-        const from = levelAt(own, span.startTick);
-        const to = levelAt(own, span.endTick);
-        if (from !== void 0 && to !== void 0) {
-          const progress = (event.tick - span.startTick) / (span.endTick - span.startTick);
-          event.velocity = velocityWithinWedge(
-            velocityForDynamic(from),
-            velocityForDynamic(to),
-            progress
-          );
-          continue;
-        }
-      }
-      if (level !== void 0) {
-        event.velocity = velocityForDynamic(level);
-      }
-    }
-  }
-  function getEventStream(playback) {
-    return playback.events;
-  }
-  function getTrackEventStream(playback, partId) {
-    return playback.events.filter((event) => event.partId === partId);
   }
 
   // src/playback/position.ts
