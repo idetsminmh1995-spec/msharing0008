@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-790 exported symbols, by module.
+791 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1832,6 +1832,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `RenderStemOptions` |  |
 | interface | `StemGeometry` | Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem -- Phase 5's Bravura data, not a bounding-box corner). |
+| function | `stemAttachPoint` | The notehead anchor a stem attaches at, in this engine's Y-down space. |
 | function | `stemGeometry` | Where a stem actually runs, without drawing it. |
 | function | `renderStem` | Draws a stem attached at the notehead's REAL anchor point (`stemUpSE` for an up stem, `stemDownNW` for a down stem). |
 

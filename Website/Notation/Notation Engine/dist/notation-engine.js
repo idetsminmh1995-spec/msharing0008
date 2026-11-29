@@ -352,6 +352,7 @@ var NotationEngine = (() => {
     staffHeight: () => staffHeight,
     staffPositionForPitch: () => staffPositionForPitch,
     staffTopLineY: () => staffTopLineY,
+    stemAttachPoint: () => stemAttachPoint,
     stemGeometry: () => stemGeometry,
     stringToUtf8: () => stringToUtf8,
     strokeAttributes: () => strokeAttributes,
@@ -70964,18 +70965,27 @@ ${denominator}`;
   }
 
   // src/render/stem.ts
+  function stemAttachPoint(noteheadGlyphName, direction, noteX, noteY) {
+    const anchorName = direction === "up" ? "stemUpSE" : "stemDownNW";
+    const anchor = getGlyph(noteheadGlyphName)?.anchors?.[anchorName];
+    if (anchor === void 0) return void 0;
+    const [anchorX, anchorY] = anchor;
+    return { x: noteX + anchorX, y: noteY - anchorY };
+  }
   function stemGeometry(options) {
-    const glyph = requireGlyph(options.noteheadGlyphName, "notehead");
-    const anchorName = options.direction === "up" ? "stemUpSE" : "stemDownNW";
-    const anchor = glyph.anchors?.[anchorName];
-    if (anchor === void 0) {
+    requireGlyph(options.noteheadGlyphName, "notehead");
+    const attach = stemAttachPoint(
+      options.noteheadGlyphName,
+      options.direction,
+      options.noteX,
+      options.noteY
+    );
+    if (attach === void 0) {
+      const anchorName = options.direction === "up" ? "stemUpSE" : "stemDownNW";
       throw new Error(`Notehead "${options.noteheadGlyphName}" has no ${anchorName} anchor`);
     }
-    const [anchorX, anchorY] = anchor;
-    const x2 = options.noteX + anchorX;
-    const attachY = options.noteY - anchorY;
-    const endY = options.direction === "up" ? attachY - options.length : attachY + options.length;
-    return { x: x2, attachY, endY };
+    const endY = options.direction === "up" ? attach.y - options.length : attach.y + options.length;
+    return { x: attach.x, attachY: attach.y, endY };
   }
   function renderStem(options) {
     const { x: x2, attachY, endY } = stemGeometry(options);
@@ -80286,15 +80296,12 @@ ${xrefOffset}
         );
       }
       if (needsFlag(ev.duration.type, false)) {
-        const anchorName = direction === "up" ? "stemUpSE" : "stemDownNW";
-        const anchor = getGlyph(head.noteheadGlyph)?.anchors?.[anchorName];
-        if (anchor !== void 0) {
-          const stemX = x2 + anchor[0];
-          const attachY = y - anchor[1];
-          const endY = direction === "up" ? attachY - length : attachY + length;
+        const attach = stemAttachPoint(head.noteheadGlyph, direction, x2, y);
+        if (attach !== void 0) {
+          const endY = direction === "up" ? attach.y - length : attach.y + length;
           parts.push(
             renderFlag(ev.duration.type, {
-              x: stemX,
+              x: attach.x,
               y: endY,
               direction,
               color: ctx.theme.colorOf("flag"),
@@ -80396,10 +80403,9 @@ ${xrefOffset}
       DEFAULT_UNBEAMED_STEM_LENGTH,
       ...beamPositions.map((p) => computeStemLength(p, middle, direction))
     );
-    const anchorName = direction === "up" ? "stemUpSE" : "stemDownNW";
     const stemXs = members.map((m) => {
-      const anchor = getGlyph(attachGlyphOf(m))?.anchors?.[anchorName];
-      return m.x + (anchor?.[0] ?? 0);
+      const attach = stemAttachPoint(attachGlyphOf(m), direction, m.x, 0);
+      return attach?.x ?? m.x;
     });
     const shape = computeBeamShape(beamPositions, stemXs, direction, beamStyle, naturalLength);
     members.forEach((m, i2) => {
@@ -80408,8 +80414,8 @@ ${xrefOffset}
       const stemX = stemXs[i2] ?? m.x;
       const beamY = ctx.measureBottomY + beamYAtX(shape, stemX);
       const stemGlyph = attachGlyphOf(m);
-      const anchor = getGlyph(stemGlyph)?.anchors?.[anchorName];
-      if (anchor === void 0) return;
+      const attach = stemAttachPoint(stemGlyph, direction, m.x, y);
+      if (attach === void 0) return;
       memberParts[i2]?.push(
         renderStem({
           noteheadGlyphName: stemGlyph,
@@ -80421,7 +80427,7 @@ ${xrefOffset}
           // makes the stem tip land precisely on the (possibly sloped)
           // beam. Measured from the ATTACH notehead, so a chord's stem
           // spans the whole chord and still ends exactly on the beam.
-          length: Math.abs(beamY - (y - anchor[1])),
+          length: Math.abs(beamY - attach.y),
           thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK),
           color: ctx.theme.colorOf("stem")
         })

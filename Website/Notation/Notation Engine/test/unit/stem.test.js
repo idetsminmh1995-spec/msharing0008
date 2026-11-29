@@ -116,3 +116,50 @@ describe('stem length (Phase 16, extended by Integration O)', () => {
     );
   });
 });
+
+describe('stem attach point: one measurement, whoever asks', () => {
+  test('the anchor is where the stem starts, with the font Y flipped', () => {
+    const attach = NE.stemAttachPoint('noteheadBlack', 'up', 10, 20);
+    const anchor = NE.getGlyph('noteheadBlack').anchors.stemUpSE;
+    assert.equal(attach.x, 10 + anchor[0]);
+    assert.equal(attach.y, 20 - anchor[1]);
+    assert.equal(
+      NE.stemGeometry({
+        noteheadGlyphName: 'noteheadBlack',
+        noteX: 10,
+        noteY: 20,
+        direction: 'up',
+        length: 3.5,
+        thickness: 0.12,
+        color: '#000000',
+      }).attachY,
+      attach.y,
+    );
+  });
+
+  test('a down stem uses the other anchor', () => {
+    const up = NE.stemAttachPoint('noteheadBlack', 'up', 0, 0);
+    const down = NE.stemAttachPoint('noteheadBlack', 'down', 0, 0);
+    assert.notDeepEqual(up, down);
+  });
+
+  test('a glyph with no anchor says so by returning nothing, not by throwing', () => {
+    // A caller that can carry on without a stem (a beam, a flag) checks
+    // for undefined; the one that cannot (stemGeometry) throws the same
+    // fact as an error.
+    assert.equal(NE.stemAttachPoint('gClef', 'up', 0, 0), undefined);
+    assert.throws(
+      () =>
+        NE.stemGeometry({
+          noteheadGlyphName: 'gClef',
+          noteX: 0,
+          noteY: 0,
+          direction: 'up',
+          length: 3.5,
+          thickness: 0.12,
+          color: '#000000',
+        }),
+      /has no stemUpSE anchor/,
+    );
+  });
+});

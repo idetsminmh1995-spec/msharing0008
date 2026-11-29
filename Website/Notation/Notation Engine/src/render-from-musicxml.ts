@@ -213,6 +213,7 @@ import {
   renderTremolo,
   renderArpeggio,
   renderNonArpeggio,
+  stemAttachPoint,
   stemGeometry,
   renderLyricRow,
   renderOctaveShift,
@@ -2603,15 +2604,12 @@ function renderNoteOrRest(
       );
     }
     if (needsFlag(ev.duration.type, false)) {
-      const anchorName = direction === 'up' ? 'stemUpSE' : 'stemDownNW';
-      const anchor = getGlyph(head.noteheadGlyph)?.anchors?.[anchorName];
-      if (anchor !== undefined) {
-        const stemX = x + anchor[0];
-        const attachY = y - anchor[1];
-        const endY = direction === 'up' ? attachY - length : attachY + length;
+      const attach = stemAttachPoint(head.noteheadGlyph, direction, x, y);
+      if (attach !== undefined) {
+        const endY = direction === 'up' ? attach.y - length : attach.y + length;
         parts.push(
           renderFlag(ev.duration.type, {
-            x: stemX,
+            x: attach.x,
             y: endY,
             direction,
             color: ctx.theme.colorOf('flag'),
@@ -2801,7 +2799,6 @@ function renderBeamGroup(
     DEFAULT_UNBEAMED_STEM_LENGTH,
     ...beamPositions.map((p) => computeStemLength(p, middle, direction)),
   );
-  const anchorName = direction === 'up' ? 'stemUpSE' : 'stemDownNW';
   // Integration P: the beam's own endpoints must land where the stems
   // actually attach (the notehead's own stem-side corner -- e.g. an X
   // notehead's stemUpSE anchor sits 1.16sp to the right of its origin),
@@ -2814,8 +2811,8 @@ function renderBeamGroup(
   // different defect from Integration O's stem-length fix, and the one
   // the user's own reference-image comparison was actually showing).
   const stemXs = members.map((m) => {
-    const anchor = getGlyph(attachGlyphOf(m))?.anchors?.[anchorName];
-    return m.x + (anchor?.[0] ?? 0);
+    const attach = stemAttachPoint(attachGlyphOf(m), direction, m.x, 0);
+    return attach?.x ?? m.x;
   });
   const shape = computeBeamShape(beamPositions, stemXs, direction, beamStyle, naturalLength);
 
@@ -2825,8 +2822,8 @@ function renderBeamGroup(
     const stemX = stemXs[i] ?? m.x;
     const beamY = ctx.measureBottomY + beamYAtX(shape, stemX);
     const stemGlyph = attachGlyphOf(m);
-    const anchor = getGlyph(stemGlyph)?.anchors?.[anchorName];
-    if (anchor === undefined) return;
+    const attach = stemAttachPoint(stemGlyph, direction, m.x, y);
+    if (attach === undefined) return;
     memberParts[i]?.push(
       renderStem({
         noteheadGlyphName: stemGlyph,
@@ -2838,7 +2835,7 @@ function renderBeamGroup(
         // makes the stem tip land precisely on the (possibly sloped)
         // beam. Measured from the ATTACH notehead, so a chord's stem
         // spans the whole chord and still ends exactly on the beam.
-        length: Math.abs(beamY - (y - anchor[1])),
+        length: Math.abs(beamY - attach.y),
         thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
         color: ctx.theme.colorOf('stem'),
       }),
