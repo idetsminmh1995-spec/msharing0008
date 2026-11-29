@@ -75,6 +75,7 @@ var NotationEngine = (() => {
     UNWIRED_STYLE_PATHS: () => UNWIRED_STYLE_PATHS,
     accidentalGlyphName: () => accidentalGlyphName,
     accidentalX: () => accidentalX,
+    activeMusicFontMetrics: () => activeMusicFontMetrics,
     addToSkyline: () => addToSkyline,
     alignNotes: () => alignNotes,
     alignedGroupY: () => alignedGroupY,
@@ -255,6 +256,7 @@ var NotationEngine = (() => {
     midiNoteNumber: () => midiNoteNumber,
     minDistance: () => minDistance,
     multiMeasureRestGlyphName: () => multiMeasureRestGlyphName,
+    musicFontMetricsFor: () => musicFontMetricsFor,
     musicXmlAccidentalGlyphName: () => musicXmlAccidentalGlyphName,
     musicXmlAccidentalValueForGlyphName: () => musicXmlAccidentalValueForGlyphName,
     musicXmlNoteheadToShape: () => musicXmlNoteheadToShape,
@@ -300,6 +302,8 @@ var NotationEngine = (() => {
     positionToX: () => positionToX,
     rasterizeSvg: () => rasterizeSvg,
     readVariableLengthQuantity: () => readVariableLengthQuantity,
+    registerMusicFontMetrics: () => registerMusicFontMetrics,
+    registeredMusicFontMetrics: () => registeredMusicFontMetrics,
     rehearsalMarkSide: () => rehearsalMarkSide,
     renderAccidental: () => renderAccidental,
     renderArpeggio: () => renderArpeggio,
@@ -353,6 +357,7 @@ var NotationEngine = (() => {
     requireGlyph: () => requireGlyph,
     requirePositiveInteger: () => requirePositiveInteger,
     resetMeasure: () => resetMeasure,
+    resetMusicFontMetrics: () => resetMusicFontMetrics,
     resizePureScale: () => resizePureScale,
     resolveConfig: () => resolveConfig,
     resolveConfigWithDiagnostics: () => resolveConfigWithDiagnostics,
@@ -368,6 +373,7 @@ var NotationEngine = (() => {
     restY: () => restY,
     score: () => score,
     secondsToTick: () => secondsToTick,
+    selectMusicFontMetrics: () => selectMusicFontMetrics,
     selectNoteheadGlyphName: () => selectNoteheadGlyphName,
     severityPassesLogLevel: () => severityPassesLogLevel,
     shapeGlyphName: () => shapeGlyphName,
@@ -68234,24 +68240,62 @@ var NotationEngine = (() => {
     const hex = codepoint.replace(/^U\+/, "");
     return String.fromCodePoint(parseInt(hex, 16));
   }
+  var bravuraProvider = {
+    fontName: bravuraMetadata.fontName,
+    fontVersion: String(bravuraMetadata.fontVersion),
+    verified: true,
+    glyph(name) {
+      const entry = glyphnames[name];
+      if (entry === void 0 || !hasFontCoverage(entry.codepoint)) return void 0;
+      const bBox = bravuraMetadata.glyphBBoxes[name];
+      const anchors = bravuraMetadata.glyphsWithAnchors[name];
+      const advanceWidth = bravuraMetadata.glyphAdvanceWidths[name];
+      return {
+        name,
+        codepoint: entry.codepoint,
+        char: codepointToChar(entry.codepoint),
+        description: entry.description,
+        ...advanceWidth !== void 0 ? { advanceWidth } : {},
+        ...bBox !== void 0 ? { bBox } : {},
+        ...anchors !== void 0 ? { anchors } : {}
+      };
+    },
+    engravingDefault(key) {
+      return bravuraMetadata.engravingDefaults[key];
+    },
+    engravingDefaults() {
+      return bravuraMetadata.engravingDefaults;
+    }
+  };
+  var metricsProviders = /* @__PURE__ */ new Map([
+    [bravuraProvider.fontName.toLowerCase(), bravuraProvider]
+  ]);
+  var activeProvider = bravuraProvider;
+  function registerMusicFontMetrics(provider) {
+    metricsProviders.set(provider.fontName.toLowerCase(), provider);
+  }
+  function musicFontMetricsFor(fontName) {
+    return metricsProviders.get(fontName.toLowerCase());
+  }
+  function registeredMusicFontMetrics() {
+    return [...metricsProviders.values()];
+  }
+  function selectMusicFontMetrics(fontName) {
+    const provider = musicFontMetricsFor(fontName);
+    if (provider !== void 0) activeProvider = provider;
+    return provider;
+  }
+  function resetMusicFontMetrics() {
+    activeProvider = bravuraProvider;
+  }
+  function activeMusicFontMetrics() {
+    return activeProvider;
+  }
   function getGlyph(name) {
-    const entry = glyphnames[name];
-    if (entry === void 0 || !hasFontCoverage(entry.codepoint)) return void 0;
-    const bBox = bravuraMetadata.glyphBBoxes[name];
-    const anchors = bravuraMetadata.glyphsWithAnchors[name];
-    const advanceWidth = bravuraMetadata.glyphAdvanceWidths[name];
-    return {
-      name,
-      codepoint: entry.codepoint,
-      char: codepointToChar(entry.codepoint),
-      description: entry.description,
-      ...advanceWidth !== void 0 ? { advanceWidth } : {},
-      ...bBox !== void 0 ? { bBox } : {},
-      ...anchors !== void 0 ? { anchors } : {}
-    };
+    return activeProvider.glyph(name);
   }
   function getEngravingDefault(key) {
-    return bravuraMetadata.engravingDefaults[key];
+    return activeProvider.engravingDefault(key);
   }
   function requireGlyph(name, role) {
     const glyph = getGlyph(name);
@@ -68262,10 +68306,10 @@ var NotationEngine = (() => {
     return glyph;
   }
   function getEngravingDefaults() {
-    return bravuraMetadata.engravingDefaults;
+    return activeProvider.engravingDefaults();
   }
   function getFontInfo() {
-    return { name: bravuraMetadata.fontName, version: String(bravuraMetadata.fontVersion) };
+    return { name: activeProvider.fontName, version: activeProvider.fontVersion };
   }
   var charIndex;
   function getGlyphByChar(char) {
@@ -82512,13 +82556,24 @@ ${xrefOffset}
     for (const d of configDiagnostics) {
       diagnostics.push(diagnostic(d.severity, d.code, `${d.message} (${d.path})`));
     }
+    resetMusicFontMetrics();
     const bundledFont = getFontInfo().name;
-    if (config.fonts.musicFont !== bundledFont) {
+    const requestedFont = config.fonts.musicFont;
+    const metrics = selectMusicFontMetrics(requestedFont);
+    if (metrics === void 0) {
       diagnostics.push(
         diagnostic(
           "warning",
           "MUSIC_FONT_METRICS",
-          `fonts.musicFont is "${config.fonts.musicFont}", but glyph geometry is measured from the bundled ${bundledFont} metrics. Only a SMuFL font with Bravura-compatible metrics is supported; any other music font will draw its glyphs against the wrong anchors.`
+          `fonts.musicFont is "${requestedFont}", but no metrics are registered for it, so glyph geometry is measured from the bundled ${bundledFont} metrics. Register the font's metrics (registerMusicFontMetrics) or use a font whose metrics are already known; otherwise its glyphs will be drawn against the wrong anchors.`
+        )
+      );
+    } else if (!metrics.verified) {
+      diagnostics.push(
+        diagnostic(
+          "warning",
+          "MUSIC_FONT_METRICS_UNVERIFIED",
+          `fonts.musicFont is "${requestedFont}", whose registered metrics are unverified: they describe a font assumed to share ${bundledFont}'s geometry rather than one measured from "${requestedFont}" itself. Check the glyph anchors against the real font before trusting this output.`
         )
       );
     }
@@ -83730,11 +83785,11 @@ ${xrefOffset}
             staffLinesFor(1, attrs.staffLinesByStaff)
           ).height;
           const side = span.start.type === "down" ? "below" : "above";
-          const metrics = octaveShiftMetrics();
+          const metrics2 = octaveShiftMetrics();
           const bracketY = (systemIndex) => {
             const staffTopY = staffBottomY + (systemOrigins[systemIndex]?.systemY ?? 0) - topStaffHeight;
             const staffNearLineY = side === "above" ? staffTopY : staffTopY + topStaffHeight;
-            return staffNearLineY + octaveShiftOffsetFromStaff(side, metrics);
+            return staffNearLineY + octaveShiftOffsetFromStaff(side, metrics2);
           };
           const label = octaveShiftLabel(span.start.size);
           const bracketThickness = lineWidth(
@@ -83747,15 +83802,15 @@ ${xrefOffset}
             const { fromX, toX, fromY } = segment;
             if (toX <= fromX) continue;
             svgParts.push(
-              renderOctaveShift(computeOctaveShiftGeometry(toX - fromX, label, side, metrics), {
+              renderOctaveShift(computeOctaveShiftGeometry(toX - fromX, label, side, metrics2), {
                 x: fromX,
                 y: fromY,
                 thickness: bracketThickness,
                 color: theme.colorOf("mark"),
                 fontFamily: theme.textFont,
-                fontSize: metrics.labelSize,
-                labelInset: metrics.labelInset,
-                labelLift: metrics.labelLift
+                fontSize: metrics2.labelSize,
+                labelInset: metrics2.labelInset,
+                labelLift: metrics2.labelLift
               })
             );
           }
@@ -84982,7 +85037,7 @@ ${xrefOffset}
           if (placement === void 0) return void 0;
           return staffBottomY + placement.systemY - topStaffHeight - voltaGap;
         };
-        const metrics = {
+        const metrics2 = {
           thickness: lineWidth(
             theme,
             "ending",
@@ -85013,7 +85068,7 @@ ${xrefOffset}
                         hasStartHook: runStart === 0,
                         hasEndHook: span.closed && i2 === span.measureNumbers.length
                       },
-                      metrics
+                      metrics2
                     ),
                     {
                       x: firstPlacement.x,

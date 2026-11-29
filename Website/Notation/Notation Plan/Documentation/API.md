@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-859 exported symbols, by module.
+866 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1167,11 +1167,18 @@ The diagnostics `level` lets through, in their original order.
 | type | `GlyphAnchors` | A named anchor point on a glyph -- e.g. a notehead's `stemUpSE` anchor is where an upward stem should attach. |
 | interface | `GlyphInfo` | Everything the engine knows about one glyph: its SMuFL name and codepoint (font-independent) plus any Bravura-specific advance-width, bounding-box and anchor data (font-specific -- a different SMuFL font would supply different metrics for the same name+codepoint). |
 | function | `codepointToChar` | "U+E0A4" -> the actual JS string character at that codepoint. |
-| function | `getGlyph` | Looks up one glyph by its SMuFL name (e.g. "noteheadBlack", "gClef", "accidentalSharp"). |
-| function | `getEngravingDefault` | One Bravura-specific engraving-default metric (e.g. "stemThickness", "beamThickness", "staffLineThickness") in staff-space units. |
+| interface | `MusicFontMetricsProvider` | Everything the engine needs from ONE music font's own metrics: where each glyph's ink sits, how wide it advances, where its anchors are, and the engraving defaults that go with it. |
+| function | `registerMusicFontMetrics` | Adds a font's metrics under its own name. |
+| function | `musicFontMetricsFor` | The provider registered for `fontName`, or undefined when there is none. |
+| function | `registeredMusicFontMetrics` | Every registered provider, for diagnostics and tests. |
+| function | `selectMusicFontMetrics` | Points the drawing passes at `fontName`'s metrics and returns its provider, or leaves the active provider alone and returns undefined when the font has no metrics of its own. |
+| function | `resetMusicFontMetrics` | Back to the bundled font's metrics -- what a render starts from. |
+| function | `activeMusicFontMetrics` | The metrics the drawing passes are currently measuring with. |
+| function | `getGlyph` | Looks up one glyph by its SMuFL name (e.g. "noteheadBlack", "gClef", "accidentalSharp"), measured with the active font's metrics. |
+| function | `getEngravingDefault` | One engraving-default metric (e.g. "stemThickness", "beamThickness", "staffLineThickness") in staff-space units, from the active font. |
 | function | `requireGlyph` | A glyph the caller cannot draw without -- or a clear reason it is absent. |
 | function | `getEngravingDefaults` | The full engraving-defaults table, for callers that want to enumerate every metric. |
-| function | `getFontInfo` | Which font this metadata actually describes -- e.g. "Bravura 1.482". |
+| function | `getFontInfo` | Which font's metrics are active -- e.g. "Bravura 1.482". |
 | function | `getGlyphByChar` |  |
 
 ### `src/layout/header.ts`

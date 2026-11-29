@@ -8,7 +8,13 @@ import type {
   SlideKind,
 } from './core/index.js';
 import type { Duration, DurationType } from './core/duration.js';
-import { getEngravingDefault, getFontInfo, getGlyph } from './glyphs/index.js';
+import {
+  getEngravingDefault,
+  getFontInfo,
+  getGlyph,
+  resetMusicFontMetrics,
+  selectMusicFontMetrics,
+} from './glyphs/index.js';
 import {
   ALTO_CLEF,
   BASS_CLEF,
@@ -4573,22 +4579,43 @@ export function renderParsedMusicXml(
   for (const d of configDiagnostics) {
     diagnostics.push(diagnostic(d.severity, d.code, `${d.message} (${d.path})`));
   }
-  // §8/§16.3: every glyph's bBox, anchor and advance comes from the
-  // bundled Bravura metrics, not from the font the browser actually
-  // loads. A SMuFL font with Bravura-compatible metrics draws correctly;
-  // any other music font draws at the same codepoints but its glyphs sit
-  // wrong against those Bravura-derived anchors. There is no way to read
-  // a substituted font's own metrics at render time, so this states the
-  // limitation rather than silently misplacing ink.
+  // §8/§16.3: every glyph's bBox, anchor and advance comes from ONE font's
+  // metrics -- the bundled Bravura table unless the host registered the
+  // font it asked for. Two ways that can fall short, and neither is
+  // silent:
+  //
+  //  - the font has no registered metrics at all, so the drawing keeps
+  //    Bravura's geometry and the file says so (MUSIC_FONT_METRICS);
+  //  - the font has metrics, but they were assembled by ASSUMING
+  //    Bravura compatibility rather than measured from the font, so the
+  //    geometry may be right and may not (MUSIC_FONT_METRICS_UNVERIFIED).
+  //
+  // A font whose provider says `verified: true` draws with its own numbers
+  // and earns no diagnostic -- the evidence is the point.
+  resetMusicFontMetrics();
   const bundledFont = getFontInfo().name;
-  if (config.fonts.musicFont !== bundledFont) {
+  const requestedFont = config.fonts.musicFont;
+  const metrics = selectMusicFontMetrics(requestedFont);
+  if (metrics === undefined) {
     diagnostics.push(
       diagnostic(
         'warning',
         'MUSIC_FONT_METRICS',
-        `fonts.musicFont is "${config.fonts.musicFont}", but glyph geometry is measured from the bundled ` +
-          `${bundledFont} metrics. Only a SMuFL font with Bravura-compatible metrics is supported; ` +
-          `any other music font will draw its glyphs against the wrong anchors.`,
+        `fonts.musicFont is "${requestedFont}", but no metrics are registered for it, so glyph ` +
+          `geometry is measured from the bundled ${bundledFont} metrics. Register the font's ` +
+          `metrics (registerMusicFontMetrics) or use a font whose metrics are already known; ` +
+          `otherwise its glyphs will be drawn against the wrong anchors.`,
+      ),
+    );
+  } else if (!metrics.verified) {
+    diagnostics.push(
+      diagnostic(
+        'warning',
+        'MUSIC_FONT_METRICS_UNVERIFIED',
+        `fonts.musicFont is "${requestedFont}", whose registered metrics are unverified: they ` +
+          `describe a font assumed to share ${bundledFont}'s geometry rather than one measured ` +
+          `from "${requestedFont}" itself. Check the glyph anchors against the real font before ` +
+          `trusting this output.`,
       ),
     );
   }
