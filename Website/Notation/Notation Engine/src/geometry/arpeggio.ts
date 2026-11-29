@@ -1,4 +1,5 @@
 import type { ArpeggioDirection } from '../core/note.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 /**
  * §9.25's arpeggio and non-arpeggio (Phase 56).
@@ -18,10 +19,10 @@ import type { ArpeggioDirection } from '../core/note.js';
  */
 
 /** How far the squiggle's own zigzag swings either side of its centre line. */
-export const ARPEGGIO_AMPLITUDE = 0.28;
+export const ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
 
 /** The lean, as a fraction of the amplitude, so the direction reads without the mark drifting into the chord. */
-const LEAN_PER_AMPLITUDE = 0.6;
+const LEAN_PER_AMPLITUDE = ENGRAVING_STYLE.arpeggio.leanPerAmplitude;
 
 /**
  * The widest the squiggle's ink can reach either side of its centre line:
@@ -37,10 +38,10 @@ export function arpeggioMaxHalfWidth(): number {
 }
 
 /** One full zigzag per this many staff spaces, so the wave density stays constant as a chord grows. */
-const SPACES_PER_WAVE = 0.62;
+const SPACES_PER_WAVE = ENGRAVING_STYLE.arpeggio.spacesPerWave;
 
 /** At least this many waves, however short the chord -- a two-note chord still has to read as a squiggle. */
-const MIN_WAVES = 5;
+const MIN_WAVES = ENGRAVING_STYLE.arpeggio.minWaves;
 
 export interface ArpeggioShape {
   /** The centre line's x. The squiggle swings either side of it. */

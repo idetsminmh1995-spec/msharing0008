@@ -2,6 +2,7 @@ import { getGlyph } from '../glyphs/glyph-table.js';
 import { estimateTextWidth } from '../geometry/text-metrics.js';
 import { metronomeTempoText } from '../geometry/metronome.js';
 import { svgGlyphText, svgText } from './svg-primitives.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderMetronomeMarkOptions {
   readonly x: number;
@@ -40,7 +41,7 @@ function glyphAdvanceWidth(glyphName: string): number {
  * notehead by the time the glyph ends; this is just enough space to keep
  * it off the stem.
  */
-const DOT_GAP = 0.25;
+const DOT_GAP = ENGRAVING_STYLE.metronome.dotGap;
 
 /**
  * The full metronome mark's total rendered width -- note glyph (+dot, if

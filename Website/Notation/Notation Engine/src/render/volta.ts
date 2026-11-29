@@ -1,6 +1,7 @@
 import type { VoltaGeometry } from '../geometry/volta.js';
 import { svgGroup, svgText } from './svg-primitives.js';
 import { bracketLines } from './bracket.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderVoltaOptions {
   /** X of the bracket's left end. */
@@ -15,8 +16,8 @@ export interface RenderVoltaOptions {
 }
 
 /** How far the label sits in from the bracket's left end, and below its line, in staff spaces. */
-const LABEL_INSET = 0.45;
-const LABEL_DROP = 1.15;
+const LABEL_INSET = ENGRAVING_STYLE.voltaLabel.inset;
+const LABEL_DROP = ENGRAVING_STYLE.voltaLabel.drop;
 
 /** Draws one volta bracket: its horizontal line, whichever end hooks it has, and its number label. */
 export function renderVolta(geometry: VoltaGeometry, options: RenderVoltaOptions): string {

@@ -1,6 +1,7 @@
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { glyphInk } from '../geometry/glyph-metrics.js';
 import { hasBackground, svgGlyphText, svgRect } from './svg-primitives.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderTabNumberOptions {
   readonly x: number;
@@ -55,9 +56,9 @@ function tabGlyphMetrics(glyphName: string): TabGlyphMetrics {
 }
 
 /** Vertical half-height of the mask, in staff spaces -- enough to clear the digits without eating the neighbouring lines. */
-const MASK_HALF_HEIGHT = 0.42;
+const MASK_HALF_HEIGHT = ENGRAVING_STYLE.tab.maskHalfHeight;
 /** Horizontal padding either side of the digits, so the line stops slightly clear of the glyphs. */
-const MASK_PADDING = 0.12;
+const MASK_PADDING = ENGRAVING_STYLE.tab.maskPadding;
 
 /**
  * Draws a fret number on its string's line: a background-coloured mask

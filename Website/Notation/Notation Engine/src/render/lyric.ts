@@ -3,6 +3,7 @@ import { lyricElisionGlyphName, lyricHyphenGlyphName } from '../geometry/lyric.j
 import { getGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText, renderTextScaledGlyph } from './text.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderExtenderLineOptions {
   /** Typically Phase 5's getEngravingDefault('lyricLineThickness'). */
@@ -32,7 +33,10 @@ export function renderExtenderLine(
  * half the x-height puts it where a reader expects, which is the
  * conventional placement for the same glyph.
  */
-const HYPHEN_RISE = 0.32;
+const HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
+
+/** How far below the baseline the melisma line sits, as a fraction of the text size. */
+const EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
 
 export interface RenderLyricRowOptions {
   /** `config.fonts.lyricFont` -- the words themselves. */
@@ -111,7 +115,7 @@ export function renderLyricRow(
       case 'extender':
         children.push(
           renderExtenderLine(
-            { startX: item.startX, endX: item.endX, y: y + options.fontSize * 0.15 },
+            { startX: item.startX, endX: item.endX, y: y + options.fontSize * EXTENDER_DROP },
             { thickness: options.lineThickness, color: options.color },
           ),
         );

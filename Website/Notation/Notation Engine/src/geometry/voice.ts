@@ -35,7 +35,7 @@ export function voiceRestOffset(voiceId: number): number {
   return voiceId % 2 === 1 ? -step : step;
 }
 
-const NOTEHEAD_COLLISION_THRESHOLD = 1.0;
+const NOTEHEAD_COLLISION_THRESHOLD = ENGRAVING_STYLE.voice.noteheadCollisionThreshold;
 
 export interface NoteheadCollisionResolution {
   readonly offsetA: number;

@@ -378,6 +378,19 @@ export const ENGRAVING_STYLE = {
   },
 
   /**
+   * A volta's own number label ("1.", "1, 2.").
+   *
+   * The bracket's shape is `bracketLines`; where the number sits on it is
+   * the volta's own business and nothing else reads these two.
+   */
+  voltaLabel: {
+    /** How far in from the bracket's left end the number starts. */
+    inset: 0.45,
+    /** How far below the bracket's line it sits -- inside the bracket, as a songbook prints it. */
+    drop: 1.15,
+  },
+
+  /**
    * Spans -- the marks that reach from one note to another.
    *
    * §9.16 and §9.17 specify the SIDE and the SHAPE, not a distance, so
@@ -461,6 +474,87 @@ export const ENGRAVING_STYLE = {
     lyricLine: LYRIC_LINE_THICKNESS,
     /** `house` — a guitar slide's own line. */
     slide: SLIDE_THICKNESS,
+  },
+
+  /**
+   * The rolled-chord squiggle (§9.25).
+   *
+   * A wave's amplitude and its density are one decision: too few waves
+   * and a tall chord's roll reads as a zigzag rather than a ripple, too
+   * many and a two-note chord is a scribble. Both live here so the pair
+   * can be read together.
+   */
+  arpeggio: {
+    /** How far the squiggle swings either side of its centre line. */
+    amplitude: 0.28,
+    /** The lean, as a fraction of the amplitude, so the roll's direction reads without the mark drifting into the chord. */
+    leanPerAmplitude: 0.6,
+    /** One full zigzag per this many staff spaces, so the wave density stays constant as a chord grows. */
+    spacesPerWave: 0.62,
+    /** At least this many waves, however short the chord -- a two-note chord still has to read as a squiggle. */
+    minWaves: 5,
+  },
+
+  /** A hairpin's wide end: the half-height it opens to. */
+  hairpin: {
+    spread: 1.0,
+  },
+
+  /**
+   * A tuplet bracket's own hook, and its digit's place on the line.
+   *
+   * §9.17 gives the bracket's side and when it is needed, not its
+   * proportions -- so these are house numbers, the same kind as the
+   * spans above.
+   */
+  tuplet: {
+    /** How far each end turns back toward the notes. */
+    hookLength: 0.5,
+  },
+
+  /**
+   * What happens when two voices share a tick (§9.14).
+   *
+   * A notehead's own width is about 1.2 spaces, so a threshold below that
+   * puts two voices' heads on top of each other; the rule fires when the
+   * heads overlap, which is what this distance measures.
+   */
+  voice: {
+    noteheadCollisionThreshold: 1.0,
+  },
+
+  /** A metronome mark's own pieces (§9.21's `<metronome>`). */
+  metronome: {
+    /**
+     * Between the note glyph and its augmentation dot.
+     *
+     * The house `dotNoteDistance` is measured from a NOTEHEAD, and a
+     * `metNote` glyph carries its stem inside the same glyph, so the dot
+     * is already past the notehead by the time the glyph ends. This is
+     * just enough space to keep it off the stem.
+     */
+    dotGap: 0.25,
+  },
+
+  /** A lyric row's own offsets (§9.22). */
+  lyric: {
+    /**
+     * How far above the text baseline a hyphen is raised, as a fraction
+     * of the text size. Bravura's `lyricsHyphenBaseline` straddles the
+     * baseline (+0.14 to -0.136), so drawn as-is it reads as an
+     * underscore; roughly half an x-height puts it where a songbook does.
+     */
+    hyphenRise: 0.32,
+    /** How far below the baseline the melisma extender line sits, as a fraction of the text size. */
+    extenderDrop: 0.15,
+  },
+
+  /** A tablature digit's mask, which hides the string line behind it. */
+  tab: {
+    /** Half the mask's height -- enough to clear the digits without eating the neighbouring lines. */
+    maskHalfHeight: 0.42,
+    /** Padding either side of the digits, so the line stops slightly clear of them. */
+    maskPadding: 0.12,
   },
 
   rest: {

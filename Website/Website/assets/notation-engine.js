@@ -68919,6 +68919,18 @@ var NotationEngine = (() => {
       voltaBarNumberClearance: 0.4
     },
     /**
+     * A volta's own number label ("1.", "1, 2.").
+     *
+     * The bracket's shape is `bracketLines`; where the number sits on it is
+     * the volta's own business and nothing else reads these two.
+     */
+    voltaLabel: {
+      /** How far in from the bracket's left end the number starts. */
+      inset: 0.45,
+      /** How far below the bracket's line it sits -- inside the bracket, as a songbook prints it. */
+      drop: 1.15
+    },
+    /**
      * Spans -- the marks that reach from one note to another.
      *
      * §9.16 and §9.17 specify the SIDE and the SHAPE, not a distance, so
@@ -68999,6 +69011,80 @@ var NotationEngine = (() => {
       lyricLine: LYRIC_LINE_THICKNESS,
       /** `house` — a guitar slide's own line. */
       slide: SLIDE_THICKNESS
+    },
+    /**
+     * The rolled-chord squiggle (§9.25).
+     *
+     * A wave's amplitude and its density are one decision: too few waves
+     * and a tall chord's roll reads as a zigzag rather than a ripple, too
+     * many and a two-note chord is a scribble. Both live here so the pair
+     * can be read together.
+     */
+    arpeggio: {
+      /** How far the squiggle swings either side of its centre line. */
+      amplitude: 0.28,
+      /** The lean, as a fraction of the amplitude, so the roll's direction reads without the mark drifting into the chord. */
+      leanPerAmplitude: 0.6,
+      /** One full zigzag per this many staff spaces, so the wave density stays constant as a chord grows. */
+      spacesPerWave: 0.62,
+      /** At least this many waves, however short the chord -- a two-note chord still has to read as a squiggle. */
+      minWaves: 5
+    },
+    /** A hairpin's wide end: the half-height it opens to. */
+    hairpin: {
+      spread: 1
+    },
+    /**
+     * A tuplet bracket's own hook, and its digit's place on the line.
+     *
+     * §9.17 gives the bracket's side and when it is needed, not its
+     * proportions -- so these are house numbers, the same kind as the
+     * spans above.
+     */
+    tuplet: {
+      /** How far each end turns back toward the notes. */
+      hookLength: 0.5
+    },
+    /**
+     * What happens when two voices share a tick (§9.14).
+     *
+     * A notehead's own width is about 1.2 spaces, so a threshold below that
+     * puts two voices' heads on top of each other; the rule fires when the
+     * heads overlap, which is what this distance measures.
+     */
+    voice: {
+      noteheadCollisionThreshold: 1
+    },
+    /** A metronome mark's own pieces (§9.21's `<metronome>`). */
+    metronome: {
+      /**
+       * Between the note glyph and its augmentation dot.
+       *
+       * The house `dotNoteDistance` is measured from a NOTEHEAD, and a
+       * `metNote` glyph carries its stem inside the same glyph, so the dot
+       * is already past the notehead by the time the glyph ends. This is
+       * just enough space to keep it off the stem.
+       */
+      dotGap: 0.25
+    },
+    /** A lyric row's own offsets (§9.22). */
+    lyric: {
+      /**
+       * How far above the text baseline a hyphen is raised, as a fraction
+       * of the text size. Bravura's `lyricsHyphenBaseline` straddles the
+       * baseline (+0.14 to -0.136), so drawn as-is it reads as an
+       * underscore; roughly half an x-height puts it where a songbook does.
+       */
+      hyphenRise: 0.32,
+      /** How far below the baseline the melisma extender line sits, as a fraction of the text size. */
+      extenderDrop: 0.15
+    },
+    /** A tablature digit's mask, which hides the string line behind it. */
+    tab: {
+      /** Half the mask's height -- enough to clear the digits without eating the neighbouring lines. */
+      maskHalfHeight: 0.42,
+      /** Padding either side of the digits, so the line stops slightly clear of them. */
+      maskPadding: 0.12
     },
     rest: {
       /**
@@ -69772,7 +69858,7 @@ var NotationEngine = (() => {
     const step = ENGRAVING_STYLE.rest.multiVoiceOffset * (ENGRAVING_STYLE.rest.multiVoiceTwoSpaceOffset ? 2 : 1);
     return voiceId % 2 === 1 ? -step : step;
   }
-  var NOTEHEAD_COLLISION_THRESHOLD = 1;
+  var NOTEHEAD_COLLISION_THRESHOLD = ENGRAVING_STYLE.voice.noteheadCollisionThreshold;
   function resolveNoteheadCollision(positionA, voiceIdA, positionB, voiceIdB, noteheadWidth2) {
     const distance = Math.abs(positionA - positionB);
     if (distance >= NOTEHEAD_COLLISION_THRESHOLD) {
@@ -69825,7 +69911,7 @@ var NotationEngine = (() => {
     }
     return `tuplet${digit}`;
   }
-  var HOOK_LENGTH = 0.5;
+  var HOOK_LENGTH = ENGRAVING_STYLE.tuplet.hookLength;
   function computeTupletBracketShape(startX, endX, y, side, numberGap) {
     return { startX, endX, y, side, hookLength: HOOK_LENGTH, numberGap };
   }
@@ -69907,7 +69993,7 @@ var NotationEngine = (() => {
   }
 
   // src/geometry/hairpin.ts
-  var HAIRPIN_SPREAD = 1;
+  var HAIRPIN_SPREAD = ENGRAVING_STYLE.hairpin.spread;
   function computeHairpinShape(startX, endX, y, kind) {
     return { startX, endX, y, kind, spread: HAIRPIN_SPREAD };
   }
@@ -70401,13 +70487,13 @@ var NotationEngine = (() => {
   }
 
   // src/geometry/arpeggio.ts
-  var ARPEGGIO_AMPLITUDE = 0.28;
-  var LEAN_PER_AMPLITUDE = 0.6;
+  var ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
+  var LEAN_PER_AMPLITUDE = ENGRAVING_STYLE.arpeggio.leanPerAmplitude;
   function arpeggioMaxHalfWidth() {
     return ARPEGGIO_AMPLITUDE * (1 + LEAN_PER_AMPLITUDE / 2);
   }
-  var SPACES_PER_WAVE = 0.62;
-  var MIN_WAVES = 5;
+  var SPACES_PER_WAVE = ENGRAVING_STYLE.arpeggio.spacesPerWave;
+  var MIN_WAVES = ENGRAVING_STYLE.arpeggio.minWaves;
   function computeArpeggioShape(x2, topY, bottomY, direction = "up") {
     const height = Math.max(bottomY - topY, 0);
     const waves = Math.max(MIN_WAVES, Math.round(height / SPACES_PER_WAVE));
@@ -70659,8 +70745,8 @@ ${denominator}`;
   }
 
   // src/render/volta.ts
-  var LABEL_INSET = 0.45;
-  var LABEL_DROP = 1.15;
+  var LABEL_INSET = ENGRAVING_STYLE.voltaLabel.inset;
+  var LABEL_DROP = ENGRAVING_STYLE.voltaLabel.drop;
   function renderVolta(geometry, options) {
     const { x: x2, y, color } = options;
     const parts = bracketLines({
@@ -70969,7 +71055,8 @@ ${denominator}`;
       "stroke-width": options.thickness
     });
   }
-  var HYPHEN_RISE = 0.32;
+  var HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
+  var EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
   function renderLyricRow(items, y, options) {
     const hyphenChar = getGlyph(lyricHyphenGlyphName())?.char;
     const elisionChar = getGlyph(lyricElisionGlyphName())?.char;
@@ -71016,7 +71103,7 @@ ${denominator}`;
         case "extender":
           children.push(
             renderExtenderLine(
-              { startX: item.startX, endX: item.endX, y: y + options.fontSize * 0.15 },
+              { startX: item.startX, endX: item.endX, y: y + options.fontSize * EXTENDER_DROP },
               { thickness: options.lineThickness, color: options.color }
             )
           );
@@ -71042,8 +71129,8 @@ ${denominator}`;
       inkBottom: ink.bottom
     };
   }
-  var MASK_HALF_HEIGHT = 0.42;
-  var MASK_PADDING = 0.12;
+  var MASK_HALF_HEIGHT = ENGRAVING_STYLE.tab.maskHalfHeight;
+  var MASK_PADDING = ENGRAVING_STYLE.tab.maskPadding;
   function renderTabNumber(glyphNames, options) {
     if (glyphNames.length === 0) return "";
     const metrics = glyphNames.map(tabGlyphMetrics);
@@ -71097,7 +71184,7 @@ ${denominator}`;
     }
     return glyph.advanceWidth;
   }
-  var DOT_GAP = 0.25;
+  var DOT_GAP = ENGRAVING_STYLE.metronome.dotGap;
   function metronomeMarkWidth(noteGlyphName, dotGlyphName, beatsPerMinute, fontSize, noteToEqualsGap) {
     let width = glyphAdvanceWidth(noteGlyphName);
     if (dotGlyphName !== void 0) width += DOT_GAP + glyphAdvanceWidth(dotGlyphName);

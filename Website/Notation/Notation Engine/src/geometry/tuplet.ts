@@ -1,3 +1,4 @@
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { StemDirection } from './stem.js';
 
 /**
@@ -52,7 +53,7 @@ export interface TupletBracketShape {
   readonly numberGap?: { readonly startX: number; readonly endX: number } | undefined;
 }
 
-const HOOK_LENGTH = 0.5;
+const HOOK_LENGTH = ENGRAVING_STYLE.tuplet.hookLength;
 
 /** The bracket's endpoints and hook length -- a horizontal line from startX to endX at y, with a short perpendicular hook at each end pointing back toward the notes. */
 export function computeTupletBracketShape(
