@@ -1,6 +1,6 @@
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { augmentationDotGlyphName, type DotPlacement } from '../geometry/augmentation-dot.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderDotsOptions {
   /** The staff's bottom line, which a `DotPlacement.position` is measured from. */
@@ -17,10 +17,6 @@ export function renderAugmentationDots(
   if (placements.length === 0) return '';
   const glyph = requireGlyph(augmentationDotGlyphName(), 'augmentation dot');
   return placements
-    .map((p) =>
-      svgGlyphText(p.x, options.staffBottomY + p.position, glyph.char, options.fontFamily, {
-        fill: options.color,
-      }),
-    )
+    .map((p) => drawGlyph(glyph, p.x, options.staffBottomY + p.position, options))
     .join('\n');
 }

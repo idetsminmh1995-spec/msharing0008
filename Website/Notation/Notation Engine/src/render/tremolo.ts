@@ -1,6 +1,6 @@
 import { getGlyph } from '../glyphs/glyph-table.js';
 import type { TremoloPlacement } from '../geometry/tremolo.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderTremoloOptions {
   /** The SMuFL font the `tremolo*` glyphs come from. */
@@ -26,7 +26,5 @@ export function renderTremolo(
 ): string {
   const glyph = getGlyph(glyphName);
   if (glyph === undefined) return '';
-  return svgGlyphText(placement.x, placement.y, glyph.char, options.fontFamily, {
-    fill: options.color,
-  });
+  return drawGlyph(glyph, placement.x, placement.y, options);
 }

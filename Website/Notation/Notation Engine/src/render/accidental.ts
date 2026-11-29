@@ -1,5 +1,5 @@
 import { requireGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderAccidentalOptions {
   readonly x: number;
@@ -11,7 +11,5 @@ export interface RenderAccidentalOptions {
 /** Draws one accidental glyph (from geometry's accidentalGlyphName) at the given position. */
 export function renderAccidental(glyphName: string, options: RenderAccidentalOptions): string {
   const glyph = requireGlyph(glyphName, 'accidental');
-  return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-    fill: options.color,
-  });
+  return drawGlyph(glyph, options.x, options.y, options);
 }

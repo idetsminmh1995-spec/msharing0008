@@ -1,8 +1,9 @@
 import type { BarlineGeometry } from '../geometry/barline.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText, svgGroup, svgLine } from './svg-primitives.js';
+import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderBarlineOptions {
   /** X position of the barline's left edge. */
@@ -41,16 +42,9 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
       );
     } else {
       const glyph = requireGlyph('repeatDot', 'repeat dot');
-      parts.push(
-        svgGlyphText(x + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, glyph.char, fontFamily, {
-          fill: color,
-        }),
-      );
-      parts.push(
-        svgGlyphText(x + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, glyph.char, fontFamily, {
-          fill: color,
-        }),
-      );
+      const dotOptions = { fontFamily, color };
+      parts.push(drawGlyph(glyph, x + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, dotOptions));
+      parts.push(drawGlyph(glyph, x + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, dotOptions));
     }
   }
 

@@ -8,7 +8,7 @@ import {
 } from '../geometry/time-signature.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 /** Draws a display string left to right using each glyph's Bravura advance width. Returns markup only -- see textWidth() for total horizontal advance. */
 function renderDigitString(
@@ -22,7 +22,7 @@ function renderDigitString(
   let cursor = x;
   for (const ch of text) {
     const glyph = glyphForTimeSigChar(ch);
-    parts.push(svgGlyphText(cursor, y, glyph.char, fontFamily, { fill: color }));
+    parts.push(drawGlyph(glyph, cursor, y, { fontFamily, color }));
     cursor += charAdvance(ch);
   }
   return parts.join('\n');
@@ -55,13 +55,10 @@ export function renderTimeSignature(
   if (sig.symbol === 'common' || sig.symbol === 'cut') {
     const glyphName = sig.symbol === 'common' ? 'timeSigCommon' : 'timeSigCutCommon';
     const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
-    return svgGlyphText(
-      x,
-      staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline,
-      glyph.char,
+    return drawGlyph(glyph, x, staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline, {
       fontFamily,
-      { fill: color },
-    );
+      color,
+    });
   }
 
   const numText = numeratorText(sig);

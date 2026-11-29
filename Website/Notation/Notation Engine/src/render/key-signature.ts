@@ -1,6 +1,6 @@
 import type { CancellationNatural, KeySignatureAccidental } from '../geometry/key-signature.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderKeySignatureOptions {
   /** X position of the FIRST accidental. */
@@ -22,15 +22,7 @@ export function renderKeySignature(
   const glyph = requireGlyph(glyphName, 'key-signature accidental');
   return accidentals
     .map((acc, i) =>
-      svgGlyphText(
-        options.x + i * options.spacing,
-        options.staffBottomY + acc.y,
-        glyph.char,
-        options.fontFamily,
-        {
-          fill: options.color,
-        },
-      ),
+      drawGlyph(glyph, options.x + i * options.spacing, options.staffBottomY + acc.y, options),
     )
     .join('\n');
 }
@@ -51,15 +43,7 @@ export function renderCancellationNaturals(
   const glyph = requireGlyph('accidentalNatural', 'cancellation natural');
   return naturals
     .map((n, i) =>
-      svgGlyphText(
-        options.x + i * options.spacing,
-        options.staffBottomY + n.y,
-        glyph.char,
-        options.fontFamily,
-        {
-          fill: options.color,
-        },
-      ),
+      drawGlyph(glyph, options.x + i * options.spacing, options.staffBottomY + n.y, options),
     )
     .join('\n');
 }

@@ -1,7 +1,7 @@
 import type { BraceShape } from '../geometry/system.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInkHeight } from '../geometry/glyph-metrics.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderBraceOptions {
   readonly color: string;
@@ -28,6 +28,6 @@ export function renderBrace(shape: BraceShape, options: RenderBraceOptions): str
   // grand staff put it a dozen staff spaces clear of the music, and in
   // page mode dropped each system's brace onto the PREVIOUS page. Found
   // by Phase 52, reading back an exported PDF of a real piano score.
-  const inner = svgGlyphText(0, 0, glyph.char, options.fontFamily, { fill: options.color });
+  const inner = drawGlyph(glyph, 0, 0, options);
   return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
 }

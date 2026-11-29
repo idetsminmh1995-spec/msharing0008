@@ -153,6 +153,7 @@ var NotationEngine = (() => {
     diatonicIndex: () => diatonicIndex,
     dotPlacements: () => dotPlacements,
     dotPosition: () => dotPosition,
+    drawGlyph: () => drawGlyph,
     drumChoiceOrder: () => drumChoiceOrder,
     drumDiagnostic: () => drumDiagnostic,
     drumLookupDiagnostics: () => drumLookupDiagnostics,
@@ -70657,12 +70658,15 @@ ${children.join("\n")}
     return svgGroup(lines);
   }
 
+  // src/render/glyph.ts
+  function drawGlyph(glyph, x2, y, options) {
+    return svgGlyphText(x2, y, glyph.char, options.fontFamily, { fill: options.color });
+  }
+
   // src/render/clef.ts
   function renderClef(clefDef, options) {
     const glyph = requireGlyph(clefDef.glyphName, `clef "${clefDef.name}"`);
-    return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-      fill: options.color
-    });
+    return drawGlyph(glyph, options.x, options.y, options);
   }
 
   // src/render/key-signature.ts
@@ -70670,29 +70674,13 @@ ${children.join("\n")}
     const glyphName = accidentals[0]?.type === "flat" ? "accidentalFlat" : "accidentalSharp";
     const glyph = requireGlyph(glyphName, "key-signature accidental");
     return accidentals.map(
-      (acc, i2) => svgGlyphText(
-        options.x + i2 * options.spacing,
-        options.staffBottomY + acc.y,
-        glyph.char,
-        options.fontFamily,
-        {
-          fill: options.color
-        }
-      )
+      (acc, i2) => drawGlyph(glyph, options.x + i2 * options.spacing, options.staffBottomY + acc.y, options)
     ).join("\n");
   }
   function renderCancellationNaturals(naturals, options) {
     const glyph = requireGlyph("accidentalNatural", "cancellation natural");
     return naturals.map(
-      (n, i2) => svgGlyphText(
-        options.x + i2 * options.spacing,
-        options.staffBottomY + n.y,
-        glyph.char,
-        options.fontFamily,
-        {
-          fill: options.color
-        }
-      )
+      (n, i2) => drawGlyph(glyph, options.x + i2 * options.spacing, options.staffBottomY + n.y, options)
     ).join("\n");
   }
 
@@ -70702,7 +70690,7 @@ ${children.join("\n")}
     let cursor = x2;
     for (const ch of text) {
       const glyph = glyphForTimeSigChar(ch);
-      parts.push(svgGlyphText(cursor, y, glyph.char, fontFamily, { fill: color }));
+      parts.push(drawGlyph(glyph, cursor, y, { fontFamily, color }));
       cursor += charAdvance(ch);
     }
     return parts.join("\n");
@@ -70712,13 +70700,10 @@ ${children.join("\n")}
     if (sig.symbol === "common" || sig.symbol === "cut") {
       const glyphName = sig.symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
       const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
-      return svgGlyphText(
-        x2,
-        staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline,
-        glyph.char,
+      return drawGlyph(glyph, x2, staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline, {
         fontFamily,
-        { fill: color }
-      );
+        color
+      });
     }
     const numText = numeratorText(sig);
     const denText = denominatorText(sig);
@@ -70792,16 +70777,9 @@ ${denominator}`;
         );
       } else {
         const glyph = requireGlyph("repeatDot", "repeat dot");
-        parts.push(
-          svgGlyphText(x2 + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, glyph.char, fontFamily, {
-            fill: color
-          })
-        );
-        parts.push(
-          svgGlyphText(x2 + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, glyph.char, fontFamily, {
-            fill: color
-          })
-        );
+        const dotOptions = { fontFamily, color };
+        parts.push(drawGlyph(glyph, x2 + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, dotOptions));
+        parts.push(drawGlyph(glyph, x2 + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, dotOptions));
       }
     }
     return svgGroup(parts);
@@ -70919,9 +70897,7 @@ ${denominator}`;
   }
   function renderNotehead(glyphName, options) {
     const glyph = requireGlyph(glyphName, "notehead");
-    return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-      fill: options.color
-    });
+    return drawGlyph(glyph, options.x, options.y, options);
   }
 
   // src/render/stem.ts
@@ -70950,25 +70926,19 @@ ${denominator}`;
   function renderFlag(durationType, options) {
     const glyphName = flagGlyphName(durationType, options.direction);
     const glyph = requireGlyph(glyphName, "flag");
-    return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-      fill: options.color
-    });
+    return drawGlyph(glyph, options.x, options.y, options);
   }
 
   // src/render/rest.ts
   function renderRest(glyphName, options) {
     const glyph = requireGlyph(glyphName, "rest");
-    return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-      fill: options.color
-    });
+    return drawGlyph(glyph, options.x, options.y, options);
   }
 
   // src/render/accidental.ts
   function renderAccidental(glyphName, options) {
     const glyph = requireGlyph(glyphName, "accidental");
-    return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-      fill: options.color
-    });
+    return drawGlyph(glyph, options.x, options.y, options);
   }
 
   // src/render/beam.ts
@@ -71052,7 +71022,7 @@ ${denominator}`;
   }
   function renderTupletNumber(glyphName, x2, y, options) {
     const glyph = requireGlyph(glyphName, "tuplet number");
-    return svgGlyphText(x2, y, glyph.char, options.fontFamily, { fill: options.color });
+    return drawGlyph(glyph, x2, y, options);
   }
 
   // src/render/system.ts
@@ -71061,16 +71031,14 @@ ${denominator}`;
     const nominalHeight = glyphInkHeight("brace") || 1;
     const targetHeight = shape.bottomY - shape.topY;
     const scaleY = nominalHeight !== 0 ? targetHeight / nominalHeight : 1;
-    const inner = svgGlyphText(0, 0, glyph.char, options.fontFamily, { fill: options.color });
+    const inner = drawGlyph(glyph, 0, 0, options);
     return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
   }
 
   // src/render/mark.ts
   function renderMark(glyphName, options) {
     const glyph = requireGlyph(glyphName, "mark");
-    return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-      fill: options.color
-    });
+    return drawGlyph(glyph, options.x, options.y, options);
   }
 
   // src/render/hairpin.ts
@@ -71196,9 +71164,7 @@ ${denominator}`;
     let cursorX = originX;
     glyphNames.forEach((name, i2) => {
       const glyph = requireGlyph(name, "tab digit");
-      parts.push(
-        svgGlyphText(cursorX, baselineY, glyph.char, options.fontFamily, { fill: options.color })
-      );
+      parts.push(drawGlyph(glyph, cursorX, baselineY, options));
       cursorX += metrics[i2]?.advanceWidth ?? 0;
     });
     return parts.join("\n");
@@ -71225,11 +71191,11 @@ ${denominator}`;
   function renderMetronomeMark(noteGlyphName, dotGlyphName, beatsPerMinute, options) {
     const parts = [];
     let cursorX = options.x;
-    parts.push(drawGlyph(noteGlyphName, cursorX, options));
+    parts.push(glyphAt(noteGlyphName, cursorX, options));
     cursorX += glyphAdvanceWidth(noteGlyphName);
     if (dotGlyphName !== void 0) {
       cursorX += DOT_GAP;
-      parts.push(drawGlyph(dotGlyphName, cursorX, options));
+      parts.push(glyphAt(dotGlyphName, cursorX, options));
       cursorX += glyphAdvanceWidth(dotGlyphName);
     }
     cursorX += options.noteToEqualsGap;
@@ -71245,9 +71211,11 @@ ${denominator}`;
     );
     return parts.join("\n");
   }
-  function drawGlyph(name, x2, options) {
-    const glyph = requireGlyph(name, "metronome mark component");
-    return svgGlyphText(x2, options.y, glyph.char, options.musicFont, { fill: options.color });
+  function glyphAt(name, x2, options) {
+    return drawGlyph(requireGlyph(name, "metronome mark component"), x2, options.y, {
+      fontFamily: options.musicFont,
+      color: options.color
+    });
   }
 
   // src/render/cursor.ts
@@ -71308,11 +71276,7 @@ ${denominator}`;
   function renderAugmentationDots(placements, options) {
     if (placements.length === 0) return "";
     const glyph = requireGlyph(augmentationDotGlyphName(), "augmentation dot");
-    return placements.map(
-      (p) => svgGlyphText(p.x, options.staffBottomY + p.position, glyph.char, options.fontFamily, {
-        fill: options.color
-      })
-    ).join("\n");
+    return placements.map((p) => drawGlyph(glyph, p.x, options.staffBottomY + p.position, options)).join("\n");
   }
 
   // src/render/chord-symbol.ts
@@ -71375,9 +71339,7 @@ ${denominator}`;
   function renderTremolo(glyphName, placement, options) {
     const glyph = getGlyph(glyphName);
     if (glyph === void 0) return "";
-    return svgGlyphText(placement.x, placement.y, glyph.char, options.fontFamily, {
-      fill: options.color
-    });
+    return drawGlyph(glyph, placement.x, placement.y, options);
   }
 
   // src/render/arpeggio.ts

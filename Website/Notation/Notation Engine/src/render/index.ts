@@ -29,6 +29,7 @@ export * from './cursor.js';
 export * from './debug-overlay.js';
 export * from './augmentation-dot.js';
 export * from './text.js';
+export * from './glyph.js';
 export * from './chord-symbol.js';
 export * from './expression-mark.js';
 export * from './tremolo.js';

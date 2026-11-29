@@ -1,6 +1,6 @@
 import type { ClefDefinition } from '../geometry/clef.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderClefOptions {
   readonly x: number;
@@ -26,7 +26,5 @@ export interface RenderClefOptions {
 /** Draws a clef's glyph at the staff's bottom line. Throws if the clef's glyphName isn't a real SMuFL glyph (should never happen for the built-in clef constants -- only relevant if a caller defines a custom ClefDefinition with a typo). */
 export function renderClef(clefDef: ClefDefinition, options: RenderClefOptions): string {
   const glyph = requireGlyph(clefDef.glyphName, `clef "${clefDef.name}"`);
-  return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-    fill: options.color,
-  });
+  return drawGlyph(glyph, options.x, options.y, options);
 }

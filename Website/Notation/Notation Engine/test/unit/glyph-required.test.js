@@ -41,6 +41,21 @@ describe('glyph lookup: one failure, one wording', () => {
     );
   });
 
+  test('every glyph is drawn the same way: the music font, the 4x em, the caller\'s ink', () => {
+    const options = { fontFamily: 'Bravura', color: '#123456' };
+    const drawn = NE.drawGlyph(NE.getGlyph('noteheadBlack'), 3, 7, options);
+    // One <text>, the music font, one em = four staff spaces (SMuFL's
+    // scoring convention), the caller's colour -- and nothing else, because
+    // the point of the single door is that there is nothing else to vary.
+    assert.match(drawn, /^<text x="3" y="7" font-family="Bravura" font-size="4" fill="#123456">/);
+    // A rest and a clef come out of the same function, so a change here is
+    // a change everywhere rather than in eighteen places.
+    assert.match(
+      NE.drawGlyph(NE.getGlyph('restQuarter'), 0, 0, options),
+      / font-family="Bravura" font-size="4" fill="#123456"/,
+    );
+  });
+
   test('a stem asks for the notehead anchor it needs by name', () => {
     assert.throws(
       () =>

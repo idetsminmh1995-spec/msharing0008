@@ -1,7 +1,8 @@
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInk } from '../geometry/glyph-metrics.js';
-import { hasBackground, svgGlyphText, svgRect } from './svg-primitives.js';
+import { hasBackground, svgRect } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderTabNumberOptions {
   readonly x: number;
@@ -109,9 +110,7 @@ export function renderTabNumber(
   let cursorX = originX;
   glyphNames.forEach((name, i) => {
     const glyph = requireGlyph(name, 'tab digit');
-    parts.push(
-      svgGlyphText(cursorX, baselineY, glyph.char, options.fontFamily, { fill: options.color }),
-    );
+    parts.push(drawGlyph(glyph, cursorX, baselineY, options));
     cursorX += metrics[i]?.advanceWidth ?? 0;
   });
 

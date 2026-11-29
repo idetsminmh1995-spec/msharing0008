@@ -1,7 +1,7 @@
 import type { StemDirection } from '../geometry/stem.js';
 import { flagGlyphName, type DurationType } from '../geometry/flag.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText } from './svg-primitives.js';
+import { drawGlyph } from './glyph.js';
 
 export interface RenderFlagOptions {
   /** The stem's own X (matches renderStem's attachX -- a flag sits directly on the stem, not offset from it). */
@@ -17,7 +17,5 @@ export interface RenderFlagOptions {
 export function renderFlag(durationType: DurationType, options: RenderFlagOptions): string {
   const glyphName = flagGlyphName(durationType, options.direction);
   const glyph = requireGlyph(glyphName, 'flag');
-  return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
-    fill: options.color,
-  });
+  return drawGlyph(glyph, options.x, options.y, options);
 }
