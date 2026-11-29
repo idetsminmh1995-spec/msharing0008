@@ -620,6 +620,7 @@ var NotationEngine = (() => {
       duration: firstNote.duration,
       voice: firstNote.voice,
       ...firstNote.staff !== void 0 ? { staff: firstNote.staff } : {},
+      ...firstNote.crossStaffFrom !== void 0 ? { crossStaffFrom: firstNote.crossStaffFrom } : {},
       ...init.startTick !== void 0 ? { startTick: init.startTick } : {}
     };
   }
@@ -74180,6 +74181,24 @@ ${denominator}`;
       ...ev.notations.nonArpeggiate ? { nonArpeggiate: true } : {}
     });
   }
+  function markCrossStaffEvents(events) {
+    const first = events[0];
+    if (first === void 0) return events;
+    const voiceStaff = first.staff ?? 1;
+    if (events.every((event) => (event.staff ?? 1) === voiceStaff)) return events;
+    return events.map((event) => {
+      if ((event.staff ?? 1) === voiceStaff) return event;
+      if (event.kind === "chord") {
+        return {
+          ...event,
+          crossStaffFrom: voiceStaff,
+          notes: event.notes.map((note2) => ({ ...note2, crossStaffFrom: voiceStaff }))
+        };
+      }
+      if (event.kind === "note") return { ...event, crossStaffFrom: voiceStaff };
+      return event;
+    });
+  }
   function buildEvent(group, location, diagnostics, startTick) {
     const first = group[0];
     if (first === void 0) {
@@ -74747,7 +74766,7 @@ ${denominator}`;
             events.push(buildEvent(group, location, diagnostics, head.tick));
             i2 = j;
           }
-          voices.push(voice(voiceId, events));
+          voices.push(voice(voiceId, markCrossStaffEvents(events)));
           const lastRecord = sorted[sorted.length - 1];
           if (lastRecord !== void 0) {
             const voiceEndTick = lastRecord.tick + lastRecord.ev.ticks;
@@ -81613,7 +81632,29 @@ ${xrefOffset}
     if (event.kind !== "chord") return event.explicitStemDirection;
     return event.notes.find((note2) => note2.explicitStemDirection !== void 0)?.explicitStemDirection;
   }
-  function renderBeamGroup(events, xs, ctx, accidentalState, initialFifths, memberFifths, beamStyle, forcedDirection) {
+  function beamHomeStaff(members) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const member of members) {
+      const staff = member.staff ?? 1;
+      counts.set(staff, (counts.get(staff) ?? 0) + 1);
+    }
+    let best = 1;
+    let bestCount = 0;
+    let tied = false;
+    for (const [staff, count] of counts) {
+      if (count > bestCount) {
+        best = staff;
+        bestCount = count;
+        tied = false;
+      } else if (count === bestCount) {
+        tied = true;
+      }
+    }
+    if (!tied) return best;
+    const first = members[0];
+    return first?.crossStaffFrom ?? first?.staff ?? 1;
+  }
+  function renderBeamGroup(events, xs, ctx, accidentalState, initialFifths, memberFifths, beamStyle, forcedDirection, memberCtxs) {
     const memberParts = [];
     let state = accidentalState;
     let activeFifths = initialFifths;
@@ -81621,30 +81662,38 @@ ${xrefOffset}
     events.forEach((event, i2) => {
       const x2 = xs[i2];
       if (x2 === void 0) return;
+      const memberCtx = memberCtxs?.[i2] ?? ctx;
+      const staffOffset = memberCtx.measureBottomY - ctx.measureBottomY;
       const memberFifthsAtIndex = memberFifths[i2] ?? activeFifths;
       if (memberFifthsAtIndex !== activeFifths) {
         activeFifths = memberFifthsAtIndex;
         state = createAccidentalState(activeFifths);
       }
       if (event.kind === "chord") {
-        const heads = renderChordHeadsPart(event, x2, ctx, state);
+        const heads = renderChordHeadsPart(event, x2, memberCtx, state);
         memberParts.push([heads.svg]);
         state = heads.newAccidentalState;
         members.push({
           x: x2,
           positions: heads.positions,
+          homePositions: heads.positions.map((position) => position + staffOffset),
+          staffOffset,
+          ctx: memberCtx,
           glyphs: heads.glyphs,
           widestGlyph: heads.widestGlyph,
           drumStemDirections: heads.drumStemDirections,
           source: event
         });
       } else {
-        const head = renderNoteheadPart(event, x2, ctx, state);
+        const head = renderNoteheadPart(event, x2, memberCtx, state);
         memberParts.push([head.svg]);
         state = head.newAccidentalState;
         members.push({
           x: x2,
           positions: [head.position],
+          homePositions: [head.position + staffOffset],
+          staffOffset,
+          ctx: memberCtx,
           glyphs: [head.noteheadGlyph],
           widestGlyph: head.noteheadGlyph,
           drumStemDirections: [head.drumStemDirection],
@@ -81653,7 +81702,7 @@ ${xrefOffset}
       }
     });
     const middle = middleLineY(ctx.staffLines);
-    const allPositions = members.flatMap((m) => [...m.positions]);
+    const allPositions = members.flatMap((m) => [...m.homePositions]);
     const statedDirections = new Set(
       events.map(explicitStemDirectionOf).filter((value) => value !== void 0)
     );
@@ -81663,17 +81712,17 @@ ${xrefOffset}
     );
     const tableDirection = members.flatMap((member) => member.drumStemDirections ?? []).find((direction2) => direction2 !== void 0);
     const direction = isDrumBeam ? drumStemDirection(stated, tableDirection) : forcedDirection ?? stated ?? beamDirection(allPositions, middle);
-    const beamPositionOf = (m) => direction === "up" ? Math.min(...m.positions) : Math.max(...m.positions);
-    const attachPositionOf = (m) => direction === "up" ? Math.max(...m.positions) : Math.min(...m.positions);
+    const beamPositionOf = (m) => direction === "up" ? Math.min(...m.homePositions) : Math.max(...m.homePositions);
+    const attachPositionOf = (m) => direction === "up" ? Math.max(...m.homePositions) : Math.min(...m.homePositions);
+    const attachIndexOf = (m) => m.homePositions.findIndex((position) => position === attachPositionOf(m));
     const attachGlyphOf = (m) => {
-      const attachPosition = attachPositionOf(m);
-      const attachIndex = m.positions.findIndex((position) => position === attachPosition);
+      const attachIndex = attachIndexOf(m);
       return m.glyphs[attachIndex] ?? m.widestGlyph;
     };
     const beamPositions = members.map(beamPositionOf);
     const naturalLength = Math.max(
       DEFAULT_UNBEAMED_STEM_LENGTH,
-      ...beamPositions.map((p) => computeStemLength(p, middle, direction, ctx.theme.style))
+      ...members.filter((m) => m.staffOffset === 0).map((m) => computeStemLength(beamPositionOf(m), middle, direction, ctx.theme.style))
     );
     const stemXs = members.map((m) => {
       const attach = stemAttachPoint(attachGlyphOf(m), direction, m.x, 0);
@@ -81681,8 +81730,8 @@ ${xrefOffset}
     });
     const shape = computeBeamShape(beamPositions, stemXs, direction, beamStyle, naturalLength);
     members.forEach((m, i2) => {
-      const attachPosition = attachPositionOf(m);
-      const y = ctx.measureBottomY + attachPosition;
+      const attachLocal = m.positions[attachIndexOf(m)] ?? attachPositionOf(m) - m.staffOffset;
+      const y = m.ctx.measureBottomY + attachLocal;
       const stemX = stemXs[i2] ?? m.x;
       const beamY = ctx.measureBottomY + beamYAtX(shape, stemX);
       const stemGlyph = attachGlyphOf(m);
@@ -81715,8 +81764,8 @@ ${xrefOffset}
         Math.min(...m.positions),
         Math.max(...m.positions),
         direction,
-        ctx,
-        isDrumBeam ? beamYAtX(shape, stemX) : void 0,
+        m.ctx,
+        isDrumBeam ? beamYAtX(shape, stemX) - m.staffOffset : void 0,
         m.x + (attachInk.left + attachInk.right) / 2,
         [attachGlyphOf(m)]
       );
@@ -81727,8 +81776,8 @@ ${xrefOffset}
       const beamPosition = beamYAtX(shape, stemX);
       return {
         x: m.x,
-        topPosition: Math.min(...m.positions),
-        bottomPosition: Math.max(...m.positions),
+        topPosition: Math.min(...m.homePositions),
+        bottomPosition: Math.max(...m.homePositions),
         direction,
         noteheadGlyph: attachGlyphOf(m),
         beamPosition
@@ -84044,19 +84093,21 @@ ${xrefOffset}
             };
             const noteAreaX = noteAreaXOf(layout.x, measure2.number);
             const measureLayout = measureLayoutsByNumber.get(measure2.number);
-            const ctxAtTick = (tick) => {
+            const ctxAtTick = (tick) => ctxOfStaffAtTick(staffNumber, tick, bottomY);
+            const ctxOfStaffAtTick = (staffNo, tick, staffBottom) => {
               const state = stateAtTick(tick);
-              const spec = clefSpecAt(state, staffNumber);
+              const spec = clefSpecAt(state, staffNo);
               return {
                 clefDef: mapClef(spec.sign, spec.line).clefDef,
-                measureBottomY: bottomY,
-                staffLines: state.staffLinesByStaff[staffNumber] ?? staffLines,
+                measureBottomY: staffBottom,
+                staffLines: state.staffLinesByStaff[staffNo] ?? staffLinesFor(staffNo, attrs.staffLinesByStaff),
                 midiInstrumentsByPart,
                 theme,
                 ...part2.name !== void 0 ? { instrumentName: part2.name } : {},
                 ...fileDefaults !== void 0 ? { fileDefaults } : {}
               };
             };
+            const staffBottomOf = (staffNo) => staffNo === staffNumber ? bottomY : staffBottomY + systemY + staffOffsetFor(partIndex, staffNo - 1);
             for (const transition of attributeTransitions) {
               if (transition.staffNumber !== staffNumber) continue;
               const tickX = measureLayout?.positionsByTick.get(transition.tick);
@@ -84308,12 +84359,11 @@ ${xrefOffset}
               const anchorByIndex = /* @__PURE__ */ new Map();
               voice2.events.forEach((event, idx) => {
                 const eventStaff = event.staff ?? 1;
-                if (eventStaff !== staffNumber) return;
                 if (sharedDrumEventKeys.has(`${voice2.id}:${idx}`)) return;
                 const eventX = eventXs[idx] ?? 0;
                 const eventTick = starts[idx] ?? 0;
                 const eventAttributes = stateAtTick(eventTick);
-                if (eventAttributes.fifths !== activeFifths) {
+                if (eventStaff === staffNumber && eventAttributes.fifths !== activeFifths) {
                   activeFifths = eventAttributes.fifths;
                   accidentalState = createAccidentalState(activeFifths);
                 }
@@ -84323,6 +84373,11 @@ ${xrefOffset}
                 if (!isGraceNote && beamedIndices.has(idx)) {
                   const group = groupByFirstIndex.get(idx);
                   if (group === void 0) return;
+                  const groupNotesForStaff = group.eventIndices.map((i3) => voice2.events[i3]).filter(
+                    (e) => e !== void 0 && (e.kind === "note" || e.kind === "chord")
+                  );
+                  const homeStaff = beamHomeStaff(groupNotesForStaff);
+                  if (homeStaff !== staffNumber) return;
                   const groupIndices = group.eventIndices.filter((i3) => {
                     const kind = voice2.events[i3]?.kind;
                     return kind === "note" || kind === "chord";
@@ -84344,7 +84399,17 @@ ${xrefOffset}
                     activeFifths,
                     groupIndices.map((groupIndex) => stateAtTick(starts[groupIndex] ?? 0).fifths),
                     theme.beamStyle,
-                    forcedDirection
+                    forcedDirection,
+                    // Every member is drawn on its OWN staff; the group's beam
+                    // stays on `eventCtx`'s (see `beamHomeStaff`).
+                    groupNotes.map((member, memberIndex) => {
+                      const groupIndex = groupIndices[memberIndex] ?? 0;
+                      return ctxOfStaffAtTick(
+                        member.staff ?? 1,
+                        starts[groupIndex] ?? 0,
+                        staffBottomOf(member.staff ?? 1)
+                      );
+                    })
                   );
                   groupAnchors.forEach((anchor, memberIndex) => {
                     const eventIndex = groupIndices[memberIndex];
@@ -84439,6 +84504,7 @@ ${xrefOffset}
                   }
                   return;
                 }
+                if (eventStaff !== staffNumber) return;
                 if (event.kind === "chord") {
                   pendingTiesByVoiceAndStaff.delete(tieKey);
                   const { svg: svg2, newAccidentalState, anchor } = renderChord(

@@ -505,6 +505,40 @@ function buildSingle(ev: ParsedNoteEvent, startTick?: number): Note | Rest {
  * the first member with a diagnostic, rather than losing the whole
  * measure to an exception.
  */
+/**
+ * MusicXML's cross-staff notation: `<staff>` on a note says where its
+ * NOTEHEAD is drawn, not where its voice lives.
+ *
+ * A voice's own staff is the staff its FIRST event names -- the only rule a
+ * file gives us. An event drawn elsewhere
+ * records that staff as `crossStaffFrom`, which is what the renderer needs to
+ * put a beam back on the staff the voice is written on instead of leaving it
+ * stranded on the one notehead that happens to be borrowed.
+ *
+ * A voice that stays on one staff is returned untouched, so every score
+ * without cross-staff notation keeps the exact objects it had before.
+ */
+function markCrossStaffEvents(events: readonly MeasureEvent[]): readonly MeasureEvent[] {
+  const first = events[0];
+  if (first === undefined) return events;
+  const voiceStaff = first.staff ?? 1;
+  if (events.every((event) => (event.staff ?? 1) === voiceStaff)) return events;
+  return events.map((event) => {
+    if ((event.staff ?? 1) === voiceStaff) return event;
+    if (event.kind === 'chord') {
+      return {
+        ...event,
+        crossStaffFrom: voiceStaff,
+        notes: event.notes.map((note) => ({ ...note, crossStaffFrom: voiceStaff })),
+      };
+    }
+    if (event.kind === 'note') return { ...event, crossStaffFrom: voiceStaff };
+    // A rest borrowed onto another staff is just a rest there: it has no
+    // stem to reach back with, so it records nothing.
+    return event;
+  });
+}
+
 function buildEvent(
   group: readonly ParsedNoteEvent[],
   location: DiagnosticLocation,
@@ -1260,7 +1294,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
           events.push(buildEvent(group, location, diagnostics, head.tick));
           i = j;
         }
-        voices.push(makeVoice(voiceId, events));
+        voices.push(makeVoice(voiceId, markCrossStaffEvents(events)));
 
         // §10.7: a voice whose events run past what the current time
         // signature implies is kept and rendered anyway -- just warned
