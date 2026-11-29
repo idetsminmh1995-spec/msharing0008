@@ -120,6 +120,17 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
   အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
   က ဖုံးအုပ်သည်။
+- **သေးငယ်သော note (grace/cue) — အရွယ်ကို style table တစ်ခုတည်းမှ:**
+  `reducedNoteScale(kind, fileDefaults, style)` က ဖိုင်၏
+  `<note-size type="cue|grace">` ကို အရင်ယူပြီး၊ မရှိလျှင်
+  `style.note.cueNoteMag` (0.75) / `graceNoteMag` (0.7) ကို ယူသည်။ Grace note
+  သည် ယခင် **အရွယ်အပြည့်** ဆွဲနေခဲ့သည်; ယခု precomposed glyph နှင့် ၎င်း၏
+  accidental ကို notehead ကို ဗဟိုပြု၍ `scale(...)` ဖြင့် ချုံ့သည်၊ ၎င်း run
+  အတွက် ချန်ထားသော ကွက်လပ် (`graceNoteStep`) သည်လည်း scale နှင့်အတူ ကျသည်။
+  Cue note ၏ အရွယ်က ယခင် module-load constant မှ လာခဲ့သဖြင့်
+  `config.style.note.cueNoteMag` override မမီခဲ့ပါ — ယခု မီသည်။ Layout နှင့်
+  draw နှစ်ခုစလုံး တူညီသော scale ကို သုံးသည်။
+  Test: `test/unit/grace-note-size.test.js` (8)။
 - **§16.3 `<system-distance>` / `<top-system-distance>`:** `<print><system-layout>`
   ထဲက ထို နှစ်တန်ဖိုးကို parse လုပ်ပြီး ယခင် **မသုံး**ခဲ့ပါ။ ယခု
   `computePageLayout()` က optional `PageVerticalSpacing` (`systemDistance`,

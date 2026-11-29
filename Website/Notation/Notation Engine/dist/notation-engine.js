@@ -79858,19 +79858,25 @@ ${xrefOffset}
       (name) => glyphInkBoundsX(name).right
     )
   );
-  function graceNoteStep(style) {
-    return GRACE_NOTE_INK_WIDTH + style.spans.graceNoteGap;
+  function graceNoteStep(graceScale, style) {
+    return GRACE_NOTE_INK_WIDTH * graceScale + style.spans.graceNoteGap;
   }
-  var DEFAULT_CUE_NOTE_SCALE = ENGRAVING_STYLE.note.cueNoteMag;
-  function cueScaleForEvent(event, fileDefaults) {
+  function reducedNoteScale(kind, fileDefaults, style) {
+    const stated = fileDefaults?.noteSizes[kind];
+    const house = kind === "cue" ? style.note.cueNoteMag : style.note.graceNoteMag;
+    return Math.min(1, Math.max(0.1, stated ?? house));
+  }
+  function cueScaleForEvent(event, fileDefaults, style) {
     const cue = event.kind === "note" ? event.isCue === true : event.kind === "chord" && event.notes.some((n) => n.isCue === true);
-    return cue ? Math.max(0.1, fileDefaults?.noteSizes.cue ?? DEFAULT_CUE_NOTE_SCALE) : 1;
+    return cue ? reducedNoteScale("cue", fileDefaults, style) : 1;
   }
-  function scaleCueSvg(svg, event, x2, baselineY, fileDefaults) {
-    const scale = cueScaleForEvent(event, fileDefaults);
+  function scaleAbout(svg, x2, baselineY, scale) {
     return scale === 1 ? svg : svgGroup([svg], {
       transform: `translate(${x2} ${baselineY}) scale(${scale}) translate(${-x2} ${-baselineY})`
     });
+  }
+  function scaleCueSvg(svg, event, x2, baselineY, fileDefaults, style) {
+    return scaleAbout(svg, x2, baselineY, cueScaleForEvent(event, fileDefaults, style));
   }
   function carriesArpeggioMark(event) {
     if (event.kind === "note") {
@@ -79975,6 +79981,7 @@ ${xrefOffset}
     return drawn;
   }
   function computeMeasureLayout(measure2, measureTicks2, measureTempoMarks, headerWidth, spacingConfig, tempoFontSize, style, accidentals, attributeTransitions, fileDefaults) {
+    const graceScale = reducedNoteScale("grace", fileDefaults, style);
     const attacks = /* @__PURE__ */ new Set();
     const widthByTickAndStaff = /* @__PURE__ */ new Map();
     const eventByTick = /* @__PURE__ */ new Map();
@@ -79999,7 +80006,7 @@ ${xrefOffset}
         };
         put(
           widthByTickAndStaff,
-          attackWidth(event.duration.dots, style) * cueScaleForEvent(event, fileDefaults)
+          attackWidth(event.duration.dots, style) * cueScaleForEvent(event, fileDefaults, style)
         );
         put(
           leadingByTickAndStaff,
@@ -80027,7 +80034,7 @@ ${xrefOffset}
         leadingByTickAndStaff.set(tick, leading);
       }
       for (const [staff, count] of counts) {
-        leading.set(staff, (leading.get(staff) ?? 0) + count * graceNoteStep(style));
+        leading.set(staff, (leading.get(staff) ?? 0) + count * graceNoteStep(graceScale, style));
       }
     }
     const transitionLeadingByTickAndStaff = /* @__PURE__ */ new Map();
@@ -80105,7 +80112,7 @@ ${xrefOffset}
     const firstTick = ticks[0];
     const firstEvent = firstTick === void 0 ? void 0 : eventByTick.get(firstTick);
     const firstGraceLeading = firstTick === void 0 ? 0 : [...graceRunCountByTickAndStaff.get(firstTick)?.values() ?? []].reduce(
-      (max2, count) => Math.max(max2, count * graceNoteStep(style)),
+      (max2, count) => Math.max(max2, count * graceNoteStep(graceScale, style)),
       0
     );
     const firstAttackLeading = (firstEvent !== void 0 && carriesArpeggioMark(firstEvent) ? arpeggioLeadingWidth(style) : 0) + firstGraceLeading;
@@ -80333,7 +80340,7 @@ ${xrefOffset}
     }
     return starts;
   }
-  function applyGraceRunOffsets(style, events, starts, xs) {
+  function applyGraceRunOffsets(style, graceScale, events, starts, xs) {
     let index = 0;
     while (index < events.length) {
       const first = events[index];
@@ -80353,7 +80360,7 @@ ${xrefOffset}
       const count = end - index;
       const baseX = xs[index] ?? 0;
       for (let i2 = 0; i2 < count; i2++) {
-        xs[index + i2] = baseX - (count - i2) * graceNoteStep(style);
+        xs[index + i2] = baseX - (count - i2) * graceNoteStep(graceScale, style);
       }
       index = end;
     }
@@ -80771,7 +80778,7 @@ ${xrefOffset}
       ...drumStemDirection2 !== void 0 ? { drumStemDirection: drumStemDirection2 } : {}
     };
   }
-  function renderNoteOrRest(ev, x2, ctx, accidentalState, forcedDirection, restOffset) {
+  function renderNoteOrRest(ev, x2, ctx, accidentalState, forcedDirection, restOffset, graceScale) {
     if (ev.kind === "rest") {
       const restPosition = ev.displayStep !== void 0 && ev.displayOctave !== void 0 && ctx.clefDef.positionsByPitch ? staffPositionForPitch(ctx.clefDef, ev.displayStep, ev.displayOctave) + restOffset : restY(ev.duration.type, ctx.staffLines, restOffset);
       const y2 = ctx.measureBottomY + restPosition;
@@ -80867,7 +80874,7 @@ ${xrefOffset}
           fontFamily: ctx.theme.musicFont
         })
       );
-      return { svg: parts2.join("\n"), newAccidentalState: state };
+      return { svg: scaleAbout(parts2.join("\n"), x2, graceY, graceScale), newAccidentalState: state };
     }
     const parts = [];
     const head = renderNoteheadPart(ev, x2, ctx, accidentalState);
@@ -83517,7 +83524,8 @@ ${xrefOffset}
                       group.event,
                       sharedXs[index] ?? 0,
                       ctxAtTick(group.tick).measureBottomY,
-                      fileDefaults
+                      fileDefaults,
+                      theme.style
                     ),
                     source.voiceId,
                     source.index
@@ -83526,7 +83534,8 @@ ${xrefOffset}
                     group.event,
                     sharedXs[index] ?? 0,
                     ctxAtTick(group.tick).measureBottomY,
-                    fileDefaults
+                    fileDefaults,
+                    theme.style
                   )
                 );
               });
@@ -83554,7 +83563,13 @@ ${xrefOffset}
                 const baseX = realX !== void 0 ? noteAreaX + realX : noteAreaX + startTick / total * fallbackNoteAreaWidth;
                 return baseX + (collisionOffsets.get(`${voice2.id}:${startTick}`) ?? 0);
               });
-              applyGraceRunOffsets(theme.style, voice2.events, starts, eventXs);
+              applyGraceRunOffsets(
+                theme.style,
+                reducedNoteScale("grace", fileDefaults, theme.style),
+                voice2.events,
+                starts,
+                eventXs
+              );
               const beamableEvents = voice2.events.map((event, eventIndex) => {
                 const beamSource = event.kind === "chord" ? event.notes[0] : event.kind === "note" ? event : void 0;
                 const isRest = event.kind === "rest" || event.kind === "note" && event.isGrace === true || sharedDrumEventKeys.has(`${voice2.id}:${eventIndex}`);
@@ -83724,7 +83739,14 @@ ${xrefOffset}
                   }
                   svgParts.push(
                     withEventId(
-                      scaleCueSvg(svg2, event, eventX, eventCtx.measureBottomY, fileDefaults),
+                      scaleCueSvg(
+                        svg2,
+                        event,
+                        eventX,
+                        eventCtx.measureBottomY,
+                        fileDefaults,
+                        eventCtx.theme.style
+                      ),
                       voice2.id,
                       idx
                     )
@@ -83737,7 +83759,8 @@ ${xrefOffset}
                     eventCtx,
                     accidentalState,
                     forcedDirection,
-                    restOffset
+                    restOffset,
+                    reducedNoteScale("grace", fileDefaults, eventCtx.theme.style)
                   );
                   if (spanAnchor !== void 0) anchorByIndex.set(idx, spanAnchor);
                   if (event.kind === "note" && (event.slideStart === true || event.slideStop === true) && tieAnchor !== void 0) {
@@ -83817,7 +83840,14 @@ ${xrefOffset}
                   }
                   svgParts.push(
                     withEventId(
-                      scaleCueSvg(svg2, event, eventX, eventCtx.measureBottomY, fileDefaults),
+                      scaleCueSvg(
+                        svg2,
+                        event,
+                        eventX,
+                        eventCtx.measureBottomY,
+                        fileDefaults,
+                        eventCtx.theme.style
+                      ),
                       voice2.id,
                       idx
                     )

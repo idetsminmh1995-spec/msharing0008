@@ -910,22 +910,45 @@ const GRACE_NOTE_INK_WIDTH = Math.max(
  * because the gap is the caller's to set and a constant would freeze it
  * at module load -- see `config.style`.
  */
-function graceNoteStep(style: ResolvedStyle): number {
-  return GRACE_NOTE_INK_WIDTH + style.spans.graceNoteGap;
+function graceNoteStep(graceScale: number, style: ResolvedStyle): number {
+  return GRACE_NOTE_INK_WIDTH * graceScale + style.spans.graceNoteGap;
 }
 
 /** Whether this event's chord carries an arpeggio or non-arpeggio mark, i.e. needs that leading room. */
-/** MusicXML cue-note optical scale. File appearance note-size='cue' overrides this. */
-const DEFAULT_CUE_NOTE_SCALE = ENGRAVING_STYLE.note.cueNoteMag;
+/**
+ * How much smaller a reduced-size note draws: the file's own
+ * `<note-size type="cue|grace">` when it states one, else the style table.
+ * Reading the table here, rather than at module load, is what lets
+ * `config.style.note.cueNoteMag` and `graceNoteMag` reach the ink.
+ */
+function reducedNoteScale(
+  kind: 'cue' | 'grace',
+  fileDefaults: ScoreDefaults | undefined,
+  style: ResolvedStyle,
+): number {
+  const stated = fileDefaults?.noteSizes[kind];
+  const house = kind === 'cue' ? style.note.cueNoteMag : style.note.graceNoteMag;
+  return Math.min(1, Math.max(0.1, stated ?? house));
+}
+/** Cue notes shrink; everything else on the staff draws full size. */
 function cueScaleForEvent(
   event: Note | Chord | Rest,
   fileDefaults: ScoreDefaults | undefined,
+  style: ResolvedStyle,
 ): number {
   const cue =
     event.kind === 'note'
       ? event.isCue === true
       : event.kind === 'chord' && event.notes.some((n) => n.isCue === true);
-  return cue ? Math.max(0.1, fileDefaults?.noteSizes.cue ?? DEFAULT_CUE_NOTE_SCALE) : 1;
+  return cue ? reducedNoteScale('cue', fileDefaults, style) : 1;
+}
+/** Draws `svg` at `scale` about (x, baselineY) -- the point the ink hangs from. */
+function scaleAbout(svg: string, x: number, baselineY: number, scale: number): string {
+  return scale === 1
+    ? svg
+    : svgGroup([svg], {
+        transform: `translate(${x} ${baselineY}) scale(${scale}) translate(${-x} ${-baselineY})`,
+      });
 }
 function scaleCueSvg(
   svg: string,
@@ -933,13 +956,9 @@ function scaleCueSvg(
   x: number,
   baselineY: number,
   fileDefaults: ScoreDefaults | undefined,
+  style: ResolvedStyle,
 ): string {
-  const scale = cueScaleForEvent(event, fileDefaults);
-  return scale === 1
-    ? svg
-    : svgGroup([svg], {
-        transform: `translate(${x} ${baselineY}) scale(${scale}) translate(${-x} ${-baselineY})`,
-      });
+  return scaleAbout(svg, x, baselineY, cueScaleForEvent(event, fileDefaults, style));
 }
 function carriesArpeggioMark(event: Note | Chord | Rest): boolean {
   if (event.kind === 'note') {
@@ -1177,6 +1196,7 @@ function computeMeasureLayout(
    * it. A `Map` only to keep the old insertion-ordered key set; the
    * value is unused and the accidentals now come from `accidentals`.
    */
+  const graceScale = reducedNoteScale('grace', fileDefaults, style);
   const attacks = new Set<number>();
   /**
    * The widest thing drawn at each attack, PER STAFF.
@@ -1226,7 +1246,7 @@ function computeMeasureLayout(
       };
       put(
         widthByTickAndStaff,
-        attackWidth(event.duration.dots, style) * cueScaleForEvent(event, fileDefaults),
+        attackWidth(event.duration.dots, style) * cueScaleForEvent(event, fileDefaults, style),
       );
       // §9.25: an arpeggio mark is drawn to the LEFT of its chord, so the
       // spacing pass must reserve that room before the attack -- without
@@ -1268,7 +1288,7 @@ function computeMeasureLayout(
       leadingByTickAndStaff.set(tick, leading);
     }
     for (const [staff, count] of counts) {
-      leading.set(staff, (leading.get(staff) ?? 0) + count * graceNoteStep(style));
+      leading.set(staff, (leading.get(staff) ?? 0) + count * graceNoteStep(graceScale, style));
     }
   }
 
@@ -1398,7 +1418,7 @@ function computeMeasureLayout(
     firstTick === undefined
       ? 0
       : [...(graceRunCountByTickAndStaff.get(firstTick)?.values() ?? [])].reduce(
-          (max, count) => Math.max(max, count * graceNoteStep(style)),
+          (max, count) => Math.max(max, count * graceNoteStep(graceScale, style)),
           0,
         );
   const firstAttackLeading =
@@ -1784,6 +1804,7 @@ function eventStartTicks(events: readonly MeasureEvent[]): readonly number[] {
  */
 function applyGraceRunOffsets(
   style: ResolvedStyle,
+  graceScale: number,
   events: readonly MeasureEvent[],
   starts: readonly number[],
   xs: number[],
@@ -1807,7 +1828,7 @@ function applyGraceRunOffsets(
     const count = end - index;
     const baseX = xs[index] ?? 0;
     for (let i = 0; i < count; i++) {
-      xs[index + i] = baseX - (count - i) * graceNoteStep(style);
+      xs[index + i] = baseX - (count - i) * graceNoteStep(graceScale, style);
     }
     index = end;
   }
@@ -2606,6 +2627,8 @@ function renderNoteOrRest(
   accidentalState: AccidentalState,
   forcedDirection: StemDirection | undefined,
   restOffset: number,
+  /** How much smaller than full size a `<grace>` glyph draws -- see `reducedNoteScale`. */
+  graceScale: number,
 ): {
   svg: string;
   newAccidentalState: AccidentalState;
@@ -2739,7 +2762,11 @@ function renderNoteOrRest(
         fontFamily: ctx.theme.musicFont,
       }),
     );
-    return { svg: parts.join('\n'), newAccidentalState: state };
+    // A grace note draws small -- a cue for the eye, not a note of the
+    // part being played -- so the whole precomposed glyph plus its
+    // accidental scale about the notehead: the note stays on its own line
+    // and only its ink shrinks.
+    return { svg: scaleAbout(parts.join('\n'), x, graceY, graceScale), newAccidentalState: state };
   }
 
   const parts: string[] = [];
@@ -7097,6 +7124,7 @@ export function renderParsedMusicXml(
                         sharedXs[index] ?? 0,
                         ctxAtTick(group.tick).measureBottomY,
                         fileDefaults,
+                        theme.style,
                       ),
                       source.voiceId,
                       source.index,
@@ -7107,6 +7135,7 @@ export function renderParsedMusicXml(
                       sharedXs[index] ?? 0,
                       ctxAtTick(group.tick).measureBottomY,
                       fileDefaults,
+                      theme.style,
                     ),
               );
             });
@@ -7154,7 +7183,13 @@ export function renderParsedMusicXml(
             // A grace run shares its principal's tick, so every grace in
             // it would otherwise draw on the principal's own x. Spread
             // them across the leading space the spacing pass reserved.
-            applyGraceRunOffsets(theme.style, voice.events, starts, eventXs);
+            applyGraceRunOffsets(
+              theme.style,
+              reducedNoteScale('grace', fileDefaults, theme.style),
+              voice.events,
+              starts,
+              eventXs,
+            );
 
             // Phase 23 grouping: treat a rest, a chord, OR a grace note as
             // breaking a beamable run. Chords aren't supported by
@@ -7430,7 +7465,14 @@ export function renderParsedMusicXml(
                 }
                 svgParts.push(
                   withEventId(
-                    scaleCueSvg(svg, event, eventX, eventCtx.measureBottomY, fileDefaults),
+                    scaleCueSvg(
+                      svg,
+                      event,
+                      eventX,
+                      eventCtx.measureBottomY,
+                      fileDefaults,
+                      eventCtx.theme.style,
+                    ),
                     voice.id,
                     idx,
                   ),
@@ -7444,6 +7486,7 @@ export function renderParsedMusicXml(
                   accidentalState,
                   forcedDirection,
                   restOffset,
+                  reducedNoteScale('grace', fileDefaults, eventCtx.theme.style),
                 );
                 // A rest holds a tuplet's endpoint as readily as a note
                 // does, so it needs an anchor for the span pass; a tie
@@ -7562,7 +7605,14 @@ export function renderParsedMusicXml(
 
                 svgParts.push(
                   withEventId(
-                    scaleCueSvg(svg, event, eventX, eventCtx.measureBottomY, fileDefaults),
+                    scaleCueSvg(
+                      svg,
+                      event,
+                      eventX,
+                      eventCtx.measureBottomY,
+                      fileDefaults,
+                      eventCtx.theme.style,
+                    ),
                     voice.id,
                     idx,
                   ),
