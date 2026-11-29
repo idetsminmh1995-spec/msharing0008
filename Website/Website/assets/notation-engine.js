@@ -43,6 +43,7 @@ var NotationEngine = (() => {
     DOT_REST_DISTANCE: () => DOT_REST_DISTANCE,
     DRUM_FALLBACK_NOTEHEAD_SHAPE: () => DRUM_FALLBACK_NOTEHEAD_SHAPE,
     DRUM_FALLBACK_STAFF_POSITION: () => DRUM_FALLBACK_STAFF_POSITION,
+    DURATION_TYPES_LONGEST_FIRST: () => DURATION_TYPES_LONGEST_FIRST,
     ENGINE_VERSION: () => ENGINE_VERSION,
     FLAT_ORDER: () => FLAT_ORDER,
     GENERIC_PITCHED_PROFILE: () => GENERIC_PITCHED_PROFILE,
@@ -495,7 +496,7 @@ var NotationEngine = (() => {
     "512th": TICKS_PER_QUARTER / 128,
     "1024th": TICKS_PER_QUARTER / 256
   };
-  var TYPES_LONGEST_FIRST = [
+  var DURATION_TYPES_LONGEST_FIRST = [
     "whole",
     "half",
     "quarter",
@@ -526,7 +527,7 @@ var NotationEngine = (() => {
   }
   var TICK_EPSILON = 1e-6;
   function durationTypeAndDotsFromTicks(ticks, maxDots = 3) {
-    for (const type of TYPES_LONGEST_FIRST) {
+    for (const type of DURATION_TYPES_LONGEST_FIRST) {
       const base = baseTicksForType(type);
       for (let dots = 0; dots <= maxDots; dots++) {
         if (Math.abs(ticksWithDots(base, dots) - ticks) < TICK_EPSILON) {
@@ -72244,19 +72245,7 @@ ${denominator}`;
   }
 
   // src/parser/musicxml/note.ts
-  var KNOWN_DURATION_TYPES = /* @__PURE__ */ new Set([
-    "whole",
-    "half",
-    "quarter",
-    "eighth",
-    "16th",
-    "32nd",
-    "64th",
-    "128th",
-    "256th",
-    "512th",
-    "1024th"
-  ]);
+  var KNOWN_DURATION_TYPES = new Set(DURATION_TYPES_LONGEST_FIRST);
   function isKnownDurationType(value) {
     return KNOWN_DURATION_TYPES.has(value);
   }

@@ -29,8 +29,13 @@ const BASE_TICKS_FOR_TYPE: Readonly<Record<DurationType, number>> = {
   '1024th': TICKS_PER_QUARTER / 256,
 };
 
-/** Every DurationType, ordered longest to shortest -- used by durationTypeAndDotsFromTicks()'s search below. */
-const TYPES_LONGEST_FIRST: readonly DurationType[] = [
+/**
+ * Every DurationType, ordered longest to shortest. The order is what
+ * `durationTypeAndDotsFromTicks()` searches, and the membership is what
+ * the parser checks a file's `<type>` against, so both read this one list
+ * rather than each writing the eleven names out.
+ */
+export const DURATION_TYPES_LONGEST_FIRST: readonly DurationType[] = [
   'whole',
   'half',
   'quarter',
@@ -108,7 +113,7 @@ export function durationTypeAndDotsFromTicks(
   ticks: number,
   maxDots = 3,
 ): { type: DurationType; dots: number } | null {
-  for (const type of TYPES_LONGEST_FIRST) {
+  for (const type of DURATION_TYPES_LONGEST_FIRST) {
     const base = baseTicksForType(type);
     for (let dots = 0; dots <= maxDots; dots++) {
       if (Math.abs(ticksWithDots(base, dots) - ticks) < TICK_EPSILON) {

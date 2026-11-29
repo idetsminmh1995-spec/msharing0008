@@ -71,6 +71,18 @@ describe('duration/tick math (Phase 4)', () => {
     assert.ok(close(NE.ticksToXmlDivisions(240, 4), 2));
   });
 
+  test('the one duration-type list is longest-first and complete', () => {
+    const types = NE.DURATION_TYPES_LONGEST_FIRST;
+    assert.equal(types[0], 'whole');
+    assert.equal(types[types.length - 1], '1024th');
+    assert.equal(new Set(types).size, types.length, 'no duplicate names');
+    // Every type has a tick length, which is what makes the list usable as
+    // the search order in durationTypeAndDotsFromTicks().
+    for (const type of types) {
+      assert.equal(typeof NE.duration(type, 0, NE.baseTicksForType(type)).ticks, 'number');
+    }
+  });
+
   test('sumTicks totals a chain of tied notes', () => {
     const tied = [NE.duration('eighth', 0, 240), NE.duration('eighth', 0, 240)];
     assert.ok(close(NE.sumTicks(tied), 480));

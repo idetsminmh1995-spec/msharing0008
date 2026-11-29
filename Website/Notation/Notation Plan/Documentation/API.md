@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-807 exported symbols, by module.
+808 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -456,6 +456,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | const | `TICKS_PER_QUARTER` | The engine's internal tick resolution: how many ticks make up one quarter note, REGARDLESS of what <divisions> value the source MusicXML used. |
+| const | `DURATION_TYPES_LONGEST_FIRST` | Every DurationType, ordered longest to shortest. |
 | function | `baseTicksForType` | The base tick length of a duration type, with no dots and no tuplet applied. |
 | function | `ticksWithDots` | Dotted-note expansion: each dot adds half of what the previous dot (or the base note, for the first dot) added. |
 | function | `applyTuplet` | A tuplet ratio scales ticks down: `actualNotes` notes fill the time `normalNotes` of them normally would, so each actual note is shorter by a factor of normalNotes/actualNotes (e.g. a standard triplet: 3 actual notes in the time of 2 normal ones, so each is 2/3 its written length). |

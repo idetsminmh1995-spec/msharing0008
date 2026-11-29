@@ -1,6 +1,10 @@
 import type { DurationType } from '../../core/duration.js';
 import type { BeamHint, LyricSyllable } from '../../core/note.js';
-import { durationTypeAndDotsFromTicks, xmlDivisionsToTicks } from '../../core/duration-math.js';
+import {
+  DURATION_TYPES_LONGEST_FIRST,
+  durationTypeAndDotsFromTicks,
+  xmlDivisionsToTicks,
+} from '../../core/duration-math.js';
 import type { PitchStep } from '../../core/pitch.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
 import { attrOf, childrenNamed, firstChildNamed, intOf, numberOf, textOf } from './dom-helpers.js';
@@ -12,19 +16,7 @@ import {
 } from '../../geometry/accidental.js';
 import { isKnownMusicXmlNotehead, isKnownSmuflNoteheadGlyphName } from '../../geometry/notehead.js';
 
-const KNOWN_DURATION_TYPES: ReadonlySet<string> = new Set([
-  'whole',
-  'half',
-  'quarter',
-  'eighth',
-  '16th',
-  '32nd',
-  '64th',
-  '128th',
-  '256th',
-  '512th',
-  '1024th',
-]);
+const KNOWN_DURATION_TYPES: ReadonlySet<string> = new Set(DURATION_TYPES_LONGEST_FIRST);
 
 export function isKnownDurationType(value: string): value is DurationType {
   return KNOWN_DURATION_TYPES.has(value);
