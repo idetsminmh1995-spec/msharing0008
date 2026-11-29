@@ -31,7 +31,7 @@ export function renderBrace(shape: BraceShape, options: RenderBraceOptions): str
   return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
 }
 
-export interface RenderBracketOptions {
+export interface RenderSystemBracketOptions {
   readonly color: string;
 }
 
@@ -44,7 +44,10 @@ export interface RenderBracketOptions {
  * the same function, one number different, rather than a second renderer
  * that would have to keep its own idea of the bracket's thickness.
  */
-export function renderBracket(shape: BracketShape, options: RenderBracketOptions): string {
+export function renderSystemBracket(
+  shape: BracketShape,
+  options: RenderSystemBracketOptions,
+): string {
   const n = svgNumber;
   const d =
     shape.hook > 0

@@ -1,4 +1,5 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import type { StemDirection } from './stem.js';
 import type { TieSide } from './tie.js';
 import { computeArcShape, type ArcShape } from './arc.js';
@@ -51,8 +52,8 @@ const MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
  * of the engine has any use for. Whatever `renderSlur`/`renderTie` then
  * do to hit it is their business.
  */
-export function arcHeightForSpan(span: number): number {
-  const { shoulderShortSlope, shoulderBase, shoulderLogCap } = ENGRAVING_STYLE.slur;
+export function arcHeightForSpan(span: number, style: ResolvedStyle = ENGRAVING_STYLE): number {
+  const { shoulderShortSlope, shoulderBase, shoulderLogCap } = style.slur;
   const length = Math.abs(span);
   const shoulder =
     length <= 2
@@ -81,6 +82,7 @@ export function computeSlurShape(
   endX: number,
   y: number,
   side: SlurSide,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): SlurShape {
-  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX));
+  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));
 }

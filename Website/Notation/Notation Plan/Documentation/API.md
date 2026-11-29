@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-853 exported symbols, by module.
+859 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -706,7 +706,8 @@ The diagnostics `level` lets through, in their original order.
 | function | `tryAccidentalGlyphName` | Return a drawable glyph for an alteration, preferring a source-preserved MusicXML/SMuFL glyph. |
 | function | `accidentalGlyphName` | Strict public lookup retained for callers that require a drawable glyph. |
 | interface | `AccidentalPlacement` |  |
-| function | `assignAccidentalColumns` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide (within 2.5sp) with an alrea... |
+| const | `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide (within 2.5sp) with an alrea... |
+| function | `assignAccidentalColumns` |  |
 | function | `accidentalX` | §9.11's horizontal placement: immediately left of the notehead's own left edge (`noteX` -- the same drawing-origin convention as every other glyph in this engine, confirmed against noteheadBlack's own bounding box having its left edge at x=0), with `accidentalNoteDistance` of air, and each additi... |
 
 ### `src/geometry/accidental-state.ts`
@@ -1757,6 +1758,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `BracketLinesOptions` |  |
 | function | `bracketLines` | The bracket: one horizontal line with a perpendicular hook at either end, optionally broken around a label. |
+| interface | `RenderBracketOptions` |  |
+| function | `renderBracket` | The system bracket: one spine down the left edge of a group of parts, with a hook at each end turning toward the music. |
 
 ### `src/render/chord-symbol.ts`
 
@@ -1941,6 +1944,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `strokeAttributes` | The stroke attributes for one drawn line. |
 | interface | `StrokedShapeOptions` |  |
 | function | `strokedShapeAttributes` | The attributes of an open, stroked, unfilled shape -- a path, a rect outline, a squiggle. |
+| const | `STROKE_STYLE_PATHS` | Every SMuFL `engravingDefaults` stroke key this engine resolves, and the style leaf each one reads. |
 
 ### `src/render/svg-primitives.ts`
 
@@ -1965,6 +1969,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `RenderBraceOptions` |  |
 | function | `renderBrace` | Draws the real SMuFL `brace` glyph, vertically scaled (via an SVG transform) to span exactly the height between the top and bottom staves it connects -- Bravura's own brace glyph is drawn at a nominal height, so a plain unscaled draw would only be correct for one specific staff separation. |
+| interface | `RenderSystemBracketOptions` |  |
+| function | `renderSystemBracket` | Draws a `<part-group>` bracket: a vertical spine with a hook at each end, both hooks the same length and pointing at the music -- the shape every orchestral score uses down the left edge of a family of parts. |
 
 ### `src/render/tab.ts`
 
@@ -2032,7 +2038,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `RenderWavyLineOptions` | `thickness` is `style.ornament.wavyLineWidth` by default at the call site. |
+| type | `RenderWavyLineOptions` | The ink of the wave: `style.ornament.wavyLineWidth` is the `thickness` a caller passes. |
 | function | `renderWavyLine` | Draws §9.20's `<wavy-line>` as a stroked zigzag -- a thin unfilled path, unlike a slur or a tie, which are filled tapered lenses. |
 
 ### `src/soundfont/browser.ts`

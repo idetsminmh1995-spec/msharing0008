@@ -175,7 +175,7 @@ export function createSvgDocument(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${pxWidth}" height="${pxHeight}" ` +
     `viewBox="${svgNumber(minX)} ${svgNumber(minY)} ${viewBoxWidth} ${viewBoxHeight}">\n` +
     (background !== '' ? background + '\n' : '') +
-    children.join('\n') +
+    children.filter((c) => c !== '').join('\n') +
     `\n</svg>`
   );
 }

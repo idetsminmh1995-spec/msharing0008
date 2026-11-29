@@ -3,7 +3,11 @@ import { wavyLinePath } from '../geometry/wavy-line.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
-/** `thickness` is `style.ornament.wavyLineWidth` by default at the call site. */
+/**
+ * The ink of the wave: `style.ornament.wavyLineWidth` is the `thickness` a
+ * caller passes. A trill extension is a hairline for its whole length, so
+ * there is no second width to name here.
+ */
 export type RenderWavyLineOptions = LineInkOptions;
 
 /**

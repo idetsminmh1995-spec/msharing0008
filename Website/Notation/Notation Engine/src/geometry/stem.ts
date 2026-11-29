@@ -1,5 +1,6 @@
 import type { VerticalDirection } from '../core/direction.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { middleLineY } from './staff-extent.js';
 
 export type StemDirection = VerticalDirection;
@@ -66,15 +67,12 @@ export function resolveStemDirection(input: StemDirectionInput): StemDirection {
  * below applies, per §9.13.
  */
 export const DEFAULT_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
-const MIN_STEM_LENGTH = ENGRAVING_STYLE.stem.shortest;
 /** Whether the shortening rule may shorten a stem at all. */
-const STEM_SHORTEN = ENGRAVING_STYLE.stem.shorten;
 /**
  * How many staff spaces past the staff's own edge a note must sit before
  * its stem is shortened. At 1, a note one whole space outside the staff
  * is the first to shorten.
  */
-const STEM_SHORTEN_FROM = ENGRAVING_STYLE.stem.shortenFrom;
 
 /**
  * §9.8's length rule: default 3.5sp, extended so the stem's far end
@@ -111,7 +109,10 @@ export function computeStemLength(
   notePosition: number,
   staffMiddleLineY: number,
   direction: StemDirection,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): number {
+  const defaultLength = style.stem.length;
+  const shortest = style.stem.shortest;
   const signedDistance = notePosition - staffMiddleLineY;
   const requiredToReachMiddle = Math.abs(signedDistance);
 
@@ -123,10 +124,10 @@ export function computeStemLength(
     (direction === 'down' && signedDistance <= 0) || (direction === 'up' && signedDistance >= 0);
 
   if (headingTowardMiddle) {
-    return Math.max(DEFAULT_STEM_LENGTH, requiredToReachMiddle, MIN_STEM_LENGTH);
+    return Math.max(defaultLength, requiredToReachMiddle, shortest);
   }
 
-  if (!STEM_SHORTEN) return DEFAULT_STEM_LENGTH;
+  if (!style.stem.shorten) return defaultLength;
 
   // Heading away: shorten by exactly how far outside the staff's own
   // edge the notehead already sits on this side (0 if it's still
@@ -134,6 +135,6 @@ export function computeStemLength(
   // half-extent, e.g. 2sp for a standard 5-line staff), past the
   // `stem.shortenFrom` threshold.
   const staffHalfExtent = Math.abs(staffMiddleLineY);
-  const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - STEM_SHORTEN_FROM);
-  return Math.max(DEFAULT_STEM_LENGTH - beyondStaff, MIN_STEM_LENGTH);
+  const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - style.stem.shortenFrom);
+  return Math.max(defaultLength - beyondStaff, shortest);
 }

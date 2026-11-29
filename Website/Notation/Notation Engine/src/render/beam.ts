@@ -24,6 +24,14 @@ export interface RenderBeamOptions extends LineInkOptions {
    * the house "regular" beam distance.
    */
   readonly spacing: number;
+  /**
+   * `beam.useWideBeams`: a group too short to read is drawn at least
+   * `wideDistance` wide, grown evenly at both ends. Off in the house table
+   * (the SMuFL default), on for an engraver who prefers the older look.
+   */
+  readonly wideBeams?: boolean;
+  /** `beam.wideDistance`: the minimum drawn length of a wide beam, in staff spaces. */
+  readonly wideDistance?: number;
 }
 
 /**
@@ -44,17 +52,32 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
   // beams, so successive beam CENTERS are thickness + spacing apart.
   const centerStep = thickness + spacing;
 
+  const wide = options.wideBeams === true;
+  const wideDistance = options.wideDistance ?? ENGRAVING_STYLE.beam.wideDistance;
   const lines: string[] = [];
   for (const segment of segments) {
     const anchorX = stemXs[segment.fromIndex];
     if (anchorX === undefined) continue;
     let x1 = anchorX;
     let x2 = stemXs[segment.toIndex] ?? anchorX;
-    if (segment.hook === 'backward') {
-      x2 = anchorX;
-      x1 = anchorX - BEAM_HOOK_LENGTH;
-    } else if (segment.hook === 'forward') {
-      x2 = anchorX + BEAM_HOOK_LENGTH;
+    if (segment.hook !== undefined) {
+      // A hook grows OUTWARD from its own stem -- backward from it,
+      // forward past it -- never across it.
+      const hookLength = wide ? Math.max(BEAM_HOOK_LENGTH, wideDistance) : BEAM_HOOK_LENGTH;
+      if (segment.hook === 'backward') {
+        x2 = anchorX;
+        x1 = anchorX - hookLength;
+      } else {
+        x1 = anchorX;
+        x2 = anchorX + hookLength;
+      }
+    } else if (wide && Math.abs(x2 - x1) < wideDistance) {
+      // Too short to read: grow both ends by half the shortfall, so the
+      // beam keeps its own centre rather than drifting off its stems.
+      const grow = (wideDistance - Math.abs(x2 - x1)) / 2;
+      const direction = x2 >= x1 ? 1 : -1;
+      x1 -= grow * direction;
+      x2 += grow * direction;
     }
 
     const offset = (segment.level - 1) * centerStep * towardNotehead;

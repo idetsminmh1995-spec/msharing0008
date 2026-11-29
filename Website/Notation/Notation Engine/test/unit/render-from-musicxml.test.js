@@ -252,7 +252,11 @@ describe('renderFromMusicXml end-to-end (Phase 21)', () => {
     const { svg, diagnostics } = render('tie-across-measure.musicxml');
     assert.deepEqual([...diagnostics], []);
     const tiePaths = [
-      ...svg.matchAll(/<path d="M ([\d.]+) ([\d.]+) Q [\d.]+ [-\d.]+ ([\d.]+) [-\d.]+ Q/g),
+      // A lens with a real end thickness carries a blunt `L` at its far tip
+      // before the return curve; a bare point has none.
+      ...svg.matchAll(
+        /<path d="M ([\d.]+) ([\d.]+) Q [\d.]+ [-\d.]+ ([\d.]+) [-\d.]+ (?:L [-\d.]+ [-\d.]+ )?Q/g,
+      ),
     ];
     assert.equal(tiePaths.length, 1);
     const [, startX, startY, endX] = tiePaths[0];
