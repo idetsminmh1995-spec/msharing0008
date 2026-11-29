@@ -521,25 +521,25 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part S — Public API stability and host integration contract
+### Part S — Public API stability and host integration contract (S.1/S.2 ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Notation Engine ကို Notation Lab, Video Engine သို့မဟုတ် အခြား host များက internal source ကို တိုက်ရိုက် import မလုပ်ဘဲ stable public API မှတစ်ဆင့် အသုံးပြုနိုင်ရန်။
 
 #### S.1 — Public API boundary
 
-- [ ] src/index.ts public barrel မှ ထုတ်ပေးသော API ကို canonical public surface အဖြစ် သတ်မှတ်ရန်။ Internal module path ကို host က import လုပ်ခြင်း မပြုရ။
-- [ ] Parse, render, layout, playback mapping, export, diagnostics, config, font/soundfont adapter တို့၏ public contract ကို အမျိုးအစားအလိုက် စာရင်းပြုစုရန်။
-- [ ] Host-specific DOM, Cloudflare R2, browser global, storage, network code ကို core score/engraving layer ထဲ မထည့်ရ။
-- [ ] Browser-only API လိုအပ်သော function များနှင့် pure/server-safe function များကို ခွဲခြားပြီး runtime requirements ကို docs တွင် ဖော်ပြရန်။
+- [x] `src/index.ts` သာ canonical surface။ `src/api.ts` တွင် `PUBLIC_API` — entry တစ်ခုချင်းအတွက် name/kind/group/runtime/summary။ `publicApiNames()`, `describePublicApi()`။
+- [x] Group ကိုးခု (parse, render, layout, playback, export, diagnostics, config, font, metadata) အလိုက် စာရင်း ပြီး။ SoundFont adapter ကို သီးခြား package (`NotationSoundFont`) ထဲ ထားဆဲ။
+- [x] Test က export အမည်များကို host concern pattern (React/Component/R2/Upload/Fetch/Storage/AudioContext) ဖြင့် စစ်သည် — တစ်ခုမှ မတွေ့။
+- [x] Entry တစ်ခုချင်းတွင် `runtime: server | browser | both`။ `exportPng`/`exportPdf` သာ `browser`။ Test က `DOMParser`/`document` ကို ဖျက်ပြီး core path ကို စမ်းသည် — injected parser ဖြင့် အလုပ်လုပ်သည်။
 - [ ] Async API, cancellation, error/diagnostic behavior နှင့် ownership (caller က bytes/object ကို ပြင်နိုင်/မပြင်နိုင်) ကို သတ်မှတ်ရန်။
 
 #### S.2 — Versioning and compatibility
 
-- [ ] Public API change အားလုံးအတွက် compatibility policy သတ်မှတ်ရန်။ Package private ဖြစ်နေသော်လည်း host integration contract ကို versioned အဖြစ် စီမံရန်။
-- [ ] Breaking change, additive change, behavior change နှင့် deprecation တို့၏ စည်းမျဉ်း သတ်မှတ်ရန်။
-- [ ] Generated API docs ကို source နဲ့ တစ်ပြိုင်နက် update လုပ်ပြီး CI drift check ဖြင့် ထိန်းရန်။
-- [ ] Public API consumer contract tests ထည့်ရန်။ Host က အသုံးပြုသော documented import path များကိုသာ စမ်းရန်။
-- [ ] Bundle global (NotationEngine, NotationSoundFont) နှင့် ESM/module entry များအကြား exported capability ကွာဟမှု မရှိကြောင်း စစ်ရန်။
+- [x] `ENGINE_API_VERSION` (contract version — host ကို ပြင်ရမှသာ တိုးသည်) နှင့် `ENGINE_VERSION` (build) ကို ခွဲထားသည်။ `describeEngineBuild(engineVersion)` က နှစ်ခုလုံး ပြန်သည်။
+- [x] စည်းမျဉ်း: `PUBLIC_API` မှ အမည် ဖျက်ခြင်း/အမည်ပြောင်းခြင်း/kind ပြောင်းခြင်း = breaking → `ENGINE_API_VERSION` major တိုး။ Entry အသစ် ထည့်ခြင်း = additive → minor။ `test/unit/public-api-surface.test.js` က promise တစ်ခုချင်းကို စစ်သည်။
+- [x] `npm run docs` + `docs:check` ကို `npm run verify` ထဲတွင် ရှိပြီးသား; API.md ကို ပြန်ထုတ်ပြီး။
+- [x] `test/unit/public-api-surface.test.js` — 29 tests: promise တစ်ခုချင်း တည်ရှိမှု၊ group အားလုံး မပြည့်မနေ၊ version နှစ်ခု၊ host pattern မရှိမှု၊ browser global မလိုမှု၊ malformed input များ၊ bundle/source version တူညီမှု။
+- [x] Bundle ထဲတွင် `ENGINE_API_VERSION` တူညီကြောင်း test က စစ်သည်။
 
 #### S.3 — Host adapters and isolation
 

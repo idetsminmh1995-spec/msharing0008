@@ -46,6 +46,7 @@ var NotationEngine = (() => {
     DRUM_FALLBACK_STAFF_POSITION: () => DRUM_FALLBACK_STAFF_POSITION,
     DURATION_TYPES_LONGEST_FIRST: () => DURATION_TYPES_LONGEST_FIRST,
     DYNAMIC_LEVELS: () => DYNAMIC_LEVELS,
+    ENGINE_API_VERSION: () => ENGINE_API_VERSION,
     ENGINE_VERSION: () => ENGINE_VERSION,
     FLAT_ORDER: () => FLAT_ORDER,
     GENERIC_PITCHED_PROFILE: () => GENERIC_PITCHED_PROFILE,
@@ -57,6 +58,7 @@ var NotationEngine = (() => {
     OMR_CONTRACT_VERSION: () => OMR_CONTRACT_VERSION,
     PERCUSSION_CHANNEL: () => PERCUSSION_CHANNEL,
     PERCUSSION_CLEF: () => PERCUSSION_CLEF,
+    PUBLIC_API: () => PUBLIC_API,
     SHARP_ORDER: () => SHARP_ORDER,
     SMUFL_STAFF_SPACES_PER_EM: () => SMUFL_STAFF_SPACES_PER_EM,
     SOPRANO_CLEF: () => SOPRANO_CLEF,
@@ -166,6 +168,8 @@ var NotationEngine = (() => {
     createSvgDocument: () => createSvgDocument,
     defaultRestY: () => defaultRestY,
     denominatorText: () => denominatorText,
+    describeEngineBuild: () => describeEngineBuild,
+    describePublicApi: () => describePublicApi,
     diagnostic: () => diagnostic,
     diatonicIndex: () => diatonicIndex,
     diffScores: () => diffScores,
@@ -312,6 +316,7 @@ var NotationEngine = (() => {
     playheadX: () => playheadX,
     positionToTick: () => positionToTick,
     positionToX: () => positionToX,
+    publicApiNames: () => publicApiNames,
     rasterizeSvg: () => rasterizeSvg,
     readVariableLengthQuantity: () => readVariableLengthQuantity,
     registerMusicFontMetrics: () => registerMusicFontMetrics,
@@ -77328,6 +77333,292 @@ ${denominator}`;
   }
   function importFromOmrAdapter(adapter, raw, options = {}) {
     return importOmrResult(adapter.toOmrResult(raw), options);
+  }
+
+  // src/api.ts
+  var ENGINE_API_VERSION = "1.0";
+  var PUBLIC_API = [
+    // parse
+    {
+      name: "parseMusicXml",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "MusicXML text to a score; never throws on malformed input, reports diagnostics instead."
+    },
+    {
+      name: "writeMusicXml",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "Score back to MusicXML text."
+    },
+    {
+      name: "roundTripMusicXml",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "Write and re-read; report every field that did not survive."
+    },
+    {
+      name: "diffScores",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "Field-path difference between two scores."
+    },
+    {
+      name: "isWriteStable",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "Whether a second write of a re-read score is byte-identical."
+    },
+    {
+      name: "parseMidiFile",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "Standard MIDI file to events."
+    },
+    {
+      name: "exportMxl",
+      kind: "function",
+      group: "export",
+      runtime: "both",
+      summary: "MusicXML plus assets into an MXL container."
+    },
+    // render
+    {
+      name: "renderFromMusicXml",
+      kind: "function",
+      group: "render",
+      runtime: "both",
+      summary: "MusicXML straight to SVG."
+    },
+    {
+      name: "renderParsedMusicXml",
+      kind: "function",
+      group: "render",
+      runtime: "both",
+      summary: "An already-parsed score to SVG, without parsing it twice."
+    },
+    {
+      name: "exportSvg",
+      kind: "function",
+      group: "export",
+      runtime: "both",
+      summary: "The rendered score as an SVG document."
+    },
+    {
+      name: "exportPng",
+      kind: "function",
+      group: "export",
+      runtime: "browser",
+      summary: "Raster output; needs a canvas."
+    },
+    {
+      name: "exportPdf",
+      kind: "function",
+      group: "export",
+      runtime: "browser",
+      summary: "PDF output; needs a canvas."
+    },
+    // layout
+    {
+      name: "computePageLayout",
+      kind: "function",
+      group: "layout",
+      runtime: "both",
+      summary: "Systems on pages, with the style applied."
+    },
+    {
+      name: "computeSystemLayout",
+      kind: "function",
+      group: "layout",
+      runtime: "both",
+      summary: "One system, measure by measure."
+    },
+    {
+      name: "computeScrollLayout",
+      kind: "function",
+      group: "layout",
+      runtime: "both",
+      summary: "One continuous row of systems."
+    },
+    {
+      name: "computeStaffGeometry",
+      kind: "function",
+      group: "layout",
+      runtime: "both",
+      summary: "Staff lines, extents and distances."
+    },
+    {
+      name: "measure",
+      kind: "function",
+      group: "layout",
+      runtime: "both",
+      summary: "Text metrics through an injected measurer."
+    },
+    // playback
+    {
+      name: "computePlaybackData",
+      kind: "function",
+      group: "playback",
+      runtime: "both",
+      summary: "Score to timed playback events."
+    },
+    {
+      name: "buildTempoMap",
+      kind: "function",
+      group: "playback",
+      runtime: "both",
+      summary: "Tempo changes across the piece."
+    },
+    {
+      name: "buildRepeatPlan",
+      kind: "function",
+      group: "playback",
+      runtime: "both",
+      summary: "Repeat and volta unfolding."
+    },
+    {
+      name: "getEventStream",
+      kind: "function",
+      group: "playback",
+      runtime: "both",
+      summary: "Events in performance order."
+    },
+    // export / diagnostics / config
+    {
+      name: "validateConfig",
+      kind: "function",
+      group: "config",
+      runtime: "both",
+      summary: "A config with every default filled in, or the reasons it cannot be used."
+    },
+    {
+      name: "NotationDefaults",
+      kind: "object",
+      group: "config",
+      runtime: "both",
+      summary: "The shipped defaults, including the engraving style table."
+    },
+    {
+      name: "DEFAULT_CONFIG",
+      kind: "object",
+      group: "config",
+      runtime: "both",
+      summary: "The config every render starts from."
+    },
+    {
+      name: "checkMeasureOverflow",
+      kind: "function",
+      group: "diagnostics",
+      runtime: "both",
+      summary: "Whether a measure holds more than its meter."
+    },
+    // font
+    {
+      name: "getGlyph",
+      kind: "function",
+      group: "font",
+      runtime: "both",
+      summary: "A glyph by SMuFL name, or undefined."
+    },
+    {
+      name: "getFontInfo",
+      kind: "function",
+      group: "font",
+      runtime: "both",
+      summary: "The bundled music font and its version."
+    },
+    {
+      name: "getEngravingDefault",
+      kind: "function",
+      group: "font",
+      runtime: "both",
+      summary: "One engraving default from the bundled font."
+    },
+    {
+      name: "selectMusicFontMetrics",
+      kind: "function",
+      group: "font",
+      runtime: "both",
+      summary: "Choose the metrics provider for a font."
+    },
+    // metadata / identity
+    {
+      name: "parseIdentity",
+      kind: "function",
+      group: "metadata",
+      runtime: "both",
+      summary: "Work title, creators and rights from a file."
+    },
+    {
+      name: "parseCredits",
+      kind: "function",
+      group: "metadata",
+      runtime: "both",
+      summary: "The title-page credits a file carries."
+    },
+    {
+      name: "parseDefaults",
+      kind: "function",
+      group: "metadata",
+      runtime: "both",
+      summary: "The engraving the exporting program used."
+    },
+    // OMR boundary
+    {
+      name: "validateOmrResult",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "Check a recognition payload against the OMR contract."
+    },
+    {
+      name: "importOmrResult",
+      kind: "function",
+      group: "parse",
+      runtime: "both",
+      summary: "Validate, then parse the recognised score."
+    },
+    {
+      name: "OMR_CONTRACT_VERSION",
+      kind: "value",
+      group: "parse",
+      runtime: "both",
+      summary: "The OMR contract version this build speaks."
+    },
+    {
+      name: "ENGINE_VERSION",
+      kind: "value",
+      group: "metadata",
+      runtime: "both",
+      summary: "The engine build version."
+    }
+  ];
+  function describePublicApi() {
+    const groups = {
+      parse: [],
+      render: [],
+      layout: [],
+      playback: [],
+      export: [],
+      diagnostics: [],
+      config: [],
+      font: [],
+      metadata: []
+    };
+    for (const entry of PUBLIC_API) groups[entry.group].push(entry.name);
+    return groups;
+  }
+  function publicApiNames() {
+    return PUBLIC_API.map((entry) => entry.name);
+  }
+  function describeEngineBuild(engineVersion) {
+    return { engineVersion, apiVersion: ENGINE_API_VERSION };
   }
 
   // src/layout/naive.ts

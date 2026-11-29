@@ -393,7 +393,19 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-895 exported symbols, by module.
+902 exported symbols, by module.
+
+### `src/api.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `ENGINE_API_VERSION` | Part S: the host contract. |
+| interface | `PublicApiEntry` |  |
+| type | `PublicApiGroup` |  |
+| const | `PUBLIC_API` | Every entry point a host may rely on. |
+| function | `describePublicApi` | The public surface, grouped -- what a host author reads first. |
+| function | `publicApiNames` | Every name the host contract promises, in declaration order. |
+| function | `describeEngineBuild` | The build this contract belongs to, for a host's diagnostics banner. |
 
 ### `src/config/config.ts`
 
