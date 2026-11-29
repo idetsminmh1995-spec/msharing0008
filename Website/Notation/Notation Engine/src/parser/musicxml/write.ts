@@ -334,6 +334,20 @@ function notationsXml(note: Note): string {
     (mark) => ARTICULATION_ELEMENT[mark] !== undefined,
   );
   const ornaments = (note.ornaments ?? []).filter((mark) => ORNAMENT_ELEMENT[mark] !== undefined);
+  // §9.20's accidental for the ornament, written back inside the same
+  // `<ornaments>` element it was read from. The glyph goes back out as the
+  // MusicXML value that draws it, with a `smufl` hint only when no value
+  // does -- the same rule `<accidental>` itself follows.
+  const ornamentAccidentals = (note.ornamentAccidentals ?? [])
+    .map((mark) => {
+      const value = musicXmlAccidentalValueForGlyphName(mark.glyphName) ?? 'other';
+      const smufl =
+        musicXmlAccidentalGlyphName(value) === mark.glyphName
+          ? ''
+          : ` smufl="${escapeXml(mark.glyphName)}"`;
+      return `<accidental-mark placement="${mark.placement}"${smufl}>${value}</accidental-mark>`;
+    })
+    .join('');
   // §9.20's span is written back as the two endpoints it was read as, in
   // the same `<ornaments>` element the trill glyph itself lives in.
   const wavyLines = [
@@ -369,8 +383,8 @@ function notationsXml(note: Note): string {
           .map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`)
           .join('')}</articulations>`
       : '') +
-    (ornaments.length > 0 || wavyLines !== ''
-      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}${wavyLines}</ornaments>`
+    (ornaments.length > 0 || wavyLines !== '' || ornamentAccidentals !== ''
+      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}${ornamentAccidentals}${wavyLines}</ornaments>`
       : '') +
     technical +
     slides +

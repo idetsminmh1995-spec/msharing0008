@@ -2216,13 +2216,72 @@ function renderNoteMarks(
     }
   }
 
+  /**
+   * The last ornament drawn, so its own `<accidental-mark>` can sit beside
+   * it. Recorded as the ORIGIN the glyph was placed at plus its ink bounds,
+   * because an accidental must clear the ornament's ink rather than its
+   * origin -- the trill's own ink is far wider than the point it hangs from.
+   */
+  let lastOrnament:
+    | {
+        readonly glyph: string;
+        readonly x: number;
+        readonly y: number;
+      }
+    | undefined;
   for (const type of ornaments) {
-    placeAbove(
-      ornamentGlyphName(type),
-      'staff',
-      ctx.theme.style.ornament.inkGap,
-      centreX + ornamentXOffset(type),
-    );
+    const glyph = ornamentGlyphName(type);
+    const atX = centreX + ornamentXOffset(type);
+    const before = aboveStaffInk;
+    placeAbove(glyph, 'staff', ctx.theme.style.ornament.inkGap, atX);
+    // `place()` draws the ink centred on `atX`; recover the origin it used.
+    const inkCentreOffset = (glyphInkBoundsX(glyph).left + glyphInkBoundsX(glyph).right) / 2;
+    lastOrnament = { glyph, x: atX - inkCentreOffset, y: before };
+  }
+
+  /**
+   * §9.20's `<accidental-mark>`: the accidental an ornament is played with.
+   *
+   * It follows the ornament on its RIGHT -- a mark read left to right as
+   * "trill, sharpened" -- and `placement` decides whether it sits above the
+   * ornament's ink or below it, which for an ornament above the staff means
+   * further out or nearer the staff.
+   *
+   * Scaled by `ornament.accidentalScale`, so it reads as a qualification of
+   * the mark rather than as an accidental on the note itself; both the ink
+   * measurement and the drawn glyph use that one number.
+   */
+  const ornamentAccidentals = source.ornamentAccidentals ?? [];
+  if (lastOrnament !== undefined) {
+    const scale = ctx.theme.style.ornament.accidentalScale;
+    const gap = ctx.theme.style.ornament.accidentalGap;
+    const ornamentInk = glyphInkBoundsY(lastOrnament.glyph);
+    const ornamentInkX = glyphInkBoundsX(lastOrnament.glyph);
+    // Re-derive the ornament's origin Y: `placeAbove` moved the cursor to the
+    // glyph's own ink top, so the origin is that top plus the ink's height.
+    const ornamentOriginY = lastOrnament.y - ctx.theme.style.ornament.inkGap + ornamentInk.bottom;
+    const ornamentInkTop = ornamentOriginY - ornamentInk.top;
+    const ornamentInkBottom = ornamentOriginY - ornamentInk.bottom;
+    const ornamentInkRight = lastOrnament.x + ornamentInkX.right;
+    for (const mark of ornamentAccidentals) {
+      const bounds = glyphInkBoundsY(mark.glyphName);
+      const ink = glyphInkBoundsX(mark.glyphName);
+      const height = (bounds.top + bounds.bottom) * scale;
+      const originX = ornamentInkRight + gap - ink.left * scale;
+      const originY =
+        mark.placement === 'above'
+          ? ornamentInkTop - gap - height + bounds.bottom * scale
+          : ornamentInkBottom + gap + bounds.top * scale;
+      parts.push(
+        renderMark(mark.glyphName, {
+          x: originX,
+          y: ctx.measureBottomY + originY,
+          color: ctx.theme.colorOf('mark'),
+          fontFamily: ctx.theme.musicFont,
+          scale,
+        }),
+      );
+    }
   }
 
   if (hasFermata) {

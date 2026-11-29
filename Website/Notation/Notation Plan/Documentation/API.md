@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-795 exported symbols, by module.
+796 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -505,7 +505,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `VoiceId` | Voice number within a Part -- matches MusicXML's <voice> element. |
 | type | `ArticulationType` | Every articulation MusicXML's `<articulations>` can state that this engine draws, in the engine's own vocabulary. |
-| type | `OrnamentType` | Every ornament type this engine draws, in the engine's own vocabulary -- complete against MusicXML 4.0's `<ornaments>` except `other-ornament` (free-form) and the `<wavy-line>`/`<trill-mark>` continuation, which is a SPAN rather than a mark (see PLAN.md's open list). |
+| interface | `OrnamentAccidental` | §9.20's `<ornaments><accidental-mark>`: the accidental a trill or a turn is played with, drawn BESIDE the ornament rather than on the note. |
+| type | `OrnamentType` |  |
 | type | `FermataPlacement` | Orientation of a fermata relative to its note or rest. |
 | type | `FermataShape` | MusicXML fermata shapes with an exact bundled Bravura glyph mapping. |
 | type | `TremoloType` | Phase 56/§9.24: `<tremolo type>`. |

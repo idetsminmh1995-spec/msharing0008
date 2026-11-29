@@ -94,6 +94,14 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   `wavyWavelength`/`wavyLineWidth` မှ။ Barline တစ်ခုကို ကျော်နိုင်သည်၊
   system ကွဲလျှင် ခွဲဆွဲသည်။ `<wavy-line>` ကို write ပြန်လုပ်လျှင်
   `<ornaments>` ထဲသို့ ပြန်ရေးသည် (roundtrip)။
+- **§9.20 `<accidental-mark>`:** Ornament တစ်ခုကို ဘယ် accidental နှင့်
+  ကစားရသည်ကို `<ornaments><accidental-mark>` က ပြောသည်။ Model တွင်
+  `OrnamentAccidental { glyphName, placement }` အဖြစ် (MusicXML တန်ဖိုး
+  မဟုတ်ဘဲ **SMuFL glyph**) သိမ်းသည်၊ ထို့ကြောင့် `smufl="..."` နှင့်
+  `sharp` ကဲ့သို့ တန်ဖိုး နှစ်မျိုးလုံး တစ်လမ်းတည်း ဖတ်သည်။ Render တွင်
+  ornament ၏ ညာဘက်၊ ink အကွာအဝေးဖြင့် ဆွဲပြီး `placement` က အပေါ်/အောက်
+  ကို ရွေးသည်။ အရွယ်သည် `ornament.accidentalScale` (0.67)၊ အကွာအဝေးက
+  `ornament.accidentalGap`။ မသိတန်ဖိုးအတွက် `UNSUPPORTED_ORNAMENT_ACCIDENTAL`။
 - **§9.7 `<bar-style>`:** MusicXML ၏ style ၁၁ မျိုးလုံးကို ဆွဲသည် —
   `regular`, `dotted`, `dashed`, `heavy`, `heavy-heavy`, `heavy-light`,
   `light-heavy`, `light-light`, `tick`, `short`, `none`။ Stroke အားလုံးသည်
