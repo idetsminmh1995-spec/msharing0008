@@ -183,6 +183,13 @@ export const ENGRAVING_STYLE = {
     distance: BEAM_WIDTH + BEAM_SPACING_GAP,
     /** The shortest a beam may be. */
     minLength: 1.1,
+    /**
+     * `house` — how far a curved-style beam bows away from its own straight
+     * line, at the midpoint, in staff spaces. A rendering choice rather than
+     * an engraving convention: §9.13 says a beam is straight, and this is the
+     * small exception for a style that asks for the other reading.
+     */
+    curveBow: 0.3,
   },
 
   barline: {
@@ -592,6 +599,10 @@ export const ENGRAVING_STYLE = {
     minAmplitude: 0.12,
     /** The span at which the amplitude is at its mid-point between floor and ceiling. */
     amplitudeSpanDivisor: 24,
+    /** One staff space of wave is drawn with at least this many segments, so the curve stays smooth on a short glissando. */
+    minSteps: 4,
+    /** ...and one segment per this many staff spaces of span, so a long one is not drawn as a staircase. */
+    staffSpacesPerStep: 1.5,
   },
 
   /**
@@ -644,5 +655,17 @@ export const ENGRAVING_STYLE = {
      */
     multiVoiceOffset: 1,
     multiVoiceTwoSpaceOffset: false,
+  },
+
+  /**
+   * The debug overlays (§18.3): a box and a skyline are drawn thin on
+   * purpose, since an overlay that obscures what it measures is useless.
+   * A skyline gets twice the box's weight because two skylines often lie
+   * on top of each other, and the pair still has to separate.
+   */
+  debugOverlay: {
+    thickness: 0.04,
+    /** How much heavier a skyline is than a box. */
+    skylineWeight: 2,
   },
 } as const;

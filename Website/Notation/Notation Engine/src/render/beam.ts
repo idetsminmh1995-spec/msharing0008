@@ -2,6 +2,7 @@ import type { BeamShape } from '../geometry/beam-shape.js';
 import { beamYAtX, BEAM_HOOK_LENGTH, type BeamSegment } from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
 import { strokeAttributes } from './stroke.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 export interface RenderBeamOptions {
   /**
@@ -67,7 +68,7 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
       const midX = (x1 + x2) / 2;
       const midY = (y1 + y2) / 2;
       // Bows gently away from the noteheads (opposite the stem direction) for a curved-style beam -- a rendering choice, not an engraving convention (see PLAN.md §9.13).
-      const bow = 0.3 * -towardNotehead;
+      const bow = ENGRAVING_STYLE.beam.curveBow * -towardNotehead;
       lines.push(
         svgPath(
           `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,

@@ -16,8 +16,15 @@ export function renderSlide(shape: SlideShape, options: RenderSlideOptions): str
     });
   const dx = shape.endX - shape.startX,
     dy = shape.endY - shape.startY;
-  const { spacesPerWave, maxAmplitude, minAmplitude, amplitudeSpanDivisor } = ENGRAVING_STYLE.slide;
-  const steps = Math.max(4, Math.ceil(dx / 1.5));
+  const {
+    spacesPerWave,
+    maxAmplitude,
+    minAmplitude,
+    amplitudeSpanDivisor,
+    minSteps,
+    staffSpacesPerStep,
+  } = ENGRAVING_STYLE.slide;
+  const steps = Math.max(minSteps, Math.ceil(dx / staffSpacesPerStep));
   const amp = Math.min(maxAmplitude, Math.max(minAmplitude, dx / amplitudeSpanDivisor));
   const pts = [`M ${n(shape.startX)} ${n(shape.startY)}`];
   for (let i = 1; i <= steps; i++) {

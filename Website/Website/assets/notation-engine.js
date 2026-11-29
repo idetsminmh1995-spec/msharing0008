@@ -68741,7 +68741,14 @@ var NotationEngine = (() => {
        */
       distance: BEAM_WIDTH + BEAM_SPACING_GAP,
       /** The shortest a beam may be. */
-      minLength: 1.1
+      minLength: 1.1,
+      /**
+       * `house` — how far a curved-style beam bows away from its own straight
+       * line, at the midpoint, in staff spaces. A rendering choice rather than
+       * an engraving convention: §9.13 says a beam is straight, and this is the
+       * small exception for a style that asks for the other reading.
+       */
+      curveBow: 0.3
     },
     barline: {
       /** `smufl` — thinBarlineThickness / barlineThickness. */
@@ -69128,7 +69135,11 @@ var NotationEngine = (() => {
       /** The floor, so a short glissando still reads as a wave and not as a line. */
       minAmplitude: 0.12,
       /** The span at which the amplitude is at its mid-point between floor and ceiling. */
-      amplitudeSpanDivisor: 24
+      amplitudeSpanDivisor: 24,
+      /** One staff space of wave is drawn with at least this many segments, so the curve stays smooth on a short glissando. */
+      minSteps: 4,
+      /** ...and one segment per this many staff spaces of span, so a long one is not drawn as a staircase. */
+      staffSpacesPerStep: 1.5
     },
     /**
      * The title block in a page's top margin: how far above the margin's
@@ -69178,6 +69189,17 @@ var NotationEngine = (() => {
        */
       multiVoiceOffset: 1,
       multiVoiceTwoSpaceOffset: false
+    },
+    /**
+     * The debug overlays (§18.3): a box and a skyline are drawn thin on
+     * purpose, since an overlay that obscures what it measures is useless.
+     * A skyline gets twice the box's weight because two skylines often lie
+     * on top of each other, and the pair still has to separate.
+     */
+    debugOverlay: {
+      thickness: 0.04,
+      /** How much heavier a skyline is than a box. */
+      skylineWeight: 2
     }
   };
 
@@ -70975,7 +70997,7 @@ ${denominator}`;
       if (shape.style === "curved") {
         const midX = (x1 + x2) / 2;
         const midY = (y1 + y2) / 2;
-        const bow = 0.3 * -towardNotehead;
+        const bow = ENGRAVING_STYLE.beam.curveBow * -towardNotehead;
         lines.push(
           svgPath(
             `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,
@@ -71236,7 +71258,7 @@ ${denominator}`;
   }
 
   // src/render/debug-overlay.ts
-  var DEFAULT_OVERLAY_THICKNESS = 0.04;
+  var DEFAULT_OVERLAY_THICKNESS = ENGRAVING_STYLE.debugOverlay.thickness;
   function renderBoundingBoxOverlay(boxes, options) {
     const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS;
     const rects = boxes.map(
@@ -71264,7 +71286,7 @@ ${denominator}`;
     return parts.join(" ");
   }
   function renderSkylineOverlay(skylines, options) {
-    const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS * 2;
+    const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS * ENGRAVING_STYLE.debugOverlay.skylineWeight;
     const paths = [];
     for (const skyline of skylines) {
       for (const side of [skyline.north, skyline.south]) {
@@ -71380,8 +71402,15 @@ ${denominator}`;
         ...strokeAttributes({ ...options, cap: "round" })
       });
     const dx = shape.endX - shape.startX, dy = shape.endY - shape.startY;
-    const { spacesPerWave, maxAmplitude, minAmplitude, amplitudeSpanDivisor } = ENGRAVING_STYLE.slide;
-    const steps = Math.max(4, Math.ceil(dx / 1.5));
+    const {
+      spacesPerWave,
+      maxAmplitude,
+      minAmplitude,
+      amplitudeSpanDivisor,
+      minSteps,
+      staffSpacesPerStep
+    } = ENGRAVING_STYLE.slide;
+    const steps = Math.max(minSteps, Math.ceil(dx / staffSpacesPerStep));
     const amp = Math.min(maxAmplitude, Math.max(minAmplitude, dx / amplitudeSpanDivisor));
     const pts = [`M ${n(shape.startX)} ${n(shape.startY)}`];
     for (let i2 = 1; i2 <= steps; i2++) {

@@ -1,5 +1,6 @@
 import { svgGroup, svgPath, svgRect, svgNumber } from './svg-primitives.js';
 import { strokeAttributes } from './stroke.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 
 /**
  * Phase 51/§18.3: the two debug overlays, drawn from already-measured
@@ -25,7 +26,7 @@ export interface RenderBoundingBoxOverlayOptions {
   readonly thickness?: number;
 }
 
-const DEFAULT_OVERLAY_THICKNESS = 0.04;
+const DEFAULT_OVERLAY_THICKNESS = ENGRAVING_STYLE.debugOverlay.thickness;
 
 /**
  * One stroked rectangle per box, in a single `<g class="debug-bounding-boxes">`
@@ -93,7 +94,8 @@ export function renderSkylineOverlay(
   skylines: readonly OverlaySkyline[],
   options: RenderSkylineOverlayOptions,
 ): string {
-  const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS * 2;
+  const thickness =
+    options.thickness ?? DEFAULT_OVERLAY_THICKNESS * ENGRAVING_STYLE.debugOverlay.skylineWeight;
   const paths: string[] = [];
   for (const skyline of skylines) {
     for (const side of [skyline.north, skyline.south]) {
