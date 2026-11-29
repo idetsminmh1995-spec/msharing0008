@@ -164,6 +164,18 @@ exactly one:
   `deepStrictEqual`; that is why the function exists.
 - **A glyph drawn by name** -- `renderNamedGlyph(name, what, {x, y, ...})` in
   `render/glyph.ts`. Do not pair `requireGlyph` with `drawGlyph` by hand.
+- **The curve a tie and a slur are drawn with** -- `ArcShape` and
+  `computeArcShape()` in `geometry/arc.ts`. `TieShape`, `SlurShape` and the
+  renderer's `TaperedLensShape` are aliases of it. The height rules stay
+  separate (`arcHeightForSpan`), because the two differ in meaning, not shape.
+- **Which staff line count applies** -- `staffLinesFor(staffNumber, ...records)`
+  in `notation-defaults/staff-position.ts`, records most-authoritative-first,
+  falling back to `STANDARD_STAFF_LINES`. A mid-score `<staff-lines>` change
+  has to beat the part's opening attributes, so the order is the whole point;
+  do not re-derive it with `??` chains.
+- **Tick tolerance** -- `TICK_EPSILON` in `core/duration-math.ts`. "Does this
+  tick length match a dotted duration" and "is this voice past the bar" are
+  the same comparison on the same floating-point grid.
 
 Deliberately NOT unified: direction signs (`=== 'up' ? 1 : -1`). "Up" means a
 different axis for a stem, a tuplet and an arpeggio, so one helper would erase
