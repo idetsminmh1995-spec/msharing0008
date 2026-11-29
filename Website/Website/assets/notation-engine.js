@@ -68475,7 +68475,8 @@ var NotationEngine = (() => {
       separation: fontDefault("barlineSeparation") ?? style.separation,
       dotWidth: style.dot,
       dashLength: fontDefault("dashedBarlineDashLength") ?? style.dashLength,
-      gapLength: fontDefault("dashedBarlineGapLength") ?? style.gapLength
+      gapLength: fontDefault("dashedBarlineGapLength") ?? style.gapLength,
+      tickLength: input.styled?.tickLength ?? style.tickLength
     };
   }
   function computeBarlineGeometry(type, metrics) {
@@ -68564,6 +68565,68 @@ var NotationEngine = (() => {
           ],
           width: thin
         };
+      // A dotted barline is the dashed one with its dash shortened to the
+      // stroke's own thickness -- a square dot. Sharing the stroke kind, and
+      // the same gap, is what keeps the two lengths from drifting apart.
+      case "dotted":
+        return {
+          type,
+          strokes: [
+            {
+              kind: "dashedLine",
+              x: 0,
+              thickness: thin,
+              dashLength: thin,
+              gapLength: metrics.gapLength
+            }
+          ],
+          width: thin
+        };
+      // `heavy`: one thick stroke, no thin companion. `heavy-heavy`: two
+      // thick strokes. `heavy-light`: thick then thin -- `final`'s mirror,
+      // which is what MusicXML's own `heavy-light` means.
+      case "heavy":
+        return { type, strokes: [{ kind: "line", x: 0, thickness: thick }], width: thick };
+      case "heavyHeavy": {
+        const x2 = thick + sep;
+        return {
+          type,
+          strokes: [
+            { kind: "line", x: 0, thickness: thick },
+            { kind: "line", x: x2, thickness: thick }
+          ],
+          width: x2 + thick
+        };
+      }
+      case "heavyLight": {
+        const x2 = thick + sep;
+        return {
+          type,
+          strokes: [
+            { kind: "line", x: 0, thickness: thick },
+            { kind: "line", x: x2, thickness: thin }
+          ],
+          width: x2 + thin
+        };
+      }
+      // `tick` is thin, and short: the renderer hangs it from the staff's top
+      // line instead of running it down to the bottom one, so its geometry
+      // carries the length rather than the caller guessing.
+      case "tick":
+        return {
+          type,
+          strokes: [{ kind: "tick", x: 0, thickness: thin, length: metrics.tickLength }],
+          width: thin
+        };
+      // `short` is a plain thin line that reaches only the top staff of a
+      // multi-staff part; the HEIGHT rule is the renderer's, the stroke is
+      // the ordinary one.
+      case "short":
+        return { type, strokes: [{ kind: "line", x: 0, thickness: thin }], width: thin };
+      // `none`: MusicXML's "draw no barline here". No strokes, no width --
+      // so the header reserves no room for it either.
+      case "none":
+        return { type, strokes: [], width: 0 };
     }
   }
   function shouldShowBarNumber(measureNumber, config, isSystemStart) {
@@ -68752,7 +68815,13 @@ var NotationEngine = (() => {
        * the authority here and the number is now the same one.
        */
       doubleDistance: BARLINE_SEPARATION,
-      endDistance: BARLINE_SEPARATION
+      endDistance: BARLINE_SEPARATION,
+      /**
+       * `house` — how far a `tick` barline hangs down from the staff's top
+       * line. One staff space: a tick divides a section, it does not close
+       * one, and a full-height stroke would read as a barline.
+       */
+      tickLength: 1
     },
     measure: {
       /** `house` — the narrowest a measure may be drawn. */
@@ -70786,6 +70855,14 @@ ${denominator}`;
             stroke: color,
             "stroke-width": stroke.thickness,
             "stroke-dasharray": `${stroke.dashLength},${stroke.gapLength}`
+          })
+        );
+      } else if (stroke.kind === "tick") {
+        const topY = staffBottomY - height;
+        parts.push(
+          svgLine(x2 + stroke.x, topY, x2 + stroke.x, topY + stroke.length, {
+            stroke: color,
+            "stroke-width": stroke.thickness
           })
         );
       } else {
@@ -73351,6 +73428,19 @@ ${denominator}`;
 
   // src/parser/musicxml/parse.ts
   var DEFAULT_DIVISIONS = 1;
+  var KNOWN_BAR_STYLES = /* @__PURE__ */ new Set([
+    "regular",
+    "dotted",
+    "dashed",
+    "heavy",
+    "heavy-heavy",
+    "heavy-light",
+    "light-heavy",
+    "light-light",
+    "tick",
+    "short",
+    "none"
+  ]);
   function partGroupSymbol(raw, diagnostics) {
     switch ((raw ?? "bracket").trim()) {
       case "bracket":
@@ -73790,6 +73880,16 @@ ${denominator}`;
             lastAdvance = 0;
           } else if (child.tagName === "barline") {
             const style = textOf(firstChildNamed(child, "bar-style"));
+            if (style !== void 0 && !KNOWN_BAR_STYLES.has(style)) {
+              diagnostics.push(
+                diagnostic(
+                  "info",
+                  "UNSUPPORTED_BAR_STYLE",
+                  `A <bar-style> of "${style}" is not one of ${[...KNOWN_BAR_STYLES].join(", ")}; a plain single barline was drawn instead.`,
+                  location
+                )
+              );
+            }
             const repeatEl = firstChildNamed(child, "repeat");
             const dir = repeatEl?.getAttribute("direction");
             const rawTimes = repeatEl?.getAttribute("times");
@@ -79572,7 +79672,8 @@ ${xrefOffset}
         separation: theme.style.barline.doubleDistance,
         dot: theme.style.stroke.repeatDot,
         dashLength: theme.style.stroke.dashLength,
-        gapLength: theme.style.stroke.gapLength
+        gapLength: theme.style.stroke.gapLength,
+        tickLength: theme.style.barline.tickLength
       },
       styled: {
         thin: styled("stroke.thinBarline"),
@@ -79580,7 +79681,8 @@ ${xrefOffset}
         separation: styled("barline.doubleDistance"),
         dot: styled("stroke.repeatDot"),
         dashLength: styled("stroke.dashLength"),
-        gapLength: styled("stroke.gapLength")
+        gapLength: styled("stroke.gapLength"),
+        tickLength: styled("barline.tickLength")
       },
       minStrokeWidth: theme.minStrokeWidth
     });
@@ -80147,10 +80249,30 @@ ${xrefOffset}
   function mapBarline(style, repeatDirection) {
     if (repeatDirection === "forward") return "repeatBegin";
     if (repeatDirection === "backward") return "repeatEnd";
-    if (style === "light-heavy") return "final";
-    if (style === "light-light") return "double";
-    if (style === "dashed") return "dashed";
-    return "single";
+    switch (style) {
+      case "light-heavy":
+        return "final";
+      case "light-light":
+        return "double";
+      case "heavy":
+        return "heavy";
+      case "heavy-heavy":
+        return "heavyHeavy";
+      case "heavy-light":
+        return "heavyLight";
+      case "dashed":
+        return "dashed";
+      case "dotted":
+        return "dotted";
+      case "tick":
+        return "tick";
+      case "short":
+        return "short";
+      case "none":
+        return "none";
+      default:
+        return "single";
+    }
   }
   function eventStartTicks(events) {
     const starts = [];
@@ -83791,33 +83913,36 @@ ${xrefOffset}
         const lastStaffOffset = staffOffsetFor(partIndex, staffNumbers.length - 1);
         const groupEnd = groupBarlineEnd(score2.partGroups ?? [], partIndex);
         const barlineLastOffset = groupEnd > partIndex ? staffOffsetFor(groupEnd, (partStaffCounts[groupEnd] ?? 1) - 1) : lastStaffOffset;
-        const barlineBottomY = staffBottomY + systemY + barlineLastOffset;
-        const barlineHeight = needsContinuousBarline(staffNumbers.length) ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset) : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
-        svgParts.push(
-          renderBarline(barlineGeometry, {
-            x: layout.x + layout.width,
-            staffBottomY: barlineBottomY,
-            height: barlineHeight,
-            color: theme.colorOf("barline"),
-            fontFamily: theme.musicFont
-          })
-        );
-        if (isSystemStart && (attrs.leftBarlineStyle !== void 0 || attrs.leftRepeatDirection !== void 0)) {
+        const shortBarline = barlineType === "short";
+        const barlineBottomY = staffBottomY + systemY + (shortBarline ? firstStaffOffset : barlineLastOffset);
+        const barlineHeight = shortBarline ? outerStaffGeometry.height : needsContinuousBarline(staffNumbers.length) ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset) : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
+        if (barlineGeometry.strokes.length > 0) {
           svgParts.push(
-            renderBarline(
-              computeBarlineGeometry(
-                mapBarline(attrs.leftBarlineStyle, attrs.leftRepeatDirection),
-                BARLINE_METRICS
-              ),
-              {
+            renderBarline(barlineGeometry, {
+              x: layout.x + layout.width,
+              staffBottomY: barlineBottomY,
+              height: barlineHeight,
+              color: theme.colorOf("barline"),
+              fontFamily: theme.musicFont
+            })
+          );
+        }
+        if (isSystemStart && (attrs.leftBarlineStyle !== void 0 || attrs.leftRepeatDirection !== void 0)) {
+          const openingGeometry = computeBarlineGeometry(
+            mapBarline(attrs.leftBarlineStyle, attrs.leftRepeatDirection),
+            BARLINE_METRICS
+          );
+          if (openingGeometry.strokes.length > 0) {
+            svgParts.push(
+              renderBarline(openingGeometry, {
                 x: layout.x,
                 staffBottomY: barlineBottomY,
                 height: barlineHeight,
                 color: theme.colorOf("barline"),
                 fontFamily: theme.musicFont
-              }
-            )
-          );
+              })
+            );
+          }
         }
         if (partIndex === 0 && shouldShowBarNumber(measure2.number, config.barNumbers, isSystemStart)) {
           const { topStaffY, staffHeight } = topStaff();

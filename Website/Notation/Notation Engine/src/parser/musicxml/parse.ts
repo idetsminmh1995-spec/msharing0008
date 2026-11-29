@@ -58,6 +58,25 @@ const DEFAULT_DIVISIONS = 1;
  * weights a rounded and a square corner are the same mark. `none` groups
  * for barlines only: no symbol is drawn, `barline` still applies.
  */
+/**
+ * Every `<bar-style>` value MusicXML defines. Kept as one set so the
+ * parser's diagnostic and the renderer's mapping cannot disagree about
+ * what "supported" means -- a value added to one has to be added here.
+ */
+const KNOWN_BAR_STYLES = new Set([
+  'regular',
+  'dotted',
+  'dashed',
+  'heavy',
+  'heavy-heavy',
+  'heavy-light',
+  'light-heavy',
+  'light-light',
+  'tick',
+  'short',
+  'none',
+]);
+
 function partGroupSymbol(
   raw: string | undefined,
   diagnostics: Diagnostic[],
@@ -897,6 +916,20 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
           // sharing the ending-barline fields with whatever THIS measure's
           // own right edge needed instead.
           const style = textOf(firstChildNamed(child, 'bar-style'));
+          // A `<bar-style>` this engine cannot draw is worth saying out
+          // loud: silently falling back to a plain line loses the file's
+          // own instruction, and the raw text is still preserved for the
+          // writer, so only the DRAWING is affected.
+          if (style !== undefined && !KNOWN_BAR_STYLES.has(style)) {
+            diagnostics.push(
+              diagnostic(
+                'info',
+                'UNSUPPORTED_BAR_STYLE',
+                `A <bar-style> of "${style}" is not one of ${[...KNOWN_BAR_STYLES].join(', ')}; a plain single barline was drawn instead.`,
+                location,
+              ),
+            );
+          }
           const repeatEl = firstChildNamed(child, 'repeat');
           const dir = repeatEl?.getAttribute('direction');
           const rawTimes = repeatEl?.getAttribute('times');

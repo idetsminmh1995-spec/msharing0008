@@ -37,6 +37,17 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
           'stroke-dasharray': `${stroke.dashLength},${stroke.gapLength}`,
         }),
       );
+    } else if (stroke.kind === 'tick') {
+      // A tick hangs DOWN from the staff's top line by its own length --
+      // the opposite end from every other stroke here, which is exactly
+      // what makes it read as a tick rather than a short barline.
+      const topY = staffBottomY - height;
+      parts.push(
+        svgLine(x + stroke.x, topY, x + stroke.x, topY + stroke.length, {
+          stroke: color,
+          'stroke-width': stroke.thickness,
+        }),
+      );
     } else {
       const glyph = getGlyph('repeatDot');
       if (glyph === undefined) {

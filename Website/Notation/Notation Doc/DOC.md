@@ -94,6 +94,15 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   `wavyWavelength`/`wavyLineWidth` မှ။ Barline တစ်ခုကို ကျော်နိုင်သည်၊
   system ကွဲလျှင် ခွဲဆွဲသည်။ `<wavy-line>` ကို write ပြန်လုပ်လျှင်
   `<ornaments>` ထဲသို့ ပြန်ရေးသည် (roundtrip)။
+- **§9.7 `<bar-style>`:** MusicXML ၏ style ၁၁ မျိုးလုံးကို ဆွဲသည် —
+  `regular`, `dotted`, `dashed`, `heavy`, `heavy-heavy`, `heavy-light`,
+  `light-heavy`, `light-light`, `tick`, `short`, `none`။ Stroke အားလုံးသည်
+  `barlineEngravingMetrics()` မှလာသည် (file ၏ `<line-width>` → host style →
+  font `engravingDefaults` → house)၊ ထို့ကြောင့် dotted ၏ အစက်သည် dash နှင့်
+  တစ်နေရာတည်းက gap ကို သုံးသည်။ `tick` သည် stroke အမျိုးအစားအသစ်ဖြစ်ပြီး
+  staff ထိပ်လိုင်းမှ `barline.tickLength` အောက်သို့ ဆွဲသည်။ `short` သည်
+  multi-staff part ၏ ပထမ staff တစ်ခုတည်းသာ ဖုံးသည်၊ `none` ဆိုလျှင် လုံးဝ
+  မဆွဲဘဲ header ကလည်း နေရာ မပေးပါ။ မသိ style အတွက် `UNSUPPORTED_BAR_STYLE`။
 - **§10.4 `<part-group>`:** `<part-list>` ထဲက group များကို အစဉ်လိုက် ဖတ်၍
   member parts များကို INDEX အဖြစ် `Score.partGroups` တွင် သိမ်းသည်။
   symbol (`bracket`/`square`/`bracket-square`/`brace`/`line`/`none`) တစ်ခုလျှင်
