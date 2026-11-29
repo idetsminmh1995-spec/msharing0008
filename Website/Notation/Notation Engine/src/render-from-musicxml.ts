@@ -126,12 +126,7 @@ import {
 } from './layout/index.js';
 import { fretDigitGlyphNames, tabStringPosition } from './geometry/index.js';
 import { metronomeNoteGlyphName, metronomeDotGlyphName } from './geometry/metronome.js';
-import {
-  dotPlacements,
-  chordDotPlacements,
-  DOT_NOTE_DISTANCE,
-  DOT_DOT_DISTANCE,
-} from './geometry/augmentation-dot.js';
+import { dotPlacements, chordDotPlacements, dotsAdvance } from './geometry/augmentation-dot.js';
 import { ENGRAVING_STYLE } from './notation-defaults/engraving-style.js';
 import { styleValueAt } from './config/style.js';
 import type { ResolvedStyle } from './config/style.js';
@@ -372,6 +367,7 @@ export const STROKE_STYLE_PATHS: Readonly<Record<string, string>> = {
   dashedBarlineDashLength: 'stroke.dashLength',
   dashedBarlineGapLength: 'stroke.gapLength',
   slurMidpointThickness: 'stroke.slurMiddle',
+  slideThickness: 'stroke.slide',
   tieMidpointThickness: 'stroke.tieMiddle',
   tupletBracketThickness: 'stroke.tupletBracket',
   hairpinThickness: 'stroke.hairpin',
@@ -387,7 +383,7 @@ function lineWidth(
   theme: RenderTheme,
   fileKey: keyof ScoreLineWidths | undefined,
   smuflKey: string,
-  fallback: number,
+  fallback?: number,
 ): number {
   const stated = fileKey === undefined ? undefined : theme.fileLineWidths[fileKey];
   // A style value outranks the FONT but not the FILE. A score that states
@@ -395,15 +391,19 @@ function lineWidth(
   // a host's style is a house preference, and the font's metadata must
   // not outrank it -- which is why only an explicit override counts here.
   const stylePath = STROKE_STYLE_PATHS[smuflKey];
+  const tableValue = stylePath === undefined ? undefined : styleValueAt(theme.style, stylePath);
   const styled =
-    stylePath !== undefined && theme.styleOverrides.has(stylePath)
-      ? styleValueAt(theme.style, stylePath)
-      : undefined;
+    stylePath !== undefined && theme.styleOverrides.has(stylePath) ? tableValue : undefined;
   const width =
     stated ??
     (typeof styled === 'number' ? styled : undefined) ??
     getEngravingDefault(smuflKey) ??
-    fallback;
+    // The resolved table itself is the last resort for a mapped key: with
+    // no override it IS the house number, so the caller need not repeat
+    // it as an argument and a host override can never fall through here.
+    (typeof tableValue === 'number' ? tableValue : undefined) ??
+    fallback ??
+    theme.style.stroke.staff;
   // Every stroke in the engine comes through here, which is what makes
   // `minStrokeWidth` one line rather than thirty. See its own comment
   // in `config.ts` for why a floor and not a multiplier.
@@ -514,10 +514,10 @@ const NOTEHEAD_WIDTH_FALLBACK = 1.18;
 /** Between an accidental and the notehead it belongs to -- the house `accidentalNoteDistance`. */
 
 /** How far one attack's ink reaches RIGHT of its x: the notehead, and its augmentation dots. */
-function attackWidth(dots: number): number {
+function attackWidth(dots: number, style: ResolvedStyle): number {
   const notehead = glyphWidthOf('noteheadBlack') || NOTEHEAD_WIDTH_FALLBACK;
   if (dots <= 0) return notehead;
-  return notehead + DOT_NOTE_DISTANCE + dots * DOT_DOT_DISTANCE;
+  return notehead + dotsAdvance(dots, style);
 }
 
 /**
@@ -672,7 +672,6 @@ const TAB_LINE_DISTANCE = 1.5;
  * empty air after every barline, which is what made this engine's drum
  * output look wrong).
  */
-const MEASURE_LEADING_PAD = headerLeadingPad();
 
 /**
  * The fallback header width for a measure with no layout entry of its
@@ -819,9 +818,6 @@ const DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
  * the digit as a reader expects.
  */
 
-const SLUR_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
-const TUPLET_BRACKET_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tupletBracket;
-
 /**
  * Integration J: how far a dynamic or hairpin sits from the staff it
  * belongs to. §9.21 specifies the SIDE ("below the staff by default")
@@ -837,8 +833,6 @@ const TUPLET_BRACKET_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tupletBracket;
  * horizontally unless the wedge's narrow end is pushed past the dynamic's
  * ink -- `mf` reaches 3.27 staff spaces right of its origin.
  */
-
-const HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
 
 /**
  * Phase 55/§19.10: how far one above-staff TEXT item sits above whatever
@@ -1222,7 +1216,7 @@ function computeMeasureLayout(
       };
       put(
         widthByTickAndStaff,
-        attackWidth(event.duration.dots) * cueScaleForEvent(event, fileDefaults),
+        attackWidth(event.duration.dots, style) * cueScaleForEvent(event, fileDefaults),
       );
       // §9.25: an arpeggio mark is drawn to the LEFT of its chord, so the
       // spacing pass must reserve that room before the attack -- without
@@ -1445,13 +1439,6 @@ function computeMeasureLayout(
 
   return { width, positionsByTick, idealSpan };
 }
-const LEDGER_EXTENSION_FALLBACK = ENGRAVING_STYLE.note.ledgerLineLength;
-const LEDGER_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.ledgerLineWidth;
-const STEM_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.stemWidth;
-const TIE_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tieMiddle;
-const SLIDE_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.slide;
-const BEAM_THICKNESS_FALLBACK = ENGRAVING_STYLE.beam.width;
-const BEAM_SPACING_FALLBACK = ENGRAVING_STYLE.beam.spacingGap;
 /** The natural (unbeamed) stem length a beam group's shape starts from, matching Phase 16's own default. */
 const DEFAULT_UNBEAMED_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
 /** What `renderParsedMusicXml` takes: everything `renderFromMusicXml` does, minus the parser's own options (parsing already happened). */
@@ -2471,8 +2458,9 @@ function renderNoteheadPart(
         inkLeft: glyphInkBoundsX(noteheadGlyph).left,
         inkRight: glyphInkBoundsX(noteheadGlyph).right,
         staffBottomY: ctx.measureBottomY,
-        extension: getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK,
-        thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
+        extension:
+          getEngravingDefault('legerLineExtension') ?? ctx.theme.style.note.ledgerLineLength,
+        thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness'),
         color: ctx.theme.colorOf('ledger'),
       }),
     );
@@ -2483,7 +2471,13 @@ function renderNoteheadPart(
   // dropped on the floor here, so a dotted quarter drew as a quarter.
   parts.push(
     renderAugmentationDots(
-      dotPlacements(note.duration.dots, x + noteheadWidth(noteheadGlyph), position),
+      dotPlacements(
+        note.duration.dots,
+        x + noteheadWidth(noteheadGlyph),
+        position,
+        'note',
+        ctx.theme.style,
+      ),
       {
         staffBottomY: ctx.measureBottomY,
         color: ctx.theme.colorOf('notehead'),
@@ -2538,7 +2532,13 @@ function renderNoteOrRest(
       // A dotted rest is as real as a dotted note, and gets its dots the
       // same way -- closer in, since there is no notehead to clear.
       renderAugmentationDots(
-        dotPlacements(ev.duration.dots, x + glyphWidthOf(restGlyph), restPosition, 'rest'),
+        dotPlacements(
+          ev.duration.dots,
+          x + glyphWidthOf(restGlyph),
+          restPosition,
+          'rest',
+          ctx.theme.style,
+        ),
         {
           staffBottomY: ctx.measureBottomY,
           color: ctx.theme.colorOf('rest'),
@@ -2682,7 +2682,7 @@ function renderNoteOrRest(
       noteY: y,
       direction,
       length,
-      thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
+      thickness: lineWidth(ctx.theme, 'stem', 'stemThickness'),
       color: ctx.theme.colorOf('stem'),
     };
     parts.push(renderStem(stemOptions));
@@ -2937,7 +2937,7 @@ function renderBeamGroup(
         // beam. Measured from the ATTACH notehead, so a chord's stem
         // spans the whole chord and still ends exactly on the beam.
         length: Math.abs(beamY - (y - anchor[1])),
-        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
+        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness'),
         color: ctx.theme.colorOf('stem'),
       }),
     );
@@ -3017,8 +3017,8 @@ function renderBeamGroup(
   const beamSvg = renderBeam(offsetShape, {
     segments,
     stemXs,
-    thickness: lineWidth(ctx.theme, 'beam', 'beamThickness', BEAM_THICKNESS_FALLBACK),
-    spacing: getEngravingDefault('beamSpacing') ?? BEAM_SPACING_FALLBACK,
+    thickness: lineWidth(ctx.theme, 'beam', 'beamThickness'),
+    spacing: getEngravingDefault('beamSpacing') ?? ctx.theme.style.beam.spacingGap,
     color: ctx.theme.colorOf('beam'),
   });
 
@@ -3182,8 +3182,9 @@ function renderChordHeadsPart(
           inkLeft: chordLedgerInk.left,
           inkRight: chordLedgerInk.right,
           staffBottomY: ctx.measureBottomY,
-          extension: getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK,
-          thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
+          extension:
+            getEngravingDefault('legerLineExtension') ?? ctx.theme.style.note.ledgerLineLength,
+          thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness'),
           color: ctx.theme.colorOf('ledger'),
         },
       ),
@@ -3272,7 +3273,7 @@ function renderChord(
         noteY: ctx.measureBottomY + outermost,
         direction,
         length,
-        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
+        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness'),
         color: ctx.theme.colorOf('stem'),
       };
       parts.push(renderStem(stemOptions));
@@ -3315,7 +3316,7 @@ function renderChord(
         ctx.measureBottomY + outermostInk(false) + ctx.theme.style.spans.arpeggioMargin;
       const markOptions = {
         color: ctx.theme.colorOf('mark'),
-        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
+        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness'),
       };
       if (explicitlyNotRolled) {
         // A bracket's hooks are HORIZONTAL, so a hook that lands exactly on
@@ -3445,6 +3446,7 @@ function computeRestClearanceOffsets(
   measure: Measure,
   staffNumber: number,
   ctxAtTick: (tick: number) => RenderCtx,
+  style: ResolvedStyle,
 ): ReadonlyMap<number, number> {
   const pushes = new Map<number, number>();
   if (measure.voices.length < 2) return pushes;
@@ -3471,7 +3473,7 @@ function computeRestClearanceOffsets(
 
   const extents: Extent[] = [];
   for (const voice of measure.voices) {
-    const base = voiceRestOffset(voice.id);
+    const base = voiceRestOffset(voice.id, style);
     const starts = eventStartTicks(voice.events);
     voice.events.forEach((event, idx) => {
       if ((event.staff ?? 1) !== staffNumber) return;
@@ -3666,12 +3668,7 @@ function renderSlurCurve(
   const side = slurSide(anchors.map((a) => a.direction));
   return renderSlur(computeSlurShape(startX, endX, y, side, theme.style), {
     color: theme.colorOf('slur'),
-    midpointThickness: lineWidth(
-      theme,
-      'slurMiddle',
-      'slurMidpointThickness',
-      SLUR_MIDPOINT_THICKNESS_FALLBACK,
-    ),
+    midpointThickness: lineWidth(theme, 'slurMiddle', 'slurMidpointThickness'),
   });
 }
 
@@ -3886,7 +3883,7 @@ function renderSpans(
     const digitGlyphInfo = getGlyph(digitGlyph);
     const digitAscent = digitGlyphInfo?.bBox?.bBoxNE[1] ?? 0;
     const digitDescent = digitGlyphInfo?.bBox?.bBoxSW[1] ?? 0;
-    const beamThickness = lineWidth(ctx.theme, 'beam', 'beamThickness', BEAM_THICKNESS_FALLBACK);
+    const beamThickness = lineWidth(ctx.theme, 'beam', 'beamThickness');
     /** The obstacle's outer edge on `side`, in staff positions. */
     const obstacleEdge = (a: EventAnchor): number => {
       if (a.beamPosition === undefined) {
@@ -3933,12 +3930,7 @@ function renderSpans(
     if (tupletBracketNeeded(allMembersBeamed)) {
       parts.push(
         renderTupletBracket(computeTupletBracketShape(first.x, last.x, bracketY, side, numberGap), {
-          thickness: lineWidth(
-            ctx.theme,
-            'tupletBracket',
-            'tupletBracketThickness',
-            TUPLET_BRACKET_THICKNESS_FALLBACK,
-          ),
+          thickness: lineWidth(ctx.theme, 'tupletBracket', 'tupletBracketThickness'),
           color: ctx.theme.colorOf('tuplet'),
         }),
       );
@@ -4749,13 +4741,16 @@ export function renderParsedMusicXml(
           // including the room a barline at this measure's LEFT edge takes,
           // since it extends RIGHT into the measure and a repeat-begin
           // (heavy line, thin line, two dots) is nearly two spaces wide.
-          const header = computeSystemHeader({
-            openingBarlineWidth: openingBarlineAllowance(measure.number),
-            drawsClef: systemStart || clefChanged,
-            drawsKeySignature: drawsKeySignature && keyAccidentalCount > 0,
-            keyAccidentalCount,
-            drawsTimeSignature: measureIndex === 0 || timeChanged,
-          });
+          const header = computeSystemHeader(
+            {
+              openingBarlineWidth: openingBarlineAllowance(measure.number),
+              drawsClef: systemStart || clefChanged,
+              drawsKeySignature: drawsKeySignature && keyAccidentalCount > 0,
+              keyAccidentalCount,
+              drawsTimeSignature: measureIndex === 0 || timeChanged,
+            },
+            theme.style,
+          );
           widthByMeasure.set(
             measure.number,
             Math.max(widthByMeasure.get(measure.number) ?? 0, header.width),
@@ -4773,7 +4768,7 @@ export function renderParsedMusicXml(
     for (const [measureNumber, layout] of measureLayoutsByNumber) {
       measureLayoutsByNumber.set(measureNumber, {
         ...layout,
-        headerWidth: widthByMeasure.get(measureNumber) ?? MEASURE_LEADING_PAD,
+        headerWidth: widthByMeasure.get(measureNumber) ?? headerLeadingPad(theme.style),
       });
     }
   };
@@ -4882,7 +4877,7 @@ export function renderParsedMusicXml(
       0,
     );
     const measureTicks = contentTicks > 0 ? contentTicks : (nominalTicks ?? TICKS_PER_QUARTER * 4);
-    const headerWidth = predictedHeaderWidths.get(measureNumber) ?? MEASURE_LEADING_PAD;
+    const headerWidth = predictedHeaderWidths.get(measureNumber) ?? headerLeadingPad(theme.style);
     const layout = computeMeasureLayout(
       makeMeasure(measureNumber, combinedVoices),
       measureTicks,
@@ -6230,12 +6225,7 @@ export function renderParsedMusicXml(
                 if (!(toX > fromX)) return '';
                 return renderSlide(computeSlideShape(fromX, fromY, toX, toY, kind), {
                   color: theme.colorOf('slide'),
-                  thickness: lineWidth(
-                    theme,
-                    undefined,
-                    'slideThickness',
-                    SLIDE_THICKNESS_FALLBACK,
-                  ),
+                  thickness: lineWidth(theme, undefined, 'slideThickness'),
                 });
               };
               const start = systemBounds.get(pending.systemIndex);
@@ -6263,12 +6253,7 @@ export function renderParsedMusicXml(
               svgParts.push(
                 renderSlide(computeSlideShape(pending.x, pending.y, x, y, kind), {
                   color: theme.colorOf('slide'),
-                  thickness: lineWidth(
-                    theme,
-                    undefined,
-                    'slideThickness',
-                    SLIDE_THICKNESS_FALLBACK,
-                  ),
+                  thickness: lineWidth(theme, undefined, 'slideThickness'),
                 }),
               );
             }
@@ -6426,12 +6411,7 @@ export function renderParsedMusicXml(
             const drawHairpin = (fromX: number, toX: number, y: number): string => {
               if (!(toX > fromX)) return '';
               return renderHairpin(computeHairpinShape(fromX, toX, y, span.kind), {
-                thickness: lineWidth(
-                  theme,
-                  'wedge',
-                  'hairpinThickness',
-                  HAIRPIN_THICKNESS_FALLBACK,
-                ),
+                thickness: lineWidth(theme, 'wedge', 'hairpinThickness'),
                 color: theme.colorOf('hairpin'),
               });
             };
@@ -6485,13 +6465,18 @@ export function renderParsedMusicXml(
             keyAccidentalCountForHeader = 0;
           }
         }
-        const headerLayout = computeSystemHeader({
-          openingBarlineWidth: openingBarlineAllowance(measure.number),
-          drawsClef: isSystemStart || clefChanged,
-          drawsKeySignature: drawsKeySignature && keyAccidentalCountForHeader > 0,
-          keyAccidentalCount: keyAccidentalCountForHeader,
-          drawsTimeSignature: isFirstMeasureOfPart || timeChanged,
-        });
+        // The SAME sum the layout pass ran, from the same style table --
+        // the reserve and the ink must not disagree (§Layout/§header).
+        const headerLayout = computeSystemHeader(
+          {
+            openingBarlineWidth: openingBarlineAllowance(measure.number),
+            drawsClef: isSystemStart || clefChanged,
+            drawsKeySignature: drawsKeySignature && keyAccidentalCountForHeader > 0,
+            keyAccidentalCount: keyAccidentalCountForHeader,
+            drawsTimeSignature: isFirstMeasureOfPart || timeChanged,
+          },
+          theme.style,
+        );
         if (headerLayout.clefX !== undefined) {
           svgParts.push(
             renderClef(clefDef, {
@@ -6732,7 +6717,12 @@ export function renderParsedMusicXml(
           const collisionOffsets = computeVoiceCollisionOffsets(measure, staffNumber, ctxAtTick);
           // Integration U: and the same for rests, which move out of the
           // other voice's way vertically rather than horizontally.
-          const restPushes = computeRestClearanceOffsets(measure, staffNumber, ctxAtTick);
+          const restPushes = computeRestClearanceOffsets(
+            measure,
+            staffNumber,
+            ctxAtTick,
+            theme.style,
+          );
           // The id comes from notationEventId, the SAME function the playback
           // event stream builds its noteIds from (§17.1). One helper is shared
           // by consolidated drum attacks and ordinary per-voice rendering.
@@ -6868,7 +6858,7 @@ export function renderParsedMusicXml(
               pendingSlursByVoiceAndStaff.set(tieKey, pendingSlursForVoice);
             }
             const restOffset = isMultiVoice
-              ? voiceRestOffset(voice.id) + (restPushes.get(voice.id) ?? 0)
+              ? voiceRestOffset(voice.id, theme.style) + (restPushes.get(voice.id) ?? 0)
               : 0;
             const starts = eventStartTicks(voice.events);
             const total = totalTicks(voice.events) || 1;
@@ -7074,12 +7064,7 @@ export function renderParsedMusicXml(
                         ),
                         {
                           color: theme.colorOf('tie'),
-                          midpointThickness: lineWidth(
-                            theme,
-                            'tieMiddle',
-                            'tieMidpointThickness',
-                            TIE_MIDPOINT_THICKNESS_FALLBACK,
-                          ),
+                          midpointThickness: lineWidth(theme, 'tieMiddle', 'tieMidpointThickness'),
                         },
                       ),
                     );
@@ -7115,12 +7100,7 @@ export function renderParsedMusicXml(
                         ),
                         {
                           color: theme.colorOf('tie'),
-                          midpointThickness: lineWidth(
-                            theme,
-                            'tieMiddle',
-                            'tieMidpointThickness',
-                            TIE_MIDPOINT_THICKNESS_FALLBACK,
-                          ),
+                          midpointThickness: lineWidth(theme, 'tieMiddle', 'tieMidpointThickness'),
                         },
                       ),
                     );
@@ -7236,7 +7216,6 @@ export function renderParsedMusicXml(
                           ctx.theme,
                           'tieMiddle',
                           'tieMidpointThickness',
-                          TIE_MIDPOINT_THICKNESS_FALLBACK,
                         ),
                       }),
                     );
@@ -7281,7 +7260,6 @@ export function renderParsedMusicXml(
                             ctx.theme,
                             'tieMiddle',
                             'tieMidpointThickness',
-                            TIE_MIDPOINT_THICKNESS_FALLBACK,
                           ),
                         });
                       },

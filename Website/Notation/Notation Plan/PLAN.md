@@ -28,7 +28,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Engraving style: `config.style` (`src/config/style.ts`) သည် `ENGRAVING_STYLE` ၏ deep partial ကို resolve လုပ်ပြီး `config.styleOverrides` နှင့်အတူ renderer သို့ ရောက်သည်။ Precedence: file `<line-width>` > style override > font `engravingDefaults` > house table။ (Part L)
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1649/1649 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1653/1653 pass**။
 
 ---
 
@@ -304,10 +304,31 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
       ဖြန့်သည် (`measure.spacing` → `spacing.durationSlope` စသည်)။ Caller က
       knob ကို တိုက်ရိုက်ပေးလျှင် ထို knob က အနိုင်ရသည်; style နှင့် knob
       နှစ်မျိုးရေးလျှင် ရလဒ် **byte-identical** (test က စစ်သည်)။
-- [x] Test 26 ခု — table identity, deep merge, freeze, override list, stroke
+- [x] **System header နှင့် barline spacing**: `computeSystemHeader()` နှင့်
+      `headerLeadingPad()` က `style.header`/`style.barlineSpacing.barNoteDistance`
+      ကို ဖတ်သည်။ Layout pass (room ကို ကာကွယ်သည့်အပိုင်း) နှင့် drawing pass
+      (glyph ကို ချသည့်အပိုင်း) နှစ်ခုစလုံး **တစ်ခုတည်းသော** style table ကို
+      ပေးသဖြင့် reserve နှင့် ink မကွဲနိုင်တော့ပါ။
+- [x] **Augmentation dot, rest နှင့် voice offset**: `dotPlacements()` /
+      `chordDotPlacements()` / `dotsAdvance()` က `note.dotNoteDistance`,
+      `dotDotDistance`, `dotRestDistance` ကို ဖတ်သည်; `defaultRestY()`/`restY()`
+      က `rest.wholeRestLineOffset`, `voiceRestOffset()` က `rest.multiVoiceOffset`
+      နှင့် `multiVoiceTwoSpaceOffset` ကို ဖတ်သည်။ Spacing pass က ကျန်ရှိသော
+      dot နေရာကိုပါ `dotsAdvance()` ဖြင့် တွက်သဖြင့် dot နှင့် နောက် note
+      မထပ်တော့ပါ။
+- [x] **`lineWidth()` ၏ နောက်ဆုံး အဆင့်**: mapped key တစ်ခုအတွက် fallback ကို
+      ခေါ်သူ မပေးတော့ဘဲ resolved table မှ တိုက်ရိုက်ယူသည်။ ထို့ကြောင့်
+      module-level `*_FALLBACK` constant ဆယ်ခုကို ဖျက်ပြီး၊ stroke တစ်ခုချင်းက
+      **table → font → file** (သို့) **file → table → font** အတိုင်း တစ်နေရာတည်းမှ
+      ဆုံးဖြတ်သည်။ `slideThickness` → `stroke.slide` ကို table ထဲ ထည့်သည်။
+- [x] **Beam**: hook အရှည်ကို `renderBeam` ၏ `hookLength` option ဖြင့်
+      `style.beam.minLength` မှ ပေးသည်; `beamSpacing`/`beamThickness` သည်
+      table သို့ ဆုတ်သည်။
+- [x] Test 30 ခု — table identity, deep merge, freeze, override list, stroke
       reach (staff/beam), mark gap reach, slur gap နှင့် arc height reach,
-      stem length reach, pedal/octave-shift reach, layout projection (နှစ်မျိုး
-      ရေးပုံတူညီမှု အပါ), file-wins-over-style, နှင့် diagnostic ငါးမျိုး။
+      stem length reach, pedal/octave-shift reach, header/leading-pad reach,
+      dot နှင့် rest/voice reach, layout projection (နှစ်မျိုး ရေးပုံတူညီမှု အပါ),
+      file-wins-over-style, နှင့် diagnostic ငါးမျိုး။
 
 #### L.2 — Articulation အပြည့်အစုံ (MusicXML 4.0)
 
@@ -365,13 +386,11 @@ MuseScore တွင် ရှိပြီး ဤ engine တွင် မရှ�
 - [ ] **Articulation multi-voice rule**: §9.19 ၏ voice နှစ်ခုရှိလျှင် stem ဘက်သို့
       ရွှေ့သော exception ကို မလုပ်ရသေး (single-voice default သာ)။
 - [ ] **Style table ၏ ကျန် section များ** (L.1 ပြီးနောက် ကျန်သည်များ):
-      `layout/header.ts` က `ENGRAVING_STYLE.header` နှင့် `barlineSpacing` ကို
-      တိုက်ရိုက်ဖတ်နေဆဲ (system header ၏ advance/margin)၊ beam geometry က
-      `BEAM_CENTRE_DISTANCE`/`BEAM_HOOK_LENGTH`/`useWideBeams` ကို module constant
-      အဖြစ် ဖတ်နေဆဲ၊ `rest` band (`rest.multiVoiceOffset` စသည်)၊ augmentation
-      dot အကွာအဝေး (`note.dot*`), `note.small*Mag`/`graceNoteMag`/`cueNoteMag`,
-      `stem.slash*`, `staff.braceDistance` တို့ မရောက်သေး။ ဤ section တွေကို
-      ဖတ်ရန် layout pass များထံ `ResolvedStyle` ဆက်ပို့ရမည်။
+      `note.small*Mag`/`graceNoteMag`/`cueNoteMag` (small/cue note အတွက် glyph
+      scale), `stem.slash*` (grace-note slash), `staff.braceDistance` (brace
+      နှင့် staff အကွာအဝေး), `beam.distance`/`useWideBeams`/`wideBeamMinLength`
+      (wide-beam convention ကို geometry က မသုံးသေး), `accidental.*` ၏ font
+      fallback များ၊ `measure.minWidth` ၏ justify နောက်ပိုင်း အပိုင်း။
 
 
 

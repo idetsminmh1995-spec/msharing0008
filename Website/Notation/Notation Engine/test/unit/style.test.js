@@ -267,6 +267,92 @@ describe('a style override reaches the ink (PLAN Part L)', () => {
     assert.equal(NE.octaveShiftMetrics({ hook: 0.2 }, style).hook, 0.2);
   });
 
+  test('style.header advances reach the system header and the ink', () => {
+    const house = NE.computeSystemHeader({
+      openingBarlineWidth: 0,
+      drawsClef: true,
+      drawsKeySignature: true,
+      keyAccidentalCount: 2,
+      drawsTimeSignature: true,
+    });
+    const wide = NE.computeSystemHeader(
+      {
+        openingBarlineWidth: 0,
+        drawsClef: true,
+        drawsKeySignature: true,
+        keyAccidentalCount: 2,
+        drawsTimeSignature: true,
+      },
+      NE.resolveStyle({ header: { clefAdvance: 5.0 } }).style,
+    );
+    assert.ok(wide.width > house.width, 'a wider clef box reserves more room');
+    assert.equal(
+      wide.keySignatureX,
+      house.keySignatureX + (5.0 - NE.NotationDefaults.ENGRAVING_STYLE.header.clefAdvance),
+    );
+
+    const plain = render();
+    const roomy = render({ style: { header: { clefAdvance: 5.0 } } });
+    const firstHead = (svg) => {
+      const ch = NE.getGlyph('noteheadBlack').char;
+      const m = new RegExp(`<text ([^>]*)>${ch}</text>`).exec(svg);
+      return Number(/x="([^"]+)"/.exec(m[1])?.[1]);
+    };
+    assert.ok(firstHead(roomy.svg) > firstHead(plain.svg), 'the note starts past the wider header');
+  });
+
+  test('style.note.dot* moves the augmentation dots', () => {
+    const dotted =
+      '<score-partwise><part-list><score-part id="P1"/></part-list><part id="P1">' +
+      '<measure number="1"><attributes><divisions>4</divisions>' +
+      '<time><beats>4</beats><beat-type>4</beat-type></time>' +
+      '<clef><sign>G</sign><line>2</line></clef></attributes>' +
+      '<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration>' +
+      '<voice>1</voice><type>half</type><dot/></note>' +
+      '<note><rest/><duration>2</duration><voice>1</voice><type>half</type></note>' +
+      '</measure></part></score-partwise>';
+    const dotX = (svg) => {
+      const ch = NE.getGlyph('augmentationDot').char;
+      const m = new RegExp(`<text ([^>]*)>${ch}</text>`).exec(svg);
+      return Number(/x="([^"]+)"/.exec(m[1])?.[1]);
+    };
+    const plain = NE.renderFromMusicXml(dotted, { domParser });
+    const far = NE.renderFromMusicXml(dotted, {
+      domParser,
+      config: { style: { note: { dotNoteDistance: 1.5 } } },
+    });
+    assert.ok(dotX(far.svg) > dotX(plain.svg), 'the dot moves off the notehead');
+    assert.equal(NE.dotsAdvance(0), 0);
+    assert.equal(
+      NE.dotsAdvance(
+        2,
+        NE.resolveStyle({ note: { dotNoteDistance: 1, dotDotDistance: 0.5 } }).style,
+      ),
+      1.5,
+    );
+  });
+
+  test("style.rest.multiVoiceOffset sets how far two voices' rests separate", () => {
+    assert.equal(NE.voiceRestOffset(1), -NE.NotationDefaults.ENGRAVING_STYLE.rest.multiVoiceOffset);
+    const wide = NE.resolveStyle({ rest: { multiVoiceOffset: 2.0 } }).style;
+    assert.equal(NE.voiceRestOffset(1, wide), -2.0);
+    assert.equal(NE.voiceRestOffset(2, wide), 2.0);
+    assert.equal(
+      NE.defaultRestY('whole', 5, NE.resolveStyle({ rest: { wholeRestLineOffset: 2.0 } }).style),
+      NE.middleLineY(5) + 2.0,
+    );
+  });
+
+  test('headerLeadingPad reads barlineSpacing.barNoteDistance', () => {
+    const spaced = NE.resolveStyle({ barlineSpacing: { barNoteDistance: 1.75 } }).style;
+    assert.equal(NE.headerLeadingPad(spaced), 1.75);
+    assert.equal(
+      NE.headerLeadingPad(),
+      NE.NotationDefaults.ENGRAVING_STYLE.barlineSpacing.barNoteDistance,
+    );
+    assert.equal(NE.resolveConfig().style.barlineSpacing.barNoteDistance, NE.headerLeadingPad());
+  });
+
   test('spans.arpeggioGap reserves more leading room for an arpeggio mark', () => {
     const rolled =
       '<score-partwise><part-list><score-part id="P1"/></part-list><part id="P1">' +

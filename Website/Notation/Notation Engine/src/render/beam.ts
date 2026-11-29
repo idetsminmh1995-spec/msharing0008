@@ -24,6 +24,12 @@ export interface RenderBeamOptions {
    * the house "regular" beam distance.
    */
   readonly spacing: number;
+  /**
+   * The length of a hook stub, typically `style.beam.minLength`. A hook is
+   * "a beam with nothing on its other end", so its length is the shortest
+   * a beam may be drawn -- one number, read from the style table.
+   */
+  readonly hookLength?: number;
   readonly color: string;
 }
 
@@ -35,11 +41,12 @@ export interface RenderBeamOptions {
  * the mirror image.
  *
  * Each line is clipped to its own segment's stems, and a hook is drawn
- * as a `BEAM_HOOK_LENGTH` stub off the one stem it belongs to, following
+ * as a `hookLength` stub off the one stem it belongs to, following
  * the beam's own slope so it reads as a piece of the same beam.
  */
 export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string {
   const { segments, stemXs, thickness, spacing, color } = options;
+  const hookLength = options.hookLength ?? BEAM_HOOK_LENGTH;
   const towardNotehead = shape.direction === 'up' ? 1 : -1;
   // See RenderBeamOptions.spacing: SMuFL's beamSpacing is the gap between
   // beams, so successive beam CENTERS are thickness + spacing apart.
@@ -53,9 +60,9 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
     let x2 = stemXs[segment.toIndex] ?? anchorX;
     if (segment.hook === 'backward') {
       x2 = anchorX;
-      x1 = anchorX - BEAM_HOOK_LENGTH;
+      x1 = anchorX - hookLength;
     } else if (segment.hook === 'forward') {
-      x2 = anchorX + BEAM_HOOK_LENGTH;
+      x2 = anchorX + hookLength;
     }
 
     const offset = (segment.level - 1) * centerStep * towardNotehead;
