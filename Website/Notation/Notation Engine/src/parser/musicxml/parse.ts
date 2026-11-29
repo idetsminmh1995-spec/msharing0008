@@ -1,7 +1,7 @@
 import { errorMessage } from '../../errors.js';
 import { pitchedPitch, unpitchedPitch, type PitchStep } from '../../core/pitch.js';
 import { duration as makeDuration, type Duration } from '../../core/duration.js';
-import { xmlDivisionsToTicks, TICKS_PER_QUARTER } from '../../core/duration-math.js';
+import { xmlDivisionsToTicks, TICKS_PER_QUARTER, TICK_EPSILON } from '../../core/duration-math.js';
 import type { DurationType } from '../../core/duration.js';
 import { note as makeNote, type Note } from '../../core/note.js';
 import { rest as makeRest, type Rest } from '../../core/rest.js';
@@ -1110,7 +1110,6 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
           const voiceEndTick = lastRecord.tick + lastRecord.ev.ticks;
           const expectedTicks =
             measureStartTimeNumerator * (4 / measureStartTimeDenominator) * TICKS_PER_QUARTER;
-          const TICK_EPSILON = 1e-6;
           if (voiceEndTick > expectedTicks + TICK_EPSILON) {
             diagnostics.push(
               diagnostic(

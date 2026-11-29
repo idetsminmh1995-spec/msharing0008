@@ -83,8 +83,13 @@ export function ticksForDisplayedDuration(d: Duration): number {
   return applyTuplet(ticksWithDots(baseTicksForType(d.type), d.dots), d.tuplet);
 }
 
-/** Two tick values close enough to treat as equal, given floating-point tuplet/dot math. */
-const TICK_EPSILON = 1e-6;
+/**
+ * Two tick values close enough to treat as equal, given floating-point
+ * tuplet/dot math. Exported because "is this voice past the bar" is the
+ * same comparison in the parser, and a second 1e-6 would drift from this
+ * one the first time either is tuned.
+ */
+export const TICK_EPSILON = 1e-6;
 
 /**
  * The inverse of ticksForDisplayedDuration() for the no-tuplet case: given

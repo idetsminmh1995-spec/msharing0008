@@ -61,6 +61,7 @@ var NotationEngine = (() => {
     TEXT_ASCENT_PER_EM: () => TEXT_ASCENT_PER_EM,
     TEXT_DESCENT_PER_EM: () => TEXT_DESCENT_PER_EM,
     TICKS_PER_QUARTER: () => TICKS_PER_QUARTER,
+    TICK_EPSILON: () => TICK_EPSILON,
     TREBLE_8VA_CLEF: () => TREBLE_8VA_CLEF,
     TREBLE_8VB_CLEF: () => TREBLE_8VB_CLEF,
     TREBLE_CLEF: () => TREBLE_CLEF,
@@ -73745,8 +73746,7 @@ ${denominator}`;
           if (lastRecord !== void 0) {
             const voiceEndTick = lastRecord.tick + lastRecord.ev.ticks;
             const expectedTicks = measureStartTimeNumerator * (4 / measureStartTimeDenominator) * TICKS_PER_QUARTER;
-            const TICK_EPSILON2 = 1e-6;
-            if (voiceEndTick > expectedTicks + TICK_EPSILON2) {
+            if (voiceEndTick > expectedTicks + TICK_EPSILON) {
               diagnostics.push(
                 diagnostic(
                   "warning",

@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-801 exported symbols, by module.
+802 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -460,6 +460,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `ticksWithDots` | Dotted-note expansion: each dot adds half of what the previous dot (or the base note, for the first dot) added. |
 | function | `applyTuplet` | A tuplet ratio scales ticks down: `actualNotes` notes fill the time `normalNotes` of them normally would, so each actual note is shorter by a factor of normalNotes/actualNotes (e.g. a standard triplet: 3 actual notes in the time of 2 normal ones, so each is 2/3 its written length). |
 | function | `ticksForDisplayedDuration` | The full displayed-duration tick length: base type + dots + tuplet. |
+| const | `TICK_EPSILON` | Two tick values close enough to treat as equal, given floating-point tuplet/dot math. |
 | function | `durationTypeAndDotsFromTicks` | The inverse of ticksForDisplayedDuration() for the no-tuplet case: given a tick length, find the (type, dots) pair that produces it exactly (or within floating-point tolerance). |
 | function | `xmlDivisionsToTicks` | Converts a raw MusicXML <duration> value into the engine's normalized ticks (see TICKS_PER_QUARTER above), given that XML file's own <divisions> (ticks-per-quarter-note in ITS units, which the parser reads per-part and which can even change mid-piece in a pathological file). |
 | function | `ticksToXmlDivisions` | The inverse of xmlDivisionsToTicks() -- e.g. useful later for Phase 49's export. |
