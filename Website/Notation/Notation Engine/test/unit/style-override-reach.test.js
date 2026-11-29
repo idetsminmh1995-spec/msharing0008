@@ -48,7 +48,30 @@ const WIRED = [
   ['tab.maskHalfHeight', 'guitar-tab-frets.musicxml'],
   ['tab.maskPadding', 'guitar-tab-frets.musicxml'],
   ['metronome.dotGap', 'tempo-mark.musicxml'],
+  ['measure.trailingMargin', 'simple-single-voice.musicxml'],
+  ['marks.tempoGap', 'tempo-mark.musicxml'],
+  ['marks.tempoHeight', 'tempo-mark.musicxml'],
+  ['marks.tempoNoteToEqualsGap', 'tempo-mark.musicxml'],
+  ['marks.barNumberGap', 'simple-single-voice.musicxml'],
+  ['marks.voltaBarNumberClearance', 'repeat-voltas.musicxml'],
+  ['arpeggio.minWaves', 'note-marks.musicxml'],
+  ['arpeggio.leanPerAmplitude', 'note-marks.musicxml'],
+  ['voice.noteheadCollisionThreshold', 'two-voice-thirds.musicxml'],
+  ['note.accidentalColumnClearance', 'accidental-columns.musicxml'],
+  ['note.ledgerLineLength', 'simple-single-voice.musicxml'],
 ];
+
+/**
+ * Where a knob's subject is absent, so its override must leave the score
+ * byte-identical. Two knobs have no such score: a measure's trailing
+ * margin and the bar-number gap are on EVERY measure, so there is nothing
+ * to compare against and the row says so.
+ */
+const PLAIN = {
+  'measure.trailingMargin': null,
+  'marks.barNumberGap': null,
+  'note.ledgerLineLength': 'repeat-voltas.musicxml',
+};
 
 describe('a host style override reaches the drawing that reads it', () => {
   for (const [knob, name] of WIRED) {
@@ -63,13 +86,14 @@ describe('a host style override reaches the drawing that reads it', () => {
   }
 
   test('and none of them touches a score that draws none of their subjects', () => {
-    const xml = fixture('beamed-eighths.musicxml');
-    const base = render(xml);
     for (const [knob] of WIRED) {
+      const plain = knob in PLAIN ? PLAIN[knob] : 'beamed-eighths.musicxml';
+      if (plain === null) continue;
+      const xml = fixture(plain);
       assert.equal(
         render(xml, doubled(knob)),
-        base,
-        `${knob} changed a plain beamed score, which draws none of its subject`,
+        render(xml),
+        `${knob} changed ${plain}, which draws none of its subject`,
       );
     }
   });

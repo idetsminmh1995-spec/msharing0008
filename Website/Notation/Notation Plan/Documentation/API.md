@@ -1139,7 +1139,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `voiceForcedDirection` | §9.14's universal, non-negotiable rule -- confirmed independently across several notation references and two general notation-pedagogy sources, all stating the identical rule with no disagreement: the odd-numbered voice(s) always get up stems, the even-numbered voice(s) always get down stems, "up... |
 | function | `voiceRestOffset` | §9.14's rest-separation offset (fed into Phase 18's existing `restY(..., voiceOffset)`): the odd (upper) voice's rests shift toward the top of the staff, the even (lower) voice's shift toward the bottom, so with both voices otherwise defaulting to the same shared middle line (Phase 18's own defau... |
 | interface | `NoteheadCollisionResolution` |  |
-| function | `resolveNoteheadCollision` | §9.14's horizontal-collision rule: at the same tick, if two different voices' notes sit within `NOTEHEAD_COLLISION_THRESHOLD` staff-spaces of each other (confirmed by an independent source -- Clairnote, citing LilyPond's own collision engine -- that the real threshold is notes one vertical staff ... |
+| function | `resolveNoteheadCollision` | §9.14's horizontal-collision rule: at the same tick, if two different voices' notes sit within `voice.noteheadCollisionThreshold` staff-spaces of each other (confirmed by an independent source -- Clairnote, citing LilyPond's own collision engine -- that the real threshold is notes one vertical st... |
 
 ### `src/geometry/volta.ts`
 

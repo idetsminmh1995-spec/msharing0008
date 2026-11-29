@@ -420,6 +420,23 @@ function styleStroke(theme: RenderTheme, smuflKey: string): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+/**
+ * How far a ledger line extends beyond the notehead, on each side.
+ *
+ * Same precedence rule as `lineWidth`, minus the file's `<line-width>`
+ * step (MusicXML has no line-width type for a ledger extension): an
+ * explicit `note.ledgerLineLength` override wins, then the font's own
+ * SMuFL `legerLineExtension`, then the house number. Only an OVERRIDE
+ * counts -- the table's default must not outrank the font the engine was
+ * handed, or every Bravura score would be drawn at the house number.
+ */
+function ledgerExtension(theme: RenderTheme): number {
+  const asked = theme.styleOverrides.includes('note.ledgerLineLength')
+    ? theme.style.note.ledgerLineLength
+    : undefined;
+  return asked ?? getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK;
+}
+
 function lineWidth(
   theme: RenderTheme,
   fileKey: keyof ScoreLineWidths | undefined,
@@ -653,8 +670,6 @@ function attackLeading(accidentalWidth: number | undefined): number {
   if (accidentalWidth === undefined) return 0;
   return accidentalWidth + ACCIDENTAL_NOTE_DISTANCE;
 }
-/** Trailing room after a measure's last event, so it isn't flush against the barline. */
-const MEASURE_TRAILING_MARGIN = ENGRAVING_STYLE.measure.trailingMargin;
 /**
  * How far apart a tablature staff's lines sit, in staff spaces.
  *
@@ -701,18 +716,12 @@ const MEASURE_HEADER_ALLOWANCE = 6.0;
  * drum chart's hi-hat line is the top line) put it straight through the
  * beams. These are the clearances measured from the real content instead.
  */
-const TEMPO_MARK_GAP = ENGRAVING_STYLE.marks.tempoGap;
 /**
  * The metNote* glyphs are tall -- the stem reaches well above the shared
  * baseline -- so the mark needs this much room above it. The tallest of
  * the family this engine can draw is `metNote8thUp`, whose bounding box
  * reaches 2.784sp; this is that, rounded up.
  */
-const TEMPO_MARK_HEIGHT = ENGRAVING_STYLE.marks.tempoHeight;
-/** Between a tempo mark's note glyph (and its dot) and the "= 120" that follows it. */
-const TEMPO_NOTE_TO_EQUALS_GAP = ENGRAVING_STYLE.marks.tempoNoteToEqualsGap;
-/** Phase 50: a bar number's own clearance above whatever its measure reaches -- smaller than a tempo mark's, since plain digits have no tall stem to keep clear of the staff. */
-const BAR_NUMBER_GAP = ENGRAVING_STYLE.marks.barNumberGap;
 /**
  * A volta bracket's end hooks drop this far toward the staff, and the
  * bracket itself is drawn this much clear of the bar-number band below
@@ -726,12 +735,21 @@ const BAR_NUMBER_GAP = ENGRAVING_STYLE.marks.barNumberGap;
  * little air above the staff on a score that has voltas, and nothing at
  * all on a score that does not.
  */
-const VOLTA_HOOK_DEPTH = ENGRAVING_STYLE.marks.voltaHookDepth;
-const VOLTA_BAR_NUMBER_CLEARANCE = ENGRAVING_STYLE.marks.voltaBarNumberClearance;
-
-/** How far above the top staff line a volta bracket's horizontal line sits -- clear of the bar-number band beneath it (see VOLTA_HOOK_DEPTH). */
-function voltaGapAboveStaff(sizes: { readonly barNumber: number }): number {
-  return BAR_NUMBER_GAP + sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE + VOLTA_HOOK_DEPTH;
+/**
+ * How far above the top staff line a volta bracket's horizontal line sits
+ * -- clear of the bar-number band beneath it.
+ *
+ * The three numbers are the style table's own: the bracket clears the bar
+ * number's gap and the digits' height, and then the clearance the bracket
+ * keeps from the numbers, and its hooks drop by `voltaHookDepth`.
+ */
+function voltaGapAboveStaff(sizes: { readonly barNumber: number }, style: ResolvedStyle): number {
+  return (
+    style.marks.barNumberGap +
+    sizes.barNumber +
+    style.marks.voltaBarNumberClearance +
+    style.marks.voltaHookDepth
+  );
 }
 
 /** One volta bracket to draw: the measures it covers, its numbers, and whether it closes (a `discontinue` ending, and one running off the end of the score, do not). */
@@ -875,7 +893,7 @@ const HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
  * heads.
  */
 function arpeggioLeadingWidth(style: ResolvedStyle): number {
-  return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(), NON_ARPEGGIO_HOOK_LENGTH);
+  return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(style), NON_ARPEGGIO_HOOK_LENGTH);
 }
 
 /**
@@ -1332,10 +1350,10 @@ function computeMeasureLayout(
       dotGlyph,
       tm.perMinute,
       tempoFontSize,
-      TEMPO_NOTE_TO_EQUALS_GAP,
+      style.marks.tempoNoteToEqualsGap,
       style.metronome.dotGap,
     );
-    return Math.max(max, headerWidth + markWidth + MEASURE_TRAILING_MARGIN);
+    return Math.max(max, headerWidth + markWidth + style.measure.trailingMargin);
   }, 0);
 
   /**
@@ -1457,7 +1475,7 @@ function computeMeasureLayout(
   const width = Math.max(
     minWidth,
     headerWidth + idealSpan,
-    headerWidth + lastX + lastWidth + MEASURE_TRAILING_MARGIN,
+    headerWidth + lastX + lastWidth + style.measure.trailingMargin,
     tempoMarkMinWidth,
   );
 
@@ -2636,7 +2654,7 @@ function renderNoteheadPart(
         inkLeft: glyphInkBoundsX(noteheadGlyph).left,
         inkRight: glyphInkBoundsX(noteheadGlyph).right,
         staffBottomY: ctx.measureBottomY,
-        extension: getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK,
+        extension: ledgerExtension(ctx.theme),
         thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
         color: ctx.theme.colorOf('ledger'),
       }),
@@ -3347,7 +3365,10 @@ function renderChordHeadsPart(
   }
 
   const positionsNeedingAccidentals = positions.filter((_, i) => drawFlags[i] === true);
-  const placements = assignAccidentalColumns(positionsNeedingAccidentals);
+  const placements = assignAccidentalColumns(
+    positionsNeedingAccidentals,
+    ctx.theme.style.note.accidentalColumnClearance,
+  );
   let placementIndex = 0;
   let accidentalInkLeft = Number.POSITIVE_INFINITY;
   drawFlags.forEach((shouldDraw, i) => {
@@ -3434,7 +3455,7 @@ function renderChordHeadsPart(
           inkLeft: chordLedgerInk.left,
           inkRight: chordLedgerInk.right,
           staffBottomY: ctx.measureBottomY,
-          extension: getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK,
+          extension: ledgerExtension(ctx.theme),
           thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
           color: ctx.theme.colorOf('ledger'),
         },
@@ -3629,7 +3650,7 @@ function renderChord(
         // Placed from its OWN measured points: the wave count follows the
         // chord's height, so how far the ink reaches right of the centre
         // line is a property of THIS chord, not a constant.
-        const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection);
+        const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection, ctx.theme.style);
         const { right } = arpeggioShapeInkRange(probe);
         parts.push(
           renderArpeggio(
@@ -3638,6 +3659,7 @@ function renderChord(
               topY,
               bottomY,
               arpeggioDirection,
+              ctx.theme.style,
             ),
             markOptions,
           ),
@@ -3845,6 +3867,7 @@ function computeVoiceCollisionOffsets(
   measure: Measure,
   staffNumber: number,
   ctxAtTick: (tick: number) => RenderCtx,
+  style: ResolvedStyle,
 ): ReadonlyMap<string, number> {
   const offsets = new Map<string, number>();
 
@@ -3894,6 +3917,7 @@ function computeVoiceCollisionOffsets(
         b.position,
         b.voiceId,
         movingWidth,
+        style,
       );
       record(a.voiceId, a.tick, offsetA);
       record(b.voiceId, b.tick, offsetB);
@@ -5344,7 +5368,7 @@ export function renderParsedMusicXml(
           // note, stem or beam is ever drawn at that x. The digits rise
           // from their own baseline, so the font size is a safe
           // over-estimate of how far above it they reach.
-          needed = Math.max(needed, BAR_NUMBER_GAP + theme.sizes.barNumber);
+          needed = Math.max(needed, theme.style.marks.barNumberGap + theme.sizes.barNumber);
         }
         // Phase 55: only the TOP part's text layer sits against the top
         // of the system; every other part's is absorbed by the gap above
@@ -5371,7 +5395,7 @@ export function renderParsedMusicXml(
         // while the writer types. Scroll mode draws its box around the
         // ink with no margin to fall back on, so there the extent is
         // still reserved -- and only there is it worth measuring.
-        const tempoHeadroom = TEMPO_MARK_GAP + TEMPO_MARK_HEIGHT;
+        const tempoHeadroom = theme.style.marks.tempoGap + theme.style.marks.tempoHeight;
         if (config.layout.mode === 'page') {
           needed = Math.max(needed, textBand + tempoHeadroom);
           return;
@@ -5411,9 +5435,9 @@ export function renderParsedMusicXml(
       );
       needed = Math.max(
         needed,
-        voltaGapAboveStaff(theme.sizes) +
+        voltaGapAboveStaff(theme.sizes, theme.style) +
           theme.sizes.barNumber +
-          (raisedCount ? theme.sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE : 0),
+          (raisedCount ? theme.sizes.barNumber + theme.style.marks.voltaBarNumberClearance : 0),
       );
     }
     return { needed, padding: Math.max(0, needed - existingHeadroom) };
@@ -6593,12 +6617,12 @@ export function renderParsedMusicXml(
               y:
                 topStaffY -
                 (hasAboveText ? rows.band : northExtentForHeadroom(partIndex)) -
-                TEMPO_MARK_GAP,
+                theme.style.marks.tempoGap,
               color: theme.colorOf('tempo'),
               musicFont: theme.musicFont,
               textFont: theme.textFont,
               fontSize: theme.sizes.tempo,
-              noteToEqualsGap: TEMPO_NOTE_TO_EQUALS_GAP,
+              noteToEqualsGap: theme.style.marks.tempoNoteToEqualsGap,
               style: theme.style,
             }),
           );
@@ -7209,7 +7233,12 @@ export function renderParsedMusicXml(
           // Integration K/§9.14: computed once per (measure, staff),
           // because a collision is by definition a fact ABOUT two voices
           // and cannot be seen from inside either one's own loop.
-          const collisionOffsets = computeVoiceCollisionOffsets(measure, staffNumber, ctxAtTick);
+          const collisionOffsets = computeVoiceCollisionOffsets(
+            measure,
+            staffNumber,
+            ctxAtTick,
+            theme.style,
+          );
           // Integration U: and the same for rests, which move out of the
           // other voice's way vertically rather than horizontally.
           const restPushes = computeRestClearanceOffsets(
@@ -8061,7 +8090,7 @@ export function renderParsedMusicXml(
                       // this row: the measure's own last ink, not its
                       // barline -- a line that touches the barline reads as
                       // a barline, not as a melisma.
-                      melismaEndX: layout.x + layout.width - MEASURE_TRAILING_MARGIN,
+                      melismaEndX: layout.x + layout.width - theme.style.measure.trailingMargin,
                     });
                   }
                 });
@@ -8226,7 +8255,7 @@ export function renderParsedMusicXml(
             // content the way Integration M clears a tempo mark: the
             // number is at the measure's left edge, where no note, stem or
             // beam is ever drawn, so there is nothing else to clear.
-            offsetAboveStaff: BAR_NUMBER_GAP,
+            offsetAboveStaff: theme.style.marks.barNumberGap,
             color: theme.colorOf('barNumber'),
             fontFamily: theme.textFont,
             fontSize: theme.sizes.barNumber,
@@ -8381,7 +8410,7 @@ export function renderParsedMusicXml(
       const topStaffHeight = computeStaffGeometry(
         staffLinesFor(1, topAttrs?.staffLinesByStaff),
       ).height;
-      const voltaGap = voltaGapAboveStaff(theme.sizes);
+      const voltaGap = voltaGapAboveStaff(theme.sizes, theme.style);
       const lineYFor = (measureNumber: number): number | undefined => {
         const placement = placementByMeasureNumber.get(measureNumber);
         if (placement === undefined) return undefined;
@@ -8394,7 +8423,7 @@ export function renderParsedMusicXml(
           'repeatEndingLineThickness',
           ENGRAVING_STYLE.stroke.ending,
         ),
-        hookDepth: VOLTA_HOOK_DEPTH,
+        hookDepth: theme.style.marks.voltaHookDepth,
       };
 
       for (const span of spans) {
@@ -8463,7 +8492,9 @@ export function renderParsedMusicXml(
         svgParts.push(
           renderRepeatCount(spec.repeatEndTimes, {
             x: placement.x + placement.width,
-            y: underVolta ? y - (theme.sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE) : y,
+            y: underVolta
+              ? y - (theme.sizes.barNumber + theme.style.marks.voltaBarNumberClearance)
+              : y,
             color: theme.colorOf('volta'),
             fontFamily: theme.textFont,
             fontSize: theme.sizes.barNumber,

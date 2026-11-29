@@ -70425,10 +70425,9 @@ var NotationEngine = (() => {
     const step = style.rest.multiVoiceOffset * (style.rest.multiVoiceTwoSpaceOffset ? 2 : 1);
     return voiceId % 2 === 1 ? -step : step;
   }
-  var NOTEHEAD_COLLISION_THRESHOLD = ENGRAVING_STYLE.voice.noteheadCollisionThreshold;
-  function resolveNoteheadCollision(positionA, voiceIdA, positionB, voiceIdB, noteheadWidth2) {
+  function resolveNoteheadCollision(positionA, voiceIdA, positionB, voiceIdB, noteheadWidth2, style = ENGRAVING_STYLE) {
     const distance = Math.abs(positionA - positionB);
-    if (distance >= NOTEHEAD_COLLISION_THRESHOLD) {
+    if (distance >= style.voice.noteheadCollisionThreshold) {
       return { offsetA: 0, offsetB: 0 };
     }
     if (voiceIdA < voiceIdB) {
@@ -71196,17 +71195,15 @@ var NotationEngine = (() => {
 
   // src/geometry/arpeggio.ts
   var ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
-  var LEAN_PER_AMPLITUDE = ENGRAVING_STYLE.arpeggio.leanPerAmplitude;
-  function arpeggioMaxHalfWidth() {
-    return ARPEGGIO_AMPLITUDE * (1 + LEAN_PER_AMPLITUDE / 2);
+  function arpeggioMaxHalfWidth(style = ENGRAVING_STYLE) {
+    return ARPEGGIO_AMPLITUDE * (1 + style.arpeggio.leanPerAmplitude / 2);
   }
   var SPACES_PER_WAVE = ENGRAVING_STYLE.arpeggio.spacesPerWave;
-  var MIN_WAVES = ENGRAVING_STYLE.arpeggio.minWaves;
-  function computeArpeggioShape(x2, topY, bottomY, direction = "up") {
+  function computeArpeggioShape(x2, topY, bottomY, direction = "up", style = ENGRAVING_STYLE) {
     const height = Math.max(bottomY - topY, 0);
-    const waves = Math.max(MIN_WAVES, Math.round(height / SPACES_PER_WAVE));
+    const waves = Math.max(style.arpeggio.minWaves, Math.round(height / SPACES_PER_WAVE));
     const points = [];
-    const lean = (direction === "up" ? 1 : -1) * ARPEGGIO_AMPLITUDE * LEAN_PER_AMPLITUDE;
+    const lean = (direction === "up" ? 1 : -1) * ARPEGGIO_AMPLITUDE * style.arpeggio.leanPerAmplitude;
     for (let i2 = 0; i2 <= waves; i2++) {
       const t = i2 / waves;
       const y = topY + height * t;
@@ -72382,22 +72379,11 @@ ${denominator}`;
     "slur.tieMidWidth": "not yet wired: a tie uses the slur\u2019s own lens",
     "slur.minTieLength": "not yet wired: a tie\u2019s arc height comes from its span",
     "articulation.distanceFromStem": "not yet wired: marks clear the notehead\u2019s own ink",
-    "rest.naturalLineForFiveLineStaff": "not yet wired: rest lines come from rest.wholeRestLineOffset",
+    "rest.naturalLineForFiveLineStaff": "not yet wired: rest lines come from rest.wholeRestLineOffset"
     // Copied into a module constant at load time. The drawing code reads that
     // constant, so the engine's own default is honoured but a host override is
     // frozen out -- the same silence as a missing reader, one step later. Each
     // becomes live when its draw call takes the value from `theme.style`.
-    "note.ledgerLineLength": "frozen into LEDGER_EXTENSION_FALLBACK at load time",
-    "note.accidentalColumnClearance": "frozen into DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE at load time",
-    "measure.trailingMargin": "frozen into MEASURE_TRAILING_MARGIN at load time",
-    "marks.tempoGap": "frozen into TEMPO_MARK_GAP at load time",
-    "marks.tempoHeight": "frozen into TEMPO_MARK_HEIGHT at load time",
-    "marks.tempoNoteToEqualsGap": "frozen into TEMPO_NOTE_TO_EQUALS_GAP at load time",
-    "marks.barNumberGap": "frozen into BAR_NUMBER_GAP at load time",
-    "marks.voltaBarNumberClearance": "frozen into VOLTA_BAR_NUMBER_CLEARANCE at load time",
-    "arpeggio.leanPerAmplitude": "frozen into LEAN_PER_AMPLITUDE at load time",
-    "arpeggio.minWaves": "frozen into MIN_WAVES at load time",
-    "voice.noteheadCollisionThreshold": "frozen into NOTEHEAD_COLLISION_THRESHOLD at load time"
   });
   function styleValueAt(style, path) {
     let node = style;
@@ -80328,6 +80314,10 @@ ${xrefOffset}
     const value = styleValueAt(theme.style, path);
     return typeof value === "number" ? value : void 0;
   }
+  function ledgerExtension(theme) {
+    const asked = theme.styleOverrides.includes("note.ledgerLineLength") ? theme.style.note.ledgerLineLength : void 0;
+    return asked ?? getEngravingDefault("legerLineExtension") ?? LEDGER_EXTENSION_FALLBACK;
+  }
   function lineWidth(theme, fileKey, smuflKey, fallback) {
     const stated = fileKey === void 0 ? void 0 : theme.fileLineWidths[fileKey];
     const width = stated ?? styleStroke(theme, smuflKey) ?? getEngravingDefault(smuflKey) ?? fallback;
@@ -80435,18 +80425,11 @@ ${xrefOffset}
     if (accidentalWidth === void 0) return 0;
     return accidentalWidth + ACCIDENTAL_NOTE_DISTANCE;
   }
-  var MEASURE_TRAILING_MARGIN = ENGRAVING_STYLE.measure.trailingMargin;
   var TAB_LINE_DISTANCE = 1.5;
   var MEASURE_LEADING_PAD = headerLeadingPad();
   var MEASURE_HEADER_ALLOWANCE = 6;
-  var TEMPO_MARK_GAP = ENGRAVING_STYLE.marks.tempoGap;
-  var TEMPO_MARK_HEIGHT = ENGRAVING_STYLE.marks.tempoHeight;
-  var TEMPO_NOTE_TO_EQUALS_GAP = ENGRAVING_STYLE.marks.tempoNoteToEqualsGap;
-  var BAR_NUMBER_GAP = ENGRAVING_STYLE.marks.barNumberGap;
-  var VOLTA_HOOK_DEPTH = ENGRAVING_STYLE.marks.voltaHookDepth;
-  var VOLTA_BAR_NUMBER_CLEARANCE = ENGRAVING_STYLE.marks.voltaBarNumberClearance;
-  function voltaGapAboveStaff(sizes) {
-    return BAR_NUMBER_GAP + sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE + VOLTA_HOOK_DEPTH;
+  function voltaGapAboveStaff(sizes, style) {
+    return style.marks.barNumberGap + sizes.barNumber + style.marks.voltaBarNumberClearance + style.marks.voltaHookDepth;
   }
   function voltaSpans(specs) {
     const spans = [];
@@ -80476,7 +80459,7 @@ ${xrefOffset}
   var DYNAMIC_GAP = ENGRAVING_STYLE.marks.dynamicGap;
   var HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
   function arpeggioLeadingWidth(style) {
-    return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(), NON_ARPEGGIO_HOOK_LENGTH);
+    return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(style), NON_ARPEGGIO_HOOK_LENGTH);
   }
   var GRACE_NOTE_INK_WIDTH = Math.max(
     ...["graceNoteAcciaccaturaStemUp", "graceNoteAppoggiaturaStemUp"].map(
@@ -80697,10 +80680,10 @@ ${xrefOffset}
         dotGlyph,
         tm.perMinute,
         tempoFontSize,
-        TEMPO_NOTE_TO_EQUALS_GAP,
+        style.marks.tempoNoteToEqualsGap,
         style.metronome.dotGap
       );
-      return Math.max(max2, headerWidth + markWidth + MEASURE_TRAILING_MARGIN);
+      return Math.max(max2, headerWidth + markWidth + style.measure.trailingMargin);
     }, 0);
     const durationScale = Math.min(2, Math.max(0.35, measureTicks2 / (TICKS_PER_QUARTER * 4)));
     const minWidth = headerWidth + spacingConfig.minMeasureWidth * durationScale;
@@ -80755,7 +80738,7 @@ ${xrefOffset}
     const width = Math.max(
       minWidth,
       headerWidth + idealSpan,
-      headerWidth + lastX + lastWidth + MEASURE_TRAILING_MARGIN,
+      headerWidth + lastX + lastWidth + style.measure.trailingMargin,
       tempoMarkMinWidth
     );
     return { width, positionsByTick, idealSpan };
@@ -81406,7 +81389,7 @@ ${xrefOffset}
           inkLeft: glyphInkBoundsX(noteheadGlyph2).left,
           inkRight: glyphInkBoundsX(noteheadGlyph2).right,
           staffBottomY: ctx.measureBottomY,
-          extension: getEngravingDefault("legerLineExtension") ?? LEDGER_EXTENSION_FALLBACK,
+          extension: ledgerExtension(ctx.theme),
           thickness: lineWidth(ctx.theme, "leger", "legerLineThickness", LEDGER_THICKNESS_FALLBACK),
           color: ctx.theme.colorOf("ledger")
         })
@@ -81821,7 +81804,10 @@ ${xrefOffset}
       }
     }
     const positionsNeedingAccidentals = positions2.filter((_, i2) => drawFlags[i2] === true);
-    const placements = assignAccidentalColumns(positionsNeedingAccidentals);
+    const placements = assignAccidentalColumns(
+      positionsNeedingAccidentals,
+      ctx.theme.style.note.accidentalColumnClearance
+    );
     let placementIndex = 0;
     let accidentalInkLeft = Number.POSITIVE_INFINITY;
     drawFlags.forEach((shouldDraw, i2) => {
@@ -81891,7 +81877,7 @@ ${xrefOffset}
             inkLeft: chordLedgerInk.left,
             inkRight: chordLedgerInk.right,
             staffBottomY: ctx.measureBottomY,
-            extension: getEngravingDefault("legerLineExtension") ?? LEDGER_EXTENSION_FALLBACK,
+            extension: ledgerExtension(ctx.theme),
             thickness: lineWidth(ctx.theme, "leger", "legerLineThickness", LEDGER_THICKNESS_FALLBACK),
             color: ctx.theme.colorOf("ledger")
           }
@@ -82013,7 +81999,7 @@ ${xrefOffset}
             )
           );
         } else if (arpeggioDirection !== void 0) {
-          const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection);
+          const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection, ctx.theme.style);
           const { right } = arpeggioShapeInkRange(probe);
           parts.push(
             renderArpeggio(
@@ -82021,7 +82007,8 @@ ${xrefOffset}
                 heads.inkLeft - ctx.theme.style.spans.arpeggioGap - right,
                 topY,
                 bottomY,
-                arpeggioDirection
+                arpeggioDirection,
+                ctx.theme.style
               ),
               markOptions
             )
@@ -82139,7 +82126,7 @@ ${xrefOffset}
     }
     return pushes;
   }
-  function computeVoiceCollisionOffsets(measure2, staffNumber, ctxAtTick) {
+  function computeVoiceCollisionOffsets(measure2, staffNumber, ctxAtTick, style) {
     const offsets = /* @__PURE__ */ new Map();
     const entries = [];
     for (const voice2 of measure2.voices) {
@@ -82180,7 +82167,8 @@ ${xrefOffset}
           a.voiceId,
           b.position,
           b.voiceId,
-          movingWidth
+          movingWidth,
+          style
         );
         record(a.voiceId, a.tick, offsetA);
         record(b.voiceId, b.tick, offsetB);
@@ -83004,7 +82992,7 @@ ${xrefOffset}
           );
           const hasBarNumber = partIndex === 0 && couldCarryBarNumber(m.number, measureIndex === 0);
           if (hasBarNumber) {
-            needed = Math.max(needed, BAR_NUMBER_GAP + theme.sizes.barNumber);
+            needed = Math.max(needed, theme.style.marks.barNumberGap + theme.sizes.barNumber);
           }
           const textBand = partIndex === 0 ? northTextRows(
             textNeedsAt(part2.id, m.number),
@@ -83016,7 +83004,7 @@ ${xrefOffset}
           ).band : 0;
           needed = Math.max(needed, textBand);
           if (!hasTempoMark) return;
-          const tempoHeadroom = TEMPO_MARK_GAP + TEMPO_MARK_HEIGHT;
+          const tempoHeadroom = theme.style.marks.tempoGap + theme.style.marks.tempoHeight;
           if (config.layout.mode === "page") {
             needed = Math.max(needed, textBand + tempoHeadroom);
             return;
@@ -83037,7 +83025,7 @@ ${xrefOffset}
         );
         needed = Math.max(
           needed,
-          voltaGapAboveStaff(theme.sizes) + theme.sizes.barNumber + (raisedCount ? theme.sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE : 0)
+          voltaGapAboveStaff(theme.sizes, theme.style) + theme.sizes.barNumber + (raisedCount ? theme.sizes.barNumber + theme.style.marks.voltaBarNumberClearance : 0)
         );
       }
       return { needed, padding: Math.max(0, needed - existingHeadroom) };
@@ -83719,12 +83707,12 @@ ${xrefOffset}
                 // the line the user clicks is not the line they aimed at.
                 // The page's top margin holds the mark instead, and it sits
                 // at a fixed height above the staff for the whole session.
-                y: topStaffY - (hasAboveText ? rows.band : northExtentForHeadroom(partIndex)) - TEMPO_MARK_GAP,
+                y: topStaffY - (hasAboveText ? rows.band : northExtentForHeadroom(partIndex)) - theme.style.marks.tempoGap,
                 color: theme.colorOf("tempo"),
                 musicFont: theme.musicFont,
                 textFont: theme.textFont,
                 fontSize: theme.sizes.tempo,
-                noteToEqualsGap: TEMPO_NOTE_TO_EQUALS_GAP,
+                noteToEqualsGap: theme.style.marks.tempoNoteToEqualsGap,
                 style: theme.style
               })
             );
@@ -84182,7 +84170,12 @@ ${xrefOffset}
               measure2.voices.filter((v) => v.events.some((e) => (e.staff ?? 1) === staffNumber)).map((v) => v.id)
             );
             const isMultiVoice = voicesOnThisStaff.size > 1;
-            const collisionOffsets = computeVoiceCollisionOffsets(measure2, staffNumber, ctxAtTick);
+            const collisionOffsets = computeVoiceCollisionOffsets(
+              measure2,
+              staffNumber,
+              ctxAtTick,
+              theme.style
+            );
             const restPushes = computeRestClearanceOffsets(
               measure2,
               staffNumber,
@@ -84775,7 +84768,7 @@ ${xrefOffset}
                         // this row: the measure's own last ink, not its
                         // barline -- a line that touches the barline reads as
                         // a barline, not as a melisma.
-                        melismaEndX: layout.x + layout.width - MEASURE_TRAILING_MARGIN
+                        melismaEndX: layout.x + layout.width - theme.style.measure.trailingMargin
                       });
                     }
                   });
@@ -84874,7 +84867,7 @@ ${xrefOffset}
               // content the way Integration M clears a tempo mark: the
               // number is at the measure's left edge, where no note, stem or
               // beam is ever drawn, so there is nothing else to clear.
-              offsetAboveStaff: BAR_NUMBER_GAP,
+              offsetAboveStaff: theme.style.marks.barNumberGap,
               color: theme.colorOf("barNumber"),
               fontFamily: theme.textFont,
               fontSize: theme.sizes.barNumber
@@ -84983,7 +84976,7 @@ ${xrefOffset}
         const topStaffHeight = computeStaffGeometry(
           staffLinesFor(1, topAttrs?.staffLinesByStaff)
         ).height;
-        const voltaGap = voltaGapAboveStaff(theme.sizes);
+        const voltaGap = voltaGapAboveStaff(theme.sizes, theme.style);
         const lineYFor = (measureNumber) => {
           const placement = placementByMeasureNumber.get(measureNumber);
           if (placement === void 0) return void 0;
@@ -84996,7 +84989,7 @@ ${xrefOffset}
             "repeatEndingLineThickness",
             ENGRAVING_STYLE.stroke.ending
           ),
-          hookDepth: VOLTA_HOOK_DEPTH
+          hookDepth: theme.style.marks.voltaHookDepth
         };
         for (const span of spans) {
           let runStart = 0;
@@ -85050,7 +85043,7 @@ ${xrefOffset}
           svgParts.push(
             renderRepeatCount(spec.repeatEndTimes, {
               x: placement.x + placement.width,
-              y: underVolta ? y - (theme.sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE) : y,
+              y: underVolta ? y - (theme.sizes.barNumber + theme.style.marks.voltaBarNumberClearance) : y,
               color: theme.colorOf("volta"),
               fontFamily: theme.textFont,
               fontSize: theme.sizes.barNumber

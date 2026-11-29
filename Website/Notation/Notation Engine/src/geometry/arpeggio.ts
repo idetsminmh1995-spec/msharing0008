@@ -1,5 +1,6 @@
 import type { ArpeggioDirection } from '../core/note.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /**
  * §9.25's arpeggio and non-arpeggio (Phase 56).
@@ -21,9 +22,6 @@ import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 /** How far the squiggle's own zigzag swings either side of its centre line. */
 export const ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
 
-/** The lean, as a fraction of the amplitude, so the direction reads without the mark drifting into the chord. */
-const LEAN_PER_AMPLITUDE = ENGRAVING_STYLE.arpeggio.leanPerAmplitude;
-
 /**
  * The widest the squiggle's ink can reach either side of its centre line:
  * the outermost swing plus the half of the lean that rides on top of it.
@@ -33,15 +31,12 @@ const LEAN_PER_AMPLITUDE = ENGRAVING_STYLE.arpeggio.leanPerAmplitude;
  * the real points instead (`arpeggioShapeInkRange`), because a short
  * chord's wave count puts the extremes at a different phase.
  */
-export function arpeggioMaxHalfWidth(): number {
-  return ARPEGGIO_AMPLITUDE * (1 + LEAN_PER_AMPLITUDE / 2);
+export function arpeggioMaxHalfWidth(style: ResolvedStyle = ENGRAVING_STYLE): number {
+  return ARPEGGIO_AMPLITUDE * (1 + style.arpeggio.leanPerAmplitude / 2);
 }
 
 /** One full zigzag per this many staff spaces, so the wave density stays constant as a chord grows. */
 const SPACES_PER_WAVE = ENGRAVING_STYLE.arpeggio.spacesPerWave;
-
-/** At least this many waves, however short the chord -- a two-note chord still has to read as a squiggle. */
-const MIN_WAVES = ENGRAVING_STYLE.arpeggio.minWaves;
 
 export interface ArpeggioShape {
   /** The centre line's x. The squiggle swings either side of it. */
@@ -68,13 +63,16 @@ export function computeArpeggioShape(
   topY: number,
   bottomY: number,
   direction: ArpeggioDirection = 'up',
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): ArpeggioShape {
   const height = Math.max(bottomY - topY, 0);
-  const waves = Math.max(MIN_WAVES, Math.round(height / SPACES_PER_WAVE));
+  // At least `arpeggio.minWaves` waves, however short the chord -- a
+  // two-note chord still has to read as a squiggle.
+  const waves = Math.max(style.arpeggio.minWaves, Math.round(height / SPACES_PER_WAVE));
   const points: (readonly [number, number])[] = [];
   // A lean of a third of the amplitude, so the direction reads without the
   // mark drifting into the chord's own noteheads.
-  const lean = (direction === 'up' ? 1 : -1) * ARPEGGIO_AMPLITUDE * LEAN_PER_AMPLITUDE;
+  const lean = (direction === 'up' ? 1 : -1) * ARPEGGIO_AMPLITUDE * style.arpeggio.leanPerAmplitude;
   for (let i = 0; i <= waves; i++) {
     const t = i / waves;
     const y = topY + height * t;
