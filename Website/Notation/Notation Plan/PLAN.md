@@ -349,10 +349,10 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 
 #### N.4 — Engraving style coverage
 
-- [ ] `ENGRAVING_STYLE` ထဲရှိ path တစ်ခုချင်းစီကို renderer/layout က တကယ်ဖတ်သလား စစ်ရန်။
-- [ ] `UNWIRED_STYLE_PATHS` ထဲရှိ path များကို current source နှင့် ပြန်တိုက်စစ်ရန်။ ယခင် DOC တွင် မှတ်တမ်းတင်ထားသော count ကို current count ဟု မယူဆရ။
-- [ ] Layout pass နှင့် draw pass သည် resolved style တစ်ခုတည်းကို သုံးကြောင်း test လုပ်ရန်။
-- [ ] Style override တစ်ခုချင်းစီက unrelated score output ကို မပြောင်းကြောင်း regression test ထည့်ရန်။
+- [x] `ENGRAVING_STYLE` ထဲရှိ path တစ်ခုချင်းစီကို renderer/layout က တကယ်ဖတ်သလား စစ်ရန်။ — `test/helpers/style-reads.js` က engine source ကို တိုက်ရိုက်ဖတ်၍ path တစ်ခုစီ ဖတ်ခံရခြင်း ရှိ/မရှိ ဆုံးဖြတ်သည်။ `test/unit/style-coverage.test.js` က လမ်းကြောင်းနှစ်ခုလုံးကို ပိတ်ထားသည် — ဖတ်မခံရသော knob တိုင်း `UNWIRED_STYLE_PATHS` တွင် ပါရမည်၊ ထို list ထဲက knob တိုင်း တကယ် ဖတ်မခံရသေးရမည်။
+- [x] `UNWIRED_STYLE_PATHS` ထဲရှိ path များကို current source နှင့် ပြန်တိုက်စစ်ရန်။ — ယခု ၃၁ ခု ကျန်သည် (ယခင် DOC ၏ count ကို မယူဆဘဲ source မှ တိုက်ရိုက်ရေတွက်သည်)။ တစ်ခုစီတွင် အကြောင်းပြချက် ပါပြီး `styleDiagnostics` က `UNSUPPORTED_STYLE_PATH` အဖြင့် အသိပေးသည်။
+- [x] Layout pass နှင့် draw pass သည် resolved style တစ်ခုတည်းကို သုံးကြောင်း test လုပ်ရန်။ — `style.test.js` ၏ "layout and drawing share one resolved style" က `clefAdvance` ကို ပြောင်းကြည့်ပြီး header က ချန်ထားသော အကျယ်နှင့် ဆွဲထားသော ink ၏ x သည် တူညီစွာ ရွေ့ကြောင်း တိတိကျကျ တိုင်းတာသည်။
+- [x] Style override တစ်ခုချင်းစီက unrelated score output ကို မပြောင်းကြောင်း regression test ထည့်ရန်။ — `style-probe.test.js` က "SVG ပြောင်းသွားသည်" ဆိုသည့် အားနည်းသော သက်သေကို မယူဘဲ glyph အစဉ်နှင့် line/path/rect အရေအတွက် မပြောင်းကြောင်း တိုက်စစ်သည် — ဆိုလိုသည်မှာ knob က သူ့ ink ကိုသာ ရွှေ့ပြီး စာမျက်နှာတစ်ခုလုံးကို ပြန်မစီကြောင်း။
 
 #### N.5 — Music font metrics
 
