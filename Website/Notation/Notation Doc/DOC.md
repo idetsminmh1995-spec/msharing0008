@@ -120,6 +120,18 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   ဆက်သည် (`groupBarlineEnd()`)။ Nesting depth က အပြင်ဘက် group ကို ပို၍
   အပြင်သို့ ရွှေ့သည်။ Group များ၏ ဘယ်ဘက်အထွက်ကို scroll mode ၏ viewBox
   က ဖုံးအုပ်သည်။
+- **§16.3 `<system-distance>` / `<top-system-distance>`:** `<print><system-layout>`
+  ထဲက ထို နှစ်တန်ဖိုးကို parse လုပ်ပြီး ယခင် **မသုံး**ခဲ့ပါ။ ယခု
+  `computePageLayout()` က optional `PageVerticalSpacing` (`systemDistance`,
+  `topSystemDistance`, `firstStaffInset`) ကို လက်ခံပြီး —
+  `pitch = max(systemHeight, systemDistance)` (staff stack ထက် ငယ်သော pitch ကို
+  မယူ)၊ ပထမ system ၏ အပေါ် staff မျဉ်းကို page အပေါ်အနားမှ `topSystemDistance`
+  တိတိကျကျ ထားသည်။ Parameter မပါလျှင် output byte-identical။
+  `<top-system-distance>` သည် ပထမ sheet တစ်ခုတည်းအတွက်; page ကြီးထွားမှုနှင့်
+  vertical justification နှစ်ခုစလုံးက ထို pitch ကို အခြေခံသည်။
+  Renderer က `prints` အားလုံးမှ အကြီးဆုံးတန်ဖိုးကို ယူသည် (`staff-distance`
+  နှင့် တူညီသော မူဝါဒ)။ Test: `test/unit/page-vertical-spacing.test.js` (11)။
+  `<system-left-margin>`/`<system-right-margin>` ကို မသုံးသေးပါ (`PLAN.md` L.9)။
 - **`lineWidth()` ၏ နောက်ဆုံးအဆင့်သည် resolved table:** mapped stroke တစ်ခုချင်းအတွက်
   module-level `*_FALLBACK` constant မလိုတော့ပါ (ဆယ်ခုကို ဖျက်ခဲ့သည်)။
 - **Layout projection:** `spacing`/`staves` ထဲတွင် style table နှင့် ထပ်နေသော
@@ -133,7 +145,7 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   note ၏ ညာဘက်တွင် ဆွဲသည်။ `other-ornament` သာ diagnostic။
 - **Test အသစ်:** `test/unit/style.test.js` (30), `test/unit/notation-marks-full.test.js`
   (12) နှင့် fixture `articulations-full.musicxml`။ ကျန်သော လိုအပ်ချက်များ
-  (`<wavy-line>`, `<part-group>` bracket, cross-staff, condensing, style table ၏
+  (`<system-left-margin>`/`<system-right-margin>`, cross-staff, condensing, style table ၏
   ကျန် section များ) ကို `PLAN.md` Part L.4 တွင် စာရင်းထားသည်။
 
 ## နောက်ဆုံး engine plan

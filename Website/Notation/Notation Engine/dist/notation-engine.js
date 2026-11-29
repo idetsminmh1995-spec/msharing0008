@@ -76566,13 +76566,14 @@ ${denominator}`;
     if (current.length > 0) systems.push(current);
     return systems;
   }
-  function groupIntoRawPages(rawSystems, systemHeight, usableHeight) {
+  function groupIntoRawPages(rawSystems, systemHeight, usableHeight, firstPageTopInset = 0) {
     const pages = [];
     let current = [];
     let currentHeight = 0;
+    const capacity = () => pages.length === 0 ? Math.max(0, usableHeight - firstPageTopInset) : usableHeight;
     for (const system of rawSystems) {
       const firstMeasure = system[0];
-      const wouldOverflow = current.length > 0 && currentHeight + systemHeight > usableHeight;
+      const wouldOverflow = current.length > 0 && currentHeight + systemHeight > capacity();
       if (current.length > 0 && (firstMeasure?.forceNewPage === true || wouldOverflow)) {
         pages.push(current);
         current = [];
@@ -76584,15 +76585,20 @@ ${denominator}`;
     if (current.length > 0) pages.push(current);
     return pages;
   }
-  function pageHeightForSystems(systems, configuredPageHeight, marginTop, marginBottom) {
-    const contentHeight = systems.reduce((sum, s) => sum + s.height, 0);
+  function pageHeightForSystems(systems, configuredPageHeight, marginTop, marginBottom, pitch = systems[0]?.height ?? 0, firstSystemInset = 0) {
+    const contentHeight = firstSystemInset + systems.length * pitch;
     return Math.max(configuredPageHeight, marginTop + contentHeight + marginBottom);
   }
-  function computePageLayout(measures, systemHeight, config, spacingConfig) {
+  function computePageLayout(measures, systemHeight, config, spacingConfig, verticalSpacing) {
     const usableWidth = config.pageWidth - config.marginLeft - config.marginRight;
     const usableHeight = config.pageHeight - config.marginTop - config.marginBottom;
+    const pitch = Math.max(systemHeight, verticalSpacing?.systemDistance ?? 0);
+    const firstSystemInset = Math.max(
+      0,
+      (verticalSpacing?.topSystemDistance ?? 0) - (verticalSpacing?.firstStaffInset ?? 0) - config.marginTop
+    );
     const rawSystems = groupIntoRawSystems(measures, usableWidth);
-    const rawPages = groupIntoRawPages(rawSystems, systemHeight, usableHeight);
+    const rawPages = groupIntoRawPages(rawSystems, pitch, usableHeight, firstSystemInset);
     const pages = rawPages.map((pageSystems, pageIndex) => {
       const systems = pageSystems.map((systemMeasures, systemIndexOnPage) => {
         const isLastSystemOfPiece = pageIndex === rawPages.length - 1 && systemIndexOnPage === pageSystems.length - 1;
@@ -76629,13 +76635,19 @@ ${denominator}`;
         });
         return { measures: systemMeasureLayouts, height: systemHeight, y: 0 };
       });
+      const topInset = pageIndex === 0 ? firstSystemInset : 0;
       const pageHeight = pageHeightForSystems(
         systems,
         config.pageHeight,
         config.marginTop,
-        config.marginBottom
+        config.marginBottom,
+        pitch,
+        topInset
       );
-      return { systems: spreadSystems(systems, pageHeight, config), height: pageHeight };
+      return {
+        systems: spreadSystems(systems, pageHeight, config, pitch, topInset),
+        height: pageHeight
+      };
     });
     const gap = config.gapBetweenPages ?? 0;
     let pageTop = 0;
@@ -76648,14 +76660,13 @@ ${denominator}`;
     return { pages: stacked, usableWidth, usableHeight, totalHeight };
   }
   var DEFAULT_FILL_THRESHOLD = 0.7;
-  function spreadSystems(systems, pageHeight, config) {
-    const pitch = systems[0]?.height ?? 0;
+  function spreadSystems(systems, pageHeight, config, pitch = systems[0]?.height ?? 0, firstSystemInset = 0) {
     const placed = systems.map((system, index) => ({
       ...system,
-      y: config.marginTop + index * pitch
+      y: config.marginTop + firstSystemInset + index * pitch
     }));
     if (config.verticalJustify !== true || placed.length < 2) return placed;
-    const content = placed.length * pitch;
+    const content = firstSystemInset + placed.length * pitch;
     const usable = pageHeight - config.marginTop - config.marginBottom;
     const slack = usable - content;
     if (!Number.isFinite(slack) || slack <= 0) return placed;
@@ -82408,7 +82419,26 @@ ${xrefOffset}
           ...breaks?.newPage === true ? { forceNewPage: true } : {}
         };
       });
-      const pageLayout = computePageLayout(pageInputs, systemHeight, config.page, pageSpacingConfig);
+      const statedSystemDistance = prints.reduce((best, print) => {
+        const stated = print.layout?.systemDistance;
+        if (stated === void 0) return best;
+        return best === void 0 ? stated : Math.max(best, stated);
+      }, void 0);
+      const statedTopSystemDistance = prints.reduce((best, print) => {
+        const stated = print.layout?.topSystemDistance;
+        if (stated === void 0) return best;
+        return best === void 0 ? stated : Math.max(best, stated);
+      }, void 0);
+      const topPartForSpacing = score2.parts[0];
+      const topStaffLinesForSpacing = (topPartForSpacing !== void 0 ? firstAttributesByPart.get(topPartForSpacing.id)?.staffLinesByStaff[1] : void 0) ?? STAFF_LINES;
+      const topStaffHeight = computeStaffGeometry(topStaffLinesForSpacing).height;
+      const pageLayout = computePageLayout(pageInputs, systemHeight, config.page, pageSpacingConfig, {
+        ...statedSystemDistance !== void 0 ? { systemDistance: statedSystemDistance } : {},
+        ...statedTopSystemDistance !== void 0 ? {
+          topSystemDistance: statedTopSystemDistance,
+          firstStaffInset: staffBottomY - topStaffHeight
+        } : {}
+      });
       pageCanvasHeight = pageLayout.pages.length > 0 ? pageLayout.totalHeight : config.page.pageHeight;
       let systemIndex = 0;
       pageLayout.pages.forEach((page, pageIndex) => {

@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-796 exported symbols, by module.
+797 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1131,6 +1131,7 @@ The diagnostics `level` lets through, in their original order.
 | interface | `PageSystem` |  |
 | interface | `Page` |  |
 | interface | `PageLayout` |  |
+| interface | `PageVerticalSpacing` | The vertical spacing a FILE itself asked for, in staff spaces. |
 | function | `computePageLayout` | §16.2's full algorithm. |
 
 ### `src/layout/resize.ts`

@@ -364,6 +364,57 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.9 — §16.3 `<system-distance>` / `<top-system-distance>`: page အတွင်း လျှောက်လမ်း (ပြီး)
+
+MuseScore က page mode တွင် system တစ်ခုနှင့်တစ်ခု ဘယ်လောက်ကွာသည်ကို ဖိုင်
+ကိုယ်တိုင် ပြောနိုင်သည် (`<print><system-layout>` ထဲ)။ Engine က ထို နှစ်ခုကို
+parse လုပ်ပြီး **မသုံး**ခဲ့ပါ — ဒါကြောင့် file က 20sp ကွာဟနေသည်ဟု ဆိုလျှင်လည်း
+engine သည် ကိုယ့် pitch (16sp) အတိုင်း ဆွဲသည်။ ယခု ဖိုင်၏ ကိန်းဂဏန်းကို
+**အောက်ခြေ (floor)** အဖြစ် လိုက်နာသည်။
+
+- [x] `src/layout/page.ts`: `computePageLayout()` တွင် optional ပဉ္စမ parameter
+      `PageVerticalSpacing` ထပ်တိုးသည် — `systemDistance`, `topSystemDistance`,
+      `firstStaffInset`။ Parameter မပါလျှင် ယခင် output **byte-identical**
+      (pitch = `systemHeight`, first inset = 0)။
+- [x] `system-distance` ကို top-to-top pitch အဖြစ် ဖတ်သည် (MusicXML အနက်အတိုင်း)။
+      `pitch = max(systemHeight, systemDistance)` — staff stack ထက် ငယ်သော
+      pitch တစ်ခုက system နှစ်ခုကို ထပ်စေမည် ဖြစ်သောကြောင့် ငယ်သည်ကို မယူပါ။
+- [x] `top-system-distance` ကို **page ၏ အပေါ်အနား**မှ ပထမ system ၏ **အပေါ်
+      staff မျဉ်း** အထိ အတိုင်းအတာအဖြစ် ဖတ်သည်။ ထို မျဉ်းသည်
+      `page top + topSystemDistance` တိတိကျကျ တည်ရှိသည် (margin က
+      အောက်ခြေ; page ၏ margin က ပိုကြီးလျှင် margin ကို ယူသည်)။
+      `firstStaffInset` သည် system box ၏ အပေါ်မှ staff မျဉ်းအထိ အကွာအဝေး
+      ဖြစ်ပြီး renderer က `staffBottomY - topStaffHeight` အတိုင်း ပေးသည် —
+      ဆွဲသည့်နေရာနှင့် တွက်သည့်နေရာ တစ်ခုတည်း ဖြစ်သည်။
+- [x] Page တစ်ခုစီသည် ကိုယ့် system အားလုံးကို မဆံ့လျှင် ကြီးထွားသည် (ယခင်
+      အပြုအမူအတိုင်း); ထို ကြီးထွားမှုတွင် pitch နှင့် first inset ပါ ပါဝင်သည်။
+- [x] `<top-system-distance>` သည် **ပထမ sheet** ၏ အပေါ်အနားသာ ဖြစ်သည် —
+      ဒုတိယ sheet မှစ၍ page ၏ margin မှ စသည် (`pageIndex === 0` စစ်ဆေး)။
+- [x] Vertical justification (`config.page.verticalJustify`) သည် ထို pitch ကို
+      **အစားထိုးသည် မဟုတ်**၊ ထိုအပေါ်မှ ကွက်လပ်ကို ညီတူ ဖြန့်သည်
+      (gaps များ ညီနေဆဲ)။
+- [x] Renderer (`render-from-musicxml.ts`): `prints` အားလုံးမှ တန်ဖိုးကို
+      **အကြီးဆုံး**အဖြစ် ယူသည် (system သည် score-wide ဖြစ်၍ အကြီးဆုံး
+      တောင်းဆိုမှုသာ အားလုံးကို ဖြည့်နိုင်သည်) — `staff-distance` နှင့်
+      တူညီသော မူဝါဒ။
+- [x] Test (`test/unit/page-vertical-spacing.test.js`, 11 test): parameter မပါသော
+      layout သည် ယခင် pitch အတိုင်း; stated pitch ကို ယူခြင်း; ငယ်သော pitch ကို
+      ငြင်းခြင်း; pitch ကြီးလျှင် page တစ်ခုတွင် system နည်းသွားခြင်း;
+      top-system-distance ကို page အပေါ်အနားမှ တိုင်းခြင်း; margin ဖုံးလွှမ်းသော
+      တန်ဖိုး မပြောင်းခြင်း; page ကြီးထွားခြင်း; vertical justification နှင့်
+      တွဲဖက်ခြင်း; render wiring (fixture `musescore-grand-staff` ၏ 17sp သည်
+      ပထမ staff မျဉ်းကို y=17 တွင် တိတိကျကျ ထားသည်)။
+- [x] `test/unit/page-layout-wiring.test.js`: "every page is exactly 42 tall"
+      ဆိုသော စစ်ဆေးချက်ကို ဖိုင်၏ ကိုယ်ပိုင် top distance လိုက်နာခြင်းနှင့်
+      ကိုက်ညီအောင် ပြောင်းသည် (ink သည် canvas အတွင်း ရှိသည် + sheet တစ်ခုစီ
+      42 ထက် မငယ်)။
+
+ကျန် (မလုပ်ရသေး): `<system-left-margin>`/`<system-right-margin>` ကို ဖတ်သည်
+သို့သော် မသုံးသေး — ထို ကိန်းဂဏန်းများသည် ဖိုင်၏ ကိုယ်ပိုင် page အကျယ်အတွက်
+တိုင်းထားခြင်း ဖြစ်ပြီး ဤ engine ၏ 30-unit sheet တွင် တိုက်ရိုက်သုံးလျှင်
+system ကို page ပြင်ပ ရောက်စေသည်။ ဤ ကို ဖိုင်၏ page အကျယ်နှင့် ကိုက်ညီသော
+အခါမှ သုံးမည့် နည်းလမ်းကို နောက် pass တွင် ဆုံးဖြတ်ရန် ကျန်သည်။
+
 #### L.8 — §9.20 `<ornaments><accidental-mark>` (ပြီး)
 
 Trill တစ်ခုကို sharp နှင့် ကစားရသည်၊ turn တစ်ခုကို natural နှင့် —
@@ -535,6 +586,11 @@ MuseScore တွင် ရှိပြီး ဤ engine တွင် မရှ�
       ၏ ဘယ်ဘက် margin ကို ကျယ်ပေးခြင်း (indent) ကို scroll mode တွင်
       viewBox ဖြင့် ဖြေရှင်းသည်၊ page mode တွင် `page.marginLeft` ကို
       မတိုးသေး။ (အောက် L.6 တွင် ဆွဲပြီးသားအပိုင်း)။
+- [ ] **`<system-left-margin>` / `<system-right-margin>`**: ဖတ်ပြီး မသုံးသေး
+      (အကြောင်းရင်း — L.9 ၏ အဆုံးတွင်)။
+- [ ] **`<system-layout><system-distance>` ၏ page အလိုက် ကွဲပြားမှု**: ယခု
+      score-wide အကြီးဆုံးတန်ဖိုးကို ယူသည်; `<print>` တစ်ခုချင်းက ကိုယ့်
+      system အတွက် သီးခြား ပြောနိုင်သေးသည်။
 - [ ] **Cross-staff notes/beams** (`<staff>` ကို ကျော်လွန်၍ ဆွဲခြင်း)။
 - [ ] **Automatic condensing** (part များကို တစ်လိုင်းတည်း ပေါင်း)။
 - [ ] **Free-form escape**: `<other-articulation>`, `<other-ornament>`,
