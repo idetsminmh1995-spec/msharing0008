@@ -1,9 +1,9 @@
-import { requireGlyph } from '../glyphs/glyph-table.js';
 import { estimateTextWidth } from '../geometry/text-metrics.js';
 import { metronomeTempoText } from '../geometry/metronome.js';
 import { renderText } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import { drawGlyph } from './glyph.js';
+import { requireGlyph } from '../glyphs/glyph-table.js';
+import { renderNamedGlyph } from './glyph.js';
 
 export interface RenderMetronomeMarkOptions {
   readonly x: number;
@@ -116,7 +116,9 @@ export function renderMetronomeMark(
 
 /** One named metronome glyph on the mark's shared baseline. */
 function glyphAt(name: string, x: number, options: RenderMetronomeMarkOptions): string {
-  return drawGlyph(requireGlyph(name, 'metronome mark component'), x, options.y, {
+  return renderNamedGlyph(name, 'metronome mark component', {
+    x,
+    y: options.y,
     fontFamily: options.musicFont,
     color: options.color,
   });

@@ -71324,7 +71324,9 @@ ${denominator}`;
     return parts.join("\n");
   }
   function glyphAt(name, x2, options) {
-    return drawGlyph(requireGlyph(name, "metronome mark component"), x2, options.y, {
+    return renderNamedGlyph(name, "metronome mark component", {
+      x: x2,
+      y: options.y,
       fontFamily: options.musicFont,
       color: options.color
     });
@@ -77107,16 +77109,17 @@ ${denominator}`;
   function lineForPitch(clef2, step, octave) {
     return clef2.pitchOffset - absStep(step, octave);
   }
-  function staffPositionFromLine(line, staffLines = 5) {
+  var STANDARD_STAFF_LINES = 5;
+  function staffPositionFromLine(line, staffLines = STANDARD_STAFF_LINES) {
     return line * 0.5 - (staffLines - 1);
   }
-  function lineFromStaffPosition(staffPosition, staffLines = 5) {
+  function lineFromStaffPosition(staffPosition, staffLines = STANDARD_STAFF_LINES) {
     return (staffPosition + (staffLines - 1)) * 2;
   }
-  function staffPositionForPitch2(clef2, step, octave, staffLines = 5) {
+  function staffPositionForPitch2(clef2, step, octave, staffLines = STANDARD_STAFF_LINES) {
     return staffPositionFromLine(lineForPitch(clef2, step, octave), staffLines);
   }
-  function needsLedgerLines(line, staffLines = 5) {
+  function needsLedgerLines(line, staffLines = STANDARD_STAFF_LINES) {
     const lineBelow = (staffLines - 1) * 2;
     return line > lineBelow + 1 || line < -1;
   }
@@ -77127,7 +77130,7 @@ ${denominator}`;
   // src/drums/drum-map.ts
   var DRUM_FALLBACK_STAFF_POSITION = -2;
   var DRUM_FALLBACK_NOTEHEAD_SHAPE = "normal";
-  function standardDrumTable(staffLines = 5) {
+  function standardDrumTable(staffLines = STANDARD_STAFF_LINES) {
     const table = {};
     for (const drum of STANDARD_DRUM_KIT) {
       table[drum.pitch] = {
@@ -79212,7 +79215,7 @@ ${xrefOffset}
   }
 
   // src/render-from-musicxml.ts
-  var STAFF_LINES = 5;
+  var STAFF_LINES = STANDARD_STAFF_LINES;
   var FIT_MARGIN = 1;
   var PLAYHEAD_OVERHANG = 1.25;
   var STAFF_BOTTOM_Y = 8;
@@ -79406,7 +79409,7 @@ ${xrefOffset}
     const firstAttrs = allAttributes.find((a) => a.partId === part2.id);
     if (firstAttrs === void 0) return 0;
     const staffLines = firstAttrs?.staffLinesByStaff[staffNumber] ?? STAFF_LINES;
-    const topLineY = -(staffLines - 1);
+    const topLineY = staffTopLineY(staffLines);
     let worst;
     const consider = (position) => {
       worst = worst === void 0 ? position : side === "south" ? Math.max(worst, position) : Math.min(worst, position);
@@ -80026,7 +80029,7 @@ ${xrefOffset}
     const isDrum = source.pitch.kind === "unpitched";
     if (articulations.length === 0 && ornaments.length === 0 && !hasFermata) return "";
     const parts = [];
-    const topLine = -(ctx.staffLines - 1);
+    const topLine = staffTopLineY(ctx.staffLines);
     const noteInkTop = Math.min(...headGlyphs.map((name) => topPosition - glyphInkBoundsY(name).top));
     const noteInkBottom = Math.max(
       ...headGlyphs.map((name) => bottomPosition - glyphInkBoundsY(name).bottom)
@@ -80122,7 +80125,7 @@ ${xrefOffset}
     };
   }
   function measureNorthExtent(measure2, staffNumber, ctxAtTick) {
-    let topLineY = -(STAFF_LINES - 1);
+    let topLineY = staffTopLineY(STAFF_LINES);
     let highest;
     const consider = (position) => {
       const reach = position - STEM_AND_BEAM_ALLOWANCE;
@@ -80133,7 +80136,7 @@ ${xrefOffset}
       voice2.events.forEach((event, index) => {
         if ((event.staff ?? 1) !== staffNumber) return;
         const ctx = ctxAtTick(starts[index] ?? 0);
-        topLineY = Math.min(topLineY, -(ctx.staffLines - 1));
+        topLineY = Math.min(topLineY, staffTopLineY(ctx.staffLines));
         if (!ctx.clefDef.positionsByPitch) return;
         if (event.kind === "note") consider(resolveNoteRendering(event, ctx).position);
         else if (event.kind === "chord") {
@@ -83628,6 +83631,7 @@ ${xrefOffset}
     SPATIUM_MM: () => SPATIUM_MM,
     STAFF_TYPES: () => STAFF_TYPES,
     STANDARD_DRUM_KIT: () => STANDARD_DRUM_KIT,
+    STANDARD_STAFF_LINES: () => STANDARD_STAFF_LINES,
     STRING_DATA: () => STRING_DATA,
     STRING_DATA_SOURCE: () => STRING_DATA_SOURCE,
     STYLE_SOURCE: () => STYLE_SOURCE,
@@ -84217,7 +84221,7 @@ ${xrefOffset}
   ];
 
   // src/notation-defaults/adapters.ts
-  function drumMapping(overrides, staffLines = 5) {
+  function drumMapping(overrides, staffLines = STANDARD_STAFF_LINES) {
     const mapping = {};
     for (const drum of applyDrumOverrides(STANDARD_DRUM_KIT, overrides)) {
       mapping[drum.pitch] = {

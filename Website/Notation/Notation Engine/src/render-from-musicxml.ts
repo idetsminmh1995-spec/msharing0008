@@ -59,6 +59,7 @@ import {
   type KeySignatureAccidental,
   middleLineY,
   needsFlag,
+  staffTopLineY,
   numBeamLines,
   resolveStemDirection,
   computeTieShape,
@@ -137,6 +138,7 @@ import {
   DOT_DOT_DISTANCE,
 } from './geometry/augmentation-dot.js';
 import { ENGRAVING_STYLE } from './notation-defaults/engraving-style.js';
+import { STANDARD_STAFF_LINES } from './notation-defaults/staff-position.js';
 import { renderAugmentationDots } from './render/augmentation-dot.js';
 import { renderMetronomeMark, metronomeMarkWidth } from './render/metronome.js';
 import { TICKS_PER_QUARTER } from './core/duration-math.js';
@@ -233,7 +235,13 @@ import {
   svgRect,
 } from './render/index.js';
 
-const STAFF_LINES = 5;
+/**
+ * The default staff's line count, from the data layer rather than a
+ * second literal here: this module and `notation-defaults` both mean
+ * "five unless the file says otherwise", and a percussion or tab staff
+ * is where a disagreement between them would show.
+ */
+const STAFF_LINES = STANDARD_STAFF_LINES;
 /** How far down from the SVG's top the staff's BOTTOM line sits -- leaves room above for stems/ledger lines/accidentals in this deliberately naive layout. */
 /** A staff space of air between the outermost ink and the edge of a fitted picture. */
 const FIT_MARGIN = 1;
@@ -918,7 +926,7 @@ function worstCaseStaffExtent(
   if (firstAttrs === undefined) return 0;
 
   const staffLines = firstAttrs?.staffLinesByStaff[staffNumber] ?? STAFF_LINES;
-  const topLineY = -(staffLines - 1);
+  const topLineY = staffTopLineY(staffLines);
 
   let worst: number | undefined;
   const consider = (position: number) => {
@@ -2026,7 +2034,7 @@ function renderNoteMarks(
   if (articulations.length === 0 && ornaments.length === 0 && !hasFermata) return '';
 
   const parts: string[] = [];
-  const topLine = -(ctx.staffLines - 1);
+  const topLine = staffTopLineY(ctx.staffLines);
   /**
    * Ink cursors, not origin cursors (staff-position units: more negative
    * is higher up the page).
@@ -2270,7 +2278,7 @@ function measureNorthExtent(
   // The staff's top line, taken from the tallest staff this measure uses
   // (a mid-measure <staff-lines> change is rare, but the extent must clear
   // the topmost staff line of whichever one is taller).
-  let topLineY = -(STAFF_LINES - 1);
+  let topLineY = staffTopLineY(STAFF_LINES);
   let highest: number | undefined;
   const consider = (position: number): void => {
     const reach = position - STEM_AND_BEAM_ALLOWANCE;
@@ -2281,7 +2289,7 @@ function measureNorthExtent(
     voice.events.forEach((event, index) => {
       if ((event.staff ?? 1) !== staffNumber) return;
       const ctx = ctxAtTick(starts[index] ?? 0);
-      topLineY = Math.min(topLineY, -(ctx.staffLines - 1));
+      topLineY = Math.min(topLineY, staffTopLineY(ctx.staffLines));
       // A tab clef's events are fret numbers confined to its staff lines;
       // do not ask the pitch-positioning path to interpret them.
       if (!ctx.clefDef.positionsByPitch) return;
