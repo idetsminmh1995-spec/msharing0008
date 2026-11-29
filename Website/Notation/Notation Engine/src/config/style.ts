@@ -342,19 +342,11 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'barline.repeatDotUpperY': 'frozen into REPEAT_DOT_UPPER_Y at load time',
   'barline.repeatDotLowerY': 'frozen into REPEAT_DOT_LOWER_Y at load time',
   'measure.trailingMargin': 'frozen into MEASURE_TRAILING_MARGIN at load time',
-  'ornament.inkGap': 'frozen into ORNAMENT_INK_GAP at load time',
-  'fermata.inkGap': 'frozen into FERMATA_INK_GAP at load time',
-  'marks.dynamicToHairpinGap': 'frozen into DYNAMIC_TO_HAIRPIN_GAP at load time',
   'marks.tempoGap': 'frozen into TEMPO_MARK_GAP at load time',
   'marks.tempoHeight': 'frozen into TEMPO_MARK_HEIGHT at load time',
   'marks.tempoNoteToEqualsGap': 'frozen into TEMPO_NOTE_TO_EQUALS_GAP at load time',
   'marks.barNumberGap': 'frozen into BAR_NUMBER_GAP at load time',
-  'marks.chordSymbolStackClearance': 'frozen into CHORD_SYMBOL_STACK_CLEARANCE at load time',
   'marks.voltaBarNumberClearance': 'frozen into VOLTA_BAR_NUMBER_CLEARANCE at load time',
-  'spans.tupletGap': 'frozen into TUPLET_GAP at load time',
-  'spans.tupletNumberBracketGap': 'frozen into TUPLET_NUMBER_BRACKET_GAP at load time',
-  'spans.arpeggioMargin': 'frozen into ARPEGGIO_MARGIN at load time',
-  'spans.graceNoteGap': 'frozen into GRACE_NOTE_GAP at load time',
   'arpeggio.leanPerAmplitude': 'frozen into LEAN_PER_AMPLITUDE at load time',
   'arpeggio.minWaves': 'frozen into MIN_WAVES at load time',
   'voice.noteheadCollisionThreshold': 'frozen into NOTEHEAD_COLLISION_THRESHOLD at load time',
@@ -363,8 +355,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'lyric.extenderDrop': 'frozen into EXTENDER_DROP at load time',
   'tab.maskHalfHeight': 'frozen into MASK_HALF_HEIGHT at load time',
   'tab.maskPadding': 'frozen into MASK_PADDING at load time',
-  'rest.toRestClearance': 'frozen into REST_TO_REST_CLEARANCE at load time',
-  'rest.toChordClearance': 'frozen into REST_TO_CHORD_CLEARANCE at load time',
 });
 
 /** Reads a dotted style path from a resolved table. */

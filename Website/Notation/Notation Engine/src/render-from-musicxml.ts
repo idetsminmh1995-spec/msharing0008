@@ -565,7 +565,7 @@ function glyphInkBoundsY(glyphName: string): { readonly top: number; readonly bo
 
 /**
  * How far a fermata's ORIGIN sits from the origin of the glyph it marks, so
- * that the fermata's own ink clears that glyph's ink by `FERMATA_INK_GAP`.
+ * that the fermata's own ink clears that glyph's ink by `fermata.inkGap`.
  *
  * A fixed offset from the origin cannot do this: origin-to-ink distance is a
  * property of each glyph. A quarter rest reaches 1.5 staff spaces below its
@@ -574,7 +574,11 @@ function glyphInkBoundsY(glyphName: string): { readonly top: number; readonly bo
  * 0.000) and 0.96 clear of a whole one. The above side had the mirror
  * problem -- 2.49 over a notehead but flush against a quarter rest.
  */
-function fermataOffsetFrom(markedGlyph: string, placement: FermataPlacement): number {
+function fermataOffsetFrom(
+  markedGlyph: string,
+  placement: FermataPlacement,
+  style: ResolvedStyle,
+): number {
   // `glyphInkBoundsY` is font space (positive is UP); the y this is added to
   // is screen space (positive is DOWN), so an ink edge at font-space `e`
   // sits at `origin - e` on screen.
@@ -582,9 +586,10 @@ function fermataOffsetFrom(markedGlyph: string, placement: FermataPlacement): nu
   const fermata = glyphInkBoundsY(fermataGlyphName('normal', placement));
   // Above: the fermata's ink bottom lands one gap above the marked ink's
   // top. Below: its ink top lands one gap below the marked ink's bottom.
+  const gap = style.fermata.inkGap;
   return placement === 'above'
-    ? -marked.top - FERMATA_INK_GAP + fermata.bottom
-    : -marked.bottom + FERMATA_INK_GAP + fermata.top;
+    ? -marked.top - gap + fermata.bottom
+    : -marked.bottom + gap + fermata.top;
 }
 
 /** Compose accidental and optional wrapper ink using each glyph's real x-bearing. */
@@ -650,10 +655,6 @@ function attackLeading(accidentalWidth: number | undefined): number {
 }
 /** Trailing room after a measure's last event, so it isn't flush against the barline. */
 const MEASURE_TRAILING_MARGIN = ENGRAVING_STYLE.measure.trailingMargin;
-/** The house `minRestToRestClearance`, also the floor for a whole or half rest against a chord. */
-const REST_TO_REST_CLEARANCE = ENGRAVING_STYLE.rest.toRestClearance;
-/** The house floor for any shorter rest against a chord. */
-const REST_TO_CHORD_CLEARANCE = ENGRAVING_STYLE.rest.toChordClearance;
 /**
  * How far apart a tablature staff's lines sit, in staff spaces.
  *
@@ -792,15 +793,12 @@ const STEM_AND_BEAM_ALLOWANCE = ENGRAVING_STYLE.stem.length + ENGRAVING_STYLE.be
  * a staccato's clearance from a tenuto's, and giving each mark its own
  * value is how the same page ends up with two different gaps.
  */
-/** Ornaments sit clear of the staff rather than beside a notehead, so they read at a wider gap. */
-const ORNAMENT_INK_GAP = ENGRAVING_STYLE.ornament.inkGap;
 /**
  * A fermata is read at a glance from across the page, so it takes the
  * widest gap of the three. The same number is used over a REST (see
  * `fermataOffsetFrom`), so a fermata sits the same distance from a
  * notehead as it does from a quarter rest.
  */
-const FERMATA_INK_GAP = ENGRAVING_STYLE.fermata.inkGap;
 /** Drum accents must clear the highest possible stem/beam, not just the staff. */
 const DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
 
@@ -810,8 +808,6 @@ const DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
  * two gaps above -- §9.16 and §9.17 specify the SIDE and the shape, not a
  * distance, and no source gives one universal number.
  */
-/** How far a tuplet's bracket line sits from the ink it has to clear (the beam, or the noteheads when unbeamed). */
-const TUPLET_GAP = ENGRAVING_STYLE.spans.tupletGap;
 /**
  * The extra clearance between a tuplet bracket line and the tuplet's own
  * digit on a bracketed group.
@@ -823,7 +819,6 @@ const TUPLET_GAP = ENGRAVING_STYLE.spans.tupletGap;
  * gap so it sits clear of the bracket, which then runs BELOW (or above)
  * the digit as a reader expects.
  */
-const TUPLET_NUMBER_BRACKET_GAP = ENGRAVING_STYLE.spans.tupletNumberBracketGap;
 const SLUR_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
 const TUPLET_BRACKET_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tupletBracket;
 
@@ -842,7 +837,6 @@ const DYNAMIC_GAP = ENGRAVING_STYLE.marks.dynamicGap;
  * horizontally unless the wedge's narrow end is pushed past the dynamic's
  * ink -- `mf` reaches 3.27 staff spaces right of its origin.
  */
-const DYNAMIC_TO_HAIRPIN_GAP = ENGRAVING_STYLE.marks.dynamicToHairpinGap;
 const HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
 
 /**
@@ -858,7 +852,6 @@ const HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
  * Without it the chord symbol's `maj7` and the tempo mark's note-value
  * glyph interleave.
  */
-const CHORD_SYMBOL_STACK_CLEARANCE = ENGRAVING_STYLE.marks.chordSymbolStackClearance;
 
 /**
  * Phase 56/§9.25: where an arpeggio mark sits relative to the chord it
@@ -871,7 +864,6 @@ const CHORD_SYMBOL_STACK_CLEARANCE = ENGRAVING_STYLE.marks.chordSymbolStackClear
  * full space, a diamond 0.564), so neither can be a fixed offset from a
  * notehead ORIGIN.
  */
-const ARPEGGIO_MARGIN = ENGRAVING_STYLE.spans.arpeggioMargin;
 
 /**
  * Phase 56/§9.25: the horizontal room an arpeggio mark needs to the LEFT
@@ -907,8 +899,7 @@ const GRACE_NOTE_INK_WIDTH = Math.max(
     (name) => glyphInkBoundsX(name).right,
   ),
 );
-const GRACE_NOTE_GAP = ENGRAVING_STYLE.spans.graceNoteGap;
-const GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + GRACE_NOTE_GAP;
+const GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + ENGRAVING_STYLE.spans.graceNoteGap;
 
 /**
  * How far apart two grace notes are set, at the size the style table
@@ -918,7 +909,7 @@ const GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + GRACE_NOTE_GAP;
  * full-size `GRACE_NOTE_STEP`.
  */
 function graceNoteStep(style: ResolvedStyle): number {
-  return GRACE_NOTE_INK_WIDTH * style.note.graceNoteMag + GRACE_NOTE_GAP;
+  return GRACE_NOTE_INK_WIDTH * style.note.graceNoteMag + style.spans.graceNoteGap;
 }
 
 /**
@@ -2286,9 +2277,10 @@ function renderNoteMarks(
     const bounds = glyphInkBoundsY(glyphName);
     // `placeAbove` puts the ink's BOTTOM at the cursor less the gap; the
     // same arithmetic here records where that ink lands on the page.
-    const screenOrigin = ctx.measureBottomY + (aboveStaffInk - ORNAMENT_INK_GAP + bounds.bottom);
+    const ornamentGap = ctx.theme.style.ornament.inkGap;
+    const screenOrigin = ctx.measureBottomY + (aboveStaffInk - ornamentGap + bounds.bottom);
     const inkX = glyphInkBoundsX(glyphName);
-    placeAbove(glyphName, 'staff', ORNAMENT_INK_GAP, 1, ornamentXOffset(type));
+    placeAbove(glyphName, 'staff', ornamentGap, 1, ornamentXOffset(type));
     ornamentInk = {
       top: screenOrigin - bounds.top,
       bottom: screenOrigin - bounds.bottom,
@@ -2334,9 +2326,13 @@ function renderNoteMarks(
 
   if (hasFermata) {
     if ((source.fermataPlacement ?? 'above') === 'above') {
-      placeAbove(fermataGlyphName(source.fermataShape, 'above'), 'staff', FERMATA_INK_GAP);
+      placeAbove(
+        fermataGlyphName(source.fermataShape, 'above'),
+        'staff',
+        ctx.theme.style.fermata.inkGap,
+      );
     } else {
-      placeBelow(fermataGlyphName(source.fermataShape, 'below'), FERMATA_INK_GAP);
+      placeBelow(fermataGlyphName(source.fermataShape, 'below'), ctx.theme.style.fermata.inkGap);
     }
   }
 
@@ -2730,7 +2726,7 @@ function renderNoteOrRest(
       ev.hasFermata === true
         ? renderMark(fermataGlyphName(ev.fermataShape, ev.fermataPlacement), {
             x,
-            y: y + fermataOffsetFrom(restGlyph, ev.fermataPlacement ?? 'above'),
+            y: y + fermataOffsetFrom(restGlyph, ev.fermataPlacement ?? 'above', ctx.theme.style),
             color: ctx.theme.colorOf('mark'),
             fontFamily: ctx.theme.musicFont,
           })
@@ -3600,8 +3596,9 @@ function renderChord(
         });
         return (top ? Math.min : Math.max)(...edges);
       };
-      const topY = ctx.measureBottomY + outermostInk(true) - ARPEGGIO_MARGIN;
-      const bottomY = ctx.measureBottomY + outermostInk(false) + ARPEGGIO_MARGIN;
+      const arpeggioMargin = ctx.theme.style.spans.arpeggioMargin;
+      const topY = ctx.measureBottomY + outermostInk(true) - arpeggioMargin;
+      const bottomY = ctx.measureBottomY + outermostInk(false) + arpeggioMargin;
       const markOptions = {
         color: ctx.theme.colorOf('mark'),
         thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
@@ -3816,11 +3813,15 @@ function computeRestClearanceOffsets(
       // The lower-numbered voice is the one that sits above.
       const restAbove = rest.voiceId < other.voiceId;
       const clearance = restAbove ? other.top - rest.bottom : rest.top - other.bottom;
+      // A whole or half rest keeps the rest-to-rest floor even against a
+      // chord: those two rest shapes hang from the staff, not from a line
+      // a chord's heads would share.
+      const restToRest = style.rest.toRestClearance;
       const minimum = other.isRest
-        ? REST_TO_REST_CLEARANCE
+        ? restToRest
         : rest.restIsWholeOrHalf
-          ? REST_TO_REST_CLEARANCE
-          : REST_TO_CHORD_CLEARANCE;
+          ? restToRest
+          : style.rest.toChordClearance;
       const margin = clearance - minimum;
       if (margin >= 0) continue;
       const steps = Math.ceil(Math.abs(margin));
@@ -4118,7 +4119,9 @@ function renderSpans(
   // many measures it covers -- the same cross-barline carry a slur gets.
   const trillInk = glyphInkBoundsY(ornamentGlyphName('trill'));
   const wavyPosition =
-    staffTopLineY(ctx.staffLines) - ORNAMENT_INK_GAP - (trillInk.top + trillInk.bottom) / 2;
+    staffTopLineY(ctx.staffLines) -
+    ctx.theme.style.ornament.inkGap -
+    (trillInk.top + trillInk.bottom) / 2;
   const openWavy = new Map<number, { readonly idx: number; readonly start: SlurStart }>();
   const drawWavyPiece = (fromX: number, toX: number, y: number): string => {
     const shape = computeWavyLineShape(fromX, toX, y, ctx.theme.style);
@@ -4247,8 +4250,8 @@ function renderSpans(
     // direction in practice; the first member's is used when it does not.
     const side = tupletSide(first.direction);
     // §9.17: the number's own glyph has to clear the thing it sits over,
-    // and that is the BEAM on a beamed group, not the notehead. `TUPLET_GAP`
-    // alone measured from `topPosition` left the digit sitting inside the
+    // and that is the BEAM on a beamed group, not the notehead. The gap
+    // alone, measured from `topPosition`, left the digit sitting inside the
     // beam on every beamed triplet. The clearance is therefore taken from
     // the beam's own outer edge when there is one, and the digit's ascent
     // (its `bBoxNE[1]`, since `renderTupletNumber` draws from the BASELINE)
@@ -4273,10 +4276,11 @@ function renderSpans(
     // then centre that ink on the bracket line -- which is where §9.17
     // puts the number, and why the line is broken around it.
     const inkHeight = digitAscent - digitDescent;
+    const tupletGap = ctx.theme.style.spans.tupletGap;
     const edge =
       side === 'above'
-        ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP
-        : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP;
+        ? Math.min(...anchors.map(obstacleEdge)) - tupletGap
+        : Math.max(...anchors.map(obstacleEdge)) + tupletGap;
     const inkCentre = side === 'above' ? edge - inkHeight / 2 : edge + inkHeight / 2;
     // `renderTupletNumber` takes the BASELINE, so shift from the ink centre
     // back to it by half the ink's own height.
@@ -4295,8 +4299,8 @@ function renderSpans(
     const numberGap =
       tupletBracketNeeded(allMembersBeamed) && digitGlyphInfo !== undefined
         ? {
-            startX: numberOriginX + digitInk.left - TUPLET_NUMBER_BRACKET_GAP,
-            endX: numberOriginX + digitInk.right + TUPLET_NUMBER_BRACKET_GAP,
+            startX: numberOriginX + digitInk.left - ctx.theme.style.spans.tupletNumberBracketGap,
+            endX: numberOriginX + digitInk.right + ctx.theme.style.spans.tupletNumberBracketGap,
           }
         : undefined;
 
@@ -4454,7 +4458,9 @@ function northTextRows(
   if (needs.chordSymbols) {
     chordSymbolOffset = textConfig.chordSymbolGap;
     offset =
-      chordSymbolOffset + sizes.chordSymbol * TEXT_ASCENT_PER_EM + CHORD_SYMBOL_STACK_CLEARANCE;
+      chordSymbolOffset +
+      sizes.chordSymbol * TEXT_ASCENT_PER_EM +
+      style.marks.chordSymbolStackClearance;
   }
   if (needs.words) {
     wordsOffset = offset + textMarkGap;
@@ -4468,7 +4474,7 @@ function northTextRows(
   // decides how far the stack moves. Everything above moves with it, so
   // the rows keep their own spacing.
   const lowest = chordSymbolOffset ?? wordsOffset ?? rehearsalOffset ?? 0;
-  const shift = Math.max(0, northExtent + CHORD_SYMBOL_STACK_CLEARANCE - lowest);
+  const shift = Math.max(0, northExtent + style.marks.chordSymbolStackClearance - lowest);
   return { chordSymbolOffset, wordsOffset, rehearsalOffset, band: offset + shift, shift };
 }
 
@@ -6086,10 +6092,9 @@ export function renderParsedMusicXml(
         const ink = dynamicInkRange(d);
         if (ink === undefined) continue;
         if (!(ink.left <= result && result <= ink.right)) continue;
+        const gap = theme.style.marks.dynamicToHairpinGap;
         result =
-          edge === 'start'
-            ? Math.max(result, ink.right + DYNAMIC_TO_HAIRPIN_GAP)
-            : Math.min(result, ink.left - DYNAMIC_TO_HAIRPIN_GAP);
+          edge === 'start' ? Math.max(result, ink.right + gap) : Math.min(result, ink.left - gap);
       }
       return result;
     };
