@@ -1333,6 +1333,7 @@ function computeMeasureLayout(
       tm.perMinute,
       tempoFontSize,
       TEMPO_NOTE_TO_EQUALS_GAP,
+      style.metronome.dotGap,
     );
     return Math.max(max, headerWidth + markWidth + MEASURE_TRAILING_MARGIN);
   }, 0);
@@ -3269,6 +3270,7 @@ function renderBeamGroup(
     spacing: beamSpacing,
     wideBeams: ctx.theme.style.beam.useWideBeams,
     wideDistance: ctx.theme.style.beam.wideDistance,
+    hookLength: ctx.theme.style.beam.minLength,
     color: ctx.theme.colorOf('beam'),
   });
 
@@ -6597,6 +6599,7 @@ export function renderParsedMusicXml(
               textFont: theme.textFont,
               fontSize: theme.sizes.tempo,
               noteToEqualsGap: TEMPO_NOTE_TO_EQUALS_GAP,
+              style: theme.style,
             }),
           );
         }
@@ -7977,6 +7980,7 @@ export function renderParsedMusicXml(
                   color: theme.colorOf('tabNumber'),
                   backgroundColor: theme.background,
                   fontFamily: theme.musicFont,
+                  style: theme.style,
                 }),
               );
             });
@@ -8091,6 +8095,7 @@ export function renderParsedMusicXml(
                       'lyricLineThickness',
                       ENGRAVING_STYLE.stroke.lyricLine,
                     ),
+                    style: theme.style,
                   },
                 ),
               );
@@ -8160,6 +8165,7 @@ export function renderParsedMusicXml(
           height: barlineHeight,
           color: theme.colorOf('barline'),
           fontFamily: theme.musicFont,
+          style: theme.style,
         }),
       );
 
@@ -8188,6 +8194,7 @@ export function renderParsedMusicXml(
               height: barlineHeight,
               color: theme.colorOf('barline'),
               fontFamily: theme.musicFont,
+              style: theme.style,
             },
           ),
         );

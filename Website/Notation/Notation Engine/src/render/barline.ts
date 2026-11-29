@@ -4,6 +4,7 @@ import { requireGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { drawGlyph } from './glyph.js';
 import { strokeAttributes } from './stroke.js';
 
@@ -14,14 +15,14 @@ export interface RenderBarlineOptions extends InkOptions {
   readonly staffBottomY: number;
   /** How tall the barline spans -- typically the staff's height (Phase 9's StaffGeometry.height), but can extend further for a multi-staff system in a later phase. */
   readonly height: number;
+  /** The resolved style table; the repeat dots' own heights come from it. */
+  readonly style?: ResolvedStyle;
 }
-
-const REPEAT_DOT_UPPER_Y = ENGRAVING_STYLE.barline.repeatDotUpperY;
-const REPEAT_DOT_LOWER_Y = ENGRAVING_STYLE.barline.repeatDotLowerY;
 
 /** Draws every stroke (lines, dashed lines, repeat-dot pairs) in a BarlineGeometry. */
 export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineOptions): string {
   const { x, staffBottomY, height, color, fontFamily } = options;
+  const style = options.style ?? ENGRAVING_STYLE;
   const parts: string[] = [];
 
   for (const stroke of geometry.strokes) {
@@ -56,8 +57,12 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
     } else {
       const glyph = requireGlyph('repeatDot', 'repeat dot');
       const dotOptions = { fontFamily, color };
-      parts.push(drawGlyph(glyph, x + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, dotOptions));
-      parts.push(drawGlyph(glyph, x + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, dotOptions));
+      parts.push(
+        drawGlyph(glyph, x + stroke.x, staffBottomY + style.barline.repeatDotUpperY, dotOptions),
+      );
+      parts.push(
+        drawGlyph(glyph, x + stroke.x, staffBottomY + style.barline.repeatDotLowerY, dotOptions),
+      );
     }
   }
 

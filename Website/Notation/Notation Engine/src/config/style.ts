@@ -114,6 +114,32 @@ export function styleDefault(path: string): number | boolean | undefined {
   return FIELD_BY_PATH.get(path)?.value;
 }
 
+/**
+ * Whether `value` may stand in for a knob whose house default is `defaultValue`.
+ *
+ * A knob's SIGN is part of its contract. `barline.repeatDotUpperY` and the
+ * time signature baselines are offsets up the page, so the table ships them
+ * negative (-1.5, -3); a validator that demanded "non-negative" rejected the
+ * very values the table itself holds, which made those knobs silently
+ * unconfigurable -- `resolveStyle` dropped the number and the drawing kept
+ * the house one. So the default is the evidence: a knob that ships negative
+ * takes any finite number, and only a knob that ships non-negative keeps the
+ * floor that stops a negative width reaching the SVG as a zero-width line.
+ */
+function acceptsStyleValue(defaultValue: unknown, value: unknown): boolean {
+  if (typeof defaultValue === 'boolean') return typeof value === 'boolean';
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+  return typeof defaultValue === 'number' && defaultValue < 0 ? true : value >= 0;
+}
+
+/** What `acceptsStyleValue` demands of a value, for a diagnostic's wording. */
+function styleValueRule(defaultValue: unknown): string {
+  if (typeof defaultValue === 'boolean') return 'true or false';
+  return typeof defaultValue === 'number' && defaultValue < 0
+    ? 'a finite number'
+    : 'a non-negative number';
+}
+
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === 'object') {
     for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
@@ -140,7 +166,7 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
   for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
     const override = (overrides as Record<string, unknown>)[section];
     if (typeof defaultValue === 'number') {
-      if (typeof override === 'number' && Number.isFinite(override) && override >= 0) {
+      if (acceptsStyleValue(defaultValue, override)) {
         merged[section] = override;
         overridden.add(section);
       } else {
@@ -158,15 +184,11 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
         const defaults = defaultValue as Record<string, unknown>;
         if (!(field in defaults)) continue;
         const expected = defaults[field];
-        if (typeof expected === 'boolean') {
-          if (typeof value !== 'boolean') continue;
-        } else if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-          // A value that fails validation is not applied at all: a
-          // negative stroke width would otherwise reach the SVG as a
-          // zero-width line, which looks like a rendering bug rather than
-          // the bad config it is.
-          continue;
-        }
+        // A value that fails validation is not applied at all: a
+        // negative stroke width would otherwise reach the SVG as a
+        // zero-width line, which looks like a rendering bug rather than
+        // the bad config it is.
+        if (!acceptsStyleValue(expected, value)) continue;
         sectionOut[field] = value;
         overridden.add(`${section}.${field}`);
       }
@@ -200,12 +222,12 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
       continue;
     }
     if (typeof defaults === 'number') {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      if (!acceptsStyleValue(defaults, value)) {
         out.push({
           severity: 'warning',
           code: 'INVALID_CONFIG_VALUE',
           path: `style.${section}`,
-          message: `style.${section} must be a non-negative number, but is ${JSON.stringify(value)}.`,
+          message: `style.${section} must be ${styleValueRule(defaults)}, but is ${JSON.stringify(value)}.`,
         });
       }
       continue;
@@ -240,23 +262,12 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
           message: `${path} was accepted but nothing reads it yet (${unwired}).`,
         });
       }
-      if (typeof sectionDefaults[field] === 'boolean') {
-        if (typeof fieldValue !== 'boolean') {
-          out.push({
-            severity: 'warning',
-            code: 'INVALID_CONFIG_VALUE',
-            path,
-            message: `${path} must be true or false, but is ${JSON.stringify(fieldValue)}.`,
-          });
-        }
-        continue;
-      }
-      if (typeof fieldValue !== 'number' || !Number.isFinite(fieldValue) || fieldValue < 0) {
+      if (!acceptsStyleValue(sectionDefaults[field], fieldValue)) {
         out.push({
           severity: 'warning',
           code: 'INVALID_CONFIG_VALUE',
           path,
-          message: `${path} must be a non-negative number, but is ${JSON.stringify(fieldValue)}.`,
+          message: `${path} must be ${styleValueRule(sectionDefaults[field])}, but is ${JSON.stringify(fieldValue)}.`,
         });
       }
     }
@@ -338,9 +349,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   // becomes live when its draw call takes the value from `theme.style`.
   'note.ledgerLineLength': 'frozen into LEDGER_EXTENSION_FALLBACK at load time',
   'note.accidentalColumnClearance': 'frozen into DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE at load time',
-  'beam.minLength': 'frozen into BEAM_HOOK_LENGTH at load time',
-  'barline.repeatDotUpperY': 'frozen into REPEAT_DOT_UPPER_Y at load time',
-  'barline.repeatDotLowerY': 'frozen into REPEAT_DOT_LOWER_Y at load time',
   'measure.trailingMargin': 'frozen into MEASURE_TRAILING_MARGIN at load time',
   'marks.tempoGap': 'frozen into TEMPO_MARK_GAP at load time',
   'marks.tempoHeight': 'frozen into TEMPO_MARK_HEIGHT at load time',
@@ -350,11 +358,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'arpeggio.leanPerAmplitude': 'frozen into LEAN_PER_AMPLITUDE at load time',
   'arpeggio.minWaves': 'frozen into MIN_WAVES at load time',
   'voice.noteheadCollisionThreshold': 'frozen into NOTEHEAD_COLLISION_THRESHOLD at load time',
-  'metronome.dotGap': 'frozen into DOT_GAP at load time',
-  'lyric.hyphenRise': 'frozen into HYPHEN_RISE at load time',
-  'lyric.extenderDrop': 'frozen into EXTENDER_DROP at load time',
-  'tab.maskHalfHeight': 'frozen into MASK_HALF_HEIGHT at load time',
-  'tab.maskPadding': 'frozen into MASK_PADDING at load time',
 });
 
 /** Reads a dotted style path from a resolved table. */

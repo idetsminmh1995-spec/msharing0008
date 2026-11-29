@@ -71436,10 +71436,9 @@ ${denominator}`;
   }
 
   // src/render/barline.ts
-  var REPEAT_DOT_UPPER_Y = ENGRAVING_STYLE.barline.repeatDotUpperY;
-  var REPEAT_DOT_LOWER_Y = ENGRAVING_STYLE.barline.repeatDotLowerY;
   function renderBarline(geometry, options) {
     const { x: x2, staffBottomY, height, color, fontFamily } = options;
+    const style = options.style ?? ENGRAVING_STYLE;
     const parts = [];
     for (const stroke of geometry.strokes) {
       if (stroke.kind === "line") {
@@ -71470,8 +71469,12 @@ ${denominator}`;
       } else {
         const glyph = requireGlyph("repeatDot", "repeat dot");
         const dotOptions = { fontFamily, color };
-        parts.push(drawGlyph(glyph, x2 + stroke.x, staffBottomY + REPEAT_DOT_UPPER_Y, dotOptions));
-        parts.push(drawGlyph(glyph, x2 + stroke.x, staffBottomY + REPEAT_DOT_LOWER_Y, dotOptions));
+        parts.push(
+          drawGlyph(glyph, x2 + stroke.x, staffBottomY + style.barline.repeatDotUpperY, dotOptions)
+        );
+        parts.push(
+          drawGlyph(glyph, x2 + stroke.x, staffBottomY + style.barline.repeatDotLowerY, dotOptions)
+        );
       }
     }
     return svgGroup(parts);
@@ -71649,6 +71652,7 @@ ${denominator}`;
     const { segments, stemXs, thickness, spacing, color } = options;
     const towardNotehead = shape.direction === "up" ? 1 : -1;
     const centerStep = thickness + spacing;
+    const hookLengthOption = options.hookLength ?? ENGRAVING_STYLE.beam.minLength;
     const wide = options.wideBeams === true;
     const wideDistance = options.wideDistance ?? ENGRAVING_STYLE.beam.wideDistance;
     const lines = [];
@@ -71658,7 +71662,7 @@ ${denominator}`;
       let x1 = anchorX;
       let x2 = stemXs[segment.toIndex] ?? anchorX;
       if (segment.hook !== void 0) {
-        const hookLength = wide ? Math.max(BEAM_HOOK_LENGTH, wideDistance) : BEAM_HOOK_LENGTH;
+        const hookLength = wide ? Math.max(hookLengthOption, wideDistance) : hookLengthOption;
         if (segment.hook === "backward") {
           x2 = anchorX;
           x1 = anchorX - hookLength;
@@ -71785,9 +71789,8 @@ ${denominator}`;
   function renderExtenderLine(shape, options) {
     return svgLine(shape.startX, shape.y, shape.endX, shape.y, strokeAttributes(options));
   }
-  var HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
-  var EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
   function renderLyricRow(items, y, options) {
+    const style = options.style ?? ENGRAVING_STYLE;
     const hyphen = getGlyph(lyricHyphenGlyphName());
     const elision = getGlyph(lyricElisionGlyphName());
     const children = [];
@@ -71809,7 +71812,7 @@ ${denominator}`;
               drawTextScaledGlyph(
                 hyphen,
                 item.x - options.hyphenWidth / 2,
-                y - options.fontSize * HYPHEN_RISE,
+                y - options.fontSize * style.lyric.hyphenRise,
                 {
                   fontFamily: options.musicFont,
                   fontSize: options.fontSize,
@@ -71833,7 +71836,11 @@ ${denominator}`;
         case "extender":
           children.push(
             renderExtenderLine(
-              { startX: item.startX, endX: item.endX, y: y + options.fontSize * EXTENDER_DROP },
+              {
+                startX: item.startX,
+                endX: item.endX,
+                y: y + options.fontSize * style.lyric.extenderDrop
+              },
               { thickness: options.extenderLineThickness, color: options.color }
             )
           );
@@ -71858,10 +71865,11 @@ ${denominator}`;
       inkBottom: ink.bottom
     };
   }
-  var MASK_HALF_HEIGHT = ENGRAVING_STYLE.tab.maskHalfHeight;
-  var MASK_PADDING = ENGRAVING_STYLE.tab.maskPadding;
   function renderTabNumber(glyphNames, options) {
     if (glyphNames.length === 0) return "";
+    const style = options.style ?? ENGRAVING_STYLE;
+    const maskHalfHeight = style.tab.maskHalfHeight;
+    const maskPadding = style.tab.maskPadding;
     const metrics = glyphNames.map(tabGlyphMetrics);
     let pen = 0;
     let inkLeft = Number.POSITIVE_INFINITY;
@@ -71880,10 +71888,10 @@ ${denominator}`;
     const baselineY = options.y + (inkTop + inkBottom) / 2;
     const parts = hasBackground(options.backgroundColor) ? [
       svgRect(
-        originX + inkLeft - MASK_PADDING,
-        options.y - MASK_HALF_HEIGHT,
-        inkWidth + MASK_PADDING * 2,
-        MASK_HALF_HEIGHT * 2,
+        originX + inkLeft - maskPadding,
+        options.y - maskHalfHeight,
+        inkWidth + maskPadding * 2,
+        maskHalfHeight * 2,
         { fill: options.backgroundColor }
       )
     ] : [];
@@ -71906,21 +71914,22 @@ ${denominator}`;
     }
     return glyph.advanceWidth;
   }
-  var DOT_GAP = ENGRAVING_STYLE.metronome.dotGap;
-  function metronomeMarkWidth(noteGlyphName, dotGlyphName, beatsPerMinute, fontSize, noteToEqualsGap) {
+  function metronomeMarkWidth(noteGlyphName, dotGlyphName, beatsPerMinute, fontSize, noteToEqualsGap, dotGap = ENGRAVING_STYLE.metronome.dotGap) {
     let width = glyphAdvanceWidth(noteGlyphName);
-    if (dotGlyphName !== void 0) width += DOT_GAP + glyphAdvanceWidth(dotGlyphName);
+    if (dotGlyphName !== void 0) width += dotGap + glyphAdvanceWidth(dotGlyphName);
     width += noteToEqualsGap;
     width += estimateTextWidth(metronomeTempoText(beatsPerMinute), fontSize);
     return width;
   }
   function renderMetronomeMark(noteGlyphName, dotGlyphName, beatsPerMinute, options) {
+    const style = options.style ?? ENGRAVING_STYLE;
+    const dotGap = style.metronome.dotGap;
     const parts = [];
     let cursorX = options.x;
     parts.push(glyphAt(noteGlyphName, cursorX, options));
     cursorX += glyphAdvanceWidth(noteGlyphName);
     if (dotGlyphName !== void 0) {
-      cursorX += DOT_GAP;
+      cursorX += dotGap;
       parts.push(glyphAt(dotGlyphName, cursorX, options));
       cursorX += glyphAdvanceWidth(dotGlyphName);
     }
@@ -72217,6 +72226,15 @@ ${denominator}`;
   function styleDefault(path) {
     return FIELD_BY_PATH.get(path)?.value;
   }
+  function acceptsStyleValue(defaultValue, value) {
+    if (typeof defaultValue === "boolean") return typeof value === "boolean";
+    if (typeof value !== "number" || !Number.isFinite(value)) return false;
+    return typeof defaultValue === "number" && defaultValue < 0 ? true : value >= 0;
+  }
+  function styleValueRule(defaultValue) {
+    if (typeof defaultValue === "boolean") return "true or false";
+    return typeof defaultValue === "number" && defaultValue < 0 ? "a finite number" : "a non-negative number";
+  }
   function deepFreeze(value) {
     if (value !== null && typeof value === "object") {
       for (const child of Object.values(value)) deepFreeze(child);
@@ -72233,7 +72251,7 @@ ${denominator}`;
     for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
       const override = overrides[section];
       if (typeof defaultValue === "number") {
-        if (typeof override === "number" && Number.isFinite(override) && override >= 0) {
+        if (acceptsStyleValue(defaultValue, override)) {
           merged[section] = override;
           overridden.add(section);
         } else {
@@ -72251,11 +72269,7 @@ ${denominator}`;
           const defaults = defaultValue;
           if (!(field in defaults)) continue;
           const expected = defaults[field];
-          if (typeof expected === "boolean") {
-            if (typeof value !== "boolean") continue;
-          } else if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-            continue;
-          }
+          if (!acceptsStyleValue(expected, value)) continue;
           sectionOut[field] = value;
           overridden.add(`${section}.${field}`);
         }
@@ -72279,12 +72293,12 @@ ${denominator}`;
         continue;
       }
       if (typeof defaults === "number") {
-        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+        if (!acceptsStyleValue(defaults, value)) {
           out.push({
             severity: "warning",
             code: "INVALID_CONFIG_VALUE",
             path: `style.${section}`,
-            message: `style.${section} must be a non-negative number, but is ${JSON.stringify(value)}.`
+            message: `style.${section} must be ${styleValueRule(defaults)}, but is ${JSON.stringify(value)}.`
           });
         }
         continue;
@@ -72319,23 +72333,12 @@ ${denominator}`;
             message: `${path} was accepted but nothing reads it yet (${unwired}).`
           });
         }
-        if (typeof sectionDefaults[field] === "boolean") {
-          if (typeof fieldValue !== "boolean") {
-            out.push({
-              severity: "warning",
-              code: "INVALID_CONFIG_VALUE",
-              path,
-              message: `${path} must be true or false, but is ${JSON.stringify(fieldValue)}.`
-            });
-          }
-          continue;
-        }
-        if (typeof fieldValue !== "number" || !Number.isFinite(fieldValue) || fieldValue < 0) {
+        if (!acceptsStyleValue(sectionDefaults[field], fieldValue)) {
           out.push({
             severity: "warning",
             code: "INVALID_CONFIG_VALUE",
             path,
-            message: `${path} must be a non-negative number, but is ${JSON.stringify(fieldValue)}.`
+            message: `${path} must be ${styleValueRule(sectionDefaults[field])}, but is ${JSON.stringify(fieldValue)}.`
           });
         }
       }
@@ -72386,9 +72389,6 @@ ${denominator}`;
     // becomes live when its draw call takes the value from `theme.style`.
     "note.ledgerLineLength": "frozen into LEDGER_EXTENSION_FALLBACK at load time",
     "note.accidentalColumnClearance": "frozen into DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE at load time",
-    "beam.minLength": "frozen into BEAM_HOOK_LENGTH at load time",
-    "barline.repeatDotUpperY": "frozen into REPEAT_DOT_UPPER_Y at load time",
-    "barline.repeatDotLowerY": "frozen into REPEAT_DOT_LOWER_Y at load time",
     "measure.trailingMargin": "frozen into MEASURE_TRAILING_MARGIN at load time",
     "marks.tempoGap": "frozen into TEMPO_MARK_GAP at load time",
     "marks.tempoHeight": "frozen into TEMPO_MARK_HEIGHT at load time",
@@ -72397,12 +72397,7 @@ ${denominator}`;
     "marks.voltaBarNumberClearance": "frozen into VOLTA_BAR_NUMBER_CLEARANCE at load time",
     "arpeggio.leanPerAmplitude": "frozen into LEAN_PER_AMPLITUDE at load time",
     "arpeggio.minWaves": "frozen into MIN_WAVES at load time",
-    "voice.noteheadCollisionThreshold": "frozen into NOTEHEAD_COLLISION_THRESHOLD at load time",
-    "metronome.dotGap": "frozen into DOT_GAP at load time",
-    "lyric.hyphenRise": "frozen into HYPHEN_RISE at load time",
-    "lyric.extenderDrop": "frozen into EXTENDER_DROP at load time",
-    "tab.maskHalfHeight": "frozen into MASK_HALF_HEIGHT at load time",
-    "tab.maskPadding": "frozen into MASK_PADDING at load time"
+    "voice.noteheadCollisionThreshold": "frozen into NOTEHEAD_COLLISION_THRESHOLD at load time"
   });
   function styleValueAt(style, path) {
     let node = style;
@@ -80702,7 +80697,8 @@ ${xrefOffset}
         dotGlyph,
         tm.perMinute,
         tempoFontSize,
-        TEMPO_NOTE_TO_EQUALS_GAP
+        TEMPO_NOTE_TO_EQUALS_GAP,
+        style.metronome.dotGap
       );
       return Math.max(max2, headerWidth + markWidth + MEASURE_TRAILING_MARGIN);
     }, 0);
@@ -81789,6 +81785,7 @@ ${xrefOffset}
       spacing: beamSpacing,
       wideBeams: ctx.theme.style.beam.useWideBeams,
       wideDistance: ctx.theme.style.beam.wideDistance,
+      hookLength: ctx.theme.style.beam.minLength,
       color: ctx.theme.colorOf("beam")
     });
     return {
@@ -83727,7 +83724,8 @@ ${xrefOffset}
                 musicFont: theme.musicFont,
                 textFont: theme.textFont,
                 fontSize: theme.sizes.tempo,
-                noteToEqualsGap: TEMPO_NOTE_TO_EQUALS_GAP
+                noteToEqualsGap: TEMPO_NOTE_TO_EQUALS_GAP,
+                style: theme.style
               })
             );
           }
@@ -84727,7 +84725,8 @@ ${xrefOffset}
                     y: bottomY + position,
                     color: theme.colorOf("tabNumber"),
                     backgroundColor: theme.background,
-                    fontFamily: theme.musicFont
+                    fontFamily: theme.musicFont,
+                    style: theme.style
                   })
                 );
               });
@@ -84809,7 +84808,8 @@ ${xrefOffset}
                         void 0,
                         "lyricLineThickness",
                         ENGRAVING_STYLE.stroke.lyricLine
-                      )
+                      ),
+                      style: theme.style
                     }
                   )
                 );
@@ -84841,7 +84841,8 @@ ${xrefOffset}
             staffBottomY: barlineBottomY,
             height: barlineHeight,
             color: theme.colorOf("barline"),
-            fontFamily: theme.musicFont
+            fontFamily: theme.musicFont,
+            style: theme.style
           })
         );
         if (isSystemStart && (attrs.leftBarlineStyle !== void 0 || attrs.leftRepeatDirection !== void 0)) {
@@ -84856,7 +84857,8 @@ ${xrefOffset}
                 staffBottomY: barlineBottomY,
                 height: barlineHeight,
                 color: theme.colorOf("barline"),
-                fontFamily: theme.musicFont
+                fontFamily: theme.musicFont,
+                style: theme.style
               }
             )
           );

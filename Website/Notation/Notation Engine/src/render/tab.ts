@@ -3,6 +3,7 @@ import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInk } from '../geometry/glyph-metrics.js';
 import { hasBackground, svgRect } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { drawGlyph } from './glyph.js';
 
 export interface RenderTabNumberOptions extends InkOptions {
@@ -28,6 +29,8 @@ export interface RenderTabNumberOptions extends InkOptions {
    * leaving the reader to notice.
    */
   readonly backgroundColor: string;
+  /** The resolved style table; the mask's own size comes from it. */
+  readonly style?: ResolvedStyle;
 }
 
 interface TabGlyphMetrics {
@@ -54,11 +57,6 @@ function tabGlyphMetrics(glyphName: string): TabGlyphMetrics {
   };
 }
 
-/** Vertical half-height of the mask, in staff spaces -- enough to clear the digits without eating the neighbouring lines. */
-const MASK_HALF_HEIGHT = ENGRAVING_STYLE.tab.maskHalfHeight;
-/** Horizontal padding either side of the digits, so the line stops slightly clear of the glyphs. */
-const MASK_PADDING = ENGRAVING_STYLE.tab.maskPadding;
-
 /**
  * Draws a fret number on its string's line: a background-coloured mask
  * to interrupt the line, then the digit glyphs centred on it. Glyph origins
@@ -72,6 +70,12 @@ export function renderTabNumber(
   options: RenderTabNumberOptions,
 ): string {
   if (glyphNames.length === 0) return '';
+  const style = options.style ?? ENGRAVING_STYLE;
+  // The mask is tall enough to clear the digits without eating the
+  // neighbouring string lines, and wide enough that the line stops just
+  // clear of their ink.
+  const maskHalfHeight = style.tab.maskHalfHeight;
+  const maskPadding = style.tab.maskPadding;
   const metrics = glyphNames.map(tabGlyphMetrics);
   let pen = 0;
   let inkLeft = Number.POSITIVE_INFINITY;
@@ -97,10 +101,10 @@ export function renderTabNumber(
   const parts: string[] = hasBackground(options.backgroundColor)
     ? [
         svgRect(
-          originX + inkLeft - MASK_PADDING,
-          options.y - MASK_HALF_HEIGHT,
-          inkWidth + MASK_PADDING * 2,
-          MASK_HALF_HEIGHT * 2,
+          originX + inkLeft - maskPadding,
+          options.y - maskHalfHeight,
+          inkWidth + maskPadding * 2,
+          maskHalfHeight * 2,
           { fill: options.backgroundColor },
         ),
       ]

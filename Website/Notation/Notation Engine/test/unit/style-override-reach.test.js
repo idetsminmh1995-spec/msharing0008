@@ -40,6 +40,14 @@ const WIRED = [
   ['marks.chordSymbolStackClearance', 'text-layer.musicxml'],
   ['rest.toRestClearance', 'musescore-drum-notes.musicxml'],
   ['rest.toChordClearance', 'musescore-drum-notes.musicxml'],
+  ['barline.repeatDotUpperY', 'repeat-voltas.musicxml'],
+  ['barline.repeatDotLowerY', 'repeat-voltas.musicxml'],
+  ['beam.minLength', 'dotted-eighth-sixteenth.musicxml'],
+  ['lyric.hyphenRise', 'text-layer.musicxml'],
+  ['lyric.extenderDrop', 'text-layer.musicxml'],
+  ['tab.maskHalfHeight', 'guitar-tab-frets.musicxml'],
+  ['tab.maskPadding', 'guitar-tab-frets.musicxml'],
+  ['metronome.dotGap', 'tempo-mark.musicxml'],
 ];
 
 describe('a host style override reaches the drawing that reads it', () => {
@@ -101,5 +109,42 @@ describe('the fermata gap is the style’s number, not a copy of it', () => {
       Math.abs(moved - (asked - house)) < 1e-6,
       `expected the fermata to rise ${asked - house} staff spaces, it rose ${moved}`,
     );
+  });
+});
+
+describe('a knob whose house value is negative takes a negative override', () => {
+  // The style table ships signed offsets -- the repeat dots sit ABOVE the
+  // bottom line, so their house values are -1.5 and -2.5 -- and the
+  // validator used to demand "non-negative" from every number. It rejected
+  // the sign the table itself holds, so `resolveStyle` silently dropped the
+  // host's number and the drawing kept the house one: two knobs that could
+  // not be configured at all.
+  const signed = ['barline.repeatDotUpperY', 'barline.repeatDotLowerY'];
+
+  for (const knob of signed) {
+    const [section, field] = knob.split('.');
+
+    test(`${knob} accepts a value of its own sign`, () => {
+      const asked = DEFAULTS[section][field] - 0.5;
+      const { style } = NE.resolveStyle({ [section]: { [field]: asked } });
+      assert.equal(style[section][field], asked);
+
+      const problems = NE.styleDiagnostics({ [section]: { [field]: asked } }).filter(
+        (d) => d.code === 'INVALID_CONFIG_VALUE',
+      );
+      assert.equal(problems.length, 0, `${knob} was accepted but still reported invalid`);
+    });
+  }
+
+  test('and a knob that ships non-negative still refuses a negative width', () => {
+    const asked = -1;
+    const { style } = NE.resolveStyle({ stroke: { staff: asked } });
+    assert.equal(style.stroke.staff, DEFAULTS.stroke.staff, 'a negative stroke width is dropped');
+
+    const problems = NE.styleDiagnostics({ stroke: { staff: asked } }).filter(
+      (d) => d.code === 'INVALID_CONFIG_VALUE',
+    );
+    assert.equal(problems.length, 1, 'and reported');
+    assert.match(problems[0].message, /non-negative/);
   });
 });
