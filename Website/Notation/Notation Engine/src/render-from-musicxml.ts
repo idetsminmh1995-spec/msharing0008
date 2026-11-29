@@ -5452,7 +5452,50 @@ export function renderParsedMusicXml(
         ...(breaks?.newPage === true ? { forceNewPage: true } : {}),
       };
     });
-    const pageLayout = computePageLayout(pageInputs, systemHeight, config.page, pageSpacingConfig);
+    /**
+     * Integration W/§16.3: a `<print><system-layout>` states the vertical
+     * spacing the file itself was engraved with -- `<system-distance>`
+     * between system tops and `<top-system-distance>` from the page's top
+     * edge to the first system. Both were parsed and then never used, so a
+     * page-mode score came out at this engine's own pitch regardless of
+     * what the file said.
+     *
+     * Taken as the MAXIMUM across every `<print>`: a system gap is
+     * score-wide (every part shares the system), and the largest request
+     * is the only one that satisfies all of them. Both are FLOORS --
+     * `computePageLayout` keeps its own height whenever that is larger.
+     *
+     * `top-system-distance` is measured to the first system's top STAFF
+     * LINE, so the box's own headroom above that line is deducted: the
+     * same `staffBottomY - staffHeight` the draw site uses for
+     * `topStaffY`, which keeps the file's number and the drawn line the
+     * same line.
+     */
+    const statedSystemDistance = prints.reduce<number | undefined>((best, print) => {
+      const stated = print.layout?.systemDistance;
+      if (stated === undefined) return best;
+      return best === undefined ? stated : Math.max(best, stated);
+    }, undefined);
+    const statedTopSystemDistance = prints.reduce<number | undefined>((best, print) => {
+      const stated = print.layout?.topSystemDistance;
+      if (stated === undefined) return best;
+      return best === undefined ? stated : Math.max(best, stated);
+    }, undefined);
+    const topPartForSpacing = score.parts[0];
+    const topStaffLinesForSpacing =
+      (topPartForSpacing !== undefined
+        ? firstAttributesByPart.get(topPartForSpacing.id)?.staffLinesByStaff[1]
+        : undefined) ?? STAFF_LINES;
+    const topStaffHeight = computeStaffGeometry(topStaffLinesForSpacing).height;
+    const pageLayout = computePageLayout(pageInputs, systemHeight, config.page, pageSpacingConfig, {
+      ...(statedSystemDistance !== undefined ? { systemDistance: statedSystemDistance } : {}),
+      ...(statedTopSystemDistance !== undefined
+        ? {
+            topSystemDistance: statedTopSystemDistance,
+            firstStaffInset: staffBottomY - topStaffHeight,
+          }
+        : {}),
+    });
     // A score with no measures produces no pages at all; it still gets one
     // blank page's worth of canvas, exactly as the fixed-pitch version did.
     pageCanvasHeight =

@@ -1804,7 +1804,7 @@
   // The notation engine is a 2 MB bundle that only a score needs, so it is
   // fetched when a MusicXML file is first rendered rather than on every
   // Studio visit. The version key must track notation-editor.html's own.
-  const NOTATION_ENGINE_SRC = 'assets/notation-engine.js?v=8a6b5475a300';
+  const NOTATION_ENGINE_SRC = 'assets/notation-engine.js?v=5d7d0b17b9dd';
   const BRAVURA_SRC = 'assets/fonts/Bravura.woff2?v=1.482';
   const NOTATION_PX_PER_SPACE = 20;
   // A cursor one staff tall plus its ledger room -- the engine's own
