@@ -9,12 +9,25 @@ import type { MeasureEvent } from '../../core/measure-event.js';
 import { voice as makeVoice } from '../../core/voice.js';
 import { measure as makeMeasure, type Measure } from '../../core/measure.js';
 import { part as makePart, type Part } from '../../core/part.js';
-import { score as makeScore, type Score } from '../../core/score.js';
+import {
+  score as makeScore,
+  type PartGroup,
+  type PartGroupSymbol,
+  type Score,
+} from '../../core/score.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
 import { parseAttributesElement, type ClefSpec, type TransposeSpec } from './attributes.js';
 import { isKnownDurationType } from './note.js';
 import { parseNoteElement, type ParsedNoteEvent } from './note.js';
-import { attrOf, childrenNamed, firstChildNamed, intOf, numberOf, textOf } from './dom-helpers.js';
+import {
+  attrOf,
+  childElements,
+  childrenNamed,
+  firstChildNamed,
+  intOf,
+  numberOf,
+  textOf,
+} from './dom-helpers.js';
 import { parseMidiInstrumentInfoMap, type MidiInstrumentInfo } from './instrument.js';
 import { convertTimewiseToPartwise } from './timewise.js';
 import {
@@ -38,6 +51,42 @@ import {
 import { parseHarmonyElement, type ParsedHarmony } from './harmony.js';
 
 const DEFAULT_DIVISIONS = 1;
+/**
+ * MusicXML's `<group-symbol>` -> the symbol this engine draws. All three
+ * bracketed spellings are kept apart here so the model stays faithful to
+ * the source; they are drawn with the same hooks, because at engraving
+ * weights a rounded and a square corner are the same mark. `none` groups
+ * for barlines only: no symbol is drawn, `barline` still applies.
+ */
+function partGroupSymbol(
+  raw: string | undefined,
+  diagnostics: Diagnostic[],
+): PartGroupSymbol | null {
+  switch ((raw ?? 'bracket').trim()) {
+    case 'bracket':
+      return 'bracket';
+    case 'square':
+      return 'square';
+    case 'bracket-square':
+      return 'bracketSquare';
+    case 'brace':
+      return 'brace';
+    case 'line':
+      return 'line';
+    case 'none':
+      return null;
+    default:
+      diagnostics.push(
+        diagnostic(
+          'info',
+          'UNSUPPORTED_PART_GROUP_SYMBOL',
+          `A <group-symbol> of "${raw}" is not one of bracket, brace, square, line, bracket-square or none; no symbol was drawn for the group.`,
+        ),
+      );
+      return null;
+  }
+}
+
 const DEFAULT_FIFTHS = 0;
 const DEFAULT_TIME_NUMERATOR = 4;
 const DEFAULT_TIME_DENOMINATOR = 4;
@@ -552,7 +601,80 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
   const partNames = new Map<string, string>();
   const midiInstrumentMaps = new Map<string, ReadonlyMap<string, number>>();
   const midiInstrumentInfoMaps = new Map<string, ReadonlyMap<string, MidiInstrumentInfo>>();
+  /** `<part-group>`s as the document spelled them: numbers and members by id. */
+  const rawGroups: {
+    number: number;
+    /** `null` is an explicit `none`; `undefined` is "the source said nothing". */
+    symbol: PartGroupSymbol | null | undefined;
+    barline: boolean;
+    name: string | undefined;
+    partIds: string[];
+  }[] = [];
   if (partListEl !== undefined) {
+    // §10.4's `<part-group>`s arrive INTERLEAVED with `<score-part>`s, so
+    // the part list is walked in order rather than filtered to its
+    // `<score-part>` children: which parts a group holds is exactly the
+    // run of `<score-part>`s between its `type="start"` and its
+    // `type="stop"`. Nested groups (a "strings" group of violin I/II,
+    // viola, cello, bass) therefore fall out naturally -- every open group
+    // collects the same part.
+    const openGroups: (typeof rawGroups)[number][] = [];
+    for (const child of childElements(partListEl)) {
+      if (child.tagName === 'part-group') {
+        const type = attrOf(child, 'type');
+        const rawNumber = Number.parseInt(attrOf(child, 'number') ?? '', 10);
+        const number = Number.isNaN(rawNumber) ? 1 : rawNumber;
+        if (type === 'start') {
+          const rawSymbol = textOf(firstChildNamed(child, 'group-symbol'));
+          openGroups.push({
+            number,
+            symbol: partGroupSymbol(rawSymbol, diagnostics),
+            barline: (textOf(firstChildNamed(child, 'group-barline')) ?? 'no').trim() === 'yes',
+            name: textOf(firstChildNamed(child, 'group-name')),
+            partIds: [],
+          });
+        } else if (type === 'stop') {
+          let at = -1;
+          for (let i = openGroups.length - 1; i >= 0; i--)
+            if (openGroups[i]?.number === number) {
+              at = i;
+              break;
+            }
+          if (at === -1) {
+            diagnostics.push(
+              diagnostic(
+                'info',
+                'UNMATCHED_PART_GROUP_STOP',
+                `A <part-group type="stop" number="${number}"> has no matching start; no group was formed.`,
+              ),
+            );
+          } else {
+            rawGroups.push(...openGroups.splice(at, 1));
+          }
+        } else if (type !== undefined) {
+          diagnostics.push(
+            diagnostic(
+              'info',
+              'UNSUPPORTED_PART_GROUP_TYPE',
+              `A <part-group> with type="${type}" is neither start nor stop and was ignored.`,
+            ),
+          );
+        }
+      } else if (child.tagName === 'score-part') {
+        const id = attrOf(child, 'id');
+        for (const group of openGroups) if (id !== undefined) group.partIds.push(id);
+      }
+    }
+    for (const unclosed of openGroups) {
+      rawGroups.push(unclosed);
+      diagnostics.push(
+        diagnostic(
+          'info',
+          'UNCLOSED_PART_GROUP',
+          `A <part-group number="${unclosed.number}"> was never stopped; it is treated as ending with the last part.`,
+        ),
+      );
+    }
     for (const scorePartEl of childrenNamed(partListEl, 'score-part')) {
       const id = attrOf(scorePartEl, 'id');
       const name = textOf(firstChildNamed(scorePartEl, 'part-name'));
@@ -1183,11 +1305,33 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
   const title = identity.workTitle ?? identity.movementTitle;
   const composer = identity.creators.composer;
 
+  // Groups are resolved to part INDICES only once the parts exist and in
+  // the order the score actually holds them, which is what everything
+  // downstream (and the writer) addresses.
+  const partIndexById = new Map(parts.map((p, i) => [p.id, i]));
+  const partGroups: PartGroup[] = [];
+  for (const raw of rawGroups) {
+    const indices = raw.partIds
+      .map((id) => partIndexById.get(id))
+      .filter((i): i is number => i !== undefined);
+    if (indices.length === 0) continue;
+    const symbol = raw.symbol === undefined ? 'bracket' : raw.symbol;
+    partGroups.push({
+      number: raw.number,
+      ...(symbol !== null ? { symbol } : {}),
+      barline: raw.barline,
+      ...(raw.name !== undefined ? { name: raw.name } : {}),
+      firstPartIndex: Math.min(...indices),
+      lastPartIndex: Math.max(...indices),
+    });
+  }
+
   return {
     score: makeScore({
       parts,
       ...(title !== undefined ? { title } : {}),
       ...(composer !== undefined ? { composer } : {}),
+      ...(partGroups.length > 0 ? { partGroups } : {}),
     }),
     attributes: allAttributes,
     attributeChanges: allAttributeChanges,

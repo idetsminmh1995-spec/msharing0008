@@ -89,6 +89,12 @@ export const ENGRAVING_STYLE = {
     staffDistance: 6.5,
     /** `house` — between the two staves of one grand staff. */
     braceDistance: 6.5,
+    /** `house` — from the system's left edge out to a `<part-group>` bracket's spine. */
+    bracketDistance: 1.6,
+    /** `house` — how far a bracket's hook reaches back toward the staves. */
+    bracketHook: 0.6,
+    /** `house` — the gap between one nesting level of brackets and the next. */
+    bracketNestGap: 0.9,
     minSystemDistance: 8.5,
     maxSystemDistance: 15.0,
   },

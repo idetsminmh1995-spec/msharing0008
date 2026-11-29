@@ -149,8 +149,14 @@ import {
   measureSvgBoxes,
   verticalInkSpan,
 } from './debug/index.js';
-import { computeBraceShape, needsBrace, needsContinuousBarline } from './geometry/index.js';
-import { renderBrace } from './render/index.js';
+import {
+  computeBraceShape,
+  computeBracketShape,
+  groupBarlineEnd,
+  needsBrace,
+  needsContinuousBarline,
+} from './geometry/index.js';
+import { renderBrace, renderBracket } from './render/index.js';
 import type {
   Diagnostic,
   MeasureAttributes,
@@ -5523,6 +5529,37 @@ export function renderParsedMusicXml(
   }
 
   /**
+   * How far the group symbols reach LEFT of a system's first measure.
+   * A bracket is drawn in that space, not in the music's, so scroll
+   * mode's viewBox has to widen by the same amount or the outermost
+   * spine is clipped off the page -- exactly the way a long tie used to
+   * be, and for the same reason: ink outside the computed box.
+   */
+  const groupSymbolsLeft = (() => {
+    const groups = score.partGroups ?? [];
+    if (groups.length === 0) return 0;
+    const depths = groups.map(
+      (group) =>
+        groups.filter(
+          (other) =>
+            other !== group &&
+            other.firstPartIndex >= group.firstPartIndex &&
+            other.lastPartIndex <= group.lastPartIndex &&
+            (other.firstPartIndex !== group.firstPartIndex ||
+              other.lastPartIndex !== group.lastPartIndex),
+        ).length,
+    );
+    const maxDepth = Math.max(...depths);
+    const style = theme.style.staff;
+    return (
+      style.bracketDistance +
+      maxDepth * (style.bracketHook + style.bracketNestGap) +
+      style.bracketHook +
+      theme.style.stroke.bracket
+    );
+  })();
+
+  /**
    * Each system's own horizontal span and vertical origin, keyed by
    * `systemIndex`. A tie, hairpin or slide that runs off the end of one
    * system and back in on the next is drawn as two halves, so both halves
@@ -7659,10 +7696,24 @@ export function renderParsedMusicXml(
       );
       const firstStaffOffset = staffOffsetFor(partIndex, 0);
       const lastStaffOffset = staffOffsetFor(partIndex, staffNumbers.length - 1);
-      const barlineBottomY = staffBottomY + systemY + lastStaffOffset;
+      // §10.4: `<part-group><group-barline>yes</group-barline>` -- the
+      // barline carries on through the parts below this one, so the group
+      // reads as one system-wide division. Only parts with a member BELOW
+      // them extend; the group's last member stops at its own last staff,
+      // as every other part does.
+      const groupEnd = groupBarlineEnd(score.partGroups ?? [], partIndex);
+      const barlineLastOffset =
+        groupEnd > partIndex
+          ? staffOffsetFor(groupEnd, (partStaffCounts[groupEnd] ?? 1) - 1)
+          : lastStaffOffset;
+      // A barline is drawn UPWARD from its own bottom, so reaching a part
+      // further down the system means moving that bottom down first and
+      // growing the height by the same distance -- not growing the height
+      // alone, which would stretch the line off the top of the page.
+      const barlineBottomY = staffBottomY + systemY + barlineLastOffset;
       const barlineHeight = needsContinuousBarline(staffNumbers.length)
-        ? outerStaffGeometry.height + (lastStaffOffset - firstStaffOffset)
-        : outerStaffGeometry.height;
+        ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset)
+        : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
       svgParts.push(
         renderBarline(barlineGeometry, {
           x: layout.x + layout.width,
@@ -7791,6 +7842,94 @@ export function renderParsedMusicXml(
       }
     }
   });
+
+  // §10.4: `<part-group>`s. Drawn once per SYSTEM, after every part has
+  // contributed its staff offsets -- for the same reason the brace above
+  // is: the span is a system-wide fact, not a measure's. A group is drawn
+  // with the SAME two primitives a single part's own brace uses: the SMuFL
+  // `brace` glyph for a brace group, and one bracketed path for a bracket
+  // (`square`/`bracket-square` included, and `line` as that same path with
+  // no hooks).
+  {
+    const groups = score.partGroups ?? [];
+    if (groups.length > 0) {
+      // Nesting depth drives how far out the symbol sits: an inner group
+      // must not be drawn on top of the outer group's spine.
+      const ordered = [...groups].sort(
+        (a, b) => a.firstPartIndex - b.firstPartIndex || b.lastPartIndex - a.lastPartIndex,
+      );
+      // How far out a group's symbol sits is set by how much it CONTAINS:
+      // the outer "strings" bracket has to clear the "violins" bracket it
+      // wraps, exactly the way a grand staff's brace clears the brackets
+      // inside an orchestral group.
+      const contains = (
+        outer: (typeof ordered)[number],
+        inner: (typeof ordered)[number],
+      ): boolean =>
+        outer !== inner &&
+        outer.firstPartIndex <= inner.firstPartIndex &&
+        outer.lastPartIndex >= inner.lastPartIndex &&
+        (outer.firstPartIndex !== inner.firstPartIndex ||
+          outer.lastPartIndex !== inner.lastPartIndex);
+      const depthOf = (group: (typeof ordered)[number]): number =>
+        ordered.filter((other) => contains(group, other)).length;
+
+      for (const group of ordered) {
+        const firstPart = score.parts[group.firstPartIndex];
+        const lastPart = score.parts[group.lastPartIndex];
+        if (firstPart === undefined || lastPart === undefined) continue;
+        const topAttrs = firstAttributesByPart.get(firstPart.id);
+        const topStaffHeight = computeStaffGeometry(
+          topAttrs?.staffLinesByStaff[1] ?? STAFF_LINES,
+        ).height;
+        const topOffset = staffOffsetFor(group.firstPartIndex, 0);
+        const lastStaffIndex = (partStaffCounts[group.lastPartIndex] ?? 1) - 1;
+        const bottomOffset = staffOffsetFor(group.lastPartIndex, lastStaffIndex);
+        const depth = depthOf(group);
+        const x =
+          theme.style.staff.bracketDistance +
+          depth * (theme.style.staff.bracketHook + theme.style.staff.bracketNestGap);
+        for (const origin of systemOrigins) {
+          const topY = staffBottomY + origin.systemY + topOffset - topStaffHeight;
+          const bottomY = staffBottomY + origin.systemY + bottomOffset;
+          // Scroll mode widened its viewBox by exactly this much, so the
+          // symbol may sit left of x = 0 there. Page mode cannot: its
+          // canvas starts at the page edge, so a deeply nested group's
+          // spine is held just inside it rather than drawn off the paper.
+          const spineX =
+            config.layout.mode === 'page' ? Math.max(origin.x - x, 0.15) : origin.x - x;
+          // `<group-symbol>none</group-symbol>`: this group exists for its
+          // barlines only, so it draws no symbol at all.
+          if (group.symbol === undefined) continue;
+          // A one-part brace group is the SAME mark the part already draws
+          // for its own staves (§9.18), so it is not drawn twice.
+          const redundantPartBrace =
+            group.symbol === 'brace' &&
+            group.firstPartIndex === group.lastPartIndex &&
+            needsBrace(partStaffCounts[group.firstPartIndex] ?? 1);
+          if (redundantPartBrace) continue;
+          if (group.symbol === 'brace') {
+            svgParts.push(
+              renderBrace(computeBraceShape(topY, bottomY, spineX), {
+                color: theme.colorOf('brace'),
+                fontFamily: theme.musicFont,
+              }),
+            );
+            continue;
+          }
+          const shape = computeBracketShape(
+            topY,
+            bottomY,
+            spineX,
+            theme.style,
+            group.symbol !== 'line',
+          );
+          if (shape !== undefined)
+            svgParts.push(renderBracket(shape, { color: theme.colorOf('brace') }));
+        }
+      }
+    }
+  }
 
   /**
    * §9.18: the two things a repeat structure draws ABOVE the staff --
@@ -8028,8 +8167,9 @@ export function renderParsedMusicXml(
       // naturally overhangs their nominal x origin; starting the viewBox at
       // zero clipped that ink in small web renders and made the score feel
       // cramped against the edge.
-      viewBoxWidth: config.layout.mode === 'page' ? config.page.pageWidth : totalWidth + 3,
-      ...(config.layout.mode === 'page' ? {} : { viewBoxMinX: -1 }),
+      viewBoxWidth:
+        config.layout.mode === 'page' ? config.page.pageWidth : totalWidth + 3 + groupSymbolsLeft,
+      ...(config.layout.mode === 'page' ? {} : { viewBoxMinX: -1 - groupSymbolsLeft }),
       // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
       // or the lower ones are simply clipped out of the rendered image.
       // In page mode that means every page, stacked.

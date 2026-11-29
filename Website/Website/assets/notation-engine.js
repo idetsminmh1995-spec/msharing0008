@@ -117,6 +117,7 @@ var NotationEngine = (() => {
     computeBeamSegments: () => computeBeamSegments,
     computeBeamShape: () => computeBeamShape,
     computeBraceShape: () => computeBraceShape,
+    computeBracketShape: () => computeBracketShape,
     computeCursorPlacement: () => computeCursorPlacement,
     computeDebugSkylines: () => computeDebugSkylines,
     computeEventSpace: () => computeEventSpace,
@@ -199,6 +200,7 @@ var NotationEngine = (() => {
     glyphForTimeSigChar: () => glyphForTimeSigChar,
     glyphNameForTimeSigChar: () => glyphNameForTimeSigChar,
     graceNoteGlyphName: () => graceNoteGlyphName,
+    groupBarlineEnd: () => groupBarlineEnd,
     groupBeams: () => groupBeams,
     groupBeamsFromHints: () => groupBeamsFromHints,
     harmonicNoteheadGlyphName: () => harmonicNoteheadGlyphName,
@@ -285,6 +287,7 @@ var NotationEngine = (() => {
     renderBeam: () => renderBeam,
     renderBoundingBoxOverlay: () => renderBoundingBoxOverlay,
     renderBrace: () => renderBrace,
+    renderBracket: () => renderBracket,
     renderCancellationNaturals: () => renderCancellationNaturals,
     renderChordSymbol: () => renderChordSymbol,
     renderClef: () => renderClef,
@@ -68636,6 +68639,12 @@ var NotationEngine = (() => {
       staffDistance: 6.5,
       /** `house` — between the two staves of one grand staff. */
       braceDistance: 6.5,
+      /** `house` — from the system's left edge out to a `<part-group>` bracket's spine. */
+      bracketDistance: 1.6,
+      /** `house` — how far a bracket's hook reaches back toward the staves. */
+      bracketHook: 0.6,
+      /** `house` — the gap between one nesting level of brackets and the next. */
+      bracketNestGap: 0.9,
       minSystemDistance: 8.5,
       maxSystemDistance: 15
     },
@@ -69895,6 +69904,25 @@ var NotationEngine = (() => {
   function computeBraceShape(topStaffY, bottomStaffY, x2) {
     return { x: x2, topY: topStaffY, bottomY: bottomStaffY };
   }
+  function groupBarlineEnd(groups, partIndex) {
+    let end = -1;
+    for (const group of groups) {
+      if (!group.barline) continue;
+      if (partIndex < group.firstPartIndex || partIndex >= group.lastPartIndex) continue;
+      end = Math.max(end, group.lastPartIndex);
+    }
+    return end;
+  }
+  function computeBracketShape(topY, bottomY, x2, style = ENGRAVING_STYLE, withHooks = true) {
+    if (!(bottomY > topY)) return void 0;
+    return {
+      x: x2,
+      topY,
+      bottomY,
+      hook: withHooks ? style.staff.bracketHook : 0,
+      thickness: style.stroke.bracket
+    };
+  }
 
   // src/geometry/articulation.ts
   var PLACEMENTS = {
@@ -71058,6 +71086,16 @@ ${denominator}`;
     const scaleY = nominalHeight !== 0 ? targetHeight / nominalHeight : 1;
     const inner = svgGlyphText(0, 0, glyph.char, options.fontFamily, { fill: options.color });
     return `<g transform="translate(${shape.x} ${shape.bottomY}) scale(1 ${scaleY})">${inner}</g>`;
+  }
+  function renderBracket(shape, options) {
+    const n = svgNumber;
+    const d = shape.hook > 0 ? `M ${n(shape.x + shape.hook)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.bottomY)} L ${n(shape.x + shape.hook)} ${n(shape.bottomY)}` : `M ${n(shape.x)} ${n(shape.topY)} L ${n(shape.x)} ${n(shape.bottomY)}`;
+    return svgPath(d, {
+      fill: "none",
+      stroke: options.color,
+      "stroke-width": n(shape.thickness),
+      "stroke-linejoin": "miter"
+    });
   }
 
   // src/render/wavy-line.ts
@@ -73313,6 +73351,31 @@ ${denominator}`;
 
   // src/parser/musicxml/parse.ts
   var DEFAULT_DIVISIONS = 1;
+  function partGroupSymbol(raw, diagnostics) {
+    switch ((raw ?? "bracket").trim()) {
+      case "bracket":
+        return "bracket";
+      case "square":
+        return "square";
+      case "bracket-square":
+        return "bracketSquare";
+      case "brace":
+        return "brace";
+      case "line":
+        return "line";
+      case "none":
+        return null;
+      default:
+        diagnostics.push(
+          diagnostic(
+            "info",
+            "UNSUPPORTED_PART_GROUP_SYMBOL",
+            `A <group-symbol> of "${raw}" is not one of bracket, brace, square, line, bracket-square or none; no symbol was drawn for the group.`
+          )
+        );
+        return null;
+    }
+  }
   var DEFAULT_FIFTHS = 0;
   var DEFAULT_TIME_NUMERATOR = 4;
   var DEFAULT_TIME_DENOMINATOR = 4;
@@ -73495,7 +73558,65 @@ ${denominator}`;
     const partNames = /* @__PURE__ */ new Map();
     const midiInstrumentMaps = /* @__PURE__ */ new Map();
     const midiInstrumentInfoMaps = /* @__PURE__ */ new Map();
+    const rawGroups = [];
     if (partListEl !== void 0) {
+      const openGroups = [];
+      for (const child of childElements(partListEl)) {
+        if (child.tagName === "part-group") {
+          const type = attrOf(child, "type");
+          const rawNumber = Number.parseInt(attrOf(child, "number") ?? "", 10);
+          const number = Number.isNaN(rawNumber) ? 1 : rawNumber;
+          if (type === "start") {
+            const rawSymbol = textOf(firstChildNamed(child, "group-symbol"));
+            openGroups.push({
+              number,
+              symbol: partGroupSymbol(rawSymbol, diagnostics),
+              barline: (textOf(firstChildNamed(child, "group-barline")) ?? "no").trim() === "yes",
+              name: textOf(firstChildNamed(child, "group-name")),
+              partIds: []
+            });
+          } else if (type === "stop") {
+            let at = -1;
+            for (let i2 = openGroups.length - 1; i2 >= 0; i2--)
+              if (openGroups[i2]?.number === number) {
+                at = i2;
+                break;
+              }
+            if (at === -1) {
+              diagnostics.push(
+                diagnostic(
+                  "info",
+                  "UNMATCHED_PART_GROUP_STOP",
+                  `A <part-group type="stop" number="${number}"> has no matching start; no group was formed.`
+                )
+              );
+            } else {
+              rawGroups.push(...openGroups.splice(at, 1));
+            }
+          } else if (type !== void 0) {
+            diagnostics.push(
+              diagnostic(
+                "info",
+                "UNSUPPORTED_PART_GROUP_TYPE",
+                `A <part-group> with type="${type}" is neither start nor stop and was ignored.`
+              )
+            );
+          }
+        } else if (child.tagName === "score-part") {
+          const id = attrOf(child, "id");
+          for (const group of openGroups) if (id !== void 0) group.partIds.push(id);
+        }
+      }
+      for (const unclosed of openGroups) {
+        rawGroups.push(unclosed);
+        diagnostics.push(
+          diagnostic(
+            "info",
+            "UNCLOSED_PART_GROUP",
+            `A <part-group number="${unclosed.number}"> was never stopped; it is treated as ending with the last part.`
+          )
+        );
+      }
       for (const scorePartEl of childrenNamed(partListEl, "score-part")) {
         const id = attrOf(scorePartEl, "id");
         const name = textOf(firstChildNamed(scorePartEl, "part-name"));
@@ -73979,11 +74100,27 @@ ${denominator}`;
     const identity = parseIdentity(root);
     const title = identity.workTitle ?? identity.movementTitle;
     const composer = identity.creators.composer;
+    const partIndexById = new Map(parts.map((p, i2) => [p.id, i2]));
+    const partGroups = [];
+    for (const raw of rawGroups) {
+      const indices = raw.partIds.map((id) => partIndexById.get(id)).filter((i2) => i2 !== void 0);
+      if (indices.length === 0) continue;
+      const symbol = raw.symbol === void 0 ? "bracket" : raw.symbol;
+      partGroups.push({
+        number: raw.number,
+        ...symbol !== null ? { symbol } : {},
+        barline: raw.barline,
+        ...raw.name !== void 0 ? { name: raw.name } : {},
+        firstPartIndex: Math.min(...indices),
+        lastPartIndex: Math.max(...indices)
+      });
+    }
     return {
       score: score({
         parts,
         ...title !== void 0 ? { title } : {},
-        ...composer !== void 0 ? { composer } : {}
+        ...composer !== void 0 ? { composer } : {},
+        ...partGroups.length > 0 ? { partGroups } : {}
       }),
       attributes: allAttributes,
       attributeChanges: allAttributeChanges,
@@ -74228,6 +74365,11 @@ ${denominator}`;
   function slideXml(type, kind) {
     const element = kind === "glissando" ? "glissando" : "slide";
     return `<${element} type="${type}"/>`;
+  }
+  function partGroupXml(group, type) {
+    if (type === "stop") return `<part-group type="stop" number="${group.number}"/>`;
+    const symbol = group.symbol === "bracket" ? "bracket" : group.symbol === "square" ? "square" : group.symbol === "bracketSquare" ? "bracket-square" : group.symbol;
+    return `<part-group type="start" number="${group.number}">` + (group.name !== void 0 ? `<group-name>${escapeXml(group.name)}</group-name>` : "") + `<group-symbol>${symbol}</group-symbol><group-barline>${group.barline ? "yes" : "no"}</group-barline></part-group>`;
   }
   function wavyLineXml(type, number) {
     return `<wavy-line type="${type}"${number === 1 ? "" : ` number="${number}"`}/>`;
@@ -74547,9 +74689,16 @@ ${denominator}`;
       );
     }
     lines.push("<part-list>");
-    for (const part2 of parsed.score.parts) {
+    const groups = [...parsed.score.partGroups ?? []].sort(
+      (a, b) => a.firstPartIndex - b.firstPartIndex || b.lastPartIndex - a.lastPartIndex
+    );
+    parsed.score.parts.forEach((part2, index) => {
+      for (const group of groups)
+        if (group.firstPartIndex === index) lines.push(partGroupXml(group, "start"));
       lines.push(scorePartXml(part2, parsed.midiInstrumentInfoByPart.get(part2.id)));
-    }
+      for (const group of groups)
+        if (group.lastPartIndex === index) lines.push(partGroupXml(group, "stop"));
+    });
     lines.push("</part-list>");
     for (const part2 of parsed.score.parts) {
       lines.push(`<part id="${escapeXml(part2.id)}">`);
@@ -82167,6 +82316,18 @@ ${xrefOffset}
     for (const placement of placementByMeasureNumber.values()) {
       totalWidth = Math.max(totalWidth, placement.x + placement.width);
     }
+    const groupSymbolsLeft = (() => {
+      const groups = score2.partGroups ?? [];
+      if (groups.length === 0) return 0;
+      const depths = groups.map(
+        (group) => groups.filter(
+          (other) => other !== group && other.firstPartIndex >= group.firstPartIndex && other.lastPartIndex <= group.lastPartIndex && (other.firstPartIndex !== group.firstPartIndex || other.lastPartIndex !== group.lastPartIndex)
+        ).length
+      );
+      const maxDepth = Math.max(...depths);
+      const style = theme.style.staff;
+      return style.bracketDistance + maxDepth * (style.bracketHook + style.bracketNestGap) + style.bracketHook + theme.style.stroke.bracket;
+    })();
     const systemBounds = /* @__PURE__ */ new Map();
     for (const origin of systemOrigins) {
       systemBounds.set(origin.systemIndex, { left: origin.x, right: origin.x, y: origin.systemY });
@@ -83628,8 +83789,10 @@ ${xrefOffset}
         );
         const firstStaffOffset = staffOffsetFor(partIndex, 0);
         const lastStaffOffset = staffOffsetFor(partIndex, staffNumbers.length - 1);
-        const barlineBottomY = staffBottomY + systemY + lastStaffOffset;
-        const barlineHeight = needsContinuousBarline(staffNumbers.length) ? outerStaffGeometry.height + (lastStaffOffset - firstStaffOffset) : outerStaffGeometry.height;
+        const groupEnd = groupBarlineEnd(score2.partGroups ?? [], partIndex);
+        const barlineLastOffset = groupEnd > partIndex ? staffOffsetFor(groupEnd, (partStaffCounts[groupEnd] ?? 1) - 1) : lastStaffOffset;
+        const barlineBottomY = staffBottomY + systemY + barlineLastOffset;
+        const barlineHeight = needsContinuousBarline(staffNumbers.length) ? outerStaffGeometry.height + (barlineLastOffset - firstStaffOffset) : outerStaffGeometry.height + (barlineLastOffset - lastStaffOffset);
         svgParts.push(
           renderBarline(barlineGeometry, {
             x: layout.x + layout.width,
@@ -83719,6 +83882,56 @@ ${xrefOffset}
         }
       }
     });
+    {
+      const groups = score2.partGroups ?? [];
+      if (groups.length > 0) {
+        const ordered = [...groups].sort(
+          (a, b) => a.firstPartIndex - b.firstPartIndex || b.lastPartIndex - a.lastPartIndex
+        );
+        const contains = (outer, inner) => outer !== inner && outer.firstPartIndex <= inner.firstPartIndex && outer.lastPartIndex >= inner.lastPartIndex && (outer.firstPartIndex !== inner.firstPartIndex || outer.lastPartIndex !== inner.lastPartIndex);
+        const depthOf = (group) => ordered.filter((other) => contains(group, other)).length;
+        for (const group of ordered) {
+          const firstPart = score2.parts[group.firstPartIndex];
+          const lastPart2 = score2.parts[group.lastPartIndex];
+          if (firstPart === void 0 || lastPart2 === void 0) continue;
+          const topAttrs = firstAttributesByPart.get(firstPart.id);
+          const topStaffHeight = computeStaffGeometry(
+            topAttrs?.staffLinesByStaff[1] ?? STAFF_LINES
+          ).height;
+          const topOffset = staffOffsetFor(group.firstPartIndex, 0);
+          const lastStaffIndex = (partStaffCounts[group.lastPartIndex] ?? 1) - 1;
+          const bottomOffset = staffOffsetFor(group.lastPartIndex, lastStaffIndex);
+          const depth = depthOf(group);
+          const x2 = theme.style.staff.bracketDistance + depth * (theme.style.staff.bracketHook + theme.style.staff.bracketNestGap);
+          for (const origin of systemOrigins) {
+            const topY = staffBottomY + origin.systemY + topOffset - topStaffHeight;
+            const bottomY = staffBottomY + origin.systemY + bottomOffset;
+            const spineX = config.layout.mode === "page" ? Math.max(origin.x - x2, 0.15) : origin.x - x2;
+            if (group.symbol === void 0) continue;
+            const redundantPartBrace = group.symbol === "brace" && group.firstPartIndex === group.lastPartIndex && needsBrace(partStaffCounts[group.firstPartIndex] ?? 1);
+            if (redundantPartBrace) continue;
+            if (group.symbol === "brace") {
+              svgParts.push(
+                renderBrace(computeBraceShape(topY, bottomY, spineX), {
+                  color: theme.colorOf("brace"),
+                  fontFamily: theme.musicFont
+                })
+              );
+              continue;
+            }
+            const shape = computeBracketShape(
+              topY,
+              bottomY,
+              spineX,
+              theme.style,
+              group.symbol !== "line"
+            );
+            if (shape !== void 0)
+              svgParts.push(renderBracket(shape, { color: theme.colorOf("brace") }));
+          }
+        }
+      }
+    }
     {
       const topPart = score2.parts[0];
       const specs = topPart !== void 0 ? repeatMeasureSpecs() : [];
@@ -83860,8 +84073,8 @@ ${xrefOffset}
         // naturally overhangs their nominal x origin; starting the viewBox at
         // zero clipped that ink in small web renders and made the score feel
         // cramped against the edge.
-        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + 3,
-        ...config.layout.mode === "page" ? {} : { viewBoxMinX: -1 },
+        viewBoxWidth: config.layout.mode === "page" ? config.page.pageWidth : totalWidth + 3 + groupSymbolsLeft,
+        ...config.layout.mode === "page" ? {} : { viewBoxMinX: -1 - groupSymbolsLeft },
         // Integration A/B: the viewBox must fit EVERY staff of EVERY part,
         // or the lower ones are simply clipped out of the rendered image.
         // In page mode that means every page, stacked.

@@ -38,6 +38,7 @@ import type { Duration, DurationType } from '../../core/duration.js';
 import type { Measure } from '../../core/measure.js';
 import type { MeasureEvent } from '../../core/measure-event.js';
 import type { Note } from '../../core/note.js';
+import type { PartGroup } from '../../core/score.js';
 import type { FermataPlacement, FermataShape, SlideKind } from '../../core/note.js';
 import type { Part } from '../../core/part.js';
 import type { Pitch } from '../../core/pitch.js';
@@ -277,6 +278,30 @@ function fermataXml(
 function slideXml(type: 'start' | 'stop', kind: SlideKind | undefined): string {
   const element = kind === 'glissando' ? 'glissando' : 'slide';
   return `<${element} type="${type}"/>`;
+}
+
+/**
+ * One end of a `<part-group>`. `number` is kept so a nested group's stop
+ * closes the group its start opened, and `<group-name>` is written before
+ * the symbol, as MusicXML's own element order has it.
+ */
+function partGroupXml(group: PartGroup, type: 'start' | 'stop'): string {
+  if (type === 'stop') return `<part-group type="stop" number="${group.number}"/>`;
+  const symbol =
+    group.symbol === 'bracket'
+      ? 'bracket'
+      : group.symbol === 'square'
+        ? 'square'
+        : group.symbol === 'bracketSquare'
+          ? 'bracket-square'
+          : group.symbol;
+  return (
+    `<part-group type="start" number="${group.number}">` +
+    (group.name !== undefined ? `<group-name>${escapeXml(group.name)}</group-name>` : '') +
+    `<group-symbol>${symbol}</group-symbol>` +
+    `<group-barline>${group.barline ? 'yes' : 'no'}</group-barline>` +
+    '</part-group>'
+  );
 }
 
 /** One `<wavy-line>` endpoint. MusicXML omits `number` for the single span, so this does too at 1. */
@@ -954,9 +979,19 @@ export function writeMusicXml(parsed: ParseResult, options: WriteMusicXmlOptions
     );
   }
   lines.push('<part-list>');
-  for (const part of parsed.score.parts) {
+  // §10.4's `<part-group>`s wrap the `<score-part>`s they cover: a start
+  // before the first member, a stop after the last. Outer groups open
+  // first and close last, which is what MusicXML's own nesting means.
+  const groups = [...(parsed.score.partGroups ?? [])].sort(
+    (a, b) => a.firstPartIndex - b.firstPartIndex || b.lastPartIndex - a.lastPartIndex,
+  );
+  parsed.score.parts.forEach((part, index) => {
+    for (const group of groups)
+      if (group.firstPartIndex === index) lines.push(partGroupXml(group, 'start'));
     lines.push(scorePartXml(part, parsed.midiInstrumentInfoByPart.get(part.id)));
-  }
+    for (const group of groups)
+      if (group.lastPartIndex === index) lines.push(partGroupXml(group, 'stop'));
+  });
   lines.push('</part-list>');
   for (const part of parsed.score.parts) {
     lines.push(`<part id="${escapeXml(part.id)}">`);

@@ -393,7 +393,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-788 exported symbols, by module.
+795 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -551,7 +551,9 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| interface | `Score` | The whole piece: every Part, plus optional piece-level metadata. |
+| type | `PartGroupSymbol` | MusicXML's `<group-symbol>`: what is drawn down the left edge of a `<part-group>`. |
+| interface | `PartGroup` | A `<part-group>`: parts that are bracketed together down the left edge of every system -- orchestral families (woodwind, brass, strings), a choir's SA/TB, the manuals of an organ. |
+| interface | `Score` |  |
 | interface | `ScoreInit` |  |
 | function | `score` |  |
 
@@ -999,6 +1001,9 @@ The diagnostics `level` lets through, in their original order.
 | function | `needsContinuousBarline` | §9.18's barline rule: within a brace group, the barline runs continuously through every staff and the gap between them -- the SAME test as `needsBrace`, by design (both follow from "is this one instrument's own multiple staves?"). |
 | interface | `BraceShape` |  |
 | function | `computeBraceShape` | The brace's vertical extent -- spans from the top staff's own top line to the bottom staff's own bottom line, at a fixed X to the left of the system's first barline/clef. |
+| function | `groupBarlineEnd` | `<part-group><group-barline>yes`: the parts whose barlines must run through to the next member instead of stopping at their own last staff. |
+| interface | `BracketShape` |  |
+| function | `computeBracketShape` | The system bracket: one vertical spine down the left edge of a group of parts, with a short hook at the top and the bottom pointing at the music. |
 
 ### `src/geometry/tab.ts`
 
@@ -1849,6 +1854,8 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `RenderBraceOptions` |  |
 | function | `renderBrace` | Draws the real SMuFL `brace` glyph, vertically scaled (via an SVG transform) to span exactly the height between the top and bottom staves it connects -- Bravura's own brace glyph is drawn at a nominal height, so a plain unscaled draw would only be correct for one specific staff separation. |
+| interface | `RenderBracketOptions` |  |
+| function | `renderBracket` | Draws a `<part-group>` bracket: a vertical spine with a hook at each end, both hooks the same length and pointing at the music -- the shape every orchestral score uses down the left edge of a family of parts. |
 
 ### `src/render/tab.ts`
 
