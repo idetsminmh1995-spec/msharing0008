@@ -179,6 +179,22 @@ exactly one:
 - **Tick tolerance** -- `TICK_EPSILON` in `core/duration-math.ts`. "Does this
   tick length match a dotted duration" and "is this voice past the bar" are
   the same comparison on the same floating-point grid.
+- **The dynamic levels** -- `DYNAMIC_LEVELS` and `isDynamicLevel()` in
+  `geometry/dynamic.ts`, beside the glyph table they must agree with. The
+  MusicXML parser reads them; a level the renderer can draw but the parser
+  rejects (or the reverse) is the bug this prevents. `ParsedDynamicLevel` is
+  an alias of `DynamicLevel`, kept for playback's naming.
+- **The wedge kinds** -- `ParsedWedgeType` is `HairpinKind | 'stop'`, so a
+  hairpin kind added to `geometry/hairpin.ts` cannot go missing from the
+  parser.
+- **A note's mapping key** -- `noteheadMappingKey(pitch, gmNote)` in
+  `geometry/notehead.ts`. `mapping/profile.ts`'s `keyFor()` calls it rather
+  than mirroring it, so a profile's `noteheadByKey` and a
+  `config.noteheadMapping` override always address the same note.
+- **Whether a measure head redraws its clef, key or time** --
+  `headerChangesBetween(previous, current)` in `layout/header.ts`. It counts
+  the additive-meter display (`3+2+2` vs `7`) as a change, which the width
+  pass used not to. Use it in both the width pass and the drawing pass.
 
 Deliberately NOT unified: direction signs (`=== 'up' ? 1 : -1`). "Up" means a
 different axis for a stem, a tuplet and an arpeggio, so one helper would erase

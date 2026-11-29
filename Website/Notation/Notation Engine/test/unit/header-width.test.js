@@ -198,4 +198,27 @@ describe('a measure header wider than the constant allowance', () => {
     assert.equal(new Set(widths.map((w) => w.toFixed(3))).size <= widths.length, true);
     assert.ok(widths.every((w) => w >= 0.5));
   });
+  test('header change detection is one function, and it counts the additive meter', () => {
+    const base = {
+      clefSign: 'G',
+      clefLine: 2,
+      fifths: 0,
+      timeNumerator: 4,
+      timeDenominator: 4,
+    };
+    const first = NE.headerChangesBetween(undefined, base);
+    assert.deepEqual({ ...first }, { clefChanged: true, keyChanged: true, timeChanged: true });
+    const same = NE.headerChangesBetween(base, base);
+    assert.deepEqual({ ...same }, { clefChanged: false, keyChanged: false, timeChanged: false });
+    assert.equal(NE.headerChangesBetween(base, { ...base, clefSign: 'F' }).clefChanged, true);
+    assert.equal(NE.headerChangesBetween(base, { ...base, clefLine: 4 }).clefChanged, true);
+    assert.equal(NE.headerChangesBetween(base, { ...base, fifths: 2 }).keyChanged, true);
+    // 3+2+2 rewritten as 7 is a different mark on the page even though
+    // both numerator and denominator are unchanged -- the header's width
+    // pass and the mid-bar change finder have to agree about that.
+    assert.equal(
+      NE.headerChangesBetween(base, { ...base, timeNumeratorDisplay: '3+2+2' }).timeChanged,
+      true,
+    );
+  });
 });

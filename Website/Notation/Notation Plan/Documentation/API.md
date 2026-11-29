@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-811 exported symbols, by module.
+814 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -1131,6 +1131,9 @@ The diagnostics `level` lets through, in their original order.
 | interface | `SystemHeaderLayout` |  |
 | function | `headerLeadingPad` | The leading pad before a system's first item. |
 | function | `computeSystemHeader` | One system header's layout. |
+| interface | `HeaderChangeState` | The four facts that decide whether a measure's head redraws an item. |
+| interface | `HeaderChanges` |  |
+| function | `headerChangesBetween` | What changed between the previous measure's head and this one's. |
 | interface | `MidSystemChangeInput` |  |
 | interface | `MidSystemChangeLayout` |  |
 | function | `computeMidSystemChange` | The same head as `computeSystemHeader`, drawn in the middle of a bar instead of at the start of one. |

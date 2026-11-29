@@ -213,6 +213,7 @@ var NotationEngine = (() => {
     hasBackground: () => hasBackground,
     hasExplicitBeams: () => hasExplicitBeams,
     hasFileStatedNotehead: () => hasFileStatedNotehead,
+    headerChangesBetween: () => headerChangesBetween,
     headerLeadingPad: () => headerLeadingPad,
     isDynamicLevel: () => isDynamicLevel,
     isKnownAccidentalGlyphName: () => isKnownAccidentalGlyphName,
@@ -76290,6 +76291,14 @@ ${denominator}`;
     if (timeSignatureX !== void 0) cursor += timeSignatureAdvance;
     return { clefX, keySignatureX, timeSignatureX, width: cursor };
   }
+  function headerChangesBetween(previous, current) {
+    if (previous === void 0) return { clefChanged: true, keyChanged: true, timeChanged: true };
+    return {
+      clefChanged: previous.clefSign !== current.clefSign || previous.clefLine !== current.clefLine,
+      keyChanged: previous.fifths !== current.fifths,
+      timeChanged: previous.timeNumerator !== current.timeNumerator || previous.timeDenominator !== current.timeDenominator || previous.timeNumeratorDisplay !== current.timeNumeratorDisplay
+    };
+  }
   function computeMidSystemChange(input) {
     const { clefAdvance, keySignatureAdvance, keySignatureRightMargin, timeSignatureAdvance } = ENGRAVING_STYLE.header;
     let cursor = 0;
@@ -79720,9 +79729,10 @@ ${xrefOffset}
       for (const staffNumber of staffNumbers) {
         const oldClef = clefSpecAt(previous, staffNumber);
         const newClef = clefSpecAt(current, staffNumber);
-        const clefChanged = oldClef.sign !== newClef.sign || oldClef.line !== newClef.line;
-        const keyChanged = previous.fifths !== current.fifths;
-        const timeChanged = previous.timeNumerator !== current.timeNumerator || previous.timeDenominator !== current.timeDenominator || previous.timeNumeratorDisplay !== current.timeNumeratorDisplay;
+        const { clefChanged, keyChanged, timeChanged } = headerChangesBetween(
+          { ...previous, clefSign: oldClef.sign, clefLine: oldClef.line },
+          { ...current, clefSign: newClef.sign, clefLine: newClef.line }
+        );
         if (clefChanged || keyChanged || timeChanged) {
           transitions.push({
             partId: current.partId,
@@ -81548,9 +81558,7 @@ ${xrefOffset}
           const attrs = attributesByPartAndMeasure.get(`${part2.id}:${measure2.number}`);
           if (attrs === void 0) return;
           const systemStart = isSystemStart(measure2.number);
-          const clefChanged = previousAttrs === void 0 || previousAttrs.clefSign !== attrs.clefSign || previousAttrs.clefLine !== attrs.clefLine;
-          const keyChanged = previousAttrs === void 0 || previousAttrs.fifths !== attrs.fifths;
-          const timeChanged = previousAttrs === void 0 || previousAttrs.timeNumerator !== attrs.timeNumerator || previousAttrs.timeDenominator !== attrs.timeDenominator;
+          const { clefChanged, keyChanged, timeChanged } = headerChangesBetween(previousAttrs, attrs);
           const staffNumbers = Array.from({ length: Math.max(1, attrs.staves) }, (_, n) => n + 1);
           for (const staffNumber of staffNumbers) {
             const staffClef = attrs.clefsByStaff[staffNumber] ?? attrs.clefsByStaff[1];
@@ -82591,9 +82599,7 @@ ${xrefOffset}
             }
           }
           const isFirstMeasureOfPart = i2 === 0;
-          const clefChanged = previousAttrs === void 0 || previousAttrs.clefSign !== attrs.clefSign || previousAttrs.clefLine !== attrs.clefLine;
-          const keyChanged = previousAttrs === void 0 || previousAttrs.fifths !== attrs.fifths;
-          const timeChanged = previousAttrs === void 0 || previousAttrs.timeNumerator !== attrs.timeNumerator || previousAttrs.timeDenominator !== attrs.timeDenominator;
+          const { clefChanged, keyChanged, timeChanged } = headerChangesBetween(previousAttrs, attrs);
           const drawsKeySignature = (isSystemStart || keyChanged) && attrs.fifths !== 0 && clefDef.takesKeySignature;
           let keyAccidentalCountForHeader = 0;
           if (drawsKeySignature) {

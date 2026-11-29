@@ -125,6 +125,7 @@ import {
   DEFAULT_PART_GAP,
   computeSystemHeader,
   computeMidSystemChange,
+  headerChangesBetween,
   headerLeadingPad,
   type MidSystemChangeLayout,
   type Skyline,
@@ -1478,12 +1479,10 @@ function positionedAttributeTransitions(
     for (const staffNumber of staffNumbers) {
       const oldClef = clefSpecAt(previous, staffNumber);
       const newClef = clefSpecAt(current, staffNumber);
-      const clefChanged = oldClef.sign !== newClef.sign || oldClef.line !== newClef.line;
-      const keyChanged = previous.fifths !== current.fifths;
-      const timeChanged =
-        previous.timeNumerator !== current.timeNumerator ||
-        previous.timeDenominator !== current.timeDenominator ||
-        previous.timeNumeratorDisplay !== current.timeNumeratorDisplay;
+      const { clefChanged, keyChanged, timeChanged } = headerChangesBetween(
+        { ...previous, clefSign: oldClef.sign, clefLine: oldClef.line },
+        { ...current, clefSign: newClef.sign, clefLine: newClef.line },
+      );
       if (clefChanged || keyChanged || timeChanged) {
         transitions.push({
           partId: current.partId,
@@ -4611,15 +4610,7 @@ export function renderParsedMusicXml(
         const attrs = attributesByPartAndMeasure.get(`${part.id}:${measure.number}`);
         if (attrs === undefined) return;
         const systemStart = isSystemStart(measure.number);
-        const clefChanged =
-          previousAttrs === undefined ||
-          previousAttrs.clefSign !== attrs.clefSign ||
-          previousAttrs.clefLine !== attrs.clefLine;
-        const keyChanged = previousAttrs === undefined || previousAttrs.fifths !== attrs.fifths;
-        const timeChanged =
-          previousAttrs === undefined ||
-          previousAttrs.timeNumerator !== attrs.timeNumerator ||
-          previousAttrs.timeDenominator !== attrs.timeDenominator;
+        const { clefChanged, keyChanged, timeChanged } = headerChangesBetween(previousAttrs, attrs);
 
         // Per staff, because `takesKeySignature` differs between them --
         // a guitar part's tab staff draws no key signature while its
@@ -6293,15 +6284,7 @@ export function renderParsedMusicXml(
         }
 
         const isFirstMeasureOfPart = i === 0;
-        const clefChanged =
-          previousAttrs === undefined ||
-          previousAttrs.clefSign !== attrs.clefSign ||
-          previousAttrs.clefLine !== attrs.clefLine;
-        const keyChanged = previousAttrs === undefined || previousAttrs.fifths !== attrs.fifths;
-        const timeChanged =
-          previousAttrs === undefined ||
-          previousAttrs.timeNumerator !== attrs.timeNumerator ||
-          previousAttrs.timeDenominator !== attrs.timeDenominator;
+        const { clefChanged, keyChanged, timeChanged } = headerChangesBetween(previousAttrs, attrs);
 
         // ONE header layout, from `layout/header.ts` -- the same call
         // `headerWidths` makes, so the room reserved and the ink drawn in

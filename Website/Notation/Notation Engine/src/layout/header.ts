@@ -74,6 +74,55 @@ export function computeSystemHeader(input: SystemHeaderInput): SystemHeaderLayou
   return { clefX, keySignatureX, timeSignatureX, width: cursor };
 }
 
+/**
+ * The four facts that decide whether a measure's head redraws an item.
+ *
+ * A clef, a key and a time signature are each "the same as before" or
+ * "changed" -- and the renderer asked that question in three separate
+ * places, in three slightly different spellings. The layout's width pass
+ * compared the part's own `clefSign`/`clefLine`; the drawing pass copied
+ * that comparison; and the mid-system change finder compared per-staff
+ * clefs AND the additive-meter display, which the other two did not. So
+ * a `3+2+2` rewritten as `7` would redraw the time signature in the
+ * middle of a bar and not at the head of one.
+ */
+export interface HeaderChangeState {
+  readonly clefSign: string;
+  readonly clefLine?: number | undefined;
+  readonly fifths: number;
+  readonly timeNumerator: number;
+  readonly timeDenominator: number;
+  /** `<time>`'s additive form ("3+2+2"), when the file wrote one. Part of the ink. */
+  readonly timeNumeratorDisplay?: string | undefined;
+}
+
+export interface HeaderChanges {
+  readonly clefChanged: boolean;
+  readonly keyChanged: boolean;
+  readonly timeChanged: boolean;
+}
+
+/**
+ * What changed between the previous measure's head and this one's.
+ *
+ * `previous === undefined` is the first measure of a part, where every
+ * item is drawn because there is nothing before it to repeat.
+ */
+export function headerChangesBetween(
+  previous: HeaderChangeState | undefined,
+  current: HeaderChangeState,
+): HeaderChanges {
+  if (previous === undefined) return { clefChanged: true, keyChanged: true, timeChanged: true };
+  return {
+    clefChanged: previous.clefSign !== current.clefSign || previous.clefLine !== current.clefLine,
+    keyChanged: previous.fifths !== current.fifths,
+    timeChanged:
+      previous.timeNumerator !== current.timeNumerator ||
+      previous.timeDenominator !== current.timeDenominator ||
+      previous.timeNumeratorDisplay !== current.timeNumeratorDisplay,
+  };
+}
+
 export interface MidSystemChangeInput {
   readonly clefChanged: boolean;
   /** Naturals cancelling the old key. They stand where a key signature would. */
