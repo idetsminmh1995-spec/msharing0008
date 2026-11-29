@@ -156,6 +156,13 @@ import {
   verticalInkSpan,
 } from './debug/index.js';
 import { computeBraceShape, needsBrace, needsContinuousBarline } from './geometry/index.js';
+import {
+  drawSpanAcrossSystems,
+  spanHasWidth,
+  splitSpanAcrossSystems,
+  type SystemEdges,
+  type SystemSpanSegment,
+} from './geometry/span.js';
 import { renderBrace } from './render/index.js';
 import type {
   Diagnostic,
@@ -164,6 +171,8 @@ import type {
   OctaveShiftEvent,
 } from './parser/index.js';
 import { parseMusicXml, type ParseMusicXmlOptions, type ParseResult } from './parser/index.js';
+import { diagnostic } from './parser/musicxml/diagnostic.js';
+import { errorMessage } from './errors.js';
 import type { ScoreDefaults, ScoreLineWidths } from './parser/musicxml/defaults.js';
 import {
   resolveConfigWithDiagnostics,
@@ -1578,7 +1587,7 @@ function midSystemChangeOf(transition: PositionedAttributeTransition): {
         );
         accidentals = keySignatureAccidentals(transition.current.fifths, newClef.keySigClefName);
       } catch (err) {
-        keyError = err instanceof Error ? err.message : String(err);
+        keyError = errorMessage(err);
       }
     }
   }
@@ -4060,11 +4069,7 @@ export function renderParsedMusicXml(
   const diagnostics: Diagnostic[] = [...parseDiagnostics];
   const { config, diagnostics: configDiagnostics } = resolveConfigWithDiagnostics(options?.config);
   for (const d of configDiagnostics) {
-    diagnostics.push({
-      severity: d.severity,
-      code: d.code,
-      message: `${d.message} (${d.path})`,
-    });
+    diagnostics.push(diagnostic(d.severity, d.code, `${d.message} (${d.path})`));
   }
   // §8/§16.3: every glyph's bBox, anchor and advance comes from the
   // bundled Bravura metrics, not from the font the browser actually
@@ -4075,14 +4080,15 @@ export function renderParsedMusicXml(
   // limitation rather than silently misplacing ink.
   const bundledFont = getFontInfo().name;
   if (config.fonts.musicFont !== bundledFont) {
-    diagnostics.push({
-      severity: 'warning',
-      code: 'MUSIC_FONT_METRICS',
-      message:
+    diagnostics.push(
+      diagnostic(
+        'warning',
+        'MUSIC_FONT_METRICS',
         `fonts.musicFont is "${config.fonts.musicFont}", but glyph geometry is measured from the bundled ` +
-        `${bundledFont} metrics. Only a SMuFL font with Bravura-compatible metrics is supported; ` +
-        `any other music font will draw its glyphs against the wrong anchors.`,
-    });
+          `${bundledFont} metrics. Only a SMuFL font with Bravura-compatible metrics is supported; ` +
+          `any other music font will draw its glyphs against the wrong anchors.`,
+      ),
+    );
   }
   const score =
     config.drums.closedHiHatPulse === 'quarter-to-eighths'
@@ -4282,12 +4288,12 @@ export function renderParsedMusicXml(
             const gmNote = midiInstrumentsByPart?.get(note.instrumentId);
             if (gmNote === undefined) continue;
             for (const d of drumLookupDiagnostics(gmNote, theme.drumMap)) {
-              diagnostics.push({
-                severity: d.severity,
-                code: d.code,
-                message: d.message,
-                location: { partId: part.id, measureNumber: measure.number },
-              });
+              diagnostics.push(
+                diagnostic(d.severity, d.code, d.message, {
+                  partId: part.id,
+                  measureNumber: measure.number,
+                }),
+              );
             }
           }
         }
@@ -5355,80 +5361,22 @@ export function renderParsedMusicXml(
     bounds.right = Math.max(bounds.right, placement.x + placement.width);
   }
 
-  /**
-   * The pieces of a marking that runs off one system and continues on
-   * another: an outgoing piece ending at the start system's right edge, a
-   * whole-system piece on every system the span fully crosses, and an
-   * incoming piece beginning at the stop system's left edge. A marking
-   * that stays on ONE system yields a single piece, so a caller can route
-   * every case through here without a special path. `yFor` gives each
-   * system's own absolute y (systems share one staff layout, so a fixed
-   * offset such as "above the top staff" is the same relative height on
-   * each).
-   */
+  // A span that runs off one system and continues on the next is split by
+  // `geometry/span.ts`, the one place that decides where the pieces meet.
+  // A tie, a slur, a hairpin, a pedal line and a slide all come through
+  // here, so a fix to the split fixes every one of them at once.
+  const edgesOfSystem = (systemIndex: number): SystemEdges | undefined =>
+    systemBounds.get(systemIndex);
   const crossSystemSegments = (
     startSystem: number,
     stopSystem: number,
     startX: number,
     endX: number,
     yFor: (systemIndex: number) => number,
-  ): readonly { fromX: number; fromY: number; toX: number; toY: number; systemIndex: number }[] => {
-    const start = systemBounds.get(startSystem);
-    const stop = systemBounds.get(stopSystem);
-    if (start === undefined || stop === undefined) return [];
-    if (startSystem === stopSystem) {
-      return [
-        {
-          fromX: startX,
-          fromY: yFor(startSystem),
-          toX: endX,
-          toY: yFor(startSystem),
-          systemIndex: startSystem,
-        },
-      ];
-    }
-    const segments: {
-      fromX: number;
-      fromY: number;
-      toX: number;
-      toY: number;
-      systemIndex: number;
-    }[] = [
-      {
-        fromX: startX,
-        fromY: yFor(startSystem),
-        toX: start.right,
-        toY: yFor(startSystem),
-        systemIndex: startSystem,
-      },
-    ];
-    for (let s = startSystem + 1; s < stopSystem; s += 1) {
-      const between = systemBounds.get(s);
-      if (between === undefined) continue;
-      segments.push({
-        fromX: between.left,
-        fromY: yFor(s),
-        toX: between.right,
-        toY: yFor(s),
-        systemIndex: s,
-      });
-    }
-    segments.push({
-      fromX: stop.left,
-      fromY: yFor(stopSystem),
-      toX: endX,
-      toY: yFor(stopSystem),
-      systemIndex: stopSystem,
-    });
-    return segments;
-  };
+  ): readonly SystemSpanSegment[] =>
+    splitSpanAcrossSystems(startSystem, stopSystem, startX, endX, yFor, edgesOfSystem);
 
-  /**
-   * `crossSystemSegments` for a marking whose pieces are all drawn the same
-   * way: `draw` returns the markup for one piece, or an empty string when
-   * that piece has no width (a zero-length outgoing piece on a system the
-   * marking starts exactly at the right edge of, for instance).
-   */
+  /** `crossSystemSegments` for a marking whose pieces are all drawn the same way. */
   const crossSystemHalves = (
     startSystem: number,
     stopSystem: number,
@@ -5436,14 +5384,10 @@ export function renderParsedMusicXml(
     endX: number,
     yFor: (systemIndex: number) => number,
     draw: (fromX: number, toX: number, y: number) => string,
-  ): string => {
-    const parts: string[] = [];
-    for (const segment of crossSystemSegments(startSystem, stopSystem, startX, endX, yFor)) {
-      const markup = draw(segment.fromX, segment.toX, segment.fromY);
-      if (markup !== '') parts.push(markup);
-    }
-    return parts.join('\n');
-  };
+  ): string =>
+    drawSpanAcrossSystems(startSystem, stopSystem, startX, endX, yFor, edgesOfSystem, (segment) =>
+      draw(segment.fromX, segment.toX, segment.fromY),
+    ).join('\n');
 
   score.parts.forEach((part, partIndex) => {
     // Integration L: the measure x/width/system placement is SCORE-wide
@@ -5523,22 +5467,26 @@ export function renderParsedMusicXml(
         const key = `${event.staff}:${event.number}`;
         if (event.type === 'stop') {
           if (!open.has(key))
-            diagnostics.push({
-              severity: 'info',
-              code: 'UNMATCHED_OCTAVE_SHIFT',
-              message: `An <octave-shift type=\"stop\" number=\"${event.number}\"> has no matching start; the bracket was not drawn.`,
-              location: { partId: part.id, measureNumber: event.measureNumber },
-            });
+            diagnostics.push(
+              diagnostic(
+                'info',
+                'UNMATCHED_OCTAVE_SHIFT',
+                `An <octave-shift type=\"stop\" number=\"${event.number}\"> has no matching start; the bracket was not drawn.`,
+                { partId: part.id, measureNumber: event.measureNumber },
+              ),
+            );
           else open.delete(key);
         } else open.set(key, event);
       }
       for (const event of open.values())
-        diagnostics.push({
-          severity: 'info',
-          code: 'UNMATCHED_OCTAVE_SHIFT',
-          message: `An <octave-shift type=\"${event.type}\" number=\"${event.number}\"> has no matching stop; the bracket was not drawn.`,
-          location: { partId: part.id, measureNumber: event.measureNumber },
-        });
+        diagnostics.push(
+          diagnostic(
+            'info',
+            'UNMATCHED_OCTAVE_SHIFT',
+            `An <octave-shift type=\"${event.type}\" number=\"${event.number}\"> has no matching stop; the bracket was not drawn.`,
+            { partId: part.id, measureNumber: event.measureNumber },
+          ),
+        );
     }
     /** Resolved crescendo/decrescendo spans, keyed by the measure they START in so each is drawn exactly once. */
     const wedgeSpansByMeasure = new Map<
@@ -5576,12 +5524,14 @@ export function renderParsedMusicXml(
           if (wedge.type === 'stop') {
             const open = openWedges.get(key);
             if (open === undefined) {
-              diagnostics.push({
-                severity: 'info',
-                code: 'UNMATCHED_WEDGE',
-                message: `A <wedge type="stop" number="${wedge.number}"> has no matching start in this part; the hairpin was not drawn.`,
-                location: { partId: part.id, measureNumber: d.measureNumber },
-              });
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNMATCHED_WEDGE',
+                  `A <wedge type="stop" number="${wedge.number}"> has no matching start in this part; the hairpin was not drawn.`,
+                  { partId: part.id, measureNumber: d.measureNumber },
+                ),
+              );
               continue;
             }
             openWedges.delete(key);
@@ -5615,12 +5565,14 @@ export function renderParsedMusicXml(
         }
       }
       for (const [key, open] of openWedges) {
-        diagnostics.push({
-          severity: 'info',
-          code: 'UNMATCHED_WEDGE',
-          message: `A wedge (${key}) starts but never stops in this part; the hairpin was not drawn.`,
-          location: { partId: part.id, measureNumber: open.measureNumber },
-        });
+        diagnostics.push(
+          diagnostic(
+            'info',
+            'UNMATCHED_WEDGE',
+            `A wedge (${key}) starts but never stops in this part; the hairpin was not drawn.`,
+            { partId: part.id, measureNumber: open.measureNumber },
+          ),
+        );
       }
     }
     const pedalSpansByMeasure = new Map<
@@ -5664,12 +5616,14 @@ export function renderParsedMusicXml(
           } else if (pedal.type === 'stop') {
             const prior = open.get(key);
             if (prior === undefined) {
-              diagnostics.push({
-                severity: 'info',
-                code: 'UNMATCHED_PEDAL',
-                message: `A <pedal type="stop" number="${pedal.number}"> has no matching start.`,
-                location: { partId: part.id, measureNumber: d.measureNumber },
-              });
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNMATCHED_PEDAL',
+                  `A <pedal type="stop" number="${pedal.number}"> has no matching start.`,
+                  { partId: part.id, measureNumber: d.measureNumber },
+                ),
+              );
             } else {
               open.delete(key);
               const list = pedalSpansByMeasure.get(prior.measureNumber) ?? [];
@@ -5687,12 +5641,14 @@ export function renderParsedMusicXml(
         }
       }
       for (const prior of open.values())
-        diagnostics.push({
-          severity: 'info',
-          code: 'UNMATCHED_PEDAL',
-          message: 'A pedal start has no matching stop; the pedal was not drawn.',
-          location: { partId: part.id, measureNumber: prior.measureNumber },
-        });
+        diagnostics.push(
+          diagnostic(
+            'info',
+            'UNMATCHED_PEDAL',
+            'A pedal start has no matching stop; the pedal was not drawn.',
+            { partId: part.id, measureNumber: prior.measureNumber },
+          ),
+        );
     }
     // Phase 41: this part's own GM instrument map, if any -- used to look
     // up a real drum-table entry for an unpitched note whose <instrument
@@ -5928,15 +5884,16 @@ export function renderParsedMusicXml(
               theme.sizes.chordSymbol,
             );
             if (layoutOfSymbol.unsupportedKind !== undefined) {
-              diagnostics.push({
-                severity: 'info',
-                code: 'UNSUPPORTED_CHORD_KIND',
-                message:
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNSUPPORTED_CHORD_KIND',
                   `A <harmony> with <kind>${layoutOfSymbol.unsupportedKind}</kind> has no ` +
-                  "drawable spelling in this engine, so it was not drawn. MusicXML's " +
-                  '<kind text="..."> attribute, or one of the named kinds, draws.',
-                location: { partId: part.id, measureNumber: measure.number },
-              });
+                    "drawable spelling in this engine, so it was not drawn. MusicXML's " +
+                    '<kind text="..."> attribute, or one of the named kinds, draws.',
+                  { partId: part.id, measureNumber: measure.number },
+                ),
+              );
               continue;
             }
             if (layoutOfSymbol.parts.length === 0) continue;
@@ -6087,28 +6044,30 @@ export function renderParsedMusicXml(
           const pending = pendingSlidesByVoiceAndStaff.get(key);
           if (note.slideStop === true) {
             if (pending === undefined) {
-              diagnostics.push({
-                severity: 'info',
-                code: 'UNMATCHED_SLIDE_STOP',
-                message: `A <${kind}> stop has no matching start; no ${kind} was drawn.`,
-                location: { partId: part.id, measureNumber: measure.number },
-              });
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNMATCHED_SLIDE_STOP',
+                  `A <${kind}> stop has no matching start; no ${kind} was drawn.`,
+                  { partId: part.id, measureNumber: measure.number },
+                ),
+              );
             } else if (!slideEndpointsMatch(pending, note, kind)) {
-              diagnostics.push({
-                severity: 'warning',
-                code: 'SLIDE_ENDPOINT_MISMATCH',
-                message: `A <${kind}> stop does not match the preceding endpoint (pitch or string); no ${kind} was drawn.`,
-                location: { partId: part.id, measureNumber: measure.number },
-              });
-            } else if (pending.systemIndex !== layout.systemIndex) {
+              diagnostics.push(
+                diagnostic(
+                  'warning',
+                  'SLIDE_ENDPOINT_MISMATCH',
+                  `A <${kind}> stop does not match the preceding endpoint (pitch or string); no ${kind} was drawn.`,
+                  { partId: part.id, measureNumber: measure.number },
+                ),
+              );
+            } else {
               // A slide that runs off one system and back in on the next is
-              // drawn as halves, exactly as a tie or hairpin is: the
-              // outgoing half leaves the start system's right edge and the
-              // incoming half arrives at the stop note from the stop
-              // system's left edge. Each half sits at its own system's
-              // vertical origin; the incoming half still lands on the stop
-              // note's own y, so a slide between two pitches stays a line
-              // between them.
+              // drawn as halves, exactly as a tie or hairpin is. The split
+              // itself comes from `geometry/span.ts`, the same one a tie
+              // uses; only the ink differs, because a slide's incoming half
+              // still lands on the stop note's own y -- a slide between two
+              // pitches stays a line between them.
               const startSystemY = systemBounds.get(pending.systemIndex)?.y ?? 0;
               const yFor = (s: number): number =>
                 pending.y + ((systemBounds.get(s)?.y ?? 0) - startSystemY);
@@ -6118,7 +6077,7 @@ export function renderParsedMusicXml(
                 toX: number,
                 toY: number,
               ): string => {
-                if (!(toX > fromX)) return '';
+                if (!spanHasWidth({ startX: fromX, endX: toX })) return '';
                 return renderSlide(computeSlideShape(fromX, fromY, toX, toY, kind), {
                   color: theme.colorOf('slide'),
                   thickness: lineWidth(
@@ -6129,39 +6088,26 @@ export function renderParsedMusicXml(
                   ),
                 });
               };
-              const start = systemBounds.get(pending.systemIndex);
-              const stop = systemBounds.get(layout.systemIndex);
-              if (start !== undefined && stop !== undefined) {
-                const segments: string[] = [];
-                const outgoing = drawSlideSeg(
-                  pending.x,
-                  yFor(pending.systemIndex),
-                  start.right,
-                  yFor(pending.systemIndex),
-                );
-                if (outgoing !== '') segments.push(outgoing);
-                for (let s = pending.systemIndex + 1; s < layout.systemIndex; s += 1) {
-                  const between = systemBounds.get(s);
-                  if (between === undefined) continue;
-                  const full = drawSlideSeg(between.left, yFor(s), between.right, yFor(s));
-                  if (full !== '') segments.push(full);
-                }
-                const incoming = drawSlideSeg(stop.left, yFor(layout.systemIndex), x, y);
-                if (incoming !== '') segments.push(incoming);
-                if (segments.length > 0) svgParts.push(segments.join('\n'));
-              }
-            } else {
-              svgParts.push(
-                renderSlide(computeSlideShape(pending.x, pending.y, x, y, kind), {
-                  color: theme.colorOf('slide'),
-                  thickness: lineWidth(
-                    theme,
-                    undefined,
-                    'slideThickness',
-                    SLIDE_THICKNESS_FALLBACK,
-                  ),
-                }),
+              const pieces = splitSpanAcrossSystems(
+                pending.systemIndex,
+                layout.systemIndex,
+                pending.x,
+                x,
+                yFor,
+                edgesOfSystem,
               );
+              const drawn: string[] = [];
+              pieces.forEach((piece, index) => {
+                const last = index === pieces.length - 1;
+                const markup = drawSlideSeg(
+                  piece.fromX,
+                  piece.fromY,
+                  piece.toX,
+                  last ? y : piece.toY,
+                );
+                if (markup !== '') drawn.push(markup);
+              });
+              if (drawn.length > 0) svgParts.push(drawn.join('\n'));
             }
             pendingSlidesByVoiceAndStaff.delete(key);
           }
@@ -6265,7 +6211,7 @@ export function renderParsedMusicXml(
             // cross-system split begins at the system's own left edge and
             // must not be pushed in again, or the two halves stop meeting.
             shapes.forEach((segment, index) => {
-              if (segment.toX <= segment.fromX) return;
+              if (!spanHasWidth({ startX: segment.fromX, endX: segment.toX })) return;
               const shape = computePedalLineShape(
                 index === 0 ? segment.fromX : segment.fromX - pedalMetricsHere.startInset,
                 segment.toX,
@@ -6313,7 +6259,7 @@ export function renderParsedMusicXml(
             if (span.staff !== staffNumber) continue;
             const baseY = markY(dynamicSide());
             const drawHairpin = (fromX: number, toX: number, y: number): string => {
-              if (!(toX > fromX)) return '';
+              if (!spanHasWidth({ startX: fromX, endX: toX })) return '';
               return renderHairpin(computeHairpinShape(fromX, toX, y, span.kind), {
                 thickness: lineWidth(
                   theme,
@@ -6424,12 +6370,12 @@ export function renderParsedMusicXml(
               }),
             );
           } catch (err) {
-            diagnostics.push({
-              severity: 'warning',
-              code: 'UNSUPPORTED_KEY_SIGNATURE_CLEF',
-              message: err instanceof Error ? err.message : String(err),
-              location: { partId: part.id, measureNumber: measure.number },
-            });
+            diagnostics.push(
+              diagnostic('warning', 'UNSUPPORTED_KEY_SIGNATURE_CLEF', errorMessage(err), {
+                partId: part.id,
+                measureNumber: measure.number,
+              }),
+            );
           }
         }
 
@@ -6456,12 +6402,12 @@ export function renderParsedMusicXml(
               }),
             );
           } catch (err) {
-            diagnostics.push({
-              severity: 'warning',
-              code: 'INVALID_TIME_SIGNATURE',
-              message: err instanceof Error ? err.message : String(err),
-              location: { partId: part.id, measureNumber: measure.number },
-            });
+            diagnostics.push(
+              diagnostic('warning', 'INVALID_TIME_SIGNATURE', errorMessage(err), {
+                partId: part.id,
+                measureNumber: measure.number,
+              }),
+            );
           }
         }
 
@@ -6552,12 +6498,12 @@ export function renderParsedMusicXml(
             // A key change this engine cannot engrave is still reported: a
             // silent drop hides that the file asked for something missing.
             if (keyError !== undefined) {
-              diagnostics.push({
-                severity: 'warning',
-                code: 'UNSUPPORTED_KEY_SIGNATURE_CLEF',
-                message: keyError,
-                location: { partId: part.id, measureNumber: measure.number },
-              });
+              diagnostics.push(
+                diagnostic('warning', 'UNSUPPORTED_KEY_SIGNATURE_CLEF', keyError, {
+                  partId: part.id,
+                  measureNumber: measure.number,
+                }),
+              );
             }
 
             if (change.timeSignatureX !== undefined) {
@@ -6580,12 +6526,12 @@ export function renderParsedMusicXml(
                   }),
                 );
               } catch (err) {
-                diagnostics.push({
-                  severity: 'warning',
-                  code: 'INVALID_TIME_SIGNATURE',
-                  message: err instanceof Error ? err.message : String(err),
-                  location: { partId: part.id, measureNumber: measure.number },
-                });
+                diagnostics.push(
+                  diagnostic('warning', 'INVALID_TIME_SIGNATURE', errorMessage(err), {
+                    partId: part.id,
+                    measureNumber: measure.number,
+                  }),
+                );
               }
             }
           }
@@ -7100,13 +7046,14 @@ export function renderParsedMusicXml(
                 const pendingTie = pendingTiesByVoiceAndStaff.get(tieKey);
                 if (event.kind === 'note' && event.tieStop && pendingTie !== undefined) {
                   if (!tiePitchesMatch(pendingTie.pitch, event.pitch)) {
-                    diagnostics.push({
-                      severity: 'warning',
-                      code: 'TIE_PITCH_MISMATCH',
-                      message:
+                    diagnostics.push(
+                      diagnostic(
+                        'warning',
+                        'TIE_PITCH_MISMATCH',
                         'A <tie type="stop"> does not match the preceding tie start pitch; no tie was drawn.',
-                      location: { partId: part.id, measureNumber: measure.number },
-                    });
+                        { partId: part.id, measureNumber: measure.number },
+                      ),
+                    );
                   } else if (pendingTie.systemIndex === layout.systemIndex) {
                     const side = tieSide(pendingTie.direction);
                     const startX = pendingTie.x + noteheadWidth(pendingTie.noteheadGlyph);
@@ -7156,7 +7103,7 @@ export function renderParsedMusicXml(
                       eventX,
                       (s) => (systemBounds.get(s)?.y ?? 0) + staffBottomOffset + tiePosition,
                       (fromX, toX, y) => {
-                        if (!(toX > fromX)) return '';
+                        if (!spanHasWidth({ startX: fromX, endX: toX })) return '';
                         return renderTie(computeTieShape(fromX, toX, y, side), {
                           color: theme.colorOf('tie'),
                           midpointThickness: lineWidth(
@@ -7223,12 +7170,12 @@ export function renderParsedMusicXml(
                 splitAcrossSystems: crossSystemHalves,
               },
               (code, message) => {
-                diagnostics.push({
-                  severity: 'info',
-                  code,
-                  message,
-                  location: { partId: part.id, measureNumber: measure.number },
-                });
+                diagnostics.push(
+                  diagnostic('info', code, message, {
+                    partId: part.id,
+                    measureNumber: measure.number,
+                  }),
+                );
               },
             );
             if (spans !== '') svgParts.push(spans);
@@ -7257,12 +7204,14 @@ export function renderParsedMusicXml(
                 // A tab staff whose notes carry no <string>/<fret> can't be
                 // drawn -- say so rather than rendering an empty staff with
                 // no explanation.
-                diagnostics.push({
-                  severity: 'info',
-                  code: 'TAB_NOTE_MISSING_STRING_OR_FRET',
-                  message: `A note on a tab staff has no <string>/<fret>; it cannot be placed and was skipped.`,
-                  location: { partId: part.id, measureNumber: measure.number },
-                });
+                diagnostics.push(
+                  diagnostic(
+                    'info',
+                    'TAB_NOTE_MISSING_STRING_OR_FRET',
+                    `A note on a tab staff has no <string>/<fret>; it cannot be placed and was skipped.`,
+                    { partId: part.id, measureNumber: measure.number },
+                  ),
+                );
                 return;
               }
 
@@ -7270,12 +7219,14 @@ export function renderParsedMusicXml(
               try {
                 position = tabStringPosition(event.stringNumber, staffLines, TAB_LINE_DISTANCE);
               } catch {
-                diagnostics.push({
-                  severity: 'warning',
-                  code: 'TAB_STRING_OUT_OF_RANGE',
-                  message: `String ${event.stringNumber} does not exist on this ${staffLines}-line tab staff; the note was skipped.`,
-                  location: { partId: part.id, measureNumber: measure.number },
-                });
+                diagnostics.push(
+                  diagnostic(
+                    'warning',
+                    'TAB_STRING_OUT_OF_RANGE',
+                    `String ${event.stringNumber} does not exist on this ${staffLines}-line tab staff; the note was skipped.`,
+                    { partId: part.id, measureNumber: measure.number },
+                  ),
+                );
                 return;
               }
 
@@ -7292,15 +7243,16 @@ export function renderParsedMusicXml(
               // other diagnostic.
               if (!hasBackground(theme.background) && !reportedTransparentTabMask) {
                 reportedTransparentTabMask = true;
-                diagnostics.push({
-                  severity: 'info',
-                  code: 'TAB_MASK_ON_TRANSPARENT_BACKGROUND',
-                  message:
+                diagnostics.push(
+                  diagnostic(
+                    'info',
+                    'TAB_MASK_ON_TRANSPARENT_BACKGROUND',
                     'Tab fret numbers cannot mask the string line behind them on a transparent ' +
-                    'background, so the line runs through them. Set colors.background to the ' +
-                    'colour this render will sit on.',
-                  location: { partId: part.id, measureNumber: measure.number },
-                });
+                      'background, so the line runs through them. Set colors.background to the ' +
+                      'colour this render will sit on.',
+                    { partId: part.id, measureNumber: measure.number },
+                  ),
+                );
               }
               if (event.slideStart === true || event.slideStop === true) {
                 drawSlideFor(
@@ -7329,12 +7281,14 @@ export function renderParsedMusicXml(
           // that a future non-pitch clef fails loudly here instead of
           // silently dropping every note on that staff. If one is added,
           // this branch becomes live again and needs its own test.
-          diagnostics.push({
-            severity: 'info',
-            code: 'UNSUPPORTED_CLEF_FOR_NOTES',
-            message: `Clef "${attrs.clefSign}" does not position notes by pitch; skipping notes in this measure.`,
-            location: { partId: part.id, measureNumber: measure.number },
-          });
+          diagnostics.push(
+            diagnostic(
+              'info',
+              'UNSUPPORTED_CLEF_FOR_NOTES',
+              `Clef "${attrs.clefSign}" does not position notes by pitch; skipping notes in this measure.`,
+              { partId: part.id, measureNumber: measure.number },
+            ),
+          );
         }
 
         // ---- Phase 55/§19.10: §9.22's lyrics -----------------------------
@@ -7552,22 +7506,25 @@ export function renderParsedMusicXml(
     });
 
     for (const pending of pendingSlidesByVoiceAndStaff.values())
-      diagnostics.push({
-        severity: 'info',
-        code: 'UNMATCHED_SLIDE_START',
-        message: `A <${pending.kind}> start has no matching stop; no ${pending.kind} was drawn.`,
-        location: { partId: part.id, measureNumber: pending.measureNumber },
-      });
+      diagnostics.push(
+        diagnostic(
+          'info',
+          'UNMATCHED_SLIDE_START',
+          `A <${pending.kind}> start has no matching stop; no ${pending.kind} was drawn.`,
+          { partId: part.id, measureNumber: pending.measureNumber },
+        ),
+      );
     // §9.16: a slur start that never reached a stop in the whole part.
     for (const slurs of pendingSlursByVoiceAndStaff.values())
       for (const pending of slurs.values())
-        diagnostics.push({
-          severity: 'info',
-          code: 'UNMATCHED_SLUR',
-          message:
+        diagnostics.push(
+          diagnostic(
+            'info',
+            'UNMATCHED_SLUR',
             'A <slur type="start"> has no matching stop in this part; the slur was not drawn.',
-          location: { partId: part.id, measureNumber: pending.measureNumber },
-        });
+            { partId: part.id, measureNumber: pending.measureNumber },
+          ),
+        );
     // §9.18/Phase 29: a part with 2+ staves is ONE instrument, so its staves
     // are joined by a brace at each system's left edge -- drawn once per
     // SYSTEM (page mode has several), not once per measure.

@@ -8,6 +8,7 @@
  */
 
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { HorizontalSpan } from './span.js';
 
 /** A pedal line's measured numbers, all in staff spaces. */
 export interface PedalMetrics {
@@ -36,11 +37,7 @@ export function pedalMetrics(overrides?: Partial<PedalMetrics>): PedalMetrics {
 }
 
 /** One pedal line: where it starts and stops on the page. */
-export interface PedalLineShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
-}
+export type PedalLineShape = HorizontalSpan;
 
 /**
  * The line between two pedal glyphs.

@@ -1,6 +1,7 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { StemDirection } from './stem.js';
 import type { TieSide } from './tie.js';
+import type { HorizontalSpan } from './span.js';
 
 export type SlurSide = TieSide;
 
@@ -62,10 +63,7 @@ export function arcHeightForSpan(span: number): number {
   return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
 }
 
-export interface SlurShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
+export interface SlurShape extends HorizontalSpan {
   readonly side: SlurSide;
   readonly bulgeHeight: number;
 }

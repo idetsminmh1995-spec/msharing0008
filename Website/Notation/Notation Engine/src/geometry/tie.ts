@@ -1,5 +1,6 @@
 import { arcHeightForSpan } from './slur.js';
 import type { StemDirection } from './stem.js';
+import type { HorizontalSpan } from './span.js';
 
 export type TieSide = 'above' | 'below';
 
@@ -17,10 +18,7 @@ export function tieSide(stemDirection: StemDirection): TieSide {
   return stemDirection === 'down' ? 'above' : 'below';
 }
 
-export interface TieShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
+export interface TieShape extends HorizontalSpan {
   readonly side: TieSide;
   /** How far the drawn curve's peak stands off `y` -- the height it REACHES, not a control-point height. */
   readonly bulgeHeight: number;

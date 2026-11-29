@@ -1,5 +1,6 @@
 import type { TupletBracketShape } from '../geometry/tuplet.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
+import { spanWidth } from '../geometry/span.js';
 import { bracketLines } from './bracket.js';
 import { drawGlyph } from './glyph.js';
 
@@ -27,7 +28,7 @@ export function renderTupletBracket(
   return bracketLines({
     x: shape.startX,
     y: shape.y,
-    width: shape.endX - shape.startX,
+    width: spanWidth(shape),
     thickness: options.thickness,
     color: options.color,
     startHook: hook,

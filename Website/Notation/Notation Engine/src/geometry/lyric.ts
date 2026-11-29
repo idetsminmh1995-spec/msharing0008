@@ -1,3 +1,5 @@
+import type { HorizontalSpan } from './span.js';
+
 /**
  * §9.22's placement rule: below the staff, universally -- confirmed by
  * Noteflight's own published lyric-writing conventions with no
@@ -22,11 +24,7 @@ export function computeHyphenX(syllableAEndX: number, syllableBStartX: number): 
   return (syllableAEndX + syllableBStartX) / 2;
 }
 
-export interface ExtenderLineShape {
-  readonly startX: number;
-  readonly endX: number;
-  readonly y: number;
-}
+export type ExtenderLineShape = HorizontalSpan;
 
 /**
  * A melisma extender line's endpoints -- genuinely drawn geometry (no

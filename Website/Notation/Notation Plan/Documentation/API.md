@@ -395,7 +395,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-791 exported symbols, by module.
+800 exported symbols, by module.
 
 ### `src/config/config.ts`
 
@@ -606,6 +606,12 @@ The diagnostics `level` lets through, in their original order.
 | function | `drumStandIns` | The drums that may stand in for `midiNote`, nearest first. |
 | function | `drumChoiceOrder` | The written drum, then every stand-in: the whole order to try. |
 | function | `drumToLight` | The drum from `available` that should be lit for a written `midiNote`, or undefined when the kit has nothing near enough. |
+
+### `src/errors.ts`
+
+| | Name | Summary |
+|---|---|---|
+| function | `errorMessage` | What a thrown value means, as text. |
 
 ### `src/export/mxl.ts`
 
@@ -872,7 +878,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `lyricHyphenGlyphName` | The real SMuFL glyph for the centered hyphen drawn between syllables of the same word -- confirmed to exist rather than needing to be drawn as raw geometry. |
 | function | `lyricElisionGlyphName` | The real SMuFL glyph for an elision joining two syllables under one note. |
 | function | `computeHyphenX` | The centered X for a hyphen between two syllables -- simple midpoint, matching the real convention ("the hyphen will be centered between the syllables"). |
-| interface | `ExtenderLineShape` |  |
+| type | `ExtenderLineShape` |  |
 | function | `computeExtenderLine` | A melisma extender line's endpoints -- genuinely drawn geometry (no SMuFL glyph represents an arbitrary-length line), using Bravura's real `lyricLineThickness` (0.16sp) for its stroke width at render time, the same reasoning already applied to hairpins (§9.21), ties (§9.15), and slurs (§9.16). |
 | interface | `LyricSyllableBox` | One syllable as it reaches the row layout: where its note is, how wide the syllable draws, and the two facts that decide the punctuation around it (`<syllabic>`, `<extend/>`). |
 | type | `LyricRenderItem` | One thing a lyric row draws, already positioned in staff spaces. |
@@ -929,7 +935,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `PedalMetrics` | A pedal line's measured numbers, all in staff spaces. |
 | function | `pedalMetrics` | The house metrics for a pedal line. |
-| interface | `PedalLineShape` | One pedal line: where it starts and stops on the page. |
+| type | `PedalLineShape` | One pedal line: where it starts and stops on the page. |
 | function | `computePedalLineShape` | The line between two pedal glyphs. |
 | function | `pedalLineY` | The y a pedal line sits at, given the staff's own bottom line. |
 
@@ -958,6 +964,19 @@ The diagnostics `level` lets through, in their original order.
 | function | `arcHeightForSpan` | How high a slur or tie arcs over its own span, in staff spaces. |
 | interface | `SlurShape` |  |
 | function | `computeSlurShape` | A slur's endpoints and curve height -- structurally the same shape as Phase 26's `TieShape` (both render via the same tapered-lens Bezier primitive), kept as a separate type and function because a slur and a tie remain different musical concepts even where the geometry coincides. |
+
+### `src/geometry/span.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `SpanEnds` | Where a marking that runs left to right begins and ends -- the shape every horizontal span in this engine shares. |
+| interface | `HorizontalSpan` | A span that also runs at one height: a tie, a slur, a pedal line. |
+| function | `spanWidth` | How much horizontal room a span covers. |
+| function | `spanHasWidth` | Whether a span has any ink to draw. |
+| interface | `SystemSpanSegment` | One system's piece of a span that crosses a system break. |
+| interface | `SystemEdges` | Where a system's own left and right edges are. |
+| function | `splitSpanAcrossSystems` | The pieces of a marking that runs off one system and continues on another: an outgoing piece ending at the start system's right edge, a whole-system piece on every system the span fully crosses, and an incoming piece beginning at the stop system's left edge. |
+| function | `drawSpanAcrossSystems` | `splitSpanAcrossSystems` for a marking whose pieces are all drawn the same way: `draw` returns the markup for one piece, or an empty string when that piece has no width. |
 
 ### `src/geometry/staff.ts`
 

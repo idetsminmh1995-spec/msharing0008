@@ -1,9 +1,8 @@
+import type { SpanEnds } from './span.js';
 import type { SlideKind } from '../core/note.js';
 export type { SlideKind } from '../core/note.js';
-export interface SlideShape {
-  readonly startX: number;
+export interface SlideShape extends SpanEnds {
   readonly startY: number;
-  readonly endX: number;
   readonly endY: number;
   readonly kind: SlideKind;
 }

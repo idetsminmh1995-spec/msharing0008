@@ -6,6 +6,7 @@
 /** Semantic version of the engine itself, bumped by hand for now. */
 export const ENGINE_VERSION = '0.0.0';
 
+export * from './errors.js';
 export * from './core/index.js';
 export * from './glyphs/index.js';
 export * from './geometry/index.js';

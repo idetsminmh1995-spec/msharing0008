@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1341/1341 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + docs:check + fixtures:check + tests) သည် **1649/1649 pass**၊ `API.md` သည် 800 symbols ဖြင့် up-to-date။
 
 ---
 
@@ -255,6 +255,22 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 
 ---
 
+### Part L — Notation Engine တစ်ခုတည်းဖြစ်အောင် ပေါင်းစည်းရန် (one consistent engine) — ပြီးစီး ✓
+
+**ပြီးစီးမှုစံ:** တူညီသောအလုပ်ကို တစ်နေရာတည်းက သာ ဆုံးဖြတ်ရမည်။ ပုံတူကူးထားသော logic နှစ်ခုရှိနေလျှင် တစ်ခုကို မွမ်းမံလိုက်ချိန် ကျန်တစ်ခုက နောက်ကျကျန်နေနိုင်သည်။ ဤအပိုင်းသည် ထို "တစ်ခုတည်းသောနေရာ" များကို စုစည်းသည်။
+
+- [x] **Span တစ်မျိုးတည်း (span shapes).** `src/geometry/span.ts` အသစ်: `SpanEnds` (`startX`/`endX`), `HorizontalSpan` (`SpanEnds` + `y`), `spanWidth()`, `spanHasWidth()`, `splitSpanAcrossSystems()`, `drawSpanAcrossSystems()`, `SystemEdges`, `SystemSpanSegment`။ `TieShape`, `SlurShape`, `HairpinShape`, `TupletBracketShape`, `PedalLineShape`, lyric extender နှင့် `SlideShape` အားလုံး ထို type များကို extend လုပ်သည်။
+- [x] **System ခွဲခြင်း တစ်နေရာတည်း.** တစ် system မှ ကျော်သွားသော tie / slur / hairpin / pedal / octave-shift / slide အားလုံး ယခု `splitSpanAcrossSystems()` တစ်ခုတည်းကို ဖြတ်သွားသည်။ `render-from-musicxml.ts` ထဲက `crossSystemSegments`/`crossSystemHalves` သည် ထို module ၏ ပါးလွှာသော wrapper များသာ ဖြစ်သည်။ slide ၏ ကိုယ်ပိုင် ကွက်လပ် ခွဲခြားရေး code (system တစ်ခုချင်း လက်ဖြင့် ရေးထားသည်) ကို ဖျက်ပြီး shared splitter သို့ ပြောင်းသည်။
+- [x] **အလျား စစ်ဆေးမှု တစ်ခုတည်း.** လက်ဖြင့်ရေးထားသော `!(toX > fromX)` guard သုံးခု (slide, hairpin, tie) နှင့် `segment.toX <= segment.fromX` guard ကို `spanHasWidth()` ဖြင့် အစားထိုးသည်။ သုညအလျား နှင့် အနုတ်အလျား နှစ်မျိုးလုံး မင်မဆွဲကြောင်း ယခု တစ်နေရာတည်းက ဆုံးဖြတ်သည်။
+- [x] **Diagnostic တည်ဆောက်မှု တစ်ခုတည်း.** `render-from-musicxml.ts` ထဲက လက်ဖြင့်ရေးထားသော diagnostic object literal ၂၄ ခုကို `parser/musicxml/diagnostics.ts` ၏ `diagnostic()` helper သို့ ပြောင်းသည်။ severity/code/message/location အနေအထား အားလုံး တူညီလာသည်။
+- [x] **Error စာသား ထုတ်ယူမှု တစ်ခုတည်း.** `src/errors.ts` အသစ်: `errorMessage(error: unknown)`။ `catch` က `unknown` bind လုပ်သဖြင့် `instanceof Error ? .message : String(...)` ကို နေရာတိုင်း ကိုယ်တိုင်ရေးနေရသည်; ယခု တစ်ခုတည်းသော function က ဆုံးဖြတ်သည်။
+- [x] Test: `test/unit/span.test.js` (10 tests) -- `spanWidth`/`spanHasWidth` ၏ အမှတ်အသား၊ span ပုံစံ ၇ မျိုး တူညီသော မေးခွန်းနှစ်ခုကို ဖြေကြောင်း၊ system ခွဲခြင်း (system တစ်ခု / နှစ်ခု / သုံးခု / မသိသော system / မင်မရှိသော အပိုင်း) နှင့် "tie, slur, hairpin, pedal, slide အားလုံး တူတူ ခွဲကြောင်း" ကို စစ်သည်။
+- [x] `npm run verify` = **1649/1649 pass**၊ `docs:check` က API.md ကို 800 symbols ဖြင့် up-to-date ဟု အတည်ပြုသည်။
+
+**မှတ်ချက်:** direction sign (`=== 'up' ? 1 : -1`) ကို မပေါင်းစည်းပါ။ mark တစ်ခုချင်းစီတွင် "up" သည် မတူညီသော ဦးတည်ချက်ကို ဆိုလိုသည် (stem က notehead ဆီသို့၊ tuplet က note ဆီသို့၊ arpeggio က ဘယ်/ညာ lean)။ ပေါင်းစည်းလျှင် အဓိပ္ပာယ် ပျောက်မည်။
+
+---
+
 ## လုပ်ဆောင်မှုအစဉ်
 
 အကြံပြုထားသောအစဉ်မှာ **C → A → B → D → F → G → H → E → I → J** ဖြစ်သည်။ Part C (MuseScore-derived အားလုံး ဖယ်ရှားခြင်း) ကို အရင်ပြီးအောင်လုပ်ပြီး clean provenance baseline တစ်ခုရမှ ကျန်အလုပ်များကို ယုံကြည်စိတ်ချစွာ ဆက်လုပ်နိုင်မည်။
@@ -262,6 +278,17 @@ Editor တွင် note ရေးခြင်း လုပ်ဆောင်ခ
 ---
 
 ## သမိုင်းမှတ်တမ်း (အကိုးအကား)
+
+### One span primitive for every marking that crosses a system (Part L) — 2026-11-18
+
+တစ် system မှ ကျော်သွားသော span တစ်ခုကို ခွဲသည့် logic သည် `render-from-musicxml.ts` ထဲတွင် သုံးကြိမ် ပုံတူကူးထားသည် (tie/hairpin အတွက် `crossSystemHalves`၊ pedal/octave-shift အတွက် `crossSystemSegments`၊ slide အတွက် လက်ဖြင့်ရေးထားသော loop တစ်ခု)။ သုံးခုလုံး တူညီသော မေးခွန်းကို ဖြေနေသည် -- span က ဘယ် system မှာ ဘယ်နေရာက စ၍ ဘယ်နေရာတွင် ဆုံးသည်။
+
+- [x] `src/geometry/span.ts`: `SpanEnds`, `HorizontalSpan`, `spanWidth`, `spanHasWidth`, `SystemEdges`, `SystemSpanSegment`, `splitSpanAcrossSystems`, `drawSpanAcrossSystems`။
+- [x] `TieShape`, `SlurShape`, `HairpinShape`, `TupletBracketShape`, `PedalLineShape`, lyric extender နှင့် `SlideShape` ကို ထို type များဖြင့် ဖွဲ့စည်းသည်; `render/tuplet.ts` နှင့် `render/slide.ts` က အလျားကို `spanWidth()` ဖြင့် ယူသည်။
+- [x] slide ၏ ကိုယ်ပိုင် system-ခွဲ code ကို ဖျက်၍ `splitSpanAcrossSystems` သို့ ပြောင်းသည် -- slide ၏ ကိုယ်ပိုင်အချက်တစ်ခုတည်း (incoming အပိုင်းက stop note ၏ y ကို လိုက်သည်) ကို သိမ်းထားသည်။
+- [x] `!(toX > fromX)` guard သုံးခုနှင့် `toX <= fromX` guard တစ်ခုကို `spanHasWidth()` ဖြင့် အစားထိုးသည်။
+- [x] diagnostic literal ၂၄ ခုကို `diagnostic()` သို့; `errorMessage()` ကို `src/errors.ts` အဖြစ် ထုတ်သည်။
+- [x] `test/unit/span.test.js` အသစ် (10 tests); `npm run verify` = 1649/1649 pass။
 
 ### Page sheets and vertical justification (Part F) — 2026-11-18
 

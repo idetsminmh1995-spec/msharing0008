@@ -1,4 +1,5 @@
 import type { PedalLineShape } from '../geometry/pedal.js';
+import { spanHasWidth } from '../geometry/span.js';
 import { svgLine } from './svg-primitives.js';
 import { strokeAttributes } from './stroke.js';
 
@@ -16,6 +17,6 @@ export interface RenderPedalLineOptions {
  * which is the part with a shape of its own.
  */
 export function renderPedalLine(shape: PedalLineShape, options: RenderPedalLineOptions): string {
-  if (shape.endX <= shape.startX) return '';
+  if (!spanHasWidth(shape)) return '';
   return svgLine(shape.startX, shape.y, shape.endX, shape.y, strokeAttributes(options));
 }

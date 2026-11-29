@@ -1,6 +1,7 @@
 import type { SlideShape } from '../geometry/slide.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import { spanWidth } from '../geometry/span.js';
 import { strokedShapeAttributes } from './stroke.js';
 export interface RenderSlideOptions {
   readonly color: string;
@@ -14,7 +15,7 @@ export function renderSlide(shape: SlideShape, options: RenderSlideOptions): str
       `M ${n(shape.startX)} ${n(shape.startY)} L ${n(shape.endX)} ${n(shape.endY)}`,
       strokedShapeAttributes({ ...options, cap: 'round' }),
     );
-  const dx = shape.endX - shape.startX,
+  const dx = spanWidth(shape),
     dy = shape.endY - shape.startY;
   const {
     spacesPerWave,

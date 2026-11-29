@@ -1,3 +1,4 @@
+import { errorMessage } from '../../errors.js';
 import { pitchedPitch, unpitchedPitch, type PitchStep } from '../../core/pitch.js';
 import { duration as makeDuration, type Duration } from '../../core/duration.js';
 import { xmlDivisionsToTicks, TICKS_PER_QUARTER } from '../../core/duration-math.js';
@@ -463,7 +464,7 @@ function buildEvent(
       diagnostic(
         'warning',
         'INVALID_CHORD',
-        `Chord group rejected (${err instanceof Error ? err.message : String(err)}); using the first note only.`,
+        `Chord group rejected (${errorMessage(err)}); using the first note only.`,
         location,
       ),
     );

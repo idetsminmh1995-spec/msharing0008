@@ -11,6 +11,7 @@ export * from './ledger-line.js';
 export * from './notehead.js';
 export * from './stem.js';
 export * from './staff-extent.js';
+export * from './span.js';
 export * from './flag.js';
 export * from './rest.js';
 export * from './accidental-state.js';
