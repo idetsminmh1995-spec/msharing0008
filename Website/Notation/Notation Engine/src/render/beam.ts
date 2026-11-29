@@ -1,5 +1,10 @@
 import type { BeamShape } from '../geometry/beam-shape.js';
-import { beamYAtX, BEAM_HOOK_LENGTH, type BeamSegment } from '../geometry/beam-shape.js';
+import {
+  beamYAtX,
+  BEAM_HOOK_LENGTH,
+  BEAM_WIDE_DISTANCE,
+  type BeamSegment,
+} from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
 
 export interface RenderBeamOptions {
@@ -30,6 +35,14 @@ export interface RenderBeamOptions {
    * a beam may be drawn -- one number, read from the style table.
    */
   readonly hookLength?: number;
+  /**
+   * `beam.useWideBeams`: the sheet-music convention that a beam line shorter
+   * than `wideDistance` is drawn AT `wideDistance`, overhanging its stems, so
+   * a cramped pair of eighths still reads as a beam rather than as two ticks.
+   */
+  readonly wideBeams?: boolean;
+  /** `beam.wideDistance`: the length below which a beam line is widened. */
+  readonly wideDistance?: number;
   readonly color: string;
 }
 
@@ -47,6 +60,8 @@ export interface RenderBeamOptions {
 export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string {
   const { segments, stemXs, thickness, spacing, color } = options;
   const hookLength = options.hookLength ?? BEAM_HOOK_LENGTH;
+  const wideBeams = options.wideBeams ?? false;
+  const wideDistance = options.wideDistance ?? BEAM_WIDE_DISTANCE;
   const towardNotehead = shape.direction === 'up' ? 1 : -1;
   // See RenderBeamOptions.spacing: SMuFL's beamSpacing is the gap between
   // beams, so successive beam CENTERS are thickness + spacing apart.
@@ -63,6 +78,20 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
       x1 = anchorX - hookLength;
     } else if (segment.hook === 'forward') {
       x2 = anchorX + hookLength;
+    }
+
+    // Wide beams: a line too short to read is drawn at `wideDistance` instead,
+    // growing outward from its own anchor so it keeps the side it belongs to.
+    if (wideBeams && x2 - x1 < wideDistance) {
+      const grow = wideDistance - (x2 - x1);
+      if (segment.hook === 'backward') {
+        x1 -= grow;
+      } else if (segment.hook === 'forward') {
+        x2 += grow;
+      } else {
+        x1 -= grow / 2;
+        x2 += grow / 2;
+      }
     }
 
     const offset = (segment.level - 1) * centerStep * towardNotehead;

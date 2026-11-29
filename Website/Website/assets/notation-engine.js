@@ -27,6 +27,7 @@ var NotationEngine = (() => {
     BEAM_CENTRE_DISTANCE: () => BEAM_CENTRE_DISTANCE,
     BEAM_HOOK_LENGTH: () => BEAM_HOOK_LENGTH,
     BEAM_THICKNESS: () => BEAM_THICKNESS,
+    BEAM_WIDE_DISTANCE: () => BEAM_WIDE_DISTANCE,
     ByteReader: () => ByteReader,
     DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE: () => DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE,
     DEFAULT_ADVANCE_PER_EM: () => DEFAULT_ADVANCE_PER_EM,
@@ -70470,6 +70471,7 @@ var NotationEngine = (() => {
   var BEAM_THICKNESS = ENGRAVING_STYLE.beam.width;
   var BEAM_CENTRE_DISTANCE = ENGRAVING_STYLE.beam.distance;
   var USE_WIDE_BEAMS = ENGRAVING_STYLE.beam.useWideBeams;
+  var BEAM_WIDE_DISTANCE = ENGRAVING_STYLE.beam.wideDistance;
   function computeBeamSegments(beamLevels2, hints) {
     const count = beamLevels2.length;
     if (count === 0) return [];
@@ -71087,6 +71089,8 @@ ${denominator}`;
   function renderBeam(shape, options) {
     const { segments, stemXs, thickness, spacing, color } = options;
     const hookLength = options.hookLength ?? BEAM_HOOK_LENGTH;
+    const wideBeams = options.wideBeams ?? false;
+    const wideDistance = options.wideDistance ?? BEAM_WIDE_DISTANCE;
     const towardNotehead = shape.direction === "up" ? 1 : -1;
     const centerStep = thickness + spacing;
     const lines = [];
@@ -71100,6 +71104,17 @@ ${denominator}`;
         x1 = anchorX - hookLength;
       } else if (segment.hook === "forward") {
         x2 = anchorX + hookLength;
+      }
+      if (wideBeams && x2 - x1 < wideDistance) {
+        const grow = wideDistance - (x2 - x1);
+        if (segment.hook === "backward") {
+          x1 -= grow;
+        } else if (segment.hook === "forward") {
+          x2 += grow;
+        } else {
+          x1 -= grow / 2;
+          x2 += grow / 2;
+        }
       }
       const offset = (segment.level - 1) * centerStep * towardNotehead;
       const y1 = beamYAtX(shape, x1) + offset;
@@ -71849,8 +71864,6 @@ ${denominator}`;
     "stem.slashPosition": "not yet wired: a grace slash is part of its precomposed glyph",
     "stem.slashAngleDegrees": "not yet wired: a grace slash is part of its precomposed glyph",
     "stem.slashThickness": "not yet wired: a grace slash is part of its precomposed glyph",
-    "beam.wideDistance": "not yet wired: beams stack at beam.distance",
-    "beam.useWideBeams": "not yet wired: the wide-beam convention is not implemented",
     "barline.doubleWidth": "superseded by stroke.thinBarline / stroke.thickBarline",
     "barline.endDistance": "not yet wired: a final barline\u2019s two lines use a fixed gap",
     "header.clefLeftMargin": "not yet wired: the header uses headerLeadingPad",
@@ -81193,6 +81206,8 @@ ${xrefOffset}
       stemXs,
       thickness: lineWidth(ctx.theme, "beam", "beamThickness"),
       spacing: getEngravingDefault("beamSpacing") ?? ctx.theme.style.beam.spacingGap,
+      wideBeams: ctx.theme.style.beam.useWideBeams,
+      wideDistance: ctx.theme.style.beam.wideDistance,
       color: ctx.theme.colorOf("beam")
     });
     return {
