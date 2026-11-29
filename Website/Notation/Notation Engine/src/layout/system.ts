@@ -1,4 +1,5 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 export interface PartStaffPosition {
   readonly partIndex: number;
@@ -10,14 +11,15 @@ export interface SystemLayout {
   readonly positions: readonly PartStaffPosition[];
 }
 
-const DEFAULT_STAFF_GAP = ENGRAVING_STYLE.staff.staffDistance;
 /**
  * The gap between two PARTS in the same system, exported because a caller
  * that has to grow it for its own content (Phase 55's lyric rows below
  * one part and chord symbols above the next) needs the floor it is
  * growing FROM, not a second copy of the number.
  */
-export const DEFAULT_PART_GAP = ENGRAVING_STYLE.staff.partDistance;
+export function defaultPartGap(style: ResolvedStyle = ENGRAVING_STYLE): number {
+  return style.staff.partDistance;
+}
 
 /**
  * §9.18's vertical stacking: every part's own staff (or staves, for a
@@ -31,8 +33,8 @@ export const DEFAULT_PART_GAP = ENGRAVING_STYLE.staff.partDistance;
  */
 export function computeSystemLayout(
   partStaffCounts: readonly number[],
-  staffGap: number = DEFAULT_STAFF_GAP,
-  partGap: number = DEFAULT_PART_GAP,
+  staffGap: number = ENGRAVING_STYLE.staff.staffDistance,
+  partGap: number = ENGRAVING_STYLE.staff.partDistance,
 ): SystemLayout {
   const positions: PartStaffPosition[] = [];
   let y = 0;
@@ -59,7 +61,7 @@ export function computeSystemLayout(
 export function computeSystemLayoutVariableGaps(
   partStaffCounts: readonly number[],
   staffGapForPair: (partIndex: number, staffIndexInPart: number) => number,
-  partGap: number = DEFAULT_PART_GAP,
+  partGap: number = ENGRAVING_STYLE.staff.partDistance,
   /**
    * Phase 55: the gap AFTER each part, when it differs per part. A lyric
    * row under part 1 and a chord symbol above part 2 both live in the

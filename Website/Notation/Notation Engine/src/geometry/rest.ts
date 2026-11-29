@@ -1,7 +1,7 @@
 import type { ResolvedStyle } from '../config/style.js';
 import type { DurationType } from '../core/duration.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import { middleLineY } from './staff-extent.js';
+import { middleLineY, negate } from './staff-extent.js';
 
 /**
  * The real SMuFL rest glyph for each duration -- verified against
@@ -58,7 +58,12 @@ export function defaultRestY(
   numLines: number,
   style: ResolvedStyle = ENGRAVING_STYLE,
 ): number {
-  const middle = middleLineY(numLines);
+  // A five-line staff's rest line is its own style leaf: a line index
+  // counted UP from the bottom line, which is why it is negated. Any other
+  // staff derives its line from its own line count, since the leaf's name
+  // says it speaks only for five lines.
+  const middle =
+    numLines === 5 ? negate(style.rest.naturalLineForFiveLineStaff) : middleLineY(numLines);
   if (durationType === 'whole') {
     return middle + style.rest.wholeRestLineOffset;
   }

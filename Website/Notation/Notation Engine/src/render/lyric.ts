@@ -6,6 +6,7 @@ import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { drawTextScaledGlyph } from './glyph.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
 export type RenderExtenderLineOptions = LineInkOptions;
@@ -29,10 +30,6 @@ export function renderExtenderLine(
  * half the x-height puts it where a reader expects, which is the
  * conventional placement for the same glyph.
  */
-const HYPHEN_RISE = ENGRAVING_STYLE.lyric.hyphenRise;
-
-/** How far below the baseline the melisma line sits, as a fraction of the text size. */
-const EXTENDER_DROP = ENGRAVING_STYLE.lyric.extenderDrop;
 
 /** `fontFamily` is `config.fonts.lyricFont` -- the words themselves. */
 export interface RenderLyricRowOptions extends InkOptions {
@@ -46,6 +43,8 @@ export interface RenderLyricRowOptions extends InkOptions {
   readonly elisionWidth: number;
   /** `lyricLineThickness` from the font -- the melisma extender's stroke width. */
   readonly extenderLineThickness: number;
+  /** The caller's resolved style -- `lyric.hyphenRise`/`extenderDrop` are read from it. */
+  readonly style?: ResolvedStyle;
 }
 
 /**
@@ -64,6 +63,7 @@ export function renderLyricRow(
   y: number,
   options: RenderLyricRowOptions,
 ): string {
+  const style = options.style ?? ENGRAVING_STYLE;
   const hyphen = getGlyph(lyricHyphenGlyphName());
   const elision = getGlyph(lyricElisionGlyphName());
   const children: string[] = [];
@@ -85,7 +85,7 @@ export function renderLyricRow(
             drawTextScaledGlyph(
               hyphen,
               item.x - options.hyphenWidth / 2,
-              y - options.fontSize * HYPHEN_RISE,
+              y - options.fontSize * style.lyric.hyphenRise,
               {
                 fontFamily: options.musicFont,
                 fontSize: options.fontSize,
@@ -109,7 +109,11 @@ export function renderLyricRow(
       case 'extender':
         children.push(
           renderExtenderLine(
-            { startX: item.startX, endX: item.endX, y: y + options.fontSize * EXTENDER_DROP },
+            {
+              startX: item.startX,
+              endX: item.endX,
+              y: y + options.fontSize * style.lyric.extenderDrop,
+            },
             { thickness: options.extenderLineThickness, color: options.color },
           ),
         );

@@ -1,8 +1,14 @@
 import type { BeamShape } from '../geometry/beam-shape.js';
-import { beamYAtX, BEAM_HOOK_LENGTH, type BeamSegment } from '../geometry/beam-shape.js';
+import {
+  beamYAtX,
+  BEAM_HOOK_LENGTH,
+  BEAM_WIDE_DISTANCE,
+  type BeamSegment,
+} from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
 import { strokeAttributes, strokedShapeAttributes, type LineInkOptions } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 export interface RenderBeamOptions extends LineInkOptions {
   /**
@@ -25,13 +31,17 @@ export interface RenderBeamOptions extends LineInkOptions {
    */
   readonly spacing: number;
   /**
-   * `beam.useWideBeams`: a group too short to read is drawn at least
-   * `wideDistance` wide, grown evenly at both ends. Off in the house table
-   * (the SMuFL default), on for an engraver who prefers the older look.
+   * `beam.useWideBeams`: the sheet-music convention that a beam line shorter
+   * than `wideDistance` is drawn AT `wideDistance`, overhanging its stems, so
+   * a cramped pair of eighths still reads as a beam rather than as two ticks.
    */
   readonly wideBeams?: boolean;
-  /** `beam.wideDistance`: the minimum drawn length of a wide beam, in staff spaces. */
+  /** `beam.wideDistance`: the length below which a beam line is widened. */
   readonly wideDistance?: number;
+  /** `beam.minLength`: the stub length a hook is drawn at. */
+  readonly hookLength?: number;
+  /** The caller's resolved style -- `beam.curveBow` is read from it. */
+  readonly style?: ResolvedStyle;
 }
 
 /**
@@ -42,42 +52,44 @@ export interface RenderBeamOptions extends LineInkOptions {
  * the mirror image.
  *
  * Each line is clipped to its own segment's stems, and a hook is drawn
- * as a `BEAM_HOOK_LENGTH` stub off the one stem it belongs to, following
+ * as a `beam.minLength` stub off the one stem it belongs to, following
  * the beam's own slope so it reads as a piece of the same beam.
  */
 export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string {
   const { segments, stemXs, thickness, spacing, color } = options;
+  const wideBeams = options.wideBeams ?? false;
+  const wideDistance = options.wideDistance ?? BEAM_WIDE_DISTANCE;
+  const hookLength = options.hookLength ?? BEAM_HOOK_LENGTH;
   const towardNotehead = shape.direction === 'up' ? 1 : -1;
   // See RenderBeamOptions.spacing: SMuFL's beamSpacing is the gap between
   // beams, so successive beam CENTERS are thickness + spacing apart.
   const centerStep = thickness + spacing;
 
-  const wide = options.wideBeams === true;
-  const wideDistance = options.wideDistance ?? ENGRAVING_STYLE.beam.wideDistance;
   const lines: string[] = [];
   for (const segment of segments) {
     const anchorX = stemXs[segment.fromIndex];
     if (anchorX === undefined) continue;
     let x1 = anchorX;
     let x2 = stemXs[segment.toIndex] ?? anchorX;
-    if (segment.hook !== undefined) {
-      // A hook grows OUTWARD from its own stem -- backward from it,
-      // forward past it -- never across it.
-      const hookLength = wide ? Math.max(BEAM_HOOK_LENGTH, wideDistance) : BEAM_HOOK_LENGTH;
+    if (segment.hook === 'backward') {
+      x2 = anchorX;
+      x1 = anchorX - hookLength;
+    } else if (segment.hook === 'forward') {
+      x2 = anchorX + hookLength;
+    }
+
+    // Wide beams: a line too short to read is drawn at `wideDistance` instead,
+    // growing outward from its own anchor so it keeps the side it belongs to.
+    if (wideBeams && x2 - x1 < wideDistance) {
+      const grow = wideDistance - (x2 - x1);
       if (segment.hook === 'backward') {
-        x2 = anchorX;
-        x1 = anchorX - hookLength;
+        x1 -= grow;
+      } else if (segment.hook === 'forward') {
+        x2 += grow;
       } else {
-        x1 = anchorX;
-        x2 = anchorX + hookLength;
+        x1 -= grow / 2;
+        x2 += grow / 2;
       }
-    } else if (wide && Math.abs(x2 - x1) < wideDistance) {
-      // Too short to read: grow both ends by half the shortfall, so the
-      // beam keeps its own centre rather than drifting off its stems.
-      const grow = (wideDistance - Math.abs(x2 - x1)) / 2;
-      const direction = x2 >= x1 ? 1 : -1;
-      x1 -= grow * direction;
-      x2 += grow * direction;
     }
 
     const offset = (segment.level - 1) * centerStep * towardNotehead;
@@ -88,7 +100,7 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
       const midX = (x1 + x2) / 2;
       const midY = (y1 + y2) / 2;
       // Bows gently away from the noteheads (opposite the stem direction) for a curved-style beam -- a rendering choice, not an engraving convention (see PLAN.md §9.13).
-      const bow = ENGRAVING_STYLE.beam.curveBow * -towardNotehead;
+      const bow = (options.style ?? ENGRAVING_STYLE).beam.curveBow * -towardNotehead;
       lines.push(
         svgPath(
           `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,

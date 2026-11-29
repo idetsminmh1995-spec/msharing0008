@@ -513,6 +513,7 @@ function attributesXml(
     previous.timeNumerator === attribute.timeNumerator &&
     previous.timeDenominator === attribute.timeDenominator &&
     previous.timeNumeratorDisplay === attribute.timeNumeratorDisplay &&
+    previous.timeSymbol === attribute.timeSymbol &&
     previous.clefSign === attribute.clefSign &&
     previous.clefLine === attribute.clefLine &&
     previous.staves === attribute.staves &&
@@ -520,6 +521,7 @@ function attributesXml(
   if (same) return '';
 
   const beats = attribute.timeNumeratorDisplay ?? String(attribute.timeNumerator);
+  const timeSymbol = attribute.timeSymbol === undefined ? '' : ` symbol="${attribute.timeSymbol}"`;
   const mode = attribute.mode === undefined ? '' : `<mode>${attribute.mode}</mode>`;
   // A multi-staff part states its clefs per staff; a single-staff one keeps
   // the plain unnumbered `<clef>` every other reader expects.
@@ -537,7 +539,7 @@ function attributesXml(
     '<attributes>' +
     `<divisions>${divisions}</divisions>` +
     `<key><fifths>${attribute.fifths}</fifths>${mode}</key>` +
-    `<time><beats>${beats}</beats><beat-type>${attribute.timeDenominator}</beat-type></time>` +
+    `<time${timeSymbol}><beats>${beats}</beats><beat-type>${attribute.timeDenominator}</beat-type></time>` +
     clef +
     staves +
     staffDetailXml(attribute) +

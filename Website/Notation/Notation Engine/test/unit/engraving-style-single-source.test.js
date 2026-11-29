@@ -1,12 +1,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEngine } from '../helpers/load-engine.js';
+import { engineSources, makeStyleReader } from '../helpers/style-reads.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SRC = path.join(__dirname, '..', '..', 'src');
+const root = fileURLToPath(new URL('../../', import.meta.url));
 
 const NE = loadEngine();
 const STYLE = NE.NotationDefaults.ENGRAVING_STYLE;
@@ -24,27 +22,6 @@ function leavesOf(table) {
   return out;
 }
 
-/** Every file under src/, comments stripped so a doc mention is not a use. */
-function sourceText() {
-  const files = [];
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.ts')) files.push(full);
-    }
-  };
-  walk(SRC);
-  return files
-    .map((f) =>
-      fs
-        .readFileSync(f, 'utf8')
-        .replace(/\/\*[\s\S]*?\*\//g, ' ')
-        .replace(/\/\/[^\n]*/g, ' '),
-    )
-    .join('\n');
-}
-
 /**
  * The keys that are deliberately not read by the renderer.
  *
@@ -56,30 +33,14 @@ function sourceText() {
 const NOT_FOR_THE_RENDERER = new Set(['spatiumMm']);
 
 /**
- * Keys a file pulls out by destructuring, e.g. `const { clefAdvance } = ENGRAVING_STYLE.header;`
- * or, since the renderer reads the RESOLVED table, `const { braceDistance } = theme.style.staff;`.
+ * Keys the engine does not read, each with a stated reason.
+ *
+ * `style-coverage.test.js` owns this list: it fails if an entry stops being
+ * unread or if an unread key is missing from it. Deferring to it here keeps
+ * this test about "the numbers that ARE read come from the table" instead of
+ * restating the same list twice.
  */
-function destructuredFrom(source, group) {
-  const names = new Set();
-  // Both spellings are searched in ONE walk: `ENGRAVING_STYLE.staff` is the
-  // default table, `.style.staff` the resolved one the renderer reads.
-  const needles = [`ENGRAVING_STYLE.${group}`, `style.${group}`];
-  let at = 0;
-  for (;;) {
-    const hits = needles.map((needle) => source.indexOf(needle, at)).filter((hit) => hit !== -1);
-    if (hits.length === 0) break;
-    const next = Math.min(...hits);
-    const binding = /\{([^{}]*)\}\s*=\s*$/.exec(source.slice(Math.max(0, next - 400), next));
-    if (binding) {
-      for (const part of binding[1].split(',')) {
-        const name = part.split(':')[0].trim();
-        if (name) names.add(`${group}.${name}`);
-      }
-    }
-    at = next + 1;
-  }
-  return names;
-}
+const DECLARED_UNREAD = new Set(Object.keys(NE.UNWIRED_STYLE_PATHS));
 
 /**
  * The style table's own promise, enforced.
@@ -91,42 +52,21 @@ function destructuredFrom(source, group) {
  * keeps that from creeping back -- it caught sixteen such keys.
  */
 describe('engraving style: one source of truth', () => {
-  const source = sourceText();
-  const groups = new Set(
-    leavesOf(STYLE)
-      .filter((leaf) => leaf.includes('.'))
-      .map((leaf) => leaf.split('.')[0]),
-  );
-  const pulled = new Set([...groups].flatMap((group) => [...destructuredFrom(source, group)]));
-
-  /**
-   * Whether the drawing code names this leaf. The renderer reads the
-   * RESOLVED table (`theme.style`), not the default one, so a reader is
-   * `ENGRAVING_STYLE.staff.braceDistance` OR `theme.style.staff.braceDistance`
-   * -- both spell the leaf out, and the second is the one a host override
-   * actually reaches.
-   */
-  const isRead = (leaf) => {
-    const escaped = leaf.replace(/\./g, '\\.');
-    // A reader either names the leaf on the table (`ENGRAVING_STYLE.staff.x`,
-    // `theme.style.staff.x`) or looks it up by NAME (`'stroke.staff'` in
-    // STROKE_STYLE_PATHS, `styleValueAt(style, 'header.x')`).
-    return (
-      new RegExp(`(?:ENGRAVING_STYLE|\\bstyle)\\.${escaped}\\b`).test(source) ||
-      source.includes(`'${leaf}'`) ||
-      source.includes(`\`${leaf}\``)
-    );
-  };
-  /** The knobs `config/style.ts` already documents as unread, with reasons. */
-  const documentedUnread = new Set(Object.keys(NE.UNWIRED_STYLE_PATHS));
+  const groups = [
+    ...new Set(
+      leavesOf(STYLE)
+        .filter((leaf) => leaf.includes('.'))
+        .map((leaf) => leaf.split('.')[0]),
+    ),
+  ];
+  // Aliases count as reads of the path they set: `note.stemWidth` moves the
+  // page because it sets `stroke.stem`, and nothing names the old spelling.
+  const isRead = makeStyleReader(engineSources(root), groups, NE.ALIAS_STYLE_PATHS);
 
   test('every key in the table is read somewhere in src', () => {
-    const unread = leavesOf(STYLE).filter((leaf) => {
-      if (NOT_FOR_THE_RENDERER.has(leaf)) return false;
-      if (documentedUnread.has(leaf)) return false;
-      if (pulled.has(leaf)) return false;
-      return !isRead(leaf);
-    });
+    const unread = leavesOf(STYLE).filter(
+      (leaf) => !NOT_FOR_THE_RENDERER.has(leaf) && !DECLARED_UNREAD.has(leaf) && !isRead(leaf),
+    );
     assert.deepEqual(unread, [], `unread style keys: ${unread.join(', ')}`);
   });
 

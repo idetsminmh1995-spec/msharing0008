@@ -35,8 +35,6 @@ export function voiceRestOffset(voiceId: number, style: ResolvedStyle = ENGRAVIN
   return voiceId % 2 === 1 ? -step : step;
 }
 
-const NOTEHEAD_COLLISION_THRESHOLD = ENGRAVING_STYLE.voice.noteheadCollisionThreshold;
-
 export interface NoteheadCollisionResolution {
   readonly offsetA: number;
   readonly offsetB: number;
@@ -63,9 +61,10 @@ export function resolveNoteheadCollision(
   positionB: number,
   voiceIdB: number,
   noteheadWidth: number,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): NoteheadCollisionResolution {
   const distance = Math.abs(positionA - positionB);
-  if (distance >= NOTEHEAD_COLLISION_THRESHOLD) {
+  if (distance >= style.voice.noteheadCollisionThreshold) {
     return { offsetA: 0, offsetB: 0 };
   }
   if (voiceIdA < voiceIdB) {

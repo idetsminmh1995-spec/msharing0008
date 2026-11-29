@@ -132,6 +132,8 @@ export interface MeasureAttributes {
   readonly timeDenominator: number;
   /** STATUS C3/§9.4: an additive meter's written form ("3+2+2"), when the file wrote one. Absent for an ordinary meter. */
   readonly timeNumeratorDisplay?: string;
+  /** `<time symbol="common|cut">`, when the file drew a symbol instead of digits. */
+  readonly timeSymbol?: 'common' | 'cut';
   readonly clefSign: string;
   readonly clefLine?: number;
   /** Integration A: how many staves this part has (piano = 2, most instruments = 1). */
@@ -192,6 +194,8 @@ export interface PositionedAttributeChange {
   readonly timeNumerator: number;
   readonly timeDenominator: number;
   readonly timeNumeratorDisplay?: string;
+  /** `<time symbol="common|cut">`, when the file drew a symbol instead of digits. */
+  readonly timeSymbol?: 'common' | 'cut';
   readonly clefSign: string;
   readonly clefLine?: number;
   readonly staves: number;
@@ -737,6 +741,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
     let currentTimeDenominator = DEFAULT_TIME_DENOMINATOR;
     /** STATUS C3: an additive meter's written form, cleared whenever a later <time> is an ordinary one -- otherwise a 7/8 "3+2+2" would keep displaying over a subsequent plain 4/4. */
     let currentTimeNumeratorDisplay: string | undefined;
+    let currentTimeSymbol: 'common' | 'cut' | undefined;
     let currentClefSign = DEFAULT_CLEF_SIGN;
     let currentClefLine: number | undefined = DEFAULT_CLEF_LINE;
     let currentTranspose: TransposeSpec = { chromatic: 0, semitones: 0 };
@@ -777,6 +782,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
         ...(currentTimeNumeratorDisplay !== undefined
           ? { timeNumeratorDisplay: currentTimeNumeratorDisplay }
           : {}),
+        ...(currentTimeSymbol !== undefined ? { timeSymbol: currentTimeSymbol } : {}),
         clefSign: currentClefSign,
         ...(currentClefLine !== undefined ? { clefLine: currentClefLine } : {}),
         staves: currentStaves,
@@ -820,6 +826,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
             // Deliberately assigned even when undefined: a new <time> that
             // is NOT additive must clear a previous additive display.
             currentTimeNumeratorDisplay = update.timeNumeratorDisplay;
+            currentTimeSymbol = update.timeSymbol;
           }
           if (update.timeDenominator !== undefined) currentTimeDenominator = update.timeDenominator;
           if (tick === 0) {
@@ -1299,6 +1306,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
         ...(currentTimeNumeratorDisplay !== undefined
           ? { timeNumeratorDisplay: currentTimeNumeratorDisplay }
           : {}),
+        ...(currentTimeSymbol !== undefined ? { timeSymbol: currentTimeSymbol } : {}),
         clefSign: currentClefSign,
         ...(currentClefLine !== undefined ? { clefLine: currentClefLine } : {}),
         staves: currentStaves,

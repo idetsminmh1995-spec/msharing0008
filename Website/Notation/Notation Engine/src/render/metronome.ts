@@ -3,6 +3,7 @@ import { estimateTextWidth } from '../geometry/text-metrics.js';
 import { metronomeTempoText } from '../geometry/metronome.js';
 import { renderText } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { renderNamedGlyph } from './glyph.js';
 
@@ -12,6 +13,8 @@ export interface RenderMetronomeMarkOptions extends MixedInkOptions {
   readonly y: number;
   /** A small horizontal gap inserted after the note glyph (and its dot, if any), before the "=" -- real engraving leaves visible space here rather than crowding the two together. */
   readonly noteToEqualsGap: number;
+  /** The caller's resolved style -- `metronome.dotGap` is read from it. */
+  readonly style?: ResolvedStyle;
 }
 
 /** Bravura's published font advance; ink bounds are not used as cursor movement. */
@@ -34,8 +37,6 @@ function glyphAdvanceWidth(glyphName: string): number {
  * notehead by the time the glyph ends; this is just enough space to keep
  * it off the stem.
  */
-const DOT_GAP = ENGRAVING_STYLE.metronome.dotGap;
-
 /**
  * The full metronome mark's total rendered width -- note glyph (+dot, if
  * any), the gap, then the "= 120" text. Exposed so a caller (Phase
@@ -56,9 +57,12 @@ export function metronomeMarkWidth(
   beatsPerMinute: number,
   fontSize: number,
   noteToEqualsGap: number,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): number {
   let width = glyphAdvanceWidth(noteGlyphName);
-  if (dotGlyphName !== undefined) width += DOT_GAP + glyphAdvanceWidth(dotGlyphName);
+  if (dotGlyphName !== undefined) {
+    width += style.metronome.dotGap + glyphAdvanceWidth(dotGlyphName);
+  }
   width += noteToEqualsGap;
   width += estimateTextWidth(metronomeTempoText(beatsPerMinute), fontSize);
   return width;
@@ -87,8 +91,9 @@ export function renderMetronomeMark(
   parts.push(glyphAt(noteGlyphName, cursorX, options));
   cursorX += glyphAdvanceWidth(noteGlyphName);
 
+  const style = options.style ?? ENGRAVING_STYLE;
   if (dotGlyphName !== undefined) {
-    cursorX += DOT_GAP;
+    cursorX += style.metronome.dotGap;
     parts.push(glyphAt(dotGlyphName, cursorX, options));
     cursorX += glyphAdvanceWidth(dotGlyphName);
   }

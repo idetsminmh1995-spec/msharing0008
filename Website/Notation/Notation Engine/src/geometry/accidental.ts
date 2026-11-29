@@ -131,6 +131,9 @@ export function accidentalGlyphName(alter: number, preferredGlyphName?: string):
   return name;
 }
 
+/** `note.accidentalColumnClearance`'s default, for a call with no style table in hand. */
+export const DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = 2.5;
+
 export interface AccidentalPlacement {
   /** Which column this accidental sits in: 0 is closest to the notehead, higher numbers are further left. */
   readonly column: number;
@@ -150,11 +153,9 @@ export interface AccidentalPlacement {
  * (not sorted order) so callers can zip the result back against their
  * original note list directly.
  */
-export const DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = ENGRAVING_STYLE.note.accidentalColumnClearance;
-
 export function assignAccidentalColumns(
   positions: readonly number[],
-  clearance: number = DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE,
+  clearance: number = ENGRAVING_STYLE.note.accidentalColumnClearance,
 ): readonly AccidentalPlacement[] {
   const COLLISION_DISTANCE = clearance;
 

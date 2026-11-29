@@ -3,6 +3,7 @@ import { requireGlyph } from '../glyphs/glyph-table.js';
 import { glyphInk } from '../geometry/glyph-metrics.js';
 import { hasBackground, svgRect } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { drawGlyph } from './glyph.js';
 
 export interface RenderTabNumberOptions extends InkOptions {
@@ -28,6 +29,8 @@ export interface RenderTabNumberOptions extends InkOptions {
    * leaving the reader to notice.
    */
   readonly backgroundColor: string;
+  /** The caller's resolved style -- `tab.maskHalfHeight`/`maskPadding` are read from it. */
+  readonly style?: ResolvedStyle;
 }
 
 interface TabGlyphMetrics {
@@ -53,11 +56,6 @@ function tabGlyphMetrics(glyphName: string): TabGlyphMetrics {
     inkBottom: ink.bottom,
   };
 }
-
-/** Vertical half-height of the mask, in staff spaces -- enough to clear the digits without eating the neighbouring lines. */
-const MASK_HALF_HEIGHT = ENGRAVING_STYLE.tab.maskHalfHeight;
-/** Horizontal padding either side of the digits, so the line stops slightly clear of the glyphs. */
-const MASK_PADDING = ENGRAVING_STYLE.tab.maskPadding;
 
 /**
  * Draws a fret number on its string's line: a background-coloured mask
@@ -94,13 +92,16 @@ export function renderTabNumber(
   // half the digits' own ink height.
   const baselineY = options.y + (inkTop + inkBottom) / 2;
 
+  const style = options.style ?? ENGRAVING_STYLE;
+  const maskPadding = style.tab.maskPadding;
+  const maskHalfHeight = style.tab.maskHalfHeight;
   const parts: string[] = hasBackground(options.backgroundColor)
     ? [
         svgRect(
-          originX + inkLeft - MASK_PADDING,
-          options.y - MASK_HALF_HEIGHT,
-          inkWidth + MASK_PADDING * 2,
-          MASK_HALF_HEIGHT * 2,
+          originX + inkLeft - maskPadding,
+          options.y - maskHalfHeight,
+          inkWidth + maskPadding * 2,
+          maskHalfHeight * 2,
           { fill: options.backgroundColor },
         ),
       ]

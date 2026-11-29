@@ -797,6 +797,20 @@ The audit left one concrete risk: the engine shipped `src/musescore/`, a copy of
 
 **What is deliberately kept:** the audited upstream repository remains a pinned reference *only* — links and behaviour notes, no copied source. Exporter-provenance references (a fixture another program exported, a format's own element) stay, because they are cross-software facts, not engine provenance.
 
+### No silently dead style knobs — 2026-11-18
+
+`ENGRAVING_STYLE` သည် engine ၏ style မျက်နှာပြင် တစ်ခုလုံး ဖြစ်သည်၊ ထို့ကြောင့် knob တစ်ခုချင်းက `config.style` မှ ရောက်နိုင်သည်။ သို့သော် "ရောက်နိုင်သည်" နှင့် "ဆွဲသည်" မတူပါ -- knob တစ်ခုကို host က သတ်မှတ်လိုက်ပြီး စာမျက်နှာက မရွေ့ဘဲ နေလျှင် အဲဒါက တိတ်ဆိတ်စွာ သေနေသော knob ဖြစ်သည်။ ယခု ထို အခြေအနေ နှစ်မျိုးလုံးကို test က ဖမ်းသည်။
+
+- [x] `test/helpers/style-reads.js` -- "engine က ဒီ knob ကို တကယ်ဖတ်သလား" ကို ဆုံးဖြတ်သည့် detector တစ်ခုတည်း။ စာလုံးပေါင်း လေးမျိုး (table တိုက်ရိုက်၊ resolved style၊ destructured binding၊ path string) ကို ဖတ်ခြင်းအဖြစ် ရေတွက်ပြီး၊ load-time copy (`const GAP = ENGRAVING_STYLE.marks.tempoGap`) ကို မရေတွက်ပါ -- ၎င်းက override မတိုင်မီ တန်ဖိုးကို freeze လုပ်သဖြင့် မျက်နှာပြင်က မရွေ့နိုင်၊ မဖတ်ခြင်းနှင့် အတူတူပင်။
+- [x] `test/unit/style-coverage.test.js` နှင့် `test/unit/engraving-style-single-source.test.js` နှစ်ခုလုံး ထို detector တစ်ခုတည်းကို သုံးသည် -- နှစ်ခု ဘယ်တော့မှ မကွဲနိုင်။
+- [x] `rest.naturalLineForFiveLineStaff` ကို `geometry/rest.ts` ၏ `defaultRestY` တွင် တကယ်ချိတ်ပြီး၊ "not yet wired" စာရင်းမှ ဖျက်သည်။ `slur.tieMidWidth`, `slur.minTieLength`, `articulation.minDistance` alias သုံးခုကို ဖျက်သည် (ဘယ်သူမှ မဖတ်၊ ရှိနေခြင်းက အလုပ်လုပ်သည်ဟု မှားယွင်းစွာ ကြော်ငြာသည်)။
+- [x] `test/unit/style-probe.test.js` -- `style-probe.musicxml` ကို ဆွဲပြီး knob တစ်ခုချင်းကို အိမ်တန်ဖိုးနှင့် ဝေးသော တန်ဖိုးဖြင့် override လုပ်ကာ SVG ရွေ့မရွေ့ စစ်သည်။ ဤသည် ပထမ test ၏ အခြားတစ်ဝက် -- ပထမက "drawing pass က နာမည်တပ်သလား"၊ ဤသည်က "နာမည်တပ်လျှင် မင် ရွေ့သလား"။
+- [x] `test/fixtures/musicxml/style-probe.musicxml` -- style knob များအတွက် သီးသန့် fixture တစ်ခု (accidental နှစ်ကော်လံ၊ fermata၊ trill၊ slide/glissando၊ 8va၊ common-time၊ hairpin/pedal)။ Fixture matrix ကို `npm run fixtures` ဖြင့် ပြန်ထုတ်သည်။
+- [x] `ALIAS_STYLE_PATHS` ကို single-source test က ဖတ်ခြင်းအဖြစ် ရေတွက်သည် -- `note.stemWidth` က `stroke.stem` ကို သတ်မှတ်သဖြင့် စာမျက်နှာ ရွေ့သည်။
+- [x] Verify: `npm run verify` = **1859/1859 pass**; `API.md` 856 symbols, `MusicXML-Fixture-Matrix.md` 61 fixtures, နှစ်ခုလုံး up-to-date။
+
+**မှတ်ချက်:** `UNWIRED_STYLE_PATHS` တွင် knob ၃၃ ခု ကျန်သေးသည် (header ၁၈၊ grace slash ၃၊ small-mag ၃၊ barline spacing ၃၊ အခြား ၆)။ တစ်ခုချင်းတွင် အကြောင်းပြချက် ရှိပြီး `styleDiagnostics` က `UNSUPPORTED_STYLE_PATH` အဖြစ် ဖော်ပြသည် -- တိတ်ဆိတ်စွာ လက်ခံခြင်း မရှိ။ စာရင်းကို test က နှစ်ဖက်လုံးမှ စောင့်ကြည့်သဖြင့် knob တစ်ခု ချိတ်ပြီးသွားလျှင် သို့မဟုတ် အသစ်တစ်ခု မဖတ်ဖြစ်လာလျှင် ချက်ချင်း သိရသည်။
+
 ### R2 SoundFont integration milestone — 2026-11-13
 
 - [x] Notation playback event များတွင် `midiNotes` နှင့် `durationTicks` ထည့်ပြီး Sound Engine scheduling အတွက် typed data ပေးရန်။
