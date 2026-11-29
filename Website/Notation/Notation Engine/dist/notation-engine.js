@@ -69061,13 +69061,13 @@ var NotationEngine = (() => {
   };
 
   // src/geometry/octave-shift.ts
-  function octaveShiftMetrics(overrides) {
+  function octaveShiftMetrics(overrides, style = ENGRAVING_STYLE) {
     return {
-      hook: ENGRAVING_STYLE.octaveShift.hook,
-      labelInset: ENGRAVING_STYLE.octaveShift.labelInset,
-      labelLift: ENGRAVING_STYLE.octaveShift.labelLift,
-      labelSize: ENGRAVING_STYLE.octaveShift.labelSize,
-      gapAboveStaff: ENGRAVING_STYLE.octaveShift.gapAboveStaff,
+      hook: style.octaveShift.hook,
+      labelInset: style.octaveShift.labelInset,
+      labelLift: style.octaveShift.labelLift,
+      labelSize: style.octaveShift.labelSize,
+      gapAboveStaff: style.octaveShift.gapAboveStaff,
       ...overrides
     };
   }
@@ -69097,11 +69097,11 @@ var NotationEngine = (() => {
   }
 
   // src/geometry/pedal.ts
-  function pedalMetrics(overrides) {
+  function pedalMetrics(overrides, style = ENGRAVING_STYLE) {
     return {
-      lineGap: ENGRAVING_STYLE.marks.dynamicGap,
-      lineLift: ENGRAVING_STYLE.pedal.lineLift,
-      startInset: ENGRAVING_STYLE.pedal.startInset,
+      lineGap: style.marks.dynamicGap,
+      lineLift: style.pedal.lineLift,
+      startInset: style.pedal.startInset,
       ...overrides
     };
   }
@@ -69412,20 +69412,28 @@ var NotationEngine = (() => {
     return chordStemDirection(input.positions, middleLineY(input.numLines));
   }
   var DEFAULT_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
-  var MIN_STEM_LENGTH = ENGRAVING_STYLE.stem.shortest;
-  var STEM_SHORTEN = ENGRAVING_STYLE.stem.shorten;
-  var STEM_SHORTEN_FROM = ENGRAVING_STYLE.stem.shortenFrom;
-  function computeStemLength(notePosition, staffMiddleLineY, direction) {
+  function computeStemLength(notePosition, staffMiddleLineY, direction, style = ENGRAVING_STYLE) {
+    const {
+      length: defaultLength,
+      shortest: minimumLength,
+      shorten: mayShorten,
+      /**
+       * How many staff spaces past the staff's own edge a note must sit
+       * before its stem is shortened. At 1, a note one whole space outside
+       * the staff is the first to shorten.
+       */
+      shortenFrom
+    } = style.stem;
     const signedDistance = notePosition - staffMiddleLineY;
     const requiredToReachMiddle = Math.abs(signedDistance);
     const headingTowardMiddle = direction === "down" && signedDistance <= 0 || direction === "up" && signedDistance >= 0;
     if (headingTowardMiddle) {
-      return Math.max(DEFAULT_STEM_LENGTH, requiredToReachMiddle, MIN_STEM_LENGTH);
+      return Math.max(defaultLength, requiredToReachMiddle, minimumLength);
     }
-    if (!STEM_SHORTEN) return DEFAULT_STEM_LENGTH;
+    if (!mayShorten) return defaultLength;
     const staffHalfExtent = Math.abs(staffMiddleLineY);
-    const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - STEM_SHORTEN_FROM);
-    return Math.max(DEFAULT_STEM_LENGTH - beyondStaff, MIN_STEM_LENGTH);
+    const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - shortenFrom);
+    return Math.max(defaultLength - beyondStaff, minimumLength);
   }
 
   // src/geometry/flag.ts
@@ -69824,24 +69832,24 @@ var NotationEngine = (() => {
     const allUp = stemDirections.every((d) => d === "up");
     return allUp ? "below" : "above";
   }
-  var MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
-  function arcHeightForSpan(span) {
-    const { shoulderShortSlope, shoulderBase, shoulderLogCap } = ENGRAVING_STYLE.slur;
+  function arcHeightForSpan(span, style = ENGRAVING_STYLE) {
+    const { shoulderShortSlope, shoulderBase, shoulderLogCap } = style.slur;
+    const minimumArcHeight = style.slur.midWidth * 2;
     const length = Math.abs(span);
     const shoulder = length <= 2 ? length * shoulderShortSlope : Math.min(Math.log10(1 + (length - 2) / 2) * 2, shoulderLogCap) + shoulderBase;
     const CUBIC_APEX_OF_SHOULDER = 0.75;
-    return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
+    return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, minimumArcHeight);
   }
-  function computeSlurShape(startX, endX, y, side) {
-    return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX) };
+  function computeSlurShape(startX, endX, y, side, style = ENGRAVING_STYLE) {
+    return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX, style) };
   }
 
   // src/geometry/tie.ts
   function tieSide(stemDirection) {
     return stemDirection === "down" ? "above" : "below";
   }
-  function computeTieShape(startX, endX, y, side) {
-    return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX) };
+  function computeTieShape(startX, endX, y, side, style = ENGRAVING_STYLE) {
+    return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX, style) };
   }
 
   // src/geometry/tuplet.ts
@@ -71728,8 +71736,27 @@ ${denominator}`;
       skylineColor: "rgba(220, 40, 40, 0.75)"
     }
   };
+  var LAYOUT_STYLE_PROJECTIONS = [
+    { path: "measure.spacing", section: "spacing", field: "durationSlope" },
+    { path: "measure.spacingDensity", section: "spacing", field: "spacingDensity" },
+    { path: "note.minNoteDistance", section: "spacing", field: "minNoteDistance" },
+    { path: "measure.minWidth", section: "spacing", field: "minMeasureWidth" },
+    { path: "staff.staffDistance", section: "staves", field: "minStaffDistance" },
+    { path: "staff.minSystemDistance", section: "staves", field: "minSystemDistance" }
+  ];
   function resolveConfig(overrides) {
     const resolvedStyle = resolveStyle(overrides?.style);
+    const spacing = { ...DEFAULT_CONFIG.spacing, ...overrides?.spacing };
+    const staves = { ...DEFAULT_CONFIG.staves, ...overrides?.staves };
+    for (const projection of LAYOUT_STYLE_PROJECTIONS) {
+      if (!resolvedStyle.overridden.has(projection.path)) continue;
+      const explicit = overrides?.[projection.section];
+      if (explicit?.[projection.field] !== void 0) continue;
+      const value = styleValueAt(resolvedStyle.style, projection.path);
+      if (typeof value === "number") {
+        (projection.section === "spacing" ? spacing : staves)[projection.field] = value;
+      }
+    }
     return {
       colors: { ...DEFAULT_CONFIG.colors, ...overrides?.colors },
       layout: { ...DEFAULT_CONFIG.layout, ...overrides?.layout },
@@ -71747,8 +71774,8 @@ ${denominator}`;
       barNumbers: { ...DEFAULT_CONFIG.barNumbers, ...overrides?.barNumbers },
       tempoMarks: { ...DEFAULT_CONFIG.tempoMarks, ...overrides?.tempoMarks },
       keySignature: { ...DEFAULT_CONFIG.keySignature, ...overrides?.keySignature },
-      spacing: { ...DEFAULT_CONFIG.spacing, ...overrides?.spacing },
-      staves: { ...DEFAULT_CONFIG.staves, ...overrides?.staves },
+      spacing,
+      staves,
       page: { ...DEFAULT_CONFIG.page, ...overrides?.page },
       drums: { ...DEFAULT_CONFIG.drums, ...overrides?.drums },
       text: { ...DEFAULT_CONFIG.text, ...overrides?.text },
@@ -80409,7 +80436,12 @@ ${xrefOffset}
       ...explicitDirection !== void 0 ? { explicitDirection } : {}
     });
     if (ev.duration.type !== "whole") {
-      const length = computeStemLength(head.position, middleLineY(ctx.staffLines), direction);
+      const length = computeStemLength(
+        head.position,
+        middleLineY(ctx.staffLines),
+        direction,
+        ctx.theme.style
+      );
       const stemOptions = {
         noteheadGlyphName: head.noteheadGlyph,
         noteX: x2,
@@ -80539,7 +80571,7 @@ ${xrefOffset}
     const beamPositions = members.map(beamPositionOf);
     const naturalLength = Math.max(
       DEFAULT_UNBEAMED_STEM_LENGTH,
-      ...beamPositions.map((p) => computeStemLength(p, middle, direction))
+      ...beamPositions.map((p) => computeStemLength(p, middle, direction, ctx.theme.style))
     );
     const anchorName = direction === "up" ? "stemUpSE" : "stemDownNW";
     const stemXs = members.map((m) => {
@@ -80777,7 +80809,12 @@ ${xrefOffset}
         const outermost = direction === "up" ? Math.max(...positions2) : Math.min(...positions2);
         const outermostIndex = positions2.findIndex((position) => position === outermost);
         const stemGlyph = heads.glyphs[outermostIndex] ?? heads.widestGlyph;
-        const length = computeStemLength(outermost, middleLineY(ctx.staffLines), direction);
+        const length = computeStemLength(
+          outermost,
+          middleLineY(ctx.staffLines),
+          direction,
+          ctx.theme.style
+        );
         const stemOptions = {
           noteheadGlyphName: stemGlyph,
           noteX: x2,
@@ -81018,7 +81055,7 @@ ${xrefOffset}
   function renderSlurCurve(anchors, startX, endX, y, theme) {
     if (anchors.length < 2) return "";
     const side = slurSide(anchors.map((a) => a.direction));
-    return renderSlur(computeSlurShape(startX, endX, y, side), {
+    return renderSlur(computeSlurShape(startX, endX, y, side, theme.style), {
       color: theme.colorOf("slur"),
       midpointThickness: lineWidth(
         theme,
@@ -82430,7 +82467,7 @@ ${xrefOffset}
             attrs.staffLinesByStaff[1] ?? STAFF_LINES
           ).height;
           const side = span.start.type === "down" ? "below" : "above";
-          const metrics = octaveShiftMetrics();
+          const metrics = octaveShiftMetrics(void 0, theme.style);
           const bracketY = (systemIndex) => {
             const staffTopY = staffBottomY + (systemOrigins[systemIndex]?.systemY ?? 0) - topStaffHeight;
             const staffNearLineY = side === "above" ? staffTopY : staffTopY + topStaffHeight;
@@ -82583,7 +82620,7 @@ ${xrefOffset}
                 })
               );
             }
-            const pedalMetricsHere = pedalMetrics();
+            const pedalMetricsHere = pedalMetrics(void 0, theme.style);
             const pedalThickness = lineWidth(
               theme,
               void 0,
@@ -83081,7 +83118,8 @@ ${xrefOffset}
                             arrivingTie.x + noteheadWidth(arrivingTie.noteheadGlyph),
                             arrivingX,
                             arrivingTie.y,
-                            tieSide(arrivingTie.direction)
+                            tieSide(arrivingTie.direction),
+                            theme.style
                           ),
                           {
                             color: theme.colorOf("tie"),
@@ -83115,7 +83153,8 @@ ${xrefOffset}
                             memberX + noteheadWidth(memberAnchor.noteheadGlyph),
                             nextX,
                             eventCtx.measureBottomY + memberAnchor.topPosition,
-                            tieSide(memberAnchor.direction)
+                            tieSide(memberAnchor.direction),
+                            theme.style
                           ),
                           {
                             color: theme.colorOf("tie"),
@@ -83213,7 +83252,7 @@ ${xrefOffset}
                     } else if (pendingTie.systemIndex === layout.systemIndex) {
                       const side = tieSide(pendingTie.direction);
                       const startX = pendingTie.x + noteheadWidth(pendingTie.noteheadGlyph);
-                      const shape = computeTieShape(startX, eventX, pendingTie.y, side);
+                      const shape = computeTieShape(startX, eventX, pendingTie.y, side, theme.style);
                       svgParts.push(
                         renderTie(shape, {
                           color: theme.colorOf("tie"),
@@ -83239,7 +83278,7 @@ ${xrefOffset}
                         (s) => (systemBounds.get(s)?.y ?? 0) + staffBottomOffset + tiePosition,
                         (fromX, toX, y) => {
                           if (!(toX > fromX)) return "";
-                          return renderTie(computeTieShape(fromX, toX, y, side), {
+                          return renderTie(computeTieShape(fromX, toX, y, side, theme.style), {
                             color: theme.colorOf("tie"),
                             midpointThickness: lineWidth(
                               ctx.theme,

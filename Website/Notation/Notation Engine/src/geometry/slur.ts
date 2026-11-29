@@ -1,4 +1,5 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import type { StemDirection } from './stem.js';
 import type { TieSide } from './tie.js';
 
@@ -29,7 +30,6 @@ export function slurSide(stemDirections: readonly StemDirection[]): SlurSide {
  * a smudge between two noteheads. Twice the midpoint thickness is the
  * point at which the shape is unmistakably an arc.
  */
-const MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
 
 /**
  * How high a slur or tie arcs over its own span, in staff spaces.
@@ -50,8 +50,10 @@ const MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
  * of the engine has any use for. Whatever `renderSlur`/`renderTie` then
  * do to hit it is their business.
  */
-export function arcHeightForSpan(span: number): number {
-  const { shoulderShortSlope, shoulderBase, shoulderLogCap } = ENGRAVING_STYLE.slur;
+export function arcHeightForSpan(span: number, style: ResolvedStyle = ENGRAVING_STYLE): number {
+  const { shoulderShortSlope, shoulderBase, shoulderLogCap } = style.slur;
+  // Twice the midpoint thickness: see `MINIMUM_ARC_HEIGHT`'s note above.
+  const minimumArcHeight = style.slur.midWidth * 2;
   const length = Math.abs(span);
   const shoulder =
     length <= 2
@@ -59,7 +61,7 @@ export function arcHeightForSpan(span: number): number {
       : Math.min(Math.log10(1 + (length - 2) / 2) * 2, shoulderLogCap) + shoulderBase;
   // A cubic peaks at three quarters of its shoulders (see above).
   const CUBIC_APEX_OF_SHOULDER = 0.75;
-  return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
+  return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, minimumArcHeight);
 }
 
 export interface SlurShape {
@@ -85,6 +87,7 @@ export function computeSlurShape(
   endX: number,
   y: number,
   side: SlurSide,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): SlurShape {
-  return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX) };
+  return { startX, endX, y, side, bulgeHeight: arcHeightForSpan(endX - startX, style) };
 }

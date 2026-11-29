@@ -2670,7 +2670,12 @@ function renderNoteOrRest(
   });
 
   if (ev.duration.type !== 'whole') {
-    const length = computeStemLength(head.position, middleLineY(ctx.staffLines), direction);
+    const length = computeStemLength(
+      head.position,
+      middleLineY(ctx.staffLines),
+      direction,
+      ctx.theme.style,
+    );
     const stemOptions = {
       noteheadGlyphName: head.noteheadGlyph,
       noteX: x,
@@ -2892,7 +2897,7 @@ function renderBeamGroup(
   const beamPositions = members.map(beamPositionOf);
   const naturalLength = Math.max(
     DEFAULT_UNBEAMED_STEM_LENGTH,
-    ...beamPositions.map((p) => computeStemLength(p, middle, direction)),
+    ...beamPositions.map((p) => computeStemLength(p, middle, direction, ctx.theme.style)),
   );
   const anchorName = direction === 'up' ? 'stemUpSE' : 'stemDownNW';
   // Integration P: the beam's own endpoints must land where the stems
@@ -3255,7 +3260,12 @@ function renderChord(
       const outermost = direction === 'up' ? Math.max(...positions) : Math.min(...positions);
       const outermostIndex = positions.findIndex((position) => position === outermost);
       const stemGlyph = heads.glyphs[outermostIndex] ?? heads.widestGlyph;
-      const length = computeStemLength(outermost, middleLineY(ctx.staffLines), direction);
+      const length = computeStemLength(
+        outermost,
+        middleLineY(ctx.staffLines),
+        direction,
+        ctx.theme.style,
+      );
       const stemOptions = {
         noteheadGlyphName: stemGlyph,
         noteX: x,
@@ -3654,7 +3664,7 @@ function renderSlurCurve(
 ): string {
   if (anchors.length < 2) return '';
   const side = slurSide(anchors.map((a) => a.direction));
-  return renderSlur(computeSlurShape(startX, endX, y, side), {
+  return renderSlur(computeSlurShape(startX, endX, y, side, theme.style), {
     color: theme.colorOf('slur'),
     midpointThickness: lineWidth(
       theme,
@@ -6143,7 +6153,7 @@ export function renderParsedMusicXml(
         // A "down" shift sounds lower, so its bracket hangs BELOW the
         // staff and hooks UP toward it; an "up" shift is the mirror.
         const side: OctaveShiftSide = span.start.type === 'down' ? 'below' : 'above';
-        const metrics = octaveShiftMetrics();
+        const metrics = octaveShiftMetrics(undefined, theme.style);
         const bracketY = (systemIndex: number): number => {
           const staffTopY =
             staffBottomY + (systemOrigins[systemIndex]?.systemY ?? 0) - topStaffHeight;
@@ -6343,7 +6353,7 @@ export function renderParsedMusicXml(
               }),
             );
           }
-          const pedalMetricsHere = pedalMetrics();
+          const pedalMetricsHere = pedalMetrics(undefined, theme.style);
           const pedalThickness = lineWidth(
             theme,
             undefined,
@@ -7060,6 +7070,7 @@ export function renderParsedMusicXml(
                           arrivingX,
                           arrivingTie.y,
                           tieSide(arrivingTie.direction),
+                          theme.style,
                         ),
                         {
                           color: theme.colorOf('tie'),
@@ -7100,6 +7111,7 @@ export function renderParsedMusicXml(
                           nextX,
                           eventCtx.measureBottomY + memberAnchor.topPosition,
                           tieSide(memberAnchor.direction),
+                          theme.style,
                         ),
                         {
                           color: theme.colorOf('tie'),
@@ -7216,7 +7228,7 @@ export function renderParsedMusicXml(
                   } else if (pendingTie.systemIndex === layout.systemIndex) {
                     const side = tieSide(pendingTie.direction);
                     const startX = pendingTie.x + noteheadWidth(pendingTie.noteheadGlyph);
-                    const shape = computeTieShape(startX, eventX, pendingTie.y, side);
+                    const shape = computeTieShape(startX, eventX, pendingTie.y, side, theme.style);
                     svgParts.push(
                       renderTie(shape, {
                         color: theme.colorOf('tie'),
@@ -7263,7 +7275,7 @@ export function renderParsedMusicXml(
                       (s) => (systemBounds.get(s)?.y ?? 0) + staffBottomOffset + tiePosition,
                       (fromX, toX, y) => {
                         if (!(toX > fromX)) return '';
-                        return renderTie(computeTieShape(fromX, toX, y, side), {
+                        return renderTie(computeTieShape(fromX, toX, y, side, theme.style), {
                           color: theme.colorOf('tie'),
                           midpointThickness: lineWidth(
                             ctx.theme,

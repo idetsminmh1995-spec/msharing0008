@@ -10,7 +10,7 @@
 
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import { QUARTER_NOTE_SPACE } from '../notation-defaults/spacing-law.js';
-import { resolveStyle, styleDiagnostics } from './style.js';
+import { resolveStyle, styleDiagnostics, styleValueAt } from './style.js';
 import type { ResolvedStyle, StyleConfig } from './style.js';
 
 // ---- colors (Phase 18: note color system; Phase 48: full theming) ----
@@ -674,8 +674,42 @@ export const DEFAULT_CONFIG: EngineConfig = {
  * the rest of the engine should call to get a usable config; nothing else
  * should read DEFAULT_CONFIG directly or hardcode a fallback value.
  */
+/**
+ * Style paths that ALSO exist as a knob of their own under `spacing` or
+ * `staves`.
+ *
+ * The layout knobs predate `config.style`; both name the same measurement,
+ * and two ways to say one number is how the two drift apart. A style
+ * override is therefore projected onto its knob -- and a knob the caller
+ * set EXPLICITLY still wins, because naming the knob is the more specific
+ * request (the same precedence the rest of the config follows).
+ */
+const LAYOUT_STYLE_PROJECTIONS: readonly {
+  readonly path: string;
+  readonly section: 'spacing' | 'staves';
+  readonly field: string;
+}[] = [
+  { path: 'measure.spacing', section: 'spacing', field: 'durationSlope' },
+  { path: 'measure.spacingDensity', section: 'spacing', field: 'spacingDensity' },
+  { path: 'note.minNoteDistance', section: 'spacing', field: 'minNoteDistance' },
+  { path: 'measure.minWidth', section: 'spacing', field: 'minMeasureWidth' },
+  { path: 'staff.staffDistance', section: 'staves', field: 'minStaffDistance' },
+  { path: 'staff.minSystemDistance', section: 'staves', field: 'minSystemDistance' },
+];
+
 export function resolveConfig(overrides?: PartialEngineConfig): EngineConfig {
   const resolvedStyle = resolveStyle(overrides?.style);
+  const spacing: Record<string, unknown> = { ...DEFAULT_CONFIG.spacing, ...overrides?.spacing };
+  const staves: Record<string, unknown> = { ...DEFAULT_CONFIG.staves, ...overrides?.staves };
+  for (const projection of LAYOUT_STYLE_PROJECTIONS) {
+    if (!resolvedStyle.overridden.has(projection.path)) continue;
+    const explicit = overrides?.[projection.section] as Record<string, unknown> | undefined;
+    if (explicit?.[projection.field] !== undefined) continue;
+    const value = styleValueAt(resolvedStyle.style, projection.path);
+    if (typeof value === 'number') {
+      (projection.section === 'spacing' ? spacing : staves)[projection.field] = value;
+    }
+  }
   return {
     colors: { ...DEFAULT_CONFIG.colors, ...overrides?.colors },
     layout: { ...DEFAULT_CONFIG.layout, ...overrides?.layout },
@@ -693,8 +727,8 @@ export function resolveConfig(overrides?: PartialEngineConfig): EngineConfig {
     barNumbers: { ...DEFAULT_CONFIG.barNumbers, ...overrides?.barNumbers },
     tempoMarks: { ...DEFAULT_CONFIG.tempoMarks, ...overrides?.tempoMarks },
     keySignature: { ...DEFAULT_CONFIG.keySignature, ...overrides?.keySignature },
-    spacing: { ...DEFAULT_CONFIG.spacing, ...overrides?.spacing },
-    staves: { ...DEFAULT_CONFIG.staves, ...overrides?.staves },
+    spacing: spacing as unknown as SpacingConfig,
+    staves: staves as unknown as StavesConfig,
     page: { ...DEFAULT_CONFIG.page, ...overrides?.page },
     drums: { ...DEFAULT_CONFIG.drums, ...overrides?.drums },
     text: { ...DEFAULT_CONFIG.text, ...overrides?.text },

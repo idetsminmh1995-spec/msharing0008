@@ -81,9 +81,19 @@ Run every command from `Website/Notation/Notation Engine/`.
   stroke must be added to that table, not to a `lineWidth()` fallback only.
 - The renderer reads `theme.style` for every gap it draws from (mark,
   ornament, fermata, slur, tuplet, dynamic, tempo, bar number, volta,
-  accidental). Do not add a module-level `const X = ENGRAVING_STYLE...`
-  again: those constants cannot see `config.style` and are exactly the
-  drift this replaced.
+  accidental, arpeggio, grace run, text band). Geometry helpers that own a
+  number take an optional trailing `style: ResolvedStyle = ENGRAVING_STYLE`
+  -- `computeStemLength`, `arcHeightForSpan`, `computeSlurShape`,
+  `computeTieShape`, `pedalMetrics`, `octaveShiftMetrics` -- so a direct
+  caller keeps the house default without restating it.
+- A layout knob that duplicates a style leaf (`spacing.durationSlope` vs
+  `measure.spacing`, `staves.minStaffDistance` vs `staff.staffDistance`) is
+  projected from the style override by `resolveConfig()`; an explicitly set
+  knob still wins. Add new pairs to `LAYOUT_STYLE_PROJECTIONS`, never a
+  second copy of the number.
+- Do not add a module-level `const X = ENGRAVING_STYLE...` again: those
+  constants cannot see `config.style` and are exactly the drift this
+  replaced.
 - A bad style value is a diagnostic (`UNKNOWN_CONFIG_FIELD` /
   `INVALID_CONFIG_VALUE`) and is NOT applied; a negative width would
   otherwise reach the SVG as a zero-width line.
