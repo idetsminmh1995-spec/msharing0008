@@ -364,6 +364,32 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.13 — အစက်နှင့် accidental ကော်လံ: တိုင်းတာချက်ကို table မှ (ပြီး)
+
+L.11 ၏ စာရင်းထဲမှ knob နှစ်ခုကို ယခု **တကယ် ဖတ်**သည်။ နှစ်ခုစလုံးသည် default
+တန်ဖိုးကို ယခင်ကုဒ်ထဲက ကိန်းဂဏန်းအတိုင်း ထားသဖြင့် **ဆွဲသည့်ပုံ လုံးဝ မရွေ့ပါ**
+(snapshot တစ်ခုမျှ မပြောင်း) — knob သည် ယခု တကယ် အလုပ်လုပ်သည်၊ ပြောင်းလျှင် ပြောင်းသည်။
+
+- [x] `note.dotMag` — augmentation dot ၏ **အရွယ်**။ `renderAugmentationDots` သည်
+      `size` ကို လက်ခံပြီး 1 မဟုတ်လျှင် dot တစ်ခုချင်းကို ၎င်း၏ **မှင်ဗဟို**
+      (`bBox` ၏ အလယ်) ကို ဗဟိုပြု၍ ချုံ့/ချဲ့သည် — origin ကို ဗဟိုပြုလျှင်
+      သေးငယ်သော dot သည် ဘယ်ဘက်/အပေါ်သို့ ရွေ့သွားမည်။ ခေါ်သည့်နေရာ ၃ ခုစလုံး
+      (note, chord, rest) `theme.style.note.dotMag` ကို ပေးပို့သည်။
+- [x] `note.accidentalColumnClearance` — **key အသစ်** (MuseScore တွင် ဤအမည်ရှိသည်)။
+      chord တစ်ခု၏ accidental နှစ်ခုသည် ကော်လံတစ်ခုတည်း မျှဝေရန် ဒေါင်လိုက်
+      မည်မျှ ကွာရမည်ကို `assignAccidentalColumns(positions, clearance)` က
+      ယခု လက်ခံသည် (default `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = 2.5`၊
+      table ၏ တန်ဖိုးနှင့် တူကြောင်း test က စစ်သည်)။ 2.5sp သည် "second တစ်ခု" ၏
+      မှင်အတိုင်းအတာ ဖြစ်သဖြင့် stacked second သည် အမြဲ ကော်လံနှစ်ခု ကွဲသည်။
+- [x] `test/unit/augmentation-dot-size.test.js` (4 test) — full size တွင် wrapper
+      မပါ; default = table; 0.5 တွင် dot တစ်ခုချင်း scale ဖြစ်ပြီး **မှင်ဗဟို** ကို
+      ဗဟိုပြု; x များ မရွေ့။
+- [x] `test/unit/accidental-column-clearance.test.js` (5 test) — default တွင် second
+      ကွဲသည်; ကျဉ်းလျှင် မျှဝေသည်; ကျယ်လျှင် ကွဲသည်; ရလဒ်သည် ခေါ်သူ၏ အစီအစဉ်
+      အတိုင်း ပြန်လာ; default argument နှင့် table တူသည်။
+- [x] L.11 ၏ စာရင်းမှ `note.dotMag` ကို ဖယ်ပြီး (`note.accidentalColumnClearance`
+      သည် ဖတ်သူရှိသော key အသစ် ဖြစ်သဖြင့် စာရင်းထဲ မပါ)။
+
 #### L.12 — slur နှင့် tie: ဆွဲသည့် ပုံစံ တစ်ခုတည်း (ပြီး)
 
 `renderTie` နှင့် `renderSlur` သည် **တစ်ထပ်တည်း** ကုဒ်နှစ်ခု ဖြစ်ခဲ့သည် — quadratic

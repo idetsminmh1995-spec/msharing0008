@@ -116,6 +116,12 @@ export const ENGRAVING_STYLE = {
     dotMag: 1.0,
     /** `house` — between an accidental and its notehead, and between two accidentals. */
     accidentalNoteDistance: 0.25,
+    /**
+     * `house` — how far apart two accidentals in one chord must sit vertically
+     * before they can share a column. A second's worth of vertical ink, so a
+     * stacked pair always splits into two columns.
+     */
+    accidentalColumnClearance: 2.5,
     accidentalDistance: 0.25,
     /**
      * `house` — a cue note, as a multiplier on full size.

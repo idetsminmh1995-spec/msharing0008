@@ -289,7 +289,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'staff.maxSystemDistance': 'not yet wired: page growth has no ceiling',
   'note.stemWidth': 'superseded by stroke.stem',
   'note.ledgerLineWidth': 'superseded by stroke.leger',
-  'note.dotMag': 'not yet wired: augmentation dots draw at full size',
   'note.accidentalDistance': 'not yet wired: use note.accidentalNoteDistance',
   'note.smallNoteMag': 'not yet wired: a <note-size type="small"> note draws full size',
   'note.smallStaffMag': 'not yet wired: a cue staff draws at full size',
