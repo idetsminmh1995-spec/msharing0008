@@ -395,13 +395,13 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-765 exported symbols, by module.
+782 exported symbols, by module.
 
 ### `src/config/config.ts`
 
 | | Name | Summary |
 |---|---|---|
-| interface | `ColorConfig` | The engine's single config object. |
+| interface | `ColorConfig` |  |
 | type | `LayoutMode` |  |
 | interface | `LayoutConfig` |  |
 | interface | `FontSizeConfig` |  |
@@ -433,6 +433,23 @@ The diagnostics `level` lets through, in their original order.
 | interface | `ConfigDiagnostic` | A problem found in a caller-supplied config. |
 | function | `validateConfig` | Every problem in a resolved config, as diagnostics rather than throws -- a caller gets a usable score plus a list of what it should fix. |
 | function | `resolveConfigWithDiagnostics` | `resolveConfig`, plus the diagnostics for anything the caller got wrong. |
+
+### `src/config/style.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `EngravingStyle` | The full style table, as `engraving-style.ts` declares it. |
+| type | `DeepPartial` | The same table with every field optional at every depth. |
+| type | `StyleConfig` |  |
+| type | `ResolvedStyle` | The style table a render actually reads, with every field resolved. |
+| interface | `StyleResolution` |  |
+| interface | `StyleField` | One entry of the style table, as a dotted path and its default value. |
+| function | `styleFields` | Every leaf in the style table, as a flat list. |
+| function | `isStylePath` | True when `path` is a real leaf of the style table (e.g. `stroke.staff`). |
+| function | `styleDefault` | The style table's default value at `path`, or `undefined` for an unknown path. |
+| function | `resolveStyle` | Merges a style override onto the default table. |
+| function | `styleDiagnostics` | Everything wrong with a caller's style override, as config diagnostics. |
+| function | `styleValueAt` | Reads a dotted style path from a resolved table. |
 
 ### `src/core/chord.ts`
 
@@ -489,8 +506,8 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `VoiceId` | Voice number within a Part -- matches MusicXML's <voice> element. |
-| type | `ArticulationType` | §9.19's five articulation types. |
-| type | `OrnamentType` | §9.20's ornament types -- declared here for the same reason as ArticulationType above. |
+| type | `ArticulationType` | Every articulation MusicXML's `<articulations>` can state that this engine draws, in the engine's own vocabulary. |
+| type | `OrnamentType` | Every ornament type this engine draws, in the engine's own vocabulary -- complete against MusicXML 4.0's `<ornaments>` except `other-ornament` (free-form) and the `<wavy-line>`/`<trill-mark>` continuation, which is a SPAN rather than a mark (see PLAN.md's open list). |
 | type | `FermataPlacement` | Orientation of a fermata relative to its note or rest. |
 | type | `FermataShape` | MusicXML fermata shapes with an exact bundled Bravura glyph mapping. |
 | type | `TremoloType` | Phase 56/§9.24: `<tremolo type>`. |
@@ -697,8 +714,11 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `ArticulationSide` |  |
+| type | `ArticulationPlacement` | Where on the note an articulation is drawn. |
+| function | `articulationPlacement` | Which family this articulation belongs to -- see `ArticulationPlacement`. |
 | function | `articulationSide` | §9.19's default rule ("notehead side") is the exact same relationship ties already use (§9.15): opposite the stem. |
 | function | `articulationGlyphName` | The real, pre-drawn SMuFL glyph for this articulation+side -- every articulation has its own separate Above/Below variant (confirmed against glyphnames.json before assuming a single glyph needing a transform), so this is a lookup, not a computed rotation. |
+| function | `articulationIsSideSymmetric` | True when the same glyph is drawn on both sides, i.e. the mark has no upright/inverted form. |
 
 ### `src/geometry/augmentation-dot.ts`
 
@@ -914,6 +934,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | function | `ornamentGlyphName` | §9.20's real, pre-drawn SMuFL glyph for an ornament type. |
+| function | `ornamentXOffset` | How far to the RIGHT of the notehead this ornament's ink starts, in staff spaces. |
 
 ### `src/geometry/pedal.ts`
 
@@ -1597,6 +1618,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | type | `ColorCategory` | Phase 50/§8: every element category `config.colors.overrides` can be keyed by. |
+| const | `STROKE_STYLE_PATHS` | How thick to draw a line, resolved in the order that is actually right: 1. |
 | interface | `RenderParsedMusicXmlOptions` | What `renderParsedMusicXml` takes: everything `renderFromMusicXml` does, minus the parser's own options (parsing already happened). |
 | interface | `RenderFromMusicXmlOptions` |  |
 | interface | `RenderFromMusicXmlResult` |  |

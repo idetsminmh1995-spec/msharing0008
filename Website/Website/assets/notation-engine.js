@@ -55,6 +55,7 @@ var NotationEngine = (() => {
     SHARP_ORDER: () => SHARP_ORDER,
     SMUFL_STAFF_SPACES_PER_EM: () => SMUFL_STAFF_SPACES_PER_EM,
     SOPRANO_CLEF: () => SOPRANO_CLEF,
+    STROKE_STYLE_PATHS: () => STROKE_STYLE_PATHS,
     TAB_CLEF: () => TAB_CLEF,
     TENOR_CLEF: () => TENOR_CLEF,
     TENTHS_PER_STAFF_SPACE: () => TENTHS_PER_STAFF_SPACE,
@@ -79,6 +80,8 @@ var NotationEngine = (() => {
     arpeggioMaxHalfWidth: () => arpeggioMaxHalfWidth,
     arpeggioShapeInkRange: () => arpeggioShapeInkRange,
     articulationGlyphName: () => articulationGlyphName,
+    articulationIsSideSymmetric: () => articulationIsSideSymmetric,
+    articulationPlacement: () => articulationPlacement,
     articulationSide: () => articulationSide,
     assignAccidentalColumns: () => assignAccidentalColumns,
     assignTrackRouting: () => assignTrackRouting,
@@ -204,6 +207,7 @@ var NotationEngine = (() => {
     isKnownMusicXmlNotehead: () => isKnownMusicXmlNotehead,
     isKnownSmuflNoteheadGlyphName: () => isKnownSmuflNoteheadGlyphName,
     isPitched: () => isPitched,
+    isStylePath: () => isStylePath,
     isUnpitched: () => isUnpitched,
     justifySystem: () => justifySystem,
     keySignatureAccidentals: () => keySignatureAccidentals,
@@ -245,6 +249,7 @@ var NotationEngine = (() => {
     octaveShiftMetrics: () => octaveShiftMetrics,
     octaveShiftOffsetFromStaff: () => octaveShiftOffsetFromStaff,
     ornamentGlyphName: () => ornamentGlyphName,
+    ornamentXOffset: () => ornamentXOffset,
     pageUsableHeight: () => pageUsableHeight,
     pageUsableWidth: () => pageUsableWidth,
     parseCredits: () => parseCredits,
@@ -324,6 +329,7 @@ var NotationEngine = (() => {
     resolvePercussion: () => resolvePercussion,
     resolvePosition: () => resolvePosition,
     resolveStemDirection: () => resolveStemDirection,
+    resolveStyle: () => resolveStyle,
     resolveWithProfiles: () => resolveWithProfiles,
     rest: () => rest,
     restGlyphName: () => restGlyphName,
@@ -342,6 +348,10 @@ var NotationEngine = (() => {
     staffPositionForPitch: () => staffPositionForPitch,
     stemGeometry: () => stemGeometry,
     stringToUtf8: () => stringToUtf8,
+    styleDefault: () => styleDefault,
+    styleDiagnostics: () => styleDiagnostics,
+    styleFields: () => styleFields,
+    styleValueAt: () => styleValueAt,
     sumTicks: () => sumTicks,
     supportedMusicXmlNoteheads: () => supportedMusicXmlNoteheads,
     supportedNoteheadShapes: () => supportedNoteheadShapes,
@@ -68449,9 +68459,11 @@ var NotationEngine = (() => {
     const { fontDefault, style, minStrokeWidth } = input;
     const floored = (value) => Math.max(value, minStrokeWidth);
     return {
-      thinThickness: floored(input.statedThin ?? fontDefault("thinBarlineThickness") ?? style.thin),
+      thinThickness: floored(
+        input.statedThin ?? input.styled?.thin ?? fontDefault("thinBarlineThickness") ?? style.thin
+      ),
       thickThickness: floored(
-        input.statedThick ?? fontDefault("thickBarlineThickness") ?? style.thick
+        input.statedThick ?? input.styled?.thick ?? fontDefault("thickBarlineThickness") ?? style.thick
       ),
       separation: fontDefault("barlineSeparation") ?? style.separation,
       dotWidth: style.dot,
@@ -69862,8 +69874,28 @@ var NotationEngine = (() => {
   }
 
   // src/geometry/articulation.ts
+  var PLACEMENTS = {
+    accent: { kind: "noteheadSide" },
+    staccato: { kind: "noteheadSide" },
+    tenuto: { kind: "noteheadSide" },
+    marcato: { kind: "aboveStaff" },
+    staccatissimo: { kind: "noteheadSide" },
+    sforzato: { kind: "noteheadSide" },
+    detachedLegato: { kind: "noteheadSide" },
+    stress: { kind: "noteheadSide" },
+    unstress: { kind: "noteheadSide" },
+    breathMark: { kind: "aboveStaff" },
+    caesura: { kind: "aboveStaff" },
+    scoop: { kind: "besideHead", side: "left" },
+    plop: { kind: "besideHead", side: "left" },
+    doit: { kind: "besideHead", side: "right" },
+    falloff: { kind: "besideHead", side: "right" }
+  };
+  function articulationPlacement(type) {
+    return PLACEMENTS[type];
+  }
   function articulationSide(type, stemDirection) {
-    if (type === "marcato") {
+    if (PLACEMENTS[type].kind !== "noteheadSide") {
       return "above";
     }
     return stemDirection === "down" ? "above" : "below";
@@ -69874,21 +69906,54 @@ var NotationEngine = (() => {
     tenuto: { above: "articTenutoAbove", below: "articTenutoBelow" },
     marcato: { above: "articMarcatoAbove", below: "articMarcatoBelow" },
     staccatissimo: { above: "articStaccatissimoAbove", below: "articStaccatissimoBelow" },
-    sforzato: { above: "articSoftAccentAbove", below: "articSoftAccentBelow" }
+    sforzato: { above: "articSoftAccentAbove", below: "articSoftAccentBelow" },
+    detachedLegato: { above: "articTenutoStaccatoAbove", below: "articTenutoStaccatoBelow" },
+    stress: { above: "articStressAbove", below: "articStressBelow" },
+    unstress: { above: "articUnstressAbove", below: "articUnstressBelow" },
+    breathMark: { above: "breathMarkComma", below: "breathMarkComma" },
+    caesura: { above: "caesura", below: "caesura" },
+    scoop: { above: "brassScoop", below: "brassScoop" },
+    plop: { above: "brassPlop", below: "brassPlop" },
+    doit: { above: "brassDoitMedium", below: "brassDoitMedium" },
+    // `house`: SMuFL draws four fall families (lip, rough, smooth, each in
+    // a short/medium/long axis) and MusicXML names none of them.
+    // Smooth-medium is the middle of the set -- the shape a reader expects
+    // under a "fall" without claiming a brass technique the file did not
+    // state.
+    falloff: { above: "brassFallSmoothMedium", below: "brassFallSmoothMedium" }
   };
   function articulationGlyphName(type, side) {
     return GLYPH_NAMES[type][side];
+  }
+  function articulationIsSideSymmetric(type) {
+    return GLYPH_NAMES[type].above === GLYPH_NAMES[type].below;
   }
 
   // src/geometry/ornament.ts
   var GLYPH_NAMES2 = {
     trill: "ornamentTrill",
     mordent: "ornamentMordent",
+    // SMuFL draws the upper mordent (MusicXML's `inverted-mordent`) as
+    // `ornamentShortTrill`: the same short wave WITHOUT the vertical stroke
+    // that makes `ornamentMordent` the lower one. This is the real glyph the
+    // mark needs -- an earlier note in this file claimed the font had none,
+    // which was wrong, and left every inverted mordent undrawn.
+    invertedMordent: "ornamentShortTrill",
     turn: "ornamentTurn",
-    turnInverted: "ornamentTurnInverted"
+    turnInverted: "ornamentTurnInverted",
+    // A delayed turn is the same glyph drawn AFTER the note rather than on
+    // it; see `ornamentXOffset`.
+    delayedTurn: "ornamentTurn",
+    verticalTurn: "ornamentTurnSlash",
+    shake: "ornamentShake3",
+    schleifer: "ornamentSchleifer",
+    haydn: "ornamentHaydn"
   };
   function ornamentGlyphName(type) {
     return GLYPH_NAMES2[type];
+  }
+  function ornamentXOffset(type) {
+    return type === "delayedTurn" ? 1.6 : 0;
   }
 
   // src/geometry/dynamic.ts
@@ -71391,6 +71456,157 @@ ${denominator}`;
     return out;
   }
 
+  // src/config/style.ts
+  function styleFields(style = ENGRAVING_STYLE) {
+    const out = [];
+    for (const [section, value] of Object.entries(style)) {
+      if (typeof value === "number" || typeof value === "boolean") {
+        out.push({ path: section, value });
+        continue;
+      }
+      if (value === null || typeof value !== "object") continue;
+      for (const [field, leaf] of Object.entries(value)) {
+        if (typeof leaf === "number" || typeof leaf === "boolean") {
+          out.push({ path: `${section}.${field}`, value: leaf });
+        }
+      }
+    }
+    return out;
+  }
+  var FIELD_BY_PATH = new Map(
+    styleFields().map((field) => [field.path, field])
+  );
+  function isStylePath(path) {
+    return FIELD_BY_PATH.has(path);
+  }
+  function styleDefault(path) {
+    return FIELD_BY_PATH.get(path)?.value;
+  }
+  function deepFreeze(value) {
+    if (value !== null && typeof value === "object") {
+      for (const child of Object.values(value)) deepFreeze(child);
+      Object.freeze(value);
+    }
+    return value;
+  }
+  function resolveStyle(overrides) {
+    const overridden = /* @__PURE__ */ new Set();
+    if (overrides === void 0) {
+      return { style: ENGRAVING_STYLE, overridden };
+    }
+    const merged = {};
+    for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
+      const override = overrides[section];
+      if (typeof defaultValue === "number") {
+        if (typeof override === "number" && Number.isFinite(override) && override >= 0) {
+          merged[section] = override;
+          overridden.add(section);
+        } else {
+          merged[section] = defaultValue;
+        }
+        continue;
+      }
+      if (defaultValue === null || typeof defaultValue !== "object") {
+        merged[section] = defaultValue;
+        continue;
+      }
+      const sectionOut = { ...defaultValue };
+      if (override !== null && typeof override === "object") {
+        for (const [field, value] of Object.entries(override)) {
+          const defaults = defaultValue;
+          if (!(field in defaults)) continue;
+          const expected = defaults[field];
+          if (typeof expected === "boolean") {
+            if (typeof value !== "boolean") continue;
+          } else if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+            continue;
+          }
+          sectionOut[field] = value;
+          overridden.add(`${section}.${field}`);
+        }
+      }
+      merged[section] = Object.freeze(sectionOut);
+    }
+    return { style: deepFreeze(merged), overridden };
+  }
+  function styleDiagnostics(overrides) {
+    if (overrides === void 0) return [];
+    const out = [];
+    for (const [section, value] of Object.entries(overrides)) {
+      const defaults = ENGRAVING_STYLE[section];
+      if (defaults === void 0) {
+        out.push({
+          severity: "warning",
+          code: "UNKNOWN_CONFIG_FIELD",
+          path: `style.${section}`,
+          message: `style has no section "${section}", so it was ignored.`
+        });
+        continue;
+      }
+      if (typeof defaults === "number") {
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+          out.push({
+            severity: "warning",
+            code: "INVALID_CONFIG_VALUE",
+            path: `style.${section}`,
+            message: `style.${section} must be a non-negative number, but is ${JSON.stringify(value)}.`
+          });
+        }
+        continue;
+      }
+      if (value === null || typeof value !== "object") {
+        out.push({
+          severity: "warning",
+          code: "INVALID_CONFIG_VALUE",
+          path: `style.${section}`,
+          message: `style.${section} must be an object of style fields, but is ${JSON.stringify(value)}.`
+        });
+        continue;
+      }
+      const sectionDefaults = defaults;
+      for (const [field, fieldValue] of Object.entries(value)) {
+        const path = `style.${section}.${field}`;
+        if (!(field in sectionDefaults)) {
+          out.push({
+            severity: "warning",
+            code: "UNKNOWN_CONFIG_FIELD",
+            path,
+            message: `${section} has no style field "${field}", so it was ignored.`
+          });
+          continue;
+        }
+        if (typeof sectionDefaults[field] === "boolean") {
+          if (typeof fieldValue !== "boolean") {
+            out.push({
+              severity: "warning",
+              code: "INVALID_CONFIG_VALUE",
+              path,
+              message: `${path} must be true or false, but is ${JSON.stringify(fieldValue)}.`
+            });
+          }
+          continue;
+        }
+        if (typeof fieldValue !== "number" || !Number.isFinite(fieldValue) || fieldValue < 0) {
+          out.push({
+            severity: "warning",
+            code: "INVALID_CONFIG_VALUE",
+            path,
+            message: `${path} must be a non-negative number, but is ${JSON.stringify(fieldValue)}.`
+          });
+        }
+      }
+    }
+    return out;
+  }
+  function styleValueAt(style, path) {
+    let node = style;
+    for (const key of path.split(".")) {
+      if (node === null || typeof node !== "object") return void 0;
+      node = node[key];
+    }
+    return typeof node === "number" || typeof node === "boolean" ? node : void 0;
+  }
+
   // src/config/config.ts
   var DEFAULT_CONFIG = {
     colors: {
@@ -71497,6 +71713,8 @@ ${denominator}`;
       rehearsalMarksDisplay: "on",
       wordsDisplay: "on"
     },
+    style: ENGRAVING_STYLE,
+    styleOverrides: [],
     debug: {
       // 'info' keeps every diagnostic the engine produces, which is what
       // every caller got before this section existed -- a filter whose
@@ -71511,6 +71729,7 @@ ${denominator}`;
     }
   };
   function resolveConfig(overrides) {
+    const resolvedStyle = resolveStyle(overrides?.style);
     return {
       colors: { ...DEFAULT_CONFIG.colors, ...overrides?.colors },
       layout: { ...DEFAULT_CONFIG.layout, ...overrides?.layout },
@@ -71533,7 +71752,11 @@ ${denominator}`;
       page: { ...DEFAULT_CONFIG.page, ...overrides?.page },
       drums: { ...DEFAULT_CONFIG.drums, ...overrides?.drums },
       text: { ...DEFAULT_CONFIG.text, ...overrides?.text },
-      debug: { ...DEFAULT_CONFIG.debug, ...overrides?.debug }
+      debug: { ...DEFAULT_CONFIG.debug, ...overrides?.debug },
+      // `style` is the one section that is deep-merged rather than
+      // shallow-merged: naming one stroke must keep the other thirty.
+      style: resolvedStyle.style,
+      styleOverrides: [...resolvedStyle.overridden]
     };
   }
   var NUMERIC_RULES = [
@@ -71663,7 +71886,11 @@ ${denominator}`;
   }
   function resolveConfigWithDiagnostics(overrides) {
     const config = resolveConfig(overrides);
-    const diagnostics = [...unknownFieldDiagnostics(overrides ?? {}), ...validateConfig(config)];
+    const diagnostics = [
+      ...unknownFieldDiagnostics(overrides ?? {}),
+      ...styleDiagnostics(overrides?.style),
+      ...validateConfig(config)
+    ];
     return { config, diagnostics };
   }
 
@@ -71804,13 +72031,28 @@ ${denominator}`;
     staccato: "staccato",
     tenuto: "tenuto",
     staccatissimo: "staccatissimo",
-    "soft-accent": "sforzato"
+    "soft-accent": "sforzato",
+    "detached-legato": "detachedLegato",
+    stress: "stress",
+    unstress: "unstress",
+    "breath-mark": "breathMark",
+    caesura: "caesura",
+    scoop: "scoop",
+    plop: "plop",
+    doit: "doit",
+    falloff: "falloff"
   };
   var ORNAMENT_BY_ELEMENT = {
     "trill-mark": "trill",
     mordent: "mordent",
+    "inverted-mordent": "invertedMordent",
     turn: "turn",
-    "inverted-turn": "turnInverted"
+    "inverted-turn": "turnInverted",
+    "delayed-turn": "delayedTurn",
+    "vertical-turn": "verticalTurn",
+    shake: "shake",
+    schleifer: "schleifer",
+    haydn: "haydn"
   };
   var BEAM_VALUES = /* @__PURE__ */ new Set([
     "begin",
@@ -71924,7 +72166,7 @@ ${denominator}`;
                 diagnostic(
                   "info",
                   "UNSUPPORTED_ARTICULATION",
-                  `Ignored <${child.tagName}>; \xA79.19 supports accent, staccato, tenuto, strong-accent (marcato), soft-accent (sforzato) and staccatissimo.`,
+                  `Ignored <${child.tagName}>; \xA79.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff); only <other-articulation> has no fixed meaning.`,
                   location
                 )
               );
@@ -71941,7 +72183,7 @@ ${denominator}`;
                 diagnostic(
                   "info",
                   "UNSUPPORTED_ORNAMENT",
-                  `Ignored <${child.tagName}>; \xA79.20 supports trill-mark, mordent, turn and inverted-turn.`,
+                  `Ignored <${child.tagName}>; \xA79.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn. A <wavy-line> extension is a span, not a mark, and is not drawn yet.`,
                   location
                 )
               );
@@ -79018,23 +79260,54 @@ ${xrefOffset}
   var STAFF_BOTTOM_Y = 8;
   var SYSTEM_HEIGHT = 16;
   var MEASURE_WIDTH = 24;
+  var STROKE_STYLE_PATHS = {
+    staffLineThickness: "stroke.staff",
+    stemThickness: "stroke.stem",
+    beamThickness: "stroke.beam",
+    legerLineThickness: "stroke.leger",
+    thinBarlineThickness: "stroke.thinBarline",
+    thickBarlineThickness: "stroke.thickBarline",
+    dashedBarlineDashLength: "stroke.dashLength",
+    dashedBarlineGapLength: "stroke.gapLength",
+    slurMidpointThickness: "stroke.slurMiddle",
+    tieMidpointThickness: "stroke.tieMiddle",
+    tupletBracketThickness: "stroke.tupletBracket",
+    hairpinThickness: "stroke.hairpin",
+    repeatEndingLineThickness: "stroke.ending",
+    bracketThickness: "stroke.bracket",
+    octaveLineThickness: "stroke.octaveLine",
+    pedalLineThickness: "stroke.pedalLine",
+    lyricLineThickness: "stroke.lyricLine",
+    hBarThickness: "stroke.hBar"
+  };
   function lineWidth(theme, fileKey, smuflKey, fallback) {
     const stated = fileKey === void 0 ? void 0 : theme.fileLineWidths[fileKey];
-    const width = stated ?? getEngravingDefault(smuflKey) ?? fallback;
+    const stylePath = STROKE_STYLE_PATHS[smuflKey];
+    const styled = stylePath !== void 0 && theme.styleOverrides.has(stylePath) ? styleValueAt(theme.style, stylePath) : void 0;
+    const width = stated ?? (typeof styled === "number" ? styled : void 0) ?? getEngravingDefault(smuflKey) ?? fallback;
     return Math.max(width, theme.minStrokeWidth);
   }
   function barlineMetricsFor(theme) {
+    const styled = (path) => theme.styleOverrides.has(path) ? styleValueAt(theme.style, path) : void 0;
     return barlineEngravingMetrics({
       statedThin: theme.fileLineWidths.lightBarline,
       statedThick: theme.fileLineWidths.heavyBarline,
       fontDefault: getEngravingDefault,
       style: {
-        thin: ENGRAVING_STYLE.barline.width,
-        thick: ENGRAVING_STYLE.barline.endWidth,
-        separation: ENGRAVING_STYLE.barline.doubleDistance,
-        dot: ENGRAVING_STYLE.stroke.repeatDot,
-        dashLength: ENGRAVING_STYLE.stroke.dashLength,
-        gapLength: ENGRAVING_STYLE.stroke.gapLength
+        thin: theme.style.barline.width,
+        thick: theme.style.barline.endWidth,
+        separation: theme.style.barline.doubleDistance,
+        dot: theme.style.stroke.repeatDot,
+        dashLength: theme.style.stroke.dashLength,
+        gapLength: theme.style.stroke.gapLength
+      },
+      styled: {
+        thin: styled("stroke.thinBarline"),
+        thick: styled("stroke.thickBarline"),
+        separation: styled("barline.doubleDistance"),
+        dot: styled("stroke.repeatDot"),
+        dashLength: styled("stroke.dashLength"),
+        gapLength: styled("stroke.gapLength")
       },
       minStrokeWidth: theme.minStrokeWidth
     });
@@ -79053,14 +79326,15 @@ ${xrefOffset}
       colorOf: (category) => overrides?.[category] ?? config.colors.ink,
       fileLineWidths: fileDefaults?.lineWidths ?? {},
       minStrokeWidth: Math.max(0, config.layout.minStrokeWidth ?? 0),
-      mappingRegistry
+      mappingRegistry,
+      style: config.style,
+      styleOverrides: new Set(config.styleOverrides)
     };
   }
   function withinMeasureSpacing(spacing) {
     return { ...spacing, justify: false };
   }
   var NOTEHEAD_WIDTH_FALLBACK = 1.18;
-  var ACCIDENTAL_NOTE_DISTANCE = ENGRAVING_STYLE.note.accidentalNoteDistance;
   function attackWidth(dots) {
     const notehead = glyphWidthOf("noteheadBlack") || NOTEHEAD_WIDTH_FALLBACK;
     if (dots <= 0) return notehead;
@@ -79074,10 +79348,10 @@ ${xrefOffset}
     const box = getGlyph(glyphName)?.bBox;
     return box === void 0 ? { top: 0, bottom: 0 } : { top: box.bBoxNE[1], bottom: box.bBoxSW[1] };
   }
-  function fermataOffsetFrom(markedGlyph, placement) {
+  function fermataOffsetFrom(markedGlyph, placement, style) {
     const marked = glyphInkBoundsY(markedGlyph);
     const fermata = glyphInkBoundsY(fermataGlyphName("normal", placement));
-    return placement === "above" ? -marked.top - FERMATA_INK_GAP + fermata.bottom : -marked.bottom + FERMATA_INK_GAP + fermata.top;
+    return placement === "above" ? -marked.top - style.fermata.inkGap + fermata.bottom : -marked.bottom + style.fermata.inkGap + fermata.top;
   }
   function accidentalRunMetrics(glyphName, parentheses = false, bracket = false) {
     const leftWrapper = parentheses ? "accidentalParensLeft" : bracket ? "accidentalBracketLeft" : void 0;
@@ -79117,9 +79391,9 @@ ${xrefOffset}
     const metrics = accidentalRunMetrics(glyphName, parentheses, bracket);
     return accidentalX(noteX, metrics.right - metrics.left, column) - metrics.left;
   }
-  function attackLeading(accidentalWidth) {
+  function attackLeading(accidentalWidth, style) {
     if (accidentalWidth === void 0) return 0;
-    return accidentalWidth + ACCIDENTAL_NOTE_DISTANCE;
+    return accidentalWidth + style.note.accidentalNoteDistance;
   }
   var MEASURE_TRAILING_MARGIN = 2;
   var REST_TO_REST_CLEARANCE = 0.55;
@@ -79127,14 +79401,8 @@ ${xrefOffset}
   var TAB_LINE_DISTANCE = 1.5;
   var MEASURE_LEADING_PAD = headerLeadingPad();
   var MEASURE_HEADER_ALLOWANCE = 6;
-  var TEMPO_MARK_GAP = ENGRAVING_STYLE.marks.tempoGap;
-  var TEMPO_MARK_HEIGHT = ENGRAVING_STYLE.marks.tempoHeight;
-  var TEMPO_NOTE_TO_EQUALS_GAP = ENGRAVING_STYLE.marks.tempoNoteToEqualsGap;
-  var BAR_NUMBER_GAP = ENGRAVING_STYLE.marks.barNumberGap;
-  var VOLTA_HOOK_DEPTH = ENGRAVING_STYLE.marks.voltaHookDepth;
-  var VOLTA_BAR_NUMBER_CLEARANCE = ENGRAVING_STYLE.marks.voltaBarNumberClearance;
-  function voltaGapAboveStaff(sizes) {
-    return BAR_NUMBER_GAP + sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE + VOLTA_HOOK_DEPTH;
+  function voltaGapAboveStaff(sizes, style) {
+    return style.marks.barNumberGap + sizes.barNumber + style.marks.voltaBarNumberClearance + style.marks.voltaHookDepth;
   }
   function voltaSpans(specs) {
     const spans = [];
@@ -79158,30 +79426,21 @@ ${xrefOffset}
     return spans;
   }
   var STEM_AND_BEAM_ALLOWANCE = 3.5 + 0.5;
-  var MARK_INK_GAP = ENGRAVING_STYLE.articulation.distanceFromHead;
-  var ORNAMENT_INK_GAP = ENGRAVING_STYLE.ornament.inkGap;
-  var FERMATA_INK_GAP = ENGRAVING_STYLE.fermata.inkGap;
   var DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
-  var SLUR_GAP = ENGRAVING_STYLE.spans.slurGap;
-  var TUPLET_GAP = ENGRAVING_STYLE.spans.tupletGap;
-  var TUPLET_NUMBER_BRACKET_GAP = ENGRAVING_STYLE.spans.tupletNumberBracketGap;
   var SLUR_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
   var TUPLET_BRACKET_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tupletBracket;
-  var DYNAMIC_GAP = ENGRAVING_STYLE.marks.dynamicGap;
-  var DYNAMIC_TO_HAIRPIN_GAP = ENGRAVING_STYLE.marks.dynamicToHairpinGap;
   var HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
-  var TEXT_MARK_GAP = ENGRAVING_STYLE.marks.textMarkGap;
-  var CHORD_SYMBOL_STACK_CLEARANCE = ENGRAVING_STYLE.marks.chordSymbolStackClearance;
-  var ARPEGGIO_GAP = ENGRAVING_STYLE.spans.arpeggioGap;
-  var ARPEGGIO_MARGIN = ENGRAVING_STYLE.spans.arpeggioMargin;
-  var ARPEGGIO_LEADING_WIDTH = ARPEGGIO_GAP + Math.max(arpeggioMaxHalfWidth(), NON_ARPEGGIO_HOOK_LENGTH);
+  function arpeggioLeadingWidth(style) {
+    return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(), NON_ARPEGGIO_HOOK_LENGTH);
+  }
   var GRACE_NOTE_INK_WIDTH = Math.max(
     ...["graceNoteAcciaccaturaStemUp", "graceNoteAppoggiaturaStemUp"].map(
       (name) => glyphInkBoundsX(name).right
     )
   );
-  var GRACE_NOTE_GAP = ENGRAVING_STYLE.spans.graceNoteGap;
-  var GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + GRACE_NOTE_GAP;
+  function graceNoteStep(style) {
+    return GRACE_NOTE_INK_WIDTH + style.spans.graceNoteGap;
+  }
   var DEFAULT_CUE_NOTE_SCALE = ENGRAVING_STYLE.note.cueNoteMag;
   function cueScaleForEvent(event, fileDefaults) {
     const cue = event.kind === "note" ? event.isCue === true : event.kind === "chord" && event.notes.some((n) => n.isCue === true);
@@ -79295,7 +79554,7 @@ ${xrefOffset}
     }
     return drawn;
   }
-  function computeMeasureLayout(measure2, measureTicks2, measureTempoMarks, headerWidth, spacingConfig, tempoFontSize, accidentals, attributeTransitions, fileDefaults) {
+  function computeMeasureLayout(measure2, measureTicks2, measureTempoMarks, headerWidth, spacingConfig, tempoFontSize, style, accidentals, attributeTransitions, fileDefaults) {
     const attacks = /* @__PURE__ */ new Set();
     const widthByTickAndStaff = /* @__PURE__ */ new Map();
     const eventByTick = /* @__PURE__ */ new Map();
@@ -79324,7 +79583,7 @@ ${xrefOffset}
         );
         put(
           leadingByTickAndStaff,
-          attackLeading(accidentals.get(tick)) + (carriesArpeggioMark(event) ? ARPEGGIO_LEADING_WIDTH : 0)
+          attackLeading(accidentals.get(tick), style) + (carriesArpeggioMark(event) ? arpeggioLeadingWidth(style) : 0)
         );
         const own = event.duration.ticks;
         const shortest = shortestStartingByTick.get(tick);
@@ -79348,7 +79607,7 @@ ${xrefOffset}
         leadingByTickAndStaff.set(tick, leading);
       }
       for (const [staff, count] of counts) {
-        leading.set(staff, (leading.get(staff) ?? 0) + count * GRACE_NOTE_STEP);
+        leading.set(staff, (leading.get(staff) ?? 0) + count * graceNoteStep(style));
       }
     }
     const transitionLeadingByTickAndStaff = /* @__PURE__ */ new Map();
@@ -79389,7 +79648,7 @@ ${xrefOffset}
         dotGlyph,
         tm.perMinute,
         tempoFontSize,
-        TEMPO_NOTE_TO_EQUALS_GAP
+        style.marks.tempoNoteToEqualsGap
       );
       return Math.max(max2, headerWidth + markWidth + MEASURE_TRAILING_MARGIN);
     }, 0);
@@ -79426,10 +79685,10 @@ ${xrefOffset}
     const firstTick = ticks[0];
     const firstEvent = firstTick === void 0 ? void 0 : eventByTick.get(firstTick);
     const firstGraceLeading = firstTick === void 0 ? 0 : [...graceRunCountByTickAndStaff.get(firstTick)?.values() ?? []].reduce(
-      (max2, count) => Math.max(max2, count * GRACE_NOTE_STEP),
+      (max2, count) => Math.max(max2, count * graceNoteStep(style)),
       0
     );
-    const firstAttackLeading = (firstEvent !== void 0 && carriesArpeggioMark(firstEvent) ? ARPEGGIO_LEADING_WIDTH : 0) + firstGraceLeading;
+    const firstAttackLeading = (firstEvent !== void 0 && carriesArpeggioMark(firstEvent) ? arpeggioLeadingWidth(style) : 0) + firstGraceLeading;
     const shifted = firstAttackLeading > 0 ? enforced.map((x2) => x2 + firstAttackLeading) : enforced;
     const positionsByTick = /* @__PURE__ */ new Map();
     ticks.forEach((tick, i2) => {
@@ -79641,7 +79900,7 @@ ${xrefOffset}
     }
     return starts;
   }
-  function applyGraceRunOffsets(events, starts, xs) {
+  function applyGraceRunOffsets(style, events, starts, xs) {
     let index = 0;
     while (index < events.length) {
       const first = events[index];
@@ -79661,7 +79920,7 @@ ${xrefOffset}
       const count = end - index;
       const baseX = xs[index] ?? 0;
       for (let i2 = 0; i2 < count; i2++) {
-        xs[index + i2] = baseX - (count - i2) * GRACE_NOTE_STEP;
+        xs[index + i2] = baseX - (count - i2) * graceNoteStep(style);
       }
       index = end;
     }
@@ -79824,22 +80083,22 @@ ${xrefOffset}
     if (isDrum && articulations.length > 0) {
       aboveStaffInk -= DRUM_ARTICULATION_BEAM_CLEARANCE;
     }
-    const place = (glyphName, position) => {
+    const place = (glyphName, position, atX = centreX) => {
       const bounds = glyphInkBoundsX(glyphName);
       const inkCentreOffset = (bounds.left + bounds.right) / 2;
       parts.push(
         renderMark(glyphName, {
-          x: centreX - inkCentreOffset,
+          x: atX - inkCentreOffset,
           y: ctx.measureBottomY + position,
           color: ctx.theme.colorOf("mark"),
           fontFamily: ctx.theme.musicFont
         })
       );
     };
-    const placeAbove = (glyphName, cursor, gap) => {
+    const placeAbove = (glyphName, cursor, gap, atX = centreX) => {
       const bounds = glyphInkBoundsY(glyphName);
       const origin = (cursor === "staff" ? aboveStaffInk : aboveNoteInk) - gap + bounds.bottom;
-      place(glyphName, origin);
+      place(glyphName, origin, atX);
       if (cursor === "staff") aboveStaffInk = origin - bounds.top;
       else aboveNoteInk = origin - bounds.top;
     };
@@ -79849,26 +80108,61 @@ ${xrefOffset}
       place(glyphName, origin);
       belowInk = origin - bounds.bottom;
     };
+    const placeBeside = (glyphName, side, gap) => {
+      const ink = glyphInkBoundsX(glyphName);
+      const headLeft = Math.min(...headGlyphs.map((name) => glyphInkBoundsX(name).left));
+      const headRight = Math.max(...headGlyphs.map((name) => glyphInkBoundsX(name).right));
+      const originX = side === "left" ? centreX + headLeft - gap - ink.right : centreX + headRight + gap - ink.left;
+      place(glyphName, (topPosition + bottomPosition) / 2, originX);
+    };
     for (const type of articulations) {
+      const placement = articulationPlacement(type);
       const side = articulationSide(type, direction);
       if (isDrum) {
-        placeAbove(articulationGlyphName(type, "above"), "staff", MARK_INK_GAP);
-      } else if (type === "marcato") {
-        placeAbove(articulationGlyphName(type, side), "staff", MARK_INK_GAP);
+        placeAbove(
+          articulationGlyphName(type, "above"),
+          "staff",
+          ctx.theme.style.articulation.distanceFromHead
+        );
+      } else if (placement.kind === "aboveStaff") {
+        placeAbove(
+          articulationGlyphName(type, side),
+          "staff",
+          ctx.theme.style.articulation.distanceFromHead
+        );
+      } else if (placement.kind === "besideHead") {
+        placeBeside(
+          articulationGlyphName(type, side),
+          placement.side,
+          ctx.theme.style.articulation.distanceFromHead
+        );
       } else if (side === "above") {
-        placeAbove(articulationGlyphName(type, side), "note", MARK_INK_GAP);
+        placeAbove(
+          articulationGlyphName(type, side),
+          "note",
+          ctx.theme.style.articulation.distanceFromHead
+        );
       } else {
-        placeBelow(articulationGlyphName(type, side), MARK_INK_GAP);
+        placeBelow(articulationGlyphName(type, side), ctx.theme.style.articulation.distanceFromHead);
       }
     }
     for (const type of ornaments) {
-      placeAbove(ornamentGlyphName(type), "staff", ORNAMENT_INK_GAP);
+      placeAbove(
+        ornamentGlyphName(type),
+        "staff",
+        ctx.theme.style.ornament.inkGap,
+        centreX + ornamentXOffset(type)
+      );
     }
     if (hasFermata) {
       if ((source.fermataPlacement ?? "above") === "above") {
-        placeAbove(fermataGlyphName(source.fermataShape, "above"), "staff", FERMATA_INK_GAP);
+        placeAbove(
+          fermataGlyphName(source.fermataShape, "above"),
+          "staff",
+          ctx.theme.style.fermata.inkGap
+        );
       } else {
-        placeBelow(fermataGlyphName(source.fermataShape, "below"), FERMATA_INK_GAP);
+        placeBelow(fermataGlyphName(source.fermataShape, "below"), ctx.theme.style.fermata.inkGap);
       }
     }
     return parts.join("\n");
@@ -80034,7 +80328,7 @@ ${xrefOffset}
         ),
         ev.hasFermata === true ? renderMark(fermataGlyphName(ev.fermataShape, ev.fermataPlacement), {
           x: x2,
-          y: y2 + fermataOffsetFrom(restGlyph, ev.fermataPlacement ?? "above"),
+          y: y2 + fermataOffsetFrom(restGlyph, ev.fermataPlacement ?? "above", ctx.theme.style),
           color: ctx.theme.colorOf("mark"),
           fontFamily: ctx.theme.musicFont
         }) : ""
@@ -80516,8 +80810,8 @@ ${xrefOffset}
           });
           return (top ? Math.min : Math.max)(...edges);
         };
-        const topY = ctx.measureBottomY + outermostInk(true) - ARPEGGIO_MARGIN;
-        const bottomY = ctx.measureBottomY + outermostInk(false) + ARPEGGIO_MARGIN;
+        const topY = ctx.measureBottomY + outermostInk(true) - ctx.theme.style.spans.arpeggioMargin;
+        const bottomY = ctx.measureBottomY + outermostInk(false) + ctx.theme.style.spans.arpeggioMargin;
         const markOptions = {
           color: ctx.theme.colorOf("mark"),
           thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK)
@@ -80527,7 +80821,7 @@ ${xrefOffset}
           parts.push(
             renderNonArpeggio(
               computeNonArpeggioShape(
-                heads.inkLeft - ARPEGGIO_GAP,
+                heads.inkLeft - ctx.theme.style.spans.arpeggioGap,
                 offStaffLine(topY, -1),
                 offStaffLine(bottomY, 1)
               ),
@@ -80540,7 +80834,7 @@ ${xrefOffset}
           parts.push(
             renderArpeggio(
               computeArpeggioShape(
-                heads.inkLeft - ARPEGGIO_GAP - right,
+                heads.inkLeft - ctx.theme.style.spans.arpeggioGap - right,
                 topY,
                 bottomY,
                 arpeggioDirection
@@ -80766,7 +81060,7 @@ ${xrefOffset}
         const anchors = local !== void 0 ? spanAnchors(local.idx, idx) : [start.anchor, endAnchor];
         if (anchors.length < 2) continue;
         const side = slurSide(anchors.map((a) => a.direction));
-        const y = side === "above" ? Math.min(...anchors.map((a) => a.topPosition)) - SLUR_GAP : Math.max(...anchors.map((a) => a.bottomPosition)) + SLUR_GAP;
+        const y = side === "above" ? Math.min(...anchors.map((a) => a.topPosition)) - ctx.theme.style.spans.slurGap : Math.max(...anchors.map((a) => a.bottomPosition)) + ctx.theme.style.spans.slurGap;
         if (start.systemIndex === slurCtx.systemIndex) {
           parts.push(
             renderSlurCurve(anchors, start.x, endAnchor.x, ctx.measureBottomY + y, ctx.theme)
@@ -80855,7 +81149,7 @@ ${xrefOffset}
         return side === "above" ? a.beamPosition - beamThickness / 2 : a.beamPosition + beamThickness / 2;
       };
       const inkHeight = digitAscent - digitDescent;
-      const edge = side === "above" ? Math.min(...anchors.map(obstacleEdge)) - TUPLET_GAP : Math.max(...anchors.map(obstacleEdge)) + TUPLET_GAP;
+      const edge = side === "above" ? Math.min(...anchors.map(obstacleEdge)) - ctx.theme.style.spans.tupletGap : Math.max(...anchors.map(obstacleEdge)) + ctx.theme.style.spans.tupletGap;
       const inkCentre = side === "above" ? edge - inkHeight / 2 : edge + inkHeight / 2;
       const y = inkCentre + (digitAscent + digitDescent) / 2;
       const absoluteY = ctx.measureBottomY + y;
@@ -80864,8 +81158,8 @@ ${xrefOffset}
       const numberCentreX = (first.x + last.x) / 2;
       const numberOriginX = numberCentreX - (digitInk.left + digitInk.right) / 2;
       const numberGap = tupletBracketNeeded(allMembersBeamed) && digitGlyphInfo !== void 0 ? {
-        startX: numberOriginX + digitInk.left - TUPLET_NUMBER_BRACKET_GAP,
-        endX: numberOriginX + digitInk.right + TUPLET_NUMBER_BRACKET_GAP
+        startX: numberOriginX + digitInk.left - ctx.theme.style.spans.tupletNumberBracketGap,
+        endX: numberOriginX + digitInk.right + ctx.theme.style.spans.tupletNumberBracketGap
       } : void 0;
       if (tupletBracketNeeded(allMembersBeamed)) {
         parts.push(
@@ -80914,7 +81208,7 @@ ${xrefOffset}
     if (verseCount <= 0) return 0;
     return gap + (verseCount - 1) * rowHeight + fontSize * 0.35;
   }
-  function northTextRows(needs, sizes, textConfig, rehearsalHeight, northExtent) {
+  function northTextRows(needs, sizes, textConfig, rehearsalHeight, northExtent, style) {
     if (!needs.chordSymbols && !needs.words && !needs.rehearsalMarks) {
       return {
         chordSymbolOffset: void 0,
@@ -80930,18 +81224,18 @@ ${xrefOffset}
     let rehearsalOffset;
     if (needs.chordSymbols) {
       chordSymbolOffset = textConfig.chordSymbolGap;
-      offset = chordSymbolOffset + sizes.chordSymbol * TEXT_ASCENT_PER_EM + CHORD_SYMBOL_STACK_CLEARANCE;
+      offset = chordSymbolOffset + sizes.chordSymbol * TEXT_ASCENT_PER_EM + style.marks.chordSymbolStackClearance;
     }
     if (needs.words) {
-      wordsOffset = offset + TEXT_MARK_GAP;
+      wordsOffset = offset + style.marks.textMarkGap;
       offset = wordsOffset + sizes.tempo * TEXT_ASCENT_PER_EM;
     }
     if (needs.rehearsalMarks) {
-      rehearsalOffset = offset + TEXT_MARK_GAP;
+      rehearsalOffset = offset + style.marks.textMarkGap;
       offset = rehearsalOffset + rehearsalHeight;
     }
     const lowest = chordSymbolOffset ?? wordsOffset ?? rehearsalOffset ?? 0;
-    const shift = Math.max(0, northExtent + CHORD_SYMBOL_STACK_CLEARANCE - lowest);
+    const shift = Math.max(0, northExtent + style.marks.chordSymbolStackClearance - lowest);
     return { chordSymbolOffset, wordsOffset, rehearsalOffset, band: offset + shift, shift };
   }
   function withTextBand(skyline, band) {
@@ -81116,7 +81410,8 @@ ${xrefOffset}
             theme.sizes,
             config.text,
             rehearsalHeightFor(part2.id, measure2.number),
-            partNorthExtent(partIndex)
+            partNorthExtent(partIndex),
+            theme.style
           ).band
         );
       }
@@ -81429,6 +81724,7 @@ ${xrefOffset}
         headerWidth,
         config.spacing,
         config.fonts.sizes.tempo,
+        config.style,
         drawnAccidentalTicks(accidentalParts(measureNumber)),
         attributeTransitionsByMeasure.get(measureNumber) ?? [],
         fileDefaults
@@ -81455,18 +81751,19 @@ ${xrefOffset}
           );
           const hasBarNumber = partIndex === 0 && couldCarryBarNumber(m.number, measureIndex === 0);
           if (hasBarNumber) {
-            needed = Math.max(needed, BAR_NUMBER_GAP + theme.sizes.barNumber);
+            needed = Math.max(needed, theme.style.marks.barNumberGap + theme.sizes.barNumber);
           }
           const textBand = partIndex === 0 ? northTextRows(
             textNeedsAt(part2.id, m.number),
             theme.sizes,
             config.text,
             rehearsalHeightFor(part2.id, m.number),
-            northExtentForHeadroom(partIndex)
+            northExtentForHeadroom(partIndex),
+            theme.style
           ).band : 0;
           needed = Math.max(needed, textBand);
           if (!hasTempoMark) return;
-          const tempoHeadroom = TEMPO_MARK_GAP + TEMPO_MARK_HEIGHT;
+          const tempoHeadroom = theme.style.marks.tempoGap + theme.style.marks.tempoHeight;
           if (config.layout.mode === "page") {
             needed = Math.max(needed, textBand + tempoHeadroom);
             return;
@@ -81487,7 +81784,7 @@ ${xrefOffset}
         );
         needed = Math.max(
           needed,
-          voltaGapAboveStaff(theme.sizes) + theme.sizes.barNumber + (raisedCount ? theme.sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE : 0)
+          voltaGapAboveStaff(theme.sizes, theme.style) + theme.sizes.barNumber + (raisedCount ? theme.sizes.barNumber + theme.style.marks.voltaBarNumberClearance : 0)
         );
       }
       return { needed, padding: Math.max(0, needed - existingHeadroom) };
@@ -81785,7 +82082,7 @@ ${xrefOffset}
           const ink = dynamicInkRange(d);
           if (ink === void 0) continue;
           if (!(ink.left <= result && result <= ink.right)) continue;
-          result = edge === "start" ? Math.max(result, ink.right + DYNAMIC_TO_HAIRPIN_GAP) : Math.min(result, ink.left - DYNAMIC_TO_HAIRPIN_GAP);
+          result = edge === "start" ? Math.max(result, ink.right + theme.style.marks.dynamicToHairpinGap) : Math.min(result, ink.left - theme.style.marks.dynamicToHairpinGap);
         }
         return result;
       };
@@ -82027,7 +82324,8 @@ ${xrefOffset}
             // The PART-wide extent, not this measure's: the rows hold one
             // line across the whole part (see northTextRows), so a bar with
             // a high melody note moves nothing and collides with nothing.
-            hasAboveText ? partNorthExtent(partIndex) : northExtent
+            hasAboveText ? partNorthExtent(partIndex) : northExtent,
+            theme.style
           );
           const rowY = (offset) => offset === void 0 ? void 0 : topStaffY - offset - rows.shift;
           const chordSymbolY = rowY(rows.chordSymbolOffset);
@@ -82110,12 +82408,12 @@ ${xrefOffset}
                 // the line the user clicks is not the line they aimed at.
                 // The page's top margin holds the mark instead, and it sits
                 // at a fixed height above the staff for the whole session.
-                y: topStaffY - (hasAboveText ? rows.band : northExtentForHeadroom(partIndex)) - TEMPO_MARK_GAP,
+                y: topStaffY - (hasAboveText ? rows.band : northExtentForHeadroom(partIndex)) - theme.style.marks.tempoGap,
                 color: theme.colorOf("tempo"),
                 musicFont: theme.musicFont,
                 textFont: theme.textFont,
                 fontSize: theme.sizes.tempo,
-                noteToEqualsGap: TEMPO_NOTE_TO_EQUALS_GAP
+                noteToEqualsGap: theme.style.marks.tempoNoteToEqualsGap
               })
             );
           }
@@ -82270,7 +82568,7 @@ ${xrefOffset}
           );
           {
             const topLineY = bottomY - staffGeometry.height;
-            const markY = (placement) => placement === "above" ? topLineY - DYNAMIC_GAP : bottomY + DYNAMIC_GAP;
+            const markY = (placement) => placement === "above" ? topLineY - theme.style.marks.dynamicGap : bottomY + theme.style.marks.dynamicGap;
             for (const pedal of partDirections.filter((d) => d.measureNumber === measure2.number && d.staff === staffNumber).flatMap(
               (d) => d.pedals.map((p) => ({ p, x: directionXFor(d.measureNumber, d.tick) }))
             )) {
@@ -82279,7 +82577,7 @@ ${xrefOffset}
               svgParts.push(
                 renderMark(glyph, {
                   x: pedal.x,
-                  y: bottomY + DYNAMIC_GAP,
+                  y: bottomY + theme.style.marks.dynamicGap,
                   color: theme.colorOf("text"),
                   fontFamily: theme.musicFont
                 })
@@ -82700,7 +82998,7 @@ ${xrefOffset}
                 const baseX = realX !== void 0 ? noteAreaX + realX : noteAreaX + startTick / total * fallbackNoteAreaWidth;
                 return baseX + (collisionOffsets.get(`${voice2.id}:${startTick}`) ?? 0);
               });
-              applyGraceRunOffsets(voice2.events, starts, eventXs);
+              applyGraceRunOffsets(theme.style, voice2.events, starts, eventXs);
               const beamableEvents = voice2.events.map((event, eventIndex) => {
                 const beamSource = event.kind === "chord" ? event.notes[0] : event.kind === "note" ? event : void 0;
                 const isRest = event.kind === "rest" || event.kind === "note" && event.isGrace === true || sharedDrumEventKeys.has(`${voice2.id}:${eventIndex}`);
@@ -83201,7 +83499,7 @@ ${xrefOffset}
               // content the way Integration M clears a tempo mark: the
               // number is at the measure's left edge, where no note, stem or
               // beam is ever drawn, so there is nothing else to clear.
-              offsetAboveStaff: BAR_NUMBER_GAP,
+              offsetAboveStaff: theme.style.marks.barNumberGap,
               color: theme.colorOf("barNumber"),
               fontFamily: theme.textFont,
               fontSize: theme.sizes.barNumber
@@ -83257,7 +83555,7 @@ ${xrefOffset}
         const topStaffHeight = computeStaffGeometry(
           topAttrs?.staffLinesByStaff[1] ?? STAFF_LINES
         ).height;
-        const voltaGap = voltaGapAboveStaff(theme.sizes);
+        const voltaGap = voltaGapAboveStaff(theme.sizes, theme.style);
         const lineYFor = (measureNumber) => {
           const placement = placementByMeasureNumber.get(measureNumber);
           if (placement === void 0) return void 0;
@@ -83270,7 +83568,7 @@ ${xrefOffset}
             "repeatEndingLineThickness",
             ENGRAVING_STYLE.stroke.ending
           ),
-          hookDepth: VOLTA_HOOK_DEPTH
+          hookDepth: theme.style.marks.voltaHookDepth
         };
         for (const span of spans) {
           let runStart = 0;
@@ -83324,7 +83622,7 @@ ${xrefOffset}
           svgParts.push(
             renderRepeatCount(spec.repeatEndTimes, {
               x: placement.x + placement.width,
-              y: underVolta ? y - (theme.sizes.barNumber + VOLTA_BAR_NUMBER_CLEARANCE) : y,
+              y: underVolta ? y - (theme.sizes.barNumber + theme.style.marks.voltaBarNumberClearance) : y,
               color: theme.colorOf("volta"),
               fontFamily: theme.textFont,
               fontSize: theme.sizes.barNumber

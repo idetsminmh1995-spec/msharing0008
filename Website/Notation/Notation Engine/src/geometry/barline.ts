@@ -68,6 +68,23 @@ export interface BarlineMetricsInput {
     readonly dashLength: number;
     readonly gapLength: number;
   };
+  /**
+   * The caller's `config.style.stroke.*` overrides, if any.
+   *
+   * Above the FONT and below the FILE: a score's own `<line-width>` is the
+   * authority on that score, a host's style is a house preference, and the
+   * font's metadata sits below the host. `undefined` means "not
+   * overridden", which is what keeps a default style value from silently
+   * outranking the font the engine was handed.
+   */
+  readonly styled?: {
+    readonly thin?: number | undefined;
+    readonly thick?: number | undefined;
+    readonly separation?: number | undefined;
+    readonly dot?: number | undefined;
+    readonly dashLength?: number | undefined;
+    readonly gapLength?: number | undefined;
+  };
   readonly minStrokeWidth: number;
 }
 
@@ -75,9 +92,14 @@ export function barlineEngravingMetrics(input: BarlineMetricsInput): BarlineEngr
   const { fontDefault, style, minStrokeWidth } = input;
   const floored = (value: number): number => Math.max(value, minStrokeWidth);
   return {
-    thinThickness: floored(input.statedThin ?? fontDefault('thinBarlineThickness') ?? style.thin),
+    thinThickness: floored(
+      input.statedThin ?? input.styled?.thin ?? fontDefault('thinBarlineThickness') ?? style.thin,
+    ),
     thickThickness: floored(
-      input.statedThick ?? fontDefault('thickBarlineThickness') ?? style.thick,
+      input.statedThick ??
+        input.styled?.thick ??
+        fontDefault('thickBarlineThickness') ??
+        style.thick,
     ),
     separation: fontDefault('barlineSeparation') ?? style.separation,
     dotWidth: style.dot,
