@@ -28,7 +28,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Engraving style: `config.style` (`src/config/style.ts`) သည် `ENGRAVING_STYLE` ၏ deep partial ကို resolve လုပ်ပြီး `config.styleOverrides` နှင့်အတူ renderer သို့ ရောက်သည်။ Precedence: file `<line-width>` > style override > font `engravingDefaults` > house table။ (Part L)
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1697/1697 pass**။
+- Verify: `npm run verify` (typecheck + lint + format:check + build + API doc + fixture matrix + tests) သည် **1705/1705 pass**။
 
 ---
 
@@ -363,6 +363,41 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
       ဆွဲသည် (နောက်ကျမှ ကစားကြောင်း မြင်သာအောင်); ကျန် ornament အားလုံး 0။
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
+
+#### L.8 — §9.20 `<ornaments><accidental-mark>` (ပြီး)
+
+Trill တစ်ခုကို sharp နှင့် ကစားရသည်၊ turn တစ်ခုကို natural နှင့် —
+MusicXML က ထို accidental ကို `<ornaments><accidental-mark>` ဖြင့်
+ရေးသည်။ Engine က အရင် parse loop ထဲတွင် ထို element ကို "ornament
+မဟုတ်" ဆိုပြီး ကျော်ခဲ့သည် (diagnostic လည်း မထုတ်)၊ ဒါကြောင့် file ရဲ့
+အသံညွှန်ကြားချက် တစ်ခုလုံး ပျောက်နေခဲ့သည်။
+
+- [x] **Model** (`core/note.ts`): `OrnamentAccidental { glyphName, placement }`
+      နှင့် `Note.ornamentAccidentals?`။ MusicXML တန်ဖိုး မဟုတ်ဘဲ **glyph
+      နာမည်** ကို သိမ်းသည် — file က တန်ဖိုး (`sharp`) ဖြစ်စေ SMuFL glyph
+      (`smufl="accidentalDoubleFlat"`) ဖြစ်စေ ပေးနိုင်တာမို့ နှစ်မျိုးလုံး
+      တစ်နေရာတည်း ပြိုးပြီး renderer က case တစ်ခုတည်း ကိုင်တွယ်သည်။
+- [x] **Parser** (`parser/musicxml/notations.ts`): `musicXmlAccidentalGlyphName()`
+      နှင့် `isKnownAccidentalGlyphName()` ကို ပြန်သုံးသည် (accidental
+      အတွက် ရှိပြီးသား စကားလုံးအတွဲ)။ `placement` မပါလျှင် `above`
+      (MusicXML default)။ မသိတန်ဖိုးအတွက် `UNSUPPORTED_ORNAMENT_ACCIDENTAL`။
+- [x] **Render** (`render-from-musicxml.ts`): accidental ကို ornament ၏
+      **ညာဘက်** တွင် ဆွဲသည် ("trill, sharpened" ဟု ဘယ်မှ ညာ ဖတ်သည်);
+      `above` ဆိုလျှင် ornament ink ၏ အပေါ်၊ `below` ဆိုလျှင် အောက်။
+      တိုင်းတာမှုကို origin မဟုတ်ဘဲ **ink** ဖြင့် လုပ်သည် (trill ၏ ink က
+      origin ထက် ကျယ်သည်)။
+- [x] **Style**: `ornament.accidentalScale` (0.67) နှင့်
+      `ornament.accidentalGap` (0.2) — glyph အရွယ်နှင့် အကွာအဝေး နှစ်ခုလုံး
+      ထို တန်ဖိုးတစ်ခုတည်းကို သုံးသည် (`renderMark({ scale })` ကို အသစ်
+      ထည့်သည်၊ `font-size = 4 × scale`)။
+- [x] **Writer** (`parser/musicxml/write.ts`): `<accidental-mark>` ကို
+      `<ornaments>` ထဲ ပြန်ရေးသည်၊ `<accidental>` နည်းတူ "တန်ဖိုးက glyph ကို
+      ဆွဲနိုင်လျှင် `smufl` hint မလို" စည်းမျဉ်းဖြင့်။
+- [x] **Test** (`test/unit/ornament-accidental.test.js`, 8 test): parse + placement
+      default၊ `smufl` ဦးစားပေး၊ accidental နှစ်ခု၊ မသိတန်ဖိုး diagnostic၊
+      ornament ၏ ညာဘက်/အပေါ်/အောက် နေရာ + scale (နှစ်ခုလုံး style မှ)၊
+      accidental-mark မပါလျှင် glyph မထွက်/roundtrip မပြောင်း၊ writer
+      roundtrip။
 
 #### L.7 — §9.7 `<bar-style>` အားလုံး: heavy, dotted, tick, short, none (ပြီး)
 

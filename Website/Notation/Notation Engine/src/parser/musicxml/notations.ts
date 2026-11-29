@@ -5,9 +5,14 @@ import type {
   FermataPlacement,
   FermataShape,
   LyricSyllable,
+  OrnamentAccidental,
   OrnamentType,
   TremoloType,
 } from '../../core/note.js';
+import {
+  isKnownAccidentalGlyphName,
+  musicXmlAccidentalGlyphName,
+} from '../../geometry/accidental.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
 import { attrOf, childElements, childrenNamed, firstChildNamed, textOf } from './dom-helpers.js';
 
@@ -108,6 +113,8 @@ export const MAX_TREMOLO_STROKES = 3;
 export interface ParsedNotations {
   readonly articulations: readonly ArticulationType[];
   readonly ornaments: readonly OrnamentType[];
+  /** §9.20's `<accidental-mark>`s, in document order. */
+  readonly ornamentAccidentals: readonly OrnamentAccidental[];
   /** §9.20's `<wavy-line>` span endpoints, by number. */
   readonly wavyLineStarts: readonly number[];
   readonly wavyLineStops: readonly number[];
@@ -134,6 +141,7 @@ export interface ParsedNotations {
 const EMPTY_NOTATIONS: ParsedNotations = {
   articulations: [],
   ornaments: [],
+  ornamentAccidentals: [],
   wavyLineStarts: [],
   wavyLineStops: [],
   hasFermata: false,
@@ -172,6 +180,7 @@ export function parseNotations(
   const diagnostics: Diagnostic[] = [];
   const articulations: ArticulationType[] = [];
   const ornaments: OrnamentType[] = [];
+  const ornamentAccidentals: OrnamentAccidental[] = [];
   const wavyLineStarts: number[] = [];
   const wavyLineStops: number[] = [];
   const slurStarts: number[] = [];
@@ -294,9 +303,35 @@ export function parseNotations(
                 ),
               );
             }
-          } else if (child.tagName !== 'accidental-mark') {
-            // <accidental-mark> modifies the ornament above rather than
-            // being one; naming it "unsupported ornament" would be wrong.
+          } else if (child.tagName === 'accidental-mark') {
+            // §9.20's accidental for the ornament: a trill played with a
+            // sharp, a turn with a natural. The file may name the accidental
+            // in MusicXML's own vocabulary or hand over an SMuFL glyph
+            // directly; both resolve to the one drawable name here.
+            const smufl = attrOf(child, 'smufl');
+            const value = textOf(child)?.trim();
+            const glyphName =
+              smufl !== undefined && isKnownAccidentalGlyphName(smufl)
+                ? smufl
+                : value !== undefined
+                  ? musicXmlAccidentalGlyphName(value)
+                  : undefined;
+            if (glyphName === undefined) {
+              diagnostics.push(
+                diagnostic(
+                  'info',
+                  'UNSUPPORTED_ORNAMENT_ACCIDENTAL',
+                  `Ignored an <accidental-mark> of "${smufl ?? value ?? ''}"; it names no accidental this engine can draw.`,
+                  location,
+                ),
+              );
+            } else {
+              ornamentAccidentals.push({
+                glyphName,
+                placement: attrOf(child, 'placement') === 'below' ? 'below' : 'above',
+              });
+            }
+          } else {
             diagnostics.push(
               diagnostic(
                 'info',
@@ -371,6 +406,7 @@ export function parseNotations(
     notations: {
       articulations,
       ornaments,
+      ornamentAccidentals,
       wavyLineStarts,
       wavyLineStops,
       hasFermata,

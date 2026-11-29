@@ -385,6 +385,17 @@ export const ENGRAVING_STYLE = {
     wavyWavelength: 1.0,
     /** The zigzag's own pen -- a trill extension is a hairline, not a stroke. */
     wavyLineWidth: 0.12,
+    /**
+     * §9.20's `<accidental-mark>`: how much smaller than a note's own
+     * accidental the ornament's is, and how far it clears the ornament.
+     *
+     * An ornament's accidental is a qualification of the mark, not a
+     * sounding accidental on the note, so it is set at two thirds -- small
+     * enough to read as subordinate, large enough that a sharp is still a
+     * sharp at reading size.
+     */
+    accidentalScale: 0.67,
+    accidentalGap: 0.2,
   },
 
   /**

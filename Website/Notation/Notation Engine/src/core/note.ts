@@ -52,6 +52,21 @@ export type ArticulationType =
  *
  * Declared here for the same reason as ArticulationType above.
  */
+/**
+ * §9.20's `<ornaments><accidental-mark>`: the accidental a trill or a turn
+ * is played with, drawn BESIDE the ornament rather than on the note.
+ *
+ * Kept as a glyph name plus a placement, not as a MusicXML value: the file
+ * may state either an accidental value or an explicit SMuFL glyph, and both
+ * resolve to one drawable name here, so the renderer has one case.
+ */
+export interface OrnamentAccidental {
+  /** The SMuFL glyph to draw, e.g. `accidentalSharp`. */
+  readonly glyphName: string;
+  /** Which side of the ornament's own ink the mark sits on. */
+  readonly placement: 'above' | 'below';
+}
+
 export type OrnamentType =
   | 'trill'
   | 'mordent'
@@ -215,6 +230,12 @@ export interface Note {
   readonly articulations?: readonly ArticulationType[];
   /** Phase 35 Tier 2/§10.4: `<notations><ornaments>` -- §9.20's marks, in document order. Absent means none. */
   readonly ornaments?: readonly OrnamentType[];
+  /**
+   * §9.20's `<accidental-mark>`: the accidental the ornaments above are
+   * played with. Absent means every ornament keeps its plain form, which is
+   * what keeps a file with no accidental-mark byte-identical.
+   */
+  readonly ornamentAccidentals?: readonly OrnamentAccidental[];
   /**
    * §9.20's `<wavy-line type="start">`/`type="stop"`: the zigzag extension
    * a trill is played for. A SPAN, not a mark -- so it is two endpoint
