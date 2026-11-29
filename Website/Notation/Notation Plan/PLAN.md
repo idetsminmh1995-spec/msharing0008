@@ -364,6 +364,39 @@ table** မှ လာရမည် (မဟုတ်လျှင် တစ်န�
 - [x] Test: `delayedTurn` သည် တူညီသော note တွင် `turn` ထက် ညာဘက်၌ ရှိကြောင်း
       x/y နှစ်ခုလုံးဖြင့် စစ်သည်။
 
+#### L.10 — သေးငယ်သော note (grace/cue): အရွယ်ကို style table တစ်ခုတည်းမှ (ပြီး)
+
+MuseScore သည် grace note ကို ပုံမှန် note ထက် သေးအောင် ဆွဲသည် (ဖိုင်၏
+`<note-size type="grace">`၊ မရှိလျှင် 0.7)။ ဤ engine တွင် `note.graceNoteMag`
+သည် style table ထဲ ရှိပြီးသားဖြစ်သော်လည်း **ဘယ်နေရာမှ မဖတ်**ခဲ့ပါ —
+grace note သည် အရွယ်အပြည့် ဆွဲနေခဲ့သည်။ Cue note ကမူ ဆွဲခဲ့သည်၊ သို့သော်
+အရွယ်ကို **module-load ချိန်တွင် ကူးထားသော constant** (`DEFAULT_CUE_NOTE_SCALE`)
+မှ ယူသဖြင့် `config.style.note.cueNoteMag` override က မမီခဲ့ပါ။ နှစ်ခုစလုံးကို
+တစ်လမ်းတည်း (style table) မှ ဖတ်အောင် ပေါင်းသည်။
+
+- [x] `reducedNoteScale(kind, fileDefaults, style)` — တစ်ခုတည်းသော ဆုံးဖြတ်ချက်:
+      ဖိုင်၏ `<note-size type="cue|grace">` > `style.note.cueNoteMag`/`graceNoteMag`။
+      တန်ဖိုးကို 0.1–1 အကြား ချပ်သည် (ဖိုင်က 0 သို့မဟုတ် 300% ဆိုလျှင် မပျက်ရ)။
+- [x] `cueScaleForEvent()` က `reducedNoteScale('cue', …)` ကို ဖြတ်ခေါ်သည် —
+      `DEFAULT_CUE_NOTE_SCALE` constant ဖျက်ပြီး။ Layout pass (attack width) နှင့်
+      draw pass နှစ်ခုစလုံး **တူညီသော** scale ကို ရသည်။
+- [x] Grace note: ဆွဲသည့်နေရာတွင် `scaleAbout(svg, x, graceY, graceScale)` ဖြင့်
+      precomposed glyph နှင့် ၎င်း၏ accidental ကို **notehead ကို ဗဟိုပြု၍**
+      ချုံ့သည် — note သည် ကိုယ့်လိုင်းပေါ် တိတိကျကျ ကျန်သည်၊ ink သာ သေးသည်။
+- [x] `graceNoteStep(graceScale, style)` — grace run အတွက် ချန်ထားသော နေရာသည်လည်း
+      scale နှင့်အတူ ကျသည် (`GRACE_NOTE_INK_WIDTH * graceScale + graceNoteGap`)။
+      မဟုတ်လျှင် glyph သေးသွားပြီး ကွက်လပ်က ကြီးနေမည်။
+      `computeMeasureLayout` (run width, header leading) နှင့်
+      `applyGraceRunOffsets` နှစ်ခုစလုံး ထို တန်ဖိုးကို သုံးသည်။
+- [x] Test (`test/unit/grace-note-size.test.js`, 8 test): default 0.7;
+      `config.style.note.graceNoteMag` ရောက်ခြင်း; ဖိုင်၏ `<note-size>` က
+      အနိုင်ရခြင်း; run spacing ကျခြင်း; anchor (x/y မပြောင်း); cue ၏
+      `cueNoteMag` override ရောက်ခြင်း (frozen constant မရှိတော့); ဖိုင်၏ cue
+      size; grace/cue မပါသော score တွင် scale တစ်ခုမျှ မထွက်ခြင်း။
+- [x] Snapshot: `render-from-musicxml-v2-elements` တွင် grace နှစ်ခုပါသဖြင့်
+      ပြောင်းသည် (scale(0.7) wrapper + နောက်ကွက်များ ~0.42sp ဘယ်သို့) —
+      `UPDATE_SNAPSHOTS=1` ဖြင့် အတည်ပြု ပြန်ရေးသည်၊ အခြား snapshot မပြောင်း။
+
 #### L.9 — §16.3 `<system-distance>` / `<top-system-distance>`: page အတွင်း လျှောက်လမ်း (ပြီး)
 
 MuseScore က page mode တွင် system တစ်ခုနှင့်တစ်ခု ဘယ်လောက်ကွာသည်ကို ဖိုင်
@@ -601,8 +634,9 @@ MuseScore တွင် ရှိပြီး ဤ engine တွင် မရှ�
 - [ ] **Articulation multi-voice rule**: §9.19 ၏ voice နှစ်ခုရှိလျှင် stem ဘက်သို့
       ရွှေ့သော exception ကို မလုပ်ရသေး (single-voice default သာ)။
 - [ ] **Style table ၏ ကျန် section များ** (L.1 ပြီးနောက် ကျန်သည်များ):
-      `note.small*Mag`/`graceNoteMag`/`cueNoteMag` (small/cue note အတွက် glyph
-      scale), `stem.slash*` (grace-note slash), `staff.braceDistance` (brace
+      `note.smallNoteMag` (ဖိုင်၏ `<note-size type="small">` — grace/cue မဟုတ်သော
+      သေးသည့် note), `note.smallStaffMag`/`smallClefMag` (cue staff နှင့်
+      လယ်ကွင်းထဲ clef), `stem.slash*` (grace-note slash), `staff.braceDistance` (brace
       နှင့် staff အကွာအဝေး), `beam.distance`/`useWideBeams`/`wideBeamMinLength`
       (wide-beam convention ကို geometry က မသုံးသေး), `accidental.*` ၏ font
       fallback များ၊ `measure.minWidth` ၏ justify နောက်ပိုင်း အပိုင်း။
