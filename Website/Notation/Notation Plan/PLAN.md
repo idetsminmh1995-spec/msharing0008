@@ -564,7 +564,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 **ပြီးစီးမှုစံ:** N.1–N.5 အတွက် MusicXML fixtures, unit/integration/visual tests နှင့် support matrix update ရှိရမည်။ N.6 ကို သီးခြား design approval နှင့် test plan ရှိမှ implementation သို့ ရွှေ့ရန်။
 
 ---
-### Part O — OMR input integration contract (core contract implemented; final checklist reconciliation pending)
+### Part O — OMR input integration contract (core contract implemented; cross-part acceptance pending)
 
 **ရည်ရွယ်ချက်:** ဓာတ်ပုံ/scan မှ notation ဖတ်သည့် OMR subsystem ကို Notation Engine ထဲသို့ မရောထွေးစေဘဲ OMR output ကို Engine က စံတကျ လက်ခံနိုင်ရန်။ OMR recognition algorithm, image preprocessing နှင့် camera UI သည် Engine scope မဟုတ်ပါ။
 
@@ -892,7 +892,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [ ] Part N.6 နှင့် Part V သည် automatic condensing တစ်ခုတည်းကို ဖော်ပြကြောင်း သေချာစေပြီး Part N.6 ကို Part V ၏ canonical specification သို့သာ cross-reference လုပ်ရန်။ Duplicate implementation checklist မထားရ။
 - [ ] Part J ၏ R2 rename/house SoundFont, Part R audio verification နှင့် Part S host runtime တို့၏ dependency/ownership ကို cross-reference ဖြင့် ချိတ်ရန်။
 - [ ] Part P.1 measure-level preservation နှင့် X.2 opaque XML preservation scope တို့ကို မရောထွေးစေရန်။ အကောင်အထည်ဖော်ထားသည့် preservation boundary ကို docs တွင် တိတိကျကျ ဖော်ပြရန်။
-- [ ] Part O.1 တွင် implementation evidence အဖြစ် ရေးထားသော checked bullets နှင့် duplicate unchecked bullets တို့၏ status ကို reconcile လုပ်ရန်။
+- [x] Part O.1 တွင် implementation evidence အဖြစ် ရေးထားသော checked bullets နှင့် duplicate unchecked bullets တို့၏ status ကို reconcile လုပ်ရန်။ Duplicate checklist items ကို အထက်ပါ implementation evidence နှင့် ကိုက်ညီအောင် checked အဖြစ်ညှိပြီးဖြစ်သည်။
 - [ ] Part တစ်ခုချင်းစီ၏ completion report တွင် changed paths, tests run, test count, CI run URL/commit, manual QA evidence, known limitations နှင့် rollback notes ပါရန်။
 - [ ] Final release candidate အတွက် clean checkout, clean install, complete verify, browser/visual QA, generated docs, fixture matrix, bundle sync/hash, license/provenance audit အားလုံးကို တူညီသော commit SHA ပေါ်တွင် run ရန်။
 - [ ] Blocking item တစ်ခုခု ကျန်လျှင် release status ကို `Not release-ready` အဖြစ်သာ ထားရန်။ Deferred item များကို scope decision ဖြင့်သာ release မှ ခွဲထုတ်နိုင်ပြီး silently omit မလုပ်ရ။
