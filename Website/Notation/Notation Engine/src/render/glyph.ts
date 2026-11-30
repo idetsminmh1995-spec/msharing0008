@@ -97,6 +97,26 @@ export function renderNamedGlyph(
   if (scale === undefined || scale === 1) {
     return drawGlyph(glyph, options.x, options.y, options);
   }
+  // A reduced-size glyph is the same artwork at a smaller size, not a
+  // different drawing -- so it takes the same door. Returning the font here
+  // meant a cue-size notehead or a grace-note accidental quietly came from
+  // the font in `original` mode, and the recorder never heard about it.
+  if (options.glyphSource === 'original') {
+    const original = originalGlyph(glyph.name);
+    if (original !== undefined && original.status === 'implemented') {
+      const drawn = renderOriginalGlyphSvg(original.id, {
+        x: options.x,
+        y: options.y,
+        size: scale,
+        ink: options.color,
+      });
+      if (drawn !== undefined) {
+        recorder?.(glyph.name, 'original');
+        return drawn;
+      }
+    }
+  }
+  recorder?.(glyph.name, 'font');
   return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
     fill: options.color,
     'font-size': SMUFL_STAFF_SPACES_PER_EM * scale,
@@ -129,6 +149,25 @@ export function drawTextScaledGlyph(
   y: number,
   options: DrawTextScaledGlyphOptions,
 ): string {
+  // SMuFL's text-scale glyphs are the same drawings at an em one quarter
+  // the scoring size, so the original artwork is drawn at the same ratio
+  // (`size` is staff spaces per staff space).
+  if (options.glyphSource === 'original') {
+    const original = originalGlyph(glyph.name);
+    if (original !== undefined && original.status === 'implemented') {
+      const drawn = renderOriginalGlyphSvg(original.id, {
+        x,
+        y,
+        size: options.fontSize / SMUFL_STAFF_SPACES_PER_EM,
+        ink: options.color,
+      });
+      if (drawn !== undefined) {
+        recorder?.(glyph.name, 'original');
+        return drawn;
+      }
+    }
+  }
+  recorder?.(glyph.name, 'font');
   return svgText(x, y, glyph.char, {
     'font-family': options.fontFamily,
     'font-size': options.fontSize,

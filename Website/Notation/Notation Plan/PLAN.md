@@ -384,7 +384,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 - [x] `test/unit/font-metrics-provider.test.js` — **7 tests** (register/verify/diagnostic ၂ မျိုး, render တစ်ခုနှင့်တစ်ခု provider မကူးစက်ခြင်း, active provider ပြောင်းလျှင် `getGlyph` ပါ ပြောင်းခြင်း, missing glyph က font အမည် ဖော်ပြခြင်း)။
 - [x] `npm run verify` = **1904/1904 pass**။
 
-### Part W — Original Music Glyph System (W.1–W.8 ပြီး၊ W.9–W.10 ကျန် — 2026-11-29)
+### Part W — Original Music Glyph System (W.1–W.9 ပြီး၊ W.10 ကျန် — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** M Sharing Notation Engine အတွက် ကိုယ်ပိုင် Music Glyph System တစ်ခုလုံးကို တည်ဆောက်ရန်။ ဤ Part တွင် glyph artwork, vector geometry, internal identifiers, metrics, anchors, registry, SMuFL interoperability mapping, SVG rendering integration, validation နှင့် production migration အားလုံး ပါဝင်သည်။ ရည်ရွယ်ချက်သည် Bravura ကို အခြား third-party font ဖြင့် အစားထိုးခြင်းမဟုတ်ဘဲ M Sharing က ကိုယ်တိုင်ဖန်တီး၊ ထိန်းသိမ်း၊ တိုးချဲ့နိုင်သော notation symbol system ဖြစ်သည်။
 
@@ -532,11 +532,11 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 #### W.9 — Performance, accessibility and maintainability
 
-- [ ] Repeated glyph geometry ကို safe cache/reuse လုပ်ရန်; mutable shared SVG node များကြောင့် output မပျက်စေရ။
-- [ ] Large score များတွင် SVG node count, render duration, memory footprint နှင့် cache hit behavior ကို benchmark လုပ်ရန်။
+- [x] Repeated glyph geometry ကို safe cache/reuse လုပ်ရန်; mutable shared SVG node များကြောင့် output မပျက်စေရ။ — `measureOriginalGlyph()` ကို `WeakMap` ဖြင့် definition-object အလိုက် cache လုပ်သည်။ Cache ထဲတွင် **number များ** သာ ဝင်သည်၊ SVG string မဝင်ပါ — markup သည် position နှင့် ink ပါသောကြောင့် မျှဝေလျှင် mutable node ပြဿနာ ဖြစ်မည်။ ပြန်ပေးသော object ကို `Object.freeze` လုပ်ထားသဖြင့် caller က ရေးလျှင် throw ဖြစ်သည်။ `glyphMeasureCacheStats()` / `resetGlyphMeasureCacheStats()` ဖြင့် hit/miss ကို စမ်းနိုင်သည်။
+- [ ] Large score များတွင် SVG node count, render duration, memory footprint နှင့် cache hit behavior ကို benchmark လုပ်ရန်။ — hit/miss counter ရှိပြီး (`glyphMeasureCacheStats()`)၊ ကြီးမားသော score ဖြင့် duration/memory ကို မတိုင်းရသေး။
 - [x] Glyph registry/metrics validation ကို CI တွင် အလိုအလျောက် run ရန်။ — `npm run glyphs:check` သည် `npm run verify` ထဲ ပါသည်၊ `test/unit/glyph-system.test.js` လည်း verify ထဲ။
-- [ ] SVG semantics/accessibility အတွက် meaningful labels/roles ကို host contract နှင့် ကိုက်ညီသည့်နေရာတွင် ထည့်ရန်။
-- [ ] Glyph library ကို category အလိုက် တိုးချဲ့နိုင်ပြီး unsupported category ကို မတော်တဆ complete ဟု မပြနိုင်သော inventory tooling ထည့်ရန်။
+- [x] SVG semantics/accessibility အတွက် meaningful labels/roles ကို host contract နှင့် ကိုက်ညီသည့်နေရာတွင် ထည့်ရန်။ — `renderOriginalGlyphSvg({ label })` က `role="img"` + `aria-label` + `<title>` ထုတ်သည် (XML escape ပါ)။ `originalGlyphLabel(id)` က inventory ထဲက ကိုယ်ပိုင် description ကို ပြန်ပေးသည်။ **Default အနေဖြင့် label မထည့်ပါ** — glyph ရာနှင့်ချီရှိသော score တွင် title တစ်ခုစီထည့်လျှင် markup သုံးဆ တိုးပြီး host ၏ ကိုယ်ပိုင် accessible layer က ပိုမှန်သော ဘာသာစကားဖြင့် ပြောနေပြီးဖြစ်သည်။ Host က လိုလျှင် `label` ပေးသည်။
+- [x] Glyph library ကို category အလိုက် တိုးချဲ့နိုင်ပြီး unsupported category ကို မတော်တဆ complete ဟု မပြနိုင်သော inventory tooling ထည့်ရန်။ — `glyphCategoryAudit()` က category တစ်ခုချင်းစီ၏ total/implemented/planned/unsupported ကို တွက်ပြီး `complete` ကို **တွက်ချက်သည်**၊ ကြေညာမထားပါ။ `Glyph-Inventory.md` ထဲတွင် ထို table ကို generate လုပ်သည် — `span` က "no (0 planned, 2 not applicable)" ဟု ပြသည်။
 - [x] Production runtime တွင် third-party font fetch, remote dependency သို့မဟုတ် external font fallback မလိုအပ်စေရ။ — glyph များသည် path data — font fetch မရှိ၊ external fallback မရှိ။
 
 #### W.10 — Documentation and release migration
@@ -591,6 +591,24 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [ ] npm run verify, browser tests နှင့် visual QA အားလုံး pass ဖြစ်ပြီး result ကို commit/CI evidence ဖြင့် မှတ်တမ်းတင်ရမည်။
 - [ ] Documentation, support matrix, notices နှင့် provenance records update ဖြစ်ရမည်။
 - [ ] Checklist အားလုံး evidence မရှိသေးလျှင် status ကို Planned / In Progress အဖြစ်သာ ထားရမည်။ Code မရေးရသေးဘဲ Complete ဟု မမှတ်ရ။
+
+#### W.12 — Dynamic family (2026-11-29)
+
+**ပြဿနာ:** engine က dynamic အဆင့် ၂၅ ခုကို map လုပ်သည်၊ ဒါပေမယ့် ဆွဲထားသည်က `ff` နှင့် `mf` နှစ်ခုသာ။ `p` ပါသော score တွင် glyph တစ်ချို့ ကိုယ်ပိုင်၊ တစ်ချို့ font ဖြစ်နေသည် — လက်နှစ်ချောင်းနှင့် ရေးသလို။ Fixture တစ်ခုမှ `p` မတောင်းသဖြင့် coverage audit က မမြင်ခဲ့ပါ။
+
+- [x] Dynamic တစ်ခုကို **စာလုံးများဖြင့်** ဆွဲရန် (`src/glyphs/original/dynamics.ts`)။ စာလုံး ၇ လုံး (p၊ f၊ m၊ s၊ z၊ r၊ n) ကို advance သတ်မှတ်ပြီး ဘယ်မှညာသို့ စီသည်။ `ppp` = p သုံးလုံး၊ `sfz` = s+f+z။
+- [x] Pen တစ်ချောင်းတည်း: stroke width 0.2၊ x-height 0.6၊ ascender 0.95၊ descender −0.45၊ baseline တူ။ Tracking 0.08 — `pp` က စာလုံးနှစ်လုံးအဖြစ် ဖတ်ရသည်၊ စာလုံးကျယ်တစ်လုံး မဖြစ်ရ။
+- [x] အဆင့် ၂၅ ခုလုံး: p၊ pp၊ ppp၊ pppp၊ ppppp၊ pppppp၊ mp၊ mf၊ f၊ ff၊ fff၊ ffff၊ fffff၊ ffffff၊ sf၊ sfp၊ sfpp၊ fp၊ rf၊ sfz၊ sffz၊ fz၊ n၊ pf၊ sfzp — SMuFL name တိုင်းကို `glyphnames.json` နှင့် ကိုက်ညီကြောင်း စစ်ပြီး။
+- [x] Anchor က စာလုံးတစ်လုံးမဟုတ်ဘဲ **စကားလုံးအလယ်** (`dynamicCenter`) — `ppp` က `p` နှင့် မတူညီသော နေရာတွင် ချိတ်ရမည်။
+
+#### W.13 — Text-scale marks and the last font glyphs (2026-11-29)
+
+- [x] `drawTextScaledGlyph()` နှင့် scale ပါသော `renderNamedGlyph()` က `glyphSource: 'original'` တွင် ကိုယ်ပိုင် artwork ကို သုံးရန် ပြင်သည်။ အရင်က ထို လမ်းကြောင်းနှစ်ခုက font သို့ တိတ်တဆိတ် ပြန်သွားပြီး recorder ကိုပါ မပြောခဲ့ပါ — cue-size notehead နှင့် grace accidental များ font မှ လာနေသည်။
+- [x] `glyphSource` ကို chord symbol နှင့် lyric renderer အထိ ချိတ်သည်။ ထိုအထိ မချိတ်ထားသဖြင့် chord symbol တစ်ခုလုံး font မှ လာနေခဲ့သည်။
+- [x] `src/glyphs/original/text-symbols.ts` — text em (4 staff space) ပေါ်တွင်: diminished circle၊ half-diminished၊ augmented plus၊ major-seventh triangle၊ minor `m`၊ altered bass slash၊ lyric hyphen၊ lyric elision။
+- [x] Chord symbol ၏ accidental များ (`csymAccidentalSharp/Flat/Natural/DoubleSharp/DoubleFlat`) ကို accidental artwork ၏ **alias** အဖြစ် သတ်မှတ်သည် — ပုံတူညီသည်၊ renderer က text scale သို့ ချုံ့သည်။
+- [x] `test/fixtures/musicxml/dynamics-levels.musicxml` — dynamic အဆင့် ၁၀ ခု၊ staccatissimo နှင့် soft accent ကို တောင်းသည်။ ရလဒ်: **font မှ glyph တစ်ခုမှ မလာတော့ပါ**။
+- [x] Coverage: **90/90 glyph ကိုယ်ပိုင် artwork မှ** (အရင် 71/71 ဟု ပြခဲ့သည် — ထို 71 ထဲတွင် text-scale လမ်းကြောင်း မပါသဖြင့် ဖုံးကွယ်နေခဲ့သည်)။
 
 #### N.6 — Automatic condensing (deferred advanced feature)
 

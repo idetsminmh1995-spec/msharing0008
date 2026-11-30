@@ -219,36 +219,6 @@ export const SYMBOL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     fills: [ellipsePath(0, -0.18, 0.1, 0.1)],
   },
 
-  // ------------------------------------------------------------ dynamics
-  {
-    id: 'msharing.dynamic.fortissimo',
-    category: 'articulation',
-    status: 'implemented',
-    smuflName: 'dynamicFF',
-    description: 'ff: two fat F stems, the second slightly lower.',
-    advanceWidth: 1.5,
-    anchors: { dynamicCenter: [0, 0] },
-    fills: [
-      'M-0.62 -0.42L-0.62 0.5L-0.16 0.5L-0.2 0.36L-0.44 0.36L-0.44 0.12L-0.24 0.12L-0.28 -0.02L-0.44 -0.02L-0.44 -0.42Z',
-      'M0.14 -0.52L0.14 0.4L0.6 0.4L0.56 0.26L0.32 0.26L0.32 0.02L0.52 0.02L0.48 -0.12L0.32 -0.12L0.32 -0.52Z',
-    ],
-  },
-  {
-    id: 'msharing.dynamic.mezzoForte',
-    category: 'articulation',
-    status: 'implemented',
-    smuflName: 'dynamicMF',
-    description: 'mf: a lowercase m beside an F stem.',
-    advanceWidth: 1.6,
-    anchors: { dynamicCenter: [0, 0] },
-    fills: [
-      'M-0.74 -0.34L-0.74 0.3L0.22 0.3L0.22 0.16L-0.6 0.16L-0.6 -0.34Z' +
-        'M-0.32 -0.34L-0.32 0.3L-0.18 0.3L-0.18 -0.34Z' +
-        'M0.08 -0.34L0.08 0.3L0.22 0.3L0.22 -0.34Z',
-      'M0.24 -0.52L0.24 0.4L0.7 0.4L0.66 0.26L0.42 0.26L0.42 0.02L0.62 0.02L0.58 -0.12L0.42 -0.12L0.42 -0.52Z',
-    ],
-  },
-
   // ----------------------------------------------------------- wind/brass
   {
     id: 'msharing.technique.doit',

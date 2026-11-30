@@ -59,10 +59,17 @@ lines.push(
     `${summary.byStatus.planned} planned, ${summary.byStatus.unsupported} not applicable.**`,
 );
 lines.push('');
-lines.push('| Category | Glyphs |');
-lines.push('|---|---|');
-for (const [category, glyphsInCategory] of [...byCategory.entries()].sort()) {
-  lines.push(`| ${category} | ${glyphsInCategory.length} |`);
+// Completeness per category is COMPUTED, not written down here: a category
+// is "complete" only when it has no planned and no unsupported glyph, so a
+// hole cannot be reported as a finished family.
+const audit = glyphs.glyphCategoryAudit();
+lines.push('| Category | Glyphs | Drawn | Complete |');
+lines.push('|---|---|---|---|');
+for (const entry of [...audit].sort((a, b) => a.category.localeCompare(b.category))) {
+  lines.push(
+    `| ${entry.category} | ${entry.total} | ${entry.implemented} | ` +
+      `${entry.complete ? 'yes' : `no (${entry.planned} planned, ${entry.unsupported} not applicable)`} |`,
+  );
 }
 lines.push('');
 

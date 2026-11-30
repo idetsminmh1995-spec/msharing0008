@@ -65,21 +65,22 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
   });
 
   test('a glyph we have not drawn still comes from the font, so nothing disappears', () => {
-    // The noteheads are drawn and ppp is not, so one score that uses both
-    // proves the two paths coexist instead of one quietly replacing the other.
-    const xml = SCORE.replace(
-      '</measure>',
-      '<direction placement="below"><direction-type><dynamics><ppp/></dynamics></direction-type></direction>' +
-        '</measure>',
-    );
+    // Every dynamic level is drawn now, so the fallback is proved where it
+    // can still happen: a SMuFL name the inventory does not carry at all.
+    // The alternative -- deleting this test once the last hole closed -- is
+    // how a fallback rots until a substituted font crashes a page.
     const uses = new Map();
     NE.setGlyphUseRecorder((glyph, used) => uses.set(glyph, used));
-    const { svg } = render(xml, { glyphs: { source: 'original' } });
+    const undrawn = NE.renderNamedGlyph('accidentalParensLeft', 'a glyph nobody drew', {
+      x: 0,
+      y: 0,
+      color: '#000',
+      fontFamily: 'Bravura',
+      glyphSource: 'original',
+    });
     NE.setGlyphUseRecorder(undefined);
-    assert.ok(drawnGlyphs(svg).length > 0, 'the drawn glyphs are still drawn');
-    assert.equal(uses.get('noteheadBlack'), 'original');
-    assert.equal(uses.get('dynamicPPP'), 'font');
-    assert.match(svg, /font-family="Bravura"/, 'the undrawn dynamic falls back to the font');
+    assert.match(undrawn, /font-family="Bravura"/);
+    assert.equal(uses.get('accidentalParensLeft'), 'font');
   });
 
   test('the recorder reports every glyph and where it came from', () => {

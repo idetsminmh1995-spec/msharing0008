@@ -6637,6 +6637,7 @@ export function renderParsedMusicXml(
                 musicFont: theme.musicFont,
                 fontSize: theme.sizes.chordSymbol,
                 color: theme.colorOf('chordSymbol'),
+                glyphSource: theme.glyphSource,
               }),
             );
           }
@@ -8220,6 +8221,7 @@ export function renderParsedMusicXml(
                     fontSize: theme.sizes.lyric,
                     musicFont: theme.musicFont,
                     color: theme.colorOf('lyric'),
+                    glyphSource: theme.glyphSource,
                     hyphenWidth,
                     elisionWidth,
                     extenderLineThickness: lineWidth(

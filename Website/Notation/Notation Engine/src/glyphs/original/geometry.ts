@@ -15,6 +15,8 @@
  * renderer having to guess.
  */
 import type { OriginalGlyphDefinition } from './types.js';
+import { DYNAMIC_GLYPHS } from './dynamics.js';
+import { TEXT_SYMBOL_GLYPHS } from './text-symbols.js';
 import { FINGERING_GLYPHS, PEDAL_GLYPHS, SYMBOL_GLYPHS } from './symbols.js';
 import { NUMERAL_GLYPHS } from './numerals.js';
 import {
@@ -62,6 +64,8 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   ...SYMBOL_GLYPHS,
   ...FINGERING_GLYPHS,
   ...PEDAL_GLYPHS,
+  ...DYNAMIC_GLYPHS,
+  ...TEXT_SYMBOL_GLYPHS,
   // ---------------------------------------------------------------- clefs
   {
     id: 'msharing.clef.g',
@@ -383,6 +387,9 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'accidental',
     status: 'implemented',
     smuflName: 'accidentalSharp',
+    // The same drawing at text scale: a chord symbol's accidental is a
+    // sharp, drawn one quarter the size.
+    smuflAliases: ['csymAccidentalSharp'],
     description: 'Sharp: two verticals crossed by two slanted horizontals.',
     advanceWidth: 0.98,
     anchors: { staffReference: [0, 0] },
@@ -398,6 +405,9 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'accidental',
     status: 'implemented',
     smuflName: 'accidentalFlat',
+    // The same drawing at text scale: a chord symbol's accidental is a
+    // sharp, drawn one quarter the size.
+    smuflAliases: ['csymAccidentalFlat'],
     description: 'Flat: a stem with one bowl.',
     advanceWidth: 0.72,
     anchors: { staffReference: [0, 0] },
@@ -408,6 +418,9 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'accidental',
     status: 'implemented',
     smuflName: 'accidentalNatural',
+    // The same drawing at text scale: a chord symbol's accidental is a
+    // sharp, drawn one quarter the size.
+    smuflAliases: ['csymAccidentalNatural'],
     description: 'Natural: two verticals offset, joined by two horizontals.',
     advanceWidth: 0.82,
     anchors: { staffReference: [0, 0] },
@@ -423,6 +436,9 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'accidental',
     status: 'implemented',
     smuflName: 'accidentalDoubleSharp',
+    // The same drawing at text scale: a chord symbol's accidental is a
+    // sharp, drawn one quarter the size.
+    smuflAliases: ['csymAccidentalDoubleSharp'],
     description: 'Double sharp: a saltire of two tapered strokes.',
     advanceWidth: 0.78,
     anchors: { staffReference: [0, 0] },
@@ -436,6 +452,9 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'accidental',
     status: 'implemented',
     smuflName: 'accidentalDoubleFlat',
+    // The same drawing at text scale: a chord symbol's accidental is a
+    // sharp, drawn one quarter the size.
+    smuflAliases: ['csymAccidentalDoubleFlat'],
     description: 'Double flat: two bowls on one stem.',
     advanceWidth: 1.16,
     anchors: { staffReference: [0, 0] },
@@ -499,11 +518,37 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'articulation',
     status: 'implemented',
     smuflName: 'articStaccatoAbove',
-    smuflAliases: ['articStaccatoBelow', 'articStaccatissimoAbove', 'articStaccatissimoBelow'],
+    smuflAliases: ['articStaccatoBelow'],
     description: 'Staccato: one dot.',
     advanceWidth: 0.3,
     anchors: { anchor: [0, 0] },
     fills: [ellipsePath(0, 0, 0.13, 0.13)],
+  },
+  {
+    // Staccatissimo used to alias the staccato dot, which drew the wrong
+    // mark: it is a wedge, not a dot, and a player reads the two differently.
+    id: 'msharing.articulation.staccatissimo',
+    category: 'articulation',
+    status: 'implemented',
+    smuflName: 'articStaccatissimoAbove',
+    smuflAliases: ['articStaccatissimoBelow'],
+    description: 'Staccatissimo: a short wedge, point toward the note.',
+    advanceWidth: 0.32,
+    anchors: { anchor: [0, 0] },
+    fills: ['M-0.15 0.16L0.15 0.16L0 -0.14Z'],
+  },
+  {
+    // `sforzato` in MusicXML is SMuFL's soft accent: a wide, shallow, rounded
+    // wedge. It had no artwork at all, so it came from the font.
+    id: 'msharing.articulation.softAccent',
+    category: 'articulation',
+    status: 'implemented',
+    smuflName: 'articSoftAccentAbove',
+    smuflAliases: ['articSoftAccentBelow'],
+    description: 'Soft accent: a wide shallow wedge with rounded ends.',
+    advanceWidth: 0.68,
+    anchors: { anchor: [0, 0] },
+    strokes: [{ path: 'M-0.3 0.1Q0 -0.06 0.3 0.1', width: 0.16 }],
   },
   {
     id: 'msharing.articulation.tenuto',

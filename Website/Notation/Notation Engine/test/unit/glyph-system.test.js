@@ -74,6 +74,8 @@ describe('W.1 every glyph has one identity, and the inventory is honest', () => 
       'accidental',
       'flag',
       'articulation',
+      'dynamic',
+      'textSymbol',
       'ornament',
       'barline',
       'timeSignature',
@@ -457,5 +459,181 @@ describe('W.6 the artwork is ours, and the source says so', () => {
         `${glyph.id} is missing from the inventory document`,
       );
     }
+  });
+});
+
+describe('W.9 a measurement is computed once and reused, and never shared mutably', () => {
+  test('the second measurement of the same glyph is a cache hit', () => {
+    // A fresh object, so the shared inventory cache cannot already hold it.
+    const glyph = { ...implemented[0], id: 'msharing.test.cache-hit' };
+    NE.resetGlyphMeasureCacheStats();
+    NE.measureOriginalGlyph(glyph);
+    NE.measureOriginalGlyph(glyph);
+    NE.measureOriginalGlyph(glyph);
+    const stats = NE.glyphMeasureCacheStats();
+    assert.equal(stats.misses, 1, 'the glyph was measured more than once');
+    assert.equal(stats.hits, 2, 'the later calls did not reuse the first measurement');
+  });
+
+  test('a cached measurement equals a fresh one, to the last digit', () => {
+    const glyph = implemented[0];
+    const first = NE.measureOriginalGlyph(glyph);
+    const second = NE.measureOriginalGlyph(glyph);
+    assert.deepEqual(second, first);
+  });
+
+  test('a caller cannot corrupt the cache by writing into what it was given', () => {
+    const measured = NE.measureOriginalGlyph(implemented[0]);
+    assert.throws(() => {
+      measured.bBox.bBoxNE[0] = 999;
+    }, TypeError);
+    const again = NE.measureOriginalGlyph(implemented[0]);
+    assert.notEqual(again.bBox.bBoxNE[0], 999);
+  });
+
+  test('two definitions that share an id do not share a measurement', () => {
+    const a = { ...implemented[0], id: 'msharing.test.same-id-a' };
+    const b = { ...implemented[0], id: 'msharing.test.same-id-a', advanceWidth: 9 };
+    assert.equal(NE.measureOriginalGlyph(a).advanceWidth, a.advanceWidth);
+    assert.equal(NE.measureOriginalGlyph(b).advanceWidth, 9);
+  });
+
+  test('drawing a score measures each glyph once, not once per note', () => {
+    const xml = fs.readFileSync(
+      path.join(SOURCE_DIR, '..', '..', '..', 'test', 'fixtures', 'musicxml', 'beamed-eighths.musicxml'),
+      'utf8',
+    );
+    NE.resetGlyphMeasureCacheStats();
+    NE.renderFromMusicXml(xml, { domParser: testDomParser(), config: { glyphs: { source: 'original' } } });
+    const stats = NE.glyphMeasureCacheStats();
+    assert.ok(stats.hits > 0, 'no measurement was reused while drawing one page');
+    assert.ok(stats.misses <= inventory.length, 'measured more distinct glyphs than exist');
+  });
+});
+
+describe('W.9/U.1 a glyph can name itself for a screen reader, and the page still belongs to the host', () => {
+  test('the inventory supplies a label for every drawn glyph', () => {
+    for (const glyph of implemented) {
+      const label = NE.originalGlyphLabel(glyph.id);
+      assert.equal(typeof label, 'string', `${glyph.id} has no label`);
+      assert.ok(label.length > 0, `${glyph.id} has an empty label`);
+    }
+  });
+
+  test('an unknown glyph has no label, rather than an invented one', () => {
+    assert.equal(NE.originalGlyphLabel('msharing.nope.not-a-glyph'), undefined);
+  });
+
+  test('drawing without a label adds no title, no role and no aria-label', () => {
+    const svg = NE.renderOriginalGlyphSvg(implemented[0].id, { x: 0, y: 0, size: 1 });
+    assert.doesNotMatch(svg, /<title>|role="img"|aria-label/);
+  });
+
+  test('a label becomes a title and an aria-label, escaped', () => {
+    const svg = NE.renderOriginalGlyphSvg(implemented[0].id, {
+      x: 0,
+      y: 0,
+      size: 1,
+      label: 'Staccato <above> & "short"',
+    });
+    assert.match(svg, /role="img"/);
+    assert.match(svg, /<title>Staccato &lt;above&gt; &amp; "short"<\/title>/);
+    assert.match(svg, /aria-label="Staccato &lt;above&gt; &amp; &quot;short&quot;"/);
+  });
+
+  test('a host-supplied label wins over the inventory one', () => {
+    const svg = NE.renderOriginalGlyphSvg(implemented[0].id, { x: 0, y: 0, size: 1, label: 'မှတ်ချက်' });
+    assert.match(svg, /aria-label="မှတ်ချက်"/);
+  });
+});
+
+describe('W.9 a category cannot claim to be complete while it has a hole', () => {
+  test('completeness is computed from the inventory', () => {
+    for (const entry of NE.glyphCategoryAudit()) {
+      assert.equal(
+        entry.complete,
+        entry.planned === 0 && entry.unsupported === 0,
+        `${entry.category} disagrees with its own counts`,
+      );
+      assert.equal(entry.total, entry.implemented + entry.planned + entry.unsupported);
+    }
+  });
+
+  test('the span category is the one honest hole, and says so', () => {
+    const span = NE.glyphCategoryAudit().find((entry) => entry.category === 'span');
+    assert.ok(span, 'no span category in the audit');
+    assert.equal(span.complete, false);
+    assert.equal(span.unsupported, span.total);
+  });
+
+  test('the dynamics category is complete, and every level it names has artwork', () => {
+    const dynamics = NE.glyphCategoryAudit().find((entry) => entry.category === 'dynamic');
+    assert.equal(dynamics.complete, true);
+    assert.equal(dynamics.total, 25, 'the engine maps 25 dynamic levels');
+  });
+});
+
+describe('W.12 the dynamic family is one pen, composed letter by letter', () => {
+  test('every dynamic level the renderer can ask for has artwork', () => {
+    const names = [
+      'dynamicPPPPPP', 'dynamicPPPPP', 'dynamicPPPP', 'dynamicPPP', 'dynamicPP', 'dynamicPiano',
+      'dynamicMP', 'dynamicMF', 'dynamicForte', 'dynamicFF', 'dynamicFFF', 'dynamicFFFF',
+      'dynamicFFFFF', 'dynamicFFFFFF', 'dynamicSforzando', 'dynamicSforzandoPiano',
+      'dynamicSforzandoPianissimo', 'dynamicFortePiano', 'dynamicRinforzando', 'dynamicSforzato',
+      'dynamicSforzatoFF', 'dynamicForzando', 'dynamicNiente', 'dynamicPF', 'dynamicSforzatoPiano',
+    ];
+    const missing = names.filter((name) => NE.originalGlyph(name) === undefined);
+    assert.deepEqual(missing, []);
+  });
+
+  test('every letter in the family is drawn with the same stroke', () => {
+    const widths = new Set();
+    for (const glyph of inventory.filter((entry) => entry.category === 'dynamic')) {
+      for (const stroke of glyph.strokes ?? []) widths.add(stroke.width);
+    }
+    assert.equal(widths.size, 1, `dynamics use ${widths.size} stroke widths`);
+  });
+
+  test('a longer word is wider, and the anchor stays in the middle of it', () => {
+    const p = NE.originalGlyph('dynamicPiano');
+    const ppp = NE.originalGlyph('dynamicPPP');
+    assert.ok(ppp.advanceWidth > p.advanceWidth);
+    for (const glyph of [p, ppp]) {
+      assert.ok(
+        Math.abs(glyph.anchors.dynamicCenter[0] - glyph.advanceWidth / 2) < 0.002,
+        `${glyph.id} is anchored off the middle of its own word`,
+      );
+    }
+  });
+});
+
+describe('W.12/W.13 the fixture that asks for the new marks is drawn, not typeset', () => {
+  const fixture = path.join(
+    SOURCE_DIR,
+    '..',
+    '..',
+    '..',
+    'test',
+    'fixtures',
+    'musicxml',
+    'dynamics-levels.musicxml',
+  );
+
+  test('ten dynamic levels, staccatissimo and the soft accent all come from our artwork', () => {
+    const uses = new Map();
+    NE.setGlyphUseRecorder((glyph, used) => uses.set(glyph, used));
+    const { svg } = NE.renderFromMusicXml(fs.readFileSync(fixture, 'utf8'), {
+      domParser: testDomParser(),
+      config: { glyphs: { source: 'original' } },
+    });
+    NE.setGlyphUseRecorder(undefined);
+    const fromFont = [...uses].filter(([, used]) => used === 'font').map(([name]) => name);
+    assert.deepEqual(fromFont, [], `still typeset: ${fromFont.join(', ')}`);
+    for (const name of ['dynamicPiano', 'dynamicPP', 'dynamicPPP', 'dynamicMP', 'dynamicForte',
+      'dynamicFF', 'dynamicFFF', 'dynamicNiente', 'dynamicSforzando', 'dynamicSforzato',
+      'dynamicFortePiano', 'articStaccatissimoAbove', 'articSoftAccentAbove']) {
+      assert.equal(uses.get(name), 'original', `${name} did not come from our artwork`);
+    }
+    assert.doesNotMatch(svg, /font-family="Bravura"/);
   });
 });

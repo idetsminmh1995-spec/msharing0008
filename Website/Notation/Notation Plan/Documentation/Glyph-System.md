@@ -128,27 +128,80 @@ that shows up in the SVG diff of a pull request, not in a number.
 `glyphs:check` runs as part of `npm run verify`, so adding a glyph without
 regenerating the inventory fails CI rather than quietly going unnoticed.
 
+## A word, not a symbol: dynamics
+
+A dynamic is letters on a baseline, so `dynamics.ts` draws seven letters
+(`p f m s z r n`) and composes them: `ppp` is three `p`s, `sfz` is
+`s`+`f`+`z`. One pen for the whole family -- one stroke width, one
+x-height, one baseline, one tracking -- because a dynamic is read at a
+glance across a page and letters that disagree by a hundredth of a space
+read as a printing fault.
+
+The anchor is the middle of the word, not of the first letter: `ppp` hangs
+differently from `p`.
+
+All twenty-five levels the renderer can ask for are drawn (`p` through
+`pppppp`, `mp`, `mf`, `f` through `ffffff`, `sf`, `sfp`, `sfpp`, `fp`,
+`rf`, `sfz`, `sffz`, `fz`, `n`, `pf`, `sfzp`). Before this, only `ff` and
+`mf` existed and every other level came from the font -- two hands on one
+page, and no fixture asked for `p`, so the coverage audit could not see it.
+
+## Text-scale marks
+
+Chord-symbol quality marks, the chord-symbol accidentals, the lyric hyphen
+and the elision underscore are drawn at text size: one quarter of the
+scoring size, which is why SMuFL gives them their own names (`csym*`,
+`lyrics*`). `text-symbols.ts` writes them on the text em -- a four-space
+em, so an x-height is 2.2 spaces -- and the renderer draws them at
+`fontSize / 4`.
+
+The chord-symbol accidentals are not redrawn: a `csymAccidentalSharp` is a
+sharp at text scale, so the accidental definitions carry it as an alias.
+
+Two renderer paths used to skip the artwork entirely: `drawTextScaledGlyph`
+and the `scale` branch of `renderNamedGlyph` both returned font text even
+when the source was `original`, and neither told the use recorder. That
+hid cue-size noteheads, grace accidentals and whole chord symbols from the
+coverage audit. Both now draw the artwork at the requested size, and the
+`glyphSource` flag is threaded through the chord-symbol and lyric
+renderers that had been building their own option objects without it.
+
+## Measuring once, labelling on request
+
+`measureOriginalGlyph` walks every path with a Bezier-aware bounding box,
+and the provider calls it for every glyph of every draw. Measurements are
+now cached in a `WeakMap` keyed by the definition object, and the returned
+value is frozen: the cache holds numbers, never an SVG node, so two draws
+can never share mutable markup. `glyphMeasureCacheStats()` reports hits
+and misses.
+
+`renderOriginalGlyphSvg({ label })` emits `role="img"`, an `aria-label`
+and a `<title>`, with the text escaped. Labels are opt-in: a score has
+hundreds of glyphs, per-glyph titles triple the markup, and the host's own
+accessible layer already says what a mark is, in its own language.
+`originalGlyphLabel(id)` returns the inventory's description for hosts
+that want to label something themselves.
+
+`glyphCategoryAudit()` reports per-category counts and computes
+`complete` -- a category is complete only when it has no planned and no
+unsupported glyph. The generated inventory document prints that table, so
+a hole cannot be reported as a finished family.
+
 ## Where this stands
 
-Every glyph in the inventory is drawn: 93 glyphs across clefs, noteheads,
-rests, accidentals, flags, articulations, ornaments, barlines, time
-signatures and the metronome dot. Two entries are marked not applicable
-rather than drawn -- a slur and a tuplet bracket are fitted spans, not
-stamped glyphs, so there is no artwork to make.
+Every glyph in the inventory is drawn: 130 glyphs across clefs, noteheads,
+rests, accidentals, flags, articulations, dynamics, ornaments, barlines,
+time signatures, pedals, text symbols and the metronome dot. Two entries
+are marked not applicable rather than drawn -- a slur and a tuplet bracket
+are fitted spans, not stamped glyphs, so there is no artwork to make.
 
-Measured against the 69 MusicXML fixtures in this repository, all 67
-distinct glyphs the corpus asks for now come from this engine's own
-artwork (`Glyph-Coverage.md`), which is what makes `glyphs.source =
-"original"` a complete drawing path for those scores rather than a partial
-one.
-
-What the font is still used for, by design:
-
-- dynamic letters other than `ff` and `mf` (`p`, `pp`, `ppp`, `mp`, `sf`, ...)
-- notehead shapes outside the inventory (square, rectangle, heavy x-hat
-  variants)
-- tablature and percussion symbols the fixtures do not exercise
+Measured against the 73 MusicXML fixtures in this repository, all 90
+distinct glyphs the corpus asks for come from this engine's own artwork
+(`Glyph-Coverage.md`). Nothing in the corpus falls back to the font, which
+is what makes `glyphs.source = "original"` a complete drawing path for
+those scores rather than a partial one.
 
 Removing the bundled font from the build is a separate decision and is not
 done here: the font is what a host gets if it never opts into the original
-artwork, and what covers the cases above.
+artwork, and what covers noteheads, tablature and percussion symbols the
+fixtures do not exercise.

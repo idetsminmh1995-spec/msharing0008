@@ -14,10 +14,12 @@ export type GlyphCategory =
   | 'accidental'
   | 'flag'
   | 'articulation'
+  | 'dynamic'
   | 'ornament'
   | 'barline'
   | 'timeSignature'
   | 'pedal'
+  | 'textSymbol'
   | 'span';
 
 export type GlyphStatus = 'implemented' | 'planned' | 'unsupported';
