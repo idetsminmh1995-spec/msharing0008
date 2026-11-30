@@ -5,8 +5,8 @@ import { getGlyph } from '../glyphs/glyph-table.js';
 import { svgGroup, svgLine } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { drawTextScaledGlyph } from './glyph.js';
-import type { ResolvedStyle } from '../config/style.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
 export type RenderExtenderLineOptions = LineInkOptions;

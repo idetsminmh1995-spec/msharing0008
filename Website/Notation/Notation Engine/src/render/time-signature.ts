@@ -9,6 +9,7 @@ import {
 } from '../geometry/time-signature.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { drawGlyph } from './glyph.js';
 
 /** Draws a display string left to right using each glyph's Bravura advance width. Returns markup only -- see textWidth() for total horizontal advance. */
@@ -34,6 +35,8 @@ export interface RenderTimeSignatureOptions extends InkOptions {
   readonly x: number;
   /** Y-coordinate of the staff's bottom line (Phase 9/10 convention). */
   readonly staffBottomY: number;
+  /** The caller's resolved style -- `timeSignature.*Baseline` are read from it. */
+  readonly style?: ResolvedStyle;
 }
 
 /**
@@ -50,11 +53,17 @@ export function renderTimeSignature(
   options: RenderTimeSignatureOptions,
 ): string {
   const { x, staffBottomY, color, fontFamily } = options;
+  // The three baselines are style leaves, so the caller's table decides
+  // where the digits sit -- a host that raised the numerator and got the
+  // house position back would be reading a knob that does not exist.
+  const { symbolBaseline, numeratorBaseline, denominatorBaseline } = (
+    options.style ?? ENGRAVING_STYLE
+  ).timeSignature;
 
   if (sig.symbol === 'common' || sig.symbol === 'cut') {
     const glyphName = sig.symbol === 'common' ? 'timeSigCommon' : 'timeSigCutCommon';
     const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
-    return drawGlyph(glyph, x, staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline, {
+    return drawGlyph(glyph, x, staffBottomY + symbolBaseline, {
       fontFamily,
       color,
     });
@@ -69,7 +78,6 @@ export function renderTimeSignature(
   const numX = x + (blockWidth - numWidth) / 2;
   const denX = x + (blockWidth - denWidth) / 2;
 
-  const { numeratorBaseline, denominatorBaseline } = ENGRAVING_STYLE.timeSignature;
   const numerator = renderDigitString(
     numText,
     numX,

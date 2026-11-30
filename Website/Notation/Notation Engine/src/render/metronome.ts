@@ -29,6 +29,16 @@ function glyphAdvanceWidth(glyphName: string): number {
 }
 
 /**
+/**
+ * Between the note glyph and its augmentation dot.
+ *
+ * The house `dotNoteDistance` (0.5sp) is measured from a NOTEHEAD, and
+ * a metNote glyph is wider than its notehead -- the stem is inside
+ * the same glyph, at its right-hand edge. So the dot is already past the
+ * notehead by the time the glyph ends; this is just enough space to keep
+ * it off the stem.
+ */
+/**
  * The full metronome mark's total rendered width -- note glyph (+dot, if
  * any), the gap, then the "= 120" text. Exposed so a caller (Phase
  * 43/44's measure-width computation) can make the measure holding a
@@ -48,10 +58,12 @@ export function metronomeMarkWidth(
   beatsPerMinute: number,
   fontSize: number,
   noteToEqualsGap: number,
-  dotGap: number = ENGRAVING_STYLE.metronome.dotGap,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): number {
   let width = glyphAdvanceWidth(noteGlyphName);
-  if (dotGlyphName !== undefined) width += dotGap + glyphAdvanceWidth(dotGlyphName);
+  if (dotGlyphName !== undefined) {
+    width += style.metronome.dotGap + glyphAdvanceWidth(dotGlyphName);
+  }
   width += noteToEqualsGap;
   width += estimateTextWidth(metronomeTempoText(beatsPerMinute), fontSize);
   return width;

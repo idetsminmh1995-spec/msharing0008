@@ -1,9 +1,20 @@
 import type { SlideShape } from '../geometry/slide.js';
 import { svgPath, svgNumber } from './svg-primitives.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import { spanWidth } from '../geometry/span.js';
 import { strokedShapeAttributes, type LineInkOptions } from './stroke.js';
-export type RenderSlideOptions = LineInkOptions;
+export interface RenderSlideOptions extends LineInkOptions {
+  /**
+   * The caller's resolved style. A glissando's wave is built from
+   * `slide.spacesPerWave`, `slide.maxAmplitude`, `slide.minAmplitude`,
+   * `slide.amplitudeSpanDivisor`, `slide.minSteps` and
+   * `slide.staffSpacesPerStep`, and all six were read off the frozen
+   * table -- so every one of them accepted a host's value and drew the
+   * house wave anyway.
+   */
+  readonly style?: ResolvedStyle;
+}
 /** Draws a straight slash for <slide>; glissando is visibly distinct with a fine wave. */
 export function renderSlide(shape: SlideShape, options: RenderSlideOptions): string {
   const n = svgNumber;
@@ -21,7 +32,7 @@ export function renderSlide(shape: SlideShape, options: RenderSlideOptions): str
     amplitudeSpanDivisor,
     minSteps,
     staffSpacesPerStep,
-  } = ENGRAVING_STYLE.slide;
+  } = (options.style ?? ENGRAVING_STYLE).slide;
   const steps = Math.max(minSteps, Math.ceil(dx / staffSpacesPerStep));
   const amp = Math.min(maxAmplitude, Math.max(minAmplitude, dx / amplitudeSpanDivisor));
   const pts = [`M ${n(shape.startX)} ${n(shape.startY)}`];

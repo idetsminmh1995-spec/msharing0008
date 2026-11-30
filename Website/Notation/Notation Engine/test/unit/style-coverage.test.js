@@ -1,9 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEngine } from '../helpers/load-engine.js';
+import { engineSources, makeStyleReader } from '../helpers/style-reads.js';
 
 const NE = loadEngine();
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -20,30 +19,6 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
  * knob that gets wired must leave the list.
  */
 
-/** Every `.ts` file under `src/`, minus the two that define the surface itself. */
-function engineSources() {
-  const out = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(path);
-        continue;
-      }
-      if (!entry.name.endsWith('.ts')) continue;
-      // The table declares every name; `style.ts` holds the unread list and
-      // the resolver, so counting either as a reader would make this a no-op.
-      if (path.endsWith('notation-defaults/engraving-style.ts')) continue;
-      if (path.endsWith('config/style.ts')) continue;
-      out.push({ path, text: readFileSync(path, 'utf8') });
-    }
-  };
-  walk(join(root, 'src'));
-  return out;
-}
-
-const SOURCES = engineSources();
-
 /** Every `section.field` in the table, as a dotted path. */
 function stylePaths() {
   const out = [];
@@ -54,27 +29,17 @@ function stylePaths() {
   return out;
 }
 
-/**
- * Whether any drawing pass names the knob. A leaf name is the right unit: a
- * reader may reach it as `style.header.clefLeftMargin`, as a destructured
- * `clefLeftMargin`, or through `styleValueAt(style, 'header.clefLeftMargin')`,
- * and all three spell the leaf out.
- *
- * A line that only copies the table value into a module constant
- * (`export const USE_WIDE_BEAMS = ENGRAVING_STYLE.beam.useWideBeams;`) is NOT
- * a reader: that copy is frozen at load time, so a host's override never
- * reaches it -- the same defect a missing reader has, one step later.
- */
-function isRead(path) {
-  const leaf = path.split('.')[1];
-  const copyOnly = new RegExp(`=\\s*ENGRAVING_STYLE\\.\\w+\\.${leaf}\\s*;`);
-  return SOURCES.some((source) =>
-    source.text.split('\n').some((line) => {
-      if (!line.includes(leaf)) return false;
-      const mentionsOnce = line.split(leaf).length === 2;
-      return !(mentionsOnce && copyOnly.test(line));
-    }),
-  );
+const isRead = makeStyleReader(
+  engineSources(root),
+  styleGroups(),
+  NE.ALIAS_STYLE_PATHS,
+);
+
+/** The table's own section names -- every key that holds a group of knobs. */
+function styleGroups() {
+  return Object.entries(NE.NotationDefaults.ENGRAVING_STYLE)
+    .filter(([, fields]) => fields !== null && typeof fields === 'object')
+    .map(([section]) => section);
 }
 
 describe('the style surface has no silently dead knobs', () => {
@@ -120,9 +85,9 @@ describe('a knob nothing reads says so instead of doing nothing', () => {
   const diagnostics = (style) => NE.resolveConfigWithDiagnostics({ style }).diagnostics;
 
   test('an unread knob is reported as UNSUPPORTED_STYLE_PATH', () => {
-    const found = diagnostics({ slur: { tieMidWidth: 0.3 } });
-    const hit = found.find((d) => d.path === 'style.slur.tieMidWidth');
-    assert.ok(hit, 'no diagnostic for style.slur.tieMidWidth');
+    const found = diagnostics({ stem: { slashThickness: 0.3 } });
+    const hit = found.find((d) => d.path === 'style.stem.slashThickness');
+    assert.ok(hit, 'no diagnostic for style.stem.slashThickness');
     assert.equal(hit.code, 'UNSUPPORTED_STYLE_PATH');
     assert.equal(hit.severity, 'warning');
     assert.match(hit.message, /nothing reads it yet/);
@@ -158,7 +123,9 @@ describe('a knob nothing reads says so instead of doing nothing', () => {
   });
 
   test('the value is still resolved, so a caller can read back what it set', () => {
-    const { config } = NE.resolveConfigWithDiagnostics({ style: { slur: { tieMidWidth: 0.3 } } });
-    assert.equal(config.style.slur.tieMidWidth, 0.3);
+    const { config } = NE.resolveConfigWithDiagnostics({
+      style: { stem: { slashThickness: 0.3 } },
+    });
+    assert.equal(config.style.stem.slashThickness, 0.3);
   });
 });

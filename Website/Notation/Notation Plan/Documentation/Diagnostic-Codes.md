@@ -9,7 +9,7 @@ checked by `npm run diagnostics:check`, which is part of `npm run verify`.
 A renamed code therefore shows up as a doc diff in the commit that renames
 it, and a host maintainer can see exactly what broke.
 
-Codes: 89 (11 error, 36 warning, 36 info, 6 other).
+Codes: 90 (11 error, 36 warning, 37 info, 6 other).
 
 | Code | Severity | Where it is raised |
 | --- | --- | --- |
@@ -99,6 +99,7 @@ Codes: 89 (11 error, 36 warning, 36 info, 6 other).
 | `UNSUPPORTED_PEDAL` | info | src/parser/musicxml/direction.ts |
 | `UNSUPPORTED_PITCH_ALTER` | warning | src/parser/musicxml/note.ts |
 | `UNSUPPORTED_ROOT` | error | src/parser/musicxml/parse.ts |
+| `UNSUPPORTED_SOUND_ATTRIBUTE` | info | src/parser/musicxml/direction.ts |
 | `UNSUPPORTED_STYLE_PATH` | warning | src/config/style.ts |
 | `UNSUPPORTED_WAVY_LINE_TYPE` | info | src/parser/musicxml/notations.ts |
 | `UNSUPPORTED_WEDGE` | info | src/parser/musicxml/direction.ts |

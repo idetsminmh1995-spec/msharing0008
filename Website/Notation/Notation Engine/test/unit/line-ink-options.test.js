@@ -53,7 +53,6 @@ describe('line ink: one declaration', () => {
     aliasOf('arpeggio.ts', 'RenderArpeggioOptions');
     aliasOf('hairpin.ts', 'RenderHairpinOptions');
     aliasOf('pedal.ts', 'RenderPedalLineOptions');
-    aliasOf('slide.ts', 'RenderSlideOptions');
     aliasOf('tuplet.ts', 'RenderTupletBracketOptions');
     aliasOf('lyric.ts', 'RenderExtenderLineOptions');
   });
@@ -66,6 +65,7 @@ describe('line ink: one declaration', () => {
         `${type} in ${name} should extend LineInkOptions`,
       );
     };
+    extendsLine('slide.ts', 'RenderSlideOptions');
     extendsLine('stem.ts', 'RenderStemOptions');
     extendsLine('beam.ts', 'RenderBeamOptions');
     extendsLine('bracket.ts', 'BracketLinesOptions');

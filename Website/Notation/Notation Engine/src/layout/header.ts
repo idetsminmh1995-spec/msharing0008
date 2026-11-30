@@ -98,6 +98,8 @@ export interface HeaderChangeState {
   readonly timeDenominator: number;
   /** `<time>`'s additive form ("3+2+2"), when the file wrote one. Part of the ink. */
   readonly timeNumeratorDisplay?: string | undefined;
+  /** `<time symbol="common|cut">`. A C and a pair of digits are different ink. */
+  readonly timeSymbol?: 'common' | 'cut' | undefined;
 }
 
 export interface HeaderChanges {
@@ -123,7 +125,8 @@ export function headerChangesBetween(
     timeChanged:
       previous.timeNumerator !== current.timeNumerator ||
       previous.timeDenominator !== current.timeDenominator ||
-      previous.timeNumeratorDisplay !== current.timeNumeratorDisplay,
+      previous.timeNumeratorDisplay !== current.timeNumeratorDisplay ||
+      previous.timeSymbol !== current.timeSymbol,
   };
 }
 

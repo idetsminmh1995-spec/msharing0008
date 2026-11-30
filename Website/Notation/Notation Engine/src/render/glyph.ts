@@ -1,7 +1,7 @@
 import type { InkOptions } from './ink.js';
 import type { GlyphInfo } from '../glyphs/glyph-table.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
-import { svgGlyphText, svgText } from './svg-primitives.js';
+import { SMUFL_STAFF_SPACES_PER_EM, svgGlyphText, svgText } from './svg-primitives.js';
 
 /** `fontFamily` is the MUSIC font (`config.fonts.musicFont`). */
 export type DrawGlyphOptions = InkOptions;
@@ -35,6 +35,11 @@ export interface GlyphAtPointOptions extends InkOptions {
   readonly x: number;
   /** Y-coordinate the glyph's own origin sits at -- usually the staff's bottom line plus a staff position. */
   readonly y: number;
+  /**
+   * Glyph size relative to a full-size glyph. Absent (or 1) draws at the
+   * font's own staff-space size, so every existing call site is unchanged.
+   */
+  readonly scale?: number;
 }
 
 /**
@@ -52,7 +57,15 @@ export function renderNamedGlyph(
   what: string,
   options: GlyphAtPointOptions,
 ): string {
-  return drawGlyph(requireGlyph(glyphName, what), options.x, options.y, options);
+  const glyph = requireGlyph(glyphName, what);
+  const scale = options.scale;
+  if (scale === undefined || scale === 1) {
+    return drawGlyph(glyph, options.x, options.y, options);
+  }
+  return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
+    fill: options.color,
+    'font-size': SMUFL_STAFF_SPACES_PER_EM * scale,
+  });
 }
 
 /** `fontFamily` is the MUSIC font, at TEXT size. */

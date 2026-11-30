@@ -1,4 +1,5 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import type { StemDirection } from './stem.js';
 import type { HorizontalSpan } from './span.js';
 
@@ -51,8 +52,6 @@ export interface TupletBracketShape extends HorizontalSpan {
   readonly numberGap?: { readonly startX: number; readonly endX: number } | undefined;
 }
 
-const HOOK_LENGTH = ENGRAVING_STYLE.tuplet.hookLength;
-
 /** The bracket's endpoints and hook length -- a horizontal line from startX to endX at y, with a short perpendicular hook at each end pointing back toward the notes. */
 export function computeTupletBracketShape(
   startX: number,
@@ -60,6 +59,7 @@ export function computeTupletBracketShape(
   y: number,
   side: 'above' | 'below',
   numberGap?: { readonly startX: number; readonly endX: number },
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): TupletBracketShape {
-  return { startX, endX, y, side, hookLength: HOOK_LENGTH, numberGap };
+  return { startX, endX, y, side, hookLength: style.tuplet.hookLength, numberGap };
 }

@@ -9,6 +9,7 @@ import { testDomParser } from '../helpers/dom.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(__dirname, '..', 'fixtures', 'musicxml');
 const NE = loadEngine();
+const NOTE = NE.NotationDefaults.ENGRAVING_STYLE.note;
 const domParser = testDomParser();
 const load = (n) => fs.readFileSync(path.join(FIXTURES, n), 'utf8');
 const DOT = '';
@@ -30,9 +31,9 @@ describe('augmentation dot placement (Integration W)', () => {
   test('the first dot clears the notehead, and further dots are evenly spaced after it', () => {
     const placed = [...NE.dotPlacements(3, 10, -1.5)];
     assert.equal(placed.length, 3);
-    assert.equal(placed[0].x, 10 + NE.DOT_NOTE_DISTANCE);
-    assert.ok(Math.abs(placed[1].x - placed[0].x - NE.DOT_DOT_DISTANCE) < 1e-9);
-    assert.ok(Math.abs(placed[2].x - placed[1].x - NE.DOT_DOT_DISTANCE) < 1e-9);
+    assert.equal(placed[0].x, 10 + NOTE.dotNoteDistance);
+    assert.ok(Math.abs(placed[1].x - placed[0].x - NOTE.dotDotDistance) < 1e-9);
+    assert.ok(Math.abs(placed[2].x - placed[1].x - NOTE.dotDotDistance) < 1e-9);
     for (const p of placed) assert.equal(p.position, -1.5);
   });
 
@@ -40,7 +41,7 @@ describe('augmentation dot placement (Integration W)', () => {
     const note = [...NE.dotPlacements(1, 10, -1.5, 'note')][0];
     const rest = [...NE.dotPlacements(1, 10, -1.5, 'rest')][0];
     assert.ok(rest.x < note.x);
-    assert.equal(rest.x, 10 + NE.DOT_REST_DISTANCE);
+    assert.equal(rest.x, 10 + NOTE.dotRestDistance);
   });
 
   test('an undotted note asks for no dots at all', () => {

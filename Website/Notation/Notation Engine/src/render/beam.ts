@@ -3,6 +3,7 @@ import { beamYAtX, type BeamSegment } from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
 import { strokeAttributes, strokedShapeAttributes, type LineInkOptions } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 export interface RenderBeamOptions extends LineInkOptions {
   /**
@@ -25,15 +26,17 @@ export interface RenderBeamOptions extends LineInkOptions {
    */
   readonly spacing: number;
   /**
-   * `beam.useWideBeams`: a group too short to read is drawn at least
-   * `wideDistance` wide, grown evenly at both ends. Off in the house table
-   * (the SMuFL default), on for an engraver who prefers the older look.
+   * `beam.useWideBeams`: the sheet-music convention that a beam line shorter
+   * than `wideDistance` is drawn AT `wideDistance`, overhanging its stems, so
+   * a cramped pair of eighths still reads as a beam rather than as two ticks.
    */
   readonly wideBeams?: boolean;
-  /** `beam.wideDistance`: the minimum drawn length of a wide beam, in staff spaces. */
+  /** `beam.wideDistance`: the length below which a beam line is widened. */
   readonly wideDistance?: number;
   /** `beam.minLength`: the drawn length of a hook (a partial beam's stub), in staff spaces. */
   readonly hookLength?: number;
+  /** The caller's resolved style -- `beam.curveBow` is read from it. */
+  readonly style?: ResolvedStyle;
 }
 
 /**
@@ -91,7 +94,7 @@ export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string
       const midX = (x1 + x2) / 2;
       const midY = (y1 + y2) / 2;
       // Bows gently away from the noteheads (opposite the stem direction) for a curved-style beam -- a rendering choice, not an engraving convention (see PLAN.md §9.13).
-      const bow = ENGRAVING_STYLE.beam.curveBow * -towardNotehead;
+      const bow = (options.style ?? ENGRAVING_STYLE).beam.curveBow * -towardNotehead;
       lines.push(
         svgPath(
           `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,

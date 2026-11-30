@@ -21,6 +21,7 @@ var NotationEngine = (() => {
   // src/index.ts
   var index_exports = {};
   __export(index_exports, {
+    ALIAS_STYLE_PATHS: () => ALIAS_STYLE_PATHS,
     ALTO_CLEF: () => ALTO_CLEF,
     ARPEGGIO_AMPLITUDE: () => ARPEGGIO_AMPLITUDE,
     AUGMENTATION_DOT: () => AUGMENTATION_DOT,
@@ -28,6 +29,7 @@ var NotationEngine = (() => {
     BEAM_CENTRE_DISTANCE: () => BEAM_CENTRE_DISTANCE,
     BEAM_HOOK_LENGTH: () => BEAM_HOOK_LENGTH,
     BEAM_THICKNESS: () => BEAM_THICKNESS,
+    BEAM_WIDE_DISTANCE: () => BEAM_WIDE_DISTANCE,
     ByteReader: () => ByteReader,
     DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE: () => DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE,
     DEFAULT_ADVANCE_PER_EM: () => DEFAULT_ADVANCE_PER_EM,
@@ -35,16 +37,12 @@ var NotationEngine = (() => {
     DEFAULT_CURSOR_FIXED_FRACTION: () => DEFAULT_CURSOR_FIXED_FRACTION,
     DEFAULT_DRUM_MAPPING_TABLE: () => DEFAULT_DRUM_MAPPING_TABLE,
     DEFAULT_MAPPING_REGISTRY: () => DEFAULT_MAPPING_REGISTRY,
-    DEFAULT_PART_GAP: () => DEFAULT_PART_GAP,
     DEFAULT_PROFILES: () => DEFAULT_PROFILES,
     DEFAULT_REPEAT_TIMES: () => DEFAULT_REPEAT_TIMES,
     DEFAULT_STEM_LENGTH: () => DEFAULT_STEM_LENGTH,
     DEFAULT_VELOCITY: () => DEFAULT_VELOCITY,
     DESIGN_UNITS_PER_EM: () => DESIGN_UNITS_PER_EM,
     DESIGN_UNITS_PER_STAFF_SPACE: () => DESIGN_UNITS_PER_STAFF_SPACE,
-    DOT_DOT_DISTANCE: () => DOT_DOT_DISTANCE,
-    DOT_NOTE_DISTANCE: () => DOT_NOTE_DISTANCE,
-    DOT_REST_DISTANCE: () => DOT_REST_DISTANCE,
     DRUM_FALLBACK_NOTEHEAD_SHAPE: () => DRUM_FALLBACK_NOTEHEAD_SHAPE,
     DRUM_FALLBACK_STAFF_POSITION: () => DRUM_FALLBACK_STAFF_POSITION,
     DURATION_TYPES_LONGEST_FIRST: () => DURATION_TYPES_LONGEST_FIRST,
@@ -177,6 +175,7 @@ var NotationEngine = (() => {
     createAccidentalState: () => createAccidentalState,
     createMSharingGlyphProvider: () => createMSharingGlyphProvider,
     createSvgDocument: () => createSvgDocument,
+    defaultPartGap: () => defaultPartGap,
     defaultRestY: () => defaultRestY,
     denominatorText: () => denominatorText,
     describeEngineBuild: () => describeEngineBuild,
@@ -259,6 +258,7 @@ var NotationEngine = (() => {
     headerLeadingPad: () => headerLeadingPad,
     importFromOmrAdapter: () => importFromOmrAdapter,
     importOmrResult: () => importOmrResult,
+    isDrawableMarkGlyphName: () => isDrawableMarkGlyphName,
     isDynamicLevel: () => isDynamicLevel,
     isKnownAccidentalGlyphName: () => isKnownAccidentalGlyphName,
     isKnownMusicXmlNotehead: () => isKnownMusicXmlNotehead,
@@ -68654,15 +68654,19 @@ var NotationEngine = (() => {
       thickThickness: floored(
         input.statedThick ?? input.styled?.thick ?? fontDefault("thickBarlineThickness") ?? style.thick
       ),
-      separation: fontDefault("barlineSeparation") ?? style.separation,
-      dotWidth: style.dot,
-      dashLength: fontDefault("dashedBarlineDashLength") ?? style.dashLength,
-      gapLength: fontDefault("dashedBarlineGapLength") ?? style.gapLength,
+      separation: input.styled?.separation ?? fontDefault("barlineSeparation") ?? style.separation,
+      // No font key: SMuFL states one barline separation, and this engine's
+      // house style says an end barline may differ from it.
+      endSeparation: input.styled?.endSeparation ?? style.endSeparation ?? style.separation,
+      dotWidth: input.styled?.dot ?? style.dot,
+      dashLength: input.styled?.dashLength ?? fontDefault("dashedBarlineDashLength") ?? style.dashLength,
+      gapLength: input.styled?.gapLength ?? fontDefault("dashedBarlineGapLength") ?? style.gapLength,
       tickLength: input.styled?.tickLength ?? style.tickLength
     };
   }
   function computeBarlineGeometry(type, metrics) {
     const { thinThickness: thin, thickThickness: thick, separation: sep, dotWidth } = metrics;
+    const endSep = metrics.endSeparation ?? sep;
     switch (type) {
       case "single":
         return { type, strokes: [{ kind: "line", x: 0, thickness: thin }], width: thin };
@@ -68678,7 +68682,7 @@ var NotationEngine = (() => {
         };
       }
       case "final": {
-        const x2 = thin + sep;
+        const x2 = thin + endSep;
         return {
           type,
           strokes: [
@@ -68770,7 +68774,7 @@ var NotationEngine = (() => {
       case "heavy":
         return { type, strokes: [{ kind: "line", x: 0, thickness: thick }], width: thick };
       case "heavyHeavy": {
-        const x2 = thick + sep;
+        const x2 = thick + endSep;
         return {
           type,
           strokes: [
@@ -68781,7 +68785,7 @@ var NotationEngine = (() => {
         };
       }
       case "heavyLight": {
-        const x2 = thick + sep;
+        const x2 = thick + endSep;
         return {
           type,
           strokes: [
@@ -70083,18 +70087,22 @@ var NotationEngine = (() => {
   }
   var DEFAULT_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
   function computeStemLength(notePosition, staffMiddleLineY, direction, style = ENGRAVING_STYLE) {
-    const defaultLength = style.stem.length;
-    const shortest = style.stem.shortest;
+    const {
+      length: defaultLength,
+      shortest: minimumLength,
+      shorten: mayShorten,
+      shortenFrom
+    } = style.stem;
     const signedDistance = notePosition - staffMiddleLineY;
     const requiredToReachMiddle = Math.abs(signedDistance);
     const headingTowardMiddle = direction === "down" && signedDistance <= 0 || direction === "up" && signedDistance >= 0;
     if (headingTowardMiddle) {
-      return Math.max(defaultLength, requiredToReachMiddle, shortest);
+      return Math.max(defaultLength, requiredToReachMiddle, minimumLength);
     }
-    if (!style.stem.shorten) return defaultLength;
+    if (!mayShorten) return defaultLength;
     const staffHalfExtent = Math.abs(staffMiddleLineY);
-    const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - style.stem.shortenFrom);
-    return Math.max(defaultLength - beyondStaff, shortest);
+    const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - shortenFrom);
+    return Math.max(defaultLength - beyondStaff, minimumLength);
   }
 
   // src/geometry/span.ts
@@ -70202,7 +70210,7 @@ var NotationEngine = (() => {
     return "restHBar";
   }
   function defaultRestY(durationType, numLines, style = ENGRAVING_STYLE) {
-    const middle = middleLineY(numLines);
+    const middle = numLines === 5 ? negate(style.rest.naturalLineForFiveLineStaff) : middleLineY(numLines);
     if (durationType === "whole") {
       return middle + style.rest.wholeRestLineOffset;
     }
@@ -70327,8 +70335,8 @@ var NotationEngine = (() => {
     }
     return name;
   }
-  var DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = ENGRAVING_STYLE.note.accidentalColumnClearance;
-  function assignAccidentalColumns(positions2, clearance = DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE) {
+  var DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE = 2.5;
+  function assignAccidentalColumns(positions2, clearance = ENGRAVING_STYLE.note.accidentalColumnClearance) {
     const COLLISION_DISTANCE = clearance;
     const entries = positions2.map((y, index) => ({ y, index }));
     entries.sort((a, b) => a.y - b.y);
@@ -70541,13 +70549,13 @@ var NotationEngine = (() => {
     const allUp = stemDirections.every((d) => d === "up");
     return allUp ? "below" : "above";
   }
-  var MINIMUM_ARC_HEIGHT = ENGRAVING_STYLE.slur.midWidth * 2;
   function arcHeightForSpan(span, style = ENGRAVING_STYLE) {
     const { shoulderShortSlope, shoulderBase, shoulderLogCap } = style.slur;
+    const minimumArcHeight = style.slur.midWidth * 2;
     const length = Math.abs(span);
     const shoulder = length <= 2 ? length * shoulderShortSlope : Math.min(Math.log10(1 + (length - 2) / 2) * 2, shoulderLogCap) + shoulderBase;
     const CUBIC_APEX_OF_SHOULDER = 0.75;
-    return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, MINIMUM_ARC_HEIGHT);
+    return Math.max(shoulder * CUBIC_APEX_OF_SHOULDER, minimumArcHeight);
   }
   function computeSlurShape(startX, endX, y, side, style = ENGRAVING_STYLE) {
     return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));
@@ -70558,7 +70566,8 @@ var NotationEngine = (() => {
     return stemDirection === "down" ? "above" : "below";
   }
   function computeTieShape(startX, endX, y, side, style = ENGRAVING_STYLE) {
-    return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));
+    const shapedSpan = Math.max(Math.abs(endX - startX), style.slur.minTieLength);
+    return computeArcShape(startX, endX, y, side, arcHeightForSpan(shapedSpan, style));
   }
 
   // src/geometry/tuplet.ts
@@ -70574,9 +70583,8 @@ var NotationEngine = (() => {
     }
     return `tuplet${digit}`;
   }
-  var HOOK_LENGTH = ENGRAVING_STYLE.tuplet.hookLength;
-  function computeTupletBracketShape(startX, endX, y, side, numberGap) {
-    return { startX, endX, y, side, hookLength: HOOK_LENGTH, numberGap };
+  function computeTupletBracketShape(startX, endX, y, side, numberGap, style = ENGRAVING_STYLE) {
+    return { startX, endX, y, side, hookLength: style.tuplet.hookLength, numberGap };
   }
 
   // src/geometry/system.ts
@@ -70695,6 +70703,37 @@ var NotationEngine = (() => {
   function ornamentXOffset(type) {
     return type === "delayedTurn" ? 1.6 : 0;
   }
+  var MARK_GLYPH_RANGES = [
+    [58528, 58559],
+    // articulation
+    [58560, 58591],
+    // holdsAndPauses (breathMarkComma, caesura)
+    [58720, 58735],
+    // commonOrnaments
+    [58736, 58767],
+    // otherBaroqueOrnaments
+    [58768, 58799],
+    // combiningStrokesForTrillsAndMordents
+    [58800, 58831],
+    // precomposedTrillsAndMordents
+    [58832, 58863],
+    // brassTechniques
+    [58864, 58895],
+    // windTechniques
+    [58896, 58927],
+    // stringTechniques
+    [58928, 58943],
+    // pluckedTechniques
+    [60736, 60751]
+    // articulationSupplement (soft-accent)
+  ];
+  function isDrawableMarkGlyphName(name) {
+    const glyph = getGlyph(name);
+    if (glyph === void 0) return false;
+    const code = glyph.char.codePointAt(0);
+    if (code === void 0) return false;
+    return MARK_GLYPH_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
+  }
 
   // src/geometry/dynamic.ts
   var DYNAMIC_LEVELS = [
@@ -70763,9 +70802,8 @@ var NotationEngine = (() => {
   }
 
   // src/geometry/hairpin.ts
-  var HAIRPIN_SPREAD = ENGRAVING_STYLE.hairpin.spread;
-  function computeHairpinShape(startX, endX, y, kind) {
-    return { startX, endX, y, kind, spread: HAIRPIN_SPREAD };
+  function computeHairpinShape(startX, endX, y, kind, style = ENGRAVING_STYLE) {
+    return { startX, endX, y, kind, spread: style.hairpin.spread };
   }
 
   // src/geometry/text-metrics.ts
@@ -70804,7 +70842,7 @@ var NotationEngine = (() => {
   function rehearsalMarkSide() {
     return "above";
   }
-  function computeRehearsalMarkBox(text, fontSize, padding = ENGRAVING_STYLE.marks.rehearsalFramePadding, thickness = ENGRAVING_STYLE.marks.rehearsalFrameThickness) {
+  function computeRehearsalMarkBox(text, fontSize, style = ENGRAVING_STYLE, padding = style.marks.rehearsalFramePadding, thickness = style.marks.rehearsalFrameThickness) {
     const textWidth2 = estimateTextWidth(text, fontSize);
     const ascent = fontSize * TEXT_ASCENT_PER_EM;
     const descent = fontSize * TEXT_DESCENT_PER_EM;
@@ -71095,6 +71133,7 @@ var NotationEngine = (() => {
     }
   }
   var BEAM_HOOK_LENGTH = ENGRAVING_STYLE.beam.minLength;
+  var BEAM_WIDE_DISTANCE = ENGRAVING_STYLE.beam.wideDistance;
   var BEAM_THICKNESS = ENGRAVING_STYLE.beam.width;
   var BEAM_CENTRE_DISTANCE = ENGRAVING_STYLE.beam.distance;
   function computeBeamSegments(beamLevels2, hints) {
@@ -71201,9 +71240,6 @@ var NotationEngine = (() => {
   function augmentationDotGlyphName() {
     return "augmentationDot";
   }
-  var DOT_NOTE_DISTANCE = ENGRAVING_STYLE.note.dotNoteDistance;
-  var DOT_DOT_DISTANCE = ENGRAVING_STYLE.note.dotDotDistance;
-  var DOT_REST_DISTANCE = ENGRAVING_STYLE.note.dotRestDistance;
   function dotPosition(position) {
     return Number.isInteger(position) ? position - 0.5 : position;
   }
@@ -71293,18 +71329,21 @@ var NotationEngine = (() => {
   // src/geometry/arpeggio.ts
   var ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
   function arpeggioMaxHalfWidth(style = ENGRAVING_STYLE) {
-    return ARPEGGIO_AMPLITUDE * (1 + style.arpeggio.leanPerAmplitude / 2);
+    return style.arpeggio.amplitude * (1 + style.arpeggio.leanPerAmplitude / 2);
   }
-  var SPACES_PER_WAVE = ENGRAVING_STYLE.arpeggio.spacesPerWave;
   function computeArpeggioShape(x2, topY, bottomY, direction = "up", style = ENGRAVING_STYLE) {
+    const amplitude = style.arpeggio.amplitude;
     const height = Math.max(bottomY - topY, 0);
-    const waves = Math.max(style.arpeggio.minWaves, Math.round(height / SPACES_PER_WAVE));
+    const waves = Math.max(
+      style.arpeggio.minWaves,
+      Math.round(height / style.arpeggio.spacesPerWave)
+    );
     const points = [];
-    const lean = (direction === "up" ? 1 : -1) * ARPEGGIO_AMPLITUDE * style.arpeggio.leanPerAmplitude;
+    const lean = (direction === "up" ? 1 : -1) * amplitude * style.arpeggio.leanPerAmplitude;
     for (let i2 = 0; i2 <= waves; i2++) {
       const t = i2 / waves;
       const y = topY + height * t;
-      const swing = i2 === 0 || i2 === waves ? 0 : i2 % 2 === 0 ? ARPEGGIO_AMPLITUDE : -ARPEGGIO_AMPLITUDE;
+      const swing = i2 === 0 || i2 === waves ? 0 : i2 % 2 === 0 ? amplitude : -amplitude;
       const xOffset = swing + lean * (1 - t * 2) * 0.5;
       points.push([x2 + xOffset, y]);
     }
@@ -71437,7 +71476,15 @@ ${children.join("\n")}
     return svgGlyphText(x2, y, glyph.char, options.fontFamily, { fill: options.color });
   }
   function renderNamedGlyph(glyphName, what, options) {
-    return drawGlyph(requireGlyph(glyphName, what), options.x, options.y, options);
+    const glyph = requireGlyph(glyphName, what);
+    const scale = options.scale;
+    if (scale === void 0 || scale === 1) {
+      return drawGlyph(glyph, options.x, options.y, options);
+    }
+    return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
+      fill: options.color,
+      "font-size": SMUFL_STAFF_SPACES_PER_EM * scale
+    });
   }
   function drawTextScaledGlyph(glyph, x2, y, options) {
     return svgText(x2, y, glyph.char, {
@@ -71480,10 +71527,11 @@ ${children.join("\n")}
   }
   function renderTimeSignature(sig, options) {
     const { x: x2, staffBottomY, color, fontFamily } = options;
+    const { symbolBaseline, numeratorBaseline, denominatorBaseline } = (options.style ?? ENGRAVING_STYLE).timeSignature;
     if (sig.symbol === "common" || sig.symbol === "cut") {
       const glyphName = sig.symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
       const glyph = requireGlyph(glyphName, `time signature symbol "${sig.symbol}"`);
-      return drawGlyph(glyph, x2, staffBottomY + ENGRAVING_STYLE.timeSignature.symbolBaseline, {
+      return drawGlyph(glyph, x2, staffBottomY + symbolBaseline, {
         fontFamily,
         color
       });
@@ -71495,7 +71543,6 @@ ${children.join("\n")}
     const blockWidth = Math.max(numWidth, denWidth);
     const numX = x2 + (blockWidth - numWidth) / 2;
     const denX = x2 + (blockWidth - denWidth) / 2;
-    const { numeratorBaseline, denominatorBaseline } = ENGRAVING_STYLE.timeSignature;
     const numerator = renderDigitString(
       numText,
       numX,
@@ -71608,8 +71655,6 @@ ${denominator}`;
   }
 
   // src/render/volta.ts
-  var LABEL_INSET = ENGRAVING_STYLE.voltaLabel.inset;
-  var LABEL_DROP = ENGRAVING_STYLE.voltaLabel.drop;
   function renderVolta(geometry, options) {
     const { x: x2, y, color } = options;
     const parts = bracketLines({
@@ -71622,8 +71667,9 @@ ${denominator}`;
       endHook: geometry.endHookDepth
     });
     if (options.label !== "") {
+      const style = options.style ?? ENGRAVING_STYLE;
       parts.push(
-        renderText(options.label, x2 + LABEL_INSET, y + LABEL_DROP, {
+        renderText(options.label, x2 + style.voltaLabel.inset, y + style.voltaLabel.drop, {
           fontFamily: options.fontFamily,
           fontSize: options.fontSize,
           color
@@ -71776,7 +71822,7 @@ ${denominator}`;
       if (shape.style === "curved") {
         const midX = (x1 + x2) / 2;
         const midY = (y1 + y2) / 2;
-        const bow = ENGRAVING_STYLE.beam.curveBow * -towardNotehead;
+        const bow = (options.style ?? ENGRAVING_STYLE).beam.curveBow * -towardNotehead;
         lines.push(
           svgPath(
             `M ${svgNumber(x1)} ${svgNumber(y1)} Q ${svgNumber(midX)} ${svgNumber(midY + bow)} ${svgNumber(x2)} ${svgNumber(y2)}`,
@@ -72008,9 +72054,11 @@ ${denominator}`;
     }
     return glyph.advanceWidth;
   }
-  function metronomeMarkWidth(noteGlyphName, dotGlyphName, beatsPerMinute, fontSize, noteToEqualsGap, dotGap = ENGRAVING_STYLE.metronome.dotGap) {
+  function metronomeMarkWidth(noteGlyphName, dotGlyphName, beatsPerMinute, fontSize, noteToEqualsGap, style = ENGRAVING_STYLE) {
     let width = glyphAdvanceWidth(noteGlyphName);
-    if (dotGlyphName !== void 0) width += dotGap + glyphAdvanceWidth(dotGlyphName);
+    if (dotGlyphName !== void 0) {
+      width += style.metronome.dotGap + glyphAdvanceWidth(dotGlyphName);
+    }
     width += noteToEqualsGap;
     width += estimateTextWidth(metronomeTempoText(beatsPerMinute), fontSize);
     return width;
@@ -72060,9 +72108,8 @@ ${denominator}`;
   }
 
   // src/render/debug-overlay.ts
-  var DEFAULT_OVERLAY_THICKNESS = ENGRAVING_STYLE.debugOverlay.thickness;
   function renderBoundingBoxOverlay(boxes, options) {
-    const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS;
+    const thickness = options.thickness ?? (options.style ?? ENGRAVING_STYLE).debugOverlay.thickness;
     const rects = boxes.map(
       (box) => svgRect(
         box.x,
@@ -72094,7 +72141,8 @@ ${denominator}`;
     return parts.join(" ");
   }
   function renderSkylineOverlay(skylines, options) {
-    const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS * ENGRAVING_STYLE.debugOverlay.skylineWeight;
+    const style = options.style ?? ENGRAVING_STYLE;
+    const thickness = options.thickness ?? style.debugOverlay.thickness * style.debugOverlay.skylineWeight;
     const paths = [];
     for (const skyline of skylines) {
       for (const side of [skyline.north, skyline.south]) {
@@ -72229,7 +72277,7 @@ ${denominator}`;
       amplitudeSpanDivisor,
       minSteps,
       staffSpacesPerStep
-    } = ENGRAVING_STYLE.slide;
+    } = (options.style ?? ENGRAVING_STYLE).slide;
     const steps = Math.max(minSteps, Math.ceil(dx / staffSpacesPerStep));
     const amp = Math.min(maxAmplitude, Math.max(minAmplitude, dx / amplitudeSpanDivisor));
     const pts = [`M ${n(shape.startX)} ${n(shape.startY)}`];
@@ -72341,6 +72389,26 @@ ${denominator}`;
     if (overrides === void 0) {
       return { style: ENGRAVING_STYLE, overridden };
     }
+    const normalised = {};
+    const apply = (section, field, value) => {
+      (normalised[section] ??= {})[field] = value;
+    };
+    for (const [section, value] of Object.entries(overrides)) {
+      if (value === null || typeof value !== "object") continue;
+      for (const [field, fieldValue] of Object.entries(value)) {
+        const target = ALIAS_STYLE_PATHS[`${section}.${field}`];
+        if (target === void 0) continue;
+        const dot = target.indexOf(".");
+        apply(target.slice(0, dot), target.slice(dot + 1), fieldValue);
+      }
+    }
+    for (const [section, value] of Object.entries(overrides)) {
+      if (value === null || typeof value !== "object") continue;
+      for (const [field, fieldValue] of Object.entries(value)) {
+        if (ALIAS_STYLE_PATHS[`${section}.${field}`] !== void 0) continue;
+        apply(section, field, fieldValue);
+      }
+    }
     const merged = {};
     for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
       const override = overrides[section];
@@ -72358,15 +72426,12 @@ ${denominator}`;
         continue;
       }
       const sectionOut = { ...defaultValue };
-      if (override !== null && typeof override === "object") {
-        for (const [field, value] of Object.entries(override)) {
-          const defaults = defaultValue;
-          if (!(field in defaults)) continue;
-          const expected = defaults[field];
-          if (!acceptsStyleValue(expected, value)) continue;
-          sectionOut[field] = value;
-          overridden.add(`${section}.${field}`);
-        }
+      for (const [field, value] of Object.entries(normalised[section] ?? {})) {
+        const defaults = defaultValue;
+        if (!(field in defaults)) continue;
+        if (!acceptsStyleValue(defaults[field], value)) continue;
+        sectionOut[field] = value;
+        overridden.add(`${section}.${field}`);
       }
       merged[section] = Object.freeze(sectionOut);
     }
@@ -72439,11 +72504,19 @@ ${denominator}`;
     }
     return out;
   }
+  var ALIAS_STYLE_PATHS = Object.freeze({
+    "staff.lineWidth": "stroke.staff",
+    "note.stemWidth": "stroke.stem",
+    "note.ledgerLineWidth": "stroke.leger",
+    "beam.width": "stroke.beam",
+    "barline.width": "stroke.thinBarline",
+    "barline.endWidth": "stroke.thickBarline",
+    "barline.doubleWidth": "stroke.thickBarline",
+    "stroke.barlineSeparation": "barline.doubleDistance"
+  });
   var UNWIRED_STYLE_PATHS = Object.freeze({
     "staff.braceDistance": "not yet wired: a brace sits at the system\u2019s left edge",
     "staff.maxSystemDistance": "not yet wired: page growth has no ceiling",
-    "note.stemWidth": "superseded by stroke.stem",
-    "note.ledgerLineWidth": "superseded by stroke.leger",
     "note.accidentalDistance": "not yet wired: use note.accidentalNoteDistance",
     "note.smallNoteMag": 'not yet wired: a <note-size type="small"> note draws full size',
     "note.smallStaffMag": "not yet wired: a cue staff draws at full size",
@@ -72451,8 +72524,6 @@ ${denominator}`;
     "stem.slashPosition": "not yet wired: a grace slash is part of its precomposed glyph",
     "stem.slashAngleDegrees": "not yet wired: a grace slash is part of its precomposed glyph",
     "stem.slashThickness": "not yet wired: a grace slash is part of its precomposed glyph",
-    "barline.doubleWidth": "superseded by stroke.thinBarline / stroke.thickBarline",
-    "barline.endDistance": "not yet wired: a final barline\u2019s two lines use a fixed gap",
     "header.clefLeftMargin": "not yet wired: the header uses headerLeadingPad",
     "header.keysigLeftMargin": "not yet wired: the header uses headerLeadingPad",
     "header.timesigLeftMargin": "not yet wired: the header uses headerLeadingPad",
@@ -72473,14 +72544,8 @@ ${denominator}`;
     "barlineSpacing.noteBarDistance": "not yet wired: barline padding comes from barlineSpacing",
     "barlineSpacing.barAccidentalDistance": "not yet wired: barline padding comes from barlineSpacing",
     "barlineSpacing.beginRepeatLeftMargin": "not yet wired: a repeat sign sits on the barline",
-    "slur.tieMidWidth": "not yet wired: a tie uses the slur\u2019s own lens",
-    "slur.minTieLength": "not yet wired: a tie\u2019s arc height comes from its span",
     "articulation.distanceFromStem": "not yet wired: marks clear the notehead\u2019s own ink",
-    "rest.naturalLineForFiveLineStaff": "not yet wired: rest lines come from rest.wholeRestLineOffset"
-    // Copied into a module constant at load time. The drawing code reads that
-    // constant, so the engine's own default is honoured but a host override is
-    // frozen out -- the same silence as a missing reader, one step later. Each
-    // becomes live when its draw call takes the value from `theme.style`.
+    "beam.distance": "superseded by beam.width + beam.spacingGap, which the beam stack adds"
   });
   function styleValueAt(style, path) {
     let node = style;
@@ -72922,6 +72987,8 @@ ${denominator}`;
       }
       const beatType = intOf(firstChildNamed(timeEl, "beat-type"));
       if (beatType !== void 0) result.timeDenominator = beatType;
+      const symbol = attrOf(timeEl, "symbol");
+      if (symbol === "common" || symbol === "cut") result.timeSymbol = symbol;
     }
     const clefEls = childrenNamed(attributesEl, "clef");
     if (clefEls.length > 0) {
@@ -73048,6 +73115,38 @@ ${denominator}`;
     schleifer: "schleifer",
     haydn: "haydn"
   };
+  function readOtherMark(el, kind, diagnostics, extensionMarks, articulations, ornaments, location) {
+    const placement = attrOf(el, "placement") === "below" ? "below" : "above";
+    const glyphName = attrOf(el, "smufl");
+    if (glyphName !== void 0 && isDrawableMarkGlyphName(glyphName)) {
+      extensionMarks.push({ glyphName, placement, kind });
+      return;
+    }
+    const described = textOf(el)?.trim() ?? "";
+    const named = kind === "articulation" ? articulationFromOtherArticulation(described) : ornamentFromOtherOrnament(described);
+    if (named !== void 0) {
+      if (kind === "articulation") articulations.push(named);
+      else ornaments.push(named);
+      diagnostics.push(
+        diagnostic(
+          "info",
+          kind === "articulation" ? "OTHER_ARTICULATION_MAPPED" : "OTHER_ORNAMENT_MAPPED",
+          `Drew <${el.tagName}>"${described}"</${el.tagName}> as the ${named} ${kind}: the text names that mark.`,
+          location
+        )
+      );
+      return;
+    }
+    const what = described === "" ? "" : ` ("${described}")`;
+    diagnostics.push(
+      diagnostic(
+        "info",
+        kind === "articulation" ? "UNSUPPORTED_OTHER_ARTICULATION" : "UNSUPPORTED_OTHER_ORNAMENT",
+        glyphName === void 0 ? `Ignored <${el.tagName}>${what}; it names no smufl glyph and no mark this engine can draw, so there is nothing to set.` : `Ignored <${el.tagName} smufl="${glyphName}">${what}; that glyph is not a note-attached mark this font can draw.`,
+        location
+      )
+    );
+  }
   var BEAM_VALUES = /* @__PURE__ */ new Set([
     "begin",
     "continue",
@@ -73060,6 +73159,7 @@ ${denominator}`;
   var EMPTY_NOTATIONS = {
     articulations: [],
     ornaments: [],
+    extensionMarks: [],
     ornamentAccidentals: [],
     wavyLineStarts: [],
     wavyLineStops: [],
@@ -73079,6 +73179,7 @@ ${denominator}`;
     const diagnostics = [];
     const articulations = [];
     const ornaments = [];
+    const extensionMarks = [];
     const ornamentAccidentals = [];
     const wavyLineStarts = [];
     const wavyLineStops = [];
@@ -73156,28 +73257,15 @@ ${denominator}`;
             if (mapped !== void 0) {
               articulations.push(mapped);
             } else if (child.tagName === "other-articulation") {
-              const text = textOf(child)?.trim() ?? "";
-              const named = articulationFromOtherArticulation(text);
-              if (named !== void 0) {
-                articulations.push(named);
-                diagnostics.push(
-                  diagnostic(
-                    "info",
-                    "OTHER_ARTICULATION_MAPPED",
-                    `Drew <other-articulation>"${text}"</other-articulation> as the ${named} articulation: the text names that mark.`,
-                    location
-                  )
-                );
-              } else {
-                diagnostics.push(
-                  diagnostic(
-                    "info",
-                    "UNSUPPORTED_OTHER_ARTICULATION",
-                    text === "" ? "Ignored an empty <other-articulation>; it names no mark." : `Ignored <other-articulation>"${text}"</other-articulation>; the text names no articulation this engine can draw.`,
-                    location
-                  )
-                );
-              }
+              readOtherMark(
+                child,
+                "articulation",
+                diagnostics,
+                extensionMarks,
+                articulations,
+                ornaments,
+                location
+              );
             } else {
               diagnostics.push(
                 diagnostic(
@@ -73232,28 +73320,15 @@ ${denominator}`;
                 });
               }
             } else if (child.tagName === "other-ornament") {
-              const text = textOf(child)?.trim() ?? "";
-              const named = ornamentFromOtherOrnament(text);
-              if (named !== void 0) {
-                ornaments.push(named);
-                diagnostics.push(
-                  diagnostic(
-                    "info",
-                    "OTHER_ORNAMENT_MAPPED",
-                    `Drew <other-ornament>"${text}"</other-ornament> as the ${named} ornament: the text names that mark.`,
-                    location
-                  )
-                );
-              } else {
-                diagnostics.push(
-                  diagnostic(
-                    "info",
-                    "UNSUPPORTED_OTHER_ORNAMENT",
-                    text === "" ? "Ignored an empty <other-ornament>; it names no mark." : `Ignored <other-ornament>"${text}"</other-ornament>; the text names no ornament this engine can draw.`,
-                    location
-                  )
-                );
-              }
+              readOtherMark(
+                child,
+                "ornament",
+                diagnostics,
+                extensionMarks,
+                articulations,
+                ornaments,
+                location
+              );
             } else {
               diagnostics.push(
                 diagnostic(
@@ -73317,6 +73392,7 @@ ${denominator}`;
       notations: {
         articulations,
         ornaments,
+        extensionMarks,
         ornamentAccidentals,
         wavyLineStarts,
         wavyLineStops,
@@ -74087,6 +74163,38 @@ ${denominator}`;
     const value = Number.parseFloat(raw);
     return Number.isFinite(value) && value > 0 ? value : void 0;
   }
+  var UNAPPLIED_SOUND_ATTRIBUTES = [
+    "dynamics",
+    "dacapo",
+    "segno",
+    "dalsegno",
+    "coda",
+    "tocoda",
+    "divisions",
+    "forward-repeat",
+    "fine",
+    "time-only",
+    "pizzicato",
+    "pan",
+    "elevation",
+    "damper-pedal",
+    "soft-pedal",
+    "sostenuto-pedal"
+  ];
+  function soundAttributeDiagnostics(soundEl, location) {
+    const unapplied = UNAPPLIED_SOUND_ATTRIBUTES.filter(
+      (name) => attrOf(soundEl, name) !== void 0
+    );
+    if (unapplied.length === 0) return [];
+    return [
+      diagnostic(
+        "info",
+        "UNSUPPORTED_SOUND_ATTRIBUTE",
+        `<sound> attributes ${unapplied.map((name) => `"${name}"`).join(", ")} affect playback or pedal state only and are not applied; only <sound tempo> is.`,
+        location
+      )
+    ];
+  }
   function parseDirectionElement(directionEl, location) {
     const diagnostics = [];
     const dynamics = [];
@@ -74173,6 +74281,7 @@ ${denominator}`;
     }
     const soundEl = firstChildNamed(directionEl, "sound");
     const soundTempo = soundEl !== void 0 ? parseSoundTempo(soundEl) : void 0;
+    if (soundEl !== void 0) diagnostics.push(...soundAttributeDiagnostics(soundEl, location));
     return {
       content: {
         dynamics,
@@ -74397,6 +74506,7 @@ ${denominator}`;
       // pre-existing snapshot and deep-equality test valid.
       ...ev.notations.articulations.length > 0 ? { articulations: ev.notations.articulations } : {},
       ...ev.notations.ornaments.length > 0 ? { ornaments: ev.notations.ornaments } : {},
+      ...ev.notations.extensionMarks.length > 0 ? { extensionMarks: ev.notations.extensionMarks } : {},
       ...ev.notations.ornamentAccidentals.length > 0 ? { ornamentAccidentals: ev.notations.ornamentAccidentals } : {},
       ...ev.notations.wavyLineStarts.length > 0 ? { wavyLineStarts: ev.notations.wavyLineStarts } : {},
       ...ev.notations.wavyLineStops.length > 0 ? { wavyLineStops: ev.notations.wavyLineStops } : {},
@@ -74639,6 +74749,7 @@ ${denominator}`;
       let currentTimeNumerator = DEFAULT_TIME_NUMERATOR;
       let currentTimeDenominator = DEFAULT_TIME_DENOMINATOR;
       let currentTimeNumeratorDisplay;
+      let currentTimeSymbol;
       let currentClefSign = DEFAULT_CLEF_SIGN;
       let currentClefLine = DEFAULT_CLEF_LINE;
       let currentTranspose = { chromatic: 0, semitones: 0 };
@@ -74666,6 +74777,7 @@ ${denominator}`;
           timeNumerator: currentTimeNumerator,
           timeDenominator: currentTimeDenominator,
           ...currentTimeNumeratorDisplay !== void 0 ? { timeNumeratorDisplay: currentTimeNumeratorDisplay } : {},
+          ...currentTimeSymbol !== void 0 ? { timeSymbol: currentTimeSymbol } : {},
           clefSign: currentClefSign,
           ...currentClefLine !== void 0 ? { clefLine: currentClefLine } : {},
           staves: currentStaves,
@@ -74694,6 +74806,7 @@ ${denominator}`;
             if (update.timeNumerator !== void 0) {
               currentTimeNumerator = update.timeNumerator;
               currentTimeNumeratorDisplay = update.timeNumeratorDisplay;
+              currentTimeSymbol = update.timeSymbol;
             }
             if (update.timeDenominator !== void 0) currentTimeDenominator = update.timeDenominator;
             if (tick === 0) {
@@ -74997,6 +75110,7 @@ ${denominator}`;
                 perMinute: soundTempo
               });
             }
+            diagnostics.push(...soundAttributeDiagnostics(child, location));
           } else {
             diagnostics.push(
               diagnostic(
@@ -75068,6 +75182,7 @@ ${denominator}`;
           timeNumerator: currentTimeNumerator,
           timeDenominator: currentTimeDenominator,
           ...currentTimeNumeratorDisplay !== void 0 ? { timeNumeratorDisplay: currentTimeNumeratorDisplay } : {},
+          ...currentTimeSymbol !== void 0 ? { timeSymbol: currentTimeSymbol } : {},
           clefSign: currentClefSign,
           ...currentClefLine !== void 0 ? { clefLine: currentClefLine } : {},
           staves: currentStaves,
@@ -75401,6 +75516,13 @@ ${denominator}`;
       (mark) => ARTICULATION_ELEMENT[mark] !== void 0
     );
     const ornaments = (note2.ornaments ?? []).filter((mark) => ORNAMENT_ELEMENT[mark] !== void 0);
+    const extensionMarks = note2.extensionMarks ?? [];
+    const otherArticulationXml = extensionMarks.filter((mark) => mark.kind === "articulation").map(
+      (mark) => `<other-articulation placement="${mark.placement}" smufl="${escapeXmlAttribute(mark.glyphName)}"/>`
+    ).join("");
+    const otherOrnamentXml = extensionMarks.filter((mark) => mark.kind === "ornament").map(
+      (mark) => `<other-ornament placement="${mark.placement}" smufl="${escapeXmlAttribute(mark.glyphName)}"/>`
+    ).join("");
     const ornamentAccidentals = (note2.ornamentAccidentals ?? []).map((mark) => {
       const value = musicXmlAccidentalValueForGlyphName(mark.glyphName) ?? "other";
       const smufl = musicXmlAccidentalGlyphName(value) === mark.glyphName ? "" : ` smufl="${escapeXmlAttribute(mark.glyphName)}"`;
@@ -75413,7 +75535,7 @@ ${denominator}`;
     const technical = note2.stringNumber === void 0 && note2.fret === void 0 && note2.fingering === void 0 ? "" : "<technical>" + (note2.stringNumber === void 0 ? "" : `<string>${note2.stringNumber}</string>`) + (note2.fret === void 0 ? "" : `<fret>${note2.fret}</fret>`) + (note2.fingering === void 0 ? "" : `<fingering>${note2.fingering}</fingering>`) + "</technical>";
     const slides = (note2.slideStart ? slideXml("start", note2.slideStartKind) : "") + (note2.slideStop ? slideXml("stop", note2.slideStopKind) : "");
     const arpeggiate = note2.nonArpeggiate === true ? "<non-arpeggiate/>" : note2.arpeggiate === void 0 ? "" : `<arpeggiate direction="${note2.arpeggiate}"/>`;
-    const inner = tied + slurs + tuplets + tremolo + (articulations.length ? `<articulations>${articulations.map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`).join("")}</articulations>` : "") + (ornaments.length > 0 || wavyLines !== "" || ornamentAccidentals !== "" ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join("")}${ornamentAccidentals}${wavyLines}</ornaments>` : "") + technical + slides + arpeggiate + (note2.isHarmonic === true ? "<harmonic/>" : "") + (note2.hasFermata ? fermataXml(note2.fermataPlacement, note2.fermataShape) : "");
+    const inner = tied + slurs + tuplets + tremolo + (articulations.length > 0 || otherArticulationXml !== "" ? `<articulations>${articulations.map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`).join("")}${otherArticulationXml}</articulations>` : "") + (ornaments.length > 0 || otherOrnamentXml !== "" || wavyLines !== "" || ornamentAccidentals !== "" ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join("")}${otherOrnamentXml}${ornamentAccidentals}${wavyLines}</ornaments>` : "") + technical + slides + arpeggiate + (note2.isHarmonic === true ? "<harmonic/>" : "") + (note2.hasFermata ? fermataXml(note2.fermataPlacement, note2.fermataShape) : "");
     return inner === "" ? "" : `<notations>${inner}</notations>`;
   }
   function timeModificationXml(duration2) {
@@ -75454,13 +75576,14 @@ ${denominator}`;
   }
   function attributesXml(attribute, divisions, previous) {
     if (attribute === void 0) return "";
-    const same = previous !== void 0 && previous.fifths === attribute.fifths && previous.mode === attribute.mode && previous.timeNumerator === attribute.timeNumerator && previous.timeDenominator === attribute.timeDenominator && previous.timeNumeratorDisplay === attribute.timeNumeratorDisplay && previous.clefSign === attribute.clefSign && previous.clefLine === attribute.clefLine && previous.staves === attribute.staves && sameStaffDetail(previous, attribute);
+    const same = previous !== void 0 && previous.fifths === attribute.fifths && previous.mode === attribute.mode && previous.timeNumerator === attribute.timeNumerator && previous.timeDenominator === attribute.timeDenominator && previous.timeNumeratorDisplay === attribute.timeNumeratorDisplay && previous.timeSymbol === attribute.timeSymbol && previous.clefSign === attribute.clefSign && previous.clefLine === attribute.clefLine && previous.staves === attribute.staves && sameStaffDetail(previous, attribute);
     if (same) return "";
     const beats = attribute.timeNumeratorDisplay ?? String(attribute.timeNumerator);
+    const timeSymbol = attribute.timeSymbol === void 0 ? "" : ` symbol="${attribute.timeSymbol}"`;
     const mode = attribute.mode === void 0 ? "" : `<mode>${attribute.mode}</mode>`;
     const clef2 = attribute.staves > 1 ? "" : `<clef><sign>${attribute.clefSign}</sign>` + (attribute.clefLine === void 0 ? "" : `<line>${attribute.clefLine}</line>`) + "</clef>";
     const staves = attribute.staves !== void 0 && attribute.staves > 1 ? `<staves>${attribute.staves}</staves>` : "";
-    return `<attributes><divisions>${divisions}</divisions><key><fifths>${attribute.fifths}</fifths>${mode}</key><time><beats>${beats}</beats><beat-type>${attribute.timeDenominator}</beat-type></time>` + clef2 + staves + staffDetailXml(attribute) + "</attributes>";
+    return `<attributes><divisions>${divisions}</divisions><key><fifths>${attribute.fifths}</fifths>${mode}</key><time${timeSymbol}><beats>${beats}</beats><beat-type>${attribute.timeDenominator}</beat-type></time>` + clef2 + staves + staffDetailXml(attribute) + "</attributes>";
   }
   function sameStaffDetail(a, b) {
     return JSON.stringify(a.clefsByStaff) === JSON.stringify(b.clefsByStaff) && JSON.stringify(a.staffLinesByStaff) === JSON.stringify(b.staffLinesByStaff) && a.transpose.chromatic === b.transpose.chromatic && a.transpose.diatonic === b.transpose.diatonic && a.transpose.octaveChange === b.transpose.octaveChange;
@@ -79295,9 +79418,10 @@ ${denominator}`;
   }
 
   // src/layout/system.ts
-  var DEFAULT_STAFF_GAP = ENGRAVING_STYLE.staff.staffDistance;
-  var DEFAULT_PART_GAP = ENGRAVING_STYLE.staff.partDistance;
-  function computeSystemLayout(partStaffCounts, staffGap = DEFAULT_STAFF_GAP, partGap = DEFAULT_PART_GAP) {
+  function defaultPartGap(style = ENGRAVING_STYLE) {
+    return style.staff.partDistance;
+  }
+  function computeSystemLayout(partStaffCounts, staffGap = ENGRAVING_STYLE.staff.staffDistance, partGap = ENGRAVING_STYLE.staff.partDistance) {
     const positions2 = [];
     let y = 0;
     partStaffCounts.forEach((staffCount, partIndex) => {
@@ -79309,7 +79433,7 @@ ${denominator}`;
     });
     return { positions: positions2 };
   }
-  function computeSystemLayoutVariableGaps(partStaffCounts, staffGapForPair, partGap = DEFAULT_PART_GAP, partGapForPart) {
+  function computeSystemLayoutVariableGaps(partStaffCounts, staffGapForPair, partGap = ENGRAVING_STYLE.staff.partDistance, partGapForPart) {
     const positions2 = [];
     let y = 0;
     partStaffCounts.forEach((staffCount, partIndex) => {
@@ -79782,7 +79906,7 @@ ${denominator}`;
     return {
       clefChanged: previous.clefSign !== current.clefSign || previous.clefLine !== current.clefLine,
       keyChanged: previous.fifths !== current.fifths,
-      timeChanged: previous.timeNumerator !== current.timeNumerator || previous.timeDenominator !== current.timeDenominator || previous.timeNumeratorDisplay !== current.timeNumeratorDisplay
+      timeChanged: previous.timeNumerator !== current.timeNumerator || previous.timeDenominator !== current.timeDenominator || previous.timeNumeratorDisplay !== current.timeNumeratorDisplay || previous.timeSymbol !== current.timeSymbol
     };
   }
   function computeMidSystemChange(input) {
@@ -82493,6 +82617,7 @@ ${xrefOffset}
         thin: theme.style.barline.width,
         thick: theme.style.barline.endWidth,
         separation: theme.style.barline.doubleDistance,
+        endSeparation: theme.style.barline.endDistance,
         dot: theme.style.stroke.repeatDot,
         dashLength: theme.style.stroke.dashLength,
         gapLength: theme.style.stroke.gapLength,
@@ -82524,11 +82649,10 @@ ${xrefOffset}
     return { ...spacing, justify: false };
   }
   var NOTEHEAD_WIDTH_FALLBACK = 1.18;
-  var ACCIDENTAL_NOTE_DISTANCE = ENGRAVING_STYLE.note.accidentalNoteDistance;
-  function attackWidth(dots) {
+  function attackWidth(dots, style = ENGRAVING_STYLE) {
     const notehead = glyphWidthOf("noteheadBlack") || NOTEHEAD_WIDTH_FALLBACK;
     if (dots <= 0) return notehead;
-    return notehead + DOT_NOTE_DISTANCE + dots * DOT_DOT_DISTANCE;
+    return notehead + style.note.dotNoteDistance + dots * style.note.dotDotDistance;
   }
   function glyphInkBoundsX(glyphName) {
     const ink = glyphInk(glyphName);
@@ -82578,13 +82702,13 @@ ${xrefOffset}
     const metrics = accidentalRunMetrics(glyphName, parentheses, bracket);
     return metrics.right - metrics.left;
   }
-  function accidentalGroupOriginX(noteX, glyphName, column, parentheses = false, bracket = false) {
+  function accidentalGroupOriginX(noteX, glyphName, column, parentheses = false, bracket = false, style = ENGRAVING_STYLE) {
     const metrics = accidentalRunMetrics(glyphName, parentheses, bracket);
-    return accidentalX(noteX, metrics.right - metrics.left, column) - metrics.left;
+    return accidentalX(noteX, metrics.right - metrics.left, column, style) - metrics.left;
   }
-  function attackLeading(accidentalWidth) {
+  function attackLeading(accidentalWidth, style = ENGRAVING_STYLE) {
     if (accidentalWidth === void 0) return 0;
-    return accidentalWidth + ACCIDENTAL_NOTE_DISTANCE;
+    return accidentalWidth + style.note.accidentalNoteDistance;
   }
   var TAB_LINE_DISTANCE = 1.5;
   var MEASURE_LEADING_PAD = headerLeadingPad();
@@ -82613,12 +82737,6 @@ ${xrefOffset}
     }
     return spans;
   }
-  var STEM_AND_BEAM_ALLOWANCE = ENGRAVING_STYLE.stem.length + ENGRAVING_STYLE.beam.width;
-  var DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
-  var SLUR_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
-  var TUPLET_BRACKET_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tupletBracket;
-  var DYNAMIC_GAP = ENGRAVING_STYLE.marks.dynamicGap;
-  var HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
   function arpeggioLeadingWidth(style) {
     return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(style), NON_ARPEGGIO_HOOK_LENGTH);
   }
@@ -82627,7 +82745,6 @@ ${xrefOffset}
       (name) => glyphInkBoundsX(name).right
     )
   );
-  var GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + ENGRAVING_STYLE.spans.graceNoteGap;
   function graceNoteStep(style) {
     return GRACE_NOTE_INK_WIDTH * style.note.graceNoteMag + style.spans.graceNoteGap;
   }
@@ -82772,11 +82889,11 @@ ${xrefOffset}
         };
         put(
           widthByTickAndStaff,
-          attackWidth(event.duration.dots) * cueScaleForEvent(event, style, fileDefaults)
+          attackWidth(event.duration.dots, style) * cueScaleForEvent(event, style, fileDefaults)
         );
         put(
           leadingByTickAndStaff,
-          attackLeading(accidentals.get(tick)) + (carriesArpeggioMark(event) ? arpeggioLeadingWidth(style) : 0)
+          attackLeading(accidentals.get(tick), style) + (carriesArpeggioMark(event) ? arpeggioLeadingWidth(style) : 0)
         );
         const own = event.duration.ticks;
         const shortest = shortestStartingByTick.get(tick);
@@ -82842,7 +82959,7 @@ ${xrefOffset}
         tm.perMinute,
         tempoFontSize,
         style.marks.tempoNoteToEqualsGap,
-        style.metronome.dotGap
+        style
       );
       return Math.max(max2, headerWidth + markWidth + style.measure.trailingMargin);
     }, 0);
@@ -82906,11 +83023,6 @@ ${xrefOffset}
   }
   var LEDGER_EXTENSION_FALLBACK = ENGRAVING_STYLE.note.ledgerLineLength;
   var LEDGER_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.ledgerLineWidth;
-  var STEM_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.stemWidth;
-  var TIE_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
-  var SLIDE_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.slide;
-  var BEAM_THICKNESS_FALLBACK = ENGRAVING_STYLE.beam.width;
-  var BEAM_SPACING_FALLBACK = ENGRAVING_STYLE.beam.spacingGap;
   var DEFAULT_UNBEAMED_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
   function mapClef(sign, line) {
     if (sign === "G") return { clefDef: TREBLE_CLEF, keySigClefName: "treble" };
@@ -82981,6 +83093,7 @@ ${xrefOffset}
       timeNumerator: state.timeNumerator,
       timeDenominator: state.timeDenominator,
       ...state.timeNumeratorDisplay !== void 0 ? { timeNumeratorDisplay: state.timeNumeratorDisplay } : {},
+      ...state.timeSymbol !== void 0 ? { timeSymbol: state.timeSymbol } : {},
       clefSign: state.clefSign,
       ...state.clefLine !== void 0 ? { clefLine: state.clefLine } : {},
       staves: state.staves,
@@ -83130,7 +83243,7 @@ ${xrefOffset}
     }
     return starts;
   }
-  function applyGraceRunOffsets(events, starts, xs, step = GRACE_NOTE_STEP) {
+  function applyGraceRunOffsets(events, starts, xs, step) {
     let index = 0;
     while (index < events.length) {
       const first = events[index];
@@ -83297,9 +83410,12 @@ ${xrefOffset}
   function renderNoteMarks(source, x2, topPosition, bottomPosition, direction, ctx, abovePosition, centreX = x2, headGlyphs = ["noteheadBlack"]) {
     const articulations = source.articulations ?? [];
     const ornaments = source.ornaments ?? [];
+    const extensionMarks = source.extensionMarks ?? [];
     const hasFermata = source.hasFermata === true;
     const isDrum = source.pitch.kind === "unpitched";
-    if (articulations.length === 0 && ornaments.length === 0 && !hasFermata) return "";
+    if (articulations.length === 0 && ornaments.length === 0 && extensionMarks.length === 0 && !hasFermata) {
+      return "";
+    }
     const parts = [];
     const markGap = ctx.theme.style.articulation.distanceFromHead;
     const stackGap = Math.max(markGap, ctx.theme.style.articulation.minDistance);
@@ -83314,7 +83430,7 @@ ${xrefOffset}
     let aboveNoteInk = noteInkTop;
     let belowInk = noteInkBottom;
     if (isDrum && articulations.length > 0) {
-      aboveStaffInk -= DRUM_ARTICULATION_BEAM_CLEARANCE;
+      aboveStaffInk -= ctx.theme.style.stem.length + ctx.theme.style.beam.width;
     }
     const place = (glyphName, position, scale = 1, xOffset = 0) => {
       const bounds = glyphInkBoundsX(glyphName);
@@ -83424,6 +83540,13 @@ ${xrefOffset}
         );
       }
     }
+    for (const mark of extensionMarks) {
+      if (mark.placement === "below") {
+        placeBelow(mark.glyphName, ctx.theme.style.ornament.inkGap);
+      } else {
+        placeAbove(mark.glyphName, "staff", ctx.theme.style.ornament.inkGap);
+      }
+    }
     if (hasFermata) {
       if ((source.fermataPlacement ?? "above") === "above") {
         placeAbove(
@@ -83475,8 +83598,8 @@ ${xrefOffset}
   function measureNorthExtent(measure2, staffNumber, ctxAtTick) {
     let topLineY = staffTopLineY(STANDARD_STAFF_LINES);
     let highest;
-    const consider = (position) => {
-      const reach = position - STEM_AND_BEAM_ALLOWANCE;
+    const consider = (position, style) => {
+      const reach = position - (style.stem.length + style.beam.width);
       highest = highest === void 0 ? reach : Math.min(highest, reach);
     };
     for (const voice2 of measure2.voices) {
@@ -83486,9 +83609,12 @@ ${xrefOffset}
         const ctx = ctxAtTick(starts[index] ?? 0);
         topLineY = Math.min(topLineY, staffTopLineY(ctx.staffLines));
         if (!ctx.clefDef.positionsByPitch) return;
-        if (event.kind === "note") consider(resolveNoteRendering(event, ctx).position);
+        if (event.kind === "note")
+          consider(resolveNoteRendering(event, ctx).position, ctx.theme.style);
         else if (event.kind === "chord") {
-          for (const n of event.notes) consider(resolveNoteRendering(n, ctx).position);
+          for (const n of event.notes) {
+            consider(resolveNoteRendering(n, ctx).position, ctx.theme.style);
+          }
         }
       });
     }
@@ -83522,7 +83648,8 @@ ${xrefOffset}
               glyphName,
               0,
               note2.accidentalParentheses === true,
-              note2.accidentalBracket === true
+              note2.accidentalBracket === true,
+              ctx.theme.style
             ),
             y,
             {
@@ -83651,7 +83778,7 @@ ${xrefOffset}
           parts2.push(
             renderAccidentalWithWrapper(
               glyphName,
-              accidentalGroupOriginX(x2, glyphName, 0, parentheses, bracket),
+              accidentalGroupOriginX(x2, glyphName, 0, parentheses, bracket, ctx.theme.style),
               graceY,
               {
                 color: ctx.theme.colorOf("accidental"),
@@ -83920,8 +84047,8 @@ ${xrefOffset}
       startY: shape.startY + ctx.measureBottomY,
       endY: shape.endY + ctx.measureBottomY
     };
-    const beamThickness = lineWidth(ctx.theme, "beam", "beamThickness", BEAM_THICKNESS_FALLBACK);
-    const beamSpacing = ctx.theme.style.beam.useWideBeams ? Math.max(0, ctx.theme.style.beam.wideDistance - beamThickness) : getEngravingDefault("beamSpacing") ?? BEAM_SPACING_FALLBACK;
+    const beamThickness = lineWidth(ctx.theme, "beam", "beamThickness", ctx.theme.style.beam.width);
+    const beamSpacing = ctx.theme.style.beam.useWideBeams ? Math.max(0, ctx.theme.style.beam.wideDistance - beamThickness) : getEngravingDefault("beamSpacing") ?? ctx.theme.style.beam.spacingGap;
     const beamSvg = renderBeam(offsetShape, {
       segments,
       stemXs,
@@ -83930,6 +84057,7 @@ ${xrefOffset}
       wideBeams: ctx.theme.style.beam.useWideBeams,
       wideDistance: ctx.theme.style.beam.wideDistance,
       hookLength: ctx.theme.style.beam.minLength,
+      style: ctx.theme.style,
       color: ctx.theme.colorOf("beam")
     });
     return {
@@ -83982,7 +84110,14 @@ ${xrefOffset}
       if (member === void 0) return;
       const parentheses = member.accidentalParentheses === true;
       const bracket = member.accidentalBracket === true;
-      const originX = accidentalGroupOriginX(x2, glyphName, placement.column, parentheses, bracket);
+      const originX = accidentalGroupOriginX(
+        x2,
+        glyphName,
+        placement.column,
+        parentheses,
+        bracket,
+        ctx.theme.style
+      );
       accidentalInkLeft = Math.min(
         accidentalInkLeft,
         originX + accidentalRunMetrics(glyphName, parentheses, bracket).left
@@ -84072,7 +84207,7 @@ ${xrefOffset}
   }
   function stemInk(ctx) {
     return {
-      thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK),
+      thickness: lineWidth(ctx.theme, "stem", "stemThickness", ctx.theme.style.note.stemWidth),
       color: ctx.theme.colorOf("stem")
     };
   }
@@ -84145,7 +84280,7 @@ ${xrefOffset}
         const bottomY = ctx.measureBottomY + outermostInk(false) + arpeggioMargin;
         const markOptions = {
           color: ctx.theme.colorOf("mark"),
-          thickness: lineWidth(ctx.theme, "stem", "stemThickness", STEM_THICKNESS_FALLBACK)
+          thickness: lineWidth(ctx.theme, "stem", "stemThickness", ctx.theme.style.note.stemWidth)
         };
         if (explicitlyNotRolled) {
           const offStaffLine = (y, direction2) => Math.abs(y - Math.round(y)) < 0.15 ? y + direction2 * 0.3 : y;
@@ -84358,7 +84493,7 @@ ${xrefOffset}
         theme,
         "slurMiddle",
         "slurMidpointThickness",
-        SLUR_MIDPOINT_THICKNESS_FALLBACK
+        theme.style.slur.midWidth
       ),
       endThickness: theme.style.slur.endWidth
     });
@@ -84535,7 +84670,7 @@ ${xrefOffset}
       const digitGlyphInfo = getGlyph(digitGlyph);
       const digitAscent = digitGlyphInfo?.bBox?.bBoxNE[1] ?? 0;
       const digitDescent = digitGlyphInfo?.bBox?.bBoxSW[1] ?? 0;
-      const beamThickness = lineWidth(ctx.theme, "beam", "beamThickness", BEAM_THICKNESS_FALLBACK);
+      const beamThickness = lineWidth(ctx.theme, "beam", "beamThickness", ctx.theme.style.beam.width);
       const obstacleEdge = (a) => {
         if (a.beamPosition === void 0) {
           return side === "above" ? a.topPosition : a.bottomPosition;
@@ -84563,7 +84698,7 @@ ${xrefOffset}
               ctx.theme,
               "tupletBracket",
               "tupletBracketThickness",
-              TUPLET_BRACKET_THICKNESS_FALLBACK
+              ctx.theme.style.stroke.tupletBracket
             ),
             color: ctx.theme.colorOf("tuplet")
           })
@@ -85082,6 +85217,7 @@ ${xrefOffset}
           timeNumerator: attrs.timeNumerator,
           timeDenominator: attrs.timeDenominator,
           ...attrs.timeNumeratorDisplay !== void 0 ? { timeNumeratorDisplay: attrs.timeNumeratorDisplay } : {},
+          ...attrs.timeSymbol !== void 0 ? { timeSymbol: attrs.timeSymbol } : {},
           clefSign: attrs.clefSign,
           ...attrs.clefLine !== void 0 ? { clefLine: attrs.clefLine } : {},
           staves: attrs.staves,
@@ -85720,6 +85856,7 @@ ${xrefOffset}
           timeNumerator: attrs.timeNumerator,
           timeDenominator: attrs.timeDenominator,
           ...attrs.timeNumeratorDisplay !== void 0 ? { timeNumeratorDisplay: attrs.timeNumeratorDisplay } : {},
+          ...attrs.timeSymbol !== void 0 ? { timeSymbol: attrs.timeSymbol } : {},
           clefSign: attrs.clefSign,
           ...attrs.clefLine !== void 0 ? { clefLine: attrs.clefLine } : {},
           staves: attrs.staves,
@@ -85902,7 +86039,7 @@ ${xrefOffset}
             staffLinesFor(1, attrs.staffLinesByStaff)
           ).height;
           const side = span.start.type === "down" ? "below" : "above";
-          const metrics2 = octaveShiftMetrics();
+          const metrics2 = octaveShiftMetrics(void 0, theme.style);
           const bracketY = (systemIndex) => {
             const staffTopY = staffBottomY + (systemOrigins[systemIndex]?.systemY ?? 0) - topStaffHeight;
             const staffNearLineY = side === "above" ? staffTopY : staffTopY + topStaffHeight;
@@ -85966,7 +86103,7 @@ ${xrefOffset}
                       theme,
                       void 0,
                       "slideThickness",
-                      SLIDE_THICKNESS_FALLBACK
+                      theme.style.stroke.slide
                     )
                   });
                 };
@@ -86041,7 +86178,7 @@ ${xrefOffset}
           );
           {
             const topLineY = bottomY - staffGeometry.height;
-            const markY = (placement) => placement === "above" ? topLineY - DYNAMIC_GAP : bottomY + DYNAMIC_GAP;
+            const markY = (placement) => placement === "above" ? topLineY - theme.style.marks.dynamicGap : bottomY + theme.style.marks.dynamicGap;
             for (const pedal of partDirections.filter((d) => d.measureNumber === measure2.number && d.staff === staffNumber).flatMap(
               (d) => d.pedals.map((p) => ({ p, x: directionXFor(d.measureNumber, d.tick) }))
             )) {
@@ -86050,7 +86187,7 @@ ${xrefOffset}
               svgParts.push(
                 renderMark(glyph, {
                   x: pedal.x,
-                  y: bottomY + DYNAMIC_GAP,
+                  y: bottomY + theme.style.marks.dynamicGap,
                   color: theme.colorOf("text"),
                   fontFamily: theme.musicFont
                 })
@@ -86115,12 +86252,12 @@ ${xrefOffset}
               const baseY = markY(dynamicSide());
               const drawHairpin = (fromX, toX, y) => {
                 if (!spanHasWidth({ startX: fromX, endX: toX })) return "";
-                return renderHairpin(computeHairpinShape(fromX, toX, y, span.kind), {
+                return renderHairpin(computeHairpinShape(fromX, toX, y, span.kind, theme.style), {
                   thickness: lineWidth(
                     theme,
                     "wedge",
                     "hairpinThickness",
-                    HAIRPIN_THICKNESS_FALLBACK
+                    theme.style.stroke.hairpin
                   ),
                   color: theme.colorOf("hairpin")
                 });
@@ -86208,14 +86345,16 @@ ${xrefOffset}
           if (headerLayout.timeSignatureX !== void 0) {
             try {
               const sig = timeSignature(attrs.timeNumerator, attrs.timeDenominator, {
-                ...attrs.timeNumeratorDisplay !== void 0 ? { numeratorDisplay: attrs.timeNumeratorDisplay } : {}
+                ...attrs.timeNumeratorDisplay !== void 0 ? { numeratorDisplay: attrs.timeNumeratorDisplay } : {},
+                ...attrs.timeSymbol !== void 0 ? { symbol: attrs.timeSymbol } : {}
               });
               svgParts.push(
                 renderTimeSignature(sig, {
                   x: layout.x + headerLayout.timeSignatureX,
                   staffBottomY: bottomY,
                   color: theme.colorOf("timeSignature"),
-                  fontFamily: theme.musicFont
+                  fontFamily: theme.musicFont,
+                  style: theme.style
                 })
               );
             } catch (err2) {
@@ -86317,7 +86456,8 @@ ${xrefOffset}
                     transition.current.timeNumerator,
                     transition.current.timeDenominator,
                     {
-                      ...transition.current.timeNumeratorDisplay !== void 0 ? { numeratorDisplay: transition.current.timeNumeratorDisplay } : {}
+                      ...transition.current.timeNumeratorDisplay !== void 0 ? { numeratorDisplay: transition.current.timeNumeratorDisplay } : {},
+                      ...transition.current.timeSymbol !== void 0 ? { symbol: transition.current.timeSymbol } : {}
                     }
                   );
                   svgParts.push(
@@ -86325,7 +86465,8 @@ ${xrefOffset}
                       x: changeX(change.timeSignatureX),
                       staffBottomY: bottomY,
                       color: theme.colorOf("timeSignature"),
-                      fontFamily: theme.musicFont
+                      fontFamily: theme.musicFont,
+                      style: theme.style
                     })
                   );
                 } catch (err2) {
@@ -86590,7 +86731,7 @@ ${xrefOffset}
                               theme,
                               "tieMiddle",
                               "tieMidpointThickness",
-                              TIE_MIDPOINT_THICKNESS_FALLBACK
+                              theme.style.slur.tieMidWidth
                             ),
                             endThickness: theme.style.slur.tieEndWidth
                           }
@@ -86626,7 +86767,7 @@ ${xrefOffset}
                               theme,
                               "tieMiddle",
                               "tieMidpointThickness",
-                              TIE_MIDPOINT_THICKNESS_FALLBACK
+                              theme.style.slur.tieMidWidth
                             ),
                             endThickness: theme.style.slur.tieEndWidth
                           }
@@ -86735,7 +86876,7 @@ ${xrefOffset}
                             ctx.theme,
                             "tieMiddle",
                             "tieMidpointThickness",
-                            TIE_MIDPOINT_THICKNESS_FALLBACK
+                            theme.style.slur.tieMidWidth
                           ),
                           endThickness: theme.style.slur.tieEndWidth
                         })
@@ -86760,7 +86901,7 @@ ${xrefOffset}
                               ctx.theme,
                               "tieMiddle",
                               "tieMidpointThickness",
-                              TIE_MIDPOINT_THICKNESS_FALLBACK
+                              theme.style.slur.tieMidWidth
                             ),
                             endThickness: theme.style.slur.tieEndWidth
                           });

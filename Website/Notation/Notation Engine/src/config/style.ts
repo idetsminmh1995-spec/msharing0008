@@ -162,6 +162,30 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
     return { style: ENGRAVING_STYLE, overridden };
   }
 
+  // Aliases are applied first and the canonical spellings second, so a
+  // caller who sets both gets the canonical one whichever order they
+  // wrote them in.
+  const normalised: Record<string, Record<string, unknown>> = {};
+  const apply = (section: string, field: string, value: unknown): void => {
+    (normalised[section] ??= {})[field] = value;
+  };
+  for (const [section, value] of Object.entries(overrides as Record<string, unknown>)) {
+    if (value === null || typeof value !== 'object') continue;
+    for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
+      const target = ALIAS_STYLE_PATHS[`${section}.${field}`];
+      if (target === undefined) continue;
+      const dot = target.indexOf('.');
+      apply(target.slice(0, dot), target.slice(dot + 1), fieldValue);
+    }
+  }
+  for (const [section, value] of Object.entries(overrides as Record<string, unknown>)) {
+    if (value === null || typeof value !== 'object') continue;
+    for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
+      if (ALIAS_STYLE_PATHS[`${section}.${field}`] !== undefined) continue;
+      apply(section, field, fieldValue);
+    }
+  }
+
   const merged: Record<string, unknown> = {};
   for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
     const override = (overrides as Record<string, unknown>)[section];
@@ -179,19 +203,12 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
       continue;
     }
     const sectionOut: Record<string, unknown> = { ...(defaultValue as Record<string, unknown>) };
-    if (override !== null && typeof override === 'object') {
-      for (const [field, value] of Object.entries(override as Record<string, unknown>)) {
-        const defaults = defaultValue as Record<string, unknown>;
-        if (!(field in defaults)) continue;
-        const expected = defaults[field];
-        // A value that fails validation is not applied at all: a
-        // negative stroke width would otherwise reach the SVG as a
-        // zero-width line, which looks like a rendering bug rather than
-        // the bad config it is.
-        if (!acceptsStyleValue(expected, value)) continue;
-        sectionOut[field] = value;
-        overridden.add(`${section}.${field}`);
-      }
+    for (const [field, value] of Object.entries(normalised[section] ?? {})) {
+      const defaults = defaultValue as Record<string, unknown>;
+      if (!(field in defaults)) continue;
+      if (!acceptsStyleValue(defaults[field], value)) continue;
+      sectionOut[field] = value;
+      overridden.add(`${section}.${field}`);
     }
     merged[section] = Object.freeze(sectionOut);
   }
@@ -276,6 +293,35 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
 }
 
 /**
+ * Style paths that are a second spelling of another knob.
+ *
+ * The table keeps a few measurements twice: once as the SMuFL key the
+ * font's own metadata answers to (`stroke.staff`), once as the house
+ * number it was copied from (`staff.lineWidth`). `lineWidth()` consults
+ * the SMuFL spelling, because that is the name the file's `<line-width>`
+ * and the font's `engravingDefaults` both use -- so a host that set the
+ * other spelling got a value that was accepted, documented as supported,
+ * and never drawn.
+ *
+ * `resolveStyle` therefore normalises an alias onto its target and marks
+ * the TARGET overridden, which is what makes the alias work: the
+ * precedence in `lineWidth()` keys off "did the host set this path", and
+ * the host did -- just under the other name. A caller who sets both
+ * spellings wins with the target, since that is the one the drawing
+ * passes name.
+ */
+export const ALIAS_STYLE_PATHS: Readonly<Record<string, string>> = Object.freeze({
+  'staff.lineWidth': 'stroke.staff',
+  'note.stemWidth': 'stroke.stem',
+  'note.ledgerLineWidth': 'stroke.leger',
+  'beam.width': 'stroke.beam',
+  'barline.width': 'stroke.thinBarline',
+  'barline.endWidth': 'stroke.thickBarline',
+  'barline.doubleWidth': 'stroke.thickBarline',
+  'stroke.barlineSeparation': 'barline.doubleDistance',
+});
+
+/**
  * Style paths a caller may set that change nothing yet, and why.
  *
  * `ENGRAVING_STYLE` is the engine's whole style surface, so every knob in
@@ -298,8 +344,6 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
 export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'staff.braceDistance': 'not yet wired: a brace sits at the system’s left edge',
   'staff.maxSystemDistance': 'not yet wired: page growth has no ceiling',
-  'note.stemWidth': 'superseded by stroke.stem',
-  'note.ledgerLineWidth': 'superseded by stroke.leger',
   'note.accidentalDistance': 'not yet wired: use note.accidentalNoteDistance',
   'note.smallNoteMag': 'not yet wired: a <note-size type="small"> note draws full size',
   'note.smallStaffMag': 'not yet wired: a cue staff draws at full size',
@@ -307,8 +351,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'stem.slashPosition': 'not yet wired: a grace slash is part of its precomposed glyph',
   'stem.slashAngleDegrees': 'not yet wired: a grace slash is part of its precomposed glyph',
   'stem.slashThickness': 'not yet wired: a grace slash is part of its precomposed glyph',
-  'barline.doubleWidth': 'superseded by stroke.thinBarline / stroke.thickBarline',
-  'barline.endDistance': 'not yet wired: a final barline’s two lines use a fixed gap',
   'header.clefLeftMargin': 'not yet wired: the header uses headerLeadingPad',
   'header.keysigLeftMargin': 'not yet wired: the header uses headerLeadingPad',
   'header.timesigLeftMargin': 'not yet wired: the header uses headerLeadingPad',
@@ -338,15 +380,8 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'barlineSpacing.barAccidentalDistance':
     'not yet wired: barline padding comes from barlineSpacing',
   'barlineSpacing.beginRepeatLeftMargin': 'not yet wired: a repeat sign sits on the barline',
-  'slur.tieMidWidth': 'not yet wired: a tie uses the slur’s own lens',
-  'slur.minTieLength': 'not yet wired: a tie’s arc height comes from its span',
   'articulation.distanceFromStem': 'not yet wired: marks clear the notehead’s own ink',
-  'rest.naturalLineForFiveLineStaff':
-    'not yet wired: rest lines come from rest.wholeRestLineOffset',
-  // Copied into a module constant at load time. The drawing code reads that
-  // constant, so the engine's own default is honoured but a host override is
-  // frozen out -- the same silence as a missing reader, one step later. Each
-  // becomes live when its draw call takes the value from `theme.style`.
+  'beam.distance': 'superseded by beam.width + beam.spacingGap, which the beam stack adds',
 });
 
 /** Reads a dotted style path from a resolved table. */

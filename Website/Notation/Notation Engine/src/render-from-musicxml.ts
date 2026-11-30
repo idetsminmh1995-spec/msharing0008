@@ -139,12 +139,7 @@ import {
 } from './layout/index.js';
 import { fretDigitGlyphNames, tabStringPosition } from './geometry/index.js';
 import { metronomeNoteGlyphName, metronomeDotGlyphName } from './geometry/metronome.js';
-import {
-  dotPlacements,
-  chordDotPlacements,
-  DOT_NOTE_DISTANCE,
-  DOT_DOT_DISTANCE,
-} from './geometry/augmentation-dot.js';
+import { dotPlacements, chordDotPlacements } from './geometry/augmentation-dot.js';
 import { ENGRAVING_STYLE } from './notation-defaults/engraving-style.js';
 import { STANDARD_STAFF_LINES, staffLinesFor } from './notation-defaults/staff-position.js';
 import { renderAugmentationDots } from './render/augmentation-dot.js';
@@ -474,6 +469,7 @@ function barlineMetricsFor(theme: RenderTheme): BarlineEngravingMetrics {
       thin: theme.style.barline.width,
       thick: theme.style.barline.endWidth,
       separation: theme.style.barline.doubleDistance,
+      endSeparation: theme.style.barline.endDistance,
       dot: theme.style.stroke.repeatDot,
       dashLength: theme.style.stroke.dashLength,
       gapLength: theme.style.stroke.gapLength,
@@ -547,14 +543,12 @@ function withinMeasureSpacing(spacing: SpacingConfig): SpacingConfig {
  * widths rather than round numbers.
  */
 const NOTEHEAD_WIDTH_FALLBACK = 1.18;
-/** Between an accidental and the notehead it belongs to -- the house `accidentalNoteDistance`. */
-const ACCIDENTAL_NOTE_DISTANCE = ENGRAVING_STYLE.note.accidentalNoteDistance;
 
 /** How far one attack's ink reaches RIGHT of its x: the notehead, and its augmentation dots. */
-function attackWidth(dots: number): number {
+function attackWidth(dots: number, style: ResolvedStyle = ENGRAVING_STYLE): number {
   const notehead = glyphWidthOf('noteheadBlack') || NOTEHEAD_WIDTH_FALLBACK;
   if (dots <= 0) return notehead;
-  return notehead + DOT_NOTE_DISTANCE + dots * DOT_DOT_DISTANCE;
+  return notehead + style.note.dotNoteDistance + dots * style.note.dotDotDistance;
 }
 
 /**
@@ -667,14 +661,18 @@ function accidentalGroupOriginX(
   column: number,
   parentheses = false,
   bracket = false,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): number {
   const metrics = accidentalRunMetrics(glyphName, parentheses, bracket);
-  return accidentalX(noteX, metrics.right - metrics.left, column) - metrics.left;
+  return accidentalX(noteX, metrics.right - metrics.left, column, style) - metrics.left;
 }
 
-function attackLeading(accidentalWidth: number | undefined): number {
+function attackLeading(
+  accidentalWidth: number | undefined,
+  style: ResolvedStyle = ENGRAVING_STYLE,
+): number {
   if (accidentalWidth === undefined) return 0;
-  return accidentalWidth + ACCIDENTAL_NOTE_DISTANCE;
+  return accidentalWidth + style.note.accidentalNoteDistance;
 }
 /**
  * How far apart a tablature staff's lines sit, in staff spaces.
@@ -796,8 +794,6 @@ function voltaSpans(specs: readonly RepeatMeasureSpec[]): readonly VoltaSpan[] {
   }
   return spans;
 }
-/** Added to a note's own position when estimating how high its stem and beam can reach: DEFAULT_UNBEAMED_STEM_LENGTH (declared below, next to the other stem constants) plus one beam's thickness. */
-const STEM_AND_BEAM_ALLOWANCE = ENGRAVING_STYLE.stem.length + ENGRAVING_STYLE.beam.width;
 
 /**
  * §9.19/§9.20 specify each mark's SIDE, not its distance -- no source
@@ -823,8 +819,6 @@ const STEM_AND_BEAM_ALLOWANCE = ENGRAVING_STYLE.stem.length + ENGRAVING_STYLE.be
  * `fermataOffsetFrom`), so a fermata sits the same distance from a
  * notehead as it does from a quarter rest.
  */
-/** Drum accents must clear the highest possible stem/beam, not just the staff. */
-const DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
 
 /**
  * Integration I: how far a slur's endpoints and a tuplet's bracket sit
@@ -843,8 +837,6 @@ const DRUM_ARTICULATION_BEAM_CLEARANCE = STEM_AND_BEAM_ALLOWANCE;
  * gap so it sits clear of the bracket, which then runs BELOW (or above)
  * the digit as a reader expects.
  */
-const SLUR_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
-const TUPLET_BRACKET_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tupletBracket;
 
 /**
  * Integration J: how far a dynamic or hairpin sits from the staff it
@@ -854,14 +846,12 @@ const TUPLET_BRACKET_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.tupletBracket;
  * mark clears the top line by the same amount a "below" one clears the
  * bottom.
  */
-const DYNAMIC_GAP = ENGRAVING_STYLE.marks.dynamicGap;
 /**
  * §9.21: the clear space between a dynamic and the point of a hairpin that
  * starts or stops beside it. Both sit on the same baseline, so they collide
  * horizontally unless the wedge's narrow end is pushed past the dynamic's
  * ink -- `mf` reaches 3.27 staff spaces right of its origin.
  */
-const HAIRPIN_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.hairpin;
 
 /**
  * Phase 55/§19.10: how far one above-staff TEXT item sits above whatever
@@ -923,7 +913,6 @@ const GRACE_NOTE_INK_WIDTH = Math.max(
     (name) => glyphInkBoundsX(name).right,
   ),
 );
-const GRACE_NOTE_STEP = GRACE_NOTE_INK_WIDTH + ENGRAVING_STYLE.spans.graceNoteGap;
 
 /**
  * How far apart two grace notes are set, at the size the style table
@@ -1263,7 +1252,7 @@ function computeMeasureLayout(
       };
       put(
         widthByTickAndStaff,
-        attackWidth(event.duration.dots) * cueScaleForEvent(event, style, fileDefaults),
+        attackWidth(event.duration.dots, style) * cueScaleForEvent(event, style, fileDefaults),
       );
       // §9.25: an arpeggio mark is drawn to the LEFT of its chord, so the
       // spacing pass must reserve that room before the attack -- without
@@ -1272,7 +1261,7 @@ function computeMeasureLayout(
       // leading, since a chord can need both.
       put(
         leadingByTickAndStaff,
-        attackLeading(accidentals.get(tick)) +
+        attackLeading(accidentals.get(tick), style) +
           (carriesArpeggioMark(event) ? arpeggioLeadingWidth(style) : 0),
       );
       // The shortest thing that BEGINS at this attack, across every
@@ -1357,7 +1346,7 @@ function computeMeasureLayout(
       tm.perMinute,
       tempoFontSize,
       style.marks.tempoNoteToEqualsGap,
-      style.metronome.dotGap,
+      style,
     );
     return Math.max(max, headerWidth + markWidth + style.measure.trailingMargin);
   }, 0);
@@ -1489,12 +1478,7 @@ function computeMeasureLayout(
 }
 const LEDGER_EXTENSION_FALLBACK = ENGRAVING_STYLE.note.ledgerLineLength;
 const LEDGER_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.ledgerLineWidth;
-const STEM_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.stemWidth;
-const TIE_MIDPOINT_THICKNESS_FALLBACK = ENGRAVING_STYLE.slur.midWidth;
-const SLIDE_THICKNESS_FALLBACK = ENGRAVING_STYLE.stroke.slide;
-const BEAM_THICKNESS_FALLBACK = ENGRAVING_STYLE.beam.width;
-const BEAM_SPACING_FALLBACK = ENGRAVING_STYLE.beam.spacingGap;
-/** The natural (unbeamed) stem length a beam group's shape starts from, matching Phase 16's own default. */
+/** The natural (unbeamed) stem length a beam group's shape starts from. */
 const DEFAULT_UNBEAMED_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
 /** What `renderParsedMusicXml` takes: everything `renderFromMusicXml` does, minus the parser's own options (parsing already happened). */
 export interface RenderParsedMusicXmlOptions {
@@ -1627,6 +1611,7 @@ function attributesAtMeasureStart(
     ...(state.timeNumeratorDisplay !== undefined
       ? { timeNumeratorDisplay: state.timeNumeratorDisplay }
       : {}),
+    ...(state.timeSymbol !== undefined ? { timeSymbol: state.timeSymbol } : {}),
     clefSign: state.clefSign,
     ...(state.clefLine !== undefined ? { clefLine: state.clefLine } : {}),
     staves: state.staves,
@@ -1849,7 +1834,7 @@ function applyGraceRunOffsets(
   events: readonly MeasureEvent[],
   starts: readonly number[],
   xs: number[],
-  step: number = GRACE_NOTE_STEP,
+  step: number,
 ): void {
   let index = 0;
   while (index < events.length) {
@@ -2146,9 +2131,17 @@ function renderNoteMarks(
 ): string {
   const articulations = source.articulations ?? [];
   const ornaments = source.ornaments ?? [];
+  const extensionMarks = source.extensionMarks ?? [];
   const hasFermata = source.hasFermata === true;
   const isDrum = source.pitch.kind === 'unpitched';
-  if (articulations.length === 0 && ornaments.length === 0 && !hasFermata) return '';
+  if (
+    articulations.length === 0 &&
+    ornaments.length === 0 &&
+    extensionMarks.length === 0 &&
+    !hasFermata
+  ) {
+    return '';
+  }
 
   const parts: string[] = [];
   const markGap = ctx.theme.style.articulation.distanceFromHead;
@@ -2187,7 +2180,7 @@ function renderNoteMarks(
     // In a drum chart, an accent belongs to the shared hand-pattern lane.
     // Reserve the same stem+beam reach used by the skyline/tempo clearance
     // code before placing the mark, otherwise an up-stem beam can cover it.
-    aboveStaffInk -= DRUM_ARTICULATION_BEAM_CLEARANCE;
+    aboveStaffInk -= ctx.theme.style.stem.length + ctx.theme.style.beam.width;
   }
 
   const place = (glyphName: string, position: number, scale = 1, xOffset = 0): void => {
@@ -2346,6 +2339,19 @@ function renderNoteMarks(
           },
         ),
       );
+    }
+  }
+
+  // §9.19/§9.20's `<other-articulation>`/`<other-ornament>`: a mark the file
+  // named by SMuFL glyph rather than by MusicXML's enumeration. Its side is
+  // the file's own `placement`, not the stem's, so it never flips; a mark
+  // above shares the ornaments' staff cursor so the two stack instead of
+  // colliding, and a mark below stacks outward from the deepest ink.
+  for (const mark of extensionMarks) {
+    if (mark.placement === 'below') {
+      placeBelow(mark.glyphName, ctx.theme.style.ornament.inkGap);
+    } else {
+      placeAbove(mark.glyphName, 'staff', ctx.theme.style.ornament.inkGap);
     }
   }
 
@@ -2544,8 +2550,8 @@ function measureNorthExtent(
   // the topmost staff line of whichever one is taller).
   let topLineY = staffTopLineY(STANDARD_STAFF_LINES);
   let highest: number | undefined;
-  const consider = (position: number): void => {
-    const reach = position - STEM_AND_BEAM_ALLOWANCE;
+  const consider = (position: number, style: ResolvedStyle): void => {
+    const reach = position - (style.stem.length + style.beam.width);
     highest = highest === undefined ? reach : Math.min(highest, reach);
   };
   for (const voice of measure.voices) {
@@ -2557,9 +2563,12 @@ function measureNorthExtent(
       // A tab clef's events are fret numbers confined to its staff lines;
       // do not ask the pitch-positioning path to interpret them.
       if (!ctx.clefDef.positionsByPitch) return;
-      if (event.kind === 'note') consider(resolveNoteRendering(event, ctx).position);
+      if (event.kind === 'note')
+        consider(resolveNoteRendering(event, ctx).position, ctx.theme.style);
       else if (event.kind === 'chord') {
-        for (const n of event.notes) consider(resolveNoteRendering(n, ctx).position);
+        for (const n of event.notes) {
+          consider(resolveNoteRendering(n, ctx).position, ctx.theme.style);
+        }
       }
     });
   }
@@ -2631,6 +2640,7 @@ function renderNoteheadPart(
             0,
             note.accidentalParentheses === true,
             note.accidentalBracket === true,
+            ctx.theme.style,
           ),
           y,
           {
@@ -2805,7 +2815,7 @@ function renderNoteOrRest(
         parts.push(
           renderAccidentalWithWrapper(
             glyphName,
-            accidentalGroupOriginX(x, glyphName, 0, parentheses, bracket),
+            accidentalGroupOriginX(x, glyphName, 0, parentheses, bracket, ctx.theme.style),
             graceY,
             {
               color: ctx.theme.colorOf('accidental'),
@@ -3279,14 +3289,14 @@ function renderBeamGroup(
     startY: shape.startY + ctx.measureBottomY,
     endY: shape.endY + ctx.measureBottomY,
   };
-  const beamThickness = lineWidth(ctx.theme, 'beam', 'beamThickness', BEAM_THICKNESS_FALLBACK);
+  const beamThickness = lineWidth(ctx.theme, 'beam', 'beamThickness', ctx.theme.style.beam.width);
   // `beam.useWideBeams` asks for the WIDE beam distance -- a roomier stack
   // for a publisher who sets thick beams apart -- and `beam.wideDistance`
   // is that distance centre to centre, so the GAP this renderer takes is
   // the difference. Off, the font's own `beamSpacing` is the gap.
   const beamSpacing = ctx.theme.style.beam.useWideBeams
     ? Math.max(0, ctx.theme.style.beam.wideDistance - beamThickness)
-    : (getEngravingDefault('beamSpacing') ?? BEAM_SPACING_FALLBACK);
+    : (getEngravingDefault('beamSpacing') ?? ctx.theme.style.beam.spacingGap);
   const beamSvg = renderBeam(offsetShape, {
     segments,
     stemXs,
@@ -3295,6 +3305,7 @@ function renderBeamGroup(
     wideBeams: ctx.theme.style.beam.useWideBeams,
     wideDistance: ctx.theme.style.beam.wideDistance,
     hookLength: ctx.theme.style.beam.minLength,
+    style: ctx.theme.style,
     color: ctx.theme.colorOf('beam'),
   });
 
@@ -3388,7 +3399,14 @@ function renderChordHeadsPart(
     if (member === undefined) return;
     const parentheses = member.accidentalParentheses === true;
     const bracket = member.accidentalBracket === true;
-    const originX = accidentalGroupOriginX(x, glyphName, placement.column, parentheses, bracket);
+    const originX = accidentalGroupOriginX(
+      x,
+      glyphName,
+      placement.column,
+      parentheses,
+      bracket,
+      ctx.theme.style,
+    );
     accidentalInkLeft = Math.min(
       accidentalInkLeft,
       originX + accidentalRunMetrics(glyphName, parentheses, bracket).left,
@@ -3510,7 +3528,7 @@ function renderChordHeadsPart(
  */
 function stemInk(ctx: RenderCtx): { thickness: number; color: string } {
   return {
-    thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
+    thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', ctx.theme.style.note.stemWidth),
     color: ctx.theme.colorOf('stem'),
   };
 }
@@ -3630,7 +3648,7 @@ function renderChord(
       const bottomY = ctx.measureBottomY + outermostInk(false) + arpeggioMargin;
       const markOptions = {
         color: ctx.theme.colorOf('mark'),
-        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', STEM_THICKNESS_FALLBACK),
+        thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', ctx.theme.style.note.stemWidth),
       };
       if (explicitlyNotRolled) {
         // A bracket's hooks are HORIZONTAL, so a hook that lands exactly on
@@ -3993,7 +4011,7 @@ function renderSlurCurve(
       theme,
       'slurMiddle',
       'slurMidpointThickness',
-      SLUR_MIDPOINT_THICKNESS_FALLBACK,
+      theme.style.slur.midWidth,
     ),
     endThickness: theme.style.slur.endWidth,
   });
@@ -4291,7 +4309,7 @@ function renderSpans(
     const digitGlyphInfo = getGlyph(digitGlyph);
     const digitAscent = digitGlyphInfo?.bBox?.bBoxNE[1] ?? 0;
     const digitDescent = digitGlyphInfo?.bBox?.bBoxSW[1] ?? 0;
-    const beamThickness = lineWidth(ctx.theme, 'beam', 'beamThickness', BEAM_THICKNESS_FALLBACK);
+    const beamThickness = lineWidth(ctx.theme, 'beam', 'beamThickness', ctx.theme.style.beam.width);
     /** The obstacle's outer edge on `side`, in staff positions. */
     const obstacleEdge = (a: EventAnchor): number => {
       if (a.beamPosition === undefined) {
@@ -4343,7 +4361,7 @@ function renderSpans(
             ctx.theme,
             'tupletBracket',
             'tupletBracketThickness',
-            TUPLET_BRACKET_THICKNESS_FALLBACK,
+            ctx.theme.style.stroke.tupletBracket,
           ),
           color: ctx.theme.colorOf('tuplet'),
         }),
@@ -5252,6 +5270,7 @@ export function renderParsedMusicXml(
           ...(attrs.timeNumeratorDisplay !== undefined
             ? { timeNumeratorDisplay: attrs.timeNumeratorDisplay }
             : {}),
+          ...(attrs.timeSymbol !== undefined ? { timeSymbol: attrs.timeSymbol } : {}),
           clefSign: attrs.clefSign,
           ...(attrs.clefLine !== undefined ? { clefLine: attrs.clefLine } : {}),
           staves: attrs.staves,
@@ -6389,6 +6408,7 @@ export function renderParsedMusicXml(
           ...(attrs.timeNumeratorDisplay !== undefined
             ? { timeNumeratorDisplay: attrs.timeNumeratorDisplay }
             : {}),
+          ...(attrs.timeSymbol !== undefined ? { timeSymbol: attrs.timeSymbol } : {}),
           clefSign: attrs.clefSign,
           ...(attrs.clefLine !== undefined ? { clefLine: attrs.clefLine } : {}),
           staves: attrs.staves,
@@ -6677,7 +6697,7 @@ export function renderParsedMusicXml(
         // A "down" shift sounds lower, so its bracket hangs BELOW the
         // staff and hooks UP toward it; an "up" shift is the mirror.
         const side: OctaveShiftSide = span.start.type === 'down' ? 'below' : 'above';
-        const metrics = octaveShiftMetrics();
+        const metrics = octaveShiftMetrics(undefined, theme.style);
         const bracketY = (systemIndex: number): number => {
           const staffTopY =
             staffBottomY + (systemOrigins[systemIndex]?.systemY ?? 0) - topStaffHeight;
@@ -6760,7 +6780,7 @@ export function renderParsedMusicXml(
                     theme,
                     undefined,
                     'slideThickness',
-                    SLIDE_THICKNESS_FALLBACK,
+                    theme.style.stroke.slide,
                   ),
                 });
               };
@@ -6856,7 +6876,9 @@ export function renderParsedMusicXml(
         {
           const topLineY = bottomY - staffGeometry.height;
           const markY = (placement: 'above' | 'below'): number =>
-            placement === 'above' ? topLineY - DYNAMIC_GAP : bottomY + DYNAMIC_GAP;
+            placement === 'above'
+              ? topLineY - theme.style.marks.dynamicGap
+              : bottomY + theme.style.marks.dynamicGap;
 
           for (const pedal of partDirections
             .filter((d) => d.measureNumber === measure.number && d.staff === staffNumber)
@@ -6868,7 +6890,7 @@ export function renderParsedMusicXml(
             svgParts.push(
               renderMark(glyph, {
                 x: pedal.x,
-                y: bottomY + DYNAMIC_GAP,
+                y: bottomY + theme.style.marks.dynamicGap,
                 color: theme.colorOf('text'),
                 fontFamily: theme.musicFont,
               }),
@@ -6946,12 +6968,12 @@ export function renderParsedMusicXml(
             const baseY = markY(dynamicSide());
             const drawHairpin = (fromX: number, toX: number, y: number): string => {
               if (!spanHasWidth({ startX: fromX, endX: toX })) return '';
-              return renderHairpin(computeHairpinShape(fromX, toX, y, span.kind), {
+              return renderHairpin(computeHairpinShape(fromX, toX, y, span.kind, theme.style), {
                 thickness: lineWidth(
                   theme,
                   'wedge',
                   'hairpinThickness',
-                  HAIRPIN_THICKNESS_FALLBACK,
+                  theme.style.stroke.hairpin,
                 ),
                 color: theme.colorOf('hairpin'),
               });
@@ -7073,6 +7095,7 @@ export function renderParsedMusicXml(
               ...(attrs.timeNumeratorDisplay !== undefined
                 ? { numeratorDisplay: attrs.timeNumeratorDisplay }
                 : {}),
+              ...(attrs.timeSymbol !== undefined ? { symbol: attrs.timeSymbol } : {}),
             });
             svgParts.push(
               renderTimeSignature(sig, {
@@ -7080,6 +7103,7 @@ export function renderParsedMusicXml(
                 staffBottomY: bottomY,
                 color: theme.colorOf('timeSignature'),
                 fontFamily: theme.musicFont,
+                style: theme.style,
               }),
             );
           } catch (err) {
@@ -7216,6 +7240,9 @@ export function renderParsedMusicXml(
                     ...(transition.current.timeNumeratorDisplay !== undefined
                       ? { numeratorDisplay: transition.current.timeNumeratorDisplay }
                       : {}),
+                    ...(transition.current.timeSymbol !== undefined
+                      ? { symbol: transition.current.timeSymbol }
+                      : {}),
                   },
                 );
                 svgParts.push(
@@ -7224,6 +7251,7 @@ export function renderParsedMusicXml(
                     staffBottomY: bottomY,
                     color: theme.colorOf('timeSignature'),
                     fontFamily: theme.musicFont,
+                    style: theme.style,
                   }),
                 );
               } catch (err) {
@@ -7651,7 +7679,7 @@ export function renderParsedMusicXml(
                             theme,
                             'tieMiddle',
                             'tieMidpointThickness',
-                            TIE_MIDPOINT_THICKNESS_FALLBACK,
+                            theme.style.slur.tieMidWidth,
                           ),
                           endThickness: theme.style.slur.tieEndWidth,
                         },
@@ -7693,7 +7721,7 @@ export function renderParsedMusicXml(
                             theme,
                             'tieMiddle',
                             'tieMidpointThickness',
-                            TIE_MIDPOINT_THICKNESS_FALLBACK,
+                            theme.style.slur.tieMidWidth,
                           ),
                           endThickness: theme.style.slur.tieEndWidth,
                         },
@@ -7821,7 +7849,7 @@ export function renderParsedMusicXml(
                           ctx.theme,
                           'tieMiddle',
                           'tieMidpointThickness',
-                          TIE_MIDPOINT_THICKNESS_FALLBACK,
+                          theme.style.slur.tieMidWidth,
                         ),
                         endThickness: theme.style.slur.tieEndWidth,
                       }),
@@ -7867,7 +7895,7 @@ export function renderParsedMusicXml(
                             ctx.theme,
                             'tieMiddle',
                             'tieMidpointThickness',
-                            TIE_MIDPOINT_THICKNESS_FALLBACK,
+                            theme.style.slur.tieMidWidth,
                           ),
                           endThickness: theme.style.slur.tieEndWidth,
                         });

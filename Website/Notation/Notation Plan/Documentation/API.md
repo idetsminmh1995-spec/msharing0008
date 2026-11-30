@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-934 exported symbols, by module.
+936 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -457,6 +457,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `styleDefault` | The style table's default value at `path`, or `undefined` for an unknown path. |
 | function | `resolveStyle` | Merges a style override onto the default table. |
 | function | `styleDiagnostics` | Everything wrong with a caller's style override, as config diagnostics. |
+| const | `ALIAS_STYLE_PATHS` | Style paths that are a second spelling of another knob. |
 | const | `UNWIRED_STYLE_PATHS` | Style paths a caller may set that change nothing yet, and why. |
 | function | `styleValueAt` | Reads a dotted style path from a resolved table. |
 
@@ -527,6 +528,7 @@ The diagnostics `level` lets through, in their original order.
 | type | `ArticulationType` | Every articulation MusicXML's `<articulations>` can state that this engine draws, in the engine's own vocabulary. |
 | interface | `OrnamentAccidental` | §9.20's `<ornaments><accidental-mark>`: the accidental a trill or a turn is played with, drawn BESIDE the ornament rather than on the note. |
 | type | `OrnamentType` |  |
+| interface | `ExtensionMark` | §9.19's `<other-articulation>` / §9.20's `<other-ornament>`: a mark the file names through SMuFL instead of through MusicXML's fixed enumeration. |
 | type | `FermataPlacement` | Orientation of a fermata relative to its note or rest. |
 | type | `FermataShape` | MusicXML fermata shapes with an exact bundled Bravura glyph mapping. |
 | type | `TremoloType` | Phase 56/§9.24: `<tremolo type>`. |
@@ -726,9 +728,9 @@ The diagnostics `level` lets through, in their original order.
 | function | `isKnownAccidentalGlyphName` | True when the SMuFL canonical glyph name is present in the bundled glyph table. |
 | function | `tryAccidentalGlyphName` | Return a drawable glyph for an alteration, preferring a source-preserved MusicXML/SMuFL glyph. |
 | function | `accidentalGlyphName` | Strict public lookup retained for callers that require a drawable glyph. |
+| const | `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE` | `note.accidentalColumnClearance`'s default, for a call with no style table in hand. |
 | interface | `AccidentalPlacement` |  |
-| const | `DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide (within 2.5sp) with an alrea... |
-| function | `assignAccidentalColumns` |  |
+| function | `assignAccidentalColumns` | §9.11's stacking rule for a chord's several accidentals: sort by pitch descending (highest Y magnitude toward the top first -- i.e. most negative Y first, since higher pitch = more negative Y), then place each in the leftmost column where it doesn't vertically collide (within 2.5sp) with an alrea... |
 | function | `accidentalX` | §9.11's horizontal placement: immediately left of the notehead's own left edge (`noteX` -- the same drawing-origin convention as every other glyph in this engine, confirmed against noteheadBlack's own bounding box having its left edge at x=0), with `accidentalNoteDistance` of air, and each additi... |
 
 ### `src/geometry/accidental-state.ts`
@@ -753,7 +755,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| const | `ARPEGGIO_AMPLITUDE` | How far the squiggle's own zigzag swings either side of its centre line. |
+| const | `ARPEGGIO_AMPLITUDE` | How far the squiggle's own zigzag swings either side of its centre line, at the house style. |
 | function | `arpeggioMaxHalfWidth` | The widest the squiggle's ink can reach either side of its centre line: the outermost swing plus the half of the lean that rides on top of it. |
 | interface | `ArpeggioShape` |  |
 | function | `computeArpeggioShape` | The squiggle for a chord spanning `topY`..`bottomY` (y-down, so `topY` is the smaller number). |
@@ -778,9 +780,6 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | function | `augmentationDotGlyphName` | The SMuFL glyph for one augmentation dot. |
-| const | `DOT_NOTE_DISTANCE` | From the notehead's right edge to the first dot. |
-| const | `DOT_DOT_DISTANCE` | Between one dot and the next. |
-| const | `DOT_REST_DISTANCE` | From a REST's right edge to its first dot -- closer, since a rest has no notehead to clear. |
 | interface | `DotPlacement` |  |
 | function | `dotPosition` | The staff position a dot takes for a note (or rest) sitting at `position`. |
 | function | `dotPlacements` | Every dot for one note or rest, left to right. |
@@ -826,6 +825,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `beamYAtX` | The beam's Y at any X along its span (linear interpolation) -- used to find where an individual note's stem should actually end once the beam's own slope is known. |
 | function | `numBeamLines` | How many parallel beam lines a duration needs -- the same count §9.9's flag glyphs already use (1 for eighth, up to 8 for 1024th), since a beam is visually just "the flags joined together." |
 | const | `BEAM_HOOK_LENGTH` | The shortest a beam line may be drawn -- the house beam minimum, and the length a HOOK is given, since a hook is exactly "a beam with nothing on its other end." |
+| const | `BEAM_WIDE_DISTANCE` | `beam.wideDistance`'s default, for a call with no style table in hand. |
 | const | `BEAM_THICKNESS` | The beam thickness the geometry assumes when the font states none. |
 | const | `BEAM_CENTRE_DISTANCE` | Between the CENTRE lines of two stacked beams. |
 | interface | `BeamSegment` | One drawn beam line: which level it is, and which notes of the group it runs between. |
@@ -1001,6 +1001,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | function | `ornamentGlyphName` | §9.20's real, pre-drawn SMuFL glyph for an ornament type. |
 | function | `ornamentXOffset` | How far to the RIGHT of the notehead this ornament's ink starts, in staff spaces. |
+| function | `isDrawableMarkGlyphName` | True when `name` is a glyph this font has AND that glyph is a note-attached mark. |
 
 ### `src/geometry/pedal.ts`
 
@@ -1355,7 +1356,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | interface | `PartStaffPosition` |  |
 | interface | `SystemLayout` |  |
-| const | `DEFAULT_PART_GAP` | The gap between two PARTS in the same system, exported because a caller that has to grow it for its own content (Phase 55's lyric rows below one part and chord symbols above the next) needs the floor it is growing FROM, not a second copy of the number. |
+| function | `defaultPartGap` | The gap between two PARTS in the same system, exported because a caller that has to grow it for its own content (Phase 55's lyric rows below one part and chord symbols above the next) needs the floor it is growing FROM, not a second copy of the number. |
 | function | `computeSystemLayout` | §9.18's vertical stacking: every part's own staff (or staves, for a braced multi-staff part -- geometry's `needsBrace`) gets a distinct, non-overlapping Y, parts stacked top to bottom in score order. |
 | function | `computeSystemLayoutVariableGaps` | Phase 44 wiring: the same vertical stacking as `computeSystemLayout`, but the gap AFTER a given staff (before the next staff within the same part) is supplied per-pair by `staffGapForPair`, rather than one fixed value applied everywhere. |
 
@@ -1631,6 +1632,7 @@ The diagnostics `level` lets through, in their original order.
 | interface | `ParsedWedge` |  |
 | interface | `ParsedDirectionContent` |  |
 | function | `parseSoundTempo` | `<sound tempo="...">` as a positive number, or undefined. |
+| function | `soundAttributeDiagnostics` | The diagnostic for a `<sound>` whose attributes this engine cannot apply. |
 | function | `parseDirectionElement` | Parses one `<direction>`'s recognized content. |
 | function | `directionStaff` | `<direction staff="N">`'s staff, defaulting to 1 -- which staff of a grand staff the marking belongs under. |
 | function | `directionPlacement` | `<direction placement="above\|below">`, if stated. |
@@ -2016,7 +2018,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `RenderSlideOptions` |  |
+| interface | `RenderSlideOptions` |  |
 | function | `renderSlide` | Draws a straight slash for <slide>; glissando is visibly distinct with a fine wave. |
 
 ### `src/render/slur.ts`

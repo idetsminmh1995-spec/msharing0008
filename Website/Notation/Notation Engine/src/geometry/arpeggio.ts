@@ -19,7 +19,12 @@ import type { ResolvedStyle } from '../config/style.js';
  * the same weight at every height.
  */
 
-/** How far the squiggle's own zigzag swings either side of its centre line. */
+/**
+ * How far the squiggle's own zigzag swings either side of its centre line,
+ * at the house style. Exported because it is part of the public surface; the
+ * shape functions below read `style.arpeggio.amplitude` instead, so a host
+ * override moves the mark.
+ */
 export const ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
 
 /**
@@ -32,11 +37,8 @@ export const ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
  * chord's wave count puts the extremes at a different phase.
  */
 export function arpeggioMaxHalfWidth(style: ResolvedStyle = ENGRAVING_STYLE): number {
-  return ARPEGGIO_AMPLITUDE * (1 + style.arpeggio.leanPerAmplitude / 2);
+  return style.arpeggio.amplitude * (1 + style.arpeggio.leanPerAmplitude / 2);
 }
-
-/** One full zigzag per this many staff spaces, so the wave density stays constant as a chord grows. */
-const SPACES_PER_WAVE = ENGRAVING_STYLE.arpeggio.spacesPerWave;
 
 export interface ArpeggioShape {
   /** The centre line's x. The squiggle swings either side of it. */
@@ -65,21 +67,24 @@ export function computeArpeggioShape(
   direction: ArpeggioDirection = 'up',
   style: ResolvedStyle = ENGRAVING_STYLE,
 ): ArpeggioShape {
+  const amplitude = style.arpeggio.amplitude;
   const height = Math.max(bottomY - topY, 0);
   // At least `arpeggio.minWaves` waves, however short the chord -- a
   // two-note chord still has to read as a squiggle.
-  const waves = Math.max(style.arpeggio.minWaves, Math.round(height / SPACES_PER_WAVE));
+  const waves = Math.max(
+    style.arpeggio.minWaves,
+    Math.round(height / style.arpeggio.spacesPerWave),
+  );
   const points: (readonly [number, number])[] = [];
   // A lean of a third of the amplitude, so the direction reads without the
   // mark drifting into the chord's own noteheads.
-  const lean = (direction === 'up' ? 1 : -1) * ARPEGGIO_AMPLITUDE * style.arpeggio.leanPerAmplitude;
+  const lean = (direction === 'up' ? 1 : -1) * amplitude * style.arpeggio.leanPerAmplitude;
   for (let i = 0; i <= waves; i++) {
     const t = i / waves;
     const y = topY + height * t;
     // Alternate either side of the centre line; the first and last points
     // sit ON it so the mark starts and ends cleanly.
-    const swing =
-      i === 0 || i === waves ? 0 : i % 2 === 0 ? ARPEGGIO_AMPLITUDE : -ARPEGGIO_AMPLITUDE;
+    const swing = i === 0 || i === waves ? 0 : i % 2 === 0 ? amplitude : -amplitude;
     // `t` runs from the top down; the lean is applied so that the top of an
     // "up" roll sits to the right of its bottom.
     const xOffset = swing + lean * (1 - t * 2) * 0.5;

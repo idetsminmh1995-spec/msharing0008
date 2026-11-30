@@ -69,7 +69,17 @@ const DIVISION_FLOOR = 4;
 /** Upper bound for the search when a duration is not a whole number of ticks at all. */
 const MAX_DIVISIONS = 4096;
 
-/** The engine's articulation names back to the MusicXML elements that produce them. */
+/**
+ * The engine's articulation names back to the MusicXML elements that produce
+ * them -- the exact inverse of `ARTICULATION_BY_ELEMENT` in `notations.ts`.
+ *
+ * This table used to hold six of the fifteen names, so a file whose notes
+ * carried a `stress`, a `breath-mark` or a `doit` round-tripped to a file
+ * that had lost them: the parser read all fifteen and the renderer drew all
+ * fifteen, but the writer filtered the list down to the six it knew and said
+ * nothing. Every name in `ArticulationType` must appear here, which
+ * `test/unit/notation-write-fidelity.test.js` asserts.
+ */
 const ARTICULATION_ELEMENT: Readonly<Record<string, string>> = {
   accent: 'accent',
   marcato: 'strong-accent',
@@ -88,6 +98,11 @@ const ARTICULATION_ELEMENT: Readonly<Record<string, string>> = {
   falloff: 'falloff',
 };
 
+/**
+ * The same inverse for §9.20's ornaments. It held four of the ten, so an
+ * `inverted-mordent` or a `haydn` was read, drawn, and then silently dropped
+ * on the way back out.
+ */
 const ORNAMENT_ELEMENT: Readonly<Record<string, string>> = {
   trill: 'trill-mark',
   mordent: 'mordent',
@@ -349,6 +364,26 @@ function notationsXml(note: Note): string {
     (mark) => ARTICULATION_ELEMENT[mark] !== undefined,
   );
   const ornaments = (note.ornaments ?? []).filter((mark) => ORNAMENT_ELEMENT[mark] !== undefined);
+  // §9.19/§9.20's `<other-*>`, back into the container each was read from --
+  // see `ExtensionMark`. Written before the fixed marks' own siblings so a
+  // file that mixes the two keeps them in the order it wrote them only as
+  // far as MusicXML requires; the fixed elements stay first, which is what
+  // the schema's own `choice` allows either way.
+  const extensionMarks = note.extensionMarks ?? [];
+  const otherArticulationXml = extensionMarks
+    .filter((mark) => mark.kind === 'articulation')
+    .map(
+      (mark) =>
+        `<other-articulation placement="${mark.placement}" smufl="${escapeXmlAttribute(mark.glyphName)}"/>`,
+    )
+    .join('');
+  const otherOrnamentXml = extensionMarks
+    .filter((mark) => mark.kind === 'ornament')
+    .map(
+      (mark) =>
+        `<other-ornament placement="${mark.placement}" smufl="${escapeXmlAttribute(mark.glyphName)}"/>`,
+    )
+    .join('');
   // §9.20's accidental for the ornament, written back inside the same
   // `<ornaments>` element it was read from. The glyph goes back out as the
   // MusicXML value that draws it, with a `smufl` hint only when no value
@@ -393,13 +428,16 @@ function notationsXml(note: Note): string {
     slurs +
     tuplets +
     tremolo +
-    (articulations.length
+    (articulations.length > 0 || otherArticulationXml !== ''
       ? `<articulations>${articulations
           .map((mark) => `<${ARTICULATION_ELEMENT[mark]}/>`)
-          .join('')}</articulations>`
+          .join('')}${otherArticulationXml}</articulations>`
       : '') +
-    (ornaments.length > 0 || wavyLines !== '' || ornamentAccidentals !== ''
-      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}${ornamentAccidentals}${wavyLines}</ornaments>`
+    (ornaments.length > 0 ||
+    otherOrnamentXml !== '' ||
+    wavyLines !== '' ||
+    ornamentAccidentals !== ''
+      ? `<ornaments>${ornaments.map((mark) => `<${ORNAMENT_ELEMENT[mark]}/>`).join('')}${otherOrnamentXml}${ornamentAccidentals}${wavyLines}</ornaments>`
       : '') +
     technical +
     slides +
@@ -535,6 +573,7 @@ function attributesXml(
     previous.timeNumerator === attribute.timeNumerator &&
     previous.timeDenominator === attribute.timeDenominator &&
     previous.timeNumeratorDisplay === attribute.timeNumeratorDisplay &&
+    previous.timeSymbol === attribute.timeSymbol &&
     previous.clefSign === attribute.clefSign &&
     previous.clefLine === attribute.clefLine &&
     previous.staves === attribute.staves &&
@@ -542,6 +581,7 @@ function attributesXml(
   if (same) return '';
 
   const beats = attribute.timeNumeratorDisplay ?? String(attribute.timeNumerator);
+  const timeSymbol = attribute.timeSymbol === undefined ? '' : ` symbol="${attribute.timeSymbol}"`;
   const mode = attribute.mode === undefined ? '' : `<mode>${attribute.mode}</mode>`;
   // A multi-staff part states its clefs per staff; a single-staff one keeps
   // the plain unnumbered `<clef>` every other reader expects.
@@ -559,7 +599,7 @@ function attributesXml(
     '<attributes>' +
     `<divisions>${divisions}</divisions>` +
     `<key><fifths>${attribute.fifths}</fifths>${mode}</key>` +
-    `<time><beats>${beats}</beats><beat-type>${attribute.timeDenominator}</beat-type></time>` +
+    `<time${timeSymbol}><beats>${beats}</beats><beat-type>${attribute.timeDenominator}</beat-type></time>` +
     clef +
     staves +
     staffDetailXml(attribute) +

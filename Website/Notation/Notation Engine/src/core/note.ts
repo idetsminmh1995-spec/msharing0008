@@ -80,6 +80,45 @@ export type OrnamentType =
   | 'schleifer'
   | 'haydn';
 
+/**
+ * §9.19's `<other-articulation>` / §9.20's `<other-ornament>`: a mark the
+ * file names through SMuFL instead of through MusicXML's fixed enumeration.
+ *
+ * This is the explicit mapping policy PLAN.md N.3 asks for, and it is
+ * deliberately NOT "turn every glyph into an articulation". Those two
+ * elements exist so a file can state an articulation or ornament MusicXML
+ * has no element for, and the schema's own documentation says the `smufl`
+ * attribute is how it does that (`other-placement-text` carries `smufl`,
+ * `placement`, and print-style). So:
+ *
+ *   - WITH a `smufl` naming a glyph this font has, the mark is drawn as
+ *     that glyph, on the stated `placement` side (above when absent, the
+ *     schema's own default). This is the interoperable case the attribute
+ *     exists for, and dropping it would ignore a mark the file stated
+ *     exactly.
+ *   - WITH a `smufl` naming a glyph the font lacks, or with no `smufl` at
+ *     all, there is nothing to draw -- the element's text is a free-form
+ *     description for a human. That stays a stable diagnostic rather than
+ *     a silent drop.
+ *
+ * Kept apart from `articulations`/`ornaments` because it is not one of
+ * MusicXML's fixed marks: it has no engine vocabulary name, no placement
+ * family, and its side comes from the file rather than from the stem.
+ */
+export interface ExtensionMark {
+  /** The SMuFL glyph to draw, e.g. `stringsDownBow`. */
+  readonly glyphName: string;
+  /** Which side of the note it goes on. MusicXML's own default is `above`. */
+  readonly placement: VerticalSide;
+  /**
+   * Which element it was read from. `<other-articulation>` and
+   * `<other-ornament>` differ only in the container they live in, and the
+   * writer has to put each one back where it came from for the file to
+   * round-trip unchanged.
+   */
+  readonly kind: 'articulation' | 'ornament';
+}
+
 /** Orientation of a fermata relative to its note or rest. */
 export type FermataPlacement = VerticalSide;
 
@@ -246,6 +285,13 @@ export interface Note {
   /** Phase 35 Tier 2/§10.4: `<notations><ornaments>` -- §9.20's marks, in document order. Absent means none. */
   readonly ornaments?: readonly OrnamentType[];
   /**
+   * §9.19/§9.20's `<other-articulation>` and `<other-ornament>` that named a
+   * drawable SMuFL glyph, in document order. Absent means the note carried
+   * none, or carried only ones with nothing to draw (those are diagnostics).
+   * See `ExtensionMark` for the mapping policy.
+   */
+  readonly extensionMarks?: readonly ExtensionMark[];
+  /**
    * §9.20's `<accidental-mark>`: the accidental the ornaments above are
    * played with. Absent means every ornament keeps its plain form, which is
    * what keeps a file with no accidental-mark byte-identical.
@@ -329,6 +375,7 @@ export interface NoteInit {
   slideStopKind?: SlideKind;
   articulations?: readonly ArticulationType[];
   ornaments?: readonly OrnamentType[];
+  extensionMarks?: readonly ExtensionMark[];
   hasFermata?: boolean;
   fermataPlacement?: FermataPlacement;
   fermataShape?: FermataShape;
