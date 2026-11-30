@@ -1,6 +1,7 @@
 import { svgGroup, svgPath, svgRect, svgNumber } from './svg-primitives.js';
 import { strokedShapeAttributes } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 /**
  * Phase 51/§18.3: the two debug overlays, drawn from already-measured
@@ -24,9 +25,9 @@ export interface RenderBoundingBoxOverlayOptions {
   readonly color: string;
   /** Stroke width in staff spaces. Deliberately thin -- an overlay that obscures what it measures is useless. */
   readonly thickness?: number;
+  /** The caller's resolved style -- `debugOverlay.thickness` is read from it. */
+  readonly style?: ResolvedStyle;
 }
-
-const DEFAULT_OVERLAY_THICKNESS = ENGRAVING_STYLE.debugOverlay.thickness;
 
 /**
  * One stroked rectangle per box, in a single `<g class="debug-bounding-boxes">`
@@ -41,7 +42,7 @@ export function renderBoundingBoxOverlay(
   boxes: readonly OverlayBox[],
   options: RenderBoundingBoxOverlayOptions,
 ): string {
-  const thickness = options.thickness ?? DEFAULT_OVERLAY_THICKNESS;
+  const thickness = options.thickness ?? (options.style ?? ENGRAVING_STYLE).debugOverlay.thickness;
   const rects = boxes.map((box) =>
     svgRect(
       box.x,
@@ -72,6 +73,8 @@ export interface OverlaySkyline {
 export interface RenderSkylineOverlayOptions {
   readonly color: string;
   readonly thickness?: number;
+  /** The caller's resolved style -- `debugOverlay.thickness` is read from it. */
+  readonly style?: ResolvedStyle;
 }
 
 /** A skyline as one stepped polyline: horizontal across each segment, vertical where two segments meet. */
@@ -98,8 +101,9 @@ export function renderSkylineOverlay(
   skylines: readonly OverlaySkyline[],
   options: RenderSkylineOverlayOptions,
 ): string {
+  const style = options.style ?? ENGRAVING_STYLE;
   const thickness =
-    options.thickness ?? DEFAULT_OVERLAY_THICKNESS * ENGRAVING_STYLE.debugOverlay.skylineWeight;
+    options.thickness ?? style.debugOverlay.thickness * style.debugOverlay.skylineWeight;
   const paths: string[] = [];
   for (const skyline of skylines) {
     for (const side of [skyline.north, skyline.south]) {

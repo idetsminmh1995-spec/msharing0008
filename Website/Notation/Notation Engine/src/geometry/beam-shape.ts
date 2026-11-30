@@ -160,6 +160,9 @@ export function numBeamLines(durationType: DurationType): number {
  */
 export const BEAM_HOOK_LENGTH = ENGRAVING_STYLE.beam.minLength;
 
+/** `beam.wideDistance`'s default, for a call with no style table in hand. */
+export const BEAM_WIDE_DISTANCE = ENGRAVING_STYLE.beam.wideDistance;
+
 /** The beam thickness the geometry assumes when the font states none. */
 export const BEAM_THICKNESS = ENGRAVING_STYLE.beam.width;
 

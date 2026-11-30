@@ -412,6 +412,79 @@ describe('a style override reaches the ink (PLAN Part L)', () => {
   });
 });
 
+describe('layout and drawing share one resolved style (PLAN N.4)', () => {
+  /**
+   * The header is the place this can actually come apart: `computeSystemHeader`
+   * RESERVES the room, and the drawing pass puts the clef, key signature and
+   * time signature at the x it returned. If either side resolved its own
+   * style, an override would move one and not the other -- and the first note
+   * would land under a clef, or a gap would open where nothing stands.
+   */
+  const headerXml =
+    '<score-partwise><part-list><score-part id="P1"/></part-list><part id="P1">' +
+    '<measure number="1"><attributes><divisions>2</divisions>' +
+    '<key><fifths>2</fifths></key>' +
+    '<time><beats>4</beats><beat-type>4</beat-type></time>' +
+    '<clef><sign>G</sign><line>2</line></clef></attributes>' +
+    '<note><pitch><step>C</step><octave>5</octave></pitch><duration>8</duration>' +
+    '<voice>1</voice><type>whole</type></note></measure></part></score-partwise>';
+
+  const headerInput = {
+    openingBarlineWidth: 0,
+    drawsClef: true,
+    drawsKeySignature: true,
+    keyAccidentalCount: 2,
+    drawsTimeSignature: true,
+  };
+
+  /** The x of the first notehead, which is where the reserved head ends. */
+  function firstNoteX(svg) {
+    const m = /<g data-id="[^"]+">\s*<text x="([^"]+)"/.exec(svg);
+    return Number(m?.[1]);
+  }
+
+  test('the reserved header width and the drawn ink move by the same amount', () => {
+    const houseStyle = NE.resolveStyle().style;
+    const houseWidth = NE.computeSystemHeader(headerInput, houseStyle).width;
+    const houseNoteX = firstNoteX(NE.renderFromMusicXml(headerXml, { domParser }).svg);
+
+    for (const advance of [6, 9, 14]) {
+      const style = NE.resolveStyle({ header: { clefAdvance: advance } }).style;
+      const layout = NE.computeSystemHeader(headerInput, style);
+      const { svg } = NE.renderFromMusicXml(headerXml, {
+        domParser,
+        config: { style: { header: { clefAdvance: advance } } },
+      });
+
+      const reserved = layout.width - houseWidth;
+      const drawn = firstNoteX(svg) - houseNoteX;
+      assert.equal(
+        drawn.toFixed(3),
+        reserved.toFixed(3),
+        `clefAdvance ${advance}: layout reserved ${reserved} but the ink moved ${drawn}`,
+      );
+    }
+  });
+
+  test('the resolver is the only place a style table is built', () => {
+    // `resolveStyle` is the single constructor: `resolveConfig` calls it once
+    // and both passes read `config.style` from that one answer. Two calls
+    // would be two tables, and an override applied to one of them.
+    const config = NE.resolveConfig({ style: { header: { clefAdvance: 9 } } });
+    // The bundle runs in a `vm` sandbox, so its arrays are a different
+    // realm's `Array`; copying into a local one lets `deepEqual` compare
+    // the contents rather than the prototypes.
+    assert.deepEqual([...config.styleOverrides], ['header.clefAdvance']);
+    assert.equal(config.style.header.clefAdvance, 9);
+    // Every other leaf still holds its house value, so the override did not
+    // rebuild the table from a partial.
+    assert.equal(
+      config.style.header.keySignatureAdvance,
+      NE.NotationDefaults.ENGRAVING_STYLE.header.keySignatureAdvance,
+    );
+  });
+});
+
 describe('a bad style value is a diagnostic, never a throw (PLAN Part H and L)', () => {
   test('an unknown section is reported and ignored', () => {
     const { diagnostics } = render({ style: { decoration: { flutter: 1 } } });

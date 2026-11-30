@@ -79,6 +79,65 @@ export function parseSoundTempo(soundEl: Element): number | undefined {
 }
 
 /**
+ * Every attribute `<sound>` can carry (MusicXML 4.0's `sound` complexType),
+ * minus the one this engine applies. `tempo` is absent because it IS applied
+ * -- `parseSoundTempo` turns it into a playback tempo.
+ */
+const UNAPPLIED_SOUND_ATTRIBUTES: readonly string[] = [
+  'dynamics',
+  'dacapo',
+  'segno',
+  'dalsegno',
+  'coda',
+  'tocoda',
+  'divisions',
+  'forward-repeat',
+  'fine',
+  'time-only',
+  'pizzicato',
+  'pan',
+  'elevation',
+  'damper-pedal',
+  'soft-pedal',
+  'sostenuto-pedal',
+];
+
+/**
+ * The diagnostic for a `<sound>` whose attributes this engine cannot apply.
+ *
+ * `<sound>` is where MusicXML puts playback-only instructions, and this
+ * engine applies exactly one of its seventeen attributes (`tempo`). The other
+ * sixteen -- the D.C./D.S. jump set, `dynamics`, `pizzicato`, the pedal
+ * levels, the MIDI pan/elevation -- would each change how the music SOUNDS,
+ * so dropping them without a word would be the silent data loss §10.7 exists
+ * to prevent. One diagnostic per element naming every unapplied attribute,
+ * rather than one per attribute, so a `<sound>` carrying six of them does not
+ * bury the rest of the file's diagnostics.
+ *
+ * `damper-pedal`, `soft-pedal` and `sostenuto-pedal` are called out
+ * separately: `<pedal>` in `<direction-type>` IS drawn, so a file using the
+ * `<sound>` form instead is losing a mark the reader can see, not only a
+ * playback nuance.
+ */
+export function soundAttributeDiagnostics(
+  soundEl: Element,
+  location: DiagnosticLocation,
+): Diagnostic[] {
+  const unapplied = UNAPPLIED_SOUND_ATTRIBUTES.filter(
+    (name) => attrOf(soundEl, name) !== undefined,
+  );
+  if (unapplied.length === 0) return [];
+  return [
+    diagnostic(
+      'info',
+      'UNSUPPORTED_SOUND_ATTRIBUTE',
+      `<sound> attributes ${unapplied.map((name) => `"${name}"`).join(', ')} affect playback or pedal state only and are not applied; only <sound tempo> is.`,
+      location,
+    ),
+  ];
+}
+
+/**
  * Parses one `<direction>`'s recognized content. `<metronome>` is skipped
  * silently here (its own caller handles it); anything genuinely
  * unrecognized becomes an `info` diagnostic naming it, per §10.7.
@@ -185,6 +244,7 @@ export function parseDirectionElement(
 
   const soundEl = firstChildNamed(directionEl, 'sound');
   const soundTempo = soundEl !== undefined ? parseSoundTempo(soundEl) : undefined;
+  if (soundEl !== undefined) diagnostics.push(...soundAttributeDiagnostics(soundEl, location));
 
   return {
     content: {

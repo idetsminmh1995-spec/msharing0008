@@ -1,0 +1,227 @@
+/**
+ * Part W.5: one boundary where notation vocabulary becomes a glyph id.
+ *
+ * The parser does not know what a glyph is, and the glyph system does not
+ * know what MusicXML is. Between them sits this table: given a semantic
+ * name -- a note type, a clef sign, an accidental value -- it answers with
+ * a glyph id, or with the diagnostic that explains why there is none.
+ *
+ * Every table entry names a glyph the inventory actually holds, and every
+ * answer is either a drawn glyph or a diagnostic. That is what stops the
+ * mapping from becoming a quiet list of wishes.
+ */
+import type { Diagnostic } from '../../parser/musicxml/diagnostic.js';
+import { diagnostic } from '../../parser/musicxml/diagnostic.js';
+import type { OriginalGlyphDefinition } from './geometry.js';
+import { missingOriginalGlyphDiagnostic, originalGlyph } from './index.js';
+
+export interface GlyphMappingHit {
+  readonly ok: true;
+  readonly glyphId: string;
+  readonly glyph: OriginalGlyphDefinition;
+}
+
+export interface GlyphMappingMiss {
+  readonly ok: false;
+  readonly diagnostic: Diagnostic;
+}
+
+export type GlyphMapping = GlyphMappingHit | GlyphMappingMiss;
+
+function hit(glyphId: string): GlyphMapping {
+  const glyph = originalGlyph(glyphId);
+  if (glyph === undefined) {
+    return {
+      ok: false,
+      diagnostic: diagnostic(
+        'error',
+        'GLYPH_MAPPING_BROKEN',
+        `The mapping names ${glyphId}, which is not in the inventory.`,
+      ),
+    };
+  }
+  return { ok: true, glyphId, glyph };
+}
+
+function miss(notation: string, why: string): GlyphMapping {
+  return {
+    ok: false,
+    diagnostic: diagnostic('warning', 'GLYPH_NOT_DRAWN', `No glyph for ${notation}: ${why}`),
+  };
+}
+
+/** Note type -> notehead. A stem or flag is added by the caller, not here. */
+const NOTEHEAD_BY_TYPE: Readonly<Record<string, string>> = {
+  breve: 'msharing.notehead.doubleWhole',
+  'double-whole': 'msharing.notehead.doubleWhole',
+  whole: 'msharing.notehead.whole',
+  half: 'msharing.notehead.half',
+  quarter: 'msharing.notehead.filled',
+  eighth: 'msharing.notehead.filled',
+  '16th': 'msharing.notehead.filled',
+  '32nd': 'msharing.notehead.filled',
+  '64th': 'msharing.notehead.filled',
+  '128th': 'msharing.notehead.filled',
+  '256th': 'msharing.notehead.filled',
+  '512th': 'msharing.notehead.filled',
+  '1024th': 'msharing.notehead.filled',
+};
+
+/** A shaped notehead overrides the type's default. */
+const NOTEHEAD_BY_SHAPE: Readonly<Record<string, string>> = {
+  normal: '',
+  diamond: 'msharing.notehead.diamond',
+  'diamond-filled': 'msharing.notehead.diamond',
+  x: 'msharing.notehead.x',
+  cross: 'msharing.notehead.x',
+  slash: 'msharing.notehead.slash',
+  triangle: 'msharing.notehead.triangle',
+  'triangle-up': 'msharing.notehead.triangle',
+  none: '',
+};
+
+const REST_BY_TYPE: Readonly<Record<string, string>> = {
+  whole: 'msharing.rest.whole',
+  half: 'msharing.rest.half',
+  quarter: 'msharing.rest.quarter',
+  eighth: 'msharing.rest.eighth',
+  '16th': 'msharing.rest.sixteenth',
+  '32nd': 'msharing.rest.thirtySecond',
+};
+
+const CLEF_BY_SIGN: Readonly<Record<string, string>> = {
+  G: 'msharing.clef.g',
+  F: 'msharing.clef.f',
+  C: 'msharing.clef.c',
+  percussion: 'msharing.clef.percussion',
+  PERCUSSION: 'msharing.clef.percussion',
+};
+
+const ACCIDENTAL_BY_VALUE: Readonly<Record<string, string>> = {
+  sharp: 'msharing.accidental.sharp',
+  flat: 'msharing.accidental.flat',
+  natural: 'msharing.accidental.natural',
+  'double-sharp': 'msharing.accidental.doubleSharp',
+  'sharp-sharp': 'msharing.accidental.doubleSharp',
+  'flat-flat': 'msharing.accidental.doubleFlat',
+  'double-flat': 'msharing.accidental.doubleFlat',
+  'natural-sharp': 'msharing.accidental.natural',
+  'natural-flat': 'msharing.accidental.natural',
+};
+
+const ARTICULATION_BY_NAME: Readonly<Record<string, string>> = {
+  staccato: 'msharing.articulation.staccato',
+  tenuto: 'msharing.articulation.tenuto',
+  accent: 'msharing.articulation.accent',
+  fermata: 'msharing.articulation.fermata',
+  'fermata-normal': 'msharing.articulation.fermata',
+};
+
+const BARLINE_BY_STYLE: Readonly<Record<string, string>> = {
+  regular: 'msharing.barline.regular',
+  'light-light': 'msharing.barline.double',
+  'light-heavy': 'msharing.barline.final',
+  'heavy-light': 'msharing.barline.final',
+  'repeat-start': 'msharing.barline.repeatStart',
+  'repeat-end': 'msharing.barline.repeatEnd',
+};
+
+const FLAG_BY_COUNT: Readonly<Record<number, string>> = {
+  1: 'msharing.flag.eighth',
+  2: 'msharing.flag.sixteenth',
+  3: 'msharing.flag.thirtySecond',
+};
+
+function lookup(
+  table: Readonly<Record<string, string>>,
+  key: string,
+  notation: string,
+): GlyphMapping {
+  const glyphId = table[key];
+  if (glyphId === undefined)
+    return miss(`${notation} "${key}"`, 'this engine has no mapping for it');
+  const glyph = originalGlyph(glyphId);
+  if (glyph === undefined) return hit(glyphId); // hit() reports the broken table entry
+  if (glyph.status === 'planned') {
+    return { ok: false, diagnostic: missingOriginalGlyphDiagnostic(glyphId) };
+  }
+  if (glyph.status === 'unsupported') return miss(`${notation} "${key}"`, glyph.description);
+  return hit(glyphId);
+}
+
+/** The notehead for a MusicXML `<type>`, optionally shaped by `<notehead>`. */
+export function glyphForNoteType(type: string | undefined, notehead?: string): GlyphMapping {
+  if (type === undefined)
+    return miss('a note with no <type>', 'the type is what selects a notehead');
+  if (notehead !== undefined) {
+    const shaped = NOTEHEAD_BY_SHAPE[notehead];
+    if (shaped !== undefined && shaped !== '')
+      return lookup(NOTEHEAD_BY_SHAPE, notehead, 'notehead');
+  }
+  return lookup(NOTEHEAD_BY_TYPE, type, 'note type');
+}
+
+/** The rest glyph for a MusicXML `<rest>` measure position... or its type. */
+export function glyphForRest(type: string | undefined, wholeMeasure = false): GlyphMapping {
+  if (wholeMeasure) return lookup(REST_BY_TYPE, 'whole', 'whole-measure rest');
+  if (type === undefined) return miss('a rest with no <type>', 'the type is what selects a rest');
+  return lookup(REST_BY_TYPE, type, 'rest type');
+}
+
+export function glyphForClef(sign: string | undefined, octaveChange = 0): GlyphMapping {
+  if (sign === undefined) return miss('a clef with no sign', 'the sign is what selects a clef');
+  if (octaveChange !== 0) {
+    return lookup(CLEF_BY_SIGN, `${sign}${octaveChange > 0 ? '8va' : '8vb'}`, 'octave clef');
+  }
+  return lookup(CLEF_BY_SIGN, sign, 'clef sign');
+}
+
+export function glyphForAccidental(value: string | undefined): GlyphMapping {
+  if (value === undefined)
+    return miss('an accidental with no value', 'the value is what selects a glyph');
+  return lookup(ACCIDENTAL_BY_VALUE, value, 'accidental');
+}
+
+export function glyphForArticulation(name: string | undefined): GlyphMapping {
+  if (name === undefined)
+    return miss('an articulation with no name', 'the name is what selects a glyph');
+  return lookup(ARTICULATION_BY_NAME, name, 'articulation');
+}
+
+export function glyphForBarline(style: string | undefined): GlyphMapping {
+  if (style === undefined || style === 'regular')
+    return lookup(BARLINE_BY_STYLE, 'regular', 'barline');
+  return lookup(BARLINE_BY_STYLE, style, 'barline style');
+}
+
+/** Flags are counted, not named: one flag for an eighth, two for a sixteenth. */
+export function glyphForFlagCount(count: number): GlyphMapping {
+  const glyphId = FLAG_BY_COUNT[count];
+  if (glyphId === undefined) return miss(`${count} flags`, 'this engine draws up to three');
+  const glyph = originalGlyph(glyphId);
+  if (glyph !== undefined && glyph.status === 'planned') {
+    return { ok: false, diagnostic: missingOriginalGlyphDiagnostic(glyphId) };
+  }
+  return hit(glyphId);
+}
+
+export function glyphForAugmentationDot(): GlyphMapping {
+  return hit('msharing.augmentationDot');
+}
+
+/**
+ * Every mapping this module knows, as data -- so a test can walk the whole
+ * table rather than the cases someone remembered to write.
+ */
+export function glyphMappingTables(): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  return {
+    noteheadByType: NOTEHEAD_BY_TYPE,
+    noteheadByShape: NOTEHEAD_BY_SHAPE,
+    restByType: REST_BY_TYPE,
+    clefBySign: CLEF_BY_SIGN,
+    accidentalByValue: ACCIDENTAL_BY_VALUE,
+    articulationByName: ARTICULATION_BY_NAME,
+    barlineByStyle: BARLINE_BY_STYLE,
+    flagByCount: Object.fromEntries(Object.entries(FLAG_BY_COUNT).map(([k, v]) => [String(k), v])),
+  };
+}

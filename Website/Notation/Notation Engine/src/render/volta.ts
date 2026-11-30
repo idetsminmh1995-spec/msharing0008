@@ -4,6 +4,7 @@ import { svgGroup } from './svg-primitives.js';
 import { renderText } from './text.js';
 import { bracketLines } from './bracket.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 
 export interface RenderVoltaOptions extends InkOptions {
   /** X of the bracket's left end. */
@@ -13,11 +14,9 @@ export interface RenderVoltaOptions extends InkOptions {
   /** "1." / "1, 2." -- see `voltaLabel`. Empty draws the bracket alone. */
   readonly label: string;
   readonly fontSize: number;
+  /** The caller's resolved style -- `voltaLabel.inset`/`drop` are read from it. */
+  readonly style?: ResolvedStyle;
 }
-
-/** How far the label sits in from the bracket's left end, and below its line, in staff spaces. */
-const LABEL_INSET = ENGRAVING_STYLE.voltaLabel.inset;
-const LABEL_DROP = ENGRAVING_STYLE.voltaLabel.drop;
 
 /** Draws one volta bracket: its horizontal line, whichever end hooks it has, and its number label. */
 export function renderVolta(geometry: VoltaGeometry, options: RenderVoltaOptions): string {
@@ -32,8 +31,9 @@ export function renderVolta(geometry: VoltaGeometry, options: RenderVoltaOptions
     endHook: geometry.endHookDepth,
   });
   if (options.label !== '') {
+    const style = options.style ?? ENGRAVING_STYLE;
     parts.push(
-      renderText(options.label, x + LABEL_INSET, y + LABEL_DROP, {
+      renderText(options.label, x + style.voltaLabel.inset, y + style.voltaLabel.drop, {
         fontFamily: options.fontFamily,
         fontSize: options.fontSize,
         color,

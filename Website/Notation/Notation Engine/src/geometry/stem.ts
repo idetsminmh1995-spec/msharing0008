@@ -67,12 +67,6 @@ export function resolveStemDirection(input: StemDirectionInput): StemDirection {
  * below applies, per §9.13.
  */
 export const DEFAULT_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
-/** Whether the shortening rule may shorten a stem at all. */
-/**
- * How many staff spaces past the staff's own edge a note must sit before
- * its stem is shortened. At 1, a note one whole space outside the staff
- * is the first to shorten.
- */
 
 /**
  * §9.8's length rule: default 3.5sp, extended so the stem's far end
@@ -111,8 +105,12 @@ export function computeStemLength(
   direction: StemDirection,
   style: ResolvedStyle = ENGRAVING_STYLE,
 ): number {
-  const defaultLength = style.stem.length;
-  const shortest = style.stem.shortest;
+  const {
+    length: defaultLength,
+    shortest: minimumLength,
+    shorten: mayShorten,
+    shortenFrom,
+  } = style.stem;
   const signedDistance = notePosition - staffMiddleLineY;
   const requiredToReachMiddle = Math.abs(signedDistance);
 
@@ -124,10 +122,10 @@ export function computeStemLength(
     (direction === 'down' && signedDistance <= 0) || (direction === 'up' && signedDistance >= 0);
 
   if (headingTowardMiddle) {
-    return Math.max(defaultLength, requiredToReachMiddle, shortest);
+    return Math.max(defaultLength, requiredToReachMiddle, minimumLength);
   }
 
-  if (!style.stem.shorten) return defaultLength;
+  if (!mayShorten) return defaultLength;
 
   // Heading away: shorten by exactly how far outside the staff's own
   // edge the notehead already sits on this side (0 if it's still
@@ -135,6 +133,6 @@ export function computeStemLength(
   // half-extent, e.g. 2sp for a standard 5-line staff), past the
   // `stem.shortenFrom` threshold.
   const staffHalfExtent = Math.abs(staffMiddleLineY);
-  const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - style.stem.shortenFrom);
-  return Math.max(defaultLength - beyondStaff, shortest);
+  const beyondStaff = Math.max(0, requiredToReachMiddle - staffHalfExtent - shortenFrom);
+  return Math.max(defaultLength - beyondStaff, minimumLength);
 }

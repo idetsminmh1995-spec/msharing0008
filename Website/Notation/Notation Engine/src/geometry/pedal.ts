@@ -7,8 +7,8 @@
  * supplies the absolute x/y, as with every other span.
  */
 
-import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { ResolvedStyle } from '../config/style.js';
+import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { HorizontalSpan } from './span.js';
 
 /** A pedal line's measured numbers, all in staff spaces. */

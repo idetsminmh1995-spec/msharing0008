@@ -2,6 +2,7 @@ import type {
   ArpeggioDirection,
   ArticulationType,
   BeamHint,
+  ExtensionMark,
   FermataPlacement,
   FermataShape,
   LyricSyllable,
@@ -13,7 +14,9 @@ import {
   isKnownAccidentalGlyphName,
   musicXmlAccidentalGlyphName,
 } from '../../geometry/accidental.js';
+import { isDrawableMarkGlyphName } from '../../geometry/ornament.js';
 import { diagnostic, type Diagnostic, type DiagnosticLocation } from './diagnostic.js';
+import { articulationFromOtherArticulation, ornamentFromOtherOrnament } from './other-notation.js';
 import {
   attrOf,
   childElements,
@@ -97,6 +100,71 @@ const ORNAMENT_BY_ELEMENT: Readonly<Record<string, OrnamentType>> = {
   haydn: 'haydn',
 };
 
+/**
+ * §9.19's `<other-articulation>` and §9.20's `<other-ornament>`, which are
+ * MusicXML's escape hatch for a mark the fixed enumerations have no element
+ * for. Two different things arrive through them, and both are read:
+ *
+ *   - a `smufl` attribute naming a glyph this font has and that is a
+ *     note-attached mark becomes an `ExtensionMark` on the stated side;
+ *   - otherwise the element's TEXT is compared against the fixed mark names
+ *     (`other-notation.ts`). A text that names one is drawn as that mark,
+ *     which is a rename rather than an interpretation.
+ *
+ * Anything left -- no `smufl`, no recognised name, a glyph from a family that
+ * is not a mark -- has nothing drawable behind it, so it reports
+ * `UNSUPPORTED_OTHER_ARTICULATION`/`UNSUPPORTED_OTHER_ORNAMENT` with the text
+ * the file wrote, and the parser keeps going per §10.7. An unknown ELEMENT
+ * name is a different case and keeps the older code.
+ */
+function readOtherMark(
+  el: Element,
+  kind: ExtensionMark['kind'],
+  diagnostics: Diagnostic[],
+  extensionMarks: ExtensionMark[],
+  articulations: ArticulationType[],
+  ornaments: OrnamentType[],
+  location: DiagnosticLocation,
+): void {
+  const placement = attrOf(el, 'placement') === 'below' ? 'below' : 'above';
+  const glyphName = attrOf(el, 'smufl');
+  if (glyphName !== undefined && isDrawableMarkGlyphName(glyphName)) {
+    extensionMarks.push({ glyphName, placement, kind });
+    return;
+  }
+
+  const described = textOf(el)?.trim() ?? '';
+  const named =
+    kind === 'articulation'
+      ? articulationFromOtherArticulation(described)
+      : ornamentFromOtherOrnament(described);
+  if (named !== undefined) {
+    if (kind === 'articulation') articulations.push(named as ArticulationType);
+    else ornaments.push(named as OrnamentType);
+    diagnostics.push(
+      diagnostic(
+        'info',
+        kind === 'articulation' ? 'OTHER_ARTICULATION_MAPPED' : 'OTHER_ORNAMENT_MAPPED',
+        `Drew <${el.tagName}>"${described}"</${el.tagName}> as the ${named} ${kind}: the text names that mark.`,
+        location,
+      ),
+    );
+    return;
+  }
+
+  const what = described === '' ? '' : ` ("${described}")`;
+  diagnostics.push(
+    diagnostic(
+      'info',
+      kind === 'articulation' ? 'UNSUPPORTED_OTHER_ARTICULATION' : 'UNSUPPORTED_OTHER_ORNAMENT',
+      glyphName === undefined
+        ? `Ignored <${el.tagName}>${what}; it names no smufl glyph and no mark this engine can draw, so there is nothing to set.`
+        : `Ignored <${el.tagName} smufl="${glyphName}">${what}; that glyph is not a note-attached mark this font can draw.`,
+      location,
+    ),
+  );
+}
+
 const BEAM_VALUES: ReadonlySet<string> = new Set([
   'begin',
   'continue',
@@ -120,6 +188,8 @@ export const MAX_TREMOLO_STROKES = 3;
 export interface ParsedNotations {
   readonly articulations: readonly ArticulationType[];
   readonly ornaments: readonly OrnamentType[];
+  /** §9.19/§9.20's `<other-*>` marks that named a drawable SMuFL glyph -- see `ExtensionMark`. */
+  readonly extensionMarks: readonly ExtensionMark[];
   /** §9.20's `<accidental-mark>`s, in document order. */
   readonly ornamentAccidentals: readonly OrnamentAccidental[];
   /** §9.20's `<wavy-line>` span endpoints, by number. */
@@ -148,6 +218,7 @@ export interface ParsedNotations {
 const EMPTY_NOTATIONS: ParsedNotations = {
   articulations: [],
   ornaments: [],
+  extensionMarks: [],
   ornamentAccidentals: [],
   wavyLineStarts: [],
   wavyLineStops: [],
@@ -179,6 +250,7 @@ export function parseNotations(
   const diagnostics: Diagnostic[] = [];
   const articulations: ArticulationType[] = [];
   const ornaments: OrnamentType[] = [];
+  const extensionMarks: ExtensionMark[] = [];
   const ornamentAccidentals: OrnamentAccidental[] = [];
   const wavyLineStarts: number[] = [];
   const wavyLineStops: number[] = [];
@@ -264,12 +336,22 @@ export function parseNotations(
           const mapped = ARTICULATION_BY_ELEMENT[child.tagName];
           if (mapped !== undefined) {
             articulations.push(mapped);
+          } else if (child.tagName === 'other-articulation') {
+            readOtherMark(
+              child,
+              'articulation',
+              diagnostics,
+              extensionMarks,
+              articulations,
+              ornaments,
+              location,
+            );
           } else {
             diagnostics.push(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ARTICULATION',
-                `Ignored <${child.tagName}>; §9.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff); only <other-articulation> has no fixed meaning.`,
+                `Ignored <${child.tagName}>; §9.19 supports every fixed articulation MusicXML 4.0 names (accent, strong-accent, staccato, tenuto, staccatissimo, soft-accent, detached-legato, stress, unstress, breath-mark, caesura, scoop, plop, doit, falloff).`,
                 location,
               ),
             );
@@ -330,12 +412,22 @@ export function parseNotations(
                 placement: attrOf(child, 'placement') === 'below' ? 'below' : 'above',
               });
             }
+          } else if (child.tagName === 'other-ornament') {
+            readOtherMark(
+              child,
+              'ornament',
+              diagnostics,
+              extensionMarks,
+              articulations,
+              ornaments,
+              location,
+            );
           } else {
             diagnostics.push(
               diagnostic(
                 'info',
                 'UNSUPPORTED_ORNAMENT',
-                `Ignored <${child.tagName}>; §9.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn. A <wavy-line> extension is a span, not a mark, and is not drawn yet.`,
+                `Ignored <${child.tagName}>; §9.20 supports the fixed ornaments trill-mark, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, vertical-turn, shake, schleifer and haydn.`,
                 location,
               ),
             );
@@ -405,6 +497,7 @@ export function parseNotations(
     notations: {
       articulations,
       ornaments,
+      extensionMarks,
       ornamentAccidentals,
       wavyLineStarts,
       wavyLineStops,

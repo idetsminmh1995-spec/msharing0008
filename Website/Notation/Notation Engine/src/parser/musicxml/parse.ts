@@ -45,6 +45,7 @@ import {
   directionStaff,
   parseDirectionElement,
   parseSoundTempo,
+  soundAttributeDiagnostics,
   type ParsedDynamicLevel,
   type ParsedWedge,
   type ParsedPedal,
@@ -132,6 +133,8 @@ export interface MeasureAttributes {
   readonly timeDenominator: number;
   /** STATUS C3/§9.4: an additive meter's written form ("3+2+2"), when the file wrote one. Absent for an ordinary meter. */
   readonly timeNumeratorDisplay?: string;
+  /** `<time symbol="common|cut">`, when the file drew a symbol instead of digits. */
+  readonly timeSymbol?: 'common' | 'cut';
   readonly clefSign: string;
   readonly clefLine?: number;
   /** Integration A: how many staves this part has (piano = 2, most instruments = 1). */
@@ -192,6 +195,8 @@ export interface PositionedAttributeChange {
   readonly timeNumerator: number;
   readonly timeDenominator: number;
   readonly timeNumeratorDisplay?: string;
+  /** `<time symbol="common|cut">`, when the file drew a symbol instead of digits. */
+  readonly timeSymbol?: 'common' | 'cut';
   readonly clefSign: string;
   readonly clefLine?: number;
   readonly staves: number;
@@ -321,8 +326,26 @@ export interface PrintLayout {
   readonly systemRightMargin?: number;
 }
 
+/**
+ * §10.7 / PLAN.md P.1: a piece of the source file the parser did not
+ * understand, kept verbatim so a host can hand it back on export instead of
+ * losing it. `xml` is the element's own markup, children included.
+ */
+export interface PreservedFragment {
+  readonly partId: string;
+  readonly measureNumber: number;
+  readonly xml: string;
+}
+
 export interface ParseResult {
   readonly score: Score;
+  /**
+   * Unknown measure-level elements, in document order, exactly as they were
+   * written. The score model never holds them -- they are not music the
+   * engine understands -- but dropping them on export would be silent data
+   * loss, so `writeMusicXml` puts them back where they came from.
+   */
+  readonly preservedFragments: readonly PreservedFragment[];
   readonly attributes: readonly MeasureAttributes[];
   /** Effective clef/key/time state at each in-measure `<attributes>` cursor position. */
   readonly attributeChanges: readonly PositionedAttributeChange[];
@@ -377,6 +400,81 @@ export interface DomParserLike {
 
 export interface ParseMusicXmlOptions {
   readonly domParser?: new () => DomParserLike;
+  /**
+   * PLAN.md Q.3: predictable limits, so a hostile file is refused with a
+   * diagnostic instead of exhausting the stack or the heap. Both are far
+   * above any real score -- the deepest real MusicXML nests a few dozen
+   * elements, and the largest published files are a few megabytes.
+   */
+  readonly maxBytes?: number;
+  readonly maxDepth?: number;
+  /** Element counts, so a 50,000-measure file is refused instead of timed. */
+  readonly maxParts?: number;
+  readonly maxMeasures?: number;
+  readonly maxNotes?: number;
+}
+
+/** 16 MB of XML, and 512 levels of element nesting. */
+const DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
+const DEFAULT_MAX_DEPTH = 512;
+const DEFAULT_MAX_PARTS = 256;
+const DEFAULT_MAX_MEASURES = 20000;
+const DEFAULT_MAX_NOTES = 500000;
+
+/** How many times a tag opens in the text -- an early guard, not a parse. */
+function countOfTag(xmlText: string, tag: string): number {
+  const pattern = new RegExp(`<${tag}[\\s>/]`, 'g');
+  return (xmlText.match(pattern) ?? []).length;
+}
+
+/**
+ * The deepest element nesting in a text, without building a DOM -- the
+ * point is to refuse the input before the DOM parser recurses into it.
+ * Self-closing tags close themselves, comments and declarations are skipped.
+ */
+function elementDepth(xmlText: string): number {
+  let depth = 0;
+  let deepest = 0;
+  for (let index = 0; index < xmlText.length; index += 1) {
+    if (xmlText[index] !== '<') continue;
+    const next = xmlText[index + 1];
+    if (next === '!' || next === '?') {
+      const end = xmlText.indexOf('>', index);
+      if (end === -1) break;
+      index = end;
+      continue;
+    }
+    const end = xmlText.indexOf('>', index);
+    if (end === -1) break;
+    if (next === '/') {
+      depth = Math.max(0, depth - 1);
+    } else if (xmlText[end - 1] !== '/') {
+      depth += 1;
+      if (depth > deepest) deepest = depth;
+    }
+    index = end;
+  }
+  return deepest;
+}
+
+/** The result for input the parser cannot read at all. */
+function emptyResult(diagnostics: readonly Diagnostic[]): ParseResult {
+  return {
+    score: makeScore({ parts: [] }),
+    attributes: [],
+    attributeChanges: [],
+    diagnostics,
+    tempoMarks: [],
+    midiInstrumentsByPart: new Map(),
+    midiInstrumentInfoByPart: new Map(),
+    directions: [],
+    octaveShifts: [],
+    harmonies: [],
+    prints: [],
+    identity: { creators: {}, rights: [], software: [] },
+    credits: [],
+    preservedFragments: [],
+  };
 }
 
 /** One note/rest event at a specific tick, in a specific voice -- the intermediate record the tick-cursor traversal produces before chord-grouping and Score assembly. */
@@ -466,6 +564,9 @@ function buildSingle(ev: ParsedNoteEvent, startTick?: number): Note | Rest {
     // pre-existing snapshot and deep-equality test valid.
     ...(ev.notations.articulations.length > 0 ? { articulations: ev.notations.articulations } : {}),
     ...(ev.notations.ornaments.length > 0 ? { ornaments: ev.notations.ornaments } : {}),
+    ...(ev.notations.extensionMarks.length > 0
+      ? { extensionMarks: ev.notations.extensionMarks }
+      : {}),
     ...(ev.notations.ornamentAccidentals.length > 0
       ? { ornamentAccidentals: ev.notations.ornamentAccidentals }
       : {}),
@@ -608,8 +709,68 @@ void isPitchStepText; // reserved (e.g. for richer future diagnostics) -- refere
  * conversion is Phase 36, and `.mxl` (compressed) input is Phase 36 too --
  * pass this function the already-decompressed XML text.
  */
+/**
+ * The element's own markup, children included, for `preservedFragments`.
+ * `outerHTML` is the only serializer both a browser Element and the
+ * injected test DOM agree on; a caller that wants the exact original bytes
+ * keeps its own copy of the file, which is what PLAN.md P.1 says is a
+ * different guarantee from this one.
+ */
+function serializeUnknownElement(element: Element): string | undefined {
+  const markup = element.outerHTML;
+  if (typeof markup !== 'string') return undefined;
+  const trimmed = markup.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): ParseResult {
   const diagnostics: Diagnostic[] = [];
+  const preservedFragments: PreservedFragment[] = [];
+
+  const maxBytes = options?.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+  if (xmlText.length > maxBytes) {
+    diagnostics.push(
+      diagnostic(
+        'error',
+        'INPUT_TOO_LARGE',
+        `Input is ${xmlText.length} characters; this parser refuses more than ${maxBytes}.`,
+      ),
+    );
+    return emptyResult(diagnostics);
+  }
+  const depth = elementDepth(xmlText);
+  if (depth > maxDepth) {
+    diagnostics.push(
+      diagnostic(
+        'error',
+        'INPUT_TOO_DEEP',
+        `Input nests ${depth} elements; this parser refuses more than ${maxDepth}.`,
+      ),
+    );
+    return emptyResult(diagnostics);
+  }
+
+  // PLAN.md T.3: a score too large to lay out is refused with a code the
+  // caller can act on. Truncating it silently would be the one behaviour a
+  // notation engine must never have.
+  const limits: readonly (readonly [string, number, number])[] = [
+    ['part', options?.maxParts ?? DEFAULT_MAX_PARTS, countOfTag(xmlText, 'part')],
+    ['measure', options?.maxMeasures ?? DEFAULT_MAX_MEASURES, countOfTag(xmlText, 'measure')],
+    ['note', options?.maxNotes ?? DEFAULT_MAX_NOTES, countOfTag(xmlText, 'note')],
+  ];
+  for (const [name, limit, found] of limits) {
+    if (found > limit) {
+      diagnostics.push(
+        diagnostic(
+          'error',
+          'SCORE_TOO_LARGE',
+          `This file has ${found} <${name}> elements; this parser refuses more than ${limit}.`,
+        ),
+      );
+      return emptyResult(diagnostics);
+    }
+  }
 
   const DOMParserCtor: (new () => DomParserLike) | undefined =
     options?.domParser ?? (typeof DOMParser !== 'undefined' ? DOMParser : undefined);
@@ -637,21 +798,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
         `Expected <score-partwise> or <score-timewise>, got "${root?.tagName ?? 'nothing'}".`,
       ),
     );
-    return {
-      score: makeScore({ parts: [] }),
-      attributes: [],
-      attributeChanges: [],
-      diagnostics,
-      tempoMarks: [],
-      midiInstrumentsByPart: new Map(),
-      midiInstrumentInfoByPart: new Map(),
-      directions: [],
-      octaveShifts: [],
-      harmonies: [],
-      prints: [],
-      identity: { creators: {}, rights: [], software: [] },
-      credits: [],
-    };
+    return emptyResult(diagnostics);
   }
 
   const partListEl = firstChildNamed(root, 'part-list');
@@ -771,6 +918,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
     let currentTimeDenominator = DEFAULT_TIME_DENOMINATOR;
     /** STATUS C3: an additive meter's written form, cleared whenever a later <time> is an ordinary one -- otherwise a 7/8 "3+2+2" would keep displaying over a subsequent plain 4/4. */
     let currentTimeNumeratorDisplay: string | undefined;
+    let currentTimeSymbol: 'common' | 'cut' | undefined;
     let currentClefSign = DEFAULT_CLEF_SIGN;
     let currentClefLine: number | undefined = DEFAULT_CLEF_LINE;
     let currentTranspose: TransposeSpec = { chromatic: 0, semitones: 0 };
@@ -811,6 +959,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
         ...(currentTimeNumeratorDisplay !== undefined
           ? { timeNumeratorDisplay: currentTimeNumeratorDisplay }
           : {}),
+        ...(currentTimeSymbol !== undefined ? { timeSymbol: currentTimeSymbol } : {}),
         clefSign: currentClefSign,
         ...(currentClefLine !== undefined ? { clefLine: currentClefLine } : {}),
         staves: currentStaves,
@@ -854,6 +1003,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
             // Deliberately assigned even when undefined: a new <time> that
             // is NOT additive must clear a previous additive display.
             currentTimeNumeratorDisplay = update.timeNumeratorDisplay;
+            currentTimeSymbol = update.timeSymbol;
           }
           if (update.timeDenominator !== undefined) currentTimeDenominator = update.timeDenominator;
           if (tick === 0) {
@@ -1240,6 +1390,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
               perMinute: soundTempo,
             });
           }
+          diagnostics.push(...soundAttributeDiagnostics(child, location));
         } else {
           // §10.7: an unknown element is ignored but recorded at 'info'
           // severity -- not silently dropped without a trace. Covers
@@ -1254,6 +1405,13 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
               location,
             ),
           );
+          // PLAN.md P.1: say it AND keep it. The diagnostic tells the caller
+          // what was not understood; this keeps the caller able to write the
+          // file back out without losing the element.
+          const preserved = serializeUnknownElement(child);
+          if (preserved !== undefined) {
+            preservedFragments.push({ partId, measureNumber, xml: preserved });
+          }
         }
       }
 
@@ -1333,6 +1491,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
         ...(currentTimeNumeratorDisplay !== undefined
           ? { timeNumeratorDisplay: currentTimeNumeratorDisplay }
           : {}),
+        ...(currentTimeSymbol !== undefined ? { timeSymbol: currentTimeSymbol } : {}),
         clefSign: currentClefSign,
         ...(currentClefLine !== undefined ? { clefLine: currentClefLine } : {}),
         staves: currentStaves,
@@ -1416,5 +1575,6 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
     ...(fileDefaults !== undefined ? { defaults: fileDefaults } : {}),
     identity,
     credits: parseCredits(root),
+    preservedFragments,
   };
 }

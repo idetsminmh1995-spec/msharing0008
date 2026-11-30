@@ -1,4 +1,4 @@
-import { childrenNamed, firstChildNamed, intOf, numberOf, textOf } from './dom-helpers.js';
+import { attrOf, childrenNamed, firstChildNamed, intOf, numberOf, textOf } from './dom-helpers.js';
 
 /** One `<clef>`'s own sign/line, keyed by staff number in AttributesUpdate.clefsByStaff. */
 export interface ClefSpec {
@@ -40,6 +40,13 @@ export interface AttributesUpdate {
    * read it from a file until now.
    */
   readonly timeNumeratorDisplay?: string;
+  /**
+   * `<time symbol="common">` / `symbol="cut"`: the file asks for the C
+   * glyph rather than digits. Read here because a `<time>` element is the
+   * only place it can be said, and without it the renderer could never
+   * draw the symbol whose baseline `timeSignature.symbolBaseline` sets.
+   */
+  readonly timeSymbol?: 'common' | 'cut';
   readonly clefSign?: string;
   readonly clefLine?: number;
   /** §9.18/Integration A: how many staves this part has (piano = 2). Absent means one staff. */
@@ -71,6 +78,7 @@ export function parseAttributesElement(attributesEl: Element): AttributesUpdate 
     timeNumerator?: number;
     timeDenominator?: number;
     timeNumeratorDisplay?: string;
+    timeSymbol?: 'common' | 'cut';
     clefSign?: string;
     clefLine?: number;
     staves?: number;
@@ -155,6 +163,8 @@ export function parseAttributesElement(attributesEl: Element): AttributesUpdate 
     }
     const beatType = intOf(firstChildNamed(timeEl, 'beat-type'));
     if (beatType !== undefined) result.timeDenominator = beatType;
+    const symbol = attrOf(timeEl, 'symbol');
+    if (symbol === 'common' || symbol === 'cut') result.timeSymbol = symbol;
   }
 
   const clefEls = childrenNamed(attributesEl, 'clef');

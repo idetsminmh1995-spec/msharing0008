@@ -76,34 +76,128 @@ export function codepointToChar(codepoint: string): string {
 }
 
 /**
- * Looks up one glyph by its SMuFL name (e.g. "noteheadBlack",
- * "gClef", "accidentalSharp"). Returns undefined for an unrecognized name
- * or a codepoint absent from the bundled Bravura cmap rather than throwing.
+ * Everything the engine needs from ONE music font's own metrics: where each
+ * glyph's ink sits, how wide it advances, where its anchors are, and the
+ * engraving defaults that go with it.
+ *
+ * The engine ships one provider -- Bravura's, from the bundled metadata --
+ * and a host may register another. A provider that was measured from the
+ * real font sets `verified: true`; a provider assembled by ASSUMING
+ * Bravura-compatible metrics sets `verified: false`, and the render pass
+ * keeps reporting that the font's geometry is an assumption rather than a
+ * measurement. Nothing declares a font compatible without evidence.
+ *
+ * A provider answers from its OWN font. It must not call `getGlyph` or
+ * `getEngravingDefault`, which consult the ACTIVE provider -- a provider
+ * that forwards to those calls itself, and recurses until the stack runs
+ * out.
  */
-export function getGlyph(name: string): GlyphInfo | undefined {
-  const entry = glyphnames[name];
-  if (entry === undefined || !hasFontCoverage(entry.codepoint)) return undefined;
-  const bBox = bravuraMetadata.glyphBBoxes[name];
-  const anchors = bravuraMetadata.glyphsWithAnchors[name];
-  const advanceWidth = bravuraMetadata.glyphAdvanceWidths[name];
-  return {
-    name,
-    codepoint: entry.codepoint,
-    char: codepointToChar(entry.codepoint),
-    description: entry.description,
-    ...(advanceWidth !== undefined ? { advanceWidth } : {}),
-    ...(bBox !== undefined ? { bBox } : {}),
-    ...(anchors !== undefined ? { anchors } : {}),
-  };
+export interface MusicFontMetricsProvider {
+  /** The font this provider describes, matching `config.fonts.musicFont`. */
+  readonly fontName: string;
+  readonly fontVersion: string;
+  /** True only when the metrics were measured from this exact font. */
+  readonly verified: boolean;
+  /** The glyph's metrics, or undefined when this font has no such glyph. */
+  glyph(name: string): GlyphInfo | undefined;
+  /** One engraving default (e.g. "stemThickness"), in staff spaces. */
+  engravingDefault(key: string): number | undefined;
+  /** Every engraving default this font states. */
+  engravingDefaults(): Readonly<Record<string, number>>;
+}
+
+/** The bundled font's provider: Bravura, measured from its own metadata. */
+const bravuraProvider: MusicFontMetricsProvider = {
+  fontName: bravuraMetadata.fontName,
+  fontVersion: String(bravuraMetadata.fontVersion),
+  verified: true,
+  glyph(name: string): GlyphInfo | undefined {
+    const entry = glyphnames[name];
+    if (entry === undefined || !hasFontCoverage(entry.codepoint)) return undefined;
+    const bBox = bravuraMetadata.glyphBBoxes[name];
+    const anchors = bravuraMetadata.glyphsWithAnchors[name];
+    const advanceWidth = bravuraMetadata.glyphAdvanceWidths[name];
+    return {
+      name,
+      codepoint: entry.codepoint,
+      char: codepointToChar(entry.codepoint),
+      description: entry.description,
+      ...(advanceWidth !== undefined ? { advanceWidth } : {}),
+      ...(bBox !== undefined ? { bBox } : {}),
+      ...(anchors !== undefined ? { anchors } : {}),
+    };
+  },
+  engravingDefault(key: string): number | undefined {
+    return bravuraMetadata.engravingDefaults[key];
+  },
+  engravingDefaults(): Readonly<Record<string, number>> {
+    return bravuraMetadata.engravingDefaults;
+  },
+};
+
+const metricsProviders = new Map<string, MusicFontMetricsProvider>([
+  [bravuraProvider.fontName.toLowerCase(), bravuraProvider],
+]);
+
+let activeProvider: MusicFontMetricsProvider = bravuraProvider;
+
+/**
+ * Adds a font's metrics under its own name. Registering a name twice
+ * replaces the earlier provider, so a host can correct a wrong table
+ * without unloading anything.
+ */
+export function registerMusicFontMetrics(provider: MusicFontMetricsProvider): void {
+  metricsProviders.set(provider.fontName.toLowerCase(), provider);
+}
+
+/** The provider registered for `fontName`, or undefined when there is none. */
+export function musicFontMetricsFor(fontName: string): MusicFontMetricsProvider | undefined {
+  return metricsProviders.get(fontName.toLowerCase());
+}
+
+/** Every registered provider, for diagnostics and tests. */
+export function registeredMusicFontMetrics(): readonly MusicFontMetricsProvider[] {
+  return [...metricsProviders.values()];
 }
 
 /**
- * One Bravura-specific engraving-default metric (e.g. "stemThickness",
- * "beamThickness", "staffLineThickness") in staff-space units. Returns
- * undefined for an unrecognized key.
+ * Points the drawing passes at `fontName`'s metrics and returns its
+ * provider, or leaves the active provider alone and returns undefined when
+ * the font has no metrics of its own.
+ */
+export function selectMusicFontMetrics(fontName: string): MusicFontMetricsProvider | undefined {
+  const provider = musicFontMetricsFor(fontName);
+  if (provider !== undefined) activeProvider = provider;
+  return provider;
+}
+
+/** Back to the bundled font's metrics -- what a render starts from. */
+export function resetMusicFontMetrics(): void {
+  activeProvider = bravuraProvider;
+}
+
+/** The metrics the drawing passes are currently measuring with. */
+export function activeMusicFontMetrics(): MusicFontMetricsProvider {
+  return activeProvider;
+}
+
+/**
+ * Looks up one glyph by its SMuFL name (e.g. "noteheadBlack",
+ * "gClef", "accidentalSharp"), measured with the active font's metrics.
+ * Returns undefined for an unrecognized name or a codepoint absent from
+ * the font's cmap rather than throwing.
+ */
+export function getGlyph(name: string): GlyphInfo | undefined {
+  return activeProvider.glyph(name);
+}
+
+/**
+ * One engraving-default metric (e.g. "stemThickness", "beamThickness",
+ * "staffLineThickness") in staff-space units, from the active font.
+ * Returns undefined for an unrecognized key.
  */
 export function getEngravingDefault(key: string): number | undefined {
-  return bravuraMetadata.engravingDefaults[key];
+  return activeProvider.engravingDefault(key);
 }
 
 /**
@@ -126,12 +220,16 @@ export function requireGlyph(name: string, role: string): GlyphInfo {
 
 /** The full engraving-defaults table, for callers that want to enumerate every metric. */
 export function getEngravingDefaults(): Readonly<Record<string, number>> {
-  return bravuraMetadata.engravingDefaults;
+  return activeProvider.engravingDefaults();
 }
 
-/** Which font this metadata actually describes -- e.g. "Bravura 1.482". Useful for diagnostics/attribution. */
+/**
+ * Which font's metrics are active -- e.g. "Bravura 1.482". Useful for
+ * diagnostics and attribution, and for a `requireGlyph` failure that has
+ * to say WHICH font was missing the glyph.
+ */
 export function getFontInfo(): { readonly name: string; readonly version: string } {
-  return { name: bravuraMetadata.fontName, version: String(bravuraMetadata.fontVersion) };
+  return { name: activeProvider.fontName, version: activeProvider.fontVersion };
 }
 
 /**

@@ -51,6 +51,16 @@ export interface BarlineEngravingMetrics {
   readonly thinThickness: number;
   readonly thickThickness: number;
   readonly separation: number;
+  /**
+   * The gap inside an END barline (final, heavy-heavy, heavy-light).
+   *
+   * A double barline's gap and a final barline's gap are two different
+   * house numbers even though they are usually equal: the first says "a
+   * new section starts here", the second "the piece ends here". Keeping
+   * one number for both meant `barline.endDistance` was settable and
+   * inert. Absent, it is the ordinary separation.
+   */
+  readonly endSeparation?: number | undefined;
   readonly dotWidth: number;
   readonly dashLength: number;
   readonly gapLength: number;
@@ -86,6 +96,7 @@ export interface BarlineMetricsInput {
     readonly thin: number;
     readonly thick: number;
     readonly separation: number;
+    readonly endSeparation: number;
     readonly dot: number;
     readonly dashLength: number;
     readonly gapLength: number;
@@ -104,6 +115,7 @@ export interface BarlineMetricsInput {
     readonly thin?: number | undefined;
     readonly thick?: number | undefined;
     readonly separation?: number | undefined;
+    readonly endSeparation?: number | undefined;
     readonly dot?: number | undefined;
     readonly dashLength?: number | undefined;
     readonly gapLength?: number | undefined;
@@ -115,6 +127,10 @@ export interface BarlineMetricsInput {
 export function barlineEngravingMetrics(input: BarlineMetricsInput): BarlineEngravingMetrics {
   const { fontDefault, style, minStrokeWidth } = input;
   const floored = (value: number): number => Math.max(value, minStrokeWidth);
+  // Every metric that has a `styled` sibling reads it. Leaving one out
+  // made `config.style.barline.doubleDistance` (and the dashed barline's
+  // two lengths) settable, documented as supported, and inert -- the
+  // override was handed to this function and then never consulted.
   return {
     thinThickness: floored(
       input.statedThin ?? input.styled?.thin ?? fontDefault('thinBarlineThickness') ?? style.thin,
@@ -125,10 +141,14 @@ export function barlineEngravingMetrics(input: BarlineMetricsInput): BarlineEngr
         fontDefault('thickBarlineThickness') ??
         style.thick,
     ),
-    separation: fontDefault('barlineSeparation') ?? style.separation,
-    dotWidth: style.dot,
-    dashLength: fontDefault('dashedBarlineDashLength') ?? style.dashLength,
-    gapLength: fontDefault('dashedBarlineGapLength') ?? style.gapLength,
+    separation: input.styled?.separation ?? fontDefault('barlineSeparation') ?? style.separation,
+    // No font key: SMuFL states one barline separation, and this engine's
+    // house style says an end barline may differ from it.
+    endSeparation: input.styled?.endSeparation ?? style.endSeparation ?? style.separation,
+    dotWidth: input.styled?.dot ?? style.dot,
+    dashLength:
+      input.styled?.dashLength ?? fontDefault('dashedBarlineDashLength') ?? style.dashLength,
+    gapLength: input.styled?.gapLength ?? fontDefault('dashedBarlineGapLength') ?? style.gapLength,
     tickLength: input.styled?.tickLength ?? style.tickLength,
   };
 }
@@ -143,6 +163,7 @@ export function computeBarlineGeometry(
   metrics: BarlineEngravingMetrics,
 ): BarlineGeometry {
   const { thinThickness: thin, thickThickness: thick, separation: sep, dotWidth } = metrics;
+  const endSep = metrics.endSeparation ?? sep;
 
   switch (type) {
     case 'single':
@@ -161,7 +182,7 @@ export function computeBarlineGeometry(
     }
 
     case 'final': {
-      const x2 = thin + sep;
+      const x2 = thin + endSep;
       return {
         type,
         strokes: [
@@ -266,7 +287,7 @@ export function computeBarlineGeometry(
       return { type, strokes: [{ kind: 'line', x: 0, thickness: thick }], width: thick };
 
     case 'heavyHeavy': {
-      const x2 = thick + sep;
+      const x2 = thick + endSep;
       return {
         type,
         strokes: [
@@ -278,7 +299,7 @@ export function computeBarlineGeometry(
     }
 
     case 'heavyLight': {
-      const x2 = thick + sep;
+      const x2 = thick + endSep;
       return {
         type,
         strokes: [

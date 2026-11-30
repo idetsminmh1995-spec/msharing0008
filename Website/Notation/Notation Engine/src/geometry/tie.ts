@@ -42,5 +42,9 @@ export function computeTieShape(
   side: TieSide,
   style: ResolvedStyle = ENGRAVING_STYLE,
 ): TieShape {
-  return computeArcShape(startX, endX, y, side, arcHeightForSpan(endX - startX, style));
+  // `slur.minTieLength` is the shortest tie the house will shape: a tie
+  // between two notes a hair apart still arcs as though it were that long,
+  // instead of collapsing into the flat scratch its own span would give.
+  const shapedSpan = Math.max(Math.abs(endX - startX), style.slur.minTieLength);
+  return computeArcShape(startX, endX, y, side, arcHeightForSpan(shapedSpan, style));
 }

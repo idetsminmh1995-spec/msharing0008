@@ -1,9 +1,8 @@
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
+import type { ResolvedStyle } from '../config/style.js';
 import type { HorizontalSpan } from './span.js';
 
 export type HairpinKind = 'crescendo' | 'decrescendo';
-
-const HAIRPIN_SPREAD = ENGRAVING_STYLE.hairpin.spread;
 
 export interface HairpinShape extends HorizontalSpan {
   readonly kind: HairpinKind;
@@ -26,6 +25,7 @@ export function computeHairpinShape(
   endX: number,
   y: number,
   kind: HairpinKind,
+  style: ResolvedStyle = ENGRAVING_STYLE,
 ): HairpinShape {
-  return { startX, endX, y, kind, spread: HAIRPIN_SPREAD };
+  return { startX, endX, y, kind, spread: style.hairpin.spread };
 }

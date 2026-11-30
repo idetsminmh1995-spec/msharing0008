@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<!--
+  A single fixture that exercises the engraving features the style table
+  has knobs for but no other fixture draws, so a style override can be
+  tested by "did the SVG move" rather than by reading the source.
+
+  Measure 1  a chord whose two accidentals are a step apart, so they need
+             two columns (note.accidentalColumnClearance), under a
+             common-time symbol (timeSignature.symbolBaseline)
+  Measure 2  a fermata over a note and over a rest (fermata.inkGap)
+  Measure 3  a trill with a wavy line and an accidental-mark, so the
+             ornament gaps and the accidental's scale are both drawn
+  Measure 4  a guitar slide and a glissando out of a note, so both the
+             straight slash (stroke.slide) and the wavy one (slide.*) draw
+  Measure 5  an 8va span over the staff (octaveShift.*, stroke.octaveLine)
+  Measure 6  a note with a staccato (articulation.mag)
+  Measure 7  a hairpin and a pedal bracket (hairpin.spread, pedal.*)
+
+  Hand-written so each construct appears exactly once, so a failure names
+  one thing rather than "something in this file".
+-->
+<score-partwise version="4.0">
+  <work><work-title>Style Probe</work-title></work>
+  <identification><creator type="composer">Probe</creator></identification>
+  <part-list>
+    <score-part id="P1"><part-name>Guitar</part-name></score-part>
+  </part-list>
+
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>4</divisions>
+        <key><fifths>0</fifths></key>
+        <time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note>
+        <pitch><step>C</step><alter>1</alter><octave>4</octave></pitch>
+        <duration>16</duration><voice>1</voice><type>whole</type>
+        <accidental>sharp</accidental>
+      </note>
+      <note>
+        <chord/>
+        <pitch><step>D</step><alter>1</alter><octave>4</octave></pitch>
+        <duration>16</duration><voice>1</voice><type>whole</type>
+        <accidental>sharp</accidental>
+      </note>
+    </measure>
+
+    <measure number="2">
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>1</voice><type>half</type>
+        <notations><fermata type="upright"/></notations>
+      </note>
+      <note>
+        <rest/>
+        <duration>8</duration><voice>1</voice><type>half</type>
+        <notations><fermata type="upright"/></notations>
+      </note>
+    </measure>
+
+    <measure number="3">
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>1</voice><type>half</type>
+        <notations>
+          <ornaments>
+            <trill-mark/>
+            <wavy-line type="start" number="1"/>
+            <accidental-mark>sharp</accidental-mark>
+          </ornaments>
+        </notations>
+      </note>
+      <note>
+        <pitch><step>B</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>1</voice><type>half</type>
+        <notations>
+          <ornaments><wavy-line type="stop" number="1"/></ornaments>
+        </notations>
+      </note>
+    </measure>
+
+    <measure number="4">
+      <note>
+        <pitch><step>A</step><octave>3</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>quarter</type>
+        <notations><slide type="start" number="1"/></notations>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>quarter</type>
+        <notations><slide type="stop" number="1"/></notations>
+      </note>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>quarter</type>
+        <notations><glissando type="start" number="2"/></notations>
+      </note>
+      <note>
+        <pitch><step>A</step><octave>4</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>quarter</type>
+        <notations><glissando type="stop" number="2"/></notations>
+      </note>
+    </measure>
+
+    <measure number="5">
+      <direction placement="above">
+        <direction-type><octave-shift type="down" size="8" number="1"/></direction-type>
+      </direction>
+      <note>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <duration>16</duration><voice>1</voice><type>whole</type>
+      </note>
+      <direction placement="above">
+        <direction-type><octave-shift type="stop" size="8" number="1"/></direction-type>
+      </direction>
+    </measure>
+
+    <measure number="6">
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>16</duration><voice>1</voice><type>whole</type>
+        <notations><articulations><staccato/></articulations></notations>
+      </note>
+    </measure>
+
+    <measure number="7">
+      <direction placement="below">
+        <direction-type><wedge type="crescendo" number="1"/></direction-type>
+      </direction>
+      <direction placement="below">
+        <direction-type><pedal type="start" line="yes"/></direction-type>
+      </direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>1</voice><type>half</type>
+      </note>
+      <direction placement="below">
+        <direction-type><wedge type="stop" number="1"/></direction-type>
+      </direction>
+      <direction placement="below">
+        <direction-type><pedal type="stop" line="yes"/></direction-type>
+      </direction>
+      <note>
+        <pitch><step>F</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>1</voice><type>half</type>
+      </note>
+    </measure>
+  </part>
+</score-partwise>

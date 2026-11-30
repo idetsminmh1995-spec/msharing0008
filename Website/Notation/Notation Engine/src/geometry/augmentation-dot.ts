@@ -26,13 +26,6 @@ export function augmentationDotGlyphName(): string {
   return 'augmentationDot';
 }
 
-/** From the notehead's right edge to the first dot. */
-export const DOT_NOTE_DISTANCE = ENGRAVING_STYLE.note.dotNoteDistance;
-/** Between one dot and the next. */
-export const DOT_DOT_DISTANCE = ENGRAVING_STYLE.note.dotDotDistance;
-/** From a REST's right edge to its first dot -- closer, since a rest has no notehead to clear. */
-export const DOT_REST_DISTANCE = ENGRAVING_STYLE.note.dotRestDistance;
-
 export interface DotPlacement {
   readonly x: number;
   /** In staff positions, the same units as a notehead's own `position`. */

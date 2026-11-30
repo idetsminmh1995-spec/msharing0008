@@ -114,6 +114,32 @@ export function styleDefault(path: string): number | boolean | undefined {
   return FIELD_BY_PATH.get(path)?.value;
 }
 
+/**
+ * Whether `value` may stand in for a knob whose house default is `defaultValue`.
+ *
+ * A knob's SIGN is part of its contract. `barline.repeatDotUpperY` and the
+ * time signature baselines are offsets up the page, so the table ships them
+ * negative (-1.5, -3); a validator that demanded "non-negative" rejected the
+ * very values the table itself holds, which made those knobs silently
+ * unconfigurable -- `resolveStyle` dropped the number and the drawing kept
+ * the house one. So the default is the evidence: a knob that ships negative
+ * takes any finite number, and only a knob that ships non-negative keeps the
+ * floor that stops a negative width reaching the SVG as a zero-width line.
+ */
+function acceptsStyleValue(defaultValue: unknown, value: unknown): boolean {
+  if (typeof defaultValue === 'boolean') return typeof value === 'boolean';
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+  return typeof defaultValue === 'number' && defaultValue < 0 ? true : value >= 0;
+}
+
+/** What `acceptsStyleValue` demands of a value, for a diagnostic's wording. */
+function styleValueRule(defaultValue: unknown): string {
+  if (typeof defaultValue === 'boolean') return 'true or false';
+  return typeof defaultValue === 'number' && defaultValue < 0
+    ? 'a finite number'
+    : 'a non-negative number';
+}
+
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === 'object') {
     for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
@@ -136,11 +162,35 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
     return { style: ENGRAVING_STYLE, overridden };
   }
 
+  // Aliases are applied first and the canonical spellings second, so a
+  // caller who sets both gets the canonical one whichever order they
+  // wrote them in.
+  const normalised: Record<string, Record<string, unknown>> = {};
+  const apply = (section: string, field: string, value: unknown): void => {
+    (normalised[section] ??= {})[field] = value;
+  };
+  for (const [section, value] of Object.entries(overrides as Record<string, unknown>)) {
+    if (value === null || typeof value !== 'object') continue;
+    for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
+      const target = ALIAS_STYLE_PATHS[`${section}.${field}`];
+      if (target === undefined) continue;
+      const dot = target.indexOf('.');
+      apply(target.slice(0, dot), target.slice(dot + 1), fieldValue);
+    }
+  }
+  for (const [section, value] of Object.entries(overrides as Record<string, unknown>)) {
+    if (value === null || typeof value !== 'object') continue;
+    for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
+      if (ALIAS_STYLE_PATHS[`${section}.${field}`] !== undefined) continue;
+      apply(section, field, fieldValue);
+    }
+  }
+
   const merged: Record<string, unknown> = {};
   for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
     const override = (overrides as Record<string, unknown>)[section];
     if (typeof defaultValue === 'number') {
-      if (typeof override === 'number' && Number.isFinite(override) && override >= 0) {
+      if (acceptsStyleValue(defaultValue, override)) {
         merged[section] = override;
         overridden.add(section);
       } else {
@@ -153,23 +203,12 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
       continue;
     }
     const sectionOut: Record<string, unknown> = { ...(defaultValue as Record<string, unknown>) };
-    if (override !== null && typeof override === 'object') {
-      for (const [field, value] of Object.entries(override as Record<string, unknown>)) {
-        const defaults = defaultValue as Record<string, unknown>;
-        if (!(field in defaults)) continue;
-        const expected = defaults[field];
-        if (typeof expected === 'boolean') {
-          if (typeof value !== 'boolean') continue;
-        } else if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-          // A value that fails validation is not applied at all: a
-          // negative stroke width would otherwise reach the SVG as a
-          // zero-width line, which looks like a rendering bug rather than
-          // the bad config it is.
-          continue;
-        }
-        sectionOut[field] = value;
-        overridden.add(`${section}.${field}`);
-      }
+    for (const [field, value] of Object.entries(normalised[section] ?? {})) {
+      const defaults = defaultValue as Record<string, unknown>;
+      if (!(field in defaults)) continue;
+      if (!acceptsStyleValue(defaults[field], value)) continue;
+      sectionOut[field] = value;
+      overridden.add(`${section}.${field}`);
     }
     merged[section] = Object.freeze(sectionOut);
   }
@@ -200,12 +239,12 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
       continue;
     }
     if (typeof defaults === 'number') {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      if (!acceptsStyleValue(defaults, value)) {
         out.push({
           severity: 'warning',
           code: 'INVALID_CONFIG_VALUE',
           path: `style.${section}`,
-          message: `style.${section} must be a non-negative number, but is ${JSON.stringify(value)}.`,
+          message: `style.${section} must be ${styleValueRule(defaults)}, but is ${JSON.stringify(value)}.`,
         });
       }
       continue;
@@ -240,29 +279,47 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
           message: `${path} was accepted but nothing reads it yet (${unwired}).`,
         });
       }
-      if (typeof sectionDefaults[field] === 'boolean') {
-        if (typeof fieldValue !== 'boolean') {
-          out.push({
-            severity: 'warning',
-            code: 'INVALID_CONFIG_VALUE',
-            path,
-            message: `${path} must be true or false, but is ${JSON.stringify(fieldValue)}.`,
-          });
-        }
-        continue;
-      }
-      if (typeof fieldValue !== 'number' || !Number.isFinite(fieldValue) || fieldValue < 0) {
+      if (!acceptsStyleValue(sectionDefaults[field], fieldValue)) {
         out.push({
           severity: 'warning',
           code: 'INVALID_CONFIG_VALUE',
           path,
-          message: `${path} must be a non-negative number, but is ${JSON.stringify(fieldValue)}.`,
+          message: `${path} must be ${styleValueRule(sectionDefaults[field])}, but is ${JSON.stringify(fieldValue)}.`,
         });
       }
     }
   }
   return out;
 }
+
+/**
+ * Style paths that are a second spelling of another knob.
+ *
+ * The table keeps a few measurements twice: once as the SMuFL key the
+ * font's own metadata answers to (`stroke.staff`), once as the house
+ * number it was copied from (`staff.lineWidth`). `lineWidth()` consults
+ * the SMuFL spelling, because that is the name the file's `<line-width>`
+ * and the font's `engravingDefaults` both use -- so a host that set the
+ * other spelling got a value that was accepted, documented as supported,
+ * and never drawn.
+ *
+ * `resolveStyle` therefore normalises an alias onto its target and marks
+ * the TARGET overridden, which is what makes the alias work: the
+ * precedence in `lineWidth()` keys off "did the host set this path", and
+ * the host did -- just under the other name. A caller who sets both
+ * spellings wins with the target, since that is the one the drawing
+ * passes name.
+ */
+export const ALIAS_STYLE_PATHS: Readonly<Record<string, string>> = Object.freeze({
+  'staff.lineWidth': 'stroke.staff',
+  'note.stemWidth': 'stroke.stem',
+  'note.ledgerLineWidth': 'stroke.leger',
+  'beam.width': 'stroke.beam',
+  'barline.width': 'stroke.thinBarline',
+  'barline.endWidth': 'stroke.thickBarline',
+  'barline.doubleWidth': 'stroke.thickBarline',
+  'stroke.barlineSeparation': 'barline.doubleDistance',
+});
 
 /**
  * Style paths a caller may set that change nothing yet, and why.
@@ -287,8 +344,6 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
 export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.freeze({
   'staff.braceDistance': 'not yet wired: a brace sits at the system’s left edge',
   'staff.maxSystemDistance': 'not yet wired: page growth has no ceiling',
-  'note.stemWidth': 'superseded by stroke.stem',
-  'note.ledgerLineWidth': 'superseded by stroke.leger',
   'note.accidentalDistance': 'not yet wired: use note.accidentalNoteDistance',
   'note.smallNoteMag': 'not yet wired: a <note-size type="small"> note draws full size',
   'note.smallStaffMag': 'not yet wired: a cue staff draws at full size',
@@ -296,8 +351,6 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'stem.slashPosition': 'not yet wired: a grace slash is part of its precomposed glyph',
   'stem.slashAngleDegrees': 'not yet wired: a grace slash is part of its precomposed glyph',
   'stem.slashThickness': 'not yet wired: a grace slash is part of its precomposed glyph',
-  'barline.doubleWidth': 'superseded by stroke.thinBarline / stroke.thickBarline',
-  'barline.endDistance': 'not yet wired: a final barline’s two lines use a fixed gap',
   'header.clefLeftMargin': 'not yet wired: the header uses headerLeadingPad',
   'header.keysigLeftMargin': 'not yet wired: the header uses headerLeadingPad',
   'header.timesigLeftMargin': 'not yet wired: the header uses headerLeadingPad',
@@ -327,44 +380,8 @@ export const UNWIRED_STYLE_PATHS: Readonly<Record<string, string>> = Object.free
   'barlineSpacing.barAccidentalDistance':
     'not yet wired: barline padding comes from barlineSpacing',
   'barlineSpacing.beginRepeatLeftMargin': 'not yet wired: a repeat sign sits on the barline',
-  'slur.tieMidWidth': 'not yet wired: a tie uses the slur’s own lens',
-  'slur.minTieLength': 'not yet wired: a tie’s arc height comes from its span',
   'articulation.distanceFromStem': 'not yet wired: marks clear the notehead’s own ink',
-  'rest.naturalLineForFiveLineStaff':
-    'not yet wired: rest lines come from rest.wholeRestLineOffset',
-  // Copied into a module constant at load time. The drawing code reads that
-  // constant, so the engine's own default is honoured but a host override is
-  // frozen out -- the same silence as a missing reader, one step later. Each
-  // becomes live when its draw call takes the value from `theme.style`.
-  'note.ledgerLineLength': 'frozen into LEDGER_EXTENSION_FALLBACK at load time',
-  'note.accidentalColumnClearance': 'frozen into DEFAULT_ACCIDENTAL_COLUMN_CLEARANCE at load time',
-  'beam.minLength': 'frozen into BEAM_HOOK_LENGTH at load time',
-  'barline.repeatDotUpperY': 'frozen into REPEAT_DOT_UPPER_Y at load time',
-  'barline.repeatDotLowerY': 'frozen into REPEAT_DOT_LOWER_Y at load time',
-  'measure.trailingMargin': 'frozen into MEASURE_TRAILING_MARGIN at load time',
-  'ornament.inkGap': 'frozen into ORNAMENT_INK_GAP at load time',
-  'fermata.inkGap': 'frozen into FERMATA_INK_GAP at load time',
-  'marks.dynamicToHairpinGap': 'frozen into DYNAMIC_TO_HAIRPIN_GAP at load time',
-  'marks.tempoGap': 'frozen into TEMPO_MARK_GAP at load time',
-  'marks.tempoHeight': 'frozen into TEMPO_MARK_HEIGHT at load time',
-  'marks.tempoNoteToEqualsGap': 'frozen into TEMPO_NOTE_TO_EQUALS_GAP at load time',
-  'marks.barNumberGap': 'frozen into BAR_NUMBER_GAP at load time',
-  'marks.chordSymbolStackClearance': 'frozen into CHORD_SYMBOL_STACK_CLEARANCE at load time',
-  'marks.voltaBarNumberClearance': 'frozen into VOLTA_BAR_NUMBER_CLEARANCE at load time',
-  'spans.tupletGap': 'frozen into TUPLET_GAP at load time',
-  'spans.tupletNumberBracketGap': 'frozen into TUPLET_NUMBER_BRACKET_GAP at load time',
-  'spans.arpeggioMargin': 'frozen into ARPEGGIO_MARGIN at load time',
-  'spans.graceNoteGap': 'frozen into GRACE_NOTE_GAP at load time',
-  'arpeggio.leanPerAmplitude': 'frozen into LEAN_PER_AMPLITUDE at load time',
-  'arpeggio.minWaves': 'frozen into MIN_WAVES at load time',
-  'voice.noteheadCollisionThreshold': 'frozen into NOTEHEAD_COLLISION_THRESHOLD at load time',
-  'metronome.dotGap': 'frozen into DOT_GAP at load time',
-  'lyric.hyphenRise': 'frozen into HYPHEN_RISE at load time',
-  'lyric.extenderDrop': 'frozen into EXTENDER_DROP at load time',
-  'tab.maskHalfHeight': 'frozen into MASK_HALF_HEIGHT at load time',
-  'tab.maskPadding': 'frozen into MASK_PADDING at load time',
-  'rest.toRestClearance': 'frozen into REST_TO_REST_CLEARANCE at load time',
-  'rest.toChordClearance': 'frozen into REST_TO_CHORD_CLEARANCE at load time',
+  'beam.distance': 'superseded by beam.width + beam.spacingGap, which the beam stack adds',
 });
 
 /** Reads a dotted style path from a resolved table. */
