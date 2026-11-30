@@ -379,6 +379,95 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 - [x] `test/unit/font-metrics-provider.test.js` — **7 tests** (register/verify/diagnostic ၂ မျိုး, render တစ်ခုနှင့်တစ်ခု provider မကူးစက်ခြင်း, active provider ပြောင်းလျှင် `getGlyph` ပါ ပြောင်းခြင်း, missing glyph က font အမည် ဖော်ပြခြင်း)။
 - [x] `npm run verify` = **1904/1904 pass**။
 
+#### Part W — Original Music Glyph System (planned; critical)
+
+**ရည်ရွယ်ချက်:** M Sharing Notation Engine အတွက် ကိုယ်ပိုင် Music Glyph artwork, geometry, metrics, anchors နှင့် SVG rendering library တစ်ခု တည်ဆောက်ရန်။ N.5 သည် font metrics provider abstraction ကို ပြီးစီးထားသော်လည်း လက်ရှိ bundled Bravura provider နှင့် Bravura-derived glyph/font data ကို အစားထိုးပြီးမှသာ M Sharing ၏ ကိုယ်ပိုင် glyph system ပြည့်စုံမည်။ ထို့ကြောင့် N.5 ကို ပြန်ရေးခြင်းမဟုတ်ဘဲ ၎င်း၏ provider architecture ကို ပြန်သုံး၍ Part W ကို ဆောင်ရွက်ရန်။
+
+**မူပိုင်ခွင့်နှင့် provenance စည်းမျဉ်း**
+- ကိုယ်ပိုင်ရေးဆွဲထားသော glyph geometry, SVG paths, metrics, anchors နှင့် renderer code ကိုသာ production asset အဖြစ် အသုံးပြုရန်။
+- Bravura သို့မဟုတ် အခြား third-party font များမှ artwork, outlines, SVG paths, metadata tables, metrics, anchors သို့မဟုတ် extracted font data ကို copy/extract/trace/modify လုပ်၍ မသုံးရ။
+- Published notation standards နှင့် SMuFL codepoint/name များကို interoperability reference အဖြစ်သာ သုံးရန်။ Standard တစ်ခုချင်း၏ အသုံးပြုခွင့်စည်းကမ်းကို စစ်ဆေးပြီး standard data နှင့် third-party font implementation ကို မရောထွေးရ။
+- Glyph တစ်ခုချင်းအတွက် design/provenance မှတ်တမ်း ထားရန်။ ရင်းမြစ်မသေချာသော asset ကို production ထဲ မထည့်ရ။
+- M Sharing ၏ ကိုယ်ပိုင် implementation ကို proprietary/internal အဖြစ် ထိန်းသိမ်းနိုင်ရန်; third-party license ရှိသော asset ကို ကိုယ်ပိုင်ဖန်တီးထားသကဲ့သို့ မဖော်ပြရ။
+
+**W.1 — Glyph inventory နှင့် internal identity**
+- [ ] Clefs: G, F, C, percussion နှင့် လိုအပ်သော octave-transposing clefs။
+- [ ] Noteheads: whole, half, filled, diamond, cross, slash, triangle နှင့် supported alternate heads။
+- [ ] Rests: whole မှ အတိုဆုံး supported duration အထိ။
+- [ ] Stems, flags, beams, hooks, ledger-line related marks။
+- [ ] Accidentals: sharp, flat, natural, double sharp/flat နှင့် လိုအပ်ပါက microtonal set။
+- [ ] Time/key signatures, digits, common/cut time။
+- [ ] Articulations, dynamics, ornaments, fermatas, tremolos။
+- [ ] Slurs, ties, tuplets, brackets, hairpins, pedal/octave-shift marks။
+- [ ] Barline, repeat, volta, rehearsal, navigation နှင့် layout marks။
+- [ ] Guitar/bass tablature, percussion, piano, strings နှင့် အခြား instrument-neutral notation symbols။
+- [ ] Stable internal glyph ID တစ်ခုစီ သတ်မှတ်ပြီး external SMuFL codepoint/name နှင့် သီးခြားထားရန်။
+- [ ] Support inventory တွင် implemented / planned / unsupported ကို တိတိကျကျ ခွဲပြရန်။
+
+**W.2 — Original glyph geometry**
+- [ ] ကိုယ်ပိုင် coordinate grid နှင့် design unit သတ်မှတ်ရန်။
+- [ ] Glyph တစ်ခုချင်းကို original SVG geometry ဖြင့် ဖန်တီးရန်။
+- [ ] Bounding box, advance width နှင့် baseline relationship ကို glyph definition ထဲတွင် ထိန်းရန်။
+- [ ] Filled/stroked paths, multi-component glyphs နှင့် combining marks ကို ပံ့ပိုးရန်။
+- [ ] Staff size, zoom level နှင့် high-DPI output အလိုက် တိကျစွာ scale လုပ်ရန်။
+- [ ] SVG path များကို compact, deterministic ဖြစ်စေရန်; duplicate geometry များကို စနစ်တကျ reuse လုပ်ရန်။
+- [ ] Glyph artwork ကို rendering code နှင့် မရောဘဲ data/definition layer သီးခြားထားရန်။
+
+**W.3 — Original metrics and anchor system**
+- [ ] N.5 ရှိ MusicFontMetricsProvider abstraction ကို ပြန်သုံး၍ M Sharing provider အသစ် register လုပ်ရန်။
+- [ ] Advance width, bounding box, left/right side bearing, baseline offset နှင့် optical center သတ်မှတ်ရန်။
+- [ ] Stem attachment, notehead center, accidental, articulation, ornament, fermata နှင့် combining-mark anchors သတ်မှတ်ရန်။
+- [ ] Staff-space scale နှင့် glyph-specific optical correction ကို ပံ့ပိုးရန်။
+- [ ] Metrics အားလုံးကို ကိုယ်ပိုင် geometry အပေါ်မှ တိုင်းတာ/သတ်မှတ်ရန်; Bravura metrics ကို copy မလုပ်ရ။
+- [ ] Missing glyph/metric များအတွက် explicit diagnostic ပေးရန်; မသိသော metric ကို တိတ်တဆိတ် ခန့်မှန်းမသုံးရ။
+
+**W.4 — Registry, mapping နှင့် SMuFL interoperability**
+- [ ] Internal glyph registry နှင့် typed lookup API တည်ဆောက်ရန်။
+- [ ] Supported SMuFL codepoint/name → internal glyph ID mapping ကို သီးခြား compatibility table အဖြစ် ထိန်းရန်။
+- [ ] External codepoint သည် glyph artwork သို့မဟုတ် font binary ကို သုံးစွဲရန် ခွင့်ပြုချက်ဟု မယူဆရ။
+- [ ] Unknown/unsupported glyph များအတွက် stable diagnostic နှင့် preservation behavior ထိန်းရန်။
+- [ ] Glyph mapping ကို MusicXML parser ထဲ ထပ်မံ hardcode မလုပ်ဘဲ renderer/notation mapping boundary တစ်ခုတည်းမှ ဖြေရှင်းရန်။
+
+**W.5 — Existing renderer နှင့် MusicXML integration**
+- [ ] လက်ရှိ src/glyphs/ architecture, glyph-table.ts, N.5 provider API နှင့် renderer call sites ကို အရင် audit လုပ်ရန်။
+- [ ] Duplicate glyph registry/provider/renderer အသစ် မဖန်တီးဘဲ လက်ရှိ architecture ကို တိုးချဲ့ရန်။
+- [ ] Bravura-dependent glyph lookup ကို M Sharing internal glyph ID နှင့် original provider သို့ အဆင့်ဆင့် ပြောင်းရန်။
+- [ ] MusicXML parser က ထုတ်ပေးသော supported notation semantics ကို မပြောင်းဘဲ glyph rendering သာ အစားထိုးရန်။
+- [ ] Staff spacing, note spacing, collision avoidance, stem/beam geometry, system/page layout နှင့် existing style overrides များ မပျက်စေရ။
+- [ ] Piano, percussion, guitar/bass tablature, strings နှင့် generic pitched instruments အားလုံးတွင် render စမ်းသပ်ရန်။
+- [ ] SVG output ကို deterministic ဖြစ်စေပြီး stable identifiers/semantic attributes များကို ထိန်းရန်။
+
+**W.6 — Bravura removal and dependency audit**
+- [ ] Production bundle, website assets, font registration, CSS, generated bundle, tests, docs နှင့် build scripts တစ်လျှောက် Bravura usage ကို inventory လုပ်ရန်။
+- [ ] Bravura-dependent rendering path အားလုံးကို original glyph system ဖြင့် အစားထိုးပြီးမှ Bravura font binary နှင့် Bravura-derived metadata ကို production runtime မှ ဖယ်ရှားရန်။
+- [ ] THIRD-PARTY-NOTICES.md နှင့် provenance documentation ကို အမှန်တကယ်ကျန်ရှိသော dependency/asset များအတိုင်း update လုပ်ရန်။
+- [ ] Font ဖယ်ရှားပြီးနောက် build, website bundle sync, typecheck, lint, docs check, unit/integration/browser/visual tests အားလုံး run ရန်။
+- [ ] Bravura ကို အခြား third-party font တစ်ခုဖြင့် အစားထိုးခြင်းကို completion ဟု မသတ်မှတ်ရ။ Target သည် original M Sharing glyph artwork ဖြစ်သည်။
+
+**W.7 — Test corpus and visual verification**
+- [ ] Glyph တစ်ခုချင်းအတွက် registry uniqueness, geometry validity, bounds, metrics နှင့် anchor tests ရေးရန်။
+- [ ] Clef, note/rest, accidental, key/time signature, articulation, dynamics, ornament, span, tablature နှင့် percussion အုပ်စုအလိုက် original synthetic fixtures ဖန်တီးရန်။
+- [ ] MusicXML → internal glyph mapping → SVG output အထိ integration tests ရေးရန်။
+- [ ] Staff size/zoom မတူညီမှု၊ multi-staff, multi-voice, page/system break နှင့် collision cases များကို စမ်းရန်။
+- [ ] Existing visual snapshots နှင့် regression fixtures များကို baseline အဖြစ် ထိန်းရန်; မျှော်လင့်ထားသော visual change များကိုသာ အကြောင်းပြချက်ဖြင့် update လုပ်ရန်။
+- [ ] Missing/unsupported glyph များသည် silent omission မဖြစ်ကြောင်း စစ်ရန်။
+
+**W.8 — Performance and maintainability**
+- [ ] Repeated glyph geometry ကို cache/reuse လုပ်ရန်။
+- [ ] Large scores တွင် SVG node count, render time နှင့် memory ကို တိုင်းတာရန်။
+- [ ] Runtime တွင် third-party font download သို့မဟုတ် font-specific fallback မလိုအပ်စေရ။
+- [ ] Glyph inventory နှင့် mapping table များကို machine-checkable validation ဖြင့် ထိန်းရန်။
+
+**ပြီးစီးမှုစံ**
+- [ ] လိုအပ်သော supported glyph inventory ကို original artwork ဖြင့် ဖြည့်ပြီးဖြစ်ရမည်။
+- [ ] Original metrics/anchors နှင့် N.5 provider integration ပြီးရမည်။
+- [ ] Production renderer သည် M Sharing glyph provider ကို အသုံးပြုရမည်။
+- [ ] MusicXML integration နှင့် instrument coverage tests pass ဖြစ်ရမည်။
+- [ ] Bravura binary နှင့် Bravura-derived production data မကျန်ကြောင်း automated audit ဖြင့် အတည်ပြုရမည်။
+- [ ] npm run verify နှင့် browser/visual regression checks အားလုံး pass ဖြစ်ရမည်။
+- [ ] Docs, support inventory, dependency notices နှင့် provenance records update ဖြစ်ရမည်။
+- [ ] အထက်ပါအချက်အားလုံး evidence မရှိသေးလျှင် Part W ကို In Progress အဖြစ်သာ ထားရမည်။
+
 #### N.6 — Automatic condensing (deferred advanced feature)
 
 - [ ] Condensing အတွက် part compatibility, rhythm equivalence, voice separation, unison handling, collision handling နှင့် playback/source mapping ကို သတ်မှတ်ရန်။
@@ -632,7 +721,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ## လုပ်ဆောင်မှုအစဉ်
 
-အကြံပြုထားသော လက်ရှိအစဉ်မှာ **M → N.1 → N.2 → N.3 → N.4 → N.5 → O → P → Q → R → S → T → U → N.6/V (deferred)** ဖြစ်သည်။ Part M သည် blocking ဖြစ်ပြီး green မဖြစ်မချင်း feature အသစ် မစရ။ Part N.1–N.5 သည် core engraving/MusicXML correctness ဖြစ်သောကြောင့် O–U integration contracts မတိုင်မီ ဦးစားပေးသည်။ Part O (OMR) ကို parser/score contract တည်ငြိမ်ပြီးမှ design/adapter အဖြစ် ဆောင်ရွက်ရန်; OMR recognition ကို Engine scope ထဲ မထည့်ရ။ Part P (round-trip) နှင့် Q (real-world corpus) ကို အပြန်အလှန် အသုံးပြုပြီး coverage gap များကို ဖြည့်ရန်။ Part R (audio) သည် R2/SoundFont runtime asset များနှင့် browser test အပေါ် မူတည်သည်။ Part S (API) သည် host integration ကို stable လုပ်ပြီး T (performance) နှင့် U (accessibility/localization-neutral semantics) ကို benchmark/evidence အပေါ်မူတည်၍ ဆောင်ရွက်ရန်။ Automatic condensing ကို N.6/V အဖြစ် deferred ထားရန်; design approval နှင့် dedicated fixtures မရှိဘဲ implementation မစရ။ Part J ၏ R2-side asset rename နှင့် house SoundFont အလုပ်များသည် သီးခြား external dependency ဖြစ်ပြီး Part R ၏ runtime verification နှင့် ချိတ်ဆက်မှတ်တမ်းတင်ရန်။ Part L code merge ဖြစ်ပြီးဖြစ်သော်လည်း post-merge verification သည် Part M အောက်တွင်သာ ပိတ်သိမ်းရမည်။
+အကြံပြုထားသော လက်ရှိအစဉ်မှာ **M → N.1 → N.2 → N.3 → N.4 → N.5 → W (Original Music Glyph System) → O → P → Q → R → S → T → U → N.6/V (deferred)** ဖြစ်သည်။ Part M သည် blocking ဖြစ်ပြီး green မဖြစ်မချင်း feature အသစ် မစရ။ Part N.1–N.5 သည် core engraving/MusicXML correctness ဖြစ်သောကြောင့် O–U integration contracts မတိုင်မီ ဦးစားပေးသည်။ Part O (OMR) ကို parser/score contract တည်ငြိမ်ပြီးမှ design/adapter အဖြစ် ဆောင်ရွက်ရန်; OMR recognition ကို Engine scope ထဲ မထည့်ရ။ Part P (round-trip) နှင့် Q (real-world corpus) ကို အပြန်အလှန် အသုံးပြုပြီး coverage gap များကို ဖြည့်ရန်။ Part R (audio) သည် R2/SoundFont runtime asset များနှင့် browser test အပေါ် မူတည်သည်။ Part S (API) သည် host integration ကို stable လုပ်ပြီး T (performance) နှင့် U (accessibility/localization-neutral semantics) ကို benchmark/evidence အပေါ်မူတည်၍ ဆောင်ရွက်ရန်။ Automatic condensing ကို N.6/V အဖြစ် deferred ထားရန်; design approval နှင့် dedicated fixtures မရှိဘဲ implementation မစရ။ Part J ၏ R2-side asset rename နှင့် house SoundFont အလုပ်များသည် သီးခြား external dependency ဖြစ်ပြီး Part R ၏ runtime verification နှင့် ချိတ်ဆက်မှတ်တမ်းတင်ရန်။ Part L code merge ဖြစ်ပြီးဖြစ်သော်လည်း post-merge verification သည် Part M အောက်တွင်သာ ပိတ်သိမ်းရမည်။
 
 ---
 
