@@ -417,14 +417,41 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
   });
 
   test('dynamics and navigation signs resolve, and the ladder stops where it stops', () => {
-    assert.equal(NE.glyphForDynamic('sfz').glyphId, 'msharing.dynamic.sfz');
-    assert.equal(NE.glyphForDynamic('mp').glyphId, 'msharing.dynamic.mp');
+    const ladder = [
+      ['pppppp', 'msharing.dynamic.pianissississississimo'],
+      ['ppppp', 'msharing.dynamic.pianississississimo'],
+      ['pppp', 'msharing.dynamic.pianissississimo'],
+      ['ppp', 'msharing.dynamic.pianississimo'],
+      ['pp', 'msharing.dynamic.pianissimo'],
+      ['p', 'msharing.dynamic.piano'],
+      ['mp', 'msharing.dynamic.mezzoPiano'],
+      ['mf', 'msharing.dynamic.mezzoForte'],
+      ['f', 'msharing.dynamic.forte'],
+      ['ff', 'msharing.dynamic.fortissimo'],
+      ['fff', 'msharing.dynamic.fortississimo'],
+      ['ffff', 'msharing.dynamic.fortissississimo'],
+      ['fffff', 'msharing.dynamic.fortississississimo'],
+      ['ffffff', 'msharing.dynamic.fortissississississimo'],
+      ['sf', 'msharing.dynamic.sforzando'],
+      ['sfp', 'msharing.dynamic.sforzandoPiano'],
+      ['sfpp', 'msharing.dynamic.sforzandoPianissimo'],
+      ['fp', 'msharing.dynamic.fortePiano'],
+      ['rf', 'msharing.dynamic.rinforzando'],
+      ['sfz', 'msharing.dynamic.sforzato'],
+      ['sffz', 'msharing.dynamic.sforzatoFF'],
+      ['fz', 'msharing.dynamic.forzando'],
+      ['pf', 'msharing.dynamic.pianoForte'],
+      ['sfzp', 'msharing.dynamic.sforzatoPiano'],
+    ];
+    for (const [name, id] of ladder) assert.equal(NE.glyphForDynamic(name).glyphId, id, name);
     assert.equal(NE.glyphForDynamic('niente').glyphId, 'msharing.dynamic.niente');
     assert.equal(NE.glyphForNavigation('segno').glyphId, 'msharing.navigation.segno');
     assert.equal(NE.glyphForNavigation('coda').glyphId, 'msharing.navigation.coda');
+    // A name the ladder does not carry still misses: the family grew, it did
+    // not become a catch-all.
     for (const answer of [
-      NE.glyphForDynamic('fffff'),
-      NE.glyphForDynamic('pf'),
+      NE.glyphForDynamic('ppppppp'),
+      NE.glyphForDynamic('fffp'),
       NE.glyphForNavigation('dal-segno'),
     ]) {
       assert.equal(answer.ok, false);
@@ -581,7 +608,10 @@ describe('W.9 a category cannot claim to be complete while it has a hole', () =>
     const span = NE.glyphCategoryAudit().find((entry) => entry.category === 'span');
     assert.ok(span, 'no span category in the audit');
     assert.equal(span.complete, false);
-    assert.equal(span.unsupported, span.total);
+    // A slur or a hairpin is drawn by the span renderer, so no span entry may
+    // claim glyph artwork; each is either planned or declared unsupported.
+    assert.equal(span.implemented, 0, 'a span is not a glyph');
+    assert.equal(span.planned + span.unsupported, span.total);
   });
 
   test('the dynamics category is complete, and every level it names has artwork', () => {

@@ -6,21 +6,23 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**151 glyphs: 132 drawn, 17 planned, 2 not applicable.**
+**172 glyphs: 153 drawn, 17 planned, 2 not applicable.**
 
-| Category | Glyphs |
-|---|---|
-| accidental | 12 |
-| articulation | 38 |
-| barline | 11 |
-| clef | 7 |
-| flag | 5 |
-| notehead | 20 |
-| ornament | 11 |
-| pedal | 2 |
-| rest | 7 |
-| span | 12 |
-| timeSignature | 26 |
+| Category | Glyphs | Drawn | Complete |
+|---|---|---|---|
+| accidental | 12 | 12 | yes |
+| articulation | 26 | 24 | no (2 planned, 0 not applicable) |
+| barline | 11 | 11 | yes |
+| clef | 7 | 7 | yes |
+| dynamic | 25 | 25 | yes |
+| flag | 5 | 5 | yes |
+| notehead | 20 | 19 | no (1 planned, 0 not applicable) |
+| ornament | 11 | 11 | yes |
+| pedal | 2 | 2 | yes |
+| rest | 7 | 7 | yes |
+| span | 12 | 0 | no (10 planned, 2 not applicable) |
+| textSymbol | 8 | 8 | yes |
+| timeSignature | 26 | 22 | no (4 planned, 0 not applicable) |
 
 ## accidental
 
@@ -43,18 +45,6 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
-| `msharing.dynamic.p` | implemented | `dynamicP` | 0.620 | (0.020, 0.000) → (0.580, 0.780) | 17 | p: one bowl. |
-| `msharing.dynamic.pp` | implemented | `dynamicPP` | 1.240 | (0.020, 0.000) → (1.200, 0.780) | 34 | pp: two bowls. |
-| `msharing.dynamic.ppp` | implemented | `dynamicPPP` | 1.860 | (0.020, 0.000) → (1.820, 0.780) | 51 | ppp: three bowls, the quietest mark. |
-| `msharing.dynamic.mp` | implemented | `dynamicMP` | 1.600 | (0.020, 0.000) → (1.560, 0.920) | 38 | mp: an m beside a bowl. |
-| `msharing.dynamic.f` | implemented | `dynamicF` | 0.560 | (-0.120, 0.000) → (0.540, 0.980) | 10 | f: one stem with a crossbar. |
-| `msharing.dynamic.fff` | implemented | `dynamicFFF` | 1.680 | (-0.120, 0.000) → (1.660, 0.980) | 30 | fff: three stems, the loudest mark. |
-| `msharing.dynamic.fp` | implemented | `dynamicFP` | 1.180 | (-0.120, 0.000) → (1.140, 0.980) | 27 | fp: an f and a bowl, forte then piano on one note. |
-| `msharing.dynamic.sf` | implemented | `dynamicSF` | 1.060 | (-0.025, -0.145) → (1.040, 0.980) | 17 | sf: sforzando, a sudden accent. |
-| `msharing.dynamic.sfz` | implemented | `dynamicSFZ` | 1.560 | (-0.025, -0.145) → (1.565, 0.980) | 21 | sfz: sforzando with the z terminal. |
-| `msharing.dynamic.sffz` | implemented | `dynamicSFFZ` | 2.120 | (-0.025, -0.145) → (2.125, 0.980) | 31 | sffz: the heaviest sforzando. |
-| `msharing.dynamic.rfz` | implemented | `dynamicRFZ` | 1.480 | (-0.040, -0.045) → (1.485, 0.980) | 22 | rfz: rinforzando. |
-| `msharing.dynamic.niente` | implemented | `dynamicNIENTE` | 2.780 | (0.020, -0.120) → (2.780, 0.900) | 56 | niente: fading to nothing. |
 | `msharing.articulation.strongAccent` | implemented | `articStrongAccentAbove` | 1.000 | (-0.500, -0.140) → (0.500, 0.140) | 4 | Strong accent: a wider, heavier accent than the plain one. |
 | `msharing.articulation.upBow` | implemented | `stringsUpBow` | 0.700 | (-0.320, -0.340) → (0.320, 0.360) | 3 | Up bow: a V open at the top. |
 | `msharing.articulation.downBow` | implemented | `stringsDownBow` | 0.700 | (-0.320, -0.360) → (0.320, 0.360) | 5 | Down bow: the same V, closed at the top by a bar. |
@@ -67,8 +57,6 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.articulation.stress` | implemented | `articStressBelow` | 0.900 | (-0.420, -0.100) → (0.420, 0.100) | 2 | Stress: a short thick stroke on the notehead side. |
 | `msharing.articulation.unstress` | implemented | `articUnstressBelow` | 0.600 | (-0.200, -0.200) → (0.200, 0.200) | 12 | Unstress: a small open circle. |
 | `msharing.articulation.tenutoStaccato` | implemented | `articTenutoStaccatoAbove` | 0.900 | (-0.385, -0.280) → (0.385, 0.265) | 8 | Tenuto-staccato: a stroke with a dot beneath it. |
-| `msharing.dynamic.fortissimo` | implemented | `dynamicFF` | 1.500 | (-0.620, -0.520) → (0.600, 0.500) | 22 | ff: two fat F stems, the second slightly lower. |
-| `msharing.dynamic.mezzoForte` | implemented | `dynamicMF` | 1.600 | (-0.740, -0.520) → (0.700, 0.400) | 28 | mf: a lowercase m beside an F stem. |
 | `msharing.technique.doit` | implemented | `brassDoitMedium` | 1.200 | (-0.470, -0.570) → (0.470, 0.570) | 3 | Doit: a rising wavy line after the note. |
 | `msharing.technique.fall` | implemented | `brassFallSmoothMedium` | 1.200 | (-0.470, -0.570) → (0.470, 0.570) | 3 | Fall: the same line, falling. |
 | `msharing.technique.plop` | implemented | `brassPlop` | 0.800 | (-0.090, -0.310) → (0.100, 0.670) | 8 | Plop: a short drop onto the notehead. |
@@ -78,6 +66,8 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.tremolo.two` | implemented | `tremolo2` | 0.700 | (-0.305, -0.205) → (0.305, 0.405) | 4 | Two tremolo strokes. |
 | `msharing.tremolo.three` | implemented | `tremolo3` | 0.700 | (-0.305, -0.365) → (0.305, 0.545) | 6 | Three tremolo strokes. |
 | `msharing.articulation.staccato` | implemented | `articStaccatoAbove` | 0.300 | (-0.130, -0.130) → (0.130, 0.130) | 6 | Staccato: one dot. |
+| `msharing.articulation.staccatissimo` | implemented | `articStaccatissimoAbove` | 0.320 | (-0.150, -0.140) → (0.150, 0.160) | 4 | Staccatissimo: a short wedge, point toward the note. |
+| `msharing.articulation.softAccent` | implemented | `articSoftAccentAbove` | 0.680 | (-0.380, -0.060) → (0.380, 0.180) | 2 | Soft accent: a wide shallow wedge with rounded ends. |
 | `msharing.articulation.tenuto` | implemented | `articTenutoAbove` | 1.000 | (-0.500, -0.060) → (0.500, 0.060) | 5 | Tenuto: one short horizontal stroke. |
 | `msharing.articulation.accent` | implemented | `articAccentAbove` | 0.900 | (-0.500, -0.220) → (0.500, 0.340) | 4 | Accent: a wedge, wide end at the note. |
 | `msharing.articulation.fermata` | implemented | `fermataAbove` | 1.500 | (-0.715, -0.050) → (0.715, 0.655) | 8 | Fermata: a wide arc with a dot beneath it. |
@@ -109,6 +99,36 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.clef.c` | implemented | `cClef` | 1.350 | (-0.624, -1.050) → (0.060, 1.050) | 19 | C clef: two mirrored hooks meeting at a centre stem. |
 | `msharing.clef.percussion` | implemented | `unpitchedPercussionClef1` | 1.100 | (-0.320, -0.500) → (0.320, 0.500) | 10 | Percussion clef: two heavy vertical bars. |
 | `msharing.clef.g.8vb` | implemented | `gClef8vb` | 1.500 | (-0.347, -2.495) → (0.561, 1.588) | 36 | Treble clef with a small 8 below, for octave-transposing parts. |
+
+## dynamic
+
+| Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
+|---|---|---|---|---|---|---|
+| `msharing.dynamic.piano` | implemented | `dynamicPiano` | 0.680 | (-0.030, -0.550) → (0.650, 0.700) | 4 | p: a single soft letter. |
+| `msharing.dynamic.pianissimo` | implemented | `dynamicPP` | 1.380 | (-0.030, -0.550) → (1.350, 0.700) | 8 | pp: two soft letters. |
+| `msharing.dynamic.pianississimo` | implemented | `dynamicPPP` | 2.080 | (-0.030, -0.550) → (2.050, 0.700) | 12 | ppp: three soft letters. |
+| `msharing.dynamic.pianissississimo` | implemented | `dynamicPPPP` | 2.780 | (-0.030, -0.550) → (2.750, 0.700) | 16 | pppp: four soft letters. |
+| `msharing.dynamic.pianississississimo` | implemented | `dynamicPPPPP` | 3.480 | (-0.030, -0.550) → (3.450, 0.700) | 20 | ppppp: five soft letters. |
+| `msharing.dynamic.pianissississississimo` | implemented | `dynamicPPPPPP` | 4.180 | (-0.030, -0.550) → (4.150, 0.700) | 24 | pppppp: six soft letters. |
+| `msharing.dynamic.mezzoPiano` | implemented | `dynamicMP` | 1.620 | (-0.030, -0.550) → (1.590, 0.700) | 14 | mp: a soft letter after an m. |
+| `msharing.dynamic.mezzoForte` | implemented | `dynamicMF` | 1.500 | (-0.030, -0.550) → (1.540, 1.050) | 15 | mf: a forte letter after an m. |
+| `msharing.dynamic.forte` | implemented | `dynamicForte` | 0.560 | (-0.080, -0.550) → (0.600, 1.050) | 5 | f: a single strong letter. |
+| `msharing.dynamic.fortissimo` | implemented | `dynamicFF` | 1.140 | (-0.080, -0.550) → (1.180, 1.050) | 10 | ff: two strong letters. |
+| `msharing.dynamic.fortississimo` | implemented | `dynamicFFF` | 1.720 | (-0.080, -0.550) → (1.760, 1.050) | 15 | fff: three strong letters. |
+| `msharing.dynamic.fortissississimo` | implemented | `dynamicFFFF` | 2.300 | (-0.080, -0.550) → (2.340, 1.050) | 20 | ffff: four strong letters. |
+| `msharing.dynamic.fortississississimo` | implemented | `dynamicFFFFF` | 2.880 | (-0.080, -0.550) → (2.920, 1.050) | 25 | fffff: five strong letters. |
+| `msharing.dynamic.fortissississississimo` | implemented | `dynamicFFFFFF` | 3.460 | (-0.080, -0.550) → (3.500, 1.050) | 30 | ffffff: six strong letters. |
+| `msharing.dynamic.sforzando` | implemented | `dynamicSforzando` | 1.140 | (-0.040, -0.550) → (1.180, 1.050) | 12 | sf: a sudden accent. |
+| `msharing.dynamic.sforzandoPiano` | implemented | `dynamicSforzandoPiano` | 1.840 | (-0.040, -0.550) → (1.810, 1.050) | 16 | sfp: accent, then soft. |
+| `msharing.dynamic.sforzandoPianissimo` | implemented | `dynamicSforzandoPianissimo` | 2.540 | (-0.040, -0.550) → (2.510, 1.050) | 20 | sfpp: accent, then very soft. |
+| `msharing.dynamic.fortePiano` | implemented | `dynamicFortePiano` | 1.260 | (-0.080, -0.550) → (1.230, 1.050) | 9 | fp: strong, then soft. |
+| `msharing.dynamic.rinforzando` | implemented | `dynamicRinforzando` | 1.060 | (-0.030, -0.550) → (1.100, 1.050) | 10 | rf: a reinforced tone. |
+| `msharing.dynamic.sforzato` | implemented | `dynamicSforzato` | 1.720 | (-0.040, -0.550) → (1.700, 1.050) | 16 | sfz: a forced accent. |
+| `msharing.dynamic.sforzatoFF` | implemented | `dynamicSforzatoFF` | 2.300 | (-0.040, -0.550) → (2.280, 1.050) | 21 | sffz: a forced accent, loud. |
+| `msharing.dynamic.forzando` | implemented | `dynamicForzando` | 1.140 | (-0.080, -0.550) → (1.120, 1.050) | 9 | fz: a forced single tone. |
+| `msharing.dynamic.niente` | implemented | `dynamicNiente` | 0.620 | (-0.030, -0.550) → (0.580, 0.700) | 6 | n: nothing -- silence fading in. |
+| `msharing.dynamic.pianoForte` | implemented | `dynamicPF` | 1.260 | (-0.030, -0.550) → (1.300, 1.050) | 9 | pf: soft, then strong. |
+| `msharing.dynamic.sforzatoPiano` | implemented | `dynamicSforzatoPiano` | 2.420 | (-0.040, -0.550) → (2.390, 1.050) | 20 | sfzp: forced accent, then soft. |
 
 ## flag
 
@@ -196,6 +216,19 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.tablature.letRing` | planned | — | 1.200 | — | — | Let ring: the l.r. bracket that spans ringing notes. |
 | `msharing.span.slur` | unsupported | — | — | — | — | Slurs and ties are drawn as fitted spans by the renderer, not stamped as a glyph; there is nothing to inventory here. |
 | `msharing.span.tupletBracket` | unsupported | — | — | — | — | Tuplet brackets are fitted spans, not glyphs. |
+
+## textSymbol
+
+| Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
+|---|---|---|---|---|---|---|
+| `msharing.chordSymbol.diminished` | implemented | `csymDiminished` | 2.000 | (-0.130, -1.030) → (1.930, 1.030) | 6 | Chord quality: a small circle, for a diminished chord. |
+| `msharing.chordSymbol.halfDiminished` | implemented | `csymHalfDiminished` | 2.000 | (-0.130, -1.030) → (1.930, 1.030) | 8 | Chord quality: a circle crossed by a slash, for half-diminished. |
+| `msharing.chordSymbol.augmented` | implemented | `csymAugmented` | 2.000 | (-0.130, -1.030) → (1.930, 1.030) | 4 | Chord quality: a plus sign, for an augmented chord. |
+| `msharing.chordSymbol.majorSeventh` | implemented | `csymMajorSeventh` | 1.900 | (-0.130, -0.850) → (1.830, 0.990) | 4 | Chord extension: an open triangle, for a major seventh. |
+| `msharing.chordSymbol.minor` | implemented | `csymMinor` | 2.300 | (-0.030, -1.270) → (1.990, 1.270) | 10 | Chord quality: a lowercase m at text size. |
+| `msharing.chordSymbol.alteredBassSlash` | implemented | `csymAlteredBassSlash` | 1.600 | (-0.050, -1.250) → (1.650, 1.250) | 2 | The slash after a chord symbol that names a bass note. |
+| `msharing.lyrics.hyphen` | implemented | `lyricsHyphenBaseline` | 1.300 | (-0.080, 0.420) → (1.380, 0.680) | 2 | Lyric hyphen: one short stroke between two syllables. |
+| `msharing.lyrics.elision` | implemented | `lyricsElision` | 1.500 | (-0.030, -0.480) → (1.530, -0.220) | 2 | Lyric elision: the underscore under two syllables sung as one. |
 
 ## timeSignature
 

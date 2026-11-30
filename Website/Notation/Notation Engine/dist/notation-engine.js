@@ -69794,10 +69794,10 @@ var NotationEngine = (() => {
     }
   ];
   var BY_GROUP = new Map(NOTEHEAD_GROUPS.map((g) => [g.group, g]));
-  function noteheadGlyph(group, headType, stem2 = "down") {
+  function noteheadGlyph(group, headType, stem = "down") {
     const row = BY_GROUP.get(group);
     if (row === void 0) return void 0;
-    return (stem2 === "up" ? row.upStem ?? row.glyphs : row.glyphs)[headType];
+    return (stem === "up" ? row.upStem ?? row.glyphs : row.glyphs)[headType];
   }
   var MUSICXML_NOTEHEAD_TO_GROUP = {
     normal: "normal",
@@ -72441,122 +72441,10 @@ ${children.join("\n")}
   ];
 
   // src/glyphs/original/families.ts
-  var round3 = (value) => Math.round(value * 1e3) / 1e3;
-  var LETTER_STROKE = 0.14;
-  var stem = (x2, height, thickness = LETTER_STROKE) => rectPath(x2, 0, x2 + thickness, height);
-  var bowl = (cx, cy, rx, ry) => [
-    ellipsePath(cx, cy, rx, ry),
-    ellipsePath(cx, cy, rx - LETTER_STROKE * 1.5, ry - LETTER_STROKE * 1.5)
-  ];
-  var LETTERS = {
-    // p: stem descending, bowl on the right at the x-height.
-    p: {
-      width: 0.62,
-      fills: [stem(0.02, 0.78), ...bowl(0.3, 0.34, 0.28, 0.3)],
-      strokes: []
-    },
-    // m: three stems joined by a shoulder, the widest dynamic letter.
-    m: {
-      width: 0.98,
-      fills: [stem(0.02, 0.62), stem(0.36, 0.62), stem(0.7, 0.62)],
-      strokes: [
-        { path: "M0.09 0.62Q0.09 0.86 0.24 0.86Q0.39 0.86 0.39 0.62", width: 0.12 },
-        { path: "M0.43 0.62Q0.43 0.86 0.58 0.86Q0.73 0.86 0.73 0.62", width: 0.12 }
-      ]
-    },
-    // f: stem with a crossbar, the loud half of the ladder.
-    f: {
-      width: 0.56,
-      fills: [stem(0.02, 0.92)],
-      strokes: [
-        { path: "M0.02 0.62Q0.02 0.92 0.26 0.92Q0.44 0.92 0.48 0.78", width: 0.12 },
-        { path: "M-0.06 0.42L0.3 0.42", width: 0.12 }
-      ]
-    },
-    // s: the sibilant, drawn as one S curve with flat terminals.
-    s: {
-      width: 0.5,
-      fills: [],
-      strokes: [
-        {
-          path: "M0.44 0.56Q0.44 0.76 0.24 0.76Q0.04 0.76 0.04 0.58Q0.04 0.4 0.24 0.34Q0.44 0.28 0.44 0.1Q0.44 -0.08 0.24 -0.08Q0.04 -0.08 0.04 0.12",
-          width: 0.13
-        }
-      ]
-    },
-    // z: the same S with a flat top and bottom, for sfz.
-    z: {
-      width: 0.5,
-      fills: [],
-      strokes: [{ path: "M0.05 0.74L0.44 0.74L0.05 0.02L0.44 0.02", width: 0.13 }]
-    },
-    // r: stem with one shoulder, for rfz.
-    r: {
-      width: 0.42,
-      fills: [stem(0.02, 0.62)],
-      strokes: [{ path: "M0.02 0.62Q0.02 0.86 0.18 0.86Q0.34 0.86 0.38 0.72", width: 0.12 }]
-    },
-    // n: for niente.
-    n: {
-      width: 0.6,
-      fills: [stem(0.02, 0.6), stem(0.4, 0.6)],
-      strokes: [{ path: "M0.09 0.6Q0.09 0.84 0.24 0.84Q0.4 0.84 0.4 0.6", width: 0.12 }]
-    },
-    // i: a stem with its dot, for niente.
-    i: {
-      width: 0.18,
-      fills: [stem(0.02, 0.6), ellipsePath(0.09, 0.78, 0.075, 0.075)],
-      strokes: []
-    },
-    // e: the last letter niente needs.
-    e: {
-      width: 0.52,
-      fills: [],
-      strokes: [
-        {
-          path: "M0.05 0.3L0.46 0.3Q0.46 0.62 0.25 0.62Q0.04 0.62 0.04 0.28Q0.04 -0.06 0.26 -0.06Q0.42 -0.06 0.46 0.08",
-          width: 0.12
-        }
-      ]
-    },
-    // t: a stem with a crossbar, for niente.
-    t: {
-      width: 0.36,
-      fills: [stem(0.12, 0.8)],
-      strokes: [{ path: "M0.02 0.6L0.34 0.6", width: 0.12 }]
-    }
-  };
-  function dynamicMark(letters, description) {
-    const fills = [];
-    const strokes = [];
-    let pen = 0;
-    for (const letter of letters) {
-      const art = LETTERS[letter];
-      if (art === void 0) throw new Error(`no dynamic letter "${letter}"`);
-      const shift = (path) => path.replace(
-        /(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,
-        (_m, x2, y) => `${round3(Number(x2) + pen)} ${y}`
-      );
-      for (const fill of art.fills) fills.push(shift(fill));
-      for (const stroke of art.strokes)
-        strokes.push({ path: shift(stroke.path), width: stroke.width });
-      pen += art.width;
-    }
-    return {
-      id: `msharing.dynamic.${letters}`,
-      category: "articulation",
-      status: "implemented",
-      smuflName: `dynamic${letters.toUpperCase()}`,
-      description,
-      advanceWidth: round3(pen),
-      anchors: { dynamicCenter: [round3(pen / 2), 0] },
-      fills,
-      ...strokes.length > 0 ? { strokes } : {}
-    };
-  }
+  var round4 = (value) => Math.round(value * 1e3) / 1e3;
   var dot = (cx, cy, r = 0.12) => ellipsePath(cx, cy, r, r);
   var restHook = (x2, y, reach, drop) => ({
-    path: `M${x2} ${y}Q${round3(x2 + reach * 0.75)} ${round3(y - drop * 0.15)} ${round3(x2 + reach)} ${round3(y - drop)}`,
+    path: `M${x2} ${y}Q${round4(x2 + reach * 0.75)} ${round4(y - drop * 0.15)} ${round4(x2 + reach)} ${round4(y - drop)}`,
     width: 0.15
   });
   function shortRest(flags, type, smuflName) {
@@ -72564,11 +72452,11 @@ ${children.join("\n")}
     const top = 1;
     const step = 0.42;
     const strokes = [
-      { path: `M${stemX} ${top}L${stemX} ${round3(top - flags * step - 0.3)}`, width: 0.14 }
+      { path: `M${stemX} ${top}L${stemX} ${round4(top - flags * step - 0.3)}`, width: 0.14 }
     ];
-    const fills = [dot(stemX - 0.16, round3(top - 0.12), 0.13)];
+    const fills = [dot(stemX - 0.16, round4(top - 0.12), 0.13)];
     for (let i2 = 0; i2 < flags; i2 += 1) {
-      const y = round3(top - 0.1 - i2 * step);
+      const y = round4(top - 0.1 - i2 * step);
       strokes.push(restHook(stemX - 0.02, y, 0.42, 0.3));
     }
     return {
@@ -72578,7 +72466,7 @@ ${children.join("\n")}
       smuflName,
       description: `${type} rest: ${flags} hook${flags === 1 ? "" : "s"} on one stem.`,
       advanceWidth: 1.1,
-      anchors: { restCenter: [0.45, round3(top - flags * step * 0.5)] },
+      anchors: { restCenter: [0.45, round4(top - flags * step * 0.5)] },
       fills,
       strokes
     };
@@ -72587,9 +72475,9 @@ ${children.join("\n")}
     const strokes = [];
     const fills = [];
     for (let i2 = 0; i2 < flags; i2 += 1) {
-      const top = round3(3.5 - i2 * 0.52);
+      const top = round4(3.5 - i2 * 0.52);
       fills.push(
-        `M0 ${top}Q0.42 ${round3(top - 0.22)} 0.5 ${round3(top - 0.62)}Q0.52 ${round3(top - 0.95)} 0.34 ${round3(top - 1.1)}Q0.42 ${round3(top - 0.75)} 0.3 ${round3(top - 0.5)}Q0.2 ${round3(top - 0.32)} 0.08 ${round3(top - 0.22)}Z`
+        `M0 ${top}Q0.42 ${round4(top - 0.22)} 0.5 ${round4(top - 0.62)}Q0.52 ${round4(top - 0.95)} 0.34 ${round4(top - 1.1)}Q0.42 ${round4(top - 0.75)} 0.3 ${round4(top - 0.5)}Q0.2 ${round4(top - 0.32)} 0.08 ${round4(top - 0.22)}Z`
       );
     }
     return {
@@ -72599,28 +72487,12 @@ ${children.join("\n")}
       smuflName,
       description: `${type} flag: ${flags} crescent${flags === 1 ? "" : "s"} on the stem.`,
       advanceWidth: 0.6,
-      anchors: { stemUpSE: [0.02, round3(3.5 - 0.02)] },
+      anchors: { stemUpSE: [0.02, round4(3.5 - 0.02)] },
       fills,
       strokes
     };
   }
   var FAMILY_GLYPHS = [
-    // ------------------------------------------------------------ dynamics
-    // The ladder, in the order a conductor says it. `fortissimo` and
-    // `mezzoForte` already exist in `symbols.ts`; these fill in the rungs
-    // between them and below, which is where the gaps were.
-    dynamicMark("p", "p: one bowl."),
-    dynamicMark("pp", "pp: two bowls."),
-    dynamicMark("ppp", "ppp: three bowls, the quietest mark."),
-    dynamicMark("mp", "mp: an m beside a bowl."),
-    dynamicMark("f", "f: one stem with a crossbar."),
-    dynamicMark("fff", "fff: three stems, the loudest mark."),
-    dynamicMark("fp", "fp: an f and a bowl, forte then piano on one note."),
-    dynamicMark("sf", "sf: sforzando, a sudden accent."),
-    dynamicMark("sfz", "sfz: sforzando with the z terminal."),
-    dynamicMark("sffz", "sffz: the heaviest sforzando."),
-    dynamicMark("rfz", "rfz: rinforzando."),
-    dynamicMark("niente", "niente: fading to nothing."),
     // ------------------------------------------------------- short rests
     // Only the sixty-fourth: `geometry.ts` already draws the sixteenth and the
     // thirty-second, and a second definition of the same id would be two
@@ -73851,22 +73723,33 @@ ${children.join("\n")}
     4: "msharing.flag.sixtyFourth"
   };
   var DYNAMIC_BY_NAME = {
-    pppp: "msharing.dynamic.ppp",
-    ppp: "msharing.dynamic.ppp",
-    pp: "msharing.dynamic.pp",
-    p: "msharing.dynamic.p",
-    mp: "msharing.dynamic.mp",
+    p: "msharing.dynamic.piano",
+    pp: "msharing.dynamic.pianissimo",
+    ppp: "msharing.dynamic.pianississimo",
+    pppp: "msharing.dynamic.pianissississimo",
+    ppppp: "msharing.dynamic.pianississississimo",
+    pppppp: "msharing.dynamic.pianissississississimo",
+    mp: "msharing.dynamic.mezzoPiano",
     mf: "msharing.dynamic.mezzoForte",
-    f: "msharing.dynamic.f",
+    f: "msharing.dynamic.forte",
     ff: "msharing.dynamic.fortissimo",
-    fff: "msharing.dynamic.fff",
-    fp: "msharing.dynamic.fp",
-    sf: "msharing.dynamic.sf",
-    sfz: "msharing.dynamic.sfz",
-    sffz: "msharing.dynamic.sffz",
-    rfz: "msharing.dynamic.rfz",
-    rf: "msharing.dynamic.rfz",
-    niente: "msharing.dynamic.niente"
+    fff: "msharing.dynamic.fortississimo",
+    ffff: "msharing.dynamic.fortissississimo",
+    fffff: "msharing.dynamic.fortississississimo",
+    ffffff: "msharing.dynamic.fortissississississimo",
+    sf: "msharing.dynamic.sforzando",
+    sfp: "msharing.dynamic.sforzandoPiano",
+    sfpp: "msharing.dynamic.sforzandoPianissimo",
+    fp: "msharing.dynamic.fortePiano",
+    rf: "msharing.dynamic.rinforzando",
+    rfz: "msharing.dynamic.rinforzando",
+    sfz: "msharing.dynamic.sforzato",
+    sffz: "msharing.dynamic.sforzatoFF",
+    fz: "msharing.dynamic.forzando",
+    n: "msharing.dynamic.niente",
+    niente: "msharing.dynamic.niente",
+    pf: "msharing.dynamic.pianoForte",
+    sfzp: "msharing.dynamic.sforzatoPiano"
   };
   var NAVIGATION_BY_NAME = {
     segno: "msharing.navigation.segno",
@@ -85651,11 +85534,11 @@ ${xrefOffset}
       };
       parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
       if (needsFlag(ev.duration.type, false)) {
-        const stem2 = stemGeometry(stemOptions);
+        const stem = stemGeometry(stemOptions);
         parts.push(
           renderFlag(ev.duration.type, {
-            x: stem2.x,
-            y: stem2.endY,
+            x: stem.x,
+            y: stem.endY,
             direction,
             color: ctx.theme.colorOf("flag"),
             fontFamily: ctx.theme.musicFont,
@@ -86027,9 +85910,9 @@ ${xrefOffset}
     const parts = [renderStem(stemOptions)];
     const glyph = strokes === void 0 ? void 0 : tremoloGlyphName(strokes);
     if (glyph !== void 0) {
-      const stem2 = stemGeometry(stemOptions);
+      const stem = stemGeometry(stemOptions);
       parts.push(
-        renderTremolo(glyph, tremoloPlacement(stem2.x, stem2.attachY, stem2.endY), {
+        renderTremolo(glyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
           fontFamily: ctx.theme.musicFont,
           glyphSource: ctx.theme.glyphSource,
           color: ctx.theme.colorOf("mark")

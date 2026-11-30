@@ -71,7 +71,7 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
     // how a fallback rots until a substituted font crashes a page.
     const uses = new Map();
     NE.setGlyphUseRecorder((glyph, used) => uses.set(glyph, used));
-    const undrawn = NE.renderNamedGlyph('accidentalParensLeft', 'a glyph nobody drew', {
+    const undrawn = NE.renderNamedGlyph('brassMuteClosed', 'a glyph nobody drew', {
       x: 0,
       y: 0,
       color: '#000',
@@ -80,7 +80,7 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
     });
     NE.setGlyphUseRecorder(undefined);
     assert.match(undrawn, /font-family="Bravura"/);
-    assert.equal(uses.get('accidentalParensLeft'), 'font');
+    assert.equal(uses.get('brassMuteClosed'), 'font');
   });
 
   test('the recorder reports every glyph and where it came from', () => {
