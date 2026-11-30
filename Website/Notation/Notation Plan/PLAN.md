@@ -677,6 +677,79 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 **W.12 completion rule:** Bravura မပါသော clean environment တွင် Notation Engine ၏ required supported notation ကို render/export လုပ်နိုင်ပြီး၊ glyph rendering path, metrics, build/deployment assets နှင့် runtime အားလုံးတွင် Bravura dependency မကျန်ကြောင်း automated evidence ရှိမှသာ W.12 ပြီးသည်ဟု သတ်မှတ်ရန်။ မလိုအပ်သော/dead code ကို အထောက်အထားမရှိဘဲ မဖျက်ရ။ အခြားအလုပ်လုပ်နေသော system များကို ထိခိုက်စေသော cleanup ကို လက်မခံရ။
 
+#### W.13 — Sequential implementation phases and stop gates (mandatory)
+
+**ရည်ရွယ်ချက်:** Part W.12 ကို AI coding agent တစ်ကြိမ်တည်းဖြင့် အကုန်ပြင်ခိုင်းခြင်းမဟုတ်ဘဲ phase တစ်ခုချင်းစီကို သီးခြား prompt ဖြင့် လုပ်ဆောင်စေရန်။ Phase တစ်ခု၏ acceptance gate မအောင်မြင်သေးလျှင် နောက် phase သို့ မရွှေ့ရ။ Prompt များ၏ အပြည့်အစုံကို `Documentation/Part-W-Execution-Prompts.md` တွင် ထိန်းသိမ်းရန်။
+
+**Execution rules**
+- [ ] တစ်ကြိမ်တွင် phase တစ်ခုတည်းကိုသာ လုပ်ရန်။ User က နောက် prompt ပေးမှသာ နောက် phase ကို စတင်ရန်။
+- [ ] Phase တစ်ခုစီသည် လက်ရှိ branch/commit/status ကို စစ်ပြီး စတင်ရမည်။ ယခင် phase ၏ report ကို လက်ရှိ source နှင့် ပြန်တိုက်စစ်ရမည်။
+- [ ] Phase တစ်ခုစီ၏ အဆုံးတွင် changed files, tests, command output, remaining risks, acceptance result နှင့် နောက် phase သို့ ဆက်နိုင်/မနိုင်ကို report လုပ်ရန်။
+- [ ] Phase တစ်ခု fail ဖြစ်လျှင် အကြောင်းရင်းကို ပြင်ပြီး အဲဒီ phase ကို ပြန် verify လုပ်ရန်။ နောက် phase အလုပ်ကို ကြိုတင်မလုပ်ရ။
+- [ ] Source code ကို မပြင်သည့် audit-only phase မှလွဲ၍ implementation phase တစ်ခုစီတွင် regression tests ကို အတူတကွ ထည့်/ပြင်ရမည်။
+- [ ] Commit/push ကို user က သီးခြားတောင်းဆိုမှသာ လုပ်ရန်။
+
+**Phase 0 — Baseline and dependency audit (W.12.1; audit only)**
+- [ ] Branch, commit, working tree, package scripts နှင့် current verify baseline ကို မှတ်တမ်းတင်ရန်။
+- [ ] Bravura/font-related reference အားလုံးကို runtime, build/deploy, metrics, ordinary text, test/docs ဟူ၍ ခွဲခြားရန်။
+- [ ] Caller-to-output trace ဖြင့် production call paths နှင့် dead/documentation-only references ကို ခွဲရန်။
+- [ ] Original glyph inventory, renderer coverage, current fontless tests, layout/visual baselines နှင့် deployment asset dependencies ကို အတည်ပြုရန်။
+- [ ] Removal မလုပ်သင့်သည့် ordinary text, lyrics, SoundFont/audio, parser, OMR, export နှင့် host contracts ကို စာရင်းပြုစုရန်။
+- [ ] **Gate:** audit report နှင့် exact file/symbol/caller matrix မပြည့်စုံလျှင် implementation မစရ။
+
+**Phase 1 — Glyph inventory and coverage closure (W.0–W.1, W.5, W.8)**
+- [ ] Glyph inventory, actual geometry, mapping, renderer reachability နှင့် MusicXML support matrix တို့ကို တစ်ခုချင်း တိုက်စစ်ရန်။
+- [ ] Checklist တွင် [x] ဖြစ်သော်လည်း geometry/mapping/fixture မရှိသည့် item နှင့် checklist [ ] ဖြစ်သော်လည်း implementation ရှိပြီးသား item များကို evidence ဖြင့် reconcile လုပ်ရန်။
+- [ ] Required supported glyph များ၏ internal ID, source element, context, mapping, geometry, metrics/anchor, fixture နှင့် expected diagnostic ကို ချိတ်ရန်။
+- [ ] လိုအပ်သော missing glyph ကိုသာ Original geometry ဖြင့် ဖြည့်ရန်။ Span များကို glyph ဟု အတင်းမသတ်မှတ်ဘဲ geometry renderer လိုအပ်/မလိုအပ်ကို သီးခြားဆုံးဖြတ်ရန်။
+- [ ] **Gate:** required production glyph တစ်ခုချင်းစီအတွက် implemented/unsupported decision နှင့် test evidence ရှိရမည်။
+
+**Phase 2 — Original provider and metrics independence (W.4, W.12.3)**
+- [ ] N.5 MusicFontMetricsProvider contract ကို စစ်ပြီး Original provider ကို default production provider အဖြစ် ချိတ်ရန်။
+- [ ] Original geometry မှရနိုင်သော metrics/anchors ကိုသာ သုံးရန်။ Bravura JSON, coordinates, derived values များကို မကူးယူရ။
+- [ ] Provider registration, initialization order, reset, repeated render နှင့် concurrent/config-isolated render များကို စမ်းရန်။
+- [ ] Staff-space, baseline, advance, bounds, anchors နှင့် layout regression tests ထည့်ရန်။
+- [ ] **Gate:** Bravura metrics/provider data မရှိဘဲ Original provider က လိုအပ်သော layout contract ကို ဖြည့်နိုင်ရမည်။
+
+**Phase 3 — Production renderer migration (W.2, W.5–W.6, W.12.2)**
+- [ ] Original Registry/geometry ကို production music-symbol renderer အားလုံးနှင့် ချိတ်ရန်။
+- [ ] Note/rest/clef/accidental/flag/articulation/dynamic/ornament/time/repeat/metronome/percussion/tablature နှင့် အခြား supported symbol call sites များကို စစ်ရန်။
+- [ ] Original lookup ရှိလျှင် font provider သို့မဟုတ် private-use character lookup မခေါ်ကြောင်း စမ်းရန်။
+- [ ] Piano, drums, guitar/bass TAB, strings, generic pitched instruments နှင့် multi-staff/voice fixtures ကို render လုပ်ရန်။
+- [ ] **Gate:** production renderer က supported notation artwork ကို Original geometry မှသာ ထုတ်ပေးပြီး visual/layout regression မရှိရ။
+
+**Phase 4 — Remove font fallback and Bravura runtime coupling (W.12.2–W.12.3)**
+- [ ] Music-symbol fallback အားလုံးကို Bravura/font lookup မှ ဖယ်ရှားရန်။
+- [ ] Unsupported glyph အတွက် stable diagnostic နှင့် preservation behavior ကို ထိန်းရန်။ Silent disappearance သို့မဟုတ် wrong-glyph substitution မဖြစ်ရ။
+- [ ] Bravura-specific config option/provider default/metadata import များကို caller audit အပြီးမှ ဖယ်ရှားရန်။
+- [ ] Ordinary text, lyrics, titles, chord letters နှင့် general typography ကို ဆက်လက်ထိန်းရန်။
+- [ ] **Gate:** Bravura provider, metadata နှင့် font မရှိသည့် environment တွင် notation rendering test pass ဖြစ်ရမည်။
+
+**Phase 5 — Asset and build/deployment decoupling (W.12.4)**
+- [ ] Bravura binary/metrics ကို build output မှ မလိုအပ်တော့ကြောင်း test ဖြင့် အရင်သက်သေပြရန်။
+- [ ] ထို့နောက်မှ font binary, CSS/font-face, loader, package/dist copy နှင့် website sync copy step များကို ဖယ်ရှားရန်။
+- [ ] Clean build, generated dist, website bundle, source map နှင့် deployment assets ကို scan လုပ်ရန်။
+- [ ] Third-party notices ကို တကယ်ကျန်သော shipped dependencies နှင့် ကိုက်ညီအောင်သာ ပြင်ရန်။
+- [ ] **Gate:** clean checkout မှ build/sync အောင်မြင်ပြီး production output ထဲ Bravura binary/runtime reference/font request မရှိရ။
+
+**Phase 6 — Dead/duplicate/error-prone cleanup (W.12.5)**
+- [ ] Phase 0 audit နှင့် Phase 2–5 ရလဒ်များအပေါ်မူတည်ပြီး dead code, duplicate provider/registry, unreachable branch, obsolete config, stale scripts/docs/tests ကို တစ်ခုချင်း ပြန်စစ်ရန်။
+- [ ] Caller/import/export/build/test/public API/host usage မရှိကြောင်း အတည်ပြုပြီးမှ ဖယ်ရှားရန်။
+- [ ] SoundFont/audio, MusicXML parser, OMR, export, ordinary text နှင့် အခြား unrelated systems ကို မထိရ။
+- [ ] Removal တစ်ခုချင်းအတွက် reason နှင့် regression evidence မှတ်တမ်းတင်ရန်။
+- [ ] **Gate:** cleanup ပြီးနောက် public API/host contract မပျက်၊ duplicate source of truth မကျန်၊ verify pass ဖြစ်ရမည်။
+
+**Phase 7 — Full acceptance, docs and release evidence (W.8–W.10, W.12.6)**
+- [ ] Fontless clean-environment tests, full verify, browser/visual QA, SVG/PDF export, layout regression နှင့် performance benchmark အားလုံး run ရန်။
+- [ ] Generated docs, Glyph Inventory/Coverage, MusicXML support matrix, API docs, notices နှင့် release notes update လုပ်ရန်။
+- [ ] Build/deployment scan မှ Bravura production dependency 0 ဖြစ်ကြောင်း machine-readable evidence ထုတ်ရန်။
+- [ ] Part W checklist ကို source/test/CI/browser evidence နှင့် ပြန်ညှိပြီးမှ completion status ပြောင်းရန်။
+- [ ] **Gate:** W.0–W.13 acceptance criteria အားလုံး အထောက်အထားဖြင့် ပြည့်မှသာ Part W ကို Complete ဟု သတ်မှတ်ရန်။
+
+**Phase transition rule:** Phase N ၏ gate မပြည့်လျှင် Phase N+1 ကို မစတင်ရ။ Audit report ကို implementation success ဟု မတွက်ရ။ Unit test အောင်မြင်ခြင်းတစ်ခုတည်းကို visual/browser/deployment acceptance အဖြစ် မတွက်ရ။
+
+---
+
 #### N.6 — Automatic condensing (deferred advanced feature)
 
 - [ ] Condensing အတွက် part compatibility, rhythm equivalence, voice separation, unison handling, collision handling နှင့် playback/source mapping ကို သတ်မှတ်ရန်။
