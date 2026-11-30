@@ -24,8 +24,10 @@
     "diagnostics:check": "node scripts/generate-diagnostic-codes.mjs --check",
     "bench": "node scripts/bench.mjs",
     "glyphs": "node scripts/generate-glyph-inventory.mjs",
-    "glyphs:check": "node scripts/generate-glyph-inventory.mjs --check && node scripts/generate-glyph-specimen.mjs --check",
-    "glyphs:specimen": "node scripts/generate-glyph-specimen.mjs"
+    "glyphs:check": "node scripts/generate-glyph-inventory.mjs --check && node scripts/generate-glyph-specimen.mjs --check && node scripts/generate-glyph-coverage.mjs --check",
+    "glyphs:specimen": "node scripts/generate-glyph-specimen.mjs",
+    "glyphs:coverage": "node scripts/generate-glyph-coverage.mjs",
+    "glyphs:inventory": "node scripts/generate-glyph-inventory.mjs"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "8.70.0",

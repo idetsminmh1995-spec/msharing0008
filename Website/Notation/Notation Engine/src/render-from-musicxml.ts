@@ -8,6 +8,7 @@ import type {
   SlideKind,
 } from './core/index.js';
 import type { Duration, DurationType } from './core/duration.js';
+import type { GlyphSource } from './config/config.js';
 import {
   getEngravingDefault,
   getFontInfo,
@@ -349,6 +350,8 @@ interface RenderTheme {
   readonly background: string;
   /** The SMuFL font every glyph is drawn in (`config.fonts.musicFont`). */
   readonly musicFont: string;
+  /** Which artwork notation glyphs come from (`config.glyphs.source`, Part W). */
+  readonly glyphSource: GlyphSource;
   /** The ordinary text font for non-glyph text -- bar numbers today. */
   readonly textFont: string;
   readonly sizes: FontSizeConfig;
@@ -489,6 +492,7 @@ function buildTheme(
     ink: config.colors.ink,
     background: config.colors.background,
     musicFont: config.fonts.musicFont,
+    glyphSource: config.glyphs.source,
     textFont: config.fonts.textFont,
     sizes: config.fonts.sizes,
     beamStyle: config.beam.style,
@@ -1999,7 +2003,12 @@ function renderNoteheadWithParentheses(
   glyphName: string,
   x: number,
   y: number,
-  options: { readonly color: string; readonly fontFamily: string; readonly parentheses: boolean },
+  options: {
+    readonly color: string;
+    readonly fontFamily: string;
+    readonly parentheses: boolean;
+    readonly glyphSource?: GlyphSource | undefined;
+  },
 ): string {
   if (!options.parentheses) {
     return renderNotehead(glyphName, {
@@ -2007,6 +2016,7 @@ function renderNoteheadWithParentheses(
       y,
       color: options.color,
       fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
     });
   }
   const headBox = getGlyph(glyphName)?.bBox;
@@ -2023,14 +2033,22 @@ function renderNoteheadWithParentheses(
       y,
       color: options.color,
       fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
     }),
     renderNotehead('noteheadParenthesisRight', {
       x: rightX,
       y,
       color: options.color,
       fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
     }),
-    renderNotehead(glyphName, { x, y, color: options.color, fontFamily: options.fontFamily }),
+    renderNotehead(glyphName, {
+      x,
+      y,
+      color: options.color,
+      fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
+    }),
   ].join('\n');
 }
 
@@ -2044,6 +2062,7 @@ function renderAccidentalWithWrapper(
     readonly fontFamily: string;
     readonly parentheses: boolean;
     readonly bracket: boolean;
+    readonly glyphSource?: GlyphSource | undefined;
   },
 ): string {
   const metrics = accidentalRunMetrics(glyphName, options.parentheses, options.bracket);
@@ -2053,6 +2072,7 @@ function renderAccidentalWithWrapper(
       y,
       color: options.color,
       fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
     });
   }
   return [
@@ -2061,18 +2081,21 @@ function renderAccidentalWithWrapper(
       y,
       color: options.color,
       fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
     }),
     renderAccidental(glyphName, {
       x: x + metrics.centerGlyphOffset,
       y,
       color: options.color,
       fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
     }),
     renderAccidental(metrics.rightWrapper, {
       x: x + metrics.rightGlyphOffset,
       y,
       color: options.color,
       fontFamily: options.fontFamily,
+      glyphSource: options.glyphSource,
     }),
   ].join('\n');
 }
@@ -2197,6 +2220,7 @@ function renderNoteMarks(
       y: markY,
       color: ctx.theme.colorOf('mark'),
       fontFamily: ctx.theme.musicFont,
+      glyphSource: ctx.theme.glyphSource,
     });
     if (scale === 1) {
       parts.push(mark);
@@ -2646,6 +2670,7 @@ function renderNoteheadPart(
           {
             color: ctx.theme.colorOf('accidental'),
             fontFamily: ctx.theme.musicFont,
+            glyphSource: ctx.theme.glyphSource,
             parentheses: note.accidentalParentheses === true,
             bracket: note.accidentalBracket === true,
           },
@@ -2658,6 +2683,7 @@ function renderNoteheadPart(
     renderNoteheadWithParentheses(noteheadGlyph, x, y, {
       color: ctx.theme.colorOf('notehead'),
       fontFamily: ctx.theme.musicFont,
+      glyphSource: ctx.theme.glyphSource,
       parentheses: note.noteheadParentheses === true,
     }),
   );
@@ -2694,6 +2720,7 @@ function renderNoteheadPart(
         color: ctx.theme.colorOf('notehead'),
         size: ctx.theme.style.note.dotMag,
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
       },
     ),
   );
@@ -2740,6 +2767,7 @@ function renderNoteOrRest(
         y,
         color: ctx.theme.colorOf('rest'),
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
       }),
       // A dotted rest is as real as a dotted note, and gets its dots the
       // same way -- closer in, since there is no notehead to clear.
@@ -2756,6 +2784,7 @@ function renderNoteOrRest(
           color: ctx.theme.colorOf('rest'),
           size: ctx.theme.style.note.dotMag,
           fontFamily: ctx.theme.musicFont,
+          glyphSource: ctx.theme.glyphSource,
         },
       ),
       ev.hasFermata === true
@@ -2764,6 +2793,7 @@ function renderNoteOrRest(
             y: y + fermataOffsetFrom(restGlyph, ev.fermataPlacement ?? 'above', ctx.theme.style),
             color: ctx.theme.colorOf('mark'),
             fontFamily: ctx.theme.musicFont,
+            glyphSource: ctx.theme.glyphSource,
           })
         : '',
     ]
@@ -2820,6 +2850,7 @@ function renderNoteOrRest(
             {
               color: ctx.theme.colorOf('accidental'),
               fontFamily: ctx.theme.musicFont,
+              glyphSource: ctx.theme.glyphSource,
               parentheses,
               bracket,
             },
@@ -2846,6 +2877,7 @@ function renderNoteOrRest(
         y: graceY,
         color: ctx.theme.colorOf('notehead'),
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
       }),
     );
     // `note.graceNoteMag`: a grace note is set smaller than the music it
@@ -2918,6 +2950,7 @@ function renderNoteOrRest(
           direction,
           color: ctx.theme.colorOf('flag'),
           fontFamily: ctx.theme.musicFont,
+          glyphSource: ctx.theme.glyphSource,
         }),
       );
     }
@@ -3415,6 +3448,7 @@ function renderChordHeadsPart(
       renderAccidentalWithWrapper(glyphName, originX, ctx.measureBottomY + placement.y, {
         color: ctx.theme.colorOf('accidental'),
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
         parentheses,
         bracket,
       }),
@@ -3436,6 +3470,7 @@ function renderChordHeadsPart(
       renderNoteheadWithParentheses(glyphName, x, y, {
         color: ctx.theme.colorOf('notehead'),
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
         parentheses: note?.noteheadParentheses === true,
       }),
     );
@@ -3503,6 +3538,7 @@ function renderChordHeadsPart(
         color: ctx.theme.colorOf('notehead'),
         size: ctx.theme.style.note.dotMag,
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
       },
     ),
   );
@@ -3560,6 +3596,7 @@ function renderStemWithTremolo(
     parts.push(
       renderTremolo(glyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
         color: ctx.theme.colorOf('mark'),
       }),
     );
@@ -4371,6 +4408,7 @@ function renderSpans(
       renderTupletNumber(digitGlyph, numberOriginX, absoluteY, {
         color: ctx.theme.colorOf('tuplet'),
         fontFamily: ctx.theme.musicFont,
+        glyphSource: ctx.theme.glyphSource,
       }),
     );
   });
@@ -6671,6 +6709,7 @@ export function renderParsedMusicXml(
               fontSize: theme.sizes.tempo,
               noteToEqualsGap: theme.style.marks.tempoNoteToEqualsGap,
               style: theme.style,
+              glyphSource: theme.glyphSource,
             }),
           );
         }
@@ -6893,6 +6932,7 @@ export function renderParsedMusicXml(
                 y: bottomY + theme.style.marks.dynamicGap,
                 color: theme.colorOf('text'),
                 fontFamily: theme.musicFont,
+                glyphSource: theme.glyphSource,
               }),
             );
           }
@@ -6957,6 +6997,7 @@ export function renderParsedMusicXml(
                   y,
                   color: theme.colorOf('dynamic'),
                   fontFamily: theme.musicFont,
+                  glyphSource: theme.glyphSource,
                 }),
               );
               cursor += glyphWidthOf(glyphName);
@@ -7046,6 +7087,7 @@ export function renderParsedMusicXml(
               y: bottomY + clefDef.glyphY * staffGeometry.lineDistance,
               color: theme.colorOf('clef'),
               fontFamily: theme.musicFont,
+              glyphSource: theme.glyphSource,
             }),
           );
         }
@@ -7070,6 +7112,7 @@ export function renderParsedMusicXml(
                 staffBottomY: bottomY,
                 color: theme.colorOf('keySignature'),
                 fontFamily: theme.musicFont,
+                glyphSource: theme.glyphSource,
               }),
             );
           } catch (err) {
@@ -7104,6 +7147,7 @@ export function renderParsedMusicXml(
                 color: theme.colorOf('timeSignature'),
                 fontFamily: theme.musicFont,
                 style: theme.style,
+                glyphSource: theme.glyphSource,
               }),
             );
           } catch (err) {
@@ -7192,6 +7236,7 @@ export function renderParsedMusicXml(
                   y: bottomY + newClef.clefDef.glyphY * staffGeometry.lineDistance,
                   color: theme.colorOf('clef'),
                   fontFamily: theme.musicFont,
+                  glyphSource: theme.glyphSource,
                 }),
               );
             }
@@ -7204,6 +7249,7 @@ export function renderParsedMusicXml(
                   staffBottomY: bottomY,
                   color: theme.colorOf('keySignature'),
                   fontFamily: theme.musicFont,
+                  glyphSource: theme.glyphSource,
                 }),
               );
             }
@@ -7216,6 +7262,7 @@ export function renderParsedMusicXml(
                   staffBottomY: bottomY,
                   color: theme.colorOf('keySignature'),
                   fontFamily: theme.musicFont,
+                  glyphSource: theme.glyphSource,
                 }),
               );
             }
@@ -7252,6 +7299,7 @@ export function renderParsedMusicXml(
                     color: theme.colorOf('timeSignature'),
                     fontFamily: theme.musicFont,
                     style: theme.style,
+                    glyphSource: theme.glyphSource,
                   }),
                 );
               } catch (err) {
@@ -8064,6 +8112,7 @@ export function renderParsedMusicXml(
                   color: theme.colorOf('tabNumber'),
                   backgroundColor: theme.background,
                   fontFamily: theme.musicFont,
+                  glyphSource: theme.glyphSource,
                   style: theme.style,
                 }),
               );
@@ -8249,6 +8298,7 @@ export function renderParsedMusicXml(
           height: barlineHeight,
           color: theme.colorOf('barline'),
           fontFamily: theme.musicFont,
+          glyphSource: theme.glyphSource,
           style: theme.style,
         }),
       );
@@ -8278,6 +8328,7 @@ export function renderParsedMusicXml(
               height: barlineHeight,
               color: theme.colorOf('barline'),
               fontFamily: theme.musicFont,
+              glyphSource: theme.glyphSource,
               style: theme.style,
             },
           ),
@@ -8374,7 +8425,11 @@ export function renderParsedMusicXml(
           origin.x,
         );
         svgParts.push(
-          renderBrace(braceShape, { color: theme.colorOf('brace'), fontFamily: theme.musicFont }),
+          renderBrace(braceShape, {
+            color: theme.colorOf('brace'),
+            fontFamily: theme.musicFont,
+            glyphSource: theme.glyphSource,
+          }),
         );
       }
     }
@@ -8423,6 +8478,7 @@ export function renderParsedMusicXml(
             renderBrace(computeBraceShape(top, bottom, x), {
               color: theme.colorOf('brace'),
               fontFamily: theme.musicFont,
+              glyphSource: theme.glyphSource,
             }),
           );
         } else if (group.symbol === 'bracket' || group.symbol === 'line') {

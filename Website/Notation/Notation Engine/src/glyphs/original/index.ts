@@ -42,12 +42,12 @@ export const ORIGINAL_GLYPH_INVENTORY: readonly OriginalGlyphDefinition[] = [
 const byId = new Map<string, OriginalGlyphDefinition>(
   ORIGINAL_GLYPH_INVENTORY.map((glyph) => [glyph.id, glyph]),
 );
-const bySmuflName = new Map<string, OriginalGlyphDefinition>(
-  ORIGINAL_GLYPH_INVENTORY.filter((glyph) => glyph.smuflName !== undefined).map((glyph) => [
-    glyph.smuflName as string,
-    glyph,
-  ]),
-);
+const bySmuflName = new Map<string, OriginalGlyphDefinition>();
+for (const glyph of ORIGINAL_GLYPH_INVENTORY) {
+  for (const name of [glyph.smuflName, ...(glyph.smuflAliases ?? [])]) {
+    if (name !== undefined) bySmuflName.set(name, glyph);
+  }
+}
 
 /** One glyph by its internal id, or by its SMuFL name as a convenience. */
 export function originalGlyph(nameOrId: string): OriginalGlyphDefinition | undefined {
@@ -186,10 +186,17 @@ export function registerMSharingGlyphProvider(): MusicFontMetricsProvider {
  */
 export function missingOriginalGlyphDiagnostic(name: string): Diagnostic {
   const known = originalGlyph(name);
-  const reason =
-    known !== undefined && known.status === 'planned'
-      ? `"${known.id}" is planned but not drawn yet.`
-      : `No glyph named "${name}" exists in the M Sharing inventory.`;
+  return known === undefined
+    ? notDrawnDiagnostic(`No glyph named "${name}" exists in the M Sharing inventory.`)
+    : notDrawnDiagnostic(`"${known.id}" is planned but not drawn yet.`);
+}
+
+/**
+ * The one wording for "this glyph exists in the plan and not in the ink".
+ * Exported so the wording itself can be tested without an inventory entry
+ * that is deliberately left undrawn.
+ */
+export function notDrawnDiagnostic(reason: string): Diagnostic {
   return diagnostic('warning', 'GLYPH_NOT_DRAWN', `${reason} Nothing was drawn in its place.`);
 }
 

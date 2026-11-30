@@ -120,7 +120,7 @@ describe('§N.2 cross-staff notation', () => {
     const xml = fixture('cross-staff-grand-staff.musicxml');
     const { svg } = render(xml);
 
-    test('a borrowed notehead lands on the other staff, at the same place as that staff\'s own C3', () => {
+    test("a borrowed notehead lands on the other staff, at the same place as that staff's own C3", () => {
       // Voice 2's whole note is a C3 written into the bass staff, so it is
       // the reference for where a bass-staff C3 has to sit.
       const reference = noteheadY(eventGroup(svg, 'P1#m1#v2#e0'));
@@ -165,7 +165,7 @@ describe('§N.2 cross-staff notation', () => {
       assert.ok(beam.y2 < bottomOfStaff1);
     });
 
-    test('the borrowed note\'s stem crosses the gap to end on that beam', () => {
+    test("the borrowed note's stem crosses the gap to end on that beam", () => {
       const group = eventGroup(svg, 'P1#m1#v1#e3');
       const stem = stemLine(group);
       assert.ok(stem !== undefined);

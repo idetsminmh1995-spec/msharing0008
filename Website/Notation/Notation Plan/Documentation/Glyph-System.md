@@ -13,6 +13,8 @@ This document explains how the pieces fit and what is still missing.
 |---|---|---|
 | design grid | `src/glyphs/original/design.ts` | staff-space unit, primitives, path measurement |
 | artwork | `src/glyphs/original/geometry.ts` | one definition per glyph: paths, advance, anchors |
+| artwork, by family | `src/glyphs/original/numerals.ts`, `symbols.ts` | digits; ornaments, articulations, dynamics, techniques, tremolos, grace notes |
+| definition type | `src/glyphs/original/types.ts` | the shape every family file returns |
 | identity and contract | `src/glyphs/original/index.ts` | registry, measured metrics, provider, SVG output |
 | notation mapping | `src/glyphs/original/mapping.ts` | notation vocabulary -> glyph id, or a diagnostic |
 
@@ -53,11 +55,19 @@ character would reintroduce the dependency the system exists to remove.
 
 ## Missing glyphs are reported, never faked
 
-A planned glyph has no paths. Asking for one returns `undefined` from the
-provider and `GLYPH_NOT_DRAWN` from `missingOriginalGlyphDiagnostic`, which
-distinguishes "planned but not drawn" from "no such glyph". Nothing is
-drawn in its place: a plausible-looking wrong notehead is worse than a
-reported gap.
+Every glyph in the inventory is drawn, so `status: 'planned'` is now a
+guard rather than a description: the code path and its wording still
+exist, and a definition with no paths still returns `undefined` from the
+provider and `GLYPH_NOT_DRAWN` from `notDrawnDiagnostic`. Nothing is drawn
+in its place: a plausible-looking wrong notehead is worse than a reported
+gap.
+
+Glyphs outside the inventory are a different case. A score can still ask
+for something nobody has drawn -- `ppp`, a square notehead, an unusual
+brass technique -- and those keep coming from the bundled font. That is
+deliberate: the font is a floor under the artwork, not a dependency of it,
+and `Glyph-Coverage.md` measures exactly how much of a real corpus still
+reaches it.
 
 ## Notation vocabulary becomes a glyph id in one place
 
@@ -83,12 +93,30 @@ size is a transform. The same glyph at the same size produces the same
 bytes on every run, which is what makes the SVG snapshots meaningful and
 what lets a host cache by glyph id plus size.
 
+## Choosing the source at run time
+
+`config.glyphs.source` decides where a music symbol comes from:
+
+| value | drawing path |
+|---|---|
+| `font` (default) | the bundled SMuFL font, unchanged |
+| `original` | this engine's own artwork, glyph by glyph, falling back to the font for anything not in the inventory |
+
+The switch is threaded through every renderer that stamps a glyph, not
+only the noteheads: time-signature digits, repeat dots, metronome marks,
+accidentals, rests, clefs, flags, articulations and the brace. A test
+renders the whole fixture corpus with `original` and fails if any glyph
+that has artwork still came from the font -- that check exists because
+three renderers (time signatures, repeat dots, metronome marks) had each
+built their own local option object and silently kept the font.
+
 ## Working on it
 
 ```
-npm run glyphs           # regenerate Glyph-Inventory.md
+npm run glyphs:inventory # regenerate Glyph-Inventory.md
 npm run glyphs:specimen  # regenerate Glyph-Specimen.svg
-npm run glyphs:check     # fail if either document and the definitions disagree
+npm run glyphs:coverage  # regenerate Glyph-Coverage.md from the fixture corpus
+npm run glyphs:check     # fail if any generated glyph document has drifted
 npm test                 # includes test/unit/glyph-system.test.js
 ```
 
@@ -102,25 +130,25 @@ regenerating the inventory fails CI rather than quietly going unnoticed.
 
 ## Where this stands
 
-Drawn (34, see `Glyph-Specimen.svg`): G, F, C and percussion clefs; filled, half, whole, double
-whole, x, diamond, triangle and slash noteheads; whole through sixteenth
-rests; five accidentals; eighth and sixteenth flags; staccato, tenuto,
-accent and fermata; single, double, repeat and final barlines; the
-augmentation dot.
+Every glyph in the inventory is drawn: 93 glyphs across clefs, noteheads,
+rests, accidentals, flags, articulations, ornaments, barlines, time
+signatures and the metronome dot. Two entries are marked not applicable
+rather than drawn -- a slur and a tuplet bracket are fitted spans, not
+stamped glyphs, so there is no artwork to make.
 
-Planned (9): octave-transposing clef, cluster notehead, thirty-second rest
-and flag, microtonal accidental, marcato, trill, time-signature digits and
-common time.
+Measured against the 69 MusicXML fixtures in this repository, all 67
+distinct glyphs the corpus asks for now come from this engine's own
+artwork (`Glyph-Coverage.md`), which is what makes `glyphs.source =
+"original"` a complete drawing path for those scores rather than a partial
+one.
 
-Not applicable (2): slurs and tuplet brackets are fitted spans, not
-stamped glyphs.
+What the font is still used for, by design:
 
-The mapping from notation vocabulary to glyph id is in place (W.5) and
-tested both ways: every drawn entry resolves, every planned entry is
-refused with a diagnostic.
+- dynamic letters other than `ff` and `mf` (`p`, `pp`, `ppp`, `mp`, `sf`, ...)
+- notehead shapes outside the inventory (square, rectangle, heavy x-hat
+  variants)
+- tablature and percussion symbols the fixtures do not exercise
 
-Still open in Part W: the production renderer still draws through the
-bundled third-party font, so the glyphs above are available and tested but
-not yet the default drawing path (W.5), and the font has therefore not
-been removed from the bundle (W.6). Visual baselines for the new artwork
-are also not established yet (W.7).
+Removing the bundled font from the build is a separate decision and is not
+done here: the font is what a host gets if it never opts into the original
+artwork, and what covers the cases above.

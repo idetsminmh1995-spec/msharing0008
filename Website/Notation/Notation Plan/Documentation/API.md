@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-936 exported symbols, by module.
+944 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -414,6 +414,8 @@ The diagnostics `level` lets through, in their original order.
 | interface | `LayoutConfig` |  |
 | interface | `FontSizeConfig` |  |
 | interface | `FontsConfig` |  |
+| type | `GlyphSource` |  |
+| interface | `GlyphsConfig` |  |
 | type | `CursorMode` |  |
 | interface | `CursorConfig` |  |
 | interface | `NoteheadMappingConfig` |  |
@@ -1225,10 +1227,6 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `GlyphCategory` |  |
-| type | `GlyphStatus` |  |
-| interface | `GlyphStroke` |  |
-| interface | `OriginalGlyphDefinition` |  |
 | const | `ORIGINAL_GLYPHS` |  |
 | const | `AUGMENTATION_DOT` | The augmentation dot: a glyph every staff needs and no category owns. |
 
@@ -1248,6 +1246,29 @@ The diagnostics `level` lets through, in their original order.
 | function | `glyphForFlagCount` | Flags are counted, not named: one flag for an eighth, two for a sixteenth. |
 | function | `glyphForAugmentationDot` |  |
 | function | `glyphMappingTables` | Every mapping this module knows, as data -- so a test can walk the whole table rather than the cases someone remembered to write. |
+
+### `src/glyphs/original/numerals.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `NUMERAL_GLYPHS` |  |
+
+### `src/glyphs/original/symbols.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `SYMBOL_GLYPHS` |  |
+| const | `FINGERING_GLYPHS` | The fingering digits: the numeral shapes, one octave of them. |
+| const | `PEDAL_GLYPHS` | The two pedal marks, which are the last glyphs a fixture still reached for in the font. |
+
+### `src/glyphs/original/types.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `GlyphCategory` | Part W.2: the shape of a glyph definition. |
+| type | `GlyphStatus` |  |
+| interface | `GlyphStroke` |  |
+| interface | `OriginalGlyphDefinition` |  |
 
 ### `src/layout/header.ts`
 
@@ -1924,6 +1945,8 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
+| type | `GlyphUse` | Which artwork a glyph was actually drawn from, reported to a recorder. |
+| function | `setGlyphUseRecorder` | Watches what the engine draws, and from where. |
 | type | `DrawGlyphOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
 | function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
 | interface | `GlyphAtPointOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |

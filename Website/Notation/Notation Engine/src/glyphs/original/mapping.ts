@@ -95,6 +95,7 @@ const CLEF_BY_SIGN: Readonly<Record<string, string>> = {
   C: 'msharing.clef.c',
   percussion: 'msharing.clef.percussion',
   PERCUSSION: 'msharing.clef.percussion',
+  G8vb: 'msharing.clef.g.8vb',
 };
 
 const ACCIDENTAL_BY_VALUE: Readonly<Record<string, string>> = {
@@ -115,6 +116,11 @@ const ARTICULATION_BY_NAME: Readonly<Record<string, string>> = {
   accent: 'msharing.articulation.accent',
   fermata: 'msharing.articulation.fermata',
   'fermata-normal': 'msharing.articulation.fermata',
+  marcato: 'msharing.articulation.marcato',
+  'strong-accent': 'msharing.articulation.marcato',
+  stress: 'msharing.articulation.stress',
+  unstress: 'msharing.articulation.unstress',
+  'tenuto-staccato': 'msharing.articulation.tenutoStaccato',
 };
 
 const BARLINE_BY_STYLE: Readonly<Record<string, string>> = {

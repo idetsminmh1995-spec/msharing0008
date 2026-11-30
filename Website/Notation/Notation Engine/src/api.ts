@@ -324,6 +324,13 @@ export const PUBLIC_API: readonly PublicApiEntry[] = [
     summary: 'The flag glyph for a flag count: one for an eighth, two for a sixteenth.',
   },
   {
+    name: 'setGlyphUseRecorder',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: "Watches which artwork each drawn glyph comes from: the font, or this engine's own.",
+  },
+  {
     name: 'glyphMappingTables',
     kind: 'function',
     group: 'glyphs',
@@ -379,6 +386,13 @@ export const PUBLIC_API: readonly PublicApiEntry[] = [
     group: 'glyphs',
     runtime: 'both',
     summary: 'One glyph as SVG markup at a position and staff size.',
+  },
+  {
+    name: 'notDrawnDiagnostic',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The one wording for a glyph that exists in the plan and not in the ink.',
   },
   {
     name: 'missingOriginalGlyphDiagnostic',

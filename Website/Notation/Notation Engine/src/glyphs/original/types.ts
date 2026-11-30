@@ -1,0 +1,50 @@
+/**
+ * Part W.2: the shape of a glyph definition.
+ *
+ * Split out of `geometry.ts` when the artwork grew into several files:
+ * every family file needs this type, and importing it from `geometry.ts`
+ * would make the module that lists the glyphs depend on the module that
+ * draws them. `geometry.ts` re-exports these names, so the public surface
+ * did not move.
+ */
+export type GlyphCategory =
+  | 'clef'
+  | 'notehead'
+  | 'rest'
+  | 'accidental'
+  | 'flag'
+  | 'articulation'
+  | 'ornament'
+  | 'barline'
+  | 'timeSignature'
+  | 'pedal'
+  | 'span';
+
+export type GlyphStatus = 'implemented' | 'planned' | 'unsupported';
+
+export interface GlyphStroke {
+  readonly path: string;
+  readonly width: number;
+}
+
+export interface OriginalGlyphDefinition {
+  /** Stable internal identity. Never a codepoint, never a font name. */
+  readonly id: string;
+  readonly category: GlyphCategory;
+  readonly status: GlyphStatus;
+  /** Interoperability reference only: which SMuFL name this glyph answers to. */
+  readonly smuflName?: string;
+  /**
+   * Further SMuFL names this same artwork answers to. A staccato above and
+   * a staccato below are one dot and a placement, not two drawings, and the
+   * font spells them as two names -- so the lookup has to accept both.
+   */
+  readonly smuflAliases?: readonly string[];
+  readonly description: string;
+  /** Horizontal advance in staff spaces. */
+  readonly advanceWidth: number;
+  readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
+  readonly fills?: readonly string[];
+  readonly strokes?: readonly GlyphStroke[];
+  readonly fillRule?: 'nonzero' | 'evenodd';
+}

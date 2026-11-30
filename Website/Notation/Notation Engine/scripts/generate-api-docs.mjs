@@ -34,28 +34,71 @@ const OUT = path.resolve(ROOT, '../../Notation/Notation Plan/Documentation/API.m
  * covered by any stability promise.
  */
 const ENTRY_POINTS = [
-  ['Rendering', ['renderFromMusicXml', 'renderParsedMusicXml', 'parseMusicXml', 'unzipMxl', 'parseMidiFile']],
+  [
+    'Rendering',
+    ['renderFromMusicXml', 'renderParsedMusicXml', 'parseMusicXml', 'unzipMxl', 'parseMidiFile'],
+  ],
   ['Configuration', ['resolveConfig', 'DEFAULT_CONFIG']],
   [
     'Playback and cursor',
-    ['getEventStream', 'getTrackEventStream', 'positionToX', 'playheadX', 'xToPosition', 'resolvePosition', 'computeCursorPlacement', 'renderCursor', 'notationEventId', 'elementIdForNoteId'],
+    [
+      'getEventStream',
+      'getTrackEventStream',
+      'positionToX',
+      'playheadX',
+      'xToPosition',
+      'resolvePosition',
+      'computeCursorPlacement',
+      'renderCursor',
+      'notationEventId',
+      'elementIdForNoteId',
+    ],
   ],
   [
     'Repeats (playback order)',
-    ['performanceSecondsToWritten', 'performanceTickToWritten', 'writtenTickToPerformanceTicks', 'buildRepeatPlan'],
+    [
+      'performanceSecondsToWritten',
+      'performanceTickToWritten',
+      'writtenTickToPerformanceTicks',
+      'buildRepeatPlan',
+    ],
   ],
   ['Resize', ['resizePureScale', 'needsReflow', 'extractViewBox', 'computePxPerStaffSpace']],
-  ['Export', ['exportSvg', 'exportPng', 'exportPdf', 'rasterizeSvg', 'encodePng', 'encodePdf', 'browserRasterBackend', 'svgToDataUri']],
-  ['Debug', ['measureSvgBoxes', 'computeDebugSkylines', 'renderBoundingBoxOverlay', 'renderSkylineOverlay', 'filterDiagnostics']],
+  [
+    'Export',
+    [
+      'exportSvg',
+      'exportPng',
+      'exportPdf',
+      'rasterizeSvg',
+      'encodePng',
+      'encodePdf',
+      'browserRasterBackend',
+      'svgToDataUri',
+    ],
+  ],
+  [
+    'Debug',
+    [
+      'measureSvgBoxes',
+      'computeDebugSkylines',
+      'renderBoundingBoxOverlay',
+      'renderSkylineOverlay',
+      'filterDiagnostics',
+    ],
+  ],
 ];
 
 /** Every `.d.ts` under dist/, as module-relative paths. */
 function declarationFiles(dir = DIST, prefix = '') {
   const out = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of fs
+    .readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...declarationFiles(full, `${prefix}${entry.name}/`));
-    else if (entry.name.endsWith('.d.ts')) out.push({ file: full, module: prefix + entry.name.replace(/\.d\.ts$/, '') });
+    else if (entry.name.endsWith('.d.ts'))
+      out.push({ file: full, module: prefix + entry.name.replace(/\.d\.ts$/, '') });
   }
   return out;
 }
@@ -72,8 +115,16 @@ function summarize(docComment) {
   if (text === '') return '';
   // First sentence: up to a period followed by a space or end, ignoring
   // the periods inside "e.g." and section references like "§9.14".
-  const match = /^(.*?[.!?])(\s|$)/.exec(text.replace(/e\.g\./g, 'eg').replace(/i\.e\./g, 'ie').replace(/§(\d+)\.(\d+)/g, '§$1_$2'));
-  const sentence = (match ? match[1] : text).replace(/\beg\b/g, 'e.g.').replace(/\bie\b/g, 'i.e.').replace(/§(\d+)_(\d+)/g, '§$1.$2');
+  const match = /^(.*?[.!?])(\s|$)/.exec(
+    text
+      .replace(/e\.g\./g, 'eg')
+      .replace(/i\.e\./g, 'ie')
+      .replace(/§(\d+)\.(\d+)/g, '§$1_$2'),
+  );
+  const sentence = (match ? match[1] : text)
+    .replace(/\beg\b/g, 'e.g.')
+    .replace(/\bie\b/g, 'i.e.')
+    .replace(/§(\d+)_(\d+)/g, '§$1.$2');
   return sentence.length > 300 ? sentence.slice(0, 297) + '...' : sentence;
 }
 
@@ -112,7 +163,8 @@ function parseDeclarations(source) {
       continue;
     }
 
-    const match = /^export (declare )?(function|const|class|interface|type|enum) ([A-Za-z0-9_$]+)/.exec(line);
+    const match =
+      /^export (declare )?(function|const|class|interface|type|enum) ([A-Za-z0-9_$]+)/.exec(line);
     if (match === null) {
       if (line.trim() !== '') doc = undefined;
       continue;
@@ -130,7 +182,10 @@ function parseDeclarations(source) {
     items.push({
       kind: match[2] === 'const' ? 'const' : match[2],
       name: match[3],
-      signature: signature.replace(/^export declare /, 'export ').split('\n')[0].replace(/\s*\{$/, ''),
+      signature: signature
+        .replace(/^export declare /, 'export ')
+        .split('\n')[0]
+        .replace(/\s*\{$/, ''),
       summary: summarize(doc),
     });
     doc = undefined;
@@ -153,23 +208,29 @@ function main() {
     // long-lived checkout can accumulate `.d.ts` for modules that no longer
     // exist under `src/`. Reading those would document a module the engine
     // does not have. Only document a module that still has a source file.
-    if (!fs.existsSync(path.join(ROOT, 'src', `${module}.ts`)) && !fs.existsSync(path.join(ROOT, 'src', module))) {
+    if (
+      !fs.existsSync(path.join(ROOT, 'src', `${module}.ts`)) &&
+      !fs.existsSync(path.join(ROOT, 'src', module))
+    ) {
       continue;
     }
     const items = parseDeclarations(fs.readFileSync(file, 'utf8'));
     if (items.length === 0) continue;
     byModule.set(module, items);
-    for (const item of items) if (!byName.has(item.name)) byName.set(item.name, { ...item, module });
+    for (const item of items)
+      if (!byName.has(item.name)) byName.set(item.name, { ...item, module });
   }
 
   const out = [];
   out.push('# API reference');
   out.push('');
   out.push('<!-- GENERATED by scripts/generate-api-docs.mjs from the emitted .d.ts files.');
-  out.push('     Do not edit by hand: `npm run docs:check` fails if this drifts from the code. -->');
+  out.push(
+    '     Do not edit by hand: `npm run docs:check` fails if this drifts from the code. -->',
+  );
   out.push('');
   out.push(
-    'Everything below is reachable from the bundle\'s single `NotationEngine` global ' +
+    "Everything below is reachable from the bundle's single `NotationEngine` global " +
       '(or from `import ... from "notation-engine"`).',
   );
   out.push('');
@@ -242,13 +303,17 @@ function main() {
       );
       process.exit(1);
     }
-    console.log(`Notation/Notation Plan/Documentation/API.md is up to date (${byName.size} symbols).`);
+    console.log(
+      `Notation/Notation Plan/Documentation/API.md is up to date (${byName.size} symbols).`,
+    );
     return;
   }
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, generated);
-  console.log(`Notation/Notation Plan/Documentation/API.md: ${byName.size} symbols across ${byModule.size} modules.`);
+  console.log(
+    `Notation/Notation Plan/Documentation/API.md: ${byName.size} symbols across ${byModule.size} modules.`,
+  );
 }
 
 main();

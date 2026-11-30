@@ -56,7 +56,7 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
       );
     } else {
       const glyph = requireGlyph('repeatDot', 'repeat dot');
-      const dotOptions = { fontFamily, color };
+      const dotOptions = { fontFamily, color, glyphSource: options.glyphSource };
       parts.push(
         drawGlyph(glyph, x + stroke.x, staffBottomY + style.barline.repeatDotUpperY, dotOptions),
       );

@@ -8,24 +8,23 @@ import {
   type TimeSignature,
 } from '../geometry/time-signature.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
+import { originalGlyph } from '../glyphs/original/index.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { ResolvedStyle } from '../config/style.js';
 import { drawGlyph } from './glyph.js';
 
 /** Draws a display string left to right using each glyph's Bravura advance width. Returns markup only -- see textWidth() for total horizontal advance. */
-function renderDigitString(
-  text: string,
-  x: number,
-  y: number,
-  fontFamily: string,
-  color: string,
-): string {
+function renderDigitString(text: string, x: number, y: number, options: InkOptions): string {
   const parts: string[] = [];
   let cursor = x;
   for (const ch of text) {
     const glyph = glyphForTimeSigChar(ch);
-    parts.push(drawGlyph(glyph, cursor, y, { fontFamily, color }));
-    cursor += charAdvance(ch);
+    parts.push(drawGlyph(glyph, cursor, y, options));
+    // Our own digits advance by their own width, the font's by its own:
+    // spacing and artwork have to agree, or a "12" draws its 2 under the 1.
+    const own = options.glyphSource === 'original' ? originalGlyph(glyph.name) : undefined;
+    cursor +=
+      own !== undefined && own.status === 'implemented' ? own.advanceWidth : charAdvance(ch);
   }
   return parts.join('\n');
 }
@@ -66,6 +65,7 @@ export function renderTimeSignature(
     return drawGlyph(glyph, x, staffBottomY + symbolBaseline, {
       fontFamily,
       color,
+      glyphSource: options.glyphSource,
     });
   }
 
@@ -78,19 +78,15 @@ export function renderTimeSignature(
   const numX = x + (blockWidth - numWidth) / 2;
   const denX = x + (blockWidth - denWidth) / 2;
 
-  const numerator = renderDigitString(
-    numText,
-    numX,
-    staffBottomY + numeratorBaseline,
+  const numerator = renderDigitString(numText, numX, staffBottomY + numeratorBaseline, {
     fontFamily,
     color,
-  );
-  const denominator = renderDigitString(
-    denText,
-    denX,
-    staffBottomY + denominatorBaseline,
+    glyphSource: options.glyphSource,
+  });
+  const denominator = renderDigitString(denText, denX, staffBottomY + denominatorBaseline, {
     fontFamily,
     color,
-  );
+    glyphSource: options.glyphSource,
+  });
   return `${numerator}\n${denominator}`;
 }

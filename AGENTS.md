@@ -132,10 +132,32 @@ Run every command from `Website/Notation/Notation Engine/`.
   re-flow decision (`resizePureScale` is the O(1) path; re-flow re-renders
   from the cached `Score`). Page mode re-flows when usable width OR usable
   height changes.
-- Glyph geometry (bBox/anchor/advance) always comes from the bundled Bravura
-  metrics, never the font the browser loads. A `config.fonts.musicFont` other
-  than `Bravura` draws a `MUSIC_FONT_METRICS` diagnostic; only a
+- Glyph geometry (bBox/anchor/advance) never comes from the font the browser
+  loads. It comes from the bundled Bravura metrics, or -- when the glyph has
+  artwork in `src/glyphs/original/` -- from measuring that path
+  (`config.glyphs.source`, PLAN Part W). A `config.fonts.musicFont` other than
+  `Bravura` draws a `MUSIC_FONT_METRICS` diagnostic; only a
   Bravura-compatible-metrics SMuFL font is supported.
+
+## The original glyph system (PLAN Part W)
+
+- Artwork lives in `src/glyphs/original/` split by family (`geometry.ts`
+  clefs/noteheads/rests/accidentals, `numerals.ts` digits, `symbols.ts`
+  ornaments/articulations/dynamics/techniques/pedals). A glyph is
+  `{id, category, status, smuflName, advanceWidth, anchors?, fills?, strokes?}`
+  in staff spaces, y up, origin at the reference point -- never a codepoint.
+- A family shares one pen: one stroke width, one wave skeleton, one numeral
+  box. Draw the family, not ten unrelated shapes; a family that does not share
+  its skeleton stops looking like a family at score size.
+- `originalGlyph(nameOrId)` resolves by internal id or SMuFL name; adding a
+  glyph with the right `smuflName` is all it takes for every renderer that
+  already asks for that name to draw it.
+- Inner counters (hollow noteheads, the "8" of a clef) need
+  `fillRule: 'evenodd'` when drawn as nested subpaths, or the hole is filled.
+- Regenerate after touching artwork: `npm run glyphs:inventory`,
+  `glyphs:specimen`, `glyphs:coverage` (`glyphs:check` is part of `verify`).
+  Coverage renders every fixture with `glyphs.source = "original"` and fails
+  the build if a glyph that has artwork still came from the font.
 
 ## MusicXML transposition (PLAN Part D)
 

@@ -37,7 +37,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = path.join(ROOT, 'test', 'fixtures');
-const OUT = path.resolve(ROOT, '../../Notation/Notation Plan/Documentation/MusicXML-Fixture-Matrix.md');
+const OUT = path.resolve(
+  ROOT,
+  '../../Notation/Notation Plan/Documentation/MusicXML-Fixture-Matrix.md',
+);
 
 /**
  * The behaviors Part D names, in a fixed order, each with a label and a
@@ -48,26 +51,43 @@ const BEHAVIORS = [
   ['partwise', 'partwise', (xml) => /<score-partwise\b/.test(xml)],
   ['timewise', 'timewise', (xml) => /<score-timewise\b/.test(xml)],
   ['mxl', 'MXL (zipped)', (xml, file) => file.endsWith('.mxl')],
-  ['changing-attributes', 'changing attributes', (xml) => {
-    const measures = [...xml.matchAll(/<measure\b[^>]*>([\s\S]*?)<\/measure>/g)].map((m) => m[1]);
-    let attributesCount = 0;
-    for (const body of measures) {
-      if (!body.includes('<attributes')) continue;
-      attributesCount++;
-      // Anything before <attributes> in the measure body means it did not
-      // open the measure -- i.e. it appeared mid-measure.
-      if (body.slice(0, body.indexOf('<attributes')).trim() !== '') return true;
-    }
-    return attributesCount > 1;
-  }],
-  ['changing-divisions', 'changing divisions', (xml) => {
-    const values = [...xml.matchAll(/<divisions>\s*([^<]+?)\s*<\/divisions>/g)].map((m) => m[1]);
-    return new Set(values).size > 1;
-  }],
-  ['voices', 'voices', (xml) => new Set([...xml.matchAll(/<voice>\s*([^<]+?)\s*<\/voice>/g)].map((m) => m[1])).size > 1],
+  [
+    'changing-attributes',
+    'changing attributes',
+    (xml) => {
+      const measures = [...xml.matchAll(/<measure\b[^>]*>([\s\S]*?)<\/measure>/g)].map((m) => m[1]);
+      let attributesCount = 0;
+      for (const body of measures) {
+        if (!body.includes('<attributes')) continue;
+        attributesCount++;
+        // Anything before <attributes> in the measure body means it did not
+        // open the measure -- i.e. it appeared mid-measure.
+        if (body.slice(0, body.indexOf('<attributes')).trim() !== '') return true;
+      }
+      return attributesCount > 1;
+    },
+  ],
+  [
+    'changing-divisions',
+    'changing divisions',
+    (xml) => {
+      const values = [...xml.matchAll(/<divisions>\s*([^<]+?)\s*<\/divisions>/g)].map((m) => m[1]);
+      return new Set(values).size > 1;
+    },
+  ],
+  [
+    'voices',
+    'voices',
+    (xml) =>
+      new Set([...xml.matchAll(/<voice>\s*([^<]+?)\s*<\/voice>/g)].map((m) => m[1])).size > 1,
+  ],
   ['chords', 'chords', (xml) => /<chord\s*\/>/.test(xml)],
   ['rests', 'rests', (xml) => /<rest\b/.test(xml)],
-  ['unpitched-percussion', 'unpitched percussion', (xml) => /<unpitched\b/.test(xml) || /<sign>\s*percussion\b/.test(xml)],
+  [
+    'unpitched-percussion',
+    'unpitched percussion',
+    (xml) => /<unpitched\b/.test(xml) || /<sign>\s*percussion\b/.test(xml),
+  ],
   ['lyrics', 'lyrics', (xml) => /<lyric\b/.test(xml)],
   ['directions', 'directions', (xml) => /<direction\b/.test(xml)],
   ['harmony', 'harmony', (xml) => /<harmony\b/.test(xml)],
@@ -140,7 +160,7 @@ function main() {
     'Which behavior each fixture exercises, and which program wrote it. ' +
       'The behaviors are read from the XML (an `<attributes>` that does not open its measure ' +
       'IS a mid-measure change), so a fixture cannot claim a behavior it does not contain. ' +
-      'Provenance is the file\'s own `<software>`; a fixture with none was authored or reduced ' +
+      "Provenance is the file's own `<software>`; a fixture with none was authored or reduced " +
       'in this repo.',
   );
   out.push('');
@@ -184,9 +204,14 @@ function main() {
   out.push('| Fixture | Format | Provenance | Behaviors | Used by |');
   out.push('| --- | --- | --- | --- | --- |');
   for (const r of rows) {
-    const format = r.dir === 'mxl' ? 'MXL' : r.behaviors.includes('timewise') ? 'timewise' : 'partwise';
+    const format =
+      r.dir === 'mxl' ? 'MXL' : r.behaviors.includes('timewise') ? 'timewise' : 'partwise';
     const provenance = r.exporter === null ? '_hand-authored in this repo_' : r.exporter;
-    const behaviors = r.behaviors.filter((b) => b !== 'partwise' && b !== 'timewise').map((b) => label.get(b)).join(', ') || '--';
+    const behaviors =
+      r.behaviors
+        .filter((b) => b !== 'partwise' && b !== 'timewise')
+        .map((b) => label.get(b))
+        .join(', ') || '--';
     const used = r.tests.length === 0 ? '**none**' : r.tests.map((t) => `\`${t}\``).join(', ');
     out.push(`| \`${r.rel}\` | ${format} | ${provenance} | ${behaviors} | ${used} |`);
   }
@@ -211,7 +236,9 @@ function main() {
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, generated);
-  console.log(`Notation/Notation Plan/Documentation/MusicXML-Fixture-Matrix.md: ${rows.length} fixtures.`);
+  console.log(
+    `Notation/Notation Plan/Documentation/MusicXML-Fixture-Matrix.md: ${rows.length} fixtures.`,
+  );
 }
 
 main();

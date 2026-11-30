@@ -142,6 +142,23 @@ export interface FontsConfig {
   readonly sizes: FontSizeConfig;
 }
 
+// ---- glyphs (Part W: which artwork notation symbols are drawn from) ----
+
+export type GlyphSource = 'font' | 'original';
+
+export interface GlyphsConfig {
+  /**
+   * Where notation artwork comes from.
+   *
+   * `'font'` draws the bundled SMuFL font, which is where the engine
+   * started. `'original'` draws this engine's own glyph geometry
+   * (`src/glyphs/original/`) and falls back to the font for any glyph it
+   * has not drawn yet -- so switching never leaves a hole in a score, and
+   * the remaining gaps are exactly the inventory's `planned` list.
+   */
+  readonly source: GlyphSource;
+}
+
 // ---- cursor (Phase 45-47: cursor-moves vs notation-moves sync) ----
 
 export type CursorMode = 'cursorMoves' | 'notationMoves';
@@ -496,6 +513,7 @@ export interface EngineConfig {
   readonly colors: ColorConfig;
   readonly layout: LayoutConfig;
   readonly fonts: FontsConfig;
+  readonly glyphs: GlyphsConfig;
   readonly cursor: CursorConfig;
   readonly noteheadMapping: NoteheadMappingConfig;
   readonly beam: BeamConfig;
@@ -531,6 +549,7 @@ export interface EngineConfig {
 export interface PartialEngineConfig {
   readonly colors?: Partial<ColorConfig>;
   readonly layout?: Partial<LayoutConfig>;
+  readonly glyphs?: Partial<GlyphsConfig>;
   readonly fonts?: Partial<Omit<FontsConfig, 'sizes'>> & {
     readonly sizes?: Partial<FontSizeConfig>;
   };
@@ -567,6 +586,12 @@ export const DEFAULT_CONFIG: EngineConfig = {
     // 20 real pixels per staff space -- the scale `renderFromMusicXml`
     // has always emitted, now stated here instead of inside the renderer.
     pxPerStaffSpace: 20,
+  },
+  glyphs: {
+    // Part W's artwork is a first batch (34 of 45 glyphs), so the font is
+    // still the default source. `'original'` is available, tested, and
+    // falls back per glyph.
+    source: 'font',
   },
   fonts: {
     musicFont: 'Bravura',
@@ -738,6 +763,7 @@ export function resolveConfig(overrides?: PartialEngineConfig): EngineConfig {
       ...overrides?.fonts,
       sizes: { ...DEFAULT_CONFIG.fonts.sizes, ...overrides?.fonts?.sizes },
     },
+    glyphs: { ...DEFAULT_CONFIG.glyphs, ...overrides?.glyphs },
     cursor: { ...DEFAULT_CONFIG.cursor, ...overrides?.cursor },
     noteheadMapping: { ...DEFAULT_CONFIG.noteheadMapping, ...overrides?.noteheadMapping },
     beam: { ...DEFAULT_CONFIG.beam, ...overrides?.beam },

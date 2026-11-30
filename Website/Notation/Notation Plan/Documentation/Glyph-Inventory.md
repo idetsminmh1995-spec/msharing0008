@@ -6,20 +6,21 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**45 glyphs: 34 drawn, 9 planned, 2 not applicable.**
+**97 glyphs: 95 drawn, 0 planned, 2 not applicable.**
 
 | Category | Glyphs |
 |---|---|
 | accidental | 6 |
-| articulation | 5 |
-| barline | 5 |
-| clef | 5 |
-| flag | 3 |
-| notehead | 10 |
-| ornament | 1 |
+| articulation | 18 |
+| barline | 7 |
+| clef | 6 |
+| flag | 4 |
+| notehead | 15 |
+| ornament | 9 |
+| pedal | 2 |
 | rest | 6 |
 | span | 2 |
-| timeSignature | 2 |
+| timeSignature | 22 |
 
 ## accidental
 
@@ -30,17 +31,30 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.accidental.natural` | implemented | `accidentalNatural` | 0.820 | (-0.405, -0.600) → (0.405, 0.600) | 20 | Natural: two verticals offset, joined by two horizontals. |
 | `msharing.accidental.doubleSharp` | implemented | `accidentalDoubleSharp` | 0.780 | (-0.400, -0.400) → (0.382, 0.400) | 10 | Double sharp: a saltire of two tapered strokes. |
 | `msharing.accidental.doubleFlat` | implemented | `accidentalDoubleFlat` | 1.160 | (-0.485, -0.860) → (0.520, 0.460) | 17 | Double flat: two bowls on one stem. |
-| `msharing.accidental.microtonal.quarterFlat` | planned | `accidentalQuarterFlat` | 0.800 | — | — | Microtonal accidentals, needed for extended tuning. |
+| `msharing.accidental.microtonal.quarterFlat` | implemented | `accidentalQuarterFlat` | 0.800 | (-0.060, -0.200) → (0.360, 1.100) | 11 | Quarter-tone flat: a flat whose stem is cut to a quarter. |
 
 ## articulation
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
+| `msharing.articulation.marcato` | implemented | `articMarcatoAbove` | 1.200 | (-0.580, -0.200) → (0.580, 0.220) | 4 | Marcato: a wide, flat wedge pointing up. |
+| `msharing.articulation.stress` | implemented | `articStressBelow` | 0.900 | (-0.420, -0.100) → (0.420, 0.100) | 2 | Stress: a short thick stroke on the notehead side. |
+| `msharing.articulation.unstress` | implemented | `articUnstressBelow` | 0.600 | (-0.200, -0.200) → (0.200, 0.200) | 12 | Unstress: a small open circle. |
+| `msharing.articulation.tenutoStaccato` | implemented | `articTenutoStaccatoAbove` | 0.900 | (-0.385, -0.280) → (0.385, 0.265) | 8 | Tenuto-staccato: a stroke with a dot beneath it. |
+| `msharing.dynamic.fortissimo` | implemented | `dynamicFF` | 1.500 | (-0.620, -0.520) → (0.600, 0.500) | 22 | ff: two fat F stems, the second slightly lower. |
+| `msharing.dynamic.mezzoForte` | implemented | `dynamicMF` | 1.600 | (-0.740, -0.520) → (0.700, 0.400) | 28 | mf: a lowercase m beside an F stem. |
+| `msharing.technique.doit` | implemented | `brassDoitMedium` | 1.200 | (-0.470, -0.570) → (0.470, 0.570) | 3 | Doit: a rising wavy line after the note. |
+| `msharing.technique.fall` | implemented | `brassFallSmoothMedium` | 1.200 | (-0.470, -0.570) → (0.470, 0.570) | 3 | Fall: the same line, falling. |
+| `msharing.technique.plop` | implemented | `brassPlop` | 0.800 | (-0.090, -0.310) → (0.100, 0.670) | 8 | Plop: a short drop onto the notehead. |
+| `msharing.technique.scoop` | implemented | `brassScoop` | 0.800 | (-0.141, -0.670) → (0.090, 0.330) | 8 | Scoop: a short rise into the notehead. |
+| `msharing.breath.comma` | implemented | `breathMarkComma` | 0.500 | (-0.123, -0.340) → (0.117, 0.340) | 6 | Breath mark: a comma above the staff. |
+| `msharing.breath.caesura` | implemented | `caesura` | 0.800 | (-0.245, -0.485) → (0.365, 0.485) | 4 | Caesura: two slanted strokes, the pause sign. |
+| `msharing.tremolo.two` | implemented | `tremolo2` | 0.700 | (-0.305, -0.205) → (0.305, 0.405) | 4 | Two tremolo strokes. |
+| `msharing.tremolo.three` | implemented | `tremolo3` | 0.700 | (-0.305, -0.365) → (0.305, 0.545) | 6 | Three tremolo strokes. |
 | `msharing.articulation.staccato` | implemented | `articStaccatoAbove` | 0.300 | (-0.130, -0.130) → (0.130, 0.130) | 6 | Staccato: one dot. |
 | `msharing.articulation.tenuto` | implemented | `articTenutoAbove` | 1.000 | (-0.500, -0.060) → (0.500, 0.060) | 5 | Tenuto: one short horizontal stroke. |
 | `msharing.articulation.accent` | implemented | `articAccentAbove` | 0.900 | (-0.500, -0.220) → (0.500, 0.340) | 4 | Accent: a wedge, wide end at the note. |
 | `msharing.articulation.fermata` | implemented | `fermataAbove` | 1.500 | (-0.715, -0.050) → (0.715, 0.655) | 8 | Fermata: a wide arc with a dot beneath it. |
-| `msharing.articulation.marcato` | planned | `articMarcatoAbove` | 0.900 | — | — | Marcato: a narrow wedge. |
 
 ## barline
 
@@ -51,16 +65,19 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.barline.repeatStart` | implemented | `repeatLeft` | 1.200 | (-0.500, -2.000) → (0.400, 2.000) | 22 | Repeat sign facing forward: thick bar, thin bar, two dots. |
 | `msharing.barline.repeatEnd` | implemented | `repeatRight` | 1.200 | (-0.400, -2.000) → (0.500, 2.000) | 22 | Repeat sign facing back: two dots, thin bar, thick bar. |
 | `msharing.barline.final` | implemented | `barlineFinal` | 1.000 | (-0.400, -2.000) → (0.200, 2.000) | 10 | Final barline: thin bar then thick bar. |
+| `msharing.barline.repeatDot` | implemented | `repeatDot` | 0.700 | (0.000, -0.350) → (0.700, 0.350) | 6 | The dot of a repeat sign: larger than an augmentation dot, and its own glyph. |
+| `msharing.brace` | implemented | `brace` | 0.600 | (0.040, -2.080) → (0.580, 2.080) | 5 | Grand-staff brace: two mirrored S-curves meeting at a point, stroked so it thickens and thins like a drawn brace. |
 
 ## clef
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
+| `msharing.clef.tab6` | implemented | `6stringTabClef` | 1.300 | (-0.470, -1.120) → (0.470, 0.970) | 12 | Tablature clef: a T whose crossbar spans the staff, with 6 under it. |
 | `msharing.clef.g` | implemented | `gClef` | 1.300 | (-0.347, -1.597) → (0.561, 1.588) | 24 | Treble clef: a stem with a spiral head, hooked at the foot. |
 | `msharing.clef.f` | implemented | `fClef` | 1.350 | (-0.050, -0.620) → (0.970, 0.554) | 18 | Bass clef: a comma-shaped head with two dots. |
-| `msharing.clef.c` | implemented | `cClef` | 1.350 | (-0.598, -1.050) → (0.598, 1.050) | 23 | C clef: two mirrored hooks meeting at a centre stem. |
+| `msharing.clef.c` | implemented | `cClef` | 1.350 | (-0.624, -1.050) → (0.060, 1.050) | 19 | C clef: two mirrored hooks meeting at a centre stem. |
 | `msharing.clef.percussion` | implemented | `unpitchedPercussionClef1` | 1.100 | (-0.320, -0.500) → (0.320, 0.500) | 10 | Percussion clef: two heavy vertical bars. |
-| `msharing.clef.g.8vb` | planned | `gClef8vb` | 1.500 | — | — | Treble clef with a small 8 below, for octave-transposing parts. |
+| `msharing.clef.g.8vb` | implemented | `gClef8vb` | 1.500 | (-0.347, -2.495) → (0.561, 1.588) | 36 | Treble clef with a small 8 below, for octave-transposing parts. |
 
 ## flag
 
@@ -68,12 +85,17 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 |---|---|---|---|---|---|---|
 | `msharing.flag.eighth` | implemented | `flag8thUp` | 0.620 | (0.000, -1.100) → (0.502, 0.000) | 6 | Eighth-note flag, one crescent from the stem tip. |
 | `msharing.flag.sixteenth` | implemented | `flag16thUp` | 0.620 | (0.000, -1.720) → (0.502, 0.000) | 12 | Sixteenth-note flag: two crescents from the stem tip. |
-| `msharing.flag.thirtySecond` | planned | `flag32ndUp` | 0.620 | — | — | Thirty-second-note flag: three crescents. |
+| `msharing.flag.thirtySecond` | implemented | `flag32ndUp` | 0.620 | (0.000, -1.740) → (0.502, 0.000) | 18 | Thirty-second-note flag: three crescents. |
+| `msharing.flag.eighthDown` | implemented | `flag8thDown` | 0.620 | (0.000, 0.000) → (0.502, 1.100) | 6 | Eighth-note flag below the stem tip: the upward crescent reflected. |
 
 ## notehead
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
+| `msharing.notehead.graceAcciaccatura` | implemented | `graceNoteAcciaccaturaStemDown` | 0.900 | (-0.300, -1.445) → (0.750, 0.240) | 10 | Acciaccatura: a small filled notehead with a slashed stem. |
+| `msharing.notehead.graceAppoggiatura` | implemented | `graceNoteAppoggiaturaStemDown` | 0.900 | (-0.300, -1.445) → (0.722, 0.240) | 14 | Appoggiatura: a small filled notehead with a plain stem and flag. |
+| `msharing.notehead.circleX` | implemented | `noteheadCircleX` | 1.180 | (-0.600, -0.450) → (0.600, 0.450) | 16 | Circle-x notehead: an open circle with an X inside. |
+| `msharing.notehead.heavyXHat` | implemented | `noteheadHeavyXHat` | 1.180 | (-0.560, -0.480) → (0.560, 0.840) | 15 | Heavy x-hat notehead: a thick X with a hat above it. |
 | `msharing.notehead.filled` | implemented | `noteheadBlack` | 1.180 | (-0.590, -0.500) → (0.590, 0.500) | 6 | Filled notehead (quarter and shorter). |
 | `msharing.notehead.half` | implemented | `noteheadHalf` | 1.180 | (-0.590, -0.500) → (0.590, 0.500) | 12 | Hollow notehead (half note), drawn as a ring. |
 | `msharing.notehead.whole` | implemented | `noteheadWhole` | 1.580 | (-0.790, -0.500) → (0.790, 0.500) | 12 | Whole-note head: a wide hollow oval. |
@@ -82,14 +104,30 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.notehead.diamond` | implemented | `noteheadDiamondBlack` | 1.300 | (-0.620, -0.560) → (0.620, 0.560) | 5 | Diamond notehead (harmonics, guitar tablature). |
 | `msharing.notehead.triangle` | implemented | `noteheadTriangleUpBlack` | 1.300 | (-0.620, -0.440) → (0.620, 0.600) | 4 | Triangle notehead (percussion). |
 | `msharing.notehead.slash` | implemented | `noteheadSlashHorizontalEnds` | 1.300 | (-0.600, -0.170) → (0.600, 0.170) | 5 | Slash notehead (rhythm notation). |
-| `msharing.notehead.cluster` | planned | `noteheadClusterSquareWhite` | 1.200 | — | — | Cluster noteheads, needed for contemporary notation. |
+| `msharing.notehead.cluster` | implemented | `noteheadClusterSquareWhite` | 1.200 | (-0.600, -0.450) → (0.600, 0.450) | 10 | Cluster notehead: a hollow square, the second-tone cluster sign. |
+| `msharing.metronome.quarterUp` | implemented | `metNoteQuarterUp` | 0.900 | (-0.590, -0.500) → (0.590, 3.500) | 11 | Metronome note: a filled notehead with a stem, drawn as one glyph so it needs no assembly. |
 | `msharing.augmentationDot` | implemented | `augmentationDot` | 0.340 | (-0.130, -0.130) → (0.130, 0.130) | 6 | Augmentation dot, placed to the right of a notehead. |
 
 ## ornament
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
-| `msharing.ornament.trill` | planned | `ornamentTrill` | 1.400 | — | — | Trill: a wavy line, drawn as a span by the renderer today. |
+| `msharing.ornament.trill` | implemented | `ornamentTrill` | 1.700 | (-0.830, -0.210) → (0.830, 0.210) | 7 | Trill: a wavy line, thicker in the middle than at its ends. |
+| `msharing.ornament.shortTrill` | implemented | `ornamentShortTrill` | 1.200 | (-0.580, -0.380) → (0.700, 0.360) | 10 | Short trill: two waves and a tail, the Baroque sign. |
+| `msharing.ornament.turn` | implemented | `ornamentTurn` | 1.200 | (-0.470, -0.370) → (0.470, 0.370) | 16 | Turn: an S laid on its side, rising then falling. |
+| `msharing.ornament.turnInverted` | implemented | `ornamentTurnInverted` | 1.200 | (-0.470, -0.370) → (0.470, 0.370) | 16 | Inverted turn: the same S, falling then rising. |
+| `msharing.ornament.turnSlash` | implemented | `ornamentTurnSlash` | 1.300 | (-0.470, -0.575) → (0.470, 0.575) | 18 | Slashed turn: a turn with a diagonal through it. |
+| `msharing.ornament.mordent` | implemented | `ornamentMordent` | 1.000 | (-0.480, -0.565) → (0.480, 0.565) | 7 | Mordent: one wave with a stroke through it. |
+| `msharing.ornament.haydn` | implemented | `ornamentHaydn` | 1.100 | (-0.480, -0.460) → (0.640, 0.460) | 10 | Haydn ornament: a short wave ending in an upward hook. |
+| `msharing.ornament.schleifer` | implemented | `ornamentSchleifer` | 1.500 | (-0.740, -0.460) → (0.740, 0.200) | 17 | Schleifer: a long wave with a downward hook at each end. |
+| `msharing.ornament.shake3` | implemented | `ornamentShake3` | 1.800 | (-0.835, -0.225) → (0.835, 0.225) | 9 | Shake: a three-turn wave, the jazz-era sign. |
+
+## pedal
+
+| Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
+|---|---|---|---|---|---|---|
+| `msharing.pedal.ped` | implemented | `keyboardPedalPed` | 3.400 | (0.080, -0.200) → (3.240, 1.320) | 25 | Pedal depress mark: the word "Ped." set below the staff. |
+| `msharing.pedal.up` | implemented | `keyboardPedalUp` | 1.200 | (-0.010, -0.030) → (1.010, 1.130) | 6 | Pedal release mark: a six-spoke asterisk. |
 
 ## rest
 
@@ -100,7 +138,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.rest.quarter` | implemented | `restQuarter` | 1.060 | (-0.180, -0.500) → (0.300, 0.500) | 13 | Quarter rest: a single zigzag stroke. |
 | `msharing.rest.eighth` | implemented | `rest8th` | 1.020 | (-0.119, -0.507) → (0.342, 0.508) | 17 | Eighth rest: a slanted stem with one hook and a dot. |
 | `msharing.rest.sixteenth` | implemented | `rest16th` | 1.020 | (-0.119, -0.507) → (0.342, 0.508) | 29 | Sixteenth rest: one hook more than an eighth rest. |
-| `msharing.rest.thirtySecond` | planned | `rest32nd` | 1.020 | — | — | Thirty-second rest: three hooks. |
+| `msharing.rest.thirtySecond` | implemented | `rest32nd` | 1.020 | (-0.119, -0.507) → (0.342, 0.680) | 41 | Thirty-second rest: the sixteenth rest with a third hook above it. |
 
 ## span
 
@@ -113,20 +151,31 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
-| `msharing.timeSignature.digits` | planned | `timeSig0` | 0.700 | — | — | Time-signature digits 0-9: not drawn yet; the renderer still uses text glyphs from the host font. |
-| `msharing.timeSignature.common` | planned | `timeSigCommon` | 1.300 | — | — | Common time (C), a planned glyph. |
+| `msharing.timeSignature.0` | implemented | `timeSig0` | 0.900 | (0.020, 0.010) → (0.880, 1.990) | 6 | Time-signature digit 0: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.1` | implemented | `timeSig1` | 0.900 | (0.050, -0.010) → (0.890, 2.050) | 5 | Time-signature digit 1: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.2` | implemented | `timeSig2` | 0.900 | (0.000, -0.010) → (0.950, 2.070) | 7 | Time-signature digit 2: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.3` | implemented | `timeSig3` | 0.900 | (-0.020, -0.070) → (0.920, 2.070) | 7 | Time-signature digit 3: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.4` | implemented | `timeSig4` | 0.900 | (-0.040, -0.010) → (1.000, 2.070) | 5 | Time-signature digit 4: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.5` | implemented | `timeSig5` | 0.900 | (-0.010, -0.070) → (0.970, 2.050) | 8 | Time-signature digit 5: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.6` | implemented | `timeSig6` | 0.900 | (0.079, -0.070) → (0.920, 2.010) | 6 | Time-signature digit 6: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.7` | implemented | `timeSig7` | 0.900 | (-0.010, -0.030) → (0.930, 2.050) | 3 | Time-signature digit 7: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.8` | implemented | `timeSig8` | 0.900 | (0.010, -0.110) → (0.890, 2.050) | 12 | Time-signature digit 8: one stroke family, two staff spaces tall. |
+| `msharing.timeSignature.9` | implemented | `timeSig9` | 0.900 | (-0.020, -0.010) → (0.821, 2.070) | 6 | Time-signature digit 9: one stroke family, two staff spaces tall. |
+| `msharing.metronome.dot` | implemented | `metAugmentationDot` | 0.400 | (-0.090, -0.090) → (0.090, 0.090) | 6 | Metronome augmentation dot: smaller than a musical one. |
+| `msharing.fingering.0` | implemented | `fingering0` | 0.900 | (0.020, 0.010) → (0.880, 1.990) | 6 | Fingering 0: the numeral, set smaller than a time signature. |
+| `msharing.fingering.1` | implemented | `fingering1` | 0.900 | (0.050, -0.010) → (0.890, 2.050) | 5 | Fingering 1: the numeral, set smaller than a time signature. |
+| `msharing.fingering.2` | implemented | `fingering2` | 0.900 | (0.000, -0.010) → (0.950, 2.070) | 7 | Fingering 2: the numeral, set smaller than a time signature. |
+| `msharing.fingering.3` | implemented | `fingering3` | 0.900 | (-0.020, -0.070) → (0.920, 2.070) | 7 | Fingering 3: the numeral, set smaller than a time signature. |
+| `msharing.fingering.4` | implemented | `fingering4` | 0.900 | (-0.040, -0.010) → (1.000, 2.070) | 5 | Fingering 4: the numeral, set smaller than a time signature. |
+| `msharing.fingering.5` | implemented | `fingering5` | 0.900 | (-0.010, -0.070) → (0.970, 2.050) | 8 | Fingering 5: the numeral, set smaller than a time signature. |
+| `msharing.fingering.6` | implemented | `fingering6` | 0.900 | (0.079, -0.070) → (0.920, 2.010) | 6 | Fingering 6: the numeral, set smaller than a time signature. |
+| `msharing.fingering.7` | implemented | `fingering7` | 0.900 | (-0.010, -0.030) → (0.930, 2.050) | 3 | Fingering 7: the numeral, set smaller than a time signature. |
+| `msharing.fingering.8` | implemented | `fingering8` | 0.900 | (0.010, -0.110) → (0.890, 2.050) | 12 | Fingering 8: the numeral, set smaller than a time signature. |
+| `msharing.fingering.9` | implemented | `fingering9` | 0.900 | (-0.020, -0.010) → (0.821, 2.070) | 6 | Fingering 9: the numeral, set smaller than a time signature. |
+| `msharing.timeSignature.common` | implemented | `timeSigCommon` | 1.300 | (-0.660, -0.405) → (0.600, 1.405) | 11 | Common time: a C with serifed terminals. |
 
 ## Not drawn yet
 
 A caller asking for one of these gets a `GLYPH_NOT_DRAWN` diagnostic and nothing
 is drawn in its place — never a substitute shape.
 
-- `msharing.clef.g.8vb` — Treble clef with a small 8 below, for octave-transposing parts.
-- `msharing.notehead.cluster` — Cluster noteheads, needed for contemporary notation.
-- `msharing.rest.thirtySecond` — Thirty-second rest: three hooks.
-- `msharing.accidental.microtonal.quarterFlat` — Microtonal accidentals, needed for extended tuning.
-- `msharing.flag.thirtySecond` — Thirty-second-note flag: three crescents.
-- `msharing.articulation.marcato` — Marcato: a narrow wedge.
-- `msharing.ornament.trill` — Trill: a wavy line, drawn as a span by the renderer today.
-- `msharing.timeSignature.digits` — Time-signature digits 0-9: not drawn yet; the renderer still uses text glyphs from the host font.
-- `msharing.timeSignature.common` — Common time (C), a planned glyph.
