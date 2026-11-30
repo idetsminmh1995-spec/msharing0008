@@ -9,7 +9,7 @@ checked by `npm run diagnostics:check`, which is part of `npm run verify`.
 A renamed code therefore shows up as a doc diff in the commit that renames
 it, and a host maintainer can see exactly what broke.
 
-Codes: 86 (9 error, 35 warning, 36 info, 6 other).
+Codes: 87 (10 error, 35 warning, 36 info, 6 other).
 
 | Code | Severity | Where it is raised |
 | --- | --- | --- |
@@ -49,6 +49,7 @@ Codes: 86 (9 error, 35 warning, 36 info, 6 other).
 | `OMR_INVALID_PAYLOAD` | -- | src/omr/contract.ts |
 | `OTHER_ARTICULATION_MAPPED` | info | src/parser/musicxml/notations.ts |
 | `OTHER_ORNAMENT_MAPPED` | info | src/parser/musicxml/notations.ts |
+| `SCORE_TOO_LARGE` | error | src/parser/musicxml/parse.ts |
 | `SLIDE_ENDPOINT_MISMATCH` | warning | src/render-from-musicxml.ts |
 | `TAB_MASK_ON_TRANSPARENT_BACKGROUND` | info | src/render-from-musicxml.ts |
 | `TAB_NOTE_MISSING_STRING_OR_FRET` | info | src/render-from-musicxml.ts |

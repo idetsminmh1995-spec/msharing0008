@@ -140,12 +140,106 @@ describe('T.2 latency budgets (opt-in: NOTATION_BENCH=1)', { skip: !BENCH }, () 
 
   test('scaling is sub-quadratic between medium and large', () => {
     const measureRatio = TIERS.large.measures / TIERS.medium.measures;
-    const medium = elapsed(() => render(generateScore('medium'))).ms;
-    const large = elapsed(() => render(generateScore('large'))).ms;
+    // Render fresh, not through the memo above: a cached tier would time at
+    // zero and turn the ratio into noise.
+    const timeOf = (name) => {
+      const xml = generateScore(name);
+      NE.renderFromMusicXml(xml, { domParser }); // warm the JIT, not the timer
+      return Math.min(
+        elapsed(() => NE.renderFromMusicXml(xml, { domParser })).ms,
+        elapsed(() => NE.renderFromMusicXml(xml, { domParser })).ms,
+      );
+    };
+    const medium = timeOf('medium');
+    const large = timeOf('large');
     console.log(`medium ${medium.toFixed(0)} ms -> large ${large.toFixed(0)} ms`);
     assert.ok(
       large / medium < measureRatio * 4,
       `${measureRatio}x the measures cost ${(large / medium).toFixed(1)}x the time`,
     );
   });
+});
+
+/**
+ * T.1/T.2: the two stages the first pass did not measure. The default suite
+ * still asks about SHAPE -- events and bytes per note must not grow with
+ * score size, which is what a quadratic stage looks like -- because a wall
+ * clock on a shared CI box is a fact about the box. The wall-clock budgets
+ * live below, behind NOTATION_BENCH=1.
+ */
+describe('T.1 playback and export scale with the score, not with its square', () => {
+  const notesOf = (name) =>
+    parse(generateScore(name)).score.parts.reduce(
+      (total, part) =>
+        total +
+        part.measures.reduce(
+          (n, measure) => n + measure.voices.reduce((v, voice) => v + voice.events.length, 0),
+          0,
+        ),
+      0,
+    );
+
+  test('the event stream has one event per sounding note, at every size', () => {
+    for (const name of ['small', 'medium']) {
+      const xml = generateScore(name);
+      const playback = render(xml).playback;
+      const events = Array.from(NE.getEventStream(playback));
+      assert.ok(events.length > 0, `${name} must sound`);
+      assert.ok(
+        events.length <= notesOf(name),
+        `${name}: ${events.length} events for ${notesOf(name)} notes`,
+      );
+      const sounded = events.reduce(
+        (total, event) => total + Array.from(event.noteIds ?? []).length,
+        0,
+      );
+      assert.ok(sounded > 0, `${name} must carry note ids`);
+    }
+  });
+
+  test('export bytes per note do not grow with score size', () => {
+    const perNote = (name) => {
+      const parsed = parse(generateScore(name));
+      return NE.writeMusicXml(parsed).length / notesOf(name);
+    };
+    const small = perNote('small');
+    const medium = perNote('medium');
+    assert.ok(
+      medium < small * 2,
+      `export cost per note grew from ${small.toFixed(0)} B to ${medium.toFixed(0)} B`,
+    );
+  });
+
+  test('export of a large score stays readable: every measure is written', () => {
+    const parsed = parse(generateScore('large'));
+    const written = NE.writeMusicXml(parsed);
+    const measures = parsed.score.parts.reduce((total, part) => total + part.measures.length, 0);
+    assert.equal(written.split('<measure ').length - 1, measures);
+  });
+});
+
+describe('T.2 wall-clock budgets (opt-in: NOTATION_BENCH=1)', () => {
+  const BUDGET_MS = { small: 1500, medium: 8000, large: 40000 };
+  const benchOnly = process.env.NOTATION_BENCH === '1' ? test : test.skip;
+
+  for (const name of ['small', 'medium', 'large']) {
+    benchOnly(`${name}: parse, render, stream and export each stay inside the budget`, () => {
+      const xml = generateScore(name);
+      const parseRun = elapsed(() => parse(xml));
+      const renderRun = elapsed(() => NE.renderFromMusicXml(xml, { domParser }));
+      const streamRun = elapsed(() => Array.from(NE.getEventStream(renderRun.value.playback)));
+      const exportRun = elapsed(() => NE.writeMusicXml(parseRun.value));
+      for (const [stage, run] of [
+        ['parse', parseRun],
+        ['render', renderRun],
+        ['stream', streamRun],
+        ['export', exportRun],
+      ]) {
+        assert.ok(
+          run.ms < BUDGET_MS[name],
+          `${name} ${stage} took ${run.ms.toFixed(0)} ms, budget ${BUDGET_MS[name]} ms`,
+        );
+      }
+    });
+  }
 });

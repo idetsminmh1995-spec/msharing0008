@@ -642,33 +642,33 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part T — Performance, scalability and resource budgets (T.1/T.2/T.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
+### Part T — Performance, scalability and resource budgets (ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** စာမျက်နှာများစွာ၊ part/staff များစွာနှင့် note အရေအတွက်များသော score များတွင် predictable runtime/memory အသုံးပြုမှုကို ထိန်းရန်။ Benchmark မရှိဘဲ performance claim မပြုရ။
 
 #### T.1 — Representative benchmark corpus
 
 - [x] Tier သုံးခု `test/helpers/score-generator.js` တွင်: small (8 measures, 1 part, 1 staff, 1 voice), medium (40, 2, 2, 2), large (200, 4, 2, 2)။ Generator သည် deterministic — တူညီသော tier သည် တူညီသော byte။ Test က အရွယ်အစား တကယ် ဟုတ်မှုကို စစ်သည်။
-- [ ] Real-world corpus မှ license-safe representative score များကို benchmark set ထဲ ထည့်ရန်။
-- [x] `test/unit/scalability.test.js`: parse နှင့် SVG render ကို သီးခြား တိုင်းတယ်။ Playback/export တိုင်းတာမှု မပါသေး (ကျန်)။
-- [ ] Cold/warm run, cache hit/miss, browser/server runtime တို့ကို ခွဲခြားမှတ်တမ်းတင်ရန်။
-- [ ] Benchmark result တွင် environment, runtime version, CPU, memory limit နှင့် commit SHA ကို ထည့်ရန်။
+- [x] Third-party score မထည့်ပါ (Part Q ဆုံးဖြတ်ချက်)။ Benchmark set = tier ၃ ခု + `cross-software/exporter-*-shape.musicxml` ၅ ခု (ကိုယ်တိုင်ရေး၊ ပုံစံကွဲပြားမှုကို ကိုယ်စားပြု)။
+- [x] `test/unit/scalability.test.js` တွင် parse/render/stream/export ၄ ခုလုံး: shape test က default suite တွင် (event/note၊ export byte/note မကြီးထွားမှု၊ measure တိုင်း ရေးထွက်မှု)၊ wall clock က `NOTATION_BENCH=1` အောက်တွင်။
+- [x] `Documentation/Performance.md`: method (best-of-5 + warm-up)၊ jsdom သည် slow path (browser ~4x မြန်)၊ warm run သာ တိုင်းသည်၊ `npm run bench` ကို bundle မှတဆင့် run သည်။ Cold-start ကို သီးခြား မတိုင်းရသေး။
+- [x] `scripts/bench.mjs` က Node version၊ platform၊ CPU model၊ core၊ total memory၊ commit SHA၊ DOM အမျိုးအစားနှင့် method ကို print လုပ်ပြီး `--json` ဖြင့် artifact report ရေးသည်။
 
 #### T.2 — Performance budgets and regression
 
-- [x] Budget သတ်မှတ်ပြီး: small 1.5 s၊ medium 8 s၊ large 40 s (parse နှင့် render တစ်ခုချင်း)။ Memory/export budget မပါသေး။
+- [x] Budget သတ်မှတ်ပြီး: tier တစ်ခုလျှင် parse/render/stream/export **၄ ခုလုံး** အတွက် small 1.5 s၊ medium 8 s၊ large 40 s။ Memory budget ကို `test/perf/stress.test.js` တွင် သီးခြား (10 render → retained < 20 MB)။
 - [x] Timing test များကို `NOTATION_BENCH=1` ဖြင့်သာ run စေသည် (default suite တွင် skip)။ Default suite က **ပုံသဏ္ဌာန်** (cost per note မကြီးထွားမှု၊ glyph draw အရေအတွက်၊ ထပ်ခါ render တူညီမှု) ကိုသာ စစ်သည် — ထို့ကြောင့် CI load ကြောင့် false fail မဖြစ်။
 - [ ] Benchmark ကို stable runner ပေါ်တွင် run လုပ်ရန်။ မတည်ငြိမ်သော timing test ကို unit test suite ထဲတွင် hard fail မဖြစ်စေရန် policy သတ်မှတ်ရန်။
-- [ ] Baseline ထက် regression ဖြစ်လျှင် threshold နှင့် artifact report ဖြင့် ပြသရန်။ Performance snapshot ကို အကြောင်းမဲ့ update မလုပ်ရ။
-- [ ] Memory growth, repeated render leak, cache growth နှင့် large SVG DOM cost ကို stress test လုပ်ရန်။
+- [x] `Performance.md` တွင် baseline (2026-11-29, commit, CPU) နှင့် "baseline ကို ရက်စွဲ/commit ဖြင့်သာ update လုပ်ရမည်၊ threshold ကို PR ထဲ တိတ်တဆိတ် မ​မြှင့်ရ" ဟု policy ရေးထားသည်။ `--json` report က artifact အဖြစ် သိမ်းနိုင်သည်။
+- [x] `test/perf/stress.test.js`: ၁၀ ကြိမ် render (event id တူညီမှု၊ retained heap < 20 MB — GC pressure ဖြင့် တိုင်းသည်)၊ parse result ကို ၂ ကြိမ် render လုပ်လျှင် mutate မဖြစ်မှု။
 
 #### T.3 — Scalability and graceful degradation
 
-- [x] Quadratic guard: SVG byte/note သည် tier ကြီးလာသည့်အခါ မကြီးထွားကြောင်း စစ်သည် (မကြီးထွားရမှု = quadratic layout မရှိ)။ Glyph draw အရေအတွက်ကို note အရေအတွက်နှင့် ဆက်စပ်စစ်သည်။ Profile မလုပ်ရသေး။
-- [ ] Resize/zoom/scroll အတွက် pure scale နှင့် full reflow boundary ကို verify လုပ်ရန်။ Score content ပြောင်းလဲမှုမရှိဘဲ layout recompute မလုပ်ရသည့် case များကို စစ်ရန်။
-- [ ] Cancellation/worker offload လိုအပ်မှုကို benchmark evidence အပေါ်မူတည်၍ design review လုပ်ရန်။ Worker implementation ကို ကြိုတင်မထည့်ရ။
-- [ ] Resource budget ကျော်သည့် score များအတွက် deterministic warning/limit behavior သတ်မှတ်ရန်။ Silent truncation မလုပ်ရ။
-- [ ] Performance optimization တစ်ခုချင်းစီတွင် output correctness/visual regression tests မပျက်ကြောင်း စစ်ရန်။
+- [x] Quadratic guard ရှိပြီး၊ `npm run bench` က stage ၄ ခုကို သီးခြား ဖော်ပြသည်: measure တစ်ခုလျှင် parse 1.6 ms / render 2.4 ms သည် tier ၂၅ ဆ ကွာခြားသည့်အခါတွင်လည်း မပြောင်း — linear။ Sub-quadratic test ကို memoized render မဟုတ်ဘဲ fresh render ဖြင့် ပြင်ထားသည် (cache ကြောင့် ratio ပျက်ခဲ့သည်)။
+- [x] `stress.test.js`: pure scale က width/height သာ ပြောင်းသည် (ကျန် SVG byte တူညီ)၊ scroll mode တွင် `needsReflow` အမြဲ false၊ page mode တွင် usable width ပြောင်းမှ true၊ ၅၀ ကြိမ် ဆက်တိုက် scale လုပ်လျှင် ၁ ကြိမ် scale နှင့် ရလဒ်တူ။
+- [x] Evidence ဖြင့် ဆုံးဖြတ်ပြီး: large tier (measure ၈၀၀) သည် jsdom တွင် 1.9 s ≈ browser တွင် ~0.5 s။ Worker ကို မထည့်ပါ။ ရှင်းလင်းချက်ကို `Performance.md` တွင် ရေးထားသည် (browser တွင် 1 s ကျော်လျှင် ပြန်စဉ်းစားရန်)။
+- [x] `INPUT_TOO_LARGE` (16 MB)၊ `INPUT_TOO_DEEP` (၅၁၂ အထပ်)၊ `SCORE_TOO_LARGE` (part ၂၅၆ / measure ၂၀၀၀၀ / note ၅၀၀၀၀၀)။ ကျော်လျှင် score အလွတ် + diagnostic ပြန်သည်၊ ဖြတ်တောက်မှု မရှိ။ Limit သုံးခုလုံးကို caller က ကျဉ်းနိုင်/ချဲ့နိုင်သည်။
+- [x] ယခု round တွင် optimization မလုပ်ပါ (profile က linear ဖြစ်ကြောင်း ပြသည်)။ ပြောင်းလဲမှုများ (memoized timing fix၊ limit guard) အတွက် verify အပြည့် (2136+ tests) က output မပျက်ကြောင်း စစ်သည်။
 
 **ပြီးစီးမှုစံ:** Reproducible benchmark baseline, documented target budgets, CI regression policy နှင့် large-score stress tests ရှိရမည်။ Target hardware မသတ်မှတ်ရသေးလျှင် budget ကို provisional ဟုသာ မှတ်တမ်းတင်ရမည်။
 

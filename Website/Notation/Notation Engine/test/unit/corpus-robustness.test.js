@@ -172,3 +172,43 @@ describe('Q.3 the limits are the parser’s, and a caller can tighten them', () 
     );
   });
 });
+
+describe('Q.3/T.3 an over-budget score is refused, not truncated', () => {
+  const note =
+    '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>';
+  const measure = (number) => `<measure number="${number}">${note}</measure>`;
+  const score = (body) =>
+    '<score-partwise version="4.0"><part-list><score-part id="P1"/></part-list>' +
+    `<part id="P1">${body}</part></score-partwise>`;
+
+  test('too many measures is SCORE_TOO_LARGE and the score comes back empty', () => {
+    const xml = score(Array.from({ length: 12 }, (_, index) => measure(index + 1)).join(''));
+    const parsed = NE.parseMusicXml(xml, { domParser, maxMeasures: 10 });
+    assert.ok(Array.from(parsed.diagnostics, (d) => d.code).includes('SCORE_TOO_LARGE'));
+    assert.equal(parsed.score.parts.length, 0);
+  });
+
+  test('too many notes and too many parts are refused the same way', () => {
+    assert.ok(
+      Array.from(
+        NE.parseMusicXml(score(measure(1)), { domParser, maxNotes: 0 }).diagnostics,
+        (d) => d.code,
+      ).includes('SCORE_TOO_LARGE'),
+    );
+    assert.ok(
+      Array.from(
+        NE.parseMusicXml(score(measure(1)), { domParser, maxParts: 0 }).diagnostics,
+        (d) => d.code,
+      ).includes('SCORE_TOO_LARGE'),
+    );
+  });
+
+  test('the refusal names the element and the limit, so a caller can act on it', () => {
+    const xml = score(Array.from({ length: 12 }, (_, index) => measure(index + 1)).join(''));
+    const [diagnostic] = Array.from(
+      NE.parseMusicXml(xml, { domParser, maxMeasures: 10 }).diagnostics,
+    ).filter((d) => d.code === 'SCORE_TOO_LARGE');
+    assert.match(diagnostic.message, /12 <measure> elements/);
+    assert.match(diagnostic.message, /more than 10/);
+  });
+});

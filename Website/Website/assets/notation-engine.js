@@ -74264,6 +74264,13 @@ ${denominator}`;
   }
   var DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
   var DEFAULT_MAX_DEPTH = 512;
+  var DEFAULT_MAX_PARTS = 256;
+  var DEFAULT_MAX_MEASURES = 2e4;
+  var DEFAULT_MAX_NOTES = 5e5;
+  function countOfTag(xmlText, tag) {
+    const pattern = new RegExp(`<${tag}[\\s>/]`, "g");
+    return (xmlText.match(pattern) ?? []).length;
+  }
   function elementDepth(xmlText) {
     let depth = 0;
     let deepest = 0;
@@ -74472,6 +74479,23 @@ ${denominator}`;
         )
       );
       return emptyResult(diagnostics);
+    }
+    const limits = [
+      ["part", options?.maxParts ?? DEFAULT_MAX_PARTS, countOfTag(xmlText, "part")],
+      ["measure", options?.maxMeasures ?? DEFAULT_MAX_MEASURES, countOfTag(xmlText, "measure")],
+      ["note", options?.maxNotes ?? DEFAULT_MAX_NOTES, countOfTag(xmlText, "note")]
+    ];
+    for (const [name, limit, found] of limits) {
+      if (found > limit) {
+        diagnostics.push(
+          diagnostic(
+            "error",
+            "SCORE_TOO_LARGE",
+            `This file has ${found} <${name}> elements; this parser refuses more than ${limit}.`
+          )
+        );
+        return emptyResult(diagnostics);
+      }
     }
     const DOMParserCtor = options?.domParser ?? (typeof DOMParser !== "undefined" ? DOMParser : void 0);
     if (DOMParserCtor === void 0) {
