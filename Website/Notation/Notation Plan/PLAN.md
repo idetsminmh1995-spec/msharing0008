@@ -1,6 +1,6 @@
 # Notation Engine — နောက်ဆုံး Plan (final-engine plan)
 
-**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-11-29
+**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-11-30
 
 **အခြေခံ:** လက်ရှိ `Website/Notation/Notation Engine/` codebase (TypeScript, esbuild bundle)
 
@@ -379,94 +379,180 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 - [x] `test/unit/font-metrics-provider.test.js` — **7 tests** (register/verify/diagnostic ၂ မျိုး, render တစ်ခုနှင့်တစ်ခု provider မကူးစက်ခြင်း, active provider ပြောင်းလျှင် `getGlyph` ပါ ပြောင်းခြင်း, missing glyph က font အမည် ဖော်ပြခြင်း)။
 - [x] `npm run verify` = **1904/1904 pass**။
 
-#### Part W — Original Music Glyph System (planned; critical)
+### Part W — Original Music Glyph System (planned; critical)
 
-**ရည်ရွယ်ချက်:** M Sharing Notation Engine အတွက် ကိုယ်ပိုင် Music Glyph artwork, geometry, metrics, anchors နှင့် SVG rendering library တစ်ခု တည်ဆောက်ရန်။ N.5 သည် font metrics provider abstraction ကို ပြီးစီးထားသော်လည်း လက်ရှိ bundled Bravura provider နှင့် Bravura-derived glyph/font data ကို အစားထိုးပြီးမှသာ M Sharing ၏ ကိုယ်ပိုင် glyph system ပြည့်စုံမည်။ ထို့ကြောင့် N.5 ကို ပြန်ရေးခြင်းမဟုတ်ဘဲ ၎င်း၏ provider architecture ကို ပြန်သုံး၍ Part W ကို ဆောင်ရွက်ရန်။
+**ရည်ရွယ်ချက်:** M Sharing Notation Engine အတွက် ကိုယ်ပိုင် Music Glyph System တစ်ခုလုံးကို တည်ဆောက်ရန်။ ဤ Part တွင် glyph artwork, vector geometry, internal identifiers, metrics, anchors, registry, SMuFL interoperability mapping, SVG rendering integration, validation နှင့် production migration အားလုံး ပါဝင်သည်။ ရည်ရွယ်ချက်သည် Bravura ကို အခြား third-party font ဖြင့် အစားထိုးခြင်းမဟုတ်ဘဲ M Sharing က ကိုယ်တိုင်ဖန်တီး၊ ထိန်းသိမ်း၊ တိုးချဲ့နိုင်သော notation symbol system ဖြစ်သည်။
 
-**မူပိုင်ခွင့်နှင့် provenance စည်းမျဉ်း**
-- ကိုယ်ပိုင်ရေးဆွဲထားသော glyph geometry, SVG paths, metrics, anchors နှင့် renderer code ကိုသာ production asset အဖြစ် အသုံးပြုရန်။
-- Bravura သို့မဟုတ် အခြား third-party font များမှ artwork, outlines, SVG paths, metadata tables, metrics, anchors သို့မဟုတ် extracted font data ကို copy/extract/trace/modify လုပ်၍ မသုံးရ။
-- Published notation standards နှင့် SMuFL codepoint/name များကို interoperability reference အဖြစ်သာ သုံးရန်။ Standard တစ်ခုချင်း၏ အသုံးပြုခွင့်စည်းကမ်းကို စစ်ဆေးပြီး standard data နှင့် third-party font implementation ကို မရောထွေးရ။
-- Glyph တစ်ခုချင်းအတွက် design/provenance မှတ်တမ်း ထားရန်။ ရင်းမြစ်မသေချာသော asset ကို production ထဲ မထည့်ရ။
-- M Sharing ၏ ကိုယ်ပိုင် implementation ကို proprietary/internal အဖြစ် ထိန်းသိမ်းနိုင်ရန်; third-party license ရှိသော asset ကို ကိုယ်ပိုင်ဖန်တီးထားသကဲ့သို့ မဖော်ပြရ။
+N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvider abstraction ကို ပြန်သုံးရန်။ N.5 ကို ထပ်မံရေးခြင်း၊ ဒုတိယ metrics architecture ဖန်တီးခြင်း မလုပ်ရ။ လက်ရှိ src/glyphs/, glyph-table.ts, renderer နှင့် engraving pipeline ကို အရင် audit လုပ်ပြီးမှ လိုအပ်သည့်အပိုင်းကို တိုးချဲ့ရန်။
 
-**W.1 — Glyph inventory နှင့် internal identity**
-- [ ] Clefs: G, F, C, percussion နှင့် လိုအပ်သော octave-transposing clefs။
-- [ ] Noteheads: whole, half, filled, diamond, cross, slash, triangle နှင့် supported alternate heads။
-- [ ] Rests: whole မှ အတိုဆုံး supported duration အထိ။
-- [ ] Stems, flags, beams, hooks, ledger-line related marks။
-- [ ] Accidentals: sharp, flat, natural, double sharp/flat နှင့် လိုအပ်ပါက microtonal set။
-- [ ] Time/key signatures, digits, common/cut time။
-- [ ] Articulations, dynamics, ornaments, fermatas, tremolos။
-- [ ] Slurs, ties, tuplets, brackets, hairpins, pedal/octave-shift marks။
-- [ ] Barline, repeat, volta, rehearsal, navigation နှင့် layout marks။
-- [ ] Guitar/bass tablature, percussion, piano, strings နှင့် အခြား instrument-neutral notation symbols။
-- [ ] Stable internal glyph ID တစ်ခုစီ သတ်မှတ်ပြီး external SMuFL codepoint/name နှင့် သီးခြားထားရန်။
-- [ ] Support inventory တွင် implemented / planned / unsupported ကို တိတိကျကျ ခွဲပြရန်။
+#### W.0 — Scope, ownership and clean-room rules
 
-**W.2 — Original glyph geometry**
-- [ ] ကိုယ်ပိုင် coordinate grid နှင့် design unit သတ်မှတ်ရန်။
-- [ ] Glyph တစ်ခုချင်းကို original SVG geometry ဖြင့် ဖန်တီးရန်။
-- [ ] Bounding box, advance width နှင့် baseline relationship ကို glyph definition ထဲတွင် ထိန်းရန်။
-- [ ] Filled/stroked paths, multi-component glyphs နှင့် combining marks ကို ပံ့ပိုးရန်။
-- [ ] Staff size, zoom level နှင့် high-DPI output အလိုက် တိကျစွာ scale လုပ်ရန်။
-- [ ] SVG path များကို compact, deterministic ဖြစ်စေရန်; duplicate geometry များကို စနစ်တကျ reuse လုပ်ရန်။
-- [ ] Glyph artwork ကို rendering code နှင့် မရောဘဲ data/definition layer သီးခြားထားရန်။
+- [ ] ဤ Part ၏ scope ကို Notation Engine ၏ glyph/engraving rendering နှင့် သက်ဆိုင်သော code, data, tests, documentation များအဖြစ် သတ်မှတ်ရန်။
+- [ ] Glyph artwork, SVG path, geometry, metrics, anchors, mapping implementation နှင့် rendering code အားလုံးကို M Sharing အတွက် သီးခြားဖန်တီးရန်။
+- [ ] Bravura သို့မဟုတ် အခြား third-party font မှ font binary, outline, SVG path, screenshot tracing, metadata table, glyph metric, anchor coordinate, kerning/positioning data သို့မဟုတ် extracted data များကို copy, extract, trace, convert, modify လုပ်၍ production တွင် မသုံးရ။
+- [ ] Third-party notation program ၏ source code, private tables သို့မဟုတ် implementation ကို copy မလုပ်ရ။ Public notation specifications ကို behavior/interoperability reference အဖြစ်သာ သုံးပြီး သက်ဆိုင်ရာ terms ကို မှတ်တမ်းတင်ရန်။
+- [ ] Public standard တစ်ခုတွင် သတ်မှတ်ထားသော codepoint/name ကို interoperability အတွက် လိုအပ်သလို map လုပ်နိုင်သော်လည်း codepoint တူခြင်းသည် third-party artwork သို့မဟုတ် font data ကို အသုံးပြုခွင့်ရခြင်း မဟုတ်ကြောင်း ခွဲခြားထားရန်။
+- [ ] Glyph တစ်ခုချင်းစီအတွက် glyphId, design source, creator/origin, creation date, revision နှင့် provenance status ပါသော inventory/provenance record ထားရန်။
+- [ ] Provenance မသေချာသော asset ကို production bundle ထဲ မထည့်ရ။ Generated output ဖြစ်လျှင်လည်း source generator နှင့် input provenance ကို မှတ်တမ်းတင်ရန်။
+- [ ] M Sharing ကိုယ်ပိုင် implementation ကို proprietary/internal အဖြစ် ထိန်းသိမ်းနိုင်ရန်။ Third-party material တစ်ခုခု ကျန်ရှိပါက ၎င်းကို M Sharing original ဟု မဖော်ပြရ၊ သက်ဆိုင်ရာ notice/obligation ကို မဖျောက်ရ။
+- [ ] ဤ Part သည် glyph system ကိုသာ အဓိကထားသည်။ fflate, spessasynth_lib, SoundFont files နှင့် အခြား runtime dependency များကို အလိုအလျောက် ဖယ်ရှားရန် မဆိုလို။ ၎င်းတို့ကို သီးခြား dependency/asset plan နှင့် audit ဖြင့်သာ ဆုံးဖြတ်ရန်။
 
-**W.3 — Original metrics and anchor system**
-- [ ] N.5 ရှိ MusicFontMetricsProvider abstraction ကို ပြန်သုံး၍ M Sharing provider အသစ် register လုပ်ရန်။
-- [ ] Advance width, bounding box, left/right side bearing, baseline offset နှင့် optical center သတ်မှတ်ရန်။
-- [ ] Stem attachment, notehead center, accidental, articulation, ornament, fermata နှင့် combining-mark anchors သတ်မှတ်ရန်။
-- [ ] Staff-space scale နှင့် glyph-specific optical correction ကို ပံ့ပိုးရန်။
-- [ ] Metrics အားလုံးကို ကိုယ်ပိုင် geometry အပေါ်မှ တိုင်းတာ/သတ်မှတ်ရန်; Bravura metrics ကို copy မလုပ်ရ။
-- [ ] Missing glyph/metric များအတွက် explicit diagnostic ပေးရန်; မသိသော metric ကို တိတ်တဆိတ် ခန့်မှန်းမသုံးရ။
+#### W.1 — Existing architecture audit and glyph inventory
 
-**W.4 — Registry, mapping နှင့် SMuFL interoperability**
-- [ ] Internal glyph registry နှင့် typed lookup API တည်ဆောက်ရန်။
-- [ ] Supported SMuFL codepoint/name → internal glyph ID mapping ကို သီးခြား compatibility table အဖြစ် ထိန်းရန်။
-- [ ] External codepoint သည် glyph artwork သို့မဟုတ် font binary ကို သုံးစွဲရန် ခွင့်ပြုချက်ဟု မယူဆရ။
-- [ ] Unknown/unsupported glyph များအတွက် stable diagnostic နှင့် preservation behavior ထိန်းရန်။
-- [ ] Glyph mapping ကို MusicXML parser ထဲ ထပ်မံ hardcode မလုပ်ဘဲ renderer/notation mapping boundary တစ်ခုတည်းမှ ဖြေရှင်းရန်။
+- [ ] လက်ရှိ src/glyphs/, glyph-table.ts, MusicFontMetricsProvider, Bravura provider, engravingDefaults, font registration, CSS, SVG renderer နှင့် website bundle reference များကို file/path အလိုက် inventory လုပ်ရန်။
+- [ ] လက်ရှိအသုံးပြုနေသော glyph ID, SMuFL codepoint, glyph name, fallback behavior နှင့် render call sites တို့၏ mapping ကို စုစည်းရန်။
+- [ ] Existing glyph တစ်ခုချင်းကို implemented, partial, missing, unsupported, not-used အဖြစ် ခွဲခြားရန်။ Code ထဲတွင် reference ရှိသည်ဆိုရုံဖြင့် implemented ဟု မသတ်မှတ်ရ။
+- [ ] Required glyph inventory ကို အောက်ပါအုပ်စုများဖြင့် ပြည့်စုံစွာ ထိန်းရန်။
 
-**W.5 — Existing renderer နှင့် MusicXML integration**
-- [ ] လက်ရှိ src/glyphs/ architecture, glyph-table.ts, N.5 provider API နှင့် renderer call sites ကို အရင် audit လုပ်ရန်။
-- [ ] Duplicate glyph registry/provider/renderer အသစ် မဖန်တီးဘဲ လက်ရှိ architecture ကို တိုးချဲ့ရန်။
-- [ ] Bravura-dependent glyph lookup ကို M Sharing internal glyph ID နှင့် original provider သို့ အဆင့်ဆင့် ပြောင်းရန်။
-- [ ] MusicXML parser က ထုတ်ပေးသော supported notation semantics ကို မပြောင်းဘဲ glyph rendering သာ အစားထိုးရန်။
-- [ ] Staff spacing, note spacing, collision avoidance, stem/beam geometry, system/page layout နှင့် existing style overrides များ မပျက်စေရ။
-- [ ] Piano, percussion, guitar/bass tablature, strings နှင့် generic pitched instruments အားလုံးတွင် render စမ်းသပ်ရန်။
-- [ ] SVG output ကို deterministic ဖြစ်စေပြီး stable identifiers/semantic attributes များကို ထိန်းရန်။
+**Clefs and staff**
+- [ ] G/treble, F/bass, C/alto/tenor, percussion clefs။
+- [ ] Octave-transposing clefs (8va/8vb) နှင့် clef change variants။
+- [ ] Staff lines, ledger lines, brace, bracket, barline attachment-related marks။
 
-**W.6 — Bravura removal and dependency audit**
-- [ ] Production bundle, website assets, font registration, CSS, generated bundle, tests, docs နှင့် build scripts တစ်လျှောက် Bravura usage ကို inventory လုပ်ရန်။
-- [ ] Bravura-dependent rendering path အားလုံးကို original glyph system ဖြင့် အစားထိုးပြီးမှ Bravura font binary နှင့် Bravura-derived metadata ကို production runtime မှ ဖယ်ရှားရန်။
-- [ ] THIRD-PARTY-NOTICES.md နှင့် provenance documentation ကို အမှန်တကယ်ကျန်ရှိသော dependency/asset များအတိုင်း update လုပ်ရန်။
-- [ ] Font ဖယ်ရှားပြီးနောက် build, website bundle sync, typecheck, lint, docs check, unit/integration/browser/visual tests အားလုံး run ရန်။
-- [ ] Bravura ကို အခြား third-party font တစ်ခုဖြင့် အစားထိုးခြင်းကို completion ဟု မသတ်မှတ်ရ။ Target သည် original M Sharing glyph artwork ဖြစ်သည်။
+**Noteheads, rests and rhythm**
+- [ ] Whole, half, filled noteheads နှင့် supported alternate notehead shapes။
+- [ ] Diamond, cross/x, slash, triangle, circle, square နှင့် percussion/unpitched noteheads။
+- [ ] Whole, half, quarter, eighth, sixteenth, thirty-second, sixty-fourth နှင့် engine support အရ ပိုတိုသော rests။
+- [ ] Stems, flags, beams, hooks, tremolo strokes, augmentation dots, double dots။
+- [ ] Grace-note slash, cue-size noteheads နှင့် cue-size rests။
 
-**W.7 — Test corpus and visual verification**
-- [ ] Glyph တစ်ခုချင်းအတွက် registry uniqueness, geometry validity, bounds, metrics နှင့် anchor tests ရေးရန်။
-- [ ] Clef, note/rest, accidental, key/time signature, articulation, dynamics, ornament, span, tablature နှင့် percussion အုပ်စုအလိုက် original synthetic fixtures ဖန်တီးရန်။
-- [ ] MusicXML → internal glyph mapping → SVG output အထိ integration tests ရေးရန်။
-- [ ] Staff size/zoom မတူညီမှု၊ multi-staff, multi-voice, page/system break နှင့် collision cases များကို စမ်းရန်။
-- [ ] Existing visual snapshots နှင့် regression fixtures များကို baseline အဖြစ် ထိန်းရန်; မျှော်လင့်ထားသော visual change များကိုသာ အကြောင်းပြချက်ဖြင့် update လုပ်ရန်။
-- [ ] Missing/unsupported glyph များသည် silent omission မဖြစ်ကြောင်း စစ်ရန်။
+**Accidentals, pitch and key/time**
+- [ ] Sharp, flat, natural, double sharp, double flat။
+- [ ] Supported microtonal accidental families ကို inventory ဖြင့် သီးခြားသတ်မှတ်ရန်။
+- [ ] Key signature accidental groups, cancellation naturals, courtesy/editorial accidentals။
+- [ ] Time-signature digits, common time, cut time, numerator/denominator layouts။
+- [ ] Octave digits, rehearsal digits, measure numbers နှင့် အခြား notation numerals။
 
-**W.8 — Performance and maintainability**
-- [ ] Repeated glyph geometry ကို cache/reuse လုပ်ရန်။
-- [ ] Large scores တွင် SVG node count, render time နှင့် memory ကို တိုင်းတာရန်။
-- [ ] Runtime တွင် third-party font download သို့မဟုတ် font-specific fallback မလိုအပ်စေရ။
-- [ ] Glyph inventory နှင့် mapping table များကို machine-checkable validation ဖြင့် ထိန်းရန်။
+**Articulation, dynamics and expression**
+- [ ] Staccato, staccatissimo, accent, strong accent, tenuto, marcato, breath mark, caesura။
+- [ ] Fermata variants, up/down bow, open string, snap pizzicato နှင့် သက်ဆိုင်ရာ string marks။
+- [ ] Dynamic marks ppp–fff, niente, sf/sfz/sffz, fp/pf နှင့် supported combined dynamics။
+- [ ] Crescendo/diminuendo hairpins နှင့် text-based dynamic extensions။
+- [ ] Trill, turn, inverted turn, mordent, inverted mordent, tremolo နှင့် supported ornaments။
 
-**ပြီးစီးမှုစံ**
-- [ ] လိုအပ်သော supported glyph inventory ကို original artwork ဖြင့် ဖြည့်ပြီးဖြစ်ရမည်။
-- [ ] Original metrics/anchors နှင့် N.5 provider integration ပြီးရမည်။
-- [ ] Production renderer သည် M Sharing glyph provider ကို အသုံးပြုရမည်။
-- [ ] MusicXML integration နှင့် instrument coverage tests pass ဖြစ်ရမည်။
-- [ ] Bravura binary နှင့် Bravura-derived production data မကျန်ကြောင်း automated audit ဖြင့် အတည်ပြုရမည်။
-- [ ] npm run verify နှင့် browser/visual regression checks အားလုံး pass ဖြစ်ရမည်။
-- [ ] Docs, support inventory, dependency notices နှင့် provenance records update ဖြစ်ရမည်။
-- [ ] အထက်ပါအချက်အားလုံး evidence မရှိသေးလျှင် Part W ကို In Progress အဖြစ်သာ ထားရမည်။
+**Spans, brackets and navigation**
+- [ ] Slur, tie, tuplet number/bracket, beam continuation, arpeggio wavy line။
+- [ ] Pedal, octave-shift bracket, glissando/slide, hairpin continuation။
+- [ ] Volta brackets, repeat dots, segno, coda, da capo/dal segno-related marks။
+- [ ] System/page break-related continuation marks and rehearsal marks။
+
+**Instrument-specific notation**
+- [ ] Guitar/bass tablature digits, string indicators, fret-related marks, bends, slides, harmonics, dead notes, palm mute and let-ring marks as supported.
+- [ ] Percussion instrument noteheads, sticking letters, instrument labels and staff-position conventions.
+- [ ] Piano-specific arpeggiation, pedal, grand-staff braces and cross-staff notation marks.
+- [ ] Violin/viola/cello/double-bass bowing, string, harmonic and pizzicato marks as supported.
+- [ ] General instrument-neutral symbols required by MusicXML support matrix.
+
+- [ ] Inventory ထဲတွင် glyph တစ်ခုချင်း၏ source notation element, internal ID, supported contexts, size variants, anchor requirements နှင့် test fixture ကို ချိတ်ထားရန်။
+- [ ] Engine က လက်ရှိ မပံ့ပိုးသေးသော symbol များကို အတုအယောင် complete ဟု မပြဘဲ support matrix နှင့် diagnostics အတိုင်း ထိန်းရန်။
+
+#### W.2 — Internal glyph identity and registry
+
+- [ ] Font codepoint/name နှင့် မတူညီသော stable internal GlyphId vocabulary တည်ဆောက်ရန်။
+- [ ] Typed registry API ဖြင့် getGlyph(), hasGlyph(), glyph metadata နှင့် provider resolution ကို တစ်နေရာတည်းမှ ပေးရန်။
+- [ ] Duplicate ID, duplicate external mapping, missing geometry, missing metrics နှင့် invalid anchor များကို build/test အချိန်တွင် ဖမ်းရန်။
+- [ ] Registry entry တစ်ခုချင်းတွင် glyph category, geometry reference, metrics reference, supported contexts, provenance reference နှင့် optional SMuFL mapping ပါရန်။
+- [ ] Unknown glyph အတွက် deterministic fallback/diagnostic policy သတ်မှတ်ရန်။ Unknown symbol ကို တိတ်တဆိတ် ဖယ်ရှားခြင်း မလုပ်ရ။
+- [ ] Registry သည် parser, layout, renderer တို့အကြား circular dependency မဖြစ်စေရ။
+
+#### W.3 — Original vector geometry and design system
+
+- [ ] M Sharing glyph များအတွက် ကိုယ်ပိုင် coordinate grid, staff-space relationship, stroke philosophy နှင့် visual weight rules သတ်မှတ်ရန်။
+- [ ] Glyph တစ်ခုချင်းကို ကိုယ်ပိုင် SVG geometry ဖြင့် ဖန်တီးရန်။ Bravura သို့မဟုတ် အခြား font ကို tracing/template အဖြစ် မသုံးရ။
+- [ ] Filled path, stroked path, compound path, multiple disconnected components နှင့် combining marks ကို ပံ့ပိုးရန်။
+- [ ] Geometry တစ်ခုချင်းတွင် viewBox/design bounds, baseline, optical center နှင့် advance behavior ကို ဖော်ပြရန်။
+- [ ] Glyph family အလိုက် stroke width, corner treatment, curve smoothness, optical correction နှင့် minimum-size legibility ကို တစ်သမတ်တည်း ထိန်းရန်။
+- [ ] Notehead family, accidental family, rest family, clef family နှင့် dynamic/ornament family တို့၏ visual consistency ကို specimen sheet ဖြင့် စစ်ရန်။
+- [ ] Geometry ကို renderer code ထဲ hardcode မလုပ်ဘဲ definition/data layer အဖြစ် သီးခြားထားရန်။
+- [ ] SVG output သည် deterministic ဖြစ်ရမည်။ Runtime တွင် external font request သို့မဟုတ် remote asset dependency မလိုအပ်စေရ။
+- [ ] Glyph တစ်ခုချင်းကို အရွယ်အစားအမျိုးမျိုး၊ staff size အမျိုးမျိုး၊ zoom အမျိုးမျိုးတွင် စမ်းသပ်ရန်။
+- [ ] Geometry simplification လုပ်ရာတွင် visual identity မပျက်စေရန်; duplicate/common primitives များကို ရည်ရွယ်ချက်ရှိရှိသာ share လုပ်ရန်။
+
+#### W.4 — Original metrics, anchors and optical positioning
+
+- [ ] N.5 ရှိ MusicFontMetricsProvider abstraction ကို ပြန်သုံးပြီး M Sharing provider အသစ် ထည့်ရန်။
+- [ ] Advance width, left/right side bearing, bounding box, baseline offset, ascent/descent နှင့် optical center ကို glyph တစ်ခုချင်း သတ်မှတ်ရန်။
+- [ ] Notehead center, stem attachment (up/down), ledger-line alignment နှင့် beam attachment anchors သတ်မှတ်ရန်။
+- [ ] Accidental-to-note, articulation-to-note, ornament-to-note, fermata-to-note, dynamic-to-staff နှင့် combining-mark anchors သတ်မှတ်ရန်။
+- [ ] Slur/tie endpoints, tuplet bracket endpoints, hairpin endpoints, pedal/octave-shift endpoints ကဲ့သို့ span attachment metadata လိုအပ်မှုကို သီးခြားသတ်မှတ်ရန်။
+- [ ] Staff-space scaling နှင့် glyph-specific optical correction ကို ပံ့ပိုးရန်။
+- [ ] Metrics အားလုံးကို M Sharing ၏ ကိုယ်ပိုင် geometry မှ တိုင်းတာ/သတ်မှတ်ရန်။ Bravura metrics, anchor coordinates သို့မဟုတ် derived tables ကို copy မလုပ်ရ။
+- [ ] Metrics provider မရှိခြင်း၊ anchor မရှိခြင်း၊ out-of-bounds geometry နှင့် invalid advance width များအတွက် stable diagnostic ပေးရန်။
+- [ ] Existing N.5 tests ကို ထိန်းသိမ်းပြီး provider contract test နှင့် M Sharing provider-specific test ထပ်ထည့်ရန်။
+
+#### W.5 — SMuFL and MusicXML interoperability mapping
+
+- [ ] Internal GlyphId နှင့် supported SMuFL codepoint/name ကြား compatibility mapping ကို သီးခြား table အဖြစ် ထိန်းရန်။
+- [ ] SMuFL mapping သည် external notation identity အတွက်သာ ဖြစ်ပြီး glyph artwork/metrics ကို external font မှ ရယူရန် မသုံးရ။
+- [ ] MusicXML element/attribute → semantic notation model → internal GlyphId → SVG geometry လမ်းကြောင်းတစ်ခုတည်း သတ်မှတ်ရန်။
+- [ ] Parser ထဲတွင် glyph geometry သို့မဟုတ် renderer-specific code မထည့်ရ။
+- [ ] Supported glyph mapping တစ်ခုချင်းအတွက် source element, internal ID, external codepoint (ရှိလျှင်), render context နှင့် test ကို ချိတ်ရန်။
+- [ ] Unsupported MusicXML notation သည် လက်ရှိ MusicXML-Support.md ၏ parsed-not-applied, recovered, unsupported စည်းမျဉ်းနှင့် stable diagnostics ကို ဆက်လက်လိုက်နာရန်။
+- [ ] Unknown external glyph/codepoint ကို fallback လုပ်သည့်အခါ original input preservation/round-trip behavior မပျက်စေရ။
+
+#### W.6 — Engraving and SVG renderer integration
+
+- [ ] လက်ရှိ glyph lookup/provider/renderer call sites ကို စာရင်းပြုစုပြီး migration order သတ်မှတ်ရန်။
+- [ ] Existing MusicFontMetricsProvider နှင့် glyph registry ကို ချိတ်ဆက်ပြီး duplicate provider, duplicate glyph table သို့မဟုတ် duplicate renderer မဖန်တီးရ။
+- [ ] Bravura-dependent lookup ကို M Sharing GlyphId နှင့် original provider သို့ အဆင့်လိုက် ပြောင်းရန်။
+- [ ] Noteheads, rests, clefs, accidentals, dynamics, articulations, ornaments, repeats, tablature နှင့် percussion symbols များကို renderer တစ်ခုတည်း၏ contract ဖြင့် ပုံဖော်ရန်။
+- [ ] Staff spacing, note spacing, accidental columns, collision avoidance, stem/beam geometry, skyline, system/page layout, cross-staff behavior နှင့် style overrides များကို ထိန်းရန်။
+- [ ] Existing engraving style knobs နှင့် font-metric fallback precedence ကို မပျက်စေရ။
+- [ ] Piano, percussion, guitar/bass tablature, strings နှင့် generic pitched instruments အားလုံးအတွက် render fixtures ရှိရန်။
+- [ ] SVG element များတွင် stable IDs/semantic attributes လိုအပ်သည့်နေရာများ ထိန်းရန်။
+- [ ] Same input + same config မှ byte-stable SVG output ရရှိကြောင်း deterministic test ထည့်ရန်။
+- [ ] Existing visual snapshots များကို baseline အဖြစ် ထိန်းပြီး glyph design ပြောင်းလဲမှုကြောင့် ဖြစ်သော intentional changes ကိုသာ အကြောင်းပြချက်ဖြင့် update လုပ်ရန်။
+
+#### W.7 — Bravura and third-party glyph asset removal
+
+- [ ] Engine source, package assets, generated dist, website bundle, CSS, font-face declarations, runtime loader, tests, fixtures, docs နှင့် deployment copy paths တစ်လျှောက် Bravura dependency/asset ကို inventory လုပ်ရန်။
+- [ ] Bravura သုံးနေသည့် glyph တစ်ခုချင်းအတွက် original replacement နှင့် regression evidence မရှိမချင်း production font ကို မဖယ်ရှားရ။
+- [ ] Original provider သည် required supported glyph များကို render လုပ်နိုင်ပြီး tests/visual review pass ဖြစ်မှ Bravura font binary, Bravura-derived metrics/anchors/metadata နှင့် runtime references ကို ဖယ်ရှားရန်။
+- [ ] Bravura ကို အခြား third-party font တစ်ခုဖြင့် အစားထိုးခြင်းကို ဤ Part ၏ completion ဟု မသတ်မှတ်ရ။
+- [ ] Generated bundles နှင့် website assets များကို clean build ဖြင့် ပြန်ထုတ်ပြီး stale font file/reference မကျန်ကြောင်း automated test ထည့်ရန်။
+- [ ] Third-party notices/provenance docs ကို အမှန်တကယ်ကျန်ရှိသော dependency များအတိုင်း update လုပ်ရန်။ Notice လိုအပ်သော material ကို ဖျောက်ခြင်း သို့မဟုတ် attribution ကို ဖယ်ရှားခြင်း မလုပ်ရ။
+- [ ] Font removal ကြောင့် host application ၏ CSS/font fallback သို့မဟုတ် unrelated UI typography မပျက်စေရန် Notation Engine scope အတွင်းသာ ပြင်ဆင်ရန်။
+
+#### W.8 — Test fixtures, visual QA and compatibility
+
+- [ ] Third-party score files မလိုအပ်ဘဲ ကိုယ်ပိုင်ရေးသားထားသော synthetic MusicXML fixtures ဖြင့် glyph family အားလုံးကို ဖုံးလွှမ်းရန်။
+- [ ] Clef/key/time, note/rest/duration, accidental, articulation, dynamics, ornament, span, tablature, percussion, piano grand staff နှင့် string notation အုပ်စုအလိုက် fixtures ဖန်တီးရန်။
+- [ ] Unit tests: registry identity, uniqueness, geometry validity, metrics validity, anchor validity, mapping coverage, unknown-glyph diagnostics။
+- [ ] Integration tests: MusicXML parse → semantic model → glyph mapping → layout → SVG output။
+- [ ] Regression tests: existing notation samples, multi-staff, multi-voice, cross-staff, system/page breaks, collision-heavy scores နှင့် engraving style overrides။
+- [ ] Visual QA: glyph specimen sheet နှင့် representative full-score screenshots ကို စစ်ပြီး readability, alignment, weight, spacing, clipping နှင့် baseline ကို အတည်ပြုရန်။
+- [ ] Zoom/DPI, dark/light host background, print/export scale နှင့် browser rendering မတူညီမှုများကို စမ်းရန်။
+- [ ] Unsupported glyph များကို မပျောက်စေဘဲ diagnostic/preservation policy အတိုင်း ကိုင်တွယ်ကြောင်း စမ်းရန်။
+- [ ] Test fixtures ၏ provenance ကို မှတ်တမ်းတင်ပြီး third-party copyrighted score များကို ခွင့်ပြုချက်မရှိဘဲ corpus ထဲ မထည့်ရ။
+
+#### W.9 — Performance, accessibility and maintainability
+
+- [ ] Repeated glyph geometry ကို safe cache/reuse လုပ်ရန်; mutable shared SVG node များကြောင့် output မပျက်စေရ။
+- [ ] Large score များတွင် SVG node count, render duration, memory footprint နှင့် cache hit behavior ကို benchmark လုပ်ရန်။
+- [ ] Glyph registry/metrics validation ကို CI တွင် အလိုအလျောက် run ရန်။
+- [ ] SVG semantics/accessibility အတွက် meaningful labels/roles ကို host contract နှင့် ကိုက်ညီသည့်နေရာတွင် ထည့်ရန်။
+- [ ] Glyph library ကို category အလိုက် တိုးချဲ့နိုင်ပြီး unsupported category ကို မတော်တဆ complete ဟု မပြနိုင်သော inventory tooling ထည့်ရန်။
+- [ ] Production runtime တွင် third-party font fetch, remote dependency သို့မဟုတ် external font fallback မလိုအပ်စေရ။
+
+#### W.10 — Documentation and release migration
+
+- [ ] Documentation အောက်တွင် glyph inventory, internal ID convention, geometry format, metrics schema, anchor schema, SMuFL mapping နှင့် provenance policy ကို မှတ်တမ်းတင်ရန်။
+- [ ] MusicXML-Support.md တွင် glyph မရှိခြင်းကြောင့် render မရသည့် notation များကို actual behavior အတိုင်း update လုပ်ရန်။
+- [ ] DOC.md, API documentation နှင့် THIRD-PARTY-NOTICES.md ကို implementation နှင့် ကိုက်ညီအောင် update လုပ်ရန်။
+- [ ] Clean checkout မှ npm ci → npm run verify → website bundle sync/check → browser/visual verification ကို run ပြီး evidence မှတ်တမ်းတင်ရန်။
+- [ ] Rollout ကို staged လုပ်ရန်: inventory → provider/registry → glyph family batches → renderer migration → visual acceptance → Bravura removal → clean release verification။
+- [ ] Glyph system မပြည့်စုံသေးသည့်အချိန်တွင် old provider ကို migration safety အတွက် ယာယီထားနိုင်သော်လည်း final completion တွင် production dependency မကျန်စေရ။
+
+**Part W ပြီးစီးမှုစံ (အားလုံးပြည့်မှ Complete):**
+- [ ] Required glyph inventory သတ်မှတ်ပြီး supported glyph တစ်ခုချင်းစီတွင် original artwork နှင့် provenance record ရှိရမည်။
+- [ ] Original geometry, internal registry, metrics နှင့် anchors ပြီးစီးပြီး machine validation pass ဖြစ်ရမည်။
+- [ ] N.5 provider contract ကို ပြန်သုံးထားပြီး duplicate metrics architecture မရှိရ။
+- [ ] MusicXML semantic mapping နှင့် SVG rendering integration ပြီးစီးရမည်။
+- [ ] Existing layout/engraving behavior နှင့် regression corpus pass ဖြစ်ရမည်။
+- [ ] Bravura binary, Bravura-derived production data နှင့် runtime reference မကျန်ကြောင်း automated audit ဖြင့် အတည်ပြုရမည်။
+- [ ] npm run verify, browser tests နှင့် visual QA အားလုံး pass ဖြစ်ပြီး result ကို commit/CI evidence ဖြင့် မှတ်တမ်းတင်ရမည်။
+- [ ] Documentation, support matrix, notices နှင့် provenance records update ဖြစ်ရမည်။
+- [ ] Checklist အားလုံး evidence မရှိသေးလျှင် status ကို Planned / In Progress အဖြစ်သာ ထားရမည်။ Code မရေးရသေးဘဲ Complete ဟု မမှတ်ရ။
 
 #### N.6 — Automatic condensing (deferred advanced feature)
 
