@@ -7,6 +7,9 @@ import { loadEngine } from '../helpers/load-engine.js';
 import { testDomParser } from '../helpers/dom.js';
 
 const NE = loadEngine();
+const SMUFL_SPEC = JSON.parse(
+  fs.readFileSync(new URL('../../src/glyphs/data/glyphnames.json', import.meta.url), 'utf8'),
+);
 const SOURCE_DIR = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -46,6 +49,39 @@ describe('W.1 every glyph has one identity, and the inventory is honest', () => 
   test('no two glyphs answer to the same SMuFL name', () => {
     const names = inventory.map((glyph) => glyph.smuflName).filter((name) => name !== undefined);
     assert.equal(new Set(names).size, names.length);
+  });
+
+  test('every declared SMuFL name and alias exists in the specification', () => {
+    const invalid = [];
+    for (const glyph of inventory) {
+      for (const name of [glyph.smuflName, ...(glyph.smuflAliases ?? [])]) {
+        if (name === undefined) continue;
+        if (!Object.prototype.hasOwnProperty.call(SMUFL_SPEC, name)) {
+          invalid.push(`${glyph.id} declares "${name}"`);
+        }
+      }
+    }
+    assert.deepEqual(
+      invalid,
+      [],
+      `names absent from glyphnames.json: ${invalid.join('; ')}`,
+    );
+  });
+
+  test('a glyph without a SMuFL name is custom, not invalid', () => {
+    // A custom glyph claims no SMuFL name at all; the guard above must not
+    // read that absence as a broken name. Only a NAME that is present has
+    // to be real.
+    const custom = inventory.filter((glyph) => glyph.smuflName === undefined);
+    for (const glyph of custom) {
+      assert.match(glyph.id, /^msharing\./, `${glyph.id} is neither custom nor named`);
+      assert.equal(
+        (glyph.smuflAliases ?? []).length,
+        0,
+        `${glyph.id} has no smuflName but declares aliases`,
+      );
+    }
+    assert.ok(custom.length > 0, 'expected at least one custom glyph (the rectangle notehead)');
   });
 
   test('"implemented" means it has geometry, and "planned" means it does not', () => {

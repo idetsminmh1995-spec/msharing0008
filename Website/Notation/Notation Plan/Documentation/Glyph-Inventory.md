@@ -6,7 +6,7 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**172 glyphs: 153 drawn, 17 planned, 2 not applicable.**
+**173 glyphs: 154 drawn, 17 planned, 2 not applicable.**
 
 | Category | Glyphs | Drawn | Complete |
 |---|---|---|---|
@@ -16,7 +16,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | clef | 7 | 7 | yes |
 | dynamic | 25 | 25 | yes |
 | flag | 5 | 5 | yes |
-| notehead | 20 | 19 | no (1 planned, 0 not applicable) |
+| notehead | 21 | 20 | no (1 planned, 0 not applicable) |
 | ornament | 11 | 11 | yes |
 | pedal | 2 | 2 | yes |
 | rest | 7 | 7 | yes |
@@ -28,9 +28,9 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
-| `msharing.accidental.microtonal.quarterSharp` | implemented | `accidentalQuarterSharp` | 0.850 | (-0.260, -0.620) → (0.260, 0.620) | 10 | Quarter-tone sharp: one vertical, one half-height crossbar. |
-| `msharing.accidental.microtonal.threeQuarterSharp` | implemented | `accidentalThreeQuarterTonesSharp` | 0.950 | (-0.340, -0.620) → (0.340, 0.620) | 15 | Three-quarter-tone sharp: a sharp with one crossbar removed. |
-| `msharing.accidental.microtonal.threeQuarterFlat` | implemented | `accidentalThreeQuarterTonesFlat` | 0.800 | (-0.350, -0.720) → (0.370, 0.620) | 11 | Three-quarter-tone flat: a flat with a slashed bowl. |
+| `msharing.accidental.microtonal.quarterSharp` | implemented | `accidentalQuarterToneSharpStein` | 0.850 | (-0.260, -0.620) → (0.260, 0.620) | 10 | Quarter-tone sharp: one vertical, one half-height crossbar. |
+| `msharing.accidental.microtonal.threeQuarterSharp` | implemented | `accidentalThreeQuarterTonesSharpStein` | 0.950 | (-0.340, -0.620) → (0.340, 0.620) | 15 | Three-quarter-tone sharp: a sharp with one crossbar removed. |
+| `msharing.accidental.microtonal.threeQuarterFlat` | implemented | `accidentalThreeQuarterTonesFlatZimmermann` | 0.800 | (-0.350, -0.720) → (0.370, 0.620) | 11 | Three-quarter-tone flat: a flat with a slashed bowl. |
 | `msharing.accidental.microtonal.sori` | implemented | `accidentalSori` | 0.900 | (-0.240, -0.700) → (0.350, 0.600) | 11 | Sori: the Persian quarter-tone sign, a flat with a loop. |
 | `msharing.accidental.microtonal.koron` | implemented | `accidentalKoron` | 0.850 | (-0.240, -0.555) → (0.456, 0.160) | 6 | Koron: the Persian quarter-tone flat, a bowl with a tail. |
 | `msharing.accidental.courtesy` | implemented | `accidentalParensLeft` | 0.300 | (-0.125, -0.545) → (0.145, 0.545) | 3 | Courtesy parenthesis: the bracket set around an editorial accidental. |
@@ -39,17 +39,17 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.accidental.natural` | implemented | `accidentalNatural` | 0.820 | (-0.405, -0.600) → (0.405, 0.600) | 20 | Natural: two verticals offset, joined by two horizontals. |
 | `msharing.accidental.doubleSharp` | implemented | `accidentalDoubleSharp` | 0.780 | (-0.400, -0.400) → (0.382, 0.400) | 10 | Double sharp: a saltire of two tapered strokes. |
 | `msharing.accidental.doubleFlat` | implemented | `accidentalDoubleFlat` | 1.160 | (-0.485, -0.860) → (0.520, 0.460) | 17 | Double flat: two bowls on one stem. |
-| `msharing.accidental.microtonal.quarterFlat` | implemented | `accidentalQuarterFlat` | 0.800 | (-0.060, -0.200) → (0.360, 1.100) | 11 | Quarter-tone flat: a flat whose stem is cut to a quarter. |
+| `msharing.accidental.microtonal.quarterFlat` | implemented | `accidentalQuarterToneFlatStein` | 0.800 | (-0.060, -0.200) → (0.360, 1.100) | 11 | Quarter-tone flat: a flat whose stem is cut to a quarter. |
 
 ## articulation
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
-| `msharing.articulation.strongAccent` | implemented | `articStrongAccentAbove` | 1.000 | (-0.500, -0.140) → (0.500, 0.140) | 4 | Strong accent: a wider, heavier accent than the plain one. |
+| `msharing.articulation.strongAccent` | implemented | — | 1.000 | (-0.500, -0.140) → (0.500, 0.140) | 4 | Strong accent: a wider, heavier accent than the plain one. Custom to this engine -- SMuFL spells this mark articMarcatoAbove/Below, which the marcato glyph already owns. |
 | `msharing.articulation.upBow` | implemented | `stringsUpBow` | 0.700 | (-0.320, -0.340) → (0.320, 0.360) | 3 | Up bow: a V open at the top. |
 | `msharing.articulation.downBow` | implemented | `stringsDownBow` | 0.700 | (-0.320, -0.360) → (0.320, 0.360) | 5 | Down bow: the same V, closed at the top by a bar. |
 | `msharing.articulation.openString` | implemented | `stringsHarmonic` | 0.500 | (-0.190, -0.190) → (0.190, 0.190) | 12 | Open string / harmonic: the small circle above the note. |
-| `msharing.articulation.snapPizzicato` | implemented | `stringsSnapPizzicato` | 0.600 | (-0.200, -0.470) → (0.200, 0.280) | 14 | Snap pizzicato: the circle with a tail, a Bartok pizzicato. |
+| `msharing.articulation.snapPizzicato` | implemented | `pluckedSnapPizzicatoAbove` | 0.600 | (-0.200, -0.470) → (0.200, 0.280) | 14 | Snap pizzicato: the circle with a tail, a Bartok pizzicato. |
 | `msharing.articulation.fermataVeryShort` | implemented | `fermataVeryShortAbove` | 0.600 | (-0.290, -0.070) → (0.290, 0.260) | 8 | Very short fermata: a narrow arch, a pause on one note. |
 | `msharing.tablature.harmonic` | planned | — | 0.800 | — | — | Tab harmonic: the angle bracket over a fret number. |
 | `msharing.percussion.sticking` | planned | — | 0.600 | — | — | Sticking letters (L, R, both) for percussion parts. |
@@ -145,8 +145,9 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
 | `msharing.notehead.square` | implemented | `noteheadSquareWhite` | 1.200 | (-0.500, -0.450) → (0.500, 0.450) | 10 | Square notehead: hollow, for percussion and shape-note writing. |
-| `msharing.notehead.rectangle` | implemented | `noteheadRectangleWhite` | 1.500 | (-0.680, -0.360) → (0.680, 0.360) | 10 | Rectangular notehead: hollow, for clusters and spoken text. |
-| `msharing.notehead.moon` | implemented | `noteheadMoon` | 1.200 | (-0.520, -0.500) → (0.480, 0.500) | 6 | Moon notehead: a crescent, for shape-note and percussion writing. |
+| `msharing.notehead.squareBlack` | implemented | `noteheadSquareBlack` | 1.200 | (-0.500, -0.450) → (0.500, 0.450) | 5 | Square notehead, filled: the black counterpart of the hollow square. |
+| `msharing.notehead.rectangle` | implemented | — | 1.500 | (-0.680, -0.360) → (0.680, 0.360) | 10 | Rectangular notehead: hollow, for clusters and spoken text. Custom to this engine -- SMuFL has no rectangle notehead, so this one claims no SMuFL name. |
+| `msharing.notehead.moon` | implemented | `noteheadMoonBlack` | 1.200 | (-0.520, -0.500) → (0.480, 0.500) | 6 | Moon notehead: a crescent, for shape-note and percussion writing. |
 | `msharing.notehead.none` | implemented | `noteheadNull` | 0.300 | (-0.060, -0.030) → (0.060, 0.030) | 5 | Null notehead: no head at all, for a pitch that is implied but not struck. |
 | `msharing.tablature.deadNote` | planned | — | 0.600 | — | — | Dead note: the x that marks a percussive mute on a tab string. |
 | `msharing.notehead.graceAcciaccatura` | implemented | `graceNoteAcciaccaturaStemDown` | 0.900 | (-0.300, -1.445) → (0.750, 0.240) | 10 | Acciaccatura: a small filled notehead with a slashed stem. |
