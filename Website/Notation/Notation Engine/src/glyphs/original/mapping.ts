@@ -77,7 +77,11 @@ const NOTEHEAD_BY_SHAPE: Readonly<Record<string, string>> = {
   slash: 'msharing.notehead.slash',
   triangle: 'msharing.notehead.triangle',
   'triangle-up': 'msharing.notehead.triangle',
-  none: '',
+  square: 'msharing.notehead.square',
+  rectangle: 'msharing.notehead.rectangle',
+  moon: 'msharing.notehead.moon',
+  cluster: 'msharing.notehead.cluster',
+  none: 'msharing.notehead.none',
 };
 
 const REST_BY_TYPE: Readonly<Record<string, string>> = {
@@ -87,6 +91,7 @@ const REST_BY_TYPE: Readonly<Record<string, string>> = {
   eighth: 'msharing.rest.eighth',
   '16th': 'msharing.rest.sixteenth',
   '32nd': 'msharing.rest.thirtySecond',
+  '64th': 'msharing.rest.sixtyFourth',
 };
 
 const CLEF_BY_SIGN: Readonly<Record<string, string>> = {
@@ -96,6 +101,7 @@ const CLEF_BY_SIGN: Readonly<Record<string, string>> = {
   percussion: 'msharing.clef.percussion',
   PERCUSSION: 'msharing.clef.percussion',
   G8vb: 'msharing.clef.g.8vb',
+  G8va: 'msharing.clef.g.8va',
 };
 
 const ACCIDENTAL_BY_VALUE: Readonly<Record<string, string>> = {
@@ -108,6 +114,12 @@ const ACCIDENTAL_BY_VALUE: Readonly<Record<string, string>> = {
   'double-flat': 'msharing.accidental.doubleFlat',
   'natural-sharp': 'msharing.accidental.natural',
   'natural-flat': 'msharing.accidental.natural',
+  'quarter-sharp': 'msharing.accidental.microtonal.quarterSharp',
+  'quarter-flat': 'msharing.accidental.microtonal.quarterFlat',
+  'three-quarters-sharp': 'msharing.accidental.microtonal.threeQuarterSharp',
+  'three-quarters-flat': 'msharing.accidental.microtonal.threeQuarterFlat',
+  sori: 'msharing.accidental.microtonal.sori',
+  koron: 'msharing.accidental.microtonal.koron',
 };
 
 const ARTICULATION_BY_NAME: Readonly<Record<string, string>> = {
@@ -117,10 +129,18 @@ const ARTICULATION_BY_NAME: Readonly<Record<string, string>> = {
   fermata: 'msharing.articulation.fermata',
   'fermata-normal': 'msharing.articulation.fermata',
   marcato: 'msharing.articulation.marcato',
-  'strong-accent': 'msharing.articulation.marcato',
   stress: 'msharing.articulation.stress',
   unstress: 'msharing.articulation.unstress',
   'tenuto-staccato': 'msharing.articulation.tenutoStaccato',
+  'strong-accent': 'msharing.articulation.strongAccent',
+  'up-bow': 'msharing.articulation.upBow',
+  'down-bow': 'msharing.articulation.downBow',
+  open: 'msharing.articulation.openString',
+  'open-string': 'msharing.articulation.openString',
+  harmonic: 'msharing.articulation.openString',
+  'snap-pizzicato': 'msharing.articulation.snapPizzicato',
+  breath: 'msharing.breath.comma',
+  caesura: 'msharing.breath.caesura',
 };
 
 const BARLINE_BY_STYLE: Readonly<Record<string, string>> = {
@@ -136,6 +156,34 @@ const FLAG_BY_COUNT: Readonly<Record<number, string>> = {
   1: 'msharing.flag.eighth',
   2: 'msharing.flag.sixteenth',
   3: 'msharing.flag.thirtySecond',
+  4: 'msharing.flag.sixtyFourth',
+};
+
+/** Dynamics are words; the mark is spelled from the same letters. */
+const DYNAMIC_BY_NAME: Readonly<Record<string, string>> = {
+  pppp: 'msharing.dynamic.ppp',
+  ppp: 'msharing.dynamic.ppp',
+  pp: 'msharing.dynamic.pp',
+  p: 'msharing.dynamic.p',
+  mp: 'msharing.dynamic.mp',
+  mf: 'msharing.dynamic.mezzoForte',
+  f: 'msharing.dynamic.f',
+  ff: 'msharing.dynamic.fortissimo',
+  fff: 'msharing.dynamic.fff',
+  fp: 'msharing.dynamic.fp',
+  sf: 'msharing.dynamic.sf',
+  sfz: 'msharing.dynamic.sfz',
+  sffz: 'msharing.dynamic.sffz',
+  rfz: 'msharing.dynamic.rfz',
+  rf: 'msharing.dynamic.rfz',
+  niente: 'msharing.dynamic.niente',
+};
+
+/** Navigation signs, by the name a `<repeat>` or `<sound>` carries. */
+const NAVIGATION_BY_NAME: Readonly<Record<string, string>> = {
+  segno: 'msharing.navigation.segno',
+  coda: 'msharing.navigation.coda',
+  'repeat-dots': 'msharing.navigation.repeatDots',
 };
 
 function lookup(
@@ -211,6 +259,19 @@ export function glyphForFlagCount(count: number): GlyphMapping {
   return hit(glyphId);
 }
 
+/** One dynamic mark, by its MusicXML name: "sfz", "mp", "niente". */
+export function glyphForDynamic(name: string | undefined): GlyphMapping {
+  if (name === undefined) return miss('a dynamic with no name', 'the name is what selects a glyph');
+  return lookup(DYNAMIC_BY_NAME, name, 'dynamic');
+}
+
+/** A navigation sign: segno, coda, repeat dots. */
+export function glyphForNavigation(name: string | undefined): GlyphMapping {
+  if (name === undefined)
+    return miss('a navigation mark with no name', 'the name is what selects a glyph');
+  return lookup(NAVIGATION_BY_NAME, name, 'navigation mark');
+}
+
 export function glyphForAugmentationDot(): GlyphMapping {
   return hit('msharing.augmentationDot');
 }
@@ -229,5 +290,7 @@ export function glyphMappingTables(): Readonly<Record<string, Readonly<Record<st
     articulationByName: ARTICULATION_BY_NAME,
     barlineByStyle: BARLINE_BY_STYLE,
     flagByCount: Object.fromEntries(Object.entries(FLAG_BY_COUNT).map(([k, v]) => [String(k), v])),
+    dynamicByName: DYNAMIC_BY_NAME,
+    navigationByName: NAVIGATION_BY_NAME,
   };
 }

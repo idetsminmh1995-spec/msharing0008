@@ -65,11 +65,11 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
   });
 
   test('a glyph we have not drawn still comes from the font, so nothing disappears', () => {
-    // The noteheads are drawn and ppp is not, so one score that uses both
+    // The noteheads are drawn and pppp is not, so one score that uses both
     // proves the two paths coexist instead of one quietly replacing the other.
     const xml = SCORE.replace(
       '</measure>',
-      '<direction placement="below"><direction-type><dynamics><ppp/></dynamics></direction-type></direction>' +
+      '<direction placement="below"><direction-type><dynamics><pppp/></dynamics></direction-type></direction>' +
         '</measure>',
     );
     const uses = new Map();
@@ -78,7 +78,7 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
     NE.setGlyphUseRecorder(undefined);
     assert.ok(drawnGlyphs(svg).length > 0, 'the drawn glyphs are still drawn');
     assert.equal(uses.get('noteheadBlack'), 'original');
-    assert.equal(uses.get('dynamicPPP'), 'font');
+    assert.equal(uses.get('dynamicPPPP'), 'font');
     assert.match(svg, /font-family="Bravura"/, 'the undrawn dynamic falls back to the font');
   });
 

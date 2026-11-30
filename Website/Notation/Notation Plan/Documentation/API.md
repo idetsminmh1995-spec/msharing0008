@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-944 exported symbols, by module.
+947 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1223,6 +1223,12 @@ The diagnostics `level` lets through, in their original order.
 | function | `pathCommandCount` | How many drawing commands a path uses -- the compactness measure. |
 | function | `scalePath` | Scale every coordinate by a factor, so one geometry serves every size. |
 
+### `src/glyphs/original/families.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `FAMILY_GLYPHS` |  |
+
 ### `src/glyphs/original/geometry.ts`
 
 | | Name | Summary |
@@ -1244,6 +1250,8 @@ The diagnostics `level` lets through, in their original order.
 | function | `glyphForArticulation` |  |
 | function | `glyphForBarline` |  |
 | function | `glyphForFlagCount` | Flags are counted, not named: one flag for an eighth, two for a sixteenth. |
+| function | `glyphForDynamic` | One dynamic mark, by its MusicXML name: "sfz", "mp", "niente". |
+| function | `glyphForNavigation` | A navigation sign: segno, coda, repeat dots. |
 | function | `glyphForAugmentationDot` |  |
 | function | `glyphMappingTables` | Every mapping this module knows, as data -- so a test can walk the whole table rather than the cases someone remembered to write. |
 

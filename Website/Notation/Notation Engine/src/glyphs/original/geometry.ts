@@ -17,6 +17,7 @@
 import type { OriginalGlyphDefinition } from './types.js';
 import { FINGERING_GLYPHS, PEDAL_GLYPHS, SYMBOL_GLYPHS } from './symbols.js';
 import { NUMERAL_GLYPHS } from './numerals.js';
+import { FAMILY_GLYPHS } from './families.js';
 import {
   STEM_THICKNESS,
   ellipsePath,
@@ -59,6 +60,7 @@ const flagCrescentDown = (top: number): string =>
 
 export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   ...NUMERAL_GLYPHS,
+  ...FAMILY_GLYPHS,
   ...SYMBOL_GLYPHS,
   ...FINGERING_GLYPHS,
   ...PEDAL_GLYPHS,

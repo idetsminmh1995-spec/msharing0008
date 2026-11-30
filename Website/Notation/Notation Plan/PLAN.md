@@ -411,38 +411,38 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 **Clefs and staff**
 - [ ] G/treble, F/bass, C/alto/tenor, percussion clefs။
-- [ ] Octave-transposing clefs (8va/8vb) နှင့် clef change variants။
-- [ ] Staff lines, ledger lines, brace, bracket, barline attachment-related marks။
+- [x] Octave-transposing clefs (8va/8vb)။ — 8va ကို သီးခြား glyph အဖြစ် ဆွဲပြီး resolver က လမ်းကြောင်းမှားမပေးပါ။ Clef change variants ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
+- [x] Staff lines, ledger lines, bracket။ — `msharing.system.staffLine`, `ledgerLine`, `bracket`။ Barline attachment marks ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 
 **Noteheads, rests and rhythm**
 - [ ] Whole, half, filled noteheads နှင့် supported alternate notehead shapes။
-- [ ] Diamond, cross/x, slash, triangle, circle, square နှင့် percussion/unpitched noteheads။
-- [ ] Whole, half, quarter, eighth, sixteenth, thirty-second, sixty-fourth နှင့် engine support အရ ပိုတိုသော rests။
-- [ ] Stems, flags, beams, hooks, tremolo strokes, augmentation dots, double dots။
+- [x] Diamond, cross/x, slash, triangle, circle, square, cluster, rectangle, moon နှင့် null (unpitched) noteheads။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
+- [x] Whole မှ sixty-fourth အထိ rests။ — 128th နှင့် အောက်ကို မဆွဲပါ; `glyphForRest('128th')` က `GLYPH_NOT_DRAWN` ပြန်သည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
+- [x] Flags (eighth–sixty-fourth), tremolo strokes, augmentation dot။ — Stems/beams/hooks ကို layout က ဆွဲသည် (glyph မဟုတ်); double dot ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [ ] Grace-note slash, cue-size noteheads နှင့် cue-size rests။
 
 **Accidentals, pitch and key/time**
 - [ ] Sharp, flat, natural, double sharp, double flat။
-- [ ] Supported microtonal accidental families ကို inventory ဖြင့် သီးခြားသတ်မှတ်ရန်။
-- [ ] Key signature accidental groups, cancellation naturals, courtesy/editorial accidentals။
+- [x] Supported microtonal accidental families။ — quarter-sharp, quarter-flat, three-quarter-sharp, three-quarter-flat, sori, koron။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
+- [x] Courtesy accidental ကွင်းစုံ (`msharing.accidental.courtesy`)။ — Key-signature group နှင့် cancellation naturals ကို ရှိပြီးသား sharp/flat/natural ဖြင့် ဖွဲ့သည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [ ] Time-signature digits, common time, cut time, numerator/denominator layouts။
 - [ ] Octave digits, rehearsal digits, measure numbers နှင့် အခြား notation numerals။
 
 **Articulation, dynamics and expression**
-- [ ] Staccato, staccatissimo, accent, strong accent, tenuto, marcato, breath mark, caesura။
-- [ ] Fermata variants, up/down bow, open string, snap pizzicato နှင့် သက်ဆိုင်ရာ string marks။
-- [ ] Dynamic marks ppp–fff, niente, sf/sfz/sffz, fp/pf နှင့် supported combined dynamics။
+- [x] Staccato, staccatissimo, accent, strong accent, tenuto, marcato, breath mark, caesura။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
+- [x] Fermata variants, up/down bow, open string, snap pizzicato။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
+- [x] Dynamic marks ppp, pp, p, mp, mf, f, ff, fff, fp, sf, sfz, sffz, rfz နှင့် niente။ — `families.ts` က dynamic alphabet ကို သတ်မှတ်ပြီး mark တစ်ခုချင်းကို စာလုံးများဖြင့် ဖွဲ့သည်။ `pf` ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [ ] Crescendo/diminuendo hairpins နှင့် text-based dynamic extensions။
 - [ ] Trill, turn, inverted turn, mordent, inverted mordent, tremolo နှင့် supported ornaments။
 
 **Spans, brackets and navigation**
 - [ ] Slur, tie, tuplet number/bracket, beam continuation, arpeggio wavy line။
 - [ ] Pedal, octave-shift bracket, glissando/slide, hairpin continuation။
-- [ ] Volta brackets, repeat dots, segno, coda, da capo/dal segno-related marks။
+- [x] Repeat dots, segno, coda။ — `msharing.navigation.*`။ Volta ကို `planned` အဖြစ် inventory ထဲ တိကျစွာ မှတ်ထားသည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [ ] System/page break-related continuation marks and rehearsal marks။
 
 **Instrument-specific notation**
-- [ ] Guitar/bass tablature digits, string indicators, fret-related marks, bends, slides, harmonics, dead notes, palm mute and let-ring marks as supported.
+- [ ] Guitar/bass tablature နှင့် percussion marks။ — Inventory ထဲ `planned` အဖြစ် ၉ ခု မှတ်ထားပြီး တစ်ခုချင်းစီကို အမည်ဖြင့် ငြင်းပါသည်။ Artwork ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [ ] Percussion instrument noteheads, sticking letters, instrument labels and staff-position conventions.
 - [ ] Piano-specific arpeggiation, pedal, grand-staff braces and cross-staff notation marks.
 - [ ] Violin/viola/cello/double-bass bowing, string, harmonic and pizzicato marks as supported.

@@ -314,6 +314,8 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
       articulationByName: (key) => NE.glyphForArticulation(key),
       barlineByStyle: (key) => NE.glyphForBarline(key),
       flagByCount: (key) => NE.glyphForFlagCount(Number(key)),
+      dynamicByName: (key) => NE.glyphForDynamic(key),
+      navigationByName: (key) => NE.glyphForNavigation(key),
     };
     for (const [tableName, table] of Object.entries(tables)) {
       const resolve = resolvers[tableName];
@@ -353,11 +355,12 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
     assert.equal(answer.diagnostic.code, 'GLYPH_NOT_DRAWN');
   });
 
-  test('rests map by type, a whole-measure rest is a whole rest, and a 64th is refused', () => {
+  test('rests map by type through the sixty-fourth, and shorter is refused', () => {
     assert.equal(NE.glyphForRest('half').glyphId, 'msharing.rest.half');
     assert.equal(NE.glyphForRest(undefined, true).glyphId, 'msharing.rest.whole');
     assert.equal(NE.glyphForRest('32nd').glyphId, 'msharing.rest.thirtySecond');
-    const missing = NE.glyphForRest('64th');
+    assert.equal(NE.glyphForRest('64th').glyphId, 'msharing.rest.sixtyFourth');
+    const missing = NE.glyphForRest('128th');
     assert.equal(missing.ok, false);
     assert.equal(missing.diagnostic.code, 'GLYPH_NOT_DRAWN');
   });
@@ -368,11 +371,9 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
     assert.equal(NE.glyphForClef('C').glyphId, 'msharing.clef.c');
     assert.equal(NE.glyphForClef('percussion').glyphId, 'msharing.clef.percussion');
     assert.equal(NE.glyphForClef('G', -1).glyphId, 'msharing.clef.g.8vb');
-    // The 8va clef was never drawn, and still says so rather than borrowing
-    // the 8vb sign.
-    const up = NE.glyphForClef('G', 1);
-    assert.equal(up.ok, false);
-    assert.equal(up.diagnostic.code, 'GLYPH_NOT_DRAWN');
+    // The 8va clef is its own artwork: answering it with the 8vb sign would
+    // transpose a part the wrong way and still look right.
+    assert.equal(NE.glyphForClef('G', 1).glyphId, 'msharing.clef.g.8va');
   });
 
   test('accidentals, articulations and barlines answer with drawn glyphs', () => {
@@ -388,13 +389,13 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
 
   test('values this engine has no answer for get a diagnostic, never a near-neighbour glyph', () => {
     for (const answer of [
-      NE.glyphForAccidental('quarter-sharp'),
-      NE.glyphForAccidental('sori'),
+      NE.glyphForAccidental('so-far-sharp'),
+      NE.glyphForAccidental('undefined-accidental'),
       NE.glyphForArticulation('spiccato'),
-      NE.glyphForArticulation('scoop'),
+      NE.glyphForArticulation('doit'),
       NE.glyphForBarline('dashed'),
       NE.glyphForBarline('tick'),
-      NE.glyphForFlagCount(4),
+      NE.glyphForFlagCount(5),
       NE.glyphForFlagCount(0),
     ]) {
       assert.equal(answer.ok, false);
@@ -403,13 +404,30 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
     }
   });
 
-  test('flags are counted, and a fourth is refused rather than approximated', () => {
+  test('flags are counted, up to the four this engine draws', () => {
     assert.equal(NE.glyphForFlagCount(1).glyphId, 'msharing.flag.eighth');
     assert.equal(NE.glyphForFlagCount(2).glyphId, 'msharing.flag.sixteenth');
     assert.equal(NE.glyphForFlagCount(3).glyphId, 'msharing.flag.thirtySecond');
-    const fourth = NE.glyphForFlagCount(4);
-    assert.equal(fourth.ok, false);
-    assert.equal(fourth.diagnostic.code, 'GLYPH_NOT_DRAWN');
+    assert.equal(NE.glyphForFlagCount(4).glyphId, 'msharing.flag.sixtyFourth');
+    const fifth = NE.glyphForFlagCount(5);
+    assert.equal(fifth.ok, false);
+    assert.equal(fifth.diagnostic.code, 'GLYPH_NOT_DRAWN');
+  });
+
+  test('dynamics and navigation signs resolve, and the ladder stops where it stops', () => {
+    assert.equal(NE.glyphForDynamic('sfz').glyphId, 'msharing.dynamic.sfz');
+    assert.equal(NE.glyphForDynamic('mp').glyphId, 'msharing.dynamic.mp');
+    assert.equal(NE.glyphForDynamic('niente').glyphId, 'msharing.dynamic.niente');
+    assert.equal(NE.glyphForNavigation('segno').glyphId, 'msharing.navigation.segno');
+    assert.equal(NE.glyphForNavigation('coda').glyphId, 'msharing.navigation.coda');
+    for (const answer of [
+      NE.glyphForDynamic('fffff'),
+      NE.glyphForDynamic('pf'),
+      NE.glyphForNavigation('dal-segno'),
+    ]) {
+      assert.equal(answer.ok, false);
+      assert.equal(answer.diagnostic.code, 'GLYPH_NOT_DRAWN');
+    }
   });
 });
 
