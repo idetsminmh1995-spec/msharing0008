@@ -58,7 +58,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 |---|---|---|---|---|---|---|
 | `msharing.clef.g` | implemented | `gClef` | 1.300 | (-0.347, -1.597) → (0.561, 1.588) | 24 | Treble clef: a stem with a spiral head, hooked at the foot. |
 | `msharing.clef.f` | implemented | `fClef` | 1.350 | (-0.050, -0.620) → (0.970, 0.554) | 18 | Bass clef: a comma-shaped head with two dots. |
-| `msharing.clef.c` | implemented | `cClef` | 1.350 | (-0.643, -1.000) → (0.643, 1.000) | 21 | C clef: two mirrored hooks meeting at a centre stem. |
+| `msharing.clef.c` | implemented | `cClef` | 1.350 | (-0.598, -1.050) → (0.598, 1.050) | 23 | C clef: two mirrored hooks meeting at a centre stem. |
 | `msharing.clef.percussion` | implemented | `unpitchedPercussionClef1` | 1.100 | (-0.320, -0.500) → (0.320, 0.500) | 10 | Percussion clef: two heavy vertical bars. |
 | `msharing.clef.g.8vb` | planned | `gClef8vb` | 1.500 | — | — | Treble clef with a small 8 below, for octave-transposing parts. |
 

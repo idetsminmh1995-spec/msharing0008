@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-922 exported symbols, by module.
+934 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1230,6 +1230,23 @@ The diagnostics `level` lets through, in their original order.
 | interface | `OriginalGlyphDefinition` |  |
 | const | `ORIGINAL_GLYPHS` |  |
 | const | `AUGMENTATION_DOT` | The augmentation dot: a glyph every staff needs and no category owns. |
+
+### `src/glyphs/original/mapping.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `GlyphMappingHit` |  |
+| interface | `GlyphMappingMiss` |  |
+| type | `GlyphMapping` |  |
+| function | `glyphForNoteType` | The notehead for a MusicXML `<type>`, optionally shaped by `<notehead>`. |
+| function | `glyphForRest` | The rest glyph for a MusicXML `<rest>` measure position... |
+| function | `glyphForClef` |  |
+| function | `glyphForAccidental` |  |
+| function | `glyphForArticulation` |  |
+| function | `glyphForBarline` |  |
+| function | `glyphForFlagCount` | Flags are counted, not named: one flag for an eighth, two for a sixteenth. |
+| function | `glyphForAugmentationDot` |  |
+| function | `glyphMappingTables` | Every mapping this module knows, as data -- so a test can walk the whole table rather than the cases someone remembered to write. |
 
 ### `src/layout/header.ts`
 

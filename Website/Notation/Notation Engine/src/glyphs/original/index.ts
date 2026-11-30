@@ -31,6 +31,7 @@ export {
   pathCommandCount,
 } from './design.js';
 export { ORIGINAL_GLYPHS, AUGMENTATION_DOT } from './geometry.js';
+export * from './mapping.js';
 
 /** Every glyph this engine defines, implemented or not. */
 export const ORIGINAL_GLYPH_INVENTORY: readonly OriginalGlyphDefinition[] = [
@@ -221,9 +222,13 @@ export function renderOriginalGlyphSvg(
     .join('');
   const transform = `translate(${options.x} ${options.y}) scale(${options.size} ${-options.size})`;
   const parts: string[] = [];
-  const fillRule = glyph.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
-  for (const path of glyph.fills ?? []) {
-    parts.push(`<path d="${path}" fill="${ink}"${fillRule}/>`);
+  // One path per glyph, not one per subpath: a hollow notehead is an outer
+  // and an inner contour, and even-odd only removes the middle when both
+  // contours arrive in the same path.
+  const fills = glyph.fills ?? [];
+  if (fills.length > 0) {
+    const fillRule = glyph.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
+    parts.push(`<path d="${fills.join(' ')}" fill="${ink}"${fillRule}/>`);
   }
   for (const stroke of glyph.strokes ?? []) {
     parts.push(

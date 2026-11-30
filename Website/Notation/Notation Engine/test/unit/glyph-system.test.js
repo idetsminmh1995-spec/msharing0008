@@ -279,6 +279,126 @@ describe('W.4 one glyph renders deterministically at any size', () => {
   });
 });
 
+describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
+  const tables = NE.glyphMappingTables();
+
+  test('every table entry names a glyph the inventory actually holds', () => {
+    for (const [tableName, table] of Object.entries(tables)) {
+      for (const [key, glyphId] of Object.entries(table)) {
+        if (glyphId === '') continue;
+        assert.ok(
+          NE.originalGlyph(glyphId) !== undefined,
+          `${tableName}.${key} -> ${glyphId} is not in the inventory`,
+        );
+      }
+    }
+  });
+
+  test('every entry resolves the way the table says: drawn means drawn, planned means refused', () => {
+    const resolvers = {
+      noteheadByType: (key) => NE.glyphForNoteType(key),
+      noteheadByShape: (key) => NE.glyphForNoteType('quarter', key),
+      restByType: (key) => NE.glyphForRest(key),
+      clefBySign: (key) => NE.glyphForClef(key),
+      accidentalByValue: (key) => NE.glyphForAccidental(key),
+      articulationByName: (key) => NE.glyphForArticulation(key),
+      barlineByStyle: (key) => NE.glyphForBarline(key),
+      flagByCount: (key) => NE.glyphForFlagCount(Number(key)),
+    };
+    for (const [tableName, table] of Object.entries(tables)) {
+      const resolve = resolvers[tableName];
+      assert.ok(resolve !== undefined, `no resolver for ${tableName}`);
+      for (const [key, glyphId] of Object.entries(table)) {
+        if (glyphId === '') continue;
+        const glyph = NE.originalGlyph(glyphId);
+        const answer = resolve(key);
+        if (glyph.status === 'implemented') {
+          assert.equal(answer.ok, true, `${tableName}.${key} should resolve to ${glyphId}`);
+          assert.equal(answer.glyphId, glyphId);
+        } else {
+          assert.equal(
+            answer.ok,
+            false,
+            `${tableName}.${key} -> ${glyphId} is ${glyph.status} but resolved`,
+          );
+          assert.equal(answer.diagnostic.code, 'GLYPH_NOT_DRAWN');
+        }
+      }
+    }
+  });
+
+  test('a note type selects its notehead, and a shape overrides the type', () => {
+    assert.equal(NE.glyphForNoteType('whole').glyphId, 'msharing.notehead.whole');
+    assert.equal(NE.glyphForNoteType('half').glyphId, 'msharing.notehead.half');
+    assert.equal(NE.glyphForNoteType('quarter').glyphId, 'msharing.notehead.filled');
+    assert.equal(NE.glyphForNoteType('16th').glyphId, 'msharing.notehead.filled');
+    assert.equal(NE.glyphForNoteType('breve').glyphId, 'msharing.notehead.doubleWhole');
+    assert.equal(NE.glyphForNoteType('quarter', 'x').glyphId, 'msharing.notehead.x');
+    assert.equal(NE.glyphForNoteType('whole', 'diamond').glyphId, 'msharing.notehead.diamond');
+  });
+
+  test('a note with no type has no glyph, and says so', () => {
+    const answer = NE.glyphForNoteType(undefined);
+    assert.equal(answer.ok, false);
+    assert.equal(answer.diagnostic.code, 'GLYPH_NOT_DRAWN');
+  });
+
+  test('rests map by type, a whole-measure rest is a whole rest, and a 32nd says it is planned', () => {
+    assert.equal(NE.glyphForRest('half').glyphId, 'msharing.rest.half');
+    assert.equal(NE.glyphForRest(undefined, true).glyphId, 'msharing.rest.whole');
+    const planned = NE.glyphForRest('32nd');
+    assert.equal(planned.ok, false);
+    assert.equal(planned.diagnostic.code, 'GLYPH_NOT_DRAWN');
+    assert.match(planned.diagnostic.message, /planned/);
+  });
+
+  test('clefs map by sign, and an octave clef reports that it is not drawn', () => {
+    assert.equal(NE.glyphForClef('G').glyphId, 'msharing.clef.g');
+    assert.equal(NE.glyphForClef('F').glyphId, 'msharing.clef.f');
+    assert.equal(NE.glyphForClef('C').glyphId, 'msharing.clef.c');
+    assert.equal(NE.glyphForClef('percussion').glyphId, 'msharing.clef.percussion');
+    const octave = NE.glyphForClef('G', -1);
+    assert.equal(octave.ok, false);
+    assert.equal(octave.diagnostic.code, 'GLYPH_NOT_DRAWN');
+  });
+
+  test('accidentals, articulations and barlines answer with drawn glyphs', () => {
+    assert.equal(NE.glyphForAccidental('sharp').glyphId, 'msharing.accidental.sharp');
+    assert.equal(NE.glyphForAccidental('flat-flat').glyphId, 'msharing.accidental.doubleFlat');
+    assert.equal(NE.glyphForArticulation('staccato').glyphId, 'msharing.articulation.staccato');
+    assert.equal(NE.glyphForArticulation('fermata').glyphId, 'msharing.articulation.fermata');
+    assert.equal(NE.glyphForBarline(undefined).glyphId, 'msharing.barline.regular');
+    assert.equal(NE.glyphForBarline('light-light').glyphId, 'msharing.barline.double');
+    assert.equal(NE.glyphForBarline('light-heavy').glyphId, 'msharing.barline.final');
+    assert.equal(NE.glyphForAugmentationDot().glyphId, 'msharing.augmentationDot');
+  });
+
+  test('values this engine has no answer for get a diagnostic, never a near-neighbour glyph', () => {
+    for (const answer of [
+      NE.glyphForAccidental('quarter-sharp'),
+      NE.glyphForAccidental('sori'),
+      NE.glyphForArticulation('marcato'),
+      NE.glyphForArticulation('strong-accent'),
+      NE.glyphForBarline('dashed'),
+      NE.glyphForBarline('tick'),
+      NE.glyphForFlagCount(4),
+      NE.glyphForFlagCount(0),
+    ]) {
+      assert.equal(answer.ok, false);
+      assert.equal(answer.diagnostic.code, 'GLYPH_NOT_DRAWN');
+      assert.ok(answer.diagnostic.message.includes('No glyph for'), answer.diagnostic.message);
+    }
+  });
+
+  test('flags are counted, and the third one is reported as planned rather than drawn', () => {
+    assert.equal(NE.glyphForFlagCount(1).glyphId, 'msharing.flag.eighth');
+    assert.equal(NE.glyphForFlagCount(2).glyphId, 'msharing.flag.sixteenth');
+    const third = NE.glyphForFlagCount(3);
+    assert.equal(third.ok, false);
+    assert.match(third.diagnostic.message, /planned/);
+  });
+});
+
 describe('W.6 the artwork is ours, and the source says so', () => {
   const sources = fs
     .readdirSync(SOURCE_DIR)

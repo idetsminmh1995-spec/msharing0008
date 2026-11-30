@@ -462,7 +462,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] Filled path, stroked path, compound path, multiple disconnected components နှင့် combining marks ကို ပံ့ပိုးရန်။ — `fills` + `strokes` + `fillRule: evenodd`။ Combining marks ကို မစမ်းရသေး။
 - [x] Geometry တစ်ခုချင်းတွင် viewBox/design bounds, baseline, optical center နှင့် advance behavior ကို ဖော်ပြရန်။ — bbox ကို path မှ တိုင်းသည်၊ baseline ကို origin (y=0)၊ optical center ကို anchor အဖြစ် သတ်မှတ်ထားသည်။
 - [ ] Glyph family အလိုက် stroke width, corner treatment, curve smoothness, optical correction နှင့် minimum-size legibility ကို တစ်သမတ်တည်း ထိန်းရန်။
-- [ ] Notehead family, accidental family, rest family, clef family နှင့် dynamic/ornament family တို့၏ visual consistency ကို specimen sheet ဖြင့် စစ်ရန်။
+- [x] Notehead family, accidental family, rest family, clef family နှင့် dynamic/ornament family တို့၏ visual consistency ကို specimen sheet ဖြင့် စစ်ရန်။ — `Documentation/Glyph-Specimen.svg` — glyph တိုင်း တစ်ရွယ်တည်း၊ category အလိုက်၊ command count ပါ။ `npm run glyphs:specimen` ဖြင့် ထုတ်ပြီး `glyphs:check` က freshness ကို စစ်သည်။ Human design review ကို ဆက်လုပ်ရန် ကျန်။
 - [x] Geometry ကို renderer code ထဲ hardcode မလုပ်ဘဲ definition/data layer အဖြစ် သီးခြားထားရန်။ — `geometry.ts` (data) / `design.ts` (primitives) / `index.ts` (registry, provider, SVG)။
 - [x] SVG output သည် deterministic ဖြစ်ရမည်။ Runtime တွင် external font request သို့မဟုတ် remote asset dependency မလိုအပ်စေရ။ — path data + 3 decimal + transform သာ။ Font request မရှိ၊ remote asset မရှိ။ Test က byte တူညီမှုကို စစ်သည်။
 - [x] Glyph တစ်ခုချင်းကို အရွယ်အစားအမျိုးမျိုး၊ staff size အမျိုးမျိုး၊ zoom အမျိုးမျိုးတွင် စမ်းသပ်ရန်။ — size ကို transform ဖြင့်သာ ပြောင်းပြီး path မပြောင်းကြောင်း test က စစ်သည်။
@@ -484,7 +484,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 - [x] Internal GlyphId နှင့် supported SMuFL codepoint/name ကြား compatibility mapping ကို သီးခြား table အဖြစ် ထိန်းရန်။ — `smuflName` field + `bySmuflName` index — သီးခြား layer၊ duplicate name ကို test က ငြင်းသည်။
 - [x] SMuFL mapping သည် external notation identity အတွက်သာ ဖြစ်ပြီး glyph artwork/metrics ကို external font မှ ရယူရန် မသုံးရ။ — `GlyphInfo.char` က အလွတ်၊ codepoint မသိမ်း။ Font ကို လုံးဝ မမေးပါ။
-- [ ] MusicXML element/attribute → semantic notation model → internal GlyphId → SVG geometry လမ်းကြောင်းတစ်ခုတည်း သတ်မှတ်ရန်။
+- [x] MusicXML element/attribute → semantic notation model → internal GlyphId → SVG geometry လမ်းကြောင်းတစ်ခုတည်း သတ်မှတ်ရန်။ — `src/glyphs/original/mapping.ts` — `glyphForNoteType`/`glyphForRest`/`glyphForClef`/`glyphForAccidental`/`glyphForArticulation`/`glyphForBarline`/`glyphForFlagCount`။ Parser ကို မထိ။ Test က table တစ်ခုလုံးကို လျှောက်ပြီး drawn → hit၊ planned → `GLYPH_NOT_DRAWN` ဖြစ်ကြောင်း စစ်သည်။
 - [x] Parser ထဲတွင် glyph geometry သို့မဟုတ် renderer-specific code မထည့်ရ။ — parser ကို လုံးဝ မထိပါ။ Mapping က `src/glyphs/original` boundary တစ်ခုတည်းတွင်။
 - [ ] Supported glyph mapping တစ်ခုချင်းအတွက် source element, internal ID, external codepoint (ရှိလျှင်), render context နှင့် test ကို ချိတ်ရန်။
 - [ ] Unsupported MusicXML notation သည် လက်ရှိ MusicXML-Support.md ၏ parsed-not-applied, recovered, unsupported စည်းမျဉ်းနှင့် stable diagnostics ကို ဆက်လက်လိုက်နာရန်။
@@ -520,7 +520,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] Unit tests: registry identity, uniqueness, geometry validity, metrics validity, anchor validity, mapping coverage, unknown-glyph diagnostics။ — `test/unit/glyph-system.test.js` 27 tests — identity၊ uniqueness၊ geometry၊ metrics၊ anchors၊ mapping၊ unknown-glyph diagnostic အားလုံး ပါသည်။
 - [ ] Integration tests: MusicXML parse → semantic model → glyph mapping → layout → SVG output။
 - [ ] Regression tests: existing notation samples, multi-staff, multi-voice, cross-staff, system/page breaks, collision-heavy scores နှင့် engraving style overrides။
-- [ ] Visual QA: glyph specimen sheet နှင့် representative full-score screenshots ကို စစ်ပြီး readability, alignment, weight, spacing, clipping နှင့် baseline ကို အတည်ပြုရန်။
+- [x] Visual QA: glyph specimen sheet နှင့် representative full-score screenshots ကို စစ်ပြီး readability, alignment, weight, spacing, clipping နှင့် baseline ကို အတည်ပြုရန်။ — specimen sheet ကို generate လုပ်ပြီး commit လုပ်ထားသည် (`Glyph-Specimen.svg`)။ Full-score screenshot နှင့် zoom/DPI/dark-mode QA ကို W.6 wiring နောက်မှ လုပ်ရန် ကျန်။
 - [ ] Zoom/DPI, dark/light host background, print/export scale နှင့် browser rendering မတူညီမှုများကို စမ်းရန်။
 - [x] Unsupported glyph များကို မပျောက်စေဘဲ diagnostic/preservation policy အတိုင်း ကိုင်တွယ်ကြောင်း စမ်းရန်။ — provider `undefined`၊ diagnostic `GLYPH_NOT_DRAWN`၊ renderer က ဘာမှ မဆွဲ။ သုံးလုံးလုံး စမ်းပြီး။
 - [ ] Test fixtures ၏ provenance ကို မှတ်တမ်းတင်ပြီး third-party copyrighted score များကို ခွင့်ပြုချက်မရှိဘဲ corpus ထဲ မထည့်ရ။

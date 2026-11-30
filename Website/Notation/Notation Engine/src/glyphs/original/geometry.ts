@@ -126,13 +126,15 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     advanceWidth: 1.35,
     anchors: { staffReference: [0, 0] },
     fills: [
-      taperedStrokePath([0, -1.0], [0, 1.0], STEM_THICKNESS, 0.85),
-      'M0 0.9Q-0.5 0.72 -0.62 0.34Q-0.7 0.1 -0.5 0.02' +
-        'Q-0.34 0.16 -0.2 0.06Q-0.34 -0.08 -0.52 0.04' +
-        'Q-0.62 -0.12 -0.5 -0.32Q-0.34 -0.6 0 -0.68Z',
-      'M0 0.9Q0.5 0.72 0.62 0.34Q0.7 0.1 0.5 0.02' +
-        'Q0.34 0.16 0.2 0.06Q0.34 -0.08 0.52 0.04' +
-        'Q0.62 -0.12 0.5 -0.32Q0.34 -0.6 0 -0.68Z',
+      taperedStrokePath([0, -1.05], [0, 1.05], STEM_THICKNESS, 0.9),
+      // Two brackets that hook toward the stem, one above the middle line
+      // and one below, so the sign reads as a C rather than a blob.
+      'M0 0.85Q-0.42 0.8 -0.56 0.5Q-0.66 0.26 -0.5 0.1' +
+        'Q-0.3 0.2 -0.18 0.1Q-0.3 0 -0.5 0.04' +
+        'Q-0.62 -0.14 -0.52 -0.34Q-0.4 -0.56 0 -0.62L0 0.85Z',
+      'M0 0.85Q0.42 0.8 0.56 0.5Q0.66 0.26 0.5 0.1' +
+        'Q0.3 0.2 0.18 0.1Q0.3 0 0.5 0.04' +
+        'Q0.62 -0.14 0.52 -0.34Q0.4 -0.56 0 -0.62L0 0.85Z',
     ],
   },
   {

@@ -232,11 +232,20 @@ var NotationEngine = (() => {
     getGlyphByChar: () => getGlyphByChar,
     getKeySignaturePositions: () => getKeySignaturePositions,
     getTrackEventStream: () => getTrackEventStream,
+    glyphForAccidental: () => glyphForAccidental,
+    glyphForArticulation: () => glyphForArticulation,
+    glyphForAugmentationDot: () => glyphForAugmentationDot,
+    glyphForBarline: () => glyphForBarline,
+    glyphForClef: () => glyphForClef,
+    glyphForFlagCount: () => glyphForFlagCount,
+    glyphForNoteType: () => glyphForNoteType,
+    glyphForRest: () => glyphForRest,
     glyphForTimeSigChar: () => glyphForTimeSigChar,
     glyphInk: () => glyphInk,
     glyphInkHeight: () => glyphInkHeight,
     glyphInkWidth: () => glyphInkWidth,
     glyphInventorySummary: () => glyphInventorySummary,
+    glyphMappingTables: () => glyphMappingTables,
     glyphNameForTimeSigChar: () => glyphNameForTimeSigChar,
     graceNoteGlyphName: () => graceNoteGlyphName,
     groupBarlineEnd: () => groupBarlineEnd,
@@ -77688,6 +77697,62 @@ ${denominator}`;
     },
     // glyphs (PLAN.md W.1/W.3/W.4)
     {
+      name: "glyphForNoteType",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "The notehead for a MusicXML note type, optionally shaped by <notehead>."
+    },
+    {
+      name: "glyphForRest",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "The rest glyph for a rest type, or the whole-measure rest."
+    },
+    {
+      name: "glyphForClef",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "The clef glyph for a sign, or a diagnostic when the octave clef is not drawn."
+    },
+    {
+      name: "glyphForAccidental",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "The accidental glyph for a MusicXML accidental value."
+    },
+    {
+      name: "glyphForArticulation",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "The articulation glyph for a name, or a diagnostic."
+    },
+    {
+      name: "glyphForBarline",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "The barline glyph for a bar style."
+    },
+    {
+      name: "glyphForFlagCount",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "The flag glyph for a flag count: one for an eighth, two for a sixteenth."
+    },
+    {
+      name: "glyphMappingTables",
+      kind: "function",
+      group: "glyphs",
+      runtime: "both",
+      summary: "Every mapping this engine knows, as data, so a host can audit coverage."
+    },
+    {
       name: "ORIGINAL_GLYPH_INVENTORY",
       kind: "object",
       group: "glyphs",
@@ -78427,9 +78492,11 @@ ${denominator}`;
       advanceWidth: 1.35,
       anchors: { staffReference: [0, 0] },
       fills: [
-        taperedStrokePath([0, -1], [0, 1], STEM_THICKNESS, 0.85),
-        "M0 0.9Q-0.5 0.72 -0.62 0.34Q-0.7 0.1 -0.5 0.02Q-0.34 0.16 -0.2 0.06Q-0.34 -0.08 -0.52 0.04Q-0.62 -0.12 -0.5 -0.32Q-0.34 -0.6 0 -0.68Z",
-        "M0 0.9Q0.5 0.72 0.62 0.34Q0.7 0.1 0.5 0.02Q0.34 0.16 0.2 0.06Q0.34 -0.08 0.52 0.04Q0.62 -0.12 0.5 -0.32Q0.34 -0.6 0 -0.68Z"
+        taperedStrokePath([0, -1.05], [0, 1.05], STEM_THICKNESS, 0.9),
+        // Two brackets that hook toward the stem, one above the middle line
+        // and one below, so the sign reads as a C rather than a blob.
+        "M0 0.85Q-0.42 0.8 -0.56 0.5Q-0.66 0.26 -0.5 0.1Q-0.3 0.2 -0.18 0.1Q-0.3 0 -0.5 0.04Q-0.62 -0.14 -0.52 -0.34Q-0.4 -0.56 0 -0.62L0 0.85Z",
+        "M0 0.85Q0.42 0.8 0.56 0.5Q0.66 0.26 0.5 0.1Q0.3 0.2 0.18 0.1Q0.3 0 0.5 0.04Q0.62 -0.14 0.52 -0.34Q0.4 -0.56 0 -0.62L0 0.85Z"
       ]
     },
     {
@@ -78922,6 +78989,173 @@ ${denominator}`;
     fills: [ellipsePath(0, 0, 0.13, 0.13)]
   };
 
+  // src/glyphs/original/mapping.ts
+  function hit(glyphId) {
+    const glyph = originalGlyph(glyphId);
+    if (glyph === void 0) {
+      return {
+        ok: false,
+        diagnostic: diagnostic(
+          "error",
+          "GLYPH_MAPPING_BROKEN",
+          `The mapping names ${glyphId}, which is not in the inventory.`
+        )
+      };
+    }
+    return { ok: true, glyphId, glyph };
+  }
+  function miss(notation, why) {
+    return {
+      ok: false,
+      diagnostic: diagnostic("warning", "GLYPH_NOT_DRAWN", `No glyph for ${notation}: ${why}`)
+    };
+  }
+  var NOTEHEAD_BY_TYPE = {
+    breve: "msharing.notehead.doubleWhole",
+    "double-whole": "msharing.notehead.doubleWhole",
+    whole: "msharing.notehead.whole",
+    half: "msharing.notehead.half",
+    quarter: "msharing.notehead.filled",
+    eighth: "msharing.notehead.filled",
+    "16th": "msharing.notehead.filled",
+    "32nd": "msharing.notehead.filled",
+    "64th": "msharing.notehead.filled",
+    "128th": "msharing.notehead.filled",
+    "256th": "msharing.notehead.filled",
+    "512th": "msharing.notehead.filled",
+    "1024th": "msharing.notehead.filled"
+  };
+  var NOTEHEAD_BY_SHAPE = {
+    normal: "",
+    diamond: "msharing.notehead.diamond",
+    "diamond-filled": "msharing.notehead.diamond",
+    x: "msharing.notehead.x",
+    cross: "msharing.notehead.x",
+    slash: "msharing.notehead.slash",
+    triangle: "msharing.notehead.triangle",
+    "triangle-up": "msharing.notehead.triangle",
+    none: ""
+  };
+  var REST_BY_TYPE = {
+    whole: "msharing.rest.whole",
+    half: "msharing.rest.half",
+    quarter: "msharing.rest.quarter",
+    eighth: "msharing.rest.eighth",
+    "16th": "msharing.rest.sixteenth",
+    "32nd": "msharing.rest.thirtySecond"
+  };
+  var CLEF_BY_SIGN = {
+    G: "msharing.clef.g",
+    F: "msharing.clef.f",
+    C: "msharing.clef.c",
+    percussion: "msharing.clef.percussion",
+    PERCUSSION: "msharing.clef.percussion"
+  };
+  var ACCIDENTAL_BY_VALUE = {
+    sharp: "msharing.accidental.sharp",
+    flat: "msharing.accidental.flat",
+    natural: "msharing.accidental.natural",
+    "double-sharp": "msharing.accidental.doubleSharp",
+    "sharp-sharp": "msharing.accidental.doubleSharp",
+    "flat-flat": "msharing.accidental.doubleFlat",
+    "double-flat": "msharing.accidental.doubleFlat",
+    "natural-sharp": "msharing.accidental.natural",
+    "natural-flat": "msharing.accidental.natural"
+  };
+  var ARTICULATION_BY_NAME = {
+    staccato: "msharing.articulation.staccato",
+    tenuto: "msharing.articulation.tenuto",
+    accent: "msharing.articulation.accent",
+    fermata: "msharing.articulation.fermata",
+    "fermata-normal": "msharing.articulation.fermata"
+  };
+  var BARLINE_BY_STYLE = {
+    regular: "msharing.barline.regular",
+    "light-light": "msharing.barline.double",
+    "light-heavy": "msharing.barline.final",
+    "heavy-light": "msharing.barline.final",
+    "repeat-start": "msharing.barline.repeatStart",
+    "repeat-end": "msharing.barline.repeatEnd"
+  };
+  var FLAG_BY_COUNT = {
+    1: "msharing.flag.eighth",
+    2: "msharing.flag.sixteenth",
+    3: "msharing.flag.thirtySecond"
+  };
+  function lookup2(table, key, notation) {
+    const glyphId = table[key];
+    if (glyphId === void 0)
+      return miss(`${notation} "${key}"`, "this engine has no mapping for it");
+    const glyph = originalGlyph(glyphId);
+    if (glyph === void 0) return hit(glyphId);
+    if (glyph.status === "planned") {
+      return { ok: false, diagnostic: missingOriginalGlyphDiagnostic(glyphId) };
+    }
+    if (glyph.status === "unsupported") return miss(`${notation} "${key}"`, glyph.description);
+    return hit(glyphId);
+  }
+  function glyphForNoteType(type, notehead) {
+    if (type === void 0)
+      return miss("a note with no <type>", "the type is what selects a notehead");
+    if (notehead !== void 0) {
+      const shaped = NOTEHEAD_BY_SHAPE[notehead];
+      if (shaped !== void 0 && shaped !== "")
+        return lookup2(NOTEHEAD_BY_SHAPE, notehead, "notehead");
+    }
+    return lookup2(NOTEHEAD_BY_TYPE, type, "note type");
+  }
+  function glyphForRest(type, wholeMeasure = false) {
+    if (wholeMeasure) return lookup2(REST_BY_TYPE, "whole", "whole-measure rest");
+    if (type === void 0) return miss("a rest with no <type>", "the type is what selects a rest");
+    return lookup2(REST_BY_TYPE, type, "rest type");
+  }
+  function glyphForClef(sign, octaveChange = 0) {
+    if (sign === void 0) return miss("a clef with no sign", "the sign is what selects a clef");
+    if (octaveChange !== 0) {
+      return lookup2(CLEF_BY_SIGN, `${sign}${octaveChange > 0 ? "8va" : "8vb"}`, "octave clef");
+    }
+    return lookup2(CLEF_BY_SIGN, sign, "clef sign");
+  }
+  function glyphForAccidental(value) {
+    if (value === void 0)
+      return miss("an accidental with no value", "the value is what selects a glyph");
+    return lookup2(ACCIDENTAL_BY_VALUE, value, "accidental");
+  }
+  function glyphForArticulation(name) {
+    if (name === void 0)
+      return miss("an articulation with no name", "the name is what selects a glyph");
+    return lookup2(ARTICULATION_BY_NAME, name, "articulation");
+  }
+  function glyphForBarline(style) {
+    if (style === void 0 || style === "regular")
+      return lookup2(BARLINE_BY_STYLE, "regular", "barline");
+    return lookup2(BARLINE_BY_STYLE, style, "barline style");
+  }
+  function glyphForFlagCount(count) {
+    const glyphId = FLAG_BY_COUNT[count];
+    if (glyphId === void 0) return miss(`${count} flags`, "this engine draws up to three");
+    const glyph = originalGlyph(glyphId);
+    if (glyph !== void 0 && glyph.status === "planned") {
+      return { ok: false, diagnostic: missingOriginalGlyphDiagnostic(glyphId) };
+    }
+    return hit(glyphId);
+  }
+  function glyphForAugmentationDot() {
+    return hit("msharing.augmentationDot");
+  }
+  function glyphMappingTables() {
+    return {
+      noteheadByType: NOTEHEAD_BY_TYPE,
+      noteheadByShape: NOTEHEAD_BY_SHAPE,
+      restByType: REST_BY_TYPE,
+      clefBySign: CLEF_BY_SIGN,
+      accidentalByValue: ACCIDENTAL_BY_VALUE,
+      articulationByName: ARTICULATION_BY_NAME,
+      barlineByStyle: BARLINE_BY_STYLE,
+      flagByCount: Object.fromEntries(Object.entries(FLAG_BY_COUNT).map(([k, v]) => [String(k), v]))
+    };
+  }
+
   // src/glyphs/original/index.ts
   var ORIGINAL_GLYPH_INVENTORY = [
     ...ORIGINAL_GLYPHS,
@@ -79036,9 +79270,10 @@ ${denominator}`;
     const attributes = Object.entries(options.attributes ?? {}).map(([key, value]) => ` ${key}="${value.replace(/"/g, "&quot;")}"`).join("");
     const transform = `translate(${options.x} ${options.y}) scale(${options.size} ${-options.size})`;
     const parts = [];
-    const fillRule = glyph.fillRule === "evenodd" ? ' fill-rule="evenodd"' : "";
-    for (const path of glyph.fills ?? []) {
-      parts.push(`<path d="${path}" fill="${ink}"${fillRule}/>`);
+    const fills = glyph.fills ?? [];
+    if (fills.length > 0) {
+      const fillRule = glyph.fillRule === "evenodd" ? ' fill-rule="evenodd"' : "";
+      parts.push(`<path d="${fills.join(" ")}" fill="${ink}"${fillRule}/>`);
     }
     for (const stroke of glyph.strokes ?? []) {
       parts.push(
