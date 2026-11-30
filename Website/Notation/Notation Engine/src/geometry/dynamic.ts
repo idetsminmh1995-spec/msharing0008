@@ -18,6 +18,7 @@ export type DynamicLevel =
   | 'sfpp'
   | 'fp'
   | 'rf'
+  | 'rfz'
   | 'sfz'
   | 'sffz'
   | 'fz'
@@ -30,7 +31,7 @@ export type DynamicLevel =
  *
  * The union above is the type; this is the same list as data, so the
  * parser can ask "is this `<dynamics>` child a level I know" without
- * writing the twenty-five names out a second time -- which is exactly
+ * writing the names out a second time -- which is exactly
  * what `parser/musicxml/direction.ts` used to do, as a structurally
  * identical union plus an identity table mapping each name to itself.
  * A name added to the union and not to this list would be a level the
@@ -56,6 +57,7 @@ export const DYNAMIC_LEVELS: readonly DynamicLevel[] = [
   'sfpp',
   'fp',
   'rf',
+  'rfz',
   'sfz',
   'sffz',
   'fz',
@@ -102,6 +104,7 @@ const GLYPH_NAMES: Readonly<Record<DynamicLevel, string>> = {
   sfpp: 'dynamicSforzandoPianissimo',
   fp: 'dynamicFortePiano',
   rf: 'dynamicRinforzando',
+  rfz: 'dynamicRinforzando1',
   sfz: 'dynamicSforzato',
   sffz: 'dynamicSforzatoFF',
   fz: 'dynamicForzando',

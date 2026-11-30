@@ -34,6 +34,7 @@ const VELOCITY_BY_LEVEL: Readonly<Record<ParsedDynamicLevel, number>> = {
   sffz: 120,
   fz: 112,
   rf: 112,
+  rfz: 112,
   sfzp: 112,
   // "loud, then immediately soft" -- the attack is what a single note's
   // velocity can express, so that is what it gets.

@@ -653,7 +653,7 @@ describe('W.9 a category cannot claim to be complete while it has a hole', () =>
   test('the dynamics category is complete, and every level it names has artwork', () => {
     const dynamics = NE.glyphCategoryAudit().find((entry) => entry.category === 'dynamic');
     assert.equal(dynamics.complete, true);
-    assert.equal(dynamics.total, 25, 'the engine maps 25 dynamic levels');
+    assert.equal(dynamics.total, 26, 'the engine maps 26 dynamic levels');
   });
 });
 
@@ -663,7 +663,8 @@ describe('W.12 the dynamic family is one pen, composed letter by letter', () => 
       'dynamicPPPPPP', 'dynamicPPPPP', 'dynamicPPPP', 'dynamicPPP', 'dynamicPP', 'dynamicPiano',
       'dynamicMP', 'dynamicMF', 'dynamicForte', 'dynamicFF', 'dynamicFFF', 'dynamicFFFF',
       'dynamicFFFFF', 'dynamicFFFFFF', 'dynamicSforzando', 'dynamicSforzandoPiano',
-      'dynamicSforzandoPianissimo', 'dynamicFortePiano', 'dynamicRinforzando', 'dynamicSforzato',
+      'dynamicSforzandoPianissimo', 'dynamicFortePiano', 'dynamicRinforzando', 'dynamicRinforzando1',
+      'dynamicSforzato',
       'dynamicSforzatoFF', 'dynamicForzando', 'dynamicNiente', 'dynamicPF', 'dynamicSforzatoPiano',
     ];
     const missing = names.filter((name) => NE.originalGlyph(name) === undefined);

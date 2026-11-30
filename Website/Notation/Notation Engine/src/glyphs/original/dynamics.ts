@@ -2,7 +2,7 @@
  * Part W.12: the dynamic marks.
  *
  * A dynamic is a word, not a symbol: `ppp`, `sfz`, `fp` are letters on one
- * baseline. The engine used to draw two of the twenty-five levels this
+ * baseline. The engine used to draw two of the levels this
  * repository's own mapping asks for (`ff`, `mf`) and hand every other one to
  * the font, so a score with `p` was drawn by two different hands -- and the
  * corpus audit could not see it, because no fixture happened to use one.
@@ -219,6 +219,12 @@ export const DYNAMIC_GLYPHS: readonly OriginalGlyphDefinition[] = [
   ),
   dynamicWord('msharing.dynamic.fortePiano', 'dynamicFortePiano', 'fp: strong, then soft.', 'fp'),
   dynamicWord('msharing.dynamic.rinforzando', 'dynamicRinforzando', 'rf: a reinforced tone.', 'rf'),
+  dynamicWord(
+    'msharing.dynamic.rinforzando1',
+    'dynamicRinforzando1',
+    'rfz: a reinforced tone, written the long way.',
+    'rfz',
+  ),
   dynamicWord('msharing.dynamic.sforzato', 'dynamicSforzato', 'sfz: a forced accent.', 'sfz'),
   dynamicWord(
     'msharing.dynamic.sforzatoFF',

@@ -70773,6 +70773,7 @@ var NotationEngine = (() => {
     "sfpp",
     "fp",
     "rf",
+    "rfz",
     "sfz",
     "sffz",
     "fz",
@@ -70807,6 +70808,7 @@ var NotationEngine = (() => {
     sfpp: "dynamicSforzandoPianissimo",
     fp: "dynamicFortePiano",
     rf: "dynamicRinforzando",
+    rfz: "dynamicRinforzando1",
     sfz: "dynamicSforzato",
     sffz: "dynamicSforzatoFF",
     fz: "dynamicForzando",
@@ -71781,6 +71783,12 @@ ${children.join("\n")}
     ),
     dynamicWord("msharing.dynamic.fortePiano", "dynamicFortePiano", "fp: strong, then soft.", "fp"),
     dynamicWord("msharing.dynamic.rinforzando", "dynamicRinforzando", "rf: a reinforced tone.", "rf"),
+    dynamicWord(
+      "msharing.dynamic.rinforzando1",
+      "dynamicRinforzando1",
+      "rfz: a reinforced tone, written the long way.",
+      "rfz"
+    ),
     dynamicWord("msharing.dynamic.sforzato", "dynamicSforzato", "sfz: a forced accent.", "sfz"),
     dynamicWord(
       "msharing.dynamic.sforzatoFF",
@@ -73762,7 +73770,10 @@ ${children.join("\n")}
     sfpp: "msharing.dynamic.sforzandoPianissimo",
     fp: "msharing.dynamic.fortePiano",
     rf: "msharing.dynamic.rinforzando",
-    rfz: "msharing.dynamic.rinforzando",
+    // `rf` and `rfz` are two MusicXML elements but one SMuFL mark family:
+    // `rfz` is the rinforzando written the long way. They share no artwork,
+    // because a four-letter word is wider than a two-letter one.
+    rfz: "msharing.dynamic.rinforzando1",
     sfz: "msharing.dynamic.sforzato",
     sffz: "msharing.dynamic.sforzatoFF",
     fz: "msharing.dynamic.forzando",
@@ -80789,6 +80800,7 @@ ${denominator}`;
     sffz: 120,
     fz: 112,
     rf: 112,
+    rfz: 112,
     sfzp: 112,
     // "loud, then immediately soft" -- the attack is what a single note's
     // velocity can express, so that is what it gets.

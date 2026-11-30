@@ -21,7 +21,7 @@ import {
  *
  * The dynamic level union and the table of `<dynamics>` child names are
  * `geometry/dynamic.ts`'s -- the renderer already draws those levels, and
- * a second copy of the same twenty-five names is how a level could exist
+ * a second copy of the same names is how a level could exist
  * in one and not the other. `ParsedDynamicLevel` is re-exported under its
  * old name so callers (playback) keep the parser-facing spelling.
  */

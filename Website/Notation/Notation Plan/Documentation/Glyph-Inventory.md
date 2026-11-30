@@ -6,7 +6,7 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**173 glyphs: 154 drawn, 17 planned, 2 not applicable.**
+**174 glyphs: 155 drawn, 17 planned, 2 not applicable.**
 
 | Category | Glyphs | Drawn | Complete |
 |---|---|---|---|
@@ -14,7 +14,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | articulation | 26 | 24 | no (2 planned, 0 not applicable) |
 | barline | 11 | 11 | yes |
 | clef | 7 | 7 | yes |
-| dynamic | 25 | 25 | yes |
+| dynamic | 26 | 26 | yes |
 | flag | 5 | 5 | yes |
 | notehead | 21 | 20 | no (1 planned, 0 not applicable) |
 | ornament | 11 | 11 | yes |
@@ -123,6 +123,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.dynamic.sforzandoPianissimo` | implemented | `dynamicSforzandoPianissimo` | 2.540 | (-0.040, -0.550) → (2.510, 1.050) | 20 | sfpp: accent, then very soft. |
 | `msharing.dynamic.fortePiano` | implemented | `dynamicFortePiano` | 1.260 | (-0.080, -0.550) → (1.230, 1.050) | 9 | fp: strong, then soft. |
 | `msharing.dynamic.rinforzando` | implemented | `dynamicRinforzando` | 1.060 | (-0.030, -0.550) → (1.100, 1.050) | 10 | rf: a reinforced tone. |
+| `msharing.dynamic.rinforzando1` | implemented | `dynamicRinforzando1` | 1.640 | (-0.030, -0.550) → (1.620, 1.050) | 14 | rfz: a reinforced tone, written the long way. |
 | `msharing.dynamic.sforzato` | implemented | `dynamicSforzato` | 1.720 | (-0.040, -0.550) → (1.700, 1.050) | 16 | sfz: a forced accent. |
 | `msharing.dynamic.sforzatoFF` | implemented | `dynamicSforzatoFF` | 2.300 | (-0.040, -0.550) → (2.280, 1.050) | 21 | sffz: a forced accent, loud. |
 | `msharing.dynamic.forzando` | implemented | `dynamicForzando` | 1.140 | (-0.080, -0.550) → (1.120, 1.050) | 9 | fz: a forced single tone. |
