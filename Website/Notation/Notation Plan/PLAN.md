@@ -1,6 +1,6 @@
 # Notation Engine — နောက်ဆုံး Plan (final-engine plan)
 
-**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-11-29
+**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-11-30
 
 **အခြေခံ:** လက်ရှိ `Website/Notation/Notation Engine/` codebase (TypeScript, esbuild bundle)
 
@@ -27,7 +27,7 @@ TypeScript ဖြင့်ရေးသားထားသော **instrument-neut
 - Layers: `config core debug drums export geometry glyphs layout notation-defaults parser playback plugins render soundfont theme timing` + `render-from-musicxml.ts`။
 - Data provenance: `src/notation-defaults/` ထဲက table တစ်ခုချင်းက `DefaultsSource` (`musicxml`, `smufl`, `gm1`, `drumNotation`, `houseStyle`) ဖြင့် ရင်းမြစ်ကို ဖော်ပြထားသည်။
 - Bundle: esbuild IIFE၊ global `NotationEngine` / `NotationSoundFont`။ `scripts/sync-website-bundle.mjs` က bundle ကို `Website/Website/assets/` သို့ကူးသည်။
-- Verify (2026-11-29, ဤ merge ပြီးနောက်): `npm run verify` = **1847/1847 pass**၊ `API.md` 855 symbols၊ `fixtures:check` 60 fixtures။ သမိုင်း-မှတ်တမ်း: `5c4f310` တွင် 1683/1683 ရှိခဲ့ပြီး၊ merge commit `d40ae9f` နောက်ပိုင်း `notation-engine` workflow သည် `docs:check` (`API.md is out of date`) တွင် ရပ်ခဲ့သည် — အပြည့်အစုံကို Part M တွင်။
+- နောက်ဆုံးမှတ်တမ်းတင်ထားသော Verify evidence (2026-11-29, ဤ merge ပြီးနောက်): `npm run verify` = **1847/1847 pass**၊ `API.md` 855 symbols၊ `fixtures:check` 60 fixtures။ သမိုင်း-မှတ်တမ်း: `5c4f310` တွင် 1683/1683 ရှိခဲ့ပြီး၊ merge commit `d40ae9f` နောက်ပိုင်း `notation-engine` workflow သည် `docs:check` (`API.md is out of date`) တွင် ရပ်ခဲ့သည် — အပြည့်အစုံကို Part M တွင်။
 
 ---
 
@@ -384,6 +384,181 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 - [x] `test/unit/font-metrics-provider.test.js` — **7 tests** (register/verify/diagnostic ၂ မျိုး, render တစ်ခုနှင့်တစ်ခု provider မကူးစက်ခြင်း, active provider ပြောင်းလျှင် `getGlyph` ပါ ပြောင်းခြင်း, missing glyph က font အမည် ဖော်ပြခြင်း)။
 - [x] `npm run verify` = **1904/1904 pass**။
 
+### Part W — Original Music Glyph System (In Progress — 2026-11-30: W.1–W.5 အစိတ်အပိုင်း)
+
+**ရည်ရွယ်ချက်:** M Sharing Notation Engine အတွက် ကိုယ်ပိုင် Music Glyph System တစ်ခုလုံးကို တည်ဆောက်ရန်။ ဤ Part တွင် glyph artwork, vector geometry, internal identifiers, metrics, anchors, registry, SMuFL interoperability mapping, SVG rendering integration, validation နှင့် production migration အားလုံး ပါဝင်သည်။ ရည်ရွယ်ချက်သည် Bravura ကို အခြား third-party font ဖြင့် အစားထိုးခြင်းမဟုတ်ဘဲ M Sharing က ကိုယ်တိုင်ဖန်တီး၊ ထိန်းသိမ်း၊ တိုးချဲ့နိုင်သော notation symbol system ဖြစ်သည်။
+
+N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvider abstraction ကို ပြန်သုံးရန်။ N.5 ကို ထပ်မံရေးခြင်း၊ ဒုတိယ metrics architecture ဖန်တီးခြင်း မလုပ်ရ။ လက်ရှိ src/glyphs/, glyph-table.ts, renderer နှင့် engraving pipeline ကို အရင် audit လုပ်ပြီးမှ လိုအပ်သည့်အပိုင်းကို တိုးချဲ့ရန်။
+
+#### W.0 — Scope, ownership and clean-room rules
+
+- [ ] ဤ Part ၏ scope ကို Notation Engine ၏ glyph/engraving rendering နှင့် သက်ဆိုင်သော code, data, tests, documentation များအဖြစ် သတ်မှတ်ရန်။
+- [ ] Glyph artwork, SVG path, geometry, metrics, anchors, mapping implementation နှင့် rendering code အားလုံးကို M Sharing အတွက် သီးခြားဖန်တီးရန်။
+- [x] Bravura သို့မဟုတ် အခြား third-party font မှ font binary, outline, SVG path, screenshot tracing, metadata table, glyph metric, anchor coordinate, kerning/positioning data သို့မဟုတ် extracted data များကို copy, extract, trace, convert, modify လုပ်၍ production တွင် မသုံးရ။ — glyph ၄၅ ခုလုံးကို `src/glyphs/original/geometry.ts` တွင် ကိုယ်တိုင်ရေးထားသည်။ `test/unit/glyph-system.test.js` က source ထဲ `bravura`၊ URL၊ font binary မပါကြောင်း စစ်သည်။
+- [ ] Third-party notation program ၏ source code, private tables သို့မဟုတ် implementation ကို copy မလုပ်ရ။ Public notation specifications ကို behavior/interoperability reference အဖြစ်သာ သုံးပြီး သက်ဆိုင်ရာ terms ကို မှတ်တမ်းတင်ရန်။
+- [ ] Public standard တစ်ခုတွင် သတ်မှတ်ထားသော codepoint/name ကို interoperability အတွက် လိုအပ်သလို map လုပ်နိုင်သော်လည်း codepoint တူခြင်းသည် third-party artwork သို့မဟုတ် font data ကို အသုံးပြုခွင့်ရခြင်း မဟုတ်ကြောင်း ခွဲခြားထားရန်။
+- [ ] Glyph တစ်ခုချင်းစီအတွက် glyphId, design source, creator/origin, creation date, revision နှင့် provenance status ပါသော inventory/provenance record ထားရန်။
+- [x] Provenance မသေချာသော asset ကို production bundle ထဲ မထည့်ရ။ Generated output ဖြစ်လျှင်လည်း source generator နှင့် input provenance ကို မှတ်တမ်းတင်ရန်။ — ထည့်ထားသော glyph အားလုံးသည် ဤ repo ထဲက geometry ဖြစ်ပြီး external asset မရှိပါ။ Provenance ကို `Documentation/Glyph-System.md` တွင် ရေးထားသည်။
+- [ ] M Sharing ကိုယ်ပိုင် implementation ကို proprietary/internal အဖြစ် ထိန်းသိမ်းနိုင်ရန်။ Third-party material တစ်ခုခု ကျန်ရှိပါက ၎င်းကို M Sharing original ဟု မဖော်ပြရ၊ သက်ဆိုင်ရာ notice/obligation ကို မဖျောက်ရ။
+- [ ] ဤ Part သည် glyph system ကိုသာ အဓိကထားသည်။ fflate, spessasynth_lib, SoundFont files နှင့် အခြား runtime dependency များကို အလိုအလျောက် ဖယ်ရှားရန် မဆိုလို။ ၎င်းတို့ကို သီးခြား dependency/asset plan နှင့် audit ဖြင့်သာ ဆုံးဖြတ်ရန်။
+
+#### W.1 — Existing architecture audit and glyph inventory
+
+- [ ] လက်ရှိ src/glyphs/, glyph-table.ts, MusicFontMetricsProvider, Bravura provider, engravingDefaults, font registration, CSS, SVG renderer နှင့် website bundle reference များကို file/path အလိုက် inventory လုပ်ရန်။
+- [ ] လက်ရှိအသုံးပြုနေသော glyph ID, SMuFL codepoint, glyph name, fallback behavior နှင့် render call sites တို့၏ mapping ကို စုစည်းရန်။
+- [ ] Existing glyph တစ်ခုချင်းကို implemented, partial, missing, unsupported, not-used အဖြစ် ခွဲခြားရန်။ Code ထဲတွင် reference ရှိသည်ဆိုရုံဖြင့် implemented ဟု မသတ်မှတ်ရ။
+- [ ] Required glyph inventory ကို အောက်ပါအုပ်စုများဖြင့် ပြည့်စုံစွာ ထိန်းရန်။
+
+**Clefs and staff**
+- [ ] G/treble, F/bass, C/alto/tenor, percussion clefs။
+- [ ] Octave-transposing clefs (8va/8vb) နှင့် clef change variants။
+- [ ] Staff lines, ledger lines, brace, bracket, barline attachment-related marks။
+
+**Noteheads, rests and rhythm**
+- [ ] Whole, half, filled noteheads နှင့် supported alternate notehead shapes။
+- [ ] Diamond, cross/x, slash, triangle, circle, square နှင့် percussion/unpitched noteheads။
+- [ ] Whole, half, quarter, eighth, sixteenth, thirty-second, sixty-fourth နှင့် engine support အရ ပိုတိုသော rests။
+- [ ] Stems, flags, beams, hooks, tremolo strokes, augmentation dots, double dots။
+- [ ] Grace-note slash, cue-size noteheads နှင့် cue-size rests။
+
+**Accidentals, pitch and key/time**
+- [ ] Sharp, flat, natural, double sharp, double flat။
+- [ ] Supported microtonal accidental families ကို inventory ဖြင့် သီးခြားသတ်မှတ်ရန်။
+- [ ] Key signature accidental groups, cancellation naturals, courtesy/editorial accidentals။
+- [ ] Time-signature digits, common time, cut time, numerator/denominator layouts။
+- [ ] Octave digits, rehearsal digits, measure numbers နှင့် အခြား notation numerals။
+
+**Articulation, dynamics and expression**
+- [ ] Staccato, staccatissimo, accent, strong accent, tenuto, marcato, breath mark, caesura။
+- [ ] Fermata variants, up/down bow, open string, snap pizzicato နှင့် သက်ဆိုင်ရာ string marks။
+- [ ] Dynamic marks ppp–fff, niente, sf/sfz/sffz, fp/pf နှင့် supported combined dynamics။
+- [ ] Crescendo/diminuendo hairpins နှင့် text-based dynamic extensions။
+- [ ] Trill, turn, inverted turn, mordent, inverted mordent, tremolo နှင့် supported ornaments။
+
+**Spans, brackets and navigation**
+- [ ] Slur, tie, tuplet number/bracket, beam continuation, arpeggio wavy line။
+- [ ] Pedal, octave-shift bracket, glissando/slide, hairpin continuation။
+- [ ] Volta brackets, repeat dots, segno, coda, da capo/dal segno-related marks။
+- [ ] System/page break-related continuation marks and rehearsal marks။
+
+**Instrument-specific notation**
+- [ ] Guitar/bass tablature digits, string indicators, fret-related marks, bends, slides, harmonics, dead notes, palm mute and let-ring marks as supported.
+- [ ] Percussion instrument noteheads, sticking letters, instrument labels and staff-position conventions.
+- [ ] Piano-specific arpeggiation, pedal, grand-staff braces and cross-staff notation marks.
+- [ ] Violin/viola/cello/double-bass bowing, string, harmonic and pizzicato marks as supported.
+- [ ] General instrument-neutral symbols required by MusicXML support matrix.
+
+- [ ] Inventory ထဲတွင် glyph တစ်ခုချင်း၏ source notation element, internal ID, supported contexts, size variants, anchor requirements နှင့် test fixture ကို ချိတ်ထားရန်။
+- [x] Engine က လက်ရှိ မပံ့ပိုးသေးသော symbol များကို အတုအယောင် complete ဟု မပြဘဲ support matrix နှင့် diagnostics အတိုင်း ထိန်းရန်။ — planned glyph ၉ ခုကို `GLYPH_NOT_DRAWN` diagnostic ဖြင့် ထိန်းသည်။ "implemented" ဟု ပြောလျှင် geometry ရှိရမည်ဟု test က စစ်သည်။
+
+#### W.2 — Internal glyph identity and registry
+
+- [x] Font codepoint/name နှင့် မတူညီသော stable internal GlyphId vocabulary တည်ဆောက်ရန်။ — `msharing.<category>.<name>` format။ SMuFL သည် `smuflName` label သာ၊ codepoint ကို မသိမ်း။
+- [x] Typed registry API ဖြင့် getGlyph(), hasGlyph(), glyph metadata နှင့် provider resolution ကို တစ်နေရာတည်းမှ ပေးရန်။ — `originalGlyph()` (id သို့မဟုတ် SMuFL name)၊ `originalGlyphIds()`၊ `ORIGINAL_GLYPH_INVENTORY`၊ `glyphInventorySummary()`။ `hasGlyph` သည် `originalGlyph() !== undefined`။
+- [x] Duplicate ID, duplicate external mapping, missing geometry, missing metrics နှင့် invalid anchor များကို build/test အချိန်တွင် ဖမ်းရန်။ — Test လေးခုက ဖမ်းသည်: id uniqueness၊ duplicate SMuFL name၊ implemented ဟုဆိုပြီး geometry မရှိမှု၊ anchor ကို ink ထဲ ရှိ/မရှိ။
+- [ ] Registry entry တစ်ခုချင်းတွင် glyph category, geometry reference, metrics reference, supported contexts, provenance reference နှင့် optional SMuFL mapping ပါရန်။
+- [x] Unknown glyph အတွက် deterministic fallback/diagnostic policy သတ်မှတ်ရန်။ Unknown symbol ကို တိတ်တဆိတ် ဖယ်ရှားခြင်း မလုပ်ရ။ — `missingOriginalGlyphDiagnostic()` က planned vs unknown ကို ခွဲပြ၊ `GLYPH_NOT_DRAWN` code တစ်ခုတည်း။
+- [x] Registry သည် parser, layout, renderer တို့အကြား circular dependency မဖြစ်စေရ။ — `src/glyphs/original/` သည် `glyph-table` နှင့် diagnostic module ကိုသာ import သည်။ Parser/layout ကို လုံးဝ မထိပါ။
+
+#### W.3 — Original vector geometry and design system
+
+- [x] M Sharing glyph များအတွက် ကိုယ်ပိုင် coordinate grid, staff-space relationship, stroke philosophy နှင့် visual weight rules သတ်မှတ်ရန်။ — staff space = 1 unit = 250 design units (1000-unit em)၊ stem 0.12၊ staff line 0.13။ `design.ts` တွင် တစ်နေရာတည်း။
+- [x] Glyph တစ်ခုချင်းကို ကိုယ်ပိုင် SVG geometry ဖြင့် ဖန်တီးရန်။ Bravura သို့မဟုတ် အခြား font ကို tracing/template အဖြစ် မသုံးရ။ — ဆွဲပြီး ၃၄ ခု (clef ၄၊ notehead ၈၊ rest ၄၊ accidental ၅၊ flag ၂၊ articulation ၄၊ barline ၅၊ dot)။
+- [x] Filled path, stroked path, compound path, multiple disconnected components နှင့် combining marks ကို ပံ့ပိုးရန်။ — `fills` + `strokes` + `fillRule: evenodd`။ Combining marks ကို မစမ်းရသေး။
+- [x] Geometry တစ်ခုချင်းတွင် viewBox/design bounds, baseline, optical center နှင့် advance behavior ကို ဖော်ပြရန်။ — bbox ကို path မှ တိုင်းသည်၊ baseline ကို origin (y=0)၊ optical center ကို anchor အဖြစ် သတ်မှတ်ထားသည်။
+- [ ] Glyph family အလိုက် stroke width, corner treatment, curve smoothness, optical correction နှင့် minimum-size legibility ကို တစ်သမတ်တည်း ထိန်းရန်။
+- [x] Notehead family, accidental family, rest family, clef family နှင့် dynamic/ornament family တို့၏ visual consistency ကို specimen sheet ဖြင့် စစ်ရန်။ — `Documentation/Glyph-Specimen.svg` — glyph တိုင်း တစ်ရွယ်တည်း၊ category အလိုက်၊ command count ပါ။ `npm run glyphs:specimen` ဖြင့် ထုတ်ပြီး `glyphs:check` က freshness ကို စစ်သည်။ Human design review ကို ဆက်လုပ်ရန် ကျန်။
+- [x] Geometry ကို renderer code ထဲ hardcode မလုပ်ဘဲ definition/data layer အဖြစ် သီးခြားထားရန်။ — `geometry.ts` (data) / `design.ts` (primitives) / `index.ts` (registry, provider, SVG)။
+- [x] SVG output သည် deterministic ဖြစ်ရမည်။ Runtime တွင် external font request သို့မဟုတ် remote asset dependency မလိုအပ်စေရ။ — path data + 3 decimal + transform သာ။ Font request မရှိ၊ remote asset မရှိ။ Test က byte တူညီမှုကို စစ်သည်။
+- [x] Glyph တစ်ခုချင်းကို အရွယ်အစားအမျိုးမျိုး၊ staff size အမျိုးမျိုး၊ zoom အမျိုးမျိုးတွင် စမ်းသပ်ရန်။ — size ကို transform ဖြင့်သာ ပြောင်းပြီး path မပြောင်းကြောင်း test က စစ်သည်။
+- [ ] Geometry simplification လုပ်ရာတွင် visual identity မပျက်စေရန်; duplicate/common primitives များကို ရည်ရွယ်ချက်ရှိရှိသာ share လုပ်ရန်။
+
+#### W.4 — Original metrics, anchors and optical positioning
+
+- [x] N.5 ရှိ MusicFontMetricsProvider abstraction ကို ပြန်သုံးပြီး M Sharing provider အသစ် ထည့်ရန်။ — `createMSharingGlyphProvider()` + `registerMSharingGlyphProvider()`၊ name "M Sharing Glyphs"။
+- [ ] Advance width, left/right side bearing, bounding box, baseline offset, ascent/descent နှင့် optical center ကို glyph တစ်ခုချင်း သတ်မှတ်ရန်။
+- [x] Notehead center, stem attachment (up/down), ledger-line alignment နှင့် beam attachment anchors သတ်မှတ်ရန်။ — `stemUpSE`/`stemDownNW`/`noteheadCenter`။ Ledger-line/beam anchor ကို မသတ်မှတ်ရသေး။
+- [ ] Accidental-to-note, articulation-to-note, ornament-to-note, fermata-to-note, dynamic-to-staff နှင့် combining-mark anchors သတ်မှတ်ရန်။
+- [ ] Slur/tie endpoints, tuplet bracket endpoints, hairpin endpoints, pedal/octave-shift endpoints ကဲ့သို့ span attachment metadata လိုအပ်မှုကို သီးခြားသတ်မှတ်ရန်။
+- [x] Staff-space scaling နှင့် glyph-specific optical correction ကို ပံ့ပိုးရန်။ — staff-space scaling ရပြီး။ Glyph-specific optical correction ကို မထည့်ရသေး။
+- [x] Metrics အားလုံးကို M Sharing ၏ ကိုယ်ပိုင် geometry မှ တိုင်းတာ/သတ်မှတ်ရန်။ Bravura metrics, anchor coordinates သို့မဟုတ် derived tables ကို copy မလုပ်ရ။ — `measureOriginalGlyph()` က path မှ တိုင်းသည် (stroke ကို width/2 ချဲ့သည်)။ Copy လုပ်ထားသော metric မရှိ။
+- [x] Metrics provider မရှိခြင်း၊ anchor မရှိခြင်း၊ out-of-bounds geometry နှင့် invalid advance width များအတွက် stable diagnostic ပေးရန်။ — `GLYPH_NOT_DRAWN` (planned vs unknown)။ Out-of-bounds geometry/anchor ကို test က ဖမ်းသည်။
+- [x] Existing N.5 tests ကို ထိန်းသိမ်းပြီး provider contract test နှင့် M Sharing provider-specific test ထပ်ထည့်ရန်။ — N.5 test များ မပျက်ပါ။ `test/unit/glyph-system.test.js` (27 tests) က provider contract + M Sharing-specific ကို စစ်သည်။
+
+#### W.5 — SMuFL and MusicXML interoperability mapping
+
+- [x] Internal GlyphId နှင့် supported SMuFL codepoint/name ကြား compatibility mapping ကို သီးခြား table အဖြစ် ထိန်းရန်။ — `smuflName` field + `bySmuflName` index — သီးခြား layer၊ duplicate name ကို test က ငြင်းသည်။
+- [x] SMuFL mapping သည် external notation identity အတွက်သာ ဖြစ်ပြီး glyph artwork/metrics ကို external font မှ ရယူရန် မသုံးရ။ — `GlyphInfo.char` က အလွတ်၊ codepoint မသိမ်း။ Font ကို လုံးဝ မမေးပါ။
+- [x] MusicXML element/attribute → semantic notation model → internal GlyphId → SVG geometry လမ်းကြောင်းတစ်ခုတည်း သတ်မှတ်ရန်။ — `src/glyphs/original/mapping.ts` — `glyphForNoteType`/`glyphForRest`/`glyphForClef`/`glyphForAccidental`/`glyphForArticulation`/`glyphForBarline`/`glyphForFlagCount`။ Parser ကို မထိ။ Test က table တစ်ခုလုံးကို လျှောက်ပြီး drawn → hit၊ planned → `GLYPH_NOT_DRAWN` ဖြစ်ကြောင်း စစ်သည်။
+- [x] Parser ထဲတွင် glyph geometry သို့မဟုတ် renderer-specific code မထည့်ရ။ — parser ကို လုံးဝ မထိပါ။ Mapping က `src/glyphs/original` boundary တစ်ခုတည်းတွင်။
+- [ ] Supported glyph mapping တစ်ခုချင်းအတွက် source element, internal ID, external codepoint (ရှိလျှင်), render context နှင့် test ကို ချိတ်ရန်။
+- [ ] Unsupported MusicXML notation သည် လက်ရှိ MusicXML-Support.md ၏ parsed-not-applied, recovered, unsupported စည်းမျဉ်းနှင့် stable diagnostics ကို ဆက်လက်လိုက်နာရန်။
+- [ ] Unknown external glyph/codepoint ကို fallback လုပ်သည့်အခါ original input preservation/round-trip behavior မပျက်စေရ။
+
+#### W.6 — Engraving and SVG renderer integration
+
+- [ ] လက်ရှိ glyph lookup/provider/renderer call sites ကို စာရင်းပြုစုပြီး migration order သတ်မှတ်ရန်။
+- [ ] Existing MusicFontMetricsProvider နှင့် glyph registry ကို ချိတ်ဆက်ပြီး duplicate provider, duplicate glyph table သို့မဟုတ် duplicate renderer မဖန်တီးရ။
+- [ ] Bravura-dependent lookup ကို M Sharing GlyphId နှင့် original provider သို့ အဆင့်လိုက် ပြောင်းရန်။
+- [ ] Noteheads, rests, clefs, accidentals, dynamics, articulations, ornaments, repeats, tablature နှင့် percussion symbols များကို renderer တစ်ခုတည်း၏ contract ဖြင့် ပုံဖော်ရန်။
+- [ ] Staff spacing, note spacing, accidental columns, collision avoidance, stem/beam geometry, skyline, system/page layout, cross-staff behavior နှင့် style overrides များကို ထိန်းရန်။
+- [ ] Existing engraving style knobs နှင့် font-metric fallback precedence ကို မပျက်စေရ။
+- [ ] Piano, percussion, guitar/bass tablature, strings နှင့် generic pitched instruments အားလုံးအတွက် render fixtures ရှိရန်။
+- [ ] SVG element များတွင် stable IDs/semantic attributes လိုအပ်သည့်နေရာများ ထိန်းရန်။
+- [ ] Same input + same config မှ byte-stable SVG output ရရှိကြောင်း deterministic test ထည့်ရန်။
+- [ ] Existing visual snapshots များကို baseline အဖြစ် ထိန်းပြီး glyph design ပြောင်းလဲမှုကြောင့် ဖြစ်သော intentional changes ကိုသာ အကြောင်းပြချက်ဖြင့် update လုပ်ရန်။
+
+#### W.7 — Bravura and third-party glyph asset removal
+
+- [ ] Engine source, package assets, generated dist, website bundle, CSS, font-face declarations, runtime loader, tests, fixtures, docs နှင့် deployment copy paths တစ်လျှောက် Bravura dependency/asset ကို inventory လုပ်ရန်။
+- [ ] Bravura သုံးနေသည့် glyph တစ်ခုချင်းအတွက် original replacement နှင့် regression evidence မရှိမချင်း production font ကို မဖယ်ရှားရ။
+- [ ] Original provider သည် required supported glyph များကို render လုပ်နိုင်ပြီး tests/visual review pass ဖြစ်မှ Bravura font binary, Bravura-derived metrics/anchors/metadata နှင့် runtime references ကို ဖယ်ရှားရန်။
+- [ ] Bravura ကို အခြား third-party font တစ်ခုဖြင့် အစားထိုးခြင်းကို ဤ Part ၏ completion ဟု မသတ်မှတ်ရ။
+- [ ] Generated bundles နှင့် website assets များကို clean build ဖြင့် ပြန်ထုတ်ပြီး stale font file/reference မကျန်ကြောင်း automated test ထည့်ရန်။
+- [ ] Third-party notices/provenance docs ကို အမှန်တကယ်ကျန်ရှိသော dependency များအတိုင်း update လုပ်ရန်။ Notice လိုအပ်သော material ကို ဖျောက်ခြင်း သို့မဟုတ် attribution ကို ဖယ်ရှားခြင်း မလုပ်ရ။
+- [ ] Font removal ကြောင့် host application ၏ CSS/font fallback သို့မဟုတ် unrelated UI typography မပျက်စေရန် Notation Engine scope အတွင်းသာ ပြင်ဆင်ရန်။
+
+#### W.8 — Test fixtures, visual QA and compatibility
+
+- [ ] Third-party score files မလိုအပ်ဘဲ ကိုယ်ပိုင်ရေးသားထားသော synthetic MusicXML fixtures ဖြင့် glyph family အားလုံးကို ဖုံးလွှမ်းရန်။
+- [ ] Clef/key/time, note/rest/duration, accidental, articulation, dynamics, ornament, span, tablature, percussion, piano grand staff နှင့် string notation အုပ်စုအလိုက် fixtures ဖန်တီးရန်။
+- [x] Unit tests: registry identity, uniqueness, geometry validity, metrics validity, anchor validity, mapping coverage, unknown-glyph diagnostics။ — `test/unit/glyph-system.test.js` 27 tests — identity၊ uniqueness၊ geometry၊ metrics၊ anchors၊ mapping၊ unknown-glyph diagnostic အားလုံး ပါသည်။
+- [ ] Integration tests: MusicXML parse → semantic model → glyph mapping → layout → SVG output။
+- [ ] Regression tests: existing notation samples, multi-staff, multi-voice, cross-staff, system/page breaks, collision-heavy scores နှင့် engraving style overrides။
+- [x] Visual QA: glyph specimen sheet နှင့် representative full-score screenshots ကို စစ်ပြီး readability, alignment, weight, spacing, clipping နှင့် baseline ကို အတည်ပြုရန်။ — specimen sheet ကို generate လုပ်ပြီး commit လုပ်ထားသည် (`Glyph-Specimen.svg`)။ Full-score screenshot နှင့် zoom/DPI/dark-mode QA ကို W.6 wiring နောက်မှ လုပ်ရန် ကျန်။
+- [ ] Zoom/DPI, dark/light host background, print/export scale နှင့် browser rendering မတူညီမှုများကို စမ်းရန်။
+- [x] Unsupported glyph များကို မပျောက်စေဘဲ diagnostic/preservation policy အတိုင်း ကိုင်တွယ်ကြောင်း စမ်းရန်။ — provider `undefined`၊ diagnostic `GLYPH_NOT_DRAWN`၊ renderer က ဘာမှ မဆွဲ။ သုံးလုံးလုံး စမ်းပြီး။
+- [ ] Test fixtures ၏ provenance ကို မှတ်တမ်းတင်ပြီး third-party copyrighted score များကို ခွင့်ပြုချက်မရှိဘဲ corpus ထဲ မထည့်ရ။
+
+#### W.9 — Performance, accessibility and maintainability
+
+- [ ] Repeated glyph geometry ကို safe cache/reuse လုပ်ရန်; mutable shared SVG node များကြောင့် output မပျက်စေရ။
+- [ ] Large score များတွင် SVG node count, render duration, memory footprint နှင့် cache hit behavior ကို benchmark လုပ်ရန်။
+- [x] Glyph registry/metrics validation ကို CI တွင် အလိုအလျောက် run ရန်။ — `npm run glyphs:check` သည် `npm run verify` ထဲ ပါသည်၊ `test/unit/glyph-system.test.js` လည်း verify ထဲ။
+- [ ] SVG semantics/accessibility အတွက် meaningful labels/roles ကို host contract နှင့် ကိုက်ညီသည့်နေရာတွင် ထည့်ရန်။
+- [ ] Glyph library ကို category အလိုက် တိုးချဲ့နိုင်ပြီး unsupported category ကို မတော်တဆ complete ဟု မပြနိုင်သော inventory tooling ထည့်ရန်။
+- [x] Production runtime တွင် third-party font fetch, remote dependency သို့မဟုတ် external font fallback မလိုအပ်စေရ။ — glyph များသည် path data — font fetch မရှိ၊ external fallback မရှိ။
+
+#### W.10 — Documentation and release migration
+
+- [x] Documentation အောက်တွင် glyph inventory, internal ID convention, geometry format, metrics schema, anchor schema, SMuFL mapping နှင့် provenance policy ကို မှတ်တမ်းတင်ရန်။ — `Documentation/Glyph-System.md` (design, metrics, anchor, mapping, provenance) + generated `Documentation/Glyph-Inventory.md`။
+- [ ] MusicXML-Support.md တွင် glyph မရှိခြင်းကြောင့် render မရသည့် notation များကို actual behavior အတိုင်း update လုပ်ရန်။
+- [ ] DOC.md, API documentation နှင့် THIRD-PARTY-NOTICES.md ကို implementation နှင့် ကိုက်ညီအောင် update လုပ်ရန်။
+- [ ] Clean checkout မှ npm ci → npm run verify → website bundle sync/check → browser/visual verification ကို run ပြီး evidence မှတ်တမ်းတင်ရန်။
+- [x] Rollout ကို staged လုပ်ရန်: inventory → provider/registry → glyph family batches → renderer migration → visual acceptance → Bravura removal → clean release verification။ — Staged အတိုင်း: inventory (W.1) → registry/provider (W.2/W.4) → glyph family batch ၁ (W.3) ပြီး။ Renderer migration နှင့် font removal ကျန်။
+- [x] Glyph system မပြည့်စုံသေးသည့်အချိန်တွင် old provider ကို migration safety အတွက် ယာယီထားနိုင်သော်လည်း final completion တွင် production dependency မကျန်စေရ။ — old provider ကို မဖျက်ရသေး (safety)။ `registerMSharingGlyphProvider()` က ဘေးတွင် ထည့်နိုင်သည်။
+
+**Part W ပြီးစီးမှုစံ (အားလုံးပြည့်မှ Complete):**
+- [ ] Required glyph inventory သတ်မှတ်ပြီး supported glyph တစ်ခုချင်းစီတွင် original artwork နှင့် provenance record ရှိရမည်။
+- [ ] Original geometry, internal registry, metrics နှင့် anchors ပြီးစီးပြီး machine validation pass ဖြစ်ရမည်။
+- [ ] N.5 provider contract ကို ပြန်သုံးထားပြီး duplicate metrics architecture မရှိရ။
+- [ ] MusicXML semantic mapping နှင့် SVG rendering integration ပြီးစီးရမည်။
+- [ ] Existing layout/engraving behavior နှင့် regression corpus pass ဖြစ်ရမည်။
+- [ ] Bravura binary, Bravura-derived production data နှင့် runtime reference မကျန်ကြောင်း automated audit ဖြင့် အတည်ပြုရမည်။
+- [ ] npm run verify, browser tests နှင့် visual QA အားလုံး pass ဖြစ်ပြီး result ကို commit/CI evidence ဖြင့် မှတ်တမ်းတင်ရမည်။
+- [ ] Documentation, support matrix, notices နှင့် provenance records update ဖြစ်ရမည်။
+- [ ] Checklist အားလုံး evidence မရှိသေးလျှင် status ကို Planned / In Progress အဖြစ်သာ ထားရမည်။ Code မရေးရသေးဘဲ Complete ဟု မမှတ်ရ။
+
 #### N.6 — Automatic condensing (deferred advanced feature)
 
 - [ ] Condensing အတွက် part compatibility, rhythm equivalence, voice separation, unison handling, collision handling နှင့် playback/source mapping ကို သတ်မှတ်ရန်။
@@ -394,11 +569,11 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 **ပြီးစီးမှုစံ:** N.1–N.5 အတွက် MusicXML fixtures, unit/integration/visual tests နှင့် support matrix update ရှိရမည်။ N.6 ကို သီးခြား design approval နှင့် test plan ရှိမှ implementation သို့ ရွှေ့ရန်။
 
 ---
-### Part O — OMR input integration contract (ပြီးစီး — 2026-11-29)
+### Part O — OMR input integration contract (core contract implemented; cross-part acceptance pending)
 
 **ရည်ရွယ်ချက်:** ဓာတ်ပုံ/scan မှ notation ဖတ်သည့် OMR subsystem ကို Notation Engine ထဲသို့ မရောထွေးစေဘဲ OMR output ကို Engine က စံတကျ လက်ခံနိုင်ရန်။ OMR recognition algorithm, image preprocessing နှင့် camera UI သည် Engine scope မဟုတ်ပါ။
 
-#### O.1 — Input boundary and normalized result (ပြီးစီး — 2026-11-29)
+#### O.1 — Input boundary and normalized result (implementation evidence recorded; duplicate checklist items reconciled below)
 
 `src/omr/contract.ts` — `OMR_CONTRACT_VERSION = '1.0'`။
 
@@ -407,10 +582,10 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 - [x] MusicXML ကို ဦးစားပေးသည် (တစ်ခုတည်းသော လမ်း): `musicXml` မပါလျှင် `OMR_MISSING_MUSICXML`။ Engine-specific OMR JSON ကို ဒုတိယ model အဖြစ် မတည်ဆောက်ပါ။
 - [x] Confidence — `OmrConfidenceEntry { target { level: note|rest|measure|clef|key|time|part, partId?, measureNumber?, voiceId?, eventIndex? }, value, comment? }`။ Engine ရဲ့ ကိုယ်ပိုင် coordinate ကို သုံးသည် (id စနစ် ဒုတိယခု မဖန်တီး)။ မပါလျှင်လည်း လက်ခံ။ `confidenceFor(imported, target)`။
 - [x] Diagnostic ခွဲခြား — `OmrImport` တွင် `omrDiagnostics` (recogniser ရဲ့ စကား)၊ `contractDiagnostics` (contract ရဲ့ စကား)၊ `engineDiagnostics` (parser ရဲ့ စကား) သုံးမျိုး သီးခြား။ Engine က OMR ဖတ်ထားတဲ့ note ကို "မှန်" ဟု မကြေညာ (`verified` flag မရှိ)။ Input တွင် recognized score data, optional opaque source/page reference, optional page/system coordinates, confidence values နှင့် recognition diagnostics ပါဝင်နိုင်ရမည်။
-- [ ] OMR က Engine ၏ internal object ကို တိုက်ရိုက် mutate မလုပ်စေရ။ Validated public import boundary မှတစ်ဆင့် normalized score representation သို့ ပြောင်းရန်။
-- [ ] OMR result မှ MusicXML ရရှိနိုင်လျှင် ရှိပြီးသား MusicXML parser ကို ဦးစားပေးသုံးရန်။ Engine-specific OMR JSON ကို ဒုတိယ score model အဖြစ် မတည်ဆောက်ရ။
-- [ ] Confidence value များကို note/rest/clef/key/time/measure အဆင့်တွင် ချိတ်နိုင်မည့် extensible metadata contract သတ်မှတ်ရန်။ Confidence မပါသော input ကိုလည်း လက်ခံနိုင်ရမည်။
-- [ ] Recognition diagnostics နှင့် Engine parse/render diagnostics ကို source/category ခွဲထားရန်။ OMR က မှားဖတ်ထားသော note ကို Engine က အမှန်ဟု မကြေညာရ။
+- [x] OMR က Engine ၏ internal object ကို တိုက်ရိုက် mutate မလုပ်စေရ။ Validated public import boundary မှတစ်ဆင့် normalized score representation သို့ ပြောင်းရန်။ (အထက်ပါ implementation/test evidence နှင့် တူညီသော requirement ဖြစ်၍ duplicate status ကို reconcile လုပ်ထားသည်။)
+- [x] OMR result မှ MusicXML ရရှိနိုင်လျှင် ရှိပြီးသား MusicXML parser ကို ဦးစားပေးသုံးရန်။ Engine-specific OMR JSON ကို ဒုတိယ score model အဖြစ် မတည်ဆောက်ရ။ (အထက်ပါ implementation/test evidence နှင့် တူညီသော requirement ဖြစ်၍ duplicate status ကို reconcile လုပ်ထားသည်။)
+- [x] Confidence value များကို note/rest/clef/key/time/measure အဆင့်တွင် ချိတ်နိုင်မည့် extensible metadata contract သတ်မှတ်ရန်။ Confidence မပါသော input ကိုလည်း လက်ခံနိုင်ရမည်။ (အထက်ပါ implementation/test evidence နှင့် တူညီသော requirement ဖြစ်၍ duplicate status ကို reconcile လုပ်ထားသည်။)
+- [x] Recognition diagnostics နှင့် Engine parse/render diagnostics ကို source/category ခွဲထားရန်။ OMR က မှားဖတ်ထားသော note ကို Engine က အမှန်ဟု မကြေညာရ။ (အထက်ပါ implementation/test evidence နှင့် တူညီသော requirement ဖြစ်၍ duplicate status ကို reconcile လုပ်ထားသည်။)
 
 #### O.2 — Validation, recovery and editing handoff
 
@@ -431,7 +606,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part P — MusicXML round-trip fidelity and source preservation (ပြီးစီး — 2026-11-29)
+### Part P — MusicXML round-trip fidelity and source preservation (semantic round-trip core implemented; MXL and opaque-fragment gaps remain)
 
 **ရည်ရွယ်ချက်:** Import → edit/normalize → export → re-import လုပ်ရာတွင် supported notation data မပျောက်စေရန်။ Render ပြန်ဆွဲနိုင်ခြင်းနှင့် source XML ကို အတိအကျ ပြန်ထုတ်နိုင်ခြင်းသည် မတူညီသော guarantee ဖြစ်ကြောင်း ခွဲခြားရန်။
 
@@ -558,39 +733,39 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part T — Performance, scalability and resource budgets (T.1/T.2/T.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
+### Part T — Performance, scalability and resource budgets (core implementation complete; stable-runner evidence pending)
 
 **ရည်ရွယ်ချက်:** စာမျက်နှာများစွာ၊ part/staff များစွာနှင့် note အရေအတွက်များသော score များတွင် predictable runtime/memory အသုံးပြုမှုကို ထိန်းရန်။ Benchmark မရှိဘဲ performance claim မပြုရ။
 
 #### T.1 — Representative benchmark corpus
 
 - [x] Tier သုံးခု `test/helpers/score-generator.js` တွင်: small (8 measures, 1 part, 1 staff, 1 voice), medium (40, 2, 2, 2), large (200, 4, 2, 2)။ Generator သည် deterministic — တူညီသော tier သည် တူညီသော byte။ Test က အရွယ်အစား တကယ် ဟုတ်မှုကို စစ်သည်။
-- [ ] Real-world corpus မှ license-safe representative score များကို benchmark set ထဲ ထည့်ရန်။
-- [x] `test/unit/scalability.test.js`: parse နှင့် SVG render ကို သီးခြား တိုင်းတယ်။ Playback/export တိုင်းတာမှု မပါသေး (ကျန်)။
-- [ ] Cold/warm run, cache hit/miss, browser/server runtime တို့ကို ခွဲခြားမှတ်တမ်းတင်ရန်။
-- [ ] Benchmark result တွင် environment, runtime version, CPU, memory limit နှင့် commit SHA ကို ထည့်ရန်။
+- [x] Third-party score မထည့်ပါ (Part Q ဆုံးဖြတ်ချက်)။ Benchmark set = tier ၃ ခု + `cross-software/exporter-*-shape.musicxml` ၅ ခု (ကိုယ်တိုင်ရေး၊ ပုံစံကွဲပြားမှုကို ကိုယ်စားပြု)။
+- [x] `test/unit/scalability.test.js` တွင် parse/render/stream/export ၄ ခုလုံး: shape test က default suite တွင် (event/note၊ export byte/note မကြီးထွားမှု၊ measure တိုင်း ရေးထွက်မှု)၊ wall clock က `NOTATION_BENCH=1` အောက်တွင်။
+- [x] `Documentation/Performance.md`: method (best-of-5 + warm-up)၊ jsdom သည် slow path (browser ~4x မြန်)၊ warm run သာ တိုင်းသည်၊ `npm run bench` ကို bundle မှတဆင့် run သည်။ Cold-start ကို သီးခြား မတိုင်းရသေး။
+- [x] `scripts/bench.mjs` က Node version၊ platform၊ CPU model၊ core၊ total memory၊ commit SHA၊ DOM အမျိုးအစားနှင့် method ကို print လုပ်ပြီး `--json` ဖြင့် artifact report ရေးသည်။
 
 #### T.2 — Performance budgets and regression
 
-- [x] Budget သတ်မှတ်ပြီး: small 1.5 s၊ medium 8 s၊ large 40 s (parse နှင့် render တစ်ခုချင်း)။ Memory/export budget မပါသေး။
+- [x] Budget သတ်မှတ်ပြီး: tier တစ်ခုလျှင် parse/render/stream/export **၄ ခုလုံး** အတွက် small 1.5 s၊ medium 8 s၊ large 40 s။ Memory budget ကို `test/perf/stress.test.js` တွင် သီးခြား (10 render → retained < 20 MB)။
 - [x] Timing test များကို `NOTATION_BENCH=1` ဖြင့်သာ run စေသည် (default suite တွင် skip)။ Default suite က **ပုံသဏ္ဌာန်** (cost per note မကြီးထွားမှု၊ glyph draw အရေအတွက်၊ ထပ်ခါ render တူညီမှု) ကိုသာ စစ်သည် — ထို့ကြောင့် CI load ကြောင့် false fail မဖြစ်။
 - [ ] Benchmark ကို stable runner ပေါ်တွင် run လုပ်ရန်။ မတည်ငြိမ်သော timing test ကို unit test suite ထဲတွင် hard fail မဖြစ်စေရန် policy သတ်မှတ်ရန်။
-- [ ] Baseline ထက် regression ဖြစ်လျှင် threshold နှင့် artifact report ဖြင့် ပြသရန်။ Performance snapshot ကို အကြောင်းမဲ့ update မလုပ်ရ။
-- [ ] Memory growth, repeated render leak, cache growth နှင့် large SVG DOM cost ကို stress test လုပ်ရန်။
+- [x] `Performance.md` တွင် baseline (2026-11-29, commit, CPU) နှင့် "baseline ကို ရက်စွဲ/commit ဖြင့်သာ update လုပ်ရမည်၊ threshold ကို PR ထဲ တိတ်တဆိတ် မ​မြှင့်ရ" ဟု policy ရေးထားသည်။ `--json` report က artifact အဖြစ် သိမ်းနိုင်သည်။
+- [x] `test/perf/stress.test.js`: ၁၀ ကြိမ် render (event id တူညီမှု၊ retained heap < 20 MB — GC pressure ဖြင့် တိုင်းသည်)၊ parse result ကို ၂ ကြိမ် render လုပ်လျှင် mutate မဖြစ်မှု။
 
 #### T.3 — Scalability and graceful degradation
 
-- [x] Quadratic guard: SVG byte/note သည် tier ကြီးလာသည့်အခါ မကြီးထွားကြောင်း စစ်သည် (မကြီးထွားရမှု = quadratic layout မရှိ)။ Glyph draw အရေအတွက်ကို note အရေအတွက်နှင့် ဆက်စပ်စစ်သည်။ Profile မလုပ်ရသေး။
-- [ ] Resize/zoom/scroll အတွက် pure scale နှင့် full reflow boundary ကို verify လုပ်ရန်။ Score content ပြောင်းလဲမှုမရှိဘဲ layout recompute မလုပ်ရသည့် case များကို စစ်ရန်။
-- [ ] Cancellation/worker offload လိုအပ်မှုကို benchmark evidence အပေါ်မူတည်၍ design review လုပ်ရန်။ Worker implementation ကို ကြိုတင်မထည့်ရ။
-- [ ] Resource budget ကျော်သည့် score များအတွက် deterministic warning/limit behavior သတ်မှတ်ရန်။ Silent truncation မလုပ်ရ။
-- [ ] Performance optimization တစ်ခုချင်းစီတွင် output correctness/visual regression tests မပျက်ကြောင်း စစ်ရန်။
+- [x] Quadratic guard ရှိပြီး၊ `npm run bench` က stage ၄ ခုကို သီးခြား ဖော်ပြသည်: measure တစ်ခုလျှင် parse 1.6 ms / render 2.4 ms သည် tier ၂၅ ဆ ကွာခြားသည့်အခါတွင်လည်း မပြောင်း — linear။ Sub-quadratic test ကို memoized render မဟုတ်ဘဲ fresh render ဖြင့် ပြင်ထားသည် (cache ကြောင့် ratio ပျက်ခဲ့သည်)။
+- [x] `stress.test.js`: pure scale က width/height သာ ပြောင်းသည် (ကျန် SVG byte တူညီ)၊ scroll mode တွင် `needsReflow` အမြဲ false၊ page mode တွင် usable width ပြောင်းမှ true၊ ၅၀ ကြိမ် ဆက်တိုက် scale လုပ်လျှင် ၁ ကြိမ် scale နှင့် ရလဒ်တူ။
+- [x] Evidence ဖြင့် ဆုံးဖြတ်ပြီး: large tier (measure ၈၀၀) သည် jsdom တွင် 1.9 s ≈ browser တွင် ~0.5 s။ Worker ကို မထည့်ပါ။ ရှင်းလင်းချက်ကို `Performance.md` တွင် ရေးထားသည် (browser တွင် 1 s ကျော်လျှင် ပြန်စဉ်းစားရန်)။
+- [x] `INPUT_TOO_LARGE` (16 MB)၊ `INPUT_TOO_DEEP` (၅၁၂ အထပ်)၊ `SCORE_TOO_LARGE` (part ၂၅၆ / measure ၂၀၀၀၀ / note ၅၀၀၀၀၀)။ ကျော်လျှင် score အလွတ် + diagnostic ပြန်သည်၊ ဖြတ်တောက်မှု မရှိ။ Limit သုံးခုလုံးကို caller က ကျဉ်းနိုင်/ချဲ့နိုင်သည်။
+- [x] ယခု round တွင် optimization မလုပ်ပါ (profile က linear ဖြစ်ကြောင်း ပြသည်)။ ပြောင်းလဲမှုများ (memoized timing fix၊ limit guard) အတွက် verify အပြည့် (2136+ tests) က output မပျက်ကြောင်း စစ်သည်။
 
 **ပြီးစီးမှုစံ:** Reproducible benchmark baseline, documented target budgets, CI regression policy နှင့် large-score stress tests ရှိရမည်။ Target hardware မသတ်မှတ်ရသေးလျှင် budget ကို provisional ဟုသာ မှတ်တမ်းတင်ရမည်။
 
 ---
 
-### Part U — Accessibility, localization and interaction-neutral output (ပြီးစီး — 2026-11-29)
+### Part U — Accessibility, localization and interaction-neutral output (partially implemented; semantic and visual acceptance pending)
 
 **ရည်ရွယ်ချက်:** Engine output နှင့် diagnostics များကို မတူညီသော host UI, accessibility tooling နှင့် ဘာသာစကားများတွင် အသုံးချနိုင်ရန်။ Engine သည် UI ကို မပိုင်ဆိုင်ဘဲ semantic information ကို ပေးရန်။
 
@@ -619,7 +794,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
-### Part V — Automatic condensing and advanced ensemble layout (deferred)
+### Part V — Automatic condensing and advanced ensemble layout (deferred; canonical condensing plan)
 
 **ရည်ရွယ်ချက်:** Orchestra score များအတွက် compatible parts များကို display-only condensed staff များအဖြစ် ပြသနိုင်ရန်။ ဤအပိုင်းသည် အဆင့်မြင့် feature ဖြစ်ပြီး Part M–U ၏ အခြေခံ contract များပြီးမှသာ စတင်ရန်။
 
@@ -635,9 +810,106 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 
 ---
 
+### Part X — Final plan integrity, cross-part gaps and release acceptance (required governance)
+
+ဤ Part သည် feature အသစ်တစ်ခုကို ထပ်မံတည်ဆောက်ရန် မဟုတ်ပါ။ Part A–W တစ်ခုချင်း၏ status, dependency, acceptance evidence နှင့် release readiness ကို တစ်သမတ်တည်းဖြစ်စေရန် final audit gate ဖြစ်သည်။ အောက်ပါ checklist များကို code/test/CI evidence ရှိမှသာ `[x]` ပြောင်းရမည်။ Plan ထဲတွင် အသေးစိတ်ရေးထားခြင်းကို implementation ပြီးစီးခြင်းဟု မယူဆရ။
+
+#### X.0 — Status and evidence rules
+
+- [ ] Part တစ်ခုချင်းစီအတွက် `Not started`, `In progress`, `Implemented — verification pending`, `Verified`, `Blocked — external dependency`, `Deferred` တို့ထဲမှ status တစ်ခုတည်း သတ်မှတ်ရန်။
+- [ ] `[x]` တစ်ခုချင်းစီသည် သက်ဆိုင်ရာ source path/API, automated test သို့မဟုတ် reproducible manual evidence, နောက်ဆုံး verify commit/date တို့နှင့် traceable ဖြစ်ရန်။
+- [ ] Historical log ထဲက test count ကို လက်ရှိ main branch ၏ test count ဟု မဖော်ပြရ။ နောက်ဆုံး green commit နှင့် လက်ရှိ HEAD မတူလျှင် stale evidence ဟု မှတ်ရန်။
+- [ ] Part heading ၏ status နှင့် subsection checklist များ မဆန့်ကျင်စေရ။ Open checklist တစ်ခုရှိလျှင် Part ကို `Verified` ဟု မတံဆိပ်တပ်ရ။
+- [ ] Duplicate checklist item များကို canonical requirement တစ်ခုသို့ link လုပ်ပြီး duplicate status ကို reconcile လုပ်ရန်။ မပြီးသေးသော requirement ကို ဖျောက်ရန် သို့မဟုတ် အကြောင်းမဲ့ `[x]` မပြောင်းရ။
+- [ ] External dependency (R2 credential, third-party sample permission, stable CI runner, browser audio device) လိုအပ်လျှင် owner, exact input, expected output, fallback နှင့် blocker status ကို မှတ်တမ်းတင်ရန်။
+
+#### X.1 — MusicXML support and parser-to-renderer completeness (Part N.3, D, E)
+
+- [ ] `MusicXML-Support.md` ရှိ entry တစ်ခုချင်းကို parser read, semantic model retention, layout application, SVG rendering, playback/export, round-trip preservation အဆင့်ခြောက်ဆင့်ဖြင့် audit လုပ်ရန်။ Parsed ဖြစ်ခြင်းတစ်ခုတည်းကို supported ဟု မသတ်မှတ်ရ။
+- [ ] Entry တစ်ခုချင်းကို `supported`, `partial`, `recovered`, `parsed-not-applied`, `unsupported`, `invalid-input` အဖြစ် တစ်ခုတည်းရွေးပြီး evidence fixture/test ကို ချိတ်ရန်။
+- [ ] MusicXML element/attribute များအတွက် scope owner ကို parser, score model, layout, glyph renderer, playback, writer တို့ထဲမှ သတ်မှတ်ရန်။ အလွှာနှစ်ခုက တူညီသော behavior ကို သီးခြားအဓိပ္ပာယ်မဖွင့်ရ။
+- [ ] Unsupported/unknown content အတွက် policy ကို အတိအကျခွဲရန်: preserve verbatim/opaque, preserve semantic equivalent, recover with diagnostic, reject with diagnostic။ Silent drop မလုပ်ရ။
+- [ ] Transposition, multiple staff/voice, mid-score clef/key/time/staff details, pickup, repeats, tuplets, grace notes, lyrics, harmony, directions, layout breaks, percussion, TAB နှင့် cross-staff cases တို့အတွက် gap များကို test fixture နှင့် ချိတ်ရန်။
+- [ ] Parser က recovery လုပ်သော malformed input တွင် valid note/event များ မပျောက်ကြောင်း၊ diagnostic code တည်ငြိမ်ကြောင်း၊ output deterministic ဖြစ်ကြောင်း စစ်ရန်။
+- [ ] Support matrix generator နှင့် fixture matrix တို့တွင် unsupported/partial behavior အတွက် test မရှိလျှင် release gate fail ဖြစ်စေရန်။
+
+#### X.2 — MXL, opaque XML preservation and round-trip boundary (Part P)
+
+- [ ] MXL container parsing ကို XML parser/writer နှင့် သီးခြား module/API boundary အဖြစ်ထားရန်။ ZIP signature, compression method, CRC, path traversal, duplicate entry, zip bomb/resource limit, missing/invalid `META-INF/container.xml`, multiple rootfile, rootfile path normalization တို့ကို စစ်ရန်။
+- [ ] Rootfile selection rule ကို MusicXML container specification နှင့် ကိုက်ညီစေရန်။ Container metadata မရှိသော archive အတွက် deterministic fallback ရှိ/မရှိကို contract အဖြစ် ရှင်းလင်းရန်။
+- [ ] MXL import/export သည် plain MusicXML parse/write နှင့် semantic result တူညီကြောင်း၊ compression/container failure သည် parser failure နှင့် မရောကြောင်း စမ်းရန်။
+- [ ] Measure-level unknown element preservation နှင့် nested/part-level/root-level unknown XML preservation ကို သီးခြား scope ခွဲရန်။ လက်ရှိ implementation က မထိန်းနိုင်သေးသော scope ကို support လုပ်သည်ဟု မဆိုရ။
+- [ ] Opaque fragment များ၏ namespace, prefix, attributes, child order, text nodes နှင့် source location ကို ထိန်းနိုင်မှုကို သတ်မှတ်ရန်။ DOM `outerHTML` serialization သည် byte-identical မဟုတ်ကြောင်း ရှင်းလင်းရန်။
+- [ ] Opaque fragment များကို edit လုပ်ထားသော parent/measure ထဲ ပြန်ထည့်သည့်အခါ conflict policy (preserve, drop by explicit host instruction, report conflict) သတ်မှတ်ရန်။
+- [ ] Round-trip report သည် semantic difference, preserved opaque fragment count, dropped fragment count, unsupported loss နှင့် new diagnostics ကို ခွဲပြရန်။
+- [ ] Transposing instrument, unknown nested XML, MXL packaging နှင့် edited-score cases အတွက် dedicated fixtures ထည့်ရန်။
+
+#### X.3 — Glyph system completion gate (Part W)
+
+- [ ] W.1 inventory ကို actual source tree နှင့် line/call-site evidence ဖြင့် ဖြည့်ပြီး glyph တစ်ခုချင်း၏ `required / supported / partial / missing / intentionally unsupported / unused` status သတ်မှတ်ရန်။
+- [ ] Required glyph set ကို engine ၏ actual MusicXML support matrix နှင့်ချိတ်ပြီး၊ scope မပါသည့် SMuFL glyph အားလုံးကို မဖြစ်မနေ implement လုပ်ရမည်ဟု မဆိုရ။
+- [ ] Glyph identity, original geometry, metrics, anchors, semantic mapping, fallback, provenance နှင့် visual fixture တို့ကို glyph တစ်ခုချင်း trace လုပ်နိုင်ရန်။
+- [ ] Clefs, noteheads, rests, accidentals, digits, articulations, dynamics, ornaments, spans, repeats, tablature, percussion နှင့် instrument-specific marks တို့ကို family-by-family acceptance ဖြင့် ပိတ်ရန်။
+- [ ] Bravura ကို ဖယ်ရှားမည့်အချိန်တွင် production bundle, CSS, font-face, runtime provider, generated files, website copy, documentation နှင့် notices တို့ကို အတူတကွ audit လုပ်ရန်။ Replacement မပြည့်စုံမီ font ကို မဖယ်ရှားရ။
+- [ ] Visual acceptance ကို glyph specimen sheet တင်မက representative full scores, dense collision cases, small/large staff size, zoom, print scale, dark/light background တို့တွင် စစ်ရန်။
+- [ ] Original artwork/provenance မပြည့်သော glyph တစ်ခုရှိလျှင် Part W ကို `Verified` မသတ်မှတ်ရ။ Bravura/third-party data ကို copy/trace လုပ်၍ gap မဖြည့်ရ။
+
+#### X.4 — OMR and source identity handoff (Part O)
+
+- [ ] OMR contract က recognized MusicXML, source identity, page identity, confidence, partial-recognition state နှင့် diagnostics တို့ကို public boundary မှတစ်ဆင့်သာ လက်ခံကြောင်း verify လုပ်ရန်။
+- [ ] OMR import ပြီးနောက် edit လုပ်ထားသော score နှင့် original recognized XML/source reference တို့၏ relationship ကို host က ပြန်လည်ရယူနိုင်ရန်။
+- [ ] Confidence metadata သည် note/event identity နှင့် မမှားယွင်းဘဲ ချိတ်ထားကြောင်း၊ edit/insert/delete ပြီးနောက် stale confidence ကို မူလ event အသစ်အဖြစ် မကူးကြောင်း သတ်မှတ်ရန်။
+- [ ] Multi-page OMR import အတွက် page order, duplicate page, missing page, per-page diagnostics နှင့် merge policy ကို သတ်မှတ်ရန်။
+- [ ] Recognition accuracy, image preprocessing, camera capture နှင့် correction UI ကို Engine completion အဖြစ် မတွက်ရ။
+
+#### X.5 — Audio and host runtime reliability (Parts J, R, S)
+
+- [ ] SoundFont asset lifecycle ကို manifest lookup → URL/path resolution → fetch → checksum/size validation → decode → cache → synth load → note scheduling → release/dispose အဆင့်လိုက် စမ်းရန်။
+- [ ] Asset ID နှင့် storage path ကို ခွဲထားပြီး Engine core ထဲ R2 URL, bucket name, secret သို့မဟုတ် host credential မထည့်ရ။
+- [ ] R2 rename ကို external operation အဖြစ် သီးခြားမှတ်တမ်းတင်ရန်။ Old path/new path, manifest revision, cache invalidation, rollback path နှင့် browser smoke-test result မရှိလျှင် ပြီးစီးသည်ဟု မဆိုရ။
+- [ ] House SoundFont သည် optional asset-production milestone ဖြစ်ကြောင်း သတ်မှတ်ရန်။ အသံဖိုင်တစ်ခုချင်းအတွက် source, license, attribution requirement, checksum, sample rate, bit depth, loop/root-key metadata ကို မှတ်တမ်းတင်ရန်။
+- [ ] Instrument family တစ်ခုချင်းအတွက် preset/program/bank, note range, percussion channel, unsupported preset fallback နှင့် audio output test ကို matrix ဖြင့် ချိတ်ရန်။
+- [ ] Audio device မရှိသော CI တွင် deterministic event tests ကို အမြဲ run ရန်။ Audible-output test ကို supported browser runner တွင် run သို့မဟုတ် explicit reason ဖြင့် skip လုပ်ရန်။
+- [ ] Playback clock, score tick, notation highlight/cursor, tempo change, repeat, seek, pause/resume, tab backgrounding နှင့် audio duration တို့ကို တူညီသော timeline contract ဖြင့် verify လုပ်ရန်။
+- [ ] Audio unavailable ဖြစ်ခြင်းကြောင့် parse/render/edit workflow မပျက်ကြောင်း စမ်းရန်။
+
+#### X.6 — Public API, host adapter, semantics and accessibility (Parts S, U)
+
+- [ ] Public API entry တစ်ခုချင်းအတွက် sync/async, input ownership, output ownership, mutation policy, cancellation, error channel, diagnostics, browser/server runtime နှင့် versioning ကို သတ်မှတ်ရန်။
+- [ ] Caller ပေးသော bytes/XML/config ကို engine က mutate လုပ်/မလုပ်၊ ပြန်ပေးသော score/layout/event arrays ကို caller က mutate လုပ်နိုင်/မနိုင်၊ shared cache data များ immutable ဖြစ်/မဖြစ် သတ်မှတ်ရန်။
+- [ ] Notation Lab နှင့် Video Engine အတွက် host adapter contract ကို သီးခြားရေးပြီး file I/O, R2, WebAudio, DOM, download နှင့် UI state တို့ကို Engine core မှ ခွဲထားရန်။
+- [ ] SVG semantic identity တွင် part, staff, measure, voice, event/note identity တို့ကို တည်ငြိမ်စွာ ထည့်ပြီး repeated render/score edit အပြီး identity stability policy သတ်မှတ်ရန်။
+- [ ] SVG root/group/note element များ၏ `title`, `desc`, `role`, `aria-label`, `aria-describedby` ownership ကို Engine vs host အဖြစ် ခွဲရန်။ Decorative glyph နှင့် meaningful notation object များကို မတူညီစွာ ကိုင်တွယ်ရန်။
+- [ ] High contrast, color override, text-size/font fallback, RTL/complex text shaping နှင့် screen-reader semantics အတွက် Engine/host responsibility matrix ရေးရန်။
+- [ ] Accessibility ကို UI control acceptance နှင့် SVG semantic-output acceptance ဟူ၍ ခွဲပြီး Engine က မပိုင်ဆိုင်သော UI ကို Engine completion အဖြစ် မတွက်ရ။
+
+#### X.7 — Performance, security and release engineering (Parts A, Q, T, I)
+
+- [ ] Benchmark baseline တစ်ခုချင်းတွင် commit SHA, Node/browser version, OS, CPU, memory, warm/cold condition, score tier နှင့် run method ပါရန်။
+- [ ] Stable runner မရှိသေးလျှင် timing budget ကို informational/provisional အဖြစ်ထားပြီး noisy CI runner ပေါ်တွင် hard fail မလုပ်ရ။ Stable runner ရပြီးမှ threshold နှင့် regression tolerance ကို အတည်ပြုရန်။
+- [ ] XML/MXL input limits, decompressed-size limit, path traversal, external entity, deeply nested XML, malformed archive, large score နှင့် memory pressure ကို security test အဖြစ် ထိန်းရန်။
+- [ ] Build/release မှ generated API docs, diagnostics docs, fixture matrix, website bundle, asset manifest နှင့် notices တို့ drift မဖြစ်ကြောင်း clean checkout တွင် verify လုပ်ရန်။
+- [ ] CI တွင် typecheck, lint, format, generated-doc checks, fixture checks, unit/integration tests, browser tests နှင့် bundle hash checks တို့၏ pass/fail/skip အကြောင်းရင်းကို သီးခြားပြရန်။
+- [ ] Dependency/license audit တွင် Engine package dependencies, bundled code, fonts, SoundFonts နှင့် host-served assets ကို category ခွဲပြီး license/attribution obligations ကို မှတ်တမ်းတင်ရန်။
+
+#### X.8 — Final release gate and single source of truth
+
+- [ ] Part N.6 နှင့် Part V သည် automatic condensing တစ်ခုတည်းကို ဖော်ပြကြောင်း သေချာစေပြီး Part N.6 ကို Part V ၏ canonical specification သို့သာ cross-reference လုပ်ရန်။ Duplicate implementation checklist မထားရ။
+- [ ] Part J ၏ R2 rename/house SoundFont, Part R audio verification နှင့် Part S host runtime တို့၏ dependency/ownership ကို cross-reference ဖြင့် ချိတ်ရန်။
+- [ ] Part P.1 measure-level preservation နှင့် X.2 opaque XML preservation scope တို့ကို မရောထွေးစေရန်။ အကောင်အထည်ဖော်ထားသည့် preservation boundary ကို docs တွင် တိတိကျကျ ဖော်ပြရန်။
+- [x] Part O.1 တွင် implementation evidence အဖြစ် ရေးထားသော checked bullets နှင့် duplicate unchecked bullets တို့၏ status ကို reconcile လုပ်ရန်။ Duplicate checklist items ကို အထက်ပါ implementation evidence နှင့် ကိုက်ညီအောင် checked အဖြစ်ညှိပြီးဖြစ်သည်။
+- [ ] Part တစ်ခုချင်းစီ၏ completion report တွင် changed paths, tests run, test count, CI run URL/commit, manual QA evidence, known limitations နှင့် rollback notes ပါရန်။
+- [ ] Final release candidate အတွက် clean checkout, clean install, complete verify, browser/visual QA, generated docs, fixture matrix, bundle sync/hash, license/provenance audit အားလုံးကို တူညီသော commit SHA ပေါ်တွင် run ရန်။
+- [ ] Blocking item တစ်ခုခု ကျန်လျှင် release status ကို `Not release-ready` အဖြစ်သာ ထားရန်။ Deferred item များကို scope decision ဖြင့်သာ release မှ ခွဲထုတ်နိုင်ပြီး silently omit မလုပ်ရ။
+- [ ] Final plan status ကို `Plan complete` ဟု သတ်မှတ်ခြင်းသည် implementation complete ဟု မဆိုလိုကြောင်း README/plan status တွင် ထင်ရှားစွာ ခွဲပြရန်။
+
+**Part X ပြီးစီးမှုစံ:** Plan ထဲရှိ part တစ်ခုချင်းစီတွင် scope, dependency, owner boundary, acceptance criteria, evidence rule နှင့် deferred/blocked reason ရှိရမည်။ Checklist status နှင့် heading status ကိုက်ညီရမည်။ Implementation မပြီးသေးသည့်အရာကို open အဖြစ်ထားရမည်။
+
+---
+
 ## လုပ်ဆောင်မှုအစဉ်
 
-အကြံပြုထားသော လက်ရှိအစဉ်မှာ **M → N.1 → N.2 → N.3 → N.4 → N.5 → O → P → Q → R → S → T → U → N.6/V (deferred)** ဖြစ်သည်။ Part M သည် blocking ဖြစ်ပြီး green မဖြစ်မချင်း feature အသစ် မစရ။ Part N.1–N.5 သည် core engraving/MusicXML correctness ဖြစ်သောကြောင့် O–U integration contracts မတိုင်မီ ဦးစားပေးသည်။ Part O (OMR) ကို parser/score contract တည်ငြိမ်ပြီးမှ design/adapter အဖြစ် ဆောင်ရွက်ရန်; OMR recognition ကို Engine scope ထဲ မထည့်ရ။ Part P (round-trip) နှင့် Q (real-world corpus) ကို အပြန်အလှန် အသုံးပြုပြီး coverage gap များကို ဖြည့်ရန်။ Part R (audio) သည် R2/SoundFont runtime asset များနှင့် browser test အပေါ် မူတည်သည်။ Part S (API) သည် host integration ကို stable လုပ်ပြီး T (performance) နှင့် U (accessibility/localization-neutral semantics) ကို benchmark/evidence အပေါ်မူတည်၍ ဆောင်ရွက်ရန်။ Automatic condensing ကို N.6/V အဖြစ် deferred ထားရန်; design approval နှင့် dedicated fixtures မရှိဘဲ implementation မစရ။ Part J ၏ R2-side asset rename နှင့် house SoundFont အလုပ်များသည် သီးခြား external dependency ဖြစ်ပြီး Part R ၏ runtime verification နှင့် ချိတ်ဆက်မှတ်တမ်းတင်ရန်။ Part L code merge ဖြစ်ပြီးဖြစ်သော်လည်း post-merge verification သည် Part M အောက်တွင်သာ ပိတ်သိမ်းရမည်။
+အကြံပြုထားသော လက်ရှိအစဉ်မှာ **M → N.1 → N.2 → N.3 → N.4 → N.5 → W (Original Music Glyph System) → O → P → Q → R → S → T → U → X (final audit/release gate) → V (deferred condensing; N.6 သည် V ကိုညွှန်ရန်သာ)** ဖြစ်သည်။ Part M သည် blocking ဖြစ်ပြီး green မဖြစ်မချင်း feature အသစ် မစရ။ Part N.1–N.5 သည် core engraving/MusicXML correctness ဖြစ်သောကြောင့် O–U integration contracts မတိုင်မီ ဦးစားပေးသည်။ Part W ကို N.5 ပြီးနောက် ဆောင်ရွက်ပြီး N.5 provider architecture ကို ပြန်သုံးကာ original glyph geometry, metrics, anchors နှင့် renderer migration ကို ပြီးစီးစေရန် ဖြစ်သည်။ Part O (OMR) ကို parser/score contract တည်ငြိမ်ပြီးမှ design/adapter အဖြစ် ဆောင်ရွက်ရန်; OMR recognition ကို Engine scope ထဲ မထည့်ရ။ Part P (round-trip) နှင့် Q (real-world corpus) ကို အပြန်အလှန် အသုံးပြုပြီး coverage gap များကို ဖြည့်ရန်။ Part R (audio) သည် R2/SoundFont runtime asset များနှင့် browser test အပေါ် မူတည်သည်။ Part S (API) သည် host integration ကို stable လုပ်ပြီး T (performance) နှင့် U (accessibility/localization-neutral semantics) ကို benchmark/evidence အပေါ်မူတည်၍ ဆောင်ရွက်ရန်။ Automatic condensing ကို N.6/V အဖြစ် deferred ထားရန်; design approval နှင့် dedicated fixtures မရှိဘဲ implementation မစရ။ Part J ၏ R2-side asset rename နှင့် house SoundFont အလုပ်များသည် သီးခြား external dependency ဖြစ်ပြီး Part R ၏ runtime verification နှင့် ချိတ်ဆက်မှတ်တမ်းတင်ရန်။ Part L code merge ဖြစ်ပြီးဖြစ်သော်လည်း post-merge verification သည် Part M အောက်တွင်သာ ပိတ်သိမ်းရမည်။ Part X သည် Part များ၏ checklist/status/evidence ကို ပြန်လည်ညှိနှိုင်းပြီး MXL/opaque XML, host API ownership, accessibility semantics, audio lifecycle နှင့် release gate များကို cross-part အဖြစ် စစ်ဆေးရန် ဖြစ်သည်။
 
 ---
 

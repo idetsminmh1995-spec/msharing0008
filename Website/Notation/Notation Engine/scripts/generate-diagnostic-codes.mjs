@@ -75,12 +75,39 @@ const add = (code, severity, file) => {
   codes.set(code, entry);
 };
 
+/**
+ * The text of one call, from `diagnostic(` to its balanced `)`.
+ *
+ * A code is often chosen by a ternary on the line after the severity, so a
+ * single-line regex reads the call as if it had no code at all and the
+ * contract doc silently loses it.
+ */
+function callSpans(text, name) {
+  const spans = [];
+  const opener = `${name}(`;
+  let from = 0;
+  for (;;) {
+    const start = text.indexOf(opener, from);
+    if (start === -1) return spans;
+    let depth = 0;
+    let end = start + opener.length - 1;
+    for (; end < text.length; end += 1) {
+      if (text[end] === '(') depth += 1;
+      else if (text[end] === ')') {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    spans.push(text.slice(start, end + 1));
+    from = end + 1;
+  }
+}
+
 for (const file of sourceFiles(SRC)) {
   const text = fs.readFileSync(file, 'utf8');
-  for (const match of text.matchAll(
-    /diagnostic\(\s*'(info|warning|error)'\s*,\s*'([A-Z][A-Z0-9_]*)'/g,
-  )) {
-    add(match[2], match[1], file);
+  for (const span of callSpans(text, 'diagnostic')) {
+    const severity = /'(info|warning|error)'/.exec(span)?.[1];
+    for (const match of span.matchAll(/'([A-Z][A-Z0-9_]{3,})'/g)) add(match[1], severity, file);
   }
   for (const match of text.matchAll(
     /severity:\s*'(info|warning|error)'\s*,\s*code:\s*'([A-Z][A-Z0-9_]*)'/g,

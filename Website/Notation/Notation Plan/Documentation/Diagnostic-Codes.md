@@ -9,7 +9,7 @@ checked by `npm run diagnostics:check`, which is part of `npm run verify`.
 A renamed code therefore shows up as a doc diff in the commit that renames
 it, and a host maintainer can see exactly what broke.
 
-Codes: 83 (9 error, 35 warning, 33 info, 6 other).
+Codes: 90 (11 error, 36 warning, 37 info, 6 other).
 
 | Code | Severity | Where it is raised |
 | --- | --- | --- |
@@ -17,6 +17,8 @@ Codes: 83 (9 error, 35 warning, 33 info, 6 other).
 | `CONTRADICTORY_ACCIDENTAL_WRAPPERS` | warning | src/parser/musicxml/note.ts |
 | `DRUM_NOTE_OUT_OF_RANGE` | -- | src/drums/drum-map.ts |
 | `DRUM_NOTE_UNMAPPED` | -- | src/drums/drum-map.ts |
+| `GLYPH_MAPPING_BROKEN` | error | src/glyphs/original/mapping.ts |
+| `GLYPH_NOT_DRAWN` | warning | src/glyphs/original/index.ts, src/glyphs/original/mapping.ts |
 | `INPUT_TOO_DEEP` | error | src/parser/musicxml/parse.ts |
 | `INPUT_TOO_LARGE` | error | src/parser/musicxml/parse.ts |
 | `INVALID_BOOLEAN_ATTRIBUTE` | warning | src/parser/musicxml/note.ts |
@@ -47,6 +49,9 @@ Codes: 83 (9 error, 35 warning, 33 info, 6 other).
 | `NO_MEASURES` | warning | src/parser/musicxml/parse.ts |
 | `OMR_INVALID_DIAGNOSTICS` | -- | src/omr/contract.ts |
 | `OMR_INVALID_PAYLOAD` | -- | src/omr/contract.ts |
+| `OTHER_ARTICULATION_MAPPED` | info | src/parser/musicxml/notations.ts |
+| `OTHER_ORNAMENT_MAPPED` | info | src/parser/musicxml/notations.ts |
+| `SCORE_TOO_LARGE` | error | src/parser/musicxml/parse.ts |
 | `SLIDE_ENDPOINT_MISMATCH` | warning | src/render-from-musicxml.ts |
 | `TAB_MASK_ON_TRANSPARENT_BACKGROUND` | info | src/render-from-musicxml.ts |
 | `TAB_NOTE_MISSING_STRING_OR_FRET` | info | src/render-from-musicxml.ts |
@@ -87,6 +92,8 @@ Codes: 83 (9 error, 35 warning, 33 info, 6 other).
 | `UNSUPPORTED_NOTE` | info | src/parser/musicxml/parse.ts |
 | `UNSUPPORTED_ORNAMENT` | info | src/parser/musicxml/notations.ts |
 | `UNSUPPORTED_ORNAMENT_ACCIDENTAL` | info | src/parser/musicxml/notations.ts |
+| `UNSUPPORTED_OTHER_ARTICULATION` | info | src/parser/musicxml/notations.ts |
+| `UNSUPPORTED_OTHER_ORNAMENT` | info | src/parser/musicxml/notations.ts |
 | `UNSUPPORTED_PART_GROUP_SYMBOL` | info | src/parser/musicxml/parse.ts |
 | `UNSUPPORTED_PART_GROUP_TYPE` | info | src/parser/musicxml/parse.ts |
 | `UNSUPPORTED_PEDAL` | info | src/parser/musicxml/direction.ts |

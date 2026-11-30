@@ -29,7 +29,8 @@ export type PublicApiGroup =
   | 'config'
   | 'font'
   | 'metadata'
-  | 'semantics';
+  | 'semantics'
+  | 'glyphs';
 
 /**
  * Every entry point a host may rely on.
@@ -272,6 +273,128 @@ export const PUBLIC_API: readonly PublicApiEntry[] = [
     runtime: 'both',
     summary: 'The engraving the exporting program used.',
   },
+  // glyphs (PLAN.md W.1/W.3/W.4)
+  {
+    name: 'glyphForNoteType',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The notehead for a MusicXML note type, optionally shaped by <notehead>.',
+  },
+  {
+    name: 'glyphForRest',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The rest glyph for a rest type, or the whole-measure rest.',
+  },
+  {
+    name: 'glyphForClef',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The clef glyph for a sign, or a diagnostic when the octave clef is not drawn.',
+  },
+  {
+    name: 'glyphForAccidental',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The accidental glyph for a MusicXML accidental value.',
+  },
+  {
+    name: 'glyphForArticulation',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The articulation glyph for a name, or a diagnostic.',
+  },
+  {
+    name: 'glyphForBarline',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The barline glyph for a bar style.',
+  },
+  {
+    name: 'glyphForFlagCount',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'The flag glyph for a flag count: one for an eighth, two for a sixteenth.',
+  },
+  {
+    name: 'glyphMappingTables',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'Every mapping this engine knows, as data, so a host can audit coverage.',
+  },
+  {
+    name: 'ORIGINAL_GLYPH_INVENTORY',
+    kind: 'object',
+    group: 'glyphs',
+    runtime: 'both',
+    summary:
+      'Every glyph this engine defines, with its internal id, category and whether it is drawn yet.',
+  },
+  {
+    name: 'originalGlyph',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'One glyph definition by internal id, or by its SMuFL name.',
+  },
+  {
+    name: 'glyphInventorySummary',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'Counts by status and category, for a "what is supported" panel.',
+  },
+  {
+    name: 'measureOriginalGlyph',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: "A glyph's ink box and advance, measured from its own geometry.",
+  },
+  {
+    name: 'createMSharingGlyphProvider',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: "The engine's own font-metrics provider, built from its own artwork.",
+  },
+  {
+    name: 'registerMSharingGlyphProvider',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'Registers the engine\'s own provider under the name "M Sharing Glyphs".',
+  },
+  {
+    name: 'renderOriginalGlyphSvg',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: 'One glyph as SVG markup at a position and staff size.',
+  },
+  {
+    name: 'missingOriginalGlyphDiagnostic',
+    kind: 'function',
+    group: 'glyphs',
+    runtime: 'both',
+    summary:
+      'What a caller gets for a glyph that is not drawn: a diagnostic, not a substitute shape.',
+  },
+  {
+    name: 'MSHARING_ENGRAVING_DEFAULTS',
+    kind: 'object',
+    group: 'glyphs',
+    runtime: 'both',
+    summary: "This engine's engraving defaults in staff spaces (stem, beam, line thicknesses).",
+  },
   // semantics (PLAN.md U.1)
   {
     name: 'SEMANTIC_ATTRIBUTES',
@@ -360,6 +483,7 @@ export function describePublicApi(): Readonly<Record<PublicApiGroup, readonly st
     font: [],
     metadata: [],
     semantics: [],
+    glyphs: [],
   };
   for (const entry of PUBLIC_API) groups[entry.group].push(entry.name);
   return groups;

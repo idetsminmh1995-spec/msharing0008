@@ -15,13 +15,17 @@
     "format:check": "prettier --check \"src/**/*.ts\"",
     "test": "npm run build && node --test --test-concurrency=1",
     "test:update-snapshots": "npm run build && UPDATE_SNAPSHOTS=1 node --test --test-concurrency=1",
-    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run docs:check && npm run fixtures:check && npm run diagnostics:check && npm run test",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run docs:check && npm run fixtures:check && npm run diagnostics:check && npm run glyphs:check && npm run test",
     "docs": "npm run declarations && node scripts/generate-api-docs.mjs",
     "docs:check": "npm run declarations && node scripts/generate-api-docs.mjs --check",
     "fixtures": "node scripts/generate-fixture-matrix.mjs",
     "fixtures:check": "node scripts/generate-fixture-matrix.mjs --check",
     "diagnostics": "node scripts/generate-diagnostic-codes.mjs",
-    "diagnostics:check": "node scripts/generate-diagnostic-codes.mjs --check"
+    "diagnostics:check": "node scripts/generate-diagnostic-codes.mjs --check",
+    "bench": "node scripts/bench.mjs",
+    "glyphs": "node scripts/generate-glyph-inventory.mjs",
+    "glyphs:check": "node scripts/generate-glyph-inventory.mjs --check && node scripts/generate-glyph-specimen.mjs --check",
+    "glyphs:specimen": "node scripts/generate-glyph-specimen.mjs"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "8.70.0",

@@ -408,11 +408,24 @@ export interface ParseMusicXmlOptions {
    */
   readonly maxBytes?: number;
   readonly maxDepth?: number;
+  /** Element counts, so a 50,000-measure file is refused instead of timed. */
+  readonly maxParts?: number;
+  readonly maxMeasures?: number;
+  readonly maxNotes?: number;
 }
 
 /** 16 MB of XML, and 512 levels of element nesting. */
 const DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
 const DEFAULT_MAX_DEPTH = 512;
+const DEFAULT_MAX_PARTS = 256;
+const DEFAULT_MAX_MEASURES = 20000;
+const DEFAULT_MAX_NOTES = 500000;
+
+/** How many times a tag opens in the text -- an early guard, not a parse. */
+function countOfTag(xmlText: string, tag: string): number {
+  const pattern = new RegExp(`<${tag}[\\s>/]`, 'g');
+  return (xmlText.match(pattern) ?? []).length;
+}
 
 /**
  * The deepest element nesting in a text, without building a DOM -- the
@@ -736,6 +749,27 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
       ),
     );
     return emptyResult(diagnostics);
+  }
+
+  // PLAN.md T.3: a score too large to lay out is refused with a code the
+  // caller can act on. Truncating it silently would be the one behaviour a
+  // notation engine must never have.
+  const limits: readonly (readonly [string, number, number])[] = [
+    ['part', options?.maxParts ?? DEFAULT_MAX_PARTS, countOfTag(xmlText, 'part')],
+    ['measure', options?.maxMeasures ?? DEFAULT_MAX_MEASURES, countOfTag(xmlText, 'measure')],
+    ['note', options?.maxNotes ?? DEFAULT_MAX_NOTES, countOfTag(xmlText, 'note')],
+  ];
+  for (const [name, limit, found] of limits) {
+    if (found > limit) {
+      diagnostics.push(
+        diagnostic(
+          'error',
+          'SCORE_TOO_LARGE',
+          `This file has ${found} <${name}> elements; this parser refuses more than ${limit}.`,
+        ),
+      );
+      return emptyResult(diagnostics);
+    }
   }
 
   const DOMParserCtor: (new () => DomParserLike) | undefined =
