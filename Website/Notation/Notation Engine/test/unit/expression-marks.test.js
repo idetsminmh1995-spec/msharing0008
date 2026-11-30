@@ -22,8 +22,8 @@ describe('dynamics (Phase 31)', () => {
   });
 
   test('the parser accepts exactly the levels the glyph table can draw', () => {
-    assert.equal(NE.DYNAMIC_LEVELS.length, 25);
-    assert.equal(new Set(NE.DYNAMIC_LEVELS).size, 25, 'no duplicates');
+    assert.equal(NE.DYNAMIC_LEVELS.length, 26);
+    assert.equal(new Set(NE.DYNAMIC_LEVELS).size, 26, 'no duplicates');
     for (const level of NE.DYNAMIC_LEVELS) assert.equal(NE.isDynamicLevel(level), true, level);
     assert.equal(NE.isDynamicLevel('fffffff'), false);
     assert.equal(NE.isDynamicLevel('dynamics'), false);

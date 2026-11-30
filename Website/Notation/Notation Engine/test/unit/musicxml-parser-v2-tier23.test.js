@@ -325,6 +325,7 @@ describe('MusicXML parser v2 Tier 2/3 -- <direction> content (Phase 35, §10.4)'
       'sfpp',
       'fp',
       'rf',
+      'rfz',
       'sfz',
       'sffz',
       'fz',
@@ -343,9 +344,11 @@ describe('MusicXML parser v2 Tier 2/3 -- <direction> content (Phase 35, §10.4)'
   });
 
   test('a dynamic without an exact glyph mapping is dropped WITH an UNSUPPORTED_DYNAMIC diagnostic', () => {
+    // `fffffff` is not in MusicXML's content model; `other-dynamics` is the
+    // escape hatch a file uses for a word like this one.
     const result = parse(
       score(
-        `<direction><direction-type><dynamics><f/><rfz/></dynamics></direction-type></direction><note>${C4}<type>quarter</type></note>`,
+        `<direction><direction-type><dynamics><f/><fffffff/></dynamics></direction-type></direction><note>${C4}<type>quarter</type></note>`,
       ),
     );
     assert.deepEqual([...result.directions[0].dynamics], ['f']);

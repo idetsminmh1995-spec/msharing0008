@@ -181,3 +181,166 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
     );
   });
 });
+
+/**
+ * Every dynamic level, end to end through the production renderer.
+ *
+ * The mapping tests say a level has an answer. These say what a reader of a
+ * score sees: the render path asks for that level's mark and gets this
+ * engine's artwork back. Artwork in the inventory is not the same as artwork
+ * in use -- `drawGlyph` finds a glyph by the SMuFL name it is handed, so one
+ * name that disagrees with `glyphs/data/glyphnames.json` sends that level
+ * quietly back to the font, and one level missing from `DYNAMIC_LEVELS` is
+ * dropped by the parser before it ever reaches the renderer.
+ */
+describe('every dynamic level draws from our own artwork', () => {
+  const dynamicScore = (name) => `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <direction placement="below">
+        <direction-type><dynamics><${name}/></dynamics></direction-type>
+      </direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>4</duration><type>quarter</type>
+      </note>
+    </measure>
+  </part>
+</score-partwise>`;
+
+  /** Every dynamic glyph the render path touched, with the source it came from. */
+  const dynamicUses = (name) => {
+    const uses = new Map();
+    NE.setGlyphUseRecorder((glyph, used) => uses.set(glyph, used));
+    try {
+      render(dynamicScore(name), { glyphs: { source: 'original' } });
+    } finally {
+      NE.setGlyphUseRecorder(undefined);
+    }
+    return [...uses].filter(([glyph]) => glyph.startsWith('dynamic'));
+  };
+
+  /** The internal id a level's own mapping names, and the SMuFL name it asks for. */
+  const expected = (level) => {
+    const mapping = NE.glyphForDynamic(level);
+    assert.equal(mapping.ok, true, `${level} has no mapping`);
+    return { id: mapping.glyphId, smufl: NE.dynamicGlyphName(level) };
+  };
+
+  test('the ladder is every dynamic element MusicXML defines', () => {
+    // The <dynamics> content model: 25 letter levels plus `rfz`, which the
+    // parser used to drop because only the mapping table knew the name.
+    const levels = [...NE.DYNAMIC_LEVELS].sort();
+    assert.deepEqual(levels, [
+      'f', 'ff', 'fff', 'ffff', 'fffff', 'ffffff',
+      'fp', 'fz', 'mf', 'mp', 'n', 'p', 'pf',
+      'pp', 'ppp', 'pppp', 'ppppp', 'pppppp',
+      'rf', 'rfz', 'sf', 'sffz', 'sfp', 'sfpp', 'sfz', 'sfzp',
+    ].sort());
+    assert.equal(new Set(NE.DYNAMIC_LEVELS).size, NE.DYNAMIC_LEVELS.length, 'no duplicates');
+  });
+
+  test('every level is accepted by the parser', () => {
+    for (const level of NE.DYNAMIC_LEVELS)
+      assert.equal(NE.isDynamicLevel(level), true, `${level} is in DYNAMIC_LEVELS but not accepted`);
+  });
+
+  test('every level draws from artwork, with no font fallback at all', () => {
+    const fromFont = [];
+    const drawn = [];
+    for (const level of NE.DYNAMIC_LEVELS) {
+      const uses = dynamicUses(level);
+      assert.ok(uses.length > 0, `${level} drew no dynamic glyph at all`);
+      for (const [glyph, used] of uses) {
+        if (used !== 'original') fromFont.push(`${level} -> ${glyph} (${used})`);
+        else drawn.push(`${level} -> ${glyph}`);
+      }
+    }
+    assert.deepEqual(fromFont, [], `levels still coming from the font:\n  ${fromFont.join('\n  ')}`);
+    assert.equal(drawn.length, NE.DYNAMIC_LEVELS.length);
+  });
+
+  test('each level draws its own mark, not a neighbour with fewer letters', () => {
+    // A level whose artwork spells a different word is drawing the wrong
+    // mark: `pppp` landing on `ppp` is four bowls drawn as three.
+    const ids = new Set();
+    for (const level of NE.DYNAMIC_LEVELS) {
+      const uses = dynamicUses(level);
+      assert.equal(uses.length, 1, `${level} drew ${uses.length} glyphs`);
+      const { id } = expected(level);
+      assert.equal(
+        NE.originalGlyph(uses[0][0])?.id,
+        id,
+        `${level} drew ${uses[0][0]}, not its own ${id}`,
+      );
+      ids.add(id);
+    }
+    // Every level has its own artwork; none is a duplicate of another.
+    assert.equal(ids.size, NE.DYNAMIC_LEVELS.length);
+  });
+
+  test('the artwork a level draws is the one its own mapping names', () => {
+    for (const level of NE.DYNAMIC_LEVELS) {
+      const { id, smufl } = expected(level);
+      const [glyph] = dynamicUses(level)[0];
+      assert.equal(glyph, smufl, `${level} drew ${glyph} but its mapping names ${smufl}`);
+      assert.equal(NE.originalGlyph(smufl)?.id, id, `${smufl} is not ${id}`);
+    }
+  });
+
+  test('no dynamic asks for a SMuFL name the specification does not publish', () => {
+    const spec = JSON.parse(
+      fs.readFileSync(
+        path.join(
+          path.dirname(fileURLToPath(import.meta.url)),
+          '..',
+          '..',
+          'src',
+          'glyphs',
+          'data',
+          'glyphnames.json',
+        ),
+        'utf8',
+      ),
+    );
+    for (const level of NE.DYNAMIC_LEVELS) {
+      const name = NE.dynamicGlyphName(level);
+      assert.ok(spec[name] !== undefined, `${level} asks for "${name}", which SMuFL does not define`);
+    }
+  });
+
+  test('an unsupported dynamic is reported, never silently drawn as another', () => {
+    // `other-dynamics` is the content model's escape hatch for a word this
+    // engine has no artwork for; it must say so rather than substitute.
+    assert.equal(NE.isDynamicLevel('other-dynamics'), false);
+    assert.equal(NE.isDynamicLevel('fffffff'), false);
+    const { svg } = render(dynamicScore('fffffff'), { glyphs: { source: 'original' } });
+    const ids = drawnIds(svg);
+    assert.deepEqual(
+      ids.filter((id) => id.startsWith('msharing.dynamic.')),
+      [],
+      'an unknown dynamic was drawn from artwork anyway',
+    );
+  });
+
+  test('the font source is still the default, and still draws no artwork', () => {
+    assert.equal(NE.resolveConfig({}).glyphs.source, 'font');
+    const uses = new Map();
+    NE.setGlyphUseRecorder((glyph, used) => uses.set(glyph, used));
+    try {
+      render(dynamicScore('sfz'));
+    } finally {
+      NE.setGlyphUseRecorder(undefined);
+    }
+    assert.equal(
+      [...uses].filter(([, used]) => used === 'original').length,
+      0,
+      'the default source drew original artwork',
+    );
+  });
+});

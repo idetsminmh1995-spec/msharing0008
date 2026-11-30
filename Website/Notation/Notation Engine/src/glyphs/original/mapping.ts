@@ -180,7 +180,10 @@ const DYNAMIC_BY_NAME: Readonly<Record<string, string>> = {
   sfpp: 'msharing.dynamic.sforzandoPianissimo',
   fp: 'msharing.dynamic.fortePiano',
   rf: 'msharing.dynamic.rinforzando',
-  rfz: 'msharing.dynamic.rinforzando',
+  // `rf` and `rfz` are two MusicXML elements but one SMuFL mark family:
+  // `rfz` is the rinforzando written the long way. They share no artwork,
+  // because a four-letter word is wider than a two-letter one.
+  rfz: 'msharing.dynamic.rinforzando1',
   sfz: 'msharing.dynamic.sforzato',
   sffz: 'msharing.dynamic.sforzatoFF',
   fz: 'msharing.dynamic.forzando',
