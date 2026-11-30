@@ -1,7 +1,27 @@
 import type { InkOptions } from './ink.js';
 import type { GlyphInfo } from '../glyphs/glyph-table.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
+import { originalGlyph, renderOriginalGlyphSvg } from '../glyphs/original/index.js';
 import { SMUFL_STAFF_SPACES_PER_EM, svgGlyphText, svgText } from './svg-primitives.js';
+
+/** Which artwork a glyph was actually drawn from, reported to a recorder. */
+export type GlyphUse = 'original' | 'font';
+
+let recorder: ((glyphName: string, used: GlyphUse) => void) | undefined;
+
+/**
+ * Watches what the engine draws, and from where.
+ *
+ * The coverage report (W.7) is the reason this exists: which of the glyphs
+ * a score asks for are drawn from this engine's own artwork, and which
+ * still fall through to the font. A recorder is how you answer that by
+ * rendering real music rather than by guessing from a source scan.
+ */
+export function setGlyphUseRecorder(
+  next: ((glyphName: string, used: GlyphUse) => void) | undefined,
+): void {
+  recorder = next;
+}
 
 /** `fontFamily` is the MUSIC font (`config.fonts.musicFont`). */
 export type DrawGlyphOptions = InkOptions;
@@ -27,6 +47,21 @@ export function drawGlyph(
   y: number,
   options: DrawGlyphOptions,
 ): string {
+  if (options.glyphSource === 'original') {
+    const original = originalGlyph(glyph.name);
+    if (original !== undefined && original.status === 'implemented') {
+      // One staff space is one unit in the original system, which is the
+      // unit this whole renderer already works in -- so the glyph needs no
+      // scaling, and a score drawn from geometry lines up with a score
+      // drawn from the font.
+      const drawn = renderOriginalGlyphSvg(original.id, { x, y, size: 1, ink: options.color });
+      if (drawn !== undefined) {
+        recorder?.(glyph.name, 'original');
+        return drawn;
+      }
+    }
+  }
+  recorder?.(glyph.name, 'font');
   return svgGlyphText(x, y, glyph.char, options.fontFamily, { fill: options.color });
 }
 

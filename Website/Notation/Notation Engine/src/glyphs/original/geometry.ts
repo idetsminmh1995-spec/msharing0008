@@ -14,6 +14,9 @@
  * spiral); both are listed so one shape can combine them without the
  * renderer having to guess.
  */
+import type { OriginalGlyphDefinition } from './types.js';
+import { FINGERING_GLYPHS, PEDAL_GLYPHS, SYMBOL_GLYPHS } from './symbols.js';
+import { NUMERAL_GLYPHS } from './numerals.js';
 import {
   STEM_THICKNESS,
   ellipsePath,
@@ -23,40 +26,7 @@ import {
   taperedStrokePath,
 } from './design.js';
 
-export type GlyphCategory =
-  | 'clef'
-  | 'notehead'
-  | 'rest'
-  | 'accidental'
-  | 'flag'
-  | 'articulation'
-  | 'ornament'
-  | 'barline'
-  | 'timeSignature'
-  | 'span';
-
-export type GlyphStatus = 'implemented' | 'planned' | 'unsupported';
-
-export interface GlyphStroke {
-  readonly path: string;
-  readonly width: number;
-}
-
-export interface OriginalGlyphDefinition {
-  /** Stable internal identity. Never a codepoint, never a font name. */
-  readonly id: string;
-  readonly category: GlyphCategory;
-  readonly status: GlyphStatus;
-  /** Interoperability reference only: which SMuFL name this glyph answers to. */
-  readonly smuflName?: string;
-  readonly description: string;
-  /** Horizontal advance in staff spaces. */
-  readonly advanceWidth: number;
-  readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
-  readonly fills?: readonly string[];
-  readonly strokes?: readonly GlyphStroke[];
-  readonly fillRule?: 'nonzero' | 'evenodd';
-}
+export type { GlyphCategory, GlyphStatus, GlyphStroke, OriginalGlyphDefinition } from './types.js';
 
 const polygon = (points: readonly (readonly [number, number])[]): string =>
   `${polylinePath(points)}Z`;
@@ -83,7 +53,15 @@ const flagCrescent = (top: number): string =>
   `M0 ${top}Q0.42 ${top - 0.22} 0.5 ${top - 0.62}Q0.52 ${top - 0.95} 0.34 ${top - 1.1}` +
   `Q0.42 ${top - 0.75} 0.3 ${top - 0.5}Q0.2 ${top - 0.32} 0.08 ${top - 0.22}Z`;
 
+const flagCrescentDown = (top: number): string =>
+  `M0 ${top}Q0.42 ${top + 0.22} 0.5 ${top + 0.62}Q0.52 ${top + 0.95} 0.34 ${top + 1.1}` +
+  `Q0.42 ${top + 0.75} 0.3 ${top + 0.5}Q0.2 ${top + 0.32} 0.08 ${top + 0.22}Z`;
+
 export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
+  ...NUMERAL_GLYPHS,
+  ...SYMBOL_GLYPHS,
+  ...FINGERING_GLYPHS,
+  ...PEDAL_GLYPHS,
   // ---------------------------------------------------------------- clefs
   {
     id: 'msharing.clef.g',
@@ -127,14 +105,12 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     anchors: { staffReference: [0, 0] },
     fills: [
       taperedStrokePath([0, -1.05], [0, 1.05], STEM_THICKNESS, 0.9),
-      // Two brackets that hook toward the stem, one above the middle line
-      // and one below, so the sign reads as a C rather than a blob.
-      'M0 0.85Q-0.42 0.8 -0.56 0.5Q-0.66 0.26 -0.5 0.1' +
-        'Q-0.3 0.2 -0.18 0.1Q-0.3 0 -0.5 0.04' +
-        'Q-0.62 -0.14 -0.52 -0.34Q-0.4 -0.56 0 -0.62L0 0.85Z',
-      'M0 0.85Q0.42 0.8 0.56 0.5Q0.66 0.26 0.5 0.1' +
-        'Q0.3 0.2 0.18 0.1Q0.3 0 0.5 0.04' +
-        'Q0.62 -0.14 0.52 -0.34Q0.4 -0.56 0 -0.62L0 0.85Z',
+      // Two wedges on the stem's left, thickest where they bulge and thin at
+      // the tips -- a crescent each, not a block, so the sign reads as a C.
+      'M0 0.95C-0.4 0.98 -0.66 0.76 -0.62 0.5C-0.58 0.24 -0.36 0.1 0 0.1' +
+        'L0 0.34C-0.22 0.36 -0.4 0.44 -0.42 0.56C-0.44 0.72 -0.24 0.82 0 0.78Z',
+      'M0 -0.95C-0.4 -0.98 -0.66 -0.76 -0.62 -0.5C-0.58 -0.24 -0.36 -0.1 0 -0.1' +
+        'L0 -0.34C-0.22 -0.36 -0.4 -0.44 -0.42 -0.56C-0.44 -0.72 -0.24 -0.82 0 -0.78Z',
     ],
   },
   {
@@ -150,10 +126,23 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   {
     id: 'msharing.clef.g.8vb',
     category: 'clef',
-    status: 'planned',
+    status: 'implemented',
     smuflName: 'gClef8vb',
     description: 'Treble clef with a small 8 below, for octave-transposing parts.',
     advanceWidth: 1.5,
+    anchors: { staffReference: [0, 0], curlCenter: [0, 0.25] },
+    fills: [
+      taperedStrokePath([0.02, -1.55], [0.02, 1.45], STEM_THICKNESS, 0.7),
+      taperedStrokePath([0.02, -1.55], [0.45, -1.2], STEM_THICKNESS, 0.5),
+    ],
+    strokes: [
+      { path: spiralPath(0, 0.25, 0.6, 0.1, 1.15, 10), width: 0.13 },
+      { path: 'M0.02 1.45Q0.2 1.62 0.36 1.42Q0.5 1.24 0.3 1.1', width: 0.12 },
+      // The 8 hangs under the curl, drawn as two loops of the same stroke as
+      // the clef so it reads as a label rather than as a second clef.
+      { path: ellipsePath(0.02, -1.98, 0.15, 0.17), width: 0.09 },
+      { path: ellipsePath(0.02, -2.28, 0.16, 0.17), width: 0.09 },
+    ],
   },
 
   // ------------------------------------------------------------- noteheads
@@ -210,6 +199,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'notehead',
     status: 'implemented',
     smuflName: 'noteheadXBlack',
+    smuflAliases: ['noteheadXHalf', 'noteheadXWhole'],
     description: 'Cross notehead, used for percussion and spoken text.',
     advanceWidth: 1.24,
     anchors: noteheadAnchors,
@@ -223,6 +213,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'notehead',
     status: 'implemented',
     smuflName: 'noteheadDiamondBlack',
+    smuflAliases: ['noteheadDiamondHalf', 'noteheadDiamondWhole', 'noteheadDiamondBlackWide'],
     description: 'Diamond notehead (harmonics, guitar tablature).',
     advanceWidth: 1.3,
     anchors: noteheadAnchors,
@@ -240,6 +231,13 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'notehead',
     status: 'implemented',
     smuflName: 'noteheadTriangleUpBlack',
+    smuflAliases: [
+      'noteheadTriangleUpHalf',
+      'noteheadTriangleUpWhole',
+      'noteheadTriangleDownBlack',
+      'noteheadTriangleDownHalf',
+      'noteheadTriangleDownWhole',
+    ],
     description: 'Triangle notehead (percussion).',
     advanceWidth: 1.3,
     anchors: noteheadAnchors,
@@ -256,6 +254,11 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'notehead',
     status: 'implemented',
     smuflName: 'noteheadSlashHorizontalEnds',
+    smuflAliases: [
+      'noteheadSlashVerticalEnds',
+      'noteheadSlashWhiteHalf',
+      'noteheadSlashWhiteWhole',
+    ],
     description: 'Slash notehead (rhythm notation).',
     advanceWidth: 1.3,
     anchors: noteheadAnchors,
@@ -264,10 +267,13 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   {
     id: 'msharing.notehead.cluster',
     category: 'notehead',
-    status: 'planned',
+    status: 'implemented',
     smuflName: 'noteheadClusterSquareWhite',
-    description: 'Cluster noteheads, needed for contemporary notation.',
+    description: 'Cluster notehead: a hollow square, the second-tone cluster sign.',
     advanceWidth: 1.2,
+    anchors: noteheadAnchors,
+    fills: [rectPath(-0.6, -0.45, 0.6, 0.45), rectPath(-0.44, -0.29, 0.44, 0.29)],
+    fillRule: 'evenodd',
   },
 
   // ---------------------------------------------------------------- rests
@@ -352,10 +358,23 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   {
     id: 'msharing.rest.thirtySecond',
     category: 'rest',
-    status: 'planned',
+    status: 'implemented',
     smuflName: 'rest32nd',
-    description: 'Thirty-second rest: three hooks.',
+    description: 'Thirty-second rest: the sixteenth rest with a third hook above it.',
     advanceWidth: 1.02,
+    anchors: { staffReference: [0, 0] },
+    fills: [
+      taperedStrokePath([0.06, 0.5], [-0.06, -0.5], 0.14, 0.85),
+      'M-0.06 0.68Q0.3 0.66 0.34 0.38Q0.36 0.22 0.16 0.18' +
+        'Q0.3 0.32 0.2 0.46Q0.12 0.56 -0.04 0.5Z',
+      'M-0.06 0.42Q0.3 0.4 0.34 0.12Q0.36 -0.04 0.16 -0.08' +
+        'Q0.3 0.06 0.2 0.2Q0.12 0.3 -0.04 0.24Z',
+      'M-0.06 0.16Q0.26 0.14 0.3 -0.1Q0.32 -0.24 0.14 -0.28' +
+        'Q0.26 -0.14 0.16 -0.02Q0.08 0.06 -0.04 0.02Z',
+      ellipsePath(0.2, 0.32, 0.11, 0.11),
+      ellipsePath(0.2, 0.06, 0.11, 0.11),
+      ellipsePath(0.16, -0.2, 0.11, 0.11),
+    ],
   },
 
   // ----------------------------------------------------------- accidentals
@@ -429,10 +448,16 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   {
     id: 'msharing.accidental.microtonal.quarterFlat',
     category: 'accidental',
-    status: 'planned',
+    status: 'implemented',
     smuflName: 'accidentalQuarterFlat',
-    description: 'Microtonal accidentals, needed for extended tuning.',
+    description: 'Quarter-tone flat: a flat whose stem is cut to a quarter.',
     advanceWidth: 0.8,
+    anchors: { accidentalCenter: [0, 0] },
+    fills: [
+      rectPath(-0.06, -0.1, 0.04, 1.1),
+      'M-0.06 0.55Q0.36 0.4 0.36 0.08Q0.36 -0.2 -0.04 -0.2' +
+        'Q0.14 -0.08 0.14 0.08Q0.14 0.28 -0.06 0.4Z',
+    ],
   },
 
   // ---------------------------------------------------------------- flags
@@ -459,10 +484,13 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   {
     id: 'msharing.flag.thirtySecond',
     category: 'flag',
-    status: 'planned',
+    status: 'implemented',
     smuflName: 'flag32ndUp',
+    smuflAliases: ['flag32ndDown'],
     description: 'Thirty-second-note flag: three crescents.',
     advanceWidth: 0.62,
+    anchors: { flagAttach: [0, 0] },
+    fills: [flagCrescent(0), flagCrescent(-0.32), flagCrescent(-0.64)],
   },
 
   // ---------------------------------------------------------- articulations
@@ -471,6 +499,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'articulation',
     status: 'implemented',
     smuflName: 'articStaccatoAbove',
+    smuflAliases: ['articStaccatoBelow', 'articStaccatissimoAbove', 'articStaccatissimoBelow'],
     description: 'Staccato: one dot.',
     advanceWidth: 0.3,
     anchors: { anchor: [0, 0] },
@@ -481,6 +510,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'articulation',
     status: 'implemented',
     smuflName: 'articTenutoAbove',
+    smuflAliases: ['articTenutoBelow'],
     description: 'Tenuto: one short horizontal stroke.',
     advanceWidth: 1.0,
     anchors: { anchor: [0, 0] },
@@ -491,6 +521,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'articulation',
     status: 'implemented',
     smuflName: 'articAccentAbove',
+    smuflAliases: ['articAccentBelow'],
     description: 'Accent: a wedge, wide end at the note.',
     advanceWidth: 0.9,
     anchors: { anchor: [0, 0] },
@@ -507,31 +538,20 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'articulation',
     status: 'implemented',
     smuflName: 'fermataAbove',
+    smuflAliases: [
+      'fermataBelow',
+      'fermataShortAbove',
+      'fermataShortBelow',
+      'fermataLongAbove',
+      'fermataLongBelow',
+    ],
     description: 'Fermata: a wide arc with a dot beneath it.',
     advanceWidth: 1.5,
     anchors: { anchor: [0, 0] },
     fills: [ellipsePath(0, 0.06, 0.11, 0.11)],
     strokes: [{ path: 'M-0.66 0.34Q0 0.86 0.66 0.34', width: 0.11 }],
   },
-  {
-    id: 'msharing.articulation.marcato',
-    category: 'articulation',
-    status: 'planned',
-    smuflName: 'articMarcatoAbove',
-    description: 'Marcato: a narrow wedge.',
-    advanceWidth: 0.9,
-  },
-
   // -------------------------------------------------------------- ornaments
-  {
-    id: 'msharing.ornament.trill',
-    category: 'ornament',
-    status: 'planned',
-    smuflName: 'ornamentTrill',
-    description: 'Trill: a wavy line, drawn as a span by the renderer today.',
-    advanceWidth: 1.4,
-  },
-
   // --------------------------------------------------------------- barlines
   {
     id: 'msharing.barline.regular',
@@ -596,21 +616,18 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
 
   // -------------------------------------------------------- time signatures
   {
-    id: 'msharing.timeSignature.digits',
-    category: 'timeSignature',
-    status: 'planned',
-    smuflName: 'timeSig0',
-    description:
-      'Time-signature digits 0-9: not drawn yet; the renderer still uses text glyphs from the host font.',
-    advanceWidth: 0.7,
-  },
-  {
     id: 'msharing.timeSignature.common',
     category: 'timeSignature',
-    status: 'planned',
+    status: 'implemented',
     smuflName: 'timeSigCommon',
-    description: 'Common time (C), a planned glyph.',
+    description: 'Common time: a C with serifed terminals.',
     advanceWidth: 1.3,
+    anchors: { timeSignatureCenter: [0, 0] },
+    fills: [
+      'M0.6 1.32Q0.18 1.5 -0.2 1.3Q-0.66 1.06 -0.66 0.5Q-0.66 -0.06 -0.2 -0.3' +
+        'Q0.18 -0.5 0.6 -0.32L0.54 -0.1Q0.2 -0.24 -0.1 -0.08Q-0.4 0.08 -0.4 0.5' +
+        'Q-0.4 0.92 -0.1 1.08Q0.2 1.24 0.54 1.1Z',
+    ],
   },
 
   // ------------------------------------------------------------------ spans
@@ -628,6 +645,53 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     status: 'unsupported',
     description: 'Tuplet brackets are fitted spans, not glyphs.',
     advanceWidth: 0,
+  },
+  {
+    id: 'msharing.barline.repeatDot',
+    category: 'barline',
+    status: 'implemented',
+    smuflName: 'repeatDot',
+    description: 'The dot of a repeat sign: larger than an augmentation dot, and its own glyph.',
+    advanceWidth: 0.7,
+    anchors: { center: [0, 0] },
+    fills: [ellipsePath(0.35, 0, 0.35, 0.35)],
+  },
+  {
+    id: 'msharing.flag.eighthDown',
+    category: 'flag',
+    status: 'implemented',
+    smuflName: 'flag8thDown',
+    description: 'Eighth-note flag below the stem tip: the upward crescent reflected.',
+    advanceWidth: 0.62,
+    anchors: { stemTip: [0, 0] },
+    fills: [flagCrescentDown(0)],
+  },
+  {
+    id: 'msharing.brace',
+    category: 'barline',
+    status: 'implemented',
+    smuflName: 'brace',
+    description:
+      'Grand-staff brace: two mirrored S-curves meeting at a point, stroked so it thickens and thins like a drawn brace.',
+    advanceWidth: 0.6,
+    anchors: { top: [0.3, 2], middle: [0.12, 0], bottom: [0.3, -2] },
+    strokes: [
+      {
+        path: 'M0.5 2Q0.16 1.6 0.3 0.9Q0.42 0.35 0.12 0' + 'Q0.42 -0.35 0.3 -0.9Q0.16 -1.6 0.5 -2',
+        width: 0.16,
+      },
+    ],
+  },
+  {
+    id: 'msharing.metronome.quarterUp',
+    category: 'notehead',
+    status: 'implemented',
+    smuflName: 'metNoteQuarterUp',
+    description:
+      'Metronome note: a filled notehead with a stem, drawn as one glyph so it needs no assembly.',
+    advanceWidth: 0.9,
+    anchors: { noteheadCenter: [0, 0], stemTip: [0.59, 3.5] },
+    fills: [ellipsePath(0, 0, 0.59, 0.5), rectPath(0.53, 0, 0.59, 3.5)],
   },
 ];
 

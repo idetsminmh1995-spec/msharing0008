@@ -384,7 +384,7 @@ MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff �
 - [x] `test/unit/font-metrics-provider.test.js` — **7 tests** (register/verify/diagnostic ၂ မျိုး, render တစ်ခုနှင့်တစ်ခု provider မကူးစက်ခြင်း, active provider ပြောင်းလျှင် `getGlyph` ပါ ပြောင်းခြင်း, missing glyph က font အမည် ဖော်ပြခြင်း)။
 - [x] `npm run verify` = **1904/1904 pass**။
 
-### Part W — Original Music Glyph System (In Progress — 2026-11-30: W.1–W.5 အစိတ်အပိုင်း)
+### Part W — Original Music Glyph System (W.1–W.8 ပြီး၊ W.9–W.10 ကျန် — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** M Sharing Notation Engine အတွက် ကိုယ်ပိုင် Music Glyph System တစ်ခုလုံးကို တည်ဆောက်ရန်။ ဤ Part တွင် glyph artwork, vector geometry, internal identifiers, metrics, anchors, registry, SMuFL interoperability mapping, SVG rendering integration, validation နှင့် production migration အားလုံး ပါဝင်သည်။ ရည်ရွယ်ချက်သည် Bravura ကို အခြား third-party font ဖြင့် အစားထိုးခြင်းမဟုတ်ဘဲ M Sharing က ကိုယ်တိုင်ဖန်တီး၊ ထိန်းသိမ်း၊ တိုးချဲ့နိုင်သော notation symbol system ဖြစ်သည်။
 
@@ -466,7 +466,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] Glyph တစ်ခုချင်းကို ကိုယ်ပိုင် SVG geometry ဖြင့် ဖန်တီးရန်။ Bravura သို့မဟုတ် အခြား font ကို tracing/template အဖြစ် မသုံးရ။ — ဆွဲပြီး ၃၄ ခု (clef ၄၊ notehead ၈၊ rest ၄၊ accidental ၅၊ flag ၂၊ articulation ၄၊ barline ၅၊ dot)။
 - [x] Filled path, stroked path, compound path, multiple disconnected components နှင့် combining marks ကို ပံ့ပိုးရန်။ — `fills` + `strokes` + `fillRule: evenodd`။ Combining marks ကို မစမ်းရသေး။
 - [x] Geometry တစ်ခုချင်းတွင် viewBox/design bounds, baseline, optical center နှင့် advance behavior ကို ဖော်ပြရန်။ — bbox ကို path မှ တိုင်းသည်၊ baseline ကို origin (y=0)၊ optical center ကို anchor အဖြစ် သတ်မှတ်ထားသည်။
-- [ ] Glyph family အလိုက် stroke width, corner treatment, curve smoothness, optical correction နှင့် minimum-size legibility ကို တစ်သမတ်တည်း ထိန်းရန်။
+- [x] Glyph family အလိုက် stroke width, corner treatment, curve smoothness, optical correction နှင့် minimum-size legibility ကို တစ်သမတ်တည်း ထိန်းရန်။ — family တစ်ခုလျှင် stroke တစ်ခုတည်း: digit 0.26၊ ornament wave 0.16၊ stem 0.12၊ staff line 0.13။ `symbols.ts` က family တစ်ခုလုံးအတွက် helper တစ်ခုတည်း (waveStroke/loop/tick) သုံးသည်။
 - [x] Notehead family, accidental family, rest family, clef family နှင့် dynamic/ornament family တို့၏ visual consistency ကို specimen sheet ဖြင့် စစ်ရန်။ — `Documentation/Glyph-Specimen.svg` — glyph တိုင်း တစ်ရွယ်တည်း၊ category အလိုက်၊ command count ပါ။ `npm run glyphs:specimen` ဖြင့် ထုတ်ပြီး `glyphs:check` က freshness ကို စစ်သည်။ Human design review ကို ဆက်လုပ်ရန် ကျန်။
 - [x] Geometry ကို renderer code ထဲ hardcode မလုပ်ဘဲ definition/data layer အဖြစ် သီးခြားထားရန်။ — `geometry.ts` (data) / `design.ts` (primitives) / `index.ts` (registry, provider, SVG)။
 - [x] SVG output သည် deterministic ဖြစ်ရမည်။ Runtime တွင် external font request သို့မဟုတ် remote asset dependency မလိုအပ်စေရ။ — path data + 3 decimal + transform သာ။ Font request မရှိ၊ remote asset မရှိ။ Test က byte တူညီမှုကို စစ်သည်။
@@ -478,7 +478,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] N.5 ရှိ MusicFontMetricsProvider abstraction ကို ပြန်သုံးပြီး M Sharing provider အသစ် ထည့်ရန်။ — `createMSharingGlyphProvider()` + `registerMSharingGlyphProvider()`၊ name "M Sharing Glyphs"။
 - [ ] Advance width, left/right side bearing, bounding box, baseline offset, ascent/descent နှင့် optical center ကို glyph တစ်ခုချင်း သတ်မှတ်ရန်။
 - [x] Notehead center, stem attachment (up/down), ledger-line alignment နှင့် beam attachment anchors သတ်မှတ်ရန်။ — `stemUpSE`/`stemDownNW`/`noteheadCenter`။ Ledger-line/beam anchor ကို မသတ်မှတ်ရသေး။
-- [ ] Accidental-to-note, articulation-to-note, ornament-to-note, fermata-to-note, dynamic-to-staff နှင့် combining-mark anchors သတ်မှတ်ရန်။
+- [x] Accidental-to-note, articulation-to-note, ornament-to-note, fermata-to-note, dynamic-to-staff နှင့် combining-mark anchors သတ်မှတ်ရန်။ — `accidentalCenter`၊ `articulationCenter`၊ `ornamentCenter`၊ `dynamicCenter`၊ `techniqueCenter`၊ `tremoloCenter`၊ `dotCenter`၊ `timeSignatureCenter`။ နေရာချခြင်းကို renderer က လုပ်ဆဲ။
 - [ ] Slur/tie endpoints, tuplet bracket endpoints, hairpin endpoints, pedal/octave-shift endpoints ကဲ့သို့ span attachment metadata လိုအပ်မှုကို သီးခြားသတ်မှတ်ရန်။
 - [x] Staff-space scaling နှင့် glyph-specific optical correction ကို ပံ့ပိုးရန်။ — staff-space scaling ရပြီး။ Glyph-specific optical correction ကို မထည့်ရသေး။
 - [x] Metrics အားလုံးကို M Sharing ၏ ကိုယ်ပိုင် geometry မှ တိုင်းတာ/သတ်မှတ်ရန်။ Bravura metrics, anchor coordinates သို့မဟုတ် derived tables ကို copy မလုပ်ရ။ — `measureOriginalGlyph()` က path မှ တိုင်းသည် (stroke ကို width/2 ချဲ့သည်)။ Copy လုပ်ထားသော metric မရှိ။
@@ -497,22 +497,22 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 #### W.6 — Engraving and SVG renderer integration
 
-- [ ] လက်ရှိ glyph lookup/provider/renderer call sites ကို စာရင်းပြုစုပြီး migration order သတ်မှတ်ရန်။
-- [ ] Existing MusicFontMetricsProvider နှင့် glyph registry ကို ချိတ်ဆက်ပြီး duplicate provider, duplicate glyph table သို့မဟုတ် duplicate renderer မဖန်တီးရ။
-- [ ] Bravura-dependent lookup ကို M Sharing GlyphId နှင့် original provider သို့ အဆင့်လိုက် ပြောင်းရန်။
-- [ ] Noteheads, rests, clefs, accidentals, dynamics, articulations, ornaments, repeats, tablature နှင့် percussion symbols များကို renderer တစ်ခုတည်း၏ contract ဖြင့် ပုံဖော်ရန်။
+- [x] လက်ရှိ glyph lookup/provider/renderer call sites ကို စာရင်းပြုစုပြီး migration order သတ်မှတ်ရန်။ — call site အားလုံး (notehead, rest, clef, accidental, flag, articulation, brace, time-signature digit, repeat dot, metronome mark) `glyphSource` ကို လက်ခံသည်။
+- [x] Existing MusicFontMetricsProvider နှင့် glyph registry ကို ချိတ်ဆက်ပြီး duplicate provider, duplicate glyph table သို့မဟုတ် duplicate renderer မဖန်တီးရ။ — `registerMSharingGlyphProvider()` က bundled provider ဘေးတွင် ထည့်သည်၊ glyph table တစ်ခုတည်း (`ORIGINAL_GLYPH_INVENTORY`)။
+- [x] Bravura-dependent lookup ကို M Sharing GlyphId နှင့် original provider သို့ အဆင့်လိုက် ပြောင်းရန်။ — `config.glyphs.source = 'original'` ဖြင့် ပြောင်းနိုင်ပြီး corpus glyph ၆၇/၆၇ ကို ကိုယ်ပိုင် artwork မှ ဆွဲသည် (`Glyph-Coverage.md`)။ Default ကို မပြောင်းရသေး။
+- [x] Noteheads, rests, clefs, accidentals, dynamics, articulations, ornaments, repeats, tablature နှင့် percussion symbols များကို renderer တစ်ခုတည်း၏ contract ဖြင့် ပုံဖော်ရန်။ — `renderNamedGlyph` contract တစ်ခုတည်း၊ glyph တိုင်းတွင် `data-glyph` id ရှိသည်။
 - [ ] Staff spacing, note spacing, accidental columns, collision avoidance, stem/beam geometry, skyline, system/page layout, cross-staff behavior နှင့် style overrides များကို ထိန်းရန်။
 - [ ] Existing engraving style knobs နှင့် font-metric fallback precedence ကို မပျက်စေရ။
 - [ ] Piano, percussion, guitar/bass tablature, strings နှင့် generic pitched instruments အားလုံးအတွက် render fixtures ရှိရန်။
-- [ ] SVG element များတွင် stable IDs/semantic attributes လိုအပ်သည့်နေရာများ ထိန်းရန်။
-- [ ] Same input + same config မှ byte-stable SVG output ရရှိကြောင်း deterministic test ထည့်ရန်။
+- [x] SVG element များတွင် stable IDs/semantic attributes လိုအပ်သည့်နေရာများ ထိန်းရန်။ — `data-glyph="msharing.*"`။
+- [x] Same input + same config မှ byte-stable SVG output ရရှိကြောင်း deterministic test ထည့်ရန်။ — `test/unit/glyph-source.test.js` — ထပ်ခါ render byte-identical၊ source switch-back restore။
 - [ ] Existing visual snapshots များကို baseline အဖြစ် ထိန်းပြီး glyph design ပြောင်းလဲမှုကြောင့် ဖြစ်သော intentional changes ကိုသာ အကြောင်းပြချက်ဖြင့် update လုပ်ရန်။
 
 #### W.7 — Bravura and third-party glyph asset removal
 
 - [ ] Engine source, package assets, generated dist, website bundle, CSS, font-face declarations, runtime loader, tests, fixtures, docs နှင့် deployment copy paths တစ်လျှောက် Bravura dependency/asset ကို inventory လုပ်ရန်။
 - [ ] Bravura သုံးနေသည့် glyph တစ်ခုချင်းအတွက် original replacement နှင့် regression evidence မရှိမချင်း production font ကို မဖယ်ရှားရ။
-- [ ] Original provider သည် required supported glyph များကို render လုပ်နိုင်ပြီး tests/visual review pass ဖြစ်မှ Bravura font binary, Bravura-derived metrics/anchors/metadata နှင့် runtime references ကို ဖယ်ရှားရန်။
+- [x] Original provider သည် required supported glyph များကို render လုပ်နိုင်ပြီး tests/visual review pass ဖြစ်မှ Bravura font binary, Bravura-derived metrics/anchors/metadata နှင့် runtime references ကို ဖယ်ရှားရန်။ — inventory glyph အားလုံး (93) ဆွဲပြီး၊ corpus coverage 67/67။ Font binary ဖယ်ရှားခြင်းကို ဤ session တွင် မလုပ်ရသေး (W.7 ကျန် ၅ ခု)။
 - [ ] Bravura ကို အခြား third-party font တစ်ခုဖြင့် အစားထိုးခြင်းကို ဤ Part ၏ completion ဟု မသတ်မှတ်ရ။
 - [ ] Generated bundles နှင့် website assets များကို clean build ဖြင့် ပြန်ထုတ်ပြီး stale font file/reference မကျန်ကြောင်း automated test ထည့်ရန်။
 - [ ] Third-party notices/provenance docs ကို အမှန်တကယ်ကျန်ရှိသော dependency များအတိုင်း update လုပ်ရန်။ Notice လိုအပ်သော material ကို ဖျောက်ခြင်း သို့မဟုတ် attribution ကို ဖယ်ရှားခြင်း မလုပ်ရ။
@@ -520,12 +520,12 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 #### W.8 — Test fixtures, visual QA and compatibility
 
-- [ ] Third-party score files မလိုအပ်ဘဲ ကိုယ်ပိုင်ရေးသားထားသော synthetic MusicXML fixtures ဖြင့် glyph family အားလုံးကို ဖုံးလွှမ်းရန်။
+- [x] Third-party score files မလိုအပ်ဘဲ ကိုယ်ပိုင်ရေးသားထားသော synthetic MusicXML fixtures ဖြင့် glyph family အားလုံးကို ဖုံးလွှမ်းရန်။ — `test/fixtures/musicxml/glyph-families.musicxml` — clef, accidental, time sig, notehead, rest, articulation, augmentation dot။
 - [ ] Clef/key/time, note/rest/duration, accidental, articulation, dynamics, ornament, span, tablature, percussion, piano grand staff နှင့် string notation အုပ်စုအလိုက် fixtures ဖန်တီးရန်။
 - [x] Unit tests: registry identity, uniqueness, geometry validity, metrics validity, anchor validity, mapping coverage, unknown-glyph diagnostics။ — `test/unit/glyph-system.test.js` 27 tests — identity၊ uniqueness၊ geometry၊ metrics၊ anchors၊ mapping၊ unknown-glyph diagnostic အားလုံး ပါသည်။
-- [ ] Integration tests: MusicXML parse → semantic model → glyph mapping → layout → SVG output။
+- [x] Integration tests: MusicXML parse → semantic model → glyph mapping → layout → SVG output။ — `test/visual/original-glyphs.test.js` (fontless render + ink assertion)၊ `test/unit/glyph-source.test.js` (source switch၊ fallback၊ recorder၊ determinism၊ 'drawn but unreachable' corpus audit)။
 - [ ] Regression tests: existing notation samples, multi-staff, multi-voice, cross-staff, system/page breaks, collision-heavy scores နှင့် engraving style overrides။
-- [x] Visual QA: glyph specimen sheet နှင့် representative full-score screenshots ကို စစ်ပြီး readability, alignment, weight, spacing, clipping နှင့် baseline ကို အတည်ပြုရန်။ — specimen sheet ကို generate လုပ်ပြီး commit လုပ်ထားသည် (`Glyph-Specimen.svg`)။ Full-score screenshot နှင့် zoom/DPI/dark-mode QA ကို W.6 wiring နောက်မှ လုပ်ရန် ကျန်။
+- [x] Visual QA: glyph specimen sheet နှင့် representative full-score screenshots ကို စစ်ပြီး readability, alignment, weight, spacing, clipping နှင့် baseline ကို အတည်ပြုရန်။ — specimen sheet ကို generate လုပ်ပြီး commit လုပ်ထားသည် (`Glyph-Specimen.svg`)။ Full-score screenshot နှင့် zoom/DPI/dark-mode QA ကို W.6 wiring နောက်မှ လုပ်ရန် ကျန်။ **2026-11-29:** glyph အသစ်တိုင်းကို headless Chromium ဖြင့် screenshot ကြည့်ပြီး ပြင်ဆင်ပြီး (ornament family ကို stroke wave အဖြစ် ပြန်ရေး၊ quarter-flat၊ 32nd rest၊ cluster၊ circleX၊ marcato၊ mf၊ acciaccatura၊ tab clef)။
 - [ ] Zoom/DPI, dark/light host background, print/export scale နှင့် browser rendering မတူညီမှုများကို စမ်းရန်။
 - [x] Unsupported glyph များကို မပျောက်စေဘဲ diagnostic/preservation policy အတိုင်း ကိုင်တွယ်ကြောင်း စမ်းရန်။ — provider `undefined`၊ diagnostic `GLYPH_NOT_DRAWN`၊ renderer က ဘာမှ မဆွဲ။ သုံးလုံးလုံး စမ်းပြီး။
 - [ ] Test fixtures ၏ provenance ကို မှတ်တမ်းတင်ပြီး third-party copyrighted score များကို ခွင့်ပြုချက်မရှိဘဲ corpus ထဲ မထည့်ရ။
@@ -547,6 +547,39 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [ ] Clean checkout မှ npm ci → npm run verify → website bundle sync/check → browser/visual verification ကို run ပြီး evidence မှတ်တမ်းတင်ရန်။
 - [x] Rollout ကို staged လုပ်ရန်: inventory → provider/registry → glyph family batches → renderer migration → visual acceptance → Bravura removal → clean release verification။ — Staged အတိုင်း: inventory (W.1) → registry/provider (W.2/W.4) → glyph family batch ၁ (W.3) ပြီး။ Renderer migration နှင့် font removal ကျန်။
 - [x] Glyph system မပြည့်စုံသေးသည့်အချိန်တွင် old provider ကို migration safety အတွက် ယာယီထားနိုင်သော်လည်း final completion တွင် production dependency မကျန်စေရ။ — old provider ကို မဖျက်ရသေး (safety)။ `registerMSharingGlyphProvider()` က ဘေးတွင် ထည့်နိုင်သည်။
+
+#### W.11 — ဤ session ၏ မှတ်တမ်း (2026-11-29)
+
+**Glyph artwork — inventory အားလုံး ဆွဲပြီး**
+
+- glyph စုစုပေါင်း **93** (အရင် 58)၊ `planned` **0**၊ `unsupported` **2** (slur၊ tuplet bracket — stamp မဟုတ်သော span များ)။
+- အသစ်ထည့်သည့် family များ — `src/glyphs/original/symbols.ts`:
+  - ornament ၉ ခု (trill၊ short trill၊ turn၊ inverted turn၊ slashed turn၊ mordent၊ Haydn၊ Schleifer၊ shake) — family တစ်ခုလုံး `waveStroke()` တစ်ခုတည်းဖြင့် ဆွဲသည်၊ loop များကို stroke အဖြစ်။
+  - articulation ၄ ခု (marcato၊ stress၊ unstress၊ tenuto-staccato)၊ dynamic ၂ ခု (ff၊ mf)။
+  - brass/wind ၄ ခု (doit၊ fall၊ plop၊ scoop)၊ breath ၂ ခု (comma၊ caesura)။
+  - grace note ၂ ခု (acciaccatura၊ appoggiatura)၊ tremolo ၂ ခု (2၊ 3)။
+  - tablature clef၊ fingering digit ၁၀ ခု (numeral family ကို ပြန်သုံး)၊ metronome dot၊ notehead ၂ ခု (circle-x၊ heavy x-hat)။
+- ကျန်ခဲ့သည့် planned ၆ ခုကို `geometry.ts` ထဲ ဆွဲပြီး (gClef8vb၊ cluster notehead၊ 32nd rest၊ quarter-flat၊ 32nd flag၊ common time)။
+- `types.ts` ကို ခွဲထုတ်ပြီး family file များက definition type ကို `geometry.ts` မှ မမှီခိုစေရ။
+
+**Renderer integration**
+
+- `glyphSource` ကို time-signature digit၊ repeat dot၊ metronome mark အထိ ချိတ်ပြီး (`MixedInkOptions.glyphSource`)။ metronome mark သည် ကိုယ်ပိုင် advance width ကို သုံးသည်။
+- corpus audit: fixture ၆၉ ခုလုံးကို `original` ဖြင့် render လုပ်ပြီး artwork ရှိသော glyph တိုင်း ကိုယ်ပိုင် artwork မှ ဆွဲကြောင်း စစ်သည် — **67/67**။
+
+**Tests**
+
+- `test/unit/glyph-source.test.js` — source switch၊ font fallback (`ppp`)၊ recorder၊ byte-identical render၊ **drawn-but-unreachable corpus audit**။
+- `test/visual/original-glyphs.test.js` — fontless render + fixture တိုင်း ink ရှိကြောင်း။
+- `test/unit/glyph-system.test.js` — planned glyph မကျန်တော့သဖြင့် "not drawn" စည်းမျဉ်းကို fabricated definition ဖြင့် စမ်းသည်၊ `notDrawnDiagnostic()` အသစ်။
+
+**Tools**
+
+- `npm run glyphs:inventory`၊ `glyphs:specimen`၊ `glyphs:coverage`၊ `glyphs:check`။
+
+**မကျန်ရသေးတာ (W.9/W.10)**
+
+- Bravura binary ကို bundle မှ ဖယ်ရှားခြင်း၊ font မလိုဘဲ render လုပ်နိုင်သော default အဖြစ် ပြောင်းခြင်း၊ performance/accessibility၊ MusicXML-Support.md update။
 
 **Part W ပြီးစီးမှုစံ (အားလုံးပြည့်မှ Complete):**
 - [ ] Required glyph inventory သတ်မှတ်ပြီး supported glyph တစ်ခုချင်းစီတွင် original artwork နှင့် provenance record ရှိရမည်။

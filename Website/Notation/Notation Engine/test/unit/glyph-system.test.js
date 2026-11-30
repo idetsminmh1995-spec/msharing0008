@@ -77,6 +77,7 @@ describe('W.1 every glyph has one identity, and the inventory is honest', () => 
       'ornament',
       'barline',
       'timeSignature',
+      'pedal',
       'span',
     ]);
     for (const glyph of inventory) assert.ok(declared.has(glyph.category), glyph.id);
@@ -180,10 +181,19 @@ describe('W.3 the provider answers from our geometry, and admits when it cannot'
     }
   });
 
-  test('a glyph it has not drawn is undefined, not an approximation', () => {
-    assert.equal(provider.glyph('msharing.rest.thirtySecond'), undefined);
-    assert.equal(provider.glyph('msharing.timeSignature.digits'), undefined);
+  test('a glyph with no ink measures to nothing, never to a guess', () => {
+    // The inventory has no undrawn entries left, so the rule is tested on a
+    // definition that has no geometry -- which is what "planned" means.
+    const planned = {
+      id: 'msharing.test.planned',
+      category: 'rest',
+      status: 'planned',
+      description: 'A glyph with a name and no ink.',
+      advanceWidth: 1,
+    };
+    assert.equal(NE.measureOriginalGlyph(planned), undefined);
     assert.equal(provider.glyph('not-a-glyph'), undefined);
+    assert.equal(NE.originalGlyph('msharing.timeSignature.digits'), undefined);
   });
 
   test('engraving defaults are numbers this engine chose', () => {
@@ -202,7 +212,7 @@ describe('W.3 the provider answers from our geometry, and admits when it cannot'
   });
 
   test('a missing glyph produces a diagnostic that says which case it is', () => {
-    const planned = NE.missingOriginalGlyphDiagnostic('msharing.rest.thirtySecond');
+    const planned = NE.notDrawnDiagnostic('"msharing.test.planned" is planned but not drawn yet.');
     assert.equal(planned.code, 'GLYPH_NOT_DRAWN');
     assert.equal(planned.severity, 'warning');
     assert.match(planned.message, /planned but not drawn/);
@@ -245,9 +255,9 @@ describe('W.4 one glyph renders deterministically at any size', () => {
     assert.match(svg, /data-id="a&quot;b"/);
   });
 
-  test('a glyph that is not drawn renders nothing at all', () => {
+  test('a glyph that does not exist renders nothing at all', () => {
     assert.equal(
-      NE.renderOriginalGlyphSvg('msharing.rest.thirtySecond', { x: 0, y: 0, size: 8 }),
+      NE.renderOriginalGlyphSvg('msharing.glyph.that.does.not.exist', { x: 0, y: 0, size: 8 }),
       undefined,
     );
   });
@@ -343,23 +353,26 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
     assert.equal(answer.diagnostic.code, 'GLYPH_NOT_DRAWN');
   });
 
-  test('rests map by type, a whole-measure rest is a whole rest, and a 32nd says it is planned', () => {
+  test('rests map by type, a whole-measure rest is a whole rest, and a 64th is refused', () => {
     assert.equal(NE.glyphForRest('half').glyphId, 'msharing.rest.half');
     assert.equal(NE.glyphForRest(undefined, true).glyphId, 'msharing.rest.whole');
-    const planned = NE.glyphForRest('32nd');
-    assert.equal(planned.ok, false);
-    assert.equal(planned.diagnostic.code, 'GLYPH_NOT_DRAWN');
-    assert.match(planned.diagnostic.message, /planned/);
+    assert.equal(NE.glyphForRest('32nd').glyphId, 'msharing.rest.thirtySecond');
+    const missing = NE.glyphForRest('64th');
+    assert.equal(missing.ok, false);
+    assert.equal(missing.diagnostic.code, 'GLYPH_NOT_DRAWN');
   });
 
-  test('clefs map by sign, and an octave clef reports that it is not drawn', () => {
+  test('clefs map by sign, and an octave clef has its own artwork', () => {
     assert.equal(NE.glyphForClef('G').glyphId, 'msharing.clef.g');
     assert.equal(NE.glyphForClef('F').glyphId, 'msharing.clef.f');
     assert.equal(NE.glyphForClef('C').glyphId, 'msharing.clef.c');
     assert.equal(NE.glyphForClef('percussion').glyphId, 'msharing.clef.percussion');
-    const octave = NE.glyphForClef('G', -1);
-    assert.equal(octave.ok, false);
-    assert.equal(octave.diagnostic.code, 'GLYPH_NOT_DRAWN');
+    assert.equal(NE.glyphForClef('G', -1).glyphId, 'msharing.clef.g.8vb');
+    // The 8va clef was never drawn, and still says so rather than borrowing
+    // the 8vb sign.
+    const up = NE.glyphForClef('G', 1);
+    assert.equal(up.ok, false);
+    assert.equal(up.diagnostic.code, 'GLYPH_NOT_DRAWN');
   });
 
   test('accidentals, articulations and barlines answer with drawn glyphs', () => {
@@ -377,8 +390,8 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
     for (const answer of [
       NE.glyphForAccidental('quarter-sharp'),
       NE.glyphForAccidental('sori'),
-      NE.glyphForArticulation('marcato'),
-      NE.glyphForArticulation('strong-accent'),
+      NE.glyphForArticulation('spiccato'),
+      NE.glyphForArticulation('scoop'),
       NE.glyphForBarline('dashed'),
       NE.glyphForBarline('tick'),
       NE.glyphForFlagCount(4),
@@ -390,12 +403,13 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
     }
   });
 
-  test('flags are counted, and the third one is reported as planned rather than drawn', () => {
+  test('flags are counted, and a fourth is refused rather than approximated', () => {
     assert.equal(NE.glyphForFlagCount(1).glyphId, 'msharing.flag.eighth');
     assert.equal(NE.glyphForFlagCount(2).glyphId, 'msharing.flag.sixteenth');
-    const third = NE.glyphForFlagCount(3);
-    assert.equal(third.ok, false);
-    assert.match(third.diagnostic.message, /planned/);
+    assert.equal(NE.glyphForFlagCount(3).glyphId, 'msharing.flag.thirtySecond');
+    const fourth = NE.glyphForFlagCount(4);
+    assert.equal(fourth.ok, false);
+    assert.equal(fourth.diagnostic.code, 'GLYPH_NOT_DRAWN');
   });
 });
 

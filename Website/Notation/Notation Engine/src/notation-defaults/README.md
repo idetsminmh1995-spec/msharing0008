@@ -21,17 +21,17 @@ marked `convention` rather than `standard`, and the convention is named.
 
 ## What is here
 
-| File | What it holds | Source |
-|---|---|---|
-| `sources.ts` | the public specifications this folder reads from | — |
-| `clefs.ts` | every clef: glyph line, pitch offset, SMuFL glyph, key-signature lines | SMuFL, MusicXML |
-| `staff-position.ts` | pitch → staff line, and the one top-down/bottom-up conversion | MusicXML |
-| `noteheads.ts` | notehead groups and the MusicXML `<notehead>` mapping | SMuFL, MusicXML |
-| `drum-kit.ts` | the standard 61-key GM drum kit, its lines and noteheads | General MIDI 1, drum notation |
-| `strings.ts` | fretted-instrument strings, fret arithmetic, staff-type presets | standard tunings |
-| `engraving-style.ts` | line/stem/beam/slur thicknesses and the house measurements | SMuFL engravingDefaults, house |
-| `spacing-law.ts` | the duration-to-width law, and the multi-voice segment rule | house |
-| `adapters.ts` | the data as the engine's own `config.drums.mapping` shape | — |
+| File                 | What it holds                                                          | Source                         |
+| -------------------- | ---------------------------------------------------------------------- | ------------------------------ |
+| `sources.ts`         | the public specifications this folder reads from                       | —                              |
+| `clefs.ts`           | every clef: glyph line, pitch offset, SMuFL glyph, key-signature lines | SMuFL, MusicXML                |
+| `staff-position.ts`  | pitch → staff line, and the one top-down/bottom-up conversion          | MusicXML                       |
+| `noteheads.ts`       | notehead groups and the MusicXML `<notehead>` mapping                  | SMuFL, MusicXML                |
+| `drum-kit.ts`        | the standard 61-key GM drum kit, its lines and noteheads               | General MIDI 1, drum notation  |
+| `strings.ts`         | fretted-instrument strings, fret arithmetic, staff-type presets        | standard tunings               |
+| `engraving-style.ts` | line/stem/beam/slur thicknesses and the house measurements             | SMuFL engravingDefaults, house |
+| `spacing-law.ts`     | the duration-to-width law, and the multi-voice segment rule            | house                          |
+| `adapters.ts`        | the data as the engine's own `config.drums.mapping` shape              | —                              |
 
 ## The three conventions that are easy to get backwards
 
@@ -55,14 +55,14 @@ bass fingering that is right and one that is an octave out.
 
 ## What the engine takes from it, with no config at all
 
-| Engine default | Comes from |
-|---|---|
-| `DEFAULT_DRUM_MAPPING_TABLE` — all 61 drums | `drum-kit.ts` |
-| `spacing.law: 'power'` — 3.5sp a quarter, ×1.5 a doubling | `spacing-law.ts` |
-| `minNoteDistance` 0.35, `minMeasureWidth` 8.0 | `engraving-style.ts` |
-| `minStaffDistance` 6.5, `minSystemDistance` 8.5 | `engraving-style.ts` |
-| A tab staff's lines 1.5 apart | `strings.ts` |
-| Note/ledger/slur/dot distances | `engraving-style.ts` |
+| Engine default                                            | Comes from           |
+| --------------------------------------------------------- | -------------------- |
+| `DEFAULT_DRUM_MAPPING_TABLE` — all 61 drums               | `drum-kit.ts`        |
+| `spacing.law: 'power'` — 3.5sp a quarter, ×1.5 a doubling | `spacing-law.ts`     |
+| `minNoteDistance` 0.35, `minMeasureWidth` 8.0             | `engraving-style.ts` |
+| `minStaffDistance` 6.5, `minSystemDistance` 8.5           | `engraving-style.ts` |
+| A tab staff's lines 1.5 apart                             | `strings.ts`         |
+| Note/ledger/slur/dot distances                            | `engraving-style.ts` |
 
 All of it stays overridable through `EngineConfig`; a value here is the
 answer to "what if the caller says nothing".

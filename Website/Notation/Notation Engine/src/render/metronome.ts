@@ -5,7 +5,9 @@ import { renderText } from './text.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
 import type { ResolvedStyle } from '../config/style.js';
 import { requireGlyph } from '../glyphs/glyph-table.js';
+import type { GlyphSource } from '../config/config.js';
 import { renderNamedGlyph } from './glyph.js';
+import { originalGlyph } from '../glyphs/original/index.js';
 
 export interface RenderMetronomeMarkOptions extends MixedInkOptions {
   readonly x: number;
@@ -18,7 +20,9 @@ export interface RenderMetronomeMarkOptions extends MixedInkOptions {
 }
 
 /** Bravura's published font advance; ink bounds are not used as cursor movement. */
-function glyphAdvanceWidth(glyphName: string): number {
+function glyphAdvanceWidth(glyphName: string, glyphSource?: GlyphSource): number {
+  const own = glyphSource === 'original' ? originalGlyph(glyphName) : undefined;
+  if (own !== undefined && own.status === 'implemented') return own.advanceWidth;
   const glyph = requireGlyph(glyphName, 'metronome mark component');
   if (glyph.advanceWidth === undefined) {
     throw new Error(
@@ -97,12 +101,12 @@ export function renderMetronomeMark(
   let cursorX = options.x;
 
   parts.push(glyphAt(noteGlyphName, cursorX, options));
-  cursorX += glyphAdvanceWidth(noteGlyphName);
+  cursorX += glyphAdvanceWidth(noteGlyphName, options.glyphSource);
 
   if (dotGlyphName !== undefined) {
     cursorX += dotGap;
     parts.push(glyphAt(dotGlyphName, cursorX, options));
-    cursorX += glyphAdvanceWidth(dotGlyphName);
+    cursorX += glyphAdvanceWidth(dotGlyphName, options.glyphSource);
   }
 
   cursorX += options.noteToEqualsGap;
@@ -127,5 +131,6 @@ function glyphAt(name: string, x: number, options: RenderMetronomeMarkOptions): 
     y: options.y,
     fontFamily: options.musicFont,
     color: options.color,
+    glyphSource: options.glyphSource,
   });
 }

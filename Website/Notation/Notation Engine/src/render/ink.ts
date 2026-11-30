@@ -1,3 +1,5 @@
+import type { GlyphSource } from '../config/config.js';
+
 /**
  * The two facts every drawing call is handed.
  *
@@ -18,6 +20,12 @@
  */
 export interface InkOptions {
   readonly color: string;
+  /**
+   * Which artwork draws this glyph: the bundled font, or the engine's own
+   * geometry (`config.glyphs.source`). Optional because most callers draw
+   * text, and text has no artwork to choose.
+   */
+  readonly glyphSource?: GlyphSource | undefined;
   /**
    * The font the ink is drawn in: `config.fonts.musicFont` for anything
    * from the SMuFL font, `config.fonts.textFont` (or `lyricFont`) for
@@ -50,4 +58,6 @@ export interface MixedInkOptions {
   readonly textFont: string;
   /** Both fonts' size, in staff spaces. */
   readonly fontSize: number;
+  /** `config.glyphs.source`: whether the music symbols come from the font or from this engine's own artwork. */
+  readonly glyphSource?: GlyphSource | undefined;
 }

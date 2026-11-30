@@ -51,7 +51,10 @@ describe('one metrics provider per music font', () => {
     const { diagnostics, svg } = render({ fonts: { musicFont: 'Measured Font' } });
     assert.ok(!codes(diagnostics).includes('MUSIC_FONT_METRICS'));
     assert.ok(!codes(diagnostics).includes('MUSIC_FONT_METRICS_UNVERIFIED'));
-    assert.ok(svg.includes('font-family="Measured Font"'), 'the glyphs are drawn in the asked-for font');
+    assert.ok(
+      svg.includes('font-family="Measured Font"'),
+      'the glyphs are drawn in the asked-for font',
+    );
   });
 
   test('a registered but unverified provider says so', () => {
@@ -66,7 +69,11 @@ describe('one metrics provider per music font', () => {
     render({ fonts: { musicFont: 'Measured Font' } });
     assert.equal(NE.activeMusicFontMetrics().fontName, 'Measured Font');
     render();
-    assert.equal(NE.activeMusicFontMetrics().fontName, 'Bravura', 'a plain render starts from Bravura');
+    assert.equal(
+      NE.activeMusicFontMetrics().fontName,
+      'Bravura',
+      'a plain render starts from Bravura',
+    );
   });
 
   test('glyph lookups follow the active provider', () => {
@@ -74,7 +81,13 @@ describe('one metrics provider per music font', () => {
       ...provider('Marker Font', true),
       glyph: (name) =>
         name === 'noteheadBlack'
-          ? { name, codepoint: 'U+E0A4', char: '\uE0A4', description: 'black notehead', advanceWidth: 99 }
+          ? {
+              name,
+              codepoint: 'U+E0A4',
+              char: '\uE0A4',
+              description: 'black notehead',
+              advanceWidth: 99,
+            }
           : BRAVURA.glyph(name),
     };
     NE.registerMusicFontMetrics(marker);

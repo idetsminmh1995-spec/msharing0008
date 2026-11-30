@@ -31,9 +31,7 @@ const bundle = buildSync({
   logLevel: 'silent',
 });
 const code = bundle.outputFiles[0].text;
-const glyphs = await import(
-  `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
-);
+const glyphs = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 const inventory = glyphs.ORIGINAL_GLYPH_INVENTORY;
 const summary = glyphs.glyphInventorySummary();
@@ -71,7 +69,9 @@ lines.push('');
 for (const [category, glyphsInCategory] of [...byCategory.entries()].sort()) {
   lines.push(`## ${category}`);
   lines.push('');
-  lines.push('| Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |');
+  lines.push(
+    '| Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |',
+  );
   lines.push('|---|---|---|---|---|---|---|');
   for (const glyph of glyphsInCategory) {
     const measured = glyphs.measureOriginalGlyph(glyph);

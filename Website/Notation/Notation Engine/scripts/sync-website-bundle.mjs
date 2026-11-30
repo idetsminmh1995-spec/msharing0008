@@ -9,12 +9,24 @@ const sourceBundle = path.join(packageDir, 'dist', 'notation-engine.js');
 const sourceMap = `${sourceBundle}.map`;
 const soundBundle = path.join(packageDir, 'dist', 'sound-engine.js');
 const soundMap = `${soundBundle}.map`;
-const processor = path.join(packageDir, 'node_modules', 'spessasynth_lib', 'dist', 'spessasynth_processor.min.js');
+const processor = path.join(
+  packageDir,
+  'node_modules',
+  'spessasynth_lib',
+  'dist',
+  'spessasynth_processor.min.js',
+);
 const font = path.join(packageDir, 'dist', 'fonts', 'Bravura.woff2');
 const fontLicense = path.join(packageDir, 'dist', 'fonts', 'LICENSE.md');
 const publicRoots = [path.join(repoDir, 'Website')];
-const cacheVersion = createHash('sha256').update(await readFile(sourceBundle)).digest('hex').slice(0, 12);
-const soundCacheVersion = createHash('sha256').update(await readFile(soundBundle)).digest('hex').slice(0, 12);
+const cacheVersion = createHash('sha256')
+  .update(await readFile(sourceBundle))
+  .digest('hex')
+  .slice(0, 12);
+const soundCacheVersion = createHash('sha256')
+  .update(await readFile(soundBundle))
+  .digest('hex')
+  .slice(0, 12);
 
 for (const publicRoot of publicRoots) {
   const publicAssetsDir = path.join(publicRoot, 'assets');
@@ -111,7 +123,11 @@ for (const scriptPath of scriptAssets) {
     throw error;
   }
   const notation = rekey(text, referencePattern, (prefix) => `${prefix}${cacheVersion}`);
-  const sound = rekey(notation.next, soundReferencePattern, (prefix) => `${prefix}${soundCacheVersion}`);
+  const sound = rekey(
+    notation.next,
+    soundReferencePattern,
+    (prefix) => `${prefix}${soundCacheVersion}`,
+  );
   updatedScriptReferences += notation.updated + sound.updated;
   if (sound.next !== text) await writeFile(scriptPath, sound.next);
 }
@@ -134,13 +150,11 @@ function appAssetPattern(relative) {
   );
 }
 
-
 let updatedPages = 0;
 let foundReferences = 0;
 let updatedReferences = 0;
 let updatedSoundReferences = 0;
 let updatedAppReferences = 0;
-
 
 for (const root of publicRoots) {
   for (const htmlPath of await htmlFilesUnder(root)) {
@@ -152,7 +166,11 @@ for (const root of publicRoots) {
     foundReferences += notation.found;
     updatedReferences += notation.updated;
 
-    const sound = rekey(nextHtml, soundReferencePattern, (prefix) => `${prefix}${soundCacheVersion}`);
+    const sound = rekey(
+      nextHtml,
+      soundReferencePattern,
+      (prefix) => `${prefix}${soundCacheVersion}`,
+    );
     nextHtml = sound.next;
     updatedSoundReferences += sound.updated;
 
