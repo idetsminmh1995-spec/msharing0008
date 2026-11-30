@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-903 exported symbols, by module.
+922 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1201,6 +1201,35 @@ The diagnostics `level` lets through, in their original order.
 | function | `getEngravingDefaults` | The full engraving-defaults table, for callers that want to enumerate every metric. |
 | function | `getFontInfo` | Which font's metrics are active -- e.g. "Bravura 1.482". |
 | function | `getGlyphByChar` |  |
+
+### `src/glyphs/original/design.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `DESIGN_UNITS_PER_EM` | Part W.2: the design grid every original glyph is drawn on. |
+| const | `DESIGN_UNITS_PER_STAFF_SPACE` |  |
+| const | `STEM_THICKNESS` |  |
+| const | `STAFF_LINE_THICKNESS` |  |
+| interface | `Box` |  |
+| function | `ellipsePath` | A closed ellipse as four cubic Béziers, written out deterministically. |
+| function | `rectPath` | A closed rectangle, counter-clockwise from the lower left. |
+| function | `polylinePath` | An open polyline through the given points. |
+| function | `spiralPath` | An Archimedean spiral as connected cubic arcs. |
+| function | `taperedStrokePath` | A thick tapering stroke as a closed outline: two edges joined at the ends. |
+| function | `pathBBox` | The exact bounding box of a path, sampled: straight segments contribute their endpoints, curves contribute their control hull sampled at a fixed resolution. |
+| function | `pathCommandCount` | How many drawing commands a path uses -- the compactness measure. |
+| function | `scalePath` | Scale every coordinate by a factor, so one geometry serves every size. |
+
+### `src/glyphs/original/geometry.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `GlyphCategory` |  |
+| type | `GlyphStatus` |  |
+| interface | `GlyphStroke` |  |
+| interface | `OriginalGlyphDefinition` |  |
+| const | `ORIGINAL_GLYPHS` |  |
+| const | `AUGMENTATION_DOT` | The augmentation dot: a glyph every staff needs and no category owns. |
 
 ### `src/layout/header.ts`
 

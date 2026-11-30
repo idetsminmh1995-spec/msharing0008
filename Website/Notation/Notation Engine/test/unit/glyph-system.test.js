@@ -1,0 +1,327 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadEngine } from '../helpers/load-engine.js';
+import { testDomParser } from '../helpers/dom.js';
+
+const NE = loadEngine();
+const SOURCE_DIR = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'src',
+  'glyphs',
+  'original',
+);
+
+const inventory = Array.from(NE.ORIGINAL_GLYPH_INVENTORY);
+const implemented = inventory.filter((glyph) => glyph.status === 'implemented');
+
+/**
+ * PLAN.md Part W. The engine now has glyphs of its own -- geometry written
+ * for this project, not artwork taken from a font. These tests hold the
+ * three promises that makes possible, and hold them apart:
+ *
+ *   identity   every glyph has one stable id, and the inventory tells the
+ *              truth about what is drawn
+ *   geometry   a drawn glyph measures to a real, finite box
+ *   contract   the provider answers from that geometry, and says nothing
+ *              when it has nothing
+ */
+describe('W.1 every glyph has one identity, and the inventory is honest', () => {
+  test('ids are unique and namespaced', () => {
+    const ids = inventory.map((glyph) => glyph.id);
+    assert.equal(
+      new Set(ids).size,
+      ids.length,
+      `duplicates: ${ids.filter((id, i) => ids.indexOf(id) !== i)}`,
+    );
+    for (const id of ids) {
+      assert.match(id, /^msharing\.[a-zA-Z0-9.]+$/, `${id} is not a namespaced internal id`);
+    }
+  });
+
+  test('no two glyphs answer to the same SMuFL name', () => {
+    const names = inventory.map((glyph) => glyph.smuflName).filter((name) => name !== undefined);
+    assert.equal(new Set(names).size, names.length);
+  });
+
+  test('"implemented" means it has geometry, and "planned" means it does not', () => {
+    for (const glyph of inventory) {
+      const hasGeometry = (glyph.fills?.length ?? 0) + (glyph.strokes?.length ?? 0) > 0;
+      if (glyph.status === 'implemented') {
+        assert.ok(hasGeometry, `${glyph.id} claims to be drawn but has no paths`);
+      } else {
+        assert.equal(hasGeometry, false, `${glyph.id} is ${glyph.status} but carries paths`);
+      }
+    }
+  });
+
+  test('the summary counts the inventory it is given', () => {
+    const summary = NE.glyphInventorySummary();
+    assert.equal(summary.total, inventory.length);
+    const counted = Object.values(summary.byStatus).reduce((total, n) => total + n, 0);
+    assert.equal(counted, inventory.length);
+  });
+
+  test('every category in the inventory is a declared category', () => {
+    const declared = new Set([
+      'clef',
+      'notehead',
+      'rest',
+      'accidental',
+      'flag',
+      'articulation',
+      'ornament',
+      'barline',
+      'timeSignature',
+      'span',
+    ]);
+    for (const glyph of inventory) assert.ok(declared.has(glyph.category), glyph.id);
+  });
+
+  test('lookup works by internal id and by SMuFL name, and misses cleanly', () => {
+    assert.equal(NE.originalGlyph('msharing.notehead.filled')?.id, 'msharing.notehead.filled');
+    assert.equal(NE.originalGlyph('noteheadBlack')?.id, 'msharing.notehead.filled');
+    assert.equal(NE.originalGlyph('no-such-glyph'), undefined);
+  });
+});
+
+describe('W.2 a drawn glyph measures to a real box', () => {
+  test('every drawn glyph has finite, non-degenerate bounds', () => {
+    for (const glyph of implemented) {
+      const measured = NE.measureOriginalGlyph(glyph);
+      assert.ok(measured !== undefined, `${glyph.id} could not be measured`);
+      const { bBoxSW, bBoxNE } = measured.bBox;
+      for (const value of [...bBoxSW, ...bBoxNE]) {
+        assert.ok(Number.isFinite(value), `${glyph.id} has a non-finite coordinate`);
+      }
+      assert.ok(bBoxNE[0] > bBoxSW[0], `${glyph.id} has no width`);
+      assert.ok(bBoxNE[1] > bBoxSW[1], `${glyph.id} has no height`);
+    }
+  });
+
+  test('a glyph fits its own advance width, with a small allowance for overhang', () => {
+    for (const glyph of implemented) {
+      const measured = NE.measureOriginalGlyph(glyph);
+      const width = measured.bBox.bBoxNE[0] - measured.bBox.bBoxSW[0];
+      assert.ok(
+        width <= measured.advanceWidth + 0.5,
+        `${glyph.id}: ink is ${width.toFixed(2)} wide but the advance is ${measured.advanceWidth}`,
+      );
+    }
+  });
+
+  test('declared anchors sit inside the ink, so a stem cannot attach to air', () => {
+    for (const glyph of implemented) {
+      const measured = NE.measureOriginalGlyph(glyph);
+      for (const [name, [x, y]] of Object.entries(glyph.anchors ?? {})) {
+        const { bBoxSW, bBoxNE } = measured.bBox;
+        const slack = 0.02;
+        assert.ok(
+          x >= bBoxSW[0] - slack &&
+            x <= bBoxNE[0] + slack &&
+            y >= bBoxSW[1] - slack &&
+            y <= bBoxNE[1] + slack,
+          `${glyph.id}.${name} at (${x}, ${y}) is outside its ink box`,
+        );
+      }
+    }
+  });
+
+  test('paths stay compact: no glyph needs more than sixty commands', () => {
+    for (const glyph of implemented) {
+      const measured = NE.measureOriginalGlyph(glyph);
+      assert.ok(measured.commandCount <= 60, `${glyph.id}: ${measured.commandCount} commands`);
+    }
+  });
+
+  test('paths use only the commands the measurer understands', () => {
+    for (const glyph of implemented) {
+      for (const path of [...(glyph.fills ?? []), ...(glyph.strokes ?? []).map((s) => s.path)]) {
+        const commands = new Set(path.match(/[A-Za-z]/g) ?? []);
+        for (const command of commands) {
+          assert.ok(
+            'MLCQZHV'.includes(command),
+            `${glyph.id} uses unsupported command "${command}"`,
+          );
+        }
+      }
+    }
+  });
+});
+
+describe('W.3 the provider answers from our geometry, and admits when it cannot', () => {
+  const provider = NE.createMSharingGlyphProvider();
+
+  test('it presents itself as this engine, verified, with a version', () => {
+    assert.equal(provider.fontName, 'M Sharing Glyphs');
+    assert.equal(provider.verified, true);
+    assert.ok(provider.fontVersion.length > 0);
+  });
+
+  test('a glyph it draws returns the same box the measurer reports', () => {
+    for (const glyph of implemented) {
+      const info = provider.glyph(glyph.id);
+      assert.ok(info !== undefined, `${glyph.id} missing from the provider`);
+      const measured = NE.measureOriginalGlyph(glyph);
+      assert.equal(info.bBox.bBoxSW.join(','), measured.bBox.bBoxSW.join(','));
+      assert.equal(info.bBox.bBoxNE.join(','), measured.bBox.bBoxNE.join(','));
+      assert.equal(info.advanceWidth, glyph.advanceWidth);
+    }
+  });
+
+  test('it never hands back a font character -- these glyphs are geometry', () => {
+    for (const glyph of implemented) {
+      assert.equal(provider.glyph(glyph.id).char, '');
+      assert.equal(provider.glyph(glyph.id).codepoint, '');
+    }
+  });
+
+  test('a glyph it has not drawn is undefined, not an approximation', () => {
+    assert.equal(provider.glyph('msharing.rest.thirtySecond'), undefined);
+    assert.equal(provider.glyph('msharing.timeSignature.digits'), undefined);
+    assert.equal(provider.glyph('not-a-glyph'), undefined);
+  });
+
+  test('engraving defaults are numbers this engine chose', () => {
+    const defaults = provider.engravingDefaults();
+    assert.ok(defaults.stemThickness > 0);
+    assert.ok(defaults.staffLineThickness > 0);
+    assert.equal(provider.engravingDefault('stemThickness'), defaults.stemThickness);
+    assert.equal(provider.engravingDefault('nonsense'), undefined);
+  });
+
+  test('the provider can be registered under its own name, next to any other', () => {
+    const registered = NE.registerMSharingGlyphProvider();
+    assert.equal(registered.fontName, 'M Sharing Glyphs');
+    assert.equal(NE.musicFontMetricsFor('m sharing glyphs')?.fontName, 'M Sharing Glyphs');
+    assert.ok(NE.registeredMusicFontMetrics().length >= 2, 'the bundled provider is still there');
+  });
+
+  test('a missing glyph produces a diagnostic that says which case it is', () => {
+    const planned = NE.missingOriginalGlyphDiagnostic('msharing.rest.thirtySecond');
+    assert.equal(planned.code, 'GLYPH_NOT_DRAWN');
+    assert.equal(planned.severity, 'warning');
+    assert.match(planned.message, /planned but not drawn/);
+
+    const unknown = NE.missingOriginalGlyphDiagnostic('not-a-glyph');
+    assert.equal(unknown.code, 'GLYPH_NOT_DRAWN');
+    assert.match(unknown.message, /No glyph named/);
+  });
+});
+
+describe('W.4 one glyph renders deterministically at any size', () => {
+  test('the markup names the glyph and flips the axis exactly once', () => {
+    const svg = NE.renderOriginalGlyphSvg('msharing.notehead.filled', { x: 10, y: 20, size: 8 });
+    assert.match(svg, /^<g data-glyph="msharing\.notehead\.filled"/);
+    assert.match(svg, /translate\(10 20\) scale\(8 -8\)/);
+    assert.match(svg, /<path d="M/);
+  });
+
+  test('the same call twice gives the same bytes', () => {
+    const once = NE.renderOriginalGlyphSvg('msharing.clef.g', { x: 0, y: 0, size: 10 });
+    const twice = NE.renderOriginalGlyphSvg('msharing.clef.g', { x: 0, y: 0, size: 10 });
+    assert.equal(once, twice);
+  });
+
+  test('size scales the transform, not the geometry', () => {
+    const small = NE.renderOriginalGlyphSvg('msharing.rest.quarter', { x: 0, y: 0, size: 4 });
+    const large = NE.renderOriginalGlyphSvg('msharing.rest.quarter', { x: 0, y: 0, size: 16 });
+    const pathOf = (svg) => /d="([^"]+)"/.exec(svg)[1];
+    assert.equal(pathOf(small), pathOf(large), 'one geometry, many sizes');
+    assert.match(large, /scale\(16 -16\)/);
+  });
+
+  test('attributes are escaped rather than pasted in', () => {
+    const svg = NE.renderOriginalGlyphSvg('msharing.augmentationDot', {
+      x: 0,
+      y: 0,
+      size: 1,
+      attributes: { 'data-id': 'a"b' },
+    });
+    assert.match(svg, /data-id="a&quot;b"/);
+  });
+
+  test('a glyph that is not drawn renders nothing at all', () => {
+    assert.equal(
+      NE.renderOriginalGlyphSvg('msharing.rest.thirtySecond', { x: 0, y: 0, size: 8 }),
+      undefined,
+    );
+  });
+
+  test('a small staff drawn from these glyphs is well-formed SVG', () => {
+    const domParser = new (testDomParser())();
+    const size = 8;
+    const glyphs = [
+      ['msharing.clef.g', 12, 40],
+      ['msharing.notehead.filled', 60, 44],
+      ['msharing.rest.quarter', 90, 44],
+      ['msharing.accidental.sharp', 120, 36],
+      ['msharing.barline.final', 150, 40],
+    ]
+      .map(([id, x, y]) => NE.renderOriginalGlyphSvg(id, { x, y, size }))
+      .join('');
+    const doc = domParser.parseFromString(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">${glyphs}</svg>`,
+      'image/svg+xml',
+    );
+    assert.equal(doc.querySelectorAll('parsererror').length, 0, 'the markup must parse');
+    assert.equal(doc.querySelectorAll('g[data-glyph]').length, 5);
+    for (const group of doc.querySelectorAll('g[data-glyph]')) {
+      assert.ok(
+        group.querySelectorAll('path').length > 0,
+        `${group.getAttribute('data-glyph')} drew nothing`,
+      );
+    }
+  });
+});
+
+describe('W.6 the artwork is ours, and the source says so', () => {
+  const sources = fs
+    .readdirSync(SOURCE_DIR)
+    .filter((name) => name.endsWith('.ts'))
+    .map((name) => ({ name, text: fs.readFileSync(path.join(SOURCE_DIR, name), 'utf8') }));
+
+  test('no source file mentions another font or links to one', () => {
+    for (const { name, text } of sources) {
+      assert.doesNotMatch(text, /bravura/i, `${name} references Bravura`);
+      assert.doesNotMatch(text, /https?:\/\//, `${name} links to an external resource`);
+      assert.doesNotMatch(text, /\.(otf|ttf|woff2?)\b/i, `${name} references a font binary`);
+    }
+  });
+
+  test('no source file reads a font file or parses font metadata', () => {
+    for (const { name, text } of sources) {
+      assert.doesNotMatch(
+        text,
+        /readFileSync|fetch\(|arrayBuffer\(/,
+        `${name} reads an external asset`,
+      );
+    }
+  });
+
+  test('the inventory document is generated from these definitions', () => {
+    const doc = fs.readFileSync(
+      path.join(
+        SOURCE_DIR,
+        '..',
+        '..',
+        '..',
+        '..',
+        'Notation Plan',
+        'Documentation',
+        'Glyph-Inventory.md',
+      ),
+      'utf8',
+    );
+    for (const glyph of inventory) {
+      assert.ok(
+        doc.includes(`\`${glyph.id}\``),
+        `${glyph.id} is missing from the inventory document`,
+      );
+    }
+  });
+});
