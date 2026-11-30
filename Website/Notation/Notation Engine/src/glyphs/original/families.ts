@@ -125,8 +125,21 @@ const LETTERS: Readonly<Record<string, LetterArt>> = {
   },
 };
 
-/** One word of the dynamic ladder, set letter by letter at one pitch. */
-function dynamicMark(letters: string, description: string): OriginalGlyphDefinition {
+/**
+ * One word of the dynamic ladder, set letter by letter at one pitch.
+ *
+ * The SMuFL name is a parameter, not a function of the letters. SMuFL names
+ * the mark rather than its spelling, so `p` is `dynamicPiano`, `sfz` is
+ * `dynamicSforzato` and `sffz` is `dynamicSforzatoFF`. Deriving the name
+ * from the letters produced names no font defines (`dynamicSFZ`,
+ * `dynamicNIENTE`), and because `drawGlyph` looks artwork up *by* that name,
+ * every misspelt mark silently drew the font instead of this geometry.
+ */
+function dynamicMark(
+  letters: string,
+  smuflName: string,
+  description: string,
+): OriginalGlyphDefinition {
   const fills: string[] = [];
   const strokes: GlyphStroke[] = [];
   let pen = 0;
@@ -147,7 +160,7 @@ function dynamicMark(letters: string, description: string): OriginalGlyphDefinit
     id: `msharing.dynamic.${letters}`,
     category: 'articulation',
     status: 'implemented',
-    smuflName: `dynamic${letters.toUpperCase()}`,
+    smuflName,
     description,
     advanceWidth: round(pen),
     anchors: { dynamicCenter: [round(pen / 2), 0] },
@@ -222,21 +235,38 @@ function shortFlag(flags: number, type: string, smuflName: string): OriginalGlyp
 
 export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
   // ------------------------------------------------------------ dynamics
-  // The ladder, in the order a conductor says it. `fortissimo` and
-  // `mezzoForte` already exist in `symbols.ts`; these fill in the rungs
-  // between them and below, which is where the gaps were.
-  dynamicMark('p', 'p: one bowl.'),
-  dynamicMark('pp', 'pp: two bowls.'),
-  dynamicMark('ppp', 'ppp: three bowls, the quietest mark.'),
-  dynamicMark('mp', 'mp: an m beside a bowl.'),
-  dynamicMark('f', 'f: one stem with a crossbar.'),
-  dynamicMark('fff', 'fff: three stems, the loudest mark.'),
-  dynamicMark('fp', 'fp: an f and a bowl, forte then piano on one note.'),
-  dynamicMark('sf', 'sf: sforzando, a sudden accent.'),
-  dynamicMark('sfz', 'sfz: sforzando with the z terminal.'),
-  dynamicMark('sffz', 'sffz: the heaviest sforzando.'),
-  dynamicMark('rfz', 'rfz: rinforzando.'),
-  dynamicMark('niente', 'niente: fading to nothing.'),
+  // The whole ladder MusicXML names, softest first, plus the accent marks.
+  // `ff` and `mf` are in `symbols.ts` (drawn in an earlier batch); every
+  // other level is spelled here from the shared alphabet.
+  //
+  // The name passed in is the SMuFL name `geometry/dynamic.ts` asks for.
+  // It is the only link between "the parser read <sfz>" and "this artwork
+  // draws it", so it has to be the real SMuFL spelling of the mark.
+  dynamicMark('pppppp', 'dynamicPPPPPP', 'pppppp: six bowls, as soft as it gets.'),
+  dynamicMark('ppppp', 'dynamicPPPPP', 'ppppp: five bowls.'),
+  dynamicMark('pppp', 'dynamicPPPP', 'pppp: four bowls.'),
+  dynamicMark('ppp', 'dynamicPPP', 'ppp: three bowls, the quietest mark.'),
+  dynamicMark('pp', 'dynamicPP', 'pp: two bowls.'),
+  dynamicMark('p', 'dynamicPiano', 'p: one bowl.'),
+  dynamicMark('mp', 'dynamicMP', 'mp: an m beside a bowl.'),
+  dynamicMark('f', 'dynamicForte', 'f: one stem with a crossbar.'),
+  dynamicMark('fff', 'dynamicFFF', 'fff: three stems, the loudest mark.'),
+  dynamicMark('ffff', 'dynamicFFFF', 'ffff: four stems.'),
+  dynamicMark('fffff', 'dynamicFFFFF', 'fffff: five stems.'),
+  dynamicMark('ffffff', 'dynamicFFFFFF', 'ffffff: six stems, as loud as it gets.'),
+  dynamicMark('fp', 'dynamicFortePiano', 'fp: an f and a bowl, forte then piano on one note.'),
+  dynamicMark('sf', 'dynamicSforzando', 'sf: sforzando, a sudden accent.'),
+  dynamicMark('sfp', 'dynamicSforzandoPiano', 'sfp: sforzando, then piano at once.'),
+  dynamicMark('sfpp', 'dynamicSforzandoPianissimo', 'sfpp: sforzando, then pianissimo at once.'),
+  dynamicMark('sfz', 'dynamicSforzato', 'sfz: sforzando with the z terminal.'),
+  dynamicMark('sffz', 'dynamicSforzatoFF', 'sffz: the heaviest sforzando.'),
+  dynamicMark('sfzp', 'dynamicSforzatoPiano', 'sfzp: sforzato, then piano at once.'),
+  dynamicMark('fz', 'dynamicForzando', 'fz: forzando, one sudden push.'),
+  dynamicMark('pf', 'dynamicPF', 'pf: piano then forte on one note.'),
+  // The level is `rf`; SMuFL spells the mark `dynamicRinforzando`. The
+  // artwork is the r-f-z spelling, so the id stays `msharing.dynamic.rfz`.
+  dynamicMark('rfz', 'dynamicRinforzando', 'rfz: rinforzando.'),
+  dynamicMark('niente', 'dynamicNiente', 'niente: fading to nothing.'),
 
   // ------------------------------------------------------- short rests
   // Only the sixty-fourth: `geometry.ts` already draws the sixteenth and the
@@ -252,7 +282,7 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.accidental.microtonal.quarterSharp',
     category: 'accidental',
     status: 'implemented',
-    smuflName: 'accidentalQuarterSharp',
+    smuflName: 'accidentalQuarterToneSharpStein',
     description: 'Quarter-tone sharp: one vertical, one half-height crossbar.',
     advanceWidth: 0.85,
     anchors: { accidentalCenter: [0, 0] },
@@ -262,7 +292,7 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.accidental.microtonal.threeQuarterSharp',
     category: 'accidental',
     status: 'implemented',
-    smuflName: 'accidentalThreeQuarterTonesSharp',
+    smuflName: 'accidentalThreeQuarterTonesSharpStein',
     description: 'Three-quarter-tone sharp: a sharp with one crossbar removed.',
     advanceWidth: 0.95,
     anchors: { accidentalCenter: [0, 0] },
@@ -276,7 +306,7 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.accidental.microtonal.threeQuarterFlat',
     category: 'accidental',
     status: 'implemented',
-    smuflName: 'accidentalThreeQuarterTonesFlat',
+    smuflName: 'accidentalThreeQuarterTonesFlatZimmermann',
     description: 'Three-quarter-tone flat: a flat with a slashed bowl.',
     advanceWidth: 0.8,
     anchors: { accidentalCenter: [0, 0] },
@@ -328,8 +358,11 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.articulation.strongAccent',
     category: 'articulation',
     status: 'implemented',
-    smuflName: 'articStrongAccentAbove',
-    smuflAliases: ['articStrongAccentBelow'],
+    // SMuFL has no "strong accent" glyph. MusicXML's `<strong-accent>` is the
+    // wedge, which SMuFL spells `articMarcato*` and this inventory already
+    // draws as `msharing.articulation.marcato`; the parser maps the element
+    // there too. This second, heavier wedge has no font counterpart, so it
+    // keeps its own id and carries no SMuFL name.
     description: 'Strong accent: a wider, heavier accent than the plain one.',
     advanceWidth: 1.0,
     anchors: { articulationCenter: [0, 0] },
@@ -372,7 +405,8 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.articulation.snapPizzicato',
     category: 'articulation',
     status: 'implemented',
-    smuflName: 'stringsSnapPizzicato',
+    smuflName: 'pluckedSnapPizzicatoAbove',
+    smuflAliases: ['pluckedSnapPizzicatoBelow'],
     description: 'Snap pizzicato: the circle with a tail, a Bartok pizzicato.',
     advanceWidth: 0.6,
     anchors: { articulationCenter: [0, 0] },
@@ -407,7 +441,10 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.notehead.rectangle',
     category: 'notehead',
     status: 'implemented',
-    smuflName: 'noteheadRectangleWhite',
+    // SMuFL defines no rectangle notehead: `noteheadRectangleWhite` is not a
+    // name any font has. The artwork is real and this engine uses it for
+    // clusters, so the entry stays. It carries no SMuFL name rather than a
+    // made-up one, because a name is a claim that a font will understand it.
     description: 'Rectangular notehead: hollow, for clusters and spoken text.',
     advanceWidth: 1.5,
     anchors: { noteheadCenter: [0, 0], stemUpSE: [0.68, 0], stemDownNW: [-0.68, 0] },
@@ -417,7 +454,8 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.notehead.moon',
     category: 'notehead',
     status: 'implemented',
-    smuflName: 'noteheadMoon',
+    smuflName: 'noteheadMoonBlack',
+    smuflAliases: ['noteheadMoonWhite'],
     description: 'Moon notehead: a crescent, for shape-note and percussion writing.',
     advanceWidth: 1.2,
     anchors: { noteheadCenter: [0, 0], stemUpSE: [0.5, 0], stemDownNW: [-0.5, 0] },

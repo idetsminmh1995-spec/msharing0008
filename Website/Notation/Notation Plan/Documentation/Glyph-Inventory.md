@@ -6,12 +6,12 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**151 glyphs: 132 drawn, 17 planned, 2 not applicable.**
+**162 glyphs: 143 drawn, 17 planned, 2 not applicable.**
 
 | Category | Glyphs |
 |---|---|
 | accidental | 12 |
-| articulation | 38 |
+| articulation | 49 |
 | barline | 11 |
 | clef | 7 |
 | flag | 5 |
@@ -26,9 +26,9 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
-| `msharing.accidental.microtonal.quarterSharp` | implemented | `accidentalQuarterSharp` | 0.850 | (-0.260, -0.620) → (0.260, 0.620) | 10 | Quarter-tone sharp: one vertical, one half-height crossbar. |
-| `msharing.accidental.microtonal.threeQuarterSharp` | implemented | `accidentalThreeQuarterTonesSharp` | 0.950 | (-0.340, -0.620) → (0.340, 0.620) | 15 | Three-quarter-tone sharp: a sharp with one crossbar removed. |
-| `msharing.accidental.microtonal.threeQuarterFlat` | implemented | `accidentalThreeQuarterTonesFlat` | 0.800 | (-0.350, -0.720) → (0.370, 0.620) | 11 | Three-quarter-tone flat: a flat with a slashed bowl. |
+| `msharing.accidental.microtonal.quarterSharp` | implemented | `accidentalQuarterToneSharpStein` | 0.850 | (-0.260, -0.620) → (0.260, 0.620) | 10 | Quarter-tone sharp: one vertical, one half-height crossbar. |
+| `msharing.accidental.microtonal.threeQuarterSharp` | implemented | `accidentalThreeQuarterTonesSharpStein` | 0.950 | (-0.340, -0.620) → (0.340, 0.620) | 15 | Three-quarter-tone sharp: a sharp with one crossbar removed. |
+| `msharing.accidental.microtonal.threeQuarterFlat` | implemented | `accidentalThreeQuarterTonesFlatZimmermann` | 0.800 | (-0.350, -0.720) → (0.370, 0.620) | 11 | Three-quarter-tone flat: a flat with a slashed bowl. |
 | `msharing.accidental.microtonal.sori` | implemented | `accidentalSori` | 0.900 | (-0.240, -0.700) → (0.350, 0.600) | 11 | Sori: the Persian quarter-tone sign, a flat with a loop. |
 | `msharing.accidental.microtonal.koron` | implemented | `accidentalKoron` | 0.850 | (-0.240, -0.555) → (0.456, 0.160) | 6 | Koron: the Persian quarter-tone flat, a bowl with a tail. |
 | `msharing.accidental.courtesy` | implemented | `accidentalParensLeft` | 0.300 | (-0.125, -0.545) → (0.145, 0.545) | 3 | Courtesy parenthesis: the bracket set around an editorial accidental. |
@@ -37,29 +37,40 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.accidental.natural` | implemented | `accidentalNatural` | 0.820 | (-0.405, -0.600) → (0.405, 0.600) | 20 | Natural: two verticals offset, joined by two horizontals. |
 | `msharing.accidental.doubleSharp` | implemented | `accidentalDoubleSharp` | 0.780 | (-0.400, -0.400) → (0.382, 0.400) | 10 | Double sharp: a saltire of two tapered strokes. |
 | `msharing.accidental.doubleFlat` | implemented | `accidentalDoubleFlat` | 1.160 | (-0.485, -0.860) → (0.520, 0.460) | 17 | Double flat: two bowls on one stem. |
-| `msharing.accidental.microtonal.quarterFlat` | implemented | `accidentalQuarterFlat` | 0.800 | (-0.060, -0.200) → (0.360, 1.100) | 11 | Quarter-tone flat: a flat whose stem is cut to a quarter. |
+| `msharing.accidental.microtonal.quarterFlat` | implemented | `accidentalQuarterToneFlatStein` | 0.800 | (-0.060, -0.200) → (0.360, 1.100) | 11 | Quarter-tone flat: a flat whose stem is cut to a quarter. |
 
 ## articulation
 
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
-| `msharing.dynamic.p` | implemented | `dynamicP` | 0.620 | (0.020, 0.000) → (0.580, 0.780) | 17 | p: one bowl. |
-| `msharing.dynamic.pp` | implemented | `dynamicPP` | 1.240 | (0.020, 0.000) → (1.200, 0.780) | 34 | pp: two bowls. |
+| `msharing.dynamic.pppppp` | implemented | `dynamicPPPPPP` | 3.720 | (0.020, 0.000) → (3.680, 0.780) | 102 | pppppp: six bowls, as soft as it gets. |
+| `msharing.dynamic.ppppp` | implemented | `dynamicPPPPP` | 3.100 | (0.020, 0.000) → (3.060, 0.780) | 85 | ppppp: five bowls. |
+| `msharing.dynamic.pppp` | implemented | `dynamicPPPP` | 2.480 | (0.020, 0.000) → (2.440, 0.780) | 68 | pppp: four bowls. |
 | `msharing.dynamic.ppp` | implemented | `dynamicPPP` | 1.860 | (0.020, 0.000) → (1.820, 0.780) | 51 | ppp: three bowls, the quietest mark. |
+| `msharing.dynamic.pp` | implemented | `dynamicPP` | 1.240 | (0.020, 0.000) → (1.200, 0.780) | 34 | pp: two bowls. |
+| `msharing.dynamic.p` | implemented | `dynamicPiano` | 0.620 | (0.020, 0.000) → (0.580, 0.780) | 17 | p: one bowl. |
 | `msharing.dynamic.mp` | implemented | `dynamicMP` | 1.600 | (0.020, 0.000) → (1.560, 0.920) | 38 | mp: an m beside a bowl. |
-| `msharing.dynamic.f` | implemented | `dynamicF` | 0.560 | (-0.120, 0.000) → (0.540, 0.980) | 10 | f: one stem with a crossbar. |
+| `msharing.dynamic.f` | implemented | `dynamicForte` | 0.560 | (-0.120, 0.000) → (0.540, 0.980) | 10 | f: one stem with a crossbar. |
 | `msharing.dynamic.fff` | implemented | `dynamicFFF` | 1.680 | (-0.120, 0.000) → (1.660, 0.980) | 30 | fff: three stems, the loudest mark. |
-| `msharing.dynamic.fp` | implemented | `dynamicFP` | 1.180 | (-0.120, 0.000) → (1.140, 0.980) | 27 | fp: an f and a bowl, forte then piano on one note. |
-| `msharing.dynamic.sf` | implemented | `dynamicSF` | 1.060 | (-0.025, -0.145) → (1.040, 0.980) | 17 | sf: sforzando, a sudden accent. |
-| `msharing.dynamic.sfz` | implemented | `dynamicSFZ` | 1.560 | (-0.025, -0.145) → (1.565, 0.980) | 21 | sfz: sforzando with the z terminal. |
-| `msharing.dynamic.sffz` | implemented | `dynamicSFFZ` | 2.120 | (-0.025, -0.145) → (2.125, 0.980) | 31 | sffz: the heaviest sforzando. |
-| `msharing.dynamic.rfz` | implemented | `dynamicRFZ` | 1.480 | (-0.040, -0.045) → (1.485, 0.980) | 22 | rfz: rinforzando. |
-| `msharing.dynamic.niente` | implemented | `dynamicNIENTE` | 2.780 | (0.020, -0.120) → (2.780, 0.900) | 56 | niente: fading to nothing. |
-| `msharing.articulation.strongAccent` | implemented | `articStrongAccentAbove` | 1.000 | (-0.500, -0.140) → (0.500, 0.140) | 4 | Strong accent: a wider, heavier accent than the plain one. |
+| `msharing.dynamic.ffff` | implemented | `dynamicFFFF` | 2.240 | (-0.120, 0.000) → (2.220, 0.980) | 40 | ffff: four stems. |
+| `msharing.dynamic.fffff` | implemented | `dynamicFFFFF` | 2.800 | (-0.120, 0.000) → (2.780, 0.980) | 50 | fffff: five stems. |
+| `msharing.dynamic.ffffff` | implemented | `dynamicFFFFFF` | 3.360 | (-0.120, 0.000) → (3.340, 0.980) | 60 | ffffff: six stems, as loud as it gets. |
+| `msharing.dynamic.fp` | implemented | `dynamicFortePiano` | 1.180 | (-0.120, 0.000) → (1.140, 0.980) | 27 | fp: an f and a bowl, forte then piano on one note. |
+| `msharing.dynamic.sf` | implemented | `dynamicSforzando` | 1.060 | (-0.025, -0.145) → (1.040, 0.980) | 17 | sf: sforzando, a sudden accent. |
+| `msharing.dynamic.sfp` | implemented | `dynamicSforzandoPiano` | 1.680 | (-0.025, -0.145) → (1.640, 0.980) | 34 | sfp: sforzando, then piano at once. |
+| `msharing.dynamic.sfpp` | implemented | `dynamicSforzandoPianissimo` | 2.300 | (-0.025, -0.145) → (2.260, 0.980) | 51 | sfpp: sforzando, then pianissimo at once. |
+| `msharing.dynamic.sfz` | implemented | `dynamicSforzato` | 1.560 | (-0.025, -0.145) → (1.565, 0.980) | 21 | sfz: sforzando with the z terminal. |
+| `msharing.dynamic.sffz` | implemented | `dynamicSforzatoFF` | 2.120 | (-0.025, -0.145) → (2.125, 0.980) | 31 | sffz: the heaviest sforzando. |
+| `msharing.dynamic.sfzp` | implemented | `dynamicSforzatoPiano` | 2.180 | (-0.025, -0.145) → (2.140, 0.980) | 38 | sfzp: sforzato, then piano at once. |
+| `msharing.dynamic.fz` | implemented | `dynamicForzando` | 1.060 | (-0.120, -0.045) → (1.065, 0.980) | 14 | fz: forzando, one sudden push. |
+| `msharing.dynamic.pf` | implemented | `dynamicPF` | 1.180 | (0.020, 0.000) → (1.160, 0.980) | 27 | pf: piano then forte on one note. |
+| `msharing.dynamic.rfz` | implemented | `dynamicRinforzando` | 1.480 | (-0.040, -0.045) → (1.485, 0.980) | 22 | rfz: rinforzando. |
+| `msharing.dynamic.niente` | implemented | `dynamicNiente` | 2.780 | (0.020, -0.120) → (2.780, 0.900) | 56 | niente: fading to nothing. |
+| `msharing.articulation.strongAccent` | implemented | — | 1.000 | (-0.500, -0.140) → (0.500, 0.140) | 4 | Strong accent: a wider, heavier accent than the plain one. |
 | `msharing.articulation.upBow` | implemented | `stringsUpBow` | 0.700 | (-0.320, -0.340) → (0.320, 0.360) | 3 | Up bow: a V open at the top. |
 | `msharing.articulation.downBow` | implemented | `stringsDownBow` | 0.700 | (-0.320, -0.360) → (0.320, 0.360) | 5 | Down bow: the same V, closed at the top by a bar. |
 | `msharing.articulation.openString` | implemented | `stringsHarmonic` | 0.500 | (-0.190, -0.190) → (0.190, 0.190) | 12 | Open string / harmonic: the small circle above the note. |
-| `msharing.articulation.snapPizzicato` | implemented | `stringsSnapPizzicato` | 0.600 | (-0.200, -0.470) → (0.200, 0.280) | 14 | Snap pizzicato: the circle with a tail, a Bartok pizzicato. |
+| `msharing.articulation.snapPizzicato` | implemented | `pluckedSnapPizzicatoAbove` | 0.600 | (-0.200, -0.470) → (0.200, 0.280) | 14 | Snap pizzicato: the circle with a tail, a Bartok pizzicato. |
 | `msharing.articulation.fermataVeryShort` | implemented | `fermataVeryShortAbove` | 0.600 | (-0.290, -0.070) → (0.290, 0.260) | 8 | Very short fermata: a narrow arch, a pause on one note. |
 | `msharing.tablature.harmonic` | planned | — | 0.800 | — | — | Tab harmonic: the angle bracket over a fret number. |
 | `msharing.percussion.sticking` | planned | — | 0.600 | — | — | Sticking letters (L, R, both) for percussion parts. |
@@ -125,8 +136,8 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | Id | Status | SMuFL reference | Advance | Ink box (SW → NE) | Commands | Description |
 |---|---|---|---|---|---|---|
 | `msharing.notehead.square` | implemented | `noteheadSquareWhite` | 1.200 | (-0.500, -0.450) → (0.500, 0.450) | 10 | Square notehead: hollow, for percussion and shape-note writing. |
-| `msharing.notehead.rectangle` | implemented | `noteheadRectangleWhite` | 1.500 | (-0.680, -0.360) → (0.680, 0.360) | 10 | Rectangular notehead: hollow, for clusters and spoken text. |
-| `msharing.notehead.moon` | implemented | `noteheadMoon` | 1.200 | (-0.520, -0.500) → (0.480, 0.500) | 6 | Moon notehead: a crescent, for shape-note and percussion writing. |
+| `msharing.notehead.rectangle` | implemented | — | 1.500 | (-0.680, -0.360) → (0.680, 0.360) | 10 | Rectangular notehead: hollow, for clusters and spoken text. |
+| `msharing.notehead.moon` | implemented | `noteheadMoonBlack` | 1.200 | (-0.520, -0.500) → (0.480, 0.500) | 6 | Moon notehead: a crescent, for shape-note and percussion writing. |
 | `msharing.notehead.none` | implemented | `noteheadNull` | 0.300 | (-0.060, -0.030) → (0.060, 0.030) | 5 | Null notehead: no head at all, for a pitch that is implied but not struck. |
 | `msharing.tablature.deadNote` | planned | — | 0.600 | — | — | Dead note: the x that marks a percussive mute on a tab string. |
 | `msharing.notehead.graceAcciaccatura` | implemented | `graceNoteAcciaccaturaStemDown` | 0.900 | (-0.300, -1.445) → (0.750, 0.240) | 10 | Acciaccatura: a small filled notehead with a slashed stem. |

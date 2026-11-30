@@ -451,7 +451,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     id: 'msharing.accidental.microtonal.quarterFlat',
     category: 'accidental',
     status: 'implemented',
-    smuflName: 'accidentalQuarterFlat',
+    smuflName: 'accidentalQuarterToneFlatStein',
     description: 'Quarter-tone flat: a flat whose stem is cut to a quarter.',
     advanceWidth: 0.8,
     anchors: { accidentalCenter: [0, 0] },

@@ -159,9 +159,19 @@ const FLAG_BY_COUNT: Readonly<Record<number, string>> = {
   4: 'msharing.flag.sixtyFourth',
 };
 
-/** Dynamics are words; the mark is spelled from the same letters. */
+/**
+ * Dynamics are words; the mark is spelled from the same letters.
+ *
+ * The keys are the `<dynamics>` child names MusicXML defines. Every level in
+ * `DYNAMIC_LEVELS` has a key here, plus the two spellings of niente and the
+ * `rfz` form some scores write. A level with no key is a mark the parser
+ * reads and the mapping refuses -- and a key pointing at the wrong id is
+ * worse, because the score draws a different mark without saying so.
+ */
 const DYNAMIC_BY_NAME: Readonly<Record<string, string>> = {
-  pppp: 'msharing.dynamic.ppp',
+  pppppp: 'msharing.dynamic.pppppp',
+  ppppp: 'msharing.dynamic.ppppp',
+  pppp: 'msharing.dynamic.pppp',
   ppp: 'msharing.dynamic.ppp',
   pp: 'msharing.dynamic.pp',
   p: 'msharing.dynamic.p',
@@ -170,12 +180,23 @@ const DYNAMIC_BY_NAME: Readonly<Record<string, string>> = {
   f: 'msharing.dynamic.f',
   ff: 'msharing.dynamic.fortissimo',
   fff: 'msharing.dynamic.fff',
+  ffff: 'msharing.dynamic.ffff',
+  fffff: 'msharing.dynamic.fffff',
+  ffffff: 'msharing.dynamic.ffffff',
   fp: 'msharing.dynamic.fp',
   sf: 'msharing.dynamic.sf',
+  sfp: 'msharing.dynamic.sfp',
+  sfpp: 'msharing.dynamic.sfpp',
   sfz: 'msharing.dynamic.sfz',
   sffz: 'msharing.dynamic.sffz',
-  rfz: 'msharing.dynamic.rfz',
+  sfzp: 'msharing.dynamic.sfzp',
+  fz: 'msharing.dynamic.fz',
+  pf: 'msharing.dynamic.pf',
+  // `rf` is the level; `rfz` is the same mark written the long way. Both
+  // point at the one rinforzando artwork, which is spelled r-f-z.
   rf: 'msharing.dynamic.rfz',
+  rfz: 'msharing.dynamic.rfz',
+  n: 'msharing.dynamic.niente',
   niente: 'msharing.dynamic.niente',
 };
 

@@ -132,10 +132,20 @@ describe('W.2 a drawn glyph measures to a real box', () => {
     }
   });
 
-  test('paths stay compact: no glyph needs more than sixty commands', () => {
+  test('paths stay compact: no glyph needs more than thirty commands per staff space', () => {
+    // The budget scales with the glyph's own width, because a mark's path
+    // count follows how many letters or strokes it spans, not how small the
+    // file is. A flat sixty was the same rule while the widest glyph was
+    // `ppp` (1.86 sp, 51 commands); `pppppp` is 3.72 sp and 102 commands, the
+    // same 27 commands per space. Two staff spaces is the floor, so a narrow
+    // glyph is still held to the old sixty.
     for (const glyph of implemented) {
       const measured = NE.measureOriginalGlyph(glyph);
-      assert.ok(measured.commandCount <= 60, `${glyph.id}: ${measured.commandCount} commands`);
+      const budget = 30 * Math.max(glyph.advanceWidth, 2);
+      assert.ok(
+        measured.commandCount <= budget,
+        `${glyph.id}: ${measured.commandCount} commands over a ${glyph.advanceWidth} sp advance (budget ${budget})`,
+      );
     }
   });
 
@@ -420,9 +430,17 @@ describe('W.5 notation vocabulary maps to glyph ids in one place', () => {
     assert.equal(NE.glyphForDynamic('niente').glyphId, 'msharing.dynamic.niente');
     assert.equal(NE.glyphForNavigation('segno').glyphId, 'msharing.navigation.segno');
     assert.equal(NE.glyphForNavigation('coda').glyphId, 'msharing.navigation.coda');
+    // The ladder is complete: every level `DYNAMIC_LEVELS` lists resolves,
+    // and each one resolves to its own artwork rather than a neighbour's.
+    for (const level of NE.DYNAMIC_LEVELS) {
+      const answer = NE.glyphForDynamic(level);
+      assert.equal(answer.ok, true, `${level} did not resolve`);
+      assert.ok(NE.originalGlyph(answer.glyphId) !== undefined, `${level} has no artwork`);
+    }
+    // The ladder still stops: a name it does not list is refused, not guessed.
     for (const answer of [
-      NE.glyphForDynamic('fffff'),
-      NE.glyphForDynamic('pf'),
+      NE.glyphForDynamic('fffffff'),
+      NE.glyphForDynamic('not-a-dynamic'),
       NE.glyphForNavigation('dal-segno'),
     ]) {
       assert.equal(answer.ok, false);
@@ -475,5 +493,88 @@ describe('W.6 the artwork is ours, and the source says so', () => {
         `${glyph.id} is missing from the inventory document`,
       );
     }
+  });
+});
+
+/**
+ * Part W Phase 1: a name is a promise about interoperability, so it has to be
+ * a name a font actually publishes. The rest of this file checks that every
+ * glyph has *a* name and that the names are unique; these check that the
+ * names are real, and that the artwork they label is reachable by the name
+ * the renderer asks for -- the two things that silently failed when the
+ * dynamic ladder derived its SMuFL names from its own letters.
+ */
+describe('W.1b SMuFL names are real, and reach the artwork they label', () => {
+  const specPath = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    '..',
+    'src',
+    'glyphs',
+    'data',
+    'glyphnames.json',
+  );
+  const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
+
+  test('every declared SMuFL name is one the specification publishes', () => {
+    const invented = [];
+    for (const glyph of inventory) {
+      if (glyph.smuflName !== undefined && !(glyph.smuflName in spec)) {
+        invented.push(`${glyph.id} -> ${glyph.smuflName}`);
+      }
+      for (const alias of glyph.smuflAliases ?? []) {
+        if (!(alias in spec)) invented.push(`${glyph.id} alias -> ${alias}`);
+      }
+    }
+    assert.deepEqual(
+      invented,
+      [],
+      `names no font publishes:\n  ${invented.join('\n  ')}`,
+    );
+  });
+
+  test('a glyph with no SMuFL counterpart says so instead of inventing a name', () => {
+    // The custom shapes this engine draws for MusicXML concepts SMuFL has no
+    // glyph for. They keep their own ids and carry no name; what must not
+    // happen is a made-up name that claims a font will understand it.
+    const custom = inventory.filter((glyph) => glyph.smuflName === undefined);
+    for (const glyph of custom) {
+      assert.equal(
+        NE.originalGlyph(glyph.smuflName ?? ''),
+        undefined,
+        `${glyph.id} resolved a name it does not have`,
+      );
+    }
+    // The two named in the Phase 1 report are still here, still drawn, and
+    // still nameless -- dropping the false name must not drop the artwork.
+    for (const id of ['msharing.articulation.strongAccent', 'msharing.notehead.rectangle']) {
+      const glyph = NE.originalGlyph(id);
+      assert.ok(glyph !== undefined, `${id} was removed instead of being kept custom`);
+      assert.equal(glyph.status, 'implemented');
+      assert.equal(glyph.smuflName, undefined, `${id} still claims a SMuFL name`);
+      assert.ok(NE.measureOriginalGlyph(glyph) !== undefined, `${id} lost its artwork`);
+    }
+  });
+
+  test('every SMuFL name in the inventory resolves back to its own glyph', () => {
+    for (const glyph of inventory) {
+      for (const name of [glyph.smuflName, ...(glyph.smuflAliases ?? [])]) {
+        if (name === undefined) continue;
+        assert.equal(
+          NE.originalGlyph(name)?.id,
+          glyph.id,
+          `${name} does not resolve to ${glyph.id}`,
+        );
+      }
+    }
+  });
+
+  test('no glyph id is reused across categories', () => {
+    const seen = new Map();
+    for (const glyph of inventory) {
+      assert.equal(seen.get(glyph.id), undefined, `${glyph.id} is defined twice`);
+      seen.set(glyph.id, glyph.category);
+    }
+    assert.equal(seen.size, inventory.length);
   });
 });
