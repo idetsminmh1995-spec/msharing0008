@@ -16,7 +16,7 @@
 import type { Diagnostic } from '../../parser/musicxml/diagnostic.js';
 import { diagnostic } from '../../parser/musicxml/diagnostic.js';
 import type { GlyphBBox, GlyphInfo, MusicFontMetricsProvider } from '../glyph-table.js';
-import { registerMusicFontMetrics } from '../glyph-table.js';
+import { registerBuiltInMusicFontMetrics } from '../glyph-table.js';
 import { escapeXmlAttribute, escapeXmlText } from '../../xml.js';
 import { STEM_THICKNESS, STAFF_LINE_THICKNESS, pathBBox, pathCommandCount } from './design.js';
 import { AUGMENTATION_DOT, ORIGINAL_GLYPHS } from './geometry.js';
@@ -293,9 +293,17 @@ export function createMSharingGlyphProvider(): MusicFontMetricsProvider {
 /** Registers this engine's provider under its own name, and returns it. */
 export function registerMSharingGlyphProvider(): MusicFontMetricsProvider {
   const provider = createMSharingGlyphProvider();
-  registerMusicFontMetrics(provider);
+  registerBuiltInMusicFontMetrics(provider);
   return provider;
 }
+
+/**
+ * The engine's own provider is the one it ships, so it is registered as
+ * this module is evaluated -- before any render can ask what a glyph
+ * measures. A host that wants another font registers it and names it in
+ * `config.fonts.musicFont`; `resetMusicFontMetrics()` comes back here.
+ */
+registerMSharingGlyphProvider();
 
 /**
  * What a caller gets when it asks for a glyph this engine has not drawn.
@@ -379,8 +387,15 @@ export function renderOriginalGlyphSvg(
     );
   }
   const title = label === undefined || label === '' ? '' : `<title>${escapeXmlText(label)}</title>`;
+  // `data-glyph` carries the SMuFL name the caller asked for, so a rendered
+  // score names its glyphs the same way the notation does (and the same way
+  // a test or an inspector asks for them). The engine's own id stays on the
+  // element as `data-original-id`, because the two are not always the same
+  // string -- a glyph may answer to several names.
+  const glyphName = glyph.smuflName ?? glyph.id;
   return (
-    `<g data-glyph="${glyph.id}" transform="${transform}"${a11y}${attributes}>` +
-    `${title}${parts.join('')}</g>`
+    `<g data-glyph="${escapeXmlAttribute(glyphName)}" data-original-id="${escapeXmlAttribute(
+      glyph.id,
+    )}" transform="${transform}"${a11y}${attributes}>` + `${title}${parts.join('')}</g>`
   );
 }

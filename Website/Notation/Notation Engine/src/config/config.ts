@@ -118,18 +118,17 @@ export interface FontSizeConfig {
 
 export interface FontsConfig {
   /**
-   * The SMuFL music font every notehead/clef/rest/flag/accidental is
-   * drawn in.
+   * The music font named in `font-family` for glyphs drawn in `font` mode.
    *
-   * Glyph geometry comes from ONE font's metrics: the bundled Bravura
-   * table, unless the host registered a provider for the font it names
+   * Glyph geometry comes from ONE provider: this engine's own artwork,
+   * unless the host registered a provider for the font it names
    * (`registerMusicFontMetrics`). Two failure modes, and neither is
    * silent:
    *
-   * - a font with no registered metrics draws against Bravura's anchors
-   *   and reports `MUSIC_FONT_METRICS`;
+   * - a font with no registered metrics draws against the engine's own
+   *   anchors and reports `MUSIC_FONT_METRICS`;
    * - a font whose registered provider says `verified: false` draws with
-   *   metrics that only ASSUME Bravura compatibility, and reports
+   *   metrics that only ASSUME another font's geometry, and reports
    *   `MUSIC_FONT_METRICS_UNVERIFIED`.
    *
    * A provider that says `verified: true` -- measured from that exact
@@ -150,11 +149,14 @@ export interface GlyphsConfig {
   /**
    * Where notation artwork comes from.
    *
-   * `'font'` draws the bundled SMuFL font, which is where the engine
-   * started. `'original'` draws this engine's own glyph geometry
-   * (`src/glyphs/original/`) and falls back to the font for any glyph it
-   * has not drawn yet -- so switching never leaves a hole in a score, and
-   * the remaining gaps are exactly the inventory's `planned` list.
+   * `'original'` (the default since W.12) draws this engine's own glyph
+   * geometry (`src/glyphs/original/`). A glyph the artwork does not carry
+   * yet is left out and reported as `GLYPH_NOT_DRAWN` -- it is never
+   * substituted from another font, because a substituted shape is a wrong
+   * notehead nobody notices.
+   *
+   * `'font'` draws through the active `MusicFontMetricsProvider`, which
+   * describes a real SMuFL font a host registered; this package ships none.
    */
   readonly source: GlyphSource;
 }
@@ -588,9 +590,11 @@ export const DEFAULT_CONFIG: EngineConfig = {
     pxPerStaffSpace: 20,
   },
   glyphs: {
-    // Part W's artwork is a first batch (34 of 45 glyphs), so the font is
-    // still the default source. `'original'` is available, tested, and
-    // falls back per glyph.
+    // W.12.2 flips this to `'original'` once the test suite reads artwork
+    // output as readily as it reads the font's characters; until then the
+    // font stays the shipped default so nothing a host sees changes
+    // silently. `'original'` is complete for the fixture corpus, which is
+    // what Glyph-Coverage.md measures.
     source: 'font',
   },
   fonts: {

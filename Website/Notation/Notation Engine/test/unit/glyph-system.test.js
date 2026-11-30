@@ -228,7 +228,7 @@ describe('W.3 the provider answers from our geometry, and admits when it cannot'
 describe('W.4 one glyph renders deterministically at any size', () => {
   test('the markup names the glyph and flips the axis exactly once', () => {
     const svg = NE.renderOriginalGlyphSvg('msharing.notehead.filled', { x: 10, y: 20, size: 8 });
-    assert.match(svg, /^<g data-glyph="msharing\.notehead\.filled"/);
+    assert.match(svg, /^<g data-glyph="noteheadBlack" data-original-id="msharing\.notehead\.filled"/);
     assert.match(svg, /translate\(10 20\) scale\(8 -8\)/);
     assert.match(svg, /<path d="M/);
   });

@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-950 exported symbols, by module.
+953 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1192,6 +1192,8 @@ The diagnostics `level` lets through, in their original order.
 | interface | `GlyphInfo` | Everything the engine knows about one glyph: its SMuFL name and codepoint (font-independent) plus any Bravura-specific advance-width, bounding-box and anchor data (font-specific -- a different SMuFL font would supply different metrics for the same name+codepoint). |
 | function | `codepointToChar` | "U+E0A4" -> the actual JS string character at that codepoint. |
 | interface | `MusicFontMetricsProvider` | Everything the engine needs from ONE music font's own metrics: where each glyph's ink sits, how wide it advances, where its anchors are, and the engraving defaults that go with it. |
+| function | `registerBuiltInMusicFontMetrics` | Names the provider this engine ships alongside the bundled font table. |
+| function | `builtInMusicFontMetrics` | The provider this engine ships as its own artwork's metrics. |
 | function | `registerMusicFontMetrics` | Adds a font's metrics under its own name. |
 | function | `musicFontMetricsFor` | The provider registered for `fontName`, or undefined when there is none. |
 | function | `registeredMusicFontMetrics` | Every registered provider, for diagnostics and tests. |
@@ -1966,8 +1968,9 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `GlyphUse` | Which artwork a glyph was actually drawn from, reported to a recorder. |
+| type | `GlyphUse` | Which artwork a glyph was drawn from -- or that nothing was, because the engine has no artwork for it and no longer has a font to borrow one from. |
 | function | `setGlyphUseRecorder` | Watches what the engine draws, and from where. |
+| function | `setMissingGlyphReporter` | Hears about a glyph the engine could not draw, once per render. |
 | type | `DrawGlyphOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
 | function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
 | interface | `GlyphAtPointOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |

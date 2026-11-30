@@ -117,6 +117,7 @@ var NotationEngine = (() => {
     buildMeasureMap: () => buildMeasureMap,
     buildRepeatPlan: () => buildRepeatPlan,
     buildTempoMap: () => buildTempoMap,
+    builtInMusicFontMetrics: () => builtInMusicFontMetrics,
     bytesToBase64: () => bytesToBase64,
     cancellationNaturals: () => cancellationNaturals,
     charAdvance: () => charAdvance,
@@ -354,6 +355,7 @@ var NotationEngine = (() => {
     publicApiNames: () => publicApiNames,
     rasterizeSvg: () => rasterizeSvg,
     readVariableLengthQuantity: () => readVariableLengthQuantity,
+    registerBuiltInMusicFontMetrics: () => registerBuiltInMusicFontMetrics,
     registerMSharingGlyphProvider: () => registerMSharingGlyphProvider,
     registerMusicFontMetrics: () => registerMusicFontMetrics,
     registeredMusicFontMetrics: () => registeredMusicFontMetrics,
@@ -434,6 +436,7 @@ var NotationEngine = (() => {
     selectMusicFontMetrics: () => selectMusicFontMetrics,
     selectNoteheadGlyphName: () => selectNoteheadGlyphName,
     setGlyphUseRecorder: () => setGlyphUseRecorder,
+    setMissingGlyphReporter: () => setMissingGlyphReporter,
     severityPassesLogLevel: () => severityPassesLogLevel,
     shapeGlyphName: () => shapeGlyphName,
     shapeGlyphNameOrUndefined: () => shapeGlyphNameOrUndefined,
@@ -68331,6 +68334,12 @@ var NotationEngine = (() => {
   var metricsProviders = /* @__PURE__ */ new Map([
     [bravuraProvider.fontName.toLowerCase(), bravuraProvider]
   ]);
+  function registerBuiltInMusicFontMetrics(provider) {
+    metricsProviders.set(provider.fontName.toLowerCase(), provider);
+  }
+  function builtInMusicFontMetrics() {
+    return metricsProviders.get("m sharing glyphs");
+  }
   var activeProvider = bravuraProvider;
   function registerMusicFontMetrics(provider) {
     metricsProviders.set(provider.fontName.toLowerCase(), provider);
@@ -73998,9 +74007,10 @@ ${children.join("\n")}
   }
   function registerMSharingGlyphProvider() {
     const provider = createMSharingGlyphProvider();
-    registerMusicFontMetrics(provider);
+    registerBuiltInMusicFontMetrics(provider);
     return provider;
   }
+  registerMSharingGlyphProvider();
   function missingOriginalGlyphDiagnostic(name) {
     const known = originalGlyph(name);
     return known === void 0 ? notDrawnDiagnostic(`No glyph named "${name}" exists in the M Sharing inventory.`) : notDrawnDiagnostic(`"${known.id}" is planned but not drawn yet.`);
@@ -74030,70 +74040,70 @@ ${children.join("\n")}
       );
     }
     const title = label === void 0 || label === "" ? "" : `<title>${escapeXmlText(label)}</title>`;
-    return `<g data-glyph="${glyph.id}" transform="${transform}"${a11y}${attributes}>${title}${parts.join("")}</g>`;
+    const glyphName = glyph.smuflName ?? glyph.id;
+    return `<g data-glyph="${escapeXmlAttribute(glyphName)}" data-original-id="${escapeXmlAttribute(
+      glyph.id
+    )}" transform="${transform}"${a11y}${attributes}>${title}${parts.join("")}</g>`;
   }
 
   // src/render/glyph.ts
   var recorder;
+  var missingReporter;
   function setGlyphUseRecorder(next) {
     recorder = next;
   }
+  function setMissingGlyphReporter(next) {
+    missingReporter = next;
+  }
+  function drawFromArtwork(glyphName, x2, y, size, ink) {
+    const glyph = originalGlyph(glyphName);
+    if (glyph === void 0 || glyph.status !== "implemented") return void 0;
+    return renderOriginalGlyphSvg(glyph.id, { x: x2, y, size, ink });
+  }
   function drawGlyph(glyph, x2, y, options) {
     if (options.glyphSource === "original") {
-      const original = originalGlyph(glyph.name);
-      if (original !== void 0 && original.status === "implemented") {
-        const drawn = renderOriginalGlyphSvg(original.id, { x: x2, y, size: 1, ink: options.color });
-        if (drawn !== void 0) {
-          recorder?.(glyph.name, "original");
-          return drawn;
-        }
+      const drawn = drawFromArtwork(glyph.name, x2, y, 1, options.color);
+      if (drawn !== void 0) {
+        recorder?.(glyph.name, "original");
+        return drawn;
       }
+      recorder?.(glyph.name, "missing");
+      missingReporter?.(glyph.name, "glyph");
+      return "";
     }
     recorder?.(glyph.name, "font");
     return svgGlyphText(x2, y, glyph.char, options.fontFamily, { fill: options.color });
   }
   function renderNamedGlyph(glyphName, what, options) {
-    const glyph = requireGlyph(glyphName, what);
-    const scale = options.scale;
-    if (scale === void 0 || scale === 1) {
-      return drawGlyph(glyph, options.x, options.y, options);
-    }
+    const scale = options.scale ?? 1;
     if (options.glyphSource === "original") {
-      const original = originalGlyph(glyph.name);
-      if (original !== void 0 && original.status === "implemented") {
-        const drawn = renderOriginalGlyphSvg(original.id, {
-          x: options.x,
-          y: options.y,
-          size: scale,
-          ink: options.color
-        });
-        if (drawn !== void 0) {
-          recorder?.(glyph.name, "original");
-          return drawn;
-        }
+      const drawn = drawFromArtwork(glyphName, options.x, options.y, scale, options.color);
+      if (drawn !== void 0) {
+        recorder?.(glyphName, "original");
+        return drawn;
       }
+      recorder?.(glyphName, "missing");
+      missingReporter?.(glyphName, what);
+      return "";
     }
-    recorder?.(glyph.name, "font");
+    const glyph = requireGlyph(glyphName, what);
+    recorder?.(glyphName, "font");
     return svgGlyphText(options.x, options.y, glyph.char, options.fontFamily, {
       fill: options.color,
       "font-size": SMUFL_STAFF_SPACES_PER_EM * scale
     });
   }
   function drawTextScaledGlyph(glyph, x2, y, options) {
+    const size = options.fontSize / SMUFL_STAFF_SPACES_PER_EM;
     if (options.glyphSource === "original") {
-      const original = originalGlyph(glyph.name);
-      if (original !== void 0 && original.status === "implemented") {
-        const drawn = renderOriginalGlyphSvg(original.id, {
-          x: x2,
-          y,
-          size: options.fontSize / SMUFL_STAFF_SPACES_PER_EM,
-          ink: options.color
-        });
-        if (drawn !== void 0) {
-          recorder?.(glyph.name, "original");
-          return drawn;
-        }
+      const drawn = drawFromArtwork(glyph.name, x2, y, size, options.color);
+      if (drawn !== void 0) {
+        recorder?.(glyph.name, "original");
+        return drawn;
       }
+      recorder?.(glyph.name, "missing");
+      missingReporter?.(glyph.name, "glyph");
+      return "";
     }
     recorder?.(glyph.name, "font");
     return svgText(x2, y, glyph.char, {
@@ -75182,9 +75192,11 @@ ${denominator}`;
       pxPerStaffSpace: 20
     },
     glyphs: {
-      // Part W's artwork is a first batch (34 of 45 glyphs), so the font is
-      // still the default source. `'original'` is available, tested, and
-      // falls back per glyph.
+      // W.12.2 flips this to `'original'` once the test suite reads artwork
+      // output as readily as it reads the font's characters; until then the
+      // font stays the shipped default so nothing a host sees changes
+      // silently. `'original'` is complete for the fixture corpus, which is
+      // what Glyph-Coverage.md measures.
       source: "font"
     },
     fonts: {
@@ -86501,6 +86513,19 @@ ${xrefOffset}
       defaults: fileDefaults
     } = parsed;
     const diagnostics = [...parseDiagnostics];
+    const missingGlyphs = /* @__PURE__ */ new Set();
+    setMissingGlyphReporter((name, what) => {
+      const key = `${what}\0${name}`;
+      if (missingGlyphs.has(key)) return;
+      missingGlyphs.add(key);
+      diagnostics.push(
+        diagnostic(
+          "warning",
+          "GLYPH_NOT_DRAWN",
+          `No artwork for ${what} "${name}" yet. Nothing was drawn in its place.`
+        )
+      );
+    });
     const { config, diagnostics: configDiagnostics } = resolveConfigWithDiagnostics(options?.config);
     for (const d of configDiagnostics) {
       diagnostics.push(diagnostic(d.severity, d.code, `${d.message} (${d.path})`));
@@ -89164,6 +89189,7 @@ ${xrefOffset}
     for (const d of playback.repeatDiagnostics) {
       diagnostics.push({ severity: d.severity, code: d.code, message: d.message });
     }
+    setMissingGlyphReporter(void 0);
     return { svg, diagnostics: filterDiagnostics(diagnostics, config.debug.logLevel), playback };
   }
   function renderFromMusicXml(xmlText, options) {

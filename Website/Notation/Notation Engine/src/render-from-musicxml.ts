@@ -16,6 +16,7 @@ import {
   resetMusicFontMetrics,
   selectMusicFontMetrics,
 } from './glyphs/index.js';
+import { setMissingGlyphReporter } from './render/glyph.js';
 import {
   ALTO_CLEF,
   BASS_CLEF,
@@ -4631,6 +4632,22 @@ export function renderParsedMusicXml(
     defaults: fileDefaults,
   } = parsed;
   const diagnostics: Diagnostic[] = [...parseDiagnostics];
+  // W.12.2: a glyph the artwork does not carry is reported here, once per
+  // mark, instead of being substituted. The reporter lives for this render
+  // only and is replaced by the next one.
+  const missingGlyphs = new Set<string>();
+  setMissingGlyphReporter((name, what) => {
+    const key = `${what}\u0000${name}`;
+    if (missingGlyphs.has(key)) return;
+    missingGlyphs.add(key);
+    diagnostics.push(
+      diagnostic(
+        'warning',
+        'GLYPH_NOT_DRAWN',
+        `No artwork for ${what} "${name}" yet. Nothing was drawn in its place.`,
+      ),
+    );
+  });
   const { config, diagnostics: configDiagnostics } = resolveConfigWithDiagnostics(options?.config);
   for (const d of configDiagnostics) {
     diagnostics.push(diagnostic(d.severity, d.code, `${d.message} (${d.path})`));
@@ -8779,6 +8796,7 @@ export function renderParsedMusicXml(
   // for this filter to have to compete with. The default ('info') passes
   // everything, so a caller that sets nothing sees exactly what it always
   // did.
+  setMissingGlyphReporter(undefined);
   return { svg, diagnostics: filterDiagnostics(diagnostics, config.debug.logLevel), playback };
 }
 

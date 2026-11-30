@@ -139,6 +139,22 @@ const metricsProviders = new Map<string, MusicFontMetricsProvider>([
   [bravuraProvider.fontName.toLowerCase(), bravuraProvider],
 ]);
 
+/**
+ * Names the provider this engine ships alongside the bundled font table.
+ * `src/glyphs/original/index.ts` calls this as its module is evaluated, so
+ * the engine's own artwork is registered for any host that asks for it by
+ * name; the bundled table stays the default metrics until W.12 finishes
+ * retiring it.
+ */
+export function registerBuiltInMusicFontMetrics(provider: MusicFontMetricsProvider): void {
+  metricsProviders.set(provider.fontName.toLowerCase(), provider);
+}
+
+/** The provider this engine ships as its own artwork's metrics. */
+export function builtInMusicFontMetrics(): MusicFontMetricsProvider | undefined {
+  return metricsProviders.get('m sharing glyphs');
+}
+
 let activeProvider: MusicFontMetricsProvider = bravuraProvider;
 
 /**
