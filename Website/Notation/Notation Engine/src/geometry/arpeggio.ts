@@ -20,6 +20,14 @@ import type { ResolvedStyle } from '../config/style.js';
  */
 
 /**
+ * How far the squiggle's own zigzag swings either side of its centre line,
+ * at the house style. Exported because it is part of the public surface; the
+ * shape functions below read `style.arpeggio.amplitude` instead, so a host
+ * override moves the mark.
+ */
+export const ARPEGGIO_AMPLITUDE = ENGRAVING_STYLE.arpeggio.amplitude;
+
+/**
  * The widest the squiggle's ink can reach either side of its centre line:
  * the outermost swing plus the half of the lean that rides on top of it.
  *
@@ -61,6 +69,8 @@ export function computeArpeggioShape(
 ): ArpeggioShape {
   const amplitude = style.arpeggio.amplitude;
   const height = Math.max(bottomY - topY, 0);
+  // At least `arpeggio.minWaves` waves, however short the chord -- a
+  // two-note chord still has to read as a squiggle.
   const waves = Math.max(
     style.arpeggio.minWaves,
     Math.round(height / style.arpeggio.spacesPerWave),

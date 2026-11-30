@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Authored in this repository. Reproduces the SHAPE of a LilyPond
+     musicxml2ly export: credit blocks for title and composer, a pickup
+     written as measure 0 with implicit="yes", a large tenths scaling, and
+     <direction><metronome>. No third-party file or score is copied here. -->
+<score-partwise version="2.0">
+  <movement-title>Exporter shape: LilyPond</movement-title>
+  <identification>
+    <creator type="composer">Authored fixture</creator>
+    <encoding>
+      <software>OpenHands Notation Engine fixture (modelled on LilyPond musicxml2ly output shape)</software>
+      <encoding-date>2026-11-29</encoding-date>
+    </encoding>
+  </identification>
+  <defaults>
+    <scaling><millimeters>7.05556</millimeters><tenths>40</tenths></scaling>
+  </defaults>
+  <credit page="1"><credit-words default-x="600" default-y="1500" font-size="22">Exporter shape: LilyPond</credit-words></credit>
+  <credit page="1"><credit-words default-x="1100" default-y="1420" font-size="12">Authored fixture</credit-words></credit>
+  <part-list>
+    <score-part id="P1"><part-name>Voice</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="0" implicit="yes">
+      <attributes>
+        <divisions>1</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>3</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+      </note>
+    </measure>
+    <measure number="1">
+      <direction placement="above">
+        <direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>120</per-minute></metronome></direction-type>
+      </direction>
+      <note>
+        <pitch><step>D</step><octave>5</octave></pitch>
+        <duration>3</duration><voice>1</voice><type>half</type><dot/>
+      </note>
+    </measure>
+  </part>
+</score-partwise>

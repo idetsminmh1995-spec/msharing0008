@@ -8,7 +8,13 @@ import type {
   SlideKind,
 } from './core/index.js';
 import type { Duration, DurationType } from './core/duration.js';
-import { getEngravingDefault, getFontInfo, getGlyph } from './glyphs/index.js';
+import {
+  getEngravingDefault,
+  getFontInfo,
+  getGlyph,
+  resetMusicFontMetrics,
+  selectMusicFontMetrics,
+} from './glyphs/index.js';
 import {
   ALTO_CLEF,
   BASS_CLEF,
@@ -416,16 +422,20 @@ function styleStroke(theme: RenderTheme, smuflKey: string): number | undefined {
 }
 
 /**
- * A caller's own value for a style leaf, or `undefined`.
+ * How far a ledger line extends beyond the notehead, on each side.
  *
- * Same rule as `styleStroke`: the house default must not outrank a font
- * metadata value, so only a path the caller actually set counts as
- * "stated".
+ * Same precedence rule as `lineWidth`, minus the file's `<line-width>`
+ * step (MusicXML has no line-width type for a ledger extension): an
+ * explicit `note.ledgerLineLength` override wins, then the font's own
+ * SMuFL `legerLineExtension`, then the house number. Only an OVERRIDE
+ * counts -- the table's default must not outrank the font the engine was
+ * handed, or every Bravura score would be drawn at the house number.
  */
-function styleNumber(theme: RenderTheme, path: string): number | undefined {
-  if (!theme.styleOverrides.includes(path)) return undefined;
-  const value = styleValueAt(theme.style, path);
-  return typeof value === 'number' ? value : undefined;
+function ledgerExtension(theme: RenderTheme): number {
+  const asked = theme.styleOverrides.includes('note.ledgerLineLength')
+    ? theme.style.note.ledgerLineLength
+    : undefined;
+  return asked ?? getEngravingDefault('legerLineExtension') ?? LEDGER_EXTENSION_FALLBACK;
 }
 
 function lineWidth(
@@ -572,7 +582,7 @@ function glyphInkBoundsY(glyphName: string): { readonly top: number; readonly bo
 
 /**
  * How far a fermata's ORIGIN sits from the origin of the glyph it marks, so
- * that the fermata's own ink clears that glyph's ink by `FERMATA_INK_GAP`.
+ * that the fermata's own ink clears that glyph's ink by `fermata.inkGap`.
  *
  * A fixed offset from the origin cannot do this: origin-to-ink distance is a
  * property of each glyph. A quarter rest reaches 1.5 staff spaces below its
@@ -584,7 +594,7 @@ function glyphInkBoundsY(glyphName: string): { readonly top: number; readonly bo
 function fermataOffsetFrom(
   markedGlyph: string,
   placement: FermataPlacement,
-  style: ResolvedStyle = ENGRAVING_STYLE,
+  style: ResolvedStyle,
 ): number {
   // `glyphInkBoundsY` is font space (positive is UP); the y this is added to
   // is screen space (positive is DOWN), so an ink edge at font-space `e`
@@ -593,9 +603,10 @@ function fermataOffsetFrom(
   const fermata = glyphInkBoundsY(fermataGlyphName('normal', placement));
   // Above: the fermata's ink bottom lands one gap above the marked ink's
   // top. Below: its ink top lands one gap below the marked ink's bottom.
+  const gap = style.fermata.inkGap;
   return placement === 'above'
-    ? -marked.top - style.fermata.inkGap + fermata.bottom
-    : -marked.bottom + style.fermata.inkGap + fermata.top;
+    ? -marked.top - gap + fermata.bottom
+    : -marked.bottom + gap + fermata.top;
 }
 
 /** Compose accidental and optional wrapper ink using each glyph's real x-bearing. */
@@ -728,12 +739,15 @@ const MEASURE_HEADER_ALLOWANCE = 6.0;
  * little air above the staff on a score that has voltas, and nothing at
  * all on a score that does not.
  */
-
-/** How far above the top staff line a volta bracket's horizontal line sits -- clear of the bar-number band beneath it (see VOLTA_HOOK_DEPTH). */
-function voltaGapAboveStaff(
-  sizes: { readonly barNumber: number },
-  style: ResolvedStyle = ENGRAVING_STYLE,
-): number {
+/**
+ * How far above the top staff line a volta bracket's horizontal line sits
+ * -- clear of the bar-number band beneath it.
+ *
+ * The three numbers are the style table's own: the bracket clears the bar
+ * number's gap and the digits' height, and then the clearance the bracket
+ * keeps from the numbers, and its hooks drop by `voltaHookDepth`.
+ */
+function voltaGapAboveStaff(sizes: { readonly barNumber: number }, style: ResolvedStyle): number {
   return (
     style.marks.barNumberGap +
     sizes.barNumber +
@@ -875,7 +889,7 @@ function voltaSpans(specs: readonly RepeatMeasureSpec[]): readonly VoltaSpan[] {
  * heads.
  */
 function arpeggioLeadingWidth(style: ResolvedStyle): number {
-  return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(), NON_ARPEGGIO_HOOK_LENGTH);
+  return style.spans.arpeggioGap + Math.max(arpeggioMaxHalfWidth(style), NON_ARPEGGIO_HOOK_LENGTH);
 }
 
 /**
@@ -1332,6 +1346,7 @@ function computeMeasureLayout(
       tm.perMinute,
       tempoFontSize,
       style.marks.tempoNoteToEqualsGap,
+      style,
     );
     return Math.max(max, headerWidth + markWidth + style.measure.trailingMargin);
   }, 0);
@@ -1461,6 +1476,10 @@ function computeMeasureLayout(
 
   return { width, positionsByTick, idealSpan };
 }
+const LEDGER_EXTENSION_FALLBACK = ENGRAVING_STYLE.note.ledgerLineLength;
+const LEDGER_THICKNESS_FALLBACK = ENGRAVING_STYLE.note.ledgerLineWidth;
+/** The natural (unbeamed) stem length a beam group's shape starts from. */
+const DEFAULT_UNBEAMED_STEM_LENGTH = ENGRAVING_STYLE.stem.length;
 /** What `renderParsedMusicXml` takes: everything `renderFromMusicXml` does, minus the parser's own options (parsing already happened). */
 export interface RenderParsedMusicXmlOptions {
   /**
@@ -2276,10 +2295,10 @@ function renderNoteMarks(
     const bounds = glyphInkBoundsY(glyphName);
     // `placeAbove` puts the ink's BOTTOM at the cursor less the gap; the
     // same arithmetic here records where that ink lands on the page.
-    const screenOrigin =
-      ctx.measureBottomY + (aboveStaffInk - ctx.theme.style.ornament.inkGap + bounds.bottom);
+    const ornamentGap = ctx.theme.style.ornament.inkGap;
+    const screenOrigin = ctx.measureBottomY + (aboveStaffInk - ornamentGap + bounds.bottom);
     const inkX = glyphInkBoundsX(glyphName);
-    placeAbove(glyphName, 'staff', ctx.theme.style.ornament.inkGap, 1, ornamentXOffset(type));
+    placeAbove(glyphName, 'staff', ornamentGap, 1, ornamentXOffset(type));
     ornamentInk = {
       top: screenOrigin - bounds.top,
       bottom: screenOrigin - bounds.bottom,
@@ -2651,16 +2670,8 @@ function renderNoteheadPart(
         inkLeft: glyphInkBoundsX(noteheadGlyph).left,
         inkRight: glyphInkBoundsX(noteheadGlyph).right,
         staffBottomY: ctx.measureBottomY,
-        extension:
-          styleNumber(ctx.theme, 'note.ledgerLineLength') ??
-          getEngravingDefault('legerLineExtension') ??
-          ctx.theme.style.note.ledgerLineLength,
-        thickness: lineWidth(
-          ctx.theme,
-          'leger',
-          'legerLineThickness',
-          ctx.theme.style.note.ledgerLineWidth,
-        ),
+        extension: ledgerExtension(ctx.theme),
+        thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
         color: ctx.theme.colorOf('ledger'),
       }),
     );
@@ -2951,6 +2962,40 @@ function explicitStemDirectionOf(event: Note | Chord): StemDirection | undefined
 }
 
 /**
+ * Which staff a beam group's beam belongs on (§N.2).
+ *
+ * A group that stays on one staff answers itself. A group that crosses
+ * staves -- MusicXML's cross-staff notation, where `<staff>` moves a
+ * notehead onto the other staff of a grand staff -- takes the staff MOST of
+ * its members are drawn on, so the beam stays with the bulk of the ink and
+ * one borrowed note reaches back to it. A tie goes to the voice's own staff
+ * (`crossStaffFrom`), then to the first member's: a group split evenly
+ * between the two staves belongs where its voice is written.
+ */
+function beamHomeStaff(members: readonly (Note | Chord)[]): number {
+  const counts = new Map<number, number>();
+  for (const member of members) {
+    const staff = member.staff ?? 1;
+    counts.set(staff, (counts.get(staff) ?? 0) + 1);
+  }
+  let best = 1;
+  let bestCount = 0;
+  let tied = false;
+  for (const [staff, count] of counts) {
+    if (count > bestCount) {
+      best = staff;
+      bestCount = count;
+      tied = false;
+    } else if (count === bestCount) {
+      tied = true;
+    }
+  }
+  if (!tied) return best;
+  const first = members[0];
+  return first?.crossStaffFrom ?? first?.staff ?? 1;
+}
+
+/**
  * Draws a full beam group (Phase 23's grouping + Phase 24's shape):
  * every member note's accidental/notehead/ledger-lines (via
  * `renderNoteheadPart`, no individual stem/flag), then one shared beam
@@ -2967,6 +3012,13 @@ function renderBeamGroup(
   memberFifths: readonly number[],
   beamStyle: BeamStyleOption,
   forcedDirection: StemDirection | undefined,
+  /**
+   * Per-member drawing context, for a group that crosses staves: `ctx` is
+   * the HOME staff's (the one the beam belongs to), and `memberCtxs[i]` is
+   * the staff member `i` is actually drawn on. Omitted for the ordinary
+   * group, whose every member shares `ctx`.
+   */
+  memberCtxs?: readonly RenderCtx[],
 ): {
   /**
    * Phase 51/§18.3: each member's OWN drawn content (its noteheads,
@@ -2994,7 +3046,18 @@ function renderBeamGroup(
    */
   interface BeamMember {
     readonly x: number;
+    /** Positions on the staff this member's noteheads are DRAWN on -- what its own marks are placed against. */
     readonly positions: readonly number[];
+    /**
+     * The same positions measured on the HOME staff, which is the only frame
+     * the beam itself can live in: a cross-staff member sits some whole
+     * number of spaces away, and the beam has to know where that is.
+     */
+    readonly homePositions: readonly number[];
+    /** This member's staff origin relative to the home staff's, in staff spaces -- 0 for a member on the home staff. */
+    readonly staffOffset: number;
+    /** The staff this member is drawn on -- the frame its own y values are absolute in. */
+    readonly ctx: RenderCtx;
     /** Every chord member's glyph, so the stem can use the actual outermost head. */
     readonly glyphs: readonly string[];
     /** The widest notehead, used for the shared dot column. */
@@ -3008,6 +3071,11 @@ function renderBeamGroup(
   events.forEach((event, i) => {
     const x = xs[i];
     if (x === undefined) return;
+    // §N.2: the member's own staff, not the group's. A cross-staff member's
+    // notehead belongs to the staff `<staff>` names -- its clef, its line
+    // count, its y -- and only the beam reaches back to the home staff.
+    const memberCtx = memberCtxs?.[i] ?? ctx;
+    const staffOffset = memberCtx.measureBottomY - ctx.measureBottomY;
     const memberFifthsAtIndex = memberFifths[i] ?? activeFifths;
     if (memberFifthsAtIndex !== activeFifths) {
       activeFifths = memberFifthsAtIndex;
@@ -3018,24 +3086,30 @@ function renderBeamGroup(
       // from these (hi-hat + snare struck together), so excluding them
       // left a stray flag on every beamed chord -- 62 of them on this
       // project's own drum fixture, one for every chord the file beams.
-      const heads = renderChordHeadsPart(event, x, ctx, state);
+      const heads = renderChordHeadsPart(event, x, memberCtx, state);
       memberParts.push([heads.svg]);
       state = heads.newAccidentalState;
       members.push({
         x,
         positions: heads.positions,
+        homePositions: heads.positions.map((position) => position + staffOffset),
+        staffOffset,
+        ctx: memberCtx,
         glyphs: heads.glyphs,
         widestGlyph: heads.widestGlyph,
         drumStemDirections: heads.drumStemDirections,
         source: event,
       });
     } else {
-      const head = renderNoteheadPart(event, x, ctx, state);
+      const head = renderNoteheadPart(event, x, memberCtx, state);
       memberParts.push([head.svg]);
       state = head.newAccidentalState;
       members.push({
         x,
         positions: [head.position],
+        homePositions: [head.position + staffOffset],
+        staffOffset,
+        ctx: memberCtx,
         glyphs: [head.noteheadGlyph],
         widestGlyph: head.noteheadGlyph,
         drumStemDirections: [head.drumStemDirection],
@@ -3048,7 +3122,7 @@ function renderBeamGroup(
   // Every notehead in the group votes on the shared direction (§9.13),
   // not just one per event -- a chord's own spread is exactly the kind of
   // thing that decides which way a beam should go.
-  const allPositions = members.flatMap((m) => [...m.positions]);
+  const allPositions = members.flatMap((m) => [...m.homePositions]);
   // §10.8 again: if the FILE states a `<stem>` on any group member and
   // all stated directions agree, that is the group's direction. Omitted
   // stems on neighboring events do not veto an explicit choice. A group
@@ -3076,20 +3150,28 @@ function renderBeamGroup(
 
   /** The notehead nearest the beam: the beam must clear it. */
   const beamPositionOf = (m: BeamMember): number =>
-    direction === 'up' ? Math.min(...m.positions) : Math.max(...m.positions);
+    direction === 'up' ? Math.min(...m.homePositions) : Math.max(...m.homePositions);
   /** The notehead the stem attaches to: the far end of the chord from the beam. */
   const attachPositionOf = (m: BeamMember): number =>
-    direction === 'up' ? Math.max(...m.positions) : Math.min(...m.positions);
+    direction === 'up' ? Math.max(...m.homePositions) : Math.min(...m.homePositions);
+  /** The member's own index of the head its stem attaches to, so its y can be read in ITS staff's frame. */
+  const attachIndexOf = (m: BeamMember): number =>
+    m.homePositions.findIndex((position) => position === attachPositionOf(m));
   const attachGlyphOf = (m: BeamMember): string => {
-    const attachPosition = attachPositionOf(m);
-    const attachIndex = m.positions.findIndex((position) => position === attachPosition);
+    const attachIndex = attachIndexOf(m);
     return m.glyphs[attachIndex] ?? m.widestGlyph;
   };
 
   const beamPositions = members.map(beamPositionOf);
+  // §N.2: the natural length comes from the members that sit ON the home
+  // staff. A cross-staff member's own distance from its staff says nothing
+  // about where this beam belongs -- it is the beam's job to stay on the
+  // staff the group is written on, and the borrowed note's stem to reach it.
   const naturalLength = Math.max(
-    ctx.theme.style.stem.length,
-    ...beamPositions.map((p) => computeStemLength(p, middle, direction, ctx.theme.style)),
+    DEFAULT_UNBEAMED_STEM_LENGTH,
+    ...members
+      .filter((m) => m.staffOffset === 0)
+      .map((m) => computeStemLength(beamPositionOf(m), middle, direction, ctx.theme.style)),
   );
   // Integration P: the beam's own endpoints must land where the stems
   // actually attach (the notehead's own stem-side corner -- e.g. an X
@@ -3109,9 +3191,12 @@ function renderBeamGroup(
   const shape = computeBeamShape(beamPositions, stemXs, direction, beamStyle, naturalLength);
 
   members.forEach((m, i) => {
-    const attachPosition = attachPositionOf(m);
-    const y = ctx.measureBottomY + attachPosition;
+    const attachLocal = m.positions[attachIndexOf(m)] ?? attachPositionOf(m) - m.staffOffset;
+    const y = m.ctx.measureBottomY + attachLocal;
     const stemX = stemXs[i] ?? m.x;
+    // The beam lives on the home staff; the stem's other end is the
+    // notehead's own y on its own staff. Their difference IS the length a
+    // cross-staff stem has to cover, which is why both are absolute here.
     const beamY = ctx.measureBottomY + beamYAtX(shape, stemX);
     const stemGlyph = attachGlyphOf(m);
     const attach = stemAttachPoint(stemGlyph, direction, m.x, y);
@@ -3150,8 +3235,8 @@ function renderBeamGroup(
       Math.min(...m.positions),
       Math.max(...m.positions),
       direction,
-      ctx,
-      isDrumBeam ? beamYAtX(shape, stemX) : undefined,
+      m.ctx,
+      isDrumBeam ? beamYAtX(shape, stemX) - m.staffOffset : undefined,
       m.x + (attachInk.left + attachInk.right) / 2,
       [attachGlyphOf(m)],
     );
@@ -3164,8 +3249,8 @@ function renderBeamGroup(
     const beamPosition = beamYAtX(shape, stemX);
     return {
       x: m.x,
-      topPosition: Math.min(...m.positions),
-      bottomPosition: Math.max(...m.positions),
+      topPosition: Math.min(...m.homePositions),
+      bottomPosition: Math.max(...m.homePositions),
       direction,
       noteheadGlyph: attachGlyphOf(m),
       beamPosition,
@@ -3394,16 +3479,8 @@ function renderChordHeadsPart(
           inkLeft: chordLedgerInk.left,
           inkRight: chordLedgerInk.right,
           staffBottomY: ctx.measureBottomY,
-          extension:
-            styleNumber(ctx.theme, 'note.ledgerLineLength') ??
-            getEngravingDefault('legerLineExtension') ??
-            ctx.theme.style.note.ledgerLineLength,
-          thickness: lineWidth(
-            ctx.theme,
-            'leger',
-            'legerLineThickness',
-            ctx.theme.style.note.ledgerLineWidth,
-          ),
+          extension: ledgerExtension(ctx.theme),
+          thickness: lineWidth(ctx.theme, 'leger', 'legerLineThickness', LEDGER_THICKNESS_FALLBACK),
           color: ctx.theme.colorOf('ledger'),
         },
       ),
@@ -3566,9 +3643,9 @@ function renderChord(
         });
         return (top ? Math.min : Math.max)(...edges);
       };
-      const topY = ctx.measureBottomY + outermostInk(true) - ctx.theme.style.spans.arpeggioMargin;
-      const bottomY =
-        ctx.measureBottomY + outermostInk(false) + ctx.theme.style.spans.arpeggioMargin;
+      const arpeggioMargin = ctx.theme.style.spans.arpeggioMargin;
+      const topY = ctx.measureBottomY + outermostInk(true) - arpeggioMargin;
+      const bottomY = ctx.measureBottomY + outermostInk(false) + arpeggioMargin;
       const markOptions = {
         color: ctx.theme.colorOf('mark'),
         thickness: lineWidth(ctx.theme, 'stem', 'stemThickness', ctx.theme.style.note.stemWidth),
@@ -3597,7 +3674,7 @@ function renderChord(
         // Placed from its OWN measured points: the wave count follows the
         // chord's height, so how far the ink reaches right of the centre
         // line is a property of THIS chord, not a constant.
-        const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection);
+        const probe = computeArpeggioShape(0, topY, bottomY, arpeggioDirection, ctx.theme.style);
         const { right } = arpeggioShapeInkRange(probe);
         parts.push(
           renderArpeggio(
@@ -3606,6 +3683,7 @@ function renderChord(
               topY,
               bottomY,
               arpeggioDirection,
+              ctx.theme.style,
             ),
             markOptions,
           ),
@@ -3783,10 +3861,14 @@ function computeRestClearanceOffsets(
       // The lower-numbered voice is the one that sits above.
       const restAbove = rest.voiceId < other.voiceId;
       const clearance = restAbove ? other.top - rest.bottom : rest.top - other.bottom;
+      // A whole or half rest keeps the rest-to-rest floor even against a
+      // chord: those two rest shapes hang from the staff, not from a line
+      // a chord's heads would share.
+      const restToRest = style.rest.toRestClearance;
       const minimum = other.isRest
-        ? style.rest.toRestClearance
+        ? restToRest
         : rest.restIsWholeOrHalf
-          ? style.rest.toRestClearance
+          ? restToRest
           : style.rest.toChordClearance;
       const margin = clearance - minimum;
       if (margin >= 0) continue;
@@ -3809,6 +3891,7 @@ function computeVoiceCollisionOffsets(
   measure: Measure,
   staffNumber: number,
   ctxAtTick: (tick: number) => RenderCtx,
+  style: ResolvedStyle,
 ): ReadonlyMap<string, number> {
   const offsets = new Map<string, number>();
 
@@ -3858,6 +3941,7 @@ function computeVoiceCollisionOffsets(
         b.position,
         b.voiceId,
         movingWidth,
+        style,
       );
       record(a.voiceId, a.tick, offsetA);
       record(b.voiceId, b.tick, offsetB);
@@ -4216,8 +4300,8 @@ function renderSpans(
     // direction in practice; the first member's is used when it does not.
     const side = tupletSide(first.direction);
     // §9.17: the number's own glyph has to clear the thing it sits over,
-    // and that is the BEAM on a beamed group, not the notehead. `TUPLET_GAP`
-    // alone measured from `topPosition` left the digit sitting inside the
+    // and that is the BEAM on a beamed group, not the notehead. The gap
+    // alone, measured from `topPosition`, left the digit sitting inside the
     // beam on every beamed triplet. The clearance is therefore taken from
     // the beam's own outer edge when there is one, and the digit's ascent
     // (its `bBoxNE[1]`, since `renderTupletNumber` draws from the BASELINE)
@@ -4242,10 +4326,11 @@ function renderSpans(
     // then centre that ink on the bracket line -- which is where §9.17
     // puts the number, and why the line is broken around it.
     const inkHeight = digitAscent - digitDescent;
+    const tupletGap = ctx.theme.style.spans.tupletGap;
     const edge =
       side === 'above'
-        ? Math.min(...anchors.map(obstacleEdge)) - ctx.theme.style.spans.tupletGap
-        : Math.max(...anchors.map(obstacleEdge)) + ctx.theme.style.spans.tupletGap;
+        ? Math.min(...anchors.map(obstacleEdge)) - tupletGap
+        : Math.max(...anchors.map(obstacleEdge)) + tupletGap;
     const inkCentre = side === 'above' ? edge - inkHeight / 2 : edge + inkHeight / 2;
     // `renderTupletNumber` takes the BASELINE, so shift from the ink centre
     // back to it by half the ink's own height.
@@ -4512,22 +4597,43 @@ export function renderParsedMusicXml(
   for (const d of configDiagnostics) {
     diagnostics.push(diagnostic(d.severity, d.code, `${d.message} (${d.path})`));
   }
-  // §8/§16.3: every glyph's bBox, anchor and advance comes from the
-  // bundled Bravura metrics, not from the font the browser actually
-  // loads. A SMuFL font with Bravura-compatible metrics draws correctly;
-  // any other music font draws at the same codepoints but its glyphs sit
-  // wrong against those Bravura-derived anchors. There is no way to read
-  // a substituted font's own metrics at render time, so this states the
-  // limitation rather than silently misplacing ink.
+  // §8/§16.3: every glyph's bBox, anchor and advance comes from ONE font's
+  // metrics -- the bundled Bravura table unless the host registered the
+  // font it asked for. Two ways that can fall short, and neither is
+  // silent:
+  //
+  //  - the font has no registered metrics at all, so the drawing keeps
+  //    Bravura's geometry and the file says so (MUSIC_FONT_METRICS);
+  //  - the font has metrics, but they were assembled by ASSUMING
+  //    Bravura compatibility rather than measured from the font, so the
+  //    geometry may be right and may not (MUSIC_FONT_METRICS_UNVERIFIED).
+  //
+  // A font whose provider says `verified: true` draws with its own numbers
+  // and earns no diagnostic -- the evidence is the point.
+  resetMusicFontMetrics();
   const bundledFont = getFontInfo().name;
-  if (config.fonts.musicFont !== bundledFont) {
+  const requestedFont = config.fonts.musicFont;
+  const metrics = selectMusicFontMetrics(requestedFont);
+  if (metrics === undefined) {
     diagnostics.push(
       diagnostic(
         'warning',
         'MUSIC_FONT_METRICS',
-        `fonts.musicFont is "${config.fonts.musicFont}", but glyph geometry is measured from the bundled ` +
-          `${bundledFont} metrics. Only a SMuFL font with Bravura-compatible metrics is supported; ` +
-          `any other music font will draw its glyphs against the wrong anchors.`,
+        `fonts.musicFont is "${requestedFont}", but no metrics are registered for it, so glyph ` +
+          `geometry is measured from the bundled ${bundledFont} metrics. Register the font's ` +
+          `metrics (registerMusicFontMetrics) or use a font whose metrics are already known; ` +
+          `otherwise its glyphs will be drawn against the wrong anchors.`,
+      ),
+    );
+  } else if (!metrics.verified) {
+    diagnostics.push(
+      diagnostic(
+        'warning',
+        'MUSIC_FONT_METRICS_UNVERIFIED',
+        `fonts.musicFont is "${requestedFont}", whose registered metrics are unverified: they ` +
+          `describe a font assumed to share ${bundledFont}'s geometry rather than one measured ` +
+          `from "${requestedFont}" itself. Check the glyph anchors against the real font before ` +
+          `trusting this output.`,
       ),
     );
   }
@@ -6058,10 +6164,9 @@ export function renderParsedMusicXml(
         const ink = dynamicInkRange(d);
         if (ink === undefined) continue;
         if (!(ink.left <= result && result <= ink.right)) continue;
+        const gap = theme.style.marks.dynamicToHairpinGap;
         result =
-          edge === 'start'
-            ? Math.max(result, ink.right + theme.style.marks.dynamicToHairpinGap)
-            : Math.min(result, ink.left - theme.style.marks.dynamicToHairpinGap);
+          edge === 'start' ? Math.max(result, ink.right + gap) : Math.min(result, ink.left - gap);
       }
       return result;
     };
@@ -6565,6 +6670,7 @@ export function renderParsedMusicXml(
               textFont: theme.textFont,
               fontSize: theme.sizes.tempo,
               noteToEqualsGap: theme.style.marks.tempoNoteToEqualsGap,
+              style: theme.style,
             }),
           );
         }
@@ -7032,19 +7138,37 @@ export function renderParsedMusicXml(
           // the constant being too small.
           const noteAreaX = noteAreaXOf(layout.x, measure.number);
           const measureLayout = measureLayoutsByNumber.get(measure.number);
-          const ctxAtTick = (tick: number): RenderCtx => {
+          const ctxAtTick = (tick: number): RenderCtx =>
+            ctxOfStaffAtTick(staffNumber, tick, bottomY);
+          /**
+           * §N.2: the same ctx for ANY staff of this part. A cross-staff beam
+           * group is drawn once, on its home staff, but its members sit on
+           * other staves -- each of those needs its own clef, line count and
+           * origin, which is exactly what this builds.
+           */
+          const ctxOfStaffAtTick = (
+            staffNo: number,
+            tick: number,
+            staffBottom: number,
+          ): RenderCtx => {
             const state = stateAtTick(tick);
-            const spec = clefSpecAt(state, staffNumber);
+            const spec = clefSpecAt(state, staffNo);
             return {
               clefDef: mapClef(spec.sign, spec.line).clefDef,
-              measureBottomY: bottomY,
-              staffLines: state.staffLinesByStaff[staffNumber] ?? staffLines,
+              measureBottomY: staffBottom,
+              staffLines:
+                state.staffLinesByStaff[staffNo] ?? staffLinesFor(staffNo, attrs.staffLinesByStaff),
               midiInstrumentsByPart,
               theme,
               ...(part.name !== undefined ? { instrumentName: part.name } : {}),
               ...(fileDefaults !== undefined ? { fileDefaults } : {}),
             };
           };
+          /** The origin of another staff of this part, in this measure's system. */
+          const staffBottomOf = (staffNo: number): number =>
+            staffNo === staffNumber
+              ? bottomY
+              : staffBottomY + systemY + staffOffsetFor(partIndex, staffNo - 1);
           for (const transition of attributeTransitions) {
             if (transition.staffNumber !== staffNumber) continue;
             const tickX = measureLayout?.positionsByTick.get(transition.tick);
@@ -7164,7 +7288,12 @@ export function renderParsedMusicXml(
           // Integration K/§9.14: computed once per (measure, staff),
           // because a collision is by definition a fact ABOUT two voices
           // and cannot be seen from inside either one's own loop.
-          const collisionOffsets = computeVoiceCollisionOffsets(measure, staffNumber, ctxAtTick);
+          const collisionOffsets = computeVoiceCollisionOffsets(
+            measure,
+            staffNumber,
+            ctxAtTick,
+            theme.style,
+          );
           // Integration U: and the same for rests, which move out of the
           // other voice's way vertically rather than horizontally.
           const restPushes = computeRestClearanceOffsets(
@@ -7423,12 +7552,15 @@ export function renderParsedMusicXml(
               // timeline, so a bass note stays aligned under the treble note
               // it sounds with.
               const eventStaff = event.staff ?? 1;
-              if (eventStaff !== staffNumber) return;
               if (sharedDrumEventKeys.has(`${voice.id}:${idx}`)) return;
               const eventX = eventXs[idx] ?? 0;
               const eventTick = starts[idx] ?? 0;
               const eventAttributes = stateAtTick(eventTick);
-              if (eventAttributes.fifths !== activeFifths) {
+              // Only a note this pass actually DRAWS moves the accidental
+              // cursor: an event of the other staff passing through here (a
+              // cross-staff member, or any event of a grand staff's lower
+              // voice) must not reset this staff's state behind its back.
+              if (eventStaff === staffNumber && eventAttributes.fifths !== activeFifths) {
                 activeFifths = eventAttributes.fifths;
                 accidentalState = createAccidentalState(activeFifths);
               }
@@ -7445,6 +7577,18 @@ export function renderParsedMusicXml(
               if (!isGraceNote && beamedIndices.has(idx)) {
                 const group = groupByFirstIndex.get(idx);
                 if (group === undefined) return; // a non-first member of an already-rendered group
+                // §N.2: a cross-staff group is drawn ONCE, in the pass of the
+                // staff its beam belongs to -- not in the pass of its first
+                // member, which is what used to leave a borrowed notehead
+                // either drawn twice or not at all.
+                const groupNotesForStaff = group.eventIndices
+                  .map((i) => voice.events[i])
+                  .filter(
+                    (e): e is Note | Chord =>
+                      e !== undefined && (e.kind === 'note' || e.kind === 'chord'),
+                  );
+                const homeStaff = beamHomeStaff(groupNotesForStaff);
+                if (homeStaff !== staffNumber) return;
                 // The indices, the notes and the x positions are all
                 // derived from ONE filtered list. They used to be derived
                 // separately -- `groupNotes` filtered to real notes while
@@ -7479,6 +7623,16 @@ export function renderParsedMusicXml(
                   groupIndices.map((groupIndex) => stateAtTick(starts[groupIndex] ?? 0).fifths),
                   theme.beamStyle,
                   forcedDirection,
+                  // Every member is drawn on its OWN staff; the group's beam
+                  // stays on `eventCtx`'s (see `beamHomeStaff`).
+                  groupNotes.map((member, memberIndex) => {
+                    const groupIndex = groupIndices[memberIndex] ?? 0;
+                    return ctxOfStaffAtTick(
+                      member.staff ?? 1,
+                      starts[groupIndex] ?? 0,
+                      staffBottomOf(member.staff ?? 1),
+                    );
+                  }),
                 );
                 groupAnchors.forEach((anchor, memberIndex) => {
                   const eventIndex = groupIndices[memberIndex];
@@ -7602,6 +7756,8 @@ export function renderParsedMusicXml(
                 }
                 return;
               }
+
+              if (eventStaff !== staffNumber) return;
 
               if (event.kind === 'chord') {
                 // Chord-member ties need independent anchors and side rules;
@@ -7908,6 +8064,7 @@ export function renderParsedMusicXml(
                   color: theme.colorOf('tabNumber'),
                   backgroundColor: theme.background,
                   fontFamily: theme.musicFont,
+                  style: theme.style,
                 }),
               );
             });
@@ -8022,6 +8179,7 @@ export function renderParsedMusicXml(
                       'lyricLineThickness',
                       ENGRAVING_STYLE.stroke.lyricLine,
                     ),
+                    style: theme.style,
                   },
                 ),
               );
@@ -8091,6 +8249,7 @@ export function renderParsedMusicXml(
           height: barlineHeight,
           color: theme.colorOf('barline'),
           fontFamily: theme.musicFont,
+          style: theme.style,
         }),
       );
 
@@ -8119,6 +8278,7 @@ export function renderParsedMusicXml(
               height: barlineHeight,
               color: theme.colorOf('barline'),
               fontFamily: theme.musicFont,
+              style: theme.style,
             },
           ),
         );

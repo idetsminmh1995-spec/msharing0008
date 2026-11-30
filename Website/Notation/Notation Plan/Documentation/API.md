@@ -35,8 +35,6 @@ export function renderParsedMusicXml(parsed: ParseResult, options?: RenderParsed
 export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): ParseResult;
 ```
 
-Turns a MusicXML `<score-partwise>` document into a `Score` (§6) plus the `MeasureAttributes` side-table and any `Diagnostic`s.
-
 *(`src/parser/musicxml/parse.ts`)*
 
 #### `unzipMxl`
@@ -393,7 +391,19 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-861 exported symbols, by module.
+905 exported symbols, by module.
+
+### `src/api.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `ENGINE_API_VERSION` | Part S: the host contract. |
+| interface | `PublicApiEntry` |  |
+| type | `PublicApiGroup` |  |
+| const | `PUBLIC_API` | Every entry point a host may rely on. |
+| function | `describePublicApi` | The public surface, grouped -- what a host author reads first. |
+| function | `publicApiNames` | Every name the host contract promises, in declaration order. |
+| function | `describeEngineBuild` | The build this contract belongs to, for a host's diagnostics banner. |
 
 ### `src/config/config.ts`
 
@@ -687,6 +697,17 @@ The diagnostics `level` lets through, in their original order.
 | interface | `ExportPdfOptions` |  |
 | **API** | `exportPdf` | The score as a PDF file, one page per slice. |
 
+### `src/export/round-trip.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `ScoreDifference` | One place the score changed across a write. |
+| interface | `RoundTripOptions` |  |
+| interface | `RoundTripReport` |  |
+| function | `diffScores` | Every field path at which two values differ. |
+| function | `roundTripMusicXml` | Writes `parsed` and reads it straight back, then reports every field that did not survive. |
+| function | `isWriteStable` | Whether a second write of the re-read score produces the same bytes. |
+
 ### `src/export/svg.ts`
 
 | | Name | Summary |
@@ -734,6 +755,7 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
+| const | `ARPEGGIO_AMPLITUDE` | How far the squiggle's own zigzag swings either side of its centre line, at the house style. |
 | function | `arpeggioMaxHalfWidth` | The widest the squiggle's ink can reach either side of its centre line: the outermost swing plus the half of the lean that rides on top of it. |
 | interface | `ArpeggioShape` |  |
 | function | `computeArpeggioShape` | The squiggle for a chord spanning `topY`..`bottomY` (y-down, so `topY` is the smaller number). |
@@ -802,8 +824,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `computeBeamShape` | Computes the beam's two endpoints for a group. |
 | function | `beamYAtX` | The beam's Y at any X along its span (linear interpolation) -- used to find where an individual note's stem should actually end once the beam's own slope is known. |
 | function | `numBeamLines` | How many parallel beam lines a duration needs -- the same count §9.9's flag glyphs already use (1 for eighth, up to 8 for 1024th), since a beam is visually just "the flags joined together." |
-| const | `BEAM_HOOK_LENGTH` | The shortest a beam line may be drawn -- the house beam minimum, and the length a HOOK is given, since a hook is exactly "a beam with nothing on its other end." Read through `beamHookLength` wherever a style table is in hand; the constant stays for callers that have none. |
-| function | `beamHookLength` | `beam.minLength` for a given style table -- the hook length. |
+| const | `BEAM_HOOK_LENGTH` | The shortest a beam line may be drawn -- the house beam minimum, and the length a HOOK is given, since a hook is exactly "a beam with nothing on its other end." |
 | const | `BEAM_WIDE_DISTANCE` | `beam.wideDistance`'s default, for a call with no style table in hand. |
 | const | `BEAM_THICKNESS` | The beam thickness the geometry assumes when the font states none. |
 | const | `BEAM_CENTRE_DISTANCE` | Between the CENTRE lines of two stacked beams. |
@@ -1140,7 +1161,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `voiceForcedDirection` | §9.14's universal, non-negotiable rule -- confirmed independently across several notation references and two general notation-pedagogy sources, all stating the identical rule with no disagreement: the odd-numbered voice(s) always get up stems, the even-numbered voice(s) always get down stems, "up... |
 | function | `voiceRestOffset` | §9.14's rest-separation offset (fed into Phase 18's existing `restY(..., voiceOffset)`): the odd (upper) voice's rests shift toward the top of the staff, the even (lower) voice's shift toward the bottom, so with both voices otherwise defaulting to the same shared middle line (Phase 18's own defau... |
 | interface | `NoteheadCollisionResolution` |  |
-| function | `resolveNoteheadCollision` | §9.14's horizontal-collision rule: at the same tick, if two different voices' notes sit within `NOTEHEAD_COLLISION_THRESHOLD` staff-spaces of each other (confirmed by an independent source -- Clairnote, citing LilyPond's own collision engine -- that the real threshold is notes one vertical staff ... |
+| function | `resolveNoteheadCollision` | §9.14's horizontal-collision rule: at the same tick, if two different voices' notes sit within `voice.noteheadCollisionThreshold` staff-spaces of each other (confirmed by an independent source -- Clairnote, citing LilyPond's own collision engine -- that the real threshold is notes one vertical st... |
 
 ### `src/geometry/volta.ts`
 
@@ -1168,11 +1189,18 @@ The diagnostics `level` lets through, in their original order.
 | type | `GlyphAnchors` | A named anchor point on a glyph -- e.g. a notehead's `stemUpSE` anchor is where an upward stem should attach. |
 | interface | `GlyphInfo` | Everything the engine knows about one glyph: its SMuFL name and codepoint (font-independent) plus any Bravura-specific advance-width, bounding-box and anchor data (font-specific -- a different SMuFL font would supply different metrics for the same name+codepoint). |
 | function | `codepointToChar` | "U+E0A4" -> the actual JS string character at that codepoint. |
-| function | `getGlyph` | Looks up one glyph by its SMuFL name (e.g. "noteheadBlack", "gClef", "accidentalSharp"). |
-| function | `getEngravingDefault` | One Bravura-specific engraving-default metric (e.g. "stemThickness", "beamThickness", "staffLineThickness") in staff-space units. |
+| interface | `MusicFontMetricsProvider` | Everything the engine needs from ONE music font's own metrics: where each glyph's ink sits, how wide it advances, where its anchors are, and the engraving defaults that go with it. |
+| function | `registerMusicFontMetrics` | Adds a font's metrics under its own name. |
+| function | `musicFontMetricsFor` | The provider registered for `fontName`, or undefined when there is none. |
+| function | `registeredMusicFontMetrics` | Every registered provider, for diagnostics and tests. |
+| function | `selectMusicFontMetrics` | Points the drawing passes at `fontName`'s metrics and returns its provider, or leaves the active provider alone and returns undefined when the font has no metrics of its own. |
+| function | `resetMusicFontMetrics` | Back to the bundled font's metrics -- what a render starts from. |
+| function | `activeMusicFontMetrics` | The metrics the drawing passes are currently measuring with. |
+| function | `getGlyph` | Looks up one glyph by its SMuFL name (e.g. "noteheadBlack", "gClef", "accidentalSharp"), measured with the active font's metrics. |
+| function | `getEngravingDefault` | One engraving-default metric (e.g. "stemThickness", "beamThickness", "staffLineThickness") in staff-space units, from the active font. |
 | function | `requireGlyph` | A glyph the caller cannot draw without -- or a clear reason it is absent. |
 | function | `getEngravingDefaults` | The full engraving-defaults table, for callers that want to enumerate every metric. |
-| function | `getFontInfo` | Which font this metadata actually describes -- e.g. "Bravura 1.482". |
+| function | `getFontInfo` | Which font's metrics are active -- e.g. "Bravura 1.482". |
 | function | `getGlyphByChar` |  |
 
 ### `src/layout/header.ts`
@@ -1453,6 +1481,28 @@ The diagnostics `level` lets through, in their original order.
 | interface | `StaffTypePreset` |  |
 | const | `STAFF_TYPES` | The staff presets this engine draws for. |
 
+### `src/omr/contract.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `OMR_CONTRACT_VERSION` | Bumped when a change would break an existing provider's payload. |
+| type | `OmrSeverity` |  |
+| interface | `OmrSourceRef` | Where a recognised document came from. |
+| interface | `OmrConfidenceTarget` | What a confidence value is about. |
+| interface | `OmrConfidenceEntry` | One recogniser confidence, 0 (no idea) to 1 (certain). |
+| interface | `OmrDiagnostic` | A recogniser's own complaint, kept separate from the engine's. |
+| interface | `OmrResult` | The payload a provider hands over. |
+| interface | `OmrProviderAdapter` | A provider adapter: turns one vendor's payload into the contract above. |
+| interface | `OmrValidation` |  |
+| function | `isSupportedOmrContractVersion` | Whether `version` is a version of the contract this build accepts. |
+| function | `validateOmrResult` | Checks a payload from a provider -- or from `JSON.parse` of whatever the provider wrote -- against the contract. |
+| type | `OmrImportOptions` |  |
+| interface | `OmrImport` | A completed import: the score the engine will draw, the metadata that came with it, and the complaints kept apart by who made them. |
+| function | `confidenceFor` | Confidence for one element, or undefined when the recogniser gave none. |
+| function | `importOmrResult` | Validates a payload and imports its score. |
+| function | `tryImportOmrResult` | Validates and imports in one step, with no exception on a bad payload. |
+| function | `importFromOmrAdapter` | Runs a vendor adapter and imports what it produced. |
+
 ### `src/parser/midi/byte-reader.ts`
 
 | | Name | Summary |
@@ -1595,6 +1645,17 @@ The diagnostics `level` lets through, in their original order.
 | interface | `ParsedNoteEvent` |  |
 | function | `parseNoteElement` | Parses one `<note>` element. |
 
+### `src/parser/musicxml/other-notation.ts`
+
+| | Name | Summary |
+|---|---|---|
+| interface | `OtherNotationPolicyEntry` | `<other-articulation>` and `<other-ornament>` are MusicXML's escape hatch: they carry free TEXT, not a mark name, so a reader that only knows the fixed element names has nothing to look up. |
+| function | `normalizeOtherNotationText` | Lowercase, drop everything that is not a letter or digit, so `Strong Accent`, `strong-accent` and `strong_accent` are one key. |
+| function | `articulationFromOtherArticulation` | The articulation `<other-articulation>TEXT</other-articulation>` names, if it names one. |
+| function | `ornamentFromOtherOrnament` | The ornament `<other-ornament>TEXT</other-ornament>` names, if it names one. |
+| function | `otherArticulationPolicyTexts` | Every spelling the articulation policy answers to -- for docs and tests. |
+| function | `otherOrnamentPolicyTexts` | Every spelling the ornament policy answers to -- for docs and tests. |
+
 ### `src/parser/musicxml/parse.ts`
 
 | | Name | Summary |
@@ -1607,10 +1668,11 @@ The diagnostics `level` lets through, in their original order.
 | interface | `HarmonyEvent` | Phase 35 Tier 2/§10.4: one `<harmony>` (chord symbol) at a measure-local tick. |
 | interface | `PrintEvent` | Phase 35 Tier 2/§10.4: one `<print>`'s system/page break request. |
 | interface | `PrintLayout` | The layout hints one `<print>` carries, in staff spaces. |
+| interface | `PreservedFragment` | §10.7 / PLAN.md P.1: a piece of the source file the parser did not understand, kept verbatim so a host can hand it back on export instead of losing it. |
 | interface | `ParseResult` |  |
 | interface | `DomParserLike` | Minimal shape of what a DOMParser needs to provide -- lets tests inject jsdom's (or any other) implementation, per §10's "tests inject a parser so Node can run them." */ |
 | interface | `ParseMusicXmlOptions` |  |
-| **API** | `parseMusicXml` | Turns a MusicXML `<score-partwise>` document into a `Score` (§6) plus the `MeasureAttributes` side-table and any `Diagnostic`s. |
+| **API** | `parseMusicXml` |  |
 
 ### `src/parser/musicxml/timewise.ts`
 

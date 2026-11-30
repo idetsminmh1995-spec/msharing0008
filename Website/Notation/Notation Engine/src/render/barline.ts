@@ -15,13 +15,14 @@ export interface RenderBarlineOptions extends InkOptions {
   readonly staffBottomY: number;
   /** How tall the barline spans -- typically the staff's height (Phase 9's StaffGeometry.height), but can extend further for a multi-staff system in a later phase. */
   readonly height: number;
-  /** The caller's resolved style -- `barline.repeatDotUpperY`/`LowerY` are read from it. */
+  /** The resolved style table; the repeat dots' own heights come from it. */
   readonly style?: ResolvedStyle;
 }
 
 /** Draws every stroke (lines, dashed lines, repeat-dot pairs) in a BarlineGeometry. */
 export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineOptions): string {
   const { x, staffBottomY, height, color, fontFamily } = options;
+  const style = options.style ?? ENGRAVING_STYLE;
   const parts: string[] = [];
 
   for (const stroke of geometry.strokes) {
@@ -56,7 +57,6 @@ export function renderBarline(geometry: BarlineGeometry, options: RenderBarlineO
     } else {
       const glyph = requireGlyph('repeatDot', 'repeat dot');
       const dotOptions = { fontFamily, color };
-      const style = options.style ?? ENGRAVING_STYLE;
       parts.push(
         drawGlyph(glyph, x + stroke.x, staffBottomY + style.barline.repeatDotUpperY, dotOptions),
       );

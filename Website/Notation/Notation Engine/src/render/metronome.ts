@@ -13,7 +13,7 @@ export interface RenderMetronomeMarkOptions extends MixedInkOptions {
   readonly y: number;
   /** A small horizontal gap inserted after the note glyph (and its dot, if any), before the "=" -- real engraving leaves visible space here rather than crowding the two together. */
   readonly noteToEqualsGap: number;
-  /** The caller's resolved style -- `metronome.dotGap` is read from it. */
+  /** The resolved style table; the dot's own gap comes from it. */
   readonly style?: ResolvedStyle;
 }
 
@@ -28,6 +28,7 @@ function glyphAdvanceWidth(glyphName: string): number {
   return glyph.advanceWidth;
 }
 
+/**
 /**
  * Between the note glyph and its augmentation dot.
  *
@@ -85,15 +86,21 @@ export function renderMetronomeMark(
   beatsPerMinute: number,
   options: RenderMetronomeMarkOptions,
 ): string {
+  const style = options.style ?? ENGRAVING_STYLE;
+  // Between the note glyph and its augmentation dot. The house
+  // `dotNoteDistance` is measured from a NOTEHEAD, and a metNote glyph is
+  // wider than its notehead -- the stem is inside the same glyph, at its
+  // right-hand edge -- so this is just enough space to keep the dot off
+  // the stem.
+  const dotGap = style.metronome.dotGap;
   const parts: string[] = [];
   let cursorX = options.x;
 
   parts.push(glyphAt(noteGlyphName, cursorX, options));
   cursorX += glyphAdvanceWidth(noteGlyphName);
 
-  const style = options.style ?? ENGRAVING_STYLE;
   if (dotGlyphName !== undefined) {
-    cursorX += style.metronome.dotGap;
+    cursorX += dotGap;
     parts.push(glyphAt(dotGlyphName, cursorX, options));
     cursorX += glyphAdvanceWidth(dotGlyphName);
   }

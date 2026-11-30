@@ -14,7 +14,10 @@ export interface Chord {
   readonly notes: readonly Note[];
   readonly duration: Duration;
   readonly voice: VoiceId;
+  /** The staff the chord's noteheads are drawn on; see `Note.crossStaffFrom` for the cross-staff case. */
   readonly staff?: number;
+  /** The staff this chord's VOICE belongs to, when the chord is drawn on another one -- see `Note.crossStaffFrom`. */
+  readonly crossStaffFrom?: number;
   /**
    * Where this event starts within its measure, in ticks.
    *
@@ -63,6 +66,7 @@ export function chord(notes: readonly Note[], init: ChordInit = {}): Chord {
     duration: firstNote.duration,
     voice: firstNote.voice,
     ...(firstNote.staff !== undefined ? { staff: firstNote.staff } : {}),
+    ...(firstNote.crossStaffFrom !== undefined ? { crossStaffFrom: firstNote.crossStaffFrom } : {}),
     ...(init.startTick !== undefined ? { startTick: init.startTick } : {}),
   };
 }

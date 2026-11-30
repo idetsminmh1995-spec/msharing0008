@@ -3,7 +3,6 @@ import type { DurationType } from '../core/duration.js';
 import type { BeamStyle } from '../config/config.js';
 import { chordStemDirection } from './stem.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
-import type { ResolvedStyle } from '../config/style.js';
 
 export type { BeamStyle };
 export type BeamDirection = VerticalDirection;
@@ -158,16 +157,9 @@ export function numBeamLines(durationType: DurationType): number {
  * The shortest a beam line may be drawn -- the house beam minimum,
  * and the length a HOOK is given, since a hook is
  * exactly "a beam with nothing on its other end."
- *
- * Read through `beamHookLength` wherever a style table is in hand; the
- * constant stays for callers that have none.
  */
 export const BEAM_HOOK_LENGTH = ENGRAVING_STYLE.beam.minLength;
 
-/** `beam.minLength` for a given style table -- the hook length. */
-export function beamHookLength(style: ResolvedStyle = ENGRAVING_STYLE): number {
-  return style.beam.minLength;
-}
 /** `beam.wideDistance`'s default, for a call with no style table in hand. */
 export const BEAM_WIDE_DISTANCE = ENGRAVING_STYLE.beam.wideDistance;
 

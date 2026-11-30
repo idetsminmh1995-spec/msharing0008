@@ -1,0 +1,32 @@
+{
+  "policy": {
+    "statement": "Every MusicXML fixture in this repository is written here. None is copied from another program's export, from a published edition, or from a user's score. Third-party notation is never used: a fixture reproduces the SHAPE an exporter writes, not the exporter's output.",
+    "allowedOrigins": ["authored-in-this-repository"],
+    "allowedLicenses": ["repository-license"],
+    "modelledOnMeans": "The element order and conventions a named program's export follows, as documented publicly. The notes themselves are written for this test corpus."
+  },
+  "directories": {
+    "musicxml": {
+      "origin": "authored-in-this-repository",
+      "license": "repository-license",
+      "expected": "parse, render and write without error; see each fixture's own test"
+    },
+    "cross-software": {
+      "origin": "authored-in-this-repository",
+      "license": "repository-license",
+      "expected": "parse and render identically to the notation it describes; see cross-software-corpus.test.js"
+    },
+    "mxl": {
+      "origin": "authored-in-this-repository",
+      "license": "repository-license",
+      "expected": "the same score as its .musicxml twin, through the ZIP path"
+    }
+  },
+  "modelledOn": {
+    "cross-software/exporter-finale-shape.musicxml": "Finale 2014 (output shape)",
+    "cross-software/exporter-sibelius-shape.musicxml": "Sibelius 8 (output shape)",
+    "cross-software/exporter-dorico-shape.musicxml": "Dorico 4 (output shape)",
+    "cross-software/exporter-lilypond-shape.musicxml": "LilyPond musicxml2ly (output shape)",
+    "cross-software/exporter-daw-shape.musicxml": "DAW sequencer (output shape)"
+  }
+}

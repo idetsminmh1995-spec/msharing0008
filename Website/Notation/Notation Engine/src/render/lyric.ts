@@ -43,7 +43,7 @@ export interface RenderLyricRowOptions extends InkOptions {
   readonly elisionWidth: number;
   /** `lyricLineThickness` from the font -- the melisma extender's stroke width. */
   readonly extenderLineThickness: number;
-  /** The caller's resolved style -- `lyric.hyphenRise`/`extenderDrop` are read from it. */
+  /** The resolved style table; the hyphen's rise and the extender's drop come from it. */
   readonly style?: ResolvedStyle;
 }
 

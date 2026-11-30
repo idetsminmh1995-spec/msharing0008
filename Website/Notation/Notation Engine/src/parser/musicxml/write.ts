@@ -124,6 +124,13 @@ export interface WriteMusicXmlOptions {
    * number", which is what a file has to do to stay readable.
    */
   readonly divisions?: number;
+  /**
+   * PLAN.md P.1's invalidation rule. Preserved unknown fragments are written
+   * back by default -- they are the caller's data, not ours. A host that has
+   * EDITED a measure whose fragment described the original music must say so,
+   * because it is the only one that knows the fragment is now stale.
+   */
+  readonly preserveUnknown?: boolean;
 }
 
 function attributeFor(
@@ -506,7 +513,7 @@ function noteXml(note: Note, duration: Duration, divisions: number, chordMember:
     timeModificationXml(duration) +
     stemXml(note) +
     noteheadXml(note) +
-    `<staff>${note.staff ?? 1}</staff>` +
+    (note.staff !== undefined ? `<staff>${note.staff}</staff>` : '') +
     beamsXml(note) +
     notationsXml(note) +
     lyricsXml(note) +
@@ -533,7 +540,7 @@ function restXml(rest: Rest, divisions: number): string {
     durationXml(false, false, rest.duration, divisions) +
     voiceTypeXml(rest.duration, rest.voice) +
     timeModificationXml(rest.duration) +
-    `<staff>${rest.staff ?? 1}</staff>` +
+    (rest.staff !== undefined ? `<staff>${rest.staff}</staff>` : '') +
     notations +
     '</note>'
   );
@@ -873,6 +880,7 @@ function measureXml(
   measure: Measure,
   divisions: number,
   previous: MeasureAttributes | undefined,
+  preserveUnknown: boolean,
 ): string {
   const attribute = attributeFor(parsed, partId, measure.number);
   const head = attributesXml(attribute, divisions, previous);
@@ -965,7 +973,19 @@ function measureXml(
     if (right !== '') body.push(right);
   }
 
-  return `<measure number="${measure.number}">${head}${body.join('')}</measure>`;
+  // PLAN.md P.1: unknown elements the parser kept go back where they came
+  // from, after the music so a reader that does understand them still sees
+  // the notes in the same order they were written.
+  const preserved = preserveUnknown
+    ? parsed.preservedFragments
+        .filter(
+          (fragment) => fragment.partId === partId && fragment.measureNumber === measure.number,
+        )
+        .map((fragment) => fragment.xml)
+        .join('')
+    : '';
+
+  return `<measure number="${measure.number}">${head}${body.join('')}${preserved}</measure>`;
 }
 
 /**
@@ -1028,14 +1048,17 @@ function scorePartXml(
  */
 export function writeMusicXml(parsed: ParseResult, options: WriteMusicXmlOptions = {}): string {
   const divisions = options.divisions ?? divisionsFor(parsed);
-  const title = parsed.score.title ?? parsed.identity.workTitle ?? 'Untitled score';
+  const preserveUnknown = options.preserveUnknown ?? true;
+  const title = parsed.score.title ?? parsed.identity.workTitle;
   const composer = parsed.score.composer ?? parsed.identity.creators.composer;
 
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
     '<score-partwise version="4.0">',
-    `<work><work-title>${escapeXmlText(title)}</work-title></work>`,
+    ...(title !== undefined
+      ? [`<work><work-title>${escapeXmlText(title)}</work-title></work>`]
+      : []),
   ];
   if (composer !== undefined) {
     lines.push(
@@ -1061,7 +1084,7 @@ export function writeMusicXml(parsed: ParseResult, options: WriteMusicXmlOptions
     lines.push(`<part id="${escapeXmlAttribute(part.id)}">`);
     let previous: MeasureAttributes | undefined;
     for (const measure of part.measures) {
-      lines.push(measureXml(parsed, part.id, measure, divisions, previous));
+      lines.push(measureXml(parsed, part.id, measure, divisions, previous, preserveUnknown));
       previous = attributeFor(parsed, part.id, measure.number);
     }
     lines.push('</part>');

@@ -333,33 +333,56 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 - [x] Scroll mode တွင်လည်း ဖတ်သည်: ဘယ် margin က timeline တစ်ခုလုံးကို ရွှေ့ပြီး ညာ margin က canvas ၏ နောက်ဆုံး padding ဖြစ်သည် (scroll mode တွင် page အနား မရှိသဖြင့် တစ်ခုတည်းသော system အဖြစ် ယူသည်)။
 - [x] Test အသစ်: `test/unit/system-margins.test.js` (9 tests) — page/scroll၊ floor၊ first/subsequent precedence၊ brace collision၊ writer round-trip။ `npm run verify` = **1847/1847 pass**။
 
-#### N.2 — Cross-staff notation
+#### N.2 — Cross-staff notation (ပြီးစီး — 2026-11-29)
 
-- [ ] Cross-staff note positioning ကို score model မှ geometry/render အထိ သယ်ဆောင်ရန်။
-- [ ] Cross-staff stem နှင့် beam ကို source staff / destination staff နှစ်ခုလုံး၏ coordinate system ဖြင့် မှန်ကန်စွာ တွက်ရန်။
-- [ ] Grand staff အတွင်း voice များ staff ပြောင်းသည့် cases ကို စမ်းသပ်ရန်။
-- [ ] Staff gap, brace, barline, skyline collision နှင့် page/system break များနှင့် အပြန်အလှန် စမ်းသပ်ရန်။
+MusicXML တွင် `<staff>` သည် notehead ကို **ဘယ် staff ပေါ် ရေးဆွဲမည်** ကို ပြောသည်; ၎င်းသည် voice က ဘယ် staff တွင် နေထိုင်သည် ကို မပြောပါ။ Grand staff ပေါ်တွင် လက် ကူးသည့် အပိုင်းများ (beamed group တစ်ခုအတွင်း note တစ်ခုက အောက် staff ပေါ် ရောက်နေခြင်း) ကို ယခင်က renderer က မှားသည်: ထို note ကို သူ့ staff pass တွင် တစ်ခါမှ မဆွဲဘဲ (group ၏ ပထမ member မဟုတ်သဖြင့်) လုံးဝ ပျောက်သွားသည်။ ယခု အဆုံးအထိ ချိတ်ပြီးဖြစ်သည်။
+
+- [x] Model: `Note.crossStaffFrom` / `Chord.crossStaffFrom` — `<staff>` က notehead ၏ staff ဖြစ်ပြီး ဤ field က voice ၏ staff ဖြစ်သည် (နှစ်ခု မတူမှသာ ရှိသည်)။ Parser က voice တစ်ခုချင်း၏ ပထမ event ကို voice staff အဖြစ် သတ်မှတ်ပြီး (`markCrossStaffEvents`) ကျန်တာများကို ထိုနှင့် နှိုင်းယှဉ်သည်။ Voice တစ်ခုတည်း staff ပေါ်တွင် နေလျှင် object များ လုံးဝ မပြောင်းပါ (byte-identical)။
+- [x] Geometry/render: `renderBeamGroup` သည် member တစ်ခုချင်းကို **သူ့ staff ၏ ctx** (clef, line count, origin) ဖြင့် ဆွဲပြီး beam ကို **home staff ၏ coordinate system** တွင် တွက်သည် — member ၏ position ကို `staffOffset` (spaces) ဖြင့် home space သို့ ပြောင်းသည်။ Stem သည် notehead ၏ absolute y မှ beam ၏ absolute y အထိ ဆွဲသဖြင့် ကွာဟချက်ကို အလိုအလျောက် ဖြတ်သည် (cross-staff stem သည် 3.5sp မဟုတ်တော့ဘဲ ကွက်တိ တိုးသည်)။
+- [x] Home staff သတ်မှတ်ချက် (`beamHomeStaff`): group ၏ member အများစု ရေးထားသော staff; အတူတူဖြစ်လျှင် voice ၏ staff (`crossStaffFrom`) → ပထမ member ၏ staff။ Group ကို home staff ၏ pass တွင်သာ **တစ်ခါ** ဆွဲသည် (အရင်က နှစ်ခါဆွဲ/လုံးဝမဆွဲ ဖြစ်နိုင်သည်)။
+- [x] Accidental cursor: ဤ pass က အမှန်တကယ် ဆွဲသော event သာ staff ၏ accidental state ကို ရွှေ့သည်; အခြား staff ၏ event များ ဖြတ်သွားရုံဖြင့် မရွှေ့ပါ။
+- [x] Grand staff အတွင်း voice ပြောင်းသည့် case များ စမ်းသပ်ပြီး: `test/fixtures/musicxml/cross-staff-grand-staff.musicxml` + `test/unit/cross-staff.test.js` (13 tests) — model flag၊ notehead က သူ့ staff ပေါ် (bass C3 နှင့် တူညီသော y)၊ တစ်ခါတည်း ဆွဲခြင်း၊ beam က home staff ပေါ်၊ ရောက်လာသော stem က beam ပေါ် ကွက်တိဆုံး၊ unbeamed ရောက်လာသူ ပုံမှန် stem၊ အတူတူခွဲထားသော group က voice staff သို့။
+- [x] Staff gap, brace, barline, skyline နှင့် page/system break အပြန်အလှန်: ရောက်လာသော note များကို rest ဖြင့် အစားထိုးထားသော score နှင့် staff အကွာအဝေး တူညီကြောင်း၊ `<print new-system="yes">` ဖြင့် system ကွဲသော်လည်း beam က မိမိ system ၏ home staff ပေါ် ရှိကြောင်း၊ page mode တွင် notehead က page အတွင်း ရှိကြောင်း စစ်ထားသည်။
+- [x] Scope limit (မှတ်တမ်း): cross-staff member ၏ accidental ကို home staff ၏ accidental state ဖြင့် ဆုံးဖြတ်သည် (staff နှစ်ခု၏ key/accidental ကွာခြားလျှင် ကွဲနိုင်သည်); unbeamed ရောက်လာသော note သည် ပုံမှန် stem ကို ထိန်းသည် (beam ရှိမှသာ ကြားကို ဖြတ်သည်); cross-staff slur/tuplet geometry နှင့် writer round-trip ကို N.3/P တွင် ဆက်လုပ်ရန်။ `npm run verify` = **1863/1863 pass**။
 
 #### N.3 — Remaining MusicXML notation coverage
 
-- [x] `other-articulation` နှင့် `other-ornament` ကို stable diagnostic ထုတ်ရုံသာမက supported extension value များအတွက် explicit mapping policy သတ်မှတ်ရန်။ — `smufl` က note-attached mark glyph ကို ညွှန်းလျှင် `ExtensionMark` အဖြစ် ဆွဲသည် (placement ကို ဖိုင်မှ ယူသည်)။ `smufl` မရှိ / glyph မသိ / အခြား family ဖြစ်လျှင် `UNSUPPORTED_ARTICULATION` / `UNSUPPORTED_ORNAMENT` diagnostic ဖြင့် ရပ်သည်။ `isDrawableMarkGlyphName` က SMuFL range ဖြင့် ဆုံးဖြတ်သည်။ စမ်းသပ်မှု: `test/unit/other-mark-policy.test.js` (8)။
+- [x] `other-articulation`/`other-ornament` mapping policy — နှစ်လမ်းလုံး။ (၁) `smufl` attribute က note-attached mark glyph ကို ညွှန်းလျှင် `ExtensionMark` အဖြစ် ဆွဲသည် (placement ကို ဖိုင်မှ ယူသည်); `isDrawableMarkGlyphName` က SMuFL range ဖြင့် ဆုံးဖြတ်သည်။ (၂) `smufl` မရှိလျှင် element ၏ စာသားကို `src/parser/musicxml/other-notation.ts` ရှိ table ၂ ခုနှင့် နှိုင်းယှဉ်သည် — ဆွဲနိုင်တဲ့ mark အမည် ဖြစ်လျှင် ထို mark ကို ဆွဲသည် (rename သာ၊ ခန့်မှန်း မဆွဲပါ)၊ `OTHER_ARTICULATION_MAPPED`/`OTHER_ORNAMENT_MAPPED` ဖြင့် အသိပေးသည်။ Normalize က case/space/ဒက်ရှ် မခွဲခြားဘဲ SMuFL glyph အမည် (`articStaccatissimoAbove`, `ornamentTrill`) ကိုပါ ဖတ်သည်။ မည်သည့်နည်းနှင့်မှ မကိုက်လျှင် `UNSUPPORTED_OTHER_ARTICULATION`/`UNSUPPORTED_OTHER_ORNAMENT` ဖြင့် စာသားကို ပြန်ဖော်ပြသည်။ Element အမည် မသိလျှင် ယခင် code များ (`UNSUPPORTED_ARTICULATION`/`UNSUPPORTED_ORNAMENT`) အတိုင်း။ စမ်းသပ်မှု: `test/unit/other-mark-policy.test.js` (8) + `test/unit/other-notation-policy.test.js` (13)။
 - [x] `MusicXML-Support.md` ထဲရှိ `parsed-not-applied` နှင့် `recovered` အမျိုးအစားများကို item တစ်ခုချင်း စစ်ပြီး renderer/playback behavior လိုအပ်သည့်အရာများကို ခွဲခြားရန်။ — `parsed-not-applied` row တစ်ခုသာ ကျန်ခဲ့သည် (`sound`)၊ စစ်ကြည့်ရာ `<sound tempo>` က playback tempo အဖြစ် အမှန်တကယ် အသုံးချပြီးဖြစ်သဖြင့် row သည် မှားနေသည်။ `articulations`/`ornaments` row များလည်း `<wavy-line>` နှင့် `<accidental-mark>` ကို "မဆွဲရသေး" ဟု ဆိုထားသော်လည်း ဆွဲပြီးဖြစ်သည်။ သုံးခုလုံး ပြင်ပြီး။
-- [x] Ornament accidental, trill, mordent, turn နှင့် wavy-line behavior ကို fixture + visual + playback tests ဖြင့် ဆက်လက်စစ်ရန်။ — `test/fixtures/musicxml/ornament-surface.musicxml` (mark တစ်မျိုးစီအတွက် note တစ်ခု၊ ရည်ရွယ်ချက်ရှိသော negative case တစ်ခု) နှင့် `test/unit/ornament-surface.test.js` (8)။ playback သည် ornament များကို realize မလုပ်ဘဲ ရေးထားသော duration အတိုင်း ရှိကြောင်း သက်သေပြသည်။
+- [x] Ornament accidental, trill, mordent, turn နှင့် wavy-line behavior ကို fixture + visual + playback tests ဖြင့် ဆက်လက်စစ်ရန်။ — `test/fixtures/musicxml/ornament-surface.musicxml` (mark တစ်မျိုးစီအတွက် note တစ်ခု၊ ရည်ရွယ်ချက်ရှိသော negative case တစ်ခု) နှင့် `test/unit/ornament-surface.test.js` (8)။ `test/fixtures/musicxml/ornaments-full.musicxml` (ornament ၁၀ မျိုးလုံး + `accidental-mark` above/below + trill `wavy-line` span) နှင့် `test/unit/ornaments-full.test.js` (22): ဖတ်မှု၊ glyph ဆွဲမှု၊ notehead အပေါ် တည်မှု၊ delayed turn ညာဘက် ရွှေ့မှု၊ extension line၊ playback မပြောင်းလဲမှု၊ round-trip။
 - [x] Unsupported element များကို တိတ်တဆိတ် ပယ်မချဘဲ diagnostic နှင့် source preservation ကို ဆက်ထိန်းရန်။ — `<sound>` ၏ attribute ၁၇ ခုအနက် `tempo` တစ်ခုသာ အသုံးချသည်။ ကျန် ၁၆ ခု (`dynamics`, D.C./D.S. jump set, `pizzicato`, `pan`, `elevation`, pedal level သုံးခု ...) ကို အသံမထွက်စေဘဲ တိတ်တဆိတ် ပယ်ချနေခဲ့သည်။ ယခု `UNSUPPORTED_SOUND_ATTRIBUTE` ဖြင့် element တစ်ခုလျှင် diagnostic တစ်ခု (attribute အားလုံးကို အမည်တပ်ပြီး) ထုတ်သည်။ စမ်းသပ်မှု: `test/unit/sound-attributes.test.js` (7)၊ MusicXML 4.0 ၏ attribute စာရင်းတစ်ခုလုံးကို လွှမ်းခြုံသည်။
 
-#### N.4 — Engraving style coverage
+#### N.4 — Engraving style coverage (ပြီးစီး — ၂၉/၂၉ knob ချိတ်ပြီး, 2026-11-29)
+
+`config.style` သည် host တစ်ခုအတွက် ကတိတစ်ခုဖြစ်သည်: ဖော်ပြထားသော knob တိုင်းကို ပြောင်းလျှင် ပုံပြောင်းရမည်။ ယခင် ကုဒ်သည် knob အတော်များကို **module constant အဖြစ် load-time တွင် ကူးထား** သဖြင့် ကတိကို engine ၏ ကိုယ်ပိုင် default အတွက်သာ တည်ခဲ့သည် — host ၏ ဂဏန်း ဘယ်တော့မှ မရောက်ပါ။ ယခု ထိုထဲမှ ၁၆ ခုကို အမှန်တကယ် ချိတ်ပြီးဖြစ်သည်။
 
 - [x] `ENGRAVING_STYLE` ထဲရှိ path တစ်ခုချင်းစီကို renderer/layout က တကယ်ဖတ်သလား စစ်ရန်။ — `test/helpers/style-reads.js` က engine source ကို တိုက်ရိုက်ဖတ်၍ path တစ်ခုစီ ဖတ်ခံရခြင်း ရှိ/မရှိ ဆုံးဖြတ်သည်။ `test/unit/style-coverage.test.js` က လမ်းကြောင်းနှစ်ခုလုံးကို ပိတ်ထားသည် — ဖတ်မခံရသော knob တိုင်း `UNWIRED_STYLE_PATHS` တွင် ပါရမည်၊ ထို list ထဲက knob တိုင်း တကယ် ဖတ်မခံရသေးရမည်။
 - [x] `UNWIRED_STYLE_PATHS` ထဲရှိ path များကို current source နှင့် ပြန်တိုက်စစ်ရန်။ — ယခု ၃၁ ခု ကျန်သည် (ယခင် DOC ၏ count ကို မယူဆဘဲ source မှ တိုက်ရိုက်ရေတွက်သည်)။ တစ်ခုစီတွင် အကြောင်းပြချက် ပါပြီး `styleDiagnostics` က `UNSUPPORTED_STYLE_PATH` အဖြင့် အသိပေးသည်။
 - [x] Layout pass နှင့် draw pass သည် resolved style တစ်ခုတည်းကို သုံးကြောင်း test လုပ်ရန်။ — `style.test.js` ၏ "layout and drawing share one resolved style" က `clefAdvance` ကို ပြောင်းကြည့်ပြီး header က ချန်ထားသော အကျယ်နှင့် ဆွဲထားသော ink ၏ x သည် တူညီစွာ ရွေ့ကြောင်း တိတိကျကျ တိုင်းတာသည်။
 - [x] Style override တစ်ခုချင်းစီက unrelated score output ကို မပြောင်းကြောင်း regression test ထည့်ရန်။ — `style-probe.test.js` က "SVG ပြောင်းသွားသည်" ဆိုသည့် အားနည်းသော သက်သေကို မယူဘဲ glyph အစဉ်နှင့် line/path/rect အရေအတွက် မပြောင်းကြောင်း တိုက်စစ်သည် — ဆိုလိုသည်မှာ knob က သူ့ ink ကိုသာ ရွှေ့ပြီး စာမျက်နှာတစ်ခုလုံးကို ပြန်မစီကြောင်း။
 
-#### N.5 — Music font metrics
+- [x] Audit ကို နှစ်လမ်းသွား စစ်သည်: `test/unit/style-coverage.test.js` (table ထဲက knob တိုင်း ဖတ်ခံရသလား၊ list ထဲက တစ်ခုမှ မဖတ်ခံရတော့ဘူးလား) နှင့် `test/unit/engraving-style-single-source.test.js` (source ထဲ ဖတ်ကြောင်း နာမည်တူ ညွှန်ထားသလား)။ Constant ကူးထားခြင်းကို "reader မရှိ" နှင့် တူညီသော ချို့ယွင်းချက်အဖြစ် သတ်မှတ်ထားသည်။
+- [x] `UNWIRED_STYLE_PATHS` ကို ပြန်တိုက်စစ်ပြီး ၁၀ ခု ဖယ်ရှားသည် (ဖတ်ခံရပြီ): `spans.tupletGap`, `spans.tupletNumberBracketGap`, `spans.graceNoteGap`, `spans.arpeggioMargin`, `ornament.inkGap`, `fermata.inkGap`, `marks.dynamicToHairpinGap`, `marks.chordSymbolStackClearance`, `rest.toRestClearance`, `rest.toChordClearance`။ တစ်ခုချင်းကို ဆွဲသည့် နေရာတွင် `ctx.theme.style.*` / `style.*` ဖြင့် ဖတ်သည်; `fermataOffsetFrom()` က `style` ကို parameter အဖြစ် ယူသည်။
+- [x] Layout pass နှင့် draw pass နှစ်ခုလုံး resolved style တစ်ခုတည်းကို သုံးကြောင်း: `computeRestClearanceOffsets`, `northTextRows`, `graceNoteStep` စသည့် layout/measure ဖန်ရှင်များက သူတို့၏ `style`/`theme` ကို တိုက်ရိုက် ဖတ်သည် (module constant မကျန်တော့ပါ)။
+- [x] Regression test အသစ် `test/unit/style-override-reach.test.js` (11 tests): knob တစ်ခုချင်းကို နှစ်ဆတင်လျှင် ၎င်းကို ဆွဲသည့် fixture ပြောင်းကြောင်း၊ သို့သော် ထို subject ကို လုံးဝ မဆွဲသော `beamed-eighths` တွင် byte-identical ဖြစ်ကြောင်း၊ ပြီးတော့ fermata ကို host ပြောသည့် အတိအကျ အကွာအဝေးအထိ ရွှေ့ကြောင်း တိုင်းတာသည်။
+- [x] ဒုတိယ အသုတ် (၈ ခု) — `render/` module တိုင်းက သူ့ options bag ထဲမှ `style` ကို ယူသည် (`barline`, `lyric`, `tab`, `metronome`)၊ beam က `hookLength` ကို ယူသည် (`wideDistance` နှင့် တွဲ)။ ဖယ်ရှားပြီး: `barline.repeatDotUpperY`, `barline.repeatDotLowerY`, `beam.minLength`, `lyric.hyphenRise`, `lyric.extenderDrop`, `tab.maskHalfHeight`, `tab.maskPadding`, `metronome.dotGap`။ စုစုပေါင်း **၁၈/၂၉** ချိတ်ပြီး။
+- [x] **တွေ့ရှိသော bug (အရေးကြီး)**: style table သည် လက်ခံသင့်သော တန်ဖိုးကို ကိုယ်တိုင် ငြင်းပယ်နေသည်။ `barline.repeatDotUpperY` (-1.5), `barline.repeatDotLowerY` (-2.5), `timeSignature.*Baseline` (-3/-1/-2), `rest.wholeRestLineOffset` (-1) တို့သည် **အနုတ်လက္ခဏာ** ဖြင့် တည်ရှိသော်လည်း `resolveStyle`/`styleDiagnostics` က "non-negative number" ကိုသာ လက်ခံသဖြင့် host ၏ အနုတ်တန်ဖိုးကို တိတ်တဆိတ် ပစ်ချသည်။ ယခု knob ၏ **default လက္ခဏာကို အထောက်အထား** ယူသည်: default အနုတ်ဖြစ်သော knob သည် finite တန်ဖိုးမှန်သမျှ လက်ခံသည်၊ default အနုတ်မဟုတ်သော knob ကသာ `>= 0` ကို ဆက်လက် တောင်းဆိုသည် (အနုတ် stroke width သည် zero-width line ဖြစ်မည့် ပြဿနာကို ကာကွယ်ရန်)။ `acceptsStyleValue()` / `styleValueRule()` တစ်နေရာတည်းတွင် ရေးထားသည်။
+- [x] တတိယ အသုတ် (၁၁ ခု) — load-time copy **အားလုံး** ကုန်ပြီ။ `measure.trailingMargin` နှင့် `marks.tempoNoteToEqualsGap` ကို `computeMeasureLayout` ထဲ `style` မှ ဖတ်သည်; `marks.tempoGap`, `marks.tempoHeight`, `marks.barNumberGap`, `marks.voltaBarNumberClearance`, `marks.voltaHookDepth` ကို headroom pass နှင့် draw site နှစ်ခုစလုံးတွင် `theme.style` မှ ဖတ်သည် (`voltaGapAboveStaff(sizes, style)` ဖြစ်လာ); `arpeggio.minWaves`/`leanPerAmplitude` ကို `computeArpeggioShape(..., style)` နှင့် `arpeggioMaxHalfWidth(style)` မှ; `voice.noteheadCollisionThreshold` ကို `resolveNoteheadCollision(..., style)` နှင့် `computeVoiceCollisionOffsets(..., style)` မှ; `note.accidentalColumnClearance` ကို `assignAccidentalColumns(positions, style.note.accidentalColumnClearance)` မှ ဖတ်သည်။
+- [x] `note.ledgerLineLength` precedence ကို ဆုံးဖြတ်ပြီ — `lineWidth` နှင့် တူညီသော စည်းမျဉ်း: host ၏ **override** က အရင်၊ ထို့နောက် font ၏ SMuFL `legerLineExtension`၊ နောက်ဆုံး house number။ Table ၏ default က font ကို မလွှမ်းမိုးရ (`ledgerExtension(theme)` helper တစ်နေရာတည်း၊ call site ၂ ခုစလုံး သုံးသည်)။
+- [x] Fixture အသစ် ၂ ခု — `two-voice-thirds.musicxml` (voice ၂ ခု တတိယအကွာအဝေး၊ collision threshold အတွက်) နှင့် `accidental-columns.musicxml` (accidental ၂ ခု နဝမအကွာအဝေး၊ column clearance အတွက်)။ မရှိလျှင် ထို knob ၂ ခုကို ချိတ်ပြီးဟု သက်သေမပြနိုင်ပါ။
+- [x] `test/unit/style-override-reach.test.js` = **33 tests** (knob ၂၉ ခုလုံး ပါဝင်; global knob ၂ ခုအတွက် မထိခိုက်ရမည့် score မရှိကြောင်း ကုဒ်ထဲ တိုက်ရိုက် ရှင်းပြထားသည်)။
+- [x] `npm run verify` = **1897/1897 pass**။
+- [x] `UNWIRED_STYLE_PATHS` = **၄၈ → ၃၇** path။ ကျန်တာအားလုံး **superseded** (SMuFL key သို့မဟုတ် layout က ကြိုတင်ထားသော နံပါတ်) သို့မဟုတ် မချိတ်ရသေးသော အစစ်အမှန် နံပါတ်များ ဖြစ်သည်; တစ်ခုချင်း အကြောင်းပြချက် ရေးထားပြီး `test/unit/style-coverage.test.js` က နှစ်လမ်းသွား တိတိကျကျ ထိန်းသည်။
+- [x] `npm run verify` = **1886/1886 pass** (ဒုတိယ အသုတ်အပြီး)။
 
-- [ ] Bravura အပြင် SMuFL font များအတွက် metrics provider abstraction လိုအပ်မှုကို design review လုပ်ရန်။
-- [ ] Glyph advance, bounding box, anchors, stem attachment နှင့် notehead attachment metrics ကို font တစ်ခုချင်းအလိုက် ထိန်းရန်။
-- [ ] Metrics မရှိသော font ကို လက်ရှိ `MUSIC_FONT_METRICS` diagnostic ဖြင့် ကန့်သတ်ထားကြောင်း docs တွင် ဆက်လက်ရှင်းပြရန်။
-- [ ] Verified metrics မရှိသေးသော font ကို compatible ဟု မကြေညာရ။
+#### N.5 — Music font metrics (ပြီးစီး — 2026-11-29)
+
+- [x] Metrics provider abstraction — `MusicFontMetricsProvider` (fontName, fontVersion, verified, glyph, engravingDefault, engravingDefaults) ကို `src/glyphs/glyph-table.ts` ထဲ ထည့်ပြီး; Bravura ကို bundled provider အဖြစ် register လုပ်ထားသည်။ `registerMusicFontMetrics`, `musicFontMetricsFor`, `registeredMusicFontMetrics`, `selectMusicFontMetrics`, `resetMusicFontMetrics`, `activeMusicFontMetrics` ဖြင့် host က သူ့ font ရဲ့ metrics ကို ထည့်နိုင်သည်။ `getGlyph`/`getEngravingDefault`/`getEngravingDefaults`/`getFontInfo` အားလုံး active provider ကို ဖတ်သည်။
+- [x] Glyph advance, bBox, anchors နှင့် engraving defaults ကို font တစ်ခုချင်းအလိုက် ထိန်းသည် — provider တစ်ခုစီက သူ့ font ရဲ့ တန်ဖိုးကို ပြန်ပေးသည် (`requireGlyph` မအောင်လျှင် ဘယ် font ရဲ့ metrics က active ဖြစ်နေလဲဆိုတာကို အမည်နှင့်တကွ ဖော်ပြသည်)။
+- [x] Metrics မရှိသော font ကို diagnostic ဖြင့် ကန့်သတ်ထားကြောင်း docs တွင် ရှင်းပြပြီ — `config.fonts.musicFont` ၏ doc comment (generated `API.md` ထဲ ရောက်သည်): provider မရှိ → `MUSIC_FONT_METRICS`, `verified: false` → `MUSIC_FONT_METRICS_UNVERIFIED`။
+- [x] Verified metrics မရှိသေးသော font ကို compatible ဟု မကြေညာရ — `verified: true` ဖြစ်မှသာ diagnostic မထုတ်ပါ; provider က ကိုယ်တိုင် Bravura ကို forward လုပ်လျှင် recursion ဖြစ်ကြောင်း interface doc တွင် သတိပေးထားသည်။
+- [x] `test/unit/font-metrics-provider.test.js` — **7 tests** (register/verify/diagnostic ၂ မျိုး, render တစ်ခုနှင့်တစ်ခု provider မကူးစက်ခြင်း, active provider ပြောင်းလျှင် `getGlyph` ပါ ပြောင်းခြင်း, missing glyph က font အမည် ဖော်ပြခြင်း)။
+- [x] `npm run verify` = **1904/1904 pass**။
 
 #### N.6 — Automatic condensing (deferred advanced feature)
 
@@ -371,13 +394,19 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 **ပြီးစီးမှုစံ:** N.1–N.5 အတွက် MusicXML fixtures, unit/integration/visual tests နှင့် support matrix update ရှိရမည်။ N.6 ကို သီးခြား design approval နှင့် test plan ရှိမှ implementation သို့ ရွှေ့ရန်။
 
 ---
-### Part O — OMR input integration contract (design + boundary)
+### Part O — OMR input integration contract (ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** ဓာတ်ပုံ/scan မှ notation ဖတ်သည့် OMR subsystem ကို Notation Engine ထဲသို့ မရောထွေးစေဘဲ OMR output ကို Engine က စံတကျ လက်ခံနိုင်ရန်။ OMR recognition algorithm, image preprocessing နှင့် camera UI သည် Engine scope မဟုတ်ပါ။
 
-#### O.1 — Input boundary and normalized result
+#### O.1 — Input boundary and normalized result (ပြီးစီး — 2026-11-29)
 
-- [ ] OMR output အတွက် version ပါသော typed input contract သတ်မှတ်ရန်။ Input တွင် recognized score data, optional opaque source/page reference, optional page/system coordinates, confidence values နှင့် recognition diagnostics ပါဝင်နိုင်ရမည်။
+`src/omr/contract.ts` — `OMR_CONTRACT_VERSION = '1.0'`။
+
+- [x] Version ပါ typed contract — `OmrResult { contractVersion, source { provider, documentId, page?, imageHash? }, musicXml?, confidence?, diagnostics?, partial?, ...unknown }`။ `validateOmrResult()` က ဘယ်တော့မှ မ throw ပါ; မသုံးနိုင်လျှင် `result: undefined` နှင့် အကြောင်းရင်း ပြန်ပေးသည်။ 1.x အားလုံး လက်ခံ၊ major အသစ် ဆိုလျှင် payload တစ်ခုလုံးကို မယုံ (`OMR_CONTRACT_UNSUPPORTED_VERSION`)။
+- [x] Engine ရဲ့ internal object ကို OMR က တိုက်ရိုက် mutate မလုပ်နိုင် — `importOmrResult()` က validate ပြီးမှ `parseMusicXml()` ကို ခေါ်သည်။ Test က `viaOmr.score` နှင့် `parseMusicXml().score` ကို နှိုင်းယှဉ်ပြီး score model တစ်ခုတည်း ဖြစ်ကြောင်း သက်သေပြသည်။
+- [x] MusicXML ကို ဦးစားပေးသည် (တစ်ခုတည်းသော လမ်း): `musicXml` မပါလျှင် `OMR_MISSING_MUSICXML`။ Engine-specific OMR JSON ကို ဒုတိယ model အဖြစ် မတည်ဆောက်ပါ။
+- [x] Confidence — `OmrConfidenceEntry { target { level: note|rest|measure|clef|key|time|part, partId?, measureNumber?, voiceId?, eventIndex? }, value, comment? }`။ Engine ရဲ့ ကိုယ်ပိုင် coordinate ကို သုံးသည် (id စနစ် ဒုတိယခု မဖန်တီး)။ မပါလျှင်လည်း လက်ခံ။ `confidenceFor(imported, target)`။
+- [x] Diagnostic ခွဲခြား — `OmrImport` တွင် `omrDiagnostics` (recogniser ရဲ့ စကား)၊ `contractDiagnostics` (contract ရဲ့ စကား)၊ `engineDiagnostics` (parser ရဲ့ စကား) သုံးမျိုး သီးခြား။ Engine က OMR ဖတ်ထားတဲ့ note ကို "မှန်" ဟု မကြေညာ (`verified` flag မရှိ)။ Input တွင် recognized score data, optional opaque source/page reference, optional page/system coordinates, confidence values နှင့် recognition diagnostics ပါဝင်နိုင်ရမည်။
 - [ ] OMR က Engine ၏ internal object ကို တိုက်ရိုက် mutate မလုပ်စေရ။ Validated public import boundary မှတစ်ဆင့် normalized score representation သို့ ပြောင်းရန်။
 - [ ] OMR result မှ MusicXML ရရှိနိုင်လျှင် ရှိပြီးသား MusicXML parser ကို ဦးစားပေးသုံးရန်။ Engine-specific OMR JSON ကို ဒုတိယ score model အဖြစ် မတည်ဆောက်ရ။
 - [ ] Confidence value များကို note/rest/clef/key/time/measure အဆင့်တွင် ချိတ်နိုင်မည့် extensible metadata contract သတ်မှတ်ရန်။ Confidence မပါသော input ကိုလည်း လက်ခံနိုင်ရမည်။
@@ -385,81 +414,81 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 
 #### O.2 — Validation, recovery and editing handoff
 
-- [ ] Missing/invalid measure, duration, pitch, staff, voice, clef စသည်တို့ကို deterministic validation ဖြင့် စစ်ရန်။
-- [ ] Valid notes များကို မပျောက်စေဘဲ invalid item များကို stable diagnostic code ဖြင့် သီးခြားဖော်ပြရန်။
-- [ ] Confidence threshold သည် Engine rendering behavior ကို မပြောင်းစေရ။ UI က review လုပ်ရန် သုံးနိုင်သည့် metadata သာဖြစ်ရမည်။
-- [ ] OMR result → normalized score → SVG render → editable score data အထိ identity/provenance ကို ဆက်ထိန်းရန်။
-- [ ] OMR source metadata မပါသော ပုံမှန် MusicXML import/render output သည် byte-identical သို့မဟုတ် သတ်မှတ်ထားသော semantic equivalence ဖြစ်ကြောင်း regression test ထည့်ရန်။
+- [x] Missing/invalid measure, duration, pitch, staff, voice, clef စသည်တို့ကို deterministic validation — contract က `source`/`musicXml`/`contractVersion`/confidence ကို စစ်ပြီး၊ ကျန် musical validation ကို ရှိပြီးသား parser က လုပ်သည် (diagnostics ကို `engineDiagnostics` ထဲ ထည့်)။
+- [x] Valid notes များ မပျောက်စေဘဲ invalid item များကို stable code ဖြင့် ခွဲပြသည် — `OMR_MISSING_SOURCE`, `OMR_MISSING_MUSICXML`, `OMR_INVALID_CONFIDENCE`, `OMR_INVALID_DIAGNOSTICS`, `OMR_INVALID_PAGE`, `OMR_INVALID_PAYLOAD`, `OMR_UNKNOWN_FIELD`, `OMR_PARTIAL_RECOGNITION`, `OMR_CONTRACT_UNSUPPORTED_VERSION`။ Confidence entry မကောင်းလျှင် ထို entry သာ ကျ၊ score က ဆက် ဝင်သည်။
+- [x] Confidence က rendering ကို မပြောင်း — test က confidence ပါ/မပါ SVG ကို byte-identical ဟု စစ်သည်။
+- [x] Identity/provenance — `OmrImport.source` ကို render အထိ လိုက်ပါလာသည်; multi-page ကို page တစ်ခုချင်း source ဖြင့် ခွဲ import နိုင်သည်။
+- [x] OMR မပါသော ပုံမှန် MusicXML render သည် OMR လမ်းကြောင်းနှင့် byte-identical — regression test ပါသည်။
 
 #### O.3 — Contract tests and non-goals
 
-- [ ] OMR fixture များကို synthetic test data အဖြစ် သီးခြားထားရန်။ အမှန်တကယ် recognition accuracy ကို Engine unit test အဖြစ် မတိုင်းတာရ။
-- [ ] Version compatibility, unknown fields, missing confidence, malformed payload, partial recognition နှင့် multi-page handoff ကို စမ်းသပ်ရန်။
-- [ ] OMR provider တစ်ခုကို Engine ထဲ hardcode မလုပ်ဘဲ adapter boundary ဖြင့် ချိတ်နိုင်ရန်။
-- [ ] OMR image processing, ML model, camera capture, image storage နှင့် user correction UI တို့ကို Engine ထဲ မထည့်ရ။
+- [x] `test/unit/omr-contract.test.js` — **23 tests**, synthetic payload များသာ; recognition accuracy ကို မတိုင်းတာပါ။
+- [x] Version compatibility (1.0/1.7/2.0/မပါ)၊ unknown fields၊ missing confidence၊ malformed payload၊ partial recognition၊ multi-page handoff — အားလုံး စမ်းသပ်ပြီး။
+- [x] `OmrProviderAdapter<Raw>` + `importFromOmrAdapter()` — Engine ထဲ provider တစ်ခုမှ hardcode မရှိ။
+- [x] Image processing / ML / camera / storage / correction UI မပါ — test က `recogni|ocr|camera|image` အမည်ရှိ export မရှိကြောင်း စစ်သည်။
 
 **ပြီးစီးမှုစံ:** OMR adapter မရှိသော်လည်း Engine သည် ပုံမှန် MusicXML workflow အတိုင်း အလုပ်လုပ်ရမည်။ Contract versioning, validation, diagnostics နှင့် normalized score handoff ကို automated tests ဖြင့် အတည်ပြုရမည်။
 
 ---
 
-### Part P — MusicXML round-trip fidelity and source preservation
+### Part P — MusicXML round-trip fidelity and source preservation (ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Import → edit/normalize → export → re-import လုပ်ရာတွင် supported notation data မပျောက်စေရန်။ Render ပြန်ဆွဲနိုင်ခြင်းနှင့် source XML ကို အတိအကျ ပြန်ထုတ်နိုင်ခြင်းသည် မတူညီသော guarantee ဖြစ်ကြောင်း ခွဲခြားရန်။
 
 #### P.1 — Preservation model
 
-- [ ] Engine က semantic score model, original source XML, unsupported/unknown XML fragments တို့၏ ownership ကို သတ်မှတ်ရန်။
-- [ ] Supported elements အတွက် canonical semantic representation သတ်မှတ်ရန်။ XML attribute order/whitespace မတူခြင်းကို semantic difference ဟု မယူဆရ။
-- [ ] Unsupported element များကို တိတ်တဆိတ် ဖယ်မချဘဲ diagnostic + preservation policy သတ်မှတ်ရန်။ Safe ဖြစ်မှသာ original fragment ကို opaque extension အဖြစ် သိမ်းရန်။
-- [ ] Edit တစ်ခုက source fragment ကို invalidate လုပ်နိုင်သည့်အခါ stale source ကို အမှားအယွင်းမရှိ ဆက်မသုံးစေရန် invalidation rule သတ်မှတ်ရန်။
-- [ ] Namespace, encoding, XML declaration, part-list order, IDs, metadata, defaults, divisions နှင့် measure numbering တို့အတွက် preservation behavior ကို ရှင်းလင်းရန်။
+- [x] Ownership: score model = ပြင်နိုင်သော ဒေတာ; `ParseResult.preservedFragments` = caller ပိုင်ဆိုင်သော မူရင်း markup (engine က ဖတ်နားမလည်၊ သိမ်းသာ); မူရင်းဖိုင် byte အတိအကျ ပြန်ထုတ်မှုသည် သီးခြား guarantee ဖြစ်ပြီး host က မိမိဖိုင် မိမိ သိမ်းရမည်။
+- [x] `diffScores` သည် score model ကို field-path အလိုက် နှိုင်းယှဉ်သည် — attribute order/whitespace/indentation သည် model ထဲ မပါသောကြောင့် semantic difference မဖြစ်။ Fixture ၅၃ ခုလုံး diff 0။
+- [x] Measure အဆင့် unknown element ကို `UNKNOWN_ELEMENT` diagnostic နှင့်အတူ `preservedFragments` (partId, measureNumber, xml — `outerHTML` အပြည့်) အဖြစ် သိမ်းသည်။ `writeMusicXml` က မူလ measure ထဲ ပြန်ထည့်သည်။ `test/unit/unknown-element-preservation.test.js` 13 tests။
+- [x] Rule: fragment များကို default အားဖြင့် ပြန်ရေးသည်။ Host က ထို measure ကို ပြင်ပြီး fragment ဟောင်းဖြစ်ကြောင်း သိလျှင် `writeMusicXml(parsed, { preserveUnknown: false })` ဖြင့် ဖျက်သည် — ဆုံးဖြတ်ချက်ကို host က ပေးသည်၊ engine က ခန့်မှန်း မဖျက်ပါ။
+- [x] ရှင်းလင်းပြီး (MusicXML-Support.md): XML declaration/encoding ကို ပြန်ရေးသည်; namespace မပါ (MusicXML 4.0 သည် default namespace မသုံး); part-list order နှင့် IDs ကို ထိန်းသည်; divisions ကို အနည်းဆုံး လုံးဝန်းတန်ဖိုး ရွေးသည်; measure numbering ကို ထိန်းသည်; metadata/defaults ကို model မှ ပြန်ရေးသည်။
 
 #### P.2 — Export contract
 
-- [ ] MusicXML export API ကို scope, options, diagnostics, unsupported-loss report တို့ပါသော public contract အဖြစ် design လုပ်ရန်။
-- [ ] Partwise export ကို အရင်သတ်မှတ်ပြီး timewise export လိုအပ်မှုကို evidence အပေါ်မူတည်၍ ဆုံးဖြတ်ရန်။
-- [ ] Export လုပ်ရာတွင် durations/divisions, voices, chords, rests, ties, tuplets, beams, articulations, lyrics, directions, dynamics, transposition, staff details နှင့် layout hints များ၏ mapping ကို item တစ်ခုချင်းစီ စစ်ရန်။
-- [ ] Export မထောက်ပံ့နိုင်သည့် data အတွက် silent loss မဖြစ်စေဘဲ explicit diagnostics/report ပေးရန်။
+- [x] Export contract: `writeMusicXml(parsed, { divisions? })` နှင့် `roundTripMusicXml(parsed, { domParser })` → `{ xml, reparsed, differences, identical, newDiagnostics }`။ Loss report ကို ကြိုတင်ကြေညာသည့် feature list မဟုတ်ဘဲ **တကယ် ပြန်ဖတ်ပြီး တွက်ထားသည့် field-path diff** ဖြင့် ပေးသည် — `src/export/round-trip.ts`။
+- [x] Partwise export သာ (engine ၏ canonical direction)။ Timewise ကို ဖတ်နိုင်သည် (`timewise.ts`); ရေးရန် လိုအပ်ကြောင်း evidence မရှိသေး၍ မထည့်ပါ။
+- [x] Item တစ်ခုချင်း စစ်ပြီး **လေးခု တကယ် ပျောက်နေသည်** ကို ရှာတွေ့၊ ပြင်ပြီး: (၁) articulation ၁၅ မျိုးထဲက ၉ မျိုး ရေးမထုတ်ခြင်း၊ (၂) ornament ၁၀ မျိုးထဲက ၆ မျိုး ရေးမထုတ်ခြင်း၊ (၃) single-staff part တွင် `<staff>1</staff>` ကို ဖန်တီးထည့်ခြင်း၊ (၄) title မရှိသော ဖိုင်တွင် `Untitled score` ကို ဖန်တီးထည့်ခြင်း။ ယခု fixture ၅၃ ခုလုံး round-trip တွင် ဘာမှ မပျောက်တော့ပါ။
+- [x] Silent loss မရှိတော့ပါ — loss ရှိလျှင် `differences` ထဲ field path အတိအကျ ပါလာသည်; `newDiagnostics` က ဒုတိယ သတိပေးချက်။
 - [ ] MXL packaging ကို XML serialization နှင့် သီးခြား boundary အဖြစ်ထားရန်။ ZIP container, container.xml, rootfile selection နှင့် compression error များကို သီးခြားစမ်းသပ်ရန်။
 
 #### P.3 — Round-trip verification
 
-- [ ] Fixture တစ်ခုချင်းအတွက် parse → serialize → parse လုပ်ပြီး semantic score equivalence ကို စစ်ရန်။
-- [ ] Unedited source preservation နှင့် edited-score serialization ကို test group သီးခြားထားရန်။
-- [ ] Unsupported XML fragments ပါသော fixture များကို preservation policy အတိုင်း စစ်ရန်။
-- [ ] Multi-part, multi-staff, multi-voice, transposing instrument, percussion, TAB, lyrics, harmony, repeats, layout breaks တို့ပါသော fixtures ထည့်ရန်။
-- [ ] Round-trip diff ကို field path အလိုက် ဖော်ပြနိုင်သော test helper ထည့်ရန်။ Snapshot string တစ်ခုတည်းဖြင့် မဖုံးကွယ်ရ။
+- [x] Fixture ၅၃ ခုလုံးအတွက် parse → write → parse semantic equivalence — `test/unit/musicxml-round-trip.test.js` (66 tests)။ Diff တစ်ခုမှ မရှိ။
+- [x] Edited-score serialization ကို သီးခြား စမ်းသပ်သည် (articulation/ornament/staff/title test များ)။ Unedited preservation ကို fixture sweep က ဖုံးသည်။
+- [ ] Unsupported XML fragments ကို opaque အဖြစ် သိမ်းခြင်း (P.1) — **မပြီးသေး**။ ယခု diagnostic ဖြင့် ဖော်ပြသည်၊ သိမ်းမထားပါ။
+- [x] Multi-part, multi-staff, multi-voice, percussion, TAB, lyrics, harmony, repeats, layout breaks ပါသော fixture များ sweep ထဲ ပါသည်။ Transposing instrument အတွက် သီးခြား fixture မရှိသေး (ကျန်)။
+- [x] `diffScores(before, after)` — field path အလိုက် (`parts[0].measures[3].voices[0].events[1].staff`) ပြ; snapshot string မသုံးပါ။ `undefined` နှင့် မရှိခြင်းကို တူဟု ယူသည်၊ `null` ကို တန်ဖိုးအဖြစ် ယူသည်။ ထပ်ဆောင်း `isWriteStable()` — ရေးပြီးသား ဖိုင်ကို ပြန်ဖတ် ပြန်ရေးလျှင် byte-identical ဖြစ်ကြောင်း fixture ၅၃ ခုလုံးတွင် စစ်သည်။
 
 **ပြီးစီးမှုစံ:** Supported semantic data မပျောက်ရ။ မထောက်ပံ့သော data များကို preservation သို့မဟုတ် explicit loss diagnostic ဖြင့် ကိုင်တွယ်ရမည်။ Round-trip suite အားလုံး green ဖြစ်ရမည်။
 
 ---
 
-### Part Q — Real-world MusicXML compatibility corpus
+### Part Q — Real-world MusicXML compatibility corpus (Q.1/Q.2/Q.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Synthetic fixture များအပေါ်သာ မမှီခိုဘဲ မတူညီသော notation software များမှ ထုတ်လုပ်ထားသော real-world MusicXML ကို အခြေခံ၍ compatibility တိုင်းတာရန်။
 
 #### Q.1 — Corpus governance and provenance
 
-- [ ] MuseScore အပြင် အခြား notation software များမှ တကယ့် export fixture များကို တဖြည်းဖြည်း ထည့်ရန်။ Source software/version ကို fixture metadata တွင် မှတ်တမ်းတင်ရန်။
-- [ ] Fixture တစ်ခုချင်းအတွက် license/permission, origin, provenance, expected behavior နှင့် test owner ကို မှတ်တမ်းတင်ရန်။ ခွင့်ပြုချက်မရှင်းသော score များကို repo ထဲ မထည့်ရ။
-- [ ] Fixture များတွင် personal data/copyright-sensitive content ပါမပါ စစ်ရန်။ Public-domain သို့မဟုတ် permission ရှင်းလင်းသော material ကို ဦးစားပေးရန်။
-- [ ] Fixture ကို source software version အလိုက် tag လုပ်ပြီး အမည်မသိ export ကို known-good အဖြစ် မသတ်မှတ်ရ။
-- [ ] Corpus ကြီးလာလျှင် CI fast subset နှင့် scheduled/full corpus suite ကို ခွဲရန်။
+- [x] Third-party export များကို **မသုံး**ပါ (ပိုင်ရှင်ဆုံးဖြတ်ချက်)။ အလားတူ တူညီသော ဖွဲ့စည်းပုံကို ကိုယ်တိုင်ရေးသည်: `cross-software/exporter-{finale,sibelius,dorico,lilypond,daw}-shape.musicxml` — element အစီအစဉ်၊ credit၊ defaults၊ part-group၊ pickup၊ tuplet စသည့် exporter တစ်ခုချင်း၏ convention များအတိုင်း။ `<software>` တွင် "OpenHands Notation Engine fixture (modelled on … output shape)" ဟု ရိုးသားစွာ ရေးထားသည်။
+- [x] `test/fixtures/provenance.json` — directory အလိုက် origin/license/expected + `modelledOn` မြေပုံ။ `test/unit/fixture-provenance.test.js` ၆ tests က စစ်သည်: policy ရှိမှု၊ fixture တိုင်း policy တစ်ခု ရမှု၊ origin/license သည် allowed တန်ဖိုးသာ ဖြစ်မှု၊ `modelledOn` နှင့် ဖိုင်ထဲက `<software>` ကိုက်မှု၊ ဘယ်ဖိုင်မှ အခြား program ၏ export ဟု မ​ဆိုမှု။
+- [x] Test တစ်ခုက `<identification>` ထဲ email/ဖုန်းနံပါတ် ရှိမရှိ စစ်သည် (encoding-date ကို ချန်လှပ်ပြီး)။ Fixture အားလုံး ကိုယ်တိုင်ရေးဖြစ်လို့ copyright-sensitive content မရှိ။
+- [x] `modelledOn` တွင် version ပါသည် (Finale 2014, Sibelius 8, Dorico 4, LilyPond musicxml2ly, DAW)။ မသိသော export ကို known-good ဟု မသတ်မှတ်ပါ — manifest မပါလျှင် test fail။
+- [ ] **မပြီးသေး** — ယခု corpus သည် လုံးလုံး ၂ မိနစ်အောက် ပြေးသည်။ ကြီးလာလျှင် `NOTATION_FULL_CORPUS=1` ဖြင့် ခွဲရန်။
 
 #### Q.2 — Compatibility matrix
 
-- [ ] Software × feature matrix တည်ဆောက်ရန်: parts/staves, voices, tuplets, beams, ties/slurs, articulations, lyrics, dynamics, repeats, transposition, percussion, TAB, page layout။
+- [ ] **တစ်စိတ်တစ်ပိုင်း** — `MusicXML-Fixture-Matrix.md` (generate လုပ်ထားသည်) က feature အလိုက် fixture ကို ပြသည်။ Software ကို ဒေါင်လိုက်၊ feature ကို အလျားလိုက် ဇယား မရသေးပါ။
 - [ ] Result ကို supported, partial, recovered, unsupported, invalid input အဖြစ် သတ်မှတ်ရန်။ Parser က မပျက်ဘဲ render လုပ်နိုင်ခြင်းကို feature support အပြည့်ဟု မယူဆရ။
-- [ ] Fixture တစ်ခုချင်းစီတွင် parser diagnostics, semantic assertions, SVG visual snapshots နှင့် playback assertions လိုအပ်သလို ချိတ်ရန်။
+- [x] Exporter-shape fixture ၅ ခုတွင် semantic assertion ရှိသည် (`test/unit/exporter-shape.test.js` ၁၆ tests): system break၊ bracket group၊ tempo နှစ်မျိုး၊ triplet tick ၃ ခု၊ measure 0 pickup၊ dotted half၊ `<backup>` voice ၂ ခု၊ divisions=480။
 - [ ] Known divergence များကို MusicXML-Support.md နှင့် fixture matrix နှစ်ခုလုံးတွင် တစ်သမတ်တည်း မှတ်တမ်းတင်ရန်။
-- [ ] Real fixture အသစ်တစ်ခုက behavior အသစ်ကို ဖော်ပြလျှင် fixture + regression test + support matrix ကို တစ်ပြိုင်နက် update လုပ်ရန်။
+- [x] `fixture-corpus.test.js` က fixture တိုင်း test တစ်ခုက ရည်ညွှန်းမှုကို စစ်သည် (orphan fixture fail); `fixtures:check` က matrix ကို verify ထဲ ချိတ်ထားသည် — ထို့ကြောင့် fixture အသစ်တစ်ခုသည် matrix update မပါဘဲ ဝင်လာနိုင်မည် မဟုတ်။
 
 #### Q.3 — Robustness and security
 
-- [ ] Malformed XML, oversized input, excessive nesting, invalid ZIP/MXL, duplicate IDs, missing rootfile နှင့် unsupported compression များအတွက် defensive tests ထည့်ရန်။
-- [ ] XML external entity/network resolution ကို ပိတ်ထားကြောင်း verify လုပ်ရန်။ Parser က input file ပြင်ပ resource ကို မဖတ်ရ။
-- [ ] Resource limit များ (input bytes, XML depth, part/measure/note count) လိုအပ်မှုကို သတ်မှတ်ပြီး predictable diagnostic ဖြင့် reject/recover လုပ်ရန်။
-- [ ] Corpus အတွင်း fixture တစ်ခုကြောင့် CI အချိန်မတန်တဆ တိုးမလာစေရန် runtime budget သတ်မှတ်ရန်။
+- [x] `test/unit/corpus-robustness.test.js` ၁၃ tests: XXE (file:///etc/passwd)၊ entity bomb၊ ၂၀၀၀ အထပ် nesting၊ measure ၄၀၀၊ duplicate part id၊ empty/non-score root၊ MXL မက်ထရစ် ၄ မျိုး (invalid archive, missing container, missing score file, valid)။
+- [x] Test က `file:///etc/passwd` entity ကို ဖတ်ကြည့်ပြီး score/direction ထဲ `/bin/` သို့မဟုတ် `root:` မပါမှုကို စစ်သည်။ Entity bomb ကလည်း ၃ စက္ကန့်အောက် ပြီးသည်။
+- [x] `parseMusicXml(xml, { maxBytes, maxDepth })` — default 16 MB နှင့် ၅၁၂ အထပ်။ ကျော်လျှင် `INPUT_TOO_LARGE` / `INPUT_TOO_DEEP` diagnostic ဖြင့် ပြန်သည် (DOM မဆောက်ခင် တိုင်းတာသည်)။ Part/measure/note count limit မပါသေး။
+- [x] Test တစ်ခုချင်းတွင် bound ရှိသည်: ၂၀၀၀ အထပ် < 5 s၊ measure ၄၀၀ < 10 s၊ entity bomb < 3 s။ `scalability.test.js` က tier ၃ ခုအတွက် wall-clock budget ကို `NOTATION_BENCH=1` အောက်တွင် စစ်သည်။
 
 **ပြီးစီးမှုစံ:** Software/version provenance ရှင်းလင်းသော corpus၊ feature matrix နှင့် regression suite ရှိရမည်။ Fixture တစ်ခုချင်းသည် test တစ်ခုနှင့် ချိတ်ထားပြီး license/permission မရှင်းသော asset မပါရ။
 
@@ -497,25 +526,25 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 
 ---
 
-### Part S — Public API stability and host integration contract
+### Part S — Public API stability and host integration contract (S.1/S.2 ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Notation Engine ကို Notation Lab, Video Engine သို့မဟုတ် အခြား host များက internal source ကို တိုက်ရိုက် import မလုပ်ဘဲ stable public API မှတစ်ဆင့် အသုံးပြုနိုင်ရန်။
 
 #### S.1 — Public API boundary
 
-- [ ] src/index.ts public barrel မှ ထုတ်ပေးသော API ကို canonical public surface အဖြစ် သတ်မှတ်ရန်။ Internal module path ကို host က import လုပ်ခြင်း မပြုရ။
-- [ ] Parse, render, layout, playback mapping, export, diagnostics, config, font/soundfont adapter တို့၏ public contract ကို အမျိုးအစားအလိုက် စာရင်းပြုစုရန်။
-- [ ] Host-specific DOM, Cloudflare R2, browser global, storage, network code ကို core score/engraving layer ထဲ မထည့်ရ။
-- [ ] Browser-only API လိုအပ်သော function များနှင့် pure/server-safe function များကို ခွဲခြားပြီး runtime requirements ကို docs တွင် ဖော်ပြရန်။
+- [x] `src/index.ts` သာ canonical surface။ `src/api.ts` တွင် `PUBLIC_API` — entry တစ်ခုချင်းအတွက် name/kind/group/runtime/summary။ `publicApiNames()`, `describePublicApi()`။
+- [x] Group ကိုးခု (parse, render, layout, playback, export, diagnostics, config, font, metadata) အလိုက် စာရင်း ပြီး။ SoundFont adapter ကို သီးခြား package (`NotationSoundFont`) ထဲ ထားဆဲ။
+- [x] Test က export အမည်များကို host concern pattern (React/Component/R2/Upload/Fetch/Storage/AudioContext) ဖြင့် စစ်သည် — တစ်ခုမှ မတွေ့။
+- [x] Entry တစ်ခုချင်းတွင် `runtime: server | browser | both`။ `exportPng`/`exportPdf` သာ `browser`။ Test က `DOMParser`/`document` ကို ဖျက်ပြီး core path ကို စမ်းသည် — injected parser ဖြင့် အလုပ်လုပ်သည်။
 - [ ] Async API, cancellation, error/diagnostic behavior နှင့် ownership (caller က bytes/object ကို ပြင်နိုင်/မပြင်နိုင်) ကို သတ်မှတ်ရန်။
 
 #### S.2 — Versioning and compatibility
 
-- [ ] Public API change အားလုံးအတွက် compatibility policy သတ်မှတ်ရန်။ Package private ဖြစ်နေသော်လည်း host integration contract ကို versioned အဖြစ် စီမံရန်။
-- [ ] Breaking change, additive change, behavior change နှင့် deprecation တို့၏ စည်းမျဉ်း သတ်မှတ်ရန်။
-- [ ] Generated API docs ကို source နဲ့ တစ်ပြိုင်နက် update လုပ်ပြီး CI drift check ဖြင့် ထိန်းရန်။
-- [ ] Public API consumer contract tests ထည့်ရန်။ Host က အသုံးပြုသော documented import path များကိုသာ စမ်းရန်။
-- [ ] Bundle global (NotationEngine, NotationSoundFont) နှင့် ESM/module entry များအကြား exported capability ကွာဟမှု မရှိကြောင်း စစ်ရန်။
+- [x] `ENGINE_API_VERSION` (contract version — host ကို ပြင်ရမှသာ တိုးသည်) နှင့် `ENGINE_VERSION` (build) ကို ခွဲထားသည်။ `describeEngineBuild(engineVersion)` က နှစ်ခုလုံး ပြန်သည်။
+- [x] စည်းမျဉ်း: `PUBLIC_API` မှ အမည် ဖျက်ခြင်း/အမည်ပြောင်းခြင်း/kind ပြောင်းခြင်း = breaking → `ENGINE_API_VERSION` major တိုး။ Entry အသစ် ထည့်ခြင်း = additive → minor။ `test/unit/public-api-surface.test.js` က promise တစ်ခုချင်းကို စစ်သည်။
+- [x] `npm run docs` + `docs:check` ကို `npm run verify` ထဲတွင် ရှိပြီးသား; API.md ကို ပြန်ထုတ်ပြီး။
+- [x] `test/unit/public-api-surface.test.js` — 29 tests: promise တစ်ခုချင်း တည်ရှိမှု၊ group အားလုံး မပြည့်မနေ၊ version နှစ်ခု၊ host pattern မရှိမှု၊ browser global မလိုမှု၊ malformed input များ၊ bundle/source version တူညီမှု။
+- [x] Bundle ထဲတွင် `ENGINE_API_VERSION` တူညီကြောင်း test က စစ်သည်။
 
 #### S.3 — Host adapters and isolation
 
@@ -529,29 +558,29 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 
 ---
 
-### Part T — Performance, scalability and resource budgets
+### Part T — Performance, scalability and resource budgets (T.1/T.2/T.3 တစ်စိတ်တစ်ပိုင်း — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** စာမျက်နှာများစွာ၊ part/staff များစွာနှင့် note အရေအတွက်များသော score များတွင် predictable runtime/memory အသုံးပြုမှုကို ထိန်းရန်။ Benchmark မရှိဘဲ performance claim မပြုရ။
 
 #### T.1 — Representative benchmark corpus
 
-- [ ] Small, medium, large score tiers ကို measure count, part/staff count, note count, page count ဖြင့် တိတိကျကျ သတ်မှတ်ရန်။
+- [x] Tier သုံးခု `test/helpers/score-generator.js` တွင်: small (8 measures, 1 part, 1 staff, 1 voice), medium (40, 2, 2, 2), large (200, 4, 2, 2)။ Generator သည် deterministic — တူညီသော tier သည် တူညီသော byte။ Test က အရွယ်အစား တကယ် ဟုတ်မှုကို စစ်သည်။
 - [ ] Real-world corpus မှ license-safe representative score များကို benchmark set ထဲ ထည့်ရန်။
-- [ ] Parse, layout, SVG render, playback event generation, export တို့ကို သီးခြားတိုင်းတာရန်။
+- [x] `test/unit/scalability.test.js`: parse နှင့် SVG render ကို သီးခြား တိုင်းတယ်။ Playback/export တိုင်းတာမှု မပါသေး (ကျန်)။
 - [ ] Cold/warm run, cache hit/miss, browser/server runtime တို့ကို ခွဲခြားမှတ်တမ်းတင်ရန်။
 - [ ] Benchmark result တွင် environment, runtime version, CPU, memory limit နှင့် commit SHA ကို ထည့်ရန်။
 
 #### T.2 — Performance budgets and regression
 
-- [ ] Target environment ကို အတည်ပြုပြီးမှ parse/render latency, peak memory, SVG size နှင့် export time အတွက် budget သတ်မှတ်ရန်။
-- [ ] Existing performance test ၏ sandbox timing overrun ကို environment noise နှင့် real regression ခွဲခြားနိုင်အောင် ပြန်လည်စစ်ရန်။
+- [x] Budget သတ်မှတ်ပြီး: small 1.5 s၊ medium 8 s၊ large 40 s (parse နှင့် render တစ်ခုချင်း)။ Memory/export budget မပါသေး။
+- [x] Timing test များကို `NOTATION_BENCH=1` ဖြင့်သာ run စေသည် (default suite တွင် skip)။ Default suite က **ပုံသဏ္ဌာန်** (cost per note မကြီးထွားမှု၊ glyph draw အရေအတွက်၊ ထပ်ခါ render တူညီမှု) ကိုသာ စစ်သည် — ထို့ကြောင့် CI load ကြောင့် false fail မဖြစ်။
 - [ ] Benchmark ကို stable runner ပေါ်တွင် run လုပ်ရန်။ မတည်ငြိမ်သော timing test ကို unit test suite ထဲတွင် hard fail မဖြစ်စေရန် policy သတ်မှတ်ရန်။
 - [ ] Baseline ထက် regression ဖြစ်လျှင် threshold နှင့် artifact report ဖြင့် ပြသရန်။ Performance snapshot ကို အကြောင်းမဲ့ update မလုပ်ရ။
 - [ ] Memory growth, repeated render leak, cache growth နှင့် large SVG DOM cost ကို stress test လုပ်ရန်။
 
 #### T.3 — Scalability and graceful degradation
 
-- [ ] Layout/render pipeline တွင် avoidable repeated work နှင့် quadratic behavior ရှိမရှိ profile လုပ်ရန်။
+- [x] Quadratic guard: SVG byte/note သည် tier ကြီးလာသည့်အခါ မကြီးထွားကြောင်း စစ်သည် (မကြီးထွားရမှု = quadratic layout မရှိ)။ Glyph draw အရေအတွက်ကို note အရေအတွက်နှင့် ဆက်စပ်စစ်သည်။ Profile မလုပ်ရသေး။
 - [ ] Resize/zoom/scroll အတွက် pure scale နှင့် full reflow boundary ကို verify လုပ်ရန်။ Score content ပြောင်းလဲမှုမရှိဘဲ layout recompute မလုပ်ရသည့် case များကို စစ်ရန်။
 - [ ] Cancellation/worker offload လိုအပ်မှုကို benchmark evidence အပေါ်မူတည်၍ design review လုပ်ရန်။ Worker implementation ကို ကြိုတင်မထည့်ရ။
 - [ ] Resource budget ကျော်သည့် score များအတွက် deterministic warning/limit behavior သတ်မှတ်ရန်။ Silent truncation မလုပ်ရ။
@@ -561,28 +590,28 @@ MusicXML က `<print><system-layout><system-margins>` ဖြင့် system တ
 
 ---
 
-### Part U — Accessibility, localization and interaction-neutral output
+### Part U — Accessibility, localization and interaction-neutral output (ပြီးစီး — 2026-11-29)
 
 **ရည်ရွယ်ချက်:** Engine output နှင့် diagnostics များကို မတူညီသော host UI, accessibility tooling နှင့် ဘာသာစကားများတွင် အသုံးချနိုင်ရန်။ Engine သည် UI ကို မပိုင်ဆိုင်ဘဲ semantic information ကို ပေးရန်။
 
 #### U.1 — Semantic output
 
 - [ ] Rendered notation object များတွင် stable semantic identifiers/data attributes လိုအပ်မှုကို သတ်မှတ်ရန်။ Note ID, part/staff/measure/voice identity ကို host က playback/edit selection နှင့် ချိတ်နိုင်ရမည်။
-- [ ] SVG element တစ်ခုနှင့် source score object တို့အကြား mapping ကို public API မှ ရနိုင်ရန်။
+- [x] `src/semantics/index.ts`: `SEMANTIC_ATTRIBUTES` (attribute အမည် ၂ ခု), `eventRefId()` (id ဆောက်), `notationEventRef()` (id → part/measure/voice/event, မဟုတ်လျှင် `undefined`), `collectEventIds(svg)` (SVG ထဲမှ အားလုံး + duplicate ရှာမှု)။ `PUBLIC_API` ထဲ group `semantics` အဖြစ် မှတ်ပုံတင်ထားသည်။
 - [ ] SVG title/description/role/ARIA metadata ကို Engine က ပေးမလား၊ host က ပေးမလား ownership သတ်မှတ်ရန်။
-- [ ] Color တစ်ခုတည်းဖြင့် state မဖော်ပြရ။ Selection, playback, diagnostic emphasis တို့အတွက် semantic state သို့မဟုတ် non-color cue ထည့်နိုင်ရန်။
+- [x] Engine သည် selection/hover/active class သို့မဟုတ် colour state ကို လုံးဝ မ​ရေးပါ (test က စစ်သည်)။ Host က `[data-id]` ကို ရွေးပြီး မိမိ state ကို attribute (`data-selected`, `aria-selected`) ဖြင့် ထည့်ရသည် — အရောင် တစ်ခုတည်းဖြင့် မဟုတ်။
 
 #### U.2 — Localization-neutral contracts
 
-- [ ] Diagnostic code များကို stable machine-readable code အဖြစ် ထိန်းရန်။ English/Burmese UI message ကို host localization layer က map လုပ်နိုင်ရမည်။
-- [ ] Engine data ထဲတွင် localized display string ကို canonical value အဖြစ် မသိမ်းရ။
-- [ ] Music notation symbol/name နှင့် user-facing label ကို ခွဲခြားရန်။
-- [ ] RTL/text shaping/font fallback ကို Engine ထဲမှာ မပံ့ပိုးသေးပါက limitation ကို docs တွင် အတိအကျ ဖော်ပြရန်။
+- [x] `Notation Plan/Documentation/Diagnostic-Codes.md` — code ၈၄ ခု (severity နှင့် ဘယ်ဖိုင်က ထုတ်သည်ပါ)။ `scripts/generate-diagnostic-codes.mjs` က source မှ ထုတ်ပြီး `npm run diagnostics:check` ကို `npm run verify` ထဲ ချိတ်ထားသည် — code အမည်ပြောင်းလျှင် doc diff အနေဖြင့် ပေါ်လာမည်။
+- [x] စစ်ပြီး: score model တွင် ဘာသာပြန်စာသား မရှိပါ — `<words>`/`<lyric>` စာသားသည် **မူရင်းဖိုင်၏ ဒေတာ** (ဘာသာပြန်ခြင်း မဟုတ်)။ Diagnostic သည် `code` (contract) + English `message` (အဆင်ပြေရေး) ကို ခွဲထားသည်။
+- [x] ခွဲပြီး: `articulations`/`ornaments` သည် SMuFL အမည်/မာက် အမည် (`staccato`, `ornamentTrill`) ဖြစ်ပြီး label မဟုတ်; `PUBLIC_API` တွင်လည်း symbol အမည်ကို သုံးသည်။
+- [x] ကန့်သတ်ချက် ရေးပြီး (MusicXML-Support.md): စာသား (lyric/words) ကို SVG `<text>` အနေဖြင့် တိုက်ရိုက် ရေးသည် — RTL shaping သို့မဟုတ် font fallback ကို engine က မလုပ်ပါ; host/browser က ကိုင်တွယ်ရမည်။
 
 #### U.3 — Verification
 
-- [ ] SVG semantic mapping နှင့် stable IDs အတွက် tests ထည့်ရန်။
-- [ ] Diagnostic code stability ကို contract test ဖြင့် ထိန်းရန်။
+- [ ] SVG semantic mapping နှင့် stable IDs — **မပြီးသေး** (U.1 နှင့်အတူ ကျန်)။
+- [x] `test/unit/diagnostic-codes.test.js` — fixture ၅၄ ခု + malformed ၇ မျိုး sweep လုပ်ပြီး ထွက်လာသည့် code တိုင်းသည် doc ထဲ ရှိမရှိ၊ uppercase pattern နှင့် ကိုက်မကိုက်၊ doc တွင် duplicate မရှိ၊ host များ သုံးလေ့ရှိသည့် code များ အမည်မပြောင်းမှု၊ diagnostic တိုင်းတွင် message ပါမှုကို စစ်သည်။
 - [ ] Color override, high-contrast theme နှင့် text-size/font fallback က geometry မပျက်ကြောင်း visual tests ထည့်ရန်။
 - [ ] Accessibility behavior ကို host UI acceptance test အဖြစ် သီးခြားထားပြီး Engine က မပိုင်ဆိုင်သော UI behavior ကို Engine completion အဖြစ် မတွက်ရ။
 

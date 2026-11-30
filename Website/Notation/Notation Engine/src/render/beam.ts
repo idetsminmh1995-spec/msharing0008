@@ -1,10 +1,5 @@
 import type { BeamShape } from '../geometry/beam-shape.js';
-import {
-  beamYAtX,
-  BEAM_HOOK_LENGTH,
-  BEAM_WIDE_DISTANCE,
-  type BeamSegment,
-} from '../geometry/beam-shape.js';
+import { beamYAtX, type BeamSegment } from '../geometry/beam-shape.js';
 import { svgGroup, svgLine, svgPath, svgNumber } from './svg-primitives.js';
 import { strokeAttributes, strokedShapeAttributes, type LineInkOptions } from './stroke.js';
 import { ENGRAVING_STYLE } from '../notation-defaults/engraving-style.js';
@@ -38,7 +33,7 @@ export interface RenderBeamOptions extends LineInkOptions {
   readonly wideBeams?: boolean;
   /** `beam.wideDistance`: the length below which a beam line is widened. */
   readonly wideDistance?: number;
-  /** `beam.minLength`: the stub length a hook is drawn at. */
+  /** `beam.minLength`: the drawn length of a hook (a partial beam's stub), in staff spaces. */
   readonly hookLength?: number;
   /** The caller's resolved style -- `beam.curveBow` is read from it. */
   readonly style?: ResolvedStyle;
@@ -57,39 +52,38 @@ export interface RenderBeamOptions extends LineInkOptions {
  */
 export function renderBeam(shape: BeamShape, options: RenderBeamOptions): string {
   const { segments, stemXs, thickness, spacing, color } = options;
-  const wideBeams = options.wideBeams ?? false;
-  const wideDistance = options.wideDistance ?? BEAM_WIDE_DISTANCE;
-  const hookLength = options.hookLength ?? BEAM_HOOK_LENGTH;
   const towardNotehead = shape.direction === 'up' ? 1 : -1;
   // See RenderBeamOptions.spacing: SMuFL's beamSpacing is the gap between
   // beams, so successive beam CENTERS are thickness + spacing apart.
   const centerStep = thickness + spacing;
 
+  const hookLengthOption = options.hookLength ?? ENGRAVING_STYLE.beam.minLength;
+  const wide = options.wideBeams === true;
+  const wideDistance = options.wideDistance ?? ENGRAVING_STYLE.beam.wideDistance;
   const lines: string[] = [];
   for (const segment of segments) {
     const anchorX = stemXs[segment.fromIndex];
     if (anchorX === undefined) continue;
     let x1 = anchorX;
     let x2 = stemXs[segment.toIndex] ?? anchorX;
-    if (segment.hook === 'backward') {
-      x2 = anchorX;
-      x1 = anchorX - hookLength;
-    } else if (segment.hook === 'forward') {
-      x2 = anchorX + hookLength;
-    }
-
-    // Wide beams: a line too short to read is drawn at `wideDistance` instead,
-    // growing outward from its own anchor so it keeps the side it belongs to.
-    if (wideBeams && x2 - x1 < wideDistance) {
-      const grow = wideDistance - (x2 - x1);
+    if (segment.hook !== undefined) {
+      // A hook grows OUTWARD from its own stem -- backward from it,
+      // forward past it -- never across it.
+      const hookLength = wide ? Math.max(hookLengthOption, wideDistance) : hookLengthOption;
       if (segment.hook === 'backward') {
-        x1 -= grow;
-      } else if (segment.hook === 'forward') {
-        x2 += grow;
+        x2 = anchorX;
+        x1 = anchorX - hookLength;
       } else {
-        x1 -= grow / 2;
-        x2 += grow / 2;
+        x1 = anchorX;
+        x2 = anchorX + hookLength;
       }
+    } else if (wide && Math.abs(x2 - x1) < wideDistance) {
+      // Too short to read: grow both ends by half the shortfall, so the
+      // beam keeps its own centre rather than drifting off its stems.
+      const grow = (wideDistance - Math.abs(x2 - x1)) / 2;
+      const direction = x2 >= x1 ? 1 : -1;
+      x1 -= grow * direction;
+      x2 += grow * direction;
     }
 
     const offset = (segment.level - 1) * centerStep * towardNotehead;

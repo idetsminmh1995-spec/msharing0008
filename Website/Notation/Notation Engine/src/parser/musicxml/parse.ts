@@ -326,8 +326,26 @@ export interface PrintLayout {
   readonly systemRightMargin?: number;
 }
 
+/**
+ * §10.7 / PLAN.md P.1: a piece of the source file the parser did not
+ * understand, kept verbatim so a host can hand it back on export instead of
+ * losing it. `xml` is the element's own markup, children included.
+ */
+export interface PreservedFragment {
+  readonly partId: string;
+  readonly measureNumber: number;
+  readonly xml: string;
+}
+
 export interface ParseResult {
   readonly score: Score;
+  /**
+   * Unknown measure-level elements, in document order, exactly as they were
+   * written. The score model never holds them -- they are not music the
+   * engine understands -- but dropping them on export would be silent data
+   * loss, so `writeMusicXml` puts them back where they came from.
+   */
+  readonly preservedFragments: readonly PreservedFragment[];
   readonly attributes: readonly MeasureAttributes[];
   /** Effective clef/key/time state at each in-measure `<attributes>` cursor position. */
   readonly attributeChanges: readonly PositionedAttributeChange[];
@@ -382,6 +400,68 @@ export interface DomParserLike {
 
 export interface ParseMusicXmlOptions {
   readonly domParser?: new () => DomParserLike;
+  /**
+   * PLAN.md Q.3: predictable limits, so a hostile file is refused with a
+   * diagnostic instead of exhausting the stack or the heap. Both are far
+   * above any real score -- the deepest real MusicXML nests a few dozen
+   * elements, and the largest published files are a few megabytes.
+   */
+  readonly maxBytes?: number;
+  readonly maxDepth?: number;
+}
+
+/** 16 MB of XML, and 512 levels of element nesting. */
+const DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
+const DEFAULT_MAX_DEPTH = 512;
+
+/**
+ * The deepest element nesting in a text, without building a DOM -- the
+ * point is to refuse the input before the DOM parser recurses into it.
+ * Self-closing tags close themselves, comments and declarations are skipped.
+ */
+function elementDepth(xmlText: string): number {
+  let depth = 0;
+  let deepest = 0;
+  for (let index = 0; index < xmlText.length; index += 1) {
+    if (xmlText[index] !== '<') continue;
+    const next = xmlText[index + 1];
+    if (next === '!' || next === '?') {
+      const end = xmlText.indexOf('>', index);
+      if (end === -1) break;
+      index = end;
+      continue;
+    }
+    const end = xmlText.indexOf('>', index);
+    if (end === -1) break;
+    if (next === '/') {
+      depth = Math.max(0, depth - 1);
+    } else if (xmlText[end - 1] !== '/') {
+      depth += 1;
+      if (depth > deepest) deepest = depth;
+    }
+    index = end;
+  }
+  return deepest;
+}
+
+/** The result for input the parser cannot read at all. */
+function emptyResult(diagnostics: readonly Diagnostic[]): ParseResult {
+  return {
+    score: makeScore({ parts: [] }),
+    attributes: [],
+    attributeChanges: [],
+    diagnostics,
+    tempoMarks: [],
+    midiInstrumentsByPart: new Map(),
+    midiInstrumentInfoByPart: new Map(),
+    directions: [],
+    octaveShifts: [],
+    harmonies: [],
+    prints: [],
+    identity: { creators: {}, rights: [], software: [] },
+    credits: [],
+    preservedFragments: [],
+  };
 }
 
 /** One note/rest event at a specific tick, in a specific voice -- the intermediate record the tick-cursor traversal produces before chord-grouping and Score assembly. */
@@ -513,6 +593,40 @@ function buildSingle(ev: ParsedNoteEvent, startTick?: number): Note | Rest {
  * the first member with a diagnostic, rather than losing the whole
  * measure to an exception.
  */
+/**
+ * MusicXML's cross-staff notation: `<staff>` on a note says where its
+ * NOTEHEAD is drawn, not where its voice lives.
+ *
+ * A voice's own staff is the staff its FIRST event names -- the only rule a
+ * file gives us. An event drawn elsewhere
+ * records that staff as `crossStaffFrom`, which is what the renderer needs to
+ * put a beam back on the staff the voice is written on instead of leaving it
+ * stranded on the one notehead that happens to be borrowed.
+ *
+ * A voice that stays on one staff is returned untouched, so every score
+ * without cross-staff notation keeps the exact objects it had before.
+ */
+function markCrossStaffEvents(events: readonly MeasureEvent[]): readonly MeasureEvent[] {
+  const first = events[0];
+  if (first === undefined) return events;
+  const voiceStaff = first.staff ?? 1;
+  if (events.every((event) => (event.staff ?? 1) === voiceStaff)) return events;
+  return events.map((event) => {
+    if ((event.staff ?? 1) === voiceStaff) return event;
+    if (event.kind === 'chord') {
+      return {
+        ...event,
+        crossStaffFrom: voiceStaff,
+        notes: event.notes.map((note) => ({ ...note, crossStaffFrom: voiceStaff })),
+      };
+    }
+    if (event.kind === 'note') return { ...event, crossStaffFrom: voiceStaff };
+    // A rest borrowed onto another staff is just a rest there: it has no
+    // stem to reach back with, so it records nothing.
+    return event;
+  });
+}
+
 function buildEvent(
   group: readonly ParsedNoteEvent[],
   location: DiagnosticLocation,
@@ -582,8 +696,47 @@ void isPitchStepText; // reserved (e.g. for richer future diagnostics) -- refere
  * conversion is Phase 36, and `.mxl` (compressed) input is Phase 36 too --
  * pass this function the already-decompressed XML text.
  */
+/**
+ * The element's own markup, children included, for `preservedFragments`.
+ * `outerHTML` is the only serializer both a browser Element and the
+ * injected test DOM agree on; a caller that wants the exact original bytes
+ * keeps its own copy of the file, which is what PLAN.md P.1 says is a
+ * different guarantee from this one.
+ */
+function serializeUnknownElement(element: Element): string | undefined {
+  const markup = element.outerHTML;
+  if (typeof markup !== 'string') return undefined;
+  const trimmed = markup.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): ParseResult {
   const diagnostics: Diagnostic[] = [];
+  const preservedFragments: PreservedFragment[] = [];
+
+  const maxBytes = options?.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+  if (xmlText.length > maxBytes) {
+    diagnostics.push(
+      diagnostic(
+        'error',
+        'INPUT_TOO_LARGE',
+        `Input is ${xmlText.length} characters; this parser refuses more than ${maxBytes}.`,
+      ),
+    );
+    return emptyResult(diagnostics);
+  }
+  const depth = elementDepth(xmlText);
+  if (depth > maxDepth) {
+    diagnostics.push(
+      diagnostic(
+        'error',
+        'INPUT_TOO_DEEP',
+        `Input nests ${depth} elements; this parser refuses more than ${maxDepth}.`,
+      ),
+    );
+    return emptyResult(diagnostics);
+  }
 
   const DOMParserCtor: (new () => DomParserLike) | undefined =
     options?.domParser ?? (typeof DOMParser !== 'undefined' ? DOMParser : undefined);
@@ -611,21 +764,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
         `Expected <score-partwise> or <score-timewise>, got "${root?.tagName ?? 'nothing'}".`,
       ),
     );
-    return {
-      score: makeScore({ parts: [] }),
-      attributes: [],
-      attributeChanges: [],
-      diagnostics,
-      tempoMarks: [],
-      midiInstrumentsByPart: new Map(),
-      midiInstrumentInfoByPart: new Map(),
-      directions: [],
-      octaveShifts: [],
-      harmonies: [],
-      prints: [],
-      identity: { creators: {}, rights: [], software: [] },
-      credits: [],
-    };
+    return emptyResult(diagnostics);
   }
 
   const partListEl = firstChildNamed(root, 'part-list');
@@ -1232,6 +1371,13 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
               location,
             ),
           );
+          // PLAN.md P.1: say it AND keep it. The diagnostic tells the caller
+          // what was not understood; this keeps the caller able to write the
+          // file back out without losing the element.
+          const preserved = serializeUnknownElement(child);
+          if (preserved !== undefined) {
+            preservedFragments.push({ partId, measureNumber, xml: preserved });
+          }
         }
       }
 
@@ -1272,7 +1418,7 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
           events.push(buildEvent(group, location, diagnostics, head.tick));
           i = j;
         }
-        voices.push(makeVoice(voiceId, events));
+        voices.push(makeVoice(voiceId, markCrossStaffEvents(events)));
 
         // §10.7: a voice whose events run past what the current time
         // signature implies is kept and rendered anyway -- just warned
@@ -1395,5 +1541,6 @@ export function parseMusicXml(xmlText: string, options?: ParseMusicXmlOptions): 
     ...(fileDefaults !== undefined ? { defaults: fileDefaults } : {}),
     identity,
     credits: parseCredits(root),
+    preservedFragments,
   };
 }

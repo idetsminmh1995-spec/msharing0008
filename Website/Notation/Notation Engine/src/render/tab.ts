@@ -29,7 +29,7 @@ export interface RenderTabNumberOptions extends InkOptions {
    * leaving the reader to notice.
    */
   readonly backgroundColor: string;
-  /** The caller's resolved style -- `tab.maskHalfHeight`/`maskPadding` are read from it. */
+  /** The resolved style table; the mask's own size comes from it. */
   readonly style?: ResolvedStyle;
 }
 
@@ -70,6 +70,12 @@ export function renderTabNumber(
   options: RenderTabNumberOptions,
 ): string {
   if (glyphNames.length === 0) return '';
+  const style = options.style ?? ENGRAVING_STYLE;
+  // The mask is tall enough to clear the digits without eating the
+  // neighbouring string lines, and wide enough that the line stops just
+  // clear of their ink.
+  const maskHalfHeight = style.tab.maskHalfHeight;
+  const maskPadding = style.tab.maskPadding;
   const metrics = glyphNames.map(tabGlyphMetrics);
   let pen = 0;
   let inkLeft = Number.POSITIVE_INFINITY;
@@ -92,9 +98,6 @@ export function renderTabNumber(
   // half the digits' own ink height.
   const baselineY = options.y + (inkTop + inkBottom) / 2;
 
-  const style = options.style ?? ENGRAVING_STYLE;
-  const maskPadding = style.tab.maskPadding;
-  const maskHalfHeight = style.tab.maskHalfHeight;
   const parts: string[] = hasBackground(options.backgroundColor)
     ? [
         svgRect(

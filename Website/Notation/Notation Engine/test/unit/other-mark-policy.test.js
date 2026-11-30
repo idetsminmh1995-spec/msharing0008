@@ -130,7 +130,7 @@ describe('other-articulation / other-ornament mapping policy (PLAN N.3)', () => 
       '<articulations><other-articulation>an unrecognised mark</other-articulation></articulations>',
     );
     const parsed = NE.parseMusicXml(source, { domParser });
-    assert.deepEqual(codesOf(parsed), ['UNSUPPORTED_ARTICULATION']);
+    assert.deepEqual(codesOf(parsed), ['UNSUPPORTED_OTHER_ARTICULATION']);
     assert.equal(firstNote(parsed).extensionMarks, undefined);
     const { svg } = NE.renderFromMusicXml(source, { domParser });
     // The free-form text is a description, never a mark to set.
@@ -142,7 +142,7 @@ describe('other-articulation / other-ornament mapping policy (PLAN N.3)', () => 
       score('<articulations><other-articulation smufl="notAGlyph"/></articulations>'),
       { domParser },
     );
-    assert.deepEqual(codesOf(parsed), ['UNSUPPORTED_ARTICULATION']);
+    assert.deepEqual(codesOf(parsed), ['UNSUPPORTED_OTHER_ARTICULATION']);
     assert.match(parsed.diagnostics[0].message, /notAGlyph/);
   });
 
@@ -154,7 +154,7 @@ describe('other-articulation / other-ornament mapping policy (PLAN N.3)', () => 
         score(`<articulations><other-articulation smufl="${glyph}"/></articulations>`),
         { domParser },
       );
-      assert.deepEqual(codesOf(parsed), ['UNSUPPORTED_ARTICULATION'], `${glyph} must be refused`);
+      assert.deepEqual(codesOf(parsed), ['UNSUPPORTED_OTHER_ARTICULATION'], `${glyph} must be refused`);
       assert.equal(firstNote(parsed).extensionMarks, undefined, `${glyph} must not become a mark`);
     }
   });

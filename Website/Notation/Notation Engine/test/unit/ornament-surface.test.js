@@ -66,7 +66,7 @@ describe('ornament surface: fixture, drawing and playback agree (PLAN N.3.3)', (
   test('the only diagnostic is the deliberate one, and it names what it ignored', () => {
     const parsed = NE.parseMusicXml(SOURCE, { domParser });
     const codes = Array.from(parsed.diagnostics, (d) => d.code);
-    assert.deepEqual(codes, ['UNSUPPORTED_ORNAMENT']);
+    assert.deepEqual(codes, ['UNSUPPORTED_OTHER_ORNAMENT']);
     assert.match(parsed.diagnostics[0].message, /other-ornament/);
     assert.match(parsed.diagnostics[0].message, /engraver's own mark/);
   });

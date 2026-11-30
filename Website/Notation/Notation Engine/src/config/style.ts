@@ -114,6 +114,32 @@ export function styleDefault(path: string): number | boolean | undefined {
   return FIELD_BY_PATH.get(path)?.value;
 }
 
+/**
+ * Whether `value` may stand in for a knob whose house default is `defaultValue`.
+ *
+ * A knob's SIGN is part of its contract. `barline.repeatDotUpperY` and the
+ * time signature baselines are offsets up the page, so the table ships them
+ * negative (-1.5, -3); a validator that demanded "non-negative" rejected the
+ * very values the table itself holds, which made those knobs silently
+ * unconfigurable -- `resolveStyle` dropped the number and the drawing kept
+ * the house one. So the default is the evidence: a knob that ships negative
+ * takes any finite number, and only a knob that ships non-negative keeps the
+ * floor that stops a negative width reaching the SVG as a zero-width line.
+ */
+function acceptsStyleValue(defaultValue: unknown, value: unknown): boolean {
+  if (typeof defaultValue === 'boolean') return typeof value === 'boolean';
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+  return typeof defaultValue === 'number' && defaultValue < 0 ? true : value >= 0;
+}
+
+/** What `acceptsStyleValue` demands of a value, for a diagnostic's wording. */
+function styleValueRule(defaultValue: unknown): string {
+  if (typeof defaultValue === 'boolean') return 'true or false';
+  return typeof defaultValue === 'number' && defaultValue < 0
+    ? 'a finite number'
+    : 'a non-negative number';
+}
+
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === 'object') {
     for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
@@ -164,7 +190,7 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
   for (const [section, defaultValue] of Object.entries(ENGRAVING_STYLE)) {
     const override = (overrides as Record<string, unknown>)[section];
     if (typeof defaultValue === 'number') {
-      if (typeof override === 'number' && Number.isFinite(override) && override >= 0) {
+      if (acceptsStyleValue(defaultValue, override)) {
         merged[section] = override;
         overridden.add(section);
       } else {
@@ -180,23 +206,7 @@ export function resolveStyle(overrides?: StyleConfig): StyleResolution {
     for (const [field, value] of Object.entries(normalised[section] ?? {})) {
       const defaults = defaultValue as Record<string, unknown>;
       if (!(field in defaults)) continue;
-      const expected = defaults[field];
-      if (typeof expected === 'boolean') {
-        if (typeof value !== 'boolean') continue;
-      } else if (
-        typeof value !== 'number' ||
-        !Number.isFinite(value) ||
-        // Most of the table is a WIDTH, and a negative width would reach
-        // the SVG as a zero-width line -- a rendering bug rather than the
-        // bad config it is. A few leaves are signed BY DESIGN, though: the
-        // three time-signature baselines and the two repeat-dot positions
-        // are measured upward from the staff's bottom line, so -3 is the
-        // house value and rejecting negatives silently made every one of
-        // them unsettable.
-        (value < 0 && (expected as number) >= 0)
-      ) {
-        continue;
-      }
+      if (!acceptsStyleValue(defaults[field], value)) continue;
       sectionOut[field] = value;
       overridden.add(`${section}.${field}`);
     }
@@ -229,12 +239,12 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
       continue;
     }
     if (typeof defaults === 'number') {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      if (!acceptsStyleValue(defaults, value)) {
         out.push({
           severity: 'warning',
           code: 'INVALID_CONFIG_VALUE',
           path: `style.${section}`,
-          message: `style.${section} must be a non-negative number, but is ${JSON.stringify(value)}.`,
+          message: `style.${section} must be ${styleValueRule(defaults)}, but is ${JSON.stringify(value)}.`,
         });
       }
       continue;
@@ -269,31 +279,12 @@ export function styleDiagnostics(overrides?: StyleConfig): readonly ConfigDiagno
           message: `${path} was accepted but nothing reads it yet (${unwired}).`,
         });
       }
-      if (typeof sectionDefaults[field] === 'boolean') {
-        if (typeof fieldValue !== 'boolean') {
-          out.push({
-            severity: 'warning',
-            code: 'INVALID_CONFIG_VALUE',
-            path,
-            message: `${path} must be true or false, but is ${JSON.stringify(fieldValue)}.`,
-          });
-        }
-        continue;
-      }
-      // A leaf whose house value is negative is signed by design (a
-      // baseline, a dot's position), so only the sign the table itself
-      // does not use is invalid.
-      const signed = (sectionDefaults[field] as number) < 0;
-      if (
-        typeof fieldValue !== 'number' ||
-        !Number.isFinite(fieldValue) ||
-        (!signed && fieldValue < 0)
-      ) {
+      if (!acceptsStyleValue(sectionDefaults[field], fieldValue)) {
         out.push({
           severity: 'warning',
           code: 'INVALID_CONFIG_VALUE',
           path,
-          message: `${path} must be ${signed ? 'a' : 'a non-negative'} number, but is ${JSON.stringify(fieldValue)}.`,
+          message: `${path} must be ${styleValueRule(sectionDefaults[field])}, but is ${JSON.stringify(fieldValue)}.`,
         });
       }
     }
