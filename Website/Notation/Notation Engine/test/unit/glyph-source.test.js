@@ -42,7 +42,12 @@ const SCORE = `<?xml version="1.0" encoding="UTF-8"?>
   </part>
 </score-partwise>`;
 
+/** The SMuFL name of every glyph drawn from artwork, in drawing order. */
 const drawnGlyphs = (svg) => [...svg.matchAll(/data-glyph="([^"]+)"/g)].map((match) => match[1]);
+
+/** The engine's own id for every glyph drawn from artwork, in drawing order. */
+const drawnIds = (svg) =>
+  [...svg.matchAll(/data-original-id="([^"]+)"/g)].map((match) => match[1]);
 
 describe('glyph source: the font, or our own artwork (Part W.6)', () => {
   test('the default source is the font, so existing scores are untouched', () => {
@@ -55,31 +60,36 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
   test('source "original" draws noteheads, clefs, accidentals, rests and digits from geometry', () => {
     const { svg } = render(SCORE, { glyphs: { source: 'original' } });
     const drawn = drawnGlyphs(svg);
-    assert.ok(drawn.includes('msharing.clef.f'), `clef from artwork: ${drawn.join(', ')}`);
-    assert.ok(drawn.includes('msharing.accidental.flat'));
-    assert.ok(drawn.includes('msharing.notehead.filled'));
-    assert.ok(drawn.includes('msharing.rest.half'));
-    assert.ok(drawn.includes('msharing.timeSignature.4'));
+    const ids = drawnIds(svg);
+    assert.ok(ids.includes('msharing.clef.f'), `clef from artwork: ${ids.join(', ')}`);
+    assert.ok(ids.includes('msharing.accidental.flat'));
+    assert.ok(ids.includes('msharing.notehead.filled'));
+    assert.ok(ids.includes('msharing.rest.half'));
+    assert.ok(ids.includes('msharing.timeSignature.4'));
+    // `data-glyph` names the SMuFL glyph, so a score names its glyphs the
+    // way the notation does.
+    assert.ok(drawn.includes('fClef'), `SMuFL names: ${drawn.join(', ')}`);
     // and they are real paths, not text
     assert.match(svg, /<path d="M[^"]*" fill="#[0-9a-fA-F]{3,6}"/);
   });
 
-  test('a glyph we have not drawn still comes from the font, so nothing disappears', () => {
-    // The noteheads are drawn and pppp is not, so one score that uses both
-    // proves the two paths coexist instead of one quietly replacing the other.
-    const xml = SCORE.replace(
-      '</measure>',
-      '<direction placement="below"><direction-type><dynamics><pppp/></dynamics></direction-type></direction>' +
-        '</measure>',
-    );
+  test('a glyph we have not drawn is never borrowed from a font', () => {
+    // W.12.2: `original` mode has one source. A mark the artwork does not
+    // carry is left out and reported -- the recorder says `missing`, and no
+    // font-family appears anywhere in the output. The old behaviour (fall
+    // back to the font per glyph) is what made a substituted shape invisible.
     const uses = new Map();
     NE.setGlyphUseRecorder((glyph, used) => uses.set(glyph, used));
-    const { svg } = render(xml, { glyphs: { source: 'original' } });
+    const undrawn = NE.renderNamedGlyph('brassMuteClosed', 'a glyph nobody drew', {
+      x: 0,
+      y: 0,
+      color: '#000',
+      fontFamily: 'Bravura',
+      glyphSource: 'original',
+    });
     NE.setGlyphUseRecorder(undefined);
-    assert.ok(drawnGlyphs(svg).length > 0, 'the drawn glyphs are still drawn');
-    assert.equal(uses.get('noteheadBlack'), 'original');
-    assert.equal(uses.get('dynamicPPPP'), 'font');
-    assert.match(svg, /font-family="Bravura"/, 'the undrawn dynamic falls back to the font');
+    assert.equal(undrawn, '');
+    assert.equal(uses.get('brassMuteClosed'), 'missing');
   });
 
   test('the recorder reports every glyph and where it came from', () => {
@@ -112,6 +122,38 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
     const head = drawnGlyphs(svg)[0];
     const glyphMarkup = svg.slice(svg.indexOf(`data-glyph="${head}"`) - 60);
     assert.doesNotMatch(glyphMarkup.slice(0, 400), /font-family/);
+  });
+
+  test('a glyph the artwork cannot draw is reported, never substituted', () => {
+    const seen = [];
+    NE.setMissingGlyphReporter((name, what) => seen.push([name, what]));
+    const markup = NE.renderNamedGlyph('brassMuteClosed', 'mute', {
+      x: 0,
+      y: 0,
+      color: '#000',
+      glyphSource: 'original',
+    });
+    NE.setMissingGlyphReporter(undefined);
+    assert.equal(markup, '', 'nothing was drawn in its place');
+    assert.deepEqual(seen, [['brassMuteClosed', 'mute']], 'and the caller heard about it');
+  });
+
+  test('a score that asks for undrawn artwork says so in its diagnostics', () => {
+    // A composite time signature draws a plus sign between its numbers.
+    // The artwork has no plus yet, so the render reports GLYPH_NOT_DRAWN
+    // rather than borrowing a shape from a font it no longer ships.
+    const xml = SCORE.replace(
+      '<beats>4</beats><beat-type>4</beat-type>',
+      '<beats>3+2</beats><beat-type>8</beat-type>',
+    );
+    const { svg, diagnostics } = NE.renderFromMusicXml(xml, {
+      domParser,
+      config: { glyphs: { source: 'original' } },
+    });
+    const missing = diagnostics.filter((d) => d.code === 'GLYPH_NOT_DRAWN');
+    assert.ok(missing.length > 0, `expected a GLYPH_NOT_DRAWN, got ${diagnostics.map((d) => d.code).join(', ')}`);
+    assert.ok(missing.some((d) => d.message.includes('timeSigPlus')), missing[0].message);
+    assert.ok(!svg.includes('timeSigPlus'), 'and the mark is not faked');
   });
 
   test('no drawn glyph is unreachable: every fixture that asks for one gets it', () => {

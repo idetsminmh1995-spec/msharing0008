@@ -90,6 +90,7 @@ export function renderLyricRow(
                 fontFamily: options.musicFont,
                 fontSize: options.fontSize,
                 color: options.color,
+                glyphSource: options.glyphSource,
               },
             ),
           );
@@ -102,6 +103,7 @@ export function renderLyricRow(
               fontFamily: options.musicFont,
               fontSize: options.fontSize,
               color: options.color,
+              glyphSource: options.glyphSource,
             }),
           );
         }

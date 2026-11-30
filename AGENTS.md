@@ -143,9 +143,15 @@ Run every command from `Website/Notation/Notation Engine/`.
 
 - Artwork lives in `src/glyphs/original/` split by family (`geometry.ts`
   clefs/noteheads/rests/accidentals, `numerals.ts` digits, `symbols.ts`
-  ornaments/articulations/dynamics/techniques/pedals). A glyph is
+  ornaments/articulations/techniques/pedals, `dynamics.ts` the dynamic
+  letters, `text-symbols.ts` chord-symbol and lyric marks). A glyph is
   `{id, category, status, smuflName, advanceWidth, anchors?, fills?, strokes?}`
   in staff spaces, y up, origin at the reference point -- never a codepoint.
+- A word-shaped mark is composed from letters, not drawn as one path: a
+  dynamic is `p`/`f`/`m`/`s`/`z`/`r`/`n` on one baseline, so `ppp` and `p`
+  agree by construction. Text-scale marks (`csym*`, `lyrics*`) are drawn on a
+  four-space text em and rendered at `fontSize / 4`; an accidental at text
+  scale is the accidental's own artwork under a `csym*` alias, not a redraw.
 - A family shares one pen: one stroke width, one wave skeleton, one numeral
   box. Draw the family, not ten unrelated shapes; a family that does not share
   its skeleton stops looking like a family at score size.
@@ -158,6 +164,18 @@ Run every command from `Website/Notation/Notation Engine/`.
   `glyphs:specimen`, `glyphs:coverage` (`glyphs:check` is part of `verify`).
   Coverage renders every fixture with `glyphs.source = "original"` and fails
   the build if a glyph that has artwork still came from the font.
+- Every path that stamps a glyph must forward `glyphSource`, including the
+  scaled ones (`drawTextScaledGlyph`, `renderNamedGlyph` with `scale`, the
+  chord-symbol and lyric renderers). A renderer that builds its own option
+  object and forgets the flag silently typesets in `original` mode, and the
+  use recorder never hears about it -- that is how seven text-scale glyphs
+  stayed hidden until the flag was threaded through.
+- Measurements are cached per definition object (`glyphMeasureCacheStats()`);
+  the cache holds frozen numbers, never markup, so two draws cannot share a
+  mutable node.
+- A category is complete only when `glyphCategoryAudit()` computes it so: no
+  planned and no unsupported glyph. Never write "done" beside a family by
+  hand.
 
 ## MusicXML transposition (PLAN Part D)
 

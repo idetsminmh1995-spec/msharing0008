@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-947 exported symbols, by module.
+953 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1192,6 +1192,8 @@ The diagnostics `level` lets through, in their original order.
 | interface | `GlyphInfo` | Everything the engine knows about one glyph: its SMuFL name and codepoint (font-independent) plus any Bravura-specific advance-width, bounding-box and anchor data (font-specific -- a different SMuFL font would supply different metrics for the same name+codepoint). |
 | function | `codepointToChar` | "U+E0A4" -> the actual JS string character at that codepoint. |
 | interface | `MusicFontMetricsProvider` | Everything the engine needs from ONE music font's own metrics: where each glyph's ink sits, how wide it advances, where its anchors are, and the engraving defaults that go with it. |
+| function | `registerBuiltInMusicFontMetrics` | Names the provider this engine ships alongside the bundled font table. |
+| function | `builtInMusicFontMetrics` | The provider this engine ships as its own artwork's metrics. |
 | function | `registerMusicFontMetrics` | Adds a font's metrics under its own name. |
 | function | `musicFontMetricsFor` | The provider registered for `fontName`, or undefined when there is none. |
 | function | `registeredMusicFontMetrics` | Every registered provider, for diagnostics and tests. |
@@ -1222,6 +1224,13 @@ The diagnostics `level` lets through, in their original order.
 | function | `pathBBox` | The exact bounding box of a path, sampled: straight segments contribute their endpoints, curves contribute their control hull sampled at a fixed resolution. |
 | function | `pathCommandCount` | How many drawing commands a path uses -- the compactness measure. |
 | function | `scalePath` | Scale every coordinate by a factor, so one geometry serves every size. |
+
+### `src/glyphs/original/dynamics.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `DYNAMIC_GLYPHS` | Every dynamic level the engine's own MusicXML mapping asks for. |
+| const | `DYNAMIC_LETTERS` | The letters the family is built from, exposed so a test can prove the pen is one pen. |
 
 ### `src/glyphs/original/families.ts`
 
@@ -1268,6 +1277,12 @@ The diagnostics `level` lets through, in their original order.
 | const | `SYMBOL_GLYPHS` |  |
 | const | `FINGERING_GLYPHS` | The fingering digits: the numeral shapes, one octave of them. |
 | const | `PEDAL_GLYPHS` | The two pedal marks, which are the last glyphs a fixture still reached for in the font. |
+
+### `src/glyphs/original/text-symbols.ts`
+
+| | Name | Summary |
+|---|---|---|
+| const | `TEXT_SYMBOL_GLYPHS` |  |
 
 ### `src/glyphs/original/types.ts`
 
@@ -1953,8 +1968,9 @@ The diagnostics `level` lets through, in their original order.
 
 | | Name | Summary |
 |---|---|---|
-| type | `GlyphUse` | Which artwork a glyph was actually drawn from, reported to a recorder. |
+| type | `GlyphUse` | Which artwork a glyph was drawn from -- or that nothing was, because the engine has no artwork for it and no longer has a font to borrow one from. |
 | function | `setGlyphUseRecorder` | Watches what the engine draws, and from where. |
+| function | `setMissingGlyphReporter` | Hears about a glyph the engine could not draw, once per render. |
 | type | `DrawGlyphOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |
 | function | `drawGlyph` | One SMuFL glyph, drawn at a position. |
 | interface | `GlyphAtPointOptions` | `fontFamily` is the MUSIC font (`config.fonts.musicFont`). |

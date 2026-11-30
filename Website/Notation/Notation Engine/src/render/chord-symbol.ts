@@ -47,6 +47,7 @@ export function renderChordSymbol(
             fontFamily: options.musicFont,
             fontSize: options.fontSize,
             color: options.color,
+            glyphSource: options.glyphSource,
           }),
         );
       }

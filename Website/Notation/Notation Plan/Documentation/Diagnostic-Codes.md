@@ -18,7 +18,7 @@ Codes: 90 (11 error, 36 warning, 37 info, 6 other).
 | `DRUM_NOTE_OUT_OF_RANGE` | -- | src/drums/drum-map.ts |
 | `DRUM_NOTE_UNMAPPED` | -- | src/drums/drum-map.ts |
 | `GLYPH_MAPPING_BROKEN` | error | src/glyphs/original/mapping.ts |
-| `GLYPH_NOT_DRAWN` | warning | src/glyphs/original/index.ts, src/glyphs/original/mapping.ts |
+| `GLYPH_NOT_DRAWN` | warning | src/glyphs/original/index.ts, src/glyphs/original/mapping.ts, src/render-from-musicxml.ts |
 | `INPUT_TOO_DEEP` | error | src/parser/musicxml/parse.ts |
 | `INPUT_TOO_LARGE` | error | src/parser/musicxml/parse.ts |
 | `INVALID_BOOLEAN_ATTRIBUTE` | warning | src/parser/musicxml/note.ts |
