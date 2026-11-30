@@ -237,7 +237,9 @@ var NotationEngine = (() => {
     glyphForAugmentationDot: () => glyphForAugmentationDot,
     glyphForBarline: () => glyphForBarline,
     glyphForClef: () => glyphForClef,
+    glyphForDynamic: () => glyphForDynamic,
     glyphForFlagCount: () => glyphForFlagCount,
+    glyphForNavigation: () => glyphForNavigation,
     glyphForNoteType: () => glyphForNoteType,
     glyphForRest: () => glyphForRest,
     glyphForTimeSigChar: () => glyphForTimeSigChar,
@@ -69792,10 +69794,10 @@ var NotationEngine = (() => {
     }
   ];
   var BY_GROUP = new Map(NOTEHEAD_GROUPS.map((g) => [g.group, g]));
-  function noteheadGlyph(group, headType, stem = "down") {
+  function noteheadGlyph(group, headType, stem2 = "down") {
     const row = BY_GROUP.get(group);
     if (row === void 0) return void 0;
-    return (stem === "up" ? row.upStem ?? row.glyphs : row.glyphs)[headType];
+    return (stem2 === "up" ? row.upStem ?? row.glyphs : row.glyphs)[headType];
   }
   var MUSICXML_NOTEHEAD_TO_GROUP = {
     normal: "normal",
@@ -72438,6 +72440,609 @@ ${children.join("\n")}
     }
   ];
 
+  // src/glyphs/original/families.ts
+  var round3 = (value) => Math.round(value * 1e3) / 1e3;
+  var LETTER_STROKE = 0.14;
+  var stem = (x2, height, thickness = LETTER_STROKE) => rectPath(x2, 0, x2 + thickness, height);
+  var bowl = (cx, cy, rx, ry) => [
+    ellipsePath(cx, cy, rx, ry),
+    ellipsePath(cx, cy, rx - LETTER_STROKE * 1.5, ry - LETTER_STROKE * 1.5)
+  ];
+  var LETTERS = {
+    // p: stem descending, bowl on the right at the x-height.
+    p: {
+      width: 0.62,
+      fills: [stem(0.02, 0.78), ...bowl(0.3, 0.34, 0.28, 0.3)],
+      strokes: []
+    },
+    // m: three stems joined by a shoulder, the widest dynamic letter.
+    m: {
+      width: 0.98,
+      fills: [stem(0.02, 0.62), stem(0.36, 0.62), stem(0.7, 0.62)],
+      strokes: [
+        { path: "M0.09 0.62Q0.09 0.86 0.24 0.86Q0.39 0.86 0.39 0.62", width: 0.12 },
+        { path: "M0.43 0.62Q0.43 0.86 0.58 0.86Q0.73 0.86 0.73 0.62", width: 0.12 }
+      ]
+    },
+    // f: stem with a crossbar, the loud half of the ladder.
+    f: {
+      width: 0.56,
+      fills: [stem(0.02, 0.92)],
+      strokes: [
+        { path: "M0.02 0.62Q0.02 0.92 0.26 0.92Q0.44 0.92 0.48 0.78", width: 0.12 },
+        { path: "M-0.06 0.42L0.3 0.42", width: 0.12 }
+      ]
+    },
+    // s: the sibilant, drawn as one S curve with flat terminals.
+    s: {
+      width: 0.5,
+      fills: [],
+      strokes: [
+        {
+          path: "M0.44 0.56Q0.44 0.76 0.24 0.76Q0.04 0.76 0.04 0.58Q0.04 0.4 0.24 0.34Q0.44 0.28 0.44 0.1Q0.44 -0.08 0.24 -0.08Q0.04 -0.08 0.04 0.12",
+          width: 0.13
+        }
+      ]
+    },
+    // z: the same S with a flat top and bottom, for sfz.
+    z: {
+      width: 0.5,
+      fills: [],
+      strokes: [{ path: "M0.05 0.74L0.44 0.74L0.05 0.02L0.44 0.02", width: 0.13 }]
+    },
+    // r: stem with one shoulder, for rfz.
+    r: {
+      width: 0.42,
+      fills: [stem(0.02, 0.62)],
+      strokes: [{ path: "M0.02 0.62Q0.02 0.86 0.18 0.86Q0.34 0.86 0.38 0.72", width: 0.12 }]
+    },
+    // n: for niente.
+    n: {
+      width: 0.6,
+      fills: [stem(0.02, 0.6), stem(0.4, 0.6)],
+      strokes: [{ path: "M0.09 0.6Q0.09 0.84 0.24 0.84Q0.4 0.84 0.4 0.6", width: 0.12 }]
+    },
+    // i: a stem with its dot, for niente.
+    i: {
+      width: 0.18,
+      fills: [stem(0.02, 0.6), ellipsePath(0.09, 0.78, 0.075, 0.075)],
+      strokes: []
+    },
+    // e: the last letter niente needs.
+    e: {
+      width: 0.52,
+      fills: [],
+      strokes: [
+        {
+          path: "M0.05 0.3L0.46 0.3Q0.46 0.62 0.25 0.62Q0.04 0.62 0.04 0.28Q0.04 -0.06 0.26 -0.06Q0.42 -0.06 0.46 0.08",
+          width: 0.12
+        }
+      ]
+    },
+    // t: a stem with a crossbar, for niente.
+    t: {
+      width: 0.36,
+      fills: [stem(0.12, 0.8)],
+      strokes: [{ path: "M0.02 0.6L0.34 0.6", width: 0.12 }]
+    }
+  };
+  function dynamicMark(letters, description) {
+    const fills = [];
+    const strokes = [];
+    let pen = 0;
+    for (const letter of letters) {
+      const art = LETTERS[letter];
+      if (art === void 0) throw new Error(`no dynamic letter "${letter}"`);
+      const shift = (path) => path.replace(
+        /(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,
+        (_m, x2, y) => `${round3(Number(x2) + pen)} ${y}`
+      );
+      for (const fill of art.fills) fills.push(shift(fill));
+      for (const stroke of art.strokes)
+        strokes.push({ path: shift(stroke.path), width: stroke.width });
+      pen += art.width;
+    }
+    return {
+      id: `msharing.dynamic.${letters}`,
+      category: "articulation",
+      status: "implemented",
+      smuflName: `dynamic${letters.toUpperCase()}`,
+      description,
+      advanceWidth: round3(pen),
+      anchors: { dynamicCenter: [round3(pen / 2), 0] },
+      fills,
+      ...strokes.length > 0 ? { strokes } : {}
+    };
+  }
+  var dot = (cx, cy, r = 0.12) => ellipsePath(cx, cy, r, r);
+  var restHook = (x2, y, reach, drop) => ({
+    path: `M${x2} ${y}Q${round3(x2 + reach * 0.75)} ${round3(y - drop * 0.15)} ${round3(x2 + reach)} ${round3(y - drop)}`,
+    width: 0.15
+  });
+  function shortRest(flags, type, smuflName) {
+    const stemX = 0.36;
+    const top = 1;
+    const step = 0.42;
+    const strokes = [
+      { path: `M${stemX} ${top}L${stemX} ${round3(top - flags * step - 0.3)}`, width: 0.14 }
+    ];
+    const fills = [dot(stemX - 0.16, round3(top - 0.12), 0.13)];
+    for (let i2 = 0; i2 < flags; i2 += 1) {
+      const y = round3(top - 0.1 - i2 * step);
+      strokes.push(restHook(stemX - 0.02, y, 0.42, 0.3));
+    }
+    return {
+      id: `msharing.rest.${type}`,
+      category: "rest",
+      status: "implemented",
+      smuflName,
+      description: `${type} rest: ${flags} hook${flags === 1 ? "" : "s"} on one stem.`,
+      advanceWidth: 1.1,
+      anchors: { restCenter: [0.45, round3(top - flags * step * 0.5)] },
+      fills,
+      strokes
+    };
+  }
+  function shortFlag(flags, type, smuflName) {
+    const strokes = [];
+    const fills = [];
+    for (let i2 = 0; i2 < flags; i2 += 1) {
+      const top = round3(3.5 - i2 * 0.52);
+      fills.push(
+        `M0 ${top}Q0.42 ${round3(top - 0.22)} 0.5 ${round3(top - 0.62)}Q0.52 ${round3(top - 0.95)} 0.34 ${round3(top - 1.1)}Q0.42 ${round3(top - 0.75)} 0.3 ${round3(top - 0.5)}Q0.2 ${round3(top - 0.32)} 0.08 ${round3(top - 0.22)}Z`
+      );
+    }
+    return {
+      id: `msharing.flag.${type}`,
+      category: "flag",
+      status: "implemented",
+      smuflName,
+      description: `${type} flag: ${flags} crescent${flags === 1 ? "" : "s"} on the stem.`,
+      advanceWidth: 0.6,
+      anchors: { stemUpSE: [0.02, round3(3.5 - 0.02)] },
+      fills,
+      strokes
+    };
+  }
+  var FAMILY_GLYPHS = [
+    // ------------------------------------------------------------ dynamics
+    // The ladder, in the order a conductor says it. `fortissimo` and
+    // `mezzoForte` already exist in `symbols.ts`; these fill in the rungs
+    // between them and below, which is where the gaps were.
+    dynamicMark("p", "p: one bowl."),
+    dynamicMark("pp", "pp: two bowls."),
+    dynamicMark("ppp", "ppp: three bowls, the quietest mark."),
+    dynamicMark("mp", "mp: an m beside a bowl."),
+    dynamicMark("f", "f: one stem with a crossbar."),
+    dynamicMark("fff", "fff: three stems, the loudest mark."),
+    dynamicMark("fp", "fp: an f and a bowl, forte then piano on one note."),
+    dynamicMark("sf", "sf: sforzando, a sudden accent."),
+    dynamicMark("sfz", "sfz: sforzando with the z terminal."),
+    dynamicMark("sffz", "sffz: the heaviest sforzando."),
+    dynamicMark("rfz", "rfz: rinforzando."),
+    dynamicMark("niente", "niente: fading to nothing."),
+    // ------------------------------------------------------- short rests
+    // Only the sixty-fourth: `geometry.ts` already draws the sixteenth and the
+    // thirty-second, and a second definition of the same id would be two
+    // answers to one question.
+    shortRest(3, "sixtyFourth", "rest64th"),
+    // ------------------------------------------------------- short flags
+    shortFlag(4, "sixtyFourth", "flag64thUp"),
+    // ------------------------------------------------ microtonal accidentals
+    {
+      id: "msharing.accidental.microtonal.quarterSharp",
+      category: "accidental",
+      status: "implemented",
+      smuflName: "accidentalQuarterSharp",
+      description: "Quarter-tone sharp: one vertical, one half-height crossbar.",
+      advanceWidth: 0.85,
+      anchors: { accidentalCenter: [0, 0] },
+      fills: [rectPath(-0.07, -0.62, 0.07, 0.62), rectPath(-0.26, 0.02, 0.26, 0.16)]
+    },
+    {
+      id: "msharing.accidental.microtonal.threeQuarterSharp",
+      category: "accidental",
+      status: "implemented",
+      smuflName: "accidentalThreeQuarterTonesSharp",
+      description: "Three-quarter-tone sharp: a sharp with one crossbar removed.",
+      advanceWidth: 0.95,
+      anchors: { accidentalCenter: [0, 0] },
+      fills: [
+        rectPath(-0.2, -0.62, -0.06, 0.62),
+        rectPath(0.1, -0.62, 0.24, 0.62),
+        rectPath(-0.34, 0.02, 0.34, 0.16)
+      ]
+    },
+    {
+      id: "msharing.accidental.microtonal.threeQuarterFlat",
+      category: "accidental",
+      status: "implemented",
+      smuflName: "accidentalThreeQuarterTonesFlat",
+      description: "Three-quarter-tone flat: a flat with a slashed bowl.",
+      advanceWidth: 0.8,
+      anchors: { accidentalCenter: [0, 0] },
+      fills: [
+        rectPath(-0.2, -0.72, -0.07, 0.62),
+        "M-0.07 0.2Q0.3 0.12 0.3 -0.16Q0.3 -0.4 -0.07 -0.42Z"
+      ],
+      strokes: [{ path: "M-0.3 -0.5L0.32 0.3", width: 0.1 }]
+    },
+    {
+      id: "msharing.accidental.microtonal.sori",
+      category: "accidental",
+      status: "implemented",
+      smuflName: "accidentalSori",
+      description: "Sori: the Persian quarter-tone sign, a flat with a loop.",
+      advanceWidth: 0.9,
+      anchors: { accidentalCenter: [0, 0] },
+      fills: [
+        rectPath(-0.24, -0.7, -0.11, 0.6),
+        "M-0.11 0.18Q0.26 0.1 0.26 -0.18Q0.26 -0.44 -0.11 -0.46Z"
+      ],
+      strokes: [{ path: "M0.06 -0.1Q0.3 -0.1 0.3 0.14", width: 0.1 }]
+    },
+    {
+      id: "msharing.accidental.microtonal.koron",
+      category: "accidental",
+      status: "implemented",
+      smuflName: "accidentalKoron",
+      description: "Koron: the Persian quarter-tone flat, a bowl with a tail.",
+      advanceWidth: 0.85,
+      anchors: { accidentalCenter: [0, 0] },
+      fills: ["M-0.24 0.16Q0.16 0.08 0.16 -0.2Q0.16 -0.46 -0.24 -0.48Z"],
+      strokes: [{ path: "M0.16 -0.2Q0.42 -0.24 0.4 -0.5", width: 0.11 }]
+    },
+    {
+      id: "msharing.accidental.courtesy",
+      category: "accidental",
+      status: "implemented",
+      smuflName: "accidentalParensLeft",
+      smuflAliases: ["accidentalParensRight"],
+      description: "Courtesy parenthesis: the bracket set around an editorial accidental.",
+      advanceWidth: 0.3,
+      anchors: { accidentalCenter: [0, 0] },
+      strokes: [{ path: "M0.1 0.5Q-0.08 0 -0.08 0Q-0.08 0 0.1 -0.5", width: 0.09 }]
+    },
+    // ------------------------------------------------ articulations left out
+    {
+      id: "msharing.articulation.strongAccent",
+      category: "articulation",
+      status: "implemented",
+      smuflName: "articStrongAccentAbove",
+      smuflAliases: ["articStrongAccentBelow"],
+      description: "Strong accent: a wider, heavier accent than the plain one.",
+      advanceWidth: 1,
+      anchors: { articulationCenter: [0, 0] },
+      fills: ["M-0.5 0.14L0.5 0L-0.5 -0.14Z"]
+    },
+    {
+      id: "msharing.articulation.upBow",
+      category: "articulation",
+      status: "implemented",
+      smuflName: "stringsUpBow",
+      description: "Up bow: a V open at the top.",
+      advanceWidth: 0.7,
+      anchors: { articulationCenter: [0, 0] },
+      strokes: [{ path: "M-0.26 0.3L0 -0.28L0.26 0.3", width: 0.12 }]
+    },
+    {
+      id: "msharing.articulation.downBow",
+      category: "articulation",
+      status: "implemented",
+      smuflName: "stringsDownBow",
+      description: "Down bow: the same V, closed at the top by a bar.",
+      advanceWidth: 0.7,
+      anchors: { articulationCenter: [0, 0] },
+      strokes: [
+        { path: "M-0.26 -0.3L0 0.28L0.26 -0.3", width: 0.12 },
+        { path: "M-0.26 0.3L0.26 0.3", width: 0.12 }
+      ]
+    },
+    {
+      id: "msharing.articulation.openString",
+      category: "articulation",
+      status: "implemented",
+      smuflName: "stringsHarmonic",
+      description: "Open string / harmonic: the small circle above the note.",
+      advanceWidth: 0.5,
+      anchors: { articulationCenter: [0, 0] },
+      fills: [ellipsePath(0, 0, 0.19, 0.19), ellipsePath(0, 0, 0.09, 0.09)]
+    },
+    {
+      id: "msharing.articulation.snapPizzicato",
+      category: "articulation",
+      status: "implemented",
+      smuflName: "stringsSnapPizzicato",
+      description: "Snap pizzicato: the circle with a tail, a Bartok pizzicato.",
+      advanceWidth: 0.6,
+      anchors: { articulationCenter: [0, 0] },
+      fills: [ellipsePath(0, 0.08, 0.2, 0.2), ellipsePath(0, 0.08, 0.1, 0.1)],
+      strokes: [{ path: "M0 0.12L0 -0.42", width: 0.1 }]
+    },
+    {
+      id: "msharing.articulation.fermataVeryShort",
+      category: "articulation",
+      status: "implemented",
+      smuflName: "fermataVeryShortAbove",
+      smuflAliases: ["fermataVeryShortBelow"],
+      description: "Very short fermata: a narrow arch, a pause on one note.",
+      advanceWidth: 0.6,
+      anchors: { articulationCenter: [0, 0] },
+      strokes: [{ path: "M-0.22 0Q0 0.34 0.22 0", width: 0.14 }],
+      fills: [dot(0, 0.16, 0.1)]
+    },
+    // -------------------------------------------------- noteheads left out
+    {
+      id: "msharing.notehead.square",
+      category: "notehead",
+      status: "implemented",
+      smuflName: "noteheadSquareWhite",
+      description: "Square notehead: hollow, for percussion and shape-note writing.",
+      advanceWidth: 1.2,
+      anchors: { noteheadCenter: [0, 0], stemUpSE: [0.5, 0], stemDownNW: [-0.5, 0] },
+      fills: [rectPath(-0.5, -0.45, 0.5, 0.45), rectPath(-0.36, -0.3, 0.36, 0.3)]
+    },
+    {
+      id: "msharing.notehead.rectangle",
+      category: "notehead",
+      status: "implemented",
+      smuflName: "noteheadRectangleWhite",
+      description: "Rectangular notehead: hollow, for clusters and spoken text.",
+      advanceWidth: 1.5,
+      anchors: { noteheadCenter: [0, 0], stemUpSE: [0.68, 0], stemDownNW: [-0.68, 0] },
+      fills: [rectPath(-0.68, -0.36, 0.68, 0.36), rectPath(-0.54, -0.22, 0.54, 0.22)]
+    },
+    {
+      id: "msharing.notehead.moon",
+      category: "notehead",
+      status: "implemented",
+      smuflName: "noteheadMoon",
+      description: "Moon notehead: a crescent, for shape-note and percussion writing.",
+      advanceWidth: 1.2,
+      anchors: { noteheadCenter: [0, 0], stemUpSE: [0.5, 0], stemDownNW: [-0.5, 0] },
+      fills: ["M0.48 0.5Q-0.52 0.3 -0.52 0Q-0.52 -0.3 0.48 -0.5Q0.04 -0.2 0.04 0Q0.04 0.2 0.48 0.5Z"]
+    },
+    {
+      id: "msharing.notehead.none",
+      category: "notehead",
+      status: "implemented",
+      smuflName: "noteheadNull",
+      description: "Null notehead: no head at all, for a pitch that is implied but not struck.",
+      advanceWidth: 0.3,
+      anchors: { noteheadCenter: [0, 0], stemUpSE: [0.06, 0], stemDownNW: [-0.06, 0] },
+      fills: [rectPath(-0.06, -0.03, 0.06, 0.03)]
+    },
+    // ----------------------------------------------------------- clefs
+    {
+      id: "msharing.clef.g.8va",
+      category: "clef",
+      status: "implemented",
+      smuflName: "gClef8va",
+      description: "Treble clef with a small 8 above, for octave-transposing parts.",
+      advanceWidth: 1.5,
+      anchors: { staffReference: [0, 0], octaveDigit: [0.02, 2.2] },
+      fills: [
+        rectPath(-0.04, -1.55, 0.06, 1.45),
+        rectPath(-0.018, -1.6, 0.47, -1.22),
+        ellipsePath(-0.06, 1.78, 0.16, 0.16),
+        ellipsePath(-0.06, 1.78, 0.075, 0.075),
+        ellipsePath(-0.06, 2.12, 0.18, 0.16),
+        ellipsePath(-0.06, 2.12, 0.085, 0.075)
+      ],
+      strokes: [
+        {
+          path: "M0 -0.35Q0.23 -0.32 0.36 -0.16Q0.5 0 0.5 0.19Q0.49 0.38 0.37 0.5Q0.25 0.63 0.1 0.64Q-0.05 0.65 -0.16 0.56Q-0.26 0.48 -0.28 0.36Q-0.29 0.25 -0.24 0.17Q-0.18 0.09 -0.1 0.08Q-0.02 0.06 0.03 0.1Q0.08 0.14 0.08 0.19",
+          width: 0.13
+        },
+        { path: "M0.02 1.45Q0.2 1.62 0.36 1.42Q0.5 1.24 0.3 1.1", width: 0.12 }
+      ]
+    },
+    // ------------------------------------------------------- navigation
+    {
+      id: "msharing.navigation.repeatDots",
+      category: "barline",
+      status: "implemented",
+      smuflName: "repeatDots",
+      description: "Repeat dots: the pair that sits inside a repeat barline.",
+      advanceWidth: 0.5,
+      anchors: { markCenter: [0.25, 0] },
+      fills: [dot(0.25, 0.5, 0.14), dot(0.25, -0.5, 0.14)]
+    },
+    {
+      id: "msharing.navigation.segno",
+      category: "ornament",
+      status: "implemented",
+      smuflName: "segno",
+      description: "Segno: the S with a slash and two dots.",
+      advanceWidth: 1.1,
+      anchors: { markCenter: [0.55, 0] },
+      strokes: [
+        {
+          path: "M0.2 0.55Q0.75 0.55 0.75 0.28Q0.75 0.05 0.4 0Q0.05 -0.05 0.05 -0.3Q0.05 -0.55 0.6 -0.55",
+          width: 0.13
+        },
+        { path: "M0.05 -0.72L0.85 0.72", width: 0.1 }
+      ],
+      fills: [dot(0.2, -0.34, 0.08), dot(0.68, 0.34, 0.08)]
+    },
+    {
+      id: "msharing.navigation.coda",
+      category: "ornament",
+      status: "implemented",
+      smuflName: "coda",
+      description: "Coda: the crossed circle that marks a jump.",
+      advanceWidth: 1.2,
+      anchors: { markCenter: [0.6, 0] },
+      fills: [ellipsePath(0.6, 0, 0.44, 0.44), ellipsePath(0.6, 0, 0.32, 0.32)],
+      strokes: [{ path: "M0.28 0.32L0.92 -0.32", width: 0.1 }]
+    },
+    // ----------------------------------------------------------- system
+    {
+      id: "msharing.system.staffLine",
+      category: "barline",
+      status: "implemented",
+      smuflName: "staff5Lines",
+      description: "The staff itself: five lines, drawn as one repeatable unit.",
+      advanceWidth: 4,
+      anchors: { staffReference: [0, 0] },
+      fills: [0, 1, 2, 3, 4].map(
+        (line) => rectPath(0, line - STAFF_LINE_THICKNESS / 2, 4, line + STAFF_LINE_THICKNESS / 2)
+      )
+    },
+    {
+      id: "msharing.system.ledgerLine",
+      category: "barline",
+      status: "implemented",
+      smuflName: "legerLine",
+      description: "Ledger line: one short line for a note above or below the staff.",
+      advanceWidth: 1.6,
+      anchors: { staffReference: [0.8, 0] },
+      fills: [rectPath(0, -STAFF_LINE_THICKNESS / 2, 1.6, STAFF_LINE_THICKNESS / 2)]
+    },
+    {
+      id: "msharing.system.bracket",
+      category: "barline",
+      status: "implemented",
+      smuflName: "bracket",
+      description: "Bracket: the square bracket that groups a section.",
+      advanceWidth: 0.8,
+      anchors: { staffReference: [0.4, 0] },
+      fills: [
+        rectPath(0.5, -3.5, 0.66, 3.5),
+        rectPath(0.5, 3.3, 0.1, 3.5),
+        rectPath(0.5, -3.5, 0.1, -3.3)
+      ]
+    },
+    // ------------------------------------------- spans the plan still lists
+    //
+    // Recorded, not drawn: each is a fitted line between two notes rather than
+    // a stamped sign, and the layout code that would fit it does not exist
+    // yet. Saying so here keeps the gap visible in the inventory instead of
+    // leaving a caller to guess why the request failed.
+    {
+      id: "msharing.span.glissando",
+      category: "span",
+      status: "planned",
+      description: "Glissando: the line between two notes, with its text.",
+      advanceWidth: 1.2
+    },
+    {
+      id: "msharing.span.pedalBracket",
+      category: "span",
+      status: "planned",
+      description: "Pedal bracket: the line that joins Ped. to the release mark.",
+      advanceWidth: 1.2
+    },
+    {
+      id: "msharing.span.octaveShift",
+      category: "span",
+      status: "planned",
+      description: "Octave-shift bracket: the 8va/8vb line above or below the staff.",
+      advanceWidth: 1.2
+    },
+    {
+      id: "msharing.span.volta",
+      category: "span",
+      status: "planned",
+      description: "Volta bracket: the first- and second-ending hook with its number.",
+      advanceWidth: 1.2
+    },
+    {
+      id: "msharing.span.arpeggio",
+      category: "span",
+      status: "planned",
+      description: "Arpeggio: the wavy vertical line beside a chord.",
+      advanceWidth: 0.6
+    },
+    {
+      id: "msharing.span.hairpin",
+      category: "span",
+      status: "planned",
+      description: "Hairpin: the crescendo and diminuendo wedge.",
+      advanceWidth: 1.2
+    },
+    // -------------------------------------------------------- tablature
+    {
+      id: "msharing.tablature.stringNumber",
+      category: "timeSignature",
+      status: "planned",
+      description: "Circled string number for guitar and bass tablature.",
+      advanceWidth: 0.8
+    },
+    {
+      id: "msharing.tablature.bend",
+      category: "span",
+      status: "planned",
+      description: "Tab bend: the arrow and curve that mark a string bend.",
+      advanceWidth: 1.2
+    },
+    {
+      id: "msharing.tablature.slide",
+      category: "span",
+      status: "planned",
+      description: "Tab slide: the slanted stroke between two fret numbers.",
+      advanceWidth: 1.2
+    },
+    {
+      id: "msharing.tablature.harmonic",
+      category: "articulation",
+      status: "planned",
+      description: "Tab harmonic: the angle bracket over a fret number.",
+      advanceWidth: 0.8
+    },
+    {
+      id: "msharing.tablature.deadNote",
+      category: "notehead",
+      status: "planned",
+      description: "Dead note: the x that marks a percussive mute on a tab string.",
+      advanceWidth: 0.6
+    },
+    {
+      id: "msharing.tablature.palmMute",
+      category: "span",
+      status: "planned",
+      description: "Palm mute: the P.M. bracket that spans muted notes.",
+      advanceWidth: 1.2
+    },
+    {
+      id: "msharing.tablature.letRing",
+      category: "span",
+      status: "planned",
+      description: "Let ring: the l.r. bracket that spans ringing notes.",
+      advanceWidth: 1.2
+    },
+    // ------------------------------------------------------- percussion
+    {
+      id: "msharing.percussion.sticking",
+      category: "articulation",
+      status: "planned",
+      description: "Sticking letters (L, R, both) for percussion parts.",
+      advanceWidth: 0.6
+    },
+    {
+      id: "msharing.percussion.instrumentLabel",
+      category: "timeSignature",
+      status: "planned",
+      description: "Percussion instrument labels above a percussion staff.",
+      advanceWidth: 1.2
+    },
+    // --------------------------------------------------------- numerals
+    {
+      id: "msharing.notation.rehearsalDigit",
+      category: "timeSignature",
+      status: "planned",
+      description: "Rehearsal and measure numbers in their own boxed or circled style.",
+      advanceWidth: 0.9
+    },
+    {
+      id: "msharing.notation.octaveDigit",
+      category: "timeSignature",
+      status: "planned",
+      description: "Octave digits (8, 15) for octave-transposing clefs and lines.",
+      advanceWidth: 0.7
+    }
+  ];
+
   // src/glyphs/original/geometry.ts
   var polygon = (points) => `${polylinePath(points)}Z`;
   var noteheadAnchors = {
@@ -72457,6 +73062,7 @@ ${children.join("\n")}
   var flagCrescentDown = (top) => `M0 ${top}Q0.42 ${top + 0.22} 0.5 ${top + 0.62}Q0.52 ${top + 0.95} 0.34 ${top + 1.1}Q0.42 ${top + 0.75} 0.3 ${top + 0.5}Q0.2 ${top + 0.32} 0.08 ${top + 0.22}Z`;
   var ORIGINAL_GLYPHS = [
     ...NUMERAL_GLYPHS,
+    ...FAMILY_GLYPHS,
     ...SYMBOL_GLYPHS,
     ...FINGERING_GLYPHS,
     ...PEDAL_GLYPHS,
@@ -73169,7 +73775,11 @@ ${children.join("\n")}
     slash: "msharing.notehead.slash",
     triangle: "msharing.notehead.triangle",
     "triangle-up": "msharing.notehead.triangle",
-    none: ""
+    square: "msharing.notehead.square",
+    rectangle: "msharing.notehead.rectangle",
+    moon: "msharing.notehead.moon",
+    cluster: "msharing.notehead.cluster",
+    none: "msharing.notehead.none"
   };
   var REST_BY_TYPE = {
     whole: "msharing.rest.whole",
@@ -73177,7 +73787,8 @@ ${children.join("\n")}
     quarter: "msharing.rest.quarter",
     eighth: "msharing.rest.eighth",
     "16th": "msharing.rest.sixteenth",
-    "32nd": "msharing.rest.thirtySecond"
+    "32nd": "msharing.rest.thirtySecond",
+    "64th": "msharing.rest.sixtyFourth"
   };
   var CLEF_BY_SIGN = {
     G: "msharing.clef.g",
@@ -73185,7 +73796,8 @@ ${children.join("\n")}
     C: "msharing.clef.c",
     percussion: "msharing.clef.percussion",
     PERCUSSION: "msharing.clef.percussion",
-    G8vb: "msharing.clef.g.8vb"
+    G8vb: "msharing.clef.g.8vb",
+    G8va: "msharing.clef.g.8va"
   };
   var ACCIDENTAL_BY_VALUE = {
     sharp: "msharing.accidental.sharp",
@@ -73196,7 +73808,13 @@ ${children.join("\n")}
     "flat-flat": "msharing.accidental.doubleFlat",
     "double-flat": "msharing.accidental.doubleFlat",
     "natural-sharp": "msharing.accidental.natural",
-    "natural-flat": "msharing.accidental.natural"
+    "natural-flat": "msharing.accidental.natural",
+    "quarter-sharp": "msharing.accidental.microtonal.quarterSharp",
+    "quarter-flat": "msharing.accidental.microtonal.quarterFlat",
+    "three-quarters-sharp": "msharing.accidental.microtonal.threeQuarterSharp",
+    "three-quarters-flat": "msharing.accidental.microtonal.threeQuarterFlat",
+    sori: "msharing.accidental.microtonal.sori",
+    koron: "msharing.accidental.microtonal.koron"
   };
   var ARTICULATION_BY_NAME = {
     staccato: "msharing.articulation.staccato",
@@ -73205,10 +73823,18 @@ ${children.join("\n")}
     fermata: "msharing.articulation.fermata",
     "fermata-normal": "msharing.articulation.fermata",
     marcato: "msharing.articulation.marcato",
-    "strong-accent": "msharing.articulation.marcato",
     stress: "msharing.articulation.stress",
     unstress: "msharing.articulation.unstress",
-    "tenuto-staccato": "msharing.articulation.tenutoStaccato"
+    "tenuto-staccato": "msharing.articulation.tenutoStaccato",
+    "strong-accent": "msharing.articulation.strongAccent",
+    "up-bow": "msharing.articulation.upBow",
+    "down-bow": "msharing.articulation.downBow",
+    open: "msharing.articulation.openString",
+    "open-string": "msharing.articulation.openString",
+    harmonic: "msharing.articulation.openString",
+    "snap-pizzicato": "msharing.articulation.snapPizzicato",
+    breath: "msharing.breath.comma",
+    caesura: "msharing.breath.caesura"
   };
   var BARLINE_BY_STYLE = {
     regular: "msharing.barline.regular",
@@ -73221,7 +73847,31 @@ ${children.join("\n")}
   var FLAG_BY_COUNT = {
     1: "msharing.flag.eighth",
     2: "msharing.flag.sixteenth",
-    3: "msharing.flag.thirtySecond"
+    3: "msharing.flag.thirtySecond",
+    4: "msharing.flag.sixtyFourth"
+  };
+  var DYNAMIC_BY_NAME = {
+    pppp: "msharing.dynamic.ppp",
+    ppp: "msharing.dynamic.ppp",
+    pp: "msharing.dynamic.pp",
+    p: "msharing.dynamic.p",
+    mp: "msharing.dynamic.mp",
+    mf: "msharing.dynamic.mezzoForte",
+    f: "msharing.dynamic.f",
+    ff: "msharing.dynamic.fortissimo",
+    fff: "msharing.dynamic.fff",
+    fp: "msharing.dynamic.fp",
+    sf: "msharing.dynamic.sf",
+    sfz: "msharing.dynamic.sfz",
+    sffz: "msharing.dynamic.sffz",
+    rfz: "msharing.dynamic.rfz",
+    rf: "msharing.dynamic.rfz",
+    niente: "msharing.dynamic.niente"
+  };
+  var NAVIGATION_BY_NAME = {
+    segno: "msharing.navigation.segno",
+    coda: "msharing.navigation.coda",
+    "repeat-dots": "msharing.navigation.repeatDots"
   };
   function lookup(table, key, notation) {
     const glyphId = table[key];
@@ -73281,6 +73931,15 @@ ${children.join("\n")}
     }
     return hit(glyphId);
   }
+  function glyphForDynamic(name) {
+    if (name === void 0) return miss("a dynamic with no name", "the name is what selects a glyph");
+    return lookup(DYNAMIC_BY_NAME, name, "dynamic");
+  }
+  function glyphForNavigation(name) {
+    if (name === void 0)
+      return miss("a navigation mark with no name", "the name is what selects a glyph");
+    return lookup(NAVIGATION_BY_NAME, name, "navigation mark");
+  }
   function glyphForAugmentationDot() {
     return hit("msharing.augmentationDot");
   }
@@ -73293,7 +73952,9 @@ ${children.join("\n")}
       accidentalByValue: ACCIDENTAL_BY_VALUE,
       articulationByName: ARTICULATION_BY_NAME,
       barlineByStyle: BARLINE_BY_STYLE,
-      flagByCount: Object.fromEntries(Object.entries(FLAG_BY_COUNT).map(([k, v]) => [String(k), v]))
+      flagByCount: Object.fromEntries(Object.entries(FLAG_BY_COUNT).map(([k, v]) => [String(k), v])),
+      dynamicByName: DYNAMIC_BY_NAME,
+      navigationByName: NAVIGATION_BY_NAME
     };
   }
 
@@ -74467,8 +75128,8 @@ ${denominator}`;
       for (const [field, fieldValue] of Object.entries(value)) {
         const target = ALIAS_STYLE_PATHS[`${section}.${field}`];
         if (target === void 0) continue;
-        const dot = target.indexOf(".");
-        apply(target.slice(0, dot), target.slice(dot + 1), fieldValue);
+        const dot2 = target.indexOf(".");
+        apply(target.slice(0, dot2), target.slice(dot2 + 1), fieldValue);
       }
     }
     for (const [section, value] of Object.entries(overrides)) {
@@ -84990,11 +85651,11 @@ ${xrefOffset}
       };
       parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
       if (needsFlag(ev.duration.type, false)) {
-        const stem = stemGeometry(stemOptions);
+        const stem2 = stemGeometry(stemOptions);
         parts.push(
           renderFlag(ev.duration.type, {
-            x: stem.x,
-            y: stem.endY,
+            x: stem2.x,
+            y: stem2.endY,
             direction,
             color: ctx.theme.colorOf("flag"),
             fontFamily: ctx.theme.musicFont,
@@ -85366,9 +86027,9 @@ ${xrefOffset}
     const parts = [renderStem(stemOptions)];
     const glyph = strokes === void 0 ? void 0 : tremoloGlyphName(strokes);
     if (glyph !== void 0) {
-      const stem = stemGeometry(stemOptions);
+      const stem2 = stemGeometry(stemOptions);
       parts.push(
-        renderTremolo(glyph, tremoloPlacement(stem.x, stem.attachY, stem.endY), {
+        renderTremolo(glyph, tremoloPlacement(stem2.x, stem2.attachY, stem2.endY), {
           fontFamily: ctx.theme.musicFont,
           glyphSource: ctx.theme.glyphSource,
           color: ctx.theme.colorOf("mark")

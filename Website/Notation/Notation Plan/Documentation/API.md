@@ -1223,12 +1223,11 @@ The diagnostics `level` lets through, in their original order.
 | function | `pathCommandCount` | How many drawing commands a path uses -- the compactness measure. |
 | function | `scalePath` | Scale every coordinate by a factor, so one geometry serves every size. |
 
-### `src/glyphs/original/dynamics.ts`
+### `src/glyphs/original/families.ts`
 
 | | Name | Summary |
 |---|---|---|
-| const | `DYNAMIC_GLYPHS` | Every dynamic level the engine's own MusicXML mapping asks for. |
-| const | `DYNAMIC_LETTERS` | The letters the family is built from, exposed so a test can prove the pen is one pen. |
+| const | `FAMILY_GLYPHS` |  |
 
 ### `src/glyphs/original/geometry.ts`
 
@@ -1251,6 +1250,8 @@ The diagnostics `level` lets through, in their original order.
 | function | `glyphForArticulation` |  |
 | function | `glyphForBarline` |  |
 | function | `glyphForFlagCount` | Flags are counted, not named: one flag for an eighth, two for a sixteenth. |
+| function | `glyphForDynamic` | One dynamic mark, by its MusicXML name: "sfz", "mp", "niente". |
+| function | `glyphForNavigation` | A navigation sign: segno, coda, repeat dots. |
 | function | `glyphForAugmentationDot` |  |
 | function | `glyphMappingTables` | Every mapping this module knows, as data -- so a test can walk the whole table rather than the cases someone remembered to write. |
 
@@ -1267,12 +1268,6 @@ The diagnostics `level` lets through, in their original order.
 | const | `SYMBOL_GLYPHS` |  |
 | const | `FINGERING_GLYPHS` | The fingering digits: the numeral shapes, one octave of them. |
 | const | `PEDAL_GLYPHS` | The two pedal marks, which are the last glyphs a fixture still reached for in the font. |
-
-### `src/glyphs/original/text-symbols.ts`
-
-| | Name | Summary |
-|---|---|---|
-| const | `TEXT_SYMBOL_GLYPHS` |  |
 
 ### `src/glyphs/original/types.ts`
 
