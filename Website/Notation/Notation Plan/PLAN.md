@@ -1,12 +1,22 @@
 # Notation Engine — နောက်ဆုံး Plan (final-engine plan)
 
-**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-11-30
+**ပြန်လည်သုံးသပ်ရက်စွဲ:** 2026-12-02
 
 **အခြေခံ:** လက်ရှိ `Website/Notation/Notation Engine/` codebase (TypeScript, esbuild bundle)
 
 **အခြေအနေ:** engine သည် ကိုယ်ပိုင် data layer (`src/notation-defaults/`) နှင့် ကိုယ်ပိုင် provenance ကို သုံးပြီးဖြစ်သည်။ ဤ Plan သည် လက်ရှိ implementation ကို ထပ်မံတည်ဆောက်ခြင်းမဟုတ်ဘဲ verified gap များ၊ interoperability contract များ၊ runtime quality နှင့် long-term advanced notation roadmap ကို အပိုင်း (parts) လိုက် ခွဲထားသည်။ `[ ]` သည် အလုပ်မပြီးသေးကြောင်းသာ ဆိုလိုပြီး feature မရှိကြောင်းကို အထောက်အထားမရှိဘဲ မဆိုလိုပါ။ `[x]` သို့ ပြောင်းမီ source, tests နှင့် CI evidence ကို စစ်ဆေးရမည်။
 
 > **မှတ်ချက် — ဤ Plan က အရေးကြီးသည်။** ယခင်က ရေးထားသော audit/remediation မှတ်တမ်းများသည် သမိုင်းအဖြစ် ဆက်တည်ရှိသည်။ သို့သော် လုပ်ဆောင်ရမည့် ဦးစားပေးအစီအစဉ်က ဤနောက်ဆုံး plan ဖြစ်သည်။
+
+## အတည်ပြုထားသော project direction နှင့် လက်ရှိ scope (2026-12-02)
+
+M Sharing ၏ **ကိုယ်ပိုင် Notation Engine** ကို ဤ Plan အတိုင်း တည်ဆောက်မည်။ ရည်ရွယ်ချက်မှာ တခြား engine သို့မဟုတ် third-party implementation ကို အစားထိုးကူးယူခြင်း မဟုတ်ဘဲ၊ ရှိပြီးသား Notation Engine codebase ကို audit လုပ်ပြီး ကိုယ်ပိုင် architecture၊ data/provenance၊ geometry၊ renderer၊ layout၊ playback နှင့် public contract များအဖြစ် တဖြည်းဖြည်း ခိုင်မာအောင် ပြုပြင်တည်ဆောက်ရန် ဖြစ်သည်။
+
+- ရေးပြီးသား source code၊ tests၊ fixtures၊ documentation၊ build scripts၊ renderer/layout systems နှင့် public contracts များကို အထောက်အထားမရှိဘဲ မဖျက်ရ။ လိုအပ်သောအခါ ရှိပြီးသားအရာကို အရင်နားလည်စစ်ဆေးပြီး ပြုပြင်၊ ရိုးရှင်းအောင်လုပ်၊ ပြန်သုံးရမည်။
+- တစ်စုံတစ်ရာကို ဖယ်ရှားရန် မဖြစ်မနေလိုအပ်ပါက caller/import/export/build/test/public API အသုံးပြုမှု မရှိကြောင်း အရင်အတည်ပြုရမည်။ ဖယ်ရှားရသည့်အကြောင်းရင်း၊ ထိခိုက်နိုင်မှုနှင့် regression evidence ကို Plan သို့မဟုတ် သက်ဆိုင်ရာ Doc တွင် မှတ်တမ်းတင်ရမည်။
+- လက်ရှိလုပ်ဆောင်မှုကို `Website/Notation/Notation Engine/` နှင့် ၎င်း၏ တိုက်ရိုက်သက်ဆိုင်သော tests၊ docs၊ generated API/build outputs နှင့် verification workflow များအတွင်းသာ ကန့်သတ်ရမည်။
+- Video Engine၊ Writer Engine၊ Sound Engine၊ Notation Lab/UI၊ host application နှင့် အခြား Website modules များကို ယခုအဆင့်တွင် မတိုးချဲ့ရ၊ မပြန်လည်ဒီဇိုင်းရ။ Engine build/deployment အတွက် မဖြစ်မနေလိုအပ်သော generated artifact/reference ကိုသာ အကြောင်းရင်းနှင့် impact ကို မှတ်တမ်းတင်ပြီး အနည်းဆုံးပြင်ဆင်ခွင့်ရှိသည်။ ထိုအခြားအပိုင်းများကို နောက်ပိုင်း သီးခြား Plan/အတည်ပြုချက်ဖြင့် ဆက်လုပ်မည်။
+- အထက်ပါ scope အတွင်းတွင်ပင် implementation ကို ဤ Plan ၏ dependency order၊ stop gates၊ test-first နှင့် evidence rules အတိုင်း အဆင့်လိုက်လုပ်ရမည်။ Plan နှင့် code အခြေအနေ မကိုက်ညီပါက မခန့်မှန်းဘဲ audit လုပ်ပြီး gap ကို မှတ်တမ်းတင်ကာ နောက်အဆင့်မရွှေ့မီ ဖြေရှင်းရမည်။
 
 ---
 
