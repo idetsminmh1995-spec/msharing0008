@@ -238,14 +238,8 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     category: 'notehead',
     status: 'implemented',
     smuflName: 'noteheadTriangleUpBlack',
-    smuflAliases: [
-      'noteheadTriangleUpHalf',
-      'noteheadTriangleUpWhole',
-      'noteheadTriangleDownBlack',
-      'noteheadTriangleDownHalf',
-      'noteheadTriangleDownWhole',
-    ],
-    description: 'Triangle notehead (percussion).',
+    smuflAliases: ['noteheadTriangleUpHalf', 'noteheadTriangleUpWhole'],
+    description: 'Triangle notehead, apex up (percussion).',
     advanceWidth: 1.3,
     anchors: noteheadAnchors,
     fills: [
@@ -253,6 +247,26 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
         [0, 0.6],
         [0.62, -0.44],
         [-0.62, -0.44],
+      ]),
+    ],
+  },
+  {
+    id: 'msharing.notehead.triangleDown',
+    category: 'notehead',
+    status: 'implemented',
+    smuflName: 'noteheadTriangleDownBlack',
+    // Its own artwork, not an alias of the up triangle: MusicXML's
+    // "inverted triangle" means the apex points DOWN, and reusing the up
+    // shape drew the opposite of what the file asked for.
+    smuflAliases: ['noteheadTriangleDownHalf', 'noteheadTriangleDownWhole'],
+    description: 'Triangle notehead, apex down (MusicXML "inverted triangle").',
+    advanceWidth: 1.3,
+    anchors: noteheadAnchors,
+    fills: [
+      polygon([
+        [0, -0.6],
+        [0.62, 0.44],
+        [-0.62, 0.44],
       ]),
     ],
   },

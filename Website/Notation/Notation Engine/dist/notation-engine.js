@@ -68307,6 +68307,9 @@ var NotationEngine = (() => {
     const hex = codepoint.replace(/^U\+/, "");
     return String.fromCodePoint(parseInt(hex, 16));
   }
+  var BORROWED_ANCHORS = {
+    noteheadNull: "noteheadBlack"
+  };
   var bravuraProvider = {
     fontName: bravuraMetadata.fontName,
     fontVersion: String(bravuraMetadata.fontVersion),
@@ -68315,7 +68318,8 @@ var NotationEngine = (() => {
       const entry = glyphnames[name];
       if (entry === void 0 || !hasFontCoverage(entry.codepoint)) return void 0;
       const bBox = bravuraMetadata.glyphBBoxes[name];
-      const anchors = bravuraMetadata.glyphsWithAnchors[name];
+      const borrowedFrom = BORROWED_ANCHORS[name];
+      const anchors = bravuraMetadata.glyphsWithAnchors[name] ?? (borrowedFrom === void 0 ? void 0 : bravuraMetadata.glyphsWithAnchors[borrowedFrom]);
       const advanceWidth = bravuraMetadata.glyphAdvanceWidths[name];
       return {
         name,
@@ -73223,14 +73227,8 @@ ${children.join("\n")}
       category: "notehead",
       status: "implemented",
       smuflName: "noteheadTriangleUpBlack",
-      smuflAliases: [
-        "noteheadTriangleUpHalf",
-        "noteheadTriangleUpWhole",
-        "noteheadTriangleDownBlack",
-        "noteheadTriangleDownHalf",
-        "noteheadTriangleDownWhole"
-      ],
-      description: "Triangle notehead (percussion).",
+      smuflAliases: ["noteheadTriangleUpHalf", "noteheadTriangleUpWhole"],
+      description: "Triangle notehead, apex up (percussion).",
       advanceWidth: 1.3,
       anchors: noteheadAnchors,
       fills: [
@@ -73238,6 +73236,26 @@ ${children.join("\n")}
           [0, 0.6],
           [0.62, -0.44],
           [-0.62, -0.44]
+        ])
+      ]
+    },
+    {
+      id: "msharing.notehead.triangleDown",
+      category: "notehead",
+      status: "implemented",
+      smuflName: "noteheadTriangleDownBlack",
+      // Its own artwork, not an alias of the up triangle: MusicXML's
+      // "inverted triangle" means the apex points DOWN, and reusing the up
+      // shape drew the opposite of what the file asked for.
+      smuflAliases: ["noteheadTriangleDownHalf", "noteheadTriangleDownWhole"],
+      description: 'Triangle notehead, apex down (MusicXML "inverted triangle").',
+      advanceWidth: 1.3,
+      anchors: noteheadAnchors,
+      fills: [
+        polygon([
+          [0, -0.6],
+          [0.62, 0.44],
+          [-0.62, 0.44]
         ])
       ]
     },

@@ -6,7 +6,7 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**188 glyphs: 170 drawn, 16 planned, 2 not applicable.**
+**189 glyphs: 171 drawn, 16 planned, 2 not applicable.**
 
 | Category | Glyphs | Drawn | Complete |
 |---|---|---|---|
@@ -16,7 +16,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | clef | 7 | 7 | yes |
 | dynamic | 26 | 26 | yes |
 | flag | 5 | 5 | yes |
-| notehead | 21 | 20 | no (1 planned, 0 not applicable) |
+| notehead | 22 | 21 | no (1 planned, 0 not applicable) |
 | ornament | 11 | 11 | yes |
 | pedal | 2 | 2 | yes |
 | rest | 7 | 7 | yes |
@@ -161,7 +161,8 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.notehead.doubleWhole` | implemented | `noteheadDoubleWhole` | 1.720 | (-0.720, -0.500) → (0.720, 0.500) | 20 | Double whole note (breve): a hollow block between two bars. |
 | `msharing.notehead.x` | implemented | `noteheadXBlack` | 1.240 | (-0.622, -0.519) → (0.609, 0.519) | 10 | Cross notehead, used for percussion and spoken text. |
 | `msharing.notehead.diamond` | implemented | `noteheadDiamondBlack` | 1.300 | (-0.620, -0.560) → (0.620, 0.560) | 5 | Diamond notehead (harmonics, guitar tablature). |
-| `msharing.notehead.triangle` | implemented | `noteheadTriangleUpBlack` | 1.300 | (-0.620, -0.440) → (0.620, 0.600) | 4 | Triangle notehead (percussion). |
+| `msharing.notehead.triangle` | implemented | `noteheadTriangleUpBlack` | 1.300 | (-0.620, -0.440) → (0.620, 0.600) | 4 | Triangle notehead, apex up (percussion). |
+| `msharing.notehead.triangleDown` | implemented | `noteheadTriangleDownBlack` | 1.300 | (-0.620, -0.600) → (0.620, 0.440) | 4 | Triangle notehead, apex down (MusicXML "inverted triangle"). |
 | `msharing.notehead.slash` | implemented | `noteheadSlashHorizontalEnds` | 1.300 | (-0.600, -0.170) → (0.600, 0.170) | 5 | Slash notehead (rhythm notation). |
 | `msharing.notehead.cluster` | implemented | `noteheadClusterSquareWhite` | 1.200 | (-0.600, -0.450) → (0.600, 0.450) | 10 | Cluster notehead: a hollow square, the second-tone cluster sign. |
 | `msharing.metronome.quarterUp` | implemented | `metNoteQuarterUp` | 0.900 | (-0.590, -0.500) → (0.590, 3.500) | 11 | Metronome note: a filled notehead with a stem, drawn as one glyph so it needs no assembly. |
