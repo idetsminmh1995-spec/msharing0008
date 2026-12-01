@@ -201,6 +201,8 @@ Video၊ Writer၊ web/screen နှင့် export consumers များသ�
 
 **ရည်ရွယ်ချက်:** Score ကို SVG မဟုတ်ဘဲ semantic document အဖြစ် ကိုယ်စားပြုရန်။
 
+**Status:** In progress. Semantic primitives နှင့် initial score document model ကို Phase 1A အဖြစ် တည်ဆောက်ပြီး `Notation Doc/DOC.md` တွင် verification evidence မှတ်တမ်းတင်ထားသည်။ Parser နှင့် Phase 1 gate အပြည့်အစုံ မပြီးသေးပါ။
+
 **အဓိကလုပ်ဆောင်ရန်:**
 
 - `Pitch`, `WrittenDuration`, `TupletRatio`, `Meter`, `KeySignature`, `Clef`, `Tempo` value objects

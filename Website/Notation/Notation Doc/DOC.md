@@ -2,8 +2,8 @@
 
 ## Phase 0 — Inventory and architecture decision
 
-**Date:** 2026-12-02  
-**Status:** Complete  
+**Date:** 2026-12-02
+**Status:** Complete
 **Commit:** `8a5cc04`
 
 ### Completed work
@@ -47,3 +47,62 @@ npm run verify                                    -> pass
 - Phase 1 will define the concrete instrument-neutral score model and deterministic MusicXML subset parser.
 - Diagnostics recovery rules and representative fixtures will be added in Phase 1.
 - Geometry/layout and SVG rendering remain unimplemented until their planned phases.
+
+## Phase 1A — Semantic primitives and score document model
+
+**Date:** 2026-12-02
+**Status:** In progress; first model slice complete
+**Commit:** `d223b56`
+
+### Completed work
+
+- Added normalized `WrittenDuration`, `TupletRatio`, `Pitch`, `Meter`, `Clef`, `KeySignature`, and `Tempo` types.
+- Added a semantic document hierarchy: `ScoreDocument -> Part -> Staff -> Measure -> Voice -> ScoreEvent`.
+- Added note, rest, and chord event representations with stable IDs and duration ownership.
+- Added `createScore()` for a deterministic empty score with one part, staff, measure, and voice.
+- Added `validateScore()` diagnostics for duplicate IDs, invalid positive values, invalid/non-normalized durations, empty chords, and overfull measures.
+- Added `serializeScore()` for stable JSON serialization of the ordered semantic document.
+- Exported the model and primitive types through the package public index without adding DOM or host dependencies.
+- Added three renderer-independent Node tests for stable creation/serialization, duration normalization, and non-mutating overfull-measure diagnostics.
+- Updated the package verification pipeline to run typecheck, build, and model tests.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/diagnostics.ts`
+- `Website/Notation/Notation Engine/src/music/primitives.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/package.json`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify
+```
+
+Result:
+
+```text
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 3 passed, 0 failed
+```
+
+`git diff --check` also passed. Generated `dist/` remains engine-local and ignored.
+
+### Design decisions
+
+The first model slice keeps the document immutable by convention: factory and validation functions do not mutate their input. IDs are checked across the document so that future commands, layout objects, and host adapters can reference semantic objects unambiguously. Duration values are represented as positive rational numbers and normalized by the primitive factory.
+
+The model intentionally does not include DOM nodes, SVG elements, Video timeline objects, Writer document objects, audio state, or browser globals. This preserves the reusable-engine requirement from PLAN.md.
+
+### Gate decision
+
+The Phase 1A model slice is verified, but **Phase 1 is not complete**. Parser support, MusicXML input, broken-reference diagnostics, unsupported-event policy, richer event semantics, fixtures, and full document round-trip guarantees remain to be implemented.
+
+### Next step
+
+Continue Phase 1 with deterministic document validation coverage and a small, license-safe hand-authored fixture before starting MusicXML parsing.

@@ -1,43 +1,66 @@
 /**
  * Public boundary for the M Sharing Notation Engine.
  *
- * Phase 0 intentionally defines ownership and data flow only. Concrete score
- * model, parser, layout, and SVG implementations arrive in later phases.
+ * The core remains host-independent: consumers use document/model services
+ * without depending on a DOM, video timeline, or writer application.
  */
 
 export const NOTATION_ENGINE_VERSION = "0.1.0" as const;
+
+export type { Diagnostic } from "./diagnostics.js";
+export {
+  createScore,
+  serializeScore,
+  validateScore,
+  type ChordEvent,
+  type CreateScoreOptions,
+  type Measure,
+  type NoteEvent,
+  type Part,
+  type RestEvent,
+  type ScoreDocument,
+  type ScoreEvent,
+  type Staff,
+  type Voice,
+} from "./document/model.js";
+export {
+  duration,
+  durationValue,
+  greatestCommonDivisor,
+  type Clef,
+  type ClefSign,
+  type KeySignature,
+  type Meter,
+  type Pitch,
+  type PitchStep,
+  type Tempo,
+  type TupletRatio,
+  type WrittenDuration,
+} from "./music/primitives.js";
 
 export interface ParseRequest {
   readonly source: string;
   readonly format: "musicxml";
 }
 
-export interface Diagnostic {
-  readonly severity: "warning" | "error";
-  readonly code: string;
-  readonly message: string;
-  readonly line?: number;
-  readonly column?: number;
-}
-
 export interface ParseResult<TScore = unknown> {
   readonly score: TScore | null;
-  readonly diagnostics: readonly Diagnostic[];
+  readonly diagnostics: readonly import("./diagnostics.js").Diagnostic[];
 }
 
 export interface LayoutResult<TLayout = unknown> {
   readonly layout: TLayout;
-  readonly diagnostics: readonly Diagnostic[];
+  readonly diagnostics: readonly import("./diagnostics.js").Diagnostic[];
 }
 
 export interface RenderResult {
   readonly svg: string;
-  readonly diagnostics: readonly Diagnostic[];
+  readonly diagnostics: readonly import("./diagnostics.js").Diagnostic[];
 }
 
 /**
- * The only public orchestration boundary. Internal parser/model/layout/render
- * modules remain replaceable behind this interface.
+ * The public orchestration boundary. Parser, layout, and renderer modules are
+ * replaceable behind this interface and must not depend on a host application.
  */
 export interface NotationEngine<TScore = unknown, TLayout = unknown> {
   parse(request: ParseRequest): ParseResult<TScore>;
