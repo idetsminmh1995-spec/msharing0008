@@ -422,7 +422,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [ ] Grace-note slash, cue-size noteheads နှင့် cue-size rests။
 
 **Accidentals, pitch and key/time**
-- [x] Sharp, flat, natural, double sharp, double flat။ — ငါးခုလုံး MusicXML မှ SVG အထိ ကိုယ်ပိုင် artwork ဖြင့် ဆွဲကြောင်း end-to-end စစ်ပြီး (`data-original-id="msharing.accidental.doubleSharp"` အပါ)။ ယခင် test များက glyph *name* mapping ကိုသာ စစ်ခဲ့သည်; ယခု render လုပ်ပြီး `data-glyph` ကို ဖတ်သည်။ — evidence: `src/geometry/accidental.ts`, `test/unit/accidental.test.js`. `npm run verify`: 2328 tests, 0 fail.
+- [x] Sharp, flat, natural, double sharp, double flat။ — ငါးခုလုံးကို လမ်းကြောင်းနှစ်ခုစလုံးဖြင့် end-to-end စစ်ပြီး: `original` တွင် ကိုယ်ပိုင် artwork (`data-original-id="msharing.accidental.doubleSharp"`), `bravura` တွင် ကိုယ်ပိုင် SMuFL codepoint (U+E260–U+E264)။ ယခင် test များက glyph *name* mapping ကိုသာ စစ်ခဲ့သည်။ Triple accidental ကို plan က မတောင်းပါ။ — evidence: `src/geometry/accidental.ts`, `test/unit/accidental.test.js` (revert-verified: မှားသော codepoint ထည့်လျှင် ကျသည်). `npm run verify`: 2329 tests, 0 fail.
 - [x] Supported microtonal accidental families။ — quarter-sharp, quarter-flat, three-quarter-sharp, three-quarter-flat, sori, koron။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Courtesy accidental ကွင်းစုံ (`msharing.accidental.courtesy`)။ — Key-signature group နှင့် cancellation naturals ကို ရှိပြီးသား sharp/flat/natural ဖြင့် ဖွဲ့သည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [ ] Time-signature digits, common time, cut time, numerator/denominator layouts။

@@ -148,6 +148,38 @@ describe('the five core accidentals reach the page (Part W Phase 1)', () => {
       'the double sharp must be the glyph this repository draws',
     );
   });
+
+  test('the Bravura path draws all five as their own SMuFL codepoints', () => {
+    // The other door: with `source: "bravura"` an accidental is a <text> node
+    // in the music font, not a path. Both doors must be correct, so this
+    // checks the codepoint the font is asked for, not just that text exists.
+    const codepoints = {
+      sharp: 0xe262,
+      flat: 0xe260,
+      natural: 0xe261,
+      'double-sharp': 0xe263,
+      'flat-flat': 0xe264,
+    };
+    for (const [musicXmlValue, expected] of Object.entries(codepoints)) {
+      const { svg, diagnostics } = NE.renderFromMusicXml(
+        score(`<accidental>${musicXmlValue}</accidental>`),
+        { domParser, config: { glyphs: { source: 'bravura' } } },
+      );
+      assert.deepEqual([...diagnostics], [], musicXmlValue);
+
+      const drawn = [
+        ...svg.matchAll(/<text[^>]*font-family="Bravura"[^>]*>([^<]*)<\/text>/g),
+      ].flatMap((m) => [...m[1]].map((c) => c.codePointAt(0)));
+
+      assert.ok(
+        drawn.includes(expected),
+        `${musicXmlValue} must ask Bravura for U+${expected.toString(16).toUpperCase()}, got ${drawn
+          .filter((c) => c >= 0xe000)
+          .map((c) => 'U+' + c.toString(16).toUpperCase())
+          .join(',')}`,
+      );
+    }
+  });
 });
 
 describe('accidental stacking (Phase 19)', () => {
