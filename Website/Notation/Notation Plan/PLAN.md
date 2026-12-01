@@ -29,6 +29,8 @@ M Sharing အတွက် ကိုယ်ပိုင်၊ ရိုးရှ�
 
 **Gate:** scope၊ API boundary နှင့် module ownership ရှင်းလင်းပြီးမှ implementation စမည်။
 
+**Status:** Complete. Phase 0 architecture boundary၊ TypeScript scaffold နှင့် verification command ကို `Notation Doc/DOC.md` တွင် evidence နှင့် မှတ်တမ်းတင်ပြီးဖြစ်သည်။
+
 ### Phase 1 — Score model နှင့် parser foundation
 
 - Pitch, duration, note, rest, measure, voice, part, score model တည်ဆောက်ရန်။

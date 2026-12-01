@@ -1,0 +1,17 @@
+{
+  "name": "m-sharing-notation-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "M Sharing proprietary notation engine core.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "verify": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
