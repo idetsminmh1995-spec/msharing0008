@@ -246,3 +246,50 @@ Full multi-staff mapping, complete direction placement/offset semantics, lyric s
 ### Next step
 
 Implement multi-staff construction and per-voice cursor handling for MusicXML `<backup>` and `<forward>`, with recovery diagnostics and deterministic timing tests.
+
+## Phase 1E — Multi-staff construction and basic time-shift recovery
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Constructed one semantic `Staff` per positive MusicXML `<staff>` value found in a part, with deterministic staff IDs and per-staff measure/voice IDs.
+- Routed note events into their corresponding staff while retaining staff 1 as the default for notes without `<staff>`.
+- Added deterministic rational cursor updates for `<backup>` and `<forward>` using the active MusicXML divisions value.
+- Added stable `INVALID_TIME_SHIFT` and `NEGATIVE_TIME_CURSOR` diagnostics for malformed or out-of-range timing shifts.
+- Prevented duplicate timing diagnostics while parsing secondary staves and kept directions owned by the primary staff measure.
+- Added an owned multi-staff fixture containing two voices, backup, forward, and a second staff.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-multistaff.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 12 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+The current document model stores event order but not explicit onset positions, so cursor recovery is used to preserve MusicXML traversal semantics and to validate timing shifts without adding hidden mutable state to events. Backup/forward timing is processed once per measure on the primary staff; secondary staves reuse the measure state and do not emit duplicate shift diagnostics. Notes on unknown or invalid staff values recover to staff 1 with a warning.
+
+Cross-staff beaming, per-staff clef/key/time changes, exact onset preservation for later layout/playback, and full voice cursor timelines remain open. The next step is to add explicit onset/timing metadata or a dedicated timing-resolution layer before implementing richer multi-voice and cross-staff semantics.
+
+### Gate decision
+
+**Phase 1E gate: passed.** Multi-staff semantic construction, basic backup/forward recovery, owned fixture coverage, diagnostics, and deterministic verification are implemented. Overall Phase 1 remains open for explicit timing representation and broader MusicXML interchange semantics.
+
+### Next step
+
+Define and test a renderer-neutral timing representation for voice/event onset positions, then use it to strengthen backup/forward recovery and measure validation without changing the immutable event model contract.

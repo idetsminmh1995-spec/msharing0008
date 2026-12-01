@@ -4,6 +4,7 @@ import test from "node:test";
 import { parseMusicXml, serializeScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
+const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
@@ -43,6 +44,17 @@ test("uses deterministic defaults when optional attributes are absent", () => {
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.meter.beats, 4);
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.clef.sign, "G");
   assert.deepEqual(codes(result), []);
+});
+
+test("constructs multiple staves and recovers backup/forward timing", async () => {
+  const source = await readFile(multistaffFixturePath, "utf8");
+  const result = parseMusicXml(source);
+  assert.deepEqual(result.diagnostics, []);
+  assert.equal(result.document?.parts[0]?.staves.length, 2);
+  assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices.length, 2);
+  assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.length, 1);
+  assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices[1]?.events.length, 2);
+  assert.equal(result.document?.parts[0]?.staves[1]?.measures[0]?.voices[0]?.events.length, 1);
 });
 
 test("reports invalid roots and malformed XML with stable source locations", () => {

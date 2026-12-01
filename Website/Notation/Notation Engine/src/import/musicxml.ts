@@ -1,4 +1,4 @@
-import { duration, type Clef, type KeySignature, type Meter, type Pitch, type Tempo } from "../music/primitives.js";
+import { duration, durationValue, type Clef, type KeySignature, type Meter, type Pitch, type Tempo } from "../music/primitives.js";
 import type { Diagnostic } from "../diagnostics.js";
 import type {
   ChordEvent,
@@ -86,22 +86,34 @@ export function parseMusicXml(source: string): MusicXmlParseResult {
 function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): Part {
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
   let state = DEFAULT_STATE;
-  const measures: Measure[] = [];
-  for (const [measureIndex, measureNode] of children(node, "measure").entries()) {
-    const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics);
-    state = parsed.state;
-    measures.push(parsed.measure);
+  const measureNodes = children(node, "measure");
+  const staffNumbers = collectStaffNumbers(measureNodes);
+  const staves: Staff[] = [];
+  for (const staffNumber of staffNumbers) {
+    const measures: Measure[] = [];
+    for (const [measureIndex, measureNode] of measureNodes.entries()) {
+      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, staffNumber === 1);
+      if (staffNumber === 1) state = parsed.state;
+      measures.push(parsed.measure);
+    }
+    staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures });
   }
-  const staff: Staff = {
-    id: `${partId}-staff-1`,
-    name: partId,
-    measures,
-  };
   return {
     id: partId,
     name: partNames.get(partId) ?? partName(partId),
-    staves: [staff],
+    staves,
   };
+}
+
+function collectStaffNumbers(measures: readonly XmlNode[]): number[] {
+  const values = new Set<number>([1]);
+  for (const measure of measures) {
+    for (const note of children(measure, "note")) {
+      const value = Number(childText(note, "staff") ?? "1");
+      if (Number.isInteger(value) && value > 1) values.add(value);
+    }
+  }
+  return [...values].sort((left, right) => left - right);
 }
 
 function parseMeasure(
@@ -110,16 +122,20 @@ function parseMeasure(
   measureIndex: number,
   previousState: PartState,
   diagnostics: Diagnostic[],
+  staffNumber = 1,
+  parseAttributesNode = true,
 ): { readonly state: PartState; readonly measure: Measure } {
-  const state = parseAttributes(firstChild(node, "attributes"), previousState, diagnostics);
+  const state = parseAttributesNode ? parseAttributes(firstChild(node, "attributes"), previousState, diagnostics) : previousState;
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
   let eventIndex = 0;
   let directionIndex = 0;
   let currentTempo = state.tempo;
+  let cursor = 0;
   for (const child of node.children) {
     if (child.name === "direction") {
+      if (staffNumber !== 1) continue;
       const tempo = parseTempo(child, diagnostics);
       if (tempo !== undefined) currentTempo = tempo;
       const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
@@ -129,17 +145,23 @@ function parseMeasure(
     }
     if (child.name !== "note") {
       if (child.name === "backup" || child.name === "forward") {
-        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIME_SHIFT", `<${child.name}> is recovered without changing voice timing in the Phase 1 subset`, child));
+        if (staffNumber !== 1) continue;
+        const shift = parseShiftDuration(child, state.divisions, diagnostics);
+        if (shift !== undefined) {
+          cursor += child.name === "backup" ? -shift : shift;
+          if (cursor < 0) {
+            diagnostics.push(xmlDiagnostic("warning", "NEGATIVE_TIME_CURSOR", `<${child.name}> moves the staff cursor before measure start`, child));
+            cursor = 0;
+          }
+        }
       } else if (child.name !== "attributes") {
         diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MEASURE_ELEMENT", `Unsupported measure element <${child.name}>`, child));
       }
       continue;
     }
-  const voiceId = childText(child, "voice") || "1";
-    const staffText = childText(child, "staff");
-    if (staffText !== undefined && staffText !== "1") {
-      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STAFF", `Staff ${staffText} is recovered into staff 1 in the Phase 1 subset`, child));
-    }
+    const noteStaff = parseStaffNumber(child, diagnostics);
+    if (noteStaff !== staffNumber) continue;
+    const voiceId = childText(child, "voice") || "1";
     const event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, diagnostics);
     eventIndex += 1;
     if (event === null) continue;
@@ -152,14 +174,15 @@ function parseMeasure(
     } else {
       events.push(event);
     }
+    if (!hasChild(child, "chord")) cursor += durationValue(event.duration);
     voices.set(voiceId, events);
   }
-  const voiceEntries: Voice[] = [...voices.entries()].map(([voiceId, events]) => ({ id: `${measureId}-${voiceId}`, events }));
-  if (voiceEntries.length === 0) voiceEntries.push({ id: `${measureId}-1`, events: [] });
+  const voiceEntries: Voice[] = [...voices.entries()].map(([voiceId, events]) => ({ id: `${measureId}-staff-${staffNumber}-${voiceId}`, events }));
+  if (voiceEntries.length === 0) voiceEntries.push({ id: `${measureId}-staff-${staffNumber}-1`, events: [] });
   return {
     state: currentTempo === undefined ? { divisions: state.divisions, meter: state.meter, clef: state.clef, keySignature: state.keySignature } : { ...state, tempo: currentTempo },
     measure: {
-      id: measureId,
+      id: `${measureId}-staff-${staffNumber}`,
       number: parseMeasureNumber(node, measureIndex + 1, diagnostics),
       meter: state.meter,
       clef: state.clef,
@@ -169,6 +192,28 @@ function parseMeasure(
       voices: voiceEntries,
     },
   };
+}
+
+function parseStaffNumber(node: XmlNode, diagnostics: Diagnostic[]): number {
+  const value = childText(node, "staff");
+  if (value === undefined) return 1;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_STAFF", "Note staff must be a positive integer; staff 1 used", node));
+    return 1;
+  }
+  return parsed;
+}
+
+function parseShiftDuration(node: XmlNode, divisions: number, diagnostics: Diagnostic[]): number | undefined {
+  const ticks = parsePositiveInteger(childText(node, "duration") ?? "", "INVALID_TIME_SHIFT", "Time-shift duration must be a positive integer", node, diagnostics);
+  if (ticks === undefined) return undefined;
+  try {
+    return durationValue(duration(ticks, divisions * 4));
+  } catch (error: unknown) {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_TIME_SHIFT", errorMessage(error), node));
+    return undefined;
+  }
 }
 
 function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnostics: Diagnostic[]): PartState {
