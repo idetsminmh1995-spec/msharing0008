@@ -70,7 +70,28 @@ Notation Engine ထဲတွင် source၊ tests၊ fixtures၊ build configur
 
 Notation Engine သည် timing/event information ပေးနိုင်သော်လည်း production audio synthesis သည် Sound Engine ၏ သီးခြားတာဝန်ဖြစ်သည်။
 
-### 3.3 Final product အတွက် engine က support လုပ်ရမည့် capability များ
+### 3.3 Engine အဖြစ် လည်ပတ်ရမည့် contract
+
+Notation Engine သည် standalone application မဟုတ်ဘဲ **host-independent reusable engine/runtime** ဖြစ်ရမည်။ Video Engine၊ Writer Engine၊ web/screen renderer၊ print/export pipeline သို့မဟုတ် နောက်ပိုင်းတွင် ထပ်မံပေါ်လာမည့် host တစ်ခုခုက engine package ကို import/call လုပ်ပြီး တူညီသော score model၊ command၊ validation၊ layout နှင့် render services များကို အသုံးပြုနိုင်ရမည်။
+
+Host module များသည် Notation Engine ၏ internal objects၊ DOM၊ SVG implementation သို့မဟုတ် layout algorithm ကို တိုက်ရိုက်မထိရ။ Host သည် versioned public API၊ immutable document snapshot၊ command result၊ layout result နှင့် render/export result များမှတစ်ဆင့်သာ ဆက်သွယ်ရမည်။
+
+Consumer တစ်ခုချင်းစီ၏ အဓိကလိုအပ်ချက်သည် မတူနိုင်သည် — Writer သည် interactive editing နှင့် document persistence ကို အဓိကသုံးမည်၊ Video သည် time-coded score state နှင့် frame-stable rendering ကို အဓိကသုံးမည်၊ screen/web သည် responsive layout၊ hit testing နှင့် accessibility metadata ကို အဓိကသုံးမည်၊ export pipeline သည် deterministic page/output ကို အဓိကသုံးမည်။ ထိုကွာခြားချက်များကို engine core ထဲတွင် host-specific branch များဖြင့် မဖြေရှင်းဘဲ adapter contract နှင့် options ဖြင့် ခွဲခြားမည်။
+
+အနာဂတ် consumer adapters များသည် အောက်ပါကဲ့သို့ သီးခြား layer ဖြစ်ရမည် —
+
+```text
+M Sharing Notation Engine Core
+        ├── Writer adapter
+        ├── Video adapter
+        ├── Web/screen adapter
+        ├── Print/export adapter
+        └── Future host adapters
+```
+
+Engine package သည် DOM၊ browser window၊ video timeline၊ Writer document store၊ SoundFont၊ network၊ account state သို့မဟုတ် host UI ကို မလိုအပ်ဘဲ Node/server/browser worker ကဲ့သို့ environment များတွင် run နိုင်ရမည်။ Host integration ကို ယခု repository scope ထဲတွင် မရေးသေးသော်လည်း API design နှင့် test contract ကို အဲဒီ reuse များအတွက် အစကတည်းက ပြင်ဆင်ထားရမည်။
+
+### 3.4 Final product အတွက် engine က support လုပ်ရမည့် capability များ
 
 အဆင့်လိုက်ပြီးနောက် engine သည် အနည်းဆုံး အောက်ပါ workflow ကို enable လုပ်ရမည် —
 
@@ -107,7 +128,13 @@ Export / Host adapter
 
 Layer တစ်ခုသည် အောက် layer ၏ internal object ကို မပြင်ရ။ Immutable value object သို့မဟုတ် controlled transaction ဖြင့်သာ ပြောင်းလဲရမည်။
 
-### 4.2 Module ownership
+### 4.2 Core နှင့် consumer adapter ခွဲခြားမှု
+
+Core သည် score semantics၊ editing၊ validation၊ timing၊ layout နှင့် renderer-neutral result များကို ပိုင်ဆိုင်မည်။ Adapter သည် host input/output ကို core contract သို့ ပြောင်းပေးမည်။ ဥပမာ Video adapter သည် timeline time ကို score snapshot/visibility options အဖြစ်ပြောင်းနိုင်သော်လည်း core ထဲတွင် video frame loop မပါရ။ Writer adapter သည် editor selection ကို core command အဖြစ်ပြောင်းနိုင်သော်လည်း core ထဲတွင် Writer document tree မပါရ။
+
+Core API သည် synchronous deterministic operation များနှင့် explicitly controlled worker-safe operation များကို ခွဲခြားထားရမည်။ Consumer တစ်ခုက engine instance များစွာ ဖန်တီးနိုင်ပြီး global mutable state မရှိရ။ Engine version၊ style version နှင့် schema version ကို result metadata တွင် ထည့်နိုင်ရမည်။
+
+### 4.3 Module ownership
 
 ```text
 src/document/       Score document, parts, staves, measures, voices
@@ -120,13 +147,14 @@ src/layout/          Measure spacing, systems, pages, collision solving
 src/glyphs/          M Sharing-owned notation glyph catalog and metrics
 src/render/          SVG renderer and semantic output metadata
 src/style/           Engraving style and user-configurable layout options
+src/adapters/        Host-neutral adapter contracts; no Video/Writer implementation here
 test/fixtures/       Small, owned, license-safe score fixtures
 test/                Unit, property, snapshot, integration and regression tests
 ```
 
 Phase စတင်သောအခါ လိုအပ်သည့် module များကိုသာ ဖန်တီးမည်။ Empty folders များကို ကြိုတင်မဖန်တီးရ။
 
-### 4.3 Public API direction
+### 4.4 Public API direction
 
 Public API သည် implementation details မထွက်စေရ။ အနာဂတ် shape သည် အောက်ပါ concept များကို ပံ့ပိုးရမည် —
 
@@ -138,8 +166,12 @@ Public API သည် implementation details မထွက်စေရ။ အန�
 - `renderSvg(layout, options)`
 - `exportMusicXml(document, options)`
 - `validate(document)`
+- `createEngine(options)`
+- `createSnapshot(document, options)`
+- `getCapabilities()`
+- `disposeEngine(engine)`
 
-အမည်များနှင့် type အသေးစိတ်ကို Phase 1 document model အပြီးမှ lock လုပ်မည်။ API ကို implementation မစမီ test နှင့် contract documentation ဖြင့် အတည်ပြုရမည်။
+`createEngine` သည် host တစ်ခုအတွက် global singleton မဟုတ်ရ။ `getCapabilities` သည် consumer က engine version/feature support ကို စစ်နိုင်ရန် stable capability list ပေးရမည်။ `disposeEngine` သည် worker/resource lifecycle ကို ရှင်းလင်းနိုင်ရန် ထည့်ထားခြင်းဖြစ်သည်။ အမည်များနှင့် type အသေးစိတ်ကို Phase 1 document model အပြီးမှ lock လုပ်မည်။ API ကို implementation မစမီ test နှင့် contract documentation ဖြင့် အတည်ပြုရမည်။
 
 ---
 
@@ -155,12 +187,15 @@ Public API သည် implementation details မထွက်စေရ။ အန�
 - originality/non-copying policy
 - layer/module ownership
 - public pipeline boundary
+- host-independent consumer/adapter contract
 - verification command
 - existing code ကို keep/repair/simplify/defer အဖြစ် ဆုံးဖြတ်ထားသော record
 
 **Current status:** Foundation scaffold complete in commit `0c73203`; this plan update re-baselines the product target. Phase 1 မစမီ ဤ plan ကို source of truth အဖြစ် အသုံးပြုမည်။
 
 **Gate:** Product scope၊ architecture layers၊ module ownership နှင့် originality boundary မရှင်းလင်းလျှင် implementation မစရ။
+
+Video၊ Writer၊ web/screen နှင့် export consumers များသည် core internal implementation မသိဘဲ public contract မှတစ်ဆင့် အသုံးပြုနိုင်မည့် boundary ကိုလည်း gate အဖြစ် အတည်ပြုရမည်။
 
 ### Phase 1 — Semantic music primitives and document model
 
@@ -404,6 +439,7 @@ Public API သည် implementation details မထွက်စေရ။ အန�
 M Sharing Notation Engine ကို first usable authoring release အဖြစ် သတ်မှတ်ရန် —
 
 - User workflow အတွက် semantic score create/edit/save/import/export path ရှိရမည်။
+- Video၊ Writer၊ web/screen နှင့် export host များသည် core ကို independent package/runtime အဖြစ် ခေါ်သုံးနိုင်ရမည်။
 - Basic professional notation ကို stable layout နှင့် SVG output အဖြစ် ထုတ်နိုင်ရမည်။
 - Edit commands၊ undo/redo၊ validation နှင့် diagnostics ရှိရမည်။
 - MusicXML subset import/export သည် documented limitation နှင့်အတူ reproducible ဖြစ်ရမည်။
