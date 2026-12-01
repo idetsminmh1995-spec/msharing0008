@@ -45,6 +45,9 @@ const noteheadAnchors = {
   noteheadCenter: [0, 0],
   stemUpSE: [0.59, 0],
   stemDownNW: [-0.59, 0],
+  ledgerLineCenter: [0, 0],
+  beamAttachUp: [0.59, 0],
+  beamAttachDown: [-0.59, 0],
   opticalCenter: [0, 0],
 } as const satisfies Readonly<Record<string, readonly [number, number]>>;
 

@@ -242,6 +242,25 @@ describe('W.4 metrics and fitted-span attachment contracts', () => {
     }
   });
 
+  test('optical correction shifts the measured fallback center without changing ink bounds', () => {
+    const definition = {
+      id: 'msharing.test.optical-correction',
+      category: 'notehead',
+      status: 'implemented',
+      description: 'A synthetic metric-contract glyph.',
+      advanceWidth: 1,
+      opticalCorrection: [0.1, -0.05],
+      fills: ['M-0.5 -0.5L0.5 -0.5L0.5 0.5L-0.5 0.5Z'],
+    };
+    const measured = NE.measureOriginalGlyph(definition);
+    assert.equal(measured.opticalCenter[0], 0.1);
+    assert.equal(measured.opticalCenter[1], -0.05);
+    assert.equal(measured.bBox.bBoxSW[0], -0.5);
+    assert.equal(measured.bBox.bBoxSW[1], -0.5);
+    assert.equal(measured.bBox.bBoxNE[0], 0.5);
+    assert.equal(measured.bBox.bBoxNE[1], 0.5);
+  });
+
   test('fitted span requirements name both endpoints and their owning layer', () => {
     const requirements = NE.ORIGINAL_SPAN_ATTACHMENT_REQUIREMENTS;
     assert.ok(requirements.length >= 7);

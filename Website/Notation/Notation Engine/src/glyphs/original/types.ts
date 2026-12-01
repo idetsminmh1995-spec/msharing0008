@@ -57,6 +57,8 @@ export interface OriginalGlyphDefinition {
   readonly advanceWidth: number;
   /** Optional optical center; otherwise the measured ink center is used. */
   readonly opticalCenter?: readonly [number, number];
+  /** Optional geometry-specific correction applied to the measured ink center. */
+  readonly opticalCorrection?: readonly [number, number];
   readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
   readonly fills?: readonly string[];
   readonly strokes?: readonly GlyphStroke[];

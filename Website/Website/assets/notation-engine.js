@@ -73045,6 +73045,9 @@ ${children.join("\n")}
     noteheadCenter: [0, 0],
     stemUpSE: [0.59, 0],
     stemDownNW: [-0.59, 0],
+    ledgerLineCenter: [0, 0],
+    beamAttachUp: [0.59, 0],
+    beamAttachDown: [-0.59, 0],
     opticalCenter: [0, 0]
   };
   var hollowNotehead = (rx, ry) => [
@@ -74223,9 +74226,10 @@ ${children.join("\n")}
       bBoxNE: [Math.max(...boxes.map((box) => box.maxX)), Math.max(...boxes.map((box) => box.maxY))]
     };
     const paths = [...glyph.fills ?? [], ...(glyph.strokes ?? []).map((stroke) => stroke.path)];
+    const correction = glyph.opticalCorrection ?? [0, 0];
     const fallbackOpticalCenter = [
-      (bBox.bBoxSW[0] + bBox.bBoxNE[0]) / 2,
-      (bBox.bBoxSW[1] + bBox.bBoxNE[1]) / 2
+      (bBox.bBoxSW[0] + bBox.bBoxNE[0]) / 2 + correction[0],
+      (bBox.bBoxSW[1] + bBox.bBoxNE[1]) / 2 + correction[1]
     ];
     const opticalCenter = glyph.opticalCenter ?? fallbackOpticalCenter;
     return Object.freeze({

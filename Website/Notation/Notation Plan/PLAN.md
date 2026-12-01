@@ -484,15 +484,17 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 - [x] N.5 ရှိ MusicFontMetricsProvider abstraction ကို ပြန်သုံးပြီး M Sharing provider အသစ် ထည့်ရန်။ — `createMSharingGlyphProvider()` + `registerMSharingGlyphProvider()`၊ name "M Sharing Glyphs"။
 - [x] Advance width, left/right side bearing, bounding box, baseline offset, ascent/descent နှင့် optical center ကို glyph တစ်ခုချင်း သတ်မှတ်ရန်။ — `measureOriginalGlyph()` က Original geometry မှ `advanceWidth`, `leftSideBearing`, `rightSideBearing`, `bBox`, `baselineOffset`, `ascent`, `descent`, `opticalCenter` ကို deterministic တိုင်းပြီး provider သို့ ပြန်ပေးသည်။ `glyph-system.test.js` က implemented glyph အားလုံးကို စစ်သည်။
-- [x] Notehead center, stem attachment (up/down), ledger-line alignment နှင့် beam attachment anchors သတ်မှတ်ရန်။ — `stemUpSE`/`stemDownNW`/`noteheadCenter`။ Ledger-line/beam anchor ကို မသတ်မှတ်ရသေး။
+- [x] Notehead center, stem attachment (up/down), ledger-line alignment နှင့် beam attachment anchors သတ်မှတ်ရန်။ — `noteheadCenter`, `stemUpSE`/`stemDownNW`, `ledgerLineCenter`, `beamAttachUp`/`beamAttachDown` ကို Original notehead anchor contract တွင် သတ်မှတ်ပြီး geometry bounds test ဖြင့် စစ်သည်။
 - [x] Accidental-to-note, articulation-to-note, ornament-to-note, fermata-to-note, dynamic-to-staff နှင့် combining-mark anchors သတ်မှတ်ရန်။ — `accidentalCenter`၊ `articulationCenter`၊ `ornamentCenter`၊ `dynamicCenter`၊ `techniqueCenter`၊ `tremoloCenter`၊ `dotCenter`၊ `timeSignatureCenter`။ နေရာချခြင်းကို renderer က လုပ်ဆဲ။
 - [x] Slur/tie endpoints, tuplet bracket endpoints, hairpin endpoints, pedal/octave-shift endpoints ကဲ့သို့ span attachment metadata လိုအပ်မှုကို သီးခြားသတ်မှတ်ရန်။ — `src/glyphs/original/attachments.ts` တွင် endpoint kind, owning layer, fitted/planned status နှင့် reason ကို သတ်မှတ်ထားသည်။ Actual coordinates များကို fixed glyph anchor ဟု မမှားယွင်းစေဘဲ layout/renderer က score context အလိုက် တွက်သည်။
-- [x] Staff-space scaling နှင့် glyph-specific optical correction ကို ပံ့ပိုးရန်။ — staff-space scaling ရပြီး။ Glyph-specific optical correction ကို မထည့်ရသေး။
+- [x] Staff-space scaling နှင့် glyph-specific optical correction ကို ပံ့ပိုးရန်။ — `opticalCorrection` vector ကို glyph definition တွင် optional အဖြစ် ထည့်ပြီး measured optical center fallback တွင် အသုံးပြုသည်; explicit `opticalCenter` ရှိလျှင် ၎င်းကို ဦးစားပေးသည်။
 - [x] Metrics အားလုံးကို M Sharing ၏ ကိုယ်ပိုင် geometry မှ တိုင်းတာ/သတ်မှတ်ရန်။ Bravura metrics, anchor coordinates သို့မဟုတ် derived tables ကို copy မလုပ်ရ။ — `measureOriginalGlyph()` က path မှ တိုင်းသည် (stroke ကို width/2 ချဲ့သည်)။ Copy လုပ်ထားသော metric မရှိ။
 - [x] Metrics provider မရှိခြင်း၊ anchor မရှိခြင်း၊ out-of-bounds geometry နှင့် invalid advance width များအတွက် stable diagnostic ပေးရန်။ — `GLYPH_NOT_DRAWN` (planned vs unknown)။ Out-of-bounds geometry/anchor ကို test က ဖမ်းသည်။
 - [x] Existing N.5 tests ကို ထိန်းသိမ်းပြီး provider contract test နှင့် M Sharing provider-specific test ထပ်ထည့်ရန်။ — N.5 test များ မပျက်ပါ။ `test/unit/glyph-system.test.js` (27 tests) က provider contract + M Sharing-specific ကို စစ်သည်။
 
 **W.4 completion record — 2026-12-02:** Added complete geometry-derived Original metrics for every implemented glyph (advance, bearings, bounds, baseline convention, ascent/descent, and optical center), explicit fitted-span attachment requirements, and focused metric/attachment tests. Span coordinates remain owned by layout/renderer; no fixed span artwork or external font metrics were introduced. W.5 has not started.
+
+**W.4 follow-up record — 2026-12-02:** Completed the remaining anchor/optical-positioning gap by adding ledger-line and beam attachment anchors to the notehead contract, plus optional geometry-specific optical correction support and regression coverage. W.5 has not started.
 
 #### W.5 — SMuFL and MusicXML interoperability mapping
 
