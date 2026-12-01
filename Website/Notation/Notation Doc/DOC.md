@@ -340,3 +340,38 @@ Floating-point onset values are currently sufficient for the Phase 1 subset beca
 ### Next step
 
 Strengthen measure validation using onset plus duration, add exact rational timing for complex divisions/tuplets, and test malformed timing sequences with bounded recovery diagnostics.
+
+## Phase 1G — Onset-based measure occupancy validation
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Updated `validateScore()` to validate a voice's occupied measure interval from `onset + duration` whenever onset metadata is present, instead of summing event durations.
+- Added the stable `EVENT_TIMELINE_OUT_OF_ORDER` warning when a voice's event onsets move backwards.
+- Preserved the legacy duration-sum validation path for hand-authored documents whose events do not yet carry onset metadata.
+- Added renderer-independent regression tests for overlapping onset intervals and backwards event timelines.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass; 15 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Design decision
+
+Onset metadata is currently represented as a deterministic number of whole-note units for compatibility with the Phase 1F public model. The validator uses the furthest event end as the occupied interval and leaves exact rational timing for the next timing-layer slice. A backwards onset is recoverable, so it produces a warning rather than invalidating the entire document.
+
+### Next step
+
+Introduce exact rational timing positions for complex divisions and tuplets, then use those positions in parser cursor recovery and measure validation without changing the renderer-neutral contract.

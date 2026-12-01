@@ -50,6 +50,58 @@ test("reports an overfull measure without mutating the document", () => {
   assert.equal(original.parts[0].staves[0].measures[0].voices[0].events.length, 0);
 });
 
+test("validates occupied timeline from event onset instead of summing overlapping events", () => {
+  const original = createScore({ id: "timeline-score" });
+  const measure = original.parts[0].staves[0].measures[0];
+  const document = {
+    ...original,
+    parts: [{
+      ...original.parts[0],
+      staves: [{
+        ...original.parts[0].staves[0],
+        measures: [{
+          ...measure,
+          voices: [{
+            ...measure.voices[0],
+            events: [
+              { id: "event-1", kind: "note", onset: 0, duration: { numerator: 1, denominator: 1 }, pitch: { step: "C", alter: 0, octave: 4 } },
+              { id: "event-2", kind: "note", onset: 0, duration: { numerator: 1, denominator: 1 }, pitch: { step: "E", alter: 0, octave: 4 } },
+            ],
+          }],
+        }],
+      }],
+    }],
+  };
+
+  assert.deepEqual(validateScore(document).map(({ code }) => code), []);
+});
+
+test("reports an event timeline that moves backwards", () => {
+  const original = createScore({ id: "backwards-timeline" });
+  const measure = original.parts[0].staves[0].measures[0];
+  const document = {
+    ...original,
+    parts: [{
+      ...original.parts[0],
+      staves: [{
+        ...original.parts[0].staves[0],
+        measures: [{
+          ...measure,
+          voices: [{
+            ...measure.voices[0],
+            events: [
+              { id: "event-1", kind: "note", onset: 1 / 2, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0, octave: 4 } },
+              { id: "event-2", kind: "rest", onset: 1 / 4, duration: { numerator: 1, denominator: 4 } },
+            ],
+          }],
+        }],
+      }],
+    }],
+  };
+
+  assert.deepEqual(validateScore(document).map(({ code }) => code), ["EVENT_TIMELINE_OUT_OF_ORDER"]);
+});
+
 test("validates the owned Phase 1 semantic fixture", async () => {
   const fixture = JSON.parse(
     await readFile(new URL("./fixtures/phase-1-basic-score.json", import.meta.url), "utf8"),

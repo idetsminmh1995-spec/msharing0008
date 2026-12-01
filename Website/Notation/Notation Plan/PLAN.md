@@ -219,6 +219,12 @@ Video၊ Writer၊ web/screen နှင့် export consumers များသ�
 - Invalid duration၊ duplicate ID၊ broken reference နှင့် unsupported event များကို deterministic diagnostics ဖြင့် ဖော်ပြရမည်။
 - Renderer မပါဘဲ model unit tests ဖြင့် score correctness စစ်နိုင်ရမည်။
 
+#### Phase 1G implementation checkpoint — onset-based timing validation
+
+Phase 1F မှ ထွက်လာသော renderer-neutral `onset` metadata ကို အသုံးပြု၍ `validateScore()` သည် onset ရှိသော voice တစ်ခု၏ occupied interval ကို `onset + duration` ဖြင့် စစ်ဆေးသည်။ Legacy hand-authored events များအတွက် duration-sum validation ကို ဆက်လက်ထိန်းသိမ်းထားသည်။ Voice အတွင်း onset ပြန်နောက်ကျသွားပါက recoverable `EVENT_TIMELINE_OUT_OF_ORDER` warning ထုတ်သည်။ Regression tests နှင့် `npm run verify` (15 tests) ဖြင့် အတည်ပြုပြီးဖြစ်သည်။
+
+နောက်တစ်ဆင့်မှာ complex divisions နှင့် tuplets အတွက် exact rational timing positions ထည့်ပြီး parser cursor recovery နှင့် measure validation တွင် အသုံးပြုရန် ဖြစ်သည်။
+
 ### Phase 2 — Edit commands, transactions, and history
 
 **ရည်ရွယ်ချက်:** Editor တစ်ခုက score ကို အန္တရာယ်ကင်းစွာ ရေး/ပြင်နိုင်စေရန်။

@@ -187,6 +187,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
         for (const voice of measure.voices) {
           checkUniqueId(voice.id, "voice", ids, diagnostics);
           let totalDuration = 0;
+          let latestEnd = 0;
+          let previousOnset: number | undefined;
+          let hasOnset = false;
           for (const event of voice.events) {
             checkUniqueId(event.id, "event", ids, diagnostics);
             if (event.onset !== undefined && (!Number.isFinite(event.onset) || event.onset < 0)) {
@@ -196,7 +199,20 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             if (event.tuplet !== undefined) {
               validateTuplet(event.tuplet, event.id, diagnostics);
             }
-            totalDuration += durationValue(event.duration);
+            const eventDuration = durationValue(event.duration);
+            totalDuration += eventDuration;
+            if (event.onset !== undefined && Number.isFinite(event.onset)) {
+              hasOnset = true;
+              if (previousOnset !== undefined && event.onset < previousOnset) {
+                diagnostics.push({
+                  severity: "warning",
+                  code: "EVENT_TIMELINE_OUT_OF_ORDER",
+                  message: `Event ${event.id} onset precedes the previous event in voice ${voice.id}`,
+                });
+              }
+              previousOnset = event.onset;
+              if (Number.isFinite(eventDuration)) latestEnd = Math.max(latestEnd, event.onset + eventDuration);
+            }
             if (event.kind === "note") {
               validatePitch(event.pitch, event.id, diagnostics);
             } else if (event.kind === "chord") {
@@ -213,11 +229,12 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             }
           }
           const expectedDuration = measure.meter.beats / measure.meter.beatUnit;
-          if (totalDuration > expectedDuration) {
+          const occupiedDuration = hasOnset ? latestEnd : totalDuration;
+          if (Number.isFinite(occupiedDuration) && occupiedDuration > expectedDuration + Number.EPSILON) {
             diagnostics.push({
               severity: "error",
               code: "MEASURE_OVERFULL",
-              message: `Voice ${voice.id} exceeds measure ${measure.id} duration`,
+              message: `Voice ${voice.id} exceeds measure ${measure.id} duration at onset ${occupiedDuration}`,
             });
           }
         }
