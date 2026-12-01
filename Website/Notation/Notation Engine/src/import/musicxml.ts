@@ -2,6 +2,7 @@ import { duration, type Clef, type KeySignature, type Meter, type Pitch, type Te
 import type { Diagnostic } from "../diagnostics.js";
 import type {
   ChordEvent,
+  DirectionMark,
   Measure,
   NoteEvent,
   Part,
@@ -113,12 +114,17 @@ function parseMeasure(
   const state = parseAttributes(firstChild(node, "attributes"), previousState, diagnostics);
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = new Map<string, ScoreEvent[]>();
+  const directions: DirectionMark[] = [];
   let eventIndex = 0;
+  let directionIndex = 0;
   let currentTempo = state.tempo;
   for (const child of node.children) {
     if (child.name === "direction") {
       const tempo = parseTempo(child, diagnostics);
       if (tempo !== undefined) currentTempo = tempo;
+      const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
+      directions.push(...marks);
+      directionIndex += 1;
       continue;
     }
     if (child.name !== "note") {
@@ -159,6 +165,7 @@ function parseMeasure(
       clef: state.clef,
       keySignature: state.keySignature,
       ...(currentTempo === undefined ? {} : { tempo: currentTempo }),
+      ...(directions.length === 0 ? {} : { directions }),
       voices: voiceEntries,
     },
   };
@@ -214,6 +221,9 @@ function parseNote(node: XmlNode, divisions: number, id: string, diagnostics: Di
   const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
   const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
   const common = { id, duration: writtenDuration, ...(tuplet === undefined ? {} : { tuplet }) };
+  const articulations = parseArticulations(node);
+  const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
+  const text = childText(node, "text");
   const rest = firstChild(node, "rest");
   if (rest !== undefined) return { kind: "rest", ...common } satisfies RestEvent;
   const pitchNode = firstChild(node, "pitch");
@@ -229,7 +239,33 @@ function parseNote(node: XmlNode, divisions: number, id: string, diagnostics: Di
     pitch,
     ...(tieStart ? { tieStart: true } : {}),
     ...(tieStop ? { tieStop: true } : {}),
+    ...(articulations.length === 0 ? {} : { articulations }),
+    ...(lyrics.length === 0 ? {} : { lyrics }),
+    ...(text === undefined || text.length === 0 ? {} : { text }),
   } satisfies NoteEvent;
+}
+
+function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | undefined, diagnostics: Diagnostic[]): DirectionMark[] {
+  const marks: DirectionMark[] = [];
+  const placement = attr(node, "placement");
+  const normalizedPlacement = placement === "above" || placement === "below" ? placement : undefined;
+  if (tempo !== undefined) marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+  const dynamics = firstChild(firstChild(node, "direction-type"), "dynamics");
+  for (const dynamic of dynamics?.children ?? []) {
+    if (dynamic.name.trim().length === 0) {
+      diagnostics.push(xmlDiagnostic("warning", "EMPTY_DYNAMIC", `Dynamic <${dynamic.name}> is empty`, dynamic));
+      continue;
+    }
+    marks.push({ id: `${idPrefix}-dynamic-${marks.length + 1}`, kind: "dynamic", value: dynamic.name, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+  }
+  const words = childText(firstChild(node, "direction-type"), "words")?.trim();
+  if (words !== undefined && words.length > 0) marks.push({ id: `${idPrefix}-text`, kind: "text", value: words, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+  return marks;
+}
+
+function parseArticulations(node: XmlNode): string[] {
+  const articulations = firstChild(firstChild(node, "notations"), "articulations");
+  return (articulations?.children ?? []).map((child) => child.name).filter((name) => name.length > 0);
 }
 
 function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
@@ -265,7 +301,16 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
   const pitch = next.kind === "note" ? next.pitch : undefined;
   if (pitch === undefined) return null;
   if (previous.kind === "chord") return { ...previous, pitches: [...previous.pitches, pitch] };
-  if (previous.kind === "note") return { kind: "chord", id: previous.id, duration: previous.duration, pitches: [previous.pitch, pitch], ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }) };
+  if (previous.kind === "note") return {
+    kind: "chord",
+    id: previous.id,
+    duration: previous.duration,
+    pitches: [previous.pitch, pitch],
+    ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }),
+    ...(previous.articulations === undefined ? {} : { articulations: previous.articulations }),
+    ...(previous.lyrics === undefined ? {} : { lyrics: previous.lyrics }),
+    ...(previous.text === undefined ? {} : { text: previous.text }),
+  };
   return null;
 }
 

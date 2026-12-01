@@ -11,10 +11,12 @@
         <time><beats>4</beats><beat-type>4</beat-type></time>
         <clef><sign>G</sign><line>2</line></clef>
       </attributes>
-      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>96</per-minute></metronome></direction-type></direction>
+      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>96</per-minute></metronome><dynamics><mf/></dynamics><words>dolce</words></direction-type></direction>
       <note>
         <pitch><step>C</step><octave>4</octave></pitch>
         <duration>2</duration><voice>1</voice><type>quarter</type><tie type="start"/>
+        <notations><articulations><staccato/></articulations></notations>
+        <lyric><text>Do</text></lyric>
       </note>
       <note>
         <chord/><pitch><step>E</step><octave>4</octave></pitch>

@@ -14,6 +14,7 @@ export {
   validateScore,
   type ChordEvent,
   type CreateScoreOptions,
+  type DirectionMark,
   type Measure,
   type NoteEvent,
   type Part,

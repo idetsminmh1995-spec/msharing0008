@@ -19,6 +19,9 @@ export interface NoteEvent {
   readonly tuplet?: TupletRatio;
   readonly tieStart?: boolean;
   readonly tieStop?: boolean;
+  readonly articulations?: readonly string[];
+  readonly lyrics?: readonly string[];
+  readonly text?: string;
 }
 
 export interface RestEvent {
@@ -34,9 +37,19 @@ export interface ChordEvent {
   readonly duration: WrittenDuration;
   readonly pitches: readonly Pitch[];
   readonly tuplet?: TupletRatio;
+  readonly articulations?: readonly string[];
+  readonly lyrics?: readonly string[];
+  readonly text?: string;
 }
 
 export type ScoreEvent = NoteEvent | RestEvent | ChordEvent;
+
+export interface DirectionMark {
+  readonly id: string;
+  readonly kind: "tempo" | "dynamic" | "text";
+  readonly value: string;
+  readonly placement?: "above" | "below";
+}
 
 export interface Voice {
   readonly id: string;
@@ -50,6 +63,7 @@ export interface Measure {
   readonly clef: Clef;
   readonly keySignature: KeySignature;
   readonly tempo?: Tempo;
+  readonly directions?: readonly DirectionMark[];
   readonly voices: readonly Voice[];
 }
 
@@ -147,6 +161,12 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
       }
       for (const measure of staff.measures) {
         checkUniqueId(measure.id, "measure", ids, diagnostics);
+        for (const direction of measure.directions ?? []) {
+          checkUniqueId(direction.id, "direction", ids, diagnostics);
+          if (direction.value.trim().length === 0) {
+            diagnostics.push({ severity: "warning", code: "EMPTY_DIRECTION", message: `Direction ${direction.id} is empty` });
+          }
+        }
         validatePositiveInteger(measure.number, `measure ${measure.id} number`, diagnostics);
         validateMeter(measure.meter, measure.id, diagnostics);
         validateClef(measure.clef, measure.id, diagnostics);

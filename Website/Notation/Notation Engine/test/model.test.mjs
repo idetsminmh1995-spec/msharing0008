@@ -101,3 +101,26 @@ test("reports deterministic diagnostics for invalid semantic values", () => {
     ],
   );
 });
+
+test("validates direction identity and empty direction values", () => {
+  const original = createScore({ id: "direction-score" });
+  const measure = original.parts[0].staves[0].measures[0];
+  const document = {
+    ...original,
+    parts: [{
+      ...original.parts[0],
+      staves: [{
+        ...original.parts[0].staves[0],
+        measures: [{
+          ...measure,
+          directions: [
+            { id: "direction-1", kind: "text", value: "" },
+            { id: "direction-1", kind: "dynamic", value: "mf" },
+          ],
+        }],
+      }],
+    }],
+  };
+
+  assert.deepEqual(validateScore(document).map(({ code }) => code), ["EMPTY_DIRECTION", "DUPLICATE_ID"]);
+});

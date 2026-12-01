@@ -197,3 +197,52 @@ The Phase 1 subset currently normalizes all parsed content into one staff per pa
 ### Next step
 
 Extend the Phase 1 semantic event model and parser recovery for the remaining planned direction/dynamics/articulation/lyric/text fields, then add multi-staff and backup/forward timing tests before beginning the next planned engine phase.
+
+## Phase 1D — Basic direction and note annotation semantics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Extended the semantic model with typed measure `DirectionMark` values for tempo, dynamics, and text directions, including stable IDs and placement.
+- Extended note and chord events with basic articulation names, lyric syllables, and text values.
+- Parsed MusicXML `<dynamics>`, `<words>`, `<articulations>`, and `<lyric><text>` elements without silently dropping supported Phase 1 information.
+- Preserved first-note annotations when chord notes are merged into a semantic chord event.
+- Added fixture and regression assertions for part-list names, tempo/dynamic/text directions, staccato articulation, and lyric text.
+- Added validation coverage for stable direction IDs and empty direction values.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-subset.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 10 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+Directions are measure-owned semantic marks because the current model has no standalone direction timeline. Dynamic names are preserved as MusicXML element names (for example `mf`), words are preserved as text, and note articulations are preserved as element names (for example `staccato`). Multiple lyric elements are retained in source order. The implementation remains host-independent and does not add a renderer or DOM dependency.
+
+Full multi-staff mapping, complete direction placement/offset semantics, lyric syllabic/extend metadata, arbitrary MusicXML text formatting, and backup/forward cursor timing remain open. The next Phase 1 step is to add multi-staff semantic construction and deterministic backup/forward timing recovery with dedicated fixtures.
+
+### Gate decision
+
+**Phase 1D gate: passed.** The planned basic direction, dynamic, articulation, lyric, and text semantics are represented, imported, tested, and documented. Overall Phase 1 remains open for multi-staff structure, complete timing recovery, and broader semantic coverage.
+
+### Next step
+
+Implement multi-staff construction and per-voice cursor handling for MusicXML `<backup>` and `<forward>`, with recovery diagnostics and deterministic timing tests.

@@ -15,7 +15,13 @@ test("parses the owned MusicXML subset deterministically", async () => {
   const second = parseMusicXml(source);
   assert.deepEqual(first, second);
   assert.equal(first.document?.title, "Subset Fixture");
+  assert.equal(first.document?.parts[0]?.name, "Demo Part");
   assert.equal(first.document?.parts[0]?.staves[0]?.measures[0]?.tempo?.beatsPerMinute, 96);
+  assert.deepEqual(first.document?.parts[0]?.staves[0]?.measures[0]?.directions?.map(({ kind, value }) => ({ kind, value })), [
+    { kind: "tempo", value: "96" },
+    { kind: "dynamic", value: "mf" },
+    { kind: "text", value: "dolce" },
+  ]);
   const events = first.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? [];
   assert.equal(events.length, 3);
   assert.equal(events[0]?.kind, "chord");
@@ -26,6 +32,8 @@ test("parses the owned MusicXML subset deterministically", async () => {
   assert.equal(events[2]?.kind, "note");
   assert.equal(events[2]?.pitch.alter, -1);
   assert.equal(events[2]?.tieStop, true);
+  assert.deepEqual(events[0]?.articulations, ["staccato"]);
+  assert.deepEqual(events[0]?.lyrics, ["Do"]);
   assert.deepEqual(codes(first), []);
   assert.equal(serializeScore(first.document), serializeScore(second.document));
 });
