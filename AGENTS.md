@@ -160,6 +160,17 @@ Run every command from `Website/Notation/Notation Engine/`.
   already asks for that name to draw it.
 - Inner counters (hollow noteheads, the "8" of a clef) need
   `fillRule: 'evenodd'` when drawn as nested subpaths, or the hole is filled.
+- A clef's identity is its `<line>`, not just its `<sign>`. C on line 1 is
+  soprano, 2 mezzo-soprano, 3 alto, 4 tenor, 5 baritone; an omitted line takes
+  the per-sign default (G 2, F 4, C 3). `clefForMusicXml` in
+  `notation-defaults/clefs.ts` is the authority -- when a renderer keeps its
+  own clef table, a missing branch does not throw, it silently picks a wrong
+  clef and moves every note with it. Key signatures are the same trap in
+  reverse: soprano/mezzo/baritone have no verified accidental positions, so
+  `keySignatureAccidentals` throws, and a `catch` that swallows that throw in
+  the width pass also swallows the diagnostic (an unreserved width leaves
+  `keySignatureX` undefined and skips the drawing block where the warning
+  lives).
 - Regenerate after touching artwork: `npm run glyphs:inventory`,
   `glyphs:specimen`, `glyphs:coverage` (`glyphs:check` is part of `verify`).
   Coverage renders every fixture with `glyphs.source = "original"` and fails
