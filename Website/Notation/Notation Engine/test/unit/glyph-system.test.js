@@ -278,6 +278,58 @@ describe('W.4 metrics and fitted-span attachment contracts', () => {
   });
 });
 
+describe('W.3 shared geometry keeps each glyph family visually coherent', () => {
+  test('the octave G clef reuses the base clef skeleton and adds only its octave mark', () => {
+    const gClef = NE.originalGlyph('msharing.clef.g');
+    const octaveClef = NE.originalGlyph('msharing.clef.g.8vb');
+    assert.deepEqual(octaveClef.fills, gClef.fills);
+    assert.deepEqual(octaveClef.strokes.slice(0, gClef.strokes.length), gClef.strokes);
+    assert.equal(octaveClef.strokes.length, gClef.strokes.length + 2);
+    assert.ok(
+      octaveClef.strokes.slice(gClef.strokes.length).every((stroke) => stroke.width === 0.09),
+    );
+  });
+
+  test('cut time shares the common-time letter and adds one bar', () => {
+    const common = NE.originalGlyph('msharing.timeSignature.common');
+    const cut = NE.originalGlyph('msharing.timeSignature.cut');
+    assert.equal(common.fills.length, 1);
+    assert.equal(cut.fills[0], common.fills[0]);
+    assert.equal(cut.fills.length, common.fills.length + 1);
+    assert.notEqual(cut.fills[1], common.fills[0]);
+  });
+
+  test('a simplification cannot collapse visually distinct up/down noteheads', () => {
+    const up = NE.originalGlyph('msharing.notehead.triangle');
+    const down = NE.originalGlyph('msharing.notehead.triangleDown');
+    assert.equal(up.advanceWidth, down.advanceWidth);
+    assert.notDeepEqual(up.fills, down.fills);
+  });
+
+  test('compound glyphs keep disconnected fills and attached strokes in one SVG group', () => {
+    const svg = NE.renderOriginalGlyphSvg('msharing.notehead.circleX', {
+      x: 0,
+      y: 0,
+      size: 1,
+    });
+    assert.match(svg, /fill-rule="evenodd"/);
+    assert.match(svg, /stroke-width="0\.1"/);
+    assert.equal((svg.match(/<path\b/g) ?? []).length, 3);
+  });
+
+  test('the numeral family keeps one pen and a shared advance width', () => {
+    const numerals = inventory.filter((glyph) =>
+      /^msharing\.timeSignature\.[0-9]$/.test(glyph.id),
+    );
+    assert.equal(numerals.length, 10);
+    assert.ok(numerals.every((glyph) => glyph.advanceWidth === 0.9));
+    const widths = new Set(
+      numerals.flatMap((glyph) => (glyph.strokes ?? []).map((stroke) => stroke.width)),
+    );
+    assert.deepEqual([...widths], [0.26]);
+  });
+});
+
 describe('W.3 the provider answers from our geometry, and admits when it cannot', () => {
   const provider = NE.createMSharingGlyphProvider();
 

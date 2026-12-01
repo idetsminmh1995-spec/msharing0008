@@ -48,6 +48,22 @@ Paths are written y-up, the convention the existing `GlyphBBox` type uses.
 The renderer flips the axis exactly once, in the `<g transform>`; nothing
 inside a path knows about screen coordinates.
 
+## Reuse without losing identity
+
+Share a path when two glyphs intentionally contain the same drawn component,
+not merely because their outlines look similar. The G-clef octave variant
+uses the base clef's exact stem, foot, spiral and terminal paths, then adds
+its octave mark. Cut time uses the common-time C path and adds only its bar.
+This keeps refinements in one place without merging glyphs whose direction
+or meaning differs: the up- and down-triangle noteheads remain separate
+outlines. `glyph-system.test.js` guards these shared components, directional
+distinctions, compound fill/stroke output and the numeral family's single pen.
+
+Simplification is source-level reuse, not a path optimizer: path commands
+stay deterministic and the specimen remains the visual review surface. A
+shared-component change must regenerate and inspect `Glyph-Specimen.svg`
+before acceptance.
+
 ## Metrics are measured, not copied
 
 A glyph's ink box is computed from its own paths: fills contribute their

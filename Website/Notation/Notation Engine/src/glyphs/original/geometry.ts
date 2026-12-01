@@ -70,6 +70,24 @@ const flagCrescentDown = (top: number): string =>
   `M0 ${top}Q0.42 ${top + 0.22} 0.5 ${top + 0.62}Q0.52 ${top + 0.95} 0.34 ${top + 1.1}` +
   `Q0.42 ${top + 0.75} 0.3 ${top + 0.5}Q0.2 ${top + 0.32} 0.08 ${top + 0.22}Z`;
 
+// These clefs share their complete G-clef skeleton. Keep it in one place so
+// the octave-mark variant cannot quietly drift when its base clef is refined.
+const G_CLEF_STEM = taperedStrokePath([0.02, -1.55], [0.02, 1.45], STEM_THICKNESS, 0.7);
+const G_CLEF_FOOT = taperedStrokePath([0.02, -1.55], [0.45, -1.2], STEM_THICKNESS, 0.5);
+const G_CLEF_SPIRAL = spiralPath(0, 0.25, 0.6, 0.1, 1.15, 10);
+const G_CLEF_TERMINAL = 'M0.02 1.45Q0.2 1.62 0.36 1.42Q0.5 1.24 0.3 1.1';
+const G_CLEF_STROKES = [
+  { path: G_CLEF_SPIRAL, width: 0.13 },
+  { path: G_CLEF_TERMINAL, width: 0.12 },
+];
+
+// Common and cut time are the same drawn C: cut time adds a bar; it does not
+// carry a second copy of the letter outline.
+const COMMON_TIME_C =
+  'M0.6 1.32Q0.18 1.5 -0.2 1.3Q-0.66 1.06 -0.66 0.5Q-0.66 -0.06 -0.2 -0.3' +
+  'Q0.18 -0.5 0.6 -0.32L0.54 -0.1Q0.2 -0.24 -0.1 -0.08Q-0.4 0.08 -0.4 0.5' +
+  'Q-0.4 0.92 -0.1 1.08Q0.2 1.24 0.54 1.1Z';
+
 export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
   ...NUMERAL_GLYPHS,
   ...STRING_NUMBER_GLYPHS,
@@ -88,14 +106,8 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     description: 'Treble clef: a stem with a spiral head, hooked at the foot.',
     advanceWidth: 1.3,
     anchors: { staffReference: [0, 0], curlCenter: [0, 0.25] },
-    fills: [
-      taperedStrokePath([0.02, -1.55], [0.02, 1.45], STEM_THICKNESS, 0.7),
-      taperedStrokePath([0.02, -1.55], [0.45, -1.2], STEM_THICKNESS, 0.5),
-    ],
-    strokes: [
-      { path: spiralPath(0, 0.25, 0.6, 0.1, 1.15, 10), width: 0.13 },
-      { path: 'M0.02 1.45Q0.2 1.62 0.36 1.42Q0.5 1.24 0.3 1.1', width: 0.12 },
-    ],
+    fills: [G_CLEF_STEM, G_CLEF_FOOT],
+    strokes: G_CLEF_STROKES,
   },
   {
     id: 'msharing.clef.f',
@@ -148,13 +160,9 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     description: 'Treble clef with a small 8 below, for octave-transposing parts.',
     advanceWidth: 1.5,
     anchors: { staffReference: [0, 0], curlCenter: [0, 0.25] },
-    fills: [
-      taperedStrokePath([0.02, -1.55], [0.02, 1.45], STEM_THICKNESS, 0.7),
-      taperedStrokePath([0.02, -1.55], [0.45, -1.2], STEM_THICKNESS, 0.5),
-    ],
+    fills: [G_CLEF_STEM, G_CLEF_FOOT],
     strokes: [
-      { path: spiralPath(0, 0.25, 0.6, 0.1, 1.15, 10), width: 0.13 },
-      { path: 'M0.02 1.45Q0.2 1.62 0.36 1.42Q0.5 1.24 0.3 1.1', width: 0.12 },
+      ...G_CLEF_STROKES,
       // The 8 hangs under the curl, drawn as two loops of the same stroke as
       // the clef so it reads as a label rather than as a second clef.
       { path: ellipsePath(0.02, -1.98, 0.15, 0.17), width: 0.09 },
@@ -695,11 +703,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     description: 'Common time: a C with serifed terminals.',
     advanceWidth: 1.3,
     anchors: { timeSignatureCenter: [0, 0] },
-    fills: [
-      'M0.6 1.32Q0.18 1.5 -0.2 1.3Q-0.66 1.06 -0.66 0.5Q-0.66 -0.06 -0.2 -0.3' +
-        'Q0.18 -0.5 0.6 -0.32L0.54 -0.1Q0.2 -0.24 -0.1 -0.08Q-0.4 0.08 -0.4 0.5' +
-        'Q-0.4 0.92 -0.1 1.08Q0.2 1.24 0.54 1.1Z',
-    ],
+    fills: [COMMON_TIME_C],
   },
   {
     // Cut time is the same C as common time with a stroke through it, so it
@@ -714,9 +718,7 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
     advanceWidth: 1.3,
     anchors: { timeSignatureCenter: [0, 0] },
     fills: [
-      'M0.6 1.32Q0.18 1.5 -0.2 1.3Q-0.66 1.06 -0.66 0.5Q-0.66 -0.06 -0.2 -0.3' +
-        'Q0.18 -0.5 0.6 -0.32L0.54 -0.1Q0.2 -0.24 -0.1 -0.08Q-0.4 0.08 -0.4 0.5' +
-        'Q-0.4 0.92 -0.1 1.08Q0.2 1.24 0.54 1.1Z',
+      COMMON_TIME_C,
       // The stroke runs past the C at both ends, as an engraver draws it, so
       // it reads as a bar through the letter rather than a filled panel.
       rectPath(-0.12, -0.62, 0.02, 1.62),

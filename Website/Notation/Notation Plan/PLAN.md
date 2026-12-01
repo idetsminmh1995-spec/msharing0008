@@ -478,7 +478,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] Geometry ကို renderer code ထဲ hardcode မလုပ်ဘဲ definition/data layer အဖြစ် သီးခြားထားရန်။ — `geometry.ts` (data) / `design.ts` (primitives) / `index.ts` (registry, provider, SVG)။
 - [x] SVG output သည် deterministic ဖြစ်ရမည်။ Runtime တွင် external font request သို့မဟုတ် remote asset dependency မလိုအပ်စေရ။ — path data + 3 decimal + transform သာ။ Font request မရှိ၊ remote asset မရှိ။ Test က byte တူညီမှုကို စစ်သည်။
 - [x] Glyph တစ်ခုချင်းကို အရွယ်အစားအမျိုးမျိုး၊ staff size အမျိုးမျိုး၊ zoom အမျိုးမျိုးတွင် စမ်းသပ်ရန်။ — size ကို transform ဖြင့်သာ ပြောင်းပြီး path မပြောင်းကြောင်း test က စစ်သည်။
-- [ ] Geometry simplification လုပ်ရာတွင် visual identity မပျက်စေရန်; duplicate/common primitives များကို ရည်ရွယ်ချက်ရှိရှိသာ share လုပ်ရန်။
+- [x] Geometry simplification လုပ်ရာတွင် visual identity မပျက်စေရန်; duplicate/common primitives များကို ရည်ရွယ်ချက်ရှိရှိသာ share လုပ်ရန်။ — G clef/8vb ၏ common skeleton နှင့် common/cut-time C ကို source တစ်နေရာမှမျှဝေပြီး၊ `glyph-system.test.js` က shared paths၊ up/down triangle ခွဲခြားမှု၊ compound output နှင့် numeral family pen ကို guard လုပ်သည်။
 
 #### W.4 — Original metrics, anchors and optical positioning
 
