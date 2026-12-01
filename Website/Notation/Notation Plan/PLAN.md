@@ -519,6 +519,8 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] Same input + same config မှ byte-stable SVG output ရရှိကြောင်း deterministic test ထည့်ရန်။ — `test/unit/glyph-source.test.js` — ထပ်ခါ render byte-identical၊ source switch-back restore။
 - [ ] Existing visual snapshots များကို baseline အဖြစ် ထိန်းပြီး glyph design ပြောင်းလဲမှုကြောင့် ဖြစ်သော intentional changes ကိုသာ အကြောင်းပြချက်ဖြင့် update လုပ်ရန်။
 
+**W.6 follow-up record — 2026-12-02:** Closed the source-boundary gap for stem and beam attachment geometry: `glyphs.source = "original"` now selects the Original notehead's `stemUpSE`/`stemDownNW` anchors in `stemAttachPoint`, while the default font path remains unchanged. Note and beamed-stem call sites thread the resolved source, and `stem.test.js` proves the two anchor systems do not silently mix. The broader spacing/collision/style and visual-baseline items remain open; W.7 has not started.
+
 #### W.7 — Bravura and third-party glyph asset removal
 
 - [ ] Engine source, package assets, generated dist, website bundle, CSS, font-face declarations, runtime loader, tests, fixtures, docs နှင့် deployment copy paths တစ်လျှောက် Bravura dependency/asset ကို inventory လုပ်ရန်။

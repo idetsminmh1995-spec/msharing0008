@@ -2991,6 +2991,7 @@ function renderNoteOrRest(
       noteY: y,
       direction,
       length,
+      glyphSource: ctx.theme.glyphSource,
       ...stemInk(ctx),
     };
     parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
@@ -3271,7 +3272,7 @@ function renderBeamGroup(
   // different defect from Integration O's stem-length fix, and the one
   // the user's own reference-image comparison was actually showing).
   const stemXs = members.map((m) => {
-    const attach = stemAttachPoint(attachGlyphOf(m), direction, m.x, 0);
+    const attach = stemAttachPoint(attachGlyphOf(m), direction, m.x, 0, ctx.theme.glyphSource);
     return attach?.x ?? m.x;
   });
   const shape = computeBeamShape(beamPositions, stemXs, direction, beamStyle, naturalLength);
@@ -3285,7 +3286,7 @@ function renderBeamGroup(
     // cross-staff stem has to cover, which is why both are absolute here.
     const beamY = ctx.measureBottomY + beamYAtX(shape, stemX);
     const stemGlyph = attachGlyphOf(m);
-    const attach = stemAttachPoint(stemGlyph, direction, m.x, y);
+    const attach = stemAttachPoint(stemGlyph, direction, m.x, y, ctx.theme.glyphSource);
     if (attach === undefined) return;
     memberParts[i]?.push(
       renderStem({

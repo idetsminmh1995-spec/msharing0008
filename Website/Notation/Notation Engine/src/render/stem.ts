@@ -1,10 +1,14 @@
 import type { StemDirection } from '../geometry/stem.js';
 import { getGlyph, requireGlyph } from '../glyphs/glyph-table.js';
+import type { GlyphSource } from '../config/config.js';
+import { originalGlyph } from '../glyphs/original/index.js';
 import { svgLine } from './svg-primitives.js';
 import { strokeAttributes, type LineInkOptions } from './stroke.js';
 
 export interface RenderStemOptions extends LineInkOptions {
   readonly noteheadGlyphName: string;
+  /** Selects the anchor owner along with the glyph artwork source. */
+  readonly glyphSource?: GlyphSource | undefined;
   /** The notehead's own drawing position (matches whatever x/y renderNotehead was called with). */
   readonly noteX: number;
   readonly noteY: number;
@@ -46,9 +50,13 @@ export function stemAttachPoint(
   direction: StemDirection,
   noteX: number,
   noteY: number,
+  glyphSource?: GlyphSource,
 ): { readonly x: number; readonly y: number } | undefined {
   const anchorName = direction === 'up' ? 'stemUpSE' : 'stemDownNW';
-  const anchor = getGlyph(noteheadGlyphName)?.anchors?.[anchorName];
+  const anchor =
+    glyphSource === 'original'
+      ? originalGlyph(noteheadGlyphName)?.anchors?.[anchorName]
+      : getGlyph(noteheadGlyphName)?.anchors?.[anchorName];
   if (anchor === undefined) return undefined;
   const [anchorX, anchorY] = anchor;
   return { x: noteX + anchorX, y: noteY - anchorY };
@@ -69,6 +77,7 @@ export function stemGeometry(options: RenderStemOptions): StemGeometry {
     options.direction,
     options.noteX,
     options.noteY,
+    options.glyphSource,
   );
   if (attach === undefined) {
     const anchorName = options.direction === 'up' ? 'stemUpSE' : 'stemDownNW';

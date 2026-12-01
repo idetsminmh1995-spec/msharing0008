@@ -137,6 +137,19 @@ describe('stem attach point: one measurement, whoever asks', () => {
     );
   });
 
+  test('Original mode attaches from the engine-owned notehead geometry', () => {
+    const font = NE.stemAttachPoint('noteheadBlack', 'up', 10, 20);
+    const original = NE.stemAttachPoint('noteheadBlack', 'up', 10, 20, 'original');
+    const originalAnchor = NE.originalGlyph('noteheadBlack').anchors.stemUpSE;
+    const fontAnchor = NE.getGlyph('noteheadBlack').anchors.stemUpSE;
+
+    assert.equal(original.x, 10 + originalAnchor[0]);
+    assert.equal(original.y, 20 - originalAnchor[1]);
+    assert.equal(font.x, 10 + fontAnchor[0]);
+    assert.equal(font.y, 20 - fontAnchor[1]);
+    assert.notEqual(original.x, font.x, 'Original mode silently reused the font anchor');
+  });
+
   test('a down stem uses the other anchor', () => {
     const up = NE.stemAttachPoint('noteheadBlack', 'up', 0, 0);
     const down = NE.stemAttachPoint('noteheadBlack', 'down', 0, 0);

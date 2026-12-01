@@ -74647,9 +74647,9 @@ ${denominator}`;
   }
 
   // src/render/stem.ts
-  function stemAttachPoint(noteheadGlyphName, direction, noteX, noteY) {
+  function stemAttachPoint(noteheadGlyphName, direction, noteX, noteY, glyphSource) {
     const anchorName = direction === "up" ? "stemUpSE" : "stemDownNW";
-    const anchor = getGlyph(noteheadGlyphName)?.anchors?.[anchorName];
+    const anchor = glyphSource === "original" ? originalGlyph(noteheadGlyphName)?.anchors?.[anchorName] : getGlyph(noteheadGlyphName)?.anchors?.[anchorName];
     if (anchor === void 0) return void 0;
     const [anchorX, anchorY] = anchor;
     return { x: noteX + anchorX, y: noteY - anchorY };
@@ -74660,7 +74660,8 @@ ${denominator}`;
       options.noteheadGlyphName,
       options.direction,
       options.noteX,
-      options.noteY
+      options.noteY,
+      options.glyphSource
     );
     if (attach === void 0) {
       const anchorName = options.direction === "up" ? "stemUpSE" : "stemDownNW";
@@ -85842,6 +85843,7 @@ ${xrefOffset}
         noteY: y,
         direction,
         length,
+        glyphSource: ctx.theme.glyphSource,
         ...stemInk(ctx)
       };
       parts.push(renderStemWithTremolo(stemOptions, ev.tremoloStrokes, ctx));
@@ -85982,7 +85984,7 @@ ${xrefOffset}
       ...members.filter((m) => m.staffOffset === 0).map((m) => computeStemLength(beamPositionOf(m), middle, direction, ctx.theme.style))
     );
     const stemXs = members.map((m) => {
-      const attach = stemAttachPoint(attachGlyphOf(m), direction, m.x, 0);
+      const attach = stemAttachPoint(attachGlyphOf(m), direction, m.x, 0, ctx.theme.glyphSource);
       return attach?.x ?? m.x;
     });
     const shape = computeBeamShape(beamPositions, stemXs, direction, beamStyle, naturalLength);
@@ -85992,7 +85994,7 @@ ${xrefOffset}
       const stemX = stemXs[i2] ?? m.x;
       const beamY = ctx.measureBottomY + beamYAtX(shape, stemX);
       const stemGlyph = attachGlyphOf(m);
-      const attach = stemAttachPoint(stemGlyph, direction, m.x, y);
+      const attach = stemAttachPoint(stemGlyph, direction, m.x, y, ctx.theme.glyphSource);
       if (attach === void 0) return;
       memberParts[i2]?.push(
         renderStem({
