@@ -484,3 +484,39 @@ The Phase 1 timing gate is complete for the current subset: exact rational posit
 ### Next step
 
 Begin Phase 2 with validated edit commands and atomic transactions, starting with insert/delete/replace note or rest operations.
+
+## Phase 2A — Atomic event edit commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added host-independent `applyCommand()` with typed insert-event, delete-event, and replace-event commands.
+- Added stable target lookup by part, staff, measure, voice, and event identity.
+- Added duplicate-ID, missing-target, invalid-index, and replacement-ID diagnostics.
+- Candidate documents are validated before commit; failed commands return the original document unchanged and preserve atomicity.
+- Successful commands create immutable structural copies and retain the existing document validation contract.
+- Added regression tests for insert, delete, replace, missing targets, duplicate IDs, invalid candidate rollback, and original-document immutability.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 27 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Design decision
+
+Commands do not mutate the input document or event arrays. A command either returns a fully validated new snapshot or returns the exact original document reference with diagnostics. This keeps the command boundary suitable for future undo/redo history without coupling it to a renderer or host UI.
+
+### Next step
+
+Add command transactions for measure/staff/voice metadata and an undo/redo history value object, then extend command serialization coverage.

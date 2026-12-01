@@ -265,6 +265,12 @@ Phase 1F မှ ထွက်လာသော renderer-neutral `onset` metadata �
 - Apply → undo → redo သည် deterministic ဖြစ်ရမည်။
 - History သည် renderer/DOM မလိုဘဲ test လုပ်နိုင်ရမည်။
 
+#### Phase 2A implementation checkpoint — atomic event commands
+
+`applyCommand()` ဖြင့် note/rest/chord event များအတွက် insert, delete, replace commands ကို host-independent အဖြစ် ထည့်ပြီးဖြစ်သည်။ Target lookup, duplicate-ID protection, invalid-index handling နှင့် candidate validation အားလုံး deterministic ဖြစ်သည်။ Command မအောင်မြင်ပါက original document reference ကို မပြောင်းဘဲ diagnostics ပြန်ပေးသည်။ `npm run verify` တွင် tests 27 ခုလုံး pass ဖြစ်သည်။
+
+နောက်တစ်ဆင့်မှာ measure/staff/voice metadata commands နှင့် undo/redo history value object ထည့်ရန် ဖြစ်သည်။
+
 ### Phase 3 — MusicXML import/export and interchange foundation
 
 **ရည်ရွယ်ချက်:** Existing scores နှင့် data exchange လုပ်နိုင်ရန်။
