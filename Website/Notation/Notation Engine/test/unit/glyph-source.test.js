@@ -45,6 +45,24 @@ const SCORE = `<?xml version="1.0" encoding="UTF-8"?>
 /** The SMuFL name of every glyph drawn from artwork, in drawing order. */
 const drawnGlyphs = (svg) => [...svg.matchAll(/data-glyph="([^"]+)"/g)].map((match) => match[1]);
 
+/** One measure in the given time signature, so a meter can be rendered alone. */
+const meterScore = (symbol) => `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>4</divisions>
+        <time symbol="${symbol}"><beats>${symbol === 'cut' ? 2 : 4}</beats><beat-type>${symbol === 'cut' ? 2 : 4}</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note><rest/><duration>16</duration><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>`;
+
+const COMMON_TIME_SCORE = meterScore('common');
+const CUT_TIME_SCORE = meterScore('cut');
+
 /** The engine's own id for every glyph drawn from artwork, in drawing order. */
 const drawnIds = (svg) =>
   [...svg.matchAll(/data-original-id="([^"]+)"/g)].map((match) => match[1]);
@@ -71,6 +89,68 @@ describe('glyph source: the font, or our own artwork (Part W.6)', () => {
     assert.ok(drawn.includes('fClef'), `SMuFL names: ${drawn.join(', ')}`);
     // and they are real paths, not text
     assert.match(svg, /<path d="M[^"]*" fill="#[0-9a-fA-F]{3,6}"/);
+  });
+
+  test('cut time draws its own artwork instead of reporting a missing glyph', () => {
+    // W.1 lists common time and cut time together. Cut time reached the
+    // renderer by SMuFL name (`timeSigCutCommon`) long before the artwork
+    // carried it, so `original` mode reported GLYPH_NOT_DRAWN and drew no
+    // meter at all. The two symbols share the C, so cut time must also keep
+    // the common-time outline -- a cut-time C drawn to a different shape
+    // would visibly reshape the letter when a score changed meter.
+    const cut = CUT_TIME_SCORE;
+    const { svg, diagnostics } = render(cut, { glyphs: { source: 'original' } });
+    // Arrays from the engine's `vm` sandbox have their own Array prototype, so
+    // compare lengths rather than `deepEqual` against a host `[]`.
+    assert.equal(
+      diagnostics.filter((d) => d.code === 'GLYPH_NOT_DRAWN').length,
+      0,
+      'cut time still reports a missing glyph',
+    );
+    assert.ok(
+      drawnIds(svg).includes('msharing.timeSignature.cut'),
+      `cut time artwork: ${drawnIds(svg).join(', ')}`,
+    );
+    // The meter's own markup must be pure geometry. Ordinary text elsewhere on
+    // the page (the measure number) legitimately keeps a text font.
+    const cutMarkup = svg.slice(svg.indexOf('data-glyph="timeSigCutCommon"') - 60);
+    assert.doesNotMatch(
+      cutMarkup.slice(0, 400),
+      /font-family/,
+      'cut time borrowed a font glyph',
+    );
+
+    const common = render(COMMON_TIME_SCORE, { glyphs: { source: 'original' } }).svg;
+    const outlineOf = (out) =>
+      (out.match(/data-glyph="timeSig(?:Cut)?Common"[^>]*><path d="([^"]*)"/) ?? [])[1];
+    const commonOutline = outlineOf(common);
+    assert.ok(commonOutline, 'common time drew no outline to compare');
+    assert.ok(
+      outlineOf(svg).startsWith(commonOutline),
+      'cut time no longer begins with the common-time C outline',
+    );
+    assert.ok(
+      outlineOf(svg).length > commonOutline.length,
+      'cut time drew no bar through the C',
+    );
+  });
+
+  test('the cut-time fixture draws every meter it changes through', () => {
+    // The fixture is the corpus's only cut-time score, and it changes
+    // cut -> common -> 3/4, so it covers the symbol, the shared C and the
+    // digits in one render.
+    const xml = fs.readFileSync(path.join(FIXTURES_DIR, 'cut-time.musicxml'), 'utf8');
+    const { svg, diagnostics } = render(xml, { glyphs: { source: 'original' } });
+    assert.equal(diagnostics.length, 0, 'the cut-time fixture reported a problem');
+    const ids = drawnIds(svg);
+    for (const id of [
+      'msharing.timeSignature.cut',
+      'msharing.timeSignature.common',
+      'msharing.timeSignature.3',
+      'msharing.timeSignature.4',
+    ]) {
+      assert.ok(ids.includes(id), `${id} missing from the fixture render: ${ids.join(', ')}`);
+    }
   });
 
   test('a glyph we have not drawn is never borrowed from a font', () => {

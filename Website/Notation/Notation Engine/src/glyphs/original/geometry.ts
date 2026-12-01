@@ -676,6 +676,27 @@ export const ORIGINAL_GLYPHS: readonly OriginalGlyphDefinition[] = [
         'Q-0.4 0.92 -0.1 1.08Q0.2 1.24 0.54 1.1Z',
     ],
   },
+  {
+    // Cut time is the same C as common time with a stroke through it, so it
+    // reuses that outline and adds only the bar: two glyphs that share a
+    // footprint have to share their shape, or switching meter reshapes the
+    // letter.
+    id: 'msharing.timeSignature.cut',
+    category: 'timeSignature',
+    status: 'implemented',
+    smuflName: 'timeSigCutCommon',
+    description: 'Cut time: common time with a vertical stroke through it.',
+    advanceWidth: 1.3,
+    anchors: { timeSignatureCenter: [0, 0] },
+    fills: [
+      'M0.6 1.32Q0.18 1.5 -0.2 1.3Q-0.66 1.06 -0.66 0.5Q-0.66 -0.06 -0.2 -0.3' +
+        'Q0.18 -0.5 0.6 -0.32L0.54 -0.1Q0.2 -0.24 -0.1 -0.08Q-0.4 0.08 -0.4 0.5' +
+        'Q-0.4 0.92 -0.1 1.08Q0.2 1.24 0.54 1.1Z',
+      // The stroke runs past the C at both ends, as an engraver draws it, so
+      // it reads as a bar through the letter rather than a filled panel.
+      rectPath(-0.12, -0.62, 0.02, 1.62),
+    ],
+  },
 
   // ------------------------------------------------------------------ spans
   {

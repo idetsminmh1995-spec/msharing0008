@@ -6,7 +6,7 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**174 glyphs: 155 drawn, 17 planned, 2 not applicable.**
+**175 glyphs: 156 drawn, 17 planned, 2 not applicable.**
 
 | Category | Glyphs | Drawn | Complete |
 |---|---|---|---|
@@ -22,7 +22,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | rest | 7 | 7 | yes |
 | span | 12 | 0 | no (10 planned, 2 not applicable) |
 | textSymbol | 8 | 8 | yes |
-| timeSignature | 26 | 22 | no (4 planned, 0 not applicable) |
+| timeSignature | 27 | 23 | no (4 planned, 0 not applicable) |
 
 ## accidental
 
@@ -262,6 +262,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.fingering.8` | implemented | `fingering8` | 0.900 | (0.010, -0.110) → (0.890, 2.050) | 12 | Fingering 8: the numeral, set smaller than a time signature. |
 | `msharing.fingering.9` | implemented | `fingering9` | 0.900 | (-0.020, -0.010) → (0.821, 2.070) | 6 | Fingering 9: the numeral, set smaller than a time signature. |
 | `msharing.timeSignature.common` | implemented | `timeSigCommon` | 1.300 | (-0.660, -0.405) → (0.600, 1.405) | 11 | Common time: a C with serifed terminals. |
+| `msharing.timeSignature.cut` | implemented | `timeSigCutCommon` | 1.300 | (-0.660, -0.620) → (0.600, 1.620) | 16 | Cut time: common time with a vertical stroke through it. |
 
 ## Not drawn yet
 

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Integration W.1: cut time is the one meter whose symbol is a glyph of its
+     own (timeSigCutCommon) rather than a pair of digits, and it shares its C
+     with common time. A score that changes meter mid-part exercises both the
+     first cut symbol and the change, so a missing artwork cannot hide behind
+     the opening signature. -->
+<score-partwise version="3.1">
+  <part-list>
+    <score-part id="P1"><part-name>Cut time</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>2</divisions>
+        <time symbol="cut"><beats>2</beats><beat-type>2</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>1</voice><type>whole</type>
+      </note>
+    </measure>
+    <measure number="2">
+      <attributes>
+        <time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>1</voice><type>whole</type>
+      </note>
+    </measure>
+    <measure number="3">
+      <attributes>
+        <time><beats>3</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>6</duration><voice>1</voice><type>half</type>
+        <dot/>
+      </note>
+    </measure>
+  </part>
+</score-partwise>
