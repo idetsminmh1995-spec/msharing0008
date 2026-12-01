@@ -106,3 +106,45 @@ The Phase 1A model slice is verified, but **Phase 1 is not complete**. Parser su
 ### Next step
 
 Continue Phase 1 with deterministic document validation coverage and a small, license-safe hand-authored fixture before starting MusicXML parsing.
+
+## Phase 1B — Deterministic validation coverage and semantic fixture
+
+**Date:** 2026-12-02
+**Status:** Complete; Phase 1 remains in progress
+
+### Completed work
+
+- Extended `validateScore()` with deterministic checks for schema version, score metadata, empty hierarchy levels, clef values, key signatures, tempo, tuplets, and pitch values.
+- Preserved the non-mutating validation contract and stable diagnostic ordering.
+- Added a small, hand-authored JSON fixture containing a note, rest, chord, meter, clef, key signature, and tempo. The fixture contains no third-party score data.
+- Added regression coverage for both a valid fixture and invalid semantic values, including the exact diagnostic-code sequence.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-basic-score.json`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm ci --ignore-scripts -> pass; 0 vulnerabilities
+npm run verify         -> pass
+```
+
+The verification result was **5 passed, 0 failed, 0 skipped**. It included TypeScript typecheck, build, stable score creation/serialization, overfull-measure validation, valid-fixture validation, and deterministic invalid-value diagnostics.
+
+### Design decisions
+
+Validation reports malformed semantic input without mutating the document. Runtime callers can still provide structurally invalid JavaScript values, so checks cover values that TypeScript would normally restrict at compile time. Empty score titles are warnings, while missing structural content and invalid semantic values are errors. No MusicXML parser, layout, renderer, host integration, or external asset was added in this phase.
+
+### Gate decision
+
+**Phase 1B gate: passed.** The semantic model now has deterministic validation coverage and an owned fixture suitable for later parser/import tests. The overall Phase 1 gate is not complete because MusicXML parsing, richer event semantics, broken-reference policy, and full round-trip behavior remain open.
+
+### Next step
+
+Continue Phase 1 with the first deterministic MusicXML subset parser and parser-facing diagnostics, using the Phase 1 fixture contract as the semantic output target.

@@ -114,27 +114,76 @@ export function createScore(options: CreateScoreOptions = {}): ScoreDocument {
 export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const ids = new Set<string>();
+  if (document.schemaVersion !== 1) {
+    diagnostics.push({
+      severity: "error",
+      code: "UNSUPPORTED_SCHEMA_VERSION",
+      message: `Unsupported score schema version: ${String(document.schemaVersion)}`,
+    });
+  }
+  if (document.id.trim().length === 0) {
+    diagnostics.push({ severity: "error", code: "EMPTY_SCORE_ID", message: "Score id must not be empty" });
+  }
+  if (document.title.trim().length === 0) {
+    diagnostics.push({ severity: "warning", code: "EMPTY_SCORE_TITLE", message: "Score title is empty" });
+  }
   for (const part of document.parts) {
     checkUniqueId(part.id, "part", ids, diagnostics);
+    if (part.staves.length === 0) {
+      diagnostics.push({
+        severity: "error",
+        code: "PART_WITHOUT_STAFF",
+        message: `Part ${part.id} must contain at least one staff`,
+      });
+    }
     for (const staff of part.staves) {
       checkUniqueId(staff.id, "staff", ids, diagnostics);
+      if (staff.measures.length === 0) {
+        diagnostics.push({
+          severity: "error",
+          code: "STAFF_WITHOUT_MEASURE",
+          message: `Staff ${staff.id} must contain at least one measure`,
+        });
+      }
       for (const measure of staff.measures) {
         checkUniqueId(measure.id, "measure", ids, diagnostics);
         validatePositiveInteger(measure.number, `measure ${measure.id} number`, diagnostics);
         validateMeter(measure.meter, measure.id, diagnostics);
+        validateClef(measure.clef, measure.id, diagnostics);
+        validateKeySignature(measure.keySignature, measure.id, diagnostics);
+        if (measure.tempo !== undefined) {
+          validateTempo(measure.tempo, measure.id, diagnostics);
+        }
+        if (measure.voices.length === 0) {
+          diagnostics.push({
+            severity: "error",
+            code: "MEASURE_WITHOUT_VOICE",
+            message: `Measure ${measure.id} must contain at least one voice`,
+          });
+        }
         for (const voice of measure.voices) {
           checkUniqueId(voice.id, "voice", ids, diagnostics);
           let totalDuration = 0;
           for (const event of voice.events) {
             checkUniqueId(event.id, "event", ids, diagnostics);
             validateDuration(event.duration, event.id, diagnostics);
+            if (event.tuplet !== undefined) {
+              validateTuplet(event.tuplet, event.id, diagnostics);
+            }
             totalDuration += durationValue(event.duration);
-            if (event.kind === "chord" && event.pitches.length === 0) {
-              diagnostics.push({
-                severity: "error",
-                code: "EMPTY_CHORD",
-                message: `Chord ${event.id} must contain at least one pitch`,
-              });
+            if (event.kind === "note") {
+              validatePitch(event.pitch, event.id, diagnostics);
+            } else if (event.kind === "chord") {
+              if (event.pitches.length === 0) {
+                diagnostics.push({
+                  severity: "error",
+                  code: "EMPTY_CHORD",
+                  message: `Chord ${event.id} must contain at least one pitch`,
+                });
+              }
+              for (const pitch of event.pitches) {
+                validatePitch(pitch, event.id, diagnostics);
+              }
             }
           }
           const expectedDuration = measure.meter.beats / measure.meter.beatUnit;
@@ -181,6 +230,78 @@ function validatePositiveInteger(value: number, label: string, diagnostics: Diag
 function validateMeter(meter: Meter, measureId: string, diagnostics: Diagnostic[]): void {
   validatePositiveInteger(meter.beats, `measure ${measureId} beats`, diagnostics);
   validatePositiveInteger(meter.beatUnit, `measure ${measureId} beat unit`, diagnostics);
+}
+
+function validateClef(clef: Clef, measureId: string, diagnostics: Diagnostic[]): void {
+  if (clef.line !== undefined) {
+    validatePositiveInteger(clef.line, `measure ${measureId} clef line`, diagnostics);
+  }
+  if (clef.octaveChange !== undefined && !Number.isInteger(clef.octaveChange)) {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_CLEF_OCTAVE_CHANGE",
+      message: `Measure ${measureId} clef octave change must be an integer`,
+    });
+  }
+}
+
+function validateKeySignature(
+  keySignature: KeySignature,
+  measureId: string,
+  diagnostics: Diagnostic[],
+): void {
+  if (!Number.isInteger(keySignature.fifths)) {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_KEY_SIGNATURE",
+      message: `Measure ${measureId} key signature fifths must be an integer`,
+    });
+  }
+  if (keySignature.mode !== "major" && keySignature.mode !== "minor") {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_KEY_SIGNATURE",
+      message: `Measure ${measureId} key signature mode is unsupported`,
+    });
+  }
+}
+
+function validateTempo(tempo: Tempo, measureId: string, diagnostics: Diagnostic[]): void {
+  if (!Number.isFinite(tempo.beatsPerMinute) || tempo.beatsPerMinute <= 0) {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_TEMPO",
+      message: `Measure ${measureId} tempo must be finite and positive`,
+    });
+  }
+  validatePositiveInteger(tempo.beatUnit, `measure ${measureId} tempo beat unit`, diagnostics);
+}
+
+function validateTuplet(tuplet: TupletRatio, eventId: string, diagnostics: Diagnostic[]): void {
+  if (!Number.isInteger(tuplet.actual) || tuplet.actual <= 0 || !Number.isInteger(tuplet.normal) || tuplet.normal <= 0) {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_TUPLET_RATIO",
+      message: `Event ${eventId} tuplet ratio must contain positive integers`,
+    });
+  }
+}
+
+function validatePitch(pitch: Pitch, eventId: string, diagnostics: Diagnostic[]): void {
+  if (!Number.isFinite(pitch.alter)) {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_PITCH_ALTER",
+      message: `Event ${eventId} pitch alter must be finite`,
+    });
+  }
+  if (!Number.isInteger(pitch.octave)) {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_PITCH_OCTAVE",
+      message: `Event ${eventId} pitch octave must be an integer`,
+    });
+  }
 }
 
 function validateDuration(

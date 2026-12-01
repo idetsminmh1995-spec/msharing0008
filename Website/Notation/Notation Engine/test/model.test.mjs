@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   createScore,
@@ -47,4 +48,56 @@ test("reports an overfull measure without mutating the document", () => {
   const diagnostics = validateScore(document);
   assert.equal(diagnostics.some(({ code }) => code === "MEASURE_OVERFULL"), true);
   assert.equal(original.parts[0].staves[0].measures[0].voices[0].events.length, 0);
+});
+
+test("validates the owned Phase 1 semantic fixture", async () => {
+  const fixture = JSON.parse(
+    await readFile(new URL("./fixtures/phase-1-basic-score.json", import.meta.url), "utf8"),
+  );
+
+  assert.deepEqual(validateScore(fixture), []);
+  assert.equal(serializeScore(fixture), JSON.stringify(fixture));
+});
+
+test("reports deterministic diagnostics for invalid semantic values", () => {
+  const original = createScore({ id: "invalid-values" });
+  const measure = original.parts[0].staves[0].measures[0];
+  const document = {
+    ...original,
+    title: "",
+    parts: [{
+      ...original.parts[0],
+      staves: [{
+        ...original.parts[0].staves[0],
+        measures: [{
+          ...measure,
+          clef: { sign: "G", line: 0 },
+          tempo: { beatsPerMinute: 0, beatUnit: 0 },
+          voices: [{
+            ...measure.voices[0],
+            events: [{
+              kind: "note",
+              id: "invalid-note",
+              duration: { numerator: 1, denominator: 4 },
+              pitch: { step: "C", alter: Number.NaN, octave: 4.5 },
+              tuplet: { actual: 0, normal: 3 },
+            }],
+          }],
+        }],
+      }],
+    }],
+  };
+
+  assert.deepEqual(
+    validateScore(document).map(({ code }) => code),
+    [
+      "EMPTY_SCORE_TITLE",
+      "INVALID_INTEGER",
+      "INVALID_TEMPO",
+      "INVALID_INTEGER",
+      "INVALID_TUPLET_RATIO",
+      "INVALID_PITCH_ALTER",
+      "INVALID_PITCH_OCTAVE",
+    ],
+  );
 });
