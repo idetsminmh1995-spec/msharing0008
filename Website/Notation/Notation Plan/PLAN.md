@@ -463,7 +463,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] Font codepoint/name နှင့် မတူညီသော stable internal GlyphId vocabulary တည်ဆောက်ရန်။ — `msharing.<category>.<name>` format။ SMuFL သည် `smuflName` label သာ၊ codepoint ကို မသိမ်း။
 - [x] Typed registry API ဖြင့် getGlyph(), hasGlyph(), glyph metadata နှင့် provider resolution ကို တစ်နေရာတည်းမှ ပေးရန်။ — `originalGlyph()` (id သို့မဟုတ် SMuFL name)၊ `originalGlyphIds()`၊ `ORIGINAL_GLYPH_INVENTORY`၊ `glyphInventorySummary()`။ `hasGlyph` သည် `originalGlyph() !== undefined`။
 - [x] Duplicate ID, duplicate external mapping, missing geometry, missing metrics နှင့် invalid anchor များကို build/test အချိန်တွင် ဖမ်းရန်။ — Test လေးခုက ဖမ်းသည်: id uniqueness၊ duplicate SMuFL name၊ implemented ဟုဆိုပြီး geometry မရှိမှု၊ anchor ကို ink ထဲ ရှိ/မရှိ။
-- [ ] Registry entry တစ်ခုချင်းတွင် glyph category, geometry reference, metrics reference, supported contexts, provenance reference နှင့် optional SMuFL mapping ပါရန်။
+- [x] Registry entry တစ်ခုချင်းတွင် glyph category, geometry reference, metrics reference, supported contexts, provenance reference နှင့် optional SMuFL mapping ပါရန်။ — `ORIGINAL_GLYPH_INVENTORY` က entry တစ်ခုချင်းစီကို immutable metadata ဖြင့် enrich လုပ်ပြီး `geometryReference`, `metricsReference`, `supportedContexts`, `provenanceReference` ကို machine test ဖြင့် စစ်သည်။
 - [x] Unknown glyph အတွက် deterministic fallback/diagnostic policy သတ်မှတ်ရန်။ Unknown symbol ကို တိတ်တဆိတ် ဖယ်ရှားခြင်း မလုပ်ရ။ — `missingOriginalGlyphDiagnostic()` က planned vs unknown ကို ခွဲပြ၊ `GLYPH_NOT_DRAWN` code တစ်ခုတည်း။
 - [x] Registry သည် parser, layout, renderer တို့အကြား circular dependency မဖြစ်စေရ။ — `src/glyphs/original/` သည် `glyph-table` နှင့် diagnostic module ကိုသာ import သည်။ Parser/layout ကို လုံးဝ မထိပါ။
 

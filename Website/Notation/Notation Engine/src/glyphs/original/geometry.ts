@@ -29,7 +29,14 @@ import {
   taperedStrokePath,
 } from './design.js';
 
-export type { GlyphCategory, GlyphStatus, GlyphStroke, OriginalGlyphDefinition } from './types.js';
+export type {
+  GlyphCategory,
+  GlyphRenderContext,
+  GlyphStatus,
+  GlyphStroke,
+  OriginalGlyphDefinition,
+  OriginalGlyphRegistryEntry,
+} from './types.js';
 
 const polygon = (points: readonly (readonly [number, number])[]): string =>
   `${polylinePath(points)}Z`;

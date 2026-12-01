@@ -73774,6 +73774,7 @@ ${children.join("\n")}
         (glyph) => Object.freeze({
           ...COMMON_RECORD,
           glyphId: glyph.id,
+          provenanceReference: `original-glyph:${glyph.id}`,
           inventoryStatus: glyph.status,
           ...glyph.smuflName === void 0 ? {} : { smuflReference: glyph.smuflName }
         })
@@ -74084,10 +74085,45 @@ ${children.join("\n")}
   ];
 
   // src/glyphs/original/index.ts
-  var ORIGINAL_GLYPH_INVENTORY = [
-    ...ORIGINAL_GLYPHS,
-    AUGMENTATION_DOT
-  ];
+  function geometryReference(glyph) {
+    if (glyph.id.startsWith("msharing.number.") || glyph.id.startsWith("msharing.stringNumber.")) {
+      return "src/glyphs/original/numerals.ts";
+    }
+    if (glyph.category === "dynamic") return "src/glyphs/original/dynamics.ts";
+    if (glyph.category === "textSymbol") return "src/glyphs/original/text-symbols.ts";
+    if (glyph.id.startsWith("msharing.family.")) return "src/glyphs/original/families.ts";
+    if (glyph.category === "pedal" || glyph.id.startsWith("msharing.fingering.")) {
+      return "src/glyphs/original/symbols.ts";
+    }
+    return "src/glyphs/original/geometry.ts";
+  }
+  var CONTEXTS_BY_CATEGORY = {
+    clef: ["staff", "system"],
+    notehead: ["note", "voice", "stem"],
+    rest: ["measure", "voice"],
+    accidental: ["note", "mixed-ink"],
+    flag: ["stem", "voice"],
+    articulation: ["note", "staff"],
+    dynamic: ["staff", "text"],
+    ornament: ["note", "staff"],
+    barline: ["measure", "system"],
+    timeSignature: ["measure", "system", "text"],
+    pedal: ["span", "staff"],
+    textSymbol: ["text", "mixed-ink"],
+    span: ["span"]
+  };
+  function registryEntry(glyph) {
+    return Object.freeze({
+      ...glyph,
+      geometryReference: geometryReference(glyph),
+      metricsReference: "measureOriginalGlyph",
+      supportedContexts: Object.freeze([...CONTEXTS_BY_CATEGORY[glyph.category]]),
+      provenanceReference: `original-glyph:${glyph.id}`
+    });
+  }
+  var ORIGINAL_GLYPH_INVENTORY = Object.freeze(
+    [...ORIGINAL_GLYPHS, AUGMENTATION_DOT].map(registryEntry)
+  );
   var ORIGINAL_GLYPH_PROVENANCE = originalGlyphProvenance(ORIGINAL_GLYPH_INVENTORY);
   var byId = new Map(
     ORIGINAL_GLYPH_INVENTORY.map((glyph) => [glyph.id, glyph])

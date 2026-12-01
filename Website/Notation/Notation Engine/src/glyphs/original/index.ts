@@ -20,10 +20,22 @@ import { registerBuiltInMusicFontMetrics } from '../glyph-table.js';
 import { escapeXmlAttribute, escapeXmlText } from '../../xml.js';
 import { STEM_THICKNESS, STAFF_LINE_THICKNESS, pathBBox, pathCommandCount } from './design.js';
 import { AUGMENTATION_DOT, ORIGINAL_GLYPHS } from './geometry.js';
-import type { GlyphCategory, GlyphStatus, OriginalGlyphDefinition } from './geometry.js';
+import type {
+  GlyphCategory,
+  GlyphRenderContext,
+  GlyphStatus,
+  OriginalGlyphDefinition,
+  OriginalGlyphRegistryEntry,
+} from './geometry.js';
 import { originalGlyphProvenance, type OriginalGlyphProvenance } from './provenance.js';
 
-export type { GlyphCategory, GlyphStatus, OriginalGlyphDefinition };
+export type {
+  GlyphCategory,
+  GlyphRenderContext,
+  GlyphStatus,
+  OriginalGlyphDefinition,
+  OriginalGlyphRegistryEntry,
+};
 export { originalGlyphProvenance, type OriginalGlyphProvenance } from './provenance.js';
 export {
   DESIGN_UNITS_PER_EM,
@@ -41,11 +53,47 @@ export {
   type SpanAttachmentRequirement,
 } from './attachments.js';
 
-/** Every glyph this engine defines, implemented or not. */
-export const ORIGINAL_GLYPH_INVENTORY: readonly OriginalGlyphDefinition[] = [
-  ...ORIGINAL_GLYPHS,
-  AUGMENTATION_DOT,
-];
+/** The source module that owns a family of Original geometry definitions. */
+function geometryReference(glyph: OriginalGlyphDefinition): string {
+  if (glyph.id.startsWith('msharing.number.') || glyph.id.startsWith('msharing.stringNumber.')) {
+    return 'src/glyphs/original/numerals.ts';
+  }
+  if (glyph.category === 'dynamic') return 'src/glyphs/original/dynamics.ts';
+  if (glyph.category === 'textSymbol') return 'src/glyphs/original/text-symbols.ts';
+  if (glyph.id.startsWith('msharing.family.')) return 'src/glyphs/original/families.ts';
+  if (glyph.category === 'pedal' || glyph.id.startsWith('msharing.fingering.')) {
+    return 'src/glyphs/original/symbols.ts';
+  }
+  return 'src/glyphs/original/geometry.ts';
+}
+const CONTEXTS_BY_CATEGORY: Readonly<Record<GlyphCategory, readonly GlyphRenderContext[]>> = {
+  clef: ['staff', 'system'],
+  notehead: ['note', 'voice', 'stem'],
+  rest: ['measure', 'voice'],
+  accidental: ['note', 'mixed-ink'],
+  flag: ['stem', 'voice'],
+  articulation: ['note', 'staff'],
+  dynamic: ['staff', 'text'],
+  ornament: ['note', 'staff'],
+  barline: ['measure', 'system'],
+  timeSignature: ['measure', 'system', 'text'],
+  pedal: ['span', 'staff'],
+  textSymbol: ['text', 'mixed-ink'],
+  span: ['span'],
+};
+function registryEntry(glyph: OriginalGlyphDefinition): OriginalGlyphRegistryEntry {
+  return Object.freeze({
+    ...glyph,
+    geometryReference: geometryReference(glyph),
+    metricsReference: 'measureOriginalGlyph',
+    supportedContexts: Object.freeze([...CONTEXTS_BY_CATEGORY[glyph.category]]),
+    provenanceReference: `original-glyph:${glyph.id}`,
+  });
+}
+/** Every glyph this engine defines, implemented or not, with auditable registry metadata. */
+export const ORIGINAL_GLYPH_INVENTORY: readonly OriginalGlyphRegistryEntry[] = Object.freeze(
+  [...ORIGINAL_GLYPHS, AUGMENTATION_DOT].map(registryEntry),
+);
 
 /** W.0: one auditable ownership/provenance record per inventory definition. */
 export const ORIGINAL_GLYPH_PROVENANCE: readonly OriginalGlyphProvenance[] =

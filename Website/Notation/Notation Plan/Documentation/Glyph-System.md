@@ -19,12 +19,23 @@ public SMuFL labels and M Sharing artwork are recorded in
 | artwork | `src/glyphs/original/geometry.ts` | one definition per glyph: paths, advance, anchors |
 | artwork, by family | `src/glyphs/original/numerals.ts`, `symbols.ts` | digits; ornaments, articulations, dynamics, techniques, tremolos, grace notes |
 | definition type | `src/glyphs/original/types.ts` | the shape every family file returns |
-| identity and contract | `src/glyphs/original/index.ts` | registry, measured metrics, provider, SVG output |
+| identity and contract | `src/glyphs/original/index.ts` | registry identity metadata, measured metrics, provider, SVG output |
 | notation mapping | `src/glyphs/original/mapping.ts` | notation vocabulary -> glyph id, or a diagnostic |
 
 The engine's font-metrics contract (`MusicFontMetricsProvider`, from the
 N.5 work) is unchanged. The M Sharing provider implements it, so a host
 that already selects metrics by font name can select these.
+
+## Registry entry metadata
+
+Every `ORIGINAL_GLYPH_INVENTORY` entry carries four auditable references in addition to its stable internal id:
+
+- `geometryReference` identifies the Original source module that owns the definition.
+- `metricsReference` is the single `measureOriginalGlyph` path used by the provider.
+- `supportedContexts` declares the renderer contexts in which the identity may be resolved.
+- `provenanceReference` links the entry to its generated W.0 ownership record.
+
+The registry enriches and freezes these entries once at module initialization. Family geometry remains in its existing data modules; no second registry or metrics architecture is introduced.
 
 ## The grid
 

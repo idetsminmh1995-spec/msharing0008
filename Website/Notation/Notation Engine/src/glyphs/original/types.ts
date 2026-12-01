@@ -23,6 +23,8 @@ export type GlyphCategory =
   | 'span';
 
 export type GlyphStatus = 'implemented' | 'planned' | 'unsupported';
+export type GlyphRenderContext =
+  'staff' | 'note' | 'voice' | 'measure' | 'system' | 'stem' | 'text' | 'mixed-ink' | 'span';
 
 export interface GlyphStroke {
   readonly path: string;
@@ -43,6 +45,14 @@ export interface OriginalGlyphDefinition {
    */
   readonly smuflAliases?: readonly string[];
   readonly description: string;
+  /** Source module that owns this definition's geometry. */
+  readonly geometryReference?: string;
+  /** The single metrics path used by the Original provider. */
+  readonly metricsReference?: 'measureOriginalGlyph';
+  /** Renderer contexts in which this identity may be resolved. */
+  readonly supportedContexts?: readonly GlyphRenderContext[];
+  /** Stable link to the W.0 provenance record for this identity. */
+  readonly provenanceReference?: string;
   /** Horizontal advance in staff spaces. */
   readonly advanceWidth: number;
   /** Optional optical center; otherwise the measured ink center is used. */
@@ -52,3 +62,9 @@ export interface OriginalGlyphDefinition {
   readonly strokes?: readonly GlyphStroke[];
   readonly fillRule?: 'nonzero' | 'evenodd';
 }
+export type OriginalGlyphRegistryEntry = OriginalGlyphDefinition & {
+  readonly geometryReference: string;
+  readonly metricsReference: 'measureOriginalGlyph';
+  readonly supportedContexts: readonly GlyphRenderContext[];
+  readonly provenanceReference: string;
+};

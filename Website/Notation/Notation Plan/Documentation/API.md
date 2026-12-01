@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-961 exported symbols, by module.
+966 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1210,6 +1210,14 @@ The diagnostics `level` lets through, in their original order.
 | function | `getFontInfo` | Which font's metrics are active -- e.g. "Bravura 1.482". |
 | function | `getGlyphByChar` |  |
 
+### `src/glyphs/original/attachments.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `SpanAttachmentOwner` | W.4: attachment metadata for fitted notation spans. |
+| interface | `SpanAttachmentRequirement` |  |
+| const | `ORIGINAL_SPAN_ATTACHMENT_REQUIREMENTS` |  |
+
 ### `src/glyphs/original/design.ts`
 
 | | Name | Summary |
@@ -1303,8 +1311,10 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | type | `GlyphCategory` | Part W.2: the shape of a glyph definition. |
 | type | `GlyphStatus` |  |
+| type | `GlyphRenderContext` |  |
 | interface | `GlyphStroke` |  |
 | interface | `OriginalGlyphDefinition` |  |
+| type | `OriginalGlyphRegistryEntry` |  |
 
 ### `src/layout/header.ts`
 

@@ -102,6 +102,30 @@ describe('W.1 every glyph has one identity, and the inventory is honest', () => 
     assert.equal(counted, inventory.length);
   });
 
+  test('every registry entry carries auditable geometry, metrics, context, and provenance references', () => {
+    const validContexts = new Set([
+      'staff',
+      'note',
+      'voice',
+      'measure',
+      'system',
+      'stem',
+      'text',
+      'mixed-ink',
+      'span',
+    ]);
+    for (const glyph of inventory) {
+      assert.match(glyph.geometryReference, /^src\/glyphs\/original\/.+\.ts$/);
+      assert.equal(glyph.metricsReference, 'measureOriginalGlyph');
+      assert.ok(glyph.supportedContexts.length > 0, `${glyph.id} has no render context`);
+      for (const context of glyph.supportedContexts) assert.ok(validContexts.has(context));
+      assert.equal(glyph.provenanceReference, `original-glyph:${glyph.id}`);
+      const record = NE.ORIGINAL_GLYPH_PROVENANCE.find((item) => item.glyphId === glyph.id);
+      assert.ok(record, `${glyph.id} has no provenance record`);
+      assert.equal(record.provenanceReference, glyph.provenanceReference);
+    }
+  });
+
   test('every category in the inventory is a declared category', () => {
     const declared = new Set([
       'clef',

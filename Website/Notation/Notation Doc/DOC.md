@@ -233,6 +233,12 @@ Repo ထဲတွင် unit test file 102 ခု၊ visual snapshot file 29 ခ
   (`<system-left-margin>`/`<system-right-margin>`, cross-staff, condensing, style table ၏
   ကျန် section များ) ကို `PLAN.md` Part L.4 တွင် စာရင်းထားသည်။
 
+### Part W.2 — Internal glyph identity and registry (2026-12-02)
+
+Part W.2 ၏ registry metadata gap ကို ပိတ်ပြီးဖြစ်သည်။ `ORIGINAL_GLYPH_INVENTORY` ၏ entry တစ်ခုချင်းစီတွင် stable internal id/category အပြင် geometry source reference, `measureOriginalGlyph` metrics reference, supported render contexts နှင့် W.0 provenance reference ပါဝင်ပြီး module initialization တွင် immutable ဖြစ်အောင် freeze လုပ်ထားသည်။ Existing Original geometry modules၊ N.5 provider contract နှင့် registry ကို မခွဲဘဲ metadata ကို registry boundary တွင် တစ်နေရာတည်းက enrich လုပ်ထားသည်။ `glyph-system.test.js` က entry အားလုံး၏ reference/context/provenance consistency ကို စစ်သည်။
+
+ဤအလုပ်သည် Part W Prompt 2 / W.13 Phase 2 ၏ provider-default migration မဟုတ်ပါ။ Bravura default, production renderer migration, fallback removal နှင့် asset/build removal များကို ဤ W.2 change တွင် မပြင်ရသေးပါ။
+
 ## နောက်ဆုံး engine plan
 
 "နောက်တစ်ဆင့် လုပ်ဆောင်ရန်" အစီအစဉ်ကို [`../Notation Plan/PLAN.md`](../Notation%20Plan/PLAN.md) တွင် **Part A–N** အဖြစ် ထိန်းထားသည်။ A–I နှင့် K သည် plan အရ ပြီးစီးပြီး၊ J သည် R2-side အလုပ်များကြောင့် တစ်စိတ်တစ်ပိုင်းသာ ပြီးသည်။ L ၏ code merge ပြီးသော်လည်း latest main CI regression ကြောင့် verification မပြီးသေးပါ။ အခုအချိန်တွင် Part M ကို blocking အဖြစ် အရင်ဖြေရှင်းပြီးမှ Part N ၏ advanced engraving gaps ကို ဆက်လုပ်ရမည်။

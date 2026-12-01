@@ -20,6 +20,8 @@ export interface OriginalGlyphProvenance {
   readonly inventoryStatus: GlyphStatus;
   /** SMuFL names are interoperability labels only, never artwork sources. */
   readonly smuflReference?: string;
+  /** Registry identity this record documents. */
+  readonly provenanceReference: string;
 }
 
 const COMMON_RECORD = {
@@ -43,6 +45,7 @@ export function originalGlyphProvenance(
       Object.freeze({
         ...COMMON_RECORD,
         glyphId: glyph.id,
+        provenanceReference: `original-glyph:${glyph.id}`,
         inventoryStatus: glyph.status,
         ...(glyph.smuflName === undefined ? {} : { smuflReference: glyph.smuflName }),
       }),
