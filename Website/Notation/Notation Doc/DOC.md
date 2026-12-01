@@ -520,3 +520,40 @@ Commands do not mutate the input document or event arrays. A command either retu
 ### Next step
 
 Add command transactions for measure/staff/voice metadata and an undo/redo history value object, then extend command serialization coverage.
+
+## Phase 2B — Metadata commands and undo/redo history
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added validated `update-measure` commands for meter, clef, key signature, and tempo metadata.
+- Added `rename-staff` and `label-voice` commands with non-empty metadata validation.
+- Added immutable `CommandHistory` snapshots with `createHistory()`, `applyHistoryCommand()`, `undo()`, and `redo()`.
+- Failed commands preserve the exact current document/history identity; successful commands clear the redo branch.
+- Added regression tests for metadata immutability, invalid metadata rollback, deterministic undo/redo, and redo-branch clearing.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/commands/history.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/history.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 30 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Design decision
+
+History stores immutable document snapshots rather than inverse command objects. This makes undo/redo deterministic for the current semantic model and keeps history independent of DOM, renderer, or host state. A later persistence layer can serialize commands separately without changing this snapshot contract.
+
+### Next step
+
+Add command serialization and compound transactions so multiple validated edits can commit atomically as one history step.

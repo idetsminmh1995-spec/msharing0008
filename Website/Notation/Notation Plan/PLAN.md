@@ -271,6 +271,12 @@ Phase 1F မှ ထွက်လာသော renderer-neutral `onset` metadata �
 
 နောက်တစ်ဆင့်မှာ measure/staff/voice metadata commands နှင့် undo/redo history value object ထည့်ရန် ဖြစ်သည်။
 
+#### Phase 2B implementation checkpoint — metadata commands and history
+
+Measure metadata (`meter`, `clef`, `keySignature`, `tempo`) update command၊ staff rename command နှင့် voice label command များကို immutable validation ဖြင့် ထည့်ပြီးဖြစ်သည်။ `CommandHistory` သည် snapshot-based `createHistory()`, `applyHistoryCommand()`, `undo()`, `redo()` ကို ပေးပြီး failed command များသည် current state ကို မပြောင်းပါ။ Verification တွင် tests 30 ခုလုံး pass ဖြစ်သည်။
+
+နောက်တစ်ဆင့်မှာ command serialization နှင့် compound transactions ကို ထည့်ပြီး edits များစွာကို history step တစ်ခုအဖြစ် atomic commit လုပ်ရန် ဖြစ်သည်။
+
 ### Phase 3 — MusicXML import/export and interchange foundation
 
 **ရည်ရွယ်ချက်:** Existing scores နှင့် data exchange လုပ်နိုင်ရန်။

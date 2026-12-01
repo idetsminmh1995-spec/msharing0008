@@ -52,8 +52,19 @@ export {
   type DeleteEventCommand,
   type InsertEventCommand,
   type ReplaceEventCommand,
+  type UpdateMeasureCommand,
+  type RenameStaffCommand,
+  type LabelVoiceCommand,
   type ScoreCommand,
 } from "./commands/commands.js";
+export {
+  applyHistoryCommand,
+  createHistory,
+  redo,
+  undo,
+  type CommandHistory,
+  type HistoryResult,
+} from "./commands/history.js";
 
 export interface ParseRequest {
   readonly source: string;

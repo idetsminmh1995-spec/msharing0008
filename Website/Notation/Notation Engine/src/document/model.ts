@@ -65,6 +65,7 @@ export interface DirectionMark {
 
 export interface Voice {
   readonly id: string;
+  readonly label?: string;
   readonly events: readonly ScoreEvent[];
 }
 
