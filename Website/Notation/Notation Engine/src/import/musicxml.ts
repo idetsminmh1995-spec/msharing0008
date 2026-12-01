@@ -1,5 +1,6 @@
 import {
   addTimingPositions,
+  compareTimingPositions,
   duration,
   effectiveTimingDuration,
   subtractTimingPositions,
@@ -146,6 +147,7 @@ function parseMeasure(
   let directionIndex = 0;
   let currentTempo = state.tempo;
   let cursor = timingPosition(0, 1);
+  const measureEnd = timingPosition(state.meter.beats, state.meter.beatUnit);
   for (const child of node.children) {
     if (child.name === "direction") {
       if (staffNumber !== 1) continue;
@@ -165,6 +167,9 @@ function parseMeasure(
           if (nextCursor === null) {
             diagnostics.push(xmlDiagnostic("warning", "NEGATIVE_TIME_CURSOR", `<${child.name}> moves the staff cursor before measure start`, child));
             cursor = timingPosition(0, 1);
+          } else if (child.name === "forward" && compareTimingPositions(nextCursor, measureEnd) > 0) {
+            diagnostics.push(xmlDiagnostic("warning", "TIME_CURSOR_EXCEEDS_MEASURE", "<forward> moves the staff cursor beyond the measure boundary; cursor clamped", child));
+            cursor = measureEnd;
           } else cursor = nextCursor;
         }
       } else if (child.name !== "attributes") {

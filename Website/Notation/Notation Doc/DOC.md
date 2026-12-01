@@ -451,3 +451,36 @@ The semantic `duration` remains the written rational duration. Cursor and occupi
 ### Next step
 
 Complete the Phase 1 timing gate with malformed `<backup>`/`<forward>` sequence coverage and explicit timing diagnostics before beginning edit-command transactions.
+
+## Phase 1J — Bounded backup/forward recovery
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 timing gate complete
+
+### Completed work
+
+- Added `TIME_CURSOR_EXCEEDS_MEASURE` for `<forward>` shifts that move beyond the active measure boundary.
+- Clamped over-boundary forward cursors to the exact measure end so later events remain bounded and recoverable.
+- Preserved `NEGATIVE_TIME_CURSOR` recovery for backups that move before measure start and `INVALID_TIME_SHIFT` recovery for non-positive or malformed shift durations.
+- Added regression coverage proving malformed shifts do not drop valid notes and that multi-staff recovery reports explicit timing diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 22 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Gate decision
+
+The Phase 1 timing gate is complete for the current subset: exact rational positions, tuplet-effective timing, malformed shift diagnostics, and bounded cursor recovery are implemented and tested. Phase 1 as a whole remains open for richer interchange semantics and edit commands.
+
+### Next step
+
+Begin Phase 2 with validated edit commands and atomic transactions, starting with insert/delete/replace note or rest operations.

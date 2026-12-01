@@ -80,10 +80,30 @@ test("recovers from malformed tuplet metadata with a stable diagnostic", () => {
   assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events[0]?.tuplet, undefined);
 });
 
+test("bounds malformed backup and forward cursor shifts without dropping notes", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>4</divisions></attributes><backup><duration>1</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><forward><duration>20</duration></forward><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("NEGATIVE_TIME_CURSOR"));
+  assert.ok(codes(result).includes("TIME_CURSOR_EXCEEDS_MEASURE"));
+  const events = result.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 2);
+  assert.deepEqual(events.map((event) => event.onsetPosition), [
+    { numerator: 0, denominator: 1 },
+    { numerator: 1, denominator: 1 },
+  ]);
+});
+
+test("reports invalid time-shift duration without throwing", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><forward><duration>0</duration></forward><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("INVALID_TIME_SHIFT"));
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
+});
+
 test("constructs multiple staves and recovers backup/forward timing", async () => {
   const source = await readFile(multistaffFixturePath, "utf8");
   const result = parseMusicXml(source);
-  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(codes(result), ["TIME_CURSOR_EXCEEDS_MEASURE"]);
   assert.equal(result.document?.parts[0]?.staves.length, 2);
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices.length, 2);
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.length, 1);
