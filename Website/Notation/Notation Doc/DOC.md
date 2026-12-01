@@ -375,3 +375,43 @@ Onset metadata is currently represented as a deterministic number of whole-note 
 ### Next step
 
 Introduce exact rational timing positions for complex divisions and tuplets, then use those positions in parser cursor recovery and measure validation without changing the renderer-neutral contract.
+
+## Phase 1H — Exact rational timing positions
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added immutable `TimingPosition` primitives with normalization, addition, subtraction, comparison, and numeric conversion.
+- Converted MusicXML measure cursor, `<backup>`, and `<forward>` recovery to exact rational arithmetic.
+- Added `onsetPosition` to note, rest, and chord events while retaining numeric `onset` for compatibility with the Phase 1F contract.
+- Updated semantic validation to use exact onset positions for event ordering and measure occupancy when available.
+- Exported the timing-position primitives through the public package entry point.
+- Added regression coverage for non-binary MusicXML divisions, exact arithmetic, and parser onset preservation.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/primitives.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass; 17 passed, 0 failed, 0 skipped
+```
+
+### Design decision
+
+The numeric `onset` remains part of the public event shape so existing consumers remain compatible. `onsetPosition` is the exact renderer-neutral source for timing-sensitive validation and future layout/playback layers. Both values are generated from the same normalized rational cursor and therefore remain deterministic.
+
+### Next step
+
+Apply tuplet ratios to effective timing positions and add bounded recovery diagnostics for malformed timing sequences before starting edit-command work.

@@ -225,6 +225,12 @@ Phase 1F မှ ထွက်လာသော renderer-neutral `onset` metadata �
 
 နောက်တစ်ဆင့်မှာ complex divisions နှင့် tuplets အတွက် exact rational timing positions ထည့်ပြီး parser cursor recovery နှင့် measure validation တွင် အသုံးပြုရန် ဖြစ်သည်။
 
+#### Phase 1H implementation checkpoint — exact rational timing positions
+
+`TimingPosition` ကို normalized non-negative rational value အဖြစ် ထည့်ပြီး MusicXML measure cursor၊ `<backup>` နှင့် `<forward>` recovery ကို floating-point arithmetic မသုံးဘဲ လုပ်ဆောင်သည်။ Event များတွင် compatibility အတွက် numeric `onset` နှင့် exact source အဖြစ် `onsetPosition` နှစ်မျိုးလုံး ရှိသည်။ Parser/model tests အပါအဝင် `npm run verify` သည် 17 tests အားလုံး pass ဖြစ်သည်။
+
+နောက်တစ်ဆင့်မှာ tuplet ratio များကို effective timing positions တွင် အသုံးပြုပြီး malformed timing sequences အတွက် bounded recovery diagnostics ထည့်ရန် ဖြစ်သည်။
+
 ### Phase 2 — Edit commands, transactions, and history
 
 **ရည်ရွယ်ချက်:** Editor တစ်ခုက score ကို အန္တရာယ်ကင်းစွာ ရေး/ပြင်နိုင်စေရန်။

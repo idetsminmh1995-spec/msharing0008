@@ -11,6 +11,11 @@ export interface WrittenDuration {
   readonly denominator: number;
 }
 
+export interface TimingPosition {
+  readonly numerator: number;
+  readonly denominator: number;
+}
+
 export interface TupletRatio {
   readonly actual: number;
   readonly normal: number;
@@ -67,4 +72,35 @@ export function greatestCommonDivisor(left: number, right: number): number {
 
 export function durationValue(value: WrittenDuration): number {
   return value.numerator / value.denominator;
+}
+
+export function timingPosition(numerator: number, denominator: number): TimingPosition {
+  if (!Number.isInteger(numerator) || numerator < 0) {
+    throw new RangeError("Timing position numerator must be a non-negative integer");
+  }
+  if (!Number.isInteger(denominator) || denominator <= 0) {
+    throw new RangeError("Timing position denominator must be a positive integer");
+  }
+  const divisor = greatestCommonDivisor(numerator, denominator);
+  return Object.freeze({ numerator: numerator / divisor, denominator: denominator / divisor });
+}
+
+export function timingPositionValue(value: TimingPosition): number {
+  return value.numerator / value.denominator;
+}
+
+export function addTimingPositions(left: TimingPosition, right: TimingPosition): TimingPosition {
+  return timingPosition(
+    left.numerator * right.denominator + right.numerator * left.denominator,
+    left.denominator * right.denominator,
+  );
+}
+
+export function subtractTimingPositions(left: TimingPosition, right: TimingPosition): TimingPosition | null {
+  const numerator = left.numerator * right.denominator - right.numerator * left.denominator;
+  return numerator < 0 ? null : timingPosition(numerator, left.denominator * right.denominator);
+}
+
+export function compareTimingPositions(left: TimingPosition, right: TimingPosition): number {
+  return Math.sign(left.numerator * right.denominator - right.numerator * left.denominator);
 }

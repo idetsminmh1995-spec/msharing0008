@@ -32,8 +32,10 @@ test("parses the owned MusicXML subset deterministically", async () => {
   assert.equal(events[0]?.onset, 0);
   assert.equal(events[1]?.kind, "rest");
   assert.equal(events[1]?.onset, 0.25);
+  assert.deepEqual(events[1]?.onsetPosition, { numerator: 1, denominator: 4 });
   assert.equal(events[2]?.kind, "note");
   assert.equal(events[2]?.onset, 0.5);
+  assert.deepEqual(events[2]?.onsetPosition, { numerator: 1, denominator: 2 });
   assert.equal(events[2]?.pitch.alter, -1);
   assert.equal(events[2]?.tieStop, true);
   assert.deepEqual(events[0]?.articulations, ["staccato"]);
@@ -47,6 +49,17 @@ test("uses deterministic defaults when optional attributes are absent", () => {
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.meter.beats, 4);
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.clef.sign, "G");
   assert.deepEqual(codes(result), []);
+});
+
+test("preserves exact rational positions for non-binary MusicXML divisions", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>3</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><note><rest/><duration>2</duration></note></measure></part></score-partwise>`);
+  assert.deepEqual(result.diagnostics, []);
+  const events = result.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? [];
+  assert.deepEqual(events.map((event) => event.onsetPosition), [
+    { numerator: 0, denominator: 1 },
+    { numerator: 1, denominator: 12 },
+  ]);
+  assert.deepEqual(events.map((event) => event.onset), [0, 1 / 12]);
 });
 
 test("constructs multiple staves and recovers backup/forward timing", async () => {

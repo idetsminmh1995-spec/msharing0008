@@ -1,4 +1,16 @@
-import { duration, durationValue, type Clef, type KeySignature, type Meter, type Pitch, type Tempo } from "../music/primitives.js";
+import {
+  addTimingPositions,
+  duration,
+  subtractTimingPositions,
+  timingPosition,
+  timingPositionValue,
+  type Clef,
+  type KeySignature,
+  type Meter,
+  type Pitch,
+  type Tempo,
+  type TimingPosition,
+} from "../music/primitives.js";
 import type { Diagnostic } from "../diagnostics.js";
 import type {
   ChordEvent,
@@ -132,7 +144,7 @@ function parseMeasure(
   let eventIndex = 0;
   let directionIndex = 0;
   let currentTempo = state.tempo;
-  let cursor = 0;
+  let cursor = timingPosition(0, 1);
   for (const child of node.children) {
     if (child.name === "direction") {
       if (staffNumber !== 1) continue;
@@ -148,11 +160,11 @@ function parseMeasure(
         if (staffNumber !== 1) continue;
         const shift = parseShiftDuration(child, state.divisions, diagnostics);
         if (shift !== undefined) {
-          cursor += child.name === "backup" ? -shift : shift;
-          if (cursor < 0) {
+          const nextCursor = child.name === "backup" ? subtractTimingPositions(cursor, shift) : addTimingPositions(cursor, shift);
+          if (nextCursor === null) {
             diagnostics.push(xmlDiagnostic("warning", "NEGATIVE_TIME_CURSOR", `<${child.name}> moves the staff cursor before measure start`, child));
-            cursor = 0;
-          }
+            cursor = timingPosition(0, 1);
+          } else cursor = nextCursor;
         }
       } else if (child.name !== "attributes") {
         diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MEASURE_ELEMENT", `Unsupported measure element <${child.name}>`, child));
@@ -174,7 +186,9 @@ function parseMeasure(
     } else {
       events.push(event);
     }
-    if (!hasChild(child, "chord")) cursor += durationValue(event.duration);
+    if (!hasChild(child, "chord")) {
+      cursor = addTimingPositions(cursor, timingPosition(event.duration.numerator, event.duration.denominator));
+    }
     voices.set(voiceId, events);
   }
   const voiceEntries: Voice[] = [...voices.entries()].map(([voiceId, events]) => ({ id: `${measureId}-staff-${staffNumber}-${voiceId}`, events }));
@@ -205,11 +219,12 @@ function parseStaffNumber(node: XmlNode, diagnostics: Diagnostic[]): number {
   return parsed;
 }
 
-function parseShiftDuration(node: XmlNode, divisions: number, diagnostics: Diagnostic[]): number | undefined {
+function parseShiftDuration(node: XmlNode, divisions: number, diagnostics: Diagnostic[]): TimingPosition | undefined {
   const ticks = parsePositiveInteger(childText(node, "duration") ?? "", "INVALID_TIME_SHIFT", "Time-shift duration must be a positive integer", node, diagnostics);
   if (ticks === undefined) return undefined;
   try {
-    return durationValue(duration(ticks, divisions * 4));
+    const shift = duration(ticks, divisions * 4);
+    return timingPosition(shift.numerator, shift.denominator);
   } catch (error: unknown) {
     diagnostics.push(xmlDiagnostic("error", "INVALID_TIME_SHIFT", errorMessage(error), node));
     return undefined;
@@ -250,7 +265,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   return previous.tempo === undefined ? { divisions, meter, clef, keySignature } : { divisions, meter, clef, keySignature, tempo: previous.tempo };
 }
 
-function parseNote(node: XmlNode, divisions: number, id: string, onset: number, diagnostics: Diagnostic[]): ScoreEvent | null {
+function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   const durationText = childText(node, "duration");
   const ticks = parsePositiveInteger(durationText ?? "", "INVALID_NOTE_DURATION", "Note duration must be a positive integer", node, diagnostics);
   if (ticks === undefined) return null;
@@ -265,7 +280,13 @@ function parseNote(node: XmlNode, divisions: number, id: string, onset: number, 
   if (hasChild(node, "grace")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE", "Grace notes are not part of the Phase 1 subset", node));
   const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
   const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
-  const common = { id, duration: writtenDuration, onset, ...(tuplet === undefined ? {} : { tuplet }) };
+  const common = {
+    id,
+    duration: writtenDuration,
+    onset: timingPositionValue(onsetPosition),
+    onsetPosition,
+    ...(tuplet === undefined ? {} : { tuplet }),
+  };
   const articulations = parseArticulations(node);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const text = childText(node, "text");
@@ -351,6 +372,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     id: previous.id,
     duration: previous.duration,
     ...(previous.onset === undefined ? {} : { onset: previous.onset }),
+    ...(previous.onsetPosition === undefined ? {} : { onsetPosition: previous.onsetPosition }),
     pitches: [previous.pitch, pitch],
     ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }),
     ...(previous.articulations === undefined ? {} : { articulations: previous.articulations }),

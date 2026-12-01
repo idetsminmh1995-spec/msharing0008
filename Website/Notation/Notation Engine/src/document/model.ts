@@ -1,12 +1,16 @@
 import type { Diagnostic } from "../diagnostics.js";
 import {
+  addTimingPositions,
+  compareTimingPositions,
   duration,
   durationValue,
+  timingPosition,
   type Clef,
   type KeySignature,
   type Meter,
   type Pitch,
   type Tempo,
+  type TimingPosition,
   type TupletRatio,
   type WrittenDuration,
 } from "../music/primitives.js";
@@ -16,6 +20,7 @@ export interface NoteEvent {
   readonly id: string;
   readonly duration: WrittenDuration;
   readonly onset?: number;
+  readonly onsetPosition?: TimingPosition;
   readonly pitch: Pitch;
   readonly tuplet?: TupletRatio;
   readonly tieStart?: boolean;
@@ -30,6 +35,7 @@ export interface RestEvent {
   readonly id: string;
   readonly duration: WrittenDuration;
   readonly onset?: number;
+  readonly onsetPosition?: TimingPosition;
   readonly tuplet?: TupletRatio;
 }
 
@@ -38,6 +44,7 @@ export interface ChordEvent {
   readonly id: string;
   readonly duration: WrittenDuration;
   readonly onset?: number;
+  readonly onsetPosition?: TimingPosition;
   readonly pitches: readonly Pitch[];
   readonly tuplet?: TupletRatio;
   readonly articulations?: readonly string[];
@@ -188,7 +195,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           checkUniqueId(voice.id, "voice", ids, diagnostics);
           let totalDuration = 0;
           let latestEnd = 0;
+          let latestEndPosition: TimingPosition | undefined;
           let previousOnset: number | undefined;
+          let previousOnsetPosition: TimingPosition | undefined;
           let hasOnset = false;
           for (const event of voice.events) {
             checkUniqueId(event.id, "event", ids, diagnostics);
@@ -201,7 +210,28 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             }
             const eventDuration = durationValue(event.duration);
             totalDuration += eventDuration;
-            if (event.onset !== undefined && Number.isFinite(event.onset)) {
+            if (event.onsetPosition !== undefined && !isValidTimingPosition(event.onsetPosition)) {
+              diagnostics.push({
+                severity: "error",
+                code: "INVALID_EVENT_ONSET_POSITION",
+                message: `Event ${event.id} onset position must be a non-negative rational value`,
+              });
+            }
+            if (event.onsetPosition !== undefined && isValidTimingPosition(event.onsetPosition)) {
+              if (previousOnsetPosition !== undefined && compareTimingPositions(event.onsetPosition, previousOnsetPosition) < 0) {
+                diagnostics.push({
+                  severity: "warning",
+                  code: "EVENT_TIMELINE_OUT_OF_ORDER",
+                  message: `Event ${event.id} onset precedes the previous event in voice ${voice.id}`,
+                });
+              }
+              previousOnsetPosition = event.onsetPosition;
+              if (isValidDurationShape(event.duration)) {
+                const eventEnd = addTimingPositions(event.onsetPosition, timingPosition(event.duration.numerator, event.duration.denominator));
+                if (latestEndPosition === undefined || compareTimingPositions(eventEnd, latestEndPosition) > 0) latestEndPosition = eventEnd;
+              }
+            }
+            if (event.onsetPosition === undefined && event.onset !== undefined && Number.isFinite(event.onset)) {
               hasOnset = true;
               if (previousOnset !== undefined && event.onset < previousOnset) {
                 diagnostics.push({
@@ -230,7 +260,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           }
           const expectedDuration = measure.meter.beats / measure.meter.beatUnit;
           const occupiedDuration = hasOnset ? latestEnd : totalDuration;
-          if (Number.isFinite(occupiedDuration) && occupiedDuration > expectedDuration + Number.EPSILON) {
+          const exactMeasureOverflow = latestEndPosition !== undefined
+            && compareTimingPositions(latestEndPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0;
+          if (exactMeasureOverflow || (latestEndPosition === undefined && Number.isFinite(occupiedDuration) && occupiedDuration > expectedDuration + Number.EPSILON)) {
             diagnostics.push({
               severity: "error",
               code: "MEASURE_OVERFULL",
@@ -345,6 +377,17 @@ function validatePitch(pitch: Pitch, eventId: string, diagnostics: Diagnostic[])
       message: `Event ${eventId} pitch octave must be an integer`,
     });
   }
+}
+
+function isValidTimingPosition(value: TimingPosition): boolean {
+  return Number.isInteger(value.numerator)
+    && value.numerator >= 0
+    && Number.isInteger(value.denominator)
+    && value.denominator > 0;
+}
+
+function isValidDurationShape(value: WrittenDuration): boolean {
+  return Number.isInteger(value.numerator) && value.numerator > 0 && Number.isInteger(value.denominator) && value.denominator > 0;
 }
 
 function validateDuration(

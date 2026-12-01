@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
+  addTimingPositions,
+  compareTimingPositions,
   createScore,
   duration,
+  subtractTimingPositions,
   serializeScore,
+  timingPosition,
   validateScore,
 } from "../dist/index.js";
 
@@ -20,6 +24,15 @@ test("creates a stable semantic score document", () => {
 
 test("normalizes written durations", () => {
   assert.deepEqual(duration(2, 4), { numerator: 1, denominator: 2 });
+});
+
+test("normalizes and compares exact timing positions", () => {
+  const third = timingPosition(2, 6);
+  assert.deepEqual(third, { numerator: 1, denominator: 3 });
+  assert.deepEqual(addTimingPositions(third, timingPosition(1, 6)), { numerator: 1, denominator: 2 });
+  assert.deepEqual(subtractTimingPositions(timingPosition(1, 2), timingPosition(1, 3)), { numerator: 1, denominator: 6 });
+  assert.equal(compareTimingPositions(timingPosition(1, 2), timingPosition(2, 4)), 0);
+  assert.equal(subtractTimingPositions(timingPosition(1, 4), timingPosition(1, 2)), null);
 });
 
 test("reports an overfull measure without mutating the document", () => {

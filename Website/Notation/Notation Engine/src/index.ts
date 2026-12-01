@@ -35,7 +35,13 @@ export {
   type Pitch,
   type PitchStep,
   type Tempo,
+  addTimingPositions,
+  compareTimingPositions,
   type TupletRatio,
+  subtractTimingPositions,
+  timingPosition,
+  timingPositionValue,
+  type TimingPosition,
   type WrittenDuration,
 } from "./music/primitives.js";
 export { parseMusicXml, type MusicXmlParseResult } from "./import/musicxml.js";
