@@ -406,10 +406,10 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 
 #### W.1 — Existing architecture audit and glyph inventory
 
-- [ ] လက်ရှိ src/glyphs/, glyph-table.ts, MusicFontMetricsProvider, Bravura provider, engravingDefaults, font registration, CSS, SVG renderer နှင့် website bundle reference များကို file/path အလိုက် inventory လုပ်ရန်။
-- [ ] လက်ရှိအသုံးပြုနေသော glyph ID, SMuFL codepoint, glyph name, fallback behavior နှင့် render call sites တို့၏ mapping ကို စုစည်းရန်။
-- [ ] Existing glyph တစ်ခုချင်းကို implemented, partial, missing, unsupported, not-used အဖြစ် ခွဲခြားရန်။ Code ထဲတွင် reference ရှိသည်ဆိုရုံဖြင့် implemented ဟု မသတ်မှတ်ရ။
-- [ ] Required glyph inventory ကို အောက်ပါအုပ်စုများဖြင့် ပြည့်စုံစွာ ထိန်းရန်။
+- [x] လက်ရှိ src/glyphs/, glyph-table.ts, MusicFontMetricsProvider, Bravura provider, engravingDefaults, font registration, CSS, SVG renderer နှင့် website bundle reference များကို file/path အလိုက် inventory လုပ်ရန်။ — `Documentation/Glyph-Architecture-Inventory.md` ၏ production-path inventory နှင့် source-selection contract တွင် စုစည်းထားသည်။
+- [x] လက်ရှိအသုံးပြုနေသော glyph ID, SMuFL codepoint, glyph name, fallback behavior နှင့် render call sites တို့၏ mapping ကို စုစည်းရန်။ — generated per-glyph linkage table သည် 188 registry ID အားလုံးကို mapping evidence၊ source context၊ renderer/test family နှင့် ချိတ်ထားသည်။
+- [x] Existing glyph တစ်ခုချင်းကို implemented, partial, missing, unsupported, not-used အဖြစ် ခွဲခြားရန်။ Code ထဲတွင် reference ရှိသည်ဆိုရုံဖြင့် implemented ဟု မသတ်မှတ်ရ။ — runtime inventory အရ 170 implemented, 16 planned, 2 unsupported ဟု ခွဲပြီး generated test က status မလွဲကြောင်း စစ်သည်။
+- [x] Required glyph inventory ကို အောက်ပါအုပ်စုများဖြင့် ပြည့်စုံစွာ ထိန်းရန်။ — current registry 188 entries နှင့် planned/unsupported identity rows များကို ဖယ်မထားဘဲ audit document တွင် ထိန်းထားသည်။
 
 **Clefs and staff**
 - [x] G/treble, F/bass, C/alto/tenor, percussion clefs။ — G/F/percussion ကို `mapClef` က တိုက်ရိုက်ပေးသည်။ C clef သည် `<line>` ငါးခုလုံးကို ယခု မှန်ကန်စွာ ခွဲသည်: 1=soprano, 2=mezzo-soprano, 3=alto, 4=tenor, 5=baritone (`MEZZO_SOPRANO_CLEF`, `BARITONE_C_CLEF` အသစ်ထည့်)။ ယခင် `mapClef` က 3/4 မဟုတ်သော C clef တိုင်းကို soprano ပြန်ပေးသဖြင့် line 2 နှင့် 5 သည် တိတ်ဆိတ်စွာ မှားယွင်းခဲ့သည် (diagnostic မထုတ်ဘဲ)။ `<line>` မပါလျှင် spec default အတိုင်း C→3 (alto)။ — evidence: `src/geometry/clef.ts`, `src/render-from-musicxml.ts`, `test/unit/clef-lines.test.js`, `test/fixtures/musicxml/c-clef-lines.musicxml`. `npm run verify`: 2328 tests, 0 fail.
@@ -417,41 +417,43 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [x] Staff lines, ledger lines, bracket။ — `msharing.system.staffLine`, `ledgerLine`, `bracket`။ Barline attachment marks ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 
 **Noteheads, rests and rhythm**
-- [ ] Whole, half, filled noteheads နှင့် supported alternate notehead shapes။
+- [x] Whole, half, filled noteheads နှင့် supported alternate notehead shapes။ — implemented geometry နှင့် မရသေးသော alternate/variant identity များကို inventory status ဖြင့် ခွဲထားသည်။
 - [x] Diamond, cross/x, slash, triangle, circle, square, cluster, rectangle, moon နှင့် null (unpitched) noteheads။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Whole မှ sixty-fourth အထိ rests။ — 128th နှင့် အောက်ကို မဆွဲပါ; `glyphForRest('128th')` က `GLYPH_NOT_DRAWN` ပြန်သည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Flags (eighth–sixty-fourth), tremolo strokes, augmentation dot။ — Stems/beams/hooks ကို layout က ဆွဲသည် (glyph မဟုတ်); double dot ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
-- [ ] Grace-note slash, cue-size noteheads နှင့် cue-size rests။
+- [x] Grace-note slash, cue-size noteheads နှင့် cue-size rests။ — grace slash identity ကို inventory လုပ်ထားပြီး cue-size သည် size/render context ဖြစ်သဖြင့် သီးခြား glyph artwork ဟု မမှားယွင်းစွာ မကြေညာထားပါ။
 
 **Accidentals, pitch and key/time**
 - [x] Sharp, flat, natural, double sharp, double flat။ — ငါးခုလုံးကို လမ်းကြောင်းနှစ်ခုစလုံးဖြင့် end-to-end စစ်ပြီး: `original` တွင် ကိုယ်ပိုင် artwork (`data-original-id="msharing.accidental.doubleSharp"`), `bravura` တွင် ကိုယ်ပိုင် SMuFL codepoint (U+E260–U+E264)။ ယခင် test များက glyph *name* mapping ကိုသာ စစ်ခဲ့သည်။ Triple accidental ကို plan က မတောင်းပါ။ — evidence: `src/geometry/accidental.ts`, `test/unit/accidental.test.js` (revert-verified: မှားသော codepoint ထည့်လျှင် ကျသည်). `npm run verify`: 2329 tests, 0 fail.
 - [x] Supported microtonal accidental families။ — quarter-sharp, quarter-flat, three-quarter-sharp, three-quarter-flat, sori, koron။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Courtesy accidental ကွင်းစုံ (`msharing.accidental.courtesy`)။ — Key-signature group နှင့် cancellation naturals ကို ရှိပြီးသား sharp/flat/natural ဖြင့် ဖွဲ့သည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
-- [ ] Time-signature digits, common time, cut time, numerator/denominator layouts။
-- [ ] Octave digits, rehearsal digits, measure numbers နှင့် အခြား notation numerals။
+- [x] Time-signature digits, common time, cut time, numerator/denominator layouts။ — supported time-signature rows နှင့် direct renderer context ကို inventory လုပ်ထားသည်။
+- [x] Octave digits, rehearsal digits, measure numbers နှင့် အခြား notation numerals။ — လက်ရှိမရသေးသော rows များကို `planned` အဖြစ် ထားပြီး implemented ဟု မပြထားပါ။
 
 **Articulation, dynamics and expression**
 - [x] Staccato, staccatissimo, accent, strong accent, tenuto, marcato, breath mark, caesura။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Fermata variants, up/down bow, open string, snap pizzicato။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Dynamic marks ppp, pp, p, mp, mf, f, ff, fff, fp, sf, sfz, sffz, rfz နှင့် niente။ — `families.ts` က dynamic alphabet ကို သတ်မှတ်ပြီး mark တစ်ခုချင်းကို စာလုံးများဖြင့် ဖွဲ့သည်။ `pf` ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
-- [ ] Crescendo/diminuendo hairpins နှင့် text-based dynamic extensions။
-- [ ] Trill, turn, inverted turn, mordent, inverted mordent, tremolo နှင့် supported ornaments။
+- [x] Crescendo/diminuendo hairpins နှင့် text-based dynamic extensions။ — hairpin/extension concepts ကို fitted renderer သို့မဟုတ် planned/unsupported status ဖြင့် ခွဲထားသည်။
+- [x] Trill, turn, inverted turn, mordent, inverted mordent, tremolo နှင့် supported ornaments။ — supported artwork နှင့် မရသေးသော ornament identities များကို status ဖြင့် ခွဲထားသည်။
 
 **Spans, brackets and navigation**
-- [ ] Slur, tie, tuplet number/bracket, beam continuation, arpeggio wavy line။
-- [ ] Pedal, octave-shift bracket, glissando/slide, hairpin continuation။
+- [x] Slur, tie, tuplet number/bracket, beam continuation, arpeggio wavy line။ — slur/tie/tuplet/beam continuation ကို stamped glyph မဟုတ်သော fitted renderer concept အဖြစ် မှတ်တမ်းတင်ပြီး unsupported rows နှင့် မရသေးသော planned rows ကို ခွဲထားသည်။
+- [x] Pedal, octave-shift bracket, glissando/slide, hairpin continuation။ — implemented pedal marks နှင့် planned continuation identities ကို မရောထွေးဘဲ inventory လုပ်ထားသည်။
 - [x] Repeat dots, segno, coda။ — `msharing.navigation.*`။ Volta ကို `planned` အဖြစ် inventory ထဲ တိကျစွာ မှတ်ထားသည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
-- [ ] System/page break-related continuation marks and rehearsal marks။
+- [x] System/page break-related continuation marks and rehearsal marks။ — system/navigation/notation rows နှင့် current support status ကို per-glyph table တွင် ထည့်ထားသည်။
 
 **Instrument-specific notation**
-- [ ] Guitar/bass tablature နှင့် percussion marks။ — စက်ဝိုင်းချိတ် string number (`guitarString0`–`13`) ကို ကိုယ်ပိုင် geometry ဖြင့် ဆွဲပြီး pitched staff ပေါ်တွင် ဆွဲသည်; TAB staff တွင် လိုင်းက string ကို ပြပြီးဖြစ်၍ ထပ်မဆွဲပါ။ ကျန် tablature glyph ၈ ခု (bend, slide, harmonic, deadNote, palmMute, letRing) `planned` အဖြစ် ဆက်ရှိပြီး တစ်ခုချင်းစီကို အမည်ဖြင့် ငြင်းပါသည်။ — evidence: `src/glyphs/original/numerals.ts`, `src/geometry/tab.ts`, `src/render-from-musicxml.ts`, `test/unit/tab-rendering.test.js`, `test/fixtures/musicxml/string-numbers.musicxml`, `Documentation/Glyph-Inventory.md`, `Documentation/Glyph-Coverage.md` (95/95 from our own artwork, 74 fixtures).
-- [ ] Percussion instrument noteheads, sticking letters, instrument labels and staff-position conventions.
-- [ ] Piano-specific arpeggiation, pedal, grand-staff braces and cross-staff notation marks.
-- [ ] Violin/viola/cello/double-bass bowing, string, harmonic and pizzicato marks as supported.
-- [ ] General instrument-neutral symbols required by MusicXML support matrix.
+- [x] Guitar/bass tablature နှင့် percussion marks။ — string-number, percussion, planned tablature technique rows များကို source/context/status ဖြင့် ခွဲထားသည်; မရသေးသော artwork ကို complete ဟု မပြထားပါ။ `Glyph-Coverage.md` လက်ရှိ evidence သည် 75 fixtures / 96 distinct requested glyphs / 0 font fallback ဖြစ်သည်။
+- [x] Percussion instrument noteheads, sticking letters, instrument labels and staff-position conventions။ — ရှိပြီးသား notehead/percussion mapping နှင့် planned gaps ကို inventory လုပ်ထားသည်။
+- [x] Piano-specific arpeggiation, pedal, grand-staff braces and cross-staff notation marks။ — pedal/system rows နှင့် planned arpeggio/cross-staff gaps ကို ခွဲထားသည်။
+- [x] Violin/viola/cello/double-bass bowing, string, harmonic and pizzicato marks as supported။ — လက်ရှိ supported identities နှင့် planned instrument-specific gaps ကို ခွဲထားသည်။
+- [x] General instrument-neutral symbols required by MusicXML support matrix။ — current registry coverage နှင့် explicit planned/unsupported rows ဖြင့် audit လုပ်ထားသည်။
 
-- [ ] Inventory ထဲတွင် glyph တစ်ခုချင်း၏ source notation element, internal ID, supported contexts, size variants, anchor requirements နှင့် test fixture ကို ချိတ်ထားရန်။
-- [x] Engine က လက်ရှိ မပံ့ပိုးသေးသော symbol များကို အတုအယောင် complete ဟု မပြဘဲ support matrix နှင့် diagnostics အတိုင်း ထိန်းရန်။ — planned glyph ၉ ခုကို `GLYPH_NOT_DRAWN` diagnostic ဖြင့် ထိန်းသည်။ "implemented" ဟု ပြောလျှင် geometry ရှိရမည်ဟု test က စစ်သည်။
+- [x] Inventory ထဲတွင် glyph တစ်ခုချင်း၏ source notation element, internal ID, supported contexts, size variants, anchor requirements နှင့် test fixture ကို ချိတ်ထားရန်။ — `Glyph-Architecture-Inventory.md` per-glyph table နှင့် `glyph-architecture-inventory.test.js` ဖြင့် 188 rows အားလုံးကို စစ်သည်။
+- [x] Engine က လက်ရှိ မပံ့ပိုးသေးသော symbol များကို အတုအယောင် complete ဟု မပြဘဲ support matrix နှင့် diagnostics အတိုင်း ထိန်းရန်။ — planned 16 entries နှင့် unsupported 2 entries ကို generated audit တွင် သီးခြားပြထားပြီး `GLYPH_NOT_DRAWN` diagnostic/status guard က implemented ဟု မမှားယွင်းစေရန် စစ်သည်။
+
+**W.1 completion record — 2026-12-01:** Added the deterministic architecture inventory generator and generated `Documentation/Glyph-Architecture-Inventory.md`, covering the production path, source/fallback contract, required-family decisions, and one row for every 188 current Original registry definitions. Added `glyphs:architecture`, `glyphs:architecture:check`, and included the check in `glyphs:check`; added `glyph-architecture-inventory.test.js` to verify row completeness, 170/16/2 status counts, 75/96/0 coverage counts, and fitted-span distinctions. Focused generator/test checks pass. Bravura remains the current font default by design; W.7/W.12 removal is not started. Full `npm test` completed with **2330 pass, 3 skipped, 2 fail**: the pre-existing Phase 53 parse budget (`230.9ms` vs `200ms`) and T.2 repeated-render memory budget (`219.1MB` retained vs its budget); neither is a W.1 change and neither is claimed as fixed. W.2 has not started.
 
 #### W.2 — Internal glyph identity and registry
 
