@@ -1,0 +1,443 @@
+import { duration, type Clef, type KeySignature, type Meter, type Pitch, type Tempo } from "../music/primitives.js";
+import type { Diagnostic } from "../diagnostics.js";
+import type {
+  ChordEvent,
+  Measure,
+  NoteEvent,
+  Part,
+  RestEvent,
+  ScoreDocument,
+  ScoreEvent,
+  Staff,
+  Voice,
+} from "../document/model.js";
+
+interface XmlNode {
+  readonly name: string;
+  readonly attributes: Readonly<Record<string, string>>;
+  readonly children: readonly XmlNode[];
+  readonly text: string;
+  readonly offset: number;
+  readonly source: string;
+}
+
+export interface MusicXmlParseResult {
+  readonly document: ScoreDocument | null;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+interface PartState {
+  readonly divisions: number;
+  readonly meter: Meter;
+  readonly clef: Clef;
+  readonly keySignature: KeySignature;
+  readonly tempo?: Tempo;
+}
+
+const DEFAULT_STATE: PartState = {
+  divisions: 1,
+  meter: { beats: 4, beatUnit: 4 },
+  clef: { sign: "G", line: 2 },
+  keySignature: { fifths: 0, mode: "major" },
+};
+
+export function parseMusicXml(source: string): MusicXmlParseResult {
+  const diagnostics: Diagnostic[] = [];
+  const root = parseXml(source, diagnostics);
+  if (root === null) {
+    return { document: null, diagnostics };
+  }
+  if (root.name !== "score-partwise") {
+    diagnostics.push(xmlDiagnostic("error", "UNSUPPORTED_MUSICXML_ROOT", "Only score-partwise MusicXML is supported", root));
+    return { document: null, diagnostics };
+  }
+
+  const title = firstChild(firstChild(root, "work"), "work-title")?.text.trim()
+    || firstChild(root, "movement-title")?.text.trim()
+    || "Untitled score";
+  const partNodes = children(root, "part");
+  if (partNodes.length === 0) {
+    diagnostics.push(xmlDiagnostic("error", "MISSING_PART", "MusicXML score must contain at least one part", root));
+    return { document: null, diagnostics };
+  }
+
+  const partNames = new Map<string, string>();
+  for (const scorePart of children(firstChild(root, "part-list"), "score-part")) {
+    const id = attr(scorePart, "id");
+    const name = childText(scorePart, "part-name");
+    if (id !== undefined && name !== undefined && name.length > 0) partNames.set(id, name);
+  }
+  const parts: Part[] = [];
+  for (let partIndex = 0; partIndex < partNodes.length; partIndex += 1) {
+    const partNode = partNodes[partIndex];
+    if (partNode === undefined) continue;
+    parts.push(parsePart(partNode, partIndex, partNames, diagnostics));
+  }
+  const document: ScoreDocument = {
+    schemaVersion: 1,
+    id: "musicxml-score",
+    title,
+    parts,
+  };
+  return { document, diagnostics };
+}
+
+function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): Part {
+  const partId = attr(node, "id") || `part-${partIndex + 1}`;
+  let state = DEFAULT_STATE;
+  const measures: Measure[] = [];
+  for (const [measureIndex, measureNode] of children(node, "measure").entries()) {
+    const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics);
+    state = parsed.state;
+    measures.push(parsed.measure);
+  }
+  const staff: Staff = {
+    id: `${partId}-staff-1`,
+    name: partId,
+    measures,
+  };
+  return {
+    id: partId,
+    name: partNames.get(partId) ?? partName(partId),
+    staves: [staff],
+  };
+}
+
+function parseMeasure(
+  node: XmlNode,
+  partIndex: number,
+  measureIndex: number,
+  previousState: PartState,
+  diagnostics: Diagnostic[],
+): { readonly state: PartState; readonly measure: Measure } {
+  const state = parseAttributes(firstChild(node, "attributes"), previousState, diagnostics);
+  const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
+  const voices = new Map<string, ScoreEvent[]>();
+  let eventIndex = 0;
+  let currentTempo = state.tempo;
+  for (const child of node.children) {
+    if (child.name === "direction") {
+      const tempo = parseTempo(child, diagnostics);
+      if (tempo !== undefined) currentTempo = tempo;
+      continue;
+    }
+    if (child.name !== "note") {
+      if (child.name === "backup" || child.name === "forward") {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIME_SHIFT", `<${child.name}> is recovered without changing voice timing in the Phase 1 subset`, child));
+      } else if (child.name !== "attributes") {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MEASURE_ELEMENT", `Unsupported measure element <${child.name}>`, child));
+      }
+      continue;
+    }
+  const voiceId = childText(child, "voice") || "1";
+    const staffText = childText(child, "staff");
+    if (staffText !== undefined && staffText !== "1") {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STAFF", `Staff ${staffText} is recovered into staff 1 in the Phase 1 subset`, child));
+    }
+    const event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, diagnostics);
+    eventIndex += 1;
+    if (event === null) continue;
+    const events = voices.get(voiceId) ?? [];
+    if (hasChild(child, "chord") && events.length > 0) {
+      const previous = events[events.length - 1];
+      const merged = previous === undefined ? null : mergeChord(previous, event);
+      if (merged !== null) events[events.length - 1] = merged;
+      else diagnostics.push(xmlDiagnostic("warning", "CHORD_DURATION_MISMATCH", "Chord note does not match the preceding event", child));
+    } else {
+      events.push(event);
+    }
+    voices.set(voiceId, events);
+  }
+  const voiceEntries: Voice[] = [...voices.entries()].map(([voiceId, events]) => ({ id: `${measureId}-${voiceId}`, events }));
+  if (voiceEntries.length === 0) voiceEntries.push({ id: `${measureId}-1`, events: [] });
+  return {
+    state: currentTempo === undefined ? { divisions: state.divisions, meter: state.meter, clef: state.clef, keySignature: state.keySignature } : { ...state, tempo: currentTempo },
+    measure: {
+      id: measureId,
+      number: parseMeasureNumber(node, measureIndex + 1, diagnostics),
+      meter: state.meter,
+      clef: state.clef,
+      keySignature: state.keySignature,
+      ...(currentTempo === undefined ? {} : { tempo: currentTempo }),
+      voices: voiceEntries,
+    },
+  };
+}
+
+function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnostics: Diagnostic[]): PartState {
+  if (node === undefined) return previous;
+  let divisions = previous.divisions;
+  const divisionsText = childText(node, "divisions");
+  if (divisionsText !== undefined) {
+    const parsed = parsePositiveInteger(divisionsText, "INVALID_DIVISIONS", "MusicXML divisions must be a positive integer", node, diagnostics);
+    if (parsed !== undefined) divisions = parsed;
+  }
+  let meter = previous.meter;
+  const time = firstChild(node, "time");
+  if (time !== undefined) {
+    const beats = parsePositiveInteger(childText(time, "beats") ?? "", "INVALID_METER", "Time beats must be a positive integer", time, diagnostics);
+    const beatUnit = parsePositiveInteger(childText(time, "beat-type") ?? "", "INVALID_METER", "Time beat-type must be a positive integer", time, diagnostics);
+    if (beats !== undefined && beatUnit !== undefined) meter = { beats, beatUnit };
+  }
+  let keySignature = previous.keySignature;
+  const key = firstChild(node, "key");
+  if (key !== undefined) {
+    const fifths = parseInteger(childText(key, "fifths") ?? "", "INVALID_KEY_SIGNATURE", "Key fifths must be an integer", key, diagnostics);
+    const mode = childText(key, "mode") ?? "major";
+    if (fifths !== undefined && (mode === "major" || mode === "minor")) keySignature = { fifths, mode };
+    else if (mode !== "major" && mode !== "minor") diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", "Key mode must be major or minor", key));
+  }
+  let clef = previous.clef;
+  const clefNode = firstChild(node, "clef");
+  if (clefNode !== undefined) {
+    const sign = childText(clefNode, "sign");
+    const line = childText(clefNode, "line");
+    const mapped = mapClef(sign, line, clefNode, diagnostics);
+    if (mapped !== undefined) clef = mapped;
+  }
+  return previous.tempo === undefined ? { divisions, meter, clef, keySignature } : { divisions, meter, clef, keySignature, tempo: previous.tempo };
+}
+
+function parseNote(node: XmlNode, divisions: number, id: string, diagnostics: Diagnostic[]): ScoreEvent | null {
+  const durationText = childText(node, "duration");
+  const ticks = parsePositiveInteger(durationText ?? "", "INVALID_NOTE_DURATION", "Note duration must be a positive integer", node, diagnostics);
+  if (ticks === undefined) return null;
+  let writtenDuration;
+  try {
+    writtenDuration = duration(ticks, divisions * 4);
+  } catch (error: unknown) {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_NOTE_DURATION", errorMessage(error), node));
+    return null;
+  }
+  const tuplet = parseTuplet(node);
+  if (hasChild(node, "grace")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE", "Grace notes are not part of the Phase 1 subset", node));
+  const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
+  const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
+  const common = { id, duration: writtenDuration, ...(tuplet === undefined ? {} : { tuplet }) };
+  const rest = firstChild(node, "rest");
+  if (rest !== undefined) return { kind: "rest", ...common } satisfies RestEvent;
+  const pitchNode = firstChild(node, "pitch");
+  if (pitchNode === undefined) {
+    diagnostics.push(xmlDiagnostic("error", "MISSING_NOTE_PITCH", "A non-rest note must contain pitch", node));
+    return null;
+  }
+  const pitch = parsePitch(pitchNode, diagnostics);
+  if (pitch === null) return null;
+  return {
+    kind: "note",
+    ...common,
+    pitch,
+    ...(tieStart ? { tieStart: true } : {}),
+    ...(tieStop ? { tieStop: true } : {}),
+  } satisfies NoteEvent;
+}
+
+function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
+  const step = childText(node, "step");
+  const octaveText = childText(node, "octave");
+  if (step !== "A" && step !== "B" && step !== "C" && step !== "D" && step !== "E" && step !== "F" && step !== "G") {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_PITCH_STEP", "Pitch step must be A through G", node));
+    return null;
+  }
+  const octave = parseInteger(octaveText ?? "", "INVALID_PITCH_OCTAVE", "Pitch octave must be an integer", node, diagnostics);
+  const alterText = childText(node, "alter");
+  const alter = alterText === undefined ? 0 : Number(alterText);
+  if (octave === undefined || !Number.isFinite(alter)) {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_PITCH", "Pitch octave and alter must be finite numbers", node));
+    return null;
+  }
+  return { step, alter, octave };
+}
+
+function parseTuplet(node: XmlNode) {
+  const tuplets = children(firstChild(node, "notations"), "tuplet");
+  const actualNode = tuplets[0] === undefined ? undefined : firstChild(tuplets[0], "tuplet-actual");
+  const normalNode = tuplets[0] === undefined ? undefined : firstChild(tuplets[0], "tuplet-normal");
+  const actualText = childText(actualNode, "tuplet-number") ?? attr(actualNode, "number");
+  const normalText = childText(normalNode, "tuplet-number") ?? attr(normalNode, "number");
+  const actual = actualText === undefined ? undefined : Number(actualText);
+  const normal = normalText === undefined ? undefined : Number(normalText);
+  return actual !== undefined && normal !== undefined && Number.isFinite(actual) && Number.isFinite(normal) ? { actual, normal } : undefined;
+}
+
+function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
+  if (previous.duration.numerator !== next.duration.numerator || previous.duration.denominator !== next.duration.denominator || next.kind === "rest") return null;
+  const pitch = next.kind === "note" ? next.pitch : undefined;
+  if (pitch === undefined) return null;
+  if (previous.kind === "chord") return { ...previous, pitches: [...previous.pitches, pitch] };
+  if (previous.kind === "note") return { kind: "chord", id: previous.id, duration: previous.duration, pitches: [previous.pitch, pitch], ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }) };
+  return null;
+}
+
+function parseTempo(node: XmlNode, diagnostics: Diagnostic[]): Tempo | undefined {
+  const sound = firstChild(node, "sound");
+  const metronome = firstChild(firstChild(node, "direction-type"), "metronome");
+  const value = attr(sound, "tempo") ?? childText(metronome, "per-minute");
+  if (value === undefined) return undefined;
+  const beatsPerMinute = Number(value);
+  if (!Number.isFinite(beatsPerMinute) || beatsPerMinute <= 0) {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_TEMPO", "Tempo must be finite and positive", node));
+    return undefined;
+  }
+  const beatUnit = metronome === undefined ? 4 : beatUnitValue(childText(metronome, "beat-unit"));
+  return { beatsPerMinute, beatUnit };
+}
+
+function beatUnitValue(value: string | undefined): number {
+  if (value === "whole") return 1;
+  if (value === "half") return 2;
+  if (value === "quarter" || value === undefined) return 4;
+  if (value === "eighth") return 8;
+  if (value === "16th") return 16;
+  return 4;
+}
+
+function mapClef(sign: string | undefined, line: string | undefined, node: XmlNode, diagnostics: Diagnostic[]): Clef | undefined {
+  if (sign !== "G" && sign !== "F" && sign !== "C" && sign !== "percussion" && sign !== "TAB") {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_CLEF", "Clef sign must be G, F, C, percussion, or TAB", node));
+    return undefined;
+  }
+  const parsedLine = line === undefined ? undefined : Number(line);
+  if (parsedLine !== undefined && (!Number.isInteger(parsedLine) || parsedLine <= 0)) {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_CLEF", "Clef line must be a positive integer", node));
+    return undefined;
+  }
+  return { sign, ...(parsedLine === undefined ? {} : { line: parsedLine }) };
+}
+
+function parseMeasureNumber(node: XmlNode, fallback: number, diagnostics: Diagnostic[]): number {
+  const value = attr(node, "number");
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_MEASURE_NUMBER", "Measure number is invalid; sequential number used", node));
+    return fallback;
+  }
+  return parsed;
+}
+
+function parsePositiveInteger(value: string, code: string, message: string, node: XmlNode, diagnostics: Diagnostic[]): number | undefined {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    diagnostics.push(xmlDiagnostic("error", code, message, node));
+    return undefined;
+  }
+  return parsed;
+}
+
+function parseInteger(value: string, code: string, message: string, node: XmlNode, diagnostics: Diagnostic[]): number | undefined {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed)) {
+    diagnostics.push(xmlDiagnostic("error", code, message, node));
+    return undefined;
+  }
+  return parsed;
+}
+
+function parseXml(source: string, diagnostics: Diagnostic[]): XmlNode | null {
+  const roots: XmlNode[] = [];
+  const stack: Array<{ name: string; attributes: Record<string, string>; children: XmlNode[]; text: string; offset: number }> = [];
+  const tokenPattern = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![^>]*>|<\/?[^>]+>|[^<]+/g;
+  for (const match of source.matchAll(tokenPattern)) {
+    const token = match[0];
+    const offset = match.index ?? 0;
+    if (token.startsWith("<!--") || token.startsWith("<?") || token.startsWith("<!")) continue;
+    if (!token.startsWith("<")) {
+      const parent = stack[stack.length - 1];
+      if (parent !== undefined) parent.text += token;
+      continue;
+    }
+    if (token.startsWith("</")) {
+      const name = token.slice(2, -1).trim();
+      const current = stack.pop();
+      if (current === undefined || current.name !== name) {
+        diagnostics.push(xmlDiagnosticAt("error", "MALFORMED_XML", `Unexpected closing tag </${name}>`, source, offset));
+        return null;
+      }
+      const node: XmlNode = { name: current.name, attributes: current.attributes, children: current.children, text: current.text, offset: current.offset, source };
+      const parent = stack[stack.length - 1];
+      if (parent !== undefined) parent.children.push(node);
+      else roots.push(node);
+      continue;
+    }
+    const selfClosing = token.endsWith("/>");
+    const inside = token.slice(1, selfClosing ? -2 : -1).trim();
+    const nameMatch = /^([^\s/>]+)/.exec(inside);
+    if (nameMatch === null) {
+      diagnostics.push(xmlDiagnosticAt("error", "MALFORMED_XML", "Malformed XML start tag", source, offset));
+      return null;
+    }
+    const name = nameMatch[1];
+    if (name === undefined) {
+      diagnostics.push(xmlDiagnosticAt("error", "MALFORMED_XML", "Malformed XML element name", source, offset));
+      return null;
+    }
+    const attributes: Record<string, string> = {};
+    const attrText = inside.slice(name.length);
+    const attrPattern = /([^\s=]+)\s*=\s*(["'])(.*?)\2/g;
+    for (const attrMatch of attrText.matchAll(attrPattern)) {
+      const key = attrMatch[1];
+      const value = attrMatch[3];
+      if (key !== undefined && value !== undefined) attributes[key] = decodeXml(value);
+    }
+    const current = { name, attributes, children: [] as XmlNode[], text: "", offset };
+    if (selfClosing) {
+      const node: XmlNode = { name, attributes, children: [], text: "", offset, source };
+      const parent = stack[stack.length - 1];
+      if (parent !== undefined) parent.children.push(node);
+      else roots.push(node);
+    } else stack.push(current);
+  }
+  if (stack.length > 0 || roots.length !== 1) {
+    diagnostics.push(xmlDiagnosticAt("error", "MALFORMED_XML", "MusicXML must contain one well-formed root element", source, source.length));
+    return null;
+  }
+  return roots[0] ?? null;
+}
+
+function children(node: XmlNode | undefined, name: string): XmlNode[] {
+  return node === undefined ? [] : node.children.filter((child) => child.name === name);
+}
+
+function firstChild(node: XmlNode | undefined, name: string): XmlNode | undefined {
+  return children(node, name)[0];
+}
+
+function childText(node: XmlNode | undefined, name: string): string | undefined {
+  const child = firstChild(node, name);
+  return child?.text.trim();
+}
+
+function hasChild(node: XmlNode, name: string): boolean {
+  return firstChild(node, name) !== undefined;
+}
+
+function attr(node: XmlNode | undefined, name: string): string | undefined {
+  return node?.attributes[name];
+}
+
+function partName(id: string): string {
+  return id.startsWith("P") ? id : `Part ${id}`;
+}
+
+function decodeXml(value: string): string {
+  return value.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function xmlDiagnostic(severity: Diagnostic["severity"], code: string, message: string, node: XmlNode): Diagnostic {
+  return { severity, code, message, ...locationForOffset(node.source, node.offset) };
+}
+
+function xmlDiagnosticAt(severity: Diagnostic["severity"], code: string, message: string, source: string, offset: number): Diagnostic {
+  return { severity, code, message, ...locationForOffset(source, offset) };
+}
+
+function locationForOffset(source: string, offset: number): { readonly line?: number; readonly column?: number } {
+  if (source.length === 0) return {};
+  const prefix = source.slice(0, offset);
+  return { line: prefix.split("\n").length, column: offset - prefix.lastIndexOf("\n") };
+}

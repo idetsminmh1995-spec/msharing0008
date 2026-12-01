@@ -37,6 +37,7 @@ export {
   type TupletRatio,
   type WrittenDuration,
 } from "./music/primitives.js";
+export { parseMusicXml, type MusicXmlParseResult } from "./import/musicxml.js";
 
 export interface ParseRequest {
   readonly source: string;

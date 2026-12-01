@@ -148,3 +148,52 @@ Validation reports malformed semantic input without mutating the document. Runti
 ### Next step
 
 Continue Phase 1 with the first deterministic MusicXML subset parser and parser-facing diagnostics, using the Phase 1 fixture contract as the semantic output target.
+
+## Phase 1C — Deterministic MusicXML subset parser and parser-facing diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added a host-independent, dependency-free MusicXML tokenizer/tree reader and `parseMusicXml()` API.
+- Supported the Phase 1 `score-partwise` subset: part-list names, parts, measures, one normalized staff, voices, attributes (divisions, time, key, clef), notes, rests, chords, durations, ties, standard tuplets, and basic tempo directions.
+- Converted MusicXML quarter-note divisions into the semantic model's whole-note rational durations deterministically.
+- Added stable parser diagnostics for malformed XML, unsupported roots/elements, invalid divisions/durations/pitches/keys/clefs/tempo/measure numbers, missing pitches, unsupported grace notes, unsupported staff values, unsupported backup/forward timing shifts, and chord mismatches.
+- Parser diagnostics retain source line and column locations for XML nodes and malformed tokens.
+- Added an owned hand-authored MusicXML fixture and regression tests for deterministic serialization, chord grouping, defaults, invalid input recovery, source locations, unsupported constructs, and absence of DOM dependencies.
+- Exported `parseMusicXml` and `MusicXmlParseResult` through the public package index.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-subset.musicxml`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 10 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+The parser intentionally avoids DOM, browser globals, and new runtime dependencies. It returns a document whenever recovery can preserve useful semantic events, alongside ordered diagnostics. Chord notes merge only when their voice and normalized duration match the preceding event; the first event ID remains the stable chord ID. Part-list names are used when available, with deterministic ID-based fallback names.
+
+The Phase 1 subset currently normalizes all parsed content into one staff per part. `<backup>` and `<forward>` are diagnosed and recovered without changing voice timing, and note `<staff>` values other than `1` are diagnosed and recovered into staff 1. Namespace-prefixed XML names, score-timewise roots, multi-staff semantics, full direction/dynamic/articulation/lyric/text preservation, and complete MusicXML timing semantics remain outside this slice. These are explicit follow-up work rather than silent parser behavior.
+
+### Gate decision
+
+**Phase 1C gate: passed.** The deterministic MusicXML subset parser, parser-facing diagnostics, owned fixture, public export, and regression coverage are implemented and verified. Overall Phase 1 is not complete because richer event semantics, full timing recovery, multi-staff support, and later plan items remain open.
+
+### Next step
+
+Extend the Phase 1 semantic event model and parser recovery for the remaining planned direction/dynamics/articulation/lyric/text fields, then add multi-staff and backup/forward timing tests before beginning the next planned engine phase.

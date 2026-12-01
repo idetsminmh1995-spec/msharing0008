@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { parseMusicXml, serializeScore } from "../dist/index.js";
+
+const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
+
+function codes(result) {
+  return result.diagnostics.map((diagnostic) => diagnostic.code);
+}
+
+test("parses the owned MusicXML subset deterministically", async () => {
+  const source = await readFile(fixturePath, "utf8");
+  const first = parseMusicXml(source);
+  const second = parseMusicXml(source);
+  assert.deepEqual(first, second);
+  assert.equal(first.document?.title, "Subset Fixture");
+  assert.equal(first.document?.parts[0]?.staves[0]?.measures[0]?.tempo?.beatsPerMinute, 96);
+  const events = first.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? [];
+  assert.equal(events.length, 3);
+  assert.equal(events[0]?.kind, "chord");
+  assert.equal(events[0]?.pitches.length, 2);
+  assert.equal(events[0]?.duration.numerator, 1);
+  assert.equal(events[0]?.duration.denominator, 4);
+  assert.equal(events[1]?.kind, "rest");
+  assert.equal(events[2]?.kind, "note");
+  assert.equal(events[2]?.pitch.alter, -1);
+  assert.equal(events[2]?.tieStop, true);
+  assert.deepEqual(codes(first), []);
+  assert.equal(serializeScore(first.document), serializeScore(second.document));
+});
+
+test("uses deterministic defaults when optional attributes are absent", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.meter.beats, 4);
+  assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.clef.sign, "G");
+  assert.deepEqual(codes(result), []);
+});
+
+test("reports invalid roots and malformed XML with stable source locations", () => {
+  const unsupported = parseMusicXml("\n<score-timewise></score-timewise>");
+  assert.equal(unsupported.document, null);
+  assert.equal(unsupported.diagnostics[0]?.code, "UNSUPPORTED_MUSICXML_ROOT");
+  assert.deepEqual(unsupported.diagnostics[0] && { line: unsupported.diagnostics[0].line, column: unsupported.diagnostics[0].column }, { line: 2, column: 1 });
+
+  const malformed = parseMusicXml("<score-partwise>\n  <part>\n</score-partwise>");
+  assert.equal(malformed.document, null);
+  assert.equal(malformed.diagnostics[0]?.code, "MALFORMED_XML");
+  assert.equal(malformed.diagnostics[0]?.line, 3);
+});
+
+test("recovers with diagnostics for invalid values and unsupported constructs", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure number="x"><attributes><divisions>0</divisions></attributes><note><pitch><step>H</step><octave>x</octave></pitch><duration>0</duration></note><note><grace/><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><barline/></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("INVALID_DIVISIONS"));
+  assert.ok(codes(result).includes("INVALID_NOTE_DURATION"));
+  assert.ok(codes(result).includes("UNSUPPORTED_GRACE_NOTE"));
+  assert.ok(codes(result).includes("UNSUPPORTED_MEASURE_ELEMENT"));
+  assert.ok(codes(result).includes("INVALID_MEASURE_NUMBER"));
+  const events = result.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 1);
+});
+
+test("does not require DOM globals", () => {
+  assert.equal(typeof globalThis.DOMParser, "undefined");
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+});
