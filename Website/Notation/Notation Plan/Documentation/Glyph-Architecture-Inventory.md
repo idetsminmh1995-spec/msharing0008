@@ -8,7 +8,7 @@ This is an architecture/inventory audit, not a claim that every row is drawn. `i
 
 ## Current counts
 
-- Registry: **188 glyph definitions** — 170 implemented, 16 planned, 2 unsupported.
+- Registry: **189 glyph definitions** — 171 implemented, 16 planned, 2 unsupported.
 - Fixture coverage: **75 fixtures rendered**, 96 distinct glyphs requested, 0 requested glyphs still drawn from the font in the Original coverage run.
 - Coverage is corpus evidence, not an assertion that unrequested inventory entries are missing; planned/unsupported rows remain explicit below.
 
@@ -202,6 +202,7 @@ This is an architecture/inventory audit, not a claim that every row is drawn. `i
 | `msharing.notehead.x` | implemented | noteheadXBlack | `geometry.ts → families.ts` | MusicXML <note> type/<notehead>; percussion mapping overrides | noteheadByShape:x, noteheadByShape:cross | advance 1.240sp; noteheadCenter, stemUpSE, stemDownNW, opticalCenter | 11 | glyph-system.test.js; notehead-selection.test.js; gm-drum tests; original-glyphs.test.js |
 | `msharing.notehead.diamond` | implemented | noteheadDiamondBlack | `geometry.ts → families.ts` | MusicXML <note> type/<notehead>; percussion mapping overrides | noteheadByShape:diamond, noteheadByShape:diamond-filled | advance 1.300sp; noteheadCenter, stemUpSE, stemDownNW, opticalCenter | 1 | glyph-system.test.js; notehead-selection.test.js; gm-drum tests; original-glyphs.test.js |
 | `msharing.notehead.triangle` | implemented | noteheadTriangleUpBlack | `geometry.ts → families.ts` | MusicXML <note> type/<notehead>; percussion mapping overrides | noteheadByShape:triangle, noteheadByShape:triangle-up | advance 1.300sp; noteheadCenter, stemUpSE, stemDownNW, opticalCenter | 0 | glyph-system.test.js; notehead-selection.test.js; gm-drum tests; original-glyphs.test.js |
+| `msharing.notehead.triangleDown` | implemented | noteheadTriangleDownBlack | `geometry.ts → families.ts` | MusicXML <note> type/<notehead>; percussion mapping overrides | direct renderer/fixture lookup; no semantic table entry | advance 1.300sp; noteheadCenter, stemUpSE, stemDownNW, opticalCenter | 0 | glyph-system.test.js; notehead-selection.test.js; gm-drum tests; original-glyphs.test.js |
 | `msharing.notehead.slash` | implemented | noteheadSlashHorizontalEnds | `geometry.ts → families.ts` | MusicXML <note> type/<notehead>; percussion mapping overrides | noteheadByShape:slash | advance 1.300sp; noteheadCenter, stemUpSE, stemDownNW, opticalCenter | 0 | glyph-system.test.js; notehead-selection.test.js; gm-drum tests; original-glyphs.test.js |
 | `msharing.notehead.cluster` | implemented | noteheadClusterSquareWhite | `geometry.ts → families.ts` | MusicXML <note> type/<notehead>; percussion mapping overrides | noteheadByShape:cluster | advance 1.200sp; noteheadCenter, stemUpSE, stemDownNW, opticalCenter | 0 | glyph-system.test.js; notehead-selection.test.js; gm-drum tests; original-glyphs.test.js |
 | `msharing.rest.whole` | implemented | restWhole | `geometry.ts → families.ts` | MusicXML <rest> type and measure position | restByType:whole | advance 1.260sp; staffReference | 4 | glyph-system.test.js; rest.test.js; original-glyphs.test.js |

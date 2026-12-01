@@ -63,6 +63,7 @@ var NotationEngine = (() => {
     ORIGINAL_GLYPHS: () => ORIGINAL_GLYPHS,
     ORIGINAL_GLYPH_INVENTORY: () => ORIGINAL_GLYPH_INVENTORY,
     ORIGINAL_GLYPH_PROVENANCE: () => ORIGINAL_GLYPH_PROVENANCE,
+    ORIGINAL_SPAN_ATTACHMENT_REQUIREMENTS: () => ORIGINAL_SPAN_ATTACHMENT_REQUIREMENTS,
     PERCUSSION_CHANNEL: () => PERCUSSION_CHANNEL,
     PERCUSSION_CLEF: () => PERCUSSION_CLEF,
     PUBLIC_API: () => PUBLIC_API,
@@ -74022,6 +74023,66 @@ ${children.join("\n")}
     };
   }
 
+  // src/glyphs/original/attachments.ts
+  var ORIGINAL_SPAN_ATTACHMENT_REQUIREMENTS = [
+    {
+      id: "slur",
+      start: ["note", "slur-start"],
+      end: ["note", "slur-stop"],
+      owner: "renderer",
+      status: "fitted",
+      reason: "Curve endpoints follow notehead/stem side and collision clearance."
+    },
+    {
+      id: "tie",
+      start: ["note", "tie-start"],
+      end: ["note", "tie-stop"],
+      owner: "renderer",
+      status: "fitted",
+      reason: "Endpoints follow the tied pitch and notehead side across measures."
+    },
+    {
+      id: "tuplet",
+      start: ["note", "tuplet-start"],
+      end: ["note", "tuplet-stop"],
+      owner: "layout",
+      status: "fitted",
+      reason: "Bracket/number extents follow the rhythmic group and beam/stem clearance."
+    },
+    {
+      id: "hairpin",
+      start: ["direction", "wedge-start"],
+      end: ["direction", "wedge-stop"],
+      owner: "layout",
+      status: "fitted",
+      reason: "Opening/closing points follow direction anchors and staff clearance."
+    },
+    {
+      id: "pedal",
+      start: ["direction", "pedal-start"],
+      end: ["direction", "pedal-stop"],
+      owner: "layout",
+      status: "planned",
+      reason: "Pedal line/bracket extent is score-position dependent, not glyph fixed."
+    },
+    {
+      id: "octave-shift",
+      start: ["direction", "octave-shift-start"],
+      end: ["direction", "octave-shift-stop"],
+      owner: "layout",
+      status: "planned",
+      reason: "Bracket and termination depend on direction spans and system breaks."
+    },
+    {
+      id: "glissando",
+      start: ["note", "glissando-start"],
+      end: ["note", "glissando-stop"],
+      owner: "renderer",
+      status: "planned",
+      reason: "Line endpoints depend on notehead geometry and cross-staff routing."
+    }
+  ];
+
   // src/glyphs/original/index.ts
   var ORIGINAL_GLYPH_INVENTORY = [
     ...ORIGINAL_GLYPHS,
@@ -74126,12 +74187,23 @@ ${children.join("\n")}
       bBoxNE: [Math.max(...boxes.map((box) => box.maxX)), Math.max(...boxes.map((box) => box.maxY))]
     };
     const paths = [...glyph.fills ?? [], ...(glyph.strokes ?? []).map((stroke) => stroke.path)];
+    const fallbackOpticalCenter = [
+      (bBox.bBoxSW[0] + bBox.bBoxNE[0]) / 2,
+      (bBox.bBoxSW[1] + bBox.bBoxNE[1]) / 2
+    ];
+    const opticalCenter = glyph.opticalCenter ?? fallbackOpticalCenter;
     return Object.freeze({
       bBox: Object.freeze({
         bBoxSW: Object.freeze([bBox.bBoxSW[0], bBox.bBoxSW[1]]),
         bBoxNE: Object.freeze([bBox.bBoxNE[0], bBox.bBoxNE[1]])
       }),
       advanceWidth: glyph.advanceWidth,
+      leftSideBearing: bBox.bBoxSW[0],
+      rightSideBearing: glyph.advanceWidth - bBox.bBoxNE[0],
+      baselineOffset: 0,
+      ascent: bBox.bBoxNE[1],
+      descent: bBox.bBoxSW[1],
+      opticalCenter: Object.freeze([opticalCenter[0], opticalCenter[1]]),
       commandCount: paths.reduce((total, path) => total + pathCommandCount(path), 0)
     });
   }

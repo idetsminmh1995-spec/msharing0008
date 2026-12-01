@@ -34,7 +34,7 @@ describe('W.1 generated glyph architecture inventory', () => {
   });
 
   test('records the current registry and coverage audit counts without claiming font fallback', () => {
-    assert.match(document, /Registry: \*\*188 glyph definitions\*\* — 170 implemented, 16 planned, 2 unsupported/);
+    assert.match(document, /Registry: \*\*189 glyph definitions\*\* — 171 implemented, 16 planned, 2 unsupported/);
     assert.match(document, /Fixture coverage: \*\*75 fixtures rendered\*\*, 96 distinct glyphs requested, 0 requested glyphs still drawn from the font/);
     assert.match(document, /`glyphs\.source = "original"`/);
     assert.match(document, /Bravura is current default/);

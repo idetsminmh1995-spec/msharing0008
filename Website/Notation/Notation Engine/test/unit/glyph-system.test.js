@@ -192,6 +192,49 @@ describe('W.2 a drawn glyph measures to a real box', () => {
   });
 });
 
+describe('W.4 metrics and fitted-span attachment contracts', () => {
+  test('every drawn glyph exposes complete geometry-derived metrics', () => {
+    for (const glyph of implemented) {
+      const measured = NE.measureOriginalGlyph(glyph);
+      const { bBoxSW, bBoxNE } = measured.bBox;
+      assert.equal(measured.leftSideBearing, bBoxSW[0], glyph.id);
+      assert.equal(measured.rightSideBearing, glyph.advanceWidth - bBoxNE[0], glyph.id);
+      assert.equal(measured.baselineOffset, 0, glyph.id);
+      assert.equal(measured.ascent, bBoxNE[1], glyph.id);
+      assert.equal(measured.descent, bBoxSW[1], glyph.id);
+      assert.ok(measured.opticalCenter[0] >= bBoxSW[0]);
+      assert.ok(measured.opticalCenter[0] <= bBoxNE[0]);
+      assert.ok(measured.opticalCenter[1] >= bBoxSW[1]);
+      assert.ok(measured.opticalCenter[1] <= bBoxNE[1]);
+      assert.ok(measured.advanceWidth > 0, glyph.id);
+    }
+  });
+
+  test('bearing and ascent/descent values are stable across repeated measurements', () => {
+    for (const glyph of implemented) {
+      const first = NE.measureOriginalGlyph(glyph);
+      const second = NE.measureOriginalGlyph(glyph);
+      assert.deepEqual(second, first, glyph.id);
+    }
+  });
+
+  test('fitted span requirements name both endpoints and their owning layer', () => {
+    const requirements = NE.ORIGINAL_SPAN_ATTACHMENT_REQUIREMENTS;
+    assert.ok(requirements.length >= 7);
+    const ids = new Set(requirements.map((requirement) => requirement.id));
+    for (const id of ['slur', 'tie', 'tuplet', 'hairpin', 'pedal', 'octave-shift', 'glissando']) {
+      assert.ok(ids.has(id), `missing ${id} attachment contract`);
+    }
+    for (const requirement of requirements) {
+      assert.ok(requirement.start[1].length > 0);
+      assert.ok(requirement.end[1].length > 0);
+      assert.ok(['layout', 'renderer'].includes(requirement.owner));
+      assert.ok(['fitted', 'planned'].includes(requirement.status));
+      assert.ok(requirement.reason.length > 0);
+    }
+  });
+});
+
 describe('W.3 the provider answers from our geometry, and admits when it cannot', () => {
   const provider = NE.createMSharingGlyphProvider();
 

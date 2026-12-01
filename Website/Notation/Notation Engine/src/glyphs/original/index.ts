@@ -35,6 +35,11 @@ export {
 } from './design.js';
 export { ORIGINAL_GLYPHS, AUGMENTATION_DOT } from './geometry.js';
 export * from './mapping.js';
+export {
+  ORIGINAL_SPAN_ATTACHMENT_REQUIREMENTS,
+  type SpanAttachmentOwner,
+  type SpanAttachmentRequirement,
+} from './attachments.js';
 
 /** Every glyph this engine defines, implemented or not. */
 export const ORIGINAL_GLYPH_INVENTORY: readonly OriginalGlyphDefinition[] = [
@@ -156,6 +161,12 @@ export function glyphCategoryAudit(): readonly GlyphCategoryAudit[] {
 export interface MeasuredGlyph {
   readonly bBox: GlyphBBox;
   readonly advanceWidth: number;
+  readonly leftSideBearing: number;
+  readonly rightSideBearing: number;
+  readonly baselineOffset: number;
+  readonly ascent: number;
+  readonly descent: number;
+  readonly opticalCenter: readonly [number, number];
   readonly commandCount: number;
 }
 
@@ -230,12 +241,23 @@ function measureUncached(glyph: OriginalGlyphDefinition): MeasuredGlyph | undefi
     bBoxNE: [Math.max(...boxes.map((box) => box.maxX)), Math.max(...boxes.map((box) => box.maxY))],
   };
   const paths = [...(glyph.fills ?? []), ...(glyph.strokes ?? []).map((stroke) => stroke.path)];
+  const fallbackOpticalCenter: readonly [number, number] = [
+    (bBox.bBoxSW[0] + bBox.bBoxNE[0]) / 2,
+    (bBox.bBoxSW[1] + bBox.bBoxNE[1]) / 2,
+  ];
+  const opticalCenter = glyph.opticalCenter ?? fallbackOpticalCenter;
   return Object.freeze({
     bBox: Object.freeze({
       bBoxSW: Object.freeze([bBox.bBoxSW[0], bBox.bBoxSW[1]]),
       bBoxNE: Object.freeze([bBox.bBoxNE[0], bBox.bBoxNE[1]]),
     }) as GlyphBBox,
     advanceWidth: glyph.advanceWidth,
+    leftSideBearing: bBox.bBoxSW[0],
+    rightSideBearing: glyph.advanceWidth - bBox.bBoxNE[0],
+    baselineOffset: 0,
+    ascent: bBox.bBoxNE[1],
+    descent: bBox.bBoxSW[1],
+    opticalCenter: Object.freeze([opticalCenter[0], opticalCenter[1]] as const),
     commandCount: paths.reduce((total, path) => total + pathCommandCount(path), 0),
   });
 }
