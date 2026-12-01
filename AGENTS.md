@@ -175,6 +175,24 @@ Run every command from `Website/Notation/Notation Engine/`.
   `glyphs:specimen`, `glyphs:coverage` (`glyphs:check` is part of `verify`).
   Coverage renders every fixture with `glyphs.source = "original"` and fails
   the build if a glyph that has artwork still came from the font.
+- `smuflAliases` is for names that draw the SAME shape, never for a name that
+  means a different one. `noteheadTriangleDown*` was listed as an alias of the
+  up-triangle artwork, so `<notehead>inverted triangle</notehead>` silently
+  drew the opposite shape -- and no test caught it, because the glyph existed
+  and had the right metrics. When two names differ only by a direction word
+  (up/down, left/right, inverted), draw them separately.
+- Bravura's metadata omits `glyphsWithAnchors` for `noteheadNull` (SMuFL's
+  zero-ink head), so `stemGeometry` threw `has no stemUpSE anchor` and took
+  the WHOLE render down for any `<notehead>none</notehead>` half or quarter
+  note. `BORROWED_ANCHORS` in `glyphs/glyph-table.ts` lends it
+  `noteheadBlack`'s anchors, which is sound because the font gives both the
+  same advance width (1.18) -- a metrically identical blank. Any other
+  zero-ink glyph added later needs the same treatment.
+- `glyphs.source` is `'font' | 'original'`, NOT `'bravura'`. A config value
+  outside the union is not rejected: the render just falls back and the
+  assertion you thought you wrote tests the wrong path. Check the actual
+  codepoints (`data-glyph` for `'original'`, private-use chars U+E000-U+F8FF
+  for `'font'`) rather than trusting that the option took.
 - Every path that stamps a glyph must forward `glyphSource`, including the
   scaled ones (`drawTextScaledGlyph`, `renderNamedGlyph` with `scale`, the
   chord-symbol and lyric renderers). A renderer that builds its own option

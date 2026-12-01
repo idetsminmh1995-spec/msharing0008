@@ -106,6 +106,22 @@ export interface MusicFontMetricsProvider {
   engravingDefaults(): Readonly<Record<string, number>>;
 }
 
+/**
+ * Glyphs Bravura's metadata leaves without anchors, and the sibling whose
+ * anchors they take.
+ *
+ * `noteheadNull` is SMuFL's zero-ink notehead: it draws nothing, but it
+ * keeps the stem, beam and spacing where the file put them. The font
+ * states its advance width as 1.18 -- exactly `noteheadBlack`'s -- and
+ * then omits the anchors, because nothing is ever attached to ink that is
+ * not there. A stem still attaches to the POSITION, though, so without
+ * this a `<notehead>none</notehead>` half or quarter note threw away the
+ * whole render instead of drawing a bare stem.
+ */
+const BORROWED_ANCHORS: Readonly<Record<string, string>> = {
+  noteheadNull: 'noteheadBlack',
+};
+
 /** The bundled font's provider: Bravura, measured from its own metadata. */
 const bravuraProvider: MusicFontMetricsProvider = {
   fontName: bravuraMetadata.fontName,
@@ -115,7 +131,10 @@ const bravuraProvider: MusicFontMetricsProvider = {
     const entry = glyphnames[name];
     if (entry === undefined || !hasFontCoverage(entry.codepoint)) return undefined;
     const bBox = bravuraMetadata.glyphBBoxes[name];
-    const anchors = bravuraMetadata.glyphsWithAnchors[name];
+    const borrowedFrom = BORROWED_ANCHORS[name];
+    const anchors =
+      bravuraMetadata.glyphsWithAnchors[name] ??
+      (borrowedFrom === undefined ? undefined : bravuraMetadata.glyphsWithAnchors[borrowedFrom]);
     const advanceWidth = bravuraMetadata.glyphAdvanceWidths[name];
     return {
       name,
