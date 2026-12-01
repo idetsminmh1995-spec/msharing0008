@@ -140,6 +140,12 @@ export const TENOR_CLEF: ClefDefinition = clef('tenor', 'cClef', 'C', 4, -3);
 /** C4 on the bottom line (index 0, y=0). */
 export const SOPRANO_CLEF: ClefDefinition = clef('soprano', 'cClef', 'C', 4, 0);
 
+/** C4 on the second line from the bottom (index 1, y=-1). */
+export const MEZZO_SOPRANO_CLEF: ClefDefinition = clef('mezzo-soprano', 'cClef', 'C', 4, -1);
+
+/** C4 on the top line (index 4, y=-4). */
+export const BARITONE_C_CLEF: ClefDefinition = clef('baritone-c', 'cClef', 'C', 4, -4);
+
 /** Treble clef, sounding one octave lower than written (vocal tenor clef). */
 export const TREBLE_8VB_CLEF: ClefDefinition = clef('treble8vb', 'gClef8vb', 'G', 4, -1, 1);
 

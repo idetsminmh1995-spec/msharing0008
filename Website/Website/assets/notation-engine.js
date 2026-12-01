@@ -25,6 +25,7 @@ var NotationEngine = (() => {
     ALTO_CLEF: () => ALTO_CLEF,
     ARPEGGIO_AMPLITUDE: () => ARPEGGIO_AMPLITUDE,
     AUGMENTATION_DOT: () => AUGMENTATION_DOT,
+    BARITONE_C_CLEF: () => BARITONE_C_CLEF,
     BASS_CLEF: () => BASS_CLEF,
     BEAM_CENTRE_DISTANCE: () => BEAM_CENTRE_DISTANCE,
     BEAM_HOOK_LENGTH: () => BEAM_HOOK_LENGTH,
@@ -53,6 +54,7 @@ var NotationEngine = (() => {
     GENERIC_PITCHED_PROFILE: () => GENERIC_PITCHED_PROFILE,
     LEFT_SYMBOL_GAP: () => LEFT_SYMBOL_GAP,
     MAX_BEAM_SLOPE: () => MAX_BEAM_SLOPE,
+    MEZZO_SOPRANO_CLEF: () => MEZZO_SOPRANO_CLEF,
     MSHARING_ENGRAVING_DEFAULTS: () => MSHARING_ENGRAVING_DEFAULTS,
     MappingRegistry: () => MappingRegistry,
     NON_ARPEGGIO_HOOK_LENGTH: () => NON_ARPEGGIO_HOOK_LENGTH,
@@ -68486,6 +68488,8 @@ var NotationEngine = (() => {
   var ALTO_CLEF = clef("alto", "cClef", "C", 4, -2);
   var TENOR_CLEF = clef("tenor", "cClef", "C", 4, -3);
   var SOPRANO_CLEF = clef("soprano", "cClef", "C", 4, 0);
+  var MEZZO_SOPRANO_CLEF = clef("mezzo-soprano", "cClef", "C", 4, -1);
+  var BARITONE_C_CLEF = clef("baritone-c", "cClef", "C", 4, -4);
   var TREBLE_8VB_CLEF = clef("treble8vb", "gClef8vb", "G", 4, -1, 1);
   var TREBLE_8VA_CLEF = clef("treble8va", "gClef8va", "G", 4, -1, -1);
   var PERCUSSION_CLEF = clef(
@@ -84836,9 +84840,13 @@ ${xrefOffset}
   function mapClef(sign, line) {
     if (sign === "G") return { clefDef: TREBLE_CLEF, keySigClefName: "treble" };
     if (sign === "F") return { clefDef: BASS_CLEF, keySigClefName: "bass" };
-    if (sign === "C" && line === 3) return { clefDef: ALTO_CLEF, keySigClefName: "alto" };
-    if (sign === "C" && line === 4) return { clefDef: TENOR_CLEF, keySigClefName: "tenor" };
-    if (sign === "C") return { clefDef: SOPRANO_CLEF, keySigClefName: "soprano" };
+    if (sign === "C") {
+      if (line === 1) return { clefDef: SOPRANO_CLEF, keySigClefName: "soprano" };
+      if (line === 2) return { clefDef: MEZZO_SOPRANO_CLEF, keySigClefName: "mezzo-soprano" };
+      if (line === 4) return { clefDef: TENOR_CLEF, keySigClefName: "tenor" };
+      if (line === 5) return { clefDef: BARITONE_C_CLEF, keySigClefName: "baritone-c" };
+      return { clefDef: ALTO_CLEF, keySigClefName: "alto" };
+    }
     if (sign === "percussion") return { clefDef: PERCUSSION_CLEF, keySigClefName: "treble" };
     if (sign === "TAB") return { clefDef: TAB_CLEF, keySigClefName: "treble" };
     return { clefDef: TREBLE_CLEF, keySigClefName: "treble" };
@@ -88146,14 +88154,16 @@ ${xrefOffset}
           const { clefChanged, keyChanged, timeChanged } = headerChangesBetween(previousAttrs, attrs);
           const drawsKeySignature = (isSystemStart || keyChanged) && attrs.fifths !== 0 && clefDef.takesKeySignature;
           let keyAccidentalCountForHeader = 0;
+          let keySignatureError;
           if (drawsKeySignature) {
             try {
               keyAccidentalCountForHeader = keySignatureAccidentals(
                 attrs.fifths,
                 keySigClefName
               ).length;
-            } catch {
+            } catch (err2) {
               keyAccidentalCountForHeader = 0;
+              keySignatureError = errorMessage(err2);
             }
           }
           const headerLayout = computeSystemHeader(
@@ -88207,6 +88217,13 @@ ${xrefOffset}
                 })
               );
             }
+          } else if (keySignatureError !== void 0) {
+            diagnostics.push(
+              diagnostic("warning", "UNSUPPORTED_KEY_SIGNATURE_CLEF", keySignatureError, {
+                partId: part2.id,
+                measureNumber: measure2.number
+              })
+            );
           }
           if (headerLayout.timeSignatureX !== void 0) {
             try {

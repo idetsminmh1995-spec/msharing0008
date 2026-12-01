@@ -19,7 +19,9 @@ import {
 import { setMissingGlyphReporter } from './render/glyph.js';
 import {
   ALTO_CLEF,
+  BARITONE_C_CLEF,
   BASS_CLEF,
+  MEZZO_SOPRANO_CLEF,
   PERCUSSION_CLEF,
   SOPRANO_CLEF,
   TAB_CLEF,
@@ -1518,12 +1520,31 @@ interface ClefMapping {
   readonly keySigClefName: string;
 }
 
+/**
+ * Map a MusicXML `<clef>` to the geometry definition and the key-signature
+ * family that positions its accidentals.
+ *
+ * `<line>` decides which clef a sign names: a C clef on line 3 is alto and on
+ * line 4 is tenor, and the same sign on lines 1, 2 and 5 is soprano,
+ * mezzo-soprano and baritone. Mapping every C clef that is not 3 or 4 to
+ * soprano drew mezzo-soprano and baritone scores a clef a third to a fifth
+ * away from the right one, with no diagnostic -- the notes landed on the
+ * wrong lines and nothing said so.
+ *
+ * An omitted `<line>` takes MusicXML's own default per sign (G 2, F 4, C 3),
+ * matching `clefForMusicXml` in `notation-defaults/clefs.ts`.
+ */
 function mapClef(sign: string, line: number | undefined): ClefMapping {
   if (sign === 'G') return { clefDef: TREBLE_CLEF, keySigClefName: 'treble' };
   if (sign === 'F') return { clefDef: BASS_CLEF, keySigClefName: 'bass' };
-  if (sign === 'C' && line === 3) return { clefDef: ALTO_CLEF, keySigClefName: 'alto' };
-  if (sign === 'C' && line === 4) return { clefDef: TENOR_CLEF, keySigClefName: 'tenor' };
-  if (sign === 'C') return { clefDef: SOPRANO_CLEF, keySigClefName: 'soprano' };
+  if (sign === 'C') {
+    if (line === 1) return { clefDef: SOPRANO_CLEF, keySigClefName: 'soprano' };
+    if (line === 2) return { clefDef: MEZZO_SOPRANO_CLEF, keySigClefName: 'mezzo-soprano' };
+    if (line === 4) return { clefDef: TENOR_CLEF, keySigClefName: 'tenor' };
+    if (line === 5) return { clefDef: BARITONE_C_CLEF, keySigClefName: 'baritone-c' };
+    // Line 3, and the omitted-line default the spec names for C.
+    return { clefDef: ALTO_CLEF, keySigClefName: 'alto' };
+  }
   if (sign === 'percussion') return { clefDef: PERCUSSION_CLEF, keySigClefName: 'treble' };
   if (sign === 'TAB') return { clefDef: TAB_CLEF, keySigClefName: 'treble' };
   return { clefDef: TREBLE_CLEF, keySigClefName: 'treble' };
@@ -5263,9 +5284,9 @@ export function renderParsedMusicXml(
             try {
               keyAccidentalCount = keySignatureAccidentals(attrs.fifths, keySigClefName).length;
             } catch {
-              // An unsupported clef draws no key signature at all (the
-              // draw loop catches the same throw and warns), so it costs
-              // no width either.
+              // An unsupported clef draws no key signature at all, so it
+              // costs no width either. The drawing pass reports it; this
+              // pass only decides how much room to leave.
               keyAccidentalCount = 0;
             }
           }
@@ -7098,16 +7119,22 @@ export function renderParsedMusicXml(
         const drawsKeySignature =
           (isSystemStart || keyChanged) && attrs.fifths !== 0 && clefDef.takesKeySignature;
         let keyAccidentalCountForHeader = 0;
+        let keySignatureError: string | undefined;
         if (drawsKeySignature) {
           try {
             keyAccidentalCountForHeader = keySignatureAccidentals(
               attrs.fifths,
               keySigClefName,
             ).length;
-          } catch {
-            // An unsupported clef draws nothing (the block below warns),
-            // so it must reserve nothing either.
+          } catch (err) {
+            // An unsupported clef draws nothing, so it must reserve nothing
+            // either. The throw is KEPT, though: reserving zero width makes
+            // `keySignatureX` undefined, which skips the drawing block below
+            // -- and that block is where the warning lived. Dropping the
+            // error here is what made an unengravable key signature vanish
+            // with no diagnostic at all, despite the warning being written.
             keyAccidentalCountForHeader = 0;
+            keySignatureError = errorMessage(err);
           }
         }
         const headerLayout = computeSystemHeader(
@@ -7172,6 +7199,16 @@ export function renderParsedMusicXml(
               }),
             );
           }
+        } else if (keySignatureError !== undefined) {
+          // The signature was asked for but could not be built, so no width
+          // was reserved and the block above never ran. Report it here
+          // instead of letting the file's key signature disappear silently.
+          diagnostics.push(
+            diagnostic('warning', 'UNSUPPORTED_KEY_SIGNATURE_CLEF', keySignatureError, {
+              partId: part.id,
+              measureNumber: measure.number,
+            }),
+          );
         }
 
         // A time signature, unlike a clef or key signature, is NOT

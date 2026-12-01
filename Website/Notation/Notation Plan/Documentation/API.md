@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-956 exported symbols, by module.
+958 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -857,6 +857,8 @@ The diagnostics `level` lets through, in their original order.
 | const | `ALTO_CLEF` | C4 on the middle line (index 2, y=-2). |
 | const | `TENOR_CLEF` | C4 on the second line from the top (index 3, y=-3). |
 | const | `SOPRANO_CLEF` | C4 on the bottom line (index 0, y=0). |
+| const | `MEZZO_SOPRANO_CLEF` | C4 on the second line from the bottom (index 1, y=-1). |
+| const | `BARITONE_C_CLEF` | C4 on the top line (index 4, y=-4). |
 | const | `TREBLE_8VB_CLEF` | Treble clef, sounding one octave lower than written (vocal tenor clef). |
 | const | `TREBLE_8VA_CLEF` | Treble clef, sounding one octave higher than written. |
 | const | `PERCUSSION_CLEF` | Percussion clef -- deliberately reuses treble's reference line/octave shift. |

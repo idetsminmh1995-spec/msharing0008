@@ -113,3 +113,41 @@ describe('clef engine (Phase 10)', () => {
     assert.equal(y1, y2);
   });
 });
+
+describe('C clef on every line (Part W Phase 1)', () => {
+  // C4 sits on the line the clef names, so the clef's own y IS C4's y.
+  const BY_LINE = [
+    [1, 'SOPRANO_CLEF', 'soprano', 0],
+    [2, 'MEZZO_SOPRANO_CLEF', 'mezzo-soprano', -1],
+    [3, 'ALTO_CLEF', 'alto', -2],
+    [4, 'TENOR_CLEF', 'tenor', -3],
+    [5, 'BARITONE_C_CLEF', 'baritone-c', -4],
+  ];
+
+  test('each line names its own clef, and C4 lands on that line', () => {
+    for (const [line, constName, name, c4Y] of BY_LINE) {
+      const clefDef = NE[constName];
+      assert.notEqual(clefDef, undefined, `${constName} (line ${line}) must exist`);
+      assert.equal(clefDef.name, name);
+      assert.equal(NE.staffPositionForPitch(clefDef, 'C', 4), c4Y);
+    }
+  });
+
+  test('the five lines put C4 on five DIFFERENT staff positions', () => {
+    const positions = BY_LINE.map(([, constName]) =>
+      NE.staffPositionForPitch(NE[constName], 'C', 4),
+    );
+    assert.deepEqual(positions, [0, -1, -2, -3, -4]);
+    assert.equal(new Set(positions).size, 5);
+  });
+
+  test('neighbouring C clefs differ by exactly one staff space, one line apart', () => {
+    for (let i = 1; i < BY_LINE.length; i++) {
+      const lower = NE.staffPositionForPitch(NE[BY_LINE[i - 1][1]], 'C', 4);
+      const higher = NE.staffPositionForPitch(NE[BY_LINE[i][1]], 'C', 4);
+      // Adjacent LINES are a full staff space apart; a line and the space
+      // next to it would be half. These five clefs name five lines.
+      assert.equal(lower - higher, 1, `${BY_LINE[i - 1][2]} to ${BY_LINE[i][2]}`);
+    }
+  });
+});

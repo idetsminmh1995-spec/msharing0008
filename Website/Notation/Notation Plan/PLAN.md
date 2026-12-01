@@ -410,7 +410,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [ ] Required glyph inventory ကို အောက်ပါအုပ်စုများဖြင့် ပြည့်စုံစွာ ထိန်းရန်။
 
 **Clefs and staff**
-- [ ] G/treble, F/bass, C/alto/tenor, percussion clefs။
+- [x] G/treble, F/bass, C/alto/tenor, percussion clefs။ — G/F/percussion ကို `mapClef` က တိုက်ရိုက်ပေးသည်။ C clef သည် `<line>` ငါးခုလုံးကို ယခု မှန်ကန်စွာ ခွဲသည်: 1=soprano, 2=mezzo-soprano, 3=alto, 4=tenor, 5=baritone (`MEZZO_SOPRANO_CLEF`, `BARITONE_C_CLEF` အသစ်ထည့်)။ ယခင် `mapClef` က 3/4 မဟုတ်သော C clef တိုင်းကို soprano ပြန်ပေးသဖြင့် line 2 နှင့် 5 သည် တိတ်ဆိတ်စွာ မှားယွင်းခဲ့သည် (diagnostic မထုတ်ဘဲ)။ `<line>` မပါလျှင် spec default အတိုင်း C→3 (alto)။ — evidence: `src/geometry/clef.ts`, `src/render-from-musicxml.ts`, `test/unit/clef-lines.test.js`, `test/fixtures/musicxml/c-clef-lines.musicxml`. `npm run verify`: 2328 tests, 0 fail.
 - [x] Octave-transposing clefs (8va/8vb)။ — 8va ကို သီးခြား glyph အဖြစ် ဆွဲပြီး resolver က လမ်းကြောင်းမှားမပေးပါ။ Clef change variants ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Staff lines, ledger lines, bracket။ — `msharing.system.staffLine`, `ledgerLine`, `bracket`။ Barline attachment marks ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 
@@ -422,7 +422,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [ ] Grace-note slash, cue-size noteheads နှင့် cue-size rests။
 
 **Accidentals, pitch and key/time**
-- [ ] Sharp, flat, natural, double sharp, double flat။
+- [x] Sharp, flat, natural, double sharp, double flat။ — ငါးခုလုံး MusicXML မှ SVG အထိ ကိုယ်ပိုင် artwork ဖြင့် ဆွဲကြောင်း end-to-end စစ်ပြီး (`data-original-id="msharing.accidental.doubleSharp"` အပါ)။ ယခင် test များက glyph *name* mapping ကိုသာ စစ်ခဲ့သည်; ယခု render လုပ်ပြီး `data-glyph` ကို ဖတ်သည်။ — evidence: `src/geometry/accidental.ts`, `test/unit/accidental.test.js`. `npm run verify`: 2328 tests, 0 fail.
 - [x] Supported microtonal accidental families။ — quarter-sharp, quarter-flat, three-quarter-sharp, three-quarter-flat, sori, koron။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [x] Courtesy accidental ကွင်းစုံ (`msharing.accidental.courtesy`)။ — Key-signature group နှင့် cancellation naturals ကို ရှိပြီးသား sharp/flat/natural ဖြင့် ဖွဲ့သည်။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
 - [ ] Time-signature digits, common time, cut time, numerator/denominator layouts။

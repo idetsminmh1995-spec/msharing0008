@@ -1,8 +1,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadEngine } from '../helpers/load-engine.js';
+import { testDomParser } from '../helpers/dom.js';
 
 const NE = loadEngine();
+const domParser = testDomParser();
 
 describe('accidental state machine (Phase 19)', () => {
   test('C major (fifths=0): a natural C draws nothing, a C# draws a sharp', () => {
@@ -92,6 +94,59 @@ describe('accidental glyph selection (Phase 19)', () => {
   test('an out-of-range alter throws', () => {
     assert.equal(NE.accidentalGlyphName(3), 'accidentalTripleSharp');
     assert.throws(() => NE.accidentalGlyphName(4), /No accidental glyph/);
+  });
+});
+
+describe('the five core accidentals reach the page (Part W Phase 1)', () => {
+  // PLAN.md W.1 is explicit: a glyph referenced in code is not "implemented".
+  // These render a real score and read the `data-glyph` the SVG carries, so a
+  // glyph name that resolves but never reaches a draw call still fails.
+  const score = (accidentalXml) =>
+    `<?xml version="1.0"?><score-partwise version="4.0">` +
+    `<part-list><score-part id="P1"><part-name>Accidentals</part-name></score-part></part-list>` +
+    `<part id="P1"><measure number="1"><attributes><divisions>4</divisions>` +
+    `<time><beats>4</beats><beat-type>4</beat-type></time>` +
+    `<clef><sign>G</sign><line>2</line></clef></attributes>` +
+    `<note><pitch><step>B</step><alter>0</alter><octave>4</octave></pitch>` +
+    `<duration>16</duration><voice>1</voice><type>whole</type>` +
+    accidentalXml +
+    `</note></measure></part></score-partwise>`;
+
+  const drawnAccidentals = (accidentalXml) => {
+    const { svg } = NE.renderFromMusicXml(score(accidentalXml), {
+      domParser,
+      config: { glyphs: { source: 'original' } },
+    });
+    return [...new Set([...svg.matchAll(/data-glyph="(accidental[A-Za-z]+)"/g)].map((m) => m[1]))];
+  };
+
+  test('sharp, flat, natural, double sharp and double flat each draw their own glyph', () => {
+    const cases = [
+      ['sharp', 'accidentalSharp'],
+      ['flat', 'accidentalFlat'],
+      ['natural', 'accidentalNatural'],
+      ['double-sharp', 'accidentalDoubleSharp'],
+      ['flat-flat', 'accidentalDoubleFlat'],
+    ];
+    for (const [musicXmlValue, glyphName] of cases) {
+      assert.deepEqual(
+        drawnAccidentals(`<accidental>${musicXmlValue}</accidental>`),
+        [glyphName],
+        `${musicXmlValue} must draw ${glyphName}`,
+      );
+    }
+  });
+
+  test('the drawn glyph comes from our own artwork, not a fallback font', () => {
+    const { svg } = NE.renderFromMusicXml(score('<accidental>double-sharp</accidental>'), {
+      domParser,
+      config: { glyphs: { source: 'original' } },
+    });
+    assert.ok(svg.includes('data-glyph="accidentalDoubleSharp"'));
+    assert.ok(
+      svg.includes('data-original-id="msharing.accidental.doubleSharp"'),
+      'the double sharp must be the glyph this repository draws',
+    );
   });
 });
 
