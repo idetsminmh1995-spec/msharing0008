@@ -29,8 +29,11 @@ test("parses the owned MusicXML subset deterministically", async () => {
   assert.equal(events[0]?.pitches.length, 2);
   assert.equal(events[0]?.duration.numerator, 1);
   assert.equal(events[0]?.duration.denominator, 4);
+  assert.equal(events[0]?.onset, 0);
   assert.equal(events[1]?.kind, "rest");
+  assert.equal(events[1]?.onset, 0.25);
   assert.equal(events[2]?.kind, "note");
+  assert.equal(events[2]?.onset, 0.5);
   assert.equal(events[2]?.pitch.alter, -1);
   assert.equal(events[2]?.tieStop, true);
   assert.deepEqual(events[0]?.articulations, ["staccato"]);

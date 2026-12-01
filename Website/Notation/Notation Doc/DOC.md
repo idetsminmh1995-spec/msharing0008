@@ -293,3 +293,50 @@ Cross-staff beaming, per-staff clef/key/time changes, exact onset preservation f
 ### Next step
 
 Define and test a renderer-neutral timing representation for voice/event onset positions, then use it to strengthen backup/forward recovery and measure validation without changing the immutable event model contract.
+
+## Phase 1F — Renderer-neutral event onset timing
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added optional non-negative `onset` metadata to note, rest, and chord events, expressed in normalized whole-note units and independent of any renderer.
+- Populated parsed event onsets from the deterministic MusicXML measure cursor.
+- Preserved shared onset for chord notes while advancing the cursor only once for the chord duration.
+- Added model validation for finite, non-negative event onsets.
+- Added regression assertions for sequential onsets, chord onset behavior, invalid onset diagnostics, and multi-voice backup/forward recovery.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 13 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+The onset is a renderer-neutral numeric position measured from the beginning of the measure in whole-note units. It is optional to preserve compatibility with hand-authored documents created before timing metadata existed. Chord members share the first event onset and do not advance the cursor twice. The current representation records event order and onset but does not yet preserve a full per-voice timeline object or explicit cross-staff timing links.
+
+Floating-point onset values are currently sufficient for the Phase 1 subset because they are derived deterministically from normalized integer divisions. A future timing layer can replace or supplement them with exact rational positions if complex tuplets, additive meters, or long scores require it.
+
+### Gate decision
+
+**Phase 1F gate: passed.** Event onset metadata, parser population, validation, chord semantics, and deterministic tests are implemented. Overall Phase 1 remains open for exact rational timing, richer voice timelines, and full interchange semantics.
+
+### Next step
+
+Strengthen measure validation using onset plus duration, add exact rational timing for complex divisions/tuplets, and test malformed timing sequences with bounded recovery diagnostics.

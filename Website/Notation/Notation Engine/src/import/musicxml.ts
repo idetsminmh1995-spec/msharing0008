@@ -162,7 +162,7 @@ function parseMeasure(
     const noteStaff = parseStaffNumber(child, diagnostics);
     if (noteStaff !== staffNumber) continue;
     const voiceId = childText(child, "voice") || "1";
-    const event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, diagnostics);
+    const event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, diagnostics);
     eventIndex += 1;
     if (event === null) continue;
     const events = voices.get(voiceId) ?? [];
@@ -250,7 +250,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   return previous.tempo === undefined ? { divisions, meter, clef, keySignature } : { divisions, meter, clef, keySignature, tempo: previous.tempo };
 }
 
-function parseNote(node: XmlNode, divisions: number, id: string, diagnostics: Diagnostic[]): ScoreEvent | null {
+function parseNote(node: XmlNode, divisions: number, id: string, onset: number, diagnostics: Diagnostic[]): ScoreEvent | null {
   const durationText = childText(node, "duration");
   const ticks = parsePositiveInteger(durationText ?? "", "INVALID_NOTE_DURATION", "Note duration must be a positive integer", node, diagnostics);
   if (ticks === undefined) return null;
@@ -265,7 +265,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, diagnostics: Di
   if (hasChild(node, "grace")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE", "Grace notes are not part of the Phase 1 subset", node));
   const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
   const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
-  const common = { id, duration: writtenDuration, ...(tuplet === undefined ? {} : { tuplet }) };
+  const common = { id, duration: writtenDuration, onset, ...(tuplet === undefined ? {} : { tuplet }) };
   const articulations = parseArticulations(node);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const text = childText(node, "text");
@@ -350,6 +350,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     kind: "chord",
     id: previous.id,
     duration: previous.duration,
+    ...(previous.onset === undefined ? {} : { onset: previous.onset }),
     pitches: [previous.pitch, pitch],
     ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }),
     ...(previous.articulations === undefined ? {} : { articulations: previous.articulations }),

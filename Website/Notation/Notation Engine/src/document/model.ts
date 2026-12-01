@@ -15,6 +15,7 @@ export interface NoteEvent {
   readonly kind: "note";
   readonly id: string;
   readonly duration: WrittenDuration;
+  readonly onset?: number;
   readonly pitch: Pitch;
   readonly tuplet?: TupletRatio;
   readonly tieStart?: boolean;
@@ -28,6 +29,7 @@ export interface RestEvent {
   readonly kind: "rest";
   readonly id: string;
   readonly duration: WrittenDuration;
+  readonly onset?: number;
   readonly tuplet?: TupletRatio;
 }
 
@@ -35,6 +37,7 @@ export interface ChordEvent {
   readonly kind: "chord";
   readonly id: string;
   readonly duration: WrittenDuration;
+  readonly onset?: number;
   readonly pitches: readonly Pitch[];
   readonly tuplet?: TupletRatio;
   readonly articulations?: readonly string[];
@@ -186,6 +189,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           let totalDuration = 0;
           for (const event of voice.events) {
             checkUniqueId(event.id, "event", ids, diagnostics);
+            if (event.onset !== undefined && (!Number.isFinite(event.onset) || event.onset < 0)) {
+              diagnostics.push({ severity: "error", code: "INVALID_EVENT_ONSET", message: `Event ${event.id} onset must be finite and non-negative` });
+            }
             validateDuration(event.duration, event.id, diagnostics);
             if (event.tuplet !== undefined) {
               validateTuplet(event.tuplet, event.id, diagnostics);

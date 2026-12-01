@@ -124,3 +124,26 @@ test("validates direction identity and empty direction values", () => {
 
   assert.deepEqual(validateScore(document).map(({ code }) => code), ["EMPTY_DIRECTION", "DUPLICATE_ID"]);
 });
+
+test("rejects invalid event onset metadata", () => {
+  const original = createScore({ id: "onset-score" });
+  const measure = original.parts[0].staves[0].measures[0];
+  const document = {
+    ...original,
+    parts: [{
+      ...original.parts[0],
+      staves: [{
+        ...original.parts[0].staves[0],
+        measures: [{
+          ...measure,
+          voices: [{
+            ...measure.voices[0],
+            events: [{ id: "note-1", kind: "note", onset: -1, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0, octave: 4 } }],
+          }],
+        }],
+      }],
+    }],
+  };
+
+  assert.deepEqual(validateScore(document).map(({ code }) => code), ["INVALID_EVENT_ONSET"]);
+});
