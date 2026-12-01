@@ -449,13 +449,6 @@ export const FAMILY_GLYPHS: readonly OriginalGlyphDefinition[] = [
 
   // -------------------------------------------------------- tablature
   {
-    id: 'msharing.tablature.stringNumber',
-    category: 'timeSignature',
-    status: 'planned',
-    description: 'Circled string number for guitar and bass tablature.',
-    advanceWidth: 0.8,
-  },
-  {
     id: 'msharing.tablature.bend',
     category: 'span',
     status: 'planned',

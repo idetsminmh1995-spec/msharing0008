@@ -38,6 +38,91 @@ describe('tab string-to-line mapping (Integration C)', () => {
   });
 });
 
+describe('string number glyphs (Part W Phase 1)', () => {
+  const PITCHED = (stringNumber, clef = 'G', line = 2) =>
+    `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>${clef}</sign><line>${line}</line></clef></attributes><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>whole</type><notations><technical><string>${stringNumber}</string></technical></notations></note></measure></part></score-partwise>`;
+
+  const renderOriginal = (stringNumber) =>
+    NE.renderFromMusicXml(PITCHED(stringNumber), {
+      domParser,
+      config: { glyphs: { source: 'original' } },
+    });
+
+  test('every string 0-13 maps to a real glyph', () => {
+    for (let n = 0; n <= 13; n++) {
+      const name = NE.stringNumberGlyphName(n);
+      assert.equal(name, `guitarString${n}`);
+      assert.notEqual(NE.getGlyph(name), undefined, name);
+    }
+  });
+
+  test('a string past the SMuFL family has no numeral, rather than a wrong one', () => {
+    for (const n of [14, 20, -1, 2.5]) {
+      assert.equal(NE.stringNumberGlyphName(n), undefined, String(n));
+    }
+  });
+
+  test('the whole family is drawn artwork, not a placeholder', () => {
+    for (let n = 0; n <= 13; n++) {
+      const glyph = NE.originalGlyph(`msharing.stringNumber.${n}`);
+      assert.notEqual(glyph, undefined, `stringNumber ${n}`);
+      assert.equal(glyph.status, 'implemented');
+      assert.equal(glyph.smuflName, `guitarString${n}`);
+      // A ring (two contours, evenodd) plus at least one numeral stroke.
+      assert.equal(glyph.fills.length, 2);
+      assert.equal(glyph.fillRule, 'evenodd');
+      assert.ok(glyph.strokes.length >= 1);
+    }
+  });
+
+  test('a single-digit ring is square and a two-digit ring is wider', () => {
+    const one = NE.measureOriginalGlyph(NE.originalGlyph('msharing.stringNumber.3'));
+    const two = NE.measureOriginalGlyph(NE.originalGlyph('msharing.stringNumber.12'));
+    const oneHeight = one.bBox.bBoxNE[1] - one.bBox.bBoxSW[1];
+    const oneWidth = one.bBox.bBoxNE[0] - one.bBox.bBoxSW[0];
+    const twoWidth = two.bBox.bBoxNE[0] - two.bBox.bBoxSW[0];
+    assert.equal(oneWidth, oneHeight);
+    assert.ok(twoWidth > oneWidth);
+  });
+
+  test('a pitched staff draws the circled numeral from our own artwork', () => {
+    const { svg } = renderOriginal(3);
+    assert.match(svg, /data-glyph="guitarString3"/);
+  });
+
+  test('a TAB staff does not draw it -- the line already is the string', () => {
+    const { svg } = NE.renderFromMusicXml(PITCHED(3, 'TAB', 5), {
+      domParser,
+      config: { glyphs: { source: 'original' } },
+    });
+    assert.doesNotMatch(svg, /data-glyph="guitarString\d+"/);
+  });
+
+  test('a note without a string number gains no numeral', () => {
+    const withoutString = `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
+    const { svg } = NE.renderFromMusicXml(withoutString, {
+      domParser,
+      config: { glyphs: { source: 'original' } },
+    });
+    assert.doesNotMatch(svg, /data-glyph="guitarString\d+"/);
+  });
+
+  test('a string past the family renders without throwing and draws no numeral', () => {
+    const { svg } = renderOriginal(14);
+    assert.doesNotMatch(svg, /data-glyph="guitarString14"/);
+  });
+
+  test('the real fixture draws every string number it names, single- and two-digit alike', () => {
+    const { svg, diagnostics } = NE.renderFromMusicXml(load('string-numbers.musicxml'), {
+      domParser,
+      config: { glyphs: { source: 'original' } },
+    });
+    const drawn = [...svg.matchAll(/data-glyph="(guitarString\d+)"/g)].map((m) => m[1]);
+    assert.deepEqual(drawn, ['guitarString1', 'guitarString5', 'guitarString12', 'guitarString3']);
+    assert.equal(diagnostics.length, 0);
+  });
+});
+
 describe('fret digit glyphs (Integration C)', () => {
   test('every single digit 0-9 maps to a real, distinct glyph', () => {
     const seen = new Set();

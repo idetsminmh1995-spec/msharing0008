@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-953 exported symbols, by module.
+956 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1103,6 +1103,7 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | function | `tabStringPosition` | The staff position (Phase 9's convention: bottom line 0, negative upward) of a given string on a tab staff of `numLines` lines. |
 | function | `fretDigitGlyphNames` | The glyph names spelling out a fret number, most significant digit first. |
+| function | `stringNumberGlyphName` | The circled numeral for a string, or undefined when there is none. |
 
 ### `src/geometry/text-metrics.ts`
 
@@ -1224,6 +1225,7 @@ The diagnostics `level` lets through, in their original order.
 | function | `pathBBox` | The exact bounding box of a path, sampled: straight segments contribute their endpoints, curves contribute their control hull sampled at a fixed resolution. |
 | function | `pathCommandCount` | How many drawing commands a path uses -- the compactness measure. |
 | function | `scalePath` | Scale every coordinate by a factor, so one geometry serves every size. |
+| function | `transformPath` | A path scaled about the origin and then shifted -- one shape reused at another size and place. |
 
 ### `src/glyphs/original/dynamics.ts`
 
@@ -1269,6 +1271,7 @@ The diagnostics `level` lets through, in their original order.
 | | Name | Summary |
 |---|---|---|
 | const | `NUMERAL_GLYPHS` |  |
+| const | `STRING_NUMBER_GLYPHS` |  |
 
 ### `src/glyphs/original/symbols.ts`
 

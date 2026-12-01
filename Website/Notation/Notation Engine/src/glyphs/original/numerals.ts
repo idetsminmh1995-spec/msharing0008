@@ -14,8 +14,8 @@
  * baseline, and the box is 0.9 wide so a two-digit signature has an even
  * pair.
  */
-import type { OriginalGlyphDefinition } from './geometry.js';
-import { ellipsePath, polylinePath } from './design.js';
+import type { GlyphStroke, OriginalGlyphDefinition } from './types.js';
+import { ellipsePath, pathBBox, polylinePath, transformPath } from './design.js';
 
 const DIGIT_STROKE = 0.26;
 const DIGIT_WIDTH = 0.9;
@@ -140,3 +140,88 @@ export const NUMERAL_GLYPHS: readonly OriginalGlyphDefinition[] = DIGITS.map((di
   advanceWidth: DIGIT_WIDTH,
   strokes: digit.strokes.map((path) => ({ path, width: DIGIT_STROKE })),
 }));
+
+/**
+ * Part W Phase 1: the circled string numbers, `guitarString0`..`13`.
+ *
+ * `<notations><technical><string>` says which string a note is played on.
+ * MusicXML 4.0's own reference gives its purpose as "tablature notation,
+ * regular notation", and on a STANDARD staff the numeral must be CIRCLED:
+ * an uncircled numeral there means a left-hand fingering, so the ring is
+ * what tells the two apart. (On a tab staff the line already is the
+ * string, so the mark is not drawn there -- see the renderer.)
+ *
+ * The numeral inside the ring is the time-signature digit family reused at
+ * 45%, not a second set of digits: a "3" is the same three strokes whether
+ * it stands in a meter or a string number, and drawing it twice would be
+ * two sources of truth for one shape.
+ *
+ * The ring is one fill with two contours and `evenodd`, the same
+ * construction the hollow noteheads use: the inner ellipse removes the
+ * middle, so the ink that remains is an outline.
+ */
+const STRING_RING_RADIUS = 0.62;
+const STRING_RING_WEIGHT = 0.1;
+const STRING_DIGIT_SCALE = 0.45;
+/** Two digits need a wider ring; one digit stays circular. */
+const STRING_RING_TWO_DIGIT_RX = 0.95;
+
+/**
+ * One digit's strokes moved into the ring: scaled about its ink centre, then
+ * shifted so that centre lands on `centreX`.
+ */
+function circledDigitStrokes(digit: DigitArt, centreX: number): readonly GlyphStroke[] {
+  const boxes = digit.strokes.map((path) => pathBBox(path));
+  const box = {
+    minX: Math.min(...boxes.map((b) => b.minX)),
+    minY: Math.min(...boxes.map((b) => b.minY)),
+    maxX: Math.max(...boxes.map((b) => b.maxX)),
+    maxY: Math.max(...boxes.map((b) => b.maxY)),
+  };
+  const digitCentreX = (box.minX + box.maxX) / 2;
+  const digitCentreY = (box.minY + box.maxY) / 2;
+  return digit.strokes.map((path) => ({
+    path: transformPath(path, {
+      scale: STRING_DIGIT_SCALE,
+      dx: centreX - digitCentreX * STRING_DIGIT_SCALE,
+      dy: -digitCentreY * STRING_DIGIT_SCALE,
+    }),
+    width: DIGIT_STROKE * STRING_DIGIT_SCALE,
+  }));
+}
+
+/** Strings 0-13 -- SMuFL's whole `guitarString` family, so nothing in it is a gap. */
+const STRING_NUMBERS: readonly number[] = Array.from({ length: 14 }, (_, index) => index);
+
+export const STRING_NUMBER_GLYPHS: readonly OriginalGlyphDefinition[] = STRING_NUMBERS.map(
+  (number) => {
+    const digits = String(number)
+      .split('')
+      .map((character) => {
+        const digit = DIGITS.find((d) => d.smuflName === `timeSig${character}`);
+        if (digit === undefined) throw new Error(`no digit artwork for "${character}"`);
+        return digit;
+      });
+    const twoDigits = digits.length > 1;
+    const radiusX = twoDigits ? STRING_RING_TWO_DIGIT_RX : STRING_RING_RADIUS;
+    // Two numerals sit either side of the centre, each on its own axis.
+    const step = twoDigits ? radiusX * 0.45 : 0;
+    return {
+      id: `msharing.stringNumber.${number}`,
+      category: 'timeSignature',
+      status: 'implemented',
+      smuflName: `guitarString${number}`,
+      description: `Circled string number ${number}: which string a note is played on, in standard notation.`,
+      advanceWidth: radiusX * 2,
+      anchors: { stringNumberCenter: [0, 0] },
+      fills: [
+        ellipsePath(0, 0, radiusX, STRING_RING_RADIUS),
+        ellipsePath(0, 0, radiusX - STRING_RING_WEIGHT, STRING_RING_RADIUS - STRING_RING_WEIGHT),
+      ],
+      fillRule: 'evenodd',
+      strokes: digits.flatMap((digit, index) =>
+        circledDigitStrokes(digit, twoDigits ? (index === 0 ? -step : step) : 0),
+      ),
+    } satisfies OriginalGlyphDefinition;
+  },
+);

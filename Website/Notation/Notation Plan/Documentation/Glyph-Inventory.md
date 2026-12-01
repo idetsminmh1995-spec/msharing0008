@@ -6,7 +6,7 @@ by hand: the table is the definitions, and `npm run verify` fails if they disagr
 Every glyph here was drawn for this engine. Nothing is traced or extracted from
 another font; a SMuFL name is an interoperability label, not a source of artwork.
 
-**175 glyphs: 156 drawn, 17 planned, 2 not applicable.**
+**188 glyphs: 170 drawn, 16 planned, 2 not applicable.**
 
 | Category | Glyphs | Drawn | Complete |
 |---|---|---|---|
@@ -22,7 +22,7 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | rest | 7 | 7 | yes |
 | span | 12 | 0 | no (10 planned, 2 not applicable) |
 | textSymbol | 8 | 8 | yes |
-| timeSignature | 27 | 23 | no (4 planned, 0 not applicable) |
+| timeSignature | 40 | 37 | no (3 planned, 0 not applicable) |
 
 ## accidental
 
@@ -246,7 +246,20 @@ another font; a SMuFL name is an interoperability label, not a source of artwork
 | `msharing.timeSignature.7` | implemented | `timeSig7` | 0.900 | (-0.010, -0.030) → (0.930, 2.050) | 3 | Time-signature digit 7: one stroke family, two staff spaces tall. |
 | `msharing.timeSignature.8` | implemented | `timeSig8` | 0.900 | (0.010, -0.110) → (0.890, 2.050) | 12 | Time-signature digit 8: one stroke family, two staff spaces tall. |
 | `msharing.timeSignature.9` | implemented | `timeSig9` | 0.900 | (-0.020, -0.010) → (0.821, 2.070) | 6 | Time-signature digit 9: one stroke family, two staff spaces tall. |
-| `msharing.tablature.stringNumber` | planned | — | 0.800 | — | — | Circled string number for guitar and bass tablature. |
+| `msharing.stringNumber.0` | implemented | `guitarString0` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 18 | Circled string number 0: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.1` | implemented | `guitarString1` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 17 | Circled string number 1: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.2` | implemented | `guitarString2` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 19 | Circled string number 2: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.3` | implemented | `guitarString3` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 19 | Circled string number 3: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.4` | implemented | `guitarString4` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 17 | Circled string number 4: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.5` | implemented | `guitarString5` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 20 | Circled string number 5: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.6` | implemented | `guitarString6` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 18 | Circled string number 6: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.7` | implemented | `guitarString7` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 15 | Circled string number 7: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.8` | implemented | `guitarString8` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 24 | Circled string number 8: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.9` | implemented | `guitarString9` | 1.240 | (-0.620, -0.620) → (0.620, 0.620) | 18 | Circled string number 9: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.10` | implemented | `guitarString10` | 1.900 | (-0.950, -0.620) → (0.950, 0.620) | 23 | Circled string number 10: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.11` | implemented | `guitarString11` | 1.900 | (-0.950, -0.620) → (0.950, 0.620) | 22 | Circled string number 11: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.12` | implemented | `guitarString12` | 1.900 | (-0.950, -0.620) → (0.950, 0.620) | 24 | Circled string number 12: which string a note is played on, in standard notation. |
+| `msharing.stringNumber.13` | implemented | `guitarString13` | 1.900 | (-0.950, -0.620) → (0.950, 0.620) | 24 | Circled string number 13: which string a note is played on, in standard notation. |
 | `msharing.percussion.instrumentLabel` | planned | — | 1.200 | — | — | Percussion instrument labels above a percussion staff. |
 | `msharing.notation.rehearsalDigit` | planned | — | 0.900 | — | — | Rehearsal and measure numbers in their own boxed or circled style. |
 | `msharing.notation.octaveDigit` | planned | — | 0.700 | — | — | Octave digits (8, 15) for octave-transposing clefs and lines. |
@@ -275,7 +288,6 @@ is drawn in its place — never a substitute shape.
 - `msharing.span.volta` — Volta bracket: the first- and second-ending hook with its number.
 - `msharing.span.arpeggio` — Arpeggio: the wavy vertical line beside a chord.
 - `msharing.span.hairpin` — Hairpin: the crescendo and diminuendo wedge.
-- `msharing.tablature.stringNumber` — Circled string number for guitar and bass tablature.
 - `msharing.tablature.bend` — Tab bend: the arrow and curve that mark a string bend.
 - `msharing.tablature.slide` — Tab slide: the slanted stroke between two fret numbers.
 - `msharing.tablature.harmonic` — Tab harmonic: the angle bracket over a fret number.

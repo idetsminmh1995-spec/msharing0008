@@ -453,6 +453,7 @@ var NotationEngine = (() => {
     staffTopLineY: () => staffTopLineY,
     stemAttachPoint: () => stemAttachPoint,
     stemGeometry: () => stemGeometry,
+    stringNumberGlyphName: () => stringNumberGlyphName,
     stringToUtf8: () => stringToUtf8,
     strokeAttributes: () => strokeAttributes,
     strokedShapeAttributes: () => strokedShapeAttributes,
@@ -71227,6 +71228,10 @@ var NotationEngine = (() => {
       return glyph;
     });
   }
+  function stringNumberGlyphName(stringNumber) {
+    if (!Number.isInteger(stringNumber) || stringNumber < 0 || stringNumber > 13) return void 0;
+    return `guitarString${stringNumber}`;
+  }
 
   // src/geometry/metronome.ts
   var MET_NOTE_GLYPHS = {
@@ -71634,6 +71639,40 @@ ${children.join("\n")}
   function pathCommandCount(path) {
     return (path.match(/[MLCQZHV]/g) ?? []).length;
   }
+  function transformPath(path, options) {
+    const scale = options.scale ?? 1;
+    const dx = options.dx ?? 0;
+    const dy = options.dy ?? 0;
+    const tokens = path.match(/[MLCQZHV]|-?\d*\.?\d+/g) ?? [];
+    const out = [];
+    let index = 0;
+    let command = "";
+    const number = () => Number(tokens[index++]);
+    const pair = () => `${fmt(number() * scale + dx)} ${fmt(number() * scale + dy)}`;
+    while (index < tokens.length) {
+      const token = tokens[index];
+      if (token !== void 0 && /^[A-Z]$/.test(token)) {
+        command = token;
+        out.push(command);
+        index += 1;
+        if (command === "Z") continue;
+      }
+      if (command === "M" || command === "L") {
+        out.push(pair());
+      } else if (command === "C") {
+        out.push(pair(), pair(), pair());
+      } else if (command === "Q") {
+        out.push(pair(), pair());
+      } else if (command === "H") {
+        out.push(fmt(number() * scale + dx));
+      } else if (command === "V") {
+        out.push(fmt(number() * scale + dy));
+      } else {
+        index += 1;
+      }
+    }
+    return out.join(" ");
+  }
 
   // src/glyphs/original/dynamics.ts
   var DYNAMIC_STROKE = 0.2;
@@ -72020,6 +72059,59 @@ ${children.join("\n")}
     advanceWidth: DIGIT_WIDTH,
     strokes: digit.strokes.map((path) => ({ path, width: DIGIT_STROKE }))
   }));
+  var STRING_RING_RADIUS = 0.62;
+  var STRING_RING_WEIGHT = 0.1;
+  var STRING_DIGIT_SCALE = 0.45;
+  var STRING_RING_TWO_DIGIT_RX = 0.95;
+  function circledDigitStrokes(digit, centreX) {
+    const boxes = digit.strokes.map((path) => pathBBox(path));
+    const box = {
+      minX: Math.min(...boxes.map((b) => b.minX)),
+      minY: Math.min(...boxes.map((b) => b.minY)),
+      maxX: Math.max(...boxes.map((b) => b.maxX)),
+      maxY: Math.max(...boxes.map((b) => b.maxY))
+    };
+    const digitCentreX = (box.minX + box.maxX) / 2;
+    const digitCentreY = (box.minY + box.maxY) / 2;
+    return digit.strokes.map((path) => ({
+      path: transformPath(path, {
+        scale: STRING_DIGIT_SCALE,
+        dx: centreX - digitCentreX * STRING_DIGIT_SCALE,
+        dy: -digitCentreY * STRING_DIGIT_SCALE
+      }),
+      width: DIGIT_STROKE * STRING_DIGIT_SCALE
+    }));
+  }
+  var STRING_NUMBERS = Array.from({ length: 14 }, (_, index) => index);
+  var STRING_NUMBER_GLYPHS = STRING_NUMBERS.map(
+    (number) => {
+      const digits = String(number).split("").map((character) => {
+        const digit = DIGITS.find((d) => d.smuflName === `timeSig${character}`);
+        if (digit === void 0) throw new Error(`no digit artwork for "${character}"`);
+        return digit;
+      });
+      const twoDigits = digits.length > 1;
+      const radiusX = twoDigits ? STRING_RING_TWO_DIGIT_RX : STRING_RING_RADIUS;
+      const step = twoDigits ? radiusX * 0.45 : 0;
+      return {
+        id: `msharing.stringNumber.${number}`,
+        category: "timeSignature",
+        status: "implemented",
+        smuflName: `guitarString${number}`,
+        description: `Circled string number ${number}: which string a note is played on, in standard notation.`,
+        advanceWidth: radiusX * 2,
+        anchors: { stringNumberCenter: [0, 0] },
+        fills: [
+          ellipsePath(0, 0, radiusX, STRING_RING_RADIUS),
+          ellipsePath(0, 0, radiusX - STRING_RING_WEIGHT, STRING_RING_RADIUS - STRING_RING_WEIGHT)
+        ],
+        fillRule: "evenodd",
+        strokes: digits.flatMap(
+          (digit, index) => circledDigitStrokes(digit, twoDigits ? index === 0 ? -step : step : 0)
+        )
+      };
+    }
+  );
 
   // src/glyphs/original/symbols.ts
   var round3 = (value) => Math.round(value * 1e3) / 1e3;
@@ -72863,13 +72955,6 @@ ${children.join("\n")}
     },
     // -------------------------------------------------------- tablature
     {
-      id: "msharing.tablature.stringNumber",
-      category: "timeSignature",
-      status: "planned",
-      description: "Circled string number for guitar and bass tablature.",
-      advanceWidth: 0.8
-    },
-    {
       id: "msharing.tablature.bend",
       category: "span",
       status: "planned",
@@ -72962,6 +73047,7 @@ ${children.join("\n")}
   var flagCrescentDown = (top) => `M0 ${top}Q0.42 ${top + 0.22} 0.5 ${top + 0.62}Q0.52 ${top + 0.95} 0.34 ${top + 1.1}Q0.42 ${top + 0.75} 0.3 ${top + 0.5}Q0.2 ${top + 0.32} 0.08 ${top + 0.22}Z`;
   var ORIGINAL_GLYPHS = [
     ...NUMERAL_GLYPHS,
+    ...STRING_NUMBER_GLYPHS,
     ...FAMILY_GLYPHS,
     ...SYMBOL_GLYPHS,
     ...FINGERING_GLYPHS,
@@ -85149,7 +85235,8 @@ ${xrefOffset}
     const extensionMarks = source.extensionMarks ?? [];
     const hasFermata = source.hasFermata === true;
     const isDrum = source.pitch.kind === "unpitched";
-    if (articulations.length === 0 && ornaments.length === 0 && extensionMarks.length === 0 && !hasFermata) {
+    const stringNumber = ctx.clefDef.name === "tab" ? void 0 : source.stringNumber;
+    if (articulations.length === 0 && ornaments.length === 0 && extensionMarks.length === 0 && !hasFermata && stringNumber === void 0) {
       return "";
     }
     const parts = [];
@@ -85293,6 +85380,15 @@ ${xrefOffset}
         );
       } else {
         placeBelow(fermataGlyphName(source.fermataShape, "below"), ctx.theme.style.fermata.inkGap);
+      }
+    }
+    if (stringNumber !== void 0) {
+      const glyphName = stringNumberGlyphName(stringNumber);
+      if (glyphName !== void 0 && getGlyph(glyphName) !== void 0) {
+        const ink = glyphInkBoundsX(glyphName);
+        const halfMark = (ink.right - ink.left) / 2;
+        const offset = headHalfWidth + markGap + halfMark;
+        place(glyphName, headCentrePosition, 1, -offset);
       }
     }
     return parts.join("\n");

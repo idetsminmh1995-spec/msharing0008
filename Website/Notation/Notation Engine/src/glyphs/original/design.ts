@@ -218,3 +218,50 @@ export function pathCommandCount(path: string): number {
 export function scalePath(path: string, factor: number): string {
   return path.replace(/-?\d*\.?\d+/g, (raw) => fmt(Number(raw) * factor));
 }
+
+/**
+ * A path scaled about the origin and then shifted -- one shape reused at
+ * another size and place.
+ *
+ * `scalePath` alone cannot do this: it rewrites every number without
+ * knowing whether it is an x or a y, so a translation would land on the
+ * wrong member of each coordinate pair. This walks the commands instead,
+ * which also keeps `H`/`V` (single-coordinate) honest.
+ */
+export function transformPath(
+  path: string,
+  options: { readonly scale?: number; readonly dx?: number; readonly dy?: number },
+): string {
+  const scale = options.scale ?? 1;
+  const dx = options.dx ?? 0;
+  const dy = options.dy ?? 0;
+  const tokens = path.match(/[MLCQZHV]|-?\d*\.?\d+/g) ?? [];
+  const out: string[] = [];
+  let index = 0;
+  let command = '';
+  const number = (): number => Number(tokens[index++]);
+  const pair = (): string => `${fmt(number() * scale + dx)} ${fmt(number() * scale + dy)}`;
+  while (index < tokens.length) {
+    const token = tokens[index];
+    if (token !== undefined && /^[A-Z]$/.test(token)) {
+      command = token;
+      out.push(command);
+      index += 1;
+      if (command === 'Z') continue;
+    }
+    if (command === 'M' || command === 'L') {
+      out.push(pair());
+    } else if (command === 'C') {
+      out.push(pair(), pair(), pair());
+    } else if (command === 'Q') {
+      out.push(pair(), pair());
+    } else if (command === 'H') {
+      out.push(fmt(number() * scale + dx));
+    } else if (command === 'V') {
+      out.push(fmt(number() * scale + dy));
+    } else {
+      index += 1;
+    }
+  }
+  return out.join(' ');
+}

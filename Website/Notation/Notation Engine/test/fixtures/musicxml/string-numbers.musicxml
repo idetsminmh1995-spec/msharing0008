@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Integration W.1: a string number on a STANDARD staff. The circled numeral
+     is the only thing that says which string a note is played on when there is
+     no tab staff, and MusicXML gives <string> exactly that double duty
+     ("tablature notation, regular notation"). Two notes on different strings
+     exercise more than one numeral, and a two-digit string exercises the wider
+     ring, so a single-digit-only implementation cannot pass by accident. -->
+<score-partwise version="3.1">
+  <part-list>
+    <score-part id="P1"><part-name>String numbers</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>2</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>half</type>
+        <notations><technical><string>1</string><fret>0</fret></technical></notations>
+      </note>
+      <note>
+        <pitch><step>A</step><octave>3</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>half</type>
+        <notations><technical><string>5</string><fret>0</fret></technical></notations>
+      </note>
+    </measure>
+    <measure number="2">
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>half</type>
+        <notations><technical><string>12</string><fret>3</fret></technical></notations>
+      </note>
+      <note>
+        <pitch><step>G</step><octave>3</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>half</type>
+        <notations><technical><string>3</string><fret>5</fret></technical></notations>
+      </note>
+    </measure>
+  </part>
+</score-partwise>

@@ -442,7 +442,7 @@ N.5 တွင် ပြီးစီးထားသော MusicFontMetricsProvide
 - [ ] System/page break-related continuation marks and rehearsal marks။
 
 **Instrument-specific notation**
-- [ ] Guitar/bass tablature နှင့် percussion marks။ — Inventory ထဲ `planned` အဖြစ် ၉ ခု မှတ်ထားပြီး တစ်ခုချင်းစီကို အမည်ဖြင့် ငြင်းပါသည်။ Artwork ကို မဆွဲရသေး။ — evidence: `src/glyphs/original/families.ts`, `Documentation/Glyph-Inventory.md`. `npm run verify`: 2271 tests, 0 fail.
+- [ ] Guitar/bass tablature နှင့် percussion marks။ — စက်ဝိုင်းချိတ် string number (`guitarString0`–`13`) ကို ကိုယ်ပိုင် geometry ဖြင့် ဆွဲပြီး pitched staff ပေါ်တွင် ဆွဲသည်; TAB staff တွင် လိုင်းက string ကို ပြပြီးဖြစ်၍ ထပ်မဆွဲပါ။ ကျန် tablature glyph ၈ ခု (bend, slide, harmonic, deadNote, palmMute, letRing) `planned` အဖြစ် ဆက်ရှိပြီး တစ်ခုချင်းစီကို အမည်ဖြင့် ငြင်းပါသည်။ — evidence: `src/glyphs/original/numerals.ts`, `src/geometry/tab.ts`, `src/render-from-musicxml.ts`, `test/unit/tab-rendering.test.js`, `test/fixtures/musicxml/string-numbers.musicxml`, `Documentation/Glyph-Inventory.md`, `Documentation/Glyph-Coverage.md` (95/95 from our own artwork, 74 fixtures).
 - [ ] Percussion instrument noteheads, sticking letters, instrument labels and staff-position conventions.
 - [ ] Piano-specific arpeggiation, pedal, grand-staff braces and cross-staff notation marks.
 - [ ] Violin/viola/cello/double-bass bowing, string, harmonic and pizzicato marks as supported.

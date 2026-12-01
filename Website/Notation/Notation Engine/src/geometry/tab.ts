@@ -75,3 +75,17 @@ export function fretDigitGlyphNames(fret: number): readonly string[] {
       return glyph;
     });
 }
+
+/**
+ * The circled numeral for a string, or undefined when there is none.
+ *
+ * The drawn family is SMuFL's own `guitarString0`..`guitarString13`, so a
+ * 14-string instrument is covered and a string past that has no numeral.
+ * Returning undefined rather than a nearest neighbour keeps the renderer
+ * honest: it reports the gap instead of labelling a note with the wrong
+ * string.
+ */
+export function stringNumberGlyphName(stringNumber: number): string | undefined {
+  if (!Number.isInteger(stringNumber) || stringNumber < 0 || stringNumber > 13) return undefined;
+  return `guitarString${stringNumber}`;
+}

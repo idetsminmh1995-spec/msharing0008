@@ -139,7 +139,7 @@ import {
   type MidSystemChangeLayout,
   type Skyline,
 } from './layout/index.js';
-import { fretDigitGlyphNames, tabStringPosition } from './geometry/index.js';
+import { fretDigitGlyphNames, stringNumberGlyphName, tabStringPosition } from './geometry/index.js';
 import { metronomeNoteGlyphName, metronomeDotGlyphName } from './geometry/metronome.js';
 import { dotPlacements, chordDotPlacements } from './geometry/augmentation-dot.js';
 import { ENGRAVING_STYLE } from './notation-defaults/engraving-style.js';
@@ -2158,11 +2158,22 @@ function renderNoteMarks(
   const extensionMarks = source.extensionMarks ?? [];
   const hasFermata = source.hasFermata === true;
   const isDrum = source.pitch.kind === 'unpitched';
+  /**
+   * `<notations><technical><string>` on a STANDARD staff.
+   *
+   * A tab staff is handled by its own branch, where the line already IS
+   * the string, so the numeral is not repeated there. On a pitched staff
+   * the circled numeral is the only thing that says which string to use,
+   * and MusicXML 4.0 gives the element that exact double duty ("tablature
+   * notation, regular notation").
+   */
+  const stringNumber = ctx.clefDef.name === 'tab' ? undefined : source.stringNumber;
   if (
     articulations.length === 0 &&
     ornaments.length === 0 &&
     extensionMarks.length === 0 &&
-    !hasFermata
+    !hasFermata &&
+    stringNumber === undefined
   ) {
     return '';
   }
@@ -2389,6 +2400,26 @@ function renderNoteMarks(
       );
     } else {
       placeBelow(fermataGlyphName(source.fermataShape, 'below'), ctx.theme.style.fermata.inkGap);
+    }
+  }
+
+  // The circled string number sits BESIDE the notehead, on the reading side,
+  // at the note's own vertical centre -- it names this note's string, so it
+  // must stay with the note rather than join the above-staff stack where it
+  // would read as a mark on the note instead of a property of it. The
+  // arithmetic is the one a `besideHead` articulation already uses: the
+  // numeral's own ink edge clears the head's ink by `distanceFromHead`.
+  if (stringNumber !== undefined) {
+    const glyphName = stringNumberGlyphName(stringNumber);
+    // `place` draws through `requireGlyph`, which THROWS for a name the font
+    // does not have -- so a string past `guitarString13` is checked here and
+    // simply not drawn. Labelling the note with a neighbouring string's
+    // numeral would be a wrong answer, which is worse than a missing mark.
+    if (glyphName !== undefined && getGlyph(glyphName) !== undefined) {
+      const ink = glyphInkBoundsX(glyphName);
+      const halfMark = (ink.right - ink.left) / 2;
+      const offset = headHalfWidth + markGap + halfMark;
+      place(glyphName, headCentrePosition, 1, -offset);
     }
   }
 
