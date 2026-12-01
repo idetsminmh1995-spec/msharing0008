@@ -69,6 +69,25 @@ OMR၊ automatic condensing၊ advanced MusicXML round-trip preservation၊ prod
 
 တစ်ကြိမ်လျှင် phase တစ်ခုသာ လုပ်မည်။ Phase gate မအောင်မြင်ပါက နောက် phase သို့ မရွှေ့ရ။ Code ပြင်တိုင်း သက်ဆိုင်ရာ test နှင့် status note ကို အတူ update လုပ်မည်။ Plan ထဲရှိ item ကို implementation evidence မရှိဘဲ complete မသတ်မှတ်ရ။
 
-## 7. Definition of done
+## 7. Phase implementation နှင့် documentation workflow
+
+Phase တစ်ခုစီကို အောက်ပါအစဉ်အတိုင်း လုပ်ဆောင်မည် —
+
+1. အဲဒီ phase ၏ scope၊ acceptance gate နှင့် လက်ရှိ status ကို PLAN.md တွင် အတည်ပြုရန်။
+2. သက်ဆိုင်သော source/test/build files ကိုသာ ပြင်ပြီး implementation လုပ်ရန်။
+3. Phase အတွက် သတ်မှတ်ထားသော tests နှင့် verification commands ကို run ရန်။
+4. Gate အောင်/မအောင်နှင့် failure များကို မခန့်မှန်းဘဲ command output အပေါ် အခြေခံပြီး ဆုံးဖြတ်ရန်။
+5. Phase ပြီးဆုံးပြီးတိုင်း `Website/Notation/Notation Doc/DOC.md` တွင် အောက်ပါအချက်များကို တစ်ခါတည်း မှတ်တမ်းတင်ရန် —
+   - လုပ်ဆောင်သည့် phase နှင့် ရက်စွဲ
+   - changed files နှင့် အဓိက design decisions
+   - run ထားသော commands နှင့် pass/fail ရလဒ်
+   - acceptance gate အခြေအနေ
+   - known limitations, deferred items နှင့် နောက်တစ်ဆင့်
+6. DOC.md ထဲတွင် မှတ်တမ်းမတင်ရသေးသော phase ကို complete ဟု PLAN.md တွင် မသတ်မှတ်ရ။
+7. Phase gate မအောင်မြင်ပါက နောက် phase ကို မစဘဲ failure ကို DOC.md တွင် မှတ်တမ်းတင်ပြီး အဲဒီ phase ကိုပဲ ပြန်ပြင်ရန်။
+
+Code implementation မစမီ Phase 0 အတွက် `DOC.md` ကို ဖန်တီးပြီး inventory/architecture decision မှတ်တမ်း၏ canonical location အဖြစ် သတ်မှတ်မည်။
+
+## 8. Definition of done
 
 Core v1 သည် scope ထဲရှိ parser၊ score model၊ geometry၊ layout၊ SVG renderer နှင့် public API များအတွက် source၊ tests၊ fixtures၊ documentation နှင့် reproducible verification evidence ပြည့်စုံသောအခါ ပြီးစီးသည်ဟု သတ်မှတ်မည်။
