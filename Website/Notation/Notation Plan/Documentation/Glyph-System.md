@@ -5,7 +5,11 @@ anchors that live in this repository. No artwork, outline, metric table or
 anchor set is taken from another font, and no font binary is read to draw.
 
 `Glyph-Inventory.md` is the generated list of every glyph and its state.
-This document explains how the pieces fit and what is still missing.
+This document explains how the pieces fit and what is still missing. W.0
+ownership, clean-room rules, per-glyph provenance, and the boundary between
+public SMuFL labels and M Sharing artwork are recorded in
+`Original-Glyph-Provenance.md`; the machine-readable records are exported as
+`ORIGINAL_GLYPH_PROVENANCE` from the Original registry.
 
 ## Layers
 
@@ -85,6 +89,13 @@ inventory does not hold. A near-neighbour glyph is never substituted --
 
 The parser is untouched by this. It gains nothing to know about glyphs,
 and the glyph system gains nothing to know about MusicXML.
+
+The Original system is scoped to glyph artwork, geometry, metrics, anchors,
+mapping, rendering, tests, and documentation. Parser/layout/playback,
+SoundFont, host video/export, and unrelated runtime dependencies remain
+outside this W.0 ownership record. Bravura is still present as the current
+font source/fallback for later migration phases; its removal is not claimed
+until W.7/W.12 evidence is complete.
 
 ## Determinism
 

@@ -391,7 +391,7 @@ The diagnostics `level` lets through, in their original order.
 
 ## Full index
 
-958 exported symbols, by module.
+961 exported symbols, by module.
 
 ### `src/api.ts`
 
@@ -1274,6 +1274,14 @@ The diagnostics `level` lets through, in their original order.
 |---|---|---|
 | const | `NUMERAL_GLYPHS` |  |
 | const | `STRING_NUMBER_GLYPHS` |  |
+
+### `src/glyphs/original/provenance.ts`
+
+| | Name | Summary |
+|---|---|---|
+| type | `OriginalGlyphProvenanceStatus` |  |
+| interface | `OriginalGlyphProvenance` |  |
+| function | `originalGlyphProvenance` | Produce one complete, immutable record for each definition in the current inventory. |
 
 ### `src/glyphs/original/symbols.ts`
 
