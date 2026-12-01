@@ -231,6 +231,12 @@ Phase 1F မှ ထွက်လာသော renderer-neutral `onset` metadata �
 
 နောက်တစ်ဆင့်မှာ tuplet ratio များကို effective timing positions တွင် အသုံးပြုပြီး malformed timing sequences အတွက် bounded recovery diagnostics ထည့်ရန် ဖြစ်သည်။
 
+#### Phase 1I implementation checkpoint — tuplet-effective timing and bounded recovery
+
+`effectiveTimingDuration()` ဖြင့် written duration ကို `actual:normal` tuplet ratio အတိုင်း exact rational effective duration သို့ ပြောင်းပြီး MusicXML cursor advancement နှင့် exact event-end validation တွင် အသုံးပြုသည်။ Malformed/incomplete tuplet metadata များကို `INVALID_TUPLET_RATIO` warning ဖြင့် recover လုပ်ပြီး note ကို မဖျက်ပါ။ Verification တွင် tests 20 ခုလုံး pass ဖြစ်သည်။
+
+နောက်တစ်ဆင့်မှာ malformed `<backup>`/`<forward>` sequence coverage နှင့် explicit timing diagnostics ဖြင့် Phase 1 timing gate ကို ပိတ်ရန် ဖြစ်သည်။
+
 ### Phase 2 — Edit commands, transactions, and history
 
 **ရည်ရွယ်ချက်:** Editor တစ်ခုက score ကို အန္တရာယ်ကင်းစွာ ရေး/ပြင်နိုင်စေရန်။

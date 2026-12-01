@@ -6,6 +6,7 @@ import {
   compareTimingPositions,
   createScore,
   duration,
+  effectiveTimingDuration,
   subtractTimingPositions,
   serializeScore,
   timingPosition,
@@ -33,6 +34,10 @@ test("normalizes and compares exact timing positions", () => {
   assert.deepEqual(subtractTimingPositions(timingPosition(1, 2), timingPosition(1, 3)), { numerator: 1, denominator: 6 });
   assert.equal(compareTimingPositions(timingPosition(1, 2), timingPosition(2, 4)), 0);
   assert.equal(subtractTimingPositions(timingPosition(1, 4), timingPosition(1, 2)), null);
+});
+
+test("converts written duration to effective tuplet timing", () => {
+  assert.deepEqual(effectiveTimingDuration({ numerator: 1, denominator: 8 }, { actual: 3, normal: 2 }), { numerator: 1, denominator: 12 });
 });
 
 test("reports an overfull measure without mutating the document", () => {

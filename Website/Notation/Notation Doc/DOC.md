@@ -415,3 +415,39 @@ The numeric `onset` remains part of the public event shape so existing consumers
 ### Next step
 
 Apply tuplet ratios to effective timing positions and add bounded recovery diagnostics for malformed timing sequences before starting edit-command work.
+
+## Phase 1I — Tuplet-effective timing and bounded recovery
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added `effectiveTimingDuration()` to convert written duration through a valid `actual:normal` tuplet ratio using exact rational arithmetic.
+- Applied effective tuplet duration to MusicXML cursor advancement and exact event-end validation while preserving the written duration in the semantic document.
+- Added stable `INVALID_TUPLET_RATIO` recovery diagnostics for malformed or incomplete MusicXML tuplet metadata; the parser keeps the note and ignores only the invalid timing modifier.
+- Added regression coverage for tuplet cursor scaling, exact effective-duration arithmetic, and malformed tuplet recovery.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/primitives.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 20 passed, 0 failed, 0 skipped
+```
+
+### Design decision
+
+The semantic `duration` remains the written rational duration. Cursor and occupied-end calculations use the effective duration derived from the tuplet ratio. Invalid tuplets are recoverable input errors: the note remains available, a stable warning is emitted, and cursor timing falls back to the unmodified written duration.
+
+### Next step
+
+Complete the Phase 1 timing gate with malformed `<backup>`/`<forward>` sequence coverage and explicit timing diagnostics before beginning edit-command transactions.

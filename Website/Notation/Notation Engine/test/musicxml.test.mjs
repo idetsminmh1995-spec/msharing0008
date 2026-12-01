@@ -62,6 +62,24 @@ test("preserves exact rational positions for non-binary MusicXML divisions", () 
   assert.deepEqual(events.map((event) => event.onset), [0, 1 / 12]);
 });
 
+test("applies a tuplet ratio to effective cursor timing", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notations><tuplet type="start"><tuplet-actual><tuplet-number>3</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>2</tuplet-number></tuplet-normal></tuplet></notations></note><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.deepEqual(result.diagnostics, []);
+  const events = result.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? [];
+  assert.deepEqual(events[0]?.tuplet, { actual: 3, normal: 2 });
+  assert.deepEqual(events.map((event) => event.onsetPosition), [
+    { numerator: 0, denominator: 1 },
+    { numerator: 1, denominator: 24 },
+  ]);
+});
+
+test("recovers from malformed tuplet metadata with a stable diagnostic", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notations><tuplet type="start"><tuplet-actual><tuplet-number>0</tuplet-number></tuplet-actual></tuplet></notations></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("INVALID_TUPLET_RATIO"));
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events[0]?.tuplet, undefined);
+});
+
 test("constructs multiple staves and recovers backup/forward timing", async () => {
   const source = await readFile(multistaffFixturePath, "utf8");
   const result = parseMusicXml(source);

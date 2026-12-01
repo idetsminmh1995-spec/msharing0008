@@ -89,6 +89,15 @@ export function timingPositionValue(value: TimingPosition): number {
   return value.numerator / value.denominator;
 }
 
+export function effectiveTimingDuration(value: WrittenDuration, tuplet?: TupletRatio): TimingPosition {
+  const actual = tuplet?.actual ?? 1;
+  const normal = tuplet?.normal ?? 1;
+  if (!Number.isInteger(actual) || actual <= 0 || !Number.isInteger(normal) || normal <= 0) {
+    throw new RangeError("Tuplet ratio must contain positive integers");
+  }
+  return timingPosition(value.numerator * normal, value.denominator * actual);
+}
+
 export function addTimingPositions(left: TimingPosition, right: TimingPosition): TimingPosition {
   return timingPosition(
     left.numerator * right.denominator + right.numerator * left.denominator,

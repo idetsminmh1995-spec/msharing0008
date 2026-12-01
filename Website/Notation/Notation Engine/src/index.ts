@@ -38,6 +38,7 @@ export {
   addTimingPositions,
   compareTimingPositions,
   type TupletRatio,
+  effectiveTimingDuration,
   subtractTimingPositions,
   timingPosition,
   timingPositionValue,

@@ -1,6 +1,7 @@
 import {
   addTimingPositions,
   duration,
+  effectiveTimingDuration,
   subtractTimingPositions,
   timingPosition,
   timingPositionValue,
@@ -187,7 +188,7 @@ function parseMeasure(
       events.push(event);
     }
     if (!hasChild(child, "chord")) {
-      cursor = addTimingPositions(cursor, timingPosition(event.duration.numerator, event.duration.denominator));
+      cursor = addTimingPositions(cursor, effectiveTimingDuration(event.duration, event.tuplet));
     }
     voices.set(voiceId, events);
   }
@@ -276,7 +277,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     diagnostics.push(xmlDiagnostic("error", "INVALID_NOTE_DURATION", errorMessage(error), node));
     return null;
   }
-  const tuplet = parseTuplet(node);
+  const tuplet = parseTuplet(node, diagnostics);
   if (hasChild(node, "grace")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE", "Grace notes are not part of the Phase 1 subset", node));
   const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
   const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
@@ -351,15 +352,22 @@ function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
   return { step, alter, octave };
 }
 
-function parseTuplet(node: XmlNode) {
+function parseTuplet(node: XmlNode, diagnostics: Diagnostic[]): { readonly actual: number; readonly normal: number } | undefined {
   const tuplets = children(firstChild(node, "notations"), "tuplet");
-  const actualNode = tuplets[0] === undefined ? undefined : firstChild(tuplets[0], "tuplet-actual");
-  const normalNode = tuplets[0] === undefined ? undefined : firstChild(tuplets[0], "tuplet-normal");
+  if (tuplets.length === 0) return undefined;
+  const tupletNode = tuplets[0];
+  if (tupletNode === undefined) return undefined;
+  const actualNode = firstChild(tupletNode, "tuplet-actual");
+  const normalNode = firstChild(tupletNode, "tuplet-normal");
   const actualText = childText(actualNode, "tuplet-number") ?? attr(actualNode, "number");
   const normalText = childText(normalNode, "tuplet-number") ?? attr(normalNode, "number");
   const actual = actualText === undefined ? undefined : Number(actualText);
   const normal = normalText === undefined ? undefined : Number(normalText);
-  return actual !== undefined && normal !== undefined && Number.isFinite(actual) && Number.isFinite(normal) ? { actual, normal } : undefined;
+  if (actual === undefined || normal === undefined || !Number.isInteger(actual) || actual <= 0 || !Number.isInteger(normal) || normal <= 0) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_TUPLET_RATIO", "Tuplet actual and normal numbers must be positive integers; tuplet timing ignored", tupletNode));
+    return undefined;
+  }
+  return { actual, normal };
 }
 
 function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {

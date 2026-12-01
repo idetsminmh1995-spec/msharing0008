@@ -4,7 +4,9 @@ import {
   compareTimingPositions,
   duration,
   durationValue,
+  effectiveTimingDuration,
   timingPosition,
+  timingPositionValue,
   type Clef,
   type KeySignature,
   type Meter,
@@ -226,8 +228,8 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
                 });
               }
               previousOnsetPosition = event.onsetPosition;
-              if (isValidDurationShape(event.duration)) {
-                const eventEnd = addTimingPositions(event.onsetPosition, timingPosition(event.duration.numerator, event.duration.denominator));
+              if (isValidDurationShape(event.duration) && isValidTupletShape(event.tuplet)) {
+                const eventEnd = addTimingPositions(event.onsetPosition, effectiveTimingDuration(event.duration, event.tuplet));
                 if (latestEndPosition === undefined || compareTimingPositions(eventEnd, latestEndPosition) > 0) latestEndPosition = eventEnd;
               }
             }
@@ -263,10 +265,11 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           const exactMeasureOverflow = latestEndPosition !== undefined
             && compareTimingPositions(latestEndPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0;
           if (exactMeasureOverflow || (latestEndPosition === undefined && Number.isFinite(occupiedDuration) && occupiedDuration > expectedDuration + Number.EPSILON)) {
+            const occupiedLabel = latestEndPosition === undefined ? occupiedDuration : timingPositionValue(latestEndPosition);
             diagnostics.push({
               severity: "error",
               code: "MEASURE_OVERFULL",
-              message: `Voice ${voice.id} exceeds measure ${measure.id} duration at onset ${occupiedDuration}`,
+              message: `Voice ${voice.id} exceeds measure ${measure.id} duration at onset ${occupiedLabel}`,
             });
           }
         }
@@ -388,6 +391,11 @@ function isValidTimingPosition(value: TimingPosition): boolean {
 
 function isValidDurationShape(value: WrittenDuration): boolean {
   return Number.isInteger(value.numerator) && value.numerator > 0 && Number.isInteger(value.denominator) && value.denominator > 0;
+}
+
+function isValidTupletShape(value: TupletRatio | undefined): boolean {
+  return value === undefined
+    || (Number.isInteger(value.actual) && value.actual > 0 && Number.isInteger(value.normal) && value.normal > 0);
 }
 
 function validateDuration(
