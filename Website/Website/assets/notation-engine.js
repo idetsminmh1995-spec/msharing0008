@@ -62,6 +62,7 @@ var NotationEngine = (() => {
     OMR_CONTRACT_VERSION: () => OMR_CONTRACT_VERSION,
     ORIGINAL_GLYPHS: () => ORIGINAL_GLYPHS,
     ORIGINAL_GLYPH_INVENTORY: () => ORIGINAL_GLYPH_INVENTORY,
+    ORIGINAL_GLYPH_PROVENANCE: () => ORIGINAL_GLYPH_PROVENANCE,
     PERCUSSION_CHANNEL: () => PERCUSSION_CHANNEL,
     PERCUSSION_CLEF: () => PERCUSSION_CLEF,
     PUBLIC_API: () => PUBLIC_API,
@@ -325,6 +326,7 @@ var NotationEngine = (() => {
     originalGlyph: () => originalGlyph,
     originalGlyphIds: () => originalGlyphIds,
     originalGlyphLabel: () => originalGlyphLabel,
+    originalGlyphProvenance: () => originalGlyphProvenance,
     ornamentFromOtherOrnament: () => ornamentFromOtherOrnament,
     ornamentGlyphName: () => ornamentGlyphName,
     ornamentXOffset: () => ornamentXOffset,
@@ -73757,6 +73759,27 @@ ${children.join("\n")}
     fills: [ellipsePath(0, 0, 0.13, 0.13)]
   };
 
+  // src/glyphs/original/provenance.ts
+  var COMMON_RECORD = {
+    designSource: "src/glyphs/original/geometry.ts",
+    creator: "M Sharing Notation Engine team",
+    creationDate: "2026-11-30",
+    revision: "W.0-r1",
+    provenanceStatus: "internal-original"
+  };
+  function originalGlyphProvenance(inventory) {
+    return Object.freeze(
+      inventory.map(
+        (glyph) => Object.freeze({
+          ...COMMON_RECORD,
+          glyphId: glyph.id,
+          inventoryStatus: glyph.status,
+          ...glyph.smuflName === void 0 ? {} : { smuflReference: glyph.smuflName }
+        })
+      )
+    );
+  }
+
   // src/glyphs/original/mapping.ts
   function hit(glyphId) {
     const glyph = originalGlyph(glyphId);
@@ -74004,6 +74027,7 @@ ${children.join("\n")}
     ...ORIGINAL_GLYPHS,
     AUGMENTATION_DOT
   ];
+  var ORIGINAL_GLYPH_PROVENANCE = originalGlyphProvenance(ORIGINAL_GLYPH_INVENTORY);
   var byId = new Map(
     ORIGINAL_GLYPH_INVENTORY.map((glyph) => [glyph.id, glyph])
   );

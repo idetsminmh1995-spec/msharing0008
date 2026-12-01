@@ -21,8 +21,10 @@ import { escapeXmlAttribute, escapeXmlText } from '../../xml.js';
 import { STEM_THICKNESS, STAFF_LINE_THICKNESS, pathBBox, pathCommandCount } from './design.js';
 import { AUGMENTATION_DOT, ORIGINAL_GLYPHS } from './geometry.js';
 import type { GlyphCategory, GlyphStatus, OriginalGlyphDefinition } from './geometry.js';
+import { originalGlyphProvenance, type OriginalGlyphProvenance } from './provenance.js';
 
 export type { GlyphCategory, GlyphStatus, OriginalGlyphDefinition };
+export { originalGlyphProvenance, type OriginalGlyphProvenance } from './provenance.js';
 export {
   DESIGN_UNITS_PER_EM,
   DESIGN_UNITS_PER_STAFF_SPACE,
@@ -39,6 +41,10 @@ export const ORIGINAL_GLYPH_INVENTORY: readonly OriginalGlyphDefinition[] = [
   ...ORIGINAL_GLYPHS,
   AUGMENTATION_DOT,
 ];
+
+/** W.0: one auditable ownership/provenance record per inventory definition. */
+export const ORIGINAL_GLYPH_PROVENANCE: readonly OriginalGlyphProvenance[] =
+  originalGlyphProvenance(ORIGINAL_GLYPH_INVENTORY);
 
 const byId = new Map<string, OriginalGlyphDefinition>(
   ORIGINAL_GLYPH_INVENTORY.map((glyph) => [glyph.id, glyph]),
