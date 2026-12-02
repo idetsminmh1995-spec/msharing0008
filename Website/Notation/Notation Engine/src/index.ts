@@ -152,6 +152,17 @@ export {
   type SvgRenderOptions,
   type SvgRenderResult,
 } from "./render/svg.js";
+export {
+  layoutScore,
+  type LayoutMode,
+  type LayoutOptions,
+  type LayoutPage,
+  type LayoutMeasure,
+  type ScoreLayoutResult,
+  type LayoutStaff,
+  type LayoutSystem,
+  type ScoreLayout,
+} from "./layout/layout.js";
 
 export interface ParseRequest {
   readonly source: string;

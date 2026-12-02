@@ -1603,3 +1603,32 @@ The completion claim is limited to the implemented fixture-tested subset. Percus
 ### Gate decision
 
 **Phase 5 gate: passed for the declared subset.** Phase 6 may now start for score layout and page composition, using the Phase 5 glyph metrics and SVG metadata contracts. The repository plan and documentation must continue to preserve the explicit subset boundary above.
+
+## Phase 6A — Deterministic system and page layout foundation
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 6 remains in progress
+
+### Scope completed
+
+- Added the public `layoutScore()` API and layout result types in `src/layout/layout.ts`, with deterministic continuous and page-oriented modes.
+- Added system measure packing with preserved measure order, staff-group bounds, configurable margins/gaps, and page packing for multi-system output.
+- Added stable `LAYOUT_MEASURE_COUNT_MISMATCH` recovery when staff geometry has different measure counts, and `LAYOUT_SYSTEM_EXCEEDS_PAGE` diagnostics when a system cannot fit inside the usable page height.
+- Added an owned expanded two-part/two-staff fixture path that forces multiple systems and pages and checks exact measure ordering, deterministic coordinates, page bounds, and mismatch recovery.
+- Exported the layout API from `src/index.ts` without changing Writer Engine, UI, or Video Engine code.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 110 passed, 0 failed, 0 skipped
+npm run typecheck -> pass
+git diff --check -> pass
+```
+
+### Explicit limits
+
+This is the first Phase 6 foundation slice. It does not yet implement page justification, SVG/page rendering integration, collision resolution, or the complete clipping/overflow contract. The page mode reports an oversized system diagnostically rather than reflowing or growing the page; justified and non-justified page options therefore remain open acceptance work.
+
+### Next step
+
+Integrate the deterministic layout result with score/page SVG composition, then add measurable justified versus non-justified page behavior and explicit clipping, collision, and oversized-system handling tests.
