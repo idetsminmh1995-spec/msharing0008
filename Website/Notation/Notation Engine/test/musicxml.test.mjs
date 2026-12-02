@@ -282,6 +282,7 @@ test("exports and reimports multiple staves and voices without cursor underflow"
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices.length, 2);
   assert.equal(result.document?.parts[0]?.staves[1]?.measures[0]?.voices.length, 1);
   assert.equal(result.diagnostics.some(({ code }) => code === "NEGATIVE_TIME_CURSOR"), false);
+  assert.deepEqual(result.document?.parts[0]?.staves.map((staff) => staff.measures[0]?.voices.map(({ id }) => id)), original.document?.parts[0]?.staves.map((staff) => staff.measures[0]?.voices.map(({ id }) => id)));
 });
 
 test("round-trips an owned multi-part semantic fixture deterministically", async () => {

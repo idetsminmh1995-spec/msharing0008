@@ -42,7 +42,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
           if (voice === undefined) continue;
           if (hasPriorVoice && priorCursor > 0) xml += `<backup><duration>${priorCursor}</duration></backup>`;
           if (voiceIndex === 0) xml += directionXml(staffMeasure.directions ?? [], staffMeasure.tempo, staffNumber, diagnostics);
-          const rendered = voiceXml(voice, divisions, staffNumber, diagnostics);
+          const rendered = voiceXml(voice, divisions, staffNumber, voiceIndex + 1, diagnostics);
           xml += rendered.xml;
           priorCursor = rendered.cursor;
           hasPriorVoice = true;
@@ -83,14 +83,15 @@ function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]
   return Math.max(1, Math.min(divisions, 16384));
 }
 
-function voiceXml(voice: Voice, divisions: number, staff: number, diagnostics: Diagnostic[]): { readonly xml: string; readonly cursor: number } {
+function voiceXml(voice: Voice, divisions: number, staff: number, fallbackVoiceNumber: number, diagnostics: Diagnostic[]): { readonly xml: string; readonly cursor: number } {
   let xml = "";
   let cursor = 0;
+  const voiceIdentifier = canonicalVoiceIdentifier(voice, fallbackVoiceNumber, diagnostics);
   for (const event of voice.events) {
     const onset = event.onsetPosition === undefined ? (event.onset === undefined ? cursor / (divisions * 4) : event.onset) : event.onsetPosition.numerator / event.onsetPosition.denominator;
     const targetTicks = Math.round(onset * divisions * 4);
     if (Math.abs(targetTicks / (divisions * 4) - onset) > 1e-12) diagnostics.push({ severity: "warning", code: "EXPORT_ONSET_ROUNDED", message: `Event ${event.id} onset was rounded to the selected MusicXML divisions` });
-    if (targetTicks > cursor) xml += `<forward><duration>${targetTicks - cursor}</duration><voice>${escapeXml(voice.id)}</voice><staff>${staff}</staff></forward>`;
+    if (targetTicks > cursor) xml += `<forward><duration>${targetTicks - cursor}</duration><voice>${escapeXml(voiceIdentifier)}</voice><staff>${staff}</staff></forward>`;
     else if (targetTicks < cursor) xml += `<backup><duration>${cursor - targetTicks}</duration></backup>`;
     const exactTicks = event.duration.numerator * divisions * 4 / event.duration.denominator;
     const ticks = Math.round(exactTicks);
@@ -99,16 +100,23 @@ function voiceXml(voice: Voice, divisions: number, staff: number, diagnostics: D
       diagnostics.push({ severity: "warning", code: "EXPORT_UNREPRESENTABLE_DURATION", message: `Event ${event.id} duration is below the selected MusicXML division` });
       continue;
     }
-    if (event.kind === "rest") xml += noteXml(event, null, ticks, voice.id, staff, false);
-    else if (event.kind === "note") xml += noteXml(event, event.pitch, ticks, voice.id, staff, false);
+    if (event.kind === "rest") xml += noteXml(event, null, ticks, voiceIdentifier, staff, false);
+    else if (event.kind === "note") xml += noteXml(event, event.pitch, ticks, voiceIdentifier, staff, false);
     else if (event.pitches.length === 1) {
       diagnostics.push({ severity: "warning", code: "EXPORT_SINGLE_TONE_CHORD_DOWNGRADED", message: `Chord ${event.id} contains one tone and will be exported as a note` });
-      xml += noteXml(event, event.pitches[0] ?? null, ticks, voice.id, staff, false, event.pitchTies?.[0]);
-    } else event.pitches.forEach((pitch, index) => { xml += noteXml(event, pitch, ticks, voice.id, staff, index > 0, event.pitchTies?.[index]); });
+      xml += noteXml(event, event.pitches[0] ?? null, ticks, voiceIdentifier, staff, false, event.pitchTies?.[0]);
+    } else event.pitches.forEach((pitch, index) => { xml += noteXml(event, pitch, ticks, voiceIdentifier, staff, index > 0, event.pitchTies?.[index]); });
     const effective = effectiveTimingDuration(event.duration, event.tuplet);
     cursor = targetTicks + Math.round(effective.numerator * divisions * 4 / effective.denominator);
   }
   return { xml, cursor };
+}
+
+function canonicalVoiceIdentifier(voice: Voice, fallbackVoiceNumber: number, diagnostics: Diagnostic[]): string {
+  const suffix = /-(\d+)$/.exec(voice.id)?.[1];
+  if (suffix !== undefined) return suffix;
+  diagnostics.push({ severity: "warning", code: "EXPORT_VOICE_ID_CANONICALIZED", message: `Voice ${voice.id} does not have a canonical numeric suffix; exported voice identifier ${fallbackVoiceNumber} was used` });
+  return String(fallbackVoiceNumber);
 }
 
 function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alter: number; readonly octave: number } | null, ticks: number, voice: string, staff: number, chordTone: boolean, chordTie?: Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>): string {
