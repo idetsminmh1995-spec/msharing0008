@@ -50,7 +50,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
         }
         return xml;
       }).join("");
-      return `<measure number="${measure.number}">${body}</measure>`;
+      return `<measure number="${measure.number}">${body}${barlineXml(available[0]?.barlines ?? [])}</measure>`;
     }) ?? [];
     if (part.staves.some((staff) => staff.measures.length !== (part.staves[0]?.measures.length ?? 0))) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_MEASURE_MISMATCH", message: `Part ${part.id} has staves with different measure counts` });
     return `<part id="${escapeXml(part.id)}">${partXml.join("")}</part>`;
@@ -68,6 +68,14 @@ function attributesXml(measures: readonly Measure[], divisions: number, transpos
   }).join("");
   const transpose = transposition === undefined ? "" : `<transpose><diatonic>${transposition.diatonicSteps}</diatonic><chromatic>${transposition.chromaticSemitones}</chromatic></transpose>`;
   return `<attributes><divisions>${divisions}</divisions><staves>${staffCount}</staves>${parts}${transpose}</attributes>`;
+}
+
+function barlineXml(barlines: Measure["barlines"]): string {
+  return (barlines ?? []).map((barline) => {
+    const repeat = barline.repeat === undefined ? "" : `<repeat direction="${barline.repeat.direction}"${barline.repeat.times === undefined ? "" : ` times="${barline.repeat.times}"`}/>`;
+    const ending = barline.ending === undefined ? "" : `<ending number="${escapeXml(barline.ending.number)}" type="${barline.ending.type}"/>`;
+    return `<barline location="${barline.location}">${ending}${repeat}</barline>`;
+  }).join("");
 }
 
 function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]): number {

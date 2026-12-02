@@ -13,6 +13,7 @@ export {
   serializeScore,
   validateScore,
   type ChordEvent,
+  type BarlineMark,
   type CreateScoreOptions,
   type DirectionMark,
   type InstrumentFamily,

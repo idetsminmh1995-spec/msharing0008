@@ -15,6 +15,7 @@ import {
 } from "../music/primitives.js";
 import type { Diagnostic } from "../diagnostics.js";
 import type {
+  BarlineMark,
   ChordEvent,
   DirectionMark,
   Measure,
@@ -202,6 +203,7 @@ function parseMeasure(
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
+  const barlines: BarlineMark[] = [];
   let eventIndex = 0;
   let directionIndex = 0;
   let currentTempo = state.tempo;
@@ -224,6 +226,10 @@ function parseMeasure(
       const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
       directions.push(...marks);
       directionIndex += 1;
+      continue;
+    }
+    if (child.name === "barline") {
+      barlines.push(...parseBarline(child, diagnostics));
       continue;
     }
     if (child.name !== "note") {
@@ -284,9 +290,41 @@ function parseMeasure(
       keySignature: state.keySignature,
       ...(currentTempo === undefined ? {} : { tempo: currentTempo }),
       ...(directions.length === 0 ? {} : { directions }),
+      ...(barlines.length === 0 ? {} : { barlines }),
       voices: voiceEntries,
     },
   };
+}
+
+function parseBarline(node: XmlNode, diagnostics: Diagnostic[]): BarlineMark[] {
+  warnUnsupportedChildren(node, ["repeat", "ending"], diagnostics, "UNSUPPORTED_BARLINE_ELEMENT");
+  if (Object.keys(node.attributes).some((name) => name !== "location")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_BARLINE_ATTRIBUTE", "Unsupported barline attributes were ignored", node));
+  const locationValue = attr(node, "location") ?? "right";
+  const location = locationValue === "left" || locationValue === "middle" || locationValue === "right" ? locationValue : "right";
+  if (location !== locationValue) diagnostics.push(xmlDiagnostic("warning", "INVALID_BARLINE_LOCATION", "Barline location must be left, middle, or right; right used", node));
+  const marks: BarlineMark[] = [];
+  for (const repeat of children(node, "repeat")) {
+    if (Object.keys(repeat.attributes).some((name) => name !== "direction" && name !== "times")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REPEAT_ATTRIBUTE", "Unsupported repeat attributes were ignored", repeat));
+    const direction = attr(repeat, "direction");
+    if (direction !== "forward" && direction !== "backward") {
+      diagnostics.push(xmlDiagnostic("warning", "INVALID_REPEAT_DIRECTION", "Repeat direction must be forward or backward", repeat));
+      continue;
+    }
+    const timesText = attr(repeat, "times");
+    const times = timesText === undefined ? undefined : parsePositiveInteger(timesText, "INVALID_REPEAT_TIMES", "Repeat times must be a positive integer", repeat, diagnostics);
+    marks.push({ location, repeat: { direction, ...(times === undefined ? {} : { times }) } });
+  }
+  for (const ending of children(node, "ending")) {
+    if (Object.keys(ending.attributes).some((name) => name !== "number" && name !== "type")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_ENDING_ATTRIBUTE", "Unsupported ending attributes were ignored", ending));
+    const number = attr(ending, "number");
+    const type = attr(ending, "type");
+    if (number === undefined || number.trim().length === 0 || (type !== "start" && type !== "stop" && type !== "discontinue")) {
+      diagnostics.push(xmlDiagnostic("warning", "INVALID_ENDING_MARK", "Ending requires a number and start, stop, or discontinue type", ending));
+      continue;
+    }
+    marks.push({ location, ending: { number, type } });
+  }
+  return marks;
 }
 
 function parseStaffNumber(node: XmlNode, diagnostics: Diagnostic[]): number {

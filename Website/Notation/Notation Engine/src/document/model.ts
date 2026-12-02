@@ -76,6 +76,12 @@ export interface Voice {
   readonly events: readonly ScoreEvent[];
 }
 
+export interface BarlineMark {
+  readonly location: "left" | "middle" | "right";
+  readonly repeat?: Readonly<{ readonly direction: "forward" | "backward"; readonly times?: number }>;
+  readonly ending?: Readonly<{ readonly number: string; readonly type: "start" | "stop" | "discontinue" }>;
+}
+
 export interface Measure {
   readonly id: string;
   readonly number: number;
@@ -84,6 +90,7 @@ export interface Measure {
   readonly keySignature: KeySignature;
   readonly tempo?: Tempo;
   readonly directions?: readonly DirectionMark[];
+  readonly barlines?: readonly BarlineMark[];
   readonly voices: readonly Voice[];
 }
 
@@ -189,7 +196,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
         message: `Part ${part.id} must contain at least one staff`,
       });
     }
-    for (const staff of part.staves) {
+    for (const [staffIndex, staff] of part.staves.entries()) {
       checkUniqueId(staff.id, "staff", ids, diagnostics);
       if (staff.measures.length === 0) {
         diagnostics.push({
@@ -198,6 +205,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           message: `Staff ${staff.id} must contain at least one measure`,
         });
       }
+      const openEndings = new Set<string>();
       for (const measure of staff.measures) {
         checkUniqueId(measure.id, "measure", ids, diagnostics);
         for (const direction of measure.directions ?? []) {
@@ -216,6 +224,28 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
         validateMeter(measure.meter, measure.id, diagnostics);
         validateClef(measure.clef, measure.id, diagnostics);
         validateKeySignature(measure.keySignature, measure.id, diagnostics);
+        for (const barline of measure.barlines ?? []) {
+          if (barline.location !== "left" && barline.location !== "middle" && barline.location !== "right") {
+            diagnostics.push({ severity: "error", code: "INVALID_BARLINE_LOCATION", message: `Measure ${measure.id} has an unsupported barline location` });
+          }
+          if (barline.repeat !== undefined) {
+            if (barline.repeat.direction !== "forward" && barline.repeat.direction !== "backward") diagnostics.push({ severity: "error", code: "INVALID_REPEAT_DIRECTION", message: `Measure ${measure.id} repeat direction is unsupported` });
+            if (barline.repeat.times !== undefined && (!Number.isInteger(barline.repeat.times) || barline.repeat.times < 2)) diagnostics.push({ severity: "error", code: "INVALID_REPEAT_TIMES", message: `Measure ${measure.id} repeat times must be an integer of at least 2` });
+          }
+          if (barline.ending !== undefined) {
+            if (barline.ending.number.trim().length === 0 || !["start", "stop", "discontinue"].includes(barline.ending.type)) {
+              diagnostics.push({ severity: "error", code: "INVALID_ENDING_MARK", message: `Measure ${measure.id} has an invalid ending mark` });
+            } else if (staffIndex === 0) {
+              const key = barline.ending.number.trim();
+              if (barline.ending.type === "start") {
+                if (openEndings.has(key)) diagnostics.push({ severity: "error", code: "DUPLICATE_ENDING_START", message: `Ending ${key} starts again before it closes in part ${part.id}` });
+                openEndings.add(key);
+              } else if (!openEndings.delete(key)) {
+                diagnostics.push({ severity: "error", code: "ENDING_WITHOUT_START", message: `Ending ${key} closes without a matching start in part ${part.id}` });
+              }
+            }
+          }
+        }
         if (measure.tempo !== undefined) {
           validateTempo(measure.tempo, measure.id, diagnostics);
         }
@@ -321,6 +351,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           }
         }
       }
+      if (staffIndex === 0) for (const ending of openEndings) diagnostics.push({ severity: "error", code: "UNCLOSED_ENDING", message: `Ending ${ending} is not closed in part ${part.id}` });
     }
   }
   return diagnostics;

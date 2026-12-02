@@ -1739,7 +1739,7 @@ Owned tests verify metadata validation, B-flat clarinet written-to-concert conve
 - Guitar/bass: **partial** only at generic instrument/transposition metadata level; range policy and instrument-specific marks are absent.
 - Standard notation/tab linkage: **deferred**; no string/fret semantic model, synchronization, or rendered/round-trip fixture.
 - Violin/viola/cello/orchestral families: **partial** only at the extensible family label; no owned range/clef/transposition/layout family fixtures.
-- Grace notes; repeats/endings/segno/coda; chord symbols: **deferred**; semantic models and corresponding import/export/layout fixtures are not delivered.
+- Grace notes; segno/coda; chord symbols: **deferred**; semantic models and corresponding import/export/layout fixtures are not delivered. Repeat/ending barlines are **partial** after Phase 7D; their rendering/layout acceptance remains open.
 - Expanded lyrics and dynamics/articulations: **partial**; earlier basic semantic/import/export primitives are not yet backed by the full Phase 7 verse/separator, placement, and explicit loss fixture matrix.
 - Advanced engraving/beaming: **deferred for the Phase 7 gate**; no family-specific collision-resolved engraving evidence is claimed.
 
@@ -1780,3 +1780,37 @@ git diff --check -> pass
 - Instrument family enum: **partial**; MusicXML cannot preserve the current family value through the implemented mapping, so a stable loss diagnostic is emitted for non-neutral families. No registry or family-specific range/clef policy is implemented.
 - Octave-displacement transposition and cross-family engraving/layout: **deferred**. The MusicXML importer diagnoses `<octave-change>` rather than applying it.
 - The rest of the Phase 7 capability matrix above remains partial or deferred. No family is promoted to fully supported by this increment, because the Plan's deterministic render/layout gates remain unfulfilled.
+
+## Phase 7D — Repeat and ending semantics
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; repeat/ending capability remains partial
+
+### Scope and implementation
+
+- Added optional measure barline marks for left/middle/right location, forward/backward repeat direction, repeat count, and ending number/type (`start`, `stop`, `discontinue`). Public `BarlineMark` is exported from the engine API.
+- `validateScore()` checks barline/repeat/ending values, requires repeat counts to be at least two when specified, pairs ending boundaries, and reports invalid/unmatched/duplicate/unclosed endings with stable codes.
+- MusicXML import/export preserves the supported repeat and ending semantics. Unsupported barline child/attribute cases and invalid directions/ending metadata receive explicit diagnostics. `segno`/`coda` are still reported as `UNSUPPORTED_DIRECTION_TYPE` rather than silently dropped.
+- Added owned fixture `test/fixtures/phase-7-repeats.musicxml` containing repeat start/end, a repeat count, and first-ending boundaries; tests cover semantic validation and parse-export-parse barline equality, invalid repeat/ending semantics, and unsupported segno/coda diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-repeats.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 124 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Boundary
+
+Repeat and ending semantics are **partial**, not supported under the full Phase 7 gate: segno/coda and navigation relationships have no semantic representation, and no deterministic rendered repeat/ending fixture, layout placement, or visual collision check exists yet. This increment provides semantic and MusicXML evidence only; it does not assert notation rendering or playback/navigation behavior.

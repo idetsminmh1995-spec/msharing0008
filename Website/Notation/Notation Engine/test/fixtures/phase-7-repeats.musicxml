@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Repeat fixture</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <barline location="left"><repeat direction="forward"/></barline>
+      <barline location="right"><ending number="1" type="start"/></barline>
+    </measure>
+    <measure number="2">
+      <barline location="left"><ending number="1" type="stop"/></barline>
+      <barline location="right"><repeat direction="backward" times="2"/></barline>
+    </measure>
+  </part>
+</score-partwise>

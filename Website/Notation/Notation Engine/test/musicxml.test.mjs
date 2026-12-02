@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { exportMusicXml, parseMusicXml, serializeScore } from "../dist/index.js";
+import { exportMusicXml, parseMusicXml, serializeScore, validateScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
 const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
 const multipartFixturePath = new URL("./fixtures/phase-3-multipart.musicxml", import.meta.url);
+const repeatFixturePath = new URL("./fixtures/phase-7-repeats.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
@@ -18,6 +19,38 @@ function withoutIds(value) {
   }
   return value;
 }
+
+test("round-trips repeat barlines and first-ending boundaries with semantic validation", async () => {
+  const source = await readFile(repeatFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.ok(parsed.document);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const measure1 = parsed.document.parts[0].staves[0].measures[0];
+  const measure2 = parsed.document.parts[0].staves[0].measures[1];
+  assert.deepEqual(measure1.barlines, [
+    { location: "left", repeat: { direction: "forward" } },
+    { location: "right", ending: { number: "1", type: "start" } },
+  ]);
+  assert.deepEqual(measure2.barlines, [
+    { location: "left", ending: { number: "1", type: "stop" } },
+    { location: "right", repeat: { direction: "backward", times: 2 } },
+  ]);
+  const exported = exportMusicXml(parsed.document);
+  const reparsed = parseMusicXml(exported.source);
+  assert.deepEqual(reparsed.document.parts[0].staves[0].measures.map(({ barlines }) => barlines), [measure1.barlines, measure2.barlines]);
+
+  const invalid = structuredClone(parsed.document);
+  invalid.parts[0].staves[0].measures[0].barlines[0].repeat.times = 1;
+  invalid.parts[0].staves[0].measures[0].barlines[1].ending.type = "stop";
+  const validationCodes = validateScore(invalid).map(({ code }) => code);
+  assert.ok(validationCodes.includes("INVALID_REPEAT_TIMES"));
+  assert.ok(validationCodes.includes("ENDING_WITHOUT_START"));
+});
+
+test("reports unsupported segno/coda navigation with a stable MusicXML diagnostic", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><segno/><coda/></direction-type></direction></measure></part></score-partwise>`);
+  assert.ok(codes(result).includes("UNSUPPORTED_DIRECTION_TYPE"));
+});
 
 test("parses the owned MusicXML subset deterministically", async () => {
   const source = await readFile(fixturePath, "utf8");
@@ -133,12 +166,12 @@ test("reports invalid roots and malformed XML with stable source locations", () 
 });
 
 test("recovers with diagnostics for invalid values and unsupported constructs", () => {
-  const result = parseMusicXml(`<score-partwise><part id="P1"><measure number="x"><attributes><divisions>0</divisions></attributes><note><pitch><step>H</step><octave>x</octave></pitch><duration>0</duration></note><note><grace/><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><barline/></measure></part></score-partwise>`);
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure number="x"><attributes><divisions>0</divisions></attributes><note><pitch><step>H</step><octave>x</octave></pitch><duration>0</duration></note><note><grace/><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><barline><foobar/></barline></measure></part></score-partwise>`);
   assert.ok(result.document);
   assert.ok(codes(result).includes("INVALID_DIVISIONS"));
   assert.ok(codes(result).includes("INVALID_NOTE_DURATION"));
   assert.ok(codes(result).includes("UNSUPPORTED_GRACE_NOTE"));
-  assert.ok(codes(result).includes("UNSUPPORTED_MEASURE_ELEMENT"));
+  assert.ok(codes(result).includes("UNSUPPORTED_BARLINE_ELEMENT"));
   assert.ok(codes(result).includes("INVALID_MEASURE_NUMBER"));
   const events = result.document.parts[0].staves[0].measures[0].voices[0].events;
   assert.equal(events.length, 1);
