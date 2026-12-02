@@ -557,3 +557,46 @@ History stores immutable document snapshots rather than inverse command objects.
 ### Next step
 
 Add command serialization and compound transactions so multiple validated edits can commit atomically as one history step.
+
+## Phase 2C — Command serialization and compound transactions
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added canonical `serializeCommand()` output by recursively sorting object keys, plus non-throwing `parseCommand()` with structural checks and stable diagnostics for malformed or unsupported payloads.
+- Added `applyTransaction()` to validate each edit in sequence and commit the resulting document only if every command succeeds; a failed command returns the original document and a transaction-aborted diagnostic.
+- Added `applyHistoryTransaction()` so a successful compound edit is recorded as one undo/redo history step; failures preserve the original history object.
+- Added tests for deterministic command round trips, malformed nested payloads, transaction success/rollback/empty input, and grouped undo/redo behavior.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/commands/transaction.ts`
+- `Website/Notation/Notation Engine/src/commands/history.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Engine/test/transaction.test.mjs`
+- `Website/Notation/Notation Engine/test/history.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass; 0 vulnerabilities
+npm run verify         -> pass; typecheck/build and 37 passed, 0 failed
+git diff --check       -> pass
+```
+
+### Design decisions and limitations
+
+Serialized commands are a deterministic JSON representation, not yet a versioned persistence envelope; callers should store an engine/schema version alongside persisted commands when they introduce persistence. Command parsing validates the supported command shape, while target and semantic validity are enforced when commands are applied. Transactions are synchronous and document-atomic; external side effects are outside the engine contract.
+
+### Gate decision
+
+**Phase 2C gate: passed.** Supported commands can be deterministically serialized and parsed, compound edits are atomic, and successful batches form one history step. Phase 2 remains open for command serialization format/version policy and later command coverage.
+
+### Next step
+
+Continue Phase 2 by defining a versioned command envelope and hardening command deserialization/transaction edge cases before moving on to MusicXML export work.

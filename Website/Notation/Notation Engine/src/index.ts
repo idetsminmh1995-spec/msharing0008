@@ -49,6 +49,9 @@ export { parseMusicXml, type MusicXmlParseResult } from "./import/musicxml.js";
 export {
   applyCommand,
   type CommandResult,
+  parseCommand,
+  serializeCommand,
+  type CommandParseResult,
   type DeleteEventCommand,
   type InsertEventCommand,
   type ReplaceEventCommand,
@@ -57,7 +60,9 @@ export {
   type LabelVoiceCommand,
   type ScoreCommand,
 } from "./commands/commands.js";
+export { applyTransaction, type TransactionResult } from "./commands/transaction.js";
 export {
+  applyHistoryTransaction,
   applyHistoryCommand,
   createHistory,
   redo,

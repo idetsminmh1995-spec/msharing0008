@@ -117,3 +117,88 @@ function replaceMeasure(document: ScoreDocument, target: VoiceTarget, measure: M
 function replaceStaff(document: ScoreDocument, target: VoiceTarget, staff: Staff): ScoreDocument {
   return { ...document, parts: document.parts.map((part) => part.id !== target.part.id ? part : { ...part, staves: part.staves.map((candidate) => candidate.id === target.staff.id ? staff : candidate) }) };
 }
+
+export interface CommandParseResult {
+  readonly command: ScoreCommand | null;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+/** Serialize a command with recursively sorted object keys for stable storage. */
+export function serializeCommand(command: ScoreCommand): string {
+  return JSON.stringify(sortObjectKeys(command));
+}
+
+/** Parse an untrusted serialized command without throwing. */
+export function parseCommand(source: string): CommandParseResult {
+  let value: unknown;
+  try {
+    value = JSON.parse(source) as unknown;
+  } catch {
+    return { command: null, diagnostics: [commandDiagnostic("COMMAND_INVALID_SERIALIZATION", "Serialized command is not valid JSON")] };
+  }
+  if (!isScoreCommand(value)) {
+    return { command: null, diagnostics: [commandDiagnostic("COMMAND_INVALID_SERIALIZATION", "Serialized value is not a supported score command")] };
+  }
+  return { command: value, diagnostics: [] };
+}
+
+function commandDiagnostic(code: string, message: string): Diagnostic {
+  return { severity: "error", code, message };
+}
+
+function isScoreCommand(value: unknown): value is ScoreCommand {
+  if (!isRecord(value) || typeof value.type !== "string") return false;
+  switch (value.type) {
+    case "insert-event":
+      return typeof value.partId === "string" && typeof value.staffId === "string"
+        && typeof value.measureId === "string" && typeof value.voiceId === "string"
+        && isScoreEventShape(value.event)
+        && (value.index === undefined || Number.isInteger(value.index));
+    case "delete-event":
+      return typeof value.eventId === "string";
+    case "replace-event":
+      return typeof value.eventId === "string" && isScoreEventShape(value.event);
+    case "update-measure":
+      return typeof value.measureId === "string" && isMeasureChangesShape(value.changes);
+    case "rename-staff":
+      return typeof value.staffId === "string" && typeof value.name === "string";
+    case "label-voice":
+      return typeof value.voiceId === "string" && typeof value.label === "string";
+    default:
+      return false;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isScoreEventShape(value: unknown): value is ScoreEvent {
+  if (!isRecord(value) || typeof value.id !== "string" || !isRecord(value.duration)
+      || typeof value.duration.numerator !== "number" || typeof value.duration.denominator !== "number") return false;
+  if (value.kind === "note") return isPitchShape(value.pitch);
+  if (value.kind === "rest") return true;
+  return value.kind === "chord" && Array.isArray(value.pitches) && value.pitches.length > 0 && value.pitches.every(isPitchShape);
+}
+
+function isPitchShape(value: unknown): boolean {
+  return isRecord(value) && typeof value.step === "string" && "ABCDEFG".includes(value.step)
+    && typeof value.alter === "number" && typeof value.octave === "number";
+}
+
+function isMeasureChangesShape(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const allowedKeys = new Set(["meter", "clef", "keySignature", "tempo"]);
+  if (Object.keys(value).some((key) => !allowedKeys.has(key))) return false;
+  if (value.meter !== undefined && (!isRecord(value.meter) || typeof value.meter.beats !== "number" || typeof value.meter.beatUnit !== "number")) return false;
+  if (value.clef !== undefined && (!isRecord(value.clef) || typeof value.clef.sign !== "string")) return false;
+  if (value.keySignature !== undefined && (!isRecord(value.keySignature) || typeof value.keySignature.fifths !== "number" || typeof value.keySignature.mode !== "string")) return false;
+  if (value.tempo !== undefined && (!isRecord(value.tempo) || typeof value.tempo.beatsPerMinute !== "number" || typeof value.tempo.beatUnit !== "number")) return false;
+  return true;
+}
+
+function sortObjectKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortObjectKeys);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortObjectKeys(value[key])]));
+}

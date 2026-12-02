@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyHistoryCommand, applyCommand, createHistory, createScore, redo, undo } from "../dist/index.js";
+import { applyHistoryCommand, applyHistoryTransaction, applyCommand, createHistory, createScore, redo, undo } from "../dist/index.js";
 
 function target() {
   const document = createScore({ id: "history-score" });
@@ -51,4 +51,29 @@ test("applies undo and redo deterministically and clears redo after a new comman
   const branched = applyHistoryCommand(undone, { type: "update-measure", measureId: measure.id, changes: { meter: { beats: 3, beatUnit: 4 } } });
   assert.equal(branched.history.future.length, 0);
   assert.equal(redo(branched.history).present, branched.history.present);
+});
+
+test("records a compound transaction as one undoable history step", () => {
+  const { document, staff, voice } = target();
+  const initial = createHistory(document);
+  const result = applyHistoryTransaction(initial, [
+    { type: "rename-staff", staffId: staff.id, name: "Violin" },
+    { type: "label-voice", voiceId: voice.id, label: "Solo" },
+  ]);
+  assert.equal(result.applied, true);
+  assert.equal(result.history.past.length, 1);
+  assert.equal(undo(result.history).present, document);
+  assert.equal(redo(undo(result.history)).present, result.history.present);
+});
+
+test("failed compound transactions preserve history identity", () => {
+  const { document, staff } = target();
+  const initial = createHistory(document);
+  const result = applyHistoryTransaction(initial, [
+    { type: "rename-staff", staffId: staff.id, name: "Violin" },
+    { type: "rename-staff", staffId: "missing", name: "Viola" },
+  ]);
+  assert.equal(result.applied, false);
+  assert.equal(result.history, initial);
+  assert.equal(result.history.present, document);
 });

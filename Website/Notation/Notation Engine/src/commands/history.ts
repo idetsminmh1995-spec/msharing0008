@@ -1,6 +1,7 @@
 import type { Diagnostic } from "../diagnostics.js";
 import type { ScoreDocument } from "../document/model.js";
 import { applyCommand, type CommandResult, type ScoreCommand } from "./commands.js";
+import { applyTransaction } from "./transaction.js";
 
 export interface CommandHistory {
   readonly past: readonly ScoreDocument[];
@@ -20,6 +21,17 @@ export function createHistory(document: ScoreDocument): CommandHistory {
 
 export function applyHistoryCommand(history: CommandHistory, command: ScoreCommand): HistoryResult {
   const result: CommandResult = applyCommand(history.present, command);
+  if (!result.applied) return { history, applied: false, diagnostics: result.diagnostics };
+  return {
+    history: { past: [...history.past, history.present], present: result.document, future: [] },
+    applied: true,
+    diagnostics: result.diagnostics,
+  };
+}
+
+/** Apply a compound edit as a single undoable history step. */
+export function applyHistoryTransaction(history: CommandHistory, commands: readonly ScoreCommand[]): HistoryResult {
+  const result = applyTransaction(history.present, commands);
   if (!result.applied) return { history, applied: false, diagnostics: result.diagnostics };
   return {
     history: { past: [...history.past, history.present], present: result.document, future: [] },
