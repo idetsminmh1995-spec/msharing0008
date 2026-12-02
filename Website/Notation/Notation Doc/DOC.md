@@ -1295,3 +1295,26 @@ The three-part checkpoint satisfies the newly covered fixture and loss-audit evi
 ### Next work
 
 Continue from this checkpoint with the remaining documented importer/exporter semantic fields and loss cases. Do not reinterpret the internal-ID exclusion as general identity preservation; IDs remain engine-local and are intentionally outside this MusicXML subset contract.
+
+## Phase 3X — Exporter loss and recovery diagnostic coverage
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added regression coverage for invalid tempo direction values and unsupported tempo beat units, including the deterministic words fallback.
+- Added coverage for division-limit timing loss, rounded durations, and durations too small to represent in the selected MusicXML divisions.
+- Added coverage for staff measure-count mismatch during multi-staff export.
+- These tests exercise existing exporter diagnostics without changing completed exporter behavior or rewriting prior Phase 3 work.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; 83 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the remaining Phase 3 audit with unmodeled MusicXML metadata and semantic round-trip cases. The acceptance gate remains open until the declared subset has complete owned-fixture coverage and documented fidelity limits.

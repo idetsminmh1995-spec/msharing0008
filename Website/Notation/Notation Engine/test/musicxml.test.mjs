@@ -238,6 +238,40 @@ test("reports rounded numeric event onsets during MusicXML export", () => {
   assert.deepEqual(reparsed?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.onsetPosition, { numerator: 5, denominator: 16 });
 });
 
+test("reports invalid tempo directions and unsupported tempo units during export", () => {
+  const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><words>tempo</words></direction-type></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`).document;
+  assert.ok(parsed);
+  const measure = parsed.parts[0].staves[0].measures[0];
+  const direction = measure.directions?.[0];
+  assert.ok(direction);
+  const invalidTempo = { ...parsed, parts: [{ ...parsed.parts[0], staves: [{ ...parsed.parts[0].staves[0], measures: [{ ...measure, tempo: { beatsPerMinute: 96, beatUnit: 3 }, directions: [{ ...direction, kind: "tempo", value: "fast" }] }] }] }] };
+  const result = exportMusicXml(invalidTempo);
+  assert.ok(codes(result).includes("EXPORT_INVALID_TEMPO_DIRECTION"));
+  assert.ok(codes(result).includes("EXPORT_UNSUPPORTED_TEMPO_UNIT"));
+  assert.match(result.source, /<words>fast<\/words>/);
+});
+
+test("reports export timing limits for rounded and unrepresentable durations", () => {
+  const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration></note></measure></part></score-partwise>`).document;
+  assert.ok(parsed);
+  const measure = parsed.parts[0].staves[0].measures[0];
+  const voice = measure.voices[0];
+  const event = voice.events[0];
+  const changed = { ...parsed, parts: [{ ...parsed.parts[0], staves: [{ ...parsed.parts[0].staves[0], measures: [{ ...measure, voices: [{ ...voice, events: [{ ...event, duration: { numerator: 1, denominator: 10000000 } }] }] }] }] }] };
+  const result = exportMusicXml(changed);
+  assert.ok(codes(result).includes("EXPORT_DIVISIONS_LIMITED"));
+  assert.ok(codes(result).includes("EXPORT_DURATION_ROUNDED"));
+  assert.ok(codes(result).includes("EXPORT_UNREPRESENTABLE_DURATION"));
+});
+
+test("reports mismatched staff measure counts during export", async () => {
+  const original = parseMusicXml(await readFile(multistaffFixturePath, "utf8")).document;
+  assert.ok(original);
+  const part = original.parts[0];
+  const changed = { ...original, parts: [{ ...part, staves: [part.staves[0], { ...part.staves[1], measures: [] }] }] };
+  assert.ok(codes(exportMusicXml(changed)).includes("EXPORT_STAFF_MEASURE_MISMATCH"));
+});
+
 
 test("exports and reimports multiple staves and voices without cursor underflow", async () => {
   const source = await readFile(multistaffFixturePath, "utf8");
