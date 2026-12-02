@@ -1,487 +1,406 @@
 # M Sharing Notation Engine — Product Direction and Implementation Plan
 
-**Status:** Product scope re-baselined; implementation is paused until this plan is accepted
+**Status:** Scope re-baselined; implementation is paused until this plan is accepted
 **Scope date:** 2026-12-02
 **Owner:** M Sharing
-**Target:** MuseScore လို စာရွက်တေးဂီတ notation ကို ရေးနိုင်၊ ပြင်နိုင်၊ သိမ်းနိုင်၊ import/export လုပ်နိုင်ပြီး ပိုမိုတိုးချဲ့နိုင်သော M Sharing ကိုယ်ပိုင် Notation Engine
+**Product:** Independent, reusable Music Notation Core Engine
+**Target package:** `Website/Notation/Notation Engine/`
 
 ---
 
-## 1. Product vision
+## 1. Purpose and product boundary
 
-M Sharing Notation Engine သည် ရိုးရိုး SVG notation renderer မဟုတ်ဘဲ **professional score authoring engine** ဖြစ်ရမည်။ User သည် အလွတ် score တစ်ခုမှ စတင်၍ staff၊ clef၊ key signature၊ time signature၊ note၊ rest၊ chord၊ tie၊ slur၊ dynamics၊ articulations၊ lyrics၊ parts နှင့် အခြား notation objects များကို တိကျစွာ ရေးသား/ပြင်ဆင်နိုင်ရမည်။ Score ကို page အဖြစ်လည်းကောင်း၊ continuous/scroll view အဖြစ်လည်းကောင်း reproducibly ထုတ်ပြနိုင်ရမည်။
+M Sharing Notation Engine is an independent software core for understanding, validating, transforming, timing, engraving, laying out, and rendering musical notation. It is a reusable engine/library, not a music-writing application. Multiple present or future applications may call it without the engine depending on any one consumer.
 
-Engine သည် host UI မဟုတ်ပါ။ သို့သော် UI/editor တစ်ခုက အောက်ပါလုပ်ဆောင်ချက်များကို မူတည်၍ တည်ဆောက်နိုင်ရန် document model၊ edit commands၊ layout၊ rendering၊ import/export နှင့် diagnostics တို့ကို ခိုင်မာသော API အဖြစ် ပေးရမည်။
+The engine owns the semantic music document, notation-related calculations and transformations, programmatic editing commands, interchange, engraving geometry, page/system layout, glyph metrics, rendering, and stable diagnostics. It exposes these capabilities through a versioned, documented public API. It does not own the user interface or user-facing writing workflow.
 
-### 1.1 MuseScore မှ လေ့လာမည့် product capability များ
+### 1.1 What the engine does
 
-MuseScore ကို **အလုပ်လုပ်နိုင်စွမ်း၏ reference point** အဖြစ်သာ သတ်မှတ်မည် — score creation, editing, engraving, playback-related timing data, parts, import/export နှင့် print-quality output ကဲ့သို့သော user needs များကို လေ့လာမည်။ Code၊ internal data structure၊ UI layout၊ icons၊ fonts၊ templates၊ fixtures၊ implementation detail တစ်စုံတစ်ရာကို ကူးယူမည်မဟုတ်ပါ။
+The target core includes these capability areas, delivered incrementally and subject to the phase gates in this plan:
 
-### 1.2 M Sharing ၏ ကိုယ်ပိုင်အာရုံစိုက်မှု
+1. **Music document core:** score, parts, instruments, staves, measures, voices, notes, rests, chords, pitch, duration, rhythm, tuplets, ties, clefs, key/time signatures, accidentals, articulations, dynamics, lyrics, directions, and related semantic data.
+2. **Score processing:** exact timing, event positions, voice/staff relationships, transposition, supported structural transformations, semantic validation, and deterministic diagnostics.
+3. **Programmatic editing API:** immutable insert/delete/replace/update and structural/metadata commands; atomic compound transactions; undo/redo history. These are APIs for calling software, not user-facing editing tools.
+4. **Engraving and layout:** notation geometry, note/stem/beam/flag/dot/accidental placement, ties/slurs, mark placement, staff spacing, collision handling, measures, systems, pages, and page composition.
+5. **Glyphs and rendering:** an M Sharing-owned glyph catalog and metrics, deterministic SVG generation, score rendering, and page rendering.
+6. **Interchange and output:** MusicXML import/export, documented semantic round-trip expectations, SVG output, and later PDF/print-ready output. Unsupported or lossy content must be surfaced through diagnostics rather than silently discarded.
 
-M Sharing engine ကို အောက်ပါ engineering principles ဖြင့် ကိုယ်ပိုင်တည်ဆောက်မည် —
+The plan describes intended capabilities, not delivered ones. Naming a feature here does not imply that it already exists, that it is complete, or that the engine has parity with any commercial or open-source notation application.
 
-- **Semantic-first document:** output SVG ကို source of truth မထားဘဲ အဓိပ္ပာယ်ရှိသော score document ကို source of truth ထားမည်။
-- **Deterministic engraving:** input document၊ options နှင့် engine version တူလျှင် layout/render output တူရမည်။
-- **Command-based editing:** edit တိုင်းကို validate လုပ်နိုင်သော command/transaction အဖြစ် ကိုင်တွယ်ပြီး undo/redo နှင့် future collaboration အတွက် အခြေခံထားမည်။
-- **Renderer independence:** SVG သည် ပထမဆုံး output ဖြစ်သော်လည်း document model နှင့် layout model ကို renderer တစ်ခုတည်းအပေါ် မချည်နှောင်ရ။
-- **Responsive and accessible output:** page၊ screen၊ high-DPI၊ print နှင့် assistive technology များအတွက် semantic metadata/reading order ထည့်နိုင်ရန် architecture ထဲကတည်းက ထည့်စဉ်းစားမည်။
-- **Extensibility:** instrument၊ notation style၊ exporter၊ layout rule နှင့် editor command များကို နောက်ပိုင်းတွင် extension အဖြစ် ထည့်နိုင်ရမည်။
+### 1.2 What the engine explicitly does not do
 
----
+Notation Engine must not implement or depend on:
 
-## 2. မကူးယူခြင်းနှင့် originality policy
+- Note-input toolbar or mouse-/keyboard-based note-entry interface.
+- Editor workspace, selection/cursor UI, editor menus/toolbars, or frontend interaction logic.
+- Instrument-specific user writing panels or workflows for piano, guitar, bass, drums, violin, viola, cello, or orchestral instruments.
+- User-facing Save/Open flows, account state, or application document workspace.
+- Writer Engine or another host application's document model or UI framework.
+- Browser DOM, browser window globals, or a particular frontend framework.
+- Network services, Cloudflare, Supabase, or a collaboration backend.
+- SoundFont management, audio synthesis, or playback engine behavior.
+- Video Engine, video timeline, or frame loop.
 
-M Sharing Notation Engine သည် MuseScore-inspired capability ရှိနိုင်သော်လည်း **independent implementation** ဖြစ်ရမည်။
+Notation Engine may provide APIs that an application needs, but it must remain an independently testable core. Timing metadata is in scope; production playback and audio synthesis are not.
 
-- MuseScore source code၊ GPL code၊ private implementation detail၊ test fixture၊ icon၊ font၊ SVG path၊ sound asset၊ UI artwork သို့မဟုတ် copied text များကို အသုံးမပြုရ။
-- MuseScore ၏ class names၊ module names၊ file layout၊ data schema နှင့် API shape များကို တိုက်ရိုက်မတုပရ။
-- Product requirement များကို user need အဖြစ် ရေးသားပြီး ကိုယ်ပိုင် domain model၊ naming၊ algorithms နှင့် tests ဖြင့် အကောင်အထည်ဖော်ရမည်။
-- Third-party format specification (ဥပမာ MusicXML) ကို format standard အဖြစ်သာ implement လုပ်မည်။ License နှင့် attribution လိုအပ်ချက်ရှိသည့် dependency/asset များကို `Notation Doc` တွင် မှတ်တမ်းတင်မည်။
-- မသေချာသော code/asset provenance ရှိပါက မသုံးဘဲ အသစ်ပြန်ရေးမည်။
-- M Sharing logo၊ UI၊ notation glyphs၊ templates နှင့် style defaults များကို ကိုယ်ပိုင်ဖန်တီးမည်။
+### 1.3 Writer Engine is the separate writing application
 
----
+**Writer Engine** is a separate future application/component responsible for the actual music-writing product experience: editor workspace, note input, selection and cursor interaction, menus/toolbars, instrument-specific panels, frontend behavior, and user-facing open/save workflows. Writer Engine is a consumer of Notation Engine; it is not a submodule or dependency of Notation Engine.
 
-## 3. Scope boundary
-
-### 3.1 ယခု project ၏ scope
-
-လက်ရှိ repository scope သည် အောက်ပါ folder နှင့် ၎င်း၏ တိုက်ရိုက်သက်ဆိုင်သော files များသာ ဖြစ်သည် —
+The intended dependency direction is one-way:
 
 ```text
-Website/Notation/Notation Engine/
+Writer Engine (future application and user workflow)
+        │ calls documented, versioned public API
+        ▼
+Notation Engine API
+        ▼
+Music Document / Commands / Validation / Timing
+        ▼
+Engraving Geometry / Layout / Glyphs / Renderer / Interchange
+```
+
+Other consumers (for example, a web viewer, print/export tool, or a future video adapter) may use the same engine API independently. No consumer implementation is part of this plan unless explicitly added to the repository scope in a later, separately approved plan.
+
+---
+
+## 2. Independence and architecture contract
+
+### 2.1 Runtime independence
+
+Notation Engine must not depend on Writer Engine, browser DOM/window objects, a frontend framework, user/account state, network services, SoundFont/audio playback, Video Engine, Cloudflare, or Supabase. Core operations must work in a supported non-UI runtime (initially Node.js); worker/browser compatibility may be added without making the core depend on browser globals.
+
+Host-specific concerns belong in consumer adapters outside the core. This plan defines the core contract and does not authorize implementation in Writer, Video, Website UI, or other folders.
+
+### 2.2 Responsibility layers
+
+```text
+Public API / versioned contracts
+        ↓
+Semantic Music Document
+        ↓
+Commands / Transactions / History
+        ↓
+Validation / Exact Timing / Transformations
+        ↓
+MusicXML Import and Export
+        ↓
+Engraving Geometry and Glyph Metrics
+        ↓
+Measure / System / Page Layout
+        ↓
+Renderer (SVG first; PDF/print later)
+```
+
+A layer must not mutate another layer's internal objects. Immutable values or controlled atomic operations are the default. Diagnostics must have stable codes and deterministic ordering where ordering is meaningful. API results must make recovery and unsupported/lossy cases observable.
+
+### 2.3 Public API contract
+
+The public package entry point (`src/index.ts`) is the supported boundary; consumers must not rely on internal module paths. Public contracts should be typed, documented, versioned where serialized or persisted, deterministic for equal inputs/options/version, and free of host-specific objects.
+
+The API is expected to grow around the existing and planned operations, including:
+
+- Create, validate, and serialize semantic score documents.
+- Parse/import and export MusicXML, returning diagnostics and explicit loss information.
+- Apply individual commands and atomic transactions; create/use undo/redo history.
+- Calculate timing and supported score transformations such as transposition.
+- Engrave/layout a score into renderer-neutral geometry and page/system results.
+- Render deterministic SVG and, in a later phase, provide print/PDF output contracts.
+
+Exact names and types are locked only when their phase's contract tests and documentation are ready. Avoid promising APIs that have not been implemented. Breaking changes to public or serialized contracts require an explicit versioning/migration policy and compatibility tests.
+
+### 2.4 Independent testing contract
+
+Core tests must run without Writer Engine, DOM, network, credentials, audio resources, or production services. Unit tests cover values, diagnostics, commands, timing, geometry, layout, and render structures. Owned fixtures cover notation capabilities and interchange. Integration tests exercise the supported end-to-end pipeline. Determinism, input immutability, bounded recovery for malformed input, and observable unsupported/lossy content are explicit test concerns.
+
+The package verification command currently documented by the engine package is `npm run verify` (typecheck, build, and Node tests). A phase is complete only when its stated acceptance criteria pass and the evidence is recorded in `Website/Notation/Notation Doc/DOC.md`. Do not change that file as part of this planning-only task.
+
+---
+
+## 3. Scope and repository restrictions
+
+This plan governs the Notation Engine package and its own future implementation work. The planning task that created this revision changes only:
+
+```text
 Website/Notation/Notation Plan/PLAN.md
-Website/Notation/Notation Doc/DOC.md
 ```
 
-Notation Engine ထဲတွင် source၊ tests၊ fixtures၊ build configuration နှင့် engine documentation များ ပါဝင်မည်။
+Engine implementation phases may change only the files necessary within `Website/Notation/Notation Engine/` and its tests/fixtures, unless a later explicitly approved task expands scope. The following are not included in this plan's implementation scope:
 
-### 3.2 မထိရမည့်အရာများ
+- Writer Engine or host Website UI.
+- Video Engine, Drum/Guitar/Piano/Metronome/Writer modules.
+- Sound Engine, SoundFont assets, or audio synthesis.
+- Production deployment, account systems, or collaboration backend.
+- Unrelated repository files.
 
-အောက်ပါ modules များကို ယခု project အတွင်း မပြင်ရ —
-
-- Video Engine
-- Writer Engine
-- Sound Engine / SoundFont assets
-- host Website UI
-- unrelated Website modules
-- production deployment, account, collaboration backend
-
-Notation Engine သည် timing/event information ပေးနိုင်သော်လည်း production audio synthesis သည် Sound Engine ၏ သီးခြားတာဝန်ဖြစ်သည်။
-
-### 3.3 Engine အဖြစ် လည်ပတ်ရမည့် contract
-
-Notation Engine သည် standalone application မဟုတ်ဘဲ **host-independent reusable engine/runtime** ဖြစ်ရမည်။ Video Engine၊ Writer Engine၊ web/screen renderer၊ print/export pipeline သို့မဟုတ် နောက်ပိုင်းတွင် ထပ်မံပေါ်လာမည့် host တစ်ခုခုက engine package ကို import/call လုပ်ပြီး တူညီသော score model၊ command၊ validation၊ layout နှင့် render services များကို အသုံးပြုနိုင်ရမည်။
-
-Host module များသည် Notation Engine ၏ internal objects၊ DOM၊ SVG implementation သို့မဟုတ် layout algorithm ကို တိုက်ရိုက်မထိရ။ Host သည် versioned public API၊ immutable document snapshot၊ command result၊ layout result နှင့် render/export result များမှတစ်ဆင့်သာ ဆက်သွယ်ရမည်။
-
-Consumer တစ်ခုချင်းစီ၏ အဓိကလိုအပ်ချက်သည် မတူနိုင်သည် — Writer သည် interactive editing နှင့် document persistence ကို အဓိကသုံးမည်၊ Video သည် time-coded score state နှင့် frame-stable rendering ကို အဓိကသုံးမည်၊ screen/web သည် responsive layout၊ hit testing နှင့် accessibility metadata ကို အဓိကသုံးမည်၊ export pipeline သည် deterministic page/output ကို အဓိကသုံးမည်။ ထိုကွာခြားချက်များကို engine core ထဲတွင် host-specific branch များဖြင့် မဖြေရှင်းဘဲ adapter contract နှင့် options ဖြင့် ခွဲခြားမည်။
-
-အနာဂတ် consumer adapters များသည် အောက်ပါကဲ့သို့ သီးခြား layer ဖြစ်ရမည် —
-
-```text
-M Sharing Notation Engine Core
-        ├── Writer adapter
-        ├── Video adapter
-        ├── Web/screen adapter
-        ├── Print/export adapter
-        └── Future host adapters
-```
-
-Engine package သည် DOM၊ browser window၊ video timeline၊ Writer document store၊ SoundFont၊ network၊ account state သို့မဟုတ် host UI ကို မလိုအပ်ဘဲ Node/server/browser worker ကဲ့သို့ environment များတွင် run နိုင်ရမည်။ Host integration ကို ယခု repository scope ထဲတွင် မရေးသေးသော်လည်း API design နှင့် test contract ကို အဲဒီ reuse များအတွက် အစကတည်းက ပြင်ဆင်ထားရမည်။
-
-### 3.4 Final product အတွက် engine က support လုပ်ရမည့် capability များ
-
-အဆင့်လိုက်ပြီးနောက် engine သည် အနည်းဆုံး အောက်ပါ workflow ကို enable လုပ်ရမည် —
-
-1. Empty score ဖန်တီးခြင်း
-2. Instrument/part/staff/voice များ သတ်မှတ်ခြင်း
-3. Meter၊ tempo၊ key၊ clef၊ barline နှင့် measure structure ပြင်ခြင်း
-4. Note/rest/chord/tuplet/tie/slur နှင့် duration များ ရေးခြင်း
-5. Dynamics၊ articulation၊ ornament၊ text၊ lyric၊ rehearsal mark နှင့် expression များ ထည့်ခြင်း
-6. Existing score ကို selection/command ဖြင့် ပြင်ခြင်း၊ undo/redo လုပ်ခြင်း
-7. Parts နှင့် full score ကို layout လုပ်ခြင်း
-8. SVG၊ print-oriented output နှင့် နောက်ပိုင်း PDF/other targets သို့ export လုပ်ခြင်း
-9. MusicXML import/export ဖြင့် data exchange လုပ်ခြင်း
-10. Deterministic diagnostics နှင့် validation ရရှိခြင်း
+Create directories and modules only when a phase needs them. Do not create empty scaffolding in advance.
 
 ---
 
-## 4. Architecture contract
+## 4. Product capabilities and measurable requirements
 
-### 4.1 Source-of-truth layers
+The following are product targets, not claims of current support. Each capability must have owned test fixtures, explicit expected semantics/output, and a phase gate before it may be called supported. Acceptance thresholds below establish minimum test evidence; they do not promise universal engraving perfection.
 
-```text
-Document Model
-    ↓
-Edit Commands / Transactions
-    ↓
-Semantic Validation + Timing Resolution
-    ↓
-Layout Model (systems, measures, glyph placements, bounding boxes)
-    ↓
-Renderer (SVG first; other targets later)
-    ↓
-Export / Host adapter
-```
+### 4.1 Core musical semantics and editing
 
-Layer တစ်ခုသည် အောက် layer ၏ internal object ကို မပြင်ရ။ Immutable value object သို့မဟုတ် controlled transaction ဖြင့်သာ ပြောင်းလဲရမည်။
+- Model a score with multiple parts, instruments, staves, measures, and voices; preserve stable identities and deterministic serialization.
+- Represent note, rest, chord, pitch, written/effective duration, tuplets, ties, clefs, key/time signatures, accidentals, directions, lyrics, dynamics, and articulations as applicable to the supported phase.
+- Support exact rational timing for event positions and duration calculations where required; test non-binary divisions and tuplet timing without floating-point drift in exact operations.
+- Validate structure and musical constraints with stable diagnostic codes; malformed or unsupported input must not silently corrupt the document.
+- Editing operations must be immutable and atomic: a failed command/transaction leaves the original document/history unchanged; successful command → undo → redo returns deterministic states.
+- Transposition must have fixtures covering chromatic and diatonic movement, key-signature policy, instrument transposition, and boundary/error diagnostics before the feature is marked complete.
 
-### 4.2 Core နှင့် consumer adapter ခွဲခြားမှု
+### 4.2 Instrument and notation families
 
-Core သည် score semantics၊ editing၊ validation၊ timing၊ layout နှင့် renderer-neutral result များကို ပိုင်ဆိုင်မည်။ Adapter သည် host input/output ကို core contract သို့ ပြောင်းပေးမည်။ ဥပမာ Video adapter သည် timeline time ကို score snapshot/visibility options အဖြစ်ပြောင်းနိုင်သော်လည်း core ထဲတွင် video frame loop မပါရ။ Writer adapter သည် editor selection ကို core command အဖြစ်ပြောင်းနိုင်သော်လည်း core ထဲတွင် Writer document tree မပါရ။
+Instrument-specific input interfaces are excluded, but the semantic model, import/export, engraving, and layout may support their notation requirements in phases:
 
-Core API သည် synchronous deterministic operation များနှင့် explicitly controlled worker-safe operation များကို ခွဲခြားထားရမည်။ Consumer တစ်ခုက engine instance များစွာ ဖန်တီးနိုင်ပြီး global mutable state မရှိရ။ Engine version၊ style version နှင့် schema version ကို result metadata တွင် ထည့်နိုင်ရမည်။
+| Capability | Minimum measurable acceptance evidence before marking supported |
+|---|---|
+| Piano grand staff | Owned two-staff fixture with treble/bass clefs, aligned measures, cross-staff relationship case, and no unintended staff/measure clipping or collision in the approved render/layout checks. |
+| Multiple voices | At least two voices in one staff and multiple staves; exact event onsets retained, voice-specific stems/beams tested, and no unintended event loss in MusicXML round-trip fixtures. |
+| Drum/percussion notation | Fixture for unpitched percussion mapping, percussion clef, notehead/instrument identity, and at least one supported percussion articulation; unsupported mappings produce explicit diagnostics. |
+| Guitar and bass | Fixtures for standard notation, instrument transposition/range policy, and supported guitar/bass-specific marks; all unsupported constructs are diagnosed. No user-facing guitar/bass panel is part of this engine. |
+| Standard notation and tablature | Linked standard/tab score fixture with string/fret assignment and synchronization rules; verify round-trip of supported fields and deterministic layout. Tablature is not complete until both semantic constraints and rendering are tested. |
+| Violin, viola, cello, orchestral instruments | Owned fixtures for instrument identity, clef/range/transposition policy as applicable, multiple parts, and score-level layout; unsupported instrument conventions produce stable diagnostics. |
+| Grace notes | Fixtures for supported grace-note types, attachment/ordering, spacing, and playback-independent timing semantics; verify no collision with the principal note in approved layout checks. |
+| Repeats, endings, segno, coda | Semantic fixtures for repeat start/end, first/second endings, segno, and coda; validate navigation/structure relationships and MusicXML round-trip or report each unsupported/lost field. |
+| Chord symbols | Semantic chord-symbol fixture set covering root, quality, and supported alterations/bass note; parser/exporter and layout tests must preserve supported meaning and diagnose unsupported syntax. |
+| Lyrics | Multiple lyric verses and syllable/separator behavior fixtures; verify alignment and explicit diagnostics for unmodeled lyric attributes. |
+| Dynamics and articulations | Fixtures for representative dynamic levels, dynamic/text directions, and supported articulations; test semantic retention, placement, and export loss diagnostics. |
 
-### 4.3 Module ownership
+“Supported” means the tested subset above is satisfied and documented. It does not mean every notation dialect, instrument, or edge case is supported.
 
-```text
-src/document/       Score document, parts, staves, measures, voices
-src/music/          Pitch, duration, meter, key, tempo, rhythmic calculations
-src/commands/        Validated edit commands, transactions, undo/redo contracts
-src/diagnostics/     Stable diagnostic codes and source locations
-src/import/          MusicXML and future format adapters
-src/export/          MusicXML and future interchange adapters
-src/layout/          Measure spacing, systems, pages, collision solving
-src/glyphs/          M Sharing-owned notation glyph catalog and metrics
-src/render/          SVG renderer and semantic output metadata
-src/style/           Engraving style and user-configurable layout options
-src/adapters/        Host-neutral adapter contracts; no Video/Writer implementation here
-test/fixtures/       Small, owned, license-safe score fixtures
-test/                Unit, property, snapshot, integration and regression tests
-```
+### 4.3 Engraving, system/page composition, and output
 
-Phase စတင်သောအခါ လိုအပ်သည့် module များကိုသာ ဖန်တီးမည်။ Empty folders များကို ကြိုတင်မဖန်တီးရ။
+- Geometry must be inspectable without rendering and use documented coordinate/unit conventions.
+- Layout fixtures must include single staff, piano grand staff, multiple parts, multiple voices, beams/rests, and representative marks; detect/report overlaps, collisions, clipping, and overflow instead of silently hiding them.
+- Multi-system and multi-page scores must have fixtures that force at least two systems and two pages. Verify deterministic system/page breaks, complete measure assignment, margins, page bounds, and no clipped notation in the canonical geometry/render checks.
+- Page justification must have explicit options and tests for both justified and non-justified layouts; identical document/options/version must return identical coordinates.
+- SVG must be structurally valid and deterministic; stable element/source references, semantic labels, and reading-order hooks are tested when introduced.
+- PDF/print output is a later capability and requires print-oriented page fixtures, page-size/margin checks, embedded/fallback font policy, and repeatable output verification before claiming production readiness.
+- Advanced engraving (including collision resolution and instrument-specific conventions) is evaluated per fixture and diagnostic; no single test set constitutes commercial feature parity.
 
-### 4.4 Public API direction
+### 4.4 Interchange and round-trip
 
-Public API သည် implementation details မထွက်စေရ။ အနာဂတ် shape သည် အောက်ပါ concept များကို ပံ့ပိုးရမည် —
-
-- `createScore(options)`
-- `parseMusicXml(source, options)`
-- `applyCommand(document, command)`
-- `undo(document)` / `redo(document)`
-- `layoutScore(document, options)`
-- `renderSvg(layout, options)`
-- `exportMusicXml(document, options)`
-- `validate(document)`
-- `createEngine(options)`
-- `createSnapshot(document, options)`
-- `getCapabilities()`
-- `disposeEngine(engine)`
-
-`createEngine` သည် host တစ်ခုအတွက် global singleton မဟုတ်ရ။ `getCapabilities` သည် consumer က engine version/feature support ကို စစ်နိုင်ရန် stable capability list ပေးရမည်။ `disposeEngine` သည် worker/resource lifecycle ကို ရှင်းလင်းနိုင်ရန် ထည့်ထားခြင်းဖြစ်သည်။ အမည်များနှင့် type အသေးစိတ်ကို Phase 1 document model အပြီးမှ lock လုပ်မည်။ API ကို implementation မစမီ test နှင့် contract documentation ဖြင့် အတည်ပြုရမည်။
+- MusicXML import/export is a documented subset. Owned hand-authored fixtures must parse → model → export → parse with semantic equivalence for every field claimed as supported.
+- Formatting byte equality is not required unless a later contract explicitly requires it. Layout-specific preservation must be stated separately.
+- Every ignored, downgraded, approximated, or unsupported feature must produce a stable diagnostic or documented loss report where applicable. Valid score content should be retained during bounded recovery.
 
 ---
 
-## 5. Implementation phases
+## 5. Revised implementation phases
 
-### Phase 0 — Product contract, inventory, and architecture
+The phases below are dependency-ordered. **A phase is not complete merely because a related function or checkpoint exists.** Complete a phase only when all acceptance criteria pass and the DOC.md records actual files, commands, results, limitations, and next step.
 
-**ရည်ရွယ်ချက်:** Final target ကိုရှင်းလင်းပြီး engine boundary ကို သတ်မှတ်ရန်။
+### Phase 0 — Product scope and architecture contract
 
-**Deliverables:**
+**Goal:** Establish the independent core, public boundary, ownership rules, and verification baseline.
 
-- MuseScore-class capability map နှင့် M Sharing differentiator list
-- originality/non-copying policy
-- layer/module ownership
-- public pipeline boundary
-- host-independent consumer/adapter contract
-- verification command
-- existing code ကို keep/repair/simplify/defer အဖြစ် ဆုံးဖြတ်ထားသော record
+**Deliverables and acceptance criteria:**
+- State that Notation Engine is a reusable Music Notation Core Engine, not a writing application.
+- Define the one-way Writer Engine → Notation Engine API boundary and host-independent runtime exclusions.
+- Define module ownership, public API/versioning direction, tests, and documentation gate.
+- Record keep/repair/defer/remove decisions only with evidence.
 
-**Current status:** Foundation scaffold complete in commit `0c73203`; this plan update re-baselines the product target. Phase 1 မစမီ ဤ plan ကို source of truth အဖြစ် အသုံးပြုမည်။
+**Historical status:** The original Phase 0 scaffold is recorded as complete in DOC.md, including the initial public pipeline boundary, typed contracts, package scripts, and `npm run verify`. The new Writer/Core distinction is a product-scope re-baseline in this Plan; do not claim that a future Writer adapter or full API contract has been implemented. Implementation remains paused pending acceptance of this revised plan.
 
-**Gate:** Product scope၊ architecture layers၊ module ownership နှင့် originality boundary မရှင်းလင်းလျှင် implementation မစရ။
+### Phase 1 — Semantic music document model and score processing
 
-Video၊ Writer၊ web/screen နှင့် export consumers များသည် core internal implementation မသိဘဲ public contract မှတစ်ဆင့် အသုံးပြုနိုင်မည့် boundary ကိုလည်း gate အဖြစ် အတည်ပြုရမည်။
+**Goal:** Represent music as a stable semantic document and provide deterministic validation/timing primitives independent of UI and renderer.
 
-### Phase 1 — Semantic music primitives and document model
-
-**ရည်ရွယ်ချက်:** Score ကို SVG မဟုတ်ဘဲ semantic document အဖြစ် ကိုယ်စားပြုရန်။
-
-**Status:** In progress. Semantic primitives နှင့် initial score document model ကို Phase 1A အဖြစ် တည်ဆောက်ပြီး `Notation Doc/DOC.md` တွင် verification evidence မှတ်တမ်းတင်ထားသည်။ Parser နှင့် Phase 1 gate အပြည့်အစုံ မပြီးသေးပါ။
-
-**အဓိကလုပ်ဆောင်ရန်:**
-
-- `Pitch`, `WrittenDuration`, `TupletRatio`, `Meter`, `KeySignature`, `Clef`, `Tempo` value objects
-- `Score`, `Part`, `Staff`, `Measure`, `Voice`, `Event` model
-- Note, rest, chord, grace note, tie, lyric/text anchor များ၏ semantic representation
-- Stable IDs၊ ordering၊ ownership နှင့် serialization rules
-- Measure duration validation နှင့် diagnostic codes
-- Immutable update/clone policy
+**Scope:** score/part/instrument/staff/measure/voice/event model; core pitch/duration/meter/key/clef/tempo values; IDs and serialization; event onset/timing; tuplet-effective timing; validation and diagnostics; semantic transformations as explicitly scheduled.
 
 **Acceptance criteria:**
+- Owned model fixtures construct and serialize deterministically.
+- Duplicate IDs, invalid values, broken references, unsupported events, duration overflow, and timeline errors have stable diagnostics and do not mutate inputs.
+- Exact rational timing, ordering, tuplet scaling, and bounded cursor recovery are tested.
+- Test model semantics without layout, SVG, Writer Engine, or DOM.
+- Full phase completion requires the richer semantics and acceptance coverage listed in Sections 4 and 5.1; the existing timing milestones alone do not close it.
 
-- Representative hand-authored documents များကို semantic model အဖြစ် တည်ဆောက်နိုင်ရမည်။
-- Same input document သည် stable serialization ရှိရမည်။
-- Invalid duration၊ duplicate ID၊ broken reference နှင့် unsupported event များကို deterministic diagnostics ဖြင့် ဖော်ပြရမည်။
-- Renderer မပါဘဲ model unit tests ဖြင့် score correctness စစ်နိုင်ရမည်။
+**Status:** In progress. DOC.md records Phase 1A–1J work and the current phase remains open. Historical checkpoints and their verification counts are listed in Section 6.
 
-#### Phase 1G implementation checkpoint — onset-based timing validation
+### Phase 2 — Core commands, transactions, and history
 
-Phase 1F မှ ထွက်လာသော renderer-neutral `onset` metadata ကို အသုံးပြု၍ `validateScore()` သည် onset ရှိသော voice တစ်ခု၏ occupied interval ကို `onset + duration` ဖြင့် စစ်ဆေးသည်။ Legacy hand-authored events များအတွက် duration-sum validation ကို ဆက်လက်ထိန်းသိမ်းထားသည်။ Voice အတွင်း onset ပြန်နောက်ကျသွားပါက recoverable `EVENT_TIMELINE_OUT_OF_ORDER` warning ထုတ်သည်။ Regression tests နှင့် `npm run verify` (15 tests) ဖြင့် အတည်ပြုပြီးဖြစ်သည်။
+**Goal:** Provide safe programmatic document editing operations, not an editor UI.
 
-နောက်တစ်ဆင့်မှာ complex divisions နှင့် tuplets အတွက် exact rational timing positions ထည့်ပြီး parser cursor recovery နှင့် measure validation တွင် အသုံးပြုရန် ဖြစ်သည်။
-
-#### Phase 1H implementation checkpoint — exact rational timing positions
-
-`TimingPosition` ကို normalized non-negative rational value အဖြစ် ထည့်ပြီး MusicXML measure cursor၊ `<backup>` နှင့် `<forward>` recovery ကို floating-point arithmetic မသုံးဘဲ လုပ်ဆောင်သည်။ Event များတွင် compatibility အတွက် numeric `onset` နှင့် exact source အဖြစ် `onsetPosition` နှစ်မျိုးလုံး ရှိသည်။ Parser/model tests အပါအဝင် `npm run verify` သည် 17 tests အားလုံး pass ဖြစ်သည်။
-
-နောက်တစ်ဆင့်မှာ tuplet ratio များကို effective timing positions တွင် အသုံးပြုပြီး malformed timing sequences အတွက် bounded recovery diagnostics ထည့်ရန် ဖြစ်သည်။
-
-#### Phase 1I implementation checkpoint — tuplet-effective timing and bounded recovery
-
-`effectiveTimingDuration()` ဖြင့် written duration ကို `actual:normal` tuplet ratio အတိုင်း exact rational effective duration သို့ ပြောင်းပြီး MusicXML cursor advancement နှင့် exact event-end validation တွင် အသုံးပြုသည်။ Malformed/incomplete tuplet metadata များကို `INVALID_TUPLET_RATIO` warning ဖြင့် recover လုပ်ပြီး note ကို မဖျက်ပါ။ Verification တွင် tests 20 ခုလုံး pass ဖြစ်သည်။
-
-နောက်တစ်ဆင့်မှာ malformed `<backup>`/`<forward>` sequence coverage နှင့် explicit timing diagnostics ဖြင့် Phase 1 timing gate ကို ပိတ်ရန် ဖြစ်သည်။
-
-#### Phase 1J implementation checkpoint — bounded backup/forward recovery
-
-`<forward>` က measure boundary ကျော်သွားပါက `TIME_CURSOR_EXCEEDS_MEASURE` diagnostic ထုတ်ပြီး exact measure end သို့ cursor clamp လုပ်သည်။ Measure start မတိုင်မီသွားသော `<backup>` ကို `NEGATIVE_TIME_CURSOR` ဖြင့် recover လုပ်ပြီး malformed/non-positive shift ကို `INVALID_TIME_SHIFT` ဖြင့် recover လုပ်သည်။ Tests 22 ခုလုံး pass ဖြစ်ပြီး Phase 1 timing gate ကို ပိတ်ထားသည်။
-
-နောက်တစ်ဆင့်မှာ Phase 2 အဖြစ် validated edit commands နှင့် atomic transactions ကို note/rest insert, delete, replace မှ စတင်ရန် ဖြစ်သည်။
-
-### Phase 2 — Edit commands, transactions, and history
-
-**ရည်ရွယ်ချက်:** Editor တစ်ခုက score ကို အန္တရာယ်ကင်းစွာ ရေး/ပြင်နိုင်စေရန်။
-
-**အဓိကလုပ်ဆောင်ရန်:**
-
-- Insert/delete/replace note or rest
-- Change pitch, duration, voice, measure, staff
-- Add/remove part, staff, voice, measure
-- Apply clef/key/meter/tempo/dynamics/text
-- Selection-independent command input
-- Precondition validation နှင့် atomic transaction
-- Undo/redo history contract
-- Command serialization for future persistence/collaboration
+**Scope:** event insert/delete/replace/update; pitch/duration/movement; measure/staff/voice metadata; structural add/remove; directions; command serialization; compound transactions; immutable undo/redo history.
 
 **Acceptance criteria:**
+- Every supported command validates its target and candidate document.
+- Failed commands and transactions preserve the original document/history identity; successful transactions commit as a single undoable step.
+- Versioned command parsing/serialization is deterministic and malformed/unknown versions return stable diagnostics.
+- Tests cover success, failure, rollback, immutability, serialization round trip, undo/redo, and redo-branch behavior.
 
-- Command တစ်ခုအောင်မြင်လျှင် valid document ထုတ်ပေးရမည်။
-- မအောင်မြင်သော command သည် document ကို မပြောင်းရ။
-- Apply → undo → redo သည် deterministic ဖြစ်ရမည်။
-- History သည် renderer/DOM မလိုဘဲ test လုပ်နိုင်ရမည်။
+**Status:** Complete per DOC.md Phase 2 gate. This means the documented Phase 2 command/history scope passed; it does not imply that all future musical editing operations are implemented.
 
-#### Phase 2A implementation checkpoint — atomic event commands
+### Phase 3 — MusicXML import/export and interchange
 
-`applyCommand()` ဖြင့် note/rest/chord event များအတွက် insert, delete, replace commands ကို host-independent အဖြစ် ထည့်ပြီးဖြစ်သည်။ Target lookup, duplicate-ID protection, invalid-index handling နှင့် candidate validation အားလုံး deterministic ဖြစ်သည်။ Command မအောင်မြင်ပါက original document reference ကို မပြောင်းဘဲ diagnostics ပြန်ပေးသည်။ `npm run verify` တွင် tests 27 ခုလုံး pass ဖြစ်သည်။
+**Goal:** Exchange a declared semantic subset and make unsupported/lossy fields visible.
 
-နောက်တစ်ဆင့်မှာ measure/staff/voice metadata commands နှင့် undo/redo history value object ထည့်ရန် ဖြစ်သည်။
-
-#### Phase 2B implementation checkpoint — metadata commands and history
-
-Measure metadata (`meter`, `clef`, `keySignature`, `tempo`) update command၊ staff rename command နှင့် voice label command များကို immutable validation ဖြင့် ထည့်ပြီးဖြစ်သည်။ `CommandHistory` သည် snapshot-based `createHistory()`, `applyHistoryCommand()`, `undo()`, `redo()` ကို ပေးပြီး failed command များသည် current state ကို မပြောင်းပါ။ Verification တွင် tests 30 ခုလုံး pass ဖြစ်သည်။
-
-နောက်တစ်ဆင့်မှာ command serialization နှင့် compound transactions ကို ထည့်ပြီး edits များစွာကို history step တစ်ခုအဖြစ် atomic commit လုပ်ရန် ဖြစ်သည်။
-
-### Phase 3 — MusicXML import/export and interchange foundation
-
-**ရည်ရွယ်ချက်:** Existing scores နှင့် data exchange လုပ်နိုင်ရန်။
-
-**ပထမဆုံး support လုပ်မည့် subset:**
-
-- Score/part/staff/measure/voice
-- Note, rest, chord, duration, tie
-- Clef, key, time, tempo
-- Basic direction, dynamics, articulation, lyric/text
-- Backup/forward နှင့် basic divisions
-- Stable warnings for unsupported constructs
-
-**နောက်ပိုင်းမှ ထည့်မည့်အရာ:**
-
-- Complex MusicXML ornament/notation details
-- Layout-specific preservation
-- Round-trip fidelity beyond semantic data
-- Import recovery for malformed files
+**Scope:** deterministic MusicXML subset parser/exporter; multi-staff and voice timing; score/part/staff/measure/event and supported directions/notations; parser recovery; loss diagnostics; semantic round-trip fixtures.
 
 **Acceptance criteria:**
+- Every claimed supported field has an owned import/export/round-trip fixture.
+- Parse → model → export → parse preserves the documented semantic subset deterministically.
+- Unsupported/malformed constructs yield stable diagnostics with source locations where available; valid recoverable content remains available.
+- Explicitly document byte-format, layout, and semantic fidelity limits; do not claim complete MusicXML coverage.
+- Run `npm run verify`; retain specific test count and results in DOC.md.
 
-- Owned fixtures များကို parse → model → export လုပ်နိုင်ရမည်။
-- Unsupported feature ကို silently drop မလုပ်ဘဲ diagnostic ထုတ်ရမည်။
-- Import/export သည် deterministic ဖြစ်ရမည်။
-- Round-trip အတွက် semantic equivalence ကို စစ်ပြီး formatting byte equality ကို မလိုအပ်ဟု သတ်မှတ်မည်။
+**Status:** In progress. DOC.md records Phase 3A–3L as implemented/verified increments, but the overall Phase 3 acceptance gate remains open. Latest documented run: 72 tests passed, 0 failed.
 
-### Phase 4 — Engraving geometry and layout engine
+### Phase 4 — Music engraving geometry
 
-**ရည်ရွယ်ချက်:** Semantic score ကို readable professional notation layout အဖြစ် ပြောင်းရန်။
+**Goal:** Convert semantic events and glyph metrics into renderer-neutral notation geometry.
 
-**အဓိကလုပ်ဆောင်ရန်:**
-
-- Staff coordinate system နှင့် unit policy
-- Clef/key/time placement
-- Notehead, stem, beam, rest, accidental placement
-- Measure spacing နှင့် rhythmic spacing
-- Voices နှင့် collision avoidance
-- Tie/slur/dynamic/text placement
-- System breaking၊ page breaking၊ margins နှင့် staff groups
-- Page view နှင့် continuous view အတွက် layout options
-- Layout result ကို renderer မပါဘဲ inspect/test လုပ်နိုင်သော model
+**Scope:** staff coordinate/unit conventions; notehead/stem/beam/flag/dot/accidental geometry; tie/slur and mark placement; voice-aware placement; collision detection and geometry diagnostics.
 
 **Acceptance criteria:**
+- Geometry is deterministic for the same model/options/engine version and inspectable without SVG/DOM.
+- Owned fixtures cover single and grand staff, multiple voices, beams, rests, accidentals, ties/slurs, dynamics, articulations, and lyrics as they are added.
+- Tests check geometry bounds, collision diagnostics, and relationships/anchoring to source IDs.
+- No clipping/overlap claim is made beyond the tested fixture set; unresolved cases are surfaced and documented.
 
-- Single staff၊ piano-like grand staff၊ multi-part၊ multi-voice၊ beamed notes နှင့် rests fixtures များတွင် clipping/overlap မဖြစ်ရ။
-- Same document/options သည် identical layout coordinates ထုတ်ရမည်။
-- Layout diagnostics သည် collision၊ unsupported glyph၊ overflow ကို ဖော်ပြရမည်။
-- Layout code သည် host DOM မလိုဘဲ run နိုင်ရမည်။
+**Status:** Not started. No engraving/layout behavior is recorded as implemented in DOC.md.
 
 ### Phase 5 — M Sharing glyph catalog and SVG renderer
 
-**ရည်ရွယ်ချက်:** ကိုယ်ပိုင် visual language ဖြင့် print/screen-ready notation output ထုတ်ရန်။
+**Goal:** Render approved geometry with original M Sharing-owned glyphs and deterministic vector output.
 
-**အဓိကလုပ်ဆောင်ရန်:**
-
-- M Sharing-owned glyph catalog and metadata
-- SVG group/layer structure
-- Stable element IDs and source-object references
-- Text/font fallback policy
-- Semantic labels and reading order hooks
-- High-DPI/vector-safe output
-- Page and continuous render modes
-- Render snapshot and structural tests
+**Scope:** original glyph catalog and metrics; SVG structure, IDs/source references, text/font fallback, semantic labels, score/page SVG rendering.
 
 **Acceptance criteria:**
+- Every glyph used by an accepted fixture has owned provenance and metrics tests.
+- Same geometry/options/version produce deterministic, structurally valid SVG.
+- Tests verify glyph bounds, stable source references, semantic metadata hooks, and no unexpected clipping/missing glyphs for the fixture set.
+- No copied notation application glyph artwork, font, asset, source, or implementation is introduced; provenance is documented.
 
-- Same layout/options မှ reproducible SVG ထွက်ရမည်။
-- Output တွင် accidental DOM mutation မလိုရ။
-- SVG structure သည် source object ကို trace ပြန်နိုင်ရမည်။
-- Test fixtures များတွင် clipping၊ missing glyph နှင့် invalid SVG မရှိရ။
+**Status:** Not started.
 
-### Phase 6 — Authoring services and editor-facing API
+### Phase 6 — Score layout and page composition
 
-**ရည်ရွယ်ချက်:** Host editor/UI က engine ကို real authoring tool အဖြစ် အသုံးပြုနိုင်ရန်။
+**Goal:** Compose measures into systems and systems into pages for continuous and page-oriented presentation.
 
-**အဓိကလုပ်ဆောင်ရန်:**
-
-- Cursor/selection to model mapping
-- Hit testing from layout geometry
-- Note-entry helpers and duration entry rules
-- Selection ranges across measures/voices
-- Command batching and transactions
-- Copy/paste semantic fragments
-- Undo/redo and change notifications
-- Viewport/page virtualization hooks
-- Keyboard/pointer-independent engine API
+**Scope:** rhythmic/measure spacing; system breaks; page breaks; staff groups and inter-system spacing; margins; page justification; multi-system/multi-page output; layout diagnostics.
 
 **Acceptance criteria:**
+- Owned fixtures force at least two systems and two pages, including a piano grand staff and a multi-part score.
+- Each measure appears exactly once in the intended order; system/page bounds, margins, spacing, and full-page packing are checked.
+- Page and continuous modes produce deterministic coordinates; clipping, overflow, and collisions have tests or diagnostics.
+- Justified and non-justified page options are tested with measurable expected bounds.
 
-- UI မပါဘဲ simulated editor workflow test လုပ်နိုင်ရမည်။
-- Screen coordinate ↔ semantic object mapping deterministic ဖြစ်ရမည်။
-- Large score တစ်ခုလုံး re-layout မလုပ်ဘဲ localized update လုပ်နိုင်မည့် invalidation contract ရှိရမည်။
+**Status:** Not started. Depends on Phase 4 geometry and Phase 5 glyph metrics/rendering contracts.
 
-### Phase 7 — Quality, accessibility, performance, and export hardening
+### Phase 7 — Advanced notation and instrument support
 
-**ရည်ရွယ်ချက်:** Core engine ကို production-grade quality အတွက် ပြင်ဆင်ရန်။
+**Goal:** Expand beyond the basic notation subset using explicit semantic and engraving fixtures.
 
-**အဓိကလုပ်ဆောင်ရန်:**
-
-- Typecheck၊ lint၊ format၊ unit/integration/property tests
-- Golden layout/render regression tests
-- Fuzz tests for malformed input and command sequences
-- Performance benchmarks for large scores
-- Memory and incremental-layout measurements
-- SVG accessibility metadata and reading order
-- Print/export contract
-- Versioned schema migration policy
-- Security limits for untrusted MusicXML input
+**Scope:** piano cross-staff behavior; drum/percussion; guitar/bass and standard notation/tab; violin/viola/cello/orchestral conventions; grace notes; advanced beaming; repeats/endings/segno/coda; transposition; chord symbols; expanded lyrics/dynamics/articulations; advanced engraving.
 
 **Acceptance criteria:**
+- Each capability in Section 4.2 has its stated owned fixture(s), semantic validation, deterministic layout/render checks, and MusicXML loss/round-trip tests where applicable.
+- Each capability is independently marked supported, partial, or deferred in DOC.md; no umbrella “instrument support” claim without per-family evidence.
+- Unsupported instrument conventions or interchange details have stable diagnostics.
+- These tests do not imply feature parity with another product.
 
-- Clean install မှ reproducible verification အောင်မြင်ရမည်။
-- Regression fixture တစ်ခုချင်းစီအတွက် expected result ရှိရမည်။
-- Unsupported input များသည် crash မဖြစ်ဘဲ bounded diagnostics ထုတ်ရမည်။
-- Performance budget နှင့် known limitations ကို DOC.md တွင် တိတိကျကျ ဖော်ပြရမည်။
+**Status:** Not started as a consolidated phase. Any related primitive or parser work already present remains credited only to its documented historical milestone, not as completion of this future phase.
 
----
+### Phase 8 — Quality, accessibility, performance, and production readiness
 
-## 6. Feature priority
+**Goal:** Demonstrate that the declared, limited engine capability set is safe, reproducible, accessible, and fit for its stated release use.
 
-### Must-have for first usable authoring release
+**Scope:** typecheck/lint/format policy; unit/integration/property/golden/fuzz tests; large-score benchmarks; memory and incremental-layout measurements; SVG accessibility/reading order; print contract; schema/command migration policy; untrusted MusicXML resource limits; packaging and release verification.
 
-- Semantic score model
-- Note/rest/chord/measure/voice/part editing
-- Clef/key/time/meter support
-- Basic beams, ties, slurs, dynamics, articulations, lyrics
-- Undo/redo command history
-- MusicXML import/export subset
-- Deterministic layout
-- SVG page/scroll rendering
-- Diagnostics and validation
-- Test fixtures and reproducible build
+**Acceptance criteria:**
+- Clean install and documented verification commands pass reproducibly.
+- Each released feature has regression fixtures and documented known limitations.
+- Malformed/untrusted input is bounded in time/memory and does not crash the process; diagnostics are bounded and deterministic.
+- Publish explicit performance budgets and measured results for representative small, medium, and large scores; do not claim performance compliance without recorded measurements.
+- Accessibility tests verify labels and reading order for the supported render subset.
+- Release output and versioned data/API compatibility are documented; no host UI, external account, or production service is required to run core tests.
 
-### Next release
-
-- Tuplets and grace-note depth
-- Advanced ornaments and notation marks
-- Linked parts and part extraction
-- Better collision solving and engraving styles
-- PDF/print adapter
-- Accessibility tree and screen-reader descriptions
-- Incremental layout/performance optimization
-
-### Deliberately deferred
-
-- OMR/image-to-score recognition
-- Full MusicXML round-trip preservation of every layout detail
-- Automatic condensing at professional publisher level
-- Production audio synthesis and SoundFont management
-- Video/Writer integration
-- Cloud collaboration backend
-- Mobile/native host applications
-- AI composition or automatic arranging
+**Status:** Not started.
 
 ---
 
-## 7. Test and fixture strategy
+## 6. Historical progress and old-to-new phase mapping
 
-- Fixture များကို M Sharing ကိုယ်တိုင်ရေးသားထားသော public-domain-safe minimal files များဖြင့် စတင်မည်။
-- Fixture တစ်ခုချင်းစီတွင် ရည်ရွယ်ချက်၊ ပါဝင်သော notation feature နှင့် expected semantic/layout result ကို မှတ်တမ်းတင်မည်။
-- Unit tests သည် value objects၊ validation၊ commands နှင့် layout primitives ကို စစ်မည်။
-- Integration tests သည် parse → model → command → layout → render flow ကို စစ်မည်။
-- Snapshot/golden tests သည် exact SVG string တစ်ခုတည်းကို မလိုက်ဘဲ canonical structure၊ geometry နှင့် diagnostics ကို စစ်မည်။
-- Property tests သည် valid duration၊ command reversibility၊ deterministic serialization နှင့် no-crash guarantees ကို စစ်မည်။
-- External score files အသုံးပြုရန်လိုပါက provenance/license ကို DOC.md တွင် မဖြစ်မနေ မှတ်တမ်းတင်မည်။
+The following records preserve the progress documented in `Website/Notation/Notation Doc/DOC.md`. Counts are the cumulative Node test totals reported at each milestone's verification, not estimates of feature completeness. The documentation file is the evidence source; where it says an overall phase remains in progress, this Plan retains that status.
+
+| Historical checkpoint (DOC.md) | Documented result | Revised phase mapping |
+|---|---|---|
+| Phase 0 | Initial package, typed boundary, architecture note, typecheck/build/verify scaffold; gate recorded passed. | Phase 0 historical foundation; revised Writer/Core scope acceptance remains pending. |
+| Phase 1A | Initial semantic primitives/document model; 3 tests. | Phase 1 |
+| Phase 1B | Validation coverage and owned semantic fixture; 5 tests. | Phase 1 |
+| Phase 1C | MusicXML subset parser and source-located diagnostics; 10 tests. | Phase 1 historical parser work + Phase 3 interchange work |
+| Phase 1D | Directions, dynamics, text, articulations, lyrics; 10 tests. | Phase 1 semantics + Phase 3 interchange work |
+| Phase 1E | Multi-staff construction and basic time-shift recovery; 12 tests. | Phase 1 model/timing + Phase 3 interchange work |
+| Phase 1F | Renderer-neutral event onset metadata; 13 tests. | Phase 1 |
+| Phase 1G | Onset-based measure occupancy validation; 15 tests. | Phase 1 |
+| Phase 1H | Exact rational timing positions; 17 tests. | Phase 1 |
+| Phase 1I | Tuplet-effective timing and bounded recovery; 20 tests. | Phase 1 |
+| Phase 1J | Bounded backup/forward recovery; 22 tests; timing gate complete, overall old Phase 1 still open. | Phase 1 timing evidence + Phase 3 parser recovery; neither revised phase is thereby complete. |
+| Phase 2A | Atomic event commands; 27 tests. | Phase 2 |
+| Phase 2B | Metadata commands and undo/redo history; 30 tests. | Phase 2 |
+| Phase 2C + versioned-envelope follow-up | Command serialization, atomic transactions, defensive parsing; 37 then 40 tests. | Phase 2 |
+| Phase 2D | Pitch/duration/chord-tone/movement commands; 45 tests. | Phase 2 |
+| Phase 2E | Score structure add/remove commands; 48 tests. | Phase 2 |
+| Phase 2F | Dynamic/text directions; 50 tests; DOC.md records overall Phase 2 gate passed. | Phase 2 complete |
+| Phase 3A | Deterministic MusicXML export foundation; 54 tests. | Phase 3 |
+| Phase 3B | Unsupported-feature diagnostics and staff-scoped import; 57 tests. | Phase 3 |
+| Phase 3C | Multi-staff attributes and measure-state round trips; 58 tests. | Phase 3 |
+| Phase 3D | Chord-tone ties and loss visibility; 63 tests. | Phase 3 |
+| Phase 3E | Multiple notation containers and mid-measure attribute diagnostics; 65 tests. | Phase 3 |
+| Phase 3F | Multi-staff warning deduplication; 66 tests. | Phase 3 |
+| Phase 3G | Staff-name and voice-label export warnings; 67 tests. | Phase 3 |
+| Phase 3H | Lyric attribute loss diagnostics; 68 tests. | Phase 3 |
+| Phase 3I | Direction and metronome loss diagnostics; 69 tests. | Phase 3 |
+| Phase 3J | Note attribute loss diagnostics; 70 tests. | Phase 3 |
+| Phase 3K | Rest metadata loss diagnostic; 71 tests. | Phase 3 |
+| Phase 3L | Tie metadata loss diagnostics; 72 tests. DOC.md explicitly says Phase 3 remains open. | Phase 3 in progress |
+
+**Mapping summary:** Old Phase 0 maps to revised Phase 0. Old Phase 1 work is split by responsibility: document/timing semantics map to revised Phase 1, while parser/import recovery maps to revised Phase 3. Old Phase 2 maps to revised Phase 2. Old Phase 3 maps to revised Phase 3. The old plan's combined engraving/layout phase maps to revised Phases 4, 5, and 6. The old plan's editor-facing API phase is not transferred as a user-facing editor phase: programmatic core operations remain in revised Phase 2; UI/editor workflow belongs to Writer Engine and is excluded. Old quality hardening maps to revised Phase 8. Revised Phase 7 makes instrument/advanced notation requirements explicit and is new future scope.
 
 ---
 
-## 8. Existing code decision policy
+## 7. Test, fixture, and provenance strategy
 
-အရင်က ဖျက်ပြီး clean restart လုပ်ထားသော Notation Engine code သည် Git history တွင်သာ recoverable ဖြစ်သည်။ အသစ်တည်ဆောက်ရာတွင် —
-
-- **Keep:** ဒီ plan နှင့် ကိုက်ညီပြီး ownership/behavior tests ရှိသော idea သာ ပြန်ယူမည်။
-- **Repair:** သီးခြား module များကို အလွယ်တကူ ပြန်အသုံးချနိုင်ပြီး provenance/contract ရှင်းလင်းလျှင် ပြင်သုံးမည်။
-- **Simplify/refactor:** မလိုအပ်သော abstraction၊ duplicate path နှင့် host coupling များကို လျှော့မည်။
-- **Defer:** MuseScore-class feature ဖြစ်သော်လည်း current phase gate မလိုအပ်သေးလျှင် backlog သို့ ရွှေ့မည်။
-- **Remove:** dependency/caller/API/test evidence စစ်ပြီး rationale ကို DOC.md တွင် မှတ်တမ်းတင်ပြီးမှသာ ဖယ်ရှားမည်။
-
----
-
-## 9. Phase workflow and documentation rule
-
-တစ်ကြိမ်လျှင် phase တစ်ခုသာ လုပ်မည်။ Phase တစ်ခုစီအတွက် အောက်ပါအစဉ်အတိုင်း လုပ်ရမည် —
-
-1. PLAN.md တွင် phase scope၊ output၊ acceptance criteria နှင့် status ကို အတည်ပြုရန်။
-2. သက်ဆိုင်ရာ Notation Engine files များကိုသာ ပြင်ရန်။
-3. Tests/verification commands ကို run ရန်။
-4. Gate ကို actual command output နှင့် fixture evidence အပေါ် အခြေခံ၍ ဆုံးဖြတ်ရန်။
-5. `Website/Notation/Notation Doc/DOC.md` တွင် phase၊ date၊ changed files၊ decisions၊ commands၊ results၊ limitations နှင့် next step ကို ချက်ချင်းမှတ်တမ်းတင်ရန်။
-6. DOC.md evidence မရှိလျှင် PLAN.md တွင် phase ကို complete မသတ်မှတ်ရ။
-7. Gate မအောင်မြင်လျှင် နောက် phase သို့ မရွှေ့ဘဲ အဲဒီ phase ကိုသာ ပြန်ပြင်ရန်။
+- Use small, hand-authored, M Sharing-owned fixtures with documented purpose, feature coverage, and expected semantic/layout/render result.
+- Do not use copied source, UI artwork, glyph artwork, fonts, templates, tests, or score fixtures from another notation application. Record provenance/license for every external dependency or asset in the Notation documentation.
+- Unit tests cover primitives, validation, commands, timing, geometry, glyph metrics, and layout algorithms.
+- Integration tests cover supported parse → model → command/transaction → validation/timing → geometry/layout → render/export flows.
+- Property tests cover deterministic serialization/layout, rational arithmetic, command atomicity/reversibility, bounded parser recovery, and no-mutation contracts where appropriate.
+- Golden tests should assert canonical semantic structure, geometry, diagnostics, and stable SVG structure; exact full-string snapshots are used only when the output contract requires them.
+- Every unsupported/lossy path exercised by a fixture must assert its diagnostic code and retention/recovery behavior.
+- Verification results and limitations are recorded in `Website/Notation/Notation Doc/DOC.md` at the phase gate. This Plan-only revision does not edit that evidence file.
 
 ---
 
-## 10. Overall definition of done
+## 8. Phase workflow and change control
 
-M Sharing Notation Engine ကို first usable authoring release အဖြစ် သတ်မှတ်ရန် —
+Work on one implementation phase at a time:
 
-- User workflow အတွက် semantic score create/edit/save/import/export path ရှိရမည်။
-- Video၊ Writer၊ web/screen နှင့် export host များသည် core ကို independent package/runtime အဖြစ် ခေါ်သုံးနိုင်ရမည်။
-- Basic professional notation ကို stable layout နှင့် SVG output အဖြစ် ထုတ်နိုင်ရမည်။
-- Edit commands၊ undo/redo၊ validation နှင့် diagnostics ရှိရမည်။
-- MusicXML subset import/export သည် documented limitation နှင့်အတူ reproducible ဖြစ်ရမည်။
-- M Sharing-owned glyph/style/output structure သာ အသုံးပြုရမည်။
-- Clean install မှ typecheck၊ tests၊ build နှင့် render verification အောင်မြင်ရမည်။
-- No-copy policy နှင့် asset/code provenance ကို စစ်ဆေးပြီး documentation ပြည့်စုံရမည်။
-- Known limitations၊ performance budget နှင့် post-release backlog ကို DOC.md တွင် မှတ်တမ်းတင်ပြီးမှသာ release gate ဖြတ်ရမည်။
+1. Confirm the phase scope, dependencies, deliverables, status, and acceptance tests in this PLAN.md.
+2. Modify only the authorized Notation Engine implementation/test/fixture files for that phase; do not mix in Writer Engine or unrelated work.
+3. Run the documented tests and verification commands from the engine package.
+4. Decide the gate from actual command output and owned fixture evidence, not from intent or code presence alone.
+5. Record phase, date, changed files, decisions, commands/results, limitations, and next step in `Website/Notation/Notation Doc/DOC.md`.
+6. Mark a phase complete only after its acceptance criteria pass and the DOC.md evidence supports the claim.
+7. If a gate fails, stay in that phase and resolve or document the failure before moving on.
+8. Keep historical checkpoints intact; update this Plan's current status and mapping without rewriting history or upgrading a partial milestone into whole-phase completion.
+
+---
+
+## 9. Overall definition of done
+
+Notation Engine may be called production-ready only for a clearly declared release subset, and only when all of the following are true:
+
+- It runs as an independent package/runtime and is usable by Writer Engine or another consumer solely through a documented, versioned public API.
+- It has a stable semantic score model, deterministic validation/diagnostics, exact timing for the declared feature subset, and tested programmatic commands/transactions/history.
+- Its declared MusicXML subset has reproducible import/export and semantic round-trip evidence; unsupported/lossy data is reported.
+- The supported notation features have owned semantic and rendering/layout fixtures, including at least one verified multi-system and multi-page score before page-output claims.
+- Original M Sharing glyphs and rendering output are validated for the declared fixture set; output has the documented accessibility and print properties claimed for that release.
+- Clean-install typecheck, build, tests, integration/regression checks, and release verification pass.
+- Malformed/untrusted input is bounded and does not crash; known limitations, supported feature matrix, performance budgets/results, and provenance are documented.
+- No UI, Writer Engine, browser DOM, account, network, audio, Video Engine, Cloudflare, or Supabase dependency is needed for core operation or tests.
+
+Passing this checklist does not mean feature parity with MuseScore or any other application. It means only that the explicitly documented release subset meets its own tested contract.
