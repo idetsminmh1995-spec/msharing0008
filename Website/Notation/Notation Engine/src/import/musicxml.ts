@@ -155,7 +155,14 @@ function parseMeasure(
   staffNumber = 1,
   parseAttributesNode = true,
 ): { readonly state: PartState; readonly measure: Measure } {
-  const state = parseAttributesNode ? parseAttributes(firstChild(node, "attributes"), previousState, diagnostics, staffNumber) : previousState;
+  const attributeNodes = children(node, "attributes");
+  const firstNoteOffset = children(node, "note")[0]?.offset;
+  for (const attributes of attributeNodes) {
+    if (attributes !== attributeNodes[0] || (firstNoteOffset !== undefined && attributes.offset > firstNoteOffset)) {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MID_MEASURE_ATTRIBUTES", "Attribute changes inside a measure cannot be represented by the measure-level model", attributes));
+    }
+  }
+  const state = parseAttributesNode ? parseAttributes(attributeNodes[0], previousState, diagnostics, staffNumber) : previousState;
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
@@ -389,8 +396,7 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
 }
 
 function parseArticulations(node: XmlNode): string[] {
-  const articulations = firstChild(firstChild(node, "notations"), "articulations");
-  return (articulations?.children ?? []).map((child) => child.name).filter((name) => name.length > 0);
+  return children(node, "notations").flatMap((notations) => children(notations, "articulations").flatMap((articulations) => articulations.children.map((child) => child.name).filter((name) => name.length > 0)));
 }
 
 function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
@@ -411,8 +417,9 @@ function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
 }
 
 function parseTuplet(node: XmlNode, diagnostics: Diagnostic[]): { readonly actual: number; readonly normal: number } | undefined {
-  const tuplets = children(firstChild(node, "notations"), "tuplet");
+  const tuplets = children(node, "notations").flatMap((notations) => children(notations, "tuplet"));
   if (tuplets.length === 0) return undefined;
+  if (tuplets.length > 1) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NESTED_TUPLETS", "Nested tuplet ratios are not represented; the first tuplet ratio is used", tuplets[1] as XmlNode));
   const tupletNode = tuplets[0];
   if (tupletNode === undefined) return undefined;
   const actualNode = firstChild(tupletNode, "tuplet-actual");

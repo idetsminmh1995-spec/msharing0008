@@ -288,3 +288,15 @@ test("retains mismatched chord notes and warns about tone-specific metadata", ()
   assert.ok(codes(result).includes("UNSUPPORTED_CHORD_TONE_METADATA"));
   assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.length, 2);
 });
+
+
+test("collects articulations across notation containers and warns on nested tuplets", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>3</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notations><articulations><staccato/></articulations><tuplet type="start"><tuplet-actual><tuplet-number>3</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>2</tuplet-number></tuplet-normal></tuplet></notations><notations><articulations><accent/></articulations><tuplet type="start"><tuplet-actual><tuplet-number>5</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>4</tuplet-number></tuplet-normal></tuplet></notations></note></measure></part></score-partwise>`);
+  assert.ok(codes(result).includes("UNSUPPORTED_NESTED_TUPLETS"));
+  assert.deepEqual(result.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.articulations, ["staccato", "accent"]);
+});
+
+test("warns when MusicXML changes attributes partway through a measure", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions></attributes><note><rest/><duration>1</duration></note><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(codes(result).includes("UNSUPPORTED_MID_MEASURE_ATTRIBUTES"));
+});

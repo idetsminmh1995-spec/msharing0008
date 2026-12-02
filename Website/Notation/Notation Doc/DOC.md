@@ -858,3 +858,27 @@ git diff --check -> pending final pre-commit check
 ### Gate decision and limitations
 
 **Phase 3D gate: passed.** Chord ties now round-trip at tone granularity. Known chord-tone lyric/articulation/text differences and rest ties are surfaced as warnings because the current event model cannot retain them independently. Continue auditing importer/exporter edge cases and owned fixtures before closing Phase 3.
+
+
+## Phase 3E — Multiple notation containers and mid-measure attribute diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Collect note articulations and tuplet markers across all `<notations>` containers rather than only the first container.
+- Added `UNSUPPORTED_NESTED_TUPLETS` when more than one tuplet ratio is encountered; the first ratio is used because nested ratios are not modeled.
+- Added source-located `UNSUPPORTED_MID_MEASURE_ATTRIBUTES` for attribute blocks that occur after the first note or appear as additional blocks in a measure, since the semantic model only supports measure-level state.
+- Added tests for articulation accumulation, nested tuplet warning, and mid-measure attribute warning. Corrected the parser path to inspect all attribute nodes before consuming the first block's measure-level state.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 65 passed, 0 failed
+ git diff --check -> pass
+```
+
+### Design decision and next work
+
+Attribute changes remain measure-level semantics: parsing continues from the first attribute block, while later/in-measure blocks produce explicit diagnostics instead of being silently discarded. Nested tuplet stacking remains unsupported and is similarly warned. Phase 3 remains open; continue the owned-fixture semantic round-trip audit, especially export-side loss cases and timing/direction semantics, before evaluating the acceptance gate.
