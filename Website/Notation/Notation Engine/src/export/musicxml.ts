@@ -11,6 +11,7 @@ export interface MusicXmlExportResult {
 export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
   const diagnostics: Diagnostic[] = [];
   for (const part of document.parts) {
+    if (part.instrument !== undefined) diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_METADATA_NOT_PRESERVED", message: `Part ${part.id} instrument family/transposition metadata cannot be represented by the current MusicXML export subset` });
     part.staves.forEach((staff, staffIndex) => {
       if (staff.name !== `${part.id} staff ${staffIndex + 1}`) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_NAME_NOT_PRESERVED", message: `Staff ${staff.id} name cannot be represented by the current MusicXML export subset` });
       const warnedLabels = new Set<string>();

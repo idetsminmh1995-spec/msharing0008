@@ -24,6 +24,8 @@ export interface TranspositionResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+export type InstrumentTranspositionDirection = "written-to-concert" | "concert-to-written";
+
 const steps: readonly PitchStep[] = ["C", "D", "E", "F", "G", "A", "B"];
 const naturalSemitones: Readonly<Record<PitchStep, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -90,6 +92,33 @@ export function transposeScoreByInstrumentInterval(
   options: TranspositionOptions = {},
 ): TranspositionResult {
   return transposeScore(document, instrumentInterval, options);
+}
+
+/** Transpose each part using its declared written-to-concert interval. */
+export function transposeScoreByInstrumentMetadata(
+  document: ScoreDocument,
+  direction: InstrumentTranspositionDirection = "written-to-concert",
+  options: TranspositionOptions = {},
+): TranspositionResult {
+  if (direction !== "written-to-concert" && direction !== "concert-to-written") {
+    return { document, diagnostics: [diagnostic("error", "INVALID_INSTRUMENT_TRANSPOSITION_DIRECTION", "Direction must be written-to-concert or concert-to-written")] };
+  }
+  const diagnostics: Diagnostic[] = [];
+  const parts = document.parts.map((part) => {
+    const interval = part.instrument?.transposition;
+    if (interval === undefined) {
+      diagnostics.push(diagnostic("error", "MISSING_INSTRUMENT_TRANSPOSITION", `Part ${part.id} has no declared instrument transposition interval`));
+      return part;
+    }
+    const selected = direction === "written-to-concert"
+      ? interval
+      : { chromaticSemitones: -interval.chromaticSemitones, diatonicSteps: -interval.diatonicSteps };
+    const result = transposeScore({ ...document, parts: [part] }, selected, options);
+    diagnostics.push(...result.diagnostics);
+    return result.document.parts[0] ?? part;
+  });
+  if (diagnostics.some((item) => item.severity === "error")) return { document, diagnostics };
+  return { document: { ...document, parts }, diagnostics };
 }
 
 function transposePitch(

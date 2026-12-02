@@ -288,7 +288,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Page and continuous modes produce deterministic coordinates; clipping, overflow, and collisions have tests or diagnostics.
 - Justified and non-justified page options are tested with measurable expected bounds.
 
-**Status:** In progress. Phase 6A has a verified deterministic system/page layout foundation in DOC.md. Page rendering integration, justified/non-justified behavior, and the remaining multi-page overflow/clipping acceptance work are still open; Phase 6 is not complete.
+**Status:** Complete for the declared deterministic layout and page-composition contract. DOC.md records the owned grand-staff/multi-part fixtures, deterministic system/page packing, measurable justification, and overflow/collision diagnostics. Renderer-neutral output and its explicit limits remain documented.
 
 ### Phase 7 — Advanced notation and instrument support
 
@@ -302,7 +302,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Unsupported instrument conventions or interchange details have stable diagnostics.
 - These tests do not imply feature parity with another product.
 
-**Status:** In progress by explicit user direction, beginning with a bounded semantic transposition increment. Existing related historical primitives or parser behavior are not reclassified as Phase 7 completion. Instrument identity/mapping, broader family fixtures, and engraving/layout acceptance remain open.
+**Status:** In progress by explicit user direction. Phase 7A provides explicit semantic transposition; Phase 7B adds optional part instrument identity/family and declared written-to-concert intervals with metadata-driven per-part transposition, validation, and atomic rollback. MusicXML explicitly diagnoses the currently unpreserved metadata. Family fixtures, MusicXML preservation, cross-staff/percussion/tab/navigation/grace/chord-symbol/expanded-expression work, and capability-specific engraving/layout gates remain open as detailed in DOC.md.
 
 ### Phase 8 — Quality, accessibility, performance, and production readiness
 

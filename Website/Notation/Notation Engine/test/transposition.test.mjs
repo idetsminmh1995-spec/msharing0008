@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createScore, transposeScore, transposeScoreByInstrumentInterval } from "../dist/index.js";
+import { createScore, exportMusicXml, transposeScore, transposeScoreByInstrumentInterval, transposeScoreByInstrumentMetadata, validateScore } from "../dist/index.js";
 
 function scoreWithPitch(pitch, fifths = 0) {
   const base = createScore({ keySignature: { fifths, mode: "major" } });
@@ -72,4 +72,36 @@ test("rejects invalid transposition intervals and options without changing input
     assert.equal(result.document, source);
     assert.equal(result.diagnostics[0]?.code, code);
   }
+});
+
+test("uses modeled instrument identity and written-to-concert interval, with an inverse round-trip", () => {
+  const base = scoreWithPitch({ step: "C", alter: 0, octave: 4 });
+  const source = { ...base, parts: [{ ...base.parts[0], instrument: { name: "B-flat clarinet", family: "woodwind", transposition: { chromaticSemitones: -2, diatonicSteps: -1 } } }] };
+  assert.deepEqual(validateScore(source), []);
+  const concert = transposeScoreByInstrumentMetadata(source, "written-to-concert");
+  assert.deepEqual(concert.diagnostics, []);
+  assert.deepEqual(event(concert.document, "n1").pitch, { step: "B", alter: -1, octave: 3 });
+  const written = transposeScoreByInstrumentMetadata(concert.document, "concert-to-written");
+  assert.deepEqual(written.diagnostics, []);
+  assert.deepEqual(event(written.document, "n1").pitch, { step: "C", alter: 0, octave: 4 });
+  assert.deepEqual(written.document.parts[0].instrument, source.parts[0].instrument);
+});
+
+test("rejects missing or malformed instrument transposition metadata atomically", () => {
+  const source = scoreWithPitch({ step: "C", alter: 0, octave: 4 });
+  const missing = transposeScoreByInstrumentMetadata(source);
+  assert.equal(missing.document, source);
+  assert.equal(missing.diagnostics[0]?.code, "MISSING_INSTRUMENT_TRANSPOSITION");
+  const malformed = { ...source, parts: [{ ...source.parts[0], instrument: { name: "Bad", family: "other", transposition: { chromaticSemitones: 1.5, diatonicSteps: 0 } } }] };
+  assert.ok(validateScore(malformed).some(({ code }) => code === "INVALID_INSTRUMENT_TRANSPOSITION"));
+  const rejected = transposeScoreByInstrumentMetadata(malformed);
+  assert.equal(rejected.document, malformed);
+  assert.equal(rejected.diagnostics[0]?.code, "INVALID_TRANSPOSITION_INTERVAL");
+});
+
+test("MusicXML export reports instrument metadata as an explicit unpreserved field", () => {
+  const base = createScore();
+  const source = { ...base, parts: [{ ...base.parts[0], instrument: { name: "Flute", family: "woodwind", transposition: { chromaticSemitones: 0, diatonicSteps: 0 } } }] };
+  const result = exportMusicXml(source);
+  assert.ok(result.diagnostics.some(({ code }) => code === "EXPORT_INSTRUMENT_METADATA_NOT_PRESERVED"));
 });

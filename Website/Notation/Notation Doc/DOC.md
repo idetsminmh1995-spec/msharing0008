@@ -1697,3 +1697,52 @@ git diff --check -> pass
 ### Boundary
 
 Phase 6 is complete for the declared layout/page-composition contract. The result remains renderer-neutral: SVG/PDF visual production can consume the deterministic `ScoreLayout` pages and systems in a later integration pass without changing the layout acceptance contract.
+
+## Phase 7B — Part instrument metadata and per-part transposition
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 7 remains in progress
+
+### Scope and implementation
+
+- Added optional `Part.instrument` metadata with a non-empty name, a validated family (`keyboard`, `percussion`, `plucked`, `strings`, `woodwind`, `brass`, `voice`, or `other`), and an optional explicit written-to-concert interval in chromatic semitones plus diatonic steps. Existing parts without this optional field remain valid; metadata is carried by immutable score values and JSON serialization.
+- Added `transposeScoreByInstrumentMetadata()` to apply each part's own declared interval in written-to-concert or concert-to-written direction. Missing intervals and invalid intervals produce stable errors; any failure leaves the entire original document unchanged. Existing caller-supplied interval APIs remain available.
+- MusicXML export now emits `EXPORT_INSTRUMENT_METADATA_NOT_PRESERVED` for parts whose instrument metadata the current interchange subset cannot represent. The field is not falsely claimed as round-tripped.
+- Updated Plan phase status to reflect the collaborator's Phase 6 completion commit (`3c33718537cdc3fbf423605fa6f5f0f0cae3b2fd`), whose DOC evidence covers the Phase 6 acceptance contract. Phase 6 is closed for that declared renderer-neutral contract; its boundary does not claim SVG page composition or PDF output.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/music/transposition.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/transposition.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 122 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+Owned tests verify metadata validation, B-flat clarinet written-to-concert conversion and inverse return, preservation of metadata, missing/malformed interval atomic rollback, and explicit MusicXML export loss diagnostics. MusicXML import/export round-trip for instrument metadata is not implemented; the stable export diagnostic is the current bounded behavior.
+
+### Phase 7 capability status (current)
+
+- Instrument identity/family and declared transposition metadata: **partial**; the generic part-level model/validation is implemented, but named family-specific ranges, identity registries, octave policies, and fixture-tested family conventions remain open.
+- Chromatic/diatonic score transposition and key-signature policies: **partial**; explicit intervals and rollback bounds are covered, with metadata-driven per-part direction added. Cross-family engraving and instrument metadata MusicXML round-trip remain open.
+- Piano grand staff/layout: **partial**; Phase 6 verifies two-staff layout/page packing, but Phase 7's cross-staff relationship semantics and dedicated cross-staff engraving fixture are not implemented.
+- Multiple voices: **partial for Phase 7 acceptance**; existing engine behavior is not reclassified as passing the complete Phase 7 owned stem/beam plus multi-staff MusicXML round-trip gate here.
+- Drum/percussion: **deferred**; no unpitched instrument mapping, percussion notehead identity, or articulation fixture.
+- Guitar/bass: **partial** only at generic instrument/transposition metadata level; range policy and instrument-specific marks are absent.
+- Standard notation/tab linkage: **deferred**; no string/fret semantic model, synchronization, or rendered/round-trip fixture.
+- Violin/viola/cello/orchestral families: **partial** only at the extensible family label; no owned range/clef/transposition/layout family fixtures.
+- Grace notes; repeats/endings/segno/coda; chord symbols: **deferred**; semantic models and corresponding import/export/layout fixtures are not delivered.
+- Expanded lyrics and dynamics/articulations: **partial**; earlier basic semantic/import/export primitives are not yet backed by the full Phase 7 verse/separator, placement, and explicit loss fixture matrix.
+- Advanced engraving/beaming: **deferred for the Phase 7 gate**; no family-specific collision-resolved engraving evidence is claimed.
+
+### Remaining work
+
+Phase 7 is not complete. Continue with the independent acceptance gates in Plan Section 4.2: owned fixtures, semantic validation, deterministic layout/render checks, and MusicXML round-trip/loss evidence for each capability. Do not call a family supported until its listed minimum evidence passes; do not change Phase 8 status as part of this work.

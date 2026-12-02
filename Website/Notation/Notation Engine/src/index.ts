@@ -15,6 +15,8 @@ export {
   type ChordEvent,
   type CreateScoreOptions,
   type DirectionMark,
+  type InstrumentFamily,
+  type InstrumentMetadata,
   type Measure,
   type NoteEvent,
   type Part,
@@ -48,6 +50,8 @@ export {
 export {
   transposeScore,
   transposeScoreByInstrumentInterval,
+  transposeScoreByInstrumentMetadata,
+  type InstrumentTranspositionDirection,
   type KeySignaturePolicy,
   type TranspositionInterval,
   type TranspositionOptions,

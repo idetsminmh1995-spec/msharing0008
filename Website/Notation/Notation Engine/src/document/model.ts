@@ -17,6 +17,8 @@ import {
   type WrittenDuration,
 } from "../music/primitives.js";
 
+const instrumentFamilies = new Set<InstrumentFamily>(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
+
 export interface NoteEvent {
   readonly kind: "note";
   readonly id: string;
@@ -91,10 +93,20 @@ export interface Staff {
   readonly measures: readonly Measure[];
 }
 
+export type InstrumentFamily = "keyboard" | "percussion" | "plucked" | "strings" | "woodwind" | "brass" | "voice" | "other";
+
+/** Optional instrument facts; transposition is written pitch to concert pitch. */
+export interface InstrumentMetadata {
+  readonly name: string;
+  readonly family: InstrumentFamily;
+  readonly transposition?: Readonly<{ readonly chromaticSemitones: number; readonly diatonicSteps: number }>;
+}
+
 export interface Part {
   readonly id: string;
   readonly name: string;
   readonly staves: readonly Staff[];
+  readonly instrument?: InstrumentMetadata;
 }
 
 export interface ScoreDocument {
@@ -161,6 +173,15 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
   }
   for (const part of document.parts) {
     checkUniqueId(part.id, "part", ids, diagnostics);
+    if (part.instrument !== undefined) {
+      if (part.instrument.name.trim().length === 0) diagnostics.push({ severity: "error", code: "EMPTY_INSTRUMENT_NAME", message: `Part ${part.id} instrument name must not be empty` });
+      if (!instrumentFamilies.has(part.instrument.family)) {
+        diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_FAMILY", message: `Part ${part.id} instrument family is unsupported` });
+      }
+      if (part.instrument.transposition !== undefined && (!Number.isInteger(part.instrument.transposition.chromaticSemitones) || !Number.isInteger(part.instrument.transposition.diatonicSteps))) {
+        diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_TRANSPOSITION", message: `Part ${part.id} instrument transposition must use integer chromatic and diatonic intervals` });
+      }
+    }
     if (part.staves.length === 0) {
       diagnostics.push({
         severity: "error",
