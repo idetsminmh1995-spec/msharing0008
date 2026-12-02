@@ -1067,3 +1067,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit. The warning makes the currently audited display-only note loss explicit; it does not claim that note engraving metadata or the overall interchange gate is complete.
+
+## Phase 3N — Arbitrary articulation semantic round-trip
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Updated MusicXML import of `<other-articulation>` to retain its text value instead of retaining only the literal element name.
+- Confirmed the exporter/importer contract for arbitrary articulation strings: identifier-safe values use named articulation elements, while values such as `breath like` use `<other-articulation>` text and recover to the same semantic value.
+- Added a parse → export → parse regression test with deterministic diagnostics and articulation-value preservation.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 75 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. This closes one arbitrary-articulation loss path but does not close the overall interchange acceptance gate.

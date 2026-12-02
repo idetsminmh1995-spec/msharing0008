@@ -435,7 +435,9 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
 }
 
 function parseArticulations(node: XmlNode): string[] {
-  return children(node, "notations").flatMap((notations) => children(notations, "articulations").flatMap((articulations) => articulations.children.map((child) => child.name).filter((name) => name.length > 0)));
+  return children(node, "notations").flatMap((notations) => children(notations, "articulations").flatMap((articulations) => articulations.children
+    .map((child) => child.name === "other-articulation" ? child.text.trim() : child.name)
+    .filter((value) => value.length > 0)));
 }
 
 function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {

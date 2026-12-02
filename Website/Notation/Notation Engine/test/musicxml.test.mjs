@@ -221,6 +221,20 @@ test("round-trips clef octave change and measure-level tempo", () => {
   assert.equal(reparsed?.parts[0]?.staves[0]?.measures[0]?.clef.octaveChange, 1);
 });
 
+test("round-trips arbitrary articulation values through other-articulation", () => {
+  const source = `<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notations><articulations><other-articulation>breath like</other-articulation></articulations></notations></note></measure></part></score-partwise>`;
+  const original = parseMusicXml(source);
+  assert.deepEqual(original.diagnostics, []);
+  const event = original.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0];
+  assert.deepEqual(event?.articulations, ["breath like"]);
+  const exported = exportMusicXml(original.document);
+  assert.deepEqual(exported.diagnostics, []);
+  assert.match(exported.source, /<other-articulation>breath like<\/other-articulation>/);
+  const reparsed = parseMusicXml(exported.source);
+  assert.deepEqual(reparsed.diagnostics, []);
+  assert.deepEqual(reparsed.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.articulations, ["breath like"]);
+});
+
 
 test("emits stable warnings for unsupported MusicXML constructs instead of dropping them", () => {
   const source = `<score-partwise>
