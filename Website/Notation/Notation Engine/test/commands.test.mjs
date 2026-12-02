@@ -327,7 +327,13 @@ test("round-trips direction command variants in the versioned envelope", async (
     { type: "update-direction", directionId: "d1", changes: { kind: "dynamic", value: "mf", placement: "above" } },
     { type: "remove-direction", directionId: "d1" },
   ];
-  for (const command of commands) assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
+  for (const command of commands) {
+    const serialized = serializeCommand(command);
+    const envelope = JSON.parse(serialized);
+    assert.equal(envelope.format, "m-sharing-notation-command");
+    assert.equal(envelope.version, 1);
+    assert.deepEqual(parseCommand(serialized), { command, diagnostics: [] });
+  }
 });
 
 

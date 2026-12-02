@@ -1936,3 +1936,66 @@ This begins Phase 8; it does not complete the phase or claim a wall-clock deadli
 ### Next step
 
 Add deterministic generated/property and malformed-input stress tests around configured boundaries, then benchmark representative score sizes and memory use before publishing performance budgets. Continue accessibility and print validation against the supported renderer/layout subset without claiming external parity.
+
+## Phase 8B — Quality gates, bounded geometry diagnostics, accessibility, print contract, benchmarks, and release verification
+
+**Date:** 2026-12-03
+
+**Status:** Complete for the explicitly declared private v0.1 core quality/release subset. This does not complete Phase 7 capability work, publish the package, or call the entire engine production-ready.
+
+### Completed work
+
+- Added seeded property checks for 1,000 rational-position cases, deterministic/no-mutation score serialization, deterministic measure ordering across page layout, and 300 generated malformed MusicXML inputs. The malformed corpus is replayable by fixed seeds and checks exception freedom, deterministic diagnostics, and the configured diagnostic ceiling. Existing parser-boundary tests cover byte, depth, XML element and diagnostic caps, including rejection of limits beyond hard caps.
+- Bounded geometry diagnostics to at most 1,000 entries per score, with a stable final `GEOMETRY_DIAGNOSTICS_TRUNCATED` warning. Collision detection uses a deterministic sweep-line broad phase on the axis with fewer projected overlaps and emits at most 100 collision warnings per measure, then returns a deterministic `GEOMETRY_COLLISIONS_TRUNCATED` marker rather than retaining unbounded pair diagnostics. Regressions cover a deliberately overlapping 250-event fixture and 2,000 vertically separated notes sharing the same x projection.
+- SVG root output now has an ID-backed accessible name (`aria-labelledby`), an optional referenced description, and stable `data-reading-order` plus labels at staff, measure and voice groups. DOM order remains staff → measure → voice; tests assert ordering and escaped title/description content.
+- Established a limited vector-print contract: SVG has explicit dimensions and `viewBox`, `preserveAspectRatio="xMidYMid meet"`, vector paths/text and no external resource references, embedded raster image, or `foreignObject`. Existing page-layout tests cover ordered multi-system/multi-page geometry. This is not a PDF, imposition, printer color-management, paper-size, or hard-copy fidelity guarantee.
+- Established a lightweight code-quality policy without adding runtime dependencies: `npm run lint` runs the strict TypeScript typecheck; `npm run format:check` enforces UTF-8-compatible text, LF, final newline, no tabs and no trailing whitespace over `src/`, `test/` and `tools/`. Two-space indentation is the source convention. `npm run verify` runs lint, format, all tests/build, and release verification.
+- Added ESM/type package `exports`, restricted tarball contents to compiled `dist/` and package documentation, and added `tools/release-check.mjs`. It validates public runtime/type entry points, package version, key APIs, public declarations, and a local `npm pack --dry-run --json` manifest. The package remains `private: true`; no publish, external account, host UI, or production service is involved.
+- Documented compatibility policy for the private v0.1 line: score documents use `schemaVersion: 1`, serialized commands use `m-sharing-notation-command` envelope version 1, and the glyph catalog has its own version. Incompatible score/command wire-format changes require a new version and an explicit migration or dual-version parser; additive public API evolution is documented and tested before release. Semver/publishing policy will be finalized before the package becomes public.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-8-quality.test.mjs`
+- `Website/Notation/Notation Engine/test/svg.test.mjs`
+- `Website/Notation/Notation Engine/tools/benchmark.mjs`
+- `Website/Notation/Notation Engine/tools/format-check.mjs`
+- `Website/Notation/Notation Engine/tools/release-check.mjs`
+- `Website/Notation/Notation Engine/package.json`
+- `Website/Notation/Notation Engine/README.md`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Representative benchmarks and reference budgets
+
+`npm run benchmark` generated deterministic MusicXML with 100 events across 5 measures, 1,000 across 50 measures, and 5,000 across 250 measures (up to 20 sixteenth notes per measure). Each independent child process ran three complete parse → engrave → layout → SVG passes; pipeline wall time is the median. The one-event-change value is a full rebuild/re-layout measurement, not an incremental cache. RSS is Node's process high-water mark (includes runtime baseline); retained heap is sampled after forced GC and is not peak heap.
+
+Reference environment: Node.js v22.23.4, linux-arm64 hosted sandbox. Observed results:
+
+| Score size | Input | Pipeline median | Full relayout after one-event change | RSS high-water | Heap after GC | SVG output |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 events | 10.1 KiB | 14.05 ms | 2.23 ms | 54.5 MiB | 5.4 MiB | 141.2 KiB |
+| 1,000 events | 98.4 KiB | 138.07 ms | 8.68 ms | 96.8 MiB | 9.0 MiB | 1,442.5 KiB |
+| 5,000 events | 491.3 KiB | 1,411.04 ms | 31.87 ms | 156.4 MiB | 24.5 MiB | 7,322.3 KiB |
+
+Reference budgets for this same runtime/architecture and benchmark methodology are: pipeline ≤50/500/5,000 ms; full relayout after one event change ≤10/50/250 ms; process RSS high-water ≤64/128/256 MiB for 100/1,000/5,000 events respectively. The observed reference run met each budget. These are performance guardrails for comparison, not hardware-independent CI thresholds or a promise for arbitrary scores/hosts. Every benchmark run prints fresh measurements; DOC values are evidence from the recorded run above.
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm ci --ignore-scripts -> pass; added 1 package; 0 vulnerabilities
+npm run verify          -> pass; lint, format, typecheck/build, 138 passed, 0 failed, 0 skipped, and release:check
+npm run benchmark       -> pass; 100/1,000/5,000-event measurements recorded above
+npm run release:check   -> pass; private tarball preview contained 35 files
+git diff --check        -> pass
+```
+
+### Declared subset, limits, and gate decision
+
+Phase 8 is complete for the private v0.1 quality subset described here. This is not a general production-readiness declaration: Phase 7 still contains partial/deferred feature families, and the overall definition-of-done remains conditional on a clearly declared supported feature matrix. The benchmark is synthetic and does not establish performance for every instrument, score shape, browser, assistive technology, printer, or concurrent workload. There is no incremental-layout cache; the measured edit path fully re-engraves and re-layouts the score. SVG exposes a labeled image and structural reading order, but does not provide note-by-note semantic narration or verified assistive-technology interoperability. Print output is vector-safe SVG only, not PDF or a certified physical-print pipeline. The deterministic 300-input corpus is bounded stress/property testing, not an exhaustive coverage-guided fuzzer. The package is private and the tarball was previewed locally only.
+
+Final gate decision: **Phase 8 quality/release subset passed** on a clean install with 138 passing tests and a passing local release preview. No unsupported Phase 7 capability is upgraded by these quality checks.

@@ -318,7 +318,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Accessibility tests verify labels and reading order for the supported render subset.
 - Release output and versioned data/API compatibility are documented; no host UI, external account, or production service is required to run core tests.
 
-**Status:** In progress. The first bounded MusicXML parser resource-limit increment is documented in DOC.md; the broader Phase 8 acceptance criteria remain open.
+**Status:** Complete for the explicitly declared private v0.1 quality/release subset (2026-12-03); evidence, performance budgets, output contract, and exclusions are recorded in DOC.md. This does not complete Phase 7 feature coverage or declare the engine production-ready; expanding the supported feature matrix requires new owned fixtures and release-gate evidence.
 
 ---
 

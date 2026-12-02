@@ -35,12 +35,12 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
   const width = options.width ?? viewBox.width;
   const height = options.height ?? viewBox.height;
   const body: string[] = [];
-  body.push(`<title>${escapeXml(options.title ?? "M Sharing notation score")}</title>`);
-  if (options.description !== undefined) body.push(`<desc>${escapeXml(options.description)}</desc>`);
+  body.push(`<title id="score-title">${escapeXml(options.title ?? "M Sharing notation score")}</title>`);
+  if (options.description !== undefined) body.push(`<desc id="score-description">${escapeXml(options.description)}</desc>`);
   body.push(`<g id="score-geometry" data-kind="score" data-source-id="${escapeXml(geometry.kind)}">`);
-  for (const staff of geometry.staves) {
+  for (const [staffIndex, staff] of geometry.staves.entries()) {
     const semanticStaff = findStaff(options.document, staff.staffId);
-    body.push(renderStaff(staff, semanticStaff, diagnostics));
+    body.push(renderStaff(staff, semanticStaff, diagnostics, staffIndex + 1));
   }
   body.push("</g>");
   const attributes = [
@@ -49,19 +49,21 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
     `width="${formatNumber(width)}"`,
     `height="${formatNumber(height)}"`,
     `viewBox="${formatNumber(viewBox.x)} ${formatNumber(viewBox.y)} ${formatNumber(viewBox.width)} ${formatNumber(viewBox.height)}"`,
+    `preserveAspectRatio="xMidYMid meet"`,
     `role="img"`,
+    `aria-labelledby="score-title${options.description === undefined ? "" : " score-description"}"`,
     `data-renderer="m-sharing-notation-svg"`,
     `data-glyph-catalog="phase-5-v1"`,
   ];
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
 
-function renderStaff(staff: StaffLayoutGeometry, semanticStaff: Staff | undefined, diagnostics: Diagnostic[]): string {
-  const children = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures[index], diagnostics)).join("");
-  return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml(staff.staffId)}" aria-label="Staff ${escapeXml(staff.staffId)}">${children}</g>`;
+function renderStaff(staff: StaffLayoutGeometry, semanticStaff: Staff | undefined, diagnostics: Diagnostic[], readingOrder: number): string {
+  const children = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures[index], diagnostics, `${readingOrder}.${index + 1}`)).join("");
+  return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml(staff.staffId)}">${children}</g>`;
 }
 
-function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | undefined, diagnostics: Diagnostic[]): string {
+function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | undefined, diagnostics: Diagnostic[], readingOrder: string): string {
   const children: string[] = [];
   if (semanticMeasure !== undefined) children.push(renderMeasureHeader(measure, semanticMeasure, diagnostics));
   children.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml(measure.staff.sourceId)}">`);
@@ -70,11 +72,11 @@ function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | unde
     children.push(`<line id="${idFor("staff-line", `${measure.staff.sourceId}-${index + 1}`)}" data-glyph-id="${glyph.id}" x1="${formatNumber(measure.staff.bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(measure.staff.bounds.x + measure.staff.bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(glyph.metrics.height)}" vector-effect="non-scaling-stroke"/>`);
   }
   children.push("</g>");
-  for (const voice of measure.voices) children.push(renderVoice(voice, diagnostics));
+  for (const [voiceIndex, voice] of measure.voices.entries()) children.push(renderVoice(voice, diagnostics, `${readingOrder}.${voiceIndex + 1}`));
   for (const tie of measure.ties) children.push(renderTie(tie));
   for (const slur of measure.slurs) children.push(renderSlur(slur));
   for (const mark of measure.marks) children.push(renderMark(mark));
-  return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml(measure.sourceId)}" aria-label="Measure ${escapeXml(measure.sourceId)}">${children.join("")}</g>`;
+  return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml(measure.sourceId)}">${children.join("")}</g>`;
 }
 
 function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure, diagnostics: Diagnostic[]): string {
@@ -149,7 +151,7 @@ function findStaff(document: ScoreDocument | undefined, staffId: string): Staff 
   return document?.parts.flatMap((part) => part.staves).find((staff) => staff.id === staffId);
 }
 
-function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[]): string {
+function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[], readingOrder: string): string {
   const children: string[] = [];
   for (const notehead of voice.noteheads) children.push(renderNotehead(notehead));
   for (const stem of voice.stems) children.push(renderStem(stem));
@@ -158,7 +160,7 @@ function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[]): string {
   for (const dot of voice.dots) children.push(renderDot(dot));
   for (const flag of voice.flags) children.push(renderFlag(flag));
   for (const beam of voice.beams) children.push(renderBeam(beam));
-  return `<g id="${idFor("voice", voice.voiceId)}" data-kind="voice" data-source-id="${escapeXml(voice.voiceId)}">${children.join("")}</g>`;
+  return `<g id="${idFor("voice", voice.voiceId)}" data-kind="voice" data-source-id="${escapeXml(voice.voiceId)}" data-reading-order="${readingOrder}" aria-label="Voice ${escapeXml(voice.voiceId)}">${children.join("")}</g>`;
 }
 
 function renderNotehead(item: NoteheadGeometry): string {

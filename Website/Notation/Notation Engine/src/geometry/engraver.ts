@@ -85,10 +85,12 @@ export interface GeometryResult {
 }
 
 const DEFAULT_OPTIONS: Required<GeometryOptions> = { measureWidth: 180, staffSpace: 10, originX: 0, originY: 0 };
+const MAX_GEOMETRY_DIAGNOSTICS = 1_000;
+const MAX_COLLISION_DIAGNOSTICS_PER_MEASURE = 100;
 
 export function engraveScore(document: ScoreDocument, options: GeometryOptions = {}): GeometryResult {
   const resolved = { ...DEFAULT_OPTIONS, ...options };
-  const diagnostics: Diagnostic[] = [];
+  const diagnostics = createBoundedGeometryDiagnostics();
   const staves: StaffLayoutGeometry[] = [];
   let staffOffsetY = resolved.originY;
 
@@ -131,7 +133,7 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
 export function engraveMeasure(
   measure: Measure,
   options: GeometryOptions & { readonly originX: number; readonly originY: number },
-  diagnostics: Diagnostic[] = [],
+  diagnostics: Diagnostic[] = createBoundedGeometryDiagnostics(),
 ): MeasureGeometry {
   const base = engraveMeasureCore(measure, options, diagnostics);
   const spans = collectScoreSpans([measure], [base], options.staffSpace ?? DEFAULT_OPTIONS.staffSpace, diagnostics).get(0) ?? { ties: [], slurs: [] };
@@ -510,13 +512,25 @@ function detectCollisions(voices: readonly VoiceGeometry[], marks: readonly Mark
   ]);
   items.push(...marks.map((mark) => ({ sourceId: mark.sourceId, ...(mark.eventId !== undefined ? { eventId: mark.eventId } : {}), bounds: mark.bounds })));
 
+  const xCandidates = projectionOverlapPairs(items, "x");
+  const yCandidates = projectionOverlapPairs(items, "y");
+  const axis = xCandidates <= yCandidates ? "x" : "y";
+  const start = (item: { readonly bounds: Rect }): number => axis === "x" ? item.bounds.x : item.bounds.y;
+  const end = (item: { readonly bounds: Rect }): number => axis === "x"
+    ? item.bounds.x + item.bounds.width
+    : item.bounds.y + item.bounds.height;
+  const candidates = items.map((item, index) => ({ item, index })).sort((left, right) =>
+    start(left.item) - start(right.item) || end(left.item) - end(right.item) || left.index - right.index,
+  );
   const emitted = new Set<string>();
-  for (let leftIndex = 0; leftIndex < items.length; leftIndex += 1) {
-    const left = items[leftIndex];
+  let collisionCount = 0;
+  for (let leftIndex = 0; leftIndex < candidates.length; leftIndex += 1) {
+    const left = candidates[leftIndex]?.item;
     if (left === undefined) continue;
-    for (let rightIndex = leftIndex + 1; rightIndex < items.length; rightIndex += 1) {
-      const right = items[rightIndex];
-      if (right === undefined || left.sourceId === right.sourceId || (left.eventId !== undefined && left.eventId === right.eventId)) continue;
+    for (let rightIndex = leftIndex + 1; rightIndex < candidates.length; rightIndex += 1) {
+      const right = candidates[rightIndex]?.item;
+      if (right === undefined || start(right) >= end(left)) break;
+      if (left.sourceId === right.sourceId || (left.eventId !== undefined && left.eventId === right.eventId)) continue;
       if (!rectanglesOverlap(left.bounds, right.bounds)) continue;
       const pair = [left.sourceId, right.sourceId].sort().join("|");
       if (emitted.has(pair)) continue;
@@ -526,8 +540,52 @@ function detectCollisions(voices: readonly VoiceGeometry[], marks: readonly Mark
         code: "GEOMETRY_COLLISION",
         message: `Geometry for ${left.sourceId} and ${right.sourceId} overlaps`,
       });
+      collisionCount += 1;
+      if (collisionCount >= MAX_COLLISION_DIAGNOSTICS_PER_MEASURE) {
+        diagnostics.push({ severity: "warning", code: "GEOMETRY_COLLISIONS_TRUNCATED", message: `Additional geometry collisions were omitted after ${MAX_COLLISION_DIAGNOSTICS_PER_MEASURE} warnings in one measure` });
+        return;
+      }
     }
   }
+}
+
+function projectionOverlapPairs(items: readonly { readonly bounds: Rect }[], axis: "x" | "y"): number {
+  const edges = items.flatMap(({ bounds }) => {
+    const start = axis === "x" ? bounds.x : bounds.y;
+    const end = axis === "x" ? bounds.x + bounds.width : bounds.y + bounds.height;
+    return [{ position: start, isStart: true }, { position: end, isStart: false }];
+  }).sort((left, right) => left.position - right.position || Number(left.isStart) - Number(right.isStart));
+  let active = 0;
+  let pairs = 0;
+  for (const edge of edges) {
+    if (edge.isStart) {
+      pairs += active;
+      active += 1;
+    } else active -= 1;
+  }
+  return pairs;
+}
+
+function createBoundedGeometryDiagnostics(): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  let truncated = false;
+  Object.defineProperty(diagnostics, "push", {
+    configurable: false,
+    enumerable: false,
+    writable: false,
+    value: (...items: Diagnostic[]): number => {
+      for (const item of items) {
+        if (diagnostics.length < MAX_GEOMETRY_DIAGNOSTICS - 1) Array.prototype.push.call(diagnostics, item);
+        else if (!truncated) {
+          truncated = true;
+          Array.prototype.push.call(diagnostics, { severity: "warning", code: "GEOMETRY_DIAGNOSTICS_TRUNCATED", message: `Additional geometry diagnostics were omitted after ${MAX_GEOMETRY_DIAGNOSTICS - 1} entries` });
+          break;
+        }
+      }
+      return diagnostics.length;
+    },
+  });
+  return diagnostics;
 }
 
 function rectanglesOverlap(left: Rect, right: Rect): boolean {

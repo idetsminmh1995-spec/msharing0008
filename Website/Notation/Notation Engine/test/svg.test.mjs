@@ -65,6 +65,47 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assertSvgBoundsEncloseAllMetadata(first.svg);
 });
 
+test("exposes an accessible name and stable staff/measure/voice reading order", async () => {
+  const source = await fixture();
+  const originalStaff = source.parts[0].staves[0];
+  const secondMeasure = JSON.parse(JSON.stringify(originalStaff.measures[0]));
+  secondMeasure.id = "measure-reading-order-2";
+  for (const direction of secondMeasure.directions ?? []) direction.id = `second-${direction.id}`;
+  for (const voice of secondMeasure.voices) {
+    voice.id = `second-${voice.id}`;
+    for (const event of voice.events) event.id = `second-${event.id}`;
+  }
+  const document = {
+    ...source,
+    parts: source.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({ ...staff, measures: [...staff.measures, secondMeasure] })),
+    })),
+  };
+  const geometry = engraveScore(document).geometry;
+  const options = { title: "Accessible score & study", description: "Two ordered measures for identification.", document };
+  const { svg } = renderScoreSvg(geometry, options);
+  assert.match(svg, /aria-labelledby="score-title score-description"/);
+  assert.match(svg, /<title id="score-title">Accessible score &amp; study<\/title>/);
+  assert.match(svg, /<desc id="score-description">Two ordered measures/);
+  assert.match(svg, /data-kind="staff"[^>]+data-reading-order="1"/);
+  assert.match(svg, /data-kind="measure"[^>]+data-reading-order="1\.1"/);
+  assert.match(svg, /data-kind="voice"[^>]+data-reading-order="1\.1\.1"[^>]+aria-label="Voice/);
+  assert.ok(svg.indexOf('data-reading-order="1.1"') < svg.indexOf('data-reading-order="1.2"'));
+  assert.equal(renderScoreSvg(geometry, options).svg, svg);
+});
+
+test("keeps SVG output self-contained and vector-safe for printing", async () => {
+  const document = await fixture();
+  const geometry = engraveScore(document).geometry;
+  const { svg } = renderScoreSvg(geometry, { width: 600, height: 800, document });
+  assert.match(svg, /width="600" height="800"/);
+  assert.match(svg, /preserveAspectRatio="xMidYMid meet"/);
+  assert.match(svg, /viewBox="[^"]+"/);
+  assert.match(svg, /stroke="currentColor"/);
+  assert.doesNotMatch(svg, /<image\b|<foreignObject\b|\bhref\s*=|url\s*\(|<style\b/i);
+});
+
 test("renders owned ledger lines for out-of-staff notes", async () => {
   const document = await fixture();
   const ledgerDocument = {
