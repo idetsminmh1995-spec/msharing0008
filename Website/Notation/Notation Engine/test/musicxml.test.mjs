@@ -197,3 +197,37 @@ test("round-trips clef octave change and measure-level tempo", () => {
   assert.equal(reparsed?.parts[0]?.staves[0]?.measures[0]?.tempo?.beatUnit, 8);
   assert.equal(reparsed?.parts[0]?.staves[0]?.measures[0]?.clef.octaveChange, 1);
 });
+
+
+test("emits stable warnings for unsupported MusicXML constructs instead of dropping them", () => {
+  const source = `<score-partwise>
+  <identification><creator>Composer</creator></identification>
+  <part id="P1"><measure>
+    <attributes><transpose><chromatic>2</chromatic></transpose></attributes>
+    <direction><direction-type><wedge type="crescendo"/></direction-type></direction>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><accidental>natural</accidental><notations><ornaments><trill-mark/></ornaments><slur type="start"/></notations></note>
+  </measure></part>
+</score-partwise>`;
+  const first = parseMusicXml(source);
+  const second = parseMusicXml(source);
+  assert.deepEqual(first, second);
+  assert.ok(first.document);
+  for (const code of ["UNSUPPORTED_SCORE_ELEMENT", "UNSUPPORTED_ATTRIBUTE_ELEMENT", "UNSUPPORTED_DIRECTION_TYPE", "UNSUPPORTED_NOTE_ELEMENT", "UNSUPPORTED_NOTATION"]) assert.ok(codes(first).includes(code), code);
+  assert.ok(first.diagnostics.every(({ severity, line, column }) => severity === "warning" && Number.isInteger(line) && Number.isInteger(column)));
+});
+
+
+test("honors explicit staff count and staff-scoped direction placement", () => {
+  const source = `<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions><staves>2</staves></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><staff>1</staff></note><backup><duration>4</duration></backup><direction><direction-type><words>lower staff</words></direction-type><staff>2</staff></direction><note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><staff>2</staff></note></measure></part></score-partwise>`;
+  const result = parseMusicXml(source);
+  assert.ok(result.document);
+  assert.deepEqual(result.diagnostics, []);
+  assert.equal(result.document.parts[0].staves.length, 2);
+  assert.deepEqual(result.document.parts[0].staves[1].measures[0].directions?.map(({ value }) => value), ["lower staff"]);
+  assert.deepEqual(result.document.parts[0].staves[1].measures[0].voices[0].events[0].onsetPosition, { numerator: 0, denominator: 1 });
+});
+
+test("warns when an unsupported tempo beat unit is approximated", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><metronome><beat-unit>breve</beat-unit><per-minute>80</per-minute></metronome></direction-type></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(codes(result).includes("UNSUPPORTED_TEMPO_BEAT_UNIT"));
+});

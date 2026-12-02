@@ -66,6 +66,12 @@ export function parseMusicXml(source: string): MusicXmlParseResult {
     diagnostics.push(xmlDiagnostic("error", "UNSUPPORTED_MUSICXML_ROOT", "Only score-partwise MusicXML is supported", root));
     return { document: null, diagnostics };
   }
+  warnUnsupportedChildren(root, ["work", "movement-title", "part-list", "part"], diagnostics, "UNSUPPORTED_SCORE_ELEMENT");
+  const work = firstChild(root, "work");
+  if (work !== undefined) warnUnsupportedChildren(work, ["work-title"], diagnostics, "UNSUPPORTED_WORK_ELEMENT");
+  const partList = firstChild(root, "part-list");
+  if (partList !== undefined) warnUnsupportedChildren(partList, ["score-part"], diagnostics, "UNSUPPORTED_PART_LIST_ELEMENT");
+  for (const scorePart of children(partList, "score-part")) warnUnsupportedChildren(scorePart, ["part-name"], diagnostics, "UNSUPPORTED_PART_METADATA");
 
   const title = firstChild(firstChild(root, "work"), "work-title")?.text.trim()
     || firstChild(root, "movement-title")?.text.trim()
@@ -98,10 +104,11 @@ export function parseMusicXml(source: string): MusicXmlParseResult {
 }
 
 function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): Part {
+  warnUnsupportedChildren(node, ["measure"], diagnostics, "UNSUPPORTED_PART_ELEMENT");
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
   let state = DEFAULT_STATE;
   const measureNodes = children(node, "measure");
-  const staffNumbers = collectStaffNumbers(measureNodes);
+  const staffNumbers = collectStaffNumbers(measureNodes, diagnostics);
   const staves: Staff[] = [];
   for (const staffNumber of staffNumbers) {
     const measures: Measure[] = [];
@@ -119,12 +126,21 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
   };
 }
 
-function collectStaffNumbers(measures: readonly XmlNode[]): number[] {
+function collectStaffNumbers(measures: readonly XmlNode[], diagnostics: Diagnostic[]): number[] {
   const values = new Set<number>([1]);
   for (const measure of measures) {
+    const attributes = firstChild(measure, "attributes");
+    const countNode = firstChild(attributes, "staves");
+    if (countNode !== undefined) {
+      const count = parsePositiveInteger(countNode.text.trim(), "INVALID_STAFF_COUNT", "MusicXML staves count must be a positive integer", countNode, diagnostics);
+      if (count !== undefined) {
+        if (count > 64) diagnostics.push(xmlDiagnostic("warning", "STAFF_COUNT_LIMITED", "MusicXML staves count exceeds the supported limit of 64", countNode));
+        for (let index = 1; index <= Math.min(count, 64); index += 1) values.add(index);
+      }
+    }
     for (const note of children(measure, "note")) {
       const value = Number(childText(note, "staff") ?? "1");
-      if (Number.isInteger(value) && value > 1) values.add(value);
+      if (Number.isInteger(value) && value > 1 && value <= 64) values.add(value);
     }
   }
   return [...values].sort((left, right) => left - right);
@@ -150,7 +166,12 @@ function parseMeasure(
   const measureEnd = timingPosition(state.meter.beats, state.meter.beatUnit);
   for (const child of node.children) {
     if (child.name === "direction") {
-      if (staffNumber !== 1) continue;
+      warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
+      for (const sound of children(child, "sound")) {
+        if (Object.keys(sound.attributes).some((name) => name !== "tempo")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
+      }
+      const directionStaff = parseStaffNumber(child, diagnostics);
+      if (directionStaff !== staffNumber) continue;
       const tempo = parseTempo(child, diagnostics);
       if (tempo !== undefined) currentTempo = tempo;
       const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
@@ -160,15 +181,14 @@ function parseMeasure(
     }
     if (child.name !== "note") {
       if (child.name === "backup" || child.name === "forward") {
-        if (staffNumber !== 1) continue;
-        const shift = parseShiftDuration(child, state.divisions, diagnostics);
+        const shift = parseShiftDuration(child, state.divisions, staffNumber === 1 ? diagnostics : []);
         if (shift !== undefined) {
           const nextCursor = child.name === "backup" ? subtractTimingPositions(cursor, shift) : addTimingPositions(cursor, shift);
           if (nextCursor === null) {
-            diagnostics.push(xmlDiagnostic("warning", "NEGATIVE_TIME_CURSOR", `<${child.name}> moves the staff cursor before measure start`, child));
+            if (staffNumber === 1) diagnostics.push(xmlDiagnostic("warning", "NEGATIVE_TIME_CURSOR", `<${child.name}> moves the staff cursor before measure start`, child));
             cursor = timingPosition(0, 1);
           } else if (child.name === "forward" && compareTimingPositions(nextCursor, measureEnd) > 0) {
-            diagnostics.push(xmlDiagnostic("warning", "TIME_CURSOR_EXCEEDS_MEASURE", "<forward> moves the staff cursor beyond the measure boundary; cursor clamped", child));
+            if (staffNumber === 1) diagnostics.push(xmlDiagnostic("warning", "TIME_CURSOR_EXCEEDS_MEASURE", "<forward> moves the staff cursor beyond the measure boundary; cursor clamped", child));
             cursor = measureEnd;
           } else cursor = nextCursor;
         }
@@ -178,9 +198,13 @@ function parseMeasure(
       continue;
     }
     const noteStaff = parseStaffNumber(child, diagnostics);
-    if (noteStaff !== staffNumber) continue;
+    const isTargetStaff = noteStaff === staffNumber;
     const voiceId = childText(child, "voice") || "1";
-    const event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, diagnostics);
+    const event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
+    if (!isTargetStaff) {
+      if (event !== null && !hasChild(child, "chord")) cursor = addTimingPositions(cursor, effectiveTimingDuration(event.duration, event.tuplet));
+      continue;
+    }
     eventIndex += 1;
     if (event === null) continue;
     const events = voices.get(voiceId) ?? [];
@@ -248,6 +272,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   let meter = previous.meter;
   const time = firstChild(node, "time");
   if (time !== undefined) {
+    warnUnsupportedChildren(time, ["beats", "beat-type"], diagnostics, "UNSUPPORTED_TIME_ELEMENT");
     const beats = parsePositiveInteger(childText(time, "beats") ?? "", "INVALID_METER", "Time beats must be a positive integer", time, diagnostics);
     const beatUnit = parsePositiveInteger(childText(time, "beat-type") ?? "", "INVALID_METER", "Time beat-type must be a positive integer", time, diagnostics);
     if (beats !== undefined && beatUnit !== undefined) meter = { beats, beatUnit };
@@ -255,14 +280,21 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   let keySignature = previous.keySignature;
   const key = firstChild(node, "key");
   if (key !== undefined) {
+    warnUnsupportedChildren(key, ["fifths", "mode"], diagnostics, "UNSUPPORTED_KEY_ELEMENT");
     const fifths = parseInteger(childText(key, "fifths") ?? "", "INVALID_KEY_SIGNATURE", "Key fifths must be an integer", key, diagnostics);
     const mode = childText(key, "mode") ?? "major";
     if (fifths !== undefined && (mode === "major" || mode === "minor")) keySignature = { fifths, mode };
     else if (mode !== "major" && mode !== "minor") diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", "Key mode must be major or minor", key));
   }
   let clef = previous.clef;
+  warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
+  for (const name of ["key", "time", "clef"]) {
+    const values = children(node, name);
+    for (const value of values) if (attr(value, "number") !== undefined && attr(value, "number") !== "1") diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NUMBERED_ATTRIBUTES", `Staff-specific <${name}> attributes are not preserved`, value));
+  }
   const clefNode = firstChild(node, "clef");
   if (clefNode !== undefined) {
+    warnUnsupportedChildren(clefNode, ["sign", "line", "clef-octave-change"], diagnostics, "UNSUPPORTED_CLEF_ELEMENT");
     const sign = childText(clefNode, "sign");
     const line = childText(clefNode, "line");
     const mapped = mapClef(sign, line, clefNode, diagnostics);
@@ -272,6 +304,9 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
 }
 
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
+  warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
+  for (const notations of children(node, "notations")) warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied"], diagnostics, "UNSUPPORTED_NOTATION");
+  for (const lyric of children(node, "lyric")) warnUnsupportedChildren(lyric, ["text"], diagnostics, "UNSUPPORTED_LYRIC_ELEMENT");
   const durationText = childText(node, "duration");
   const ticks = parsePositiveInteger(durationText ?? "", "INVALID_NOTE_DURATION", "Note duration must be a positive integer", node, diagnostics);
   if (ticks === undefined) return null;
@@ -322,16 +357,22 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
   const placement = attr(node, "placement");
   const normalizedPlacement = placement === "above" || placement === "below" ? placement : undefined;
   if (tempo !== undefined) marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
-  const dynamics = firstChild(firstChild(node, "direction-type"), "dynamics");
-  for (const dynamic of dynamics?.children ?? []) {
-    if (dynamic.name.trim().length === 0) {
-      diagnostics.push(xmlDiagnostic("warning", "EMPTY_DYNAMIC", `Dynamic <${dynamic.name}> is empty`, dynamic));
-      continue;
+  for (const directionType of children(node, "direction-type")) {
+    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
+    for (const dynamics of children(directionType, "dynamics")) {
+      for (const dynamic of dynamics.children) {
+        if (dynamic.name.trim().length === 0) {
+          diagnostics.push(xmlDiagnostic("warning", "EMPTY_DYNAMIC", `Dynamic <${dynamic.name}> is empty`, dynamic));
+          continue;
+        }
+        marks.push({ id: `${idPrefix}-dynamic-${marks.length + 1}`, kind: "dynamic", value: dynamic.name, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+      }
     }
-    marks.push({ id: `${idPrefix}-dynamic-${marks.length + 1}`, kind: "dynamic", value: dynamic.name, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+    for (const wordsNode of children(directionType, "words")) {
+      const words = wordsNode.text.trim();
+      if (words.length > 0) marks.push({ id: `${idPrefix}-text-${marks.length + 1}`, kind: "text", value: words, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+    }
   }
-  const words = childText(firstChild(node, "direction-type"), "words")?.trim();
-  if (words !== undefined && words.length > 0) marks.push({ id: `${idPrefix}-text`, kind: "text", value: words, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
   return marks;
 }
 
@@ -397,7 +438,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
 
 function parseTempo(node: XmlNode, diagnostics: Diagnostic[]): Tempo | undefined {
   const sound = firstChild(node, "sound");
-  const metronome = firstChild(firstChild(node, "direction-type"), "metronome");
+  const metronome = children(node, "direction-type").map((directionType) => firstChild(directionType, "metronome")).find((item) => item !== undefined);
   const value = attr(sound, "tempo") ?? childText(metronome, "per-minute");
   if (value === undefined) return undefined;
   const beatsPerMinute = Number(value);
@@ -405,7 +446,10 @@ function parseTempo(node: XmlNode, diagnostics: Diagnostic[]): Tempo | undefined
     diagnostics.push(xmlDiagnostic("error", "INVALID_TEMPO", "Tempo must be finite and positive", node));
     return undefined;
   }
-  const beatUnit = metronome === undefined ? 4 : beatUnitValue(childText(metronome, "beat-unit"));
+  const beatUnitText = childText(metronome, "beat-unit");
+  const supportedBeatUnits = new Set(["whole", "half", "quarter", "eighth", "16th", "32nd"]);
+  if (beatUnitText !== undefined && !supportedBeatUnits.has(beatUnitText)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TEMPO_BEAT_UNIT", `Tempo beat unit ${beatUnitText} is unsupported; quarter note assumed`, metronome ?? node));
+  const beatUnit = metronome === undefined ? 4 : beatUnitValue(beatUnitText);
   return { beatsPerMinute, beatUnit };
 }
 
@@ -525,6 +569,12 @@ function parseXml(source: string, diagnostics: Diagnostic[]): XmlNode | null {
     return null;
   }
   return roots[0] ?? null;
+}
+
+function warnUnsupportedChildren(node: XmlNode, supported: readonly string[], diagnostics: Diagnostic[], code: string): void {
+  for (const child of node.children) {
+    if (!supported.includes(child.name)) diagnostics.push(xmlDiagnostic("warning", code, `Unsupported <${child.name}> was ignored`, child));
+  }
 }
 
 function children(node: XmlNode | undefined, name: string): XmlNode[] {

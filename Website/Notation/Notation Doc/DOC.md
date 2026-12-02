@@ -761,3 +761,33 @@ git diff --check -> pass
 ### Gate decision and limitations
 
 **Phase 3A gate: passed.** The owned basic and multi-staff fixtures export deterministically and parse back without cursor-underflow errors. Export currently prefers first-staff attributes when staff metadata differs, does not promise byte-for-byte formatting or layout round-trip, and may round timing when required MusicXML divisions exceed the safety cap; such cases are surfaced as warnings. Next, expand import/export coverage for semantic details and unsupported-feature diagnostics against more owned fixtures before claiming Phase 3 complete.
+
+## Phase 3B — Unsupported-feature diagnostics and staff-scoped import
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added deterministic, source-located warnings for ignored score/part metadata, attributes, numbered staff attributes, unsupported directions and direction types, unsupported note children, unsupported notations, lyric details, extra sound attributes, and unsupported tempo beat units.
+- Recognized MusicXML `<tied>` as the visual notation partner to already modeled `<tie>` semantics so the exporter’s own tie output reimports without a false unsupported warning.
+- Parsed explicit `<staves>` counts, capped pathological declarations with a stable warning, and honored staff IDs on directions.
+- Applied backup/forward movement on each staff’s shared measure timeline while emitting malformed-shift diagnostics only once, avoiding duplicate warnings across staves.
+- Added regression coverage for ignored ornaments/slurs/accidentals/transpose/wedge constructs, source locations, explicit staff count, staff-scoped directions, cursor alignment, and unsupported tempo beat units.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 57 passed, 0 failed
+git diff --check -> pending final pre-commit check
+```
+
+### Gate decision and limitations
+
+**Phase 3B gate: passed.** Newly covered unsupported constructs now produce stable warnings with source locations rather than being silently ignored. Explicit staff counts and staff-addressed directions are retained. MusicXML has a broad vocabulary; this is a focused warning audit of the currently handled score, part, attributes, directions, note, notation, and lyric nodes, not a claim of complete standard coverage. Continue with multi-measure semantic round trips and close remaining known losses (notably multi-staff attributes and richer tie/articulation notation) before closing Phase 3.
