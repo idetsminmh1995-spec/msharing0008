@@ -71,6 +71,9 @@ export {
   type RemoveMeasureCommand,
   type AddVoiceCommand,
   type RemoveVoiceCommand,
+  type AddDirectionCommand,
+  type UpdateDirectionCommand,
+  type RemoveDirectionCommand,
   type ScoreCommand,
 } from "./commands/commands.js";
 export { applyTransaction, type TransactionResult } from "./commands/transaction.js";

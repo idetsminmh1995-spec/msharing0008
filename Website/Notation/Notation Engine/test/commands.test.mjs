@@ -301,3 +301,31 @@ test("round-trips structural command variants in the versioned envelope", async 
   ];
   for (const command of commands) assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
 });
+
+test("adds, updates, and removes dynamic/text directions immutably", async () => {
+  const { document, measure } = target();
+  const dynamic = { id: "direction-1", kind: "dynamic", value: "p", placement: "below" };
+  const added = applyCommand(document, { type: "add-direction", measureId: measure.id, direction: dynamic });
+  assert.equal(added.applied, true);
+  const updated = applyCommand(added.document, { type: "update-direction", directionId: dynamic.id, changes: { value: "ff", placement: "above" } });
+  assert.equal(updated.applied, true);
+  assert.deepEqual(updated.document.parts[0].staves[0].measures[0].directions, [{ ...dynamic, value: "ff", placement: "above" }]);
+  const rejected = applyCommand(updated.document, { type: "update-direction", directionId: dynamic.id, changes: { value: "  " } });
+  assert.equal(rejected.applied, false);
+  assert.equal(rejected.document, updated.document);
+  assert.equal(rejected.diagnostics[0]?.code, "COMMAND_INVALID_METADATA");
+  const removed = applyCommand(updated.document, { type: "remove-direction", directionId: dynamic.id });
+  assert.equal(removed.applied, true);
+  assert.deepEqual(removed.document.parts[0].staves[0].measures[0].directions, []);
+  assert.equal(document.parts[0].staves[0].measures[0].directions, undefined);
+});
+
+test("round-trips direction command variants in the versioned envelope", async () => {
+  const { parseCommand, serializeCommand } = await import("../dist/index.js");
+  const commands = [
+    { type: "add-direction", measureId: "measure-1", direction: { id: "d1", kind: "text", value: "dolce" }, index: 0 },
+    { type: "update-direction", directionId: "d1", changes: { kind: "dynamic", value: "mf", placement: "above" } },
+    { type: "remove-direction", directionId: "d1" },
+  ];
+  for (const command of commands) assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
+});

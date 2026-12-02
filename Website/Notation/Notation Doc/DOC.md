@@ -696,4 +696,35 @@ git diff --check -> pass
 
 ### Gate decision and next work
 
-**Phase 2E gate: passed.** Structure changes are immutable and validated before commit. Empty hierarchy boundaries are protected so a score cannot lose its last part or a containing object its last child through these commands. Remaining Phase 2 work includes semantic direction edits for dynamics/text and checking that every planned metadata operation has a command path; then reassess Phase 2 acceptance before beginning Phase 3.
+**Phase 2E gate: passed.** Structure changes are immutable and validated before commit. Empty hierarchy boundaries are protected so a score cannot lose its last part or a containing object its last child through these commands. Direction edits for dynamics/text were added in Phase 2F; Phase 2 still needs a final acceptance sweep and any missing semantic metadata coverage before beginning Phase 3.
+
+
+## Phase 2F — Dynamic and text direction commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added `add-direction`, `update-direction`, and `remove-direction` commands for score directions with kinds `dynamic`, `text`, and `tempo`.
+- Direction additions support insertion indexes, reject global ID conflicts, and validate the candidate score; updates validate allowed fields and reject blank values; removals are ID-addressed.
+- Extended serialization shape validation and public TypeScript exports for all three commands.
+- Added tests for dynamic edit flow, immutable changes, invalid metadata rollback, and versioned serialization round trips.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 50 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and next work
+
+**Phase 2F gate: passed.** All currently modeled direction kinds have add/update/remove command paths. Perform a final Phase 2 acceptance audit across command serialization, atomic transaction behavior, and history undo/redo, then close Phase 2 only if the Plan criteria are satisfied.

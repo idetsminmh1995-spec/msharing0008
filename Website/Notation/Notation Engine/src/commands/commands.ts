@@ -1,5 +1,6 @@
 import type { Diagnostic } from "../diagnostics.js";
 import {
+  type DirectionMark,
   type Measure,
   type Part,
   type ScoreDocument,
@@ -28,7 +29,10 @@ export interface AddMeasureCommand { readonly type: "add-measure"; readonly staf
 export interface RemoveMeasureCommand { readonly type: "remove-measure"; readonly measureId: string; }
 export interface AddVoiceCommand { readonly type: "add-voice"; readonly measureId: string; readonly voice: Voice; readonly index?: number; }
 export interface RemoveVoiceCommand { readonly type: "remove-voice"; readonly voiceId: string; }
-export type ScoreCommand = InsertEventCommand | DeleteEventCommand | ReplaceEventCommand | SetEventPitchCommand | SetChordPitchCommand | SetEventDurationCommand | MoveEventCommand | UpdateMeasureCommand | RenameStaffCommand | LabelVoiceCommand | AddPartCommand | RemovePartCommand | AddStaffCommand | RemoveStaffCommand | AddMeasureCommand | RemoveMeasureCommand | AddVoiceCommand | RemoveVoiceCommand;
+export interface AddDirectionCommand { readonly type: "add-direction"; readonly measureId: string; readonly direction: DirectionMark; readonly index?: number; }
+export interface UpdateDirectionCommand { readonly type: "update-direction"; readonly directionId: string; readonly changes: Readonly<Partial<Pick<DirectionMark, "kind" | "value" | "placement">>>; }
+export interface RemoveDirectionCommand { readonly type: "remove-direction"; readonly directionId: string; }
+export type ScoreCommand = InsertEventCommand | DeleteEventCommand | ReplaceEventCommand | SetEventPitchCommand | SetChordPitchCommand | SetEventDurationCommand | MoveEventCommand | UpdateMeasureCommand | RenameStaffCommand | LabelVoiceCommand | AddPartCommand | RemovePartCommand | AddStaffCommand | RemoveStaffCommand | AddMeasureCommand | RemoveMeasureCommand | AddVoiceCommand | RemoveVoiceCommand | AddDirectionCommand | UpdateDirectionCommand | RemoveDirectionCommand;
 export interface CommandResult { readonly document: ScoreDocument; readonly applied: boolean; readonly diagnostics: readonly Diagnostic[]; }
 
 export function applyCommand(document: ScoreDocument, command: ScoreCommand): CommandResult {
@@ -51,6 +55,9 @@ export function applyCommand(document: ScoreDocument, command: ScoreCommand): Co
     case "remove-measure": return removeMeasure(document, command);
     case "add-voice": return addVoice(document, command);
     case "remove-voice": return removeVoice(document, command);
+    case "add-direction": return addDirection(document, command);
+    case "update-direction": return updateDirection(document, command);
+    case "remove-direction": return removeDirection(document, command);
   }
 }
 
@@ -201,12 +208,41 @@ function removeVoice(document: ScoreDocument, command: RemoveVoiceCommand): Comm
   if (target.measure.voices.length === 1) return failure(document, "COMMAND_MINIMUM_STRUCTURE", "Cannot remove the last voice in a measure");
   return commitIfValid(document, replaceMeasure(document, target, { ...target.measure, voices: target.measure.voices.filter((voice) => voice.id !== command.voiceId) }));
 }
+function addDirection(document: ScoreDocument, command: AddDirectionCommand): CommandResult {
+  const target = findMeasure(document, command.measureId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Measure was not found: ${command.measureId}`);
+  if (hasId(document, command.direction.id)) return failure(document, "COMMAND_ID_CONFLICT", `Id already exists: ${command.direction.id}`);
+  const directions = [...(target.measure.directions ?? [])];
+  const index = insertionIndex(command.index, directions.length);
+  if (index === null) return failure(document, "COMMAND_INVALID_INDEX", "Direction insertion index is out of range");
+  directions.splice(index, 0, command.direction);
+  return commitIfValid(document, replaceMeasure(document, target, { ...target.measure, directions }));
+}
+function updateDirection(document: ScoreDocument, command: UpdateDirectionCommand): CommandResult {
+  const target = findDirection(document, command.directionId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Direction was not found: ${command.directionId}`);
+  if (command.changes.value !== undefined && command.changes.value.trim().length === 0) return failure(document, "COMMAND_INVALID_METADATA", "Direction value must not be empty");
+  const directions = (target.measure.directions ?? []).map((direction) => direction.id === command.directionId ? { ...direction, ...command.changes } : direction);
+  return commitIfValid(document, replaceMeasure(document, target, { ...target.measure, directions }));
+}
+function removeDirection(document: ScoreDocument, command: RemoveDirectionCommand): CommandResult {
+  const target = findDirection(document, command.directionId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Direction was not found: ${command.directionId}`);
+  return commitIfValid(document, replaceMeasure(document, target, { ...target.measure, directions: (target.measure.directions ?? []).filter((direction) => direction.id !== command.directionId) }));
+}
+function findDirection(document: ScoreDocument, directionId: string): VoiceTarget | null {
+  for (const part of document.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+    if (measure.directions?.some((direction) => direction.id === directionId)) return { part, staff, measure, voice: measure.voices[0] as Voice };
+  }
+  return null;
+}
+
 function insertionIndex(requested: number | undefined, length: number): number | null {
   const index = requested ?? length;
   return Number.isInteger(index) && index >= 0 && index <= length ? index : null;
 }
 function hasId(document: ScoreDocument, id: string): boolean {
-  return document.parts.some((part) => part.id === id || part.staves.some((staff) => staff.id === id || staff.measures.some((measure) => measure.id === id || measure.voices.some((voice) => voice.id === id || voice.events.some((event) => event.id === id)))));
+  return document.parts.some((part) => part.id === id || part.staves.some((staff) => staff.id === id || staff.measures.some((measure) => measure.id === id || (measure.directions ?? []).some((direction) => direction.id === id) || measure.voices.some((voice) => voice.id === id || voice.events.some((event) => event.id === id)))));
 }
 
 function commitIfValid(original: ScoreDocument, candidate: ScoreDocument): CommandResult {
@@ -342,9 +378,20 @@ function isScoreCommand(value: unknown): value is ScoreCommand {
     case "add-voice":
       return typeof value.measureId === "string" && isVoiceShape(value.voice) && (value.index === undefined || Number.isInteger(value.index));
     case "remove-voice": return typeof value.voiceId === "string";
+    case "add-direction": return typeof value.measureId === "string" && isDirectionShape(value.direction) && (value.index === undefined || Number.isInteger(value.index));
+    case "update-direction": return typeof value.directionId === "string" && isDirectionChangesShape(value.changes);
+    case "remove-direction": return typeof value.directionId === "string";
     default:
       return false;
   }
+}
+
+function isDirectionShape(value: unknown): value is DirectionMark {
+  return isRecord(value) && typeof value.id === "string" && (value.kind === "tempo" || value.kind === "dynamic" || value.kind === "text") && typeof value.value === "string" && (value.placement === undefined || value.placement === "above" || value.placement === "below");
+}
+function isDirectionChangesShape(value: unknown): boolean {
+  if (!isRecord(value) || Object.keys(value).some((key) => !["kind", "value", "placement"].includes(key))) return false;
+  return (value.kind === undefined || value.kind === "tempo" || value.kind === "dynamic" || value.kind === "text") && (value.value === undefined || typeof value.value === "string") && (value.placement === undefined || value.placement === "above" || value.placement === "below");
 }
 
 function isPartShape(value: unknown): value is Part {
