@@ -11,7 +11,7 @@ export interface MusicXmlExportResult {
 export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
   const diagnostics: Diagnostic[] = [];
   for (const part of document.parts) {
-    if (part.instrument !== undefined) diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_METADATA_NOT_PRESERVED", message: `Part ${part.id} instrument family/transposition metadata cannot be represented by the current MusicXML export subset` });
+    if (part.instrument !== undefined && part.instrument.family !== "other") diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", message: `Part ${part.id} instrument family '${part.instrument.family}' has no equivalent in the current MusicXML export subset` });
     part.staves.forEach((staff, staffIndex) => {
       if (staff.name !== `${part.id} staff ${staffIndex + 1}`) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_NAME_NOT_PRESERVED", message: `Staff ${staff.id} name cannot be represented by the current MusicXML export subset` });
       const warnedLabels = new Set<string>();
@@ -31,7 +31,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
       }
       const available = staffMeasures.filter((item): item is Measure => item !== undefined);
       const divisions = chooseDivisions(available, diagnostics);
-      const attributes = attributesXml(available, divisions);
+      const attributes = attributesXml(available, divisions, part.instrument?.transposition);
       let priorCursor = 0;
       let hasPriorVoice = false;
       const body = available.map((staffMeasure, staffIndex) => {
@@ -55,18 +55,19 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
     if (part.staves.some((staff) => staff.measures.length !== (part.staves[0]?.measures.length ?? 0))) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_MEASURE_MISMATCH", message: `Part ${part.id} has staves with different measure counts` });
     return `<part id="${escapeXml(part.id)}">${partXml.join("")}</part>`;
   });
-  const partList = document.parts.map((part) => `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name></score-part>`).join("");
+  const partList = document.parts.map((part) => `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name>${part.instrument === undefined ? "" : `<score-instrument id="${escapeXml(`${part.id}-instrument`)}"><instrument-name>${escapeXml(part.instrument.name)}</instrument-name></score-instrument>`}</score-part>`).join("");
   const source = `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><work><work-title>${escapeXml(document.title)}</work-title></work><part-list>${partList}</part-list>${parts.join("")}</score-partwise>`;
   return { source, diagnostics };
 }
 
-function attributesXml(measures: readonly Measure[], divisions: number): string {
+function attributesXml(measures: readonly Measure[], divisions: number, transposition?: Readonly<{ readonly chromaticSemitones: number; readonly diatonicSteps: number }>): string {
   const staffCount = measures.length;
   const parts = measures.map((measure, index) => {
     const number = staffCount > 1 ? ` number="${index + 1}"` : "";
     return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml(measure.keySignature.mode)}</mode></key><time${number}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === undefined ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === undefined ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>`;
   }).join("");
-  return `<attributes><divisions>${divisions}</divisions><staves>${staffCount}</staves>${parts}</attributes>`;
+  const transpose = transposition === undefined ? "" : `<transpose><diatonic>${transposition.diatonicSteps}</diatonic><chromatic>${transposition.chromaticSemitones}</chromatic></transpose>`;
+  return `<attributes><divisions>${divisions}</divisions><staves>${staffCount}</staves>${parts}${transpose}</attributes>`;
 }
 
 function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]): number {

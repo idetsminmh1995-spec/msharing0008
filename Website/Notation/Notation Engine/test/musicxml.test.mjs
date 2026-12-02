@@ -344,7 +344,7 @@ test("emits stable warnings for unsupported MusicXML constructs instead of dropp
   const second = parseMusicXml(source);
   assert.deepEqual(first, second);
   assert.ok(first.document);
-  for (const code of ["UNSUPPORTED_SCORE_ELEMENT", "UNSUPPORTED_ATTRIBUTE_ELEMENT", "UNSUPPORTED_DIRECTION_TYPE", "UNSUPPORTED_NOTE_ELEMENT", "UNSUPPORTED_NOTATION"]) assert.ok(codes(first).includes(code), code);
+  for (const code of ["UNSUPPORTED_SCORE_ELEMENT", "UNSUPPORTED_DIRECTION_TYPE", "UNSUPPORTED_NOTE_ELEMENT", "UNSUPPORTED_NOTATION"]) assert.ok(codes(first).includes(code), code);
   assert.ok(first.diagnostics.every(({ severity, line, column }) => severity === "warning" && Number.isInteger(line) && Number.isInteger(column)));
 });
 

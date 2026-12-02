@@ -71,7 +71,10 @@ export function parseMusicXml(source: string): MusicXmlParseResult {
   if (work !== undefined) warnUnsupportedChildren(work, ["work-title"], diagnostics, "UNSUPPORTED_WORK_ELEMENT");
   const partList = firstChild(root, "part-list");
   if (partList !== undefined) warnUnsupportedChildren(partList, ["score-part"], diagnostics, "UNSUPPORTED_PART_LIST_ELEMENT");
-  for (const scorePart of children(partList, "score-part")) warnUnsupportedChildren(scorePart, ["part-name"], diagnostics, "UNSUPPORTED_PART_METADATA");
+  for (const scorePart of children(partList, "score-part")) {
+    warnUnsupportedChildren(scorePart, ["part-name", "score-instrument"], diagnostics, "UNSUPPORTED_PART_METADATA");
+    for (const instrument of children(scorePart, "score-instrument")) warnUnsupportedChildren(instrument, ["instrument-name"], diagnostics, "UNSUPPORTED_INSTRUMENT_METADATA");
+  }
 
   const title = firstChild(firstChild(root, "work"), "work-title")?.text.trim()
     || firstChild(root, "movement-title")?.text.trim()
@@ -83,16 +86,19 @@ export function parseMusicXml(source: string): MusicXmlParseResult {
   }
 
   const partNames = new Map<string, string>();
+  const instrumentNames = new Map<string, string>();
   for (const scorePart of children(firstChild(root, "part-list"), "score-part")) {
     const id = attr(scorePart, "id");
     const name = childText(scorePart, "part-name");
     if (id !== undefined && name !== undefined && name.length > 0) partNames.set(id, name);
+    const instrumentName = childText(children(scorePart, "score-instrument")[0], "instrument-name");
+    if (id !== undefined && instrumentName !== undefined && instrumentName.length > 0) instrumentNames.set(id, instrumentName);
   }
   const parts: Part[] = [];
   for (let partIndex = 0; partIndex < partNodes.length; partIndex += 1) {
     const partNode = partNodes[partIndex];
     if (partNode === undefined) continue;
-    parts.push(parsePart(partNode, partIndex, partNames, diagnostics));
+    parts.push(parsePart(partNode, partIndex, partNames, instrumentNames, diagnostics));
   }
   const document: ScoreDocument = {
     schemaVersion: 1,
@@ -103,7 +109,7 @@ export function parseMusicXml(source: string): MusicXmlParseResult {
   return { document, diagnostics };
 }
 
-function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): Part {
+function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, instrumentNames: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): Part {
   warnUnsupportedChildren(node, ["measure"], diagnostics, "UNSUPPORTED_PART_ELEMENT");
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
   const measureNodes = children(node, "measure");
@@ -119,11 +125,39 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
     }
     staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures });
   }
+  const transposition = parsePartTransposition(measureNodes, diagnostics);
+  const instrumentName = instrumentNames.get(partId);
   return {
     id: partId,
     name: partNames.get(partId) ?? partName(partId),
     staves,
+    ...(instrumentName === undefined && transposition === undefined ? {} : {
+      instrument: {
+        name: instrumentName ?? partNames.get(partId) ?? partName(partId),
+        family: "other" as const,
+        ...(transposition === undefined ? {} : { transposition }),
+      },
+    }),
   };
+}
+
+function parsePartTransposition(measures: readonly XmlNode[], diagnostics: Diagnostic[]): { readonly chromaticSemitones: number; readonly diatonicSteps: number } | undefined {
+  let selected: { readonly chromaticSemitones: number; readonly diatonicSteps: number } | undefined;
+  for (const measure of measures) {
+    const node = firstChild(firstChild(measure, "attributes"), "transpose");
+    if (node === undefined) continue;
+    warnUnsupportedChildren(node, ["diatonic", "chromatic", "octave-change"], diagnostics, "UNSUPPORTED_TRANSPOSITION_ELEMENT");
+    const chromaticSemitones = parseInteger(childText(node, "chromatic") ?? "0", "INVALID_INSTRUMENT_TRANSPOSITION", "MusicXML chromatic transposition must be an integer", node, diagnostics);
+    const diatonicSteps = parseInteger(childText(node, "diatonic") ?? "0", "INVALID_INSTRUMENT_TRANSPOSITION", "MusicXML diatonic transposition must be an integer", node, diagnostics);
+    if (chromaticSemitones === undefined || diatonicSteps === undefined) return undefined;
+    if (firstChild(node, "octave-change") !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_INSTRUMENT_OCTAVE_DISPLACEMENT", "MusicXML octave-change transposition is not represented by the instrument metadata subset", node));
+    if (selected !== undefined && (selected.chromaticSemitones !== chromaticSemitones || selected.diatonicSteps !== diatonicSteps)) {
+      diagnostics.push(xmlDiagnostic("warning", "CONFLICTING_INSTRUMENT_TRANSPOSITION", "Part changes its instrument transposition across measures; the first declared interval is retained", node));
+      continue;
+    }
+    selected ??= { chromaticSemitones, diatonicSteps };
+  }
+  return selected;
 }
 
 function collectStaffNumbers(measures: readonly XmlNode[], diagnostics: Diagnostic[]): number[] {
@@ -313,7 +347,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
     else if (mode !== "major" && mode !== "minor") diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", "Key mode must be major or minor", key));
   }
   let clef = previous.clef;
-  warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
+  warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves", "transpose"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
   const clefNode = staffAttribute(node, "clef", staffNumber);
   if (clefNode !== undefined) {
     warnUnsupportedChildren(clefNode, ["sign", "line", "clef-octave-change"], diagnostics, "UNSUPPORTED_CLEF_ELEMENT");

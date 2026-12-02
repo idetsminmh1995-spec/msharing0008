@@ -1746,3 +1746,37 @@ Owned tests verify metadata validation, B-flat clarinet written-to-concert conve
 ### Remaining work
 
 Phase 7 is not complete. Continue with the independent acceptance gates in Plan Section 4.2: owned fixtures, semantic validation, deterministic layout/render checks, and MusicXML round-trip/loss evidence for each capability. Do not call a family supported until its listed minimum evidence passes; do not change Phase 8 status as part of this work.
+
+## Phase 7C — MusicXML instrument identity and interval interchange
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 7 remains in progress
+
+### Scope and implementation
+
+- MusicXML export writes an instrument name in `<score-instrument><instrument-name>` and the declared diatonic/chromatic written-to-concert interval in `<attributes><transpose>`.
+- Import preserves the instrument name and interval. Since MusicXML does not carry the model's family enum in the implemented standard subset, import assigns `family: "other"`; export emits `EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED` for non-`other` families. `octave-change` is not represented and reports `UNSUPPORTED_INSTRUMENT_OCTAVE_DISPLACEMENT`.
+- Added a semantic import/export/import assertion for exact instrument name and interval preservation, neutral-family round-trip equality, and explicit non-neutral family loss. Updated a historical unsupported-construct test because standard `<transpose>` is now supported.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/test/transposition.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 122 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Current Phase 7 instrument/transposition status
+
+- Instrument name and written-to-concert diatonic/chromatic interval model, validation, metadata-driven per-part transform/inverse, atomic rollback, and MusicXML round-trip: **partial and verified**.
+- Instrument family enum: **partial**; MusicXML cannot preserve the current family value through the implemented mapping, so a stable loss diagnostic is emitted for non-neutral families. No registry or family-specific range/clef policy is implemented.
+- Octave-displacement transposition and cross-family engraving/layout: **deferred**. The MusicXML importer diagnoses `<octave-change>` rather than applying it.
+- The rest of the Phase 7 capability matrix above remains partial or deferred. No family is promoted to fully supported by this increment, because the Plan's deterministic render/layout gates remain unfulfilled.

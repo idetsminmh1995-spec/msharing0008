@@ -302,7 +302,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Unsupported instrument conventions or interchange details have stable diagnostics.
 - These tests do not imply feature parity with another product.
 
-**Status:** In progress by explicit user direction. Phase 7A provides explicit semantic transposition; Phase 7B adds optional part instrument identity/family and declared written-to-concert intervals with metadata-driven per-part transposition, validation, and atomic rollback. MusicXML explicitly diagnoses the currently unpreserved metadata. Family fixtures, MusicXML preservation, cross-staff/percussion/tab/navigation/grace/chord-symbol/expanded-expression work, and capability-specific engraving/layout gates remain open as detailed in DOC.md.
+**Status:** In progress by explicit user direction. Phase 7A provides explicit semantic transposition; Phase 7B adds optional part instrument identity/family and declared written-to-concert intervals with metadata-driven per-part transposition; Phase 7C preserves MusicXML instrument names and diatonic/chromatic intervals with an explicit family-loss diagnostic. Family fixtures, octave-transposition policies, cross-staff/percussion/tab/navigation/grace/chord-symbol/expanded-expression work, and capability-specific engraving/layout gates remain open as detailed in DOC.md.
 
 ### Phase 8 — Quality, accessibility, performance, and production readiness
 

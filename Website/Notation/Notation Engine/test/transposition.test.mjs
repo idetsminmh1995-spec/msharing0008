@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createScore, exportMusicXml, transposeScore, transposeScoreByInstrumentInterval, transposeScoreByInstrumentMetadata, validateScore } from "../dist/index.js";
+import { createScore, exportMusicXml, parseMusicXml, transposeScore, transposeScoreByInstrumentInterval, transposeScoreByInstrumentMetadata, validateScore } from "../dist/index.js";
 
 function scoreWithPitch(pitch, fifths = 0) {
   const base = createScore({ keySignature: { fifths, mode: "major" } });
@@ -99,9 +99,15 @@ test("rejects missing or malformed instrument transposition metadata atomically"
   assert.equal(rejected.diagnostics[0]?.code, "INVALID_TRANSPOSITION_INTERVAL");
 });
 
-test("MusicXML export reports instrument metadata as an explicit unpreserved field", () => {
+test("MusicXML round-trips instrument name and transposition and diagnoses family loss", () => {
   const base = createScore();
-  const source = { ...base, parts: [{ ...base.parts[0], instrument: { name: "Flute", family: "woodwind", transposition: { chromaticSemitones: 0, diatonicSteps: 0 } } }] };
-  const result = exportMusicXml(source);
-  assert.ok(result.diagnostics.some(({ code }) => code === "EXPORT_INSTRUMENT_METADATA_NOT_PRESERVED"));
+  const source = { ...base, parts: [{ ...base.parts[0], instrument: { name: "B-flat Clarinet", family: "woodwind", transposition: { chromaticSemitones: -2, diatonicSteps: -1 } } }] };
+  const exported = exportMusicXml(source);
+  assert.ok(exported.diagnostics.some(({ code }) => code === "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED"));
+  const parsed = parseMusicXml(exported.source);
+  assert.deepEqual(parsed.document.parts[0].instrument, { name: "B-flat Clarinet", family: "other", transposition: { chromaticSemitones: -2, diatonicSteps: -1 } });
+  const neutralFamily = { ...source, parts: [{ ...source.parts[0], instrument: { ...source.parts[0].instrument, family: "other" } }] };
+  const neutralExport = exportMusicXml(neutralFamily);
+  assert.deepEqual(parseMusicXml(neutralExport.source).document.parts[0].instrument, neutralFamily.parts[0].instrument);
+  assert.ok(!neutralExport.diagnostics.some(({ code }) => code === "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED"));
 });
