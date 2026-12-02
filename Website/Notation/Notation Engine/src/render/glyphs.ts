@@ -18,6 +18,14 @@ export type GlyphId =
   | "tie"
   | "slur"
   | "staff-line"
+  | "ledger-line"
+  | "clef-g"
+  | "clef-f"
+  | "clef-c"
+  | "key-signature-sharp"
+  | "key-signature-flat"
+  | "key-signature-natural"
+  | "time-signature"
   | "text-fallback";
 
 export interface GlyphMetrics {
@@ -54,6 +62,14 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
   { id: "tie", name: "M Sharing tie", provenance: "m-sharing-original", metrics: { width: 1, height: 0.5, advance: 1, baseline: 0.5 } },
   { id: "slur", name: "M Sharing slur", provenance: "m-sharing-original", metrics: { width: 1, height: 1.2, advance: 1, baseline: 0.5 } },
   { id: "staff-line", name: "M Sharing staff line", provenance: "m-sharing-original", metrics: { width: 1, height: 0.1, advance: 1, baseline: 0.5 } },
+  { id: "ledger-line", name: "M Sharing ledger line", provenance: "m-sharing-original", metrics: { width: 1.6, height: 0.1, advance: 1.6, baseline: 0.5 } },
+  { id: "clef-g", name: "M Sharing G clef", provenance: "m-sharing-original", metrics: { width: 2.2, height: 4.2, advance: 2.5, baseline: 0.5 } },
+  { id: "clef-f", name: "M Sharing F clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.8, advance: 2.3, baseline: 0.5 } },
+  { id: "clef-c", name: "M Sharing C clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.6, advance: 2.3, baseline: 0.5 } },
+  { id: "key-signature-sharp", name: "M Sharing key-signature sharp", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+  { id: "key-signature-flat", name: "M Sharing key-signature flat", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+  { id: "key-signature-natural", name: "M Sharing key-signature natural", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+  { id: "time-signature", name: "M Sharing time signature", provenance: "m-sharing-original", metrics: { width: 1.1, height: 2, advance: 1.3, baseline: 0.5 } },
   { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } },
 ];
 

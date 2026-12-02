@@ -22,7 +22,9 @@ test("catalogs every Phase 5 fixture glyph with owned provenance and positive me
   const expected = [
     "notehead-filled", "notehead-open", "notehead-whole", "rest-quarter",
     "accidental-sharp", "dot", "flag", "beam", "stem", "tie", "slur",
-    "staff-line", "text-fallback",
+    "staff-line", "ledger-line", "clef-g", "clef-f", "clef-c",
+    "key-signature-sharp", "key-signature-flat", "key-signature-natural",
+    "time-signature", "text-fallback",
   ];
   for (const id of expected) {
     const glyph = glyphDefinition(id);
@@ -39,8 +41,9 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assert.deepEqual(validateScore(document), []);
   const geometryResult = engraveScore(document);
   assert.deepEqual(geometryResult.diagnostics, []);
-  const first = renderScoreSvg(geometryResult.geometry, { title: document.title, description: "Phase 5 owned SVG fixture" });
-  const second = renderScoreSvg(geometryResult.geometry, { title: document.title, description: "Phase 5 owned SVG fixture" });
+  const semanticHeaders = { ...document, parts: document.parts.map((part) => ({ ...part, staves: part.staves.map((staff) => ({ ...staff, measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "F", line: 4 }, keySignature: { fifths: -2, mode: "major" }, meter: { beats: 6, beatUnit: 8 } })) })) })) };
+  const first = renderScoreSvg(geometryResult.geometry, { title: document.title, description: "Phase 5 owned SVG fixture", document: semanticHeaders });
+  const second = renderScoreSvg(geometryResult.geometry, { title: document.title, description: "Phase 5 owned SVG fixture", document: semanticHeaders });
   assert.deepEqual(first, second);
   assert.deepEqual(first.diagnostics, []);
   assert.match(first.svg, /^<svg /);
@@ -53,6 +56,9 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assert.match(first.svg, /data-kind="lyric"/);
   assert.match(first.svg, /data-kind="articulation"[^>]+aria-label="staccato"/);
   assert.match(first.svg, /data-glyph-id="tie"/);
+  assert.match(first.svg, /data-glyph-id="clef-f"/);
+  assert.match(first.svg, /data-glyph-id="key-signature-flat"/);
+  assert.match(first.svg, /data-glyph-id="time-signature"/);
   assert.match(first.svg, /aria-label="Measure measure-1"/);
   assert.doesNotMatch(first.svg, /undefined|null/);
 });

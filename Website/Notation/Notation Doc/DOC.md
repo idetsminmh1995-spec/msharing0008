@@ -1540,3 +1540,32 @@ This increment is not Phase 5 completion. The catalog currently covers the rende
 ### Next step
 
 Expand the owned glyph fixture set and renderer contracts for clefs, key signatures, time signatures, and broader score/page SVG cases without weakening the explicit provenance and deterministic-output requirements.
+
+## Phase 5B — Clef, key-signature, and time-signature glyph coverage
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 5 remains in progress
+
+### Scope completed
+
+- Extended the owned catalog with G, F, and C clef definitions, ledger-line metrics, key-signature sharp/flat/natural definitions, and time-signature metrics.
+- Extended `renderScoreSvg()` with an optional semantic `document` input. When supplied, each measure emits a deterministic semantic header group for clef, key signature, and meter before event geometry.
+- Added original code-generated vector paths for supported clef and key-signature glyphs. Time signatures use the owned text fallback contract with explicit `time-signature` metadata and accessible labels.
+- Unsupported clefs emit `SVG_MISSING_GLYPH` rather than silently disappearing. Key signatures beyond seven accidentals emit `SVG_KEY_SIGNATURE_LIMIT` while rendering the supported prefix.
+- Added regression assertions for glyph provenance/metrics and deterministic F-clef, flat key-signature, and 6/8 time-signature output.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 107 passed, 0 failed, 0 skipped
+npm run typecheck -> pass
+git diff --check -> pass
+```
+
+### Explicit limits
+
+Phase 5 is still in progress. Clef/key/time headers are currently emitted only when a semantic document is supplied alongside geometry; geometry-only rendering remains supported for the renderer-neutral contract. The catalog does not yet claim publication-ready glyph design, complete percussion/TAB clef coverage, arbitrary key-signature policies, text shaping/font packaging, ledger-line emission for out-of-staff notes, page/system composition, or SVG/PDF production parity. Unsupported behavior remains diagnostic and must not be presented as complete notation coverage.
+
+### Next step
+
+Add owned ledger-line and clef-octave fixtures, improve semantic text fallback metrics and clipping checks, and expand the renderer tests to a two-staff score before closing the remaining Phase 5 acceptance cases.

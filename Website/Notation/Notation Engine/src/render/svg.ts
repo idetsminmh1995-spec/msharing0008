@@ -1,4 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
+import type { Measure, ScoreDocument, Staff } from "../document/model.js";
 import type {
   AccidentalGeometry,
   NoteheadGeometry,
@@ -17,6 +18,7 @@ export interface SvgRenderOptions {
   readonly height?: number;
   readonly title?: string;
   readonly description?: string;
+  readonly document?: ScoreDocument;
 }
 
 export interface SvgRenderResult {
@@ -36,7 +38,10 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
   body.push(`<title>${escapeXml(options.title ?? "M Sharing notation score")}</title>`);
   if (options.description !== undefined) body.push(`<desc>${escapeXml(options.description)}</desc>`);
   body.push(`<g id="score-geometry" data-kind="score" data-source-id="${escapeXml(geometry.kind)}">`);
-  for (const staff of geometry.staves) body.push(renderStaff(staff, diagnostics));
+  for (const staff of geometry.staves) {
+    const semanticStaff = findStaff(options.document, staff.staffId);
+    body.push(renderStaff(staff, semanticStaff, diagnostics));
+  }
   body.push("</g>");
   const attributes = [
     `xmlns="http://www.w3.org/2000/svg"`,
@@ -51,13 +56,14 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
 
-function renderStaff(staff: StaffLayoutGeometry, diagnostics: Diagnostic[]): string {
-  const children = staff.measures.map((measure) => renderMeasure(measure, diagnostics)).join("");
+function renderStaff(staff: StaffLayoutGeometry, semanticStaff: Staff | undefined, diagnostics: Diagnostic[]): string {
+  const children = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures[index], diagnostics)).join("");
   return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml(staff.staffId)}" aria-label="Staff ${escapeXml(staff.staffId)}">${children}</g>`;
 }
 
-function renderMeasure(measure: MeasureGeometry, diagnostics: Diagnostic[]): string {
+function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | undefined, diagnostics: Diagnostic[]): string {
   const children: string[] = [];
+  if (semanticMeasure !== undefined) children.push(renderMeasureHeader(measure, semanticMeasure, diagnostics));
   children.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml(measure.staff.sourceId)}">`);
   for (const [index, y] of measure.staff.lineY.entries()) {
     const glyph = glyphDefinition("staff-line");
@@ -69,6 +75,76 @@ function renderMeasure(measure: MeasureGeometry, diagnostics: Diagnostic[]): str
   for (const slur of measure.slurs) children.push(renderSlur(slur));
   for (const mark of measure.marks) children.push(renderMark(mark));
   return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml(measure.sourceId)}" aria-label="Measure ${escapeXml(measure.sourceId)}">${children.join("")}</g>`;
+}
+
+function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure, diagnostics: Diagnostic[]): string {
+  const firstLine = measure.staff.lineY[0];
+  const secondLine = measure.staff.lineY[1];
+  const staffSpace = firstLine !== undefined && secondLine !== undefined ? Math.abs(secondLine - firstLine) : 10;
+  const centerY = (measure.staff.top + measure.staff.bottom) / 2;
+  const startX = measure.staff.bounds.x + staffSpace * 1.5;
+  const clefId = semanticMeasure.clef.sign === "G" ? "clef-g" : semanticMeasure.clef.sign === "F" ? "clef-f" : semanticMeasure.clef.sign === "C" ? "clef-c" : undefined;
+  const children: string[] = [];
+  let nextX = startX;
+  if (clefId === undefined) {
+    diagnostics.push({ severity: "warning", code: "SVG_MISSING_GLYPH", message: `No owned clef glyph for ${semanticMeasure.clef.sign} in ${semanticMeasure.id}` });
+    children.push(textGlyph(`${semanticMeasure.id}-clef`, "?", "text-fallback", nextX, centerY, staffSpace * 2, `clef ${semanticMeasure.clef.sign}`));
+    nextX += staffSpace * 1.2;
+  } else {
+    children.push(clefGlyph(`${semanticMeasure.id}-clef`, clefId, nextX, centerY, staffSpace));
+    nextX += staffSpace * 2.4;
+  }
+
+  const fifths = semanticMeasure.keySignature.fifths;
+  if (Math.abs(fifths) > 7) {
+    diagnostics.push({ severity: "warning", code: "SVG_KEY_SIGNATURE_LIMIT", message: `Key signature ${fifths} exceeds the supported seven-accidental glyph range` });
+  }
+  const keyGlyph: GlyphId = fifths < 0 ? "key-signature-flat" : "key-signature-sharp";
+  const keyCount = Math.min(7, Math.abs(fifths));
+  for (let index = 0; index < keyCount; index += 1) {
+    const y = centerY + ((index % 4) - 1.5) * staffSpace;
+    children.push(accidentalGlyph(`${semanticMeasure.id}-key-${index + 1}`, keyGlyph, nextX + index * staffSpace * 0.7, y, staffSpace));
+  }
+  nextX += keyCount * staffSpace * 0.7 + (keyCount > 0 ? staffSpace * 0.4 : 0);
+  children.push(timeGlyph(`${semanticMeasure.id}-time`, semanticMeasure.meter.beats, semanticMeasure.meter.beatUnit, nextX, centerY, staffSpace));
+  return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children.join("")}</g>`;
+}
+
+function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f" | "clef-c">, x: number, centerY: number, staffSpace: number): string {
+  const width = staffSpace * glyphDefinition(glyph).metrics.width;
+  const height = staffSpace * glyphDefinition(glyph).metrics.height;
+  const bounds = { x, y: centerY - height / 2, width, height };
+  const path = glyph === "clef-g"
+    ? `M ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y)} C ${formatNumber(x - width * 0.2)} ${formatNumber(bounds.y + height * 0.25)} ${formatNumber(x + width * 1.1)} ${formatNumber(bounds.y + height * 0.5)} ${formatNumber(x + width * 0.3)} ${formatNumber(bounds.y + height * 0.65)} C ${formatNumber(x - width * 0.15)} ${formatNumber(bounds.y + height * 0.85)} ${formatNumber(x + width * 0.9)} ${formatNumber(bounds.y + height)} ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y + height)}`
+    : glyph === "clef-f"
+      ? `M ${formatNumber(x)} ${formatNumber(centerY - staffSpace * 0.35)} q ${formatNumber(width * 0.6)} ${formatNumber(-staffSpace * 0.45)} ${formatNumber(width)} 0 M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY - staffSpace * 0.05)} h ${formatNumber(width * 0.65)} M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY + staffSpace * 0.25)} h ${formatNumber(width * 0.65)}`
+      : `M ${formatNumber(x + width * 0.9)} ${formatNumber(centerY - staffSpace * 0.7)} Q ${formatNumber(x)} ${formatNumber(centerY)} ${formatNumber(x + width * 0.9)} ${formatNumber(centerY + staffSpace * 0.7)} M ${formatNumber(x + width * 0.1)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)} M ${formatNumber(x + width * 0.7)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)}`;
+  return glyphGroup(sourceId, glyph, bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/>`, `clef ${glyph}`);
+}
+
+function accidentalGlyph(sourceId: string, glyph: Extract<GlyphId, "key-signature-sharp" | "key-signature-flat" | "key-signature-natural">, x: number, centerY: number, staffSpace: number): string {
+  const mapped: GlyphId = glyph === "key-signature-sharp" ? "accidental-sharp" : glyph === "key-signature-flat" ? "accidental-flat" : "accidental-natural";
+  const bounds = { x, y: centerY - staffSpace * 0.55, width: staffSpace * 0.65, height: staffSpace * 1.1 };
+  return glyphGroup(sourceId, glyph, bounds, `<path d="${accidentalPath(mapped, bounds.x, bounds.y, bounds.width, bounds.height)}" fill="currentColor"/>`, `key signature ${glyph}`);
+}
+
+function timeGlyph(sourceId: string, beats: number, beatUnit: number, x: number, centerY: number, staffSpace: number): string {
+  const glyph = glyphDefinition("time-signature");
+  const bounds = { x, y: centerY - staffSpace, width: staffSpace * glyph.metrics.width, height: staffSpace * 2 };
+  return `<g id="${idFor("time-signature", sourceId)}" data-kind="time-signature" data-source-id="${escapeXml(sourceId)}" data-glyph-id="time-signature" aria-label="Time signature ${beats}/${beatUnit}" data-bounds="${rectString(bounds)}"><text x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY - staffSpace * 0.25)}" text-anchor="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(staffSpace)}" fill="currentColor">${beats}</text><text x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY + staffSpace * 0.75)}" text-anchor="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(staffSpace)}" fill="currentColor">${beatUnit}</text></g>`;
+}
+
+function glyphGroup(sourceId: string, glyph: GlyphId, bounds: Rect, body: string, label: string): string {
+  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(sourceId)}" data-glyph-id="${glyph}" aria-label="${escapeXml(label)}" data-bounds="${rectString(bounds)}">${body}</g>`;
+}
+
+function textGlyph(sourceId: string, value: string, glyph: GlyphId, x: number, centerY: number, height: number, label: string): string {
+  const bounds = { x, y: centerY - height / 2, width: height, height };
+  return `<text id="${idFor(glyph, sourceId)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(sourceId)}" data-glyph-id="${glyph}" x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(height)}" fill="currentColor" aria-label="${escapeXml(label)}">${escapeXml(value)}</text>`;
+}
+
+function findStaff(document: ScoreDocument | undefined, staffId: string): Staff | undefined {
+  return document?.parts.flatMap((part) => part.staves).find((staff) => staff.id === staffId);
 }
 
 function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[]): string {
