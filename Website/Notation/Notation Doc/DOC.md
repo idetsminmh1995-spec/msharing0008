@@ -1406,3 +1406,44 @@ git diff --check -> pass
 This increment establishes inspectable geometry primitives and diagnostics; it does not claim final engraving quality, SVG rendering, glyph metrics, collision resolution, beam slope optimization, cross-staff notation, system/page layout, or complete instrument-specific conventions. Dots are inferred from representable duration values because the current semantic model does not retain explicit note-display dot metadata. Tie pairing is limited to matching adjacent same-pitch noteheads within a voice/measure; cross-measure and cross-system span continuation remains open. Collision detection currently reports tested notehead overlaps rather than resolving them.
 
 Next work is to extend the owned geometry fixtures and refine the remaining Phase 4 acceptance cases—especially beams/rest placement, ties/slurs across measure boundaries, accidentals and mark collisions, and broader geometry bounds—before closing Phase 4 and moving to the glyph/SVG phase.
+
+
+## Phase 1K / Phase 4D — Runtime-safe semantic validation and meter-aware rhythm geometry
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 1 and Phase 4 remain open for their broader acceptance criteria
+
+### Phase 1 completion slice
+
+- Hardened `validateScore()` for malformed runtime event values so unknown event kinds and invalid duration shapes return deterministic diagnostics instead of throwing.
+- Added `UNSUPPORTED_EVENT_KIND` for unsupported runtime event discriminants.
+- Added `INVALID_EVENT` for malformed event objects and `UNSUPPORTED_DIRECTION_KIND` / `INVALID_DIRECTION_PLACEMENT` for invalid runtime direction metadata.
+- Preserved non-mutating validation and deterministic traversal order.
+- Added regression tests for unsupported events, malformed durations, and invalid directions.
+
+### Phase 4 completion slice
+
+- Made geometry meter-aware instead of assuming 4/4 when a measure is available.
+- Used exact `onsetPosition` values for event and mark x-anchors, with numeric onset retained as a compatibility fallback.
+- Used tuplet-effective durations when advancing fallback engraving cursors.
+- Improved rest bounds for supported whole/half/short duration classes.
+- Prevented short-note beams from spanning a rest and retained flags for isolated short notes.
+- Expanded cross-voice collision checks to include noteheads, rests, and accidentals.
+- Added regression fixtures in the geometry test suite for 3/8 exact placement and rest-aware beam grouping.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 94 passed, 0 failed, 0 skipped
+npm run typecheck -> pass
+npm run build -> pass
+git diff --check -> pass
+```
+
+### Explicit boundaries
+
+This increment does not claim complete Phase 1 acceptance for transposition/instrument policies, repeat/navigation semantics, or every richer semantic family. It also does not claim complete Phase 4 engraving: cross-measure/cross-system tie and slur spans, collision resolution, beam slope optimization, advanced mark collision avoidance, and page/system layout remain separately scoped and must retain explicit diagnostics or be implemented in later increments. Phase 3 remains complete only for its declared, tested MusicXML subset and does not claim MusicXML 4.0 parity.
+
+### Next step
+
+Implement the next explicitly scoped semantic/engraving contract only with an owned fixture and acceptance test; do not silently upgrade the bounded Phase 3 subset or the current Phase 4 geometry foundation into universal MusicXML or commercial engraving support.

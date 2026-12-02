@@ -99,3 +99,32 @@ test("engraves a measure directly with explicit origin and width", async () => {
   assert.equal(result.staff.bounds.x, 40);
   assert.ok(result.bounds.width > 0);
 });
+
+test("uses the measure meter and exact onset position for event placement", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "meter-score",
+    title: "Meter",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{ id: "m", number: 1, meter: { beats: 3, beatUnit: 8 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, voices: [{ id: "v", events: [{ kind: "note", id: "n", onsetPosition: { numerator: 1, denominator: 3 }, duration: { numerator: 1, denominator: 8 }, pitch: { step: "C", alter: 0, octave: 4 } }] }] }] }] }],
+  };
+  const measure = engraveScore(document, { measureWidth: 240 }).geometry.staves[0].measures[0];
+  const head = measure.voices[0].noteheads[0];
+  assert.ok(head.center.x > 240 / 3);
+  assert.ok(head.center.x < 240);
+});
+
+test("does not beam short notes across a rest", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "rest-beam-score",
+    title: "Rest beam",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{ id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, voices: [{ id: "v", events: [
+      { kind: "note", id: "a", onset: 0, duration: { numerator: 1, denominator: 8 }, pitch: { step: "C", alter: 0, octave: 4 } },
+      { kind: "rest", id: "r", onset: 0.125, duration: { numerator: 1, denominator: 8 } },
+      { kind: "note", id: "b", onset: 0.25, duration: { numerator: 1, denominator: 8 }, pitch: { step: "D", alter: 0, octave: 4 } },
+    ] }] }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  assert.equal(voice.beams.length, 0);
+  assert.equal(voice.flags.length, 2);
+});

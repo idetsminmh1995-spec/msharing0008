@@ -177,6 +177,12 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
         checkUniqueId(measure.id, "measure", ids, diagnostics);
         for (const direction of measure.directions ?? []) {
           checkUniqueId(direction.id, "direction", ids, diagnostics);
+          if (direction.kind !== "tempo" && direction.kind !== "dynamic" && direction.kind !== "text") {
+            diagnostics.push({ severity: "error", code: "UNSUPPORTED_DIRECTION_KIND", message: `Direction ${direction.id} kind is unsupported` });
+          }
+          if (direction.placement !== undefined && direction.placement !== "above" && direction.placement !== "below") {
+            diagnostics.push({ severity: "error", code: "INVALID_DIRECTION_PLACEMENT", message: `Direction ${direction.id} placement is unsupported` });
+          }
           if (direction.value.trim().length === 0) {
             diagnostics.push({ severity: "warning", code: "EMPTY_DIRECTION", message: `Direction ${direction.id} is empty` });
           }
@@ -204,11 +210,22 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           let previousOnsetPosition: TimingPosition | undefined;
           let hasOnset = false;
           for (const event of voice.events) {
+            if (event === null || typeof event !== "object") {
+              diagnostics.push({ severity: "error", code: "INVALID_EVENT", message: `Voice ${voice.id} contains a malformed event` });
+              continue;
+            }
+            if (event.kind !== "note" && event.kind !== "rest" && event.kind !== "chord") {
+              diagnostics.push({ severity: "error", code: "UNSUPPORTED_EVENT_KIND", message: `Event ${String((event as { readonly id?: unknown }).id ?? "<unknown>")} kind is unsupported` });
+              continue;
+            }
             checkUniqueId(event.id, "event", ids, diagnostics);
             if (event.onset !== undefined && (!Number.isFinite(event.onset) || event.onset < 0)) {
               diagnostics.push({ severity: "error", code: "INVALID_EVENT_ONSET", message: `Event ${event.id} onset must be finite and non-negative` });
             }
             validateDuration(event.duration, event.id, diagnostics);
+            if (event.duration === undefined || event.duration === null || typeof event.duration !== "object") {
+              continue;
+            }
             if (event.tuplet !== undefined) {
               validateTuplet(event.tuplet, event.id, diagnostics);
             }
@@ -411,10 +428,14 @@ function isValidTupletShape(value: TupletRatio | undefined): boolean {
 }
 
 function validateDuration(
-  value: WrittenDuration,
+  value: WrittenDuration | undefined,
   eventId: string,
   diagnostics: Diagnostic[],
 ): void {
+  if (value === undefined || value === null || typeof value !== "object") {
+    diagnostics.push({ severity: "error", code: "INVALID_DURATION", message: `Event ${eventId} has invalid duration` });
+    return;
+  }
   try {
     const normalized = duration(value.numerator, value.denominator);
     if (normalized.numerator !== value.numerator || normalized.denominator !== value.denominator) {

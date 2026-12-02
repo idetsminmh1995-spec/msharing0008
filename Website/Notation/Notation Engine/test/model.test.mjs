@@ -237,3 +237,42 @@ test("rejects chord tie metadata that does not align with pitch tones", () => {
   };
   assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_CHORD_TIES"));
 });
+
+test("diagnoses unsupported runtime event kinds without throwing", () => {
+  const document = createScore({ id: "unsupported-event" });
+  const measure = document.parts[0].staves[0].measures[0];
+  const malformed = {
+    ...document,
+    parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [{
+      ...measure,
+      voices: [{ ...measure.voices[0], events: [{ id: "mystery", kind: "grace-note" }] }],
+    }] }] }],
+  };
+  assert.deepEqual(validateScore(malformed).map(({ code }) => code), ["UNSUPPORTED_EVENT_KIND"]);
+});
+
+test("diagnoses malformed runtime duration without throwing", () => {
+  const document = createScore({ id: "malformed-duration" });
+  const measure = document.parts[0].staves[0].measures[0];
+  const malformed = {
+    ...document,
+    parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [{
+      ...measure,
+      voices: [{ ...measure.voices[0], events: [{ id: "bad-duration", kind: "rest", duration: null }] }],
+    }] }] }],
+  };
+  assert.deepEqual(validateScore(malformed).map(({ code }) => code), ["INVALID_DURATION"]);
+});
+
+test("diagnoses unsupported direction kinds and placements", () => {
+  const document = createScore({ id: "bad-direction" });
+  const measure = document.parts[0].staves[0].measures[0];
+  const invalid = {
+    ...document,
+    parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [{
+      ...measure,
+      directions: [{ id: "direction-1", kind: "rehearsal", value: "A", placement: "side" }],
+    }] }] }],
+  };
+  assert.deepEqual(validateScore(invalid).map(({ code }) => code), ["UNSUPPORTED_DIRECTION_KIND", "INVALID_DIRECTION_PLACEMENT"]);
+});

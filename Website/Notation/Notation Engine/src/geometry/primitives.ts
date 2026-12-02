@@ -1,4 +1,4 @@
-import type { Clef, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
+import type { Clef, Meter, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
 import type { ChordEvent, NoteEvent, RestEvent } from "../document/model.js";
 
 export interface Point {
@@ -73,6 +73,7 @@ export interface GeometryMeasureContext {
   readonly width: number;
   readonly staffSpace: number;
   readonly clef: Clef;
+  readonly meter: Meter;
 }
 
 export const NOTEHEAD_WIDTH = 1.25;
@@ -99,9 +100,10 @@ export function pitchY(pitch: Pitch, clef: Clef, originY: number, staffSpace: nu
   return originY + (4 - staffPositionForPitch(pitch, clef)) * (staffSpace / 2);
 }
 
-export function eventX(onset: number | undefined, duration: WrittenDuration, context: GeometryMeasureContext): number {
-  const position = onset ?? 0;
-  const measureWholeNotes = 4 / 4;
+export function eventX(onset: number | undefined, duration: WrittenDuration, context: GeometryMeasureContext, onsetPosition?: TimingPosition): number {
+  const position = onsetPosition === undefined ? (onset ?? 0) : onsetPosition.numerator / onsetPosition.denominator;
+  const meter = context.meter ?? { beats: 4, beatUnit: 4 };
+  const measureWholeNotes = meter.beats / meter.beatUnit;
   const normalized = Math.max(0, Math.min(1, position / measureWholeNotes));
   const minimum = context.originX + context.staffSpace * 2;
   const maximum = context.originX + context.width - context.staffSpace * 2;
@@ -121,7 +123,7 @@ export function staffGeometry(context: GeometryMeasureContext, sourceId: string)
 }
 
 export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex: number, context: GeometryMeasureContext): NoteheadGeometry {
-  const x = eventX(event.onset, event.duration, context);
+  const x = eventX(event.onset, event.duration, context, event.onsetPosition);
   const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
   const position = staffPositionForPitch(pitch, context.clef);
   const width = NOTEHEAD_WIDTH * context.staffSpace;
@@ -157,10 +159,11 @@ export function stemForNotehead(head: NoteheadGeometry, direction: "up" | "down"
 }
 
 export function restGeometry(event: RestEvent, context: GeometryMeasureContext): RestGeometry {
-  const x = eventX(event.onset, event.duration, context);
-  const y = context.originY + context.staffSpace * 2;
-  const width = context.staffSpace * 0.9;
-  const height = context.staffSpace * 0.75;
+  const x = eventX(event.onset, event.duration, context, event.onsetPosition);
+  const value = event.duration.numerator / event.duration.denominator;
+  const y = value >= 1 ? context.originY + context.staffSpace * 2 : value >= 0.5 ? context.originY + context.staffSpace * 1.5 : context.originY + context.staffSpace * 2;
+  const width = context.staffSpace * (value >= 1 ? 1.2 : 0.9);
+  const height = context.staffSpace * (value >= 1 ? 0.55 : 0.75);
   return {
     kind: "rest",
     sourceId: event.id,

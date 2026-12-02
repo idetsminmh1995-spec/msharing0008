@@ -1,6 +1,6 @@
 import type { Diagnostic } from "../diagnostics.js";
 import type { Measure, ScoreDocument, Voice } from "../document/model.js";
-import { durationValue } from "../music/primitives.js";
+import { effectiveTimingDuration, timingPositionValue } from "../music/primitives.js";
 import { accidentalGeometry, eventAnchor, notehead as makeNotehead, restGeometry, staffGeometry, stemForNotehead, type AccidentalGeometry, type EventAnchor, type GeometryBase, type GeometryMeasureContext, type NoteheadGeometry, type Rect, type RestGeometry, type StaffGeometry, type StemGeometry } from "./primitives.js";
 import { beamForHeads, directionMark, dotForEvent, eventXForMark, flagForStem, lyricMark, noteDirection, textMark, tieBetween, type BeamGeometry, type DotGeometry, type FlagGeometry, type MarkGeometry, type TieGeometry } from "./marks.js";
 
@@ -79,7 +79,7 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
 
 export function engraveMeasure(measure: Measure, options: GeometryOptions & { readonly originX: number; readonly originY: number }, diagnostics: Diagnostic[] = []): MeasureGeometry {
   const resolved = { ...DEFAULT_OPTIONS, ...options };
-  const context: GeometryMeasureContext = { originX: resolved.originX, originY: resolved.originY, width: resolved.measureWidth, staffSpace: resolved.staffSpace, clef: measure.clef };
+  const context: GeometryMeasureContext = { originX: resolved.originX, originY: resolved.originY, width: resolved.measureWidth, staffSpace: resolved.staffSpace, clef: measure.clef, meter: measure.meter };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context));
   const ties = collectTies(measure.voices, voices, context, diagnostics);
@@ -102,12 +102,14 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
   const flags: FlagGeometry[] = [];
   const anchors: EventAnchor[] = [];
   let cursor = 0;
+  const restRanges: Array<{ readonly left: number; readonly right: number }> = [];
   for (const event of voice.events) {
     const onset = event.onset ?? cursor;
     if (event.kind === "rest") {
       const rest = restGeometry({ ...event, onset }, context);
       rests.push(rest);
       anchors.push(eventAnchor(rest));
+      restRanges.push({ left: rest.bounds.x - context.staffSpace * 0.5, right: rest.bounds.x + rest.bounds.width + context.staffSpace * 0.5 });
     } else {
       const pitches = event.kind === "note" ? [event.pitch] : event.pitches;
       const eventHeads = pitches.map((pitch, pitchIndex) => makeNotehead({ ...event, onset }, pitch, pitchIndex, context));
@@ -124,9 +126,9 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
         if (flag !== undefined) flags.push(flag);
       }
     }
-    cursor = onset + durationValue(event.duration);
+    cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
   }
-  const headGroups = groupShortHeads(noteheads, stems, context.staffSpace);
+  const headGroups = groupShortHeads(noteheads, stems, context.staffSpace, restRanges);
   const beams = headGroups.flatMap(({ heads, groupStems }) => {
     const beam = beamForHeads(heads, groupStems, `${voice.id}-beam-${heads[0]?.eventId ?? "empty"}`, context.staffSpace);
     return beam === undefined ? [] : [beam];
@@ -135,7 +137,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
   return { voiceId: voice.id, anchors, noteheads, stems, rests, accidentals, dots, flags: flags.filter((flag) => !beamedEvents.has(flag.eventId)), beams };
 }
 
-function groupShortHeads(noteheads: readonly NoteheadGeometry[], stems: readonly StemGeometry[], staffSpace: number): Array<{ readonly heads: NoteheadGeometry[]; readonly groupStems: StemGeometry[] }> {
+function groupShortHeads(noteheads: readonly NoteheadGeometry[], stems: readonly StemGeometry[], staffSpace: number, restRanges: readonly { readonly left: number; readonly right: number }[]): Array<{ readonly heads: NoteheadGeometry[]; readonly groupStems: StemGeometry[] }> {
   const result: Array<{ heads: NoteheadGeometry[]; groupStems: StemGeometry[] }> = [];
   const sorted = [...noteheads].sort((left, right) => left.center.x - right.center.x);
   let currentHeads: NoteheadGeometry[] = [];
@@ -148,7 +150,9 @@ function groupShortHeads(noteheads: readonly NoteheadGeometry[], stems: readonly
       currentHeads = [];
       continue;
     }
-    if (currentHeads.length > 0 && Math.abs(head.center.x - (currentHeads[currentHeads.length - 1]?.center.x ?? head.center.x)) > staffSpace * 4) {
+    const previous = currentHeads[currentHeads.length - 1];
+    const crossesRest = previous !== undefined && restRanges.some((range) => range.left < head.center.x && range.right > previous.center.x);
+    if (currentHeads.length > 0 && (Math.abs(head.center.x - (previous?.center.x ?? head.center.x)) > staffSpace * 4 || crossesRest)) {
       if (currentHeads.length >= 2) result.push({ heads: currentHeads, groupStems: currentHeads.map((item) => stems.find((stemItem) => stemItem.eventId === item.eventId && stemItem.pitchIndex === item.pitchIndex)).filter((item): item is StemGeometry => item !== undefined) });
       currentHeads = [];
     }
@@ -206,14 +210,18 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
 }
 
 function detectCollisions(voices: readonly VoiceGeometry[], diagnostics: Diagnostic[]): void {
-  const items = voices.flatMap((voice) => voice.noteheads.map((head) => ({ voiceId: voice.voiceId, head })));
+  const items = voices.flatMap((voice) => [
+    ...voice.noteheads.map((item) => ({ voiceId: voice.voiceId, sourceId: item.eventId, bounds: item.bounds })),
+    ...voice.rests.map((item) => ({ voiceId: voice.voiceId, sourceId: item.eventId, bounds: item.bounds })),
+    ...voice.accidentals.map((item) => ({ voiceId: voice.voiceId, sourceId: item.eventId, bounds: item.bounds })),
+  ]);
   for (let leftIndex = 0; leftIndex < items.length; leftIndex += 1) {
     const left = items[leftIndex];
     if (left === undefined) continue;
     for (let rightIndex = leftIndex + 1; rightIndex < items.length; rightIndex += 1) {
       const right = items[rightIndex];
-      if (right === undefined || left.voiceId === right.voiceId || !rectanglesOverlap(left.head.bounds, right.head.bounds)) continue;
-      diagnostics.push({ severity: "warning", code: "GEOMETRY_COLLISION", message: `Events ${left.head.eventId} and ${right.head.eventId} overlap between voices` });
+      if (right === undefined || left.voiceId === right.voiceId || left.sourceId === right.sourceId || !rectanglesOverlap(left.bounds, right.bounds)) continue;
+      diagnostics.push({ severity: "warning", code: "GEOMETRY_COLLISION", message: `Events ${left.sourceId} and ${right.sourceId} overlap between voices` });
     }
   }
 }

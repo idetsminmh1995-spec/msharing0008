@@ -143,7 +143,7 @@ export function noteDirection(event: NoteEvent, context: GeometryMeasureContext)
 }
 
 export function eventXForMark(event: ScoreEvent, context: GeometryMeasureContext): number {
-  return eventX(event.onset, event.duration, context);
+  return eventX(event.onset, event.duration, context, event.onsetPosition);
 }
 
 function isDottedDuration(event: ScoreEvent): boolean {
