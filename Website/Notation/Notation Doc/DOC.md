@@ -1177,3 +1177,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Dynamic formatting loss is now explicit, but the overall interchange acceptance gate remains open.
+
+## Phase 3S — Direction voice-placement loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_DIRECTION_VOICE` when a MusicXML `<direction>` specifies a voice that cannot be represented by the current measure-owned direction model.
+- Preserved the direction's tempo, dynamic, or text marks while making the unsupported voice-specific placement explicit.
+- Extended the direction regression fixture to cover voice placement alongside direction, dynamic, words, and metronome metadata diagnostics.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Direction voice placement is now observable as loss, but the overall interchange acceptance gate remains open.

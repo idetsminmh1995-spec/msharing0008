@@ -178,6 +178,7 @@ function parseMeasure(
       if (staffNumber === 1) {
         warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
         if (Object.keys(child.attributes).some((name) => name !== "placement")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child));
+        if (firstChild(child, "voice") !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_VOICE", "Direction voice placement is not represented by the measure-owned direction model", firstChild(child, "voice") ?? child));
         for (const sound of children(child, "sound")) {
           if (Object.keys(sound.attributes).some((name) => name !== "tempo")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
         }
