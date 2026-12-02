@@ -274,7 +274,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Tests verify glyph bounds, stable source references, semantic metadata hooks, and no unexpected clipping/missing glyphs for the fixture set.
 - No copied notation application glyph artwork, font, asset, source, or implementation is introduced; provenance is documented.
 
-**Status:** Not started.
+**Status:** In progress. Initial glyph catalog and deterministic SVG renderer increment is implemented and fixture-tested; remaining glyph coverage and renderer quality work remain open.
 
 ### Phase 6 — Score layout and page composition
 

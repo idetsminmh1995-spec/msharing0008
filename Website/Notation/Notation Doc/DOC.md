@@ -1500,3 +1500,43 @@ This gate does not claim commercial or publication-ready engraving. Collision di
 ### Next phase
 
 Proceed to Phase 5: the original M Sharing glyph catalog and deterministic SVG renderer. Keep glyph provenance explicit; do not treat geometry completion as evidence of glyph/rendering completion.
+
+## Phase 5A — Owned glyph catalog and deterministic SVG foundation
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 5 remains in progress
+
+### Scope completed
+
+- Added `src/render/glyphs.ts` with an explicit M Sharing-owned, code-generated glyph catalog. Each catalog entry has a stable glyph ID, metrics, provenance marker, and catalog version (`phase-5-v1`). No external notation font, copied application artwork, or third-party glyph source is used.
+- Added `src/render/svg.ts` with deterministic score SVG serialization for the accepted Phase 4 geometry subset. It renders staff lines, noteheads, stems, rests, accidentals, dots, flags, beams, ties, slurs, and text fallback marks.
+- SVG output has stable IDs, `data-source-id`, owning `data-event-id` where applicable, `data-glyph-id`, `data-kind`, `aria-label`, bounds metadata, a catalog version marker, and a deterministic viewBox derived from score bounds plus padding.
+- Unsupported accidental alterations use an explicit `SVG_MISSING_GLYPH` diagnostic and a text fallback rather than silently dropping content.
+- Exported the glyph catalog and SVG renderer through `src/index.ts`.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 107 passed, 0 failed, 0 skipped
+npm run typecheck -> pass
+git diff --check -> pass
+```
+
+The Phase 5 regression suite is in `test/svg.test.mjs`. It verifies positive metrics and owned provenance, deterministic byte-identical output, structurally valid SVG shape elements, stable source/event metadata, semantic labels, and explicit missing-glyph fallback behavior.
+
+### Explicit limits
+
+This increment is not Phase 5 completion. The catalog currently covers the renderer-neutral fixture subset with simple original vector primitives and text/font fallback; it does not claim a publication-ready glyph library, full clef/key/time-signature glyph coverage, alternate engraving styles, font packaging, text shaping, pagination, page/system layout, clipping proof for arbitrary marks, or SVG/PDF production output parity. Phase 5 remains open until the accepted glyph set and renderer coverage are expanded with owned fixtures and metrics/rendering tests.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/render/glyphs.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/svg.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Next step
+
+Expand the owned glyph fixture set and renderer contracts for clefs, key signatures, time signatures, and broader score/page SVG cases without weakening the explicit provenance and deterministic-output requirements.

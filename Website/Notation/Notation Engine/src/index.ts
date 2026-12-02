@@ -138,6 +138,21 @@ export {
   type HistoryResult,
 } from "./commands/history.js";
 
+export {
+  GLYPH_CATALOG_VERSION,
+  glyphCatalog,
+  glyphDefinition,
+  glyphIdForAccidental,
+  type GlyphDefinition,
+  type GlyphId,
+  type GlyphMetrics,
+} from "./render/glyphs.js";
+export {
+  renderScoreSvg,
+  type SvgRenderOptions,
+  type SvgRenderResult,
+} from "./render/svg.js";
+
 export interface ParseRequest {
   readonly source: string;
   readonly format: "musicxml";
