@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>Multi Part Fixture</work-title></work>
+  <part-list>
+    <score-part id="P1"><part-name>Keyboard</part-name></score-part>
+    <score-part id="P2"><part-name>Solo</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><staves>2</staves><time><beats>4</beats><beat-type>4</beat-type></time><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
+      <direction><direction-type><dynamics><mf/></dynamics><words>dolce</words></direction-type><staff>1</staff></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><staff>1</staff><notations><articulations><staccato/></articulations></notations><lyric><text>Do</text></lyric><text>main</text></note>
+      <backup><duration>4</duration></backup>
+      <note><rest/><duration>4</duration><voice>1</voice><staff>2</staff></note>
+    </measure>
+  </part>
+  <part id="P2">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>
+      <note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>3</duration><voice>1</voice><tie type="start"/></note>
+    </measure>
+  </part>
+</score-partwise>

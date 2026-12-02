@@ -469,6 +469,7 @@ function typeDurationValue(value: string | undefined): { readonly numerator: num
 }
 
 function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
+  warnUnsupportedChildren(node, ["step", "alter", "octave"], diagnostics, "UNSUPPORTED_PITCH_ELEMENT");
   const step = childText(node, "step");
   const octaveText = childText(node, "octave");
   if (step !== "A" && step !== "B" && step !== "C" && step !== "D" && step !== "E" && step !== "F" && step !== "G") {

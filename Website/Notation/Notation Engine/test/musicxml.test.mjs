@@ -5,9 +5,18 @@ import { exportMusicXml, parseMusicXml, serializeScore } from "../dist/index.js"
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
 const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
+const multipartFixturePath = new URL("./fixtures/phase-3-multipart.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
+}
+
+function withoutIds(value) {
+  if (Array.isArray(value)) return value.map(withoutIds);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "id").map(([key, item]) => [key, withoutIds(item)]));
+  }
+  return value;
 }
 
 test("parses the owned MusicXML subset deterministically", async () => {
@@ -241,6 +250,26 @@ test("exports and reimports multiple staves and voices without cursor underflow"
   assert.equal(result.diagnostics.some(({ code }) => code === "NEGATIVE_TIME_CURSOR"), false);
 });
 
+test("round-trips an owned multi-part semantic fixture deterministically", async () => {
+  const source = await readFile(multipartFixturePath, "utf8");
+  const original = parseMusicXml(source);
+  assert.deepEqual(original.diagnostics, []);
+  assert.ok(original.document);
+  assert.equal(original.document.parts.length, 2);
+  assert.equal(original.document.parts[0].staves.length, 2);
+  assert.equal(original.document.parts[1].staves.length, 1);
+  const exported = exportMusicXml(original.document);
+  assert.deepEqual(exported.diagnostics, []);
+  const reparsed = parseMusicXml(exported.source);
+  assert.deepEqual(reparsed.diagnostics, []);
+  assert.deepEqual(withoutIds(JSON.parse(serializeScore(reparsed.document))), withoutIds(JSON.parse(serializeScore(original.document))));
+  assert.deepEqual(reparsed.document.parts.map((part) => part.name), ["Keyboard", "Solo"]);
+  assert.deepEqual(reparsed.document.parts[0].staves[0].measures[0].directions?.map(({ kind, value }) => ({ kind, value })), [
+    { kind: "dynamic", value: "mf" },
+    { kind: "text", value: "dolce" },
+  ]);
+});
+
 test("round-trips clef octave change and measure-level tempo", () => {
   const document = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><clef><sign>G</sign><line>2</line><clef-octave-change>1</clef-octave-change></clef></attributes><note><rest/><duration>1</duration></note></measure></part></score-partwise>`).document;
   assert.ok(document);
@@ -399,6 +428,16 @@ test("warns on unsupported note attributes without dropping the event", () => {
   assert.ok(codes(result).includes("UNSUPPORTED_NOTE_ATTRIBUTE"));
   assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
   const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_NOTE_ATTRIBUTE");
+  assert.equal(Number.isInteger(diagnostic?.line), true);
+  assert.equal(Number.isInteger(diagnostic?.column), true);
+});
+
+test("warns on unsupported pitch child elements while retaining the note", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave><display-step>D</display-step></pitch><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("UNSUPPORTED_PITCH_ELEMENT"));
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
+  const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_PITCH_ELEMENT");
   assert.equal(Number.isInteger(diagnostic?.line), true);
   assert.equal(Number.isInteger(diagnostic?.column), true);
 });

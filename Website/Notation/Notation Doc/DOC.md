@@ -1265,3 +1265,33 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across the remaining importer/exporter boundaries. Phase 3 acceptance remains open until the documented supported subset has complete owned-fixture evidence.
+
+## Phase 3W — Three-part interchange checkpoint: supported semantic fixture matrix
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Part 1 — Supported semantic round-trip coverage
+
+- Added the owned `phase-3-multipart.musicxml` fixture for two parts, a two-staff part, staff-specific clefs, voices, directions, note annotations, and a transposed-looking altered pitch value.
+- Added deterministic parse → export → parse coverage for the fixture. The assertion compares the semantic document while excluding internal `id` fields because MusicXML does not carry the engine's generated object identities.
+- Confirmed part order, part names, staff count, direction values, and all supported event data survive the round trip.
+
+### Part 2 — Unsupported/loss recovery audit
+
+- Added `UNSUPPORTED_PITCH_ELEMENT` for unmodeled child elements inside `<pitch>`.
+- The parser retains the valid note and reports the unsupported child with source coordinates instead of silently dropping metadata or failing the note.
+- Existing rest-element diagnostics remain unchanged; no completed Phase 3 increment was rewritten.
+
+### Part 3 — Verification and gate evidence
+
+```text
+npm run verify   -> pass; 80 passed, 0 failed
+git diff --check -> pass
+```
+
+The three-part checkpoint satisfies the newly covered fixture and loss-audit evidence. Phase 3 is still open under PLAN.md because the full declared MusicXML subset has not yet been exhaustively covered by owned fixtures and the final acceptance gate has not been claimed.
+
+### Next work
+
+Continue from this checkpoint with the remaining documented importer/exporter semantic fields and loss cases. Do not reinterpret the internal-ID exclusion as general identity preservation; IDs remain engine-local and are intentionally outside this MusicXML subset contract.
