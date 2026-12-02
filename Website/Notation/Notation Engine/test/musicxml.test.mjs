@@ -346,3 +346,13 @@ test("warns when direction placement, attributes, or metronome details are unsup
   assert.equal(result.document.parts[0].staves[0].measures[0].tempo?.beatsPerMinute, 100);
   assert.ok(result.diagnostics.filter(({ code }) => code.startsWith("UNSUPPORTED_")).every(({ line, column }) => Number.isInteger(line) && Number.isInteger(column)));
 });
+
+test("warns on unsupported note attributes without dropping the event", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note print-object="no" dynamics="72"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("UNSUPPORTED_NOTE_ATTRIBUTE"));
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
+  const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_NOTE_ATTRIBUTE");
+  assert.equal(Number.isInteger(diagnostic?.line), true);
+  assert.equal(Number.isInteger(diagnostic?.column), true);
+});

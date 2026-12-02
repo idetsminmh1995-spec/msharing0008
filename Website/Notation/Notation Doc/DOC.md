@@ -975,3 +975,26 @@ git diff --check -> pass
 ### Next work
 
 Continue auditing parser/exporter boundaries for unsupported metadata and semantic round-trip gaps; Phase 3 acceptance remains open until owned fixtures and deterministic semantic equivalence are demonstrated.
+
+
+## Phase 3J — Note attribute loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_NOTE_ATTRIBUTE` when a MusicXML `<note>` carries attributes that the event model does not represent (for example playback dynamics or print visibility).
+- Preserved valid note events while reporting the unsupported metadata.
+- Added regression coverage for diagnostic source coordinates and event retention.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 70 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue auditing the remaining supported container and leaf elements for ignored attributes and verify semantic equivalence through owned parse/export/parse fixtures. Phase 3 is still open.
