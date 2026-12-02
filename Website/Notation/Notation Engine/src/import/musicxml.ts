@@ -18,6 +18,7 @@ import type {
   BarlineMark,
   ChordEvent,
   DirectionMark,
+  GraceNote,
   Measure,
   LyricSyllable,
   NoteEvent,
@@ -205,6 +206,7 @@ function parseMeasure(
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
   const barlines: BarlineMark[] = [];
+  const pendingGraceNotes = new Map<string, GraceNote[]>();
   let eventIndex = 0;
   let directionIndex = 0;
   let currentTempo = state.tempo;
@@ -254,13 +256,26 @@ function parseMeasure(
     const noteStaff = parseStaffNumber(child, diagnostics);
     const isTargetStaff = noteStaff === staffNumber;
     const voiceId = childText(child, "voice") || "1";
-    const event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
+    if (hasChild(child, "grace")) {
+      if (isTargetStaff) {
+        const graceNote = parseGraceNote(child, diagnostics);
+        if (graceNote !== undefined) pendingGraceNotes.set(voiceId, [...(pendingGraceNotes.get(voiceId) ?? []), graceNote]);
+      }
+      continue;
+    }
+    let event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
     if (!isTargetStaff) {
       if (event !== null && !hasChild(child, "chord")) cursor = addTimingPositions(cursor, effectiveTimingDuration(event.duration, event.tuplet));
       continue;
     }
     eventIndex += 1;
     if (event === null) continue;
+    const attachedGraceNotes = pendingGraceNotes.get(voiceId) ?? [];
+    if (attachedGraceNotes.length > 0) {
+      pendingGraceNotes.delete(voiceId);
+      if (event.kind === "rest") diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PITCHED_PRINCIPAL", "Grace notes before a rest cannot be attached and were omitted", child));
+      else event = { ...event, graceNotes: [...attachedGraceNotes, ...(event.graceNotes ?? [])] };
+    }
     const events = voices.get(voiceId) ?? [];
     if (hasChild(child, "chord") && events.length > 0) {
       const previous = events[events.length - 1];
@@ -279,6 +294,7 @@ function parseMeasure(
     }
     voices.set(voiceId, events);
   }
+  for (const [voiceId, graceNotes] of pendingGraceNotes) if (graceNotes.length > 0) diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PRINCIPAL", `Grace notes in voice ${voiceId} have no following principal note and were omitted`, node));
   const voiceEntries: Voice[] = [...voices.entries()].map(([voiceId, events]) => ({ id: `${measureId}-staff-${staffNumber}-${voiceId}`, events }));
   if (voiceEntries.length === 0) voiceEntries.push({ id: `${measureId}-staff-${staffNumber}-1`, events: [] });
   return {
@@ -398,6 +414,24 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   return previous.tempo === undefined ? { divisions, meter, clef, keySignature } : { divisions, meter, clef, keySignature, tempo: previous.tempo };
 }
 
+function parseGraceNote(node: XmlNode, diagnostics: Diagnostic[]): GraceNote | undefined {
+  if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE_ATTRIBUTE", "Grace-note event attributes are not represented", node));
+  warnUnsupportedChildren(node, ["grace", "pitch", "voice", "staff"], diagnostics, "UNSUPPORTED_GRACE_NOTE_ELEMENT");
+  const grace = firstChild(node, "grace");
+  if (grace === undefined) return undefined;
+  if (Object.keys(grace.attributes).some((name) => name !== "slash")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_TIMING_ATTRIBUTE", "Grace-note steal-time and make-time attributes are not represented", grace));
+  const slashValue = attr(grace, "slash");
+  const slash = slashValue === "yes" ? true : slashValue === "no" ? false : undefined;
+  if (slashValue !== undefined && slash === undefined) diagnostics.push(xmlDiagnostic("warning", "INVALID_GRACE_NOTE_SLASH", "Grace-note slash must be yes or no", grace));
+  const pitchNode = firstChild(node, "pitch");
+  if (pitchNode === undefined) {
+    diagnostics.push(xmlDiagnostic("error", "MISSING_GRACE_NOTE_PITCH", "Grace note must contain pitch", node));
+    return undefined;
+  }
+  const pitch = parsePitch(pitchNode, diagnostics);
+  return pitch === null ? undefined : { pitch, ...(slash === undefined ? {} : { slash }) };
+}
+
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTE_ATTRIBUTE", "MusicXML note attributes are not represented by the semantic event model", node));
   warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
@@ -444,7 +478,6 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     ));
   }
   const tuplet = parseTuplet(node, diagnostics);
-  if (hasChild(node, "grace")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE", "Grace notes are not part of the Phase 1 subset", node));
   const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
   const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
   const common = {

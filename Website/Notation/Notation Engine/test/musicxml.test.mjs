@@ -8,6 +8,7 @@ const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", 
 const multipartFixturePath = new URL("./fixtures/phase-3-multipart.musicxml", import.meta.url);
 const repeatFixturePath = new URL("./fixtures/phase-7-repeats.musicxml", import.meta.url);
 const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.meta.url);
+const graceFixturePath = new URL("./fixtures/phase-7-grace.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
@@ -77,6 +78,27 @@ test("round-trips lyric verses, syllables, elision, and extensions with determin
   assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_LYRIC_SYLLABIC"));
   const unsupportedAttribute = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><lyric number="1" placement="above"><text>la</text></lyric></note></measure></part></score-partwise>`);
   assert.ok(codes(unsupportedAttribute).includes("UNSUPPORTED_LYRIC_ATTRIBUTE"));
+});
+
+test("attaches ordered grace notes without changing principal timing and diagnoses unengraved geometry", async () => {
+  const source = await readFile(graceFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.ok(parsed.document);
+  assert.ok(codes(parsed).includes("UNSUPPORTED_GRACE_TIMING_ATTRIBUTE"));
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 2);
+  assert.deepEqual(events[0].graceNotes, [
+    { pitch: { step: "A", alter: 0, octave: 4 }, slash: true },
+    { pitch: { step: "B", alter: 0, octave: 4 }, slash: false },
+  ]);
+  assert.deepEqual(events.map(({ onsetPosition }) => onsetPosition), [
+    { numerator: 0, denominator: 1 },
+    { numerator: 1, denominator: 4 },
+  ]);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const roundTrip = parseMusicXml(exportMusicXml(parsed.document).source);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ graceNotes }) => graceNotes), events.map(({ graceNotes }) => graceNotes));
+  assert.ok(engraveScore(parsed.document).diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED"));
 });
 
 test("parses the owned MusicXML subset deterministically", async () => {
@@ -197,11 +219,12 @@ test("recovers with diagnostics for invalid values and unsupported constructs", 
   assert.ok(result.document);
   assert.ok(codes(result).includes("INVALID_DIVISIONS"));
   assert.ok(codes(result).includes("INVALID_NOTE_DURATION"));
-  assert.ok(codes(result).includes("UNSUPPORTED_GRACE_NOTE"));
+  assert.ok(codes(result).includes("UNSUPPORTED_GRACE_NOTE_ELEMENT"));
+  assert.ok(codes(result).includes("GRACE_NOTE_WITHOUT_PRINCIPAL"));
   assert.ok(codes(result).includes("UNSUPPORTED_BARLINE_ELEMENT"));
   assert.ok(codes(result).includes("INVALID_MEASURE_NUMBER"));
   const events = result.document.parts[0].staves[0].measures[0].voices[0].events;
-  assert.equal(events.length, 1);
+  assert.equal(events.length, 0);
 });
 
 test("does not require DOM globals", () => {

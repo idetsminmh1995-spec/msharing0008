@@ -27,6 +27,11 @@ export interface LyricSyllable {
   readonly extend?: "start" | "continue" | "stop";
 }
 
+export interface GraceNote {
+  readonly pitch: Pitch;
+  readonly slash?: boolean;
+}
+
 export interface NoteEvent {
   readonly kind: "note";
   readonly id: string;
@@ -34,6 +39,7 @@ export interface NoteEvent {
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
   readonly pitch: Pitch;
+  readonly graceNotes?: readonly GraceNote[];
   readonly tuplet?: TupletRatio;
   readonly tieStart?: boolean;
   readonly tieStop?: boolean;
@@ -61,6 +67,7 @@ export interface ChordEvent {
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
   readonly pitches: readonly Pitch[];
+  readonly graceNotes?: readonly GraceNote[];
   readonly pitchTies?: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[];
   readonly slurStart?: boolean;
   readonly slurStop?: boolean;
@@ -330,6 +337,10 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               if (Number.isFinite(eventDuration)) latestEnd = Math.max(latestEnd, event.onset + eventDuration);
             }
             if (event.kind !== "rest") {
+              for (const [graceIndex, grace] of (event.graceNotes ?? []).entries()) {
+                validatePitch(grace.pitch, `${event.id}-grace-${graceIndex + 1}`, diagnostics);
+                if (grace.slash !== undefined && typeof grace.slash !== "boolean") diagnostics.push({ severity: "error", code: "INVALID_GRACE_NOTE_SLASH", message: `Event ${event.id} grace note slash flag must be boolean` });
+              }
               for (const lyric of event.lyricSyllables ?? []) {
                 if (lyric.verse.trim().length === 0 || lyric.text.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_TEXT", message: `Event ${event.id} lyric verse and text must not be empty` });
                 if (lyric.syllabic !== undefined && !["single", "begin", "middle", "end"].includes(lyric.syllabic)) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_SYLLABIC", message: `Event ${event.id} lyric syllabic value is unsupported` });

@@ -159,6 +159,9 @@ function engraveMeasureCore(
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context));
+  for (const voice of measure.voices) for (const event of voice.events) {
+    if (event.kind !== "rest" && (event.graceNotes?.length ?? 0) > 0) diagnostics.push({ severity: "warning", code: "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED", message: `Grace notes attached to event ${event.id} are not yet represented in geometry` });
+  }
   const marks = collectMarks(measure, voices, context);
   const allGeometry: GeometryBase[] = [
     staff,

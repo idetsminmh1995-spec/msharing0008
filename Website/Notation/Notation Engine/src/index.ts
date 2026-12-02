@@ -18,6 +18,7 @@ export {
   type DirectionMark,
   type InstrumentFamily,
   type InstrumentMetadata,
+  type GraceNote,
   type LyricSyllable,
   type Measure,
   type NoteEvent,

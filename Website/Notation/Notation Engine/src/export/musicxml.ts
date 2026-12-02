@@ -1,6 +1,6 @@
 import { effectiveTimingDuration, type Tempo } from "../music/primitives.js";
 import type { Diagnostic } from "../diagnostics.js";
-import type { DirectionMark, Measure, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
+import type { DirectionMark, GraceNote, Measure, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
 
 export interface MusicXmlExportResult {
   readonly source: string;
@@ -110,6 +110,7 @@ function voiceXml(voice: Voice, divisions: number, staff: number, fallbackVoiceN
       diagnostics.push({ severity: "warning", code: "EXPORT_UNREPRESENTABLE_DURATION", message: `Event ${event.id} duration is below the selected MusicXML division` });
       continue;
     }
+    if (event.kind !== "rest") for (const grace of event.graceNotes ?? []) xml += graceNoteXml(grace, voiceIdentifier, staff);
     if (event.kind === "rest") xml += noteXml(event, null, ticks, voiceIdentifier, staff, false);
     else if (event.kind === "note") xml += noteXml(event, event.pitch, ticks, voiceIdentifier, staff, false);
     else if (event.pitches.length === 1) {
@@ -147,6 +148,12 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   const text = "text" in event && event.text ? `<text>${escapeXml(event.text)}</text>` : "";
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
   return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
+}
+
+function graceNoteXml(grace: GraceNote, voice: string, staff: number): string {
+  const pitch = grace.pitch;
+  const slash = grace.slash === undefined ? "" : ` slash="${grace.slash ? "yes" : "no"}"`;
+  return `<note><grace${slash}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml(voice)}</voice><staff>${staff}</staff></note>`;
 }
 
 function directionXml(directions: readonly DirectionMark[], measureTempo: Tempo | undefined, staff: number, diagnostics: Diagnostic[]): string {

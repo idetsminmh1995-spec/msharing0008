@@ -1847,3 +1847,28 @@ git diff --check -> pass
 ### Boundary
 
 The renderer currently consumes the backward-compatible plain text only; it does not draw syllabic hyphens, elision marks, melisma extenders, or verse-specific layout spacing. The owned fixture does not certify those engraving requirements. Expanded lyrics therefore remain **partial** and cannot be called fully supported under Plan Section 4.2.
+
+## Phase 7F — Grace-note semantic subset and MusicXML interchange
+
+**Date:** 2026-12-03
+
+**Status:** Partial. Grace-note identity, ordering, attachment, and interchange are modeled for a declared subset; grace-note engraving/layout and collision requirements are not implemented.
+
+### Changes
+
+- Added the public `GraceNote` value (pitch and optional slash style) and optional ordered grace-note collections on pitched note/chord events, with model validation.
+- MusicXML import buffers grace notes by voice and attaches them to the next pitched principal without consuming rhythmic duration or changing principal onset. Orphan grace notes and grace notes preceding rests are diagnosed rather than silently retained as independent rhythmic events.
+- MusicXML export writes attached grace notes before their principal and preserves pitch/order/slash in the declared subset. Unsupported timing-steal attributes and other unsupported grace content are diagnosed.
+- Geometry emits `GEOMETRY_GRACE_NOTES_NOT_ENGRAVED` when attached grace notes cannot yet be represented, avoiding silent visual omission.
+- Added the owned `phase-7-grace.musicxml` fixture with two ordered grace notes and slash variants, an unsupported timing attribute, a principal, and a following event. Tests assert attachment, unchanged principal/subsequent timing, semantic MusicXML round-trip, validation, and the geometry diagnostic. Recovery tests assert orphan diagnostics and absence of bogus rhythmic events.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 126 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Boundary and next step
+
+This fixture does not satisfy Plan Section 4.2's grace-note spacing and no-collision layout checks. Grace notes currently have no engraved geometry, spacing reservation, or collision-resolution behavior. Timing-steal/make-time semantics are unsupported and reported. Keep grace notes **partial** until owned approved layout/render fixtures demonstrate spacing and collision behavior; continue Phase 7 with the next independent capability rather than treating this increment as phase completion.
