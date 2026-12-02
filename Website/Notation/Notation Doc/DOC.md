@@ -1847,7 +1847,6 @@ git diff --check -> pass
 ### Boundary
 
 The renderer currently consumes the backward-compatible plain text only; it does not draw syllabic hyphens, elision marks, melisma extenders, or verse-specific layout spacing. The owned fixture does not certify those engraving requirements. Expanded lyrics therefore remain **partial** and cannot be called fully supported under Plan Section 4.2.
-
 ## Phase 7F — Grace-note semantic subset and MusicXML interchange
 
 **Date:** 2026-12-03
@@ -1897,3 +1896,43 @@ git diff --check -> pass
 ### Boundary and next step
 
 This is only visual-symbol retention: there is no navigation target/relationship model, traversal semantics, relationship validation, or dedicated glyph/collision fixture. Segno/coda therefore remain **partial** under Plan Section 4.2. Add owned structural fixtures and defined relationship semantics before claiming navigation support; continue other Phase 7 families independently.
+
+## Phase 8A — Bounded MusicXML parser resource limits
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 8 remains in progress
+
+### Completed work
+
+- Added public `MusicXmlParseOptions` for bounded parser budgets: UTF-8 input bytes, XML nesting depth, element count, and diagnostic count.
+- Added defaults of 5 MiB, 64 XML levels, 50,000 elements, and 100 diagnostics. Callers may configure lower or higher values within hard caps of 16 MiB, 256 levels, 100,000 elements, and 1,000 diagnostics; invalid or excessive values return `INVALID_MUSICXML_PARSE_LIMIT` and cannot disable the hard ceilings.
+- Counted UTF-8 input size with an early-exit scan before tokenization/tree construction; oversized sources return `MUSICXML_INPUT_LIMIT_EXCEEDED`.
+- Enforced depth and element limits while tokenizing, before constructing the rejected subtree, with stable `MUSICXML_DEPTH_LIMIT_EXCEEDED` and `MUSICXML_NODE_LIMIT_EXCEEDED` diagnostics.
+- Bounded diagnostic growth and emit one deterministic final `MUSICXML_DIAGNOSTICS_TRUNCATED` warning when additional diagnostics are omitted.
+- Added regression coverage for all four limits, invalid/excessive caller options, deterministic truncation, and the latest Main semantic/render pipeline’s compatibility.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/` on the latest Main baseline, including Phase 7F grace-note and Phase 7G segno/coda semantics:
+
+```text
+npm ci --ignore-scripts -> pass; 0 vulnerabilities
+npm run verify          -> pass; typecheck/build and 130 passed, 0 failed, 0 skipped
+git diff --check        -> pass
+```
+
+### Limitations and gate decision
+
+This begins Phase 8; it does not complete the phase or claim a wall-clock deadline, measured memory ceiling, or performance compliance. The limits bound source size and XML tree construction/output, but representative small/medium/large score benchmarks and memory measurements have not been recorded. Property/fuzz tests, lint/format policy, incremental-layout benchmarks, SVG accessibility/reading-order checks, print contract, and release/API compatibility checks remain open. Phase 8 stays in progress.
+
+### Next step
+
+Add deterministic generated/property and malformed-input stress tests around configured boundaries, then benchmark representative score sizes and memory use before publishing performance budgets. Continue accessibility and print validation against the supported renderer/layout subset without claiming external parity.

@@ -60,7 +60,7 @@ export {
   type TranspositionOptions,
   type TranspositionResult,
 } from "./music/transposition.js";
-export { parseMusicXml, type MusicXmlParseResult } from "./import/musicxml.js";
+export { parseMusicXml, type MusicXmlParseOptions, type MusicXmlParseResult } from "./import/musicxml.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export {
   engraveMeasure,

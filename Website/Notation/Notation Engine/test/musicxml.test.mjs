@@ -227,6 +227,41 @@ test("reports invalid roots and malformed XML with stable source locations", () 
   assert.equal(malformed.diagnostics[0]?.line, 3);
 });
 
+test("rejects MusicXML beyond the configured UTF-8 input-byte limit", () => {
+  const result = parseMusicXml("<a>é</a>", { maxInputBytes: 8 });
+  assert.equal(result.document, null);
+  assert.equal(result.diagnostics[0]?.code, "MUSICXML_INPUT_LIMIT_EXCEEDED");
+});
+
+test("bounds XML nesting depth and element count before building an oversized tree", () => {
+  const deep = parseMusicXml("<a><b><c><d/></c></b></a>", { maxXmlDepth: 3 });
+  assert.equal(deep.document, null);
+  assert.equal(deep.diagnostics[0]?.code, "MUSICXML_DEPTH_LIMIT_EXCEEDED");
+
+  const many = parseMusicXml("<a/><b/><c/>", { maxXmlNodes: 2 });
+  assert.equal(many.document, null);
+  assert.equal(many.diagnostics[0]?.code, "MUSICXML_NODE_LIMIT_EXCEEDED");
+});
+
+test("caps diagnostics deterministically when parsing noisy input", () => {
+  const source = "<score-partwise><junk/><junk/><junk/><part id=\"P1\"><measure/></part></score-partwise>";
+  const first = parseMusicXml(source, { maxDiagnostics: 3 });
+  const second = parseMusicXml(source, { maxDiagnostics: 3 });
+  assert.equal(first.diagnostics.length, 3);
+  assert.equal(first.diagnostics.at(-1)?.code, "MUSICXML_DIAGNOSTICS_TRUNCATED");
+  assert.deepEqual(first.diagnostics, second.diagnostics);
+});
+
+test("rejects invalid or excessive caller-supplied parser limits", () => {
+  const invalid = parseMusicXml("<score-partwise/>", { maxXmlDepth: 0 });
+  assert.equal(invalid.document, null);
+  assert.equal(invalid.diagnostics[0]?.code, "INVALID_MUSICXML_PARSE_LIMIT");
+
+  const excessive = parseMusicXml("<score-partwise/>", { maxXmlNodes: 100_001 });
+  assert.equal(excessive.document, null);
+  assert.equal(excessive.diagnostics[0]?.code, "INVALID_MUSICXML_PARSE_LIMIT");
+});
+
 test("recovers with diagnostics for invalid values and unsupported constructs", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure number="x"><attributes><divisions>0</divisions></attributes><note><pitch><step>H</step><octave>x</octave></pitch><duration>0</duration></note><note><grace/><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><barline><foobar/></barline></measure></part></score-partwise>`);
   assert.ok(result.document);

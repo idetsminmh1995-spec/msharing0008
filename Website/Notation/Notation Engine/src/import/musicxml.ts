@@ -44,6 +44,34 @@ export interface MusicXmlParseResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+export interface MusicXmlParseOptions {
+  readonly maxInputBytes?: number;
+  readonly maxXmlDepth?: number;
+  readonly maxXmlNodes?: number;
+  readonly maxDiagnostics?: number;
+}
+
+interface MusicXmlParseLimits {
+  readonly maxInputBytes: number;
+  readonly maxXmlDepth: number;
+  readonly maxXmlNodes: number;
+  readonly maxDiagnostics: number;
+}
+
+const DEFAULT_PARSE_LIMITS: MusicXmlParseLimits = {
+  maxInputBytes: 5 * 1024 * 1024,
+  maxXmlDepth: 64,
+  maxXmlNodes: 50_000,
+  maxDiagnostics: 100,
+};
+
+const HARD_PARSE_LIMITS: MusicXmlParseLimits = {
+  maxInputBytes: 16 * 1024 * 1024,
+  maxXmlDepth: 256,
+  maxXmlNodes: 100_000,
+  maxDiagnostics: 1_000,
+};
+
 interface PartState {
   readonly divisions: number;
   readonly meter: Meter;
@@ -59,9 +87,18 @@ const DEFAULT_STATE: PartState = {
   keySignature: { fifths: 0, mode: "major" },
 };
 
-export function parseMusicXml(source: string): MusicXmlParseResult {
-  const diagnostics: Diagnostic[] = [];
-  const root = parseXml(source, diagnostics);
+export function parseMusicXml(source: string, options: MusicXmlParseOptions = {}): MusicXmlParseResult {
+  const requestedDiagnostics = options.maxDiagnostics ?? DEFAULT_PARSE_LIMITS.maxDiagnostics;
+  const diagnostics = createBoundedDiagnostics(Number.isSafeInteger(requestedDiagnostics) && requestedDiagnostics >= 2 && requestedDiagnostics <= HARD_PARSE_LIMITS.maxDiagnostics
+    ? requestedDiagnostics
+    : DEFAULT_PARSE_LIMITS.maxDiagnostics);
+  const limits = resolveParseLimits(options, diagnostics);
+  if (limits === null) return { document: null, diagnostics };
+  if (utf8ByteLengthExceeds(source, limits.maxInputBytes)) {
+    diagnostics.push({ severity: "error", code: "MUSICXML_INPUT_LIMIT_EXCEEDED", message: `MusicXML input exceeds the ${limits.maxInputBytes}-byte limit` });
+    return { document: null, diagnostics };
+  }
+  const root = parseXml(source, diagnostics, limits);
   if (root === null) {
     return { document: null, diagnostics };
   }
@@ -765,10 +802,65 @@ function parseInteger(value: string, code: string, message: string, node: XmlNod
   return parsed;
 }
 
-function parseXml(source: string, diagnostics: Diagnostic[]): XmlNode | null {
+function createBoundedDiagnostics(limit: number): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  let truncated = false;
+  Object.defineProperty(diagnostics, "push", {
+    value: (...items: Diagnostic[]) => {
+      for (const item of items) {
+        if (diagnostics.length < limit - 1) {
+          Array.prototype.push.call(diagnostics, item);
+        } else if (!truncated) {
+          Array.prototype.push.call(diagnostics, { severity: "warning", code: "MUSICXML_DIAGNOSTICS_TRUNCATED", message: "Additional MusicXML diagnostics were omitted after reaching the configured limit" });
+          truncated = true;
+          break;
+        } else {
+          break;
+        }
+      }
+      return diagnostics.length;
+    },
+  });
+  return diagnostics;
+}
+
+function resolveParseLimits(options: MusicXmlParseOptions, diagnostics: Diagnostic[]): MusicXmlParseLimits | null {
+  const limits = { ...DEFAULT_PARSE_LIMITS };
+  for (const key of ["maxInputBytes", "maxXmlDepth", "maxXmlNodes", "maxDiagnostics"] as const) {
+    const value = options[key];
+    if (value === undefined) continue;
+    if (!Number.isSafeInteger(value) || value < 1 || value > HARD_PARSE_LIMITS[key] || (key === "maxDiagnostics" && value < 2)) {
+      diagnostics.push({ severity: "error", code: "INVALID_MUSICXML_PARSE_LIMIT", message: `${key} must be a positive integer within the supported hard limit${key === "maxDiagnostics" ? " and at least 2" : ""}` });
+      return null;
+    }
+    limits[key] = value;
+  }
+  return limits;
+}
+
+function utf8ByteLengthExceeds(source: string, limit: number): boolean {
+  let bytes = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const code = source.charCodeAt(index);
+    if (code <= 0x7f) bytes += 1;
+    else if (code <= 0x7ff) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff && index + 1 < source.length) {
+      const next = source.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        index += 1;
+      } else bytes += 3;
+    } else bytes += 3;
+    if (bytes > limit) return true;
+  }
+  return false;
+}
+
+function parseXml(source: string, diagnostics: Diagnostic[], limits: MusicXmlParseLimits): XmlNode | null {
   const roots: XmlNode[] = [];
   const stack: Array<{ name: string; attributes: Record<string, string>; children: XmlNode[]; text: string; offset: number }> = [];
   const tokenPattern = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![^>]*>|<\/?[^>]+>|[^<]+/g;
+  let nodeCount = 0;
   for (const match of source.matchAll(tokenPattern)) {
     const token = match[0];
     const offset = match.index ?? 0;
@@ -801,6 +893,15 @@ function parseXml(source: string, diagnostics: Diagnostic[]): XmlNode | null {
     const name = nameMatch[1];
     if (name === undefined) {
       diagnostics.push(xmlDiagnosticAt("error", "MALFORMED_XML", "Malformed XML element name", source, offset));
+      return null;
+    }
+    nodeCount += 1;
+    if (nodeCount > limits.maxXmlNodes) {
+      diagnostics.push(xmlDiagnosticAt("error", "MUSICXML_NODE_LIMIT_EXCEEDED", `MusicXML exceeds the ${limits.maxXmlNodes}-element limit`, source, offset));
+      return null;
+    }
+    if (stack.length + 1 > limits.maxXmlDepth) {
+      diagnostics.push(xmlDiagnosticAt("error", "MUSICXML_DEPTH_LIMIT_EXCEEDED", `MusicXML exceeds the ${limits.maxXmlDepth}-level XML depth limit`, source, offset));
       return null;
     }
     const attributes: Record<string, string> = {};
