@@ -1243,3 +1243,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Timing rounding is now visible, but the overall interchange acceptance gate remains open.
+
+## Phase 3V — Rest child-element loss diagnostics
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_REST_ELEMENT` diagnostics for MusicXML child elements inside `<rest>` that the semantic `RestEvent` does not retain, such as display-step and display-octave.
+- Preserved the recovered rest event and its duration; unsupported display metadata remains a warning rather than a parse failure.
+- Added regression coverage for diagnostic code, source coordinates, and rest-event retention.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; 78 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across the remaining importer/exporter boundaries. Phase 3 acceptance remains open until the documented supported subset has complete owned-fixture evidence.
