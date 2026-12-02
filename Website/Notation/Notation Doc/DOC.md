@@ -666,3 +666,34 @@ git diff --check -> pass
 ### Gate decision and limitations
 
 **Phase 2D gate: passed.** Pitch and duration edits, indexed chord-tone edits, and event movement are immutable, deterministic commands whose results pass score validation before commit. Chord pitch selection is index-based for now. Phase 2 remains open for add/remove part, staff, measure, and voice operations and further semantic metadata commands; implement those structural operations next before starting Phase 3.
+
+## Phase 2E — Score structure add/remove commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added immutable `add-part` / `remove-part`, `add-staff` / `remove-staff`, `add-measure` / `remove-measure`, and `add-voice` / `remove-voice` commands with optional insertion indexes for additions.
+- Structural additions reject an existing top-level ID up front and validate the full candidate hierarchy, including globally duplicated descendant IDs and invalid nested content.
+- Structural removals reject missing targets and removal of the last part, last staff in a part, last measure in a staff, or last voice in a measure; failed operations return the original document unchanged.
+- Added versioned serialization validation and public TypeScript exports for all eight command variants.
+- Added regression tests covering add/remove round trips, immutability, minimum-structure constraints, duplicate IDs, and serialized command round trips.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 48 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and next work
+
+**Phase 2E gate: passed.** Structure changes are immutable and validated before commit. Empty hierarchy boundaries are protected so a score cannot lose its last part or a containing object its last child through these commands. Remaining Phase 2 work includes semantic direction edits for dynamics/text and checking that every planned metadata operation has a command path; then reassess Phase 2 acceptance before beginning Phase 3.

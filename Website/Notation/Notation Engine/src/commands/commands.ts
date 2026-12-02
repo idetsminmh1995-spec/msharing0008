@@ -20,7 +20,15 @@ export interface MoveEventCommand { readonly type: "move-event"; readonly eventI
 export interface UpdateMeasureCommand { readonly type: "update-measure"; readonly measureId: string; readonly changes: Readonly<Partial<Pick<Measure, "meter" | "clef" | "keySignature" | "tempo">>>; }
 export interface RenameStaffCommand { readonly type: "rename-staff"; readonly staffId: string; readonly name: string; }
 export interface LabelVoiceCommand { readonly type: "label-voice"; readonly voiceId: string; readonly label: string; }
-export type ScoreCommand = InsertEventCommand | DeleteEventCommand | ReplaceEventCommand | SetEventPitchCommand | SetChordPitchCommand | SetEventDurationCommand | MoveEventCommand | UpdateMeasureCommand | RenameStaffCommand | LabelVoiceCommand;
+export interface AddPartCommand { readonly type: "add-part"; readonly part: Part; readonly index?: number; }
+export interface RemovePartCommand { readonly type: "remove-part"; readonly partId: string; }
+export interface AddStaffCommand { readonly type: "add-staff"; readonly partId: string; readonly staff: Staff; readonly index?: number; }
+export interface RemoveStaffCommand { readonly type: "remove-staff"; readonly staffId: string; }
+export interface AddMeasureCommand { readonly type: "add-measure"; readonly staffId: string; readonly measure: Measure; readonly index?: number; }
+export interface RemoveMeasureCommand { readonly type: "remove-measure"; readonly measureId: string; }
+export interface AddVoiceCommand { readonly type: "add-voice"; readonly measureId: string; readonly voice: Voice; readonly index?: number; }
+export interface RemoveVoiceCommand { readonly type: "remove-voice"; readonly voiceId: string; }
+export type ScoreCommand = InsertEventCommand | DeleteEventCommand | ReplaceEventCommand | SetEventPitchCommand | SetChordPitchCommand | SetEventDurationCommand | MoveEventCommand | UpdateMeasureCommand | RenameStaffCommand | LabelVoiceCommand | AddPartCommand | RemovePartCommand | AddStaffCommand | RemoveStaffCommand | AddMeasureCommand | RemoveMeasureCommand | AddVoiceCommand | RemoveVoiceCommand;
 export interface CommandResult { readonly document: ScoreDocument; readonly applied: boolean; readonly diagnostics: readonly Diagnostic[]; }
 
 export function applyCommand(document: ScoreDocument, command: ScoreCommand): CommandResult {
@@ -35,6 +43,14 @@ export function applyCommand(document: ScoreDocument, command: ScoreCommand): Co
     case "update-measure": return updateMeasure(document, command);
     case "rename-staff": return renameStaff(document, command);
     case "label-voice": return labelVoice(document, command);
+    case "add-part": return addPart(document, command);
+    case "remove-part": return removePart(document, command);
+    case "add-staff": return addStaff(document, command);
+    case "remove-staff": return removeStaff(document, command);
+    case "add-measure": return addMeasure(document, command);
+    case "remove-measure": return removeMeasure(document, command);
+    case "add-voice": return addVoice(document, command);
+    case "remove-voice": return removeVoice(document, command);
   }
 }
 
@@ -127,6 +143,72 @@ function labelVoice(document: ScoreDocument, command: LabelVoiceCommand): Comman
   if (command.label.trim().length === 0) return failure(document, "COMMAND_INVALID_METADATA", "Voice label must not be empty");
   return commitIfValid(document, replaceVoice(document, target, { ...target.voice, label: command.label }));
 }
+function addPart(document: ScoreDocument, command: AddPartCommand): CommandResult {
+  if (hasId(document, command.part.id)) return failure(document, "COMMAND_ID_CONFLICT", `Id already exists: ${command.part.id}`);
+  const index = insertionIndex(command.index, document.parts.length);
+  if (index === null) return failure(document, "COMMAND_INVALID_INDEX", "Part insertion index is out of range");
+  const parts = [...document.parts]; parts.splice(index, 0, command.part);
+  return commitIfValid(document, { ...document, parts });
+}
+function removePart(document: ScoreDocument, command: RemovePartCommand): CommandResult {
+  const index = document.parts.findIndex((part) => part.id === command.partId);
+  if (index < 0) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Part was not found: ${command.partId}`);
+  if (document.parts.length === 1) return failure(document, "COMMAND_MINIMUM_STRUCTURE", "Cannot remove the last part");
+  return commitIfValid(document, { ...document, parts: document.parts.filter((part) => part.id !== command.partId) });
+}
+function addStaff(document: ScoreDocument, command: AddStaffCommand): CommandResult {
+  const part = document.parts.find((candidate) => candidate.id === command.partId);
+  if (part === undefined) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Part was not found: ${command.partId}`);
+  if (hasId(document, command.staff.id)) return failure(document, "COMMAND_ID_CONFLICT", `Id already exists: ${command.staff.id}`);
+  const index = insertionIndex(command.index, part.staves.length);
+  if (index === null) return failure(document, "COMMAND_INVALID_INDEX", "Staff insertion index is out of range");
+  const staves = [...part.staves]; staves.splice(index, 0, command.staff);
+  return commitIfValid(document, { ...document, parts: document.parts.map((item) => item.id === part.id ? { ...part, staves } : item) });
+}
+function removeStaff(document: ScoreDocument, command: RemoveStaffCommand): CommandResult {
+  const part = document.parts.find((candidate) => candidate.staves.some((staff) => staff.id === command.staffId));
+  if (part === undefined) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Staff was not found: ${command.staffId}`);
+  if (part.staves.length === 1) return failure(document, "COMMAND_MINIMUM_STRUCTURE", "Cannot remove the last staff in a part");
+  return commitIfValid(document, { ...document, parts: document.parts.map((item) => item.id === part.id ? { ...part, staves: part.staves.filter((staff) => staff.id !== command.staffId) } : item) });
+}
+function addMeasure(document: ScoreDocument, command: AddMeasureCommand): CommandResult {
+  const target = findStaff(document, command.staffId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Staff was not found: ${command.staffId}`);
+  if (hasId(document, command.measure.id)) return failure(document, "COMMAND_ID_CONFLICT", `Id already exists: ${command.measure.id}`);
+  const index = insertionIndex(command.index, target.staff.measures.length);
+  if (index === null) return failure(document, "COMMAND_INVALID_INDEX", "Measure insertion index is out of range");
+  const measures = [...target.staff.measures]; measures.splice(index, 0, command.measure);
+  return commitIfValid(document, replaceStaff(document, target, { ...target.staff, measures }));
+}
+function removeMeasure(document: ScoreDocument, command: RemoveMeasureCommand): CommandResult {
+  const target = findMeasure(document, command.measureId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Measure was not found: ${command.measureId}`);
+  if (target.staff.measures.length === 1) return failure(document, "COMMAND_MINIMUM_STRUCTURE", "Cannot remove the last measure in a staff");
+  return commitIfValid(document, replaceStaff(document, target, { ...target.staff, measures: target.staff.measures.filter((measure) => measure.id !== command.measureId) }));
+}
+function addVoice(document: ScoreDocument, command: AddVoiceCommand): CommandResult {
+  const target = findMeasure(document, command.measureId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Measure was not found: ${command.measureId}`);
+  if (hasId(document, command.voice.id)) return failure(document, "COMMAND_ID_CONFLICT", `Id already exists: ${command.voice.id}`);
+  const index = insertionIndex(command.index, target.measure.voices.length);
+  if (index === null) return failure(document, "COMMAND_INVALID_INDEX", "Voice insertion index is out of range");
+  const voices = [...target.measure.voices]; voices.splice(index, 0, command.voice);
+  return commitIfValid(document, replaceMeasure(document, target, { ...target.measure, voices }));
+}
+function removeVoice(document: ScoreDocument, command: RemoveVoiceCommand): CommandResult {
+  const target = findVoiceById(document, command.voiceId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Voice was not found: ${command.voiceId}`);
+  if (target.measure.voices.length === 1) return failure(document, "COMMAND_MINIMUM_STRUCTURE", "Cannot remove the last voice in a measure");
+  return commitIfValid(document, replaceMeasure(document, target, { ...target.measure, voices: target.measure.voices.filter((voice) => voice.id !== command.voiceId) }));
+}
+function insertionIndex(requested: number | undefined, length: number): number | null {
+  const index = requested ?? length;
+  return Number.isInteger(index) && index >= 0 && index <= length ? index : null;
+}
+function hasId(document: ScoreDocument, id: string): boolean {
+  return document.parts.some((part) => part.id === id || part.staves.some((staff) => staff.id === id || staff.measures.some((measure) => measure.id === id || measure.voices.some((voice) => voice.id === id || voice.events.some((event) => event.id === id)))));
+}
+
 function commitIfValid(original: ScoreDocument, candidate: ScoreDocument): CommandResult {
   const diagnostics = validateScore(candidate);
   return diagnostics.some((diagnostic) => diagnostic.severity === "error")
@@ -248,9 +330,34 @@ function isScoreCommand(value: unknown): value is ScoreCommand {
       return typeof value.staffId === "string" && typeof value.name === "string";
     case "label-voice":
       return typeof value.voiceId === "string" && typeof value.label === "string";
+    case "add-part":
+      return isPartShape(value.part) && (value.index === undefined || Number.isInteger(value.index));
+    case "remove-part": return typeof value.partId === "string";
+    case "add-staff":
+      return typeof value.partId === "string" && isStaffShape(value.staff) && (value.index === undefined || Number.isInteger(value.index));
+    case "remove-staff": return typeof value.staffId === "string";
+    case "add-measure":
+      return typeof value.staffId === "string" && isMeasureShape(value.measure) && (value.index === undefined || Number.isInteger(value.index));
+    case "remove-measure": return typeof value.measureId === "string";
+    case "add-voice":
+      return typeof value.measureId === "string" && isVoiceShape(value.voice) && (value.index === undefined || Number.isInteger(value.index));
+    case "remove-voice": return typeof value.voiceId === "string";
     default:
       return false;
   }
+}
+
+function isPartShape(value: unknown): value is Part {
+  return isRecord(value) && typeof value.id === "string" && typeof value.name === "string" && Array.isArray(value.staves) && value.staves.every(isStaffShape);
+}
+function isStaffShape(value: unknown): value is Staff {
+  return isRecord(value) && typeof value.id === "string" && typeof value.name === "string" && Array.isArray(value.measures) && value.measures.every(isMeasureShape);
+}
+function isMeasureShape(value: unknown): value is Measure {
+  return isRecord(value) && typeof value.id === "string" && typeof value.number === "number" && isRecord(value.meter) && typeof value.meter.beats === "number" && typeof value.meter.beatUnit === "number" && isRecord(value.clef) && typeof value.clef.sign === "string" && isRecord(value.keySignature) && typeof value.keySignature.fifths === "number" && typeof value.keySignature.mode === "string" && Array.isArray(value.voices) && value.voices.every(isVoiceShape);
+}
+function isVoiceShape(value: unknown): value is Voice {
+  return isRecord(value) && typeof value.id === "string" && Array.isArray(value.events) && value.events.every(isScoreEventShape) && (value.label === undefined || typeof value.label === "string");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

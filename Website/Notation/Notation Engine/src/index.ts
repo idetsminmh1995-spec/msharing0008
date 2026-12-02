@@ -63,6 +63,14 @@ export {
   type UpdateMeasureCommand,
   type RenameStaffCommand,
   type LabelVoiceCommand,
+  type AddPartCommand,
+  type RemovePartCommand,
+  type AddStaffCommand,
+  type RemoveStaffCommand,
+  type AddMeasureCommand,
+  type RemoveMeasureCommand,
+  type AddVoiceCommand,
+  type RemoveVoiceCommand,
   type ScoreCommand,
 } from "./commands/commands.js";
 export { applyTransaction, type TransactionResult } from "./commands/transaction.js";

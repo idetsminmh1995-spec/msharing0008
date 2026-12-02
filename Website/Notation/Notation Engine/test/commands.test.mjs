@@ -241,3 +241,63 @@ test("round-trips the new pitch, duration, chord-pitch, and move command variant
     assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
   }
 });
+
+
+test("adds and removes parts, staves, measures, and voices immutably", async () => {
+  const { document, part, staff, measure, voice } = target();
+  const newVoice = { id: "voice-2", events: [] };
+  const addV = applyCommand(document, { type: "add-voice", measureId: measure.id, voice: newVoice, index: 0 });
+  assert.equal(addV.applied, true);
+  assert.deepEqual(addV.document.parts[0].staves[0].measures[0].voices.map((item) => item.id), ["voice-2", voice.id]);
+  const remV = applyCommand(addV.document, { type: "remove-voice", voiceId: newVoice.id });
+  assert.equal(remV.applied, true);
+  const newMeasure = { ...measure, id: "measure-2", number: 2, voices: [{ ...voice, id: "voice-3" }] };
+  const addM = applyCommand(remV.document, { type: "add-measure", staffId: staff.id, measure: newMeasure });
+  assert.equal(addM.applied, true);
+  assert.equal(addM.document.parts[0].staves[0].measures.length, 2);
+  const remM = applyCommand(addM.document, { type: "remove-measure", measureId: newMeasure.id });
+  assert.equal(remM.applied, true);
+  const newStaff = { ...staff, id: "staff-2", name: "Second", measures: [{ ...measure, id: "measure-3", voices: [{ ...voice, id: "voice-4" }] }] };
+  const addS = applyCommand(remM.document, { type: "add-staff", partId: part.id, staff: newStaff });
+  assert.equal(addS.applied, true);
+  const remS = applyCommand(addS.document, { type: "remove-staff", staffId: newStaff.id });
+  assert.equal(remS.applied, true);
+  const newPart = { ...part, id: "part-2", name: "Second", staves: [{ ...staff, id: "staff-3", measures: [{ ...measure, id: "measure-4", voices: [{ ...voice, id: "voice-5" }] }] }] };
+  const addP = applyCommand(remS.document, { type: "add-part", part: newPart });
+  assert.equal(addP.applied, true);
+  const remP = applyCommand(addP.document, { type: "remove-part", partId: newPart.id });
+  assert.equal(remP.applied, true);
+  assert.deepEqual(remP.document, document);
+  assert.deepEqual(document.parts[0].staves[0].measures[0].voices, [voice]);
+});
+
+test("rejects removal of minimum structure and duplicate structural IDs atomically", () => {
+  const { document, part, staff, measure, voice } = target();
+  for (const command of [
+    { type: "remove-part", partId: part.id },
+    { type: "remove-staff", staffId: staff.id },
+    { type: "remove-measure", measureId: measure.id },
+    { type: "remove-voice", voiceId: voice.id },
+  ]) {
+    const result = applyCommand(document, command);
+    assert.equal(result.applied, false);
+    assert.equal(result.document, document);
+    assert.equal(result.diagnostics[0]?.code, "COMMAND_MINIMUM_STRUCTURE");
+  }
+  const duplicate = applyCommand(document, { type: "add-voice", measureId: measure.id, voice: voice });
+  assert.equal(duplicate.applied, false);
+  assert.equal(duplicate.document, document);
+  assert.equal(duplicate.diagnostics[0]?.code, "COMMAND_ID_CONFLICT");
+});
+
+test("round-trips structural command variants in the versioned envelope", async () => {
+  const { parseCommand, serializeCommand } = await import("../dist/index.js");
+  const { part, staff, measure, voice } = target();
+  const commands = [
+    { type: "add-part", part }, { type: "remove-part", partId: part.id },
+    { type: "add-staff", partId: part.id, staff }, { type: "remove-staff", staffId: staff.id },
+    { type: "add-measure", staffId: staff.id, measure }, { type: "remove-measure", measureId: measure.id },
+    { type: "add-voice", measureId: measure.id, voice }, { type: "remove-voice", voiceId: voice.id },
+  ];
+  for (const command of commands) assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
+});
