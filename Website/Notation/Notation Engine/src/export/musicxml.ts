@@ -144,7 +144,7 @@ function directionXml(directions: readonly DirectionMark[], measureTempo: Tempo 
       return `<direction${placement}><direction-type><metronome><beat-unit>${beatUnitName ?? "quarter"}</beat-unit><per-minute>${bpm}</per-minute></metronome></direction-type><sound tempo="${bpm}"/><staff>${staff}</staff></direction>`;
     }
     if (direction.kind === "dynamic" && /^(pppp|ppp|pp|p|mp|mf|f|ff|fff|ffff|sf|sfp|sfpp|fp|rf|rfz|sfz|sffz|fz|n|pf)$/.test(direction.value)) return `<direction${placement}><direction-type><dynamics><${direction.value}/></dynamics></direction-type><staff>${staff}</staff></direction>`;
-    if (direction.kind === "dynamic") diagnostics.push({ severity: "warning", code: "EXPORT_UNSUPPORTED_DYNAMIC", message: `Dynamic ${direction.value} is not a supported MusicXML dynamics element; exported as words` });
+    if (direction.kind === "dynamic") return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
     return `<direction${placement}><direction-type><words>${escapeXml(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
   }).join("");
 }

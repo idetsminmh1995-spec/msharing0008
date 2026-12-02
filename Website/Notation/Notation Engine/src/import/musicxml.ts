@@ -426,7 +426,12 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
           diagnostics.push(xmlDiagnostic("warning", "EMPTY_DYNAMIC", `Dynamic <${dynamic.name}> is empty`, dynamic));
           continue;
         }
-        marks.push({ id: `${idPrefix}-dynamic-${marks.length + 1}`, kind: "dynamic", value: dynamic.name, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+        const value = dynamic.name === "other-dynamics" ? dynamic.text.trim() : dynamic.name;
+        if (value.length === 0) {
+          diagnostics.push(xmlDiagnostic("warning", "EMPTY_DYNAMIC", "MusicXML other-dynamics must contain text", dynamic));
+          continue;
+        }
+        marks.push({ id: `${idPrefix}-dynamic-${marks.length + 1}`, kind: "dynamic", value, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
       }
     }
     for (const wordsNode of children(directionType, "words")) {

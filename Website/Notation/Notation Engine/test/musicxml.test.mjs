@@ -165,14 +165,17 @@ test("exports the supported semantic subset deterministically and round-trips it
   assert.equal(events[2]?.kind === "note" ? events[2].tieStop : false, true);
 });
 
-test("reports unsupported dynamic values instead of silently discarding them", () => {
+test("round-trips arbitrary dynamic values through other-dynamics", () => {
   const document = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><dynamics><mf/></dynamics></direction-type></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`).document;
   assert.ok(document);
   const direction = document.parts[0].staves[0].measures[0].directions[0];
   const changed = { ...document, parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [{ ...document.parts[0].staves[0].measures[0], directions: [{ ...direction, value: "custom-forte" }] }] }] }] };
   const result = exportMusicXml(changed);
-  assert.ok(codes(result).includes("EXPORT_UNSUPPORTED_DYNAMIC"));
-  assert.match(result.source, /<words>custom-forte<\/words>/);
+  assert.deepEqual(result.diagnostics, []);
+  assert.match(result.source, /<other-dynamics>custom-forte<\/other-dynamics>/);
+  const reparsed = parseMusicXml(result.source);
+  assert.deepEqual(reparsed.diagnostics, []);
+  assert.deepEqual(reparsed.document?.parts[0]?.staves[0]?.measures[0]?.directions?.map(({ kind, value }) => ({ kind, value })), [{ kind: "dynamic", value: "custom-forte" }]);
 });
 
 test("reports staff names and voice labels that MusicXML export cannot preserve", () => {

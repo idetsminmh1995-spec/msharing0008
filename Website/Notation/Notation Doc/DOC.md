@@ -1111,3 +1111,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. This makes conflicting display-duration metadata observable but does not close the overall interchange acceptance gate.
+
+## Phase 3P — Arbitrary dynamic semantic round-trip
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Parsed MusicXML `<other-dynamics>` text into the semantic dynamic value instead of retaining only the literal element name.
+- Exported non-standard semantic dynamic values through `<other-dynamics>` rather than downgrading them to text directions, preserving both dynamic kind and value through parse → export → parse.
+- Added regression coverage for the `custom-forte` dynamic value, deterministic export diagnostics, XML output, and reimported direction semantics.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Arbitrary dynamics now round-trip, but the overall interchange acceptance gate remains open.
