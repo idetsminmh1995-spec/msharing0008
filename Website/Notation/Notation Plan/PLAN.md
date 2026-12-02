@@ -246,7 +246,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Explicitly document byte-format, layout, and semantic fidelity limits; do not claim complete MusicXML coverage.
 - Run `npm run verify`; retain specific test count and results in DOC.md.
 
-**Status:** In progress. DOC.md records Phase 3A–3L as implemented/verified increments, but the overall Phase 3 acceptance gate remains open. Latest documented run: 72 tests passed, 0 failed.
+**Status:** Complete for the declared, tested MusicXML subset. DOC.md records the Phase 3A–3Y implementation and verification evidence. This does not claim complete MusicXML 4.0 coverage; unsupported and lossy constructs remain explicitly diagnosed and documented. Latest documented run: 83 tests passed, 0 failed.
 
 ### Phase 4 — Music engraving geometry
 
@@ -357,6 +357,7 @@ The following records preserve the progress documented in `Website/Notation/Nota
 | Phase 3J | Note attribute loss diagnostics; 70 tests. | Phase 3 |
 | Phase 3K | Rest metadata loss diagnostic; 71 tests. | Phase 3 |
 | Phase 3L | Tie metadata loss diagnostics; 72 tests. DOC.md explicitly says Phase 3 remains open. | Phase 3 in progress |
+| Phase 3Y | Final declared-subset acceptance sweep: deterministic multi-part/staff/voice round trips, supported direction/notation coverage, parser recovery, exporter loss diagnostics, and documented fidelity limits; 83 tests. | Phase 3 complete for the declared subset |
 
 **Mapping summary:** Old Phase 0 maps to revised Phase 0. Old Phase 1 work is split by responsibility: document/timing semantics map to revised Phase 1, while parser/import recovery maps to revised Phase 3. Old Phase 2 maps to revised Phase 2. Old Phase 3 maps to revised Phase 3. The old plan's combined engraving/layout phase maps to revised Phases 4, 5, and 6. The old plan's editor-facing API phase is not transferred as a user-facing editor phase: programmatic core operations remain in revised Phase 2; UI/editor workflow belongs to Writer Engine and is excluded. Old quality hardening maps to revised Phase 8. Revised Phase 7 makes instrument/advanced notation requirements explicit and is new future scope.
 
