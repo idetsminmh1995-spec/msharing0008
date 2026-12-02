@@ -1133,3 +1133,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Arbitrary dynamics now round-trip, but the overall interchange acceptance gate remains open.
+
+## Phase 3Q — Text direction formatting loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_WORDS_ATTRIBUTE` when MusicXML `<words>` carries formatting attributes that the semantic text direction model does not retain.
+- Preserved the `<words>` text value and its direction semantics while reporting the ignored formatting metadata.
+- Extended direction regression coverage to assert the diagnostic, source coordinates, retained `rit.` text, and deterministic tempo/text ordering.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Formatting diagnostics are now explicit for text directions, but the overall interchange acceptance gate remains open.

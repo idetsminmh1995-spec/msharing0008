@@ -435,6 +435,7 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
       }
     }
     for (const wordsNode of children(directionType, "words")) {
+      if (Object.keys(wordsNode.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WORDS_ATTRIBUTE", "MusicXML words formatting attributes are not represented by the semantic text direction model", wordsNode));
       const words = wordsNode.text.trim();
       if (words.length > 0) marks.push({ id: `${idPrefix}-text-${marks.length + 1}`, kind: "text", value: words, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
     }
