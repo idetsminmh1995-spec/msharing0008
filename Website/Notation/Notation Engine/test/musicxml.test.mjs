@@ -338,3 +338,11 @@ test("warns on lyric attributes while retaining supported lyric text", () => {
   assert.equal(Number.isInteger(diagnostic?.line), true);
   assert.equal(Number.isInteger(diagnostic?.column), true);
 });
+
+test("warns when direction placement, attributes, or metronome details are unsupported", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction placement="left" directive="yes"><direction-type><metronome parentheses="yes"><beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>100</per-minute></metronome></direction-type><sound tempo="100"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  for (const code of ["UNSUPPORTED_DIRECTION_ATTRIBUTE", "UNSUPPORTED_DIRECTION_PLACEMENT", "UNSUPPORTED_METRONOME_ATTRIBUTE", "UNSUPPORTED_METRONOME_ELEMENT"]) assert.ok(codes(result).includes(code), code);
+  assert.equal(result.document.parts[0].staves[0].measures[0].tempo?.beatsPerMinute, 100);
+  assert.ok(result.diagnostics.filter(({ code }) => code.startsWith("UNSUPPORTED_")).every(({ line, column }) => Number.isInteger(line) && Number.isInteger(column)));
+});

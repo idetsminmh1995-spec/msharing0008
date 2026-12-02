@@ -950,3 +950,28 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 unsupported-field and round-trip audit. The warning audit is targeted to currently recognized lyric fields and does not claim complete MusicXML attribute coverage.
+
+
+## Phase 3I — Direction and metronome loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_DIRECTION_ATTRIBUTE` when direction attributes outside supported placement are encountered.
+- Added `UNSUPPORTED_DIRECTION_PLACEMENT` for placement values outside the semantic model's `above`/`below` values.
+- Added `UNSUPPORTED_METRONOME_ATTRIBUTE` and `UNSUPPORTED_METRONOME_ELEMENT` for tempo details such as metronome attributes and beat-unit dots that the model does not preserve.
+- Ensured direction-level child/attribute and `<sound>` attribute warnings are emitted only once during multi-staff parsing.
+- Added regression coverage verifying all four warnings, retained BPM, and source coordinates.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 69 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue auditing parser/exporter boundaries for unsupported metadata and semantic round-trip gaps; Phase 3 acceptance remains open until owned fixtures and deterministic semantic equivalence are demonstrated.

@@ -175,9 +175,12 @@ function parseMeasure(
   const measureEnd = timingPosition(state.meter.beats, state.meter.beatUnit);
   for (const child of node.children) {
     if (child.name === "direction") {
-      warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
-      for (const sound of children(child, "sound")) {
-        if (Object.keys(sound.attributes).some((name) => name !== "tempo")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
+      if (staffNumber === 1) {
+        warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
+        if (Object.keys(child.attributes).some((name) => name !== "placement")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child));
+        for (const sound of children(child, "sound")) {
+          if (Object.keys(sound.attributes).some((name) => name !== "tempo")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
+        }
       }
       const directionStaff = parseStaffNumber(child, diagnostics);
       if (directionStaff !== staffNumber) continue;
@@ -380,6 +383,7 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
   const marks: DirectionMark[] = [];
   const placement = attr(node, "placement");
   const normalizedPlacement = placement === "above" || placement === "below" ? placement : undefined;
+  if (placement !== undefined && normalizedPlacement === undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_PLACEMENT", `Direction placement ${placement} is not represented`, node));
   if (tempo !== undefined) marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
   for (const directionType of children(node, "direction-type")) {
     warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
@@ -486,6 +490,10 @@ function chordToneMetadataDiffers(previous: ScoreEvent, next: NoteEvent): boolea
 function parseTempo(node: XmlNode, diagnostics: Diagnostic[]): Tempo | undefined {
   const sound = firstChild(node, "sound");
   const metronome = children(node, "direction-type").map((directionType) => firstChild(directionType, "metronome")).find((item) => item !== undefined);
+  if (metronome !== undefined) {
+    warnUnsupportedChildren(metronome, ["beat-unit", "per-minute"], diagnostics, "UNSUPPORTED_METRONOME_ELEMENT");
+    if (Object.keys(metronome.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_METRONOME_ATTRIBUTE", "Metronome attributes are not represented by the semantic tempo model", metronome));
+  }
   const value = attr(sound, "tempo") ?? childText(metronome, "per-minute");
   if (value === undefined) return undefined;
   const beatsPerMinute = Number(value);
