@@ -274,7 +274,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Tests verify glyph bounds, stable source references, semantic metadata hooks, and no unexpected clipping/missing glyphs for the fixture set.
 - No copied notation application glyph artwork, font, asset, source, or implementation is introduced; provenance is documented.
 
-**Status:** In progress. Initial glyph catalog and deterministic SVG renderer increment is implemented and fixture-tested; remaining glyph coverage and renderer quality work remain open.
+**Status:** Complete for the implemented and fixture-tested M Sharing-owned glyph/SVG subset. The completion gate covers owned provenance/metrics, deterministic structurally valid SVG, semantic source metadata, ledger lines, clef/key/time headers, two-staff output, bounds/clipping checks, and explicit unsupported-glyph diagnostics. This does not claim publication-ready engraving, complete instrument glyph coverage, page layout, or SVG/PDF production parity; see DOC.md for the declared limits.
 
 ### Phase 6 — Score layout and page composition
 

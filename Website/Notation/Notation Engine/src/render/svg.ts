@@ -91,7 +91,7 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
     children.push(textGlyph(`${semanticMeasure.id}-clef`, "?", "text-fallback", nextX, centerY, staffSpace * 2, `clef ${semanticMeasure.clef.sign}`));
     nextX += staffSpace * 1.2;
   } else {
-    children.push(clefGlyph(`${semanticMeasure.id}-clef`, clefId, nextX, centerY, staffSpace));
+    children.push(clefGlyph(`${semanticMeasure.id}-clef`, clefId, nextX, centerY, staffSpace, semanticMeasure.clef.octaveChange));
     nextX += staffSpace * 2.4;
   }
 
@@ -110,7 +110,7 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
   return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children.join("")}</g>`;
 }
 
-function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f" | "clef-c">, x: number, centerY: number, staffSpace: number): string {
+function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f" | "clef-c">, x: number, centerY: number, staffSpace: number, octaveChange?: number): string {
   const width = staffSpace * glyphDefinition(glyph).metrics.width;
   const height = staffSpace * glyphDefinition(glyph).metrics.height;
   const bounds = { x, y: centerY - height / 2, width, height };
@@ -119,7 +119,9 @@ function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f"
     : glyph === "clef-f"
       ? `M ${formatNumber(x)} ${formatNumber(centerY - staffSpace * 0.35)} q ${formatNumber(width * 0.6)} ${formatNumber(-staffSpace * 0.45)} ${formatNumber(width)} 0 M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY - staffSpace * 0.05)} h ${formatNumber(width * 0.65)} M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY + staffSpace * 0.25)} h ${formatNumber(width * 0.65)}`
       : `M ${formatNumber(x + width * 0.9)} ${formatNumber(centerY - staffSpace * 0.7)} Q ${formatNumber(x)} ${formatNumber(centerY)} ${formatNumber(x + width * 0.9)} ${formatNumber(centerY + staffSpace * 0.7)} M ${formatNumber(x + width * 0.1)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)} M ${formatNumber(x + width * 0.7)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)}`;
-  return glyphGroup(sourceId, glyph, bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/>`, `clef ${glyph}`);
+  const octave = octaveChange === undefined ? "" : ` data-octave-change="${octaveChange}"`;
+  const label = octaveChange === undefined ? `clef ${glyph}` : `clef ${glyph} octave ${octaveChange}`;
+  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(sourceId)}" data-glyph-id="${glyph}"${octave} aria-label="${escapeXml(label)}" data-bounds="${rectString(bounds)}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/></g>`;
 }
 
 function accidentalGlyph(sourceId: string, glyph: Extract<GlyphId, "key-signature-sharp" | "key-signature-flat" | "key-signature-natural">, x: number, centerY: number, staffSpace: number): string {
@@ -162,7 +164,25 @@ function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[]): string {
 function renderNotehead(item: NoteheadGeometry): string {
   const glyph: GlyphId = item.filled ? "notehead-filled" : item.bounds.width > item.bounds.height * 1.4 ? "notehead-whole" : "notehead-open";
   const definition = glyphDefinition(glyph);
-  return element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `note ${item.pitch.step}${item.pitch.octave}` , definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`);
+  const staffSpace = item.bounds.height / 0.85;
+  const ledgerLines = renderLedgerLines(item, staffSpace);
+  const note = element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `note ${item.pitch.step}${item.pitch.octave}` , definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`);
+  return `${ledgerLines}${note}`;
+}
+
+function renderLedgerLines(item: NoteheadGeometry, staffSpace: number): string {
+  const positions: number[] = [];
+  if (item.staffPosition < 0) {
+    for (let position = -2; position >= item.staffPosition; position -= 2) positions.push(position);
+  } else if (item.staffPosition > 8) {
+    for (let position = 10; position <= item.staffPosition; position += 2) positions.push(position);
+  }
+  return positions.map((position) => {
+    const y = item.center.y + (item.staffPosition - position) * staffSpace / 2;
+    const width = staffSpace * glyphDefinition("ledger-line").metrics.width;
+    const bounds = { x: item.center.x - width / 2, y: y - staffSpace * 0.05, width, height: staffSpace * 0.1 };
+    return glyphGroup(`${item.sourceId}-ledger-${position}`, "ledger-line", bounds, `<line x1="${formatNumber(bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(bounds.x + bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(bounds.height)}"/>`, `ledger line ${position}`);
+  }).join("");
 }
 
 function renderStem(item: StemGeometry): string {

@@ -1504,7 +1504,7 @@ Proceed to Phase 5: the original M Sharing glyph catalog and deterministic SVG r
 ## Phase 5A — Owned glyph catalog and deterministic SVG foundation
 
 **Date:** 2026-12-03
-**Status:** Implemented and verified; Phase 5 remains in progress
+**Status:** Implemented and verified; this increment preceded the Phase 5C completion gate
 
 ### Scope completed
 
@@ -1544,7 +1544,7 @@ Expand the owned glyph fixture set and renderer contracts for clefs, key signatu
 ## Phase 5B — Clef, key-signature, and time-signature glyph coverage
 
 **Date:** 2026-12-03
-**Status:** Implemented and verified; Phase 5 remains in progress
+**Status:** Implemented and verified; this increment preceded the Phase 5C completion gate
 
 ### Scope completed
 
@@ -1564,8 +1564,42 @@ git diff --check -> pass
 
 ### Explicit limits
 
-Phase 5 is still in progress. Clef/key/time headers are currently emitted only when a semantic document is supplied alongside geometry; geometry-only rendering remains supported for the renderer-neutral contract. The catalog does not yet claim publication-ready glyph design, complete percussion/TAB clef coverage, arbitrary key-signature policies, text shaping/font packaging, ledger-line emission for out-of-staff notes, page/system composition, or SVG/PDF production parity. Unsupported behavior remains diagnostic and must not be presented as complete notation coverage.
+At the time of this increment, Phase 5 was still in progress. The later Phase 5C gate adds ledger-line, octave, two-staff, and clipping evidence. Clef/key/time headers are emitted only when a semantic document is supplied alongside geometry; geometry-only rendering remains supported for the renderer-neutral contract. The catalog does not claim publication-ready glyph design, complete percussion/TAB clef coverage, arbitrary key-signature policies, text shaping/font packaging, page/system composition, or SVG/PDF production parity. Unsupported behavior remains diagnostic and is not presented as complete notation coverage.
 
 ### Next step
 
 Add owned ledger-line and clef-octave fixtures, improve semantic text fallback metrics and clipping checks, and expand the renderer tests to a two-staff score before closing the remaining Phase 5 acceptance cases.
+
+## Phase 5C — Glyph/SVG completion gate
+
+**Date:** 2026-12-03
+**Status:** Complete for the implemented and fixture-tested M Sharing-owned glyph/SVG subset
+
+### Acceptance decision
+
+Phase 5 is complete for the declared, fixture-tested glyph catalog and deterministic SVG renderer subset. The gate is based on owned source code and metrics, deterministic output, stable semantic metadata, two-staff coverage, explicit bounds/clipping assertions, and stable diagnostics for unsupported glyph requests. This is a bounded completion decision; it does not silently expand Phase 5 into commercial engraving, full instrument coverage, page layout, or SVG/PDF production parity.
+
+### Completion evidence
+
+- Every glyph used by the accepted renderer fixtures has a catalog definition, positive metrics, and `m-sharing-original` provenance. The catalog version is `phase-5-v1`.
+- `renderScoreSvg()` emits structurally valid self-closing vector elements, deterministic ordering and numeric formatting, stable IDs, `data-source-id`, owning `data-event-id` values, `data-glyph-id`, `data-kind`, accessible labels, and bounds metadata.
+- Fixture coverage includes noteheads, stems, rests, accidentals, dots, flags, beams, ties, slurs, text fallback, G/F/C clefs, key-signature flats/sharps, time signatures, octave-change metadata, out-of-staff ledger lines, and two semantic staves.
+- The SVG viewBox and all emitted `data-bounds` values are checked for enclosure in the regression suite. Unsupported accidental/clef requests and over-wide key signatures surface stable diagnostics instead of disappearing silently.
+- No external notation font, copied glyph artwork, copied application implementation, network dependency, DOM dependency, or host-application dependency was introduced.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 109 passed, 0 failed, 0 skipped
+npm run typecheck -> pass
+npm run build -> pass
+git diff --check -> pass
+```
+
+### Explicit limits after the gate
+
+The completion claim is limited to the implemented fixture-tested subset. Percussion/TAB clefs, complete instrument-specific glyph families, alternate engraving styles, font packaging and advanced text shaping, arbitrary MusicXML glyph semantics, page/system composition, page justification, collision resolution, publication-ready engraving quality, and SVG/PDF production parity remain outside this gate and belong to later planned phases or separately owned increments. Unsupported cases retain diagnostics and are not represented as supported by this Phase 5 completion.
+
+### Gate decision
+
+**Phase 5 gate: passed for the declared subset.** Phase 6 may now start for score layout and page composition, using the Phase 5 glyph metrics and SVG metadata contracts. The repository plan and documentation must continue to preserve the explicit subset boundary above.

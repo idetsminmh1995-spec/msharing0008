@@ -41,7 +41,7 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assert.deepEqual(validateScore(document), []);
   const geometryResult = engraveScore(document);
   assert.deepEqual(geometryResult.diagnostics, []);
-  const semanticHeaders = { ...document, parts: document.parts.map((part) => ({ ...part, staves: part.staves.map((staff) => ({ ...staff, measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "F", line: 4 }, keySignature: { fifths: -2, mode: "major" }, meter: { beats: 6, beatUnit: 8 } })) })) })) };
+  const semanticHeaders = { ...document, parts: document.parts.map((part) => ({ ...part, staves: part.staves.map((staff) => ({ ...staff, measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "F", line: 4, octaveChange: -1 }, keySignature: { fifths: -2, mode: "major" }, meter: { beats: 6, beatUnit: 8 } })) })) })) };
   const first = renderScoreSvg(geometryResult.geometry, { title: document.title, description: "Phase 5 owned SVG fixture", document: semanticHeaders });
   const second = renderScoreSvg(geometryResult.geometry, { title: document.title, description: "Phase 5 owned SVG fixture", document: semanticHeaders });
   assert.deepEqual(first, second);
@@ -57,10 +57,61 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assert.match(first.svg, /data-kind="articulation"[^>]+aria-label="staccato"/);
   assert.match(first.svg, /data-glyph-id="tie"/);
   assert.match(first.svg, /data-glyph-id="clef-f"/);
+  assert.match(first.svg, /data-octave-change="-1"/);
   assert.match(first.svg, /data-glyph-id="key-signature-flat"/);
   assert.match(first.svg, /data-glyph-id="time-signature"/);
   assert.match(first.svg, /aria-label="Measure measure-1"/);
   assert.doesNotMatch(first.svg, /undefined|null/);
+  assertSvgBoundsEncloseAllMetadata(first.svg);
+});
+
+test("renders owned ledger lines for out-of-staff notes", async () => {
+  const document = await fixture();
+  const ledgerDocument = {
+    ...document,
+    parts: document.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({
+        ...staff,
+        measures: staff.measures.map((measure) => ({
+          ...measure,
+          voices: measure.voices.map((voice) => ({
+            ...voice,
+            events: voice.events.map((event) => event.kind === "note" && event.id === "note-1" ? { ...event, pitch: { step: "C", alter: 0, octave: 6 } } : event),
+          })),
+        })),
+      })),
+    })),
+  };
+  const geometry = engraveScore(ledgerDocument).geometry;
+  const result = renderScoreSvg(geometry, { document: ledgerDocument });
+  assert.deepEqual(result.diagnostics, []);
+  assert.match(result.svg, /data-glyph-id="ledger-line"/);
+  assertSvgBoundsEncloseAllMetadata(result.svg);
+});
+
+test("renders two semantic staves with independent deterministic headers", async () => {
+  const document = await fixture();
+  const secondStaff = JSON.parse(JSON.stringify(document.parts[0].staves[0]));
+  secondStaff.id = "staff-2";
+  secondStaff.name = "Bass";
+  for (const measure of secondStaff.measures) {
+    measure.id = "measure-2";
+    measure.clef = { sign: "F", line: 4 };
+    for (const direction of measure.directions ?? []) direction.id = `staff-2-${direction.id}`;
+    for (const voice of measure.voices) {
+      voice.id = `staff-2-${voice.id}`;
+      for (const event of voice.events) event.id = `staff-2-${event.id}`;
+    }
+  }
+  const multiStaff = { ...document, parts: [{ ...document.parts[0], staves: [document.parts[0].staves[0], secondStaff] }] };
+  const geometry = engraveScore(multiStaff).geometry;
+  const result = renderScoreSvg(geometry, { document: multiStaff });
+  assert.deepEqual(result.diagnostics, []);
+  assert.match(result.svg, /data-source-id="staff-1"/);
+  assert.match(result.svg, /data-source-id="staff-2"/);
+  assert.equal((result.svg.match(/data-kind="measure-header"/g) ?? []).length, 2);
+  assertSvgBoundsEncloseAllMetadata(result.svg);
 });
 
 test("uses an explicit fallback diagnostic for an accidental without an owned glyph", () => {
@@ -87,3 +138,33 @@ test("uses an explicit fallback diagnostic for an accidental without an owned gl
   assert.match(result.svg, /data-glyph-id="text-fallback"/);
   assert.match(result.svg, />\?<\/text>/);
 });
+
+test("diagnoses unsupported clefs and key signatures instead of dropping headers", async () => {
+  const document = await fixture();
+  const unsupported = {
+    ...document,
+    parts: document.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({
+        ...staff,
+        measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "percussion" }, keySignature: { fifths: 9, mode: "major" } })),
+      })),
+    })),
+  };
+  const result = renderScoreSvg(engraveScore(document).geometry, { document: unsupported });
+  assert.deepEqual(result.diagnostics.map(({ code }) => code), ["SVG_MISSING_GLYPH", "SVG_KEY_SIGNATURE_LIMIT"]);
+  assert.match(result.svg, /data-glyph-id="text-fallback"/);
+});
+
+function assertSvgBoundsEncloseAllMetadata(svg) {
+  const viewBoxMatch = svg.match(/viewBox="([^\"]+)"/);
+  assert.ok(viewBoxMatch);
+  const [viewX, viewY, viewWidth, viewHeight] = viewBoxMatch[1].split(" ").map(Number);
+  for (const match of svg.matchAll(/data-bounds="([^\"]+)"/g)) {
+    const [x, y, width, height] = match[1].split(",").map(Number);
+    assert.ok(x >= viewX - 1e-9);
+    assert.ok(y >= viewY - 1e-9);
+    assert.ok(x + width <= viewX + viewWidth + 1e-9);
+    assert.ok(y + height <= viewY + viewHeight + 1e-9);
+  }
+}
