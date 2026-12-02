@@ -329,6 +329,8 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
   const displayFields = [
     ...(children(node, "dot").length === 0 ? [] : ["dot"]),
+    ...(firstChild(node, "accidental") === undefined ? [] : ["accidental"]),
+    ...(firstChild(node, "notehead") === undefined ? [] : ["notehead"]),
   ];
   if (displayFields.length > 0) {
     diagnostics.push(xmlDiagnostic(

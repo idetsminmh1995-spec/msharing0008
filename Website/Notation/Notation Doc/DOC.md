@@ -1053,17 +1053,17 @@ Continue Phase 3 semantic round-trip and unsupported-field auditing; this increm
 
 ### Completed work
 
-- Added source-located `UNSUPPORTED_NOTE_DISPLAY` when MusicXML `<dot>` fields are present but the semantic event model retains only normalized duration.
+- Added source-located `UNSUPPORTED_NOTE_DISPLAY` when MusicXML `<dot>`, `<accidental>`, or `<notehead>` fields are present but the semantic event model retains only normalized pitch/duration.
 - Kept the note and its normalized duration in the recovered document instead of treating display metadata loss as a parse failure.
-- Added regression coverage for the diagnostic code, source coordinates, event retention, and duration preservation.
+- Added regression coverage for the diagnostic code, source coordinates, event retention, duration preservation, accidental, and notehead metadata.
 
 ### Verification evidence
 
 ```text
-npm run verify   -> pass; typecheck/build and 73 passed, 0 failed
+npm run verify   -> pass; typecheck/build and 74 passed, 0 failed
 git diff --check -> pass
 ```
 
 ### Next work
 
-Continue the Phase 3 semantic round-trip and unsupported-field audit. The new warning makes display-only note loss explicit; it does not claim that note engraving metadata or the overall interchange gate is complete.
+Continue the Phase 3 semantic round-trip and unsupported-field audit. The warning makes the currently audited display-only note loss explicit; it does not claim that note engraving metadata or the overall interchange gate is complete.
