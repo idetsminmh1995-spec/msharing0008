@@ -89,9 +89,12 @@ function voiceXml(voice: Voice, divisions: number, staff: number, diagnostics: D
   for (const event of voice.events) {
     const onset = event.onsetPosition === undefined ? (event.onset === undefined ? cursor / (divisions * 4) : event.onset) : event.onsetPosition.numerator / event.onsetPosition.denominator;
     const targetTicks = Math.round(onset * divisions * 4);
+    if (Math.abs(targetTicks / (divisions * 4) - onset) > 1e-12) diagnostics.push({ severity: "warning", code: "EXPORT_ONSET_ROUNDED", message: `Event ${event.id} onset was rounded to the selected MusicXML divisions` });
     if (targetTicks > cursor) xml += `<forward><duration>${targetTicks - cursor}</duration><voice>${escapeXml(voice.id)}</voice><staff>${staff}</staff></forward>`;
     else if (targetTicks < cursor) xml += `<backup><duration>${cursor - targetTicks}</duration></backup>`;
-    const ticks = Math.round(event.duration.numerator * divisions * 4 / event.duration.denominator);
+    const exactTicks = event.duration.numerator * divisions * 4 / event.duration.denominator;
+    const ticks = Math.round(exactTicks);
+    if (Math.abs(ticks - exactTicks) > 1e-12) diagnostics.push({ severity: "warning", code: "EXPORT_DURATION_ROUNDED", message: `Event ${event.id} duration was rounded to the selected MusicXML divisions` });
     if (ticks <= 0) {
       diagnostics.push({ severity: "warning", code: "EXPORT_UNREPRESENTABLE_DURATION", message: `Event ${event.id} duration is below the selected MusicXML division` });
       continue;

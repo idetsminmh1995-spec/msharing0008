@@ -1221,3 +1221,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Rest attribute loss is now explicit, but the overall interchange acceptance gate remains open.
+
+## Phase 3U — Export timing rounding diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added exporter diagnostics for timing values that cannot be represented exactly by the selected MusicXML divisions: `EXPORT_ONSET_ROUNDED` for numeric event onsets and `EXPORT_DURATION_ROUNDED` for event durations.
+- Kept export deterministic by retaining the existing nearest-tick conversion while making the timing loss observable.
+- Added a regression fixture for a one-third-measure numeric onset, asserting the warning, generated forward duration, and deterministic reimported rational onset.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 77 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Timing rounding is now visible, but the overall interchange acceptance gate remains open.
