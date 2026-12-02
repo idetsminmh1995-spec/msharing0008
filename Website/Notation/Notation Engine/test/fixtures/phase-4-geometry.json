@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "phase-4-geometry",
+  "title": "Phase 4 Geometry Fixture",
+  "parts": [
+    {
+      "id": "part-1",
+      "name": "Geometry Part",
+      "staves": [
+        {
+          "id": "staff-1",
+          "name": "Geometry Staff",
+          "measures": [
+            {
+              "id": "measure-1",
+              "number": 1,
+              "meter": { "beats": 4, "beatUnit": 4 },
+              "clef": { "sign": "G", "line": 2 },
+              "keySignature": { "fifths": 0, "mode": "major" },
+              "directions": [{ "id": "direction-1", "kind": "text", "value": "dolce", "placement": "above" }],
+              "voices": [
+                {
+                  "id": "voice-1",
+                  "events": [
+                    { "kind": "note", "id": "note-1", "onset": 0, "duration": { "numerator": 1, "denominator": 4 }, "pitch": { "step": "C", "alter": 1, "octave": 4 }, "tieStart": true },
+                    { "kind": "note", "id": "note-2", "onset": 0.25, "duration": { "numerator": 3, "denominator": 8 }, "pitch": { "step": "C", "alter": 1, "octave": 4 }, "tieStop": true, "lyrics": ["la"] }
+                  ]
+                },
+                {
+                  "id": "voice-2",
+                  "events": [
+                    { "kind": "rest", "id": "rest-1", "onset": 0, "duration": { "numerator": 1, "denominator": 4 } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+import type { DirectionMark, NoteEvent, ScoreEvent } from "../document/model.js";
+import type { GeometryMeasureContext, NoteheadGeometry, Point, Rect, StemGeometry } from "./primitives.js";
+import { eventX, staffPositionForPitch } from "./primitives.js";
+
+export interface BeamGeometry {
+  readonly kind: "beam";
+  readonly sourceId: string;
+  readonly eventIds: readonly string[];
+  readonly direction: "up" | "down";
+  readonly polygon: readonly Point[];
+  readonly bounds: Rect;
+}
+
+export interface FlagGeometry {
+  readonly kind: "flag";
+  readonly sourceId: string;
+  readonly eventId: string;
+  readonly direction: "up" | "down";
+  readonly count: number;
+  readonly bounds: Rect;
+}
+
+export interface DotGeometry {
+  readonly kind: "dot";
+  readonly sourceId: string;
+  readonly eventId: string;
+  readonly center: Point;
+  readonly bounds: Rect;
+}
+
+export interface TieGeometry {
+  readonly kind: "tie";
+  readonly sourceId: string;
+  readonly fromEventId: string;
+  readonly toEventId: string;
+  readonly bounds: Rect;
+  readonly start: Point;
+  readonly end: Point;
+}
+
+export interface MarkGeometry {
+  readonly kind: "direction" | "lyric" | "text";
+  readonly sourceId: string;
+  readonly value: string;
+  readonly bounds: Rect;
+  readonly anchor: Point;
+}
+
+export function beamForHeads(heads: readonly NoteheadGeometry[], stems: readonly StemGeometry[], sourceId: string, staffSpace: number): BeamGeometry | undefined {
+  if (heads.length < 2 || stems.length < 2) return undefined;
+  const firstStem = stems[0];
+  const lastStem = stems[stems.length - 1];
+  if (firstStem === undefined || lastStem === undefined || firstStem.direction !== lastStem.direction) return undefined;
+  const thickness = staffSpace * 0.35;
+  const points = [
+    { x: firstStem.end.x, y: firstStem.end.y },
+    { x: lastStem.end.x, y: lastStem.end.y },
+    { x: lastStem.end.x, y: lastStem.end.y + (firstStem.direction === "up" ? thickness : -thickness) },
+    { x: firstStem.end.x, y: firstStem.end.y + (firstStem.direction === "up" ? thickness : -thickness) },
+  ];
+  return {
+    kind: "beam",
+    sourceId,
+    eventIds: heads.map((head) => head.eventId),
+    direction: firstStem.direction,
+    polygon: points,
+    bounds: boundsOfPoints(points),
+  };
+}
+
+export function flagForStem(stem: StemGeometry, durationDenominator: number, staffSpace: number): FlagGeometry | undefined {
+  if (durationDenominator < 8) return undefined;
+  const count = Math.max(1, Math.min(4, Math.round(Math.log2(durationDenominator) - 2)));
+  const width = staffSpace * 0.85;
+  const height = staffSpace * (0.65 + count * 0.35);
+  const x = stem.end.x;
+  const y = stem.direction === "up" ? stem.end.y : stem.end.y - height;
+  return {
+    kind: "flag",
+    sourceId: stem.sourceId,
+    eventId: stem.eventId,
+    direction: stem.direction,
+    count,
+    bounds: { x, y, width, height },
+  };
+}
+
+export function dotForEvent(event: ScoreEvent, head: NoteheadGeometry | undefined, context: GeometryMeasureContext): DotGeometry | undefined {
+  if (head === undefined || !isDottedDuration(event)) return undefined;
+  const radius = context.staffSpace * 0.18;
+  const center = { x: head.bounds.x + head.bounds.width + radius * 2.2, y: head.center.y };
+  return {
+    kind: "dot",
+    sourceId: event.id,
+    eventId: event.id,
+    center,
+    bounds: { x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2 },
+  };
+}
+
+export function tieBetween(from: NoteheadGeometry, to: NoteheadGeometry, sourceId: string, staffSpace: number): TieGeometry {
+  const start = { x: from.bounds.x + from.bounds.width, y: from.center.y + staffSpace * 0.3 };
+  const end = { x: to.bounds.x, y: to.center.y + staffSpace * 0.3 };
+  const minX = Math.min(start.x, end.x);
+  const minY = Math.min(start.y, end.y) - staffSpace * 0.25;
+  return {
+    kind: "tie",
+    sourceId,
+    fromEventId: from.eventId,
+    toEventId: to.eventId,
+    start,
+    end,
+    bounds: { x: minX, y: minY, width: Math.abs(end.x - start.x), height: staffSpace * 0.5 },
+  };
+}
+
+export function directionMark(direction: DirectionMark, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
+  const width = Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45);
+  const y = direction.placement === "below" ? context.originY + context.staffSpace * 5.2 : context.originY - context.staffSpace * 2.2;
+  return {
+    kind: "direction",
+    sourceId: direction.id,
+    value: direction.value,
+    anchor: { x: anchorX, y },
+    bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.55, width, height: context.staffSpace * 1.1 },
+  };
+}
+
+export function textMark(sourceId: string, value: string, anchorX: number, context: GeometryMeasureContext, below: boolean): MarkGeometry {
+  const width = Math.max(context.staffSpace, value.length * context.staffSpace * 0.42);
+  const y = below ? context.originY + context.staffSpace * 6.5 : context.originY - context.staffSpace * 3.5;
+  return { kind: "text", sourceId, value, anchor: { x: anchorX, y }, bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace } };
+}
+
+export function lyricMark(sourceId: string, value: string, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
+  const width = Math.max(context.staffSpace, value.length * context.staffSpace * 0.4);
+  const y = context.originY + context.staffSpace * 7.6;
+  return { kind: "lyric", sourceId, value, anchor: { x: anchorX, y }, bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace } };
+}
+
+export function noteDirection(event: NoteEvent, context: GeometryMeasureContext): "up" | "down" {
+  return staffPositionForPitch(event.pitch, context.clef) < 4 ? "up" : "down";
+}
+
+export function eventXForMark(event: ScoreEvent, context: GeometryMeasureContext): number {
+  return eventX(event.onset, event.duration, context);
+}
+
+function isDottedDuration(event: ScoreEvent): boolean {
+  return event.duration.numerator === 3 && [8, 16, 32].includes(event.duration.denominator);
+}
+
+function boundsOfPoints(points: readonly Point[]): Rect {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}

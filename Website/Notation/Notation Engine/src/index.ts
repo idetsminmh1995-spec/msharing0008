@@ -48,6 +48,52 @@ export {
 export { parseMusicXml, type MusicXmlParseResult } from "./import/musicxml.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export {
+  engraveMeasure,
+  engraveScore,
+  type GeometryOptions,
+  type GeometryResult,
+  type MeasureGeometry,
+  type ScoreGeometry,
+  type StaffLayoutGeometry,
+  type VoiceGeometry,
+} from "./geometry/engraver.js";
+export {
+  accidentalGeometry,
+  eventAnchor,
+  eventX,
+  notehead,
+  pitchY,
+  restGeometry,
+  staffGeometry,
+  staffLineY,
+  staffPositionForPitch,
+  stemForNotehead,
+  type AccidentalGeometry,
+  type EventAnchor,
+  type GeometryMeasureContext,
+  type GeometryBase,
+  type NoteheadGeometry,
+  type Point,
+  type Rect,
+  type RestGeometry,
+  type StaffGeometry,
+  type StemGeometry,
+} from "./geometry/primitives.js";
+export {
+  beamForHeads,
+  directionMark,
+  dotForEvent,
+  flagForStem,
+  lyricMark,
+  textMark,
+  tieBetween,
+  type BeamGeometry,
+  type DotGeometry,
+  type FlagGeometry,
+  type MarkGeometry,
+  type TieGeometry,
+} from "./geometry/marks.js";
+export {
   applyCommand,
   type CommandResult,
   parseCommand,

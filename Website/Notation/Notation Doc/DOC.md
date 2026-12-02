@@ -1362,3 +1362,47 @@ Phase 3 is therefore complete as a bounded interchange contract, not as universa
 ### Next step
 
 Proceed to Phase 4 only when its geometry scope is explicitly scheduled; do not treat this Phase 3 gate as completion of engraving, layout, renderer, or advanced notation phases.
+
+
+## Phase 4A–4C — Renderer-neutral geometry foundation and voice-aware composition
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 4 remains in progress
+
+Phase 4 was divided into the three requested implementation parts and completed as one verified increment without rewriting the completed Phase 3 interchange work.
+
+### Part 1 — Geometry foundation
+
+- Added `src/geometry/primitives.ts` with the documented staff-space coordinate convention, five-line staff geometry, clef-aware pitch-to-staff-position mapping, notehead geometry, stem geometry, rest geometry, accidental geometry, event anchors, and deterministic measure coordinates.
+- Geometry objects retain `sourceId`/`eventId` links back to semantic score objects and expose inspectable bounds without SVG, DOM, fonts, or a renderer.
+- Added support for single notes and chord tones while preserving pitch-index relationships.
+
+### Part 2 — Notation marks and spans
+
+- Added `src/geometry/marks.ts` with beam grouping, flags, inferred dotted-duration dots, tie spans, direction marks, lyrics, and text anchors.
+- Beam and flag output is mutually exclusive for grouped short notes; unmatched tie starts produce `GEOMETRY_UNMATCHED_TIE` rather than disappearing silently.
+- Mark geometry remains renderer-neutral and uses the same staff-space/context inputs as the primitive layer.
+
+### Part 3 — Voice-aware measure and score composition
+
+- Added `src/geometry/engraver.ts` with public `engraveMeasure()` and `engraveScore()` APIs.
+- Composes multiple voices and staves with deterministic measure/staff bounds, source anchors, note/rest/mark collections, and score bounds.
+- Reports `GEOMETRY_COLLISION` for overlapping noteheads across voices and `GEOMETRY_MEASURE_OVERFLOW` when generated geometry exceeds the allocated measure width.
+- Added the owned `test/fixtures/phase-4-geometry.json` fixture and `test/geometry.test.mjs` coverage for coordinates, source anchoring, accidentals, rests, dots, beams, flags, ties, lyrics, directions, multi-voice collisions, multi-staff bounds, and deterministic repeated output.
+- Exported the geometry API through `src/index.ts` without introducing DOM or host-application dependencies.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 89 passed, 0 failed, 0 skipped
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 89 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Phase 4 limitations and next work
+
+This increment establishes inspectable geometry primitives and diagnostics; it does not claim final engraving quality, SVG rendering, glyph metrics, collision resolution, beam slope optimization, cross-staff notation, system/page layout, or complete instrument-specific conventions. Dots are inferred from representable duration values because the current semantic model does not retain explicit note-display dot metadata. Tie pairing is limited to matching adjacent same-pitch noteheads within a voice/measure; cross-measure and cross-system span continuation remains open. Collision detection currently reports tested notehead overlaps rather than resolving them.
+
+Next work is to extend the owned geometry fixtures and refine the remaining Phase 4 acceptance cases—especially beams/rest placement, ties/slurs across measure boundaries, accidentals and mark collisions, and broader geometry bounds—before closing Phase 4 and moving to the glyph/SVG phase.

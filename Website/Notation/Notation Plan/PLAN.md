@@ -260,7 +260,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Tests check geometry bounds, collision diagnostics, and relationships/anchoring to source IDs.
 - No clipping/overlap claim is made beyond the tested fixture set; unresolved cases are surfaced and documented.
 
-**Status:** Not started. No engraving/layout behavior is recorded as implemented in DOC.md.
+**Status:** In progress. Phase 4A–4C now provide deterministic renderer-neutral geometry for staff coordinates, noteheads/stems/rests/accidentals, beams/flags/dots/ties/marks, voice-aware multi-staff measure composition, source anchors, bounds, and collision/overflow diagnostics. Full engraving geometry acceptance remains open for broader fixture coverage and advanced collision/layout behavior. Latest documented run: 89 tests passed, 0 failed.
 
 ### Phase 5 — M Sharing glyph catalog and SVG renderer
 
@@ -358,6 +358,9 @@ The following records preserve the progress documented in `Website/Notation/Nota
 | Phase 3K | Rest metadata loss diagnostic; 71 tests. | Phase 3 |
 | Phase 3L | Tie metadata loss diagnostics; 72 tests. DOC.md explicitly says Phase 3 remains open. | Phase 3 in progress |
 | Phase 3Y | Final declared-subset acceptance sweep: deterministic multi-part/staff/voice round trips, supported direction/notation coverage, parser recovery, exporter loss diagnostics, and documented fidelity limits; 83 tests. | Phase 3 complete for the declared subset |
+| Phase 4A | Staff coordinate convention, pitch mapping, notehead/stem/rest/accidental geometry, and source anchors; 89 tests. | Phase 4 in progress |
+| Phase 4B | Beam, flag, dot, tie, direction, lyric, and text mark geometry; 89 tests. | Phase 4 in progress |
+| Phase 4C | Voice-aware multi-staff measure composition, bounds, collision/overflow diagnostics, and owned geometry fixture; 89 tests. | Phase 4 in progress |
 
 **Mapping summary:** Old Phase 0 maps to revised Phase 0. Old Phase 1 work is split by responsibility: document/timing semantics map to revised Phase 1, while parser/import recovery maps to revised Phase 3. Old Phase 2 maps to revised Phase 2. Old Phase 3 maps to revised Phase 3. The old plan's combined engraving/layout phase maps to revised Phases 4, 5, and 6. The old plan's editor-facing API phase is not transferred as a user-facing editor phase: programmatic core operations remain in revised Phase 2; UI/editor workflow belongs to Writer Engine and is excluded. Old quality hardening maps to revised Phase 8. Revised Phase 7 makes instrument/advanced notation requirements explicit and is new future scope.
 

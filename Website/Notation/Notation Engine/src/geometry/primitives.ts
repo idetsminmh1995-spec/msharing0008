@@ -1,0 +1,200 @@
+import type { Clef, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
+import type { ChordEvent, NoteEvent, RestEvent } from "../document/model.js";
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface GeometryBase {
+  readonly sourceId: string;
+  readonly bounds: Rect;
+}
+
+export interface StaffGeometry extends GeometryBase {
+  readonly kind: "staff";
+  readonly lineY: readonly number[];
+  readonly top: number;
+  readonly bottom: number;
+}
+
+export interface NoteheadGeometry extends GeometryBase {
+  readonly kind: "notehead";
+  readonly eventId: string;
+  readonly pitchIndex: number;
+  readonly pitch: Pitch;
+  readonly center: Point;
+  readonly staffPosition: number;
+  readonly filled: boolean;
+}
+
+export interface StemGeometry extends GeometryBase {
+  readonly kind: "stem";
+  readonly eventId: string;
+  readonly pitchIndex: number;
+  readonly direction: "up" | "down";
+  readonly start: Point;
+  readonly end: Point;
+}
+
+export interface RestGeometry extends GeometryBase {
+  readonly kind: "rest";
+  readonly eventId: string;
+  readonly center: Point;
+  readonly duration: WrittenDuration;
+}
+
+export interface AccidentalGeometry extends GeometryBase {
+  readonly kind: "accidental";
+  readonly eventId: string;
+  readonly pitchIndex: number;
+  readonly alter: number;
+  readonly center: Point;
+}
+
+export interface EventAnchor {
+  readonly eventId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly staffPosition: number;
+}
+
+export interface GeometryMeasureContext {
+  readonly originX: number;
+  readonly originY: number;
+  readonly width: number;
+  readonly staffSpace: number;
+  readonly clef: Clef;
+}
+
+export const NOTEHEAD_WIDTH = 1.25;
+export const NOTEHEAD_HEIGHT = 0.85;
+export const STEM_WIDTH = 0.12;
+export const STAFF_LINE_COUNT = 5;
+
+const STEP_INDEX: Readonly<Record<Pitch["step"], number>> = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+
+export function staffLineY(originY: number, line: number, staffSpace: number): number {
+  return originY + (STAFF_LINE_COUNT - line) * staffSpace;
+}
+
+export function staffPositionForPitch(pitch: Pitch, clef: Clef): number {
+  const clefLine = clef.line ?? (clef.sign === "F" ? 4 : clef.sign === "C" ? 3 : 2);
+  const clefStep = clef.sign === "F" ? 3 : clef.sign === "C" ? 0 : 4;
+  const clefOctave = clef.sign === "F" ? 4 : clef.sign === "C" ? 4 : 4;
+  const pitchIndex = pitch.octave * 7 + STEP_INDEX[pitch.step];
+  const clefIndex = clefOctave * 7 + clefStep;
+  return (pitchIndex - clefIndex) + (clefLine - 1) * 2;
+}
+
+export function pitchY(pitch: Pitch, clef: Clef, originY: number, staffSpace: number): number {
+  return originY + (4 - staffPositionForPitch(pitch, clef)) * (staffSpace / 2);
+}
+
+export function eventX(onset: number | undefined, duration: WrittenDuration, context: GeometryMeasureContext): number {
+  const position = onset ?? 0;
+  const measureWholeNotes = 4 / 4;
+  const normalized = Math.max(0, Math.min(1, position / measureWholeNotes));
+  const minimum = context.originX + context.staffSpace * 2;
+  const maximum = context.originX + context.width - context.staffSpace * 2;
+  return minimum + normalized * (maximum - minimum) + duration.numerator / duration.denominator * context.staffSpace * 0.1;
+}
+
+export function staffGeometry(context: GeometryMeasureContext, sourceId: string): StaffGeometry {
+  const lineY = Array.from({ length: STAFF_LINE_COUNT }, (_, index) => staffLineY(context.originY, index + 1, context.staffSpace));
+  return {
+    kind: "staff",
+    sourceId,
+    lineY,
+    top: lineY[0] as number,
+    bottom: lineY[lineY.length - 1] as number,
+    bounds: { x: context.originX, y: lineY[0] as number, width: context.width, height: context.staffSpace * 4 },
+  };
+}
+
+export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex: number, context: GeometryMeasureContext): NoteheadGeometry {
+  const x = eventX(event.onset, event.duration, context);
+  const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
+  const position = staffPositionForPitch(pitch, context.clef);
+  const width = NOTEHEAD_WIDTH * context.staffSpace;
+  const height = NOTEHEAD_HEIGHT * context.staffSpace;
+  return {
+    kind: "notehead",
+    sourceId: event.id,
+    eventId: event.id,
+    pitchIndex,
+    pitch,
+    center: { x, y },
+    staffPosition: position,
+    filled: event.duration.denominator >= 4,
+    bounds: { x: x - width / 2, y: y - height / 2, width, height },
+  };
+}
+
+export function stemForNotehead(head: NoteheadGeometry, direction: "up" | "down", staffSpace: number): StemGeometry {
+  const x = direction === "up" ? head.bounds.x + head.bounds.width - STEM_WIDTH : head.bounds.x;
+  const startY = direction === "up" ? head.bounds.y : head.bounds.y + head.bounds.height;
+  const endY = direction === "up" ? startY - staffSpace * 3.5 : startY + staffSpace * 3.5;
+  const minY = Math.min(startY, endY);
+  return {
+    kind: "stem",
+    sourceId: head.sourceId,
+    eventId: head.eventId,
+    pitchIndex: head.pitchIndex,
+    direction,
+    start: { x, y: startY },
+    end: { x, y: endY },
+    bounds: { x, y: minY, width: STEM_WIDTH * staffSpace, height: Math.abs(endY - startY) },
+  };
+}
+
+export function restGeometry(event: RestEvent, context: GeometryMeasureContext): RestGeometry {
+  const x = eventX(event.onset, event.duration, context);
+  const y = context.originY + context.staffSpace * 2;
+  const width = context.staffSpace * 0.9;
+  const height = context.staffSpace * 0.75;
+  return {
+    kind: "rest",
+    sourceId: event.id,
+    eventId: event.id,
+    center: { x, y },
+    duration: event.duration,
+    bounds: { x: x - width / 2, y: y - height / 2, width, height },
+  };
+}
+
+export function accidentalGeometry(head: NoteheadGeometry, context: GeometryMeasureContext): AccidentalGeometry | undefined {
+  if (head.pitch.alter === 0) return undefined;
+  const width = context.staffSpace * 0.65;
+  return {
+    kind: "accidental",
+    sourceId: head.sourceId,
+    eventId: head.eventId,
+    pitchIndex: head.pitchIndex,
+    alter: head.pitch.alter,
+    center: { x: head.bounds.x - width * 0.65, y: head.center.y },
+    bounds: { x: head.bounds.x - width * 1.3, y: head.center.y - context.staffSpace * 0.55, width, height: context.staffSpace * 1.1 },
+  };
+}
+
+export function eventAnchor(head: NoteheadGeometry | RestGeometry): EventAnchor {
+  return {
+    eventId: head.eventId,
+    x: head.bounds.x,
+    y: head.bounds.y,
+    width: head.bounds.width,
+    staffPosition: "staffPosition" in head ? head.staffPosition : 0,
+  };
+}
+
+export function timingValue(position: TimingPosition | undefined, fallback: number): number {
+  return position === undefined ? fallback : position.numerator / position.denominator;
+}
