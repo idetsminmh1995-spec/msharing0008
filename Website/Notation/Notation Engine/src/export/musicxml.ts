@@ -140,7 +140,10 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   if (event.tuplet !== undefined) notations.push(`<tuplet type="start"><tuplet-actual><tuplet-number>${event.tuplet.actual}</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>${event.tuplet.normal}</tuplet-number></tuplet-normal></tuplet>`);
   const articulations = "articulations" in event ? event.articulations ?? [] : [];
   if (articulations.length > 0) notations.push(`<articulations>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml(item)}</other-articulation>`).join("")}</articulations>`);
-  const lyrics = "lyrics" in event ? (event.lyrics ?? []).map((text) => `<lyric><text>${escapeXml(text)}</text></lyric>`).join("") : "";
+  const lyricSyllables = "lyricSyllables" in event ? event.lyricSyllables ?? [] : [];
+  const lyrics = lyricSyllables.length > 0
+    ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml(lyric.verse)}">${lyric.syllabic === undefined ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml(lyric.text)}</text>${lyric.elision === undefined ? "" : `<elision>${escapeXml(lyric.elision)}</elision>`}${lyric.extend === undefined ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("")
+    : "lyrics" in event ? (event.lyrics ?? []).map((text) => `<lyric><text>${escapeXml(text)}</text></lyric>`).join("") : "";
   const text = "text" in event && event.text ? `<text>${escapeXml(event.text)}</text>` : "";
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
   return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;

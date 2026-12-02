@@ -1740,7 +1740,7 @@ Owned tests verify metadata validation, B-flat clarinet written-to-concert conve
 - Standard notation/tab linkage: **deferred**; no string/fret semantic model, synchronization, or rendered/round-trip fixture.
 - Violin/viola/cello/orchestral families: **partial** only at the extensible family label; no owned range/clef/transposition/layout family fixtures.
 - Grace notes; segno/coda; chord symbols: **deferred**; semantic models and corresponding import/export/layout fixtures are not delivered. Repeat/ending barlines are **partial** after Phase 7D; their rendering/layout acceptance remains open.
-- Expanded lyrics and dynamics/articulations: **partial**; earlier basic semantic/import/export primitives are not yet backed by the full Phase 7 verse/separator, placement, and explicit loss fixture matrix.
+- Expanded lyrics: **partial** after Phase 7E adds verse number, syllabification, elision, extension, MusicXML round-trip, and deterministic legacy text-mark engraving. Syllabic hyphens/elision/extension placement is not yet rendered. Dynamics/articulations remain **partial**; the full Phase 7 placement and export-loss fixture matrix remains open.
 - Advanced engraving/beaming: **deferred for the Phase 7 gate**; no family-specific collision-resolved engraving evidence is claimed.
 
 ### Remaining work
@@ -1814,3 +1814,36 @@ git diff --check -> pass
 ### Boundary
 
 Repeat and ending semantics are **partial**, not supported under the full Phase 7 gate: segno/coda and navigation relationships have no semantic representation, and no deterministic rendered repeat/ending fixture, layout placement, or visual collision check exists yet. This increment provides semantic and MusicXML evidence only; it does not assert notation rendering or playback/navigation behavior.
+
+## Phase 7E — Structured lyric verse and syllable semantics
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; expanded lyrics remain partial
+
+### Scope and implementation
+
+- Added public `LyricSyllable` records on note/chord events with verse number, text, optional syllabic boundary (`single`, `begin`, `middle`, `end`), elision, and lyric extension (`start`, `continue`, `stop`). Existing flat `lyrics` text remains supported for compatibility and geometry.
+- `validateScore()` checks required verse/text values and stable syllabic/extension codes. MusicXML import/export preserves the supported attributes; unknown lyric attributes, malformed values, empty text, and chord-tone lyric disagreements are explicitly diagnosed.
+- Added `test/fixtures/phase-7-lyrics.musicxml` with two verses, a two-syllable word, elision, and melisma extension. Tests cover exact semantic parse-export-parse equality, validation, four deterministic existing lyric geometry marks, and loss diagnostics for unsupported placement metadata.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-lyrics.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 125 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Boundary
+
+The renderer currently consumes the backward-compatible plain text only; it does not draw syllabic hyphens, elision marks, melisma extenders, or verse-specific layout spacing. The owned fixture does not certify those engraving requirements. Expanded lyrics therefore remain **partial** and cannot be called fully supported under Plan Section 4.2.

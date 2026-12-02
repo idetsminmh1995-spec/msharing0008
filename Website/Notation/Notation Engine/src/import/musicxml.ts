@@ -19,6 +19,7 @@ import type {
   ChordEvent,
   DirectionMark,
   Measure,
+  LyricSyllable,
   NoteEvent,
   Part,
   RestEvent,
@@ -416,10 +417,6 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     if (Object.keys(tied.attributes).some((name) => name !== "type")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_ATTRIBUTE", "Unsupported <tied> attributes were ignored", tied));
     if ((type === "start" || type === "stop") && !tieNodes.some((tie) => attr(tie, "type") === type)) diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_VISUAL_TIE", `Visual tie ${type} has no matching sound tie and cannot be represented independently`, tied));
   }
-  for (const lyric of children(node, "lyric")) {
-    warnUnsupportedChildren(lyric, ["text"], diagnostics, "UNSUPPORTED_LYRIC_ELEMENT");
-    if (Object.keys(lyric.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_ATTRIBUTE", "MusicXML lyric attributes are not represented by the semantic lyric model", lyric));
-  }
   const durationText = childText(node, "duration");
   const ticks = parsePositiveInteger(durationText ?? "", "INVALID_NOTE_DURATION", "Note duration must be a positive integer", node, diagnostics);
   if (ticks === undefined) return null;
@@ -459,6 +456,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   };
   const articulations = parseArticulations(node);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
+  const lyricSyllables = parseLyricSyllables(node, diagnostics);
   const text = childText(node, "text");
   const rest = firstChild(node, "rest");
   if (rest !== undefined) {
@@ -483,8 +481,34 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     ...(tieStop ? { tieStop: true } : {}),
     ...(articulations.length === 0 ? {} : { articulations }),
     ...(lyrics.length === 0 ? {} : { lyrics }),
+    ...(lyricSyllables.length === 0 ? {} : { lyricSyllables }),
     ...(text === undefined || text.length === 0 ? {} : { text }),
   } satisfies NoteEvent;
+}
+
+function parseLyricSyllables(node: XmlNode, diagnostics: Diagnostic[]): LyricSyllable[] {
+  const result: LyricSyllable[] = [];
+  for (const lyric of children(node, "lyric")) {
+    warnUnsupportedChildren(lyric, ["syllabic", "text", "elision", "extend"], diagnostics, "UNSUPPORTED_LYRIC_ELEMENT");
+    if (Object.keys(lyric.attributes).some((name) => name !== "number")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_ATTRIBUTE", "Unsupported MusicXML lyric attributes were ignored", lyric));
+    const verse = attr(lyric, "number") ?? "1";
+    const text = children(lyric, "text").map((textNode) => textNode.text.trim()).join("");
+    if (text.length === 0) {
+      diagnostics.push(xmlDiagnostic("warning", "EMPTY_LYRIC_TEXT", "Lyric text is empty and was not represented", lyric));
+      continue;
+    }
+    const syllabicValue = childText(lyric, "syllabic");
+    const syllabic = syllabicValue === "single" || syllabicValue === "begin" || syllabicValue === "middle" || syllabicValue === "end" ? syllabicValue : undefined;
+    if (syllabicValue !== undefined && syllabic === undefined) diagnostics.push(xmlDiagnostic("warning", "INVALID_LYRIC_SYLLABIC", `Unsupported syllabic value ${syllabicValue}`, firstChild(lyric, "syllabic") ?? lyric));
+    const elision = childText(lyric, "elision");
+    const extendNode = firstChild(lyric, "extend");
+    const extendValue = attr(extendNode, "type");
+    const extend = extendValue === "start" || extendValue === "continue" || extendValue === "stop" ? extendValue : undefined;
+    if (extendNode !== undefined && extendValue !== undefined && extend === undefined) diagnostics.push(xmlDiagnostic("warning", "INVALID_LYRIC_EXTEND", `Unsupported lyric extension type ${extendValue}`, extendNode));
+    if (extendNode !== undefined && Object.keys(extendNode.attributes).some((name) => name !== "type")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_EXTEND_ATTRIBUTE", "Unsupported lyric extension attributes were ignored", extendNode));
+    result.push({ verse, text, ...(syllabic === undefined ? {} : { syllabic }), ...(elision === undefined ? {} : { elision }), ...(extend === undefined ? {} : { extend }) });
+  }
+  return result;
 }
 
 function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | undefined, diagnostics: Diagnostic[]): DirectionMark[] {
@@ -599,6 +623,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }),
     ...(previous.articulations === undefined ? {} : { articulations: previous.articulations }),
     ...(previous.lyrics === undefined ? {} : { lyrics: previous.lyrics }),
+    ...(previous.lyricSyllables === undefined ? {} : { lyricSyllables: previous.lyricSyllables }),
     ...(previous.text === undefined ? {} : { text: previous.text }),
   };
   }
@@ -616,6 +641,10 @@ function chordToneMetadataDiffers(previous: ScoreEvent, next: NoteEvent): boolea
   if (next.lyrics !== undefined && next.lyrics.length > 0) {
     const prior = "lyrics" in previous ? previous.lyrics ?? [] : [];
     if (JSON.stringify(prior) !== JSON.stringify(next.lyrics)) return true;
+  }
+  if (next.lyricSyllables !== undefined && next.lyricSyllables.length > 0) {
+    const prior = "lyricSyllables" in previous ? previous.lyricSyllables ?? [] : [];
+    if (JSON.stringify(prior) !== JSON.stringify(next.lyricSyllables)) return true;
   }
   return next.text !== undefined && next.text.length > 0 && (! ("text" in previous) || previous.text !== next.text);
 }

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { exportMusicXml, parseMusicXml, serializeScore, validateScore } from "../dist/index.js";
+import { engraveScore, exportMusicXml, parseMusicXml, serializeScore, validateScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
 const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
 const multipartFixturePath = new URL("./fixtures/phase-3-multipart.musicxml", import.meta.url);
 const repeatFixturePath = new URL("./fixtures/phase-7-repeats.musicxml", import.meta.url);
+const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
@@ -50,6 +51,32 @@ test("round-trips repeat barlines and first-ending boundaries with semantic vali
 test("reports unsupported segno/coda navigation with a stable MusicXML diagnostic", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><segno/><coda/></direction-type></direction></measure></part></score-partwise>`);
   assert.ok(codes(result).includes("UNSUPPORTED_DIRECTION_TYPE"));
+});
+
+test("round-trips lyric verses, syllables, elision, and extensions with deterministic engraving", async () => {
+  const source = await readFile(lyricFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.ok(parsed.document);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].lyricSyllables, [
+    { verse: "1", text: "hel", syllabic: "begin" },
+    { verse: "2", text: "hi", syllabic: "single" },
+  ]);
+  assert.deepEqual(events[1].lyricSyllables, [
+    { verse: "1", text: "lo", syllabic: "end", elision: "‿" },
+    { verse: "2", text: "there", extend: "start" },
+  ]);
+  const roundTrip = parseMusicXml(exportMusicXml(parsed.document).source);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ lyricSyllables }) => lyricSyllables), events.map(({ lyricSyllables }) => lyricSyllables));
+  assert.deepEqual(engraveScore(parsed.document).geometry, engraveScore(roundTrip.document).geometry);
+  assert.equal(engraveScore(parsed.document).geometry.staves[0].measures[0].marks.filter(({ kind }) => kind === "lyric").length, 4);
+
+  const invalid = structuredClone(parsed.document);
+  invalid.parts[0].staves[0].measures[0].voices[0].events[0].lyricSyllables[0].syllabic = "invalid";
+  assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_LYRIC_SYLLABIC"));
+  const unsupportedAttribute = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><lyric number="1" placement="above"><text>la</text></lyric></note></measure></part></score-partwise>`);
+  assert.ok(codes(unsupportedAttribute).includes("UNSUPPORTED_LYRIC_ATTRIBUTE"));
 });
 
 test("parses the owned MusicXML subset deterministically", async () => {

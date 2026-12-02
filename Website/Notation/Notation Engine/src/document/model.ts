@@ -19,6 +19,14 @@ import {
 
 const instrumentFamilies = new Set<InstrumentFamily>(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
 
+export interface LyricSyllable {
+  readonly verse: string;
+  readonly text: string;
+  readonly syllabic?: "single" | "begin" | "middle" | "end";
+  readonly elision?: string;
+  readonly extend?: "start" | "continue" | "stop";
+}
+
 export interface NoteEvent {
   readonly kind: "note";
   readonly id: string;
@@ -33,6 +41,7 @@ export interface NoteEvent {
   readonly slurStop?: boolean;
   readonly articulations?: readonly string[];
   readonly lyrics?: readonly string[];
+  readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
 }
 
@@ -58,6 +67,7 @@ export interface ChordEvent {
   readonly tuplet?: TupletRatio;
   readonly articulations?: readonly string[];
   readonly lyrics?: readonly string[];
+  readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
 }
 
@@ -318,6 +328,13 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               }
               previousOnset = event.onset;
               if (Number.isFinite(eventDuration)) latestEnd = Math.max(latestEnd, event.onset + eventDuration);
+            }
+            if (event.kind !== "rest") {
+              for (const lyric of event.lyricSyllables ?? []) {
+                if (lyric.verse.trim().length === 0 || lyric.text.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_TEXT", message: `Event ${event.id} lyric verse and text must not be empty` });
+                if (lyric.syllabic !== undefined && !["single", "begin", "middle", "end"].includes(lyric.syllabic)) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_SYLLABIC", message: `Event ${event.id} lyric syllabic value is unsupported` });
+                if (lyric.extend !== undefined && !["start", "continue", "stop"].includes(lyric.extend)) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_EXTEND", message: `Event ${event.id} lyric extension value is unsupported` });
+              }
             }
             if (event.kind === "note") {
               validatePitch(event.pitch, event.id, diagnostics);
