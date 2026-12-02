@@ -927,3 +927,26 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 exporter-loss audit and semantic round-trip tests against owned fixtures. These warnings improve visibility but do not imply that the full Phase 3 interchange acceptance gate is complete.
+
+
+## Phase 3H — Lyric attribute loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added `UNSUPPORTED_LYRIC_ATTRIBUTE` for MusicXML lyric attributes that the current semantic lyric model does not retain, including lyric numbering and placement.
+- Kept supported lyric text in the score model when the warning is emitted.
+- Added a regression test that verifies the warning has source line/column and that lyric text remains available.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 68 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 unsupported-field and round-trip audit. The warning audit is targeted to currently recognized lyric fields and does not claim complete MusicXML attribute coverage.

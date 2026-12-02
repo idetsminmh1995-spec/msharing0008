@@ -328,3 +328,13 @@ test("emits mid-measure attribute warnings once for a multi-staff part", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions><staves>2</staves></attributes><note><rest/><duration>1</duration><staff>1</staff></note><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes><note><rest/><duration>1</duration><staff>2</staff></note></measure></part></score-partwise>`);
   assert.equal(codes(result).filter((code) => code === "UNSUPPORTED_MID_MEASURE_ATTRIBUTES").length, 1);
 });
+
+test("warns on lyric attributes while retaining supported lyric text", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><lyric number="2" placement="below"><text>la</text></lyric></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("UNSUPPORTED_LYRIC_ATTRIBUTE"));
+  assert.deepEqual(result.document.parts[0].staves[0].measures[0].voices[0].events[0].lyrics, ["la"]);
+  const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_LYRIC_ATTRIBUTE");
+  assert.equal(Number.isInteger(diagnostic?.line), true);
+  assert.equal(Number.isInteger(diagnostic?.column), true);
+});

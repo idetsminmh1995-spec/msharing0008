@@ -324,7 +324,10 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
   for (const notations of children(node, "notations")) warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied"], diagnostics, "UNSUPPORTED_NOTATION");
-  for (const lyric of children(node, "lyric")) warnUnsupportedChildren(lyric, ["text"], diagnostics, "UNSUPPORTED_LYRIC_ELEMENT");
+  for (const lyric of children(node, "lyric")) {
+    warnUnsupportedChildren(lyric, ["text"], diagnostics, "UNSUPPORTED_LYRIC_ELEMENT");
+    if (Object.keys(lyric.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_ATTRIBUTE", "MusicXML lyric attributes are not represented by the semantic lyric model", lyric));
+  }
   const durationText = childText(node, "duration");
   const ticks = parsePositiveInteger(durationText ?? "", "INVALID_NOTE_DURATION", "Note duration must be a positive integer", node, diagnostics);
   if (ticks === undefined) return null;
