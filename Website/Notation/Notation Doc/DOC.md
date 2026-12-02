@@ -785,7 +785,7 @@ git diff --check -> pass
 
 ```text
 npm run verify   -> pass; typecheck/build and 57 passed, 0 failed
-git diff --check -> pending final pre-commit check
+git diff --check -> pass
 ```
 
 ### Gate decision and limitations
@@ -852,7 +852,7 @@ git diff --check -> pass
 
 ```text
 npm run verify   -> pass; typecheck/build and 63 passed, 0 failed
-git diff --check -> pending final pre-commit check
+git diff --check -> pass
 ```
 
 ### Gate decision and limitations
@@ -876,7 +876,7 @@ git diff --check -> pending final pre-commit check
 
 ```text
 npm run verify   -> pass; typecheck/build and 65 passed, 0 failed
- git diff --check -> pass
+git diff --check -> pass
 ```
 
 ### Design decision and next work
@@ -898,9 +898,32 @@ Attribute changes remain measure-level semantics: parsing continues from the fir
 
 ```text
 npm run verify   -> pass; typecheck/build and 66 passed, 0 failed
- git diff --check -> pass
+git diff --check -> pass
 ```
 
 ### Next work
 
 Phase 3 remains open. Continue semantic round-trip and unsupported-loss auditing against owned fixtures; keep diagnostics stable and source-located, and only close the phase after all Phase 3 acceptance criteria in `PLAN.md` are demonstrated.
+
+
+## Phase 3G — Export warnings for staff names and voice labels
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added `EXPORT_STAFF_NAME_NOT_PRESERVED` when a semantic staff name is not represented by the current MusicXML output subset.
+- Added `EXPORT_VOICE_LABEL_NOT_PRESERVED` for non-empty voice labels, which cannot currently be represented independently from the voice identifier.
+- Added regression coverage for both diagnostics to prevent these model fields from being silently lost during export.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 67 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 exporter-loss audit and semantic round-trip tests against owned fixtures. These warnings improve visibility but do not imply that the full Phase 3 interchange acceptance gate is complete.

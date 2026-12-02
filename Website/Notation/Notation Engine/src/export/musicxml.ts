@@ -10,6 +10,18 @@ export interface MusicXmlExportResult {
 /** Export the supported semantic subset as deterministic MusicXML score-partwise. */
 export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
   const diagnostics: Diagnostic[] = [];
+  for (const part of document.parts) {
+    part.staves.forEach((staff, staffIndex) => {
+      if (staff.name !== `${part.id} staff ${staffIndex + 1}`) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_NAME_NOT_PRESERVED", message: `Staff ${staff.id} name cannot be represented by the current MusicXML export subset` });
+      const warnedLabels = new Set<string>();
+      for (const measure of staff.measures) for (const voice of measure.voices) {
+        if (voice.label !== undefined && voice.label.length > 0 && !warnedLabels.has(voice.label)) {
+          diagnostics.push({ severity: "warning", code: "EXPORT_VOICE_LABEL_NOT_PRESERVED", message: `Voice ${voice.id} label cannot be represented independently from its MusicXML voice identifier` });
+          warnedLabels.add(voice.label);
+        }
+      }
+    });
+  }
   const parts = document.parts.map((part) => {
     const partXml = part.staves[0]?.measures.map((measure, measureIndex) => {
       const staffMeasures = part.staves.map((staff) => staff.measures[measureIndex]);

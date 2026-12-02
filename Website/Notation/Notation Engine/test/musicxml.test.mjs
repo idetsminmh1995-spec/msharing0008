@@ -175,6 +175,29 @@ test("reports unsupported dynamic values instead of silently discarding them", (
   assert.match(result.source, /<words>custom-forte<\/words>/);
 });
 
+test("reports staff names and voice labels that MusicXML export cannot preserve", () => {
+  const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration></note></measure></part></score-partwise>`).document;
+  assert.ok(parsed);
+  const part = parsed.parts[0];
+  const staff = part.staves[0];
+  const measure = staff.measures[0];
+  const voice = measure.voices[0];
+  const changed = {
+    ...parsed,
+    parts: [{
+      ...part,
+      staves: [{
+        ...staff,
+        name: "Lower piano staff",
+        measures: [{ ...measure, voices: [{ ...voice, label: "Left hand" }] }],
+      }],
+    }],
+  };
+  const result = exportMusicXml(changed);
+  assert.ok(codes(result).includes("EXPORT_STAFF_NAME_NOT_PRESERVED"));
+  assert.ok(codes(result).includes("EXPORT_VOICE_LABEL_NOT_PRESERVED"));
+});
+
 
 test("exports and reimports multiple staves and voices without cursor underflow", async () => {
   const source = await readFile(multistaffFixturePath, "utf8");
