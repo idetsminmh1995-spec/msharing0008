@@ -357,6 +357,17 @@ test("warns on unsupported note attributes without dropping the event", () => {
   assert.equal(Number.isInteger(diagnostic?.column), true);
 });
 
+test("warns when note dots cannot round-trip while retaining duration", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><dot/></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("UNSUPPORTED_NOTE_DISPLAY"));
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
+  assert.deepEqual(result.document.parts[0].staves[0].measures[0].voices[0].events[0].duration, { numerator: 1, denominator: 4 });
+  const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_NOTE_DISPLAY");
+  assert.equal(Number.isInteger(diagnostic?.line), true);
+  assert.equal(Number.isInteger(diagnostic?.column), true);
+});
+
 test("warns when a rest has articulation, lyric, or text metadata that cannot be retained", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration><notations><articulations><staccato/></articulations></notations><lyric><text>uh</text></lyric><text>cue</text></note></measure></part></score-partwise>`);
   assert.ok(result.document);

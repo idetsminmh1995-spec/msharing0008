@@ -1045,3 +1045,25 @@ git diff --check -> pass
 ### Next work
 
 Continue Phase 3 semantic round-trip and unsupported-field auditing; this increment does not close the overall interchange gate.
+
+## Phase 3M — Note display loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_NOTE_DISPLAY` when MusicXML `<dot>` fields are present but the semantic event model retains only normalized duration.
+- Kept the note and its normalized duration in the recovered document instead of treating display metadata loss as a parse failure.
+- Added regression coverage for the diagnostic code, source coordinates, event retention, and duration preservation.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 73 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit. The new warning makes display-only note loss explicit; it does not claim that note engraving metadata or the overall interchange gate is complete.
