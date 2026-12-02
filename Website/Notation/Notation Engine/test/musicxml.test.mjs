@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { parseMusicXml, serializeScore } from "../dist/index.js";
+import { exportMusicXml, parseMusicXml, serializeScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
 const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
@@ -139,4 +139,61 @@ test("does not require DOM globals", () => {
   assert.equal(typeof globalThis.DOMParser, "undefined");
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
   assert.ok(result.document);
+});
+
+
+test("exports the supported semantic subset deterministically and round-trips it", async () => {
+  const source = await readFile(fixturePath, "utf8");
+  const original = parseMusicXml(source);
+  const exported = exportMusicXml(original.document);
+  const repeated = exportMusicXml(original.document);
+  assert.deepEqual(exported, repeated);
+  assert.deepEqual(exported.diagnostics, []);
+  assert.match(exported.source, /<score-partwise version="4.0">/);
+  const parsed = parseMusicXml(exported.source);
+  assert.deepEqual(parsed.diagnostics, []);
+  const measure = parsed.document?.parts[0]?.staves[0]?.measures[0];
+  assert.equal(measure?.meter.beats, 4);
+  assert.equal(measure?.keySignature.fifths, 1);
+  assert.equal(measure?.tempo?.beatsPerMinute, 96);
+  assert.deepEqual(measure?.directions?.map(({ kind, value }) => ({ kind, value })), [
+    { kind: "tempo", value: "96" }, { kind: "dynamic", value: "mf" }, { kind: "text", value: "dolce" },
+  ]);
+  const events = measure?.voices[0]?.events ?? [];
+  assert.deepEqual(events.map((event) => event.kind), ["chord", "rest", "note"]);
+  assert.equal(events[0]?.kind === "chord" ? events[0].pitches.length : 0, 2);
+  assert.equal(events[2]?.kind === "note" ? events[2].tieStop : false, true);
+});
+
+test("reports unsupported dynamic values instead of silently discarding them", () => {
+  const document = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><dynamics><mf/></dynamics></direction-type></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`).document;
+  assert.ok(document);
+  const direction = document.parts[0].staves[0].measures[0].directions[0];
+  const changed = { ...document, parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [{ ...document.parts[0].staves[0].measures[0], directions: [{ ...direction, value: "custom-forte" }] }] }] }] };
+  const result = exportMusicXml(changed);
+  assert.ok(codes(result).includes("EXPORT_UNSUPPORTED_DYNAMIC"));
+  assert.match(result.source, /<words>custom-forte<\/words>/);
+});
+
+
+test("exports and reimports multiple staves and voices without cursor underflow", async () => {
+  const source = await readFile(multistaffFixturePath, "utf8");
+  const original = parseMusicXml(source);
+  const exported = exportMusicXml(original.document);
+  const result = parseMusicXml(exported.source);
+  assert.equal(result.document?.parts[0]?.staves.length, 2);
+  assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices.length, 2);
+  assert.equal(result.document?.parts[0]?.staves[1]?.measures[0]?.voices.length, 1);
+  assert.equal(result.diagnostics.some(({ code }) => code === "NEGATIVE_TIME_CURSOR"), false);
+});
+
+test("round-trips clef octave change and measure-level tempo", () => {
+  const document = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><clef><sign>G</sign><line>2</line><clef-octave-change>1</clef-octave-change></clef></attributes><note><rest/><duration>1</duration></note></measure></part></score-partwise>`).document;
+  assert.ok(document);
+  const changed = { ...document, parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [{ ...document.parts[0].staves[0].measures[0], tempo: { beatsPerMinute: 112, beatUnit: 8 } }] }] }] };
+  const exported = exportMusicXml(changed);
+  const reparsed = parseMusicXml(exported.source).document;
+  assert.equal(reparsed?.parts[0]?.staves[0]?.measures[0]?.tempo?.beatsPerMinute, 112);
+  assert.equal(reparsed?.parts[0]?.staves[0]?.measures[0]?.tempo?.beatUnit, 8);
+  assert.equal(reparsed?.parts[0]?.staves[0]?.measures[0]?.clef.octaveChange, 1);
 });

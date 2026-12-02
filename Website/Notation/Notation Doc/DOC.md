@@ -727,4 +727,37 @@ git diff --check -> pass
 
 ### Gate decision and next work
 
-**Phase 2F gate: passed.** All currently modeled direction kinds have add/update/remove command paths. Perform a final Phase 2 acceptance audit across command serialization, atomic transaction behavior, and history undo/redo, then close Phase 2 only if the Plan criteria are satisfied.
+**Phase 2 gate: passed.** Final audit confirmed every planned edit family has an ID-addressed command path; command results are validated before commit; failed direct commands and transactions preserve document identity; compound edits are one undoable history step; deterministic undo/redo and versioned serialization have regression coverage. Phase 2 acceptance criteria are met.
+
+
+## Phase 3A — Deterministic MusicXML export foundation
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added `exportMusicXml()` returning a deterministic `score-partwise` XML string and diagnostics.
+- Exported the current semantic subset: part/staff/measure/voice, note/rest/chord, written duration and tuplet timing, ties, clef/key/time, tempo, basic dynamic/text directions, articulation, lyrics, and text.
+- Added deterministic divisions selection, voice/staff cursor backups and forwards, XML escaping, and warnings for unsupported dynamic values, staff-attribute mismatches, divisions limits, and unsupported tempo units.
+- Preserved clef octave-change in both import and export.
+- Added fixture round-trip tests for semantic event/direction preservation, multi-staff/multi-voice cursor behavior, tempo/clef metadata, determinism, and unsupported dynamics diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 54 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 3A gate: passed.** The owned basic and multi-staff fixtures export deterministically and parse back without cursor-underflow errors. Export currently prefers first-staff attributes when staff metadata differs, does not promise byte-for-byte formatting or layout round-trip, and may round timing when required MusicXML divisions exceed the safety cap; such cases are surfaced as warnings. Next, expand import/export coverage for semantic details and unsupported-feature diagnostics against more owned fixtures before claiming Phase 3 complete.

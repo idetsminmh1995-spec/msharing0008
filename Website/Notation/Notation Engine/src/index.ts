@@ -46,6 +46,7 @@ export {
   type WrittenDuration,
 } from "./music/primitives.js";
 export { parseMusicXml, type MusicXmlParseResult } from "./import/musicxml.js";
+export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export {
   applyCommand,
   type CommandResult,

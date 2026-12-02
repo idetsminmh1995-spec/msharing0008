@@ -428,7 +428,13 @@ function mapClef(sign: string | undefined, line: string | undefined, node: XmlNo
     diagnostics.push(xmlDiagnostic("error", "INVALID_CLEF", "Clef line must be a positive integer", node));
     return undefined;
   }
-  return { sign, ...(parsedLine === undefined ? {} : { line: parsedLine }) };
+  const octaveText = childText(node, "clef-octave-change");
+  const octaveChange = octaveText === undefined ? undefined : Number(octaveText);
+  if (octaveChange !== undefined && !Number.isInteger(octaveChange)) {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_CLEF", "Clef octave-change must be an integer", node));
+    return undefined;
+  }
+  return { sign, ...(parsedLine === undefined ? {} : { line: parsedLine }), ...(octaveChange === undefined ? {} : { octaveChange }) };
 }
 
 function parseMeasureNumber(node: XmlNode, fallback: number, diagnostics: Diagnostic[]): number {
