@@ -210,9 +210,13 @@ function parseMeasure(
     const events = voices.get(voiceId) ?? [];
     if (hasChild(child, "chord") && events.length > 0) {
       const previous = events[events.length - 1];
+      if (previous !== undefined && event.kind === "note" && chordToneMetadataDiffers(previous, event)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_TONE_METADATA", "Chord-tone-specific articulation, lyric, or text metadata cannot be represented independently", child));
       const merged = previous === undefined ? null : mergeChord(previous, event);
       if (merged !== null) events[events.length - 1] = merged;
-      else diagnostics.push(xmlDiagnostic("warning", "CHORD_DURATION_MISMATCH", "Chord note does not match the preceding event", child));
+      else {
+        diagnostics.push(xmlDiagnostic("warning", "CHORD_DURATION_MISMATCH", "Chord note does not match the preceding event's duration or tuplet; retained as a separate note", child));
+        events.push(event);
+      }
     } else {
       events.push(event);
     }
@@ -337,7 +341,10 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const text = childText(node, "text");
   const rest = firstChild(node, "rest");
-  if (rest !== undefined) return { kind: "rest", ...common } satisfies RestEvent;
+  if (rest !== undefined) {
+    if (tieStart || tieStop) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
+    return { kind: "rest", ...common } satisfies RestEvent;
+  }
   const pitchNode = firstChild(node, "pitch");
   if (pitchNode === undefined) {
     diagnostics.push(xmlDiagnostic("error", "MISSING_NOTE_PITCH", "A non-rest note must contain pitch", node));
@@ -422,23 +429,46 @@ function parseTuplet(node: XmlNode, diagnostics: Diagnostic[]): { readonly actua
 }
 
 function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
-  if (previous.duration.numerator !== next.duration.numerator || previous.duration.denominator !== next.duration.denominator || next.kind === "rest") return null;
-  const pitch = next.kind === "note" ? next.pitch : undefined;
-  if (pitch === undefined) return null;
-  if (previous.kind === "chord") return { ...previous, pitches: [...previous.pitches, pitch] };
-  if (previous.kind === "note") return {
+  if (previous.duration.numerator !== next.duration.numerator || previous.duration.denominator !== next.duration.denominator || next.kind !== "note" || !sameTuplet(previous.tuplet, next.tuplet)) return null;
+  const pitch = next.pitch;
+  const flags = (event: NoteEvent): Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }> => ({ ...(event.tieStart ? { tieStart: true } : {}), ...(event.tieStop ? { tieStop: true } : {}) });
+  const hasAnyTie = (ties: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[]): boolean => ties.some((tie) => tie.tieStart === true || tie.tieStop === true);
+  if (previous.kind === "chord") {
+    const pitchTies = [...(previous.pitchTies ?? previous.pitches.map(() => ({}))), flags(next)];
+    return { ...previous, pitches: [...previous.pitches, pitch], ...(hasAnyTie(pitchTies) ? { pitchTies } : {}) };
+  }
+  if (previous.kind === "note") {
+    const pitchTies = [flags(previous), flags(next)];
+    return {
     kind: "chord",
     id: previous.id,
     duration: previous.duration,
     ...(previous.onset === undefined ? {} : { onset: previous.onset }),
     ...(previous.onsetPosition === undefined ? {} : { onsetPosition: previous.onsetPosition }),
     pitches: [previous.pitch, pitch],
+    ...(hasAnyTie(pitchTies) ? { pitchTies } : {}),
     ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }),
     ...(previous.articulations === undefined ? {} : { articulations: previous.articulations }),
     ...(previous.lyrics === undefined ? {} : { lyrics: previous.lyrics }),
     ...(previous.text === undefined ? {} : { text: previous.text }),
   };
+  }
   return null;
+}
+
+function sameTuplet(left: ScoreEvent["tuplet"], right: ScoreEvent["tuplet"]): boolean {
+  return left?.actual === right?.actual && left?.normal === right?.normal;
+}
+function chordToneMetadataDiffers(previous: ScoreEvent, next: NoteEvent): boolean {
+  if (next.articulations !== undefined && next.articulations.length > 0) {
+    const prior = "articulations" in previous ? previous.articulations ?? [] : [];
+    if (JSON.stringify(prior) !== JSON.stringify(next.articulations)) return true;
+  }
+  if (next.lyrics !== undefined && next.lyrics.length > 0) {
+    const prior = "lyrics" in previous ? previous.lyrics ?? [] : [];
+    if (JSON.stringify(prior) !== JSON.stringify(next.lyrics)) return true;
+  }
+  return next.text !== undefined && next.text.length > 0 && (! ("text" in previous) || previous.text !== next.text);
 }
 
 function parseTempo(node: XmlNode, diagnostics: Diagnostic[]): Tempo | undefined {

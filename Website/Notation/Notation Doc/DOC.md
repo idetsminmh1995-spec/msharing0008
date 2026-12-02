@@ -821,3 +821,40 @@ git diff --check -> pass
 ### Gate decision and limitations
 
 **Phase 3C gate: passed.** Numbered staff attributes and their measure-to-measure state now round-trip deterministically. Full semantic equivalence still needs broader tie/chord edge-case tests and an explicit audit of export-side lossy fields before Phase 3 can close.
+
+## Phase 3D — Chord-tone ties and loss visibility
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added optional per-pitch `pitchTies` metadata to chord events so tie starts/stops can differ by chord tone and still round-trip.
+- Updated MusicXML chord parsing/merging and export to preserve individual tone ties; command serialization validates the tie array and score validation checks that its length aligns with chord pitches.
+- Added `UNSUPPORTED_REST_TIE` when tie markers appear on rests; rest tie data is not modeled.
+- Chord-tone articulation/lyric/text differences now emit `UNSUPPORTED_CHORD_TONE_METADATA` rather than disappearing silently.
+- Chord tones whose duration/tuplet cannot merge are retained as separate notes with `CHORD_DURATION_MISMATCH` instead of being dropped.
+- Single-tone chord events export as notes with `EXPORT_SINGLE_TONE_CHORD_DOWNGRADED`.
+- Added regression tests for uniform and differing pitch ties, chord tie serialization and round trips, mismatched chord retention, rest ties, and single-tone downgrade diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 63 passed, 0 failed
+git diff --check -> pending final pre-commit check
+```
+
+### Gate decision and limitations
+
+**Phase 3D gate: passed.** Chord ties now round-trip at tone granularity. Known chord-tone lyric/articulation/text differences and rest ties are surfaced as warnings because the current event model cannot retain them independently. Continue auditing importer/exporter edge cases and owned fixtures before closing Phase 3.

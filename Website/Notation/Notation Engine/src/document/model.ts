@@ -48,6 +48,7 @@ export interface ChordEvent {
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
   readonly pitches: readonly Pitch[];
+  readonly pitchTies?: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[];
   readonly tuplet?: TupletRatio;
   readonly articulations?: readonly string[];
   readonly lyrics?: readonly string[];
@@ -258,6 +259,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               }
               for (const pitch of event.pitches) {
                 validatePitch(pitch, event.id, diagnostics);
+              }
+              if (event.pitchTies !== undefined && (event.pitchTies.length !== event.pitches.length || event.pitchTies.some((ties) => (ties.tieStart !== undefined && typeof ties.tieStart !== "boolean") || (ties.tieStop !== undefined && typeof ties.tieStop !== "boolean")))) {
+                diagnostics.push({ severity: "error", code: "INVALID_CHORD_TIES", message: `Chord ${event.id} tie flags must align with its pitches` });
               }
             }
           }

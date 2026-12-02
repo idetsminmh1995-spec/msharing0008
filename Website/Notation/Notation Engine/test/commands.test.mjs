@@ -329,3 +329,13 @@ test("round-trips direction command variants in the versioned envelope", async (
   ];
   for (const command of commands) assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
 });
+
+
+test("serializes chord events with per-pitch ties", async () => {
+  const { parseCommand, serializeCommand } = await import("../dist/index.js");
+  const command = {
+    type: "insert-event", partId: "p", staffId: "s", measureId: "m", voiceId: "v",
+    event: { kind: "chord", id: "c", duration: { numerator: 1, denominator: 4 }, pitches: [{ step: "C", alter: 0, octave: 4 }, { step: "G", alter: 0, octave: 4 }], pitchTies: [{ tieStart: true }, {}] },
+  };
+  assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
+});

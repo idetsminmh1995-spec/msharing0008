@@ -218,3 +218,22 @@ test("rejects invalid event onset metadata", () => {
 
   assert.deepEqual(validateScore(document).map(({ code }) => code), ["INVALID_EVENT_ONSET"]);
 });
+
+
+test("rejects chord tie metadata that does not align with pitch tones", () => {
+  const document = createScore();
+  const { parts } = document;
+  const part = parts[0];
+  const staff = part.staves[0];
+  const measure = staff.measures[0];
+  const voice = measure.voices[0];
+  const invalid = {
+    ...document,
+    parts: [{ ...part, staves: [{ ...staff, measures: [{ ...measure, voices: [{ ...voice, events: [{
+      kind: "chord", id: "chord-1", duration: { numerator: 1, denominator: 4 },
+      pitches: [{ step: "C", alter: 0, octave: 4 }, { step: "E", alter: 0, octave: 4 }],
+      pitchTies: [{ tieStart: true }],
+    }] }] }] }] }],
+  };
+  assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_CHORD_TIES"));
+});

@@ -86,18 +86,22 @@ function voiceXml(voice: Voice, divisions: number, staff: number, diagnostics: D
     }
     if (event.kind === "rest") xml += noteXml(event, null, ticks, voice.id, staff, false);
     else if (event.kind === "note") xml += noteXml(event, event.pitch, ticks, voice.id, staff, false);
-    else event.pitches.forEach((pitch, index) => { xml += noteXml(event, pitch, ticks, voice.id, staff, index > 0); });
+    else if (event.pitches.length === 1) {
+      diagnostics.push({ severity: "warning", code: "EXPORT_SINGLE_TONE_CHORD_DOWNGRADED", message: `Chord ${event.id} contains one tone and will be exported as a note` });
+      xml += noteXml(event, event.pitches[0] ?? null, ticks, voice.id, staff, false, event.pitchTies?.[0]);
+    } else event.pitches.forEach((pitch, index) => { xml += noteXml(event, pitch, ticks, voice.id, staff, index > 0, event.pitchTies?.[index]); });
     const effective = effectiveTimingDuration(event.duration, event.tuplet);
     cursor = targetTicks + Math.round(effective.numerator * divisions * 4 / effective.denominator);
   }
   return { xml, cursor };
 }
 
-function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alter: number; readonly octave: number } | null, ticks: number, voice: string, staff: number, chordTone: boolean): string {
+function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alter: number; readonly octave: number } | null, ticks: number, voice: string, staff: number, chordTone: boolean, chordTie?: Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>): string {
   const pitchXml = pitch === null ? "<rest/>" : `<pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch>`;
   const chordXml = chordTone ? "<chord/>" : "";
-  const ties = "tieStart" in event && event.tieStart ? '<tie type="start"/>' : "";
-  const tieStop = "tieStop" in event && event.tieStop ? '<tie type="stop"/>' : "";
+  const tieFlags = chordTie ?? event;
+  const ties = "tieStart" in tieFlags && tieFlags.tieStart ? '<tie type="start"/>' : "";
+  const tieStop = "tieStop" in tieFlags && tieFlags.tieStop ? '<tie type="stop"/>' : "";
   const notations: string[] = [];
   if (ties || tieStop) notations.push(`<tied type="${ties ? "start" : "stop"}"/>`, ...(ties && tieStop ? ['<tied type="stop"/>'] : []));
   if (event.tuplet !== undefined) notations.push(`<tuplet type="start"><tuplet-actual><tuplet-number>${event.tuplet.actual}</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>${event.tuplet.normal}</tuplet-number></tuplet-normal></tuplet>`);

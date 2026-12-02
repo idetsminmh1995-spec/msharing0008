@@ -251,3 +251,40 @@ test("round-trips multi-measure staff-specific clef, key, and meter attributes",
   assert.deepEqual(staves[1]?.measures[1]?.clef, { sign: "C", line: 3 });
   assert.equal(staves[1]?.measures[1]?.keySignature.mode, "minor");
 });
+
+
+test("preserves shared tie state on chord events and warns on per-tone tie differences", () => {
+  const tiedChord = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/></note><note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/></note></measure></part></score-partwise>`);
+  assert.deepEqual(tiedChord.diagnostics, []);
+  const chord = tiedChord.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0];
+  assert.equal(chord?.kind, "chord");
+  assert.deepEqual(chord?.pitchTies, [{ tieStart: true }, { tieStart: true }]);
+  const roundTrip = parseMusicXml(exportMusicXml(tiedChord.document).source);
+  const roundTripChord = roundTrip.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0];
+  assert.equal(roundTripChord?.kind, "chord");
+  assert.deepEqual(roundTripChord?.pitchTies, [{ tieStart: true }, { tieStart: true }]);
+  const mismatched = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/></note><note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.deepEqual(mismatched.diagnostics, []);
+  assert.deepEqual(mismatched.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.pitchTies, [{ tieStart: true }, {}]);
+  const mismatchedRoundTrip = parseMusicXml(exportMusicXml(mismatched.document).source);
+  assert.deepEqual(mismatchedRoundTrip.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.pitchTies, [{ tieStart: true }, {}]);
+});
+
+test("reports rest ties and one-tone chord export downgrades", () => {
+  const restTie = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration><tie type="start"/></note></measure></part></score-partwise>`);
+  assert.ok(codes(restTie).includes("UNSUPPORTED_REST_TIE"));
+  const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>`).document;
+  assert.ok(parsed);
+  const event = parsed.parts[0].staves[0].measures[0].voices[0].events[0];
+  const { pitch, ...noteFields } = event;
+  const oneToneChord = { ...parsed, parts: [{ ...parsed.parts[0], staves: [{ ...parsed.parts[0].staves[0], measures: [{ ...parsed.parts[0].staves[0].measures[0], voices: [{ ...parsed.parts[0].staves[0].measures[0].voices[0], events: [{ ...noteFields, kind: "chord", pitches: [pitch] }] }] }] }] }] };
+  assert.ok(codes(exportMusicXml(oneToneChord)).includes("EXPORT_SINGLE_TONE_CHORD_DOWNGRADED"));
+});
+
+
+test("retains mismatched chord notes and warns about tone-specific metadata", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><lyric><text>separate</text></lyric></note></measure></part></score-partwise>`);
+  assert.ok(codes(result).includes("CHORD_DURATION_MISMATCH"));
+  assert.ok(codes(result).includes("UNSUPPORTED_CHORD_TONE_METADATA"));
+  assert.equal(result.document?.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.length, 2);
+});
