@@ -1,3 +1,1323 @@
+# M Sharing Notation Engine — Implementation Documentation
+
+## Phase 0 — Inventory and architecture decision
+
+**Date:** 2026-12-02
+**Status:** Complete
+**Commit:** `8a5cc04`
+
+### Completed work
+
+- Created an isolated TypeScript package at `Website/Notation/Notation Engine/`.
+- Defined the initial public pipeline boundary in `src/index.ts`:
+  `parse -> score model -> layout -> SVG render`.
+- Added typed request/result/diagnostic contracts without implementing parser, model, layout, or renderer behavior.
+- Documented module ownership and deferred scope in `ARCHITECTURE.md`.
+- Added strict TypeScript configuration and package scripts for `typecheck`, `build`, and `verify`.
+- Added engine-local `.gitignore` rules for `node_modules/` and `dist/`.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/.gitignore`
+- `Website/Notation/Notation Engine/ARCHITECTURE.md`
+- `Website/Notation/Notation Engine/package.json`
+- `Website/Notation/Notation Engine/package-lock.json`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/tsconfig.json`
+- `Website/Notation/Notation Plan/PLAN.md` — phase/documentation workflow was added before implementation.
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm install --package-lock-only --ignore-scripts  -> pass; 0 vulnerabilities
+npm ci --ignore-scripts                           -> pass; 0 vulnerabilities
+npm run verify                                    -> pass
+```
+
+`npm run verify` ran both `npm run typecheck` and `npm run build` successfully. Build output was generated locally under `dist/` and is intentionally ignored.
+
+### Gate decision
+
+**Phase 0 gate: passed.** The engine scope, ownership boundaries, public pipeline contract, and reproducible verification command are explicit. No host/UI, Video Engine, Writer Engine, Sound Engine, audio, OMR, or advanced notation behavior was changed.
+
+### Deferred work
+
+- Phase 1 will define the concrete instrument-neutral score model and deterministic MusicXML subset parser.
+- Diagnostics recovery rules and representative fixtures will be added in Phase 1.
+- Geometry/layout and SVG rendering remain unimplemented until their planned phases.
+
+## Phase 1A — Semantic primitives and score document model
+
+**Date:** 2026-12-02
+**Status:** In progress; first model slice complete
+**Commit:** `d223b56`
+
+### Completed work
+
+- Added normalized `WrittenDuration`, `TupletRatio`, `Pitch`, `Meter`, `Clef`, `KeySignature`, and `Tempo` types.
+- Added a semantic document hierarchy: `ScoreDocument -> Part -> Staff -> Measure -> Voice -> ScoreEvent`.
+- Added note, rest, and chord event representations with stable IDs and duration ownership.
+- Added `createScore()` for a deterministic empty score with one part, staff, measure, and voice.
+- Added `validateScore()` diagnostics for duplicate IDs, invalid positive values, invalid/non-normalized durations, empty chords, and overfull measures.
+- Added `serializeScore()` for stable JSON serialization of the ordered semantic document.
+- Exported the model and primitive types through the package public index without adding DOM or host dependencies.
+- Added three renderer-independent Node tests for stable creation/serialization, duration normalization, and non-mutating overfull-measure diagnostics.
+- Updated the package verification pipeline to run typecheck, build, and model tests.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/diagnostics.ts`
+- `Website/Notation/Notation Engine/src/music/primitives.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/package.json`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify
+```
+
+Result:
+
+```text
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 3 passed, 0 failed
+```
+
+`git diff --check` also passed. Generated `dist/` remains engine-local and ignored.
+
+### Design decisions
+
+The first model slice keeps the document immutable by convention: factory and validation functions do not mutate their input. IDs are checked across the document so that future commands, layout objects, and host adapters can reference semantic objects unambiguously. Duration values are represented as positive rational numbers and normalized by the primitive factory.
+
+The model intentionally does not include DOM nodes, SVG elements, Video timeline objects, Writer document objects, audio state, or browser globals. This preserves the reusable-engine requirement from PLAN.md.
+
+### Gate decision
+
+The Phase 1A model slice is verified, but **Phase 1 is not complete**. Parser support, MusicXML input, broken-reference diagnostics, unsupported-event policy, richer event semantics, fixtures, and full document round-trip guarantees remain to be implemented.
+
+### Next step
+
+Continue Phase 1 with deterministic document validation coverage and a small, license-safe hand-authored fixture before starting MusicXML parsing.
+
+## Phase 1B — Deterministic validation coverage and semantic fixture
+
+**Date:** 2026-12-02
+**Status:** Complete; Phase 1 remains in progress
+
+### Completed work
+
+- Extended `validateScore()` with deterministic checks for schema version, score metadata, empty hierarchy levels, clef values, key signatures, tempo, tuplets, and pitch values.
+- Preserved the non-mutating validation contract and stable diagnostic ordering.
+- Added a small, hand-authored JSON fixture containing a note, rest, chord, meter, clef, key signature, and tempo. The fixture contains no third-party score data.
+- Added regression coverage for both a valid fixture and invalid semantic values, including the exact diagnostic-code sequence.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-basic-score.json`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm ci --ignore-scripts -> pass; 0 vulnerabilities
+npm run verify         -> pass
+```
+
+The verification result was **5 passed, 0 failed, 0 skipped**. It included TypeScript typecheck, build, stable score creation/serialization, overfull-measure validation, valid-fixture validation, and deterministic invalid-value diagnostics.
+
+### Design decisions
+
+Validation reports malformed semantic input without mutating the document. Runtime callers can still provide structurally invalid JavaScript values, so checks cover values that TypeScript would normally restrict at compile time. Empty score titles are warnings, while missing structural content and invalid semantic values are errors. No MusicXML parser, layout, renderer, host integration, or external asset was added in this phase.
+
+### Gate decision
+
+**Phase 1B gate: passed.** The semantic model now has deterministic validation coverage and an owned fixture suitable for later parser/import tests. The overall Phase 1 gate is not complete because MusicXML parsing, richer event semantics, broken-reference policy, and full round-trip behavior remain open.
+
+### Next step
+
+Continue Phase 1 with the first deterministic MusicXML subset parser and parser-facing diagnostics, using the Phase 1 fixture contract as the semantic output target.
+
+## Phase 1C — Deterministic MusicXML subset parser and parser-facing diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added a host-independent, dependency-free MusicXML tokenizer/tree reader and `parseMusicXml()` API.
+- Supported the Phase 1 `score-partwise` subset: part-list names, parts, measures, one normalized staff, voices, attributes (divisions, time, key, clef), notes, rests, chords, durations, ties, standard tuplets, and basic tempo directions.
+- Converted MusicXML quarter-note divisions into the semantic model's whole-note rational durations deterministically.
+- Added stable parser diagnostics for malformed XML, unsupported roots/elements, invalid divisions/durations/pitches/keys/clefs/tempo/measure numbers, missing pitches, unsupported grace notes, unsupported staff values, unsupported backup/forward timing shifts, and chord mismatches.
+- Parser diagnostics retain source line and column locations for XML nodes and malformed tokens.
+- Added an owned hand-authored MusicXML fixture and regression tests for deterministic serialization, chord grouping, defaults, invalid input recovery, source locations, unsupported constructs, and absence of DOM dependencies.
+- Exported `parseMusicXml` and `MusicXmlParseResult` through the public package index.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-subset.musicxml`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 10 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+The parser intentionally avoids DOM, browser globals, and new runtime dependencies. It returns a document whenever recovery can preserve useful semantic events, alongside ordered diagnostics. Chord notes merge only when their voice and normalized duration match the preceding event; the first event ID remains the stable chord ID. Part-list names are used when available, with deterministic ID-based fallback names.
+
+The Phase 1 subset currently normalizes all parsed content into one staff per part. `<backup>` and `<forward>` are diagnosed and recovered without changing voice timing, and note `<staff>` values other than `1` are diagnosed and recovered into staff 1. Namespace-prefixed XML names, score-timewise roots, multi-staff semantics, full direction/dynamic/articulation/lyric/text preservation, and complete MusicXML timing semantics remain outside this slice. These are explicit follow-up work rather than silent parser behavior.
+
+### Gate decision
+
+**Phase 1C gate: passed.** The deterministic MusicXML subset parser, parser-facing diagnostics, owned fixture, public export, and regression coverage are implemented and verified. Overall Phase 1 is not complete because richer event semantics, full timing recovery, multi-staff support, and later plan items remain open.
+
+### Next step
+
+Extend the Phase 1 semantic event model and parser recovery for the remaining planned direction/dynamics/articulation/lyric/text fields, then add multi-staff and backup/forward timing tests before beginning the next planned engine phase.
+
+## Phase 1D — Basic direction and note annotation semantics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Extended the semantic model with typed measure `DirectionMark` values for tempo, dynamics, and text directions, including stable IDs and placement.
+- Extended note and chord events with basic articulation names, lyric syllables, and text values.
+- Parsed MusicXML `<dynamics>`, `<words>`, `<articulations>`, and `<lyric><text>` elements without silently dropping supported Phase 1 information.
+- Preserved first-note annotations when chord notes are merged into a semantic chord event.
+- Added fixture and regression assertions for part-list names, tempo/dynamic/text directions, staccato articulation, and lyric text.
+- Added validation coverage for stable direction IDs and empty direction values.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-subset.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 10 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+Directions are measure-owned semantic marks because the current model has no standalone direction timeline. Dynamic names are preserved as MusicXML element names (for example `mf`), words are preserved as text, and note articulations are preserved as element names (for example `staccato`). Multiple lyric elements are retained in source order. The implementation remains host-independent and does not add a renderer or DOM dependency.
+
+Full multi-staff mapping, complete direction placement/offset semantics, lyric syllabic/extend metadata, arbitrary MusicXML text formatting, and backup/forward cursor timing remain open. The next Phase 1 step is to add multi-staff semantic construction and deterministic backup/forward timing recovery with dedicated fixtures.
+
+### Gate decision
+
+**Phase 1D gate: passed.** The planned basic direction, dynamic, articulation, lyric, and text semantics are represented, imported, tested, and documented. Overall Phase 1 remains open for multi-staff structure, complete timing recovery, and broader semantic coverage.
+
+### Next step
+
+Implement multi-staff construction and per-voice cursor handling for MusicXML `<backup>` and `<forward>`, with recovery diagnostics and deterministic timing tests.
+
+## Phase 1E — Multi-staff construction and basic time-shift recovery
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Constructed one semantic `Staff` per positive MusicXML `<staff>` value found in a part, with deterministic staff IDs and per-staff measure/voice IDs.
+- Routed note events into their corresponding staff while retaining staff 1 as the default for notes without `<staff>`.
+- Added deterministic rational cursor updates for `<backup>` and `<forward>` using the active MusicXML divisions value.
+- Added stable `INVALID_TIME_SHIFT` and `NEGATIVE_TIME_CURSOR` diagnostics for malformed or out-of-range timing shifts.
+- Prevented duplicate timing diagnostics while parsing secondary staves and kept directions owned by the primary staff measure.
+- Added an owned multi-staff fixture containing two voices, backup, forward, and a second staff.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-1-multistaff.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 12 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+The current document model stores event order but not explicit onset positions, so cursor recovery is used to preserve MusicXML traversal semantics and to validate timing shifts without adding hidden mutable state to events. Backup/forward timing is processed once per measure on the primary staff; secondary staves reuse the measure state and do not emit duplicate shift diagnostics. Notes on unknown or invalid staff values recover to staff 1 with a warning.
+
+Cross-staff beaming, per-staff clef/key/time changes, exact onset preservation for later layout/playback, and full voice cursor timelines remain open. The next step is to add explicit onset/timing metadata or a dedicated timing-resolution layer before implementing richer multi-voice and cross-staff semantics.
+
+### Gate decision
+
+**Phase 1E gate: passed.** Multi-staff semantic construction, basic backup/forward recovery, owned fixture coverage, diagnostics, and deterministic verification are implemented. Overall Phase 1 remains open for explicit timing representation and broader MusicXML interchange semantics.
+
+### Next step
+
+Define and test a renderer-neutral timing representation for voice/event onset positions, then use it to strengthen backup/forward recovery and measure validation without changing the immutable event model contract.
+
+## Phase 1F — Renderer-neutral event onset timing
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added optional non-negative `onset` metadata to note, rest, and chord events, expressed in normalized whole-note units and independent of any renderer.
+- Populated parsed event onsets from the deterministic MusicXML measure cursor.
+- Preserved shared onset for chord notes while advancing the cursor only once for the chord duration.
+- Added model validation for finite, non-negative event onsets.
+- Added regression assertions for sequential onsets, chord onset behavior, invalid onset diagnostics, and multi-voice backup/forward recovery.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass
+npm run typecheck -> pass
+npm run build     -> pass
+node --test       -> 13 passed, 0 failed, 0 skipped
+git diff --check  -> pass
+```
+
+### Design decisions and limitations
+
+The onset is a renderer-neutral numeric position measured from the beginning of the measure in whole-note units. It is optional to preserve compatibility with hand-authored documents created before timing metadata existed. Chord members share the first event onset and do not advance the cursor twice. The current representation records event order and onset but does not yet preserve a full per-voice timeline object or explicit cross-staff timing links.
+
+Floating-point onset values are currently sufficient for the Phase 1 subset because they are derived deterministically from normalized integer divisions. A future timing layer can replace or supplement them with exact rational positions if complex tuplets, additive meters, or long scores require it.
+
+### Gate decision
+
+**Phase 1F gate: passed.** Event onset metadata, parser population, validation, chord semantics, and deterministic tests are implemented. Overall Phase 1 remains open for exact rational timing, richer voice timelines, and full interchange semantics.
+
+### Next step
+
+Strengthen measure validation using onset plus duration, add exact rational timing for complex divisions/tuplets, and test malformed timing sequences with bounded recovery diagnostics.
+
+## Phase 1G — Onset-based measure occupancy validation
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Updated `validateScore()` to validate a voice's occupied measure interval from `onset + duration` whenever onset metadata is present, instead of summing event durations.
+- Added the stable `EVENT_TIMELINE_OUT_OF_ORDER` warning when a voice's event onsets move backwards.
+- Preserved the legacy duration-sum validation path for hand-authored documents whose events do not yet carry onset metadata.
+- Added renderer-independent regression tests for overlapping onset intervals and backwards event timelines.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass; 15 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Design decision
+
+Onset metadata is currently represented as a deterministic number of whole-note units for compatibility with the Phase 1F public model. The validator uses the furthest event end as the occupied interval and leaves exact rational timing for the next timing-layer slice. A backwards onset is recoverable, so it produces a warning rather than invalidating the entire document.
+
+### Next step
+
+Introduce exact rational timing positions for complex divisions and tuplets, then use those positions in parser cursor recovery and measure validation without changing the renderer-neutral contract.
+
+## Phase 1H — Exact rational timing positions
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added immutable `TimingPosition` primitives with normalization, addition, subtraction, comparison, and numeric conversion.
+- Converted MusicXML measure cursor, `<backup>`, and `<forward>` recovery to exact rational arithmetic.
+- Added `onsetPosition` to note, rest, and chord events while retaining numeric `onset` for compatibility with the Phase 1F contract.
+- Updated semantic validation to use exact onset positions for event ordering and measure occupancy when available.
+- Exported the timing-position primitives through the public package entry point.
+- Added regression coverage for non-binary MusicXML divisions, exact arithmetic, and parser onset preservation.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/primitives.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass; 17 passed, 0 failed, 0 skipped
+```
+
+### Design decision
+
+The numeric `onset` remains part of the public event shape so existing consumers remain compatible. `onsetPosition` is the exact renderer-neutral source for timing-sensitive validation and future layout/playback layers. Both values are generated from the same normalized rational cursor and therefore remain deterministic.
+
+### Next step
+
+Apply tuplet ratios to effective timing positions and add bounded recovery diagnostics for malformed timing sequences before starting edit-command work.
+
+## Phase 1I — Tuplet-effective timing and bounded recovery
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 remains in progress
+
+### Completed work
+
+- Added `effectiveTimingDuration()` to convert written duration through a valid `actual:normal` tuplet ratio using exact rational arithmetic.
+- Applied effective tuplet duration to MusicXML cursor advancement and exact event-end validation while preserving the written duration in the semantic document.
+- Added stable `INVALID_TUPLET_RATIO` recovery diagnostics for malformed or incomplete MusicXML tuplet metadata; the parser keeps the note and ignores only the invalid timing modifier.
+- Added regression coverage for tuplet cursor scaling, exact effective-duration arithmetic, and malformed tuplet recovery.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/primitives.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 20 passed, 0 failed, 0 skipped
+```
+
+### Design decision
+
+The semantic `duration` remains the written rational duration. Cursor and occupied-end calculations use the effective duration derived from the tuplet ratio. Invalid tuplets are recoverable input errors: the note remains available, a stable warning is emitted, and cursor timing falls back to the unmodified written duration.
+
+### Next step
+
+Complete the Phase 1 timing gate with malformed `<backup>`/`<forward>` sequence coverage and explicit timing diagnostics before beginning edit-command transactions.
+
+## Phase 1J — Bounded backup/forward recovery
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 1 timing gate complete
+
+### Completed work
+
+- Added `TIME_CURSOR_EXCEEDS_MEASURE` for `<forward>` shifts that move beyond the active measure boundary.
+- Clamped over-boundary forward cursors to the exact measure end so later events remain bounded and recoverable.
+- Preserved `NEGATIVE_TIME_CURSOR` recovery for backups that move before measure start and `INVALID_TIME_SHIFT` recovery for non-positive or malformed shift durations.
+- Added regression coverage proving malformed shifts do not drop valid notes and that multi-staff recovery reports explicit timing diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 22 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Gate decision
+
+The Phase 1 timing gate is complete for the current subset: exact rational positions, tuplet-effective timing, malformed shift diagnostics, and bounded cursor recovery are implemented and tested. Phase 1 as a whole remains open for richer interchange semantics and edit commands.
+
+### Next step
+
+Begin Phase 2 with validated edit commands and atomic transactions, starting with insert/delete/replace note or rest operations.
+
+## Phase 2A — Atomic event edit commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added host-independent `applyCommand()` with typed insert-event, delete-event, and replace-event commands.
+- Added stable target lookup by part, staff, measure, voice, and event identity.
+- Added duplicate-ID, missing-target, invalid-index, and replacement-ID diagnostics.
+- Candidate documents are validated before commit; failed commands return the original document unchanged and preserve atomicity.
+- Successful commands create immutable structural copies and retain the existing document validation contract.
+- Added regression tests for insert, delete, replace, missing targets, duplicate IDs, invalid candidate rollback, and original-document immutability.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 27 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Design decision
+
+Commands do not mutate the input document or event arrays. A command either returns a fully validated new snapshot or returns the exact original document reference with diagnostics. This keeps the command boundary suitable for future undo/redo history without coupling it to a renderer or host UI.
+
+### Next step
+
+Add command transactions for measure/staff/voice metadata and an undo/redo history value object, then extend command serialization coverage.
+
+## Phase 2B — Metadata commands and undo/redo history
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added validated `update-measure` commands for meter, clef, key signature, and tempo metadata.
+- Added `rename-staff` and `label-voice` commands with non-empty metadata validation.
+- Added immutable `CommandHistory` snapshots with `createHistory()`, `applyHistoryCommand()`, `undo()`, and `redo()`.
+- Failed commands preserve the exact current document/history identity; successful commands clear the redo branch.
+- Added regression tests for metadata immutability, invalid metadata rollback, deterministic undo/redo, and redo-branch clearing.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/commands/history.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/history.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; 30 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Design decision
+
+History stores immutable document snapshots rather than inverse command objects. This makes undo/redo deterministic for the current semantic model and keeps history independent of DOM, renderer, or host state. A later persistence layer can serialize commands separately without changing this snapshot contract.
+
+### Next step
+
+Add command serialization and compound transactions so multiple validated edits can commit atomically as one history step.
+
+## Phase 2C — Command serialization and compound transactions
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added canonical `serializeCommand()` output by recursively sorting object keys, plus non-throwing `parseCommand()` with structural checks and stable diagnostics for malformed or unsupported payloads.
+- Added `applyTransaction()` to validate each edit in sequence and commit the resulting document only if every command succeeds; a failed command returns the original document and a transaction-aborted diagnostic.
+- Added `applyHistoryTransaction()` so a successful compound edit is recorded as one undo/redo history step; failures preserve the original history object.
+- Added tests for deterministic command round trips, malformed nested payloads, transaction success/rollback/empty input, and grouped undo/redo behavior.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/commands/transaction.ts`
+- `Website/Notation/Notation Engine/src/commands/history.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Engine/test/transaction.test.mjs`
+- `Website/Notation/Notation Engine/test/history.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass; 0 vulnerabilities
+npm run verify         -> pass; typecheck/build and 37 passed, 0 failed
+git diff --check       -> pass
+```
+
+### Design decisions and limitations
+
+Serialized commands are a deterministic JSON representation, not yet a versioned persistence envelope; callers should store an engine/schema version alongside persisted commands when they introduce persistence. Command parsing validates the supported command shape, while target and semantic validity are enforced when commands are applied. Transactions are synchronous and document-atomic; external side effects are outside the engine contract.
+
+### Gate decision
+
+**Phase 2C gate: passed.** Supported commands can be deterministically serialized and parsed, compound edits are atomic, and successful batches form one history step. Phase 2 remains open for command serialization format/version policy and later command coverage.
+
+### Next step
+
+Continue Phase 2 by defining a versioned command envelope and hardening command deserialization/transaction edge cases.
+
+## Phase 2C follow-up — Versioned command envelope and defensive transactions
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Wrapped serialized commands in the stable `{ format: "m-sharing-notation-command", version: 1, command }` envelope and exposed its public type.
+- Added a stable `COMMAND_UNSUPPORTED_SERIALIZATION_VERSION` diagnostic for future/unknown envelope versions.
+- Hardened `applyTransaction()` against non-array inputs and malformed commands that throw during evaluation; both cases fail without changing the original document.
+- Added regression coverage for envelope round-trip/version rejection and transaction malformed-input rollback.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/commands/transaction.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Engine/test/transaction.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 40 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Follow-up gate: passed.** The serialized-command format now carries an explicit version, while transaction edge failures remain atomic and return stable diagnostics. This does not yet implement a migration mechanism between envelope versions. Phase 2 remains open for broader score-structure commands and remaining semantic metadata operations.
+
+## Phase 2D — Pitch, duration, and voice movement commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added `set-event-pitch` for single-note events and `set-chord-pitch` for an indexed chord tone.
+- Added `set-event-duration` for note, rest, and chord events; candidate documents are validated so an overfull measure rolls back atomically.
+- Added `move-event` to move an event across voices/staves/measures by destination IDs and optional insertion index, preserving source immutability and validating the resulting score.
+- Extended the versioned command parser/serializer and public command types for all new operations.
+- Strengthened score validation to reject invalid runtime pitch-step values with `INVALID_PITCH_STEP`.
+- Added regression tests for successful edits, chord-tone selection, kind/index errors, overflow rollback, voice movement, and serialization round trips.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 45 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 2D gate: passed.** Pitch and duration edits, indexed chord-tone edits, and event movement are immutable, deterministic commands whose results pass score validation before commit. Chord pitch selection is index-based for now. Phase 2 remains open for add/remove part, staff, measure, and voice operations and further semantic metadata commands; implement those structural operations next before starting Phase 3.
+
+## Phase 2E — Score structure add/remove commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added immutable `add-part` / `remove-part`, `add-staff` / `remove-staff`, `add-measure` / `remove-measure`, and `add-voice` / `remove-voice` commands with optional insertion indexes for additions.
+- Structural additions reject an existing top-level ID up front and validate the full candidate hierarchy, including globally duplicated descendant IDs and invalid nested content.
+- Structural removals reject missing targets and removal of the last part, last staff in a part, last measure in a staff, or last voice in a measure; failed operations return the original document unchanged.
+- Added versioned serialization validation and public TypeScript exports for all eight command variants.
+- Added regression tests covering add/remove round trips, immutability, minimum-structure constraints, duplicate IDs, and serialized command round trips.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 48 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and next work
+
+**Phase 2E gate: passed.** Structure changes are immutable and validated before commit. Empty hierarchy boundaries are protected so a score cannot lose its last part or a containing object its last child through these commands. Direction edits for dynamics/text were added in Phase 2F; Phase 2 still needs a final acceptance sweep and any missing semantic metadata coverage before beginning Phase 3.
+
+
+## Phase 2F — Dynamic and text direction commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added `add-direction`, `update-direction`, and `remove-direction` commands for score directions with kinds `dynamic`, `text`, and `tempo`.
+- Direction additions support insertion indexes, reject global ID conflicts, and validate the candidate score; updates validate allowed fields and reject blank values; removals are ID-addressed.
+- Extended serialization shape validation and public TypeScript exports for all three commands.
+- Added tests for dynamic edit flow, immutable changes, invalid metadata rollback, and versioned serialization round trips.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 50 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and next work
+
+**Phase 2 gate: passed.** Final audit confirmed every planned edit family has an ID-addressed command path; command results are validated before commit; failed direct commands and transactions preserve document identity; compound edits are one undoable history step; deterministic undo/redo and versioned serialization have regression coverage. Phase 2 acceptance criteria are met.
+
+
+## Phase 3A — Deterministic MusicXML export foundation
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added `exportMusicXml()` returning a deterministic `score-partwise` XML string and diagnostics.
+- Exported the current semantic subset: part/staff/measure/voice, note/rest/chord, written duration and tuplet timing, ties, clef/key/time, tempo, basic dynamic/text directions, articulation, lyrics, and text.
+- Added deterministic divisions selection, voice/staff cursor backups and forwards, XML escaping, and warnings for unsupported dynamic values, staff-attribute mismatches, divisions limits, and unsupported tempo units.
+- Preserved clef octave-change in both import and export.
+- Added fixture round-trip tests for semantic event/direction preservation, multi-staff/multi-voice cursor behavior, tempo/clef metadata, determinism, and unsupported dynamics diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 54 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 3A gate: passed.** The owned basic and multi-staff fixtures export deterministically and parse back without cursor-underflow errors. Export currently prefers first-staff attributes when staff metadata differs, does not promise byte-for-byte formatting or layout round-trip, and may round timing when required MusicXML divisions exceed the safety cap; such cases are surfaced as warnings. Next, expand import/export coverage for semantic details and unsupported-feature diagnostics against more owned fixtures before claiming Phase 3 complete.
+
+## Phase 3B — Unsupported-feature diagnostics and staff-scoped import
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added deterministic, source-located warnings for ignored score/part metadata, attributes, numbered staff attributes, unsupported directions and direction types, unsupported note children, unsupported notations, lyric details, extra sound attributes, and unsupported tempo beat units.
+- Recognized MusicXML `<tied>` as the visual notation partner to already modeled `<tie>` semantics so the exporter’s own tie output reimports without a false unsupported warning.
+- Parsed explicit `<staves>` counts, capped pathological declarations with a stable warning, and honored staff IDs on directions.
+- Applied backup/forward movement on each staff’s shared measure timeline while emitting malformed-shift diagnostics only once, avoiding duplicate warnings across staves.
+- Added regression coverage for ignored ornaments/slurs/accidentals/transpose/wedge constructs, source locations, explicit staff count, staff-scoped directions, cursor alignment, and unsupported tempo beat units.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 57 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 3B gate: passed.** Newly covered unsupported constructs now produce stable warnings with source locations rather than being silently ignored. Explicit staff counts and staff-addressed directions are retained. MusicXML has a broad vocabulary; this is a focused warning audit of the currently handled score, part, attributes, directions, note, notation, and lyric nodes, not a claim of complete standard coverage. Continue with multi-measure semantic round trips and close remaining known losses (notably multi-staff attributes and richer tie/articulation notation) before closing Phase 3.
+
+## Phase 3C — Multi-staff attributes and measure-state round trips
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Replaced the parser’s single shared part attribute state with an independent state stream for each staff across measures.
+- Parsed numbered key, time, and clef elements by staff; a single unnumbered element remains a shared fallback for compatibility.
+- Exported explicit staff counts and numbered key/time/clef elements for each staff so differing metadata is preserved instead of warning and copying staff 1.
+- Added multi-measure/two-staff round-trip coverage for per-staff meter, key, clef changes, and inherited state across later measures.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 58 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 3C gate: passed.** Numbered staff attributes and their measure-to-measure state now round-trip deterministically. Full semantic equivalence still needs broader tie/chord edge-case tests and an explicit audit of export-side lossy fields before Phase 3 can close.
+
+## Phase 3D — Chord-tone ties and loss visibility
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added optional per-pitch `pitchTies` metadata to chord events so tie starts/stops can differ by chord tone and still round-trip.
+- Updated MusicXML chord parsing/merging and export to preserve individual tone ties; command serialization validates the tie array and score validation checks that its length aligns with chord pitches.
+- Added `UNSUPPORTED_REST_TIE` when tie markers appear on rests; rest tie data is not modeled.
+- Chord-tone articulation/lyric/text differences now emit `UNSUPPORTED_CHORD_TONE_METADATA` rather than disappearing silently.
+- Chord tones whose duration/tuplet cannot merge are retained as separate notes with `CHORD_DURATION_MISMATCH` instead of being dropped.
+- Single-tone chord events export as notes with `EXPORT_SINGLE_TONE_CHORD_DOWNGRADED`.
+- Added regression tests for uniform and differing pitch ties, chord tie serialization and round trips, mismatched chord retention, rest ties, and single-tone downgrade diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 63 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 3D gate: passed.** Chord ties now round-trip at tone granularity. Known chord-tone lyric/articulation/text differences and rest ties are surfaced as warnings because the current event model cannot retain them independently. Continue auditing importer/exporter edge cases and owned fixtures before closing Phase 3.
+
+
+## Phase 3E — Multiple notation containers and mid-measure attribute diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Collect note articulations and tuplet markers across all `<notations>` containers rather than only the first container.
+- Added `UNSUPPORTED_NESTED_TUPLETS` when more than one tuplet ratio is encountered; the first ratio is used because nested ratios are not modeled.
+- Added source-located `UNSUPPORTED_MID_MEASURE_ATTRIBUTES` for attribute blocks that occur after the first note or appear as additional blocks in a measure, since the semantic model only supports measure-level state.
+- Added tests for articulation accumulation, nested tuplet warning, and mid-measure attribute warning. Corrected the parser path to inspect all attribute nodes before consuming the first block's measure-level state.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 65 passed, 0 failed
+git diff --check -> pass
+```
+
+### Design decision and next work
+
+Attribute changes remain measure-level semantics: parsing continues from the first attribute block, while later/in-measure blocks produce explicit diagnostics instead of being silently discarded. Nested tuplet stacking remains unsupported and is similarly warned. Phase 3 remains open; continue the owned-fixture semantic round-trip audit, especially export-side loss cases and timing/direction semantics, before evaluating the acceptance gate.
+
+
+## Phase 3F — Multi-staff warning deduplication
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Ensured `UNSUPPORTED_MID_MEASURE_ATTRIBUTES` is emitted once per source attribute block, even though the measure is parsed separately to construct each staff's state stream.
+- Added a two-staff regression case asserting the shared source-level warning is not duplicated.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 66 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Phase 3 remains open. Continue semantic round-trip and unsupported-loss auditing against owned fixtures; keep diagnostics stable and source-located, and only close the phase after all Phase 3 acceptance criteria in `PLAN.md` are demonstrated.
+
+
+## Phase 3G — Export warnings for staff names and voice labels
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added `EXPORT_STAFF_NAME_NOT_PRESERVED` when a semantic staff name is not represented by the current MusicXML output subset.
+- Added `EXPORT_VOICE_LABEL_NOT_PRESERVED` for non-empty voice labels, which cannot currently be represented independently from the voice identifier.
+- Added regression coverage for both diagnostics to prevent these model fields from being silently lost during export.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 67 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 exporter-loss audit and semantic round-trip tests against owned fixtures. These warnings improve visibility but do not imply that the full Phase 3 interchange acceptance gate is complete.
+
+
+## Phase 3H — Lyric attribute loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added `UNSUPPORTED_LYRIC_ATTRIBUTE` for MusicXML lyric attributes that the current semantic lyric model does not retain, including lyric numbering and placement.
+- Kept supported lyric text in the score model when the warning is emitted.
+- Added a regression test that verifies the warning has source line/column and that lyric text remains available.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 68 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 unsupported-field and round-trip audit. The warning audit is targeted to currently recognized lyric fields and does not claim complete MusicXML attribute coverage.
+
+
+## Phase 3I — Direction and metronome loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_DIRECTION_ATTRIBUTE` when direction attributes outside supported placement are encountered.
+- Added `UNSUPPORTED_DIRECTION_PLACEMENT` for placement values outside the semantic model's `above`/`below` values.
+- Added `UNSUPPORTED_METRONOME_ATTRIBUTE` and `UNSUPPORTED_METRONOME_ELEMENT` for tempo details such as metronome attributes and beat-unit dots that the model does not preserve.
+- Ensured direction-level child/attribute and `<sound>` attribute warnings are emitted only once during multi-staff parsing.
+- Added regression coverage verifying all four warnings, retained BPM, and source coordinates.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 69 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue auditing parser/exporter boundaries for unsupported metadata and semantic round-trip gaps; Phase 3 acceptance remains open until owned fixtures and deterministic semantic equivalence are demonstrated.
+
+
+## Phase 3J — Note attribute loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_NOTE_ATTRIBUTE` when a MusicXML `<note>` carries attributes that the event model does not represent (for example playback dynamics or print visibility).
+- Preserved valid note events while reporting the unsupported metadata.
+- Added regression coverage for diagnostic source coordinates and event retention.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 70 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue auditing the remaining supported container and leaf elements for ignored attributes and verify semantic equivalence through owned parse/export/parse fixtures. Phase 3 is still open.
+
+
+## Phase 3K — Rest metadata loss diagnostic
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_REST_METADATA` when a rest carries articulation, lyric, or text content that `RestEvent` cannot retain.
+- Kept the rest event in the recovered score and preserved the separate existing rest-tie warning.
+- Added regression coverage confirming one rest remains in the model and the diagnostic points to the source note.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 71 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 audit across the remaining supported event forms and round-trip fixtures. Phase 3 acceptance remains open.
+
+
+## Phase 3L — Tie metadata loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_TIE_TYPE` for missing or non-`start`/`stop` sound or visual tie types.
+- Added `UNSUPPORTED_TIE_ATTRIBUTE` for tie attributes beyond the modeled `type` marker.
+- Added `UNMATCHED_VISUAL_TIE` when a `<tied>` visual marker has no matching `<tie>` sound marker and therefore cannot be represented by the current single tie-state model.
+- Preserved otherwise valid note events and added regression coverage for warning codes and source coordinates. Existing matching tie round-trip cases continue to pass.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 72 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue Phase 3 semantic round-trip and unsupported-field auditing; this increment does not close the overall interchange gate.
+
+## Phase 3M — Note display loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_NOTE_DISPLAY` when MusicXML `<dot>`, `<accidental>`, or `<notehead>` fields are present but the semantic event model retains only normalized pitch/duration.
+- Kept the note and its normalized duration in the recovered document instead of treating display metadata loss as a parse failure.
+- Added regression coverage for the diagnostic code, source coordinates, event retention, duration preservation, accidental, and notehead metadata.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 74 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit. The warning makes the currently audited display-only note loss explicit; it does not claim that note engraving metadata or the overall interchange gate is complete.
+
+## Phase 3N — Arbitrary articulation semantic round-trip
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Updated MusicXML import of `<other-articulation>` to retain its text value instead of retaining only the literal element name.
+- Confirmed the exporter/importer contract for arbitrary articulation strings: identifier-safe values use named articulation elements, while values such as `breath like` use `<other-articulation>` text and recover to the same semantic value.
+- Added a parse → export → parse regression test with deterministic diagnostics and articulation-value preservation.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 75 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. This closes one arbitrary-articulation loss path but does not close the overall interchange acceptance gate.
+
+## Phase 3O — Conflicting note type diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Compared MusicXML `<type>` metadata with the numeric `<duration>` that defines the semantic event duration.
+- Added source-located `UNSUPPORTED_NOTE_DISPLAY` when `<type>` is unknown or conflicts with the normalized numeric duration; the numeric duration remains authoritative during recovery.
+- Added regression coverage for a conflicting quarter-type/half-duration note, including event retention, duration preservation, and source coordinates.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. This makes conflicting display-duration metadata observable but does not close the overall interchange acceptance gate.
+
+## Phase 3P — Arbitrary dynamic semantic round-trip
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Parsed MusicXML `<other-dynamics>` text into the semantic dynamic value instead of retaining only the literal element name.
+- Exported non-standard semantic dynamic values through `<other-dynamics>` rather than downgrading them to text directions, preserving both dynamic kind and value through parse → export → parse.
+- Added regression coverage for the `custom-forte` dynamic value, deterministic export diagnostics, XML output, and reimported direction semantics.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Arbitrary dynamics now round-trip, but the overall interchange acceptance gate remains open.
+
+## Phase 3Q — Text direction formatting loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_WORDS_ATTRIBUTE` when MusicXML `<words>` carries formatting attributes that the semantic text direction model does not retain.
+- Preserved the `<words>` text value and its direction semantics while reporting the ignored formatting metadata.
+- Extended direction regression coverage to assert the diagnostic, source coordinates, retained `rit.` text, and deterministic tempo/text ordering.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Formatting diagnostics are now explicit for text directions, but the overall interchange acceptance gate remains open.
+
+## Phase 3R — Dynamic formatting loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_DYNAMICS_ATTRIBUTE` when a MusicXML `<dynamics>` container carries formatting attributes that the semantic dynamic model does not retain.
+- Preserved the contained dynamic value while reporting the ignored formatting metadata.
+- Extended direction regression coverage for dynamic, text, and tempo marks, including source-located diagnostics and deterministic semantic ordering.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Dynamic formatting loss is now explicit, but the overall interchange acceptance gate remains open.
+
+## Phase 3S — Direction voice-placement loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_DIRECTION_VOICE` when a MusicXML `<direction>` specifies a voice that cannot be represented by the current measure-owned direction model.
+- Preserved the direction's tempo, dynamic, or text marks while making the unsupported voice-specific placement explicit.
+- Extended the direction regression fixture to cover voice placement alongside direction, dynamic, words, and metronome metadata diagnostics.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Direction voice placement is now observable as loss, but the overall interchange acceptance gate remains open.
+
+## Phase 3T — Rest attribute loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_REST_ATTRIBUTE` when a MusicXML `<rest>` carries attributes such as `measure="yes"` that the semantic `RestEvent` does not retain.
+- Preserved the rest event and existing rest metadata diagnostics during recovery instead of dropping the event.
+- Extended rest regression coverage for attribute loss, metadata loss, event retention, and source coordinates.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Rest attribute loss is now explicit, but the overall interchange acceptance gate remains open.
+
+## Phase 3U — Export timing rounding diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added exporter diagnostics for timing values that cannot be represented exactly by the selected MusicXML divisions: `EXPORT_ONSET_ROUNDED` for numeric event onsets and `EXPORT_DURATION_ROUNDED` for event durations.
+- Kept export deterministic by retaining the existing nearest-tick conversion while making the timing loss observable.
+- Added a regression fixture for a one-third-measure numeric onset, asserting the warning, generated forward duration, and deterministic reimported rational onset.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 77 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Timing rounding is now visible, but the overall interchange acceptance gate remains open.
+
+## Phase 3V — Rest child-element loss diagnostics
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_REST_ELEMENT` diagnostics for MusicXML child elements inside `<rest>` that the semantic `RestEvent` does not retain, such as display-step and display-octave.
+- Preserved the recovered rest event and its duration; unsupported display metadata remains a warning rather than a parse failure.
+- Added regression coverage for diagnostic code, source coordinates, and rest-event retention.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; 78 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across the remaining importer/exporter boundaries. Phase 3 acceptance remains open until the documented supported subset has complete owned-fixture evidence.
+
+## Phase 3W — Three-part interchange checkpoint: supported semantic fixture matrix
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Part 1 — Supported semantic round-trip coverage
+
+- Added the owned `phase-3-multipart.musicxml` fixture for two parts, a two-staff part, staff-specific clefs, voices, directions, note annotations, and a transposed-looking altered pitch value.
+- Added deterministic parse → export → parse coverage for the fixture. The assertion compares the semantic document while excluding internal `id` fields because MusicXML does not carry the engine's generated object identities.
+- Confirmed part order, part names, staff count, direction values, and all supported event data survive the round trip.
+
+### Part 2 — Unsupported/loss recovery audit
+
+- Added `UNSUPPORTED_PITCH_ELEMENT` for unmodeled child elements inside `<pitch>`.
+- The parser retains the valid note and reports the unsupported child with source coordinates instead of silently dropping metadata or failing the note.
+- Existing rest-element diagnostics remain unchanged; no completed Phase 3 increment was rewritten.
+
+### Part 3 — Verification and gate evidence
+
+```text
+npm run verify   -> pass; 80 passed, 0 failed
+git diff --check -> pass
+```
+
+The three-part checkpoint satisfies the newly covered fixture and loss-audit evidence. Phase 3 is still open under PLAN.md because the full declared MusicXML subset has not yet been exhaustively covered by owned fixtures and the final acceptance gate has not been claimed.
+
+### Next work
+
+Continue from this checkpoint with the remaining documented importer/exporter semantic fields and loss cases. Do not reinterpret the internal-ID exclusion as general identity preservation; IDs remain engine-local and are intentionally outside this MusicXML subset contract.
+
+## Phase 3X — Exporter loss and recovery diagnostic coverage
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added regression coverage for invalid tempo direction values and unsupported tempo beat units, including the deterministic words fallback.
+- Added coverage for division-limit timing loss, rounded durations, and durations too small to represent in the selected MusicXML divisions.
+- Added coverage for staff measure-count mismatch during multi-staff export.
+- These tests exercise existing exporter diagnostics without changing completed exporter behavior or rewriting prior Phase 3 work.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; 83 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the remaining Phase 3 audit with unmodeled MusicXML metadata and semantic round-trip cases. The acceptance gate remains open until the declared subset has complete owned-fixture coverage and documented fidelity limits.
 
 ## Phase 3Y — Final declared-subset acceptance gate
 
