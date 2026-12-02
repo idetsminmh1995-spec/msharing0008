@@ -53,3 +53,23 @@ test("rejects an empty transaction without changing the document", () => {
   assert.equal(result.document, document);
   assert.equal(result.diagnostics[0]?.code, "TRANSACTION_EMPTY");
 });
+
+test("rejects a non-array command collection without throwing", () => {
+  const { document } = context();
+  const result = applyTransaction(document, null);
+  assert.equal(result.applied, false);
+  assert.equal(result.document, document);
+  assert.equal(result.diagnostics[0]?.code, "TRANSACTION_INVALID_COMMANDS");
+});
+
+test("rolls back and reports a malformed command that throws during evaluation", () => {
+  const { document, part, staff, measure, voice } = context();
+  const result = applyTransaction(document, [
+    { type: "insert-event", partId: part.id, staffId: staff.id, measureId: measure.id, voiceId: voice.id, event: note("note-1") },
+    null,
+  ]);
+  assert.equal(result.applied, false);
+  assert.equal(result.document, document);
+  assert.equal(result.diagnostics[0]?.code, "TRANSACTION_ABORTED");
+  assert.equal(result.diagnostics[1]?.code, "TRANSACTION_COMMAND_FAILED");
+});

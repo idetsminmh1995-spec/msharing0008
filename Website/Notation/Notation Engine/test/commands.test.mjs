@@ -110,8 +110,8 @@ test("serializes commands canonically and parses them back", async () => {
   const { parseCommand, serializeCommand } = await import("../dist/index.js");
   const command = { type: "update-measure", measureId: "measure-1", changes: { tempo: { beatUnit: 4, beatsPerMinute: 96 }, meter: { beatUnit: 4, beats: 3 } } };
   const serialized = serializeCommand(command);
-  assert.equal(serialized, '{"changes":{"meter":{"beatUnit":4,"beats":3},"tempo":{"beatUnit":4,"beatsPerMinute":96}},"measureId":"measure-1","type":"update-measure"}');
-  assert.deepEqual(parseCommand(serialized), { command: JSON.parse(serialized), diagnostics: [] });
+  assert.equal(serialized, '{"command":{"changes":{"meter":{"beatUnit":4,"beats":3},"tempo":{"beatUnit":4,"beatsPerMinute":96}},"measureId":"measure-1","type":"update-measure"},"format":"m-sharing-notation-command","version":1}');
+  assert.deepEqual(parseCommand(serialized), { command: JSON.parse(serialized).command, diagnostics: [] });
   assert.equal(serializeCommand(parseCommand(serialized).command), serialized);
 });
 
@@ -126,4 +126,11 @@ test("rejects malformed and unsupported serialized commands without throwing", a
     assert.equal(result.command, null);
     assert.equal(result.diagnostics[0]?.code, "COMMAND_INVALID_SERIALIZATION");
   }
+});
+
+test("rejects unknown command envelope versions with a stable version diagnostic", async () => {
+  const { parseCommand } = await import("../dist/index.js");
+  const result = parseCommand('{"format":"m-sharing-notation-command","version":2,"command":{"type":"delete-event","eventId":"n"}}');
+  assert.equal(result.command, null);
+  assert.equal(result.diagnostics[0]?.code, "COMMAND_UNSUPPORTED_SERIALIZATION_VERSION");
 });

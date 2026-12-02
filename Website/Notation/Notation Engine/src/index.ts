@@ -52,6 +52,7 @@ export {
   parseCommand,
   serializeCommand,
   type CommandParseResult,
+  type SerializedCommandEnvelope,
   type DeleteEventCommand,
   type InsertEventCommand,
   type ReplaceEventCommand,

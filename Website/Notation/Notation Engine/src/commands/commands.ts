@@ -123,9 +123,16 @@ export interface CommandParseResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-/** Serialize a command with recursively sorted object keys for stable storage. */
+export interface SerializedCommandEnvelope {
+  readonly format: "m-sharing-notation-command";
+  readonly version: 1;
+  readonly command: ScoreCommand;
+}
+
+/** Serialize a command in a versioned envelope with recursively sorted keys. */
 export function serializeCommand(command: ScoreCommand): string {
-  return JSON.stringify(sortObjectKeys(command));
+  const envelope: SerializedCommandEnvelope = { format: "m-sharing-notation-command", version: 1, command };
+  return JSON.stringify(sortObjectKeys(envelope));
 }
 
 /** Parse an untrusted serialized command without throwing. */
@@ -136,10 +143,16 @@ export function parseCommand(source: string): CommandParseResult {
   } catch {
     return { command: null, diagnostics: [commandDiagnostic("COMMAND_INVALID_SERIALIZATION", "Serialized command is not valid JSON")] };
   }
-  if (!isScoreCommand(value)) {
+  if (!isRecord(value) || value.format !== "m-sharing-notation-command") {
     return { command: null, diagnostics: [commandDiagnostic("COMMAND_INVALID_SERIALIZATION", "Serialized value is not a supported score command")] };
   }
-  return { command: value, diagnostics: [] };
+  if (value.version !== 1) {
+    return { command: null, diagnostics: [commandDiagnostic("COMMAND_UNSUPPORTED_SERIALIZATION_VERSION", `Unsupported command serialization version: ${String(value.version)}`)] };
+  }
+  if (!isScoreCommand(value.command)) {
+    return { command: null, diagnostics: [commandDiagnostic("COMMAND_INVALID_SERIALIZATION", "Serialized envelope contains an invalid command")] };
+  }
+  return { command: value.command, diagnostics: [] };
 }
 
 function commandDiagnostic(code: string, message: string): Diagnostic {

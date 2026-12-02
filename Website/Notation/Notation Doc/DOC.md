@@ -599,4 +599,36 @@ Serialized commands are a deterministic JSON representation, not yet a versioned
 
 ### Next step
 
-Continue Phase 2 by defining a versioned command envelope and hardening command deserialization/transaction edge cases before moving on to MusicXML export work.
+Continue Phase 2 by defining a versioned command envelope and hardening command deserialization/transaction edge cases.
+
+## Phase 2C follow-up — Versioned command envelope and defensive transactions
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Wrapped serialized commands in the stable `{ format: "m-sharing-notation-command", version: 1, command }` envelope and exposed its public type.
+- Added a stable `COMMAND_UNSUPPORTED_SERIALIZATION_VERSION` diagnostic for future/unknown envelope versions.
+- Hardened `applyTransaction()` against non-array inputs and malformed commands that throw during evaluation; both cases fail without changing the original document.
+- Added regression coverage for envelope round-trip/version rejection and transaction malformed-input rollback.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/commands/transaction.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Engine/test/transaction.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 40 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Follow-up gate: passed.** The serialized-command format now carries an explicit version, while transaction edge failures remain atomic and return stable diagnostics. This does not yet implement a migration mechanism between envelope versions. Phase 2 remains open for pitch/duration edits, broader score-structure commands, and remaining semantic metadata operations; the next step is to extend those command families before moving to Phase 3 MusicXML export.
