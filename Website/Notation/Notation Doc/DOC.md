@@ -1632,3 +1632,39 @@ This is the first Phase 6 foundation slice. It does not yet implement page justi
 ### Next step
 
 Integrate the deterministic layout result with score/page SVG composition, then add measurable justified versus non-justified page behavior and explicit clipping, collision, and oversized-system handling tests.
+
+## Phase 7A — Explicit transposition service foundation
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified; Phase 7 remains in progress
+
+### Scope and completed work
+
+Started the requested Phase 7 with a bounded semantic transposition capability; this does not claim completion of advanced notation or instrument support. Added public `transposeScore()` and `transposeScoreByInstrumentInterval()` APIs with explicit chromatic semitones and diatonic steps so pitch spelling is deterministic rather than inferred from semitones alone. Added `preserve` and `transpose` key-signature policies; transposed key signatures use the interval's chromatic/diatonic relationship and reject results outside the supported -7..7 fifths range. Notes and chord pitches transpose immutably while rests and non-pitch event semantics remain intact. Invalid intervals/options or out-of-range accidental/octave/key results return the original document with stable diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/transposition.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/transposition.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md` — synchronized Phase 6/7 status with repository evidence and this explicitly requested Phase 7 start.
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 117 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Capability status and limits
+
+- Chromatic/diatonic semantic transposition: **partial**; explicit intervals and tested ordinary/boundary cases are implemented.
+- Key-signature policy: **partial**; preserve/transpose behaviors are tested within the conventional fifths range.
+- Instrument transposition: **partial**. The service accepts an explicit caller-supplied written-to-concert (or reverse) interval. The document model does not yet carry instrument identity, transposition metadata, octave-displacement policy, or an instrument-family registry, so automatic instrument mapping is not claimed.
+- Engraving/rendering integration for transposed scores across instrument families is not yet evidenced. Phase 6 also remains in progress after its Phase 6A foundation; this increment did not implement outstanding page-layout acceptance work.
+- Drum/percussion, tablature, grace notes, repeats/endings/navigation, chord symbols, expanded lyric/dynamic/articulation families, and advanced instrument conventions remain deferred pending independent semantic and owned layout/render fixtures.
+
+### Next step
+
+Continue Phase 7 with an explicitly modeled instrument transposition policy and owned family fixtures only after deciding how instrument identity and written/concert pitch belong in the semantic document without breaking existing document/serialization contracts. Keep Phase 6 open for its separately documented layout acceptance work.

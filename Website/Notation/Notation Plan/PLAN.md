@@ -288,7 +288,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Page and continuous modes produce deterministic coordinates; clipping, overflow, and collisions have tests or diagnostics.
 - Justified and non-justified page options are tested with measurable expected bounds.
 
-**Status:** Not started. Depends on Phase 4 geometry and Phase 5 glyph metrics/rendering contracts.
+**Status:** In progress. Phase 6A has a verified deterministic system/page layout foundation in DOC.md. Page rendering integration, justified/non-justified behavior, and the remaining multi-page overflow/clipping acceptance work are still open; Phase 6 is not complete.
 
 ### Phase 7 — Advanced notation and instrument support
 
@@ -302,7 +302,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Unsupported instrument conventions or interchange details have stable diagnostics.
 - These tests do not imply feature parity with another product.
 
-**Status:** Not started as a consolidated phase. Any related primitive or parser work already present remains credited only to its documented historical milestone, not as completion of this future phase.
+**Status:** In progress by explicit user direction, beginning with a bounded semantic transposition increment. Existing related historical primitives or parser behavior are not reclassified as Phase 7 completion. Instrument identity/mapping, broader family fixtures, and engraving/layout acceptance remain open.
 
 ### Phase 8 — Quality, accessibility, performance, and production readiness
 
