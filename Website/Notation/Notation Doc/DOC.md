@@ -1155,3 +1155,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Formatting diagnostics are now explicit for text directions, but the overall interchange acceptance gate remains open.
+
+## Phase 3R — Dynamic formatting loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_DYNAMICS_ATTRIBUTE` when a MusicXML `<dynamics>` container carries formatting attributes that the semantic dynamic model does not retain.
+- Preserved the contained dynamic value while reporting the ignored formatting metadata.
+- Extended direction regression coverage for dynamic, text, and tempo marks, including source-located diagnostics and deterministic semantic ordering.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Dynamic formatting loss is now explicit, but the overall interchange acceptance gate remains open.

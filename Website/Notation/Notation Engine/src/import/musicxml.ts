@@ -421,6 +421,7 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
   for (const directionType of children(node, "direction-type")) {
     warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
     for (const dynamics of children(directionType, "dynamics")) {
+      if (Object.keys(dynamics.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DYNAMICS_ATTRIBUTE", "MusicXML dynamics formatting attributes are not represented by the semantic dynamic model", dynamics));
       for (const dynamic of dynamics.children) {
         if (dynamic.name.trim().length === 0) {
           diagnostics.push(xmlDiagnostic("warning", "EMPTY_DYNAMIC", `Dynamic <${dynamic.name}> is empty`, dynamic));

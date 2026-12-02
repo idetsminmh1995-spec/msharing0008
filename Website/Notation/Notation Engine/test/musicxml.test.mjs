@@ -357,11 +357,11 @@ test("warns on lyric attributes while retaining supported lyric text", () => {
 });
 
 test("warns when direction placement, attributes, or metronome details are unsupported", () => {
-  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction placement="left" directive="yes"><direction-type><words font-weight="bold">rit.</words><metronome parentheses="yes"><beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>100</per-minute></metronome></direction-type><sound tempo="100"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction placement="left" directive="yes"><direction-type><dynamics enclosure="circle"><mf/></dynamics><words font-weight="bold">rit.</words><metronome parentheses="yes"><beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>100</per-minute></metronome></direction-type><sound tempo="100"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
   assert.ok(result.document);
-  for (const code of ["UNSUPPORTED_DIRECTION_ATTRIBUTE", "UNSUPPORTED_DIRECTION_PLACEMENT", "UNSUPPORTED_WORDS_ATTRIBUTE", "UNSUPPORTED_METRONOME_ATTRIBUTE", "UNSUPPORTED_METRONOME_ELEMENT"]) assert.ok(codes(result).includes(code), code);
+  for (const code of ["UNSUPPORTED_DIRECTION_ATTRIBUTE", "UNSUPPORTED_DIRECTION_PLACEMENT", "UNSUPPORTED_DYNAMICS_ATTRIBUTE", "UNSUPPORTED_WORDS_ATTRIBUTE", "UNSUPPORTED_METRONOME_ATTRIBUTE", "UNSUPPORTED_METRONOME_ELEMENT"]) assert.ok(codes(result).includes(code), code);
   assert.equal(result.document.parts[0].staves[0].measures[0].tempo?.beatsPerMinute, 100);
-  assert.deepEqual(result.document.parts[0].staves[0].measures[0].directions?.map(({ kind, value }) => ({ kind, value })), [{ kind: "tempo", value: "100" }, { kind: "text", value: "rit." }]);
+  assert.deepEqual(result.document.parts[0].staves[0].measures[0].directions?.map(({ kind, value }) => ({ kind, value })), [{ kind: "tempo", value: "100" }, { kind: "dynamic", value: "mf" }, { kind: "text", value: "rit." }]);
   assert.ok(result.diagnostics.filter(({ code }) => code.startsWith("UNSUPPORTED_")).every(({ line, column }) => Number.isInteger(line) && Number.isInteger(column)));
 });
 
