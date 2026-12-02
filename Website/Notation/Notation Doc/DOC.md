@@ -998,3 +998,26 @@ git diff --check -> pass
 ### Next work
 
 Continue auditing the remaining supported container and leaf elements for ignored attributes and verify semantic equivalence through owned parse/export/parse fixtures. Phase 3 is still open.
+
+
+## Phase 3K — Rest metadata loss diagnostic
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_REST_METADATA` when a rest carries articulation, lyric, or text content that `RestEvent` cannot retain.
+- Kept the rest event in the recovered score and preserved the separate existing rest-tie warning.
+- Added regression coverage confirming one rest remains in the model and the diagnostic points to the source note.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 71 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 audit across the remaining supported event forms and round-trip fixtures. Phase 3 acceptance remains open.

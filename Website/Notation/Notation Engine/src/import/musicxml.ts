@@ -358,6 +358,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   const text = childText(node, "text");
   const rest = firstChild(node, "rest");
   if (rest !== undefined) {
+    if (articulations.length > 0 || lyrics.length > 0 || (text !== undefined && text.length > 0)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
     return { kind: "rest", ...common } satisfies RestEvent;
   }
