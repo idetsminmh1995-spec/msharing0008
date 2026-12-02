@@ -157,9 +157,11 @@ function parseMeasure(
 ): { readonly state: PartState; readonly measure: Measure } {
   const attributeNodes = children(node, "attributes");
   const firstNoteOffset = children(node, "note")[0]?.offset;
-  for (const attributes of attributeNodes) {
-    if (attributes !== attributeNodes[0] || (firstNoteOffset !== undefined && attributes.offset > firstNoteOffset)) {
-      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MID_MEASURE_ATTRIBUTES", "Attribute changes inside a measure cannot be represented by the measure-level model", attributes));
+  if (staffNumber === 1) {
+    for (const attributes of attributeNodes) {
+      if (attributes !== attributeNodes[0] || (firstNoteOffset !== undefined && attributes.offset > firstNoteOffset)) {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MID_MEASURE_ATTRIBUTES", "Attribute changes inside a measure cannot be represented by the measure-level model", attributes));
+      }
     }
   }
   const state = parseAttributesNode ? parseAttributes(attributeNodes[0], previousState, diagnostics, staffNumber) : previousState;

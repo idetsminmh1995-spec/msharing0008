@@ -882,3 +882,25 @@ npm run verify   -> pass; typecheck/build and 65 passed, 0 failed
 ### Design decision and next work
 
 Attribute changes remain measure-level semantics: parsing continues from the first attribute block, while later/in-measure blocks produce explicit diagnostics instead of being silently discarded. Nested tuplet stacking remains unsupported and is similarly warned. Phase 3 remains open; continue the owned-fixture semantic round-trip audit, especially export-side loss cases and timing/direction semantics, before evaluating the acceptance gate.
+
+
+## Phase 3F — Multi-staff warning deduplication
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Ensured `UNSUPPORTED_MID_MEASURE_ATTRIBUTES` is emitted once per source attribute block, even though the measure is parsed separately to construct each staff's state stream.
+- Added a two-staff regression case asserting the shared source-level warning is not duplicated.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 66 passed, 0 failed
+ git diff --check -> pass
+```
+
+### Next work
+
+Phase 3 remains open. Continue semantic round-trip and unsupported-loss auditing against owned fixtures; keep diagnostics stable and source-located, and only close the phase after all Phase 3 acceptance criteria in `PLAN.md` are demonstrated.

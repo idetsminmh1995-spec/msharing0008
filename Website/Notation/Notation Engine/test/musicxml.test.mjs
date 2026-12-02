@@ -300,3 +300,8 @@ test("warns when MusicXML changes attributes partway through a measure", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions></attributes><note><rest/><duration>1</duration></note><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
   assert.ok(codes(result).includes("UNSUPPORTED_MID_MEASURE_ATTRIBUTES"));
 });
+
+test("emits mid-measure attribute warnings once for a multi-staff part", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions><staves>2</staves></attributes><note><rest/><duration>1</duration><staff>1</staff></note><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes><note><rest/><duration>1</duration><staff>2</staff></note></measure></part></score-partwise>`);
+  assert.equal(codes(result).filter((code) => code === "UNSUPPORTED_MID_MEASURE_ATTRIBUTES").length, 1);
+});
