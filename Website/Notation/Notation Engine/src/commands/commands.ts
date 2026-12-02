@@ -8,14 +8,19 @@ import {
   type Voice,
   validateScore,
 } from "../document/model.js";
+import type { Pitch, WrittenDuration } from "../music/primitives.js";
 
 export interface InsertEventCommand { readonly type: "insert-event"; readonly partId: string; readonly staffId: string; readonly measureId: string; readonly voiceId: string; readonly event: ScoreEvent; readonly index?: number; }
 export interface DeleteEventCommand { readonly type: "delete-event"; readonly eventId: string; }
 export interface ReplaceEventCommand { readonly type: "replace-event"; readonly eventId: string; readonly event: ScoreEvent; }
+export interface SetEventPitchCommand { readonly type: "set-event-pitch"; readonly eventId: string; readonly pitch: Pitch; }
+export interface SetChordPitchCommand { readonly type: "set-chord-pitch"; readonly eventId: string; readonly pitchIndex: number; readonly pitch: Pitch; }
+export interface SetEventDurationCommand { readonly type: "set-event-duration"; readonly eventId: string; readonly duration: WrittenDuration; }
+export interface MoveEventCommand { readonly type: "move-event"; readonly eventId: string; readonly partId: string; readonly staffId: string; readonly measureId: string; readonly voiceId: string; readonly index?: number; }
 export interface UpdateMeasureCommand { readonly type: "update-measure"; readonly measureId: string; readonly changes: Readonly<Partial<Pick<Measure, "meter" | "clef" | "keySignature" | "tempo">>>; }
 export interface RenameStaffCommand { readonly type: "rename-staff"; readonly staffId: string; readonly name: string; }
 export interface LabelVoiceCommand { readonly type: "label-voice"; readonly voiceId: string; readonly label: string; }
-export type ScoreCommand = InsertEventCommand | DeleteEventCommand | ReplaceEventCommand | UpdateMeasureCommand | RenameStaffCommand | LabelVoiceCommand;
+export type ScoreCommand = InsertEventCommand | DeleteEventCommand | ReplaceEventCommand | SetEventPitchCommand | SetChordPitchCommand | SetEventDurationCommand | MoveEventCommand | UpdateMeasureCommand | RenameStaffCommand | LabelVoiceCommand;
 export interface CommandResult { readonly document: ScoreDocument; readonly applied: boolean; readonly diagnostics: readonly Diagnostic[]; }
 
 export function applyCommand(document: ScoreDocument, command: ScoreCommand): CommandResult {
@@ -23,6 +28,10 @@ export function applyCommand(document: ScoreDocument, command: ScoreCommand): Co
     case "insert-event": return insertEvent(document, command);
     case "delete-event": return deleteEvent(document, command);
     case "replace-event": return replaceEvent(document, command);
+    case "set-event-pitch": return setEventPitch(document, command);
+    case "set-chord-pitch": return setChordPitch(document, command);
+    case "set-event-duration": return setEventDuration(document, command);
+    case "move-event": return moveEvent(document, command);
     case "update-measure": return updateMeasure(document, command);
     case "rename-staff": return renameStaff(document, command);
     case "label-voice": return labelVoice(document, command);
@@ -48,6 +57,58 @@ function replaceEvent(document: ScoreDocument, command: ReplaceEventCommand): Co
   if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Event was not found: ${command.eventId}`);
   if (command.event.id !== command.eventId) return failure(document, "COMMAND_ID_CONFLICT", "Replacement event must keep the target id");
   return commitIfValid(document, replaceVoice(document, target, { ...target.voice, events: target.voice.events.map((event) => event.id === command.eventId ? command.event : event) }));
+}
+function setEventPitch(document: ScoreDocument, command: SetEventPitchCommand): CommandResult {
+  const target = findEvent(document, command.eventId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Event was not found: ${command.eventId}`);
+  const event = target.voice.events.find((candidate) => candidate.id === command.eventId);
+  if (event?.kind !== "note") return failure(document, "COMMAND_EVENT_KIND_MISMATCH", "Pitch can only be changed on a single-note event");
+  return commitIfValid(document, replaceVoice(document, target, {
+    ...target.voice,
+    events: target.voice.events.map((candidate) => candidate.id === command.eventId ? { ...event, pitch: command.pitch } : candidate),
+  }));
+}
+function setChordPitch(document: ScoreDocument, command: SetChordPitchCommand): CommandResult {
+  const target = findEvent(document, command.eventId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Event was not found: ${command.eventId}`);
+  const event = target.voice.events.find((candidate) => candidate.id === command.eventId);
+  if (event?.kind !== "chord") return failure(document, "COMMAND_EVENT_KIND_MISMATCH", "Chord pitch can only be changed on a chord event");
+  if (!Number.isInteger(command.pitchIndex) || command.pitchIndex < 0 || command.pitchIndex >= event.pitches.length) {
+    return failure(document, "COMMAND_INVALID_INDEX", `Pitch index is outside chord ${command.eventId}`);
+  }
+  const pitches = event.pitches.map((pitch, index) => index === command.pitchIndex ? command.pitch : pitch);
+  return commitIfValid(document, replaceVoice(document, target, {
+    ...target.voice,
+    events: target.voice.events.map((candidate) => candidate.id === command.eventId ? { ...event, pitches } : candidate),
+  }));
+}
+function setEventDuration(document: ScoreDocument, command: SetEventDurationCommand): CommandResult {
+  const target = findEvent(document, command.eventId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Event was not found: ${command.eventId}`);
+  return commitIfValid(document, replaceVoice(document, target, {
+    ...target.voice,
+    events: target.voice.events.map((event) => event.id === command.eventId ? { ...event, duration: command.duration } : event),
+  }));
+}
+function moveEvent(document: ScoreDocument, command: MoveEventCommand): CommandResult {
+  const source = findEvent(document, command.eventId);
+  if (source === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Event was not found: ${command.eventId}`);
+  const destination = findVoice(document, command.partId, command.staffId, command.measureId, command.voiceId);
+  if (destination === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", "Move destination voice was not found");
+
+  const movedEvent = source.voice.events.find((event) => event.id === command.eventId);
+  if (movedEvent === undefined) return failure(document, "COMMAND_TARGET_NOT_FOUND", `Event was not found: ${command.eventId}`);
+  const sourceEvents = source.voice.events.filter((event) => event.id !== command.eventId);
+  const withoutEvent = replaceVoice(document, source, { ...source.voice, events: sourceEvents });
+  const target = findVoice(withoutEvent, command.partId, command.staffId, command.measureId, command.voiceId);
+  if (target === null) return failure(document, "COMMAND_TARGET_NOT_FOUND", "Move destination voice was not found");
+  const index = command.index ?? target.voice.events.length;
+  if (!Number.isInteger(index) || index < 0 || index > target.voice.events.length) {
+    return failure(document, "COMMAND_INVALID_INDEX", `Move index is outside voice ${command.voiceId}`);
+  }
+  const events = [...target.voice.events];
+  events.splice(index, 0, movedEvent);
+  return commitIfValid(document, replaceVoice(withoutEvent, target, { ...target.voice, events }));
 }
 function updateMeasure(document: ScoreDocument, command: UpdateMeasureCommand): CommandResult {
   const target = findMeasure(document, command.measureId);
@@ -171,6 +232,16 @@ function isScoreCommand(value: unknown): value is ScoreCommand {
       return typeof value.eventId === "string";
     case "replace-event":
       return typeof value.eventId === "string" && isScoreEventShape(value.event);
+    case "set-event-pitch":
+      return typeof value.eventId === "string" && isPitchShape(value.pitch);
+    case "set-chord-pitch":
+      return typeof value.eventId === "string" && Number.isInteger(value.pitchIndex) && isPitchShape(value.pitch);
+    case "set-event-duration":
+      return typeof value.eventId === "string" && isDurationShape(value.duration);
+    case "move-event":
+      return typeof value.eventId === "string" && typeof value.partId === "string"
+        && typeof value.staffId === "string" && typeof value.measureId === "string"
+        && typeof value.voiceId === "string" && (value.index === undefined || Number.isInteger(value.index));
     case "update-measure":
       return typeof value.measureId === "string" && isMeasureChangesShape(value.changes);
     case "rename-staff":
@@ -197,6 +268,10 @@ function isScoreEventShape(value: unknown): value is ScoreEvent {
 function isPitchShape(value: unknown): boolean {
   return isRecord(value) && typeof value.step === "string" && "ABCDEFG".includes(value.step)
     && typeof value.alter === "number" && typeof value.octave === "number";
+}
+
+function isDurationShape(value: unknown): value is WrittenDuration {
+  return isRecord(value) && typeof value.numerator === "number" && typeof value.denominator === "number";
 }
 
 function isMeasureChangesShape(value: unknown): boolean {

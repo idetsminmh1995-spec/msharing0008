@@ -134,3 +134,110 @@ test("rejects unknown command envelope versions with a stable version diagnostic
   assert.equal(result.command, null);
   assert.equal(result.diagnostics[0]?.code, "COMMAND_UNSUPPORTED_SERIALIZATION_VERSION");
 });
+
+test("changes note pitch and event duration immutably", () => {
+  const { document, part, staff, measure, voice } = target();
+  const inserted = applyCommand(document, {
+    type: "insert-event", partId: part.id, staffId: staff.id, measureId: measure.id,
+    voiceId: voice.id, event: note("note-1"),
+  });
+  const pitched = applyCommand(inserted.document, {
+    type: "set-event-pitch", eventId: "note-1", pitch: { step: "F", alter: 1, octave: 5 },
+  });
+  const lengthened = applyCommand(pitched.document, {
+    type: "set-event-duration", eventId: "note-1", duration: { numerator: 1, denominator: 2 },
+  });
+  assert.equal(pitched.applied, true);
+  assert.equal(lengthened.applied, true);
+  assert.deepEqual(lengthened.document.parts[0].staves[0].measures[0].voices[0].events[0], {
+    ...note("note-1"), pitch: { step: "F", alter: 1, octave: 5 }, duration: { numerator: 1, denominator: 2 },
+  });
+  assert.equal(document.parts[0].staves[0].measures[0].voices[0].events.length, 0);
+});
+
+test("rejects pitch edits for non-note events and rolls back invalid duration changes", () => {
+  const { document, part, staff, measure, voice } = target();
+  const rest = { kind: "rest", id: "rest-1", duration: { numerator: 1, denominator: 4 } };
+  const inserted = applyCommand(document, {
+    type: "insert-event", partId: part.id, staffId: staff.id, measureId: measure.id,
+    voiceId: voice.id, event: rest,
+  });
+  const pitch = applyCommand(inserted.document, {
+    type: "set-event-pitch", eventId: rest.id, pitch: { step: "C", alter: 0, octave: 4 },
+  });
+  assert.equal(pitch.applied, false);
+  assert.equal(pitch.document, inserted.document);
+  assert.equal(pitch.diagnostics[0]?.code, "COMMAND_EVENT_KIND_MISMATCH");
+
+  const noteAdded = applyCommand(inserted.document, {
+    type: "insert-event", partId: part.id, staffId: staff.id, measureId: measure.id,
+    voiceId: voice.id, event: note("note-1"),
+  });
+  const invalid = applyCommand(noteAdded.document, {
+    type: "set-event-duration", eventId: "note-1", duration: { numerator: 5, denominator: 1 },
+  });
+  assert.equal(invalid.applied, false);
+  assert.equal(invalid.document, noteAdded.document);
+  assert.equal(invalid.diagnostics.some(({ code }) => code === "MEASURE_OVERFULL"), true);
+});
+
+test("moves an event to another voice while preserving its semantic value", () => {
+  const { document, part, staff, measure, voice } = target();
+  const secondVoice = { id: "voice-2", events: [] };
+  const twoVoiceDocument = {
+    ...document,
+    parts: [{ ...part, staves: [{ ...staff, measures: [{ ...measure, voices: [voice, secondVoice] }] }] }],
+  };
+  const inserted = applyCommand(twoVoiceDocument, {
+    type: "insert-event", partId: part.id, staffId: staff.id, measureId: measure.id,
+    voiceId: voice.id, event: note("note-1"),
+  });
+  const moved = applyCommand(inserted.document, {
+    type: "move-event", eventId: "note-1", partId: part.id, staffId: staff.id,
+    measureId: measure.id, voiceId: secondVoice.id, index: 0,
+  });
+  assert.equal(moved.applied, true);
+  assert.deepEqual(moved.document.parts[0].staves[0].measures[0].voices[0].events, []);
+  assert.deepEqual(moved.document.parts[0].staves[0].measures[0].voices[1].events, [note("note-1")]);
+  assert.deepEqual(inserted.document.parts[0].staves[0].measures[0].voices[0].events, [note("note-1")]);
+});
+
+test("changes a selected chord tone by pitch index", () => {
+  const { document, part, staff, measure, voice } = target();
+  const chord = {
+    kind: "chord", id: "chord-1", duration: { numerator: 1, denominator: 4 },
+    pitches: [{ step: "C", alter: 0, octave: 4 }, { step: "E", alter: 0, octave: 4 }],
+  };
+  const inserted = applyCommand(document, {
+    type: "insert-event", partId: part.id, staffId: staff.id, measureId: measure.id,
+    voiceId: voice.id, event: chord,
+  });
+  const result = applyCommand(inserted.document, {
+    type: "set-chord-pitch", eventId: chord.id, pitchIndex: 1,
+    pitch: { step: "F", alter: 1, octave: 4 },
+  });
+  assert.equal(result.applied, true);
+  assert.deepEqual(result.document.parts[0].staves[0].measures[0].voices[0].events[0].pitches, [
+    { step: "C", alter: 0, octave: 4 }, { step: "F", alter: 1, octave: 4 },
+  ]);
+  const invalidIndex = applyCommand(result.document, {
+    type: "set-chord-pitch", eventId: chord.id, pitchIndex: 2,
+    pitch: { step: "G", alter: 0, octave: 4 },
+  });
+  assert.equal(invalidIndex.applied, false);
+  assert.equal(invalidIndex.document, result.document);
+  assert.equal(invalidIndex.diagnostics[0]?.code, "COMMAND_INVALID_INDEX");
+});
+
+test("round-trips the new pitch, duration, chord-pitch, and move command variants", async () => {
+  const { parseCommand, serializeCommand } = await import("../dist/index.js");
+  const commands = [
+    { type: "set-event-pitch", eventId: "note-1", pitch: { step: "D", alter: -1, octave: 5 } },
+    { type: "set-chord-pitch", eventId: "chord-1", pitchIndex: 2, pitch: { step: "A", alter: 0, octave: 3 } },
+    { type: "set-event-duration", eventId: "rest-1", duration: { numerator: 3, denominator: 8 } },
+    { type: "move-event", eventId: "event-1", partId: "part-1", staffId: "staff-1", measureId: "measure-2", voiceId: "voice-1", index: 0 },
+  ];
+  for (const command of commands) {
+    assert.deepEqual(parseCommand(serializeCommand(command)), { command, diagnostics: [] });
+  }
+});

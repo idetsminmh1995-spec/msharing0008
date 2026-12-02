@@ -631,4 +631,38 @@ git diff --check -> pass
 
 ### Gate decision and limitations
 
-**Follow-up gate: passed.** The serialized-command format now carries an explicit version, while transaction edge failures remain atomic and return stable diagnostics. This does not yet implement a migration mechanism between envelope versions. Phase 2 remains open for pitch/duration edits, broader score-structure commands, and remaining semantic metadata operations; the next step is to extend those command families before moving to Phase 3 MusicXML export.
+**Follow-up gate: passed.** The serialized-command format now carries an explicit version, while transaction edge failures remain atomic and return stable diagnostics. This does not yet implement a migration mechanism between envelope versions. Phase 2 remains open for broader score-structure commands and remaining semantic metadata operations.
+
+## Phase 2D — Pitch, duration, and voice movement commands
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 2 remains in progress
+
+### Completed work
+
+- Added `set-event-pitch` for single-note events and `set-chord-pitch` for an indexed chord tone.
+- Added `set-event-duration` for note, rest, and chord events; candidate documents are validated so an overfull measure rolls back atomically.
+- Added `move-event` to move an event across voices/staves/measures by destination IDs and optional insertion index, preserving source immutability and validating the resulting score.
+- Extended the versioned command parser/serializer and public command types for all new operations.
+- Strengthened score validation to reject invalid runtime pitch-step values with `INVALID_PITCH_STEP`.
+- Added regression tests for successful edits, chord-tone selection, kind/index errors, overflow rollback, voice movement, and serialization round trips.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/commands.test.mjs`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 45 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 2D gate: passed.** Pitch and duration edits, indexed chord-tone edits, and event movement are immutable, deterministic commands whose results pass score validation before commit. Chord pitch selection is index-based for now. Phase 2 remains open for add/remove part, staff, measure, and voice operations and further semantic metadata commands; implement those structural operations next before starting Phase 3.

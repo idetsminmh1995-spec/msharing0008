@@ -367,6 +367,13 @@ function validateTuplet(tuplet: TupletRatio, eventId: string, diagnostics: Diagn
 }
 
 function validatePitch(pitch: Pitch, eventId: string, diagnostics: Diagnostic[]): void {
+  if (!("ABCDEFG" as string).includes(pitch.step)) {
+    diagnostics.push({
+      severity: "error",
+      code: "INVALID_PITCH_STEP",
+      message: `Event ${eventId} pitch step is unsupported`,
+    });
+  }
   if (!Number.isFinite(pitch.alter)) {
     diagnostics.push({
       severity: "error",
