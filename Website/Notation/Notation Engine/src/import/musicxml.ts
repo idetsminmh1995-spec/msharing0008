@@ -327,19 +327,6 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTE_ATTRIBUTE", "MusicXML note attributes are not represented by the semantic event model", node));
   warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
-  const displayFields = [
-    ...(children(node, "dot").length === 0 ? [] : ["dot"]),
-    ...(firstChild(node, "accidental") === undefined ? [] : ["accidental"]),
-    ...(firstChild(node, "notehead") === undefined ? [] : ["notehead"]),
-  ];
-  if (displayFields.length > 0) {
-    diagnostics.push(xmlDiagnostic(
-      "warning",
-      "UNSUPPORTED_NOTE_DISPLAY",
-      `MusicXML note display fields are not represented by the semantic event model: ${displayFields.join(", ")}`,
-      firstChild(node, displayFields[0] ?? "type") ?? node,
-    ));
-  }
   const tieNodes = children(node, "tie");
   for (const tie of tieNodes) {
     const type = attr(tie, "type");
@@ -369,6 +356,22 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   } catch (error: unknown) {
     diagnostics.push(xmlDiagnostic("error", "INVALID_NOTE_DURATION", errorMessage(error), node));
     return null;
+  }
+  const typeNode = firstChild(node, "type");
+  const typeDuration = typeDurationValue(typeNode?.text.trim());
+  const displayFields = [
+    ...(children(node, "dot").length === 0 ? [] : ["dot"]),
+    ...(firstChild(node, "accidental") === undefined ? [] : ["accidental"]),
+    ...(firstChild(node, "notehead") === undefined ? [] : ["notehead"]),
+    ...(typeNode !== undefined && (typeDuration === undefined || typeDuration.numerator !== writtenDuration.numerator || typeDuration.denominator !== writtenDuration.denominator) ? ["type"] : []),
+  ];
+  if (displayFields.length > 0) {
+    diagnostics.push(xmlDiagnostic(
+      "warning",
+      "UNSUPPORTED_NOTE_DISPLAY",
+      `MusicXML note display fields are not represented by the semantic event model: ${displayFields.join(", ")}`,
+      firstChild(node, displayFields[0] ?? "type") ?? node,
+    ));
   }
   const tuplet = parseTuplet(node, diagnostics);
   if (hasChild(node, "grace")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE", "Grace notes are not part of the Phase 1 subset", node));
@@ -438,6 +441,21 @@ function parseArticulations(node: XmlNode): string[] {
   return children(node, "notations").flatMap((notations) => children(notations, "articulations").flatMap((articulations) => articulations.children
     .map((child) => child.name === "other-articulation" ? child.text.trim() : child.name)
     .filter((value) => value.length > 0)));
+}
+
+function typeDurationValue(value: string | undefined): { readonly numerator: number; readonly denominator: number } | undefined {
+  const durations: Readonly<Record<string, { readonly numerator: number; readonly denominator: number }>> = {
+    breve: { numerator: 2, denominator: 1 },
+    whole: { numerator: 1, denominator: 1 },
+    half: { numerator: 1, denominator: 2 },
+    quarter: { numerator: 1, denominator: 4 },
+    eighth: { numerator: 1, denominator: 8 },
+    "16th": { numerator: 1, denominator: 16 },
+    "32nd": { numerator: 1, denominator: 32 },
+    "64th": { numerator: 1, denominator: 64 },
+    "128th": { numerator: 1, denominator: 128 },
+  };
+  return value === undefined ? undefined : durations[value];
 }
 
 function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {

@@ -1089,3 +1089,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. This closes one arbitrary-articulation loss path but does not close the overall interchange acceptance gate.
+
+## Phase 3O — Conflicting note type diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Compared MusicXML `<type>` metadata with the numeric `<duration>` that defines the semantic event duration.
+- Added source-located `UNSUPPORTED_NOTE_DISPLAY` when `<type>` is unknown or conflicts with the normalized numeric duration; the numeric duration remains authoritative during recovery.
+- Added regression coverage for a conflicting quarter-type/half-duration note, including event retention, duration preservation, and source coordinates.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. This makes conflicting display-duration metadata observable but does not close the overall interchange acceptance gate.

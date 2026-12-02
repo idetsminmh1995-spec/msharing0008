@@ -382,6 +382,17 @@ test("warns when note dots cannot round-trip while retaining duration", () => {
   assert.equal(Number.isInteger(diagnostic?.column), true);
 });
 
+test("diagnoses conflicting note type metadata while retaining numeric duration", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_NOTE_DISPLAY");
+  assert.ok(diagnostic);
+  assert.match(diagnostic.message, /type/);
+  assert.deepEqual(result.document.parts[0].staves[0].measures[0].voices[0].events[0].duration, { numerator: 1, denominator: 2 });
+  assert.equal(Number.isInteger(diagnostic.line), true);
+  assert.equal(Number.isInteger(diagnostic.column), true);
+});
+
 test("reports accidental and notehead display loss without dropping the note", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><accidental>sharp</accidental><notehead>diamond</notehead></note></measure></part></score-partwise>`);
   assert.ok(result.document);
