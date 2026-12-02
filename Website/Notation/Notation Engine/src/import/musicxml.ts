@@ -220,6 +220,7 @@ function parseMeasure(
         if (firstChild(child, "voice") !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_VOICE", "Direction voice placement is not represented by the measure-owned direction model", firstChild(child, "voice") ?? child));
         for (const sound of children(child, "sound")) {
           if (Object.keys(sound.attributes).some((name) => name !== "tempo")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
+          if (attr(sound, "dalsegno") !== undefined || attr(sound, "tocoda") !== undefined || attr(sound, "fine") !== undefined || attr(sound, "segno") !== undefined || attr(sound, "coda") !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NAVIGATION_CONTROL", "MusicXML sound navigation controls are not modeled; visual segno/coda marks are retained", sound));
         }
       }
       const directionStaff = parseStaffNumber(child, diagnostics);
@@ -551,7 +552,11 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
   if (placement !== undefined && normalizedPlacement === undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_PLACEMENT", `Direction placement ${placement} is not represented`, node));
   if (tempo !== undefined) marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
   for (const directionType of children(node, "direction-type")) {
-    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
+    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome", "segno", "coda"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
+    for (const name of ["segno", "coda"] as const) for (const [index, symbol] of children(directionType, name).entries()) {
+      if (symbol.children.length > 0 || symbol.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NAVIGATION_MARK_CONTENT", `MusicXML ${name} mark content is not represented`, symbol));
+      marks.push({ id: `${idPrefix}-${name}-${index + 1}`, kind: "navigation", value: name, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+    }
     for (const dynamics of children(directionType, "dynamics")) {
       if (Object.keys(dynamics.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DYNAMICS_ATTRIBUTE", "MusicXML dynamics formatting attributes are not represented by the semantic dynamic model", dynamics));
       for (const dynamic of dynamics.children) {

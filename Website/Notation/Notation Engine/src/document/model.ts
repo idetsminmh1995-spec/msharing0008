@@ -82,7 +82,7 @@ export type ScoreEvent = NoteEvent | RestEvent | ChordEvent;
 
 export interface DirectionMark {
   readonly id: string;
-  readonly kind: "tempo" | "dynamic" | "text";
+  readonly kind: "tempo" | "dynamic" | "text" | "navigation";
   readonly value: string;
   readonly placement?: "above" | "below";
 }
@@ -227,9 +227,10 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
         checkUniqueId(measure.id, "measure", ids, diagnostics);
         for (const direction of measure.directions ?? []) {
           checkUniqueId(direction.id, "direction", ids, diagnostics);
-          if (direction.kind !== "tempo" && direction.kind !== "dynamic" && direction.kind !== "text") {
+          if (direction.kind !== "tempo" && direction.kind !== "dynamic" && direction.kind !== "text" && direction.kind !== "navigation") {
             diagnostics.push({ severity: "error", code: "UNSUPPORTED_DIRECTION_KIND", message: `Direction ${direction.id} kind is unsupported` });
           }
+          if (direction.kind === "navigation" && direction.value !== "segno" && direction.value !== "coda") diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_MARK", message: `Navigation mark ${direction.id} must be segno or coda` });
           if (direction.placement !== undefined && direction.placement !== "above" && direction.placement !== "below") {
             diagnostics.push({ severity: "error", code: "INVALID_DIRECTION_PLACEMENT", message: `Direction ${direction.id} placement is unsupported` });
           }

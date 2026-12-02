@@ -174,6 +174,13 @@ function directionXml(directions: readonly DirectionMark[], measureTempo: Tempo 
       if (beatUnitName === undefined) diagnostics.push({ severity: "warning", code: "EXPORT_UNSUPPORTED_TEMPO_UNIT", message: `Tempo beat unit ${beatUnit} is not directly supported; quarter note used` });
       return `<direction${placement}><direction-type><metronome><beat-unit>${beatUnitName ?? "quarter"}</beat-unit><per-minute>${bpm}</per-minute></metronome></direction-type><sound tempo="${bpm}"/><staff>${staff}</staff></direction>`;
     }
+    if (direction.kind === "navigation") {
+      if (direction.value !== "segno" && direction.value !== "coda") {
+        diagnostics.push({ severity: "warning", code: "EXPORT_INVALID_NAVIGATION_MARK", message: `Direction ${direction.id} has an unsupported navigation mark and was omitted` });
+        return "";
+      }
+      return `<direction${placement}><direction-type><${direction.value}/></direction-type><staff>${staff}</staff></direction>`;
+    }
     if (direction.kind === "dynamic" && /^(pppp|ppp|pp|p|mp|mf|f|ff|fff|ffff|sf|sfp|sfpp|fp|rf|rfz|sfz|sffz|fz|n|pf)$/.test(direction.value)) return `<direction${placement}><direction-type><dynamics><${direction.value}/></dynamics></direction-type><staff>${staff}</staff></direction>`;
     if (direction.kind === "dynamic") return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
     return `<direction${placement}><direction-type><words>${escapeXml(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;

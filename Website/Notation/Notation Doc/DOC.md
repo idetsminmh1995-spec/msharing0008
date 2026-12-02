@@ -1872,3 +1872,28 @@ git diff --check -> pass
 ### Boundary and next step
 
 This fixture does not satisfy Plan Section 4.2's grace-note spacing and no-collision layout checks. Grace notes currently have no engraved geometry, spacing reservation, or collision-resolution behavior. Timing-steal/make-time semantics are unsupported and reported. Keep grace notes **partial** until owned approved layout/render fixtures demonstrate spacing and collision behavior; continue Phase 7 with the next independent capability rather than treating this increment as phase completion.
+
+## Phase 7G — Visual segno/coda marks
+
+**Date:** 2026-12-03
+
+**Status:** Partial. Visual segno/coda marks have typed semantic representation and MusicXML round-trip; navigation relationships/actions and dedicated engraving are not implemented.
+
+### Changes
+
+- Added a `navigation` direction kind constrained to the supported values `segno` and `coda`.
+- MusicXML import preserves visual `<segno/>` and `<coda/>` direction symbols. Export writes those visual symbols deterministically.
+- MusicXML sound attributes for navigation actions such as `dalsegno`, `tocoda`, `fine`, and navigation targets remain unsupported and emit `UNSUPPORTED_NAVIGATION_CONTROL`.
+- The geometry pipeline keeps a deterministic direction placeholder but emits `GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED`; the placeholder is not a dedicated musical glyph or validated navigation layout.
+- Tests cover semantic parse, validation, MusicXML round-trip, unsupported sound actions, and geometry fallback diagnostics.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 126 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Boundary and next step
+
+This is only visual-symbol retention: there is no navigation target/relationship model, traversal semantics, relationship validation, or dedicated glyph/collision fixture. Segno/coda therefore remain **partial** under Plan Section 4.2. Add owned structural fixtures and defined relationship semantics before claiming navigation support; continue other Phase 7 families independently.

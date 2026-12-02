@@ -49,9 +49,22 @@ test("round-trips repeat barlines and first-ending boundaries with semantic vali
   assert.ok(validationCodes.includes("ENDING_WITHOUT_START"));
 });
 
-test("reports unsupported segno/coda navigation with a stable MusicXML diagnostic", () => {
-  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><segno/><coda/></direction-type></direction></measure></part></score-partwise>`);
-  assert.ok(codes(result).includes("UNSUPPORTED_DIRECTION_TYPE"));
+test("round-trips visual segno/coda marks and diagnoses unsupported navigation actions", () => {
+  const source = `<score-partwise><part id="P1"><measure><direction><direction-type><segno/></direction-type></direction><direction><direction-type><coda/></direction-type><sound dalsegno="segno"/></direction></measure></part></score-partwise>`;
+  const result = parseMusicXml(source);
+  assert.ok(result.document);
+  assert.deepEqual(result.document.parts[0].staves[0].measures[0].directions.map(({ kind, value }) => ({ kind, value })), [
+    { kind: "navigation", value: "segno" },
+    { kind: "navigation", value: "coda" },
+  ]);
+  assert.ok(codes(result).includes("UNSUPPORTED_NAVIGATION_CONTROL"));
+  assert.deepEqual(validateScore(result.document), []);
+  const roundTrip = parseMusicXml(exportMusicXml(result.document).source);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].directions.map(({ kind, value }) => ({ kind, value })), [
+    { kind: "navigation", value: "segno" },
+    { kind: "navigation", value: "coda" },
+  ]);
+  assert.ok(engraveScore(result.document).diagnostics.some(({ code }) => code === "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED"));
 });
 
 test("round-trips lyric verses, syllables, elision, and extensions with deterministic engraving", async () => {
