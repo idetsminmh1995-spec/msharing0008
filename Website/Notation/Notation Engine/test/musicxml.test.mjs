@@ -411,13 +411,13 @@ test("reports accidental and notehead display loss without dropping the note", (
 });
 
 test("warns when a rest has articulation, lyric, or text metadata that cannot be retained", () => {
-  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest/><duration>1</duration><notations><articulations><staccato/></articulations></notations><lyric><text>uh</text></lyric><text>cue</text></note></measure></part></score-partwise>`);
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><rest measure="yes"/><duration>1</duration><notations><articulations><staccato/></articulations></notations><lyric><text>uh</text></lyric><text>cue</text></note></measure></part></score-partwise>`);
   assert.ok(result.document);
-  assert.ok(codes(result).includes("UNSUPPORTED_REST_METADATA"));
+  for (const code of ["UNSUPPORTED_REST_ATTRIBUTE", "UNSUPPORTED_REST_METADATA"]) assert.ok(codes(result).includes(code), code);
   const events = result.document.parts[0].staves[0].measures[0].voices[0].events;
   assert.equal(events.length, 1);
   assert.equal(events[0].kind, "rest");
-  const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_REST_METADATA");
+  const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_REST_ATTRIBUTE");
   assert.equal(Number.isInteger(diagnostic?.line), true);
   assert.equal(Number.isInteger(diagnostic?.column), true);
 });

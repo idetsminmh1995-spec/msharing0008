@@ -1199,3 +1199,25 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Direction voice placement is now observable as loss, but the overall interchange acceptance gate remains open.
+
+## Phase 3T — Rest attribute loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_REST_ATTRIBUTE` when a MusicXML `<rest>` carries attributes such as `measure="yes"` that the semantic `RestEvent` does not retain.
+- Preserved the rest event and existing rest metadata diagnostics during recovery instead of dropping the event.
+- Extended rest regression coverage for attribute loss, metadata loss, event retention, and source coordinates.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 76 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue the Phase 3 semantic round-trip and unsupported-field audit across remaining exporter/importer boundaries. Rest attribute loss is now explicit, but the overall interchange acceptance gate remains open.
