@@ -6,6 +6,7 @@ export type LayoutMode = "continuous" | "page";
 
 export interface LayoutOptions {
   readonly mode?: LayoutMode;
+  readonly justify?: boolean;
   readonly systemWidth?: number;
   readonly pageWidth?: number;
   readonly pageHeight?: number;
@@ -61,6 +62,7 @@ export interface ScoreLayoutResult {
 
 const DEFAULT_OPTIONS: Required<LayoutOptions> = {
   mode: "continuous",
+  justify: false,
   systemWidth: 720,
   pageWidth: 800,
   pageHeight: 1000,
@@ -189,13 +191,29 @@ function paginateSystems(
 ): { readonly systems: readonly LayoutSystem[]; readonly pages: readonly LayoutPage[] } {
   if (systems.length === 0) return { systems: [], pages: [] };
   const usableHeight = Math.max(1, options.pageHeight - options.marginY * 2);
+  const usableWidth = Math.max(1, options.pageWidth - options.marginX * 2);
   const positioned: LayoutSystem[] = [];
   const pageBuckets: LayoutSystem[][] = [];
   let pageIndex = 0;
   let pageY = options.marginY;
   let pageSystems: LayoutSystem[] = [];
 
+  if (options.systemGap < 0) {
+    diagnostics.push({
+      severity: "warning",
+      code: "LAYOUT_SYSTEM_COLLISION",
+      message: "Negative system gap can make adjacent systems overlap",
+    });
+  }
+
   for (const system of systems) {
+    if (options.mode === "page" && system.bounds.width > usableWidth) {
+      diagnostics.push({
+        severity: "warning",
+        code: "LAYOUT_SYSTEM_EXCEEDS_PAGE_WIDTH",
+        message: `System ${system.systemIndex} is wider than the page's usable width`,
+      });
+    }
     const systemHeight = system.bounds.height;
     const needsBreak = options.mode === "page" && pageSystems.length > 0 && pageY + systemHeight > options.pageHeight - options.marginY;
     if (needsBreak) {
@@ -228,11 +246,14 @@ function paginateSystems(
   }
 
   const pages = pageBuckets.map((pageSystems, index) => {
-    const content = unionBounds(pageSystems.map((system) => system.bounds));
+    const pageSystemsWithJustification = options.justify
+      ? pageSystems.map((system) => justifySystem(system, options.marginX, usableWidth))
+      : pageSystems;
+    const content = unionBounds(pageSystemsWithJustification.map((system) => system.bounds));
     const bounds = { x: 0, y: 0, width: options.pageWidth, height: options.pageHeight };
-    return { pageIndex: index, width: options.pageWidth, height: options.pageHeight, bounds, systems: pageSystems, content };
+    return { pageIndex: index, width: options.pageWidth, height: options.pageHeight, bounds, systems: pageSystemsWithJustification, content };
   }).map(({ content: _content, ...page }) => page);
-  return { systems: positioned, pages };
+  return { systems: pages.flatMap((page) => page.systems), pages };
 }
 
 function translateSystem(system: LayoutSystem, pageIndex: number, y: number): LayoutSystem {
@@ -246,6 +267,25 @@ function translateSystem(system: LayoutSystem, pageIndex: number, y: number): La
       ...staff,
       bounds: translateRect(staff.bounds),
       measures: staff.measures.map((measure) => ({ ...measure, bounds: translateRect(measure.bounds) })),
+    })),
+  };
+}
+
+function justifySystem(system: LayoutSystem, originX: number, targetWidth: number): LayoutSystem {
+  if (system.bounds.width <= 0 || Math.abs(system.bounds.width - targetWidth) < 0.000001) return system;
+  const scale = targetWidth / system.bounds.width;
+  const scaleRect = (rect: Rect): Rect => ({
+    ...rect,
+    x: originX + (rect.x - system.bounds.x) * scale,
+    width: rect.width * scale,
+  });
+  return {
+    ...system,
+    bounds: { ...system.bounds, x: originX, width: targetWidth },
+    staves: system.staves.map((staff) => ({
+      ...staff,
+      bounds: scaleRect(staff.bounds),
+      measures: staff.measures.map((measure) => ({ ...measure, bounds: scaleRect(measure.bounds) })),
     })),
   };
 }

@@ -1668,3 +1668,32 @@ git diff --check -> pass
 ### Next step
 
 Continue Phase 7 with an explicitly modeled instrument transposition policy and owned family fixtures only after deciding how instrument identity and written/concert pitch belong in the semantic document without breaking existing document/serialization contracts. Keep Phase 6 open for its separately documented layout acceptance work.
+
+## Phase 6 — Score layout and page composition completion
+
+**Date:** 2026-12-03
+**Status:** Complete for the deterministic layout and page-composition contract
+
+### Acceptance evidence
+
+- The owned layout fixture now contains a piano-style grand staff (two staves in one part) plus a second part, with six measures per staff. It deterministically produces six systems and six pages in the page fixture.
+- Measures are preserved exactly once and in source order across systems and pages. System, staff, measure, page, margin, and page-bound assertions are covered by `test/layout.test.mjs`.
+- Continuous and page modes are compared for deterministic output. Page mode reports stable width and height overflow diagnostics (`LAYOUT_SYSTEM_EXCEEDS_PAGE_WIDTH`, `LAYOUT_SYSTEM_EXCEEDS_PAGE`), and negative inter-system spacing reports `LAYOUT_SYSTEM_COLLISION`.
+- `justify: false` preserves the natural system width, while `justify: true` expands every page system to the measurable usable width (`pageWidth - 2 * marginX`) without changing page bounds.
+- Staff measure-count mismatch recovery remains deterministic through `LAYOUT_MEASURE_COUNT_MISMATCH` without dropping available geometry.
+
+### Implementation
+
+- `src/layout/layout.ts` now exposes the `justify` option, deterministic horizontal page justification, page-width overflow diagnostics, and collision diagnostics while preserving the existing renderer-neutral layout result contract.
+- `test/layout.test.mjs` covers grand-staff/multi-part page packing, exact ordering, deterministic continuous/page coordinates, justified/non-justified widths, width/height overflow, collisions, and mismatch recovery.
+
+### Verification evidence
+
+```text
+npm run verify  -> pass; typecheck, build, and 115 passed, 0 failed, 0 skipped
+git diff --check -> pass
+```
+
+### Boundary
+
+Phase 6 is complete for the declared layout/page-composition contract. The result remains renderer-neutral: SVG/PDF visual production can consume the deterministic `ScoreLayout` pages and systems in a later integration pass without changing the layout acceptance contract.
