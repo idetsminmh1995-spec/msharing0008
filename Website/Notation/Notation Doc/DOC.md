@@ -791,3 +791,33 @@ git diff --check -> pending final pre-commit check
 ### Gate decision and limitations
 
 **Phase 3B gate: passed.** Newly covered unsupported constructs now produce stable warnings with source locations rather than being silently ignored. Explicit staff counts and staff-addressed directions are retained. MusicXML has a broad vocabulary; this is a focused warning audit of the currently handled score, part, attributes, directions, note, notation, and lyric nodes, not a claim of complete standard coverage. Continue with multi-measure semantic round trips and close remaining known losses (notably multi-staff attributes and richer tie/articulation notation) before closing Phase 3.
+
+## Phase 3C — Multi-staff attributes and measure-state round trips
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Replaced the parser’s single shared part attribute state with an independent state stream for each staff across measures.
+- Parsed numbered key, time, and clef elements by staff; a single unnumbered element remains a shared fallback for compatibility.
+- Exported explicit staff counts and numbered key/time/clef elements for each staff so differing metadata is preserved instead of warning and copying staff 1.
+- Added multi-measure/two-staff round-trip coverage for per-staff meter, key, clef changes, and inherited state across later measures.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 58 passed, 0 failed
+git diff --check -> pass
+```
+
+### Gate decision and limitations
+
+**Phase 3C gate: passed.** Numbered staff attributes and their measure-to-measure state now round-trip deterministically. Full semantic equivalence still needs broader tie/chord edge-case tests and an explicit audit of export-side lossy fields before Phase 3 can close.

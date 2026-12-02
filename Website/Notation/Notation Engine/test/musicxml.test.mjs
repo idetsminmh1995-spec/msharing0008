@@ -231,3 +231,23 @@ test("warns when an unsupported tempo beat unit is approximated", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><direction><direction-type><metronome><beat-unit>breve</beat-unit><per-minute>80</per-minute></metronome></direction-type></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
   assert.ok(codes(result).includes("UNSUPPORTED_TEMPO_BEAT_UNIT"));
 });
+
+test("round-trips multi-measure staff-specific clef, key, and meter attributes", () => {
+  const source = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><staves>2</staves><key number="1"><fifths>1</fifths><mode>major</mode></key><key number="2"><fifths>-2</fifths><mode>minor</mode></key><time number="1"><beats>3</beats><beat-type>4</beat-type></time><time number="2"><beats>6</beats><beat-type>8</beat-type></time><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><staff>1</staff></note><backup><duration>1</duration></backup><note><rest/><duration>1</duration><staff>2</staff></note></measure><measure number="2"><attributes><clef number="2"><sign>C</sign><line>3</line></clef></attributes><note><rest/><duration>1</duration><staff>2</staff></note></measure></part></score-partwise>`;
+  const parsed = parseMusicXml(source);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.ok(parsed.document);
+  const exported = exportMusicXml(parsed.document);
+  assert.deepEqual(exported.diagnostics, []);
+  const result = parseMusicXml(exported.source);
+  assert.deepEqual(result.diagnostics, []);
+  const staves = result.document?.parts[0]?.staves ?? [];
+  assert.equal(staves.length, 2);
+  assert.equal(staves[0]?.measures[0]?.meter.beats, 3);
+  assert.equal(staves[0]?.measures[0]?.keySignature.fifths, 1);
+  assert.deepEqual(staves[0]?.measures[1]?.clef, { sign: "G", line: 2 });
+  assert.equal(staves[1]?.measures[0]?.meter.beatUnit, 8);
+  assert.equal(staves[1]?.measures[0]?.keySignature.fifths, -2);
+  assert.deepEqual(staves[1]?.measures[1]?.clef, { sign: "C", line: 3 });
+  assert.equal(staves[1]?.measures[1]?.keySignature.mode, "minor");
+});

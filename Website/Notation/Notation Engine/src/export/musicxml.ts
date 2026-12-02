@@ -16,14 +16,9 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
       if (staffMeasures.some((item) => item === undefined)) {
         diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_MEASURE_MISMATCH", message: `Part ${part.id} has staves with different measure counts` });
       }
-      for (const candidate of staffMeasures) {
-        if (candidate !== undefined && (candidate.meter.beats !== measure.meter.beats || candidate.meter.beatUnit !== measure.meter.beatUnit || candidate.clef.sign !== measure.clef.sign || candidate.keySignature.fifths !== measure.keySignature.fifths)) {
-          diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_ATTRIBUTE_MISMATCH", message: `Measure ${candidate.id} has attributes differing from the first staff; first-staff attributes exported` });
-        }
-      }
       const available = staffMeasures.filter((item): item is Measure => item !== undefined);
       const divisions = chooseDivisions(available, diagnostics);
-      const attributes = `<attributes><divisions>${divisions}</divisions><key><fifths>${measure.keySignature.fifths}</fifths><mode>${measure.keySignature.mode}</mode></key><time><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === undefined ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === undefined ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef></attributes>`;
+      const attributes = attributesXml(available, divisions);
       let priorCursor = 0;
       let hasPriorVoice = false;
       const body = available.map((staffMeasure, staffIndex) => {
@@ -50,6 +45,15 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
   const partList = document.parts.map((part) => `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name></score-part>`).join("");
   const source = `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><work><work-title>${escapeXml(document.title)}</work-title></work><part-list>${partList}</part-list>${parts.join("")}</score-partwise>`;
   return { source, diagnostics };
+}
+
+function attributesXml(measures: readonly Measure[], divisions: number): string {
+  const staffCount = measures.length;
+  const parts = measures.map((measure, index) => {
+    const number = staffCount > 1 ? ` number="${index + 1}"` : "";
+    return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml(measure.keySignature.mode)}</mode></key><time${number}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === undefined ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === undefined ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>`;
+  }).join("");
+  return `<attributes><divisions>${divisions}</divisions><staves>${staffCount}</staves>${parts}</attributes>`;
 }
 
 function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]): number {

@@ -106,15 +106,15 @@ export function parseMusicXml(source: string): MusicXmlParseResult {
 function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): Part {
   warnUnsupportedChildren(node, ["measure"], diagnostics, "UNSUPPORTED_PART_ELEMENT");
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
-  let state = DEFAULT_STATE;
   const measureNodes = children(node, "measure");
   const staffNumbers = collectStaffNumbers(measureNodes, diagnostics);
   const staves: Staff[] = [];
   for (const staffNumber of staffNumbers) {
     const measures: Measure[] = [];
+    let state = DEFAULT_STATE;
     for (const [measureIndex, measureNode] of measureNodes.entries()) {
-      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, staffNumber === 1);
-      if (staffNumber === 1) state = parsed.state;
+      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true);
+      state = parsed.state;
       measures.push(parsed.measure);
     }
     staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures });
@@ -155,7 +155,7 @@ function parseMeasure(
   staffNumber = 1,
   parseAttributesNode = true,
 ): { readonly state: PartState; readonly measure: Measure } {
-  const state = parseAttributesNode ? parseAttributes(firstChild(node, "attributes"), previousState, diagnostics) : previousState;
+  const state = parseAttributesNode ? parseAttributes(firstChild(node, "attributes"), previousState, diagnostics, staffNumber) : previousState;
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
@@ -261,7 +261,16 @@ function parseShiftDuration(node: XmlNode, divisions: number, diagnostics: Diagn
   }
 }
 
-function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnostics: Diagnostic[]): PartState {
+function staffAttribute(node: XmlNode, name: string, staffNumber: number): XmlNode | undefined {
+  const candidates = children(node, name);
+  const numbered = candidates.find((candidate) => attr(candidate, "number") === String(staffNumber));
+  if (numbered !== undefined) return numbered;
+  if (candidates.length === 1 && attr(candidates[0] as XmlNode, "number") === undefined) return candidates[0];
+  if (staffNumber === 1) return candidates.find((candidate) => attr(candidate, "number") === undefined);
+  return undefined;
+}
+
+function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnostics: Diagnostic[], staffNumber: number): PartState {
   if (node === undefined) return previous;
   let divisions = previous.divisions;
   const divisionsText = childText(node, "divisions");
@@ -270,7 +279,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
     if (parsed !== undefined) divisions = parsed;
   }
   let meter = previous.meter;
-  const time = firstChild(node, "time");
+  const time = staffAttribute(node, "time", staffNumber);
   if (time !== undefined) {
     warnUnsupportedChildren(time, ["beats", "beat-type"], diagnostics, "UNSUPPORTED_TIME_ELEMENT");
     const beats = parsePositiveInteger(childText(time, "beats") ?? "", "INVALID_METER", "Time beats must be a positive integer", time, diagnostics);
@@ -278,7 +287,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
     if (beats !== undefined && beatUnit !== undefined) meter = { beats, beatUnit };
   }
   let keySignature = previous.keySignature;
-  const key = firstChild(node, "key");
+  const key = staffAttribute(node, "key", staffNumber);
   if (key !== undefined) {
     warnUnsupportedChildren(key, ["fifths", "mode"], diagnostics, "UNSUPPORTED_KEY_ELEMENT");
     const fifths = parseInteger(childText(key, "fifths") ?? "", "INVALID_KEY_SIGNATURE", "Key fifths must be an integer", key, diagnostics);
@@ -288,11 +297,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   }
   let clef = previous.clef;
   warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
-  for (const name of ["key", "time", "clef"]) {
-    const values = children(node, name);
-    for (const value of values) if (attr(value, "number") !== undefined && attr(value, "number") !== "1") diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NUMBERED_ATTRIBUTES", `Staff-specific <${name}> attributes are not preserved`, value));
-  }
-  const clefNode = firstChild(node, "clef");
+  const clefNode = staffAttribute(node, "clef", staffNumber);
   if (clefNode !== undefined) {
     warnUnsupportedChildren(clefNode, ["sign", "line", "clef-octave-change"], diagnostics, "UNSUPPORTED_CLEF_ELEMENT");
     const sign = childText(clefNode, "sign");
