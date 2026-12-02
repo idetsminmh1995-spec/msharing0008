@@ -1021,3 +1021,27 @@ git diff --check -> pass
 ### Next work
 
 Continue the Phase 3 audit across the remaining supported event forms and round-trip fixtures. Phase 3 acceptance remains open.
+
+
+## Phase 3L — Tie metadata loss diagnostics
+
+**Date:** 2026-12-02
+**Status:** Implemented and verified; Phase 3 remains in progress
+
+### Completed work
+
+- Added source-located `UNSUPPORTED_TIE_TYPE` for missing or non-`start`/`stop` sound or visual tie types.
+- Added `UNSUPPORTED_TIE_ATTRIBUTE` for tie attributes beyond the modeled `type` marker.
+- Added `UNMATCHED_VISUAL_TIE` when a `<tied>` visual marker has no matching `<tie>` sound marker and therefore cannot be represented by the current single tie-state model.
+- Preserved otherwise valid note events and added regression coverage for warning codes and source coordinates. Existing matching tie round-trip cases continue to pass.
+
+### Verification evidence
+
+```text
+npm run verify   -> pass; typecheck/build and 72 passed, 0 failed
+git diff --check -> pass
+```
+
+### Next work
+
+Continue Phase 3 semantic round-trip and unsupported-field auditing; this increment does not close the overall interchange gate.

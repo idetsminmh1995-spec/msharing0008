@@ -327,7 +327,22 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTE_ATTRIBUTE", "MusicXML note attributes are not represented by the semantic event model", node));
   warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
-  for (const notations of children(node, "notations")) warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied"], diagnostics, "UNSUPPORTED_NOTATION");
+  const tieNodes = children(node, "tie");
+  for (const tie of tieNodes) {
+    const type = attr(tie, "type");
+    if (type !== "start" && type !== "stop") diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_TYPE", `Tie type ${type ?? "(missing)"} is not represented`, tie));
+    if (Object.keys(tie.attributes).some((name) => name !== "type")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_ATTRIBUTE", "Unsupported <tie> attributes were ignored", tie));
+  }
+  const visualTies = children(node, "notations").flatMap((notations) => {
+    warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied"], diagnostics, "UNSUPPORTED_NOTATION");
+    return children(notations, "tied");
+  });
+  for (const tied of visualTies) {
+    const type = attr(tied, "type");
+    if (type !== "start" && type !== "stop") diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_TYPE", `Visual tie type ${type ?? "(missing)"} is not represented`, tied));
+    if (Object.keys(tied.attributes).some((name) => name !== "type")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_ATTRIBUTE", "Unsupported <tied> attributes were ignored", tied));
+    if ((type === "start" || type === "stop") && !tieNodes.some((tie) => attr(tie, "type") === type)) diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_VISUAL_TIE", `Visual tie ${type} has no matching sound tie and cannot be represented independently`, tied));
+  }
   for (const lyric of children(node, "lyric")) {
     warnUnsupportedChildren(lyric, ["text"], diagnostics, "UNSUPPORTED_LYRIC_ELEMENT");
     if (Object.keys(lyric.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_ATTRIBUTE", "MusicXML lyric attributes are not represented by the semantic lyric model", lyric));

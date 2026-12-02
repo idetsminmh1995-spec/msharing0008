@@ -368,3 +368,11 @@ test("warns when a rest has articulation, lyric, or text metadata that cannot be
   assert.equal(Number.isInteger(diagnostic?.line), true);
   assert.equal(Number.isInteger(diagnostic?.column), true);
 });
+
+test("warns on unsupported tie types and attributes while retaining the note", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><tie type="continue" number="2"/><notations><tied type="start" placement="above"/></notations></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  for (const code of ["UNSUPPORTED_TIE_TYPE", "UNSUPPORTED_TIE_ATTRIBUTE", "UNMATCHED_VISUAL_TIE"]) assert.ok(codes(result).includes(code), code);
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
+  assert.ok(result.diagnostics.filter(({ code }) => code.startsWith("UNSUPPORTED_") || code === "UNMATCHED_VISUAL_TIE").every(({ line, column }) => Number.isInteger(line) && Number.isInteger(column)));
+});
