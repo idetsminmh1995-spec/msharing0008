@@ -22,8 +22,8 @@
                 {
                   "id": "voice-1",
                   "events": [
-                    { "kind": "note", "id": "note-1", "onset": 0, "duration": { "numerator": 1, "denominator": 4 }, "pitch": { "step": "C", "alter": 1, "octave": 4 }, "tieStart": true },
-                    { "kind": "note", "id": "note-2", "onset": 0.25, "duration": { "numerator": 3, "denominator": 8 }, "pitch": { "step": "C", "alter": 1, "octave": 4 }, "tieStop": true, "lyrics": ["la"] }
+                    { "kind": "note", "id": "note-1", "onset": 0, "duration": { "numerator": 1, "denominator": 4 }, "pitch": { "step": "C", "alter": 1, "octave": 4 }, "tieStart": true, "slurStart": true },
+                    { "kind": "note", "id": "note-2", "onset": 0.25, "duration": { "numerator": 3, "denominator": 8 }, "pitch": { "step": "C", "alter": 1, "octave": 4 }, "tieStop": true, "slurStop": true, "lyrics": ["la"], "articulations": ["staccato"] }
                   ]
                 },
                 {

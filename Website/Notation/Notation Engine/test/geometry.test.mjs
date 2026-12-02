@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   engraveMeasure,
   engraveScore,
+  eventX,
   notehead,
   pitchY,
   staffPositionForPitch,
@@ -25,7 +26,8 @@ test("maps pitches to deterministic staff coordinates and source anchors", () =>
   const event = { kind: "note", id: "n1", duration: { numerator: 1, denominator: 4 }, pitch: { step: "G", alter: 0, octave: 4 } };
   const head = notehead(event, event.pitch, 0, context);
   assert.equal(staffPositionForPitch(event.pitch, context.clef), 2);
-  assert.equal(pitchY(event.pitch, context.clef, 0, 10), 10);
+  assert.equal(pitchY(event.pitch, context.clef, 0, 10), 30);
+  assert.equal(head.center.y, 30);
   assert.equal(head.sourceId, "n1");
   assert.ok(head.bounds.width > 0);
 });
@@ -36,6 +38,7 @@ test("engraves the owned fixture with noteheads, accidental, rest, dot, tie, lyr
   const result = engraveScore(document);
   assert.deepEqual(codes(result), []);
   const measure = result.geometry.staves[0].measures[0];
+  assert.equal(measure.slurs.length, 1);
   assert.equal(measure.voices.length, 2);
   assert.equal(measure.voices[0].noteheads.length, 2);
   assert.equal(measure.voices[0].accidentals.length, 2);
@@ -44,7 +47,10 @@ test("engraves the owned fixture with noteheads, accidental, rest, dot, tie, lyr
   assert.equal(measure.ties.length, 1);
   assert.equal(measure.marks.some(({ kind, value }) => kind === "direction" && value === "dolce"), true);
   assert.equal(measure.marks.some(({ kind, value }) => kind === "lyric" && value === "la"), true);
+  assert.equal(measure.marks.some(({ kind, value, eventId }) => kind === "articulation" && value === "staccato" && eventId === "note-2"), true);
   assert.equal(measure.ties[0].sourceId, "note-1-tie-note-2");
+  assert.equal(measure.slurs[0].fromEventId, "note-1");
+  assert.equal(measure.slurs[0].toEventId, "note-2");
 });
 
 test("groups short notes into a beam and emits flags for an isolated short note", () => {
@@ -61,6 +67,7 @@ test("groups short notes into a beam and emits flags for an isolated short note"
   const measure = engraveScore(document).geometry.staves[0].measures[0];
   assert.equal(measure.voices[0].beams.length, 1);
   assert.equal(measure.voices[0].flags.length, 1);
+  assert.equal(measure.voices[0].flags[0].count, 2);
   assert.deepEqual(measure.voices[0].beams[0].eventIds, ["a", "b"]);
 });
 
@@ -100,7 +107,7 @@ test("engraves a measure directly with explicit origin and width", async () => {
   assert.ok(result.bounds.width > 0);
 });
 
-test("uses the measure meter and exact onset position for event placement", () => {
+test("uses meter-aware exact onset placement without duration-dependent displacement", () => {
   const document = {
     schemaVersion: 1,
     id: "meter-score",
@@ -109,8 +116,10 @@ test("uses the measure meter and exact onset position for event placement", () =
   };
   const measure = engraveScore(document, { measureWidth: 240 }).geometry.staves[0].measures[0];
   const head = measure.voices[0].noteheads[0];
-  assert.ok(head.center.x > 240 / 3);
-  assert.ok(head.center.x < 240);
+  assert.ok(Math.abs(head.center.x - (20 + (240 - 40) * (8 / 9))) < 1e-9);
+  const context = { originX: 0, originY: 0, width: 240, staffSpace: 10, clef: { sign: "G", line: 2 }, meter: { beats: 3, beatUnit: 8 } };
+  assert.ok(Math.abs(eventX(1 / 8, { numerator: 1, denominator: 8 }, context) - (20 + (240 - 40) / 3)) < 1e-9);
+  assert.ok(Math.abs(eventX(1 / 8, { numerator: 1, denominator: 2 }, context) - (20 + (240 - 40) / 3)) < 1e-9);
 });
 
 test("does not beam short notes across a rest", () => {
@@ -127,4 +136,200 @@ test("does not beam short notes across a rest", () => {
   const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
   assert.equal(voice.beams.length, 0);
   assert.equal(voice.flags.length, 2);
+});
+
+test("does not beam eighth notes across a quarter-note beat boundary", () => {
+  const document = {
+    schemaVersion: 1, id: "beat-boundary-score", title: "Beat boundary",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{ id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, voices: [{ id: "v", events: [
+      { kind: "note", id: "before", onset: 0.125, duration: { numerator: 1, denominator: 8 }, pitch: { step: "C", alter: 0, octave: 4 } },
+      { kind: "note", id: "after", onset: 0.25, duration: { numerator: 1, denominator: 8 }, pitch: { step: "D", alter: 0, octave: 4 } },
+    ] }] }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  assert.equal(voice.beams.length, 0);
+  assert.equal(voice.flags.length, 2);
+  assert.deepEqual(voice.flags.map(({ count }) => count), [1, 1]);
+});
+
+
+test("aligns G, F, and C clef reference pitches to their declared staff lines", () => {
+  const cases = [
+    { clef: { sign: "G", line: 2 }, pitch: { step: "G", alter: 0, octave: 4 }, line: 2, position: 2 },
+    { clef: { sign: "F", line: 4 }, pitch: { step: "F", alter: 0, octave: 3 }, line: 4, position: 6 },
+    { clef: { sign: "C", line: 3 }, pitch: { step: "C", alter: 0, octave: 4 }, line: 3, position: 4 },
+  ];
+  for (const { clef, pitch, line, position } of cases) {
+    assert.equal(staffPositionForPitch(pitch, clef), position);
+    assert.equal(pitchY(pitch, clef, 0, 10), (5 - line) * 10);
+  }
+});
+
+test("uses a treble/bass grand staff and keeps parent bounds around child geometry", async () => {
+  const document = await fixture();
+  const sourceStaff = document.parts[0].staves[0];
+  const bassStaff = {
+    ...sourceStaff,
+    id: "bass-staff",
+    name: "Bass Staff",
+    measures: sourceStaff.measures.map((measure) => ({ ...measure, id: "bass-measure", clef: { sign: "F", line: 4 } })),
+  };
+  const grandStaff = { ...document, parts: [{ ...document.parts[0], staves: [sourceStaff, bassStaff] }] };
+  const { geometry } = engraveScore(grandStaff);
+  assert.equal(geometry.staves.length, 2);
+  const trebleHead = geometry.staves[0].measures[0].voices[0].noteheads[0];
+  const bassMeasure = geometry.staves[1].measures[0];
+  const bassHead = bassMeasure.voices[0].noteheads[0];
+  assert.equal(trebleHead.pitch.step, "C");
+  assert.equal(trebleHead.center.y, 50);
+  assert.equal(bassMeasure.staff.lineY.length, 5);
+  assert.equal(bassHead.center.y, 80);
+
+  const contains = (parent, child) => child.x >= parent.x - 1e-9
+    && child.y >= parent.y - 1e-9
+    && child.x + child.width <= parent.x + parent.width + 1e-9
+    && child.y + child.height <= parent.y + parent.height + 1e-9;
+  for (const staff of geometry.staves) {
+    assert.ok(contains(geometry.bounds, staff.bounds));
+    for (const measure of staff.measures) {
+      assert.ok(contains(staff.bounds, measure.bounds));
+      assert.ok(contains(measure.bounds, measure.staff.bounds));
+      const children = [
+        ...measure.voices.flatMap((voice) => [
+          ...voice.noteheads,
+          ...voice.stems,
+          ...voice.rests,
+          ...voice.accidentals,
+          ...voice.dots,
+          ...voice.flags,
+          ...voice.beams,
+        ]),
+        ...measure.marks,
+        ...measure.ties,
+        ...measure.slurs,
+      ];
+      for (const child of children) assert.ok(contains(measure.bounds, child.bounds), `${child.sourceId} is outside its measure bounds`);
+    }
+  }
+});
+
+test("groups chord events as single beam events and never beams quarter notes", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "chord-beam-score",
+    title: "Chord beam",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{ id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, voices: [{ id: "v", events: [
+      { kind: "chord", id: "ch", onset: 0, duration: { numerator: 1, denominator: 8 }, pitches: [
+        { step: "C", alter: 0, octave: 4 }, { step: "E", alter: 0, octave: 4 },
+      ] },
+      { kind: "note", id: "n8", onset: 0.125, duration: { numerator: 1, denominator: 8 }, pitch: { step: "D", alter: 0, octave: 4 } },
+      { kind: "note", id: "q1", onset: 0.25, duration: { numerator: 1, denominator: 4 }, pitch: { step: "E", alter: 0, octave: 4 } },
+      { kind: "note", id: "q2", onset: 0.5, duration: { numerator: 1, denominator: 4 }, pitch: { step: "F", alter: 0, octave: 4 } },
+    ] }] }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  assert.equal(voice.noteheads.length, 5);
+  assert.equal(voice.stems.length, 4);
+  assert.equal(voice.beams.length, 1);
+  assert.deepEqual(voice.beams[0].eventIds, ["ch", "n8"]);
+  assert.equal(voice.flags.length, 0);
+  assert.equal(voice.noteheads.filter((head) => head.eventId === "ch").every((head) => head.filled), true);
+});
+
+test("matches chord-tone ties by exact pitch across adjacent measures", () => {
+  const first = {
+    id: "m1", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+    voices: [{ id: "v", events: [{ kind: "chord", id: "from", onset: 0, duration: { numerator: 1, denominator: 4 }, pitches: [
+      { step: "C", alter: 1, octave: 4 }, { step: "E", alter: 0, octave: 4 },
+    ], pitchTies: [{ tieStart: true }, { tieStart: true }] }] }],
+  };
+  const second = {
+    ...first, id: "m2", number: 2,
+    voices: [{ id: "v", events: [{ kind: "chord", id: "to", onset: 0, duration: { numerator: 1, denominator: 4 }, pitches: [
+      { step: "E", alter: 0, octave: 4 }, { step: "C", alter: 1, octave: 4 },
+    ], pitchTies: [{ tieStop: true }, { tieStop: true }] }] }],
+  };
+  const document = { schemaVersion: 1, id: "tie-score", title: "Ties", parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [first, second] }] }] };
+  const { geometry, diagnostics } = engraveScore(document);
+  assert.deepEqual(codes({ diagnostics }), []);
+  const ties = geometry.staves[0].measures[0].ties;
+  assert.equal(ties.length, 2);
+  assert.deepEqual(ties.map(({ fromEventId, toEventId }) => [fromEventId, toEventId]), [["from", "to"], ["from", "to"]]);
+  assert.ok(ties.some(({ sourceId }) => sourceId.includes("pitch-0-tie-to-pitch-1")));
+  assert.ok(ties.some(({ sourceId }) => sourceId.includes("pitch-1-tie-to-pitch-0")));
+});
+
+test("does not tie altered pitches that are not exactly equal and diagnoses unmatched endpoints", () => {
+  const document = {
+    schemaVersion: 1, id: "altered-tie-score", title: "Altered tie",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [
+      { id: "m1", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, voices: [{ id: "v", events: [{ kind: "note", id: "sharp", onset: 0, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 1, octave: 4 }, tieStart: true }] }] },
+      { id: "m2", number: 2, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, voices: [{ id: "v", events: [{ kind: "note", id: "natural", onset: 0, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0, octave: 4 }, tieStop: true }] }] },
+    ] }] }],
+  };
+  const result = engraveScore(document);
+  assert.equal(result.geometry.staves[0].measures[0].ties.length, 0);
+  assert.ok(codes(result).includes("GEOMETRY_UNMATCHED_TIE"));
+  assert.ok(codes(result).includes("GEOMETRY_UNMATCHED_TIE_STOP"));
+});
+
+test("reports unmatched slur endpoints and measure-width overflow with stable diagnostics", () => {
+  const document = {
+    schemaVersion: 1, id: "span-overflow-score", title: "Span diagnostics",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      directions: [{ id: "long-mark", kind: "text", value: "a deliberately very long direction mark", placement: "above" }],
+      voices: [{ id: "v", events: [{ kind: "note", id: "n", onset: 0, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0, octave: 4 }, slurStart: true }] }],
+    }] }] }],
+  };
+  const result = engraveScore(document, { measureWidth: 80 });
+  assert.ok(codes(result).includes("GEOMETRY_UNMATCHED_SLUR"));
+  assert.ok(codes(result).includes("GEOMETRY_MEASURE_OVERFLOW"));
+  assert.equal(result.geometry.staves[0].measures[0].slurs.length, 0);
+});
+
+test("anchors lyrics and articulations to their owning event geometry", async () => {
+  const document = await fixture();
+  const measure = engraveScore(document).geometry.staves[0].measures[0];
+  const head = measure.voices[0].noteheads.find(({ eventId }) => eventId === "note-2");
+  const lyric = measure.marks.find(({ kind, eventId }) => kind === "lyric" && eventId === "note-2");
+  const articulation = measure.marks.find(({ kind, eventId }) => kind === "articulation" && eventId === "note-2");
+  assert.equal(lyric.anchor.x, head.center.x);
+  assert.equal(articulation.anchor.x, head.center.x);
+  assert.equal(articulation.sourceId, "note-2-articulation-1");
+});
+
+test("engraves dynamic directions as renderer-neutral marks", () => {
+  const document = {
+    schemaVersion: 1, id: "dynamic-score", title: "Dynamics",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      directions: [{ id: "mf", kind: "dynamic", value: "mf", placement: "below" }],
+      voices: [{ id: "v", events: [] }],
+    }] }] }],
+  };
+  const result = engraveScore(document);
+  assert.deepEqual(codes(result), []);
+  const mark = result.geometry.staves[0].measures[0].marks[0];
+  assert.equal(mark.kind, "direction");
+  assert.equal(mark.sourceId, "mf");
+  assert.equal(mark.value, "mf");
+  assert.ok(mark.anchor.y > 0);
+});
+
+test("classifies filled noteheads for quarter-or-shorter values including dotted quarters", () => {
+  const pitch = { step: "C", alter: 0, octave: 4 };
+  const context = { originX: 0, originY: 0, width: 180, staffSpace: 10, clef: { sign: "G", line: 2 } };
+  const filled = [
+    { numerator: 1, denominator: 4 },
+    { numerator: 3, denominator: 8 },
+    { numerator: 1, denominator: 8 },
+  ];
+  const open = [
+    { numerator: 1, denominator: 2 },
+    { numerator: 3, denominator: 4 },
+    { numerator: 1, denominator: 1 },
+  ];
+  for (const duration of filled) assert.equal(notehead({ kind: "note", id: `filled-${duration.numerator}-${duration.denominator}`, duration, pitch }, pitch, 0, context).filled, true);
+  for (const duration of open) assert.equal(notehead({ kind: "note", id: `open-${duration.numerator}-${duration.denominator}`, duration, pitch }, pitch, 0, context).filled, false);
 });

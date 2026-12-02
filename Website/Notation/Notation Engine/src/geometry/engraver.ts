@@ -1,8 +1,41 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { Measure, ScoreDocument, Voice } from "../document/model.js";
+import type { ChordEvent, Measure, NoteEvent, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
 import { effectiveTimingDuration, timingPositionValue } from "../music/primitives.js";
-import { accidentalGeometry, eventAnchor, notehead as makeNotehead, restGeometry, staffGeometry, stemForNotehead, type AccidentalGeometry, type EventAnchor, type GeometryBase, type GeometryMeasureContext, type NoteheadGeometry, type Rect, type RestGeometry, type StaffGeometry, type StemGeometry } from "./primitives.js";
-import { beamForHeads, directionMark, dotForEvent, eventXForMark, flagForStem, lyricMark, noteDirection, textMark, tieBetween, type BeamGeometry, type DotGeometry, type FlagGeometry, type MarkGeometry, type TieGeometry } from "./marks.js";
+import {
+  accidentalGeometry,
+  eventAnchor,
+  notehead as makeNotehead,
+  restGeometry,
+  staffGeometry,
+  stemForNotehead,
+  type AccidentalGeometry,
+  type EventAnchor,
+  type GeometryBase,
+  type GeometryMeasureContext,
+  type NoteheadGeometry,
+  type Rect,
+  type RestGeometry,
+  type StaffGeometry,
+  type StemGeometry,
+} from "./primitives.js";
+import {
+  articulationMark,
+  beamForHeads,
+  directionMark,
+  dotForEvent,
+  flagForDuration,
+  lyricMark,
+  noteDirection,
+  slurBetween,
+  textMark,
+  tieBetween,
+  type BeamGeometry,
+  type DotGeometry,
+  type FlagGeometry,
+  type MarkGeometry,
+  type SlurGeometry,
+  type TieGeometry,
+} from "./marks.js";
 
 export interface VoiceGeometry {
   readonly voiceId: string;
@@ -23,6 +56,7 @@ export interface MeasureGeometry {
   readonly staff: StaffGeometry;
   readonly voices: readonly VoiceGeometry[];
   readonly ties: readonly TieGeometry[];
+  readonly slurs: readonly SlurGeometry[];
   readonly marks: readonly MarkGeometry[];
 }
 
@@ -57,40 +91,107 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
   const diagnostics: Diagnostic[] = [];
   const staves: StaffLayoutGeometry[] = [];
   let staffOffsetY = resolved.originY;
-  let maxRight = resolved.originX;
+
   for (const part of document.parts) {
-    for (const staff of part.staves) {
-      const measures: MeasureGeometry[] = [];
+    for (const sourceStaff of part.staves) {
+      const sourceMeasures = sourceStaff.measures;
+      const baseMeasures: MeasureGeometry[] = [];
       let measureX = resolved.originX;
-      for (const measure of staff.measures) {
-        const result = engraveMeasure(measure, { ...resolved, originX: measureX, originY: staffOffsetY }, diagnostics);
-        measures.push(result);
+      for (const measure of sourceMeasures) {
+        baseMeasures.push(
+          engraveMeasureCore(
+            measure,
+            { ...resolved, originX: measureX, originY: staffOffsetY },
+            diagnostics,
+          ),
+        );
         measureX += resolved.measureWidth;
-        maxRight = Math.max(maxRight, measureX);
       }
-      const staffHeight = resolved.staffSpace * 9;
-      staves.push({ staffId: staff.id, measures, bounds: { x: resolved.originX, y: staffOffsetY - resolved.staffSpace * 3, width: Math.max(0, measureX - resolved.originX), height: staffHeight } });
-      staffOffsetY += staffHeight;
+
+      const spans = collectScoreSpans(sourceMeasures, baseMeasures, resolved.staffSpace, diagnostics);
+      const measures = baseMeasures.map((measure, index) => {
+        const measureSpans = spans.get(index) ?? { ties: [], slurs: [] };
+        const bounds = unionBounds([measure.bounds, ...measureSpans.ties.map((item) => item.bounds), ...measureSpans.slurs.map((item) => item.bounds)]);
+        return { ...measure, ties: measureSpans.ties, slurs: measureSpans.slurs, bounds };
+      });
+      const staffBounds = measures.length > 0
+        ? unionBounds(measures.map((measure) => measure.bounds))
+        : { x: resolved.originX, y: staffOffsetY, width: 0, height: resolved.staffSpace * 4 };
+      staves.push({ staffId: sourceStaff.id, measures, bounds: staffBounds });
+      staffOffsetY += resolved.staffSpace * 9;
     }
   }
-  const top = resolved.originY - resolved.staffSpace * 3;
-  return { geometry: { kind: "score-geometry", staves, bounds: { x: resolved.originX, y: top, width: maxRight - resolved.originX, height: Math.max(0, staffOffsetY - top) } }, diagnostics };
+
+  const scoreBounds = staves.length > 0
+    ? unionBounds(staves.map((staff) => staff.bounds))
+    : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
+  return { geometry: { kind: "score-geometry", staves, bounds: scoreBounds }, diagnostics };
 }
 
-export function engraveMeasure(measure: Measure, options: GeometryOptions & { readonly originX: number; readonly originY: number }, diagnostics: Diagnostic[] = []): MeasureGeometry {
+export function engraveMeasure(
+  measure: Measure,
+  options: GeometryOptions & { readonly originX: number; readonly originY: number },
+  diagnostics: Diagnostic[] = [],
+): MeasureGeometry {
+  const base = engraveMeasureCore(measure, options, diagnostics);
+  const spans = collectScoreSpans([measure], [base], options.staffSpace ?? DEFAULT_OPTIONS.staffSpace, diagnostics).get(0) ?? { ties: [], slurs: [] };
+  return {
+    ...base,
+    ties: spans.ties,
+    slurs: spans.slurs,
+    bounds: unionBounds([base.bounds, ...spans.ties.map((item) => item.bounds), ...spans.slurs.map((item) => item.bounds)]),
+  };
+}
+
+function engraveMeasureCore(
+  measure: Measure,
+  options: GeometryOptions & { readonly originX: number; readonly originY: number },
+  diagnostics: Diagnostic[],
+): MeasureGeometry {
   const resolved = { ...DEFAULT_OPTIONS, ...options };
-  const context: GeometryMeasureContext = { originX: resolved.originX, originY: resolved.originY, width: resolved.measureWidth, staffSpace: resolved.staffSpace, clef: measure.clef, meter: measure.meter };
+  const context: GeometryMeasureContext = {
+    originX: resolved.originX,
+    originY: resolved.originY,
+    width: resolved.measureWidth,
+    staffSpace: resolved.staffSpace,
+    clef: measure.clef,
+    meter: measure.meter,
+  };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context));
-  const ties = collectTies(measure.voices, voices, context, diagnostics);
   const marks = collectMarks(measure, voices, context);
-  const allGeometry: GeometryBase[] = [staff, ...voices.flatMap((voice) => [...voice.noteheads, ...voice.stems, ...voice.rests, ...voice.accidentals, ...voice.dots, ...voice.flags, ...voice.beams]), ...ties, ...marks];
+  const allGeometry: GeometryBase[] = [
+    staff,
+    ...voices.flatMap((voice) => [
+      ...voice.noteheads,
+      ...voice.stems,
+      ...voice.rests,
+      ...voice.accidentals,
+      ...voice.dots,
+      ...voice.flags,
+      ...voice.beams,
+    ]),
+    ...marks,
+  ];
   const bounds = unionBounds(allGeometry.map((item) => item.bounds));
-  detectCollisions(voices, diagnostics);
+  detectCollisions(voices, marks, diagnostics);
   if (bounds.x < context.originX || bounds.x + bounds.width > context.originX + context.width) {
-    diagnostics.push({ severity: "warning", code: "GEOMETRY_MEASURE_OVERFLOW", message: `Measure ${measure.id} geometry extends beyond its allocated width` });
+    diagnostics.push({
+      severity: "warning",
+      code: "GEOMETRY_MEASURE_OVERFLOW",
+      message: `Measure ${measure.id} geometry extends beyond its allocated width`,
+    });
   }
-  return { kind: "measure", sourceId: measure.id, bounds, staff, voices, ties, marks };
+  return { kind: "measure", sourceId: measure.id, bounds, staff, voices, ties: [], slurs: [], marks };
+}
+
+interface BeamCandidate {
+  readonly event: NoteEvent | ChordEvent;
+  readonly onset: number;
+  readonly heads: readonly NoteheadGeometry[];
+  readonly stem: StemGeometry;
+  readonly representative: NoteheadGeometry;
+  readonly effectiveValue: number;
 }
 
 function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeometry {
@@ -101,127 +202,324 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
   const dots: DotGeometry[] = [];
   const flags: FlagGeometry[] = [];
   const anchors: EventAnchor[] = [];
-  let cursor = 0;
   const restRanges: Array<{ readonly left: number; readonly right: number }> = [];
+  const beamInputs: Array<BeamCandidate | null> = [];
+  let cursor = 0;
+
   for (const event of voice.events) {
-    const onset = event.onset ?? cursor;
+    const onset = event.onsetPosition === undefined
+      ? (event.onset ?? cursor)
+      : timingPositionValue(event.onsetPosition);
+    const resolvedEvent = { ...event, onset } as ScoreEvent;
     if (event.kind === "rest") {
-      const rest = restGeometry({ ...event, onset }, context);
+      const rest = restGeometry(resolvedEvent as typeof event, context);
       rests.push(rest);
       anchors.push(eventAnchor(rest));
-      restRanges.push({ left: rest.bounds.x - context.staffSpace * 0.5, right: rest.bounds.x + rest.bounds.width + context.staffSpace * 0.5 });
+      restRanges.push({
+        left: rest.bounds.x - context.staffSpace * 0.5,
+        right: rest.bounds.x + rest.bounds.width + context.staffSpace * 0.5,
+      });
+      beamInputs.push(null);
     } else {
       const pitches = event.kind === "note" ? [event.pitch] : event.pitches;
-      const eventHeads = pitches.map((pitch, pitchIndex) => makeNotehead({ ...event, onset }, pitch, pitchIndex, context));
+      const eventHeads = pitches.map((pitch, pitchIndex) => makeNotehead(resolvedEvent as NoteEvent | ChordEvent, pitch, pitchIndex, context));
       noteheads.push(...eventHeads);
-      anchors.push(eventAnchor(eventHeads[0] as NoteheadGeometry));
-      const direction = event.kind === "note" ? noteDirection({ ...event, onset }, context) : ((eventHeads[0]?.staffPosition ?? 0) < 4 ? "up" : "down");
-      const eventStems = eventHeads.map((head) => stemForNotehead(head, direction, context.staffSpace));
-      stems.push(...eventStems);
-      accidentals.push(...eventHeads.map((head) => accidentalGeometry(head, context)).filter((item): item is AccidentalGeometry => item !== undefined));
-      const dot = dotForEvent({ ...event, onset }, eventHeads[0], context);
-      if (dot !== undefined) dots.push(dot);
-      if (eventHeads.length === 1) {
-        const flag = flagForStem(eventStems[0] as StemGeometry, event.duration.denominator, context.staffSpace);
+      const firstHead = eventHeads[0];
+      if (firstHead !== undefined) anchors.push(eventAnchor(firstHead));
+
+      if (firstHead === undefined) {
+        beamInputs.push(null);
+      } else {
+        const direction = event.kind === "note"
+          ? noteDirection(resolvedEvent as NoteEvent, context)
+          : (firstHead.staffPosition < 4 ? "up" : "down");
+        const stemHead = eventHeads.reduce((chosen, head) => {
+          if (direction === "up") return head.staffPosition > chosen.staffPosition ? head : chosen;
+          return head.staffPosition < chosen.staffPosition ? head : chosen;
+        }, firstHead);
+        const stem = stemForNotehead(stemHead, direction, context.staffSpace);
+        stems.push(stem);
+        const eventAccidentals = eventHeads
+          .map((head) => accidentalGeometry(head, context))
+          .filter((item): item is AccidentalGeometry => item !== undefined);
+        accidentals.push(...eventAccidentals);
+        const dot = dotForEvent(resolvedEvent, firstHead, context);
+        if (dot !== undefined) dots.push(dot);
+        const effective = effectiveTimingDuration(event.duration, event.tuplet);
+        const effectiveValue = timingPositionValue(effective);
+        const flag = flagForDuration(stem, effective, context.staffSpace);
         if (flag !== undefined) flags.push(flag);
+        beamInputs.push({ event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue });
       }
     }
     cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
   }
-  const headGroups = groupShortHeads(noteheads, stems, context.staffSpace, restRanges);
-  const beams = headGroups.flatMap(({ heads, groupStems }) => {
-    const beam = beamForHeads(heads, groupStems, `${voice.id}-beam-${heads[0]?.eventId ?? "empty"}`, context.staffSpace);
+
+  const beamGroups = groupBeamEvents(beamInputs, restRanges, context);
+  const beams = beamGroups.flatMap((group) => {
+    const beam = beamForHeads(
+      group.map((candidate) => candidate.representative),
+      group.map((candidate) => candidate.stem),
+      `${voice.id}-beam-${group[0]?.event.id ?? "empty"}`,
+      context.staffSpace,
+    );
     return beam === undefined ? [] : [beam];
   });
   const beamedEvents = new Set(beams.flatMap((beam) => beam.eventIds));
-  return { voiceId: voice.id, anchors, noteheads, stems, rests, accidentals, dots, flags: flags.filter((flag) => !beamedEvents.has(flag.eventId)), beams };
+  return {
+    voiceId: voice.id,
+    anchors,
+    noteheads,
+    stems,
+    rests,
+    accidentals,
+    dots,
+    flags: flags.filter((flag) => !beamedEvents.has(flag.eventId)),
+    beams,
+  };
 }
 
-function groupShortHeads(noteheads: readonly NoteheadGeometry[], stems: readonly StemGeometry[], staffSpace: number, restRanges: readonly { readonly left: number; readonly right: number }[]): Array<{ readonly heads: NoteheadGeometry[]; readonly groupStems: StemGeometry[] }> {
-  const result: Array<{ heads: NoteheadGeometry[]; groupStems: StemGeometry[] }> = [];
-  const sorted = [...noteheads].sort((left, right) => left.center.x - right.center.x);
-  let currentHeads: NoteheadGeometry[] = [];
-  for (const head of sorted) {
-    const stem = stems.find((item) => item.eventId === head.eventId && item.pitchIndex === head.pitchIndex);
-    if (stem === undefined) continue;
-    const short = head.filled;
-    if (!short) {
-      if (currentHeads.length >= 2) result.push({ heads: currentHeads, groupStems: currentHeads.map((item) => stems.find((stemItem) => stemItem.eventId === item.eventId && stemItem.pitchIndex === item.pitchIndex)).filter((item): item is StemGeometry => item !== undefined) });
-      currentHeads = [];
+function groupBeamEvents(
+  inputs: readonly (BeamCandidate | null)[],
+  restRanges: readonly { readonly left: number; readonly right: number }[],
+  context: GeometryMeasureContext,
+): BeamCandidate[][] {
+  const result: BeamCandidate[][] = [];
+  let current: BeamCandidate[] = [];
+  const beatDuration = context.meter.beatUnit === 8 && context.meter.beats >= 6 && context.meter.beats % 3 === 0
+    ? 3 / 8
+    : 1 / context.meter.beatUnit;
+  const flush = (): void => {
+    if (current.length >= 2) result.push(current);
+    current = [];
+  };
+
+  for (const input of inputs) {
+    if (input === null || input.effectiveValue >= 1 / 4) {
+      flush();
       continue;
     }
-    const previous = currentHeads[currentHeads.length - 1];
-    const crossesRest = previous !== undefined && restRanges.some((range) => range.left < head.center.x && range.right > previous.center.x);
-    if (currentHeads.length > 0 && (Math.abs(head.center.x - (previous?.center.x ?? head.center.x)) > staffSpace * 4 || crossesRest)) {
-      if (currentHeads.length >= 2) result.push({ heads: currentHeads, groupStems: currentHeads.map((item) => stems.find((stemItem) => stemItem.eventId === item.eventId && stemItem.pitchIndex === item.pitchIndex)).filter((item): item is StemGeometry => item !== undefined) });
-      currentHeads = [];
-    }
-    currentHeads.push(head);
+    const previous = current[current.length - 1];
+    const eventX = input.representative.center.x;
+    const previousX = previous?.representative.center.x ?? eventX;
+    const crossesRest = previous !== undefined && restRanges.some(
+      (range) => range.left < eventX && range.right > previousX,
+    );
+    const crossesBeat = previous !== undefined &&
+      Math.floor((previous.onset + 1e-9) / beatDuration) !== Math.floor((input.onset + 1e-9) / beatDuration);
+    const changesDirection = previous !== undefined && previous.stem.direction !== input.stem.direction;
+    const tooFar = previous !== undefined && Math.abs(eventX - previousX) > context.staffSpace * 4;
+    if (crossesRest || crossesBeat || changesDirection || tooFar) flush();
+    current.push(input);
   }
-  if (currentHeads.length >= 2) result.push({ heads: currentHeads, groupStems: currentHeads.map((item) => stems.find((stemItem) => stemItem.eventId === item.eventId && stemItem.pitchIndex === item.pitchIndex)).filter((item): item is StemGeometry => item !== undefined) });
+  flush();
   return result;
 }
 
-function collectTies(sourceVoices: readonly Voice[], voices: readonly VoiceGeometry[], context: GeometryMeasureContext, diagnostics: Diagnostic[]): TieGeometry[] {
-  const ties: TieGeometry[] = [];
-  for (const [voiceIndex, voice] of voices.entries()) {
-    const sourceVoice = sourceVoices[voiceIndex];
-    if (sourceVoice === undefined) continue;
-    for (let index = 0; index < voice.noteheads.length - 1; index += 1) {
-      const from = voice.noteheads[index];
-      const to = voice.noteheads[index + 1];
-      if (from === undefined || to === undefined || from.pitch.step !== to.pitch.step || from.pitch.octave !== to.pitch.octave) continue;
-      const fromEvent = voiceEventTieFlag(sourceVoice, from.eventId, "start");
-      const toEvent = voiceEventTieFlag(sourceVoice, to.eventId, "stop");
-      if (fromEvent && toEvent) ties.push(tieBetween(from, to, `${from.eventId}-tie-${to.eventId}`, context.staffSpace));
-    }
-  }
-  for (const [voiceIndex, voice] of voices.entries()) {
-    const sourceVoice = sourceVoices[voiceIndex];
-    if (sourceVoice === undefined) continue;
-    for (const head of voice.noteheads) {
-      if (voiceEventTieFlag(sourceVoice, head.eventId, "start") && !ties.some((tie) => tie.fromEventId === head.eventId)) diagnostics.push({ severity: "warning", code: "GEOMETRY_UNMATCHED_TIE", message: `Tie start on event ${head.eventId} has no matching stop in the measure` });
-    }
-  }
-  return ties;
+interface SpanBucket {
+  readonly ties: TieGeometry[];
+  readonly slurs: SlurGeometry[];
 }
 
-function voiceEventTieFlag(voice: Voice, eventId: string, kind: "start" | "stop"): boolean {
-  const event = voice.events.find((item) => item.id === eventId);
-  if (event === undefined) return false;
-  if (event.kind === "note") return kind === "start" ? event.tieStart === true : event.tieStop === true;
-  if (event.kind === "chord") return (event.pitchTies ?? []).some((ties) => kind === "start" ? ties.tieStart === true : ties.tieStop === true);
-  return false;
+interface SpanEventRecord {
+  readonly measureIndex: number;
+  readonly voiceId: string;
+  readonly event: ScoreEvent;
+  readonly heads: readonly NoteheadGeometry[];
+}
+
+function collectScoreSpans(
+  sourceMeasures: readonly Measure[],
+  geometries: readonly MeasureGeometry[],
+  staffSpace: number,
+  diagnostics: Diagnostic[],
+): Map<number, SpanBucket> {
+  const spans = new Map<number, SpanBucket>();
+  const ensure = (index: number): SpanBucket => {
+    let bucket = spans.get(index);
+    if (bucket === undefined) {
+      bucket = { ties: [], slurs: [] };
+      spans.set(index, bucket);
+    }
+    return bucket;
+  };
+  const recordsByVoice = new Map<string, SpanEventRecord[]>();
+
+  for (const [measureIndex, measure] of sourceMeasures.entries()) {
+    const geometry = geometries[measureIndex];
+    for (const voice of measure.voices) {
+      const voiceGeometry = geometry?.voices.find((item) => item.voiceId === voice.id);
+      if (voiceGeometry === undefined) continue;
+      const records = recordsByVoice.get(voice.id) ?? [];
+      for (const event of voice.events) {
+        records.push({
+          measureIndex,
+          voiceId: voice.id,
+          event,
+          heads: voiceGeometry.noteheads.filter((head) => head.eventId === event.id),
+        });
+      }
+      recordsByVoice.set(voice.id, records);
+    }
+  }
+
+  for (const records of recordsByVoice.values()) {
+    const matchedTieStarts = new Set<string>();
+    const matchedTieStops = new Set<string>();
+    const matchedSlurStarts = new Set<string>();
+    const matchedSlurStops = new Set<string>();
+
+    for (let index = 0; index < records.length - 1; index += 1) {
+      const from = records[index];
+      const to = records[index + 1];
+      if (from === undefined || to === undefined || !adjacentEvents(from, to)) continue;
+      if (!isPitchedEvent(from.event) || !isPitchedEvent(to.event)) continue;
+      const fromEvent = from.event;
+      const toEvent = to.event;
+
+      for (const fromHead of from.heads) {
+        if (!eventTieFlag(fromEvent, fromHead.pitchIndex, "tieStart")) continue;
+        const target = to.heads.find((head) =>
+          !matchedTieStops.has(spanToneKey(to, head.pitchIndex)) &&
+          samePitch(fromHead.pitch, head.pitch) &&
+          eventTieFlag(toEvent, head.pitchIndex, "tieStop"),
+        );
+        if (target === undefined) continue;
+        matchedTieStarts.add(spanToneKey(from, fromHead.pitchIndex));
+        matchedTieStops.add(spanToneKey(to, target.pitchIndex));
+        const sourceId = tieSourceId(from, fromHead, to, target);
+        ensure(from.measureIndex).ties.push(tieBetween(fromHead, target, sourceId, staffSpace));
+      }
+
+      if (eventSlurFlag(fromEvent, "slurStart") && eventSlurFlag(toEvent, "slurStop")) {
+        const fromHead = from.heads[0];
+        const toHead = to.heads[0];
+        if (fromHead !== undefined && toHead !== undefined) {
+          const keyFrom = spanEventKey(from);
+          const keyTo = spanEventKey(to);
+          matchedSlurStarts.add(keyFrom);
+          matchedSlurStops.add(keyTo);
+          ensure(from.measureIndex).slurs.push(
+            slurBetween(fromHead, toHead, `${from.event.id}-slur-${to.event.id}`, staffSpace),
+          );
+        }
+      }
+    }
+
+    for (const record of records) {
+      if (isPitchedEvent(record.event)) {
+        for (const head of record.heads) {
+          if (eventTieFlag(record.event, head.pitchIndex, "tieStart") && !matchedTieStarts.has(spanToneKey(record, head.pitchIndex))) {
+            diagnostics.push({
+              severity: "warning",
+              code: "GEOMETRY_UNMATCHED_TIE",
+              message: `Tie start on event ${record.event.id} pitch ${head.pitchIndex} has no adjacent matching stop`,
+            });
+          }
+          if (eventTieFlag(record.event, head.pitchIndex, "tieStop") && !matchedTieStops.has(spanToneKey(record, head.pitchIndex))) {
+            diagnostics.push({
+              severity: "warning",
+              code: "GEOMETRY_UNMATCHED_TIE_STOP",
+              message: `Tie stop on event ${record.event.id} pitch ${head.pitchIndex} has no adjacent matching start`,
+            });
+          }
+        }
+      }
+      if (eventSlurFlag(record.event, "slurStart") && !matchedSlurStarts.has(spanEventKey(record))) {
+        diagnostics.push({ severity: "warning", code: "GEOMETRY_UNMATCHED_SLUR", message: `Slur start on event ${record.event.id} has no adjacent stop` });
+      }
+      if (eventSlurFlag(record.event, "slurStop") && !matchedSlurStops.has(spanEventKey(record))) {
+        diagnostics.push({ severity: "warning", code: "GEOMETRY_UNMATCHED_SLUR_STOP", message: `Slur stop on event ${record.event.id} has no adjacent start` });
+      }
+    }
+  }
+  return spans;
+}
+
+function adjacentEvents(from: SpanEventRecord, to: SpanEventRecord): boolean {
+  return to.measureIndex === from.measureIndex || to.measureIndex === from.measureIndex + 1;
+}
+
+function isPitchedEvent(event: ScoreEvent): event is NoteEvent | ChordEvent {
+  return event.kind === "note" || event.kind === "chord";
+}
+
+function eventTieFlag(event: NoteEvent | ChordEvent, pitchIndex: number, kind: "tieStart" | "tieStop"): boolean {
+  if (event.kind === "note") return pitchIndex === 0 && event[kind] === true;
+  return event.pitchTies?.[pitchIndex]?.[kind] === true;
+}
+
+function eventSlurFlag(event: ScoreEvent, kind: "slurStart" | "slurStop"): boolean {
+  return event.kind !== "rest" && event[kind] === true;
+}
+
+function samePitch(left: NoteheadGeometry["pitch"], right: NoteheadGeometry["pitch"]): boolean {
+  return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
+}
+
+function spanToneKey(record: SpanEventRecord, pitchIndex: number): string {
+  return `${spanEventKey(record)}:${pitchIndex}`;
+}
+
+function spanEventKey(record: SpanEventRecord): string {
+  return `${record.measureIndex}:${record.voiceId}:${record.event.id}`;
+}
+
+function tieSourceId(fromRecord: SpanEventRecord, from: NoteheadGeometry, toRecord: SpanEventRecord, to: NoteheadGeometry): string {
+  if (fromRecord.event.kind === "note" && toRecord.event.kind === "note") {
+    return `${fromRecord.event.id}-tie-${toRecord.event.id}`;
+  }
+  return `${fromRecord.event.id}-pitch-${from.pitchIndex}-tie-${toRecord.event.id}-pitch-${to.pitchIndex}`;
 }
 
 function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], context: GeometryMeasureContext): MarkGeometry[] {
+  const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor] as const)));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
   const marks = (measure.directions ?? []).map((direction) => directionMark(direction, firstX, context));
   for (const voice of measure.voices) {
     for (const event of voice.events) {
-      const x = eventXForMark(event, context);
-      if (event.kind === "note" || event.kind === "chord") {
-        for (const lyric of event.lyrics ?? []) marks.push(lyricMark(`${event.id}-lyric-${marks.length + 1}`, lyric, x, context));
-        if (event.text !== undefined && event.text.length > 0) marks.push(textMark(`${event.id}-text`, event.text, x, context, false));
+      if (event.kind !== "note" && event.kind !== "chord") continue;
+      const anchorX = anchorByEvent.get(event.id)?.x ?? firstX;
+      for (const [index, lyric] of (event.lyrics ?? []).entries()) {
+        const mark = lyricMark(`${event.id}-lyric-${index + 1}`, lyric, anchorX, context);
+        marks.push({ ...mark, eventId: event.id });
+      }
+      if (event.text !== undefined && event.text.length > 0) {
+        const mark = textMark(`${event.id}-text`, event.text, anchorX, context, false);
+        marks.push({ ...mark, eventId: event.id });
+      }
+      for (const [index, articulation] of (event.articulations ?? []).entries()) {
+        marks.push(articulationMark(`${event.id}-articulation-${index + 1}`, event.id, articulation, anchorX, index, context));
       }
     }
   }
   return marks;
 }
 
-function detectCollisions(voices: readonly VoiceGeometry[], diagnostics: Diagnostic[]): void {
-  const items = voices.flatMap((voice) => [
-    ...voice.noteheads.map((item) => ({ voiceId: voice.voiceId, sourceId: item.eventId, bounds: item.bounds })),
-    ...voice.rests.map((item) => ({ voiceId: voice.voiceId, sourceId: item.eventId, bounds: item.bounds })),
-    ...voice.accidentals.map((item) => ({ voiceId: voice.voiceId, sourceId: item.eventId, bounds: item.bounds })),
+function detectCollisions(voices: readonly VoiceGeometry[], marks: readonly MarkGeometry[], diagnostics: Diagnostic[]): void {
+  const items: Array<{ readonly sourceId: string; readonly eventId?: string; readonly bounds: Rect }> = voices.flatMap((voice) => [
+    ...voice.noteheads.map((item) => ({ sourceId: item.eventId, eventId: item.eventId, bounds: item.bounds })),
+    ...voice.rests.map((item) => ({ sourceId: item.eventId, eventId: item.eventId, bounds: item.bounds })),
+    ...voice.accidentals.map((item) => ({ sourceId: `${item.eventId}-accidental-${item.pitchIndex}`, eventId: item.eventId, bounds: item.bounds })),
   ]);
+  items.push(...marks.map((mark) => ({ sourceId: mark.sourceId, ...(mark.eventId !== undefined ? { eventId: mark.eventId } : {}), bounds: mark.bounds })));
+
+  const emitted = new Set<string>();
   for (let leftIndex = 0; leftIndex < items.length; leftIndex += 1) {
     const left = items[leftIndex];
     if (left === undefined) continue;
     for (let rightIndex = leftIndex + 1; rightIndex < items.length; rightIndex += 1) {
       const right = items[rightIndex];
-      if (right === undefined || left.voiceId === right.voiceId || left.sourceId === right.sourceId || !rectanglesOverlap(left.bounds, right.bounds)) continue;
-      diagnostics.push({ severity: "warning", code: "GEOMETRY_COLLISION", message: `Events ${left.sourceId} and ${right.sourceId} overlap between voices` });
+      if (right === undefined || left.sourceId === right.sourceId || (left.eventId !== undefined && left.eventId === right.eventId)) continue;
+      if (!rectanglesOverlap(left.bounds, right.bounds)) continue;
+      const pair = [left.sourceId, right.sourceId].sort().join("|");
+      if (emitted.has(pair)) continue;
+      emitted.add(pair);
+      diagnostics.push({
+        severity: "warning",
+        code: "GEOMETRY_COLLISION",
+        message: `Geometry for ${left.sourceId} and ${right.sourceId} overlaps`,
+      });
     }
   }
 }

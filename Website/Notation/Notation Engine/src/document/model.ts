@@ -27,6 +27,8 @@ export interface NoteEvent {
   readonly tuplet?: TupletRatio;
   readonly tieStart?: boolean;
   readonly tieStop?: boolean;
+  readonly slurStart?: boolean;
+  readonly slurStop?: boolean;
   readonly articulations?: readonly string[];
   readonly lyrics?: readonly string[];
   readonly text?: string;
@@ -49,6 +51,8 @@ export interface ChordEvent {
   readonly onsetPosition?: TimingPosition;
   readonly pitches: readonly Pitch[];
   readonly pitchTies?: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[];
+  readonly slurStart?: boolean;
+  readonly slurStop?: boolean;
   readonly tuplet?: TupletRatio;
   readonly articulations?: readonly string[];
   readonly lyrics?: readonly string[];

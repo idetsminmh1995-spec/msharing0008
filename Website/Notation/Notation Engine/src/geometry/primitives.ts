@@ -90,35 +90,40 @@ export function staffLineY(originY: number, line: number, staffSpace: number): n
 export function staffPositionForPitch(pitch: Pitch, clef: Clef): number {
   const clefLine = clef.line ?? (clef.sign === "F" ? 4 : clef.sign === "C" ? 3 : 2);
   const clefStep = clef.sign === "F" ? 3 : clef.sign === "C" ? 0 : 4;
-  const clefOctave = clef.sign === "F" ? 4 : clef.sign === "C" ? 4 : 4;
+  // The F clef's reference pitch is F3; G and C clefs use G4 and C4.
+  const clefOctave = clef.sign === "F" ? 3 : 4;
   const pitchIndex = pitch.octave * 7 + STEP_INDEX[pitch.step];
   const clefIndex = clefOctave * 7 + clefStep;
   return (pitchIndex - clefIndex) + (clefLine - 1) * 2;
 }
 
 export function pitchY(pitch: Pitch, clef: Clef, originY: number, staffSpace: number): number {
-  return originY + (4 - staffPositionForPitch(pitch, clef)) * (staffSpace / 2);
+  // `originY` is the top staff line. Staff positions count diatonic steps
+  // upward from the bottom line, so position 8 is the top line.
+  return originY + (8 - staffPositionForPitch(pitch, clef)) * (staffSpace / 2);
 }
 
-export function eventX(onset: number | undefined, duration: WrittenDuration, context: GeometryMeasureContext, onsetPosition?: TimingPosition): number {
+export function eventX(onset: number | undefined, _duration: WrittenDuration, context: GeometryMeasureContext, onsetPosition?: TimingPosition): number {
   const position = onsetPosition === undefined ? (onset ?? 0) : onsetPosition.numerator / onsetPosition.denominator;
   const meter = context.meter ?? { beats: 4, beatUnit: 4 };
   const measureWholeNotes = meter.beats / meter.beatUnit;
   const normalized = Math.max(0, Math.min(1, position / measureWholeNotes));
   const minimum = context.originX + context.staffSpace * 2;
   const maximum = context.originX + context.width - context.staffSpace * 2;
-  return minimum + normalized * (maximum - minimum) + duration.numerator / duration.denominator * context.staffSpace * 0.1;
+  return minimum + normalized * (maximum - minimum);
 }
 
 export function staffGeometry(context: GeometryMeasureContext, sourceId: string): StaffGeometry {
   const lineY = Array.from({ length: STAFF_LINE_COUNT }, (_, index) => staffLineY(context.originY, index + 1, context.staffSpace));
+  const top = Math.min(...lineY);
+  const bottom = Math.max(...lineY);
   return {
     kind: "staff",
     sourceId,
     lineY,
-    top: lineY[0] as number,
-    bottom: lineY[lineY.length - 1] as number,
-    bounds: { x: context.originX, y: lineY[0] as number, width: context.width, height: context.staffSpace * 4 },
+    top,
+    bottom,
+    bounds: { x: context.originX, y: top, width: context.width, height: bottom - top },
   };
 }
 
@@ -136,7 +141,7 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
     pitch,
     center: { x, y },
     staffPosition: position,
-    filled: event.duration.denominator >= 4,
+    filled: event.duration.numerator / event.duration.denominator < 1 / 2,
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }
@@ -191,8 +196,8 @@ export function accidentalGeometry(head: NoteheadGeometry, context: GeometryMeas
 export function eventAnchor(head: NoteheadGeometry | RestGeometry): EventAnchor {
   return {
     eventId: head.eventId,
-    x: head.bounds.x,
-    y: head.bounds.y,
+    x: head.center.x,
+    y: head.center.y,
     width: head.bounds.width,
     staffPosition: "staffPosition" in head ? head.staffPosition : 0,
   };

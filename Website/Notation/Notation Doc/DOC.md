@@ -1447,3 +1447,56 @@ This increment does not claim complete Phase 1 acceptance for transposition/inst
 ### Next step
 
 Implement the next explicitly scoped semantic/engraving contract only with an owned fixture and acceptance test; do not silently upgrade the bounded Phase 3 subset or the current Phase 4 geometry foundation into universal MusicXML or commercial engraving support.
+
+
+## Phase 4E — Renderer-neutral geometry acceptance gate
+
+**Date:** 2026-12-03
+**Status:** Complete for the implemented and fixture-tested geometry subset
+
+### Acceptance decision
+
+Phase 4 is complete for the renderer-neutral geometry subset evidenced by the owned fixture and geometry regression suite. The API returns deterministic, inspectable coordinate objects with semantic source links; it does not create SVG/DOM or depend on glyph assets. Single-staff and treble/bass multi-staff cases, multiple voices, common event geometry, representative marks, enclosing bounds, and diagnostic reporting are covered. This gate closes only the stated Phase 4 scope, not advanced engraving or later renderer/layout phases.
+
+### Completed and tested behavior
+
+- Defined staff-space coordinates with `originY` at the top staff line, staff line 1 at the bottom, and pitch positions counted diatonically upward from the bottom line. G4/G-clef, F3/F-clef, and C4/C-clef reference pitches are asserted against their declared lines.
+- Added deterministic notehead, stem, rest, accidental, dot, flag, and beam geometry. Notehead fill tests include quarter, dotted-quarter, half, and whole-note values; flag counts cover isolated sixteenth/eighth notes. Beams are grouped by semantic event, including chord events, and are not formed across rests, quarter-note events, or the tested beat boundary.
+- Added pitch-exact note/chord tie pairing, including reordered chord tones and adjacent-measure continuation. Nonmatching alterations report unmatched start/stop diagnostics rather than producing a false tie.
+- Added paired slur geometry when semantic `slurStart`/`slurStop` endpoints are present, with diagnostics for unmatched endpoints. These fields are currently exercised with hand-authored semantic documents; MusicXML slur import is not claimed.
+- Added source-linked and event-anchored directions/dynamics, articulations, lyrics, and text marks. Mark geometry is tested against its owning note/chord anchor.
+- Composed multiple voices, a two-staff treble/bass example, measures, staff bounds, and score bounds. Tests verify that parent bounds enclose child geometry, repeated equal inputs produce equal results, and collisions, horizontal measure overflow, and unmatched spans are observable through stable diagnostic codes.
+- Corrected exact onset placement so written duration does not introduce an artificial horizontal offset; exact rational onset positions are mapped proportionally within meter-aware measure space.
+- Exported the supported Phase 4 geometry functions and types through `src/index.ts`.
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify  -> pass; typecheck, build, and 104 passed, 0 failed, 0 skipped
+npm run typecheck -> pass
+git diff --check -> pass
+```
+
+The owned geometry evidence is in `test/fixtures/phase-4-geometry.json` and `test/geometry.test.mjs`. The complete package suite remains independent of DOM, network, audio, and host-application services.
+
+### Explicit limits
+
+This gate does not claim commercial or publication-ready engraving. Collision diagnostics report overlaps but do not resolve them; beam slope/spacing optimization, advanced chord/accidental collision handling, cross-staff beaming, system/page composition, clipping against page boundaries, glyph metrics, and SVG/PDF rendering remain future work. Measure overflow checks cover the allocated horizontal measure width, not arbitrary final page clipping. Measure-owned directions have no semantic onset field and therefore use a simple leading anchor. Slur geometry is available only when semantic endpoints are present; the MusicXML parser does not populate those endpoints. Dots are inferred from supported duration forms because explicit display-dot semantics are not retained. Any broader claim must first add owned fixtures and tests for that behavior.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/geometry/primitives.ts`
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-4-geometry.json`
+- `Website/Notation/Notation Engine/test/geometry.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Next phase
+
+Proceed to Phase 5: the original M Sharing glyph catalog and deterministic SVG renderer. Keep glyph provenance explicit; do not treat geometry completion as evidence of glyph/rendering completion.

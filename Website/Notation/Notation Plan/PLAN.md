@@ -260,7 +260,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Tests check geometry bounds, collision diagnostics, and relationships/anchoring to source IDs.
 - No clipping/overlap claim is made beyond the tested fixture set; unresolved cases are surfaced and documented.
 
-**Status:** In progress. Phase 4A–4C now provide deterministic renderer-neutral geometry for staff coordinates, noteheads/stems/rests/accidentals, beams/flags/dots/ties/marks, voice-aware multi-staff measure composition, source anchors, bounds, and collision/overflow diagnostics. Full engraving geometry acceptance remains open for broader fixture coverage and advanced collision/layout behavior. Latest documented run: 89 tests passed, 0 failed.
+**Status:** Complete for the implemented and fixture-tested renderer-neutral geometry subset. Phase 4A–4E provide clef-aware coordinates, notehead/stem/rest/accidental geometry, chord-aware beams/flags/dots, exact-pitch ties across adjacent measures, paired semantic slurs, event-anchored directions/dynamics/articulations/lyrics, multi-voice and treble/bass grand-staff composition, enclosing bounds, and collision/overflow/unmatched-span diagnostics. Verification: 104 tests passed, 0 failed. This does not claim collision resolution, advanced engraving quality, MusicXML slur import, SVG rendering, or commercial notation parity; see DOC.md for the declared limits.
 
 ### Phase 5 — M Sharing glyph catalog and SVG renderer
 

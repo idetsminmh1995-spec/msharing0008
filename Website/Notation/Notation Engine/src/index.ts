@@ -81,16 +81,20 @@ export {
 } from "./geometry/primitives.js";
 export {
   beamForHeads,
+  articulationMark,
   directionMark,
   dotForEvent,
+  flagForDuration,
   flagForStem,
   lyricMark,
   textMark,
+  slurBetween,
   tieBetween,
   type BeamGeometry,
   type DotGeometry,
   type FlagGeometry,
   type MarkGeometry,
+  type SlurGeometry,
   type TieGeometry,
 } from "./geometry/marks.js";
 export {

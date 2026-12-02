@@ -1,4 +1,5 @@
 import type { DirectionMark, NoteEvent, ScoreEvent } from "../document/model.js";
+import type { WrittenDuration } from "../music/primitives.js";
 import type { GeometryMeasureContext, NoteheadGeometry, Point, Rect, StemGeometry } from "./primitives.js";
 import { eventX, staffPositionForPitch } from "./primitives.js";
 
@@ -38,15 +39,34 @@ export interface TieGeometry {
   readonly end: Point;
 }
 
-export interface MarkGeometry {
-  readonly kind: "direction" | "lyric" | "text";
+export interface SlurGeometry {
+  readonly kind: "slur";
   readonly sourceId: string;
+  readonly fromEventId: string;
+  readonly toEventId: string;
+  readonly start: Point;
+  readonly control: Point;
+  readonly end: Point;
+  readonly bounds: Rect;
+}
+
+export interface MarkGeometry {
+  readonly kind: "direction" | "lyric" | "text" | "articulation";
+  /** Stable mark/direction identity. */
+  readonly sourceId: string;
+  /** Semantic note/chord that owns the mark, when applicable. */
+  readonly eventId?: string;
   readonly value: string;
   readonly bounds: Rect;
   readonly anchor: Point;
 }
 
-export function beamForHeads(heads: readonly NoteheadGeometry[], stems: readonly StemGeometry[], sourceId: string, staffSpace: number): BeamGeometry | undefined {
+export function beamForHeads(
+  heads: readonly NoteheadGeometry[],
+  stems: readonly StemGeometry[],
+  sourceId: string,
+  staffSpace: number,
+): BeamGeometry | undefined {
   if (heads.length < 2 || stems.length < 2) return undefined;
   const firstStem = stems[0];
   const lastStem = stems[stems.length - 1];
@@ -61,7 +81,7 @@ export function beamForHeads(heads: readonly NoteheadGeometry[], stems: readonly
   return {
     kind: "beam",
     sourceId,
-    eventIds: heads.map((head) => head.eventId),
+    eventIds: [...new Set(heads.map((head) => head.eventId))],
     direction: firstStem.direction,
     polygon: points,
     bounds: boundsOfPoints(points),
@@ -70,7 +90,13 @@ export function beamForHeads(heads: readonly NoteheadGeometry[], stems: readonly
 
 export function flagForStem(stem: StemGeometry, durationDenominator: number, staffSpace: number): FlagGeometry | undefined {
   if (durationDenominator < 8) return undefined;
-  const count = Math.max(1, Math.min(4, Math.round(Math.log2(durationDenominator) - 2)));
+  return flagForDuration(stem, { numerator: 1, denominator: durationDenominator }, staffSpace);
+}
+
+export function flagForDuration(stem: StemGeometry, duration: WrittenDuration, staffSpace: number): FlagGeometry | undefined {
+  const value = duration.numerator / duration.denominator;
+  if (!Number.isFinite(value) || value <= 0 || value >= 1 / 4) return undefined;
+  const count = Math.max(1, Math.min(4, Math.ceil(Math.log2((1 / 4) / value))));
   const width = staffSpace * 0.85;
   const height = staffSpace * (0.65 + count * 0.35);
   const x = stem.end.x;
@@ -114,6 +140,29 @@ export function tieBetween(from: NoteheadGeometry, to: NoteheadGeometry, sourceI
   };
 }
 
+export function slurBetween(from: NoteheadGeometry, to: NoteheadGeometry, sourceId: string, staffSpace: number): SlurGeometry {
+  const start = { x: from.bounds.x + from.bounds.width, y: from.center.y - staffSpace * 0.15 };
+  const end = { x: to.bounds.x, y: to.center.y - staffSpace * 0.15 };
+  const control = {
+    x: (start.x + end.x) / 2,
+    y: Math.min(start.y, end.y) - staffSpace * 1.1,
+  };
+  const x = Math.min(start.x, end.x);
+  const y = control.y - staffSpace * 0.08;
+  const right = Math.max(start.x, end.x);
+  const bottom = Math.max(start.y, end.y);
+  return {
+    kind: "slur",
+    sourceId,
+    fromEventId: from.eventId,
+    toEventId: to.eventId,
+    start,
+    control,
+    end,
+    bounds: { x, y, width: right - x, height: bottom - y },
+  };
+}
+
 export function directionMark(direction: DirectionMark, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
   const width = Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45);
   const y = direction.placement === "below" ? context.originY + context.staffSpace * 5.2 : context.originY - context.staffSpace * 2.2;
@@ -129,13 +178,45 @@ export function directionMark(direction: DirectionMark, anchorX: number, context
 export function textMark(sourceId: string, value: string, anchorX: number, context: GeometryMeasureContext, below: boolean): MarkGeometry {
   const width = Math.max(context.staffSpace, value.length * context.staffSpace * 0.42);
   const y = below ? context.originY + context.staffSpace * 6.5 : context.originY - context.staffSpace * 3.5;
-  return { kind: "text", sourceId, value, anchor: { x: anchorX, y }, bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace } };
+  return {
+    kind: "text",
+    sourceId,
+    value,
+    anchor: { x: anchorX, y },
+    bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace },
+  };
 }
 
 export function lyricMark(sourceId: string, value: string, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
   const width = Math.max(context.staffSpace, value.length * context.staffSpace * 0.4);
   const y = context.originY + context.staffSpace * 7.6;
-  return { kind: "lyric", sourceId, value, anchor: { x: anchorX, y }, bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace } };
+  return {
+    kind: "lyric",
+    sourceId,
+    value,
+    anchor: { x: anchorX, y },
+    bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace },
+  };
+}
+
+export function articulationMark(
+  sourceId: string,
+  eventId: string,
+  value: string,
+  anchorX: number,
+  index: number,
+  context: GeometryMeasureContext,
+): MarkGeometry {
+  const width = context.staffSpace * Math.max(0.8, Math.min(2.2, value.length * 0.12));
+  const y = context.originY - context.staffSpace * (1.8 + index * 0.55);
+  return {
+    kind: "articulation",
+    sourceId,
+    eventId,
+    value,
+    anchor: { x: anchorX, y },
+    bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.25, width, height: context.staffSpace * 0.5 },
+  };
 }
 
 export function noteDirection(event: NoteEvent, context: GeometryMeasureContext): "up" | "down" {
