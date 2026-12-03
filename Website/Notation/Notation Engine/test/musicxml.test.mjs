@@ -200,7 +200,24 @@ test("attaches ordered grace notes without changing principal timing and diagnos
   assert.deepEqual(validateScore(parsed.document), []);
   const roundTrip = parseMusicXml(exportMusicXml(parsed.document).source);
   assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ graceNotes }) => graceNotes), events.map(({ graceNotes }) => graceNotes));
-  assert.ok(engraveScore(parsed.document).diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED"));
+  const geometry = engraveScore(parsed.document);
+  assert.equal(geometry.diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED"), false);
+  const voice = geometry.geometry.staves[0].measures[0].voices[0];
+  const graceHeads = voice.noteheads.filter(({ grace }) => grace === true);
+  const principal = voice.noteheads.find(({ eventId, grace }) => eventId === events[0].id && grace !== true);
+  assert.deepEqual(graceHeads.map(({ pitch, graceSlash }) => ({ pitch, graceSlash })), [
+    { pitch: { step: "A", alter: 0, octave: 4 }, graceSlash: true },
+    { pitch: { step: "B", alter: 0, octave: 4 }, graceSlash: false },
+  ]);
+  assert.ok(principal);
+  assert.ok(graceHeads.every(({ center, bounds }) => center.x < principal.center.x && bounds.width < principal.bounds.width));
+  assert.ok(graceHeads[0].bounds.x + graceHeads[0].bounds.width <= graceHeads[1].bounds.x);
+  assert.equal(voice.stems.filter(({ sourceId }) => sourceId.includes("-grace-")).length, 2);
+  assert.equal(voice.flags.filter(({ sourceId }) => sourceId.includes("-grace-")).length, 2);
+  assert.deepEqual(events.map(({ onsetPosition }) => onsetPosition), [{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 4 }]);
+  const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-kind="grace note A4"/);
+  assert.match(svg, /data-glyph-id="grace-slash"/);
 });
 
 test("parses the owned MusicXML subset deterministically", async () => {

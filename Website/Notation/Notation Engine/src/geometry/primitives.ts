@@ -1,5 +1,5 @@
 import type { Clef, Meter, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
-import type { ChordEvent, NoteEvent, RestEvent, UnpitchedEvent } from "../document/model.js";
+import type { ChordEvent, GraceNote, NoteEvent, RestEvent, UnpitchedEvent } from "../document/model.js";
 
 export interface Point {
   readonly x: number;
@@ -35,6 +35,8 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly filled: boolean;
   readonly unpitched?: boolean;
   readonly instrumentId?: string;
+  readonly grace?: boolean;
+  readonly graceSlash?: boolean;
 }
 
 export interface StemGeometry extends GeometryBase {
@@ -144,6 +146,33 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
     center: { x, y },
     staffPosition: position,
     filled: event.duration.numerator / event.duration.denominator < 1 / 2,
+    bounds: { x: x - width / 2, y: y - height / 2, width, height },
+  };
+}
+
+export function graceNotehead(
+  event: NoteEvent | ChordEvent,
+  grace: GraceNote,
+  index: number,
+  count: number,
+  context: GeometryMeasureContext,
+): NoteheadGeometry {
+  const x = eventX(event.onset, event.duration, context, event.onsetPosition) - (count - index) * context.staffSpace * 0.8;
+  const y = pitchY(grace.pitch, context.clef, context.originY, context.staffSpace);
+  const position = staffPositionForPitch(grace.pitch, context.clef);
+  const width = NOTEHEAD_WIDTH * context.staffSpace * 0.62;
+  const height = NOTEHEAD_HEIGHT * context.staffSpace * 0.62;
+  return {
+    kind: "notehead",
+    sourceId: `${event.id}-grace-${index + 1}`,
+    eventId: event.id,
+    pitchIndex: -(index + 1),
+    pitch: grace.pitch,
+    center: { x, y },
+    staffPosition: position,
+    filled: true,
+    grace: true,
+    graceSlash: grace.slash === true,
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }

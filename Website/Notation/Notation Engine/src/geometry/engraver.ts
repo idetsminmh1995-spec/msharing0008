@@ -4,6 +4,7 @@ import { effectiveTimingDuration, timingPositionValue } from "../music/primitive
 import {
   accidentalGeometry,
   eventAnchor,
+  graceNotehead as makeGraceNotehead,
   notehead as makeNotehead,
   restGeometry,
   staffGeometry,
@@ -165,9 +166,6 @@ function engraveMeasureCore(
   for (const direction of measure.directions ?? []) if (direction.kind === "navigation") {
     diagnostics.push({ severity: "warning", code: "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED", message: `Navigation mark ${direction.id} is positioned as text; its dedicated glyph is not yet engraved` });
   }
-  for (const voice of measure.voices) for (const event of voice.events) {
-    if ((event.kind === "note" || event.kind === "chord") && (event.graceNotes?.length ?? 0) > 0) diagnostics.push({ severity: "warning", code: "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED", message: `Grace notes attached to event ${event.id} are not yet represented in geometry` });
-  }
   const marks = collectMarks(measure, voices, context);
   const allGeometry: GeometryBase[] = [
     staff,
@@ -244,8 +242,19 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
       });
       beamInputs.push(null);
     } else {
+      const pitchedEvent = resolvedEvent as NoteEvent | ChordEvent;
+      const graceNotes = event.graceNotes ?? [];
+      const graceHeads = graceNotes.map((grace, index) => makeGraceNotehead(pitchedEvent, grace, index, graceNotes.length, context));
+      for (const graceHead of graceHeads) {
+        noteheads.push(graceHead);
+        const graceDirection = graceHead.staffPosition < 4 ? "up" : "down";
+        const graceStem = stemForNotehead(graceHead, graceDirection, context.staffSpace * 0.75);
+        stems.push(graceStem);
+        const graceFlag = flagForDuration(graceStem, { numerator: 1, denominator: 8 }, context.staffSpace * 0.75);
+        if (graceFlag !== undefined) flags.push(graceFlag);
+      }
       const pitches = event.kind === "note" ? [event.pitch] : event.pitches;
-      const eventHeads = pitches.map((pitch, pitchIndex) => makeNotehead(resolvedEvent as NoteEvent | ChordEvent, pitch, pitchIndex, context));
+      const eventHeads = pitches.map((pitch, pitchIndex) => makeNotehead(pitchedEvent, pitch, pitchIndex, context));
       noteheads.push(...eventHeads);
       const firstHead = eventHeads[0];
       if (firstHead !== undefined) anchors.push(eventAnchor(firstHead));

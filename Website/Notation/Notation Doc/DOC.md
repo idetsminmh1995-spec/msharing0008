@@ -2039,6 +2039,41 @@ git diff --check -> pass
 
 This slice renders unpitched events with the engine's existing generic oval notehead and display-position staff-coordinate formula. It does not yet implement a drum-map/instrument registry, instrument-specific notehead selection (cross, diamond, etc.), percussion-specific mapping validation, dedicated percussion clef glyph, or collision-aware percussion layout. `data-instrument-id` preserves the referenced identity but does not resolve or validate it against `<score-instrument>` declarations. Percussion therefore remains **partial** under PLAN.md §4.2, and Phase 7 remains in progress.
 
+## Phase 7L — Grace-note display geometry and slash rendering subset
+
+**Date:** 2026-12-04
+**Status:** Partial; ordered grace notes now have basic display geometry, while collision-aware layout and timing-steal semantics remain open
+
+### Completed work
+
+- Added compact renderer-neutral grace-note noteheads placed before the principal event in semantic order; grace noteheads carry stable source/event identity and retain their pitch.
+- Added stems and eighth-note flags for grace-note heads without consuming measure cursor time or changing the principal/subsequent event onsets.
+- Added the owned `grace-slash` glyph and SVG rendering for slash-style grace notes; the glyph catalog version is now `phase-5-v2`.
+- Expanded the existing owned grace MusicXML fixture assertions to cover ordered pitches, smaller notehead bounds, preceding x positions, non-overlap between grace noteheads and the principal, stem/flag geometry, slash glyph provenance, and unchanged semantic timing after parse/export/reparse.
+- Removed the former `GEOMETRY_GRACE_NOTES_NOT_ENGRAVED` warning for the rendered subset.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/primitives.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/glyphs.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/svg.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify -> pass; lint, format, typecheck/build, 142 passed, 0 failed, 0 skipped, release:check passed
+git diff --check -> pass
+```
+
+### Limits and gate decision
+
+This is basic attached-grace display geometry, not complete grace-note engraving. The layout checks demonstrate separation among the two fixture grace heads and their principal head but do not resolve grace stems/flags/slashes against preceding events, adjacent voices, beams, lyrics, system boundaries, or a wider range of grace groups. Grace-note beams, ornaments, alternate rhythmic display types, and MusicXML steal-time/make-time semantics remain unsupported or diagnosed. Grace notes therefore remain **partial** under PLAN.md §4.2, and Phase 7 remains in progress.
+
 ## Phase 8A — Bounded MusicXML parser resource limits
 
 **Date:** 2026-12-03

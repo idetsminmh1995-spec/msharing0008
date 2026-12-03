@@ -17,10 +17,10 @@ async function fixture() {
 }
 
 test("catalogs every Phase 5 fixture glyph with owned provenance and positive metrics", () => {
-  assert.equal(GLYPH_CATALOG_VERSION, "phase-5-v1");
+  assert.equal(GLYPH_CATALOG_VERSION, "phase-5-v2");
   const catalog = glyphCatalog();
   const expected = [
-    "notehead-filled", "notehead-open", "notehead-whole", "rest-quarter",
+    "notehead-filled", "notehead-open", "notehead-whole", "grace-slash", "rest-quarter",
     "accidental-sharp", "dot", "flag", "beam", "stem", "tie", "slur",
     "staff-line", "ledger-line", "clef-g", "clef-f", "clef-c",
     "key-signature-sharp", "key-signature-flat", "key-signature-natural",
@@ -48,7 +48,7 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assert.deepEqual(first.diagnostics, []);
   assert.match(first.svg, /^<svg /);
   assert.match(first.svg, /data-renderer="m-sharing-notation-svg"/);
-  assert.match(first.svg, /data-glyph-catalog="phase-5-v1"/);
+  assert.match(first.svg, /data-glyph-catalog="phase-5-v2"/);
   assert.match(first.svg, /id="msharing-notehead-filled-note-1-pitch-0"/);
   assert.match(first.svg, /data-source-id="note-1"/);
   assert.match(first.svg, /data-event-id="note-1"/);

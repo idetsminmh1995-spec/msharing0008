@@ -2,6 +2,7 @@ export type GlyphId =
   | "notehead-filled"
   | "notehead-open"
   | "notehead-whole"
+  | "grace-slash"
   | "rest-whole"
   | "rest-half"
   | "rest-quarter"
@@ -46,6 +47,7 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
   { id: "notehead-filled", name: "M Sharing filled notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
   { id: "notehead-open", name: "M Sharing open notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
   { id: "notehead-whole", name: "M Sharing whole notehead", provenance: "m-sharing-original", metrics: { width: 1.5, height: 0.9, advance: 1.6, baseline: 0.5 } },
+  { id: "grace-slash", name: "M Sharing grace-note slash", provenance: "m-sharing-original", metrics: { width: 0.9, height: 0.9, advance: 0.9, baseline: 0.5 } },
   { id: "rest-whole", name: "M Sharing whole rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
   { id: "rest-half", name: "M Sharing half rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
   { id: "rest-quarter", name: "M Sharing quarter rest", provenance: "m-sharing-original", metrics: { width: 0.9, height: 0.75, advance: 1.1, baseline: 0.5 } },
@@ -75,7 +77,7 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
 
 const CATALOG = new Map(DEFINITIONS.map((definition) => [definition.id, definition] as const));
 
-export const GLYPH_CATALOG_VERSION = "phase-5-v1" as const;
+export const GLYPH_CATALOG_VERSION = "phase-5-v2" as const;
 
 export function glyphDefinition(id: GlyphId): GlyphDefinition {
   const definition = CATALOG.get(id);

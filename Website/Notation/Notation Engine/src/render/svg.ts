@@ -53,7 +53,7 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
     `role="img"`,
     `aria-labelledby="score-title${options.description === undefined ? "" : " score-description"}"`,
     `data-renderer="m-sharing-notation-svg"`,
-    `data-glyph-catalog="phase-5-v1"`,
+    `data-glyph-catalog="phase-5-v2"`,
   ];
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
@@ -168,8 +168,9 @@ function renderNotehead(item: NoteheadGeometry): string {
   const definition = glyphDefinition(glyph);
   const staffSpace = item.bounds.height / 0.85;
   const ledgerLines = renderLedgerLines(item, staffSpace);
-  const note = element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `${item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`, definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
-  return `${ledgerLines}${note}`;
+  const note = element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `${item.grace ? "grace note" : item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`, definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
+  const slash = item.graceSlash ? glyphGroup(`${item.sourceId}-slash`, "grace-slash", item.bounds, `<path d="M ${formatNumber(item.bounds.x)} ${formatNumber(item.bounds.y + item.bounds.height)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(item.bounds.y)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"/>`, "grace slash") : "";
+  return `${ledgerLines}${note}${slash}`;
 }
 
 function renderLedgerLines(item: NoteheadGeometry, staffSpace: number): string {
