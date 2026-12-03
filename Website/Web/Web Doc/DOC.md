@@ -688,3 +688,10 @@ Counts are generated from the meter’s beat count and selected Count mode: quar
 ### Still open
 
 - No video renderer/export path exists, so these values and other Drum Studio settings are not yet applied to a downloadable final video.
+
+
+## 2026-12-04 — MusicXML, Notation Engine, and SoundEngine ownership
+
+**Architecture clarification:** The current Drum Studio browser parser is only a temporary, limited Preview metadata bridge for Time, BPM, and meter-driven Count labels; it is not the full MusicXML import or notation-rendering pipeline. The **Notation Engine** owns reading and interpreting MusicXML and rendering the notation to appear over the video. The **SoundEngine** provides the corresponding synchronized audio. Web should connect to both through their documented public contracts rather than duplicating score interpretation, notation rendering, or audio generation.
+
+No code behavior changed in this clarification. The final video renderer/export path also remains unavailable.

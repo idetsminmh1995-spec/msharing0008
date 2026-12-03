@@ -788,14 +788,17 @@ This repository does not yet contain a video renderer or export path. The logo i
 
 ## 42. Drum Studio — MusicXML metadata and meter-aware Counts
 
-### Approved behavior
+### Temporary Preview metadata behavior
 
-Read the selected `.xml` or `.musicxml` file locally in the browser and use its first time signature and available tempo metadata to update the Preview Video’s Time and BPM fields. Generate the displayed Counts from the meter’s beat count and the selected Count subdivision (`quarter`, `eighth`, or `sixteenth`); update Count choices to match the loaded meter. Show a reading status during asynchronous parsing and ignore stale reads when a newer file is selected.
+The current Drum Studio implementation is a limited Preview metadata bridge: it extracts Time/BPM metadata and derives the displayed Count text from the meter and Count selection. It is not the product’s complete MusicXML import or score-rendering pipeline. Treat this browser-side metadata extraction as temporary; the production engine integration supersedes it.
 
-### Scope and acceptance
+### Engine ownership
 
-- Support namespaced or unnamespaced `score-partwise` and `score-timewise` MusicXML, including additive meters and common/cut time symbols.
-- Prefer the first `<sound tempo>` value and fall back to the first metronome `<per-minute>` value.
-- Preview Time, BPM, and Counts reflect the selected MusicXML and Count mode; selecting another Count mode updates Counts immediately.
-- Parsing is local to the browser; do not upload or persist the score.
+The **Notation Engine** owns loading and interpreting the MusicXML score and rendering its notation for display over the video. The **SoundEngine** produces the corresponding synchronized audio. The Web layer passes the selected score and relevant settings through their documented public contracts and presents the resulting preview; it must not reimplement full score interpretation, notation rendering, or audio generation.
+
+### Current metadata-bridge acceptance
+
+- For the temporary metadata preview only, support namespaced or unnamespaced `score-partwise` and `score-timewise` MusicXML, including additive meters and common/cut time symbols.
+- For that preview, prefer the first `<sound tempo>` value and fall back to the first metronome `<per-minute>` value; update Count choices and displayed Counts from the meter and selected subdivision.
+- Keep the current metadata preview local to the browser; do not upload or persist the score.
 - This work updates Preview only. Final video rendering/export is not available until a renderer is implemented.
