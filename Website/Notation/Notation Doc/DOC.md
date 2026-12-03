@@ -1968,6 +1968,45 @@ git diff --check -> pass
 
 Chord-symbol support is **partial**, not complete. The renderer currently places a text mark at a proportional measure x-position and does not reserve rhythmic/vertical space or resolve collisions with notes, lyrics, other chord symbols, or system/page boundaries. The model retains quality as text rather than a normalized chord-quality algebra; full MusicXML kind attributes/text interpretation and every degree type/arrangement are not claimed. The Phase 7 chord-symbol capability therefore remains partial under the plan's broader collision-aware layout/render acceptance gate. Cross-staff piano/voice policy, percussion, guitar/bass family rules, linked tablature, orchestral conventions, grace-note spacing/collision layout, navigation relationships/engraving, complete lyric extender spacing, and dynamics/articulation placement also remain open. **Phase 7 remains in progress.**
 
+## Phase 7J — Unpitched percussion semantic and MusicXML retention subset
+
+**Date:** 2026-12-04
+**Status:** Implemented and verified for semantic/import-export retention; percussion engraving remains partial
+
+### Completed work
+
+- Added a public `UnpitchedEvent` with exact onset/duration, MusicXML display-step/display-octave, optional instrument ID, articulations, and tuplet metadata. Validation diagnoses invalid display pitch and empty instrument identity.
+- MusicXML import now retains `<unpitched>` display position and `<instrument id>` instead of dropping the event as a missing-pitch note. It retains the tested articulation subset and reports invalid/missing display information; unsupported lyric/text metadata is explicit.
+- MusicXML export writes the retained unpitched display fields, instrument reference and supported articulations. Generic transposition leaves unpitched percussion untouched; command deserialization accepts the new declared event shape.
+- Added an owned percussion fixture and tests for semantic validation, parse/export/parse equivalence, retained articulation/instrument identity, malformed display diagnostics, and an explicit geometry warning.
+- Geometry deliberately emits `GEOMETRY_UNPITCHED_NOTE_NOT_ENGRAVED` rather than pretending the event has a pitched notehead; generic pitched note geometry remains unchanged.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/music/transposition.ts`
+- `Website/Notation/Notation Engine/src/commands/commands.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-percussion.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+npm run verify -> pass; lint, format, typecheck/build, 140 passed, 0 failed, 0 skipped, release:check passed
+git diff --check -> pass
+```
+
+### Limits and gate decision
+
+This is an unpitched data-retention subset, not complete percussion notation. It does not yet validate a declared percussion instrument mapping registry, supported percussion notehead identities, tuning/mapping references, or family-specific articulation policy; unsupported notehead/detail mapping is not engraved. The event is intentionally omitted from note geometry with a stable warning and therefore has no notehead, bounds, collision or SVG rendering evidence. Percussion remains **partial** under PLAN.md §4.2. Piano cross-staff relationships, guitar/bass conventions, linked tablature, orchestral family rules, grace-note spacing, navigation relationships/dedicated glyphs, lyric connector spacing, dynamics/articulation collision-aware placement, and chord-symbol spacing remain open. **Phase 7 remains in progress.**
+
 ## Phase 8A — Bounded MusicXML parser resource limits
 
 **Date:** 2026-12-03

@@ -416,6 +416,7 @@ function isScoreEventShape(value: unknown): value is ScoreEvent {
       || typeof value.duration.numerator !== "number" || typeof value.duration.denominator !== "number") return false;
   if (value.kind === "note") return isPitchShape(value.pitch);
   if (value.kind === "rest") return true;
+  if (value.kind === "unpitched") return typeof value.displayStep === "string" && "ABCDEFG".includes(value.displayStep) && typeof value.displayOctave === "number" && (value.instrumentId === undefined || typeof value.instrumentId === "string");
   return value.kind === "chord" && Array.isArray(value.pitches) && value.pitches.length > 0 && value.pitches.every(isPitchShape)
     && (value.pitchTies === undefined || (Array.isArray(value.pitchTies) && value.pitchTies.length === value.pitches.length && value.pitchTies.every((tie) => isRecord(tie) && Object.keys(tie).every((key) => key === "tieStart" || key === "tieStop") && (tie.tieStart === undefined || typeof tie.tieStart === "boolean") && (tie.tieStop === undefined || typeof tie.tieStop === "boolean"))));
 }

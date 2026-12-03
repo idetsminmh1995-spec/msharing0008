@@ -165,7 +165,8 @@ function engraveMeasureCore(
     diagnostics.push({ severity: "warning", code: "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED", message: `Navigation mark ${direction.id} is positioned as text; its dedicated glyph is not yet engraved` });
   }
   for (const voice of measure.voices) for (const event of voice.events) {
-    if (event.kind !== "rest" && (event.graceNotes?.length ?? 0) > 0) diagnostics.push({ severity: "warning", code: "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED", message: `Grace notes attached to event ${event.id} are not yet represented in geometry` });
+    if ((event.kind === "note" || event.kind === "chord") && (event.graceNotes?.length ?? 0) > 0) diagnostics.push({ severity: "warning", code: "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED", message: `Grace notes attached to event ${event.id} are not yet represented in geometry` });
+    if (event.kind === "unpitched") diagnostics.push({ severity: "warning", code: "GEOMETRY_UNPITCHED_NOTE_NOT_ENGRAVED", message: `Unpitched event ${event.id} is retained semantically but percussion notehead geometry is not implemented` });
   }
   const marks = collectMarks(measure, voices, context);
   const allGeometry: GeometryBase[] = [
@@ -219,7 +220,10 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
       ? (event.onset ?? cursor)
       : timingPositionValue(event.onsetPosition);
     const resolvedEvent = { ...event, onset } as ScoreEvent;
-    if (event.kind === "rest") {
+    if (event.kind === "unpitched") {
+      cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
+      continue;
+    } else if (event.kind === "rest") {
       const rest = restGeometry(resolvedEvent as typeof event, context);
       rests.push(rest);
       anchors.push(eventAnchor(rest));
@@ -458,7 +462,7 @@ function eventTieFlag(event: NoteEvent | ChordEvent, pitchIndex: number, kind: "
 }
 
 function eventSlurFlag(event: ScoreEvent, kind: "slurStart" | "slurStop"): boolean {
-  return event.kind !== "rest" && event[kind] === true;
+  return (event.kind === "note" || event.kind === "chord") && event[kind] === true;
 }
 
 function samePitch(left: NoteheadGeometry["pitch"], right: NoteheadGeometry["pitch"]): boolean {
@@ -484,7 +488,7 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
   const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor] as const)));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
   const verses = [...new Set(measure.voices.flatMap((voice) => voice.events.flatMap((event) =>
-    event.kind === "rest" ? [] : (event.lyricSyllables ?? []).map((lyric) => lyric.verse),
+    event.kind === "note" || event.kind === "chord" ? (event.lyricSyllables ?? []).map((lyric) => lyric.verse) : [],
   )))].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
   const marks = (measure.directions ?? []).map((direction) => directionMark(direction, firstX, context));
   for (const symbol of measure.chordSymbols ?? []) {

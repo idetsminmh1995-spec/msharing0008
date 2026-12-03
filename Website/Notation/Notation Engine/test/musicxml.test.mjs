@@ -10,10 +10,37 @@ const repeatFixturePath = new URL("./fixtures/phase-7-repeats.musicxml", import.
 const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.meta.url);
 const graceFixturePath = new URL("./fixtures/phase-7-grace.musicxml", import.meta.url);
 const chordSymbolFixturePath = new URL("./fixtures/phase-7-chord-symbols.musicxml", import.meta.url);
+const percussionFixturePath = new URL("./fixtures/phase-7-percussion.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
 }
+
+test("retains an owned unpitched percussion subset through MusicXML round-trip with explicit engraving limits", async () => {
+  const source = await readFile(percussionFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.ok(parsed.document);
+  assert.deepEqual(parsed.diagnostics, []);
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events.map(({ kind, displayStep, displayOctave, instrumentId, articulations }) => ({ kind, displayStep, displayOctave, instrumentId, articulations })), [
+    { kind: "unpitched", displayStep: "C", displayOctave: 5, instrumentId: "P1-snare", articulations: ["staccato"] },
+    { kind: "unpitched", displayStep: "E", displayOctave: 5, instrumentId: "P1-snare", articulations: undefined },
+  ]);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const exported = exportMusicXml(parsed.document);
+  assert.match(exported.source, /<unpitched><display-step>C<\/display-step><display-octave>5<\/display-octave><\/unpitched>/);
+  assert.match(exported.source, /<instrument id="P1-snare"\/>/);
+  const roundTrip = parseMusicXml(exported.source);
+  assert.deepEqual(codes(roundTrip), []);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events, events);
+  assert.ok(engraveScore(parsed.document).diagnostics.some(({ code }) => code === "GEOMETRY_UNPITCHED_NOTE_NOT_ENGRAVED"));
+
+  const invalid = structuredClone(parsed.document);
+  invalid.parts[0].staves[0].measures[0].voices[0].events[0].displayStep = "H";
+  assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_UNPITCHED_DISPLAY_STEP"));
+  const missingDisplay = parseMusicXml(`<score-partwise><part id="P1"><measure><note><unpitched><display-step>C</display-step></unpitched><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.ok(codes(missingDisplay).includes("MISSING_UNPITCHED_DISPLAY_OCTAVE"));
+});
 
 function withoutIds(value) {
   if (Array.isArray(value)) return value.map(withoutIds);

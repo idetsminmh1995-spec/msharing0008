@@ -125,9 +125,10 @@ function voiceXml(voice: Voice, divisions: number, staff: number, fallbackVoiceN
       diagnostics.push({ severity: "warning", code: "EXPORT_UNREPRESENTABLE_DURATION", message: `Event ${event.id} duration is below the selected MusicXML division` });
       continue;
     }
-    if (event.kind !== "rest") for (const grace of event.graceNotes ?? []) xml += graceNoteXml(grace, voiceIdentifier, staff);
+    if (event.kind === "note" || event.kind === "chord") for (const grace of event.graceNotes ?? []) xml += graceNoteXml(grace, voiceIdentifier, staff);
     if (event.kind === "rest") xml += noteXml(event, null, ticks, voiceIdentifier, staff, false);
     else if (event.kind === "note") xml += noteXml(event, event.pitch, ticks, voiceIdentifier, staff, false);
+    else if (event.kind === "unpitched") xml += noteXml(event, null, ticks, voiceIdentifier, staff, false);
     else if (event.pitches.length === 1) {
       diagnostics.push({ severity: "warning", code: "EXPORT_SINGLE_TONE_CHORD_DOWNGRADED", message: `Chord ${event.id} contains one tone and will be exported as a note` });
       xml += noteXml(event, event.pitches[0] ?? null, ticks, voiceIdentifier, staff, false, event.pitchTies?.[0]);
@@ -146,7 +147,9 @@ function canonicalVoiceIdentifier(voice: Voice, fallbackVoiceNumber: number, dia
 }
 
 function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alter: number; readonly octave: number } | null, ticks: number, voice: string, staff: number, chordTone: boolean, chordTie?: Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>): string {
-  const pitchXml = pitch === null ? "<rest/>" : `<pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch>`;
+  const pitchXml = event.kind === "unpitched"
+    ? `<unpitched><display-step>${event.displayStep}</display-step><display-octave>${event.displayOctave}</display-octave></unpitched>${event.instrumentId === undefined ? "" : `<instrument id="${escapeXml(event.instrumentId)}"/>`}`
+    : pitch === null ? "<rest/>" : `<pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch>`;
   const chordXml = chordTone ? "<chord/>" : "";
   const tieFlags = chordTie ?? event;
   const ties = "tieStart" in tieFlags && tieFlags.tieStart ? '<tie type="start"/>' : "";

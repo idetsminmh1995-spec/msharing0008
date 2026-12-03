@@ -49,7 +49,7 @@ export function transposeScore(
   }
 
   const transposeEvent = (event: ScoreEvent): ScoreEvent => {
-    if (event.kind === "rest") return event;
+    if (event.kind === "rest" || event.kind === "unpitched") return event;
     if (event.kind === "note") return { ...event, pitch: transposePitch(event.pitch, interval, accidentalLimit, octaveRange, event.id, diagnostics) } satisfies NoteEvent;
     return { ...event, pitches: event.pitches.map((pitch, index) => transposePitch(pitch, interval, accidentalLimit, octaveRange, `${event.id}[${index}]`, diagnostics)) } satisfies ChordEvent;
   };

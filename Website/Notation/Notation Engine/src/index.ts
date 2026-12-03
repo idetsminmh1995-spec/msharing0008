@@ -26,6 +26,7 @@ export {
   type NoteEvent,
   type Part,
   type RestEvent,
+  type UnpitchedEvent,
   type ScoreDocument,
   type ScoreParseResult,
   type ScoreEvent,

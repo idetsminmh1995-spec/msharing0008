@@ -25,6 +25,7 @@ import type {
   NoteEvent,
   Part,
   RestEvent,
+  UnpitchedEvent,
   ScoreDocument,
   ScoreEvent,
   Staff,
@@ -311,18 +312,20 @@ function parseMeasure(
       }
       continue;
     }
-    let event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
+    const parsedEvent = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
     if (!isTargetStaff) {
-      if (event !== null && !hasChild(child, "chord")) cursor = addTimingPositions(cursor, effectiveTimingDuration(event.duration, event.tuplet));
+      if (parsedEvent !== null && !hasChild(child, "chord")) cursor = addTimingPositions(cursor, effectiveTimingDuration(parsedEvent.duration, parsedEvent.tuplet));
       continue;
     }
     eventIndex += 1;
-    if (event === null) continue;
+    if (parsedEvent === null) continue;
+    let event: ScoreEvent = parsedEvent;
     const attachedGraceNotes = pendingGraceNotes.get(voiceId) ?? [];
     if (attachedGraceNotes.length > 0) {
       pendingGraceNotes.delete(voiceId);
       if (event.kind === "rest") diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PITCHED_PRINCIPAL", "Grace notes before a rest cannot be attached and were omitted", child));
-      else event = { ...event, graceNotes: [...attachedGraceNotes, ...(event.graceNotes ?? [])] };
+      else if (event.kind === "note" || event.kind === "chord") event = { ...event, graceNotes: [...attachedGraceNotes, ...(event.graceNotes ?? [])] };
+      else diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PITCHED_PRINCIPAL", "Grace notes before an unpitched percussion event cannot be attached and were omitted", child));
     }
     const events = voices.get(voiceId) ?? [];
     if (hasChild(child, "chord") && events.length > 0) {
@@ -546,7 +549,7 @@ function parseGraceNote(node: XmlNode, diagnostics: Diagnostic[]): GraceNote | u
 
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTE_ATTRIBUTE", "MusicXML note attributes are not represented by the semantic event model", node));
-  warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
+  warnUnsupportedChildren(node, ["chord", "pitch", "unpitched", "instrument", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
   const tieNodes = children(node, "tie");
   for (const tie of tieNodes) {
     const type = attr(tie, "type");
@@ -610,6 +613,29 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     if (articulations.length > 0 || lyrics.length > 0 || (text !== undefined && text.length > 0)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
     return { kind: "rest", ...common } satisfies RestEvent;
+  }
+  const unpitched = firstChild(node, "unpitched");
+  if (unpitched !== undefined) {
+    warnUnsupportedChildren(unpitched, ["display-step", "display-octave"], diagnostics, "UNSUPPORTED_UNPITCHED_ELEMENT");
+    const displayStep = childText(unpitched, "display-step");
+    const displayOctaveText = childText(unpitched, "display-octave");
+    const displayOctave = displayOctaveText === undefined ? undefined : parseInteger(displayOctaveText, "INVALID_UNPITCHED_DISPLAY_OCTAVE", "Unpitched display octave must be an integer", unpitched, diagnostics);
+    if (displayStep !== "A" && displayStep !== "B" && displayStep !== "C" && displayStep !== "D" && displayStep !== "E" && displayStep !== "F" && displayStep !== "G") {
+      diagnostics.push(xmlDiagnostic("error", "INVALID_UNPITCHED_DISPLAY_STEP", "Unpitched display-step must be A through G", unpitched));
+      return null;
+    }
+    if (displayOctave === undefined) {
+      diagnostics.push(xmlDiagnostic("error", "MISSING_UNPITCHED_DISPLAY_OCTAVE", "Unpitched note requires display-octave", unpitched));
+      return null;
+    }
+    if (lyrics.length > 0 || lyricSyllables.length > 0 || text !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_UNPITCHED_NOTE_METADATA", "Lyrics and text on unpitched notes are not represented", node));
+    const instrumentId = attr(firstChild(node, "instrument"), "id");
+    if (instrumentId !== undefined && instrumentId.trim().length === 0) diagnostics.push(xmlDiagnostic("warning", "INVALID_PERCUSSION_INSTRUMENT_ID", "Instrument id must not be empty", firstChild(node, "instrument") ?? node));
+    return {
+      kind: "unpitched", ...common, displayStep, displayOctave,
+      ...(instrumentId === undefined || instrumentId.trim().length === 0 ? {} : { instrumentId }),
+      ...(articulations.length === 0 ? {} : { articulations }),
+    } satisfies UnpitchedEvent;
   }
   const pitchNode = firstChild(node, "pitch");
   if (pitchNode === undefined) {

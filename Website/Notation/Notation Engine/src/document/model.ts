@@ -60,6 +60,19 @@ export interface RestEvent {
   readonly tuplet?: TupletRatio;
 }
 
+export interface UnpitchedEvent {
+  readonly kind: "unpitched";
+  readonly id: string;
+  readonly duration: WrittenDuration;
+  readonly onset?: number;
+  readonly onsetPosition?: TimingPosition;
+  readonly displayStep: Pitch["step"];
+  readonly displayOctave: number;
+  readonly instrumentId?: string;
+  readonly articulations?: readonly string[];
+  readonly tuplet?: TupletRatio;
+}
+
 export interface ChordEvent {
   readonly kind: "chord";
   readonly id: string;
@@ -78,7 +91,7 @@ export interface ChordEvent {
   readonly text?: string;
 }
 
-export type ScoreEvent = NoteEvent | RestEvent | ChordEvent;
+export type ScoreEvent = NoteEvent | RestEvent | UnpitchedEvent | ChordEvent;
 
 export interface DirectionMark {
   readonly id: string;
@@ -315,7 +328,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               diagnostics.push({ severity: "error", code: "INVALID_EVENT", message: `Voice ${voice.id} contains a malformed event` });
               continue;
             }
-            if (event.kind !== "note" && event.kind !== "rest" && event.kind !== "chord") {
+            if (event.kind !== "note" && event.kind !== "rest" && event.kind !== "unpitched" && event.kind !== "chord") {
               diagnostics.push({ severity: "error", code: "UNSUPPORTED_EVENT_KIND", message: `Event ${String((event as { readonly id?: unknown }).id ?? "<unknown>")} kind is unsupported` });
               continue;
             }
@@ -365,7 +378,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               previousOnset = event.onset;
               if (Number.isFinite(eventDuration)) latestEnd = Math.max(latestEnd, event.onset + eventDuration);
             }
-            if (event.kind !== "rest") {
+            if (event.kind === "note" || event.kind === "chord") {
               for (const [graceIndex, grace] of (event.graceNotes ?? []).entries()) {
                 validatePitch(grace.pitch, `${event.id}-grace-${graceIndex + 1}`, diagnostics);
                 if (grace.slash !== undefined && typeof grace.slash !== "boolean") diagnostics.push({ severity: "error", code: "INVALID_GRACE_NOTE_SLASH", message: `Event ${event.id} grace note slash flag must be boolean` });
@@ -376,7 +389,11 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
                 if (lyric.extend !== undefined && !["start", "continue", "stop"].includes(lyric.extend)) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_EXTEND", message: `Event ${event.id} lyric extension value is unsupported` });
               }
             }
-            if (event.kind === "note") {
+            if (event.kind === "unpitched") {
+              if (!("ABCDEFG" as string).includes(event.displayStep)) diagnostics.push({ severity: "error", code: "INVALID_UNPITCHED_DISPLAY_STEP", message: `Event ${event.id} display step must be A through G` });
+              if (!Number.isInteger(event.displayOctave)) diagnostics.push({ severity: "error", code: "INVALID_UNPITCHED_DISPLAY_OCTAVE", message: `Event ${event.id} display octave must be an integer` });
+              if (event.instrumentId !== undefined && event.instrumentId.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_PERCUSSION_INSTRUMENT_ID", message: `Event ${event.id} percussion instrument id must not be empty` });
+            } else if (event.kind === "note") {
               validatePitch(event.pitch, event.id, diagnostics);
             } else if (event.kind === "chord") {
               if (event.pitches.length === 0) {
