@@ -1,0 +1,122 @@
+# M Sharing Web — Web-wide Plan
+
+**Status:** Active working plan; updated incrementally with each approved web task  
+**Scope date:** 2026-12-03  
+**Product:** M Sharing Web  
+**Primary web directory:** `Website/Web/Web/`  
+**Plan owner:** M Sharing
+
+---
+
+## 1. Plan purpose
+
+This is the single living plan for the M Sharing Web product. It will be expanded one approved feature at a time while implementation proceeds. Each completed change must be recorded in `Website/Web/Web Doc/DOC.md`, including the changed files, verification result, completed work, and remaining work.
+
+The plan describes the Web product and its user-facing boundaries. Notation Engine, Sound Engine, Video Engine, and Writer Engine remain separate components. Web may consume their documented public contracts, but it must not silently move their implementation into the Web folder.
+
+## 2. Current product boundary
+
+The Web product is the user-facing entry point for M Sharing’s music tools. The initial information architecture includes:
+
+- Courses
+- Store
+- Create Video
+- Notation Lab
+- Chord & Lyrics
+- Music Lab
+
+The Web shell also provides global actions for search, appearance, language, notifications, favorites, and account access.
+
+The current repository contains a static Web placeholder. Authentication, persistence, real search, notifications, favorites, language switching, and tool workflows are not yet implemented unless a later phase explicitly adds them.
+
+## 3. Phase 1 — Compact global Header Bar
+
+### 3.1 Approved header inventory
+
+The Header Bar must contain these groups, in this order on wide screens:
+
+1. **Brand:** M Sharing logo and wordmark.
+2. **Primary navigation:** Courses, Store, Create Video, Notation Lab, Chord & Lyrics, Music Lab.
+3. **Global actions:** Search icon, Dark/Light mode icon, language-change icon, notification icon, favorite icon, and account icon.
+
+On narrow screens, the same destinations and actions must remain reachable without causing the page to overflow horizontally. The exact mobile navigation pattern is still open and will be decided before mobile interaction work begins.
+
+### 3.2 Compact visual requirements
+
+- Reduce the current 72px header to a compact target of approximately 56px on desktop and 52px on small screens.
+- Keep the header fixed at the top with a subtle border and shadow so content remains visually separated from the chrome.
+- Use restrained spacing, small text, and icon buttons so the Header Bar feels lighter than the previous placeholder.
+- Keep the logo visually prominent enough to identify the product while giving navigation and actions equal access priority.
+- Use relative sizing and CSS variables so the compact height can be adjusted without rewriting layout rules.
+
+### 3.3 Semantic and accessibility requirements
+
+- Use a real `header` and `nav` landmark.
+- Use links for destinations and buttons for actions.
+- Every icon-only action must have an accessible name through `aria-label` and a visible focus state.
+- Decorative SVG paths must be hidden from assistive technology.
+- The document language must remain explicit on the root `html` element.
+- The header must remain keyboard reachable and must not depend on hover alone.
+
+### 3.4 Phase 1 implementation boundary
+
+This first Header Bar slice includes the structure, labels, compact styling, responsive layout, and accessible controls. It does **not** yet include:
+
+- Real route navigation or page content for each module.
+- Search UI or search behavior.
+- Dark/light theme state or persistence.
+- Language selection and translation data.
+- Notification data, favorite state, or account authentication.
+- Mobile menu interaction.
+- Backend, database, or cloud account integration.
+
+### 3.5 Phase 1 acceptance criteria
+
+- All approved header labels and six global action controls are present in the DOM.
+- The Header Bar is visibly smaller than the previous 72px placeholder.
+- Desktop and narrow viewport layouts do not require page-level horizontal overflow.
+- Destination items are links; global actions are buttons with accessible names.
+- Focus styles are visible for keyboard users.
+- The implementation uses no external icon, font, backend, or account dependency.
+- The completed work and open items are recorded in `Website/Web/Web Doc/DOC.md`.
+
+## 4. Planned follow-up phases
+
+The following phases are intentionally open and will be detailed only when approved and worked on:
+
+- **Phase 2 — Header behavior:** real routes, active navigation state, mobile navigation, search interaction, and theme/language controls.
+- **Phase 3 — Web shell pages:** landing/dashboard content and the first page for each primary navigation destination.
+- **Phase 4 — Tool integrations:** connect Web to documented Notation, Sound, Video, Writer, and future Chord/Lyrics contracts.
+- **Phase 5 — User state:** account, favorites, notifications, preferences, and persistence policy.
+- **Phase 6 — Content and commerce:** Courses and Store information architecture, content model, and purchase boundaries.
+- **Phase 7 — Quality and release:** responsive checks, accessibility checks, performance budget, error/empty states, security review, and deployment contract.
+
+No later phase is considered approved merely because it appears in this list.
+
+## 5. Working and change-control rules
+
+1. Work one approved Web slice at a time.
+2. Update this plan when scope or a decision changes.
+3. Record actual implementation evidence in `Web Doc/DOC.md` after each slice.
+4. Separate completed work from open work; do not mark a feature complete based on markup alone when its behavior is still absent.
+5. Keep engine responsibilities in their own folders and use documented public boundaries for integrations.
+6. Run the relevant static checks or browser-facing checks before committing.
+7. Commit and push each approved completed slice to `main`, unless the user explicitly changes that instruction.
+
+## 6. Current status
+
+### Completed in this slice
+
+- Created this Web-wide living plan.
+- Defined the approved Header Bar inventory and compact-header direction.
+- Added the first compact, semantic Header Bar implementation.
+- Added accessible labels and keyboard focus treatment for global icon controls.
+- Recorded implementation evidence in `Website/Web/Web Doc/DOC.md`.
+
+### Still open
+
+- Header actions are visual/semantic placeholders and have no product behavior yet.
+- Destination routes and active states are not implemented.
+- Mobile menu behavior is not decided.
+- The page content below the header is not yet planned in detail.
+- Dark/light mode, language switching, notifications, favorites, account, search, Courses, Store, and tool workflows need separate approved slices.
