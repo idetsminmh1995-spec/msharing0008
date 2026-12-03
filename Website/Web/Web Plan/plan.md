@@ -315,3 +315,23 @@ Visible labels such as `Title 1 Font Color` and `Title 2 Font Color` are not req
 
 - Final typography ranges and default values remain subject to product confirmation.
 - MusicXML parsing and generated-video output remain open.
+
+## 15. Phase 2I — Labels outside, controls inside boxes
+
+### Corrected presentation rule
+
+Every Drum Studio interactive control is enclosed by its own compact bordered box. The control title remains outside that box as the field label. This applies to MusicXML file, Logo, Title 1, Title 2, Drum Brand, Drum Model, Count Voice, Sound Model, Count, Video Ratio, Video Color, and the title styling controls.
+
+Title styling keeps its compact single-row arrangement: the size slider, numeric size input, and color swatch remain together inside a small box, with the descriptive title treated as the external field heading rather than a visible Font Color label.
+
+### Completed in this slice
+
+- Wrapped all file, text, select, range, number, and color controls in bordered control boxes.
+- Kept every field heading outside its corresponding box.
+- Preserved compact two-column spacing and responsive one-column stacking.
+- Preserved live title, ratio, background-color, and selection preview behavior.
+
+### Still open
+
+- Final visual polish and typography limits remain subject to product confirmation.
+- MusicXML parsing and generated-video output remain open.

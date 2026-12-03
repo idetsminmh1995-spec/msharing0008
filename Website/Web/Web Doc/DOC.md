@@ -283,3 +283,14 @@ The requested main controls remain borderless compact rows: MusicXML file, Logo,
 Each title style box contains a size slider, a numeric size input, and a color swatch on one row. The visible `Title 1 Font Color`, `Title 2 Font Color`, and similar labels were removed. Slider and number changes stay synchronized and continue to update the Preview Video live.
 
 Verification completed: HTML parse, control-presentation checks, title-style row checks, `node --check`, and `git diff --check`.
+
+## 2026-12-03 — Phase 2I labels outside, controls inside boxes
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The Drum Studio form now places every interactive control inside a compact bordered box. The corresponding control title is outside the box. This applies consistently to MusicXML file, Logo, Title 1, Title 2, Drum Brand, Drum Model, Count Voice, Sound Model, Count, Video Ratio, Video Color, and title styling controls.
+
+Title 1 and Title 2 style controls remain compact: each box contains the size slider, numeric size input, and color swatch on one row. The earlier visible Font Color labels remain removed.
+
+Verification completed: HTML parse, boxed-control and label-placement checks, responsive CSS review, `node --check`, and `git diff --check`.
