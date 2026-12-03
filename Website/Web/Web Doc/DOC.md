@@ -347,3 +347,14 @@ Count Voice now first provides `Count Voice 1`, `Count Voice 2`, and `None`. On 
 Title font-size bars now have explicit draggable styling and remain synchronized with their number inputs in both directions. Dragging the bar changes the number and preview font size; entering a number moves the bar accordingly.
 
 Verification completed: HTML parse, Count Voice option and On/Off placement checks, draggable-slider CSS checks, bidirectional synchronization checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2O Count patterns and working title sliders
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+Count now provides exactly three choices: `1 2 3 4`, `1& 2& 3& 4&`, and `1e&a 2e&a 3e&a 4e&a`.
+
+The title Font Size range controls were repaired so dragging the bar updates the number and preview instead of being immediately overwritten by the generic listener. Number input continues to update the bar. The custom mouse pointer styling was removed so the normal pointer remains unchanged.
+
+Verification completed: HTML parse, exact Count-option checks, range-listener event-order checks, absence of custom cursor styling, `node --check`, and `git diff --check`.

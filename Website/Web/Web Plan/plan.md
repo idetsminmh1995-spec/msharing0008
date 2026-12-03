@@ -437,3 +437,23 @@ Title font-size bars are explicitly draggable controls. Dragging a title bar upd
 
 - Audio volume and voice selection are local UI state until connected to the audio engine.
 - MusicXML parsing and generated-video output remain open.
+
+## 21. Phase 2O — Count patterns and working title sliders
+
+### Revised behavior
+
+Count provides exactly three selectable patterns: `1 2 3 4`, `1& 2& 3& 4&`, and `1e&a 2e&a 3e&a 4e&a`.
+
+Title Font Size bars must respond to dragging. The range inputs are excluded from the generic preview listener so their dedicated handlers can first copy the dragged value into the number input, then synchronize the preview. Entering a number continues to move the corresponding bar. No custom mouse-pointer style is added.
+
+### Completed in this slice
+
+- Replaced Count options with the three requested rhythm patterns.
+- Fixed the event-order issue that prevented title sliders from keeping dragged values.
+- Preserved bidirectional title slider/number synchronization.
+- Removed the custom `ew-resize` cursor styling and restored the default pointer behavior.
+
+### Still open
+
+- Count patterns and title settings remain local UI state until connected to the renderer.
+- MusicXML parsing and generated-video output remain open.
