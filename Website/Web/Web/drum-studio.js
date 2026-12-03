@@ -30,19 +30,7 @@
   };
   const preview = {
     stage: page.querySelector("[data-preview-stage]"),
-    titleOne: page.querySelector("[data-preview-title-one]"),
-    titleTwo: page.querySelector("[data-preview-title-two]"),
-    brand: page.querySelector("[data-preview-brand]"),
-    model: page.querySelector("[data-preview-model]"),
-    countVoice: page.querySelector("[data-preview-count-voice]"),
-    soundModel: page.querySelector("[data-preview-sound-model]"),
-    count: page.querySelector("[data-preview-count]"),
-    logo: page.querySelector("[data-preview-logo]"),
     ratioLabel: page.querySelector("[data-preview-ratio]"),
-    play: page.querySelector("[data-preview-play]"),
-    progress: page.querySelector("[data-preview-progress]"),
-    time: page.querySelector("[data-preview-time]"),
-    fullscreen: page.querySelector("[data-preview-fullscreen]")
   };
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
@@ -62,27 +50,6 @@
   };
 
   const syncPreview = () => {
-    setText(preview.titleOne, fields.titleOne?.value, "Title 1");
-    setText(preview.titleTwo, fields.titleTwo?.value, "Title 2");
-    setText(preview.brand, fields.brand?.value, "Drum Brand");
-    setText(preview.model, fields.model?.value, "Drum Model");
-    const voice = fields.countVoice?.value || "Count Voice 1";
-    const voiceEnabled = fields.countVoiceEnabled?.value || "On";
-    setText(preview.countVoice, voice === "None" ? "None" : `${voice} · ${voiceEnabled}`);
-    setText(preview.soundModel, fields.soundModel?.value, "Sound Model");
-    setText(preview.count, fields.count?.value, "1  2  3  4");
-
-    if (preview.titleOne) {
-      preview.titleOne.style.fontSize = `${fields.titleOneSize?.value || 24}px`;
-      if (fields.titleOneSizeRange && fields.titleOneSizeRange.value !== fields.titleOneSize?.value) fields.titleOneSizeRange.value = fields.titleOneSize?.value || 24;
-      preview.titleOne.style.color = fields.titleOneColor?.value || "#FFFFFF";
-    }
-    if (preview.titleTwo) {
-      preview.titleTwo.style.fontSize = `${fields.titleTwoSize?.value || 11}px`;
-      if (fields.titleTwoSizeRange && fields.titleTwoSizeRange.value !== fields.titleTwoSize?.value) fields.titleTwoSizeRange.value = fields.titleTwoSize?.value || 11;
-      preview.titleTwo.style.color = fields.titleTwoColor?.value || "#FFFFFF";
-    }
-
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
     preview.stage?.style.setProperty("--preview-ratio", `${ratio.width} / ${ratio.height}`);
     setText(preview.ratioLabel, fields.ratio?.value || "16:9");
@@ -114,50 +81,6 @@
     if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a MusicXML file";
   });
 
-  logoInput?.addEventListener("change", () => {
-    const file = logoInput.files?.[0];
-    if (!file || !preview.logo) return;
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      preview.logo.src = reader.result;
-      preview.logo.hidden = false;
-    });
-    reader.readAsDataURL(file);
-  });
-
-
-  let previewTimer;
-  const updatePreviewTime = () => {
-    const seconds = Math.round(Number(preview.progress?.value || 0) * 0.6);
-    if (preview.time) preview.time.textContent = `0:${String(seconds).padStart(2, "0")}`;
-  };
-
-  preview.progress?.addEventListener("input", updatePreviewTime);
-  preview.play?.addEventListener("click", () => {
-    const playing = preview.stage?.classList.toggle("is-playing");
-    if (preview.play) {
-      preview.play.textContent = playing ? "Pause" : "Play";
-      preview.play.setAttribute("aria-label", playing ? "Pause preview" : "Play preview");
-    }
-    window.clearInterval(previewTimer);
-    if (playing) {
-      previewTimer = window.setInterval(() => {
-        if (!preview.progress) return;
-        const next = Number(preview.progress.value) + 1;
-        preview.progress.value = next > 100 ? 0 : next;
-        updatePreviewTime();
-      }, 600);
-    }
-  });
-
-  preview.fullscreen?.addEventListener("click", async () => {
-    if (!preview.stage) return;
-    if (document.fullscreenElement) {
-      await document.exitFullscreen?.();
-      return;
-    }
-    await preview.stage.requestFullscreen?.();
-  });
 
   page.querySelector("[data-cancel-studio]")?.addEventListener("click", () => {
     window.location.hash = "";

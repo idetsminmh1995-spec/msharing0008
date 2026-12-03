@@ -605,3 +605,15 @@ The red-marked Preview Area is the Video Area and is used as the full preview st
 ### Still open
 
 - Actual generated video playback remains pending the renderer media source.
+
+## 30. Phase 2X — Clear the current Video Area contents
+
+### Completed in this slice
+
+- Removed the currently circled preview text, count display, logo preview, and playback controls from inside the Video Area.
+- Left the Video Area itself present and empty for the user’s next placement instruction.
+- Kept the Preview Video heading and ratio label outside the cleared area.
+
+### Still open
+
+- The user will specify the next content placement inside the empty Video Area.

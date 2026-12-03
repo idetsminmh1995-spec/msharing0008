@@ -442,3 +442,12 @@ Verification completed: HTML parse, single-stage structure checks, safe-area che
 The red-marked Preview Area is now the only visible Video Area. The inner content boundary no longer has border or constrained-box styling, and no separate meaning or label was assigned to it. Preview content and playback controls remain inside the single Video Area.
 
 Verification completed: CSS checks for removal of the inner boundary, HTML preview-stage checks, playback-control checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2X cleared the current Video Area contents
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+Removed all currently circled preview contents from the Video Area: preview text, count display, logo preview, and Play/Progress/Time/Full screen controls. The Video Area itself remains as an empty stage. The Preview Video heading and ratio label remain outside the cleared area for the next placement instruction.
+
+Verification completed: HTML parse, blank-stage checks, absence of the removed preview controls/content, `node --check`, and `git diff --check`.
