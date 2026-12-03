@@ -203,3 +203,31 @@ This color is used as the primary brand/accent token across light and dark theme
 - Instrument and Metronome boxes still use placeholder destinations.
 - Creation workflows, setup forms, and video rendering are not implemented.
 - Final icon artwork and detailed instrument taxonomy remain open.
+
+
+## 10. Phase 2D — Drum Studio workspace and Preview Video split
+
+### Approved direction
+
+Selecting the Drum choice at `create-video.html#drum` opens a Drum Studio workspace. The main content is split into two parts: Drum Studio on the left and Preview Video on the right. Changes made in Drum Studio are reflected immediately in the Preview Video surface.
+
+The Drum Studio control inventory is: MusicXML file, Logo, Title 1, Title 2, Drum Brand, Drum Model, Count Voice, Sound Model, Count, Video Ratio, and Video Color. The workspace also includes Generate Video, Download video, and a small Cancel control.
+
+Video Ratio must provide all three choices: `16:9` at `1920 × 1080`, `9:16` at `1080 × 1920`, and `1:1` at `1080 × 1080`.
+
+### Completed in this slice
+
+- Added `create-video.html#drum` route behavior.
+- Added the two-part Drum Studio / Preview Video workspace.
+- Added all requested Drum Studio controls and compact action buttons.
+- Added live preview binding for text, count, model, ratio, and color fields.
+- Added MusicXML filename feedback and logo image preview feedback.
+- Added all three requested video ratio options and dimensions.
+
+### Still open
+
+- MusicXML parsing and score-driven drum rendering are not connected yet.
+- Generate Video is currently a preparation/status placeholder; no renderer is connected.
+- Download video is currently a status placeholder; no generated file exists yet.
+- Sound Model, Count Voice, and drum-specific behavior need final product decisions.
+- The detailed visual design and preview content will be refined after the user supplies the next specifications.

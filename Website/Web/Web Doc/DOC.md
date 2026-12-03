@@ -168,3 +168,42 @@ Decide the official app-store URLs and payment-provider set, then replace the pl
 - Confirmed the accent token is `#FF0006` and the RGB contract is documented.
 - Confirmed the existing theme and footer controls are present on the new page.
 - `node --check` and `git diff --check` pass before commit.
+
+
+## 2026-12-03 — Phase 2D Drum Studio and Preview Video workspace
+
+**Status:** Implemented as a responsive two-panel scaffold with live local preview binding. Rendering and download services remain open.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+- Drum now links to `create-video.html#drum`.
+- Added the left-side Drum Studio controls and right-side Preview Video panel.
+- Added MusicXML file input, Logo input, Title 1, Title 2, Drum Brand, Drum Model, Count Voice, Sound Model, Count, Video Ratio, and Video Color controls.
+- Added compact Generate Video, Download video, and Cancel controls.
+- Added direct preview updates for text, count, ratio, and color changes.
+- Added filename feedback for MusicXML selection and local logo preview feedback.
+- Added ratio options `16:9 / 1920 × 1080`, `9:16 / 1080 × 1920`, and `1:1 / 1080 × 1080`.
+- Added responsive stacking for smaller screens while preserving the left/right split on wider screens.
+
+### Changed files
+
+- `Website/Web/Web/create-video.html`
+- `Website/Web/Web/drum-studio.js`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Not completed / next work
+
+- MusicXML is selected locally but not parsed into the preview.
+- Generate Video does not yet invoke a video renderer.
+- Download video does not yet produce a file.
+- Drum brand/model, Sound Model, Count Voice, and count behavior need the next product detail pass.
+
+### Verification
+
+- HTML parsing passes for the Create Video page.
+- `node --check` passes for `theme.js` and `drum-studio.js`.
+- Static checks cover the two-panel workspace, all requested controls, live-binding markers, and all three ratio dimensions.
+- `git diff --check` will be run before commit.

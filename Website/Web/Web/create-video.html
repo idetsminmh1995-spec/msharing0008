@@ -7,14 +7,12 @@
     <title>Create Video — M Sharing</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="theme.js" defer></script>
+    <script src="drum-studio.js" defer></script>
   </head>
   <body>
     <header class="site-header">
       <div class="header-shell">
-        <a class="brand" href="index.html" aria-label="M Sharing home">
-          <span class="brand-mark" aria-hidden="true">M</span>
-          <span class="brand-name">M Sharing</span>
-        </a>
+        <a class="brand" href="index.html" aria-label="M Sharing home"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-name">M Sharing</span></a>
         <nav class="primary-nav" aria-label="Primary navigation">
           <ul class="nav-list">
             <li><a class="nav-item" href="#courses">Courses</a></li>
@@ -36,32 +34,49 @@
       </div>
     </header>
 
-    <main class="create-video-page">
-      <section class="create-video-intro" aria-labelledby="create-video-title">
+    <main class="create-video-page" data-drum-page>
+      <section class="create-video-intro" data-drum-chooser aria-labelledby="create-video-title">
         <p class="eyebrow">Create Video</p>
         <h1 id="create-video-title">Choose your starting instrument</h1>
         <p class="page-description">Select a compact starting point for your next music video.</p>
+        <section class="instrument-grid" aria-label="Video creation choices">
+          <a class="instrument-card" href="create-video.html#drum"><span class="instrument-icon" aria-hidden="true">D</span><span>Drum</span></a>
+          <a class="instrument-card" href="#piano"><span class="instrument-icon" aria-hidden="true">P</span><span>Piano</span></a>
+          <a class="instrument-card" href="#guitar"><span class="instrument-icon" aria-hidden="true">G</span><span>Guitar</span></a>
+          <a class="instrument-card" href="#bass"><span class="instrument-icon" aria-hidden="true">B</span><span>Bass</span></a>
+          <a class="instrument-card" href="#violin"><span class="instrument-icon" aria-hidden="true">V</span><span>Violin</span></a>
+          <a class="instrument-card" href="#cello"><span class="instrument-icon" aria-hidden="true">C</span><span>Cello</span></a>
+          <a class="instrument-card" href="#metronome"><span class="instrument-icon" aria-hidden="true">M</span><span>Metronome</span></a>
+        </section>
       </section>
-      <section class="instrument-grid" aria-label="Video creation choices">
-        <a class="instrument-card" href="#drum"><span class="instrument-icon" aria-hidden="true">D</span><span>Drum</span></a>
-        <a class="instrument-card" href="#piano"><span class="instrument-icon" aria-hidden="true">P</span><span>Piano</span></a>
-        <a class="instrument-card" href="#guitar"><span class="instrument-icon" aria-hidden="true">G</span><span>Guitar</span></a>
-        <a class="instrument-card" href="#bass"><span class="instrument-icon" aria-hidden="true">B</span><span>Bass</span></a>
-        <a class="instrument-card" href="#violin"><span class="instrument-icon" aria-hidden="true">V</span><span>Violin</span></a>
-        <a class="instrument-card" href="#cello"><span class="instrument-icon" aria-hidden="true">C</span><span>Cello</span></a>
-        <a class="instrument-card" href="#metronome"><span class="instrument-icon" aria-hidden="true">M</span><span>Metronome</span></a>
+
+      <section class="drum-studio" data-drum-studio hidden aria-labelledby="drum-studio-title">
+        <div class="studio-heading"><div><p class="eyebrow">Create Video / Drum</p><h1 id="drum-studio-title">Drum Studio</h1></div><button class="small-button" type="button" data-cancel-studio>Cancel</button></div>
+        <div class="studio-split">
+          <section class="studio-panel" aria-labelledby="studio-controls-title">
+            <div class="panel-heading"><h2 id="studio-controls-title">Drum Studio</h2><span class="panel-kicker">Settings</span></div>
+            <div class="studio-form">
+              <label class="file-box"><span>MusicXML file</span><input data-musicxml-input type="file" accept=".xml,.musicxml,application/xml,text/xml" /><strong data-musicxml-name>Choose a MusicXML file</strong></label>
+              <label class="file-box"><span>Logo</span><input data-logo-input type="file" accept="image/*" /><strong>Choose a logo image</strong></label>
+              <label class="field-box"><span>Title 1</span><input data-live-field data-field="title-one" value="Drum Performance" /></label>
+              <label class="field-box"><span>Title 2</span><input data-live-field data-field="title-two" value="M Sharing" /></label>
+              <label class="field-box"><span>Drum Brand</span><input data-live-field data-field="brand" value="M Sharing Drums" /></label>
+              <label class="field-box"><span>Drum Model</span><input data-live-field data-field="model" value="Studio Kit" /></label>
+              <label class="field-box"><span>Count Voice</span><select data-live-field data-field="count-voice"><option>Count Voice 1</option><option>Count Voice 2</option><option>None</option></select></label>
+              <label class="field-box"><span>Sound Model</span><select data-live-field data-field="sound-model"><option>Studio Natural</option><option>Live Room</option><option>Electronic</option></select></label>
+              <label class="field-box"><span>Count</span><input data-live-field data-field="count" value="1  2  3  4" /></label>
+              <label class="field-box"><span>Video Ratio</span><select data-live-field data-field="ratio"><option value="16:9">16:9 — 1920 × 1080</option><option value="9:16">9:16 — 1080 × 1920</option><option value="1:1">1:1 — 1080 × 1080</option></select></label>
+              <label class="field-box color-box"><span>Video Color</span><input data-live-field data-field="color" type="color" value="#FF0006" /><strong data-color-value>#FF0006</strong></label>
+            </div>
+            <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button></div>
+            <p class="studio-status" data-studio-status role="status">Preview settings are ready to edit.</p>
+          </section>
+
+          <section class="preview-panel" aria-labelledby="preview-title"><div class="panel-heading"><h2 id="preview-title">Preview Video</h2><span class="panel-kicker" data-preview-ratio>16:9 · 1920 × 1080</span></div><div class="preview-stage" data-preview-stage><div class="preview-safe-area"><img class="preview-logo" data-preview-logo alt="Uploaded logo preview" hidden /><p class="preview-title-one" data-preview-title-one>Drum Performance</p><p class="preview-title-two" data-preview-title-two>M Sharing</p><div class="preview-details"><span data-preview-brand>M Sharing Drums</span><span data-preview-model>Studio Kit</span></div><div class="preview-count"><span data-preview-count-voice>Count Voice 1</span><strong data-preview-count>1  2  3  4</strong><span data-preview-sound-model>Studio Natural</span></div></div></div></section>
+        </div>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="footer-shell">
-        <div class="footer-downloads" aria-label="Download the app">
-          <a class="footer-link footer-badge" href="#app-store" aria-label="Download on the App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 12.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7-1.3 0-2.5.8-3.2 1.9-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.6 2 .9 0 1.3-.6 2.5-.6 1.2 0 1.5.6 2.5.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.4-.9-2.4-3.1ZM14.9 6.7c.5-.7.9-1.7.8-2.7-.8 0-1.8.5-2.4 1.2-.5.6-.9 1.6-.8 2.5.9.1 1.8-.4 2.4-1Z" /></svg><span>App Store</span></a>
-          <a class="footer-link footer-badge" href="#google-play" aria-label="Get it on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 3.8 9 8.2-9 8.2c-.3-.3-.5-.8-.5-1.4V5.2c0-.6.2-1.1.5-1.4Z" /><path d="m13.5 12 2.7-2.5 3.2 1.8c.7.4.7 1 0 1.4l-3.2 1.8L13.5 12Z" /></svg><span>Google Play</span></a>
-        </div>
-        <p class="copyright">© 2026 M Sharing</p>
-        <div class="payment-icons" aria-label="Accepted payment methods"><span class="payment-mark" aria-label="Visa">VISA</span><span class="payment-mark payment-mark--mastercard" aria-label="Mastercard">MC</span><span class="payment-mark payment-mark--wallet" aria-label="Digital wallet">PAY</span></div>
-      </div>
-    </footer>
+    <footer class="site-footer"><div class="footer-shell"><div class="footer-downloads" aria-label="Download the app"><a class="footer-link footer-badge" href="#app-store" aria-label="Download on the App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 12.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7-1.3 0-2.5.8-3.2 1.9-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.6 2 .9 0 1.3-.6 2.5-.6 1.2 0 1.5.6 2.5.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.4-.9-2.4-3.1ZM14.9 6.7c.5-.7.9-1.7.8-2.7-.8 0-1.8.5-2.4 1.2-.5.6-.9 1.6-.8 2.5.9.1 1.8-.4 2.4-1Z" /></svg><span>App Store</span></a><a class="footer-link footer-badge" href="#google-play" aria-label="Get it on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 3.8 9 8.2-9 8.2c-.3-.3-.5-.8-.5-1.4V5.2c0-.6.2-1.1.5-1.4Z" /><path d="m13.5 12 2.7-2.5 3.2 1.8c.7.4.7 1 0 1.4l-3.2 1.8L13.5 12Z" /></svg><span>Google Play</span></a></div><p class="copyright">© 2026 M Sharing</p><div class="payment-icons" aria-label="Accepted payment methods"><span class="payment-mark" aria-label="Visa">VISA</span><span class="payment-mark payment-mark--mastercard" aria-label="Mastercard">MC</span><span class="payment-mark payment-mark--wallet" aria-label="Digital wallet">PAY</span></div></div></footer>
   </body>
 </html>
