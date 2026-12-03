@@ -568,3 +568,23 @@ The Preview Video has been returned to the earlier simple state for now: the Pre
 ### Still open
 
 - Preview design will be revisited only after the user provides the next explicit specification.
+
+## 28. Phase 2V — Red-marked area as the full Video Area
+
+### Confirmed visual model
+
+The red-marked rectangle is the Video Area. It is the single preview stage inside the Preview Video panel. The blue-marked inner boundary remains only the preview content safe area; it is not a second video box.
+
+The Video Area contains the live preview content and its bottom playback row: Play/Pause, a draggable progress line, elapsed time, and Full screen. No additional preview-frame wrapper is introduced.
+
+### Completed in this slice
+
+- Used the red-marked preview rectangle as the Video Area.
+- Kept the blue-marked inner boundary as the content safe area.
+- Added Play/Pause, progress, elapsed time, and Full screen inside the same Video Area.
+- Preserved the existing Preview panel and live settings bindings.
+
+### Still open
+
+- Playback remains a local preview scaffold until an actual generated video source is connected.
+- The exact control icons and final spacing can be refined from a later screenshot if requested.

@@ -422,3 +422,14 @@ The Preview Video was returned to the earlier simple version: Preview Video head
 All Drum Studio form controls and live preview bindings remain unchanged. Further Preview changes are deferred until the user gives the next explicit specification.
 
 Verification completed: HTML parse, removal checks for playback controls and wrapper markup, preview-stage checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2V red-marked area as the full Video Area
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The red-marked rectangle is now the single Video Area. The blue-marked inner boundary remains the content safe area rather than a separate video box. Preview content and the playback controls all belong to the red-marked Video Area.
+
+The Video Area contains Play/Pause, a draggable progress line, elapsed time, and Full screen. No extra preview-frame wrapper was added. Existing Drum Studio-to-Preview live bindings remain intact.
+
+Verification completed: HTML parse, single-stage structure checks, safe-area checks, playback-control checks, Fullscreen API checks, `node --check`, and `git diff --check`.
