@@ -45,10 +45,10 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding-top: var(--header
 .file-control input { width: 100%; color: var(--muted-ink); font-size: 10px; }
 .file-control strong { overflow: hidden; color: var(--ink); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .control-box > input:not([type="range"]):not([type="color"]), .control-box > select { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 11px; font-weight: 600; }
-.title-style-box { gap: 7px; min-height: 34px; padding: 5px 7px; }
-.title-style-box input[type="range"] { min-width: 0; flex: 1 1 auto; accent-color: var(--accent); }
-.title-style-box input[type="number"] { width: 42px; min-width: 42px; padding: 2px 4px; border: 1px solid var(--header-border); border-radius: 4px; color: var(--ink); background: var(--surface); font: inherit; font-size: 10px; }
-.title-style-box input[type="color"] { width: 22px; height: 20px; padding: 0; border: 1px solid var(--header-border); border-radius: 4px; background: transparent; cursor: pointer; }
+.title-style-tools { display: flex; min-width: 0; align-items: center; gap: 7px; min-height: 24px; }
+.title-style-tools input[type="range"] { width: 100%; min-width: 0; flex: 1 1 auto; accent-color: var(--accent); }
+.title-style-tools input[type="number"] { width: 38px; min-width: 38px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 10px; text-align: center; }
+.title-style-tools input[type="color"] { width: 20px; height: 18px; padding: 0; border: 0; border-radius: 3px; background: transparent; cursor: pointer; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; clip-path: inset(50%); }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
 .primary-button { padding: 9px 12px; color: #fff; background: var(--accent); }

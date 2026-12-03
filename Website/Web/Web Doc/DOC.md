@@ -305,3 +305,14 @@ Title 1 and Title 2 are now each a vertical group. The small title heading is ab
 MusicXML file, Logo, and the remaining form controls use the same small-label-above-box hierarchy. Spacing, borders, label weight, and control heights were tightened to remove the visually oversized and uneven appearance while preserving responsive behavior.
 
 Verification completed: HTML parse, title-group structure checks, live-control presence checks, `node --check`, and `git diff --check`.
+
+## 2026-12-03 — Phase 2K borderless title typography tools
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The outer box around the Font Size and Font Color tools was removed. Under each title text box, the font-size bar is now slim and long, followed by a compact number input and a small color swatch on the same row.
+
+Dragging the font-size bar changes the number, and changing the number moves the bar back to the same value. The preview font size and color continue to update live.
+
+Verification completed: HTML parse, typography-control structure checks, bidirectional sync-marker checks, `node --check`, and `git diff --check`.

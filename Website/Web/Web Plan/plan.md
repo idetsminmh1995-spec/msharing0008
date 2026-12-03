@@ -356,3 +356,24 @@ MusicXML file, Logo, and the remaining controls use the same restrained visual h
 
 - Final visual polish remains subject to future product feedback.
 - MusicXML parsing and generated-video output remain open.
+
+## 17. Phase 2K — Borderless title typography tools
+
+### Revised title-style presentation
+
+The Font Size and Font Color tools do not need an outer box. Each title keeps a slim, long font-size bar, a compact number input, and a small color swatch on one row beneath its text-entry box.
+
+The size bar and number input are bidirectionally synchronized: dragging the bar updates the number, and typing a valid number updates the bar. The color swatch remains directly available without a surrounding card.
+
+### Completed in this slice
+
+- Removed the outer box around title typography tools.
+- Made the font-size slider slim and horizontally long.
+- Kept the number input compact and borderless.
+- Kept the color control as a small swatch without an outer box.
+- Preserved bidirectional slider/number synchronization and live Preview Video updates.
+
+### Still open
+
+- Final slider ranges and typography defaults remain subject to product confirmation.
+- MusicXML parsing and generated-video output remain open.
