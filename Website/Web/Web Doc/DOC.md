@@ -612,3 +612,14 @@ Verification completed with CSS assertions, HTML checks, `node --check`, `git di
 - HTML parser check passed for `create-video.html`.
 - CSS brace-balance check passed.
 - `git diff --check` passed.
+
+
+## 2026-12-04 — Drum Studio Notation View and output controls layout
+
+**Status:** Implemented as a control-layout update only.
+
+The former Video Ratio position now contains a **Notation View** selector with **Horizontal** and **Page** choices. Video Ratio is positioned on the same row as Video Color. No notation rendering or view-switch behavior was added.
+
+Changed file: `Website/Web/Web/create-video.html`.
+
+Verification: HTML parse and `git diff --check` passed.

@@ -728,3 +728,14 @@ The Drum Studio Preview Video panel must end after the fixed Video Area and its 
 - No extra blank panel area appears below the controls on the Drum route.
 - The Preview Video content and controls remain available.
 - The Drum Studio controls and responsive stacked layout remain unchanged.
+
+
+## 36. Drum Studio — Notation View and output controls layout
+
+### Approved UI change
+
+At the former Video Ratio position, Drum Studio now presents **Notation View** with exactly two choices: **Horizontal** and **Page**. **Video Ratio** remains a selectable field and sits on the same row as **Video Color**.
+
+### Scope boundary
+
+This is a control-layout change only. No notation reflow, page rendering, or other view behavior is added here.
