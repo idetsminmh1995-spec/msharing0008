@@ -660,3 +660,31 @@ Verification: JavaScript syntax, HTML parse, live-title/logo assertions, and `gi
 Increased the logo slot to 52 × 52 px and scaled contained logo artwork slightly for visibility. Time/BPM/Counts cards now have a red stroke with transparent fill. The title strip uses a fixed-height grid with separate logo/title and metadata columns; title text changes remain clipped to their reserved area so the logo and metadata anchors do not shift.
 
 Verification: JavaScript syntax, CSS structure assertions, and `git diff --check` passed.
+
+
+## 2026-12-04 — Drum Studio MusicXML metadata and meter-aware Counts
+
+**Status:** Implemented and verified for local MusicXML parsing and Preview updates. Final video rendering/export remains unavailable because this Web module has no renderer/export path.
+
+The Drum Studio reads `.xml` and `.musicxml` files in the browser. It extracts the first time signature and tempo from namespaced or unnamespaced `score-partwise`/`score-timewise` files, supporting additive meters and common/cut time symbols. Tempo prefers `<sound tempo>` and falls back to `<metronome><per-minute>`. A reading status is shown while the file is parsed; stale asynchronous reads are ignored when a newer file has been selected.
+
+Counts are generated from the meter’s beat count and selected Count mode: quarter, eighth, or sixteenth. The Count options are rebuilt for the loaded meter, and changing the mode updates the Preview immediately. This connects Studio selections to the Preview only; it does not generate or download a final video.
+
+### Changed files
+
+- `Website/Web/Web/create-video.html`
+- `Website/Web/Web/drum-studio.js`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- JavaScript syntax check passed with `node --check`.
+- HTML parsing passed for `create-video.html`.
+- Chromium browser integration passed for unnamespaced `3/4` MusicXML using metronome tempo `96`, with eighth Counts `1& 2& 3&`.
+- Chromium browser integration passed for namespaced additive `2+3/8` MusicXML using `<sound tempo="112.5">`, with dynamically updated Count choices and sixteenth Counts `1e&a 2e&a 3e&a 4e&a 5e&a`.
+- `git diff --check` passed.
+
+### Still open
+
+- No video renderer/export path exists, so these values and other Drum Studio settings are not yet applied to a downloadable final video.

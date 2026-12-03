@@ -33,6 +33,9 @@
     ratioLabel: page.querySelector("[data-preview-ratio]"),
     titleOne: page.querySelector("[data-preview-title-one]"),
     titleTwo: page.querySelector("[data-preview-title-two]"),
+    meter: page.querySelector("[data-preview-meter]"),
+    bpm: page.querySelector("[data-preview-bpm]"),
+    counts: page.querySelector("[data-preview-counts]"),
     play: page.querySelector("[data-preview-play]"),
     progress: page.querySelector("[data-preview-progress]"),
     time: page.querySelector("[data-preview-time]"),
@@ -48,6 +51,9 @@
   const download = page.querySelector("[data-download-video]");
   const colorValue = page.querySelector("[data-color-value]");
   let currentLogoUrl = null;
+  let currentMeter = null;
+  let currentBpm = null;
+  let musicXmlRequest = 0;
 
   const ratios = {
     "16:9": { width: 1920, height: 1080 },
@@ -67,11 +73,84 @@
     if (colorField?.value) target.style.color = colorField.value;
   };
 
+  const countPattern = (beatCount, mode) => {
+    if (!Number.isInteger(beatCount) || beatCount < 1 || beatCount > 32) return "—";
+    return Array.from({ length: beatCount }, (_, index) => {
+      const beat = index + 1;
+      if (mode === "eighth") return `${beat}&`;
+      if (mode === "sixteenth") return `${beat}e&a`;
+      return String(beat);
+    }).join(" ");
+  };
+
+  const updateCountOptions = (beatCount) => {
+    if (!fields.count) return;
+    const selectedMode = fields.count.value || "quarter";
+    Array.from(fields.count.options).forEach((option) => {
+      option.textContent = countPattern(beatCount, option.value);
+    });
+    fields.count.value = selectedMode;
+  };
+
+  const xmlElements = (root, localName) => {
+    if (!root) return [];
+    const namespaceMatches = root.getElementsByTagNameNS ? Array.from(root.getElementsByTagNameNS("*", localName)) : [];
+    return namespaceMatches.length ? namespaceMatches : Array.from(root.getElementsByTagName(localName));
+  };
+
+  const directChildText = (parent, localName) => {
+    const child = Array.from(parent.children || []).find((node) => (node.localName || node.nodeName.split(":").pop()) === localName);
+    return child?.textContent?.trim() || "";
+  };
+
+  const numericValue = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : null;
+  };
+
+  const displayNumber = (number) => Number.isInteger(number) ? String(number) : String(Number(number.toFixed(2)));
+
+  const parseMusicXmlMetadata = (source) => {
+    const documentXml = new DOMParser().parseFromString(source, "application/xml");
+    const rootName = documentXml.documentElement?.localName || documentXml.documentElement?.nodeName.split(":").pop();
+    if (xmlElements(documentXml, "parsererror").length || !["score-partwise", "score-timewise"].includes(rootName)) {
+      throw new Error("The selected file is not valid MusicXML.");
+    }
+
+    const timeSignature = xmlElements(documentXml, "time").map((node) => {
+      const beatsText = directChildText(node, "beats");
+      const beatType = directChildText(node, "beat-type");
+      if (!beatsText || !beatType) {
+        const symbol = node.getAttribute("symbol");
+        if (symbol === "common") return { display: "4/4", beatCount: 4 };
+        if (symbol === "cut") return { display: "2/2", beatCount: 2 };
+        return null;
+      }
+      const beatGroups = beatsText.split(/[+\s]+/).filter(Boolean).map(Number);
+      const beatCount = beatGroups.reduce((sum, value) => sum + value, 0);
+      if (!Number.isInteger(beatCount) || beatCount < 1 || beatCount > 32 || !/^\d+$/.test(beatType)) return null;
+      return { display: `${beatGroups.join("+")}/${beatType}`, beatCount };
+    }).find(Boolean) || null;
+
+    const soundTempo = xmlElements(documentXml, "sound")
+      .map((node) => numericValue(node.getAttribute("tempo")))
+      .find((value) => value !== null);
+    const metronomeTempo = xmlElements(documentXml, "metronome")
+      .map((node) => numericValue(directChildText(node, "per-minute")))
+      .find((value) => value !== null);
+    const bpm = soundTempo ?? metronomeTempo;
+
+    return { timeSignature, bpm: bpm === null || bpm === undefined ? null : displayNumber(bpm) };
+  };
+
   const syncPreview = () => {
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
     setText(preview.ratioLabel, fields.ratio?.value || "16:9");
     syncTitle(preview.titleOne, fields.titleOne, fields.titleOneSize, fields.titleOneColor, "Title 1");
     syncTitle(preview.titleTwo, fields.titleTwo, fields.titleTwoSize, fields.titleTwoColor, "Title 2");
+    setText(preview.meter, currentMeter?.display);
+    setText(preview.bpm, currentBpm);
+    setText(preview.counts, currentMeter ? countPattern(currentMeter.beatCount, fields.count?.value) : "—");
     if (preview.stage && fields.color?.value) {
       const isWhite = fields.color.value === "white";
       preview.stage.style.setProperty("--preview-color", isWhite ? "#FFFFFF" : "#000000");
@@ -95,9 +174,34 @@
   fields.soundModelVolume?.addEventListener("input", () => { if (fields.soundModelVolumeRange) fields.soundModelVolumeRange.value = fields.soundModelVolume.value; syncPreview(); });
   window.addEventListener("hashchange", showRoute);
 
-  musicXmlInput?.addEventListener("change", () => {
+  musicXmlInput?.addEventListener("change", async () => {
     const file = musicXmlInput.files?.[0];
     if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a MusicXML file";
+    const request = ++musicXmlRequest;
+    currentMeter = null;
+    currentBpm = null;
+    updateCountOptions(4);
+    syncPreview();
+    if (!file) return;
+    if (status) status.textContent = "Reading MusicXML metadata...";
+
+    try {
+      const metadata = parseMusicXmlMetadata(await file.text());
+      if (request !== musicXmlRequest) return;
+      currentMeter = metadata.timeSignature;
+      currentBpm = metadata.bpm;
+      updateCountOptions(currentMeter?.beatCount || 4);
+      syncPreview();
+      if (status) {
+        const available = [currentMeter && `Time ${currentMeter.display}`, currentBpm && `BPM ${currentBpm}`].filter(Boolean);
+        status.textContent = available.length ? `MusicXML metadata read: ${available.join(", ")}.` : "MusicXML loaded; no Time signature or BPM was found.";
+      }
+    } catch (error) {
+      if (request !== musicXmlRequest) return;
+      updateCountOptions(4);
+      syncPreview();
+      if (status) status.textContent = error.message || "Could not read MusicXML metadata.";
+    }
   });
 
   logoInput?.addEventListener("change", () => {

@@ -784,3 +784,18 @@ This repository does not yet contain a video renderer or export path. The logo i
 - Increase the logo display slot to 52 × 52 px so uploaded logo artwork is more visible.
 - Render Time, BPM, and Counts with a red outline and transparent fill.
 - Keep the strip height and the logo/metadata anchors fixed; title resizing stays within its reserved area and must not move the other elements.
+
+
+## 42. Drum Studio — MusicXML metadata and meter-aware Counts
+
+### Approved behavior
+
+Read the selected `.xml` or `.musicxml` file locally in the browser and use its first time signature and available tempo metadata to update the Preview Video’s Time and BPM fields. Generate the displayed Counts from the meter’s beat count and the selected Count subdivision (`quarter`, `eighth`, or `sixteenth`); update Count choices to match the loaded meter. Show a reading status during asynchronous parsing and ignore stale reads when a newer file is selected.
+
+### Scope and acceptance
+
+- Support namespaced or unnamespaced `score-partwise` and `score-timewise` MusicXML, including additive meters and common/cut time symbols.
+- Prefer the first `<sound tempo>` value and fall back to the first metronome `<per-minute>` value.
+- Preview Time, BPM, and Counts reflect the selected MusicXML and Count mode; selecting another Count mode updates Counts immediately.
+- Parsing is local to the browser; do not upload or persist the score.
+- This work updates Preview only. Final video rendering/export is not available until a renderer is implemented.
