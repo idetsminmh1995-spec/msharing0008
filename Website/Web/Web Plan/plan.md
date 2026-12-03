@@ -377,3 +377,24 @@ The size bar and number input are bidirectionally synchronized: dragging the bar
 
 - Final slider ranges and typography defaults remain subject to product confirmation.
 - MusicXML parsing and generated-video output remain open.
+
+## 18. Phase 2L — Count Voice and Sound Model volume controls
+
+### Revised audio controls
+
+Count Voice now provides an On/Off selection. Its volume control appears beside that selection as a compact slider with a number input. Sound Model also receives a compact volume slider and number input below the Sound Model heading.
+
+Both audio volume pairs are bidirectionally synchronized: dragging a bar updates its number, and entering a number updates the bar. The controls are ready for later connection to the actual audio renderer.
+
+### Completed in this slice
+
+- Added Count Voice On/Off options.
+- Added Count Voice volume slider and number input.
+- Added Sound Model volume slider and number input.
+- Added bidirectional slider/number synchronization for both volume controls.
+- Kept the audio controls compact within their existing control boxes.
+
+### Still open
+
+- Volume values are currently local UI state and are not connected to an audio engine.
+- MusicXML parsing and generated-video output remain open.

@@ -316,3 +316,14 @@ The outer box around the Font Size and Font Color tools was removed. Under each 
 Dragging the font-size bar changes the number, and changing the number moves the bar back to the same value. The preview font size and color continue to update live.
 
 Verification completed: HTML parse, typography-control structure checks, bidirectional sync-marker checks, `node --check`, and `git diff --check`.
+
+## 2026-12-03 — Phase 2L Count Voice and Sound Model volume controls
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+Count Voice now has selectable `On` and `Off` options, followed by a compact volume slider and number input. Sound Model now has its own volume slider and number input below the control heading.
+
+Both slider/number pairs stay synchronized in either direction. The preview continues to receive the selected Count Voice state, while actual audio-engine volume behavior remains a later integration task.
+
+Verification completed: HTML parse, On/Off option checks, volume-control checks, bidirectional synchronization-marker checks, `node --check`, and `git diff --check`.

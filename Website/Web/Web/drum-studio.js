@@ -18,7 +18,11 @@
     brand: page.querySelector("[data-field='brand']"),
     model: page.querySelector("[data-field='model']"),
     countVoice: page.querySelector("[data-field='count-voice']"),
+    countVoiceVolume: page.querySelector("[data-field='count-voice-volume']"),
+    countVoiceVolumeRange: page.querySelector("[data-field='count-voice-volume-range']"),
     soundModel: page.querySelector("[data-field='sound-model']"),
+    soundModelVolume: page.querySelector("[data-field='sound-model-volume']"),
+    soundModelVolumeRange: page.querySelector("[data-field='sound-model-volume-range']"),
     count: page.querySelector("[data-field='count']"),
     ratio: page.querySelector("[data-field='ratio']"),
     color: page.querySelector("[data-field='color']")
@@ -92,6 +96,10 @@
   page.querySelectorAll("[data-live-field]").forEach((field) => field.addEventListener("input", syncPreview));
   fields.titleOneSizeRange?.addEventListener("input", () => { if (fields.titleOneSize) fields.titleOneSize.value = fields.titleOneSizeRange.value; syncPreview(); });
   fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
+  fields.countVoiceVolumeRange?.addEventListener("input", () => { if (fields.countVoiceVolume) fields.countVoiceVolume.value = fields.countVoiceVolumeRange.value; syncPreview(); });
+  fields.soundModelVolumeRange?.addEventListener("input", () => { if (fields.soundModelVolume) fields.soundModelVolume.value = fields.soundModelVolumeRange.value; syncPreview(); });
+  fields.countVoiceVolume?.addEventListener("input", () => { if (fields.countVoiceVolumeRange) fields.countVoiceVolumeRange.value = fields.countVoiceVolume.value; syncPreview(); });
+  fields.soundModelVolume?.addEventListener("input", () => { if (fields.soundModelVolumeRange) fields.soundModelVolumeRange.value = fields.soundModelVolume.value; syncPreview(); });
   window.addEventListener("hashchange", showRoute);
 
   musicXmlInput?.addEventListener("change", () => {

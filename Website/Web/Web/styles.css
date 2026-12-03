@@ -45,6 +45,11 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding-top: var(--header
 .file-control input { width: 100%; color: var(--muted-ink); font-size: 10px; }
 .file-control strong { overflow: hidden; color: var(--ink); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .control-box > input:not([type="range"]):not([type="color"]), .control-box > select { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 11px; font-weight: 600; }
+.volume-control { gap: 9px; }
+.volume-control > select { width: 72px; flex: 0 0 72px; }
+.volume-tools { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 6px; }
+.volume-tools input[type="range"] { width: 100%; min-width: 0; flex: 1 1 auto; accent-color: var(--accent); }
+.volume-tools input[type="number"] { width: 36px; min-width: 36px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 10px; text-align: center; }
 .title-style-tools { display: flex; min-width: 0; align-items: center; gap: 7px; min-height: 24px; }
 .title-style-tools input[type="range"] { width: 100%; min-width: 0; flex: 1 1 auto; accent-color: var(--accent); }
 .title-style-tools input[type="number"] { width: 38px; min-width: 38px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 10px; text-align: center; }
