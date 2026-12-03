@@ -6,18 +6,36 @@
   color-scheme: light;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --header-height: 56px;
+  --footer-height: 44px;
   --header-border: #e9eeeb;
+  --page: #fff;
+  --surface: #fff;
+  --surface-muted: #f2f7f4;
   --ink: #202a27;
   --muted-ink: #59645f;
   --accent: #1f6b51;
+  --footer-ink: #66716b;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --header-border: #293831;
+  --page: #111715;
+  --surface: #17201c;
+  --surface-muted: #22332b;
+  --ink: #edf5f0;
+  --muted-ink: #b2c1b9;
+  --accent: #71c89f;
+  --footer-ink: #a9b9b0;
 }
 
 body {
   min-width: 320px;
+  min-height: 100vh;
   margin: 0;
   padding-top: var(--header-height);
   color: var(--ink);
-  background: #fff;
+  background: var(--page);
 }
 
 .site-header {
@@ -28,8 +46,8 @@ body {
   width: 100%;
   height: var(--header-height);
   border-bottom: 1px solid var(--header-border);
-  background: rgb(255 255 255 / 96%);
-  box-shadow: 0 3px 14px rgb(22 42 34 / 4%);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: 0 3px 14px rgb(22 42 34 / 7%);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -71,7 +89,8 @@ body {
 
 .brand:focus-visible,
 .nav-item:focus-visible,
-.icon-button:focus-visible {
+.icon-button:focus-visible,
+.footer-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -112,9 +131,11 @@ body {
   transition: color 140ms ease, background-color 140ms ease;
 }
 
-.nav-item:hover {
+.nav-item:hover,
+.icon-button:hover,
+.footer-link:hover {
   color: var(--ink);
-  background: #f2f7f4;
+  background: var(--surface-muted);
 }
 
 .header-actions {
@@ -138,11 +159,6 @@ body {
   transition: color 140ms ease, background-color 140ms ease;
 }
 
-.icon-button:hover {
-  color: var(--ink);
-  background: #f2f7f4;
-}
-
 .icon-button svg {
   width: 16px;
   height: 16px;
@@ -151,6 +167,92 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.7;
+}
+
+.page-content {
+  min-height: calc(100vh - var(--header-height) - var(--footer-height));
+}
+
+.site-footer {
+  min-height: var(--footer-height);
+  border-top: 1px solid var(--header-border);
+  color: var(--footer-ink);
+  background: var(--surface);
+}
+
+.footer-shell {
+  display: grid;
+  width: min(100%, 1440px);
+  min-height: var(--footer-height);
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin-inline: auto;
+  padding: 6px 24px;
+}
+
+.footer-downloads,
+.payment-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.payment-icons {
+  justify-content: flex-end;
+}
+
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  color: var(--footer-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.footer-link svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.copyright {
+  margin: 0;
+  color: var(--footer-ink);
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.payment-mark {
+  display: inline-grid;
+  min-width: 29px;
+  height: 19px;
+  place-items: center;
+  padding-inline: 4px;
+  border: 1px solid color-mix(in srgb, var(--footer-ink) 32%, transparent);
+  border-radius: 4px;
+  color: var(--footer-ink);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.payment-mark--mastercard {
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+.payment-mark--wallet {
+  border-radius: 5px;
 }
 
 @media (max-width: 1100px) {
@@ -171,6 +273,7 @@ body {
 @media (max-width: 640px) {
   :root {
     --header-height: 52px;
+    --footer-height: auto;
   }
 
   .header-shell {
@@ -200,5 +303,31 @@ body {
   .icon-button svg {
     width: 15px;
     height: 15px;
+  }
+
+  .footer-shell {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 10px;
+    padding: 7px 10px;
+  }
+
+  .copyright {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    order: 3;
+  }
+
+  .payment-icons {
+    justify-content: flex-end;
+  }
+
+  .footer-link {
+    padding-inline: 4px;
+    font-size: 9px;
+  }
+
+  .footer-link svg {
+    width: 14px;
+    height: 14px;
   }
 }

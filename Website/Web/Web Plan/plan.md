@@ -120,3 +120,30 @@ No later phase is considered approved merely because it appears in this list.
 - Mobile menu behavior is not decided.
 - The page content below the header is not yet planned in detail.
 - Dark/light mode, language switching, notifications, favorites, account, search, Courses, Store, and tool workflows need separate approved slices.
+
+
+## 7. Phase 2A — Theme control and compact Bottom Bar
+
+### Completed in this slice
+
+- Dark/Light Mode is now functional through the Header Bar theme button.
+- The selected theme is stored locally under `m-sharing-theme` and restored on the next visit.
+- When no saved choice exists, the browser's `prefers-color-scheme` preference is used.
+- The compact Bottom Bar has been added with app-download links on the left, centered copyright text, and payment marks on the right.
+- The Bottom Bar follows the same light/dark color tokens and remains usable at narrow widths.
+
+### Acceptance criteria
+
+- Theme button changes the page between light and dark modes without a reload.
+- Theme state is persisted with browser-local storage and does not require an account or backend.
+- Theme state exposes `aria-pressed` and an action label that reflects the next available mode.
+- Bottom Bar contains the three requested zones: downloads left, copyright center, payments right.
+- Bottom Bar stays compact and does not create page-level horizontal overflow.
+- Payment and download controls have accessible names and visible focus styles.
+
+### Still open
+
+- Theme choice is local to the browser; account-level cross-device preference is not implemented.
+- App download destinations are placeholder links until official store URLs are approved.
+- Payment marks are visual placeholders and do not start checkout.
+- Footer legal links, regional copyright text, and the final payment-provider list remain open decisions.

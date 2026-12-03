@@ -61,3 +61,37 @@ The user also requested that the Header Bar become smaller than the existing pla
 ### Next approved slice
 
 Decide and implement Header Bar behavior: route model, active state, mobile menu pattern, and the first interactive global action. Record the result here and update the living plan before moving to page content.
+
+
+## 2026-12-03 — Phase 2A theme control and compact Bottom Bar
+
+**Status:** Implemented for local theme behavior and responsive visual structure. External destinations and payment behavior remain open.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+- Added a functional Dark/Light Mode toggle to the Header Bar.
+- Added `theme.js`, which applies the saved theme before interaction, follows the system preference when no saved value exists, and persists the user's choice in `localStorage` under `m-sharing-theme`.
+- Added `aria-pressed` and dynamic accessible labels to the theme button.
+- Added a compact Bottom Bar with app-download links on the left, centered copyright text, and payment marks on the right.
+- Added responsive wrapping so the Bottom Bar remains usable on narrow screens.
+- Added light and dark color tokens for the header, page, links, and Bottom Bar.
+
+### Changed files
+
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+- `Website/Web/Web/index.html`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web/theme.js`
+
+### Not completed / next work
+
+- App download links currently use placeholder `#` destinations.
+- Payment marks are visual indicators only; checkout and payment-provider integration are not implemented.
+- No account sync exists for theme preference.
+- Footer legal links, final copyright wording, and the approved payment-provider list still need decisions.
+
+### Next approved slice
+
+Decide the official app-store URLs and payment-provider set, then replace the placeholder destinations/marks. After that, continue with the first real Header action or the Web shell page content.
