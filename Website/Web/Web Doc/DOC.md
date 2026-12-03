@@ -327,3 +327,12 @@ Count Voice now has selectable `On` and `Off` options, followed by a compact vol
 Both slider/number pairs stay synchronized in either direction. The preview continues to receive the selected Count Voice state, while actual audio-engine volume behavior remains a later integration task.
 
 Verification completed: HTML parse, On/Off option checks, volume-control checks, bidirectional synchronization-marker checks, `node --check`, and `git diff --check`.
+
+## 2026-12-03 — Phase 2M title-like vertical audio control groups
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+Count Voice and Sound Model now follow the Title layout pattern. Each has a small heading, a selection box below it, and a volume slider plus number input on the next row. Count Voice retains the On/Off options, and both volume pairs remain bidirectionally synchronized.
+
+Verification completed: HTML parse, vertical audio-group structure checks, removal of the combined horizontal volume layout, `node --check`, and `git diff --check`.

@@ -39,15 +39,14 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding-top: var(--header
 .panel-heading h2 { margin: 0; color: var(--ink); font-size: 14px; }
 .panel-kicker { color: var(--muted-ink); font-size: 10px; font-weight: 700; }
 .studio-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
-.control-field, .title-group { display: flex; min-width: 0; flex-direction: column; gap: 4px; color: var(--muted-ink); font-size: 10px; font-weight: 650; }
+.control-field, .title-group, .audio-group { display: flex; min-width: 0; flex-direction: column; gap: 4px; color: var(--muted-ink); font-size: 10px; font-weight: 650; }
 .control-box { display: flex; min-width: 0; min-height: 36px; align-items: center; padding: 6px 8px; border: 1px solid var(--header-border); border-radius: 7px; background: var(--page); box-shadow: 0 1px 2px rgb(32 42 39 / 4%); }
 .file-control { flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; cursor: pointer; }
 .file-control input { width: 100%; color: var(--muted-ink); font-size: 10px; }
 .file-control strong { overflow: hidden; color: var(--ink); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .control-box > input:not([type="range"]):not([type="color"]), .control-box > select { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 11px; font-weight: 600; }
-.volume-control { gap: 9px; }
-.volume-control > select { width: 72px; flex: 0 0 72px; }
-.volume-tools { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 6px; }
+.audio-group .control-box > select { width: 100%; }
+.volume-tools { display: flex; min-width: 0; align-items: center; gap: 6px; min-height: 24px; padding-top: 1px; }
 .volume-tools input[type="range"] { width: 100%; min-width: 0; flex: 1 1 auto; accent-color: var(--accent); }
 .volume-tools input[type="number"] { width: 36px; min-width: 36px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 10px; text-align: center; }
 .title-style-tools { display: flex; min-width: 0; align-items: center; gap: 7px; min-height: 24px; }

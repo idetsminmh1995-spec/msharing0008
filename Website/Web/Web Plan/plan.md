@@ -398,3 +398,21 @@ Both audio volume pairs are bidirectionally synchronized: dragging a bar updates
 
 - Volume values are currently local UI state and are not connected to an audio engine.
 - MusicXML parsing and generated-video output remain open.
+
+## 19. Phase 2M — Title-like vertical audio control groups
+
+### Revised audio layout
+
+Count Voice and Sound Model follow the same vertical pattern as Title 1 and Title 2. The heading sits at the top, the selection control box sits directly below it, and the volume slider plus number input sit on the next row below the box. The selector and volume controls are no longer combined on one horizontal row.
+
+### Completed in this slice
+
+- Restructured Count Voice into heading, On/Off box, and volume row.
+- Restructured Sound Model into heading, model-selection box, and volume row.
+- Kept both volume rows compact and synchronized with their number inputs.
+- Preserved the existing two-column form and responsive stacking behavior.
+
+### Still open
+
+- Volume controls remain local UI state until connected to the audio engine.
+- MusicXML parsing and generated-video output remain open.
