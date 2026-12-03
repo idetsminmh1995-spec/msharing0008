@@ -294,3 +294,24 @@ Title 1 and Title 2 remain editable text fields. Each title also needs an editab
 
 - Final title typography limits and default values need product confirmation.
 - MusicXML rendering and generated-video output remain open.
+
+## 14. Phase 2H — Borderless main controls and compact title style boxes
+
+### Revised control presentation
+
+The main Drum Studio controls—MusicXML file, Logo, Title 1, Title 2, Drum Brand, Drum Model, Count Voice, Sound Model, Count, Video Ratio, and Video Color—remain borderless compact rows. Other supporting controls may use small boxes where that improves grouping.
+
+Visible labels such as `Title 1 Font Color` and `Title 2 Font Color` are not required. For each title, font styling is grouped into one compact box containing a size slider, a numeric size input, and a color swatch on the same row.
+
+### Completed in this slice
+
+- Kept the requested main controls borderless.
+- Removed visible Title Font Size and Title Font Color labels.
+- Added one compact boxed typography row for each title.
+- Put the size slider, numeric input, and color box on one row.
+- Kept slider and numeric input synchronized with live Preview Video updates.
+
+### Still open
+
+- Final typography ranges and default values remain subject to product confirmation.
+- MusicXML parsing and generated-video output remain open.

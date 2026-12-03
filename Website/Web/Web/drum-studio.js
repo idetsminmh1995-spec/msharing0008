@@ -10,8 +10,10 @@
     titleOne: page.querySelector("[data-field='title-one']"),
     titleTwo: page.querySelector("[data-field='title-two']"),
     titleOneSize: page.querySelector("[data-field='title-one-size']"),
+    titleOneSizeRange: page.querySelector("[data-field='title-one-size-range']"),
     titleOneColor: page.querySelector("[data-field='title-one-color']"),
     titleTwoSize: page.querySelector("[data-field='title-two-size']"),
+    titleTwoSizeRange: page.querySelector("[data-field='title-two-size-range']"),
     titleTwoColor: page.querySelector("[data-field='title-two-color']"),
     brand: page.querySelector("[data-field='brand']"),
     model: page.querySelector("[data-field='model']"),
@@ -61,10 +63,12 @@
 
     if (preview.titleOne) {
       preview.titleOne.style.fontSize = `${fields.titleOneSize?.value || 24}px`;
+      if (fields.titleOneSizeRange && fields.titleOneSizeRange.value !== fields.titleOneSize?.value) fields.titleOneSizeRange.value = fields.titleOneSize?.value || 24;
       preview.titleOne.style.color = fields.titleOneColor?.value || "#FFFFFF";
     }
     if (preview.titleTwo) {
       preview.titleTwo.style.fontSize = `${fields.titleTwoSize?.value || 11}px`;
+      if (fields.titleTwoSizeRange && fields.titleTwoSizeRange.value !== fields.titleTwoSize?.value) fields.titleTwoSizeRange.value = fields.titleTwoSize?.value || 11;
       preview.titleTwo.style.color = fields.titleTwoColor?.value || "#FFFFFF";
     }
 
@@ -86,6 +90,8 @@
   };
 
   page.querySelectorAll("[data-live-field]").forEach((field) => field.addEventListener("input", syncPreview));
+  fields.titleOneSizeRange?.addEventListener("input", () => { if (fields.titleOneSize) fields.titleOneSize.value = fields.titleOneSizeRange.value; syncPreview(); });
+  fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
   window.addEventListener("hashchange", showRoute);
 
   musicXmlInput?.addEventListener("change", () => {

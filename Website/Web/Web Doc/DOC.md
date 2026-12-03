@@ -272,3 +272,14 @@ Title 1 and Title 2 remain editable text inputs. Each title now has its own Font
 The current implementation still uses local preview behavior; MusicXML parsing, validation, and actual video rendering remain unfinished. Final typography ranges and default values are also pending product confirmation.
 
 Verification completed: HTML parse, title-control presence checks, Black/White and ratio-option checks, `node --check`, and `git diff --check`.
+
+## 2026-12-03 — Phase 2H borderless main controls and compact title style boxes
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The requested main controls remain borderless compact rows: MusicXML file, Logo, Title 1, Title 2, Drum Brand, Drum Model, Count Voice, Sound Model, Count, Video Ratio, and Video Color. The title styling controls are now grouped into small boxes instead of separate labeled rows.
+
+Each title style box contains a size slider, a numeric size input, and a color swatch on one row. The visible `Title 1 Font Color`, `Title 2 Font Color`, and similar labels were removed. Slider and number changes stay synchronized and continue to update the Preview Video live.
+
+Verification completed: HTML parse, control-presentation checks, title-style row checks, `node --check`, and `git diff --check`.
