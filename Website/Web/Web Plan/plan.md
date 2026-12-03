@@ -750,3 +750,10 @@ Move **Generate Video**, **Download video**, and **Cancel** into the Preview Vid
 ### Scope boundary
 
 Keep the existing button handlers and preview behavior unchanged; this change only moves the controls and removes unused panel height.
+
+
+## 38. Drum preview — Frameless upper title strip
+
+### Visual correction
+
+The upper title/logo/metadata strip must not have an enclosing border, card background, shadow, or rounded frame. The individual Time, BPM, and Counts boxes remain separate visible boxes.

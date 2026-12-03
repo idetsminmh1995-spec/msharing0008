@@ -634,3 +634,8 @@ Moved **Generate Video**, **Download video**, and **Cancel** into Preview Video 
 Changed files: `Website/Web/Web/create-video.html`, `Website/Web/Web/styles.css`, `Website/Web/Web Plan/plan.md`, and this document.
 
 Verification: HTML parse, JavaScript syntax check, and `git diff --check` passed.
+
+
+## 2026-12-04 — Frameless Drum preview title strip
+
+Removed the outer border/card background/shadow from the upper title strip. The separate Time, BPM, and Counts boxes remain. No other preview behavior changed.
