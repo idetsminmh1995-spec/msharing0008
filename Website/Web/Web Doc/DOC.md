@@ -460,3 +460,46 @@ Verification completed: HTML parse, blank-stage checks, absence of the removed p
 The Video Area now keeps a fixed 16:9 display size regardless of the selected Video Ratio, so the surrounding area does not expand or contract. Play/Pause, timeline, elapsed time, and Full screen controls were restored below the Video Area, outside its boundary.
 
 Verification completed: HTML parse, fixed-stage checks, below-stage control placement checks, ratio-binding checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 3A Notation Lab entry page
+
+**Status:** Implemented for the first visual entry slice. Open, Create, and Scan workflows remain intentionally unconnected.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### User-approved scope
+
+Selecting **Notation Lab** from the Web Header Bar opens a dedicated page with three compact choice boxes, following the visual language of the Create Video choice page: **Open**, **Create**, and **Scan**.
+
+### Completed work
+
+- Added `notation-lab.html` as a dedicated active-navigation page.
+- Added three responsive compact choice boxes with labels, short descriptions, original inline SVG icons, hover states, and keyboard focus treatment.
+- Wired the existing Home and Create Video Header Bar Notation Lab links to `notation-lab.html`.
+- Reused the existing M Sharing accent token, light/dark theme script, compact Header Bar, and Bottom Bar.
+- Kept the page renderer- and backend-independent; no account, file system, camera, OCR, or score editor behavior was implied by the visual cards.
+
+### Changed files
+
+- `Website/Web/Web/notation-lab.html`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web/index.html`
+- `Website/Web/Web/create-video.html`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- Confirmed the Notation Lab page contains exactly the three requested choice cards: Open, Create, and Scan.
+- Confirmed the Header Bar links from Home and Create Video resolve to `notation-lab.html`.
+- Confirmed the Notation Lab page uses `aria-current="page"` and keeps icon SVGs decorative through `aria-hidden="true"`.
+- Confirmed the CSS includes responsive one-column stacking below 640px and visible keyboard focus styling.
+- `git diff --check` passed.
+- Static HTML parse and local HTTP checks passed for Home, Create Video, and Notation Lab pages.
+
+### Not completed / next work
+
+- Open does not yet select or parse a score file.
+- Create does not yet open a score creation form or editor.
+- Scan does not yet use a camera, image upload, or notation-recognition pipeline.
+- The three cards currently use anchored placeholder destinations until the first workflow is approved.
+- Notation Lab content below the entry choices, score editor integration, and persistence remain open.

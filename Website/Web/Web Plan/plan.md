@@ -629,3 +629,31 @@ The red-marked Preview Area is the Video Area and is used as the full preview st
 ### Still open
 
 - Connect the generated video source and fit each selected ratio inside the fixed Video Area without changing the surrounding layout.
+
+## 32. Phase 3A — Notation Lab entry page
+
+### Approved direction
+
+Notation Lab is the first Web shell page for the notation workflow. Selecting it from the Header Bar opens a dedicated page with three compact Create Video-style choice boxes: **Open**, **Create**, and **Scan**.
+
+The first slice is a visual entry surface only. It must not imply that file parsing, score editing, camera scanning, OCR, or persistence already exists.
+
+### Completed in this slice
+
+- Added `notation-lab.html` with active Header Bar navigation.
+- Added compact responsive Open, Create, and Scan choice boxes with original inline icons, short descriptions, hover treatment, and keyboard focus treatment.
+- Wired the Home and Create Video Header Bar Notation Lab links to the new page.
+- Reused the shared M Sharing accent, theme behavior, Header Bar, and Bottom Bar.
+
+### Acceptance criteria
+
+- The Notation Lab page is reachable from the existing Header Bar.
+- Exactly three first-step choices are visible: Open, Create, and Scan.
+- The choices follow the compact visual language of the Create Video boxes rather than becoming oversized dashboard tiles.
+- The page remains responsive, keyboard reachable, and visually compatible with light and dark themes.
+- The implementation does not add backend, account, camera, OCR, or score-editor behavior before those workflows are separately approved.
+- Actual files, checks, open work, and limitations are recorded in `Website/Web/Web Doc/DOC.md`.
+
+### Still open
+
+Open must later receive a score-file selection and Notation Engine import path. Create must later receive a score creation flow and editor entry. Scan must later receive an image/camera input and notation-recognition decision. The card destinations are placeholders until those workflows are approved.

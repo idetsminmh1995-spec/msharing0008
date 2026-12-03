@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Notation Lab — M Sharing</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="theme.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-shell">
+        <a class="brand" href="index.html" aria-label="M Sharing home"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-name">M Sharing</span></a>
+        <nav class="primary-nav" aria-label="Primary navigation">
+          <ul class="nav-list">
+            <li><a class="nav-item" href="#courses">Courses</a></li>
+            <li><a class="nav-item" href="#store">Store</a></li>
+            <li><a class="nav-item" href="create-video.html">Create Video</a></li>
+            <li><a class="nav-item nav-item--active" href="notation-lab.html" aria-current="page">Notation Lab</a></li>
+            <li><a class="nav-item" href="#chord-lyrics">Chord &amp; Lyrics</a></li>
+            <li><a class="nav-item" href="#music-lab">Music Lab</a></li>
+          </ul>
+        </nav>
+        <div class="header-actions" aria-label="Global actions">
+          <button class="icon-button" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg></button>
+          <button class="icon-button" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.4A8 8 0 1 1 8.6 4 6.2 6.2 0 0 0 20 15.4Z" /></svg></button>
+          <button class="icon-button" type="button" aria-label="Change language" title="Change language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.8 9h16.4M3.8 15h16.4M12 3.5c2.1 2.3 3.2 5.1 3.2 8.5S14.1 18.2 12 20.5c-2.1-2.3-3.2-5.1-3.2-8.5S9.9 5.8 12 3.5Z" /></svg></button>
+          <button class="icon-button" type="button" aria-label="View notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.8h11l-1.2-1.8V10a4.3 4.3 0 0 0-8.6 0v5Z" /><path d="M10 19.2a2.1 2.1 0 0 0 4 0" /></svg></button>
+          <button class="icon-button" type="button" aria-label="View favorites" title="Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2S4.2 15.6 4.2 9.7A4.1 4.1 0 0 1 12 7.8a4.1 4.1 0 0 1 7.8 1.9c0 5.9-7.8 10.5-7.8 10.5Z" /></svg></button>
+          <button class="icon-button account-button" type="button" aria-label="Open account" title="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.2" /><path d="M5.8 19.2a6.2 6.2 0 0 1 12.4 0" /></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="notation-lab-page">
+      <section class="notation-lab-intro" aria-labelledby="notation-lab-title">
+        <p class="eyebrow">Notation Lab</p>
+        <h1 id="notation-lab-title">Start with your score</h1>
+        <p class="page-description">Open an existing score, create a new one, or scan printed notation to begin.</p>
+        <div class="notation-choice-grid" aria-label="Notation Lab starting choices">
+          <a class="notation-card" href="#open-score">
+            <span class="notation-icon notation-icon--open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5h6l1.8 2h9.2v9.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" /><path d="M3.5 6.5V5.7A1.7 1.7 0 0 1 5.2 4h4l1.8 2" /></svg></span>
+            <span class="notation-card-copy"><strong>Open</strong><small>Continue with an existing score</small></span>
+          </a>
+          <a class="notation-card" href="#create-score">
+            <span class="notation-icon notation-icon--create" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
+            <span class="notation-card-copy"><strong>Create</strong><small>Start a new notation document</small></span>
+          </a>
+          <a class="notation-card" href="#scan-score">
+            <span class="notation-icon notation-icon--scan" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4H5.8A1.8 1.8 0 0 0 4 5.8V8M16 4h2.2A1.8 1.8 0 0 1 20 5.8V8M8 20H5.8A1.8 1.8 0 0 1 4 18.2V16M16 20h2.2a1.8 1.8 0 0 0 1.8-1.8V16M7 12h10" /></svg></span>
+            <span class="notation-card-copy"><strong>Scan</strong><small>Bring printed music into the lab</small></span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer"><div class="footer-shell"><div class="footer-downloads" aria-label="Download the app"><a class="footer-link footer-badge" href="#app-store" aria-label="Download on the App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 12.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7-1.3 0-2.5.8-3.2 1.9-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.6 2 .9 0 1.3-.6 2.5-.6 1.2 0 1.5.6 2.5.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.4-.9-2.4-3.1ZM14.9 6.7c.5-.7.9-1.7.8-2.7-.8 0-1.8.5-2.4 1.2-.5.6-.9 1.6-.8 2.5.9.1 1.8-.4 2.4-1.2Z" /></svg><span>App Store</span></a><a class="footer-link footer-badge" href="#google-play" aria-label="Get it on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 3.8 9 8.2-9 8.2c-.3-.3-.5-.8-.5-1.4V5.2c0-.6.2-1.1.5-1.4Z" /><path d="m13.5 12 2.7-2.5 3.2 1.8c.7.4.7 1 0 1.4l-3.2 1.8L13.5 12Z" /></svg><span>Google Play</span></a></div><p class="copyright">© 2026 M Sharing</p><div class="payment-icons" aria-label="Accepted payment methods"><span class="payment-mark" aria-label="Visa">VISA</span><span class="payment-mark payment-mark--mastercard" aria-label="Mastercard">MC</span><span class="payment-mark payment-mark--wallet" aria-label="Digital wallet">PAY</span></div></div></footer>
+  </body>
+</html>
