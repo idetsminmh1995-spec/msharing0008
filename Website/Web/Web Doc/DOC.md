@@ -294,3 +294,14 @@ The Drum Studio form now places every interactive control inside a compact borde
 Title 1 and Title 2 style controls remain compact: each box contains the size slider, numeric size input, and color swatch on one row. The earlier visible Font Color labels remain removed.
 
 Verification completed: HTML parse, boxed-control and label-placement checks, responsive CSS review, `node --check`, and `git diff --check`.
+
+## 2026-12-03 — Phase 2J polished title control layout
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+Title 1 and Title 2 are now each a vertical group. The small title heading is above its text-entry box. Directly below that box, the font-size slider, numeric size input, and color swatch share one compact row. The earlier visible Font Color labels remain absent.
+
+MusicXML file, Logo, and the remaining form controls use the same small-label-above-box hierarchy. Spacing, borders, label weight, and control heights were tightened to remove the visually oversized and uneven appearance while preserving responsive behavior.
+
+Verification completed: HTML parse, title-group structure checks, live-control presence checks, `node --check`, and `git diff --check`.

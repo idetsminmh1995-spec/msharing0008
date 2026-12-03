@@ -38,17 +38,17 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding-top: var(--header
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .panel-heading h2 { margin: 0; color: var(--ink); font-size: 14px; }
 .panel-kicker { color: var(--muted-ink); font-size: 10px; font-weight: 700; }
-.studio-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
-.control-field { display: flex; min-width: 0; flex-direction: column; gap: 4px; color: var(--muted-ink); font-size: 10px; font-weight: 700; }
-.control-box { display: flex; min-width: 0; min-height: 38px; align-items: center; padding: 6px 8px; border: 1px solid var(--header-border); border-radius: 8px; background: var(--page); }
+.studio-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.control-field, .title-group { display: flex; min-width: 0; flex-direction: column; gap: 4px; color: var(--muted-ink); font-size: 10px; font-weight: 650; }
+.control-box { display: flex; min-width: 0; min-height: 36px; align-items: center; padding: 6px 8px; border: 1px solid var(--header-border); border-radius: 7px; background: var(--page); box-shadow: 0 1px 2px rgb(32 42 39 / 4%); }
 .file-control { flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; cursor: pointer; }
 .file-control input { width: 100%; color: var(--muted-ink); font-size: 10px; }
-.file-control strong { overflow: hidden; color: var(--ink); font-size: 10px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.control-box > input:not([type="range"]):not([type="color"]), .control-box > select { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 11px; font-weight: 650; }
-.title-style-box { gap: 7px; }
+.file-control strong { overflow: hidden; color: var(--ink); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.control-box > input:not([type="range"]):not([type="color"]), .control-box > select { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 11px; font-weight: 600; }
+.title-style-box { gap: 7px; min-height: 34px; padding: 5px 7px; }
 .title-style-box input[type="range"] { min-width: 0; flex: 1 1 auto; accent-color: var(--accent); }
-.title-style-box input[type="number"] { width: 44px; min-width: 44px; padding: 3px 4px; border: 1px solid var(--header-border); border-radius: 5px; color: var(--ink); background: var(--surface); font: inherit; font-size: 10px; }
-.title-style-box input[type="color"] { width: 24px; height: 22px; padding: 0; border: 1px solid var(--header-border); border-radius: 5px; background: transparent; cursor: pointer; }
+.title-style-box input[type="number"] { width: 42px; min-width: 42px; padding: 2px 4px; border: 1px solid var(--header-border); border-radius: 4px; color: var(--ink); background: var(--surface); font: inherit; font-size: 10px; }
+.title-style-box input[type="color"] { width: 22px; height: 20px; padding: 0; border: 1px solid var(--header-border); border-radius: 4px; background: transparent; cursor: pointer; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; clip-path: inset(50%); }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
 .primary-button { padding: 9px 12px; color: #fff; background: var(--accent); }

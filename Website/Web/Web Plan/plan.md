@@ -335,3 +335,24 @@ Title styling keeps its compact single-row arrangement: the size slider, numeric
 
 - Final visual polish and typography limits remain subject to product confirmation.
 - MusicXML parsing and generated-video output remain open.
+
+## 16. Phase 2J — Polished title control layout
+
+### Visual refinement
+
+Each title is presented as a compact vertical group: the small `Title 1` or `Title 2` heading sits above its text-entry box, and the font-size slider, numeric size field, and color swatch sit together in a compact row below the text box. The title group stays within the existing two-column form without excess whitespace.
+
+MusicXML file, Logo, and the remaining controls use the same restrained visual hierarchy: a small label above a compact control box. Labels are intentionally small and do not dominate the form.
+
+### Completed in this slice
+
+- Combined each title's text and typography controls into one vertical group.
+- Put the Title 1/Title 2 heading above the text box as requested.
+- Put the size slider, number input, and color box directly below the title text box on one row.
+- Reduced border radius, padding, label weight, and gaps for a cleaner compact appearance.
+- Preserved the responsive two-column-to-one-column behavior.
+
+### Still open
+
+- Final visual polish remains subject to future product feedback.
+- MusicXML parsing and generated-video output remain open.
