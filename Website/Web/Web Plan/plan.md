@@ -617,3 +617,15 @@ The red-marked Preview Area is the Video Area and is used as the full preview st
 ### Still open
 
 - The user will specify the next content placement inside the empty Video Area.
+
+## 31. Phase 2Y — Fixed Video Area with controls below
+
+### Completed in this slice
+
+- Kept the Video Area at a fixed 16:9 display area so changing Video Ratio does not enlarge or shrink the surrounding area.
+- Reserved the selected ratio for the future video content fitting inside that fixed area.
+- Placed Play/Pause, timeline, elapsed time, and Full screen controls below the Video Area, outside it.
+
+### Still open
+
+- Connect the generated video source and fit each selected ratio inside the fixed Video Area without changing the surrounding layout.

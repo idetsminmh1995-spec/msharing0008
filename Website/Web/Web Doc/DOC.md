@@ -451,3 +451,12 @@ Verification completed: CSS checks for removal of the inner boundary, HTML previ
 Removed all currently circled preview contents from the Video Area: preview text, count display, logo preview, and Play/Progress/Time/Full screen controls. The Video Area itself remains as an empty stage. The Preview Video heading and ratio label remain outside the cleared area for the next placement instruction.
 
 Verification completed: HTML parse, blank-stage checks, absence of the removed preview controls/content, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2Y fixed Video Area and controls below
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The Video Area now keeps a fixed 16:9 display size regardless of the selected Video Ratio, so the surrounding area does not expand or contract. Play/Pause, timeline, elapsed time, and Full screen controls were restored below the Video Area, outside its boundary.
+
+Verification completed: HTML parse, fixed-stage checks, below-stage control placement checks, ratio-binding checks, `node --check`, and `git diff --check`.

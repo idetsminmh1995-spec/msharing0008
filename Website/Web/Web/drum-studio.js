@@ -31,6 +31,10 @@
   const preview = {
     stage: page.querySelector("[data-preview-stage]"),
     ratioLabel: page.querySelector("[data-preview-ratio]"),
+    play: page.querySelector("[data-preview-play]"),
+    progress: page.querySelector("[data-preview-progress]"),
+    time: page.querySelector("[data-preview-time]"),
+    fullscreen: page.querySelector("[data-preview-fullscreen]")
   };
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
@@ -51,7 +55,6 @@
 
   const syncPreview = () => {
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
-    preview.stage?.style.setProperty("--preview-ratio", `${ratio.width} / ${ratio.height}`);
     setText(preview.ratioLabel, fields.ratio?.value || "16:9");
     if (preview.stage && fields.color?.value) {
       const isWhite = fields.color.value === "white";
@@ -81,6 +84,39 @@
     if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a MusicXML file";
   });
 
+
+  let previewTimer;
+  const updatePreviewTime = () => {
+    const seconds = Math.round(Number(preview.progress?.value || 0) * 0.6);
+    if (preview.time) preview.time.textContent = `0:${String(seconds).padStart(2, "0")}`;
+  };
+
+  preview.progress?.addEventListener("input", updatePreviewTime);
+  preview.play?.addEventListener("click", () => {
+    const playing = preview.stage?.classList.toggle("is-playing");
+    if (preview.play) {
+      preview.play.textContent = playing ? "Pause" : "Play";
+      preview.play.setAttribute("aria-label", playing ? "Pause preview" : "Play preview");
+    }
+    window.clearInterval(previewTimer);
+    if (playing) {
+      previewTimer = window.setInterval(() => {
+        if (!preview.progress) return;
+        const next = Number(preview.progress.value) + 1;
+        preview.progress.value = next > 100 ? 0 : next;
+        updatePreviewTime();
+      }, 600);
+    }
+  });
+
+  preview.fullscreen?.addEventListener("click", async () => {
+    if (!preview.stage) return;
+    if (document.fullscreenElement) {
+      await document.exitFullscreen?.();
+      return;
+    }
+    await preview.stage.requestFullscreen?.();
+  });
 
   page.querySelector("[data-cancel-studio]")?.addEventListener("click", () => {
     window.location.hash = "";
