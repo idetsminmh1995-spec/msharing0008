@@ -56,6 +56,7 @@ export interface MarkGeometry {
   readonly sourceId: string;
   /** Semantic note/chord that owns the mark, when applicable. */
   readonly eventId?: string;
+  readonly verse?: string;
   readonly value: string;
   readonly bounds: Rect;
   readonly anchor: Point;
@@ -187,12 +188,13 @@ export function textMark(sourceId: string, value: string, anchorX: number, conte
   };
 }
 
-export function lyricMark(sourceId: string, value: string, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
+export function lyricMark(sourceId: string, value: string, anchorX: number, context: GeometryMeasureContext, verse = "1", verseIndex = 0): MarkGeometry {
   const width = Math.max(context.staffSpace, value.length * context.staffSpace * 0.4);
-  const y = context.originY + context.staffSpace * 7.6;
+  const y = context.originY + context.staffSpace * (7.6 + verseIndex * 1.2);
   return {
     kind: "lyric",
     sourceId,
+    verse,
     value,
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace },

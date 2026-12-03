@@ -253,7 +253,8 @@ function renderSlur(item: SlurGeometry): string {
 
 function renderMark(item: MarkGeometry): string {
   const event = item.eventId === undefined ? "" : ` data-event-id="${escapeXml(item.eventId)}"`;
-  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(item.value)}">${escapeXml(item.value)}</text>`;
+  const verse = item.verse === undefined ? "" : ` data-verse="${escapeXml(item.verse)}"`;
+  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(item.value)}">${escapeXml(item.value)}</text>`;
 }
 
 function element(item: { readonly sourceId: string; readonly bounds: Rect }, glyph: GlyphId, body: string, label: string, catalogGlyph: GlyphId = glyph, eventId?: string, identity = item.sourceId): string {

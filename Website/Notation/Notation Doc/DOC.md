@@ -1897,6 +1897,39 @@ git diff --check -> pass
 
 This is only visual-symbol retention: there is no navigation target/relationship model, traversal semantics, relationship validation, or dedicated glyph/collision fixture. Segno/coda therefore remain **partial** under Plan Section 4.2. Add owned structural fixtures and defined relationship semantics before claiming navigation support; continue other Phase 7 families independently.
 
+## Phase 7H — Structured lyric engraving and verse-aware SVG metadata
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified for a bounded text-mark subset; expanded lyrics remain partial
+
+### Changes
+
+- Structured `lyricSyllables` now drive engraving when present; the renderer no longer relies only on the legacy flat `lyrics` field for those events.
+- Verse identifiers receive deterministic, distinct vertical baselines within a measure and remain attached to the source event and lyric mark.
+- The text fallback visibly appends a hyphen for `begin`/`middle` syllables, preserves elision text, and displays a simple extender indicator for `start`/`continue` extensions. Legacy flat lyrics retain the prior single-baseline rendering path.
+- SVG lyric text includes `data-verse` for consumers and tests, while retaining stable mark/source IDs and escaped text.
+- The owned Phase 7E lyric fixture now asserts exact visible mark text, verse identity, distinct verse coordinates, deterministic geometry after MusicXML round-trip, and SVG verse attributes.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run verify -> pass; lint, format, typecheck/build, 138 passed, 0 failed, 0 skipped, release:check passed
+git diff --check -> pass
+```
+
+### Limits and remaining work
+
+This is text-mark fallback, not a dedicated lyric engraving system: hyphens and extender indicators are appended to syllable text rather than laid out as inter-note connector geometry. It does not yet reserve spacing for long lyrics, resolve verse collisions across measures/systems/pages, or prove clipping-free multi-system lyric layout. Elision uses the preserved text marker without a dedicated glyph. Lyric placement metadata that MusicXML cannot represent remains diagnostic. Expanded lyrics therefore remain **partial**, and Phase 7 remains in progress. Cross-staff piano/voice policy, percussion, guitar/bass family rules, linked tablature, orchestral conventions, grace-note layout, navigation relationships/engraving, chord symbols, dynamics/articulation placement, and their capability-specific owned fixtures and acceptance tests remain open.
+
 ## Phase 8A — Bounded MusicXML parser resource limits
 
 **Date:** 2026-12-03

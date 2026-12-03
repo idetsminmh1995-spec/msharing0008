@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { engraveScore, exportMusicXml, parseMusicXml, serializeScore, validateScore } from "../dist/index.js";
+import { engraveScore, exportMusicXml, parseMusicXml, renderScoreSvg, serializeScore, validateScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
 const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
@@ -83,8 +83,22 @@ test("round-trips lyric verses, syllables, elision, and extensions with determin
   ]);
   const roundTrip = parseMusicXml(exportMusicXml(parsed.document).source);
   assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ lyricSyllables }) => lyricSyllables), events.map(({ lyricSyllables }) => lyricSyllables));
-  assert.deepEqual(engraveScore(parsed.document).geometry, engraveScore(roundTrip.document).geometry);
-  assert.equal(engraveScore(parsed.document).geometry.staves[0].measures[0].marks.filter(({ kind }) => kind === "lyric").length, 4);
+  const geometry = engraveScore(parsed.document).geometry;
+  assert.deepEqual(geometry, engraveScore(roundTrip.document).geometry);
+  const lyrics = geometry.staves[0].measures[0].marks.filter(({ kind }) => kind === "lyric");
+  assert.equal(lyrics.length, 4);
+  assert.deepEqual(lyrics.map(({ verse, value }) => ({ verse, value })), [
+    { verse: "1", value: "hel-" },
+    { verse: "2", value: "hi" },
+    { verse: "1", value: "lo‿" },
+    { verse: "2", value: "there ‾" },
+  ]);
+  assert.ok(lyrics.find(({ verse }) => verse === "2").anchor.y > lyrics.find(({ verse }) => verse === "1").anchor.y);
+  const svg = renderScoreSvg(geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-verse="1"/);
+  assert.match(svg, /data-verse="2"/);
+  assert.match(svg, /hel-/);
+  assert.match(svg, /there ‾/);
 
   const invalid = structuredClone(parsed.document);
   invalid.parts[0].staves[0].measures[0].voices[0].events[0].lyricSyllables[0].syllabic = "invalid";

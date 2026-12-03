@@ -483,14 +483,27 @@ function tieSourceId(fromRecord: SpanEventRecord, from: NoteheadGeometry, toReco
 function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], context: GeometryMeasureContext): MarkGeometry[] {
   const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor] as const)));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
+  const verses = [...new Set(measure.voices.flatMap((voice) => voice.events.flatMap((event) =>
+    event.kind === "rest" ? [] : (event.lyricSyllables ?? []).map((lyric) => lyric.verse),
+  )))].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
   const marks = (measure.directions ?? []).map((direction) => directionMark(direction, firstX, context));
   for (const voice of measure.voices) {
     for (const event of voice.events) {
       if (event.kind !== "note" && event.kind !== "chord") continue;
       const anchorX = anchorByEvent.get(event.id)?.x ?? firstX;
-      for (const [index, lyric] of (event.lyrics ?? []).entries()) {
-        const mark = lyricMark(`${event.id}-lyric-${index + 1}`, lyric, anchorX, context);
-        marks.push({ ...mark, eventId: event.id });
+      if ((event.lyricSyllables?.length ?? 0) > 0) {
+        for (const [index, lyric] of (event.lyricSyllables ?? []).entries()) {
+          const separator = lyric.syllabic === "begin" || lyric.syllabic === "middle" ? "-" : "";
+          const elision = lyric.elision ?? "";
+          const extender = lyric.extend === "start" || lyric.extend === "continue" ? " ‾" : "";
+          const mark = lyricMark(`${event.id}-lyric-${lyric.verse}-${index + 1}`, `${lyric.text}${separator}${elision}${extender}`, anchorX, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
+          marks.push({ ...mark, eventId: event.id });
+        }
+      } else {
+        for (const [index, lyric] of (event.lyrics ?? []).entries()) {
+          const mark = lyricMark(`${event.id}-lyric-${index + 1}`, lyric, anchorX, context);
+          marks.push({ ...mark, eventId: event.id });
+        }
       }
       if (event.text !== undefined && event.text.length > 0) {
         const mark = textMark(`${event.id}-text`, event.text, anchorX, context, false);
