@@ -18,6 +18,7 @@
     brand: page.querySelector("[data-field='brand']"),
     model: page.querySelector("[data-field='model']"),
     countVoice: page.querySelector("[data-field='count-voice']"),
+    countVoiceEnabled: page.querySelector("[data-field='count-voice-enabled']"),
     countVoiceVolume: page.querySelector("[data-field='count-voice-volume']"),
     countVoiceVolumeRange: page.querySelector("[data-field='count-voice-volume-range']"),
     soundModel: page.querySelector("[data-field='sound-model']"),
@@ -61,7 +62,9 @@
     setText(preview.titleTwo, fields.titleTwo?.value, "Title 2");
     setText(preview.brand, fields.brand?.value, "Drum Brand");
     setText(preview.model, fields.model?.value, "Drum Model");
-    setText(preview.countVoice, fields.countVoice?.value, "Count Voice");
+    const voice = fields.countVoice?.value || "Count Voice 1";
+    const voiceEnabled = fields.countVoiceEnabled?.value || "On";
+    setText(preview.countVoice, voice === "None" ? "None" : `${voice} · ${voiceEnabled}`);
     setText(preview.soundModel, fields.soundModel?.value, "Sound Model");
     setText(preview.count, fields.count?.value, "1  2  3  4");
 

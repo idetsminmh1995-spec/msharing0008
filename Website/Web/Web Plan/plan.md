@@ -416,3 +416,24 @@ Count Voice and Sound Model follow the same vertical pattern as Title 1 and Titl
 
 - Volume controls remain local UI state until connected to the audio engine.
 - MusicXML parsing and generated-video output remain open.
+
+## 20. Phase 2N — Count Voice selection and draggable title size bars
+
+### Revised behavior
+
+Count Voice first offers the voice selection options `Count Voice 1`, `Count Voice 2`, and `None`. Its volume row then begins with the On/Off selector, followed by the volume bar and number input.
+
+Title font-size bars are explicitly draggable controls. Dragging a title bar updates its number field and preview size; entering a number updates the bar and preview size.
+
+### Completed in this slice
+
+- Restored Count Voice selection options before its audio controls.
+- Moved the On/Off selector to the start of the Count Voice volume row.
+- Kept Count Voice preview text aware of the selected voice and enabled state.
+- Added explicit draggable cursor and sizing behavior to both title font-size bars.
+- Preserved bidirectional title slider/number synchronization.
+
+### Still open
+
+- Audio volume and voice selection are local UI state until connected to the audio engine.
+- MusicXML parsing and generated-video output remain open.

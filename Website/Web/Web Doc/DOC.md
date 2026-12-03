@@ -336,3 +336,14 @@ Verification completed: HTML parse, On/Off option checks, volume-control checks,
 Count Voice and Sound Model now follow the Title layout pattern. Each has a small heading, a selection box below it, and a volume slider plus number input on the next row. Count Voice retains the On/Off options, and both volume pairs remain bidirectionally synchronized.
 
 Verification completed: HTML parse, vertical audio-group structure checks, removal of the combined horizontal volume layout, `node --check`, and `git diff --check`.
+
+## 2026-12-03 — Phase 2N Count Voice selection and draggable title size bars
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+Count Voice now first provides `Count Voice 1`, `Count Voice 2`, and `None`. On the volume row below, the On/Off selector appears before the volume bar and number input. The Preview Video reflects the selected voice and enabled state.
+
+Title font-size bars now have explicit draggable styling and remain synchronized with their number inputs in both directions. Dragging the bar changes the number and preview font size; entering a number moves the bar accordingly.
+
+Verification completed: HTML parse, Count Voice option and On/Off placement checks, draggable-slider CSS checks, bidirectional synchronization checks, `node --check`, and `git diff --check`.
