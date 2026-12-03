@@ -503,3 +503,38 @@ Selecting **Notation Lab** from the Web Header Bar opens a dedicated page with t
 - Scan does not yet use a camera, image upload, or notation-recognition pipeline.
 - The three cards currently use anchored placeholder destinations until the first workflow is approved.
 - Notation Lab content below the entry choices, score editor integration, and persistence remain open.
+
+## 2026-12-04 — Phase 3B Notation Lab Open score-file entry
+
+**Status:** Implemented and verified for local client-side file selection.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+The Notation Lab **Open** choice now launches the user's device file picker instead of navigating to a placeholder anchor. The input accepts MusicXML files (`.musicxml`, `.xml`, `.mxl`) and MIDI files (`.mid`, `.midi`) with matching MIME hints.
+
+After selection, the page validates the extension locally and shows a compact status panel containing the selected filename, detected format, file size, and a readiness message. **Choose another** reopens the picker so the user can replace the current selection. Unsupported extensions show an inline error state.
+
+The workflow is intentionally local to the browser. It does not upload, persist, parse, or render the score yet; the selected `File` remains ready for the later Notation Engine import contract.
+
+### Changed files
+
+- `Website/Web/Web/notation-lab.html`
+- `Website/Web/Web/notation-lab.js`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- Confirmed the Open card is a keyboard-accessible button and the file input is associated with supported MusicXML/MIDI extensions.
+- Confirmed the controller validates `.musicxml`, `.xml`, `.mxl`, `.mid`, and `.midi` selections and updates the live status region.
+- Confirmed unsupported extensions clear the selection and display an inline guidance message.
+- Confirmed responsive styling keeps the selected-file status usable on narrow screens.
+- `node --check notation-lab.js` passed.
+- Existing `node --check theme.js` and `node --check drum-studio.js` passed.
+- HTML parse, `git diff --check`, and local HTTP checks passed.
+
+### Still open
+
+The selected file is not yet passed to the Notation Engine parser or displayed in an editor. Import validation, MIDI interpretation, editor routing, and persistence remain open.

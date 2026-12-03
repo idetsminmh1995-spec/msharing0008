@@ -7,6 +7,7 @@
     <title>Notation Lab — M Sharing</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="theme.js" defer></script>
+    <script src="notation-lab.js" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -39,10 +40,10 @@
         <h1 id="notation-lab-title">Start with your score</h1>
         <p class="page-description">Open an existing score, create a new one, or scan printed notation to begin.</p>
         <div class="notation-choice-grid" aria-label="Notation Lab starting choices">
-          <a class="notation-card" href="#open-score">
+          <button class="notation-card notation-card--button" type="button" data-open-score>
             <span class="notation-icon notation-icon--open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5h6l1.8 2h9.2v9.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" /><path d="M3.5 6.5V5.7A1.7 1.7 0 0 1 5.2 4h4l1.8 2" /></svg></span>
             <span class="notation-card-copy"><strong>Open</strong><small>Continue with an existing score</small></span>
-          </a>
+          </button>
           <a class="notation-card" href="#create-score">
             <span class="notation-icon notation-icon--create" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
             <span class="notation-card-copy"><strong>Create</strong><small>Start a new notation document</small></span>
@@ -52,6 +53,15 @@
             <span class="notation-card-copy"><strong>Scan</strong><small>Bring printed music into the lab</small></span>
           </a>
         </div>
+        <input class="visually-hidden" id="score-file-input" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,application/x-midi,audio/midi,audio/x-midi" data-score-file-input />
+        <section class="notation-open-status" data-open-status hidden aria-live="polite" aria-labelledby="open-status-title">
+          <div>
+            <p class="notation-status-label" id="open-status-title">Selected score</p>
+            <p class="notation-status-file" data-open-file-name></p>
+            <p class="notation-status-meta" data-open-file-meta></p>
+          </div>
+          <button class="small-button" type="button" data-change-score>Choose another</button>
+        </section>
       </section>
     </main>
 

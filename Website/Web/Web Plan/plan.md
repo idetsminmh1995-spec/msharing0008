@@ -657,3 +657,29 @@ The first slice is a visual entry surface only. It must not imply that file pars
 ### Still open
 
 Open must later receive a score-file selection and Notation Engine import path. Create must later receive a score creation flow and editor entry. Scan must later receive an image/camera input and notation-recognition decision. The card destinations are placeholders until those workflows are approved.
+
+## 33. Phase 3B — Notation Lab Open score-file entry
+
+### Approved direction
+
+Selecting **Open** from Notation Lab must open the user's local file picker. The first supported file set is MusicXML (`.musicxml`, `.xml`, `.mxl`) and MIDI (`.mid`, `.midi`). The browser keeps the selected `File` in the local page state; no upload or backend storage is introduced in this slice.
+
+### Completed in this slice
+
+- Replaced the Open placeholder anchor with an accessible button that launches a hidden file input.
+- Added the supported MusicXML and MIDI extensions and MIME hints to the file input.
+- Added client-side extension validation and a selected-file status panel showing the file name, detected format, size, and readiness state.
+- Added a compact **Choose another** action so the user can replace the selected file.
+- Added responsive status-panel styling for narrow screens.
+
+### Acceptance criteria
+
+- Clicking Open invokes the device file picker.
+- The picker accepts MusicXML and MIDI file types while rejecting unsupported extensions in the page state.
+- The selected file name and metadata are visible after selection.
+- No file is uploaded or persisted by this static Web slice.
+- The implementation remains keyboard accessible and does not break the existing three-choice layout.
+
+### Still open
+
+The selected `File` is not yet passed to the Notation Engine parser or rendered in an editor. Import validation, score normalization, MIDI interpretation, editor routing, and persistence remain follow-up work.
