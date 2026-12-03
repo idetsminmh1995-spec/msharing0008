@@ -8,6 +8,7 @@ import {
   restGeometry,
   staffGeometry,
   stemForNotehead,
+  unpitchedNotehead as makeUnpitchedNotehead,
   type AccidentalGeometry,
   type EventAnchor,
   type GeometryBase,
@@ -166,7 +167,6 @@ function engraveMeasureCore(
   }
   for (const voice of measure.voices) for (const event of voice.events) {
     if ((event.kind === "note" || event.kind === "chord") && (event.graceNotes?.length ?? 0) > 0) diagnostics.push({ severity: "warning", code: "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED", message: `Grace notes attached to event ${event.id} are not yet represented in geometry` });
-    if (event.kind === "unpitched") diagnostics.push({ severity: "warning", code: "GEOMETRY_UNPITCHED_NOTE_NOT_ENGRAVED", message: `Unpitched event ${event.id} is retained semantically but percussion notehead geometry is not implemented` });
   }
   const marks = collectMarks(measure, voices, context);
   const allGeometry: GeometryBase[] = [
@@ -195,7 +195,7 @@ function engraveMeasureCore(
 }
 
 interface BeamCandidate {
-  readonly event: NoteEvent | ChordEvent;
+  readonly event: NoteEvent | ChordEvent | Extract<ScoreEvent, { readonly kind: "unpitched" }>;
   readonly onset: number;
   readonly heads: readonly NoteheadGeometry[];
   readonly stem: StemGeometry;
@@ -221,8 +221,19 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
       : timingPositionValue(event.onsetPosition);
     const resolvedEvent = { ...event, onset } as ScoreEvent;
     if (event.kind === "unpitched") {
-      cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
-      continue;
+      const head = makeUnpitchedNotehead(resolvedEvent as typeof event, context);
+      noteheads.push(head);
+      anchors.push(eventAnchor(head));
+      const direction = head.staffPosition < 4 ? "up" : "down";
+      const stem = stemForNotehead(head, direction, context.staffSpace);
+      stems.push(stem);
+      const effective = effectiveTimingDuration(event.duration, event.tuplet);
+      const effectiveValue = timingPositionValue(effective);
+      const dot = dotForEvent(resolvedEvent, head, context);
+      if (dot !== undefined) dots.push(dot);
+      const flag = flagForDuration(stem, effective, context.staffSpace);
+      if (flag !== undefined) flags.push(flag);
+      beamInputs.push({ event, onset, heads: [head], stem, representative: head, effectiveValue });
     } else if (event.kind === "rest") {
       const rest = restGeometry(resolvedEvent as typeof event, context);
       rests.push(rest);
@@ -503,9 +514,9 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
   }
   for (const voice of measure.voices) {
     for (const event of voice.events) {
-      if (event.kind !== "note" && event.kind !== "chord") continue;
+      if (event.kind !== "note" && event.kind !== "chord" && event.kind !== "unpitched") continue;
       const anchorX = anchorByEvent.get(event.id)?.x ?? firstX;
-      if ((event.lyricSyllables?.length ?? 0) > 0) {
+      if (event.kind !== "unpitched" && (event.lyricSyllables?.length ?? 0) > 0) {
         for (const [index, lyric] of (event.lyricSyllables ?? []).entries()) {
           const separator = lyric.syllabic === "begin" || lyric.syllabic === "middle" ? "-" : "";
           const elision = lyric.elision ?? "";
@@ -513,13 +524,13 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
           const mark = lyricMark(`${event.id}-lyric-${lyric.verse}-${index + 1}`, `${lyric.text}${separator}${elision}${extender}`, anchorX, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
           marks.push({ ...mark, eventId: event.id });
         }
-      } else {
+      } else if (event.kind !== "unpitched") {
         for (const [index, lyric] of (event.lyrics ?? []).entries()) {
           const mark = lyricMark(`${event.id}-lyric-${index + 1}`, lyric, anchorX, context);
           marks.push({ ...mark, eventId: event.id });
         }
       }
-      if (event.text !== undefined && event.text.length > 0) {
+      if (event.kind !== "unpitched" && event.text !== undefined && event.text.length > 0) {
         const mark = textMark(`${event.id}-text`, event.text, anchorX, context, false);
         marks.push({ ...mark, eventId: event.id });
       }

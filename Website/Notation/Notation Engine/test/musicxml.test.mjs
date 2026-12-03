@@ -33,7 +33,20 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   const roundTrip = parseMusicXml(exported.source);
   assert.deepEqual(codes(roundTrip), []);
   assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events, events);
-  assert.ok(engraveScore(parsed.document).diagnostics.some(({ code }) => code === "GEOMETRY_UNPITCHED_NOTE_NOT_ENGRAVED"));
+  const geometry = engraveScore(parsed.document);
+  assert.equal(geometry.diagnostics.some(({ code }) => code === "GEOMETRY_UNPITCHED_NOTE_NOT_ENGRAVED"), false);
+  const measureGeometry = geometry.geometry.staves[0].measures[0];
+  const voiceGeometry = measureGeometry.voices[0];
+  assert.deepEqual(voiceGeometry.noteheads.map(({ eventId, pitch, unpitched, instrumentId }) => ({ eventId, pitch, unpitched, instrumentId })), [
+    { eventId: events[0].id, pitch: { step: "C", alter: 0, octave: 5 }, unpitched: true, instrumentId: "P1-snare" },
+    { eventId: events[1].id, pitch: { step: "E", alter: 0, octave: 5 }, unpitched: true, instrumentId: "P1-snare" },
+  ]);
+  assert.equal(voiceGeometry.stems.length, 2);
+  assert.equal(voiceGeometry.beams.length, 1);
+  assert.ok(measureGeometry.marks.some(({ kind, value, eventId }) => kind === "articulation" && value === "staccato" && eventId === events[0].id));
+  const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-instrument-id="P1-snare"/);
+  assert.match(svg, /data-kind="unpitched note C5"/);
 
   const invalid = structuredClone(parsed.document);
   invalid.parts[0].staves[0].measures[0].voices[0].events[0].displayStep = "H";

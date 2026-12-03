@@ -168,7 +168,7 @@ function renderNotehead(item: NoteheadGeometry): string {
   const definition = glyphDefinition(glyph);
   const staffSpace = item.bounds.height / 0.85;
   const ledgerLines = renderLedgerLines(item, staffSpace);
-  const note = element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `note ${item.pitch.step}${item.pitch.octave}` , definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`);
+  const note = element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `${item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`, definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
   return `${ledgerLines}${note}`;
 }
 
@@ -257,9 +257,10 @@ function renderMark(item: MarkGeometry): string {
   return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(item.value)}">${escapeXml(item.value)}</text>`;
 }
 
-function element(item: { readonly sourceId: string; readonly bounds: Rect }, glyph: GlyphId, body: string, label: string, catalogGlyph: GlyphId = glyph, eventId?: string, identity = item.sourceId): string {
+function element(item: { readonly sourceId: string; readonly bounds: Rect }, glyph: GlyphId, body: string, label: string, catalogGlyph: GlyphId = glyph, eventId?: string, identity = item.sourceId, instrumentId?: string): string {
   const event = eventId === undefined ? "" : ` data-event-id="${escapeXml(eventId)}"`;
-  return `<g id="${idFor(glyph, identity)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(item.sourceId)}"${event} data-glyph-id="${catalogGlyph}" aria-label="${escapeXml(label)}" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
+  const instrument = instrumentId === undefined ? "" : ` data-instrument-id="${escapeXml(instrumentId)}"`;
+  return `<g id="${idFor(glyph, identity)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(item.sourceId)}"${event}${instrument} data-glyph-id="${catalogGlyph}" aria-label="${escapeXml(label)}" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
 }
 
 function textElement(item: { readonly sourceId: string; readonly bounds: Rect }, value: string, glyph: GlyphId, label: string): string {

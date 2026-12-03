@@ -1,5 +1,5 @@
 import type { Clef, Meter, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
-import type { ChordEvent, NoteEvent, RestEvent } from "../document/model.js";
+import type { ChordEvent, NoteEvent, RestEvent, UnpitchedEvent } from "../document/model.js";
 
 export interface Point {
   readonly x: number;
@@ -33,6 +33,8 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly center: Point;
   readonly staffPosition: number;
   readonly filled: boolean;
+  readonly unpitched?: boolean;
+  readonly instrumentId?: string;
 }
 
 export interface StemGeometry extends GeometryBase {
@@ -142,6 +144,28 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
     center: { x, y },
     staffPosition: position,
     filled: event.duration.numerator / event.duration.denominator < 1 / 2,
+    bounds: { x: x - width / 2, y: y - height / 2, width, height },
+  };
+}
+
+export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasureContext): NoteheadGeometry {
+  const pitch: Pitch = { step: event.displayStep, alter: 0, octave: event.displayOctave };
+  const x = eventX(event.onset, event.duration, context, event.onsetPosition);
+  const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
+  const position = staffPositionForPitch(pitch, context.clef);
+  const width = NOTEHEAD_WIDTH * context.staffSpace;
+  const height = NOTEHEAD_HEIGHT * context.staffSpace;
+  return {
+    kind: "notehead",
+    sourceId: event.id,
+    eventId: event.id,
+    pitchIndex: 0,
+    pitch,
+    center: { x, y },
+    staffPosition: position,
+    filled: event.duration.numerator / event.duration.denominator < 1 / 2,
+    unpitched: true,
+    ...(event.instrumentId === undefined ? {} : { instrumentId: event.instrumentId }),
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }

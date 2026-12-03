@@ -2005,7 +2005,39 @@ git diff --check -> pass
 
 ### Limits and gate decision
 
-This is an unpitched data-retention subset, not complete percussion notation. It does not yet validate a declared percussion instrument mapping registry, supported percussion notehead identities, tuning/mapping references, or family-specific articulation policy; unsupported notehead/detail mapping is not engraved. The event is intentionally omitted from note geometry with a stable warning and therefore has no notehead, bounds, collision or SVG rendering evidence. Percussion remains **partial** under PLAN.md §4.2. Piano cross-staff relationships, guitar/bass conventions, linked tablature, orchestral family rules, grace-note spacing, navigation relationships/dedicated glyphs, lyric connector spacing, dynamics/articulation collision-aware placement, and chord-symbol spacing remain open. **Phase 7 remains in progress.**
+This is an unpitched data-retention subset, not complete percussion notation. It does not yet validate a declared percussion instrument mapping registry, supported percussion notehead identities, tuning/mapping references, or family-specific articulation policy; unsupported notehead/detail mapping is not engraved. At the Phase 7J checkpoint the event was intentionally omitted from note geometry and emitted a stable warning; Phase 7K below adds a generic rendered subset. Percussion remains **partial** under PLAN.md §4.2. Piano cross-staff relationships, guitar/bass conventions, linked tablature, orchestral family rules, grace-note spacing, navigation relationships/dedicated glyphs, lyric connector spacing, dynamics/articulation collision-aware placement, and chord-symbol spacing remain open. **Phase 7 remains in progress.**
+
+## Phase 7K — Percussion display-position geometry and SVG subset
+
+**Date:** 2026-12-04
+**Status:** Implemented and verified for display-position noteheads and basic rhythmic engraving; percussion mapping remains partial
+
+### Completed work
+
+- Added renderer-neutral unpitched notehead geometry from MusicXML display-step/display-octave, with event anchors and instrument identity retained on the geometry.
+- Added stems, flags, beam grouping, augmentation dots, and event-anchored articulations for unpitched events using the existing deterministic engraving primitives.
+- SVG now renders the tested unpitched notehead subset with accessible "unpitched note" labels and a `data-instrument-id` reference when supplied.
+- Expanded the owned percussion round-trip test to assert display pitches, instrument IDs, stem/beam geometry, articulation placement, and SVG output. The previous no-notehead warning is removed for this supported subset.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/primitives.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run verify -> pass; lint, format, typecheck/build, 142 passed, 0 failed, 0 skipped, release:check passed
+git diff --check -> pass
+```
+
+### Limits and gate decision
+
+This slice renders unpitched events with the engine's existing generic oval notehead and display-position staff-coordinate formula. It does not yet implement a drum-map/instrument registry, instrument-specific notehead selection (cross, diamond, etc.), percussion-specific mapping validation, dedicated percussion clef glyph, or collision-aware percussion layout. `data-instrument-id` preserves the referenced identity but does not resolve or validate it against `<score-instrument>` declarations. Percussion therefore remains **partial** under PLAN.md §4.2, and Phase 7 remains in progress.
 
 ## Phase 8A — Bounded MusicXML parser resource limits
 
