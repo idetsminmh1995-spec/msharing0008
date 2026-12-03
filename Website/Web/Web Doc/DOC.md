@@ -538,3 +538,39 @@ The workflow is intentionally local to the browser. It does not upload, persist,
 ### Still open
 
 The selected file is not yet passed to the Notation Engine parser or displayed in an editor. Import validation, MIDI interpretation, editor routing, and persistence remain open.
+
+## 2026-12-04 — Phase 3C Notation Lab Create score setup
+
+**Status:** Implemented and verified as a Web/Writer-style setup and editor-entry slice.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+The Notation Lab **Create** choice now opens a compact setup box. The first step requires an instrument and sheet selection. Available instruments include piano, guitar, bass, drums, violin, viola, cello, flute, and clarinet. Available sheet choices include single staff, grand staff, tablature, and drum staff.
+
+Selecting **Next** validates the first step and opens the second step. The second step collects Title, Composer, BPM, Key, and Time signature, with `4/4` as the default. Selecting **Done** closes the setup box and opens a Note Editor entry state containing the selected score summary. **Setup** returns to the form for revision.
+
+This is intentionally implemented in the Web layer as the Writer-style host workflow. It does not modify the independent Notation Engine or claim that note-entry/rendering/persistence is already available.
+
+### Changed files
+
+- `Website/Web/Web/notation-lab.html`
+- `Website/Web/Web/notation-lab.js`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- Confirmed Create is an accessible button with `aria-expanded` and `aria-controls` state.
+- Confirmed the two-step form includes required instrument and sheet selection, Next/Back navigation, and required Title/BPM validation.
+- Confirmed metadata fields include Composer, BPM, Key, and Time signature with `4/4` default.
+- Confirmed Done transitions to the Note Editor entry state and Setup returns to the form.
+- Confirmed the existing Open workflow remains wired and unchanged.
+- `node --check notation-lab.js` passed.
+- Existing theme and Drum Studio JavaScript checks passed.
+- HTML parse, `git diff --check`, and local HTTP checks passed.
+
+### Still open
+
+The form does not yet construct a Notation Engine document, persist the score, render editable notation, or connect Writer Engine note-input tools. Instrument-specific panels, cursor/selection behavior, undo/redo integration, and save/export remain open.

@@ -683,3 +683,29 @@ Selecting **Open** from Notation Lab must open the user's local file picker. The
 ### Still open
 
 The selected `File` is not yet passed to the Notation Engine parser or rendered in an editor. Import validation, score normalization, MIDI interpretation, editor routing, and persistence remain follow-up work.
+
+## 34. Phase 3C — Notation Lab Create score setup
+
+### Approved direction
+
+Selecting **Create** opens a compact setup box in Notation Lab, inspired by the first-step flow of MuseScore. The setup is intentionally split into two steps. Step 1 selects the instrument and sheet type. Step 2 collects score metadata: Title, Composer, BPM, Key, and Time signature, including the requested `4/4` default.
+
+Selecting **Done** closes the setup box and opens the Notation Lab **Note Editor** entry state. This Web slice is the Writer-style host workflow; it does not move Writer Engine UI responsibilities into the independent Notation Engine package.
+
+### Completed in this slice
+
+- Replaced the Create placeholder anchor with an accessible button and compact setup panel.
+- Added instrument choices for piano, guitar, bass, drums, violin, viola, cello, flute, and clarinet.
+- Added sheet choices for single staff, grand staff, tablature, and drum staff.
+- Added Next/Back step navigation with required-field validation.
+- Added Title, Composer, BPM, Key, and Time signature fields with `4/4` as the default meter.
+- Added Done behavior that produces a Note Editor entry state with a readable score summary.
+- Added a Setup action to return from the editor entry state to the creation form.
+
+### Boundary and acceptance criteria
+
+The workflow must remain a Web/Writer host concern and must not add browser DOM or editor UI code to Notation Engine. The current Note Editor surface is an entry scaffold: it confirms the selected setup and reserves the editor canvas boundary. The actual Writer Engine note-entry tools and the Notation Engine document creation/API adapter remain separate follow-up work.
+
+### Still open
+
+The form does not yet construct a Notation Engine score document, persist the score, or render editable notation. Instrument-specific Writer panels, note input, selection/cursor behavior, undo/redo integration, and save/export remain open.

@@ -44,10 +44,10 @@
             <span class="notation-icon notation-icon--open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5h6l1.8 2h9.2v9.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" /><path d="M3.5 6.5V5.7A1.7 1.7 0 0 1 5.2 4h4l1.8 2" /></svg></span>
             <span class="notation-card-copy"><strong>Open</strong><small>Continue with an existing score</small></span>
           </button>
-          <a class="notation-card" href="#create-score">
+          <button class="notation-card notation-card--button" type="button" data-create-score aria-expanded="false" aria-controls="create-score-panel">
             <span class="notation-icon notation-icon--create" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
             <span class="notation-card-copy"><strong>Create</strong><small>Start a new notation document</small></span>
-          </a>
+          </button>
           <a class="notation-card" href="#scan-score">
             <span class="notation-icon notation-icon--scan" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4H5.8A1.8 1.8 0 0 0 4 5.8V8M16 4h2.2A1.8 1.8 0 0 1 20 5.8V8M8 20H5.8A1.8 1.8 0 0 1 4 18.2V16M16 20h2.2a1.8 1.8 0 0 0 1.8-1.8V16M7 12h10" /></svg></span>
             <span class="notation-card-copy"><strong>Scan</strong><small>Bring printed music into the lab</small></span>
@@ -61,6 +61,85 @@
             <p class="notation-status-meta" data-open-file-meta></p>
           </div>
           <button class="small-button" type="button" data-change-score>Choose another</button>
+        </section>
+        <section class="notation-create-panel" id="create-score-panel" data-create-panel hidden aria-labelledby="create-panel-title">
+          <div class="notation-panel-heading">
+            <div>
+              <p class="notation-status-label">New score</p>
+              <h2 id="create-panel-title">Set up your score</h2>
+            </div>
+            <button class="small-button" type="button" data-close-create>Close</button>
+          </div>
+          <div class="notation-stepper" aria-label="Score setup progress">
+            <span class="notation-step notation-step--active" data-step-indicator="1">1. Instrument &amp; sheet</span>
+            <span class="notation-step" data-step-indicator="2">2. Score details</span>
+          </div>
+          <form data-create-form>
+            <div class="notation-form-step" data-create-step="1">
+              <div class="notation-form-grid">
+                <label class="notation-field">Instrument
+                  <select name="instrument" required>
+                    <option value="">Choose an instrument</option>
+                    <option>Piano</option>
+                    <option>Guitar</option>
+                    <option>Bass</option>
+                    <option>Drums</option>
+                    <option>Violin</option>
+                    <option>Viola</option>
+                    <option>Cello</option>
+                    <option>Flute</option>
+                    <option>Clarinet</option>
+                  </select>
+                </label>
+                <label class="notation-field">Sheet
+                  <select name="sheet" required>
+                    <option value="">Choose a sheet</option>
+                    <option value="single-staff">Single staff</option>
+                    <option value="grand-staff">Grand staff</option>
+                    <option value="tablature">Tablature</option>
+                    <option value="drum-staff">Drum staff</option>
+                  </select>
+                </label>
+              </div>
+              <div class="notation-form-actions"><button class="primary-button" type="button" data-create-next>Next</button></div>
+            </div>
+            <div class="notation-form-step" data-create-step="2" hidden>
+              <div class="notation-form-grid">
+                <label class="notation-field notation-field--wide">Title
+                  <input name="title" type="text" placeholder="Untitled score" maxlength="120" required />
+                </label>
+                <label class="notation-field">Composer
+                  <input name="composer" type="text" placeholder="Your name" maxlength="120" />
+                </label>
+                <label class="notation-field">BPM
+                  <input name="bpm" type="number" min="20" max="320" value="120" required />
+                </label>
+                <label class="notation-field">Key
+                  <select name="key">
+                    <option>C major</option><option>G major</option><option>D major</option><option>A major</option><option>F major</option><option>B♭ major</option><option>A minor</option><option>E minor</option>
+                  </select>
+                </label>
+                <label class="notation-field">Time signature
+                  <select name="timeSignature">
+                    <option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option><option>12/8</option>
+                  </select>
+                </label>
+              </div>
+              <p class="notation-form-hint" data-create-hint>These details will be used when the score is created.</p>
+              <div class="notation-form-actions"><button class="secondary-button" type="button" data-create-back>Back</button><button class="primary-button" type="submit">Done</button></div>
+            </div>
+          </form>
+        </section>
+        <section class="notation-editor-entry" data-editor-entry hidden aria-labelledby="editor-entry-title">
+          <div class="notation-panel-heading">
+            <div>
+              <p class="notation-status-label">Writer Engine workspace</p>
+              <h2 id="editor-entry-title">Note Editor</h2>
+            </div>
+            <button class="small-button" type="button" data-edit-score>Setup</button>
+          </div>
+          <p class="notation-editor-summary" data-editor-summary></p>
+          <div class="notation-editor-canvas" aria-label="Note Editor canvas placeholder"><span>Score canvas ready</span><small>Note input and notation rendering will connect to the Writer Engine editor.</small></div>
         </section>
       </section>
     </main>
