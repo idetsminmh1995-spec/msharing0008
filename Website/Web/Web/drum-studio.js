@@ -31,6 +31,8 @@
   const preview = {
     stage: page.querySelector("[data-preview-stage]"),
     ratioLabel: page.querySelector("[data-preview-ratio]"),
+    titleOne: page.querySelector("[data-preview-title-one]"),
+    titleTwo: page.querySelector("[data-preview-title-two]"),
     play: page.querySelector("[data-preview-play]"),
     progress: page.querySelector("[data-preview-progress]"),
     time: page.querySelector("[data-preview-time]"),
@@ -57,9 +59,19 @@
     if (target) target.textContent = value || fallback;
   };
 
+  const syncTitle = (target, textField, sizeField, colorField, fallback) => {
+    setText(target, textField?.value, fallback);
+    if (!target) return;
+    const size = Number(sizeField?.value);
+    if (Number.isFinite(size) && size > 0) target.style.fontSize = `${size}px`;
+    if (colorField?.value) target.style.color = colorField.value;
+  };
+
   const syncPreview = () => {
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
     setText(preview.ratioLabel, fields.ratio?.value || "16:9");
+    syncTitle(preview.titleOne, fields.titleOne, fields.titleOneSize, fields.titleOneColor, "Title 1");
+    syncTitle(preview.titleTwo, fields.titleTwo, fields.titleTwoSize, fields.titleTwoColor, "Title 2");
     if (preview.stage && fields.color?.value) {
       const isWhite = fields.color.value === "white";
       preview.stage.style.setProperty("--preview-color", isWhite ? "#FFFFFF" : "#000000");
@@ -108,7 +120,7 @@
       logoPreview.alt = file.name;
       currentLogoUrl = nextLogoUrl;
       if (previousLogoUrl) URL.revokeObjectURL(previousLogoUrl);
-      if (logoMark) logoMark.hidden = true;
+      logoMark?.remove();
       logoBox.classList.add("has-custom-logo");
       logoBox.setAttribute("aria-label", `Uploaded logo: ${file.name}`);
       if (logoName) logoName.textContent = file.name;

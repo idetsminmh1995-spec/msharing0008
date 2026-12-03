@@ -770,3 +770,10 @@ The upper title/logo/metadata strip must not have an enclosing border, card back
 ### Current implementation boundary
 
 This repository does not yet contain a video renderer or export path. The logo is now reflected in Preview, but final video output cannot consume it until that renderer exists. Do not enable or present a fake downloadable video in the meantime.
+
+
+## 40. Drum Preview — Remove duplicate mark and sync titles
+
+- Remove the built-in drum SVG after a valid user logo loads, so the preview shows only the uploaded logo.
+- Make Title 1/Title 2 text, size, and color controls update the preview immediately; preserve foreground contrast for the selected Video Color.
+- Keep Time/BPM/Counts values as placeholders until MusicXML metadata processing is explicitly implemented. The reference currently also shows placeholder dashes.

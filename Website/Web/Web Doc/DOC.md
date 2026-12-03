@@ -646,3 +646,10 @@ Removed the outer border/card background/shadow from the upper title strip. The 
 Selecting a valid image replaces the drum placeholder in the upper Video Preview strip immediately, preserves its aspect ratio, and updates the upload label to the selected filename. Invalid image data leaves the existing preview unchanged and reports an error. The Download video button remains disabled because this Web module still has no video renderer/export path; the final video cannot yet include the logo.
 
 Verification: JavaScript syntax check, HTML parse, logo-propagation assertions, and `git diff --check` passed.
+
+
+## 2026-12-04 — Remove duplicate logo mark and sync preview titles
+
+The old drum SVG is now removed after a valid custom logo loads, rather than merely being hidden inside the logo grid. Title 1/Title 2 preview text now follows the Studio fields, including font size and color. Title strip fallback contrast follows the selected Video Color. Time/BPM/Counts remain em-dash placeholders; the reference image also shows placeholders, and MusicXML metadata parsing remains unimplemented.
+
+Verification: JavaScript syntax, HTML parse, live-title/logo assertions, and `git diff --check` passed.
