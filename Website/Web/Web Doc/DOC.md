@@ -639,3 +639,10 @@ Verification: HTML parse, JavaScript syntax check, and `git diff --check` passed
 ## 2026-12-04 — Frameless Drum preview title strip
 
 Removed the outer border/card background/shadow from the upper title strip. The separate Time, BPM, and Counts boxes remain. No other preview behavior changed.
+
+
+## 2026-12-04 — Drum Studio logo appears in live preview
+
+Selecting a valid image replaces the drum placeholder in the upper Video Preview strip immediately, preserves its aspect ratio, and updates the upload label to the selected filename. Invalid image data leaves the existing preview unchanged and reports an error. The Download video button remains disabled because this Web module still has no video renderer/export path; the final video cannot yet include the logo.
+
+Verification: JavaScript syntax check, HTML parse, logo-propagation assertions, and `git diff --check` passed.

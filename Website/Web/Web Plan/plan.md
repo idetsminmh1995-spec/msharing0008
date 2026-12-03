@@ -757,3 +757,16 @@ Keep the existing button handlers and preview behavior unchanged; this change on
 ### Visual correction
 
 The upper title/logo/metadata strip must not have an enclosing border, card background, shadow, or rounded frame. The individual Time, BPM, and Counts boxes remain separate visible boxes.
+
+
+## 39. Drum Studio — Live Logo propagation
+
+### Approved behavior
+
+- Selecting a logo image immediately replaces the drum-mark placeholder in the Video Preview.
+- Preserve the uploaded image's aspect ratio; use the Studio upload control's filename as its visible label.
+- Studio settings are intended to flow to both the Video Preview and final render as those settings are implemented.
+
+### Current implementation boundary
+
+This repository does not yet contain a video renderer or export path. The logo is now reflected in Preview, but final video output cannot consume it until that renderer exists. Do not enable or present a fake downloadable video in the meantime.

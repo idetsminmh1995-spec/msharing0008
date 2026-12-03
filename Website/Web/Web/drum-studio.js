@@ -38,10 +38,14 @@
   };
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
+  const logoBox = page.querySelector(".preview-logo-placeholder");
+  const logoMark = logoBox?.querySelector(".preview-drum-mark");
+  const logoName = logoInput?.closest(".file-control")?.querySelector("strong");
   const musicXmlInput = page.querySelector("[data-musicxml-input]");
   const status = page.querySelector("[data-studio-status]");
   const download = page.querySelector("[data-download-video]");
   const colorValue = page.querySelector("[data-color-value]");
+  let currentLogoUrl = null;
 
   const ratios = {
     "16:9": { width: 1920, height: 1080 },
@@ -84,6 +88,43 @@
     if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a MusicXML file";
   });
 
+  logoInput?.addEventListener("change", () => {
+    const file = logoInput.files?.[0];
+    if (!file || !logoBox) return;
+
+    const nextLogoUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      let logoPreview = logoBox.querySelector("[data-preview-logo]");
+      if (!logoPreview) {
+        logoPreview = document.createElement("img");
+        logoPreview.className = "preview-logo-image";
+        logoPreview.dataset.previewLogo = "";
+        logoBox.prepend(logoPreview);
+      }
+
+      const previousLogoUrl = currentLogoUrl;
+      logoPreview.src = nextLogoUrl;
+      logoPreview.alt = file.name;
+      currentLogoUrl = nextLogoUrl;
+      if (previousLogoUrl) URL.revokeObjectURL(previousLogoUrl);
+      if (logoMark) logoMark.hidden = true;
+      logoBox.classList.add("has-custom-logo");
+      logoBox.setAttribute("aria-label", `Uploaded logo: ${file.name}`);
+      if (logoName) logoName.textContent = file.name;
+      if (status) status.textContent = "Logo shown in preview. Final video export is not connected yet.";
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(nextLogoUrl);
+      if (status) status.textContent = "That logo file could not be loaded as an image.";
+    };
+    image.src = nextLogoUrl;
+  });
+
+  window.addEventListener("beforeunload", () => {
+    if (currentLogoUrl) URL.revokeObjectURL(currentLogoUrl);
+  });
+
 
   let previewTimer;
   const updatePreviewTime = () => {
@@ -124,8 +165,7 @@
   });
 
   page.querySelector("[data-generate-video]")?.addEventListener("click", () => {
-    if (status) status.textContent = "Preview settings ready. Video generation will be connected next.";
-    if (download) download.disabled = false;
+    if (status) status.textContent = "The preview is ready, but final video rendering is not connected yet.";
   });
 
   download?.addEventListener("click", () => {
