@@ -803,3 +803,10 @@ The **Notation Engine** owns loading and interpreting the MusicXML score and ren
 - Update Count choices and the displayed Count sequence from the meter and selected subdivision.
 - Keep the current metadata preview local to the browser; do not upload or persist the score.
 - This work updates Preview only. Final video rendering/export is not available until a renderer is implemented.
+
+
+## 43. Drum Preview — Compact upper-strip spacing
+
+### Approved visual correction
+
+Reduce the excess unused space in the blue-marked upper strip by tightening its outer inset, padding, and gaps between the identity group and Time/BPM/Counts boxes. Keep the logo slot and uploaded logo display at their current 52 × 52 px size. Preserve responsive fit and keep title resizing from shifting the logo or metadata anchors.

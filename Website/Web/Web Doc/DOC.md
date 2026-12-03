@@ -702,3 +702,10 @@ No code behavior changed in this clarification. The final video renderer/export 
 Updated the temporary Drum Studio Preview Count formatting so each MusicXML-derived beat is shown as its own unit. Quarter mode keeps one beat number (`1 2 3 4`); eighth mode separates the beat number and `&` (`1 & 2 & 3 & 4 &`); sixteenth mode separates all syllables (`1 e & a 2 e & a ...`). Count selector labels follow the same spacing. The former concatenated forms (`1&`, `1e&a`) are no longer used.
 
 Verification: JavaScript syntax, HTML parse, Chromium checks for quarter/eighth/sixteenth output in a 3-beat meter and sixteenth output in an additive 5-beat meter, and `git diff --check`.
+
+
+## 2026-12-04 — Compact upper Preview strip spacing
+
+Tightened the blue-marked Preview header area by reducing the strip inset, height, padding, identity gap, and metadata-card spacing. The desktop layout reserves a narrower, fixed share for the logo/title group so the Time/BPM/Counts boxes sit closer while remaining right-aligned. Small-screen layout continues to use the flexible columns. The logo slot remains exactly 52 × 52 px and custom logo scaling is unchanged.
+
+Verification: CSS and HTML structure checks, Chromium layout geometry checks for desktop and narrow viewports (including the unchanged 52 × 52 logo), JavaScript syntax, and `git diff --check`.
