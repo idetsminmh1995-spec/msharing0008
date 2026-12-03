@@ -380,3 +380,14 @@ The Preview Video panel now has the compact outer box treatment again, matching 
 Play/Pause and Full screen controls remain available inside the Preview panel.
 
 Verification completed: panel-box CSS checks, borderless preview-stage checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2R restore simple Preview Video view
+
+**Status:** Restored for screenshot-based design feedback and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The Preview Video was returned to the earlier simple version: the Preview Video heading and live preview stage only. The temporary Play/Pause, Full screen, preview-frame wrapper, and playing animation were removed so the user can provide a screenshot and the next exact visual specification.
+
+The existing Drum Studio live bindings and preview content remain intact.
+
+Verification completed: HTML parse, removal checks for preview controls, preview-stage structure checks, `node --check`, and `git diff --check`.

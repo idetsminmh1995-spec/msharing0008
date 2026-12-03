@@ -494,3 +494,20 @@ The Preview Video panel keeps the same compact outer box treatment as the Drum S
 ### Still open
 
 - Actual generated video playback remains pending a renderer-provided media source.
+
+## 24. Phase 2R — Restore simple Preview Video view
+
+### User-requested temporary state
+
+The Preview Video has been returned to the earlier simple presentation so the user can capture a screenshot and provide the next visual specification. The preview is again only the panel heading and the live preview stage, without the recently added Play/Pause and Full screen controls or preview-frame wrapper.
+
+### Completed in this slice
+
+- Restored the prior simple Preview Video markup.
+- Removed the temporary Play/Pause and Full screen controls.
+- Restored the earlier preview-stage sizing and styling.
+- Kept the existing live settings-to-preview bindings intact.
+
+### Still open
+
+- The next Preview Video design should follow the user's screenshot and explicit visual instructions.

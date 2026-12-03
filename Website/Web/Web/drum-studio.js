@@ -38,10 +38,7 @@
     soundModel: page.querySelector("[data-preview-sound-model]"),
     count: page.querySelector("[data-preview-count]"),
     logo: page.querySelector("[data-preview-logo]"),
-    ratioLabel: page.querySelector("[data-preview-ratio]"),
-    frame: page.querySelector("[data-preview-frame]"),
-    play: page.querySelector("[data-preview-play]"),
-    fullscreen: page.querySelector("[data-preview-fullscreen]")
+    ratioLabel: page.querySelector("[data-preview-ratio]")
   };
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
@@ -122,24 +119,6 @@
       preview.logo.hidden = false;
     });
     reader.readAsDataURL(file);
-  });
-
-
-  preview.play?.addEventListener("click", () => {
-    const playing = preview.frame?.classList.toggle("is-playing");
-    if (preview.play) {
-      preview.play.textContent = playing ? "Pause" : "Play";
-      preview.play.setAttribute("aria-label", playing ? "Pause preview" : "Play preview");
-    }
-  });
-
-  preview.fullscreen?.addEventListener("click", async () => {
-    if (!preview.frame) return;
-    if (document.fullscreenElement) {
-      await document.exitFullscreen?.();
-      return;
-    }
-    await preview.frame.requestFullscreen?.();
   });
 
   page.querySelector("[data-cancel-studio]")?.addEventListener("click", () => {
