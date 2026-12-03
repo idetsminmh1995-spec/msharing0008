@@ -588,3 +588,20 @@ The Video Area contains the live preview content and its bottom playback row: Pl
 
 - Playback remains a local preview scaffold until an actual generated video source is connected.
 - The exact control icons and final spacing can be refined from a later screenshot if requested.
+
+## 29. Phase 2W — Red Area as the only Video Area
+
+### Confirmed implementation rule
+
+The red-marked Preview Area is the Video Area and is used as the full preview stage. No separate meaning, label, or area classification is assigned to the inner content wrapper. The preview content and playback controls remain inside the one Video Area.
+
+### Completed in this slice
+
+- Removed the inner content boundary styling so it no longer appears as another box.
+- Kept the red-marked Preview Area as the only visible Video Area.
+- Kept Play/Pause, progress, elapsed time, and Full screen inside that Video Area.
+- Did not add any new semantic classification for the previously highlighted inner region.
+
+### Still open
+
+- Actual generated video playback remains pending the renderer media source.

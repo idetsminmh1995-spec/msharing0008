@@ -433,3 +433,12 @@ The red-marked rectangle is now the single Video Area. The blue-marked inner bou
 The Video Area contains Play/Pause, a draggable progress line, elapsed time, and Full screen. No extra preview-frame wrapper was added. Existing Drum Studio-to-Preview live bindings remain intact.
 
 Verification completed: HTML parse, single-stage structure checks, safe-area checks, playback-control checks, Fullscreen API checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2W red Area as the only Video Area
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The red-marked Preview Area is now the only visible Video Area. The inner content boundary no longer has border or constrained-box styling, and no separate meaning or label was assigned to it. Preview content and playback controls remain inside the single Video Area.
+
+Verification completed: CSS checks for removal of the inner boundary, HTML preview-stage checks, playback-control checks, `node --check`, and `git diff --check`.
