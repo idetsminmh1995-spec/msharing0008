@@ -90,7 +90,8 @@ body {
 .brand:focus-visible,
 .nav-item:focus-visible,
 .icon-button:focus-visible,
-.footer-link:focus-visible {
+.footer-link:focus-visible,
+.video-choice:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -123,6 +124,7 @@ body {
   padding: 8px 10px;
   border-radius: 8px;
   color: var(--muted-ink);
+  font: inherit;
   font-size: 12px;
   font-weight: 650;
   line-height: 1;
@@ -136,6 +138,100 @@ body {
 .footer-link:hover {
   color: var(--ink);
   background: var(--surface-muted);
+}
+
+.nav-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  cursor: pointer;
+}
+
+.nav-trigger svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  transition: transform 140ms ease;
+}
+
+.nav-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.create-video-control {
+  position: relative;
+}
+
+.create-video-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 50%;
+  width: 228px;
+  padding: 10px;
+  border: 1px solid var(--header-border);
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgb(19 38 29 / 14%);
+  transform: translateX(-50%);
+}
+
+.menu-title {
+  margin: 0 0 8px;
+  color: var(--muted-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.video-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.video-choice {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 3px;
+  border: 1px solid var(--header-border);
+  border-radius: 8px;
+  color: var(--muted-ink);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  text-decoration: none;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.video-choice:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--surface-muted);
+}
+
+.choice-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--surface-muted);
+  font-size: 10px;
+  font-weight: 800;
 }
 
 .header-actions {
@@ -303,6 +399,13 @@ body {
   .icon-button svg {
     width: 15px;
     height: 15px;
+  }
+
+  .create-video-menu {
+    position: fixed;
+    top: calc(var(--header-height) + 6px);
+    left: 50%;
+    width: min(228px, calc(100vw - 20px));
   }
 
   .footer-shell {

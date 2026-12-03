@@ -95,3 +95,37 @@ Decide and implement Header Bar behavior: route model, active state, mobile menu
 ### Next approved slice
 
 Decide the official app-store URLs and payment-provider set, then replace the placeholder destinations/marks. After that, continue with the first real Header action or the Web shell page content.
+
+## 2026-12-03 — Phase 2B compact Create Video menu
+
+**Status:** Implemented as an accessible compact choice menu. Instrument workflows remain open.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+- Changed Create Video from a passive destination link into an interactive Header Bar control.
+- Added a compact menu that opens below the Header Bar when Create Video is selected.
+- Added small cards for Drum, Piano, Guitar, Bass, Violin, Cello, and Metronome.
+- Added `aria-expanded`, outside-click close behavior, Escape-to-close behavior, and focus return to the Create Video control.
+- Kept card dimensions deliberately small so the menu behaves as a quick chooser rather than a large dashboard.
+
+### Changed files
+
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+- `Website/Web/Web/index.html`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web/header.js`
+
+### Not completed / next work
+
+- The cards currently use placeholder destinations and do not launch creation workflows.
+- No active card selection, video setup form, instrument configuration, or Metronome settings were added.
+- The final instrument list and icon artwork still need confirmation.
+
+### Verification
+
+- Static markup review confirms all seven requested compact choices are present.
+- Menu trigger and menu panel expose the expected `aria-expanded` and `aria-hidden` states.
+- Escape and outside-click handlers are covered by the implementation logic.
+- `node --check` passes for both browser scripts, and `git diff --check` passes before commit.

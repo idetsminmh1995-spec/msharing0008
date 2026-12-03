@@ -147,3 +147,26 @@ No later phase is considered approved merely because it appears in this list.
 - App download destinations are placeholder links until official store URLs are approved.
 - Payment marks are visual placeholders and do not start checkout.
 - Footer legal links, regional copyright text, and the final payment-provider list remain open decisions.
+
+## 8. Phase 2B — Compact Create Video menu
+
+### Approved behavior
+
+Selecting **Create Video** from the Header Bar opens a compact menu directly below the header. The menu contains small selectable boxes for the first video-making choices: Drum, Piano, Guitar, Bass, Violin, Cello, and Metronome.
+
+The box size is intentionally constrained. Cards must be easy to scan and click, but they must not become large feature tiles or dominate the page. The first slice is a compact navigation surface; the actual instrument/video workflows remain separate work.
+
+### Completed in this slice
+
+- Create Video is now a button-like navigation control with `aria-expanded` state.
+- Clicking Create Video opens and closes the compact choice menu.
+- Clicking outside the menu or pressing Escape closes it.
+- Added small cards for Drum, Piano, Guitar, Bass, Violin, Cello, and Metronome.
+- Added responsive wrapping while preserving the small-card visual rule.
+
+### Still open
+
+- The instrument and Metronome cards do not yet open their real creation workflows.
+- Active selection state and route destinations are not implemented.
+- The menu's final icon artwork and detailed instrument taxonomy remain open.
+- Mobile navigation and menu placement need a dedicated interaction pass.

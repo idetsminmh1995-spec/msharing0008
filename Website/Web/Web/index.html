@@ -7,6 +7,7 @@
     <title>M Sharing Web</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="theme.js" defer></script>
+    <script src="header.js" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -20,7 +21,24 @@
           <ul class="nav-list">
             <li><a class="nav-item" href="#courses">Courses</a></li>
             <li><a class="nav-item" href="#store">Store</a></li>
-            <li><a class="nav-item" href="#create-video">Create Video</a></li>
+            <li class="create-video-control">
+              <button class="nav-item nav-trigger" type="button" data-create-video-toggle aria-expanded="false" aria-controls="create-video-menu">
+                Create Video
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+              </button>
+              <div class="create-video-menu" id="create-video-menu" data-create-video-menu aria-hidden="true" hidden>
+                <p class="menu-title">Choose a video starter</p>
+                <div class="video-choice-grid">
+                  <a class="video-choice" href="#drum"><span class="choice-icon" aria-hidden="true">D</span><span>Drum</span></a>
+                  <a class="video-choice" href="#piano"><span class="choice-icon" aria-hidden="true">P</span><span>Piano</span></a>
+                  <a class="video-choice" href="#guitar"><span class="choice-icon" aria-hidden="true">G</span><span>Guitar</span></a>
+                  <a class="video-choice" href="#bass"><span class="choice-icon" aria-hidden="true">B</span><span>Bass</span></a>
+                  <a class="video-choice" href="#violin"><span class="choice-icon" aria-hidden="true">V</span><span>Violin</span></a>
+                  <a class="video-choice" href="#cello"><span class="choice-icon" aria-hidden="true">C</span><span>Cello</span></a>
+                  <a class="video-choice" href="#metronome"><span class="choice-icon" aria-hidden="true">M</span><span>Metronome</span></a>
+                </div>
+              </div>
+            </li>
             <li><a class="nav-item" href="#notation-lab">Notation Lab</a></li>
             <li><a class="nav-item" href="#chord-lyrics">Chord &amp; Lyrics</a></li>
             <li><a class="nav-item" href="#music-lab">Music Lab</a></li>
