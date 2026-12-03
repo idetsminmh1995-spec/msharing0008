@@ -391,3 +391,14 @@ The Preview Video was returned to the earlier simple version: the Preview Video 
 The existing Drum Studio live bindings and preview content remain intact.
 
 Verification completed: HTML parse, removal checks for preview controls, preview-stage structure checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2S screenshot-matched Preview Video area and controls
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+Based on the supplied screenshot, the Preview panel remains boxed, while the entire inner area below the Preview Video heading is treated as the video area. No smaller independent video-file frame is used inside it.
+
+A bottom control row now contains Play/Pause, a horizontal progress line, elapsed time, and Full screen. The progress line is draggable and advances while the local preview is playing. The outer Preview panel box and existing live preview bindings remain intact.
+
+Verification completed: HTML parse, full-stage structure checks, playback-control checks, progress-line checks, Fullscreen API checks, `node --check`, and `git diff --check`.

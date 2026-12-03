@@ -511,3 +511,25 @@ The Preview Video has been returned to the earlier simple presentation so the us
 ### Still open
 
 - The next Preview Video design should follow the user's screenshot and explicit visual instructions.
+
+## 25. Phase 2S — Screenshot-matched Preview Video area and controls
+
+### Approved visual direction from screenshot
+
+The Preview Video panel remains the outer box. The entire inner panel area beneath the heading is the video area; there is no separate smaller video-file frame inside it. The preview content sits in that full area, and the bottom edge contains the playback controls.
+
+The control row includes Play/Pause, a horizontal video progress line, a small elapsed-time display, and Full screen. The progress line can be dragged and advances while the local preview is playing.
+
+### Completed in this slice
+
+- Expanded the preview stage to use the full inner Preview panel area.
+- Removed the extra inner preview-frame concept.
+- Added a bottom Play/Pause control row.
+- Added a draggable progress line and elapsed-time display.
+- Added Full screen behavior on the preview stage.
+- Kept the Preview panel outer box and the live preview content bindings.
+
+### Still open
+
+- The controls currently operate on the local preview scaffold; an actual generated video source will replace this local playback state later.
+- MusicXML parsing and generated-video output remain open.
