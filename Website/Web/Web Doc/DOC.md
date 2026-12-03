@@ -574,3 +574,12 @@ This is intentionally implemented in the Web layer as the Writer-style host work
 ### Still open
 
 The form does not yet construct a Notation Engine document, persist the score, render editable notation, or connect Writer Engine note-input tools. Instrument-specific panels, cursor/selection behavior, undo/redo integration, and save/export remain open.
+
+## 2026-12-04 — Phase 3D removed unnecessary Preview panel tail space
+
+**Status:** Implemented and verified.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The red-marked blank area below the Preview Video playback controls was caused by the Drum route forcing the Preview panel to `height: 100%` of the full split workspace. The Preview panel now sizes itself to its content and aligns to the top of the split layout. The fixed Video Area, Play/progress/time/Full screen controls, heading, and Drum Studio full-height behavior remain unchanged.
+
+Verification completed with CSS assertions, HTML checks, `node --check`, `git diff --check`, and local HTTP response checks.

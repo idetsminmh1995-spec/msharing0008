@@ -65,7 +65,8 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding-top: var(--header
 .notation-editor-canvas small { color: var(--muted-ink); font-size: 10px; }
 .drum-studio[hidden] { display: none; }
 .create-video-page.is-drum-route .studio-split { min-height: calc(100vh - var(--header-height) - var(--footer-height) - 28px); }
-.create-video-page.is-drum-route .studio-panel, .create-video-page.is-drum-route .preview-panel { height: 100%; }
+.create-video-page.is-drum-route .studio-panel { height: 100%; }
+.create-video-page.is-drum-route .preview-panel { height: auto; align-self: start; }
 .small-button, .primary-button, .secondary-button { border: 0; border-radius: 7px; font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
 .small-button { padding: 7px 10px; color: var(--muted-ink); background: var(--surface-muted); }
 .studio-split { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 14px; align-items: start; }

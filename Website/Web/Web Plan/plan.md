@@ -708,3 +708,23 @@ The workflow must remain a Web/Writer host concern and must not add browser DOM 
 ### Still open
 
 The form does not yet construct a Notation Engine score document, persist the score, or render editable notation. Instrument-specific Writer panels, note input, selection/cursor behavior, undo/redo integration, and save/export remain open.
+
+## 35. Phase 3D — Remove unnecessary Preview panel tail space
+
+### Approved visual correction
+
+The Drum Studio Preview Video panel must end after the fixed Video Area and its playback controls. The unused blank tail below the controls, shown in the user's red-marked screenshot area, is not part of the Preview Box and must not be retained.
+
+### Completed in this slice
+
+- Removed the route-level full-height stretch from the Preview Video panel.
+- Kept the Drum Studio panel full-height for the existing workspace alignment.
+- Kept the Preview Video heading, fixed Video Area, playback controls, and Full screen control unchanged.
+- Made the Preview panel size itself to its content and align to the top of the split layout.
+
+### Acceptance criteria
+
+- The Preview Video panel ends immediately after the playback-control row.
+- No extra blank panel area appears below the controls on the Drum route.
+- The Preview Video content and controls remain available.
+- The Drum Studio controls and responsive stacked layout remain unchanged.
