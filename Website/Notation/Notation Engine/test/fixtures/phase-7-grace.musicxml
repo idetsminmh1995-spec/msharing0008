@@ -4,8 +4,8 @@
   <part id="P1">
     <measure number="1">
       <attributes><divisions>1</divisions></attributes>
-      <note><grace slash="yes"/><pitch><step>A</step><octave>4</octave></pitch><voice>1</voice></note>
-      <note><grace slash="no" steal-time-previous="10"/><pitch><step>B</step><octave>4</octave></pitch><voice>1</voice></note>
+      <note><grace slash="yes" steal-time-following="5"/><pitch><step>A</step><octave>4</octave></pitch><voice>1</voice></note>
+      <note><grace slash="no" steal-time-previous="10" make-time="1"/><pitch><step>B</step><octave>4</octave></pitch><voice>1</voice></note>
       <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice></note>
       <note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice></note>
     </measure>

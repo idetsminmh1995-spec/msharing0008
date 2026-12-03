@@ -162,7 +162,7 @@ function engraveMeasureCore(
     meter: measure.meter,
   };
   const staff = staffGeometry(context, measure.id);
-  const voices = measure.voices.map((voice) => engraveVoice(voice, context));
+  const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
   for (const direction of measure.directions ?? []) if (direction.kind === "navigation") {
     diagnostics.push({ severity: "warning", code: "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED", message: `Navigation mark ${direction.id} is positioned as text; its dedicated glyph is not yet engraved` });
   }
@@ -201,7 +201,7 @@ interface BeamCandidate {
   readonly effectiveValue: number;
 }
 
-function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeometry {
+function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics: Diagnostic[]): VoiceGeometry {
   const noteheads: NoteheadGeometry[] = [];
   const stems: StemGeometry[] = [];
   const rests: RestGeometry[] = [];
@@ -244,7 +244,20 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
     } else {
       const pitchedEvent = resolvedEvent as NoteEvent | ChordEvent;
       const graceNotes = event.graceNotes ?? [];
-      const graceHeads = graceNotes.map((grace, index) => makeGraceNotehead(pitchedEvent, grace, index, graceNotes.length, context));
+      let graceShift = 0;
+      let graceHeads = graceNotes.map((grace, index) => makeGraceNotehead(pitchedEvent, grace, index, graceNotes.length, context));
+      const conflictsWithPriorGeometry = (heads: readonly NoteheadGeometry[]): boolean => heads.some((head) =>
+        [...noteheads, ...rests].some((prior) => rectanglesOverlap(expandRect(head.bounds, context.staffSpace * 0.08), prior.bounds)),
+      );
+      let attempts = 0;
+      while (graceHeads.length > 0 && conflictsWithPriorGeometry(graceHeads) && attempts < 32) {
+        const availableShift = Math.max(0, graceHeads[0]!.bounds.x - context.originX);
+        if (availableShift <= 0) break;
+        graceShift += Math.min(context.staffSpace * 0.25, availableShift);
+        graceHeads = graceNotes.map((grace, index) => makeGraceNotehead(pitchedEvent, grace, index, graceNotes.length, context, graceShift));
+        attempts += 1;
+      }
+      if (conflictsWithPriorGeometry(graceHeads)) diagnostics.push({ severity: "warning", code: "GEOMETRY_GRACE_SPACING_UNRESOLVED", message: `Grace-note group on event ${event.id} still collides with preceding geometry after local spacing adjustment` });
       for (const graceHead of graceHeads) {
         noteheads.push(graceHead);
         const graceDirection = graceHead.staffPosition < 4 ? "up" : "down";
@@ -552,8 +565,8 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
 }
 
 function detectCollisions(voices: readonly VoiceGeometry[], marks: readonly MarkGeometry[], diagnostics: Diagnostic[]): void {
-  const items: Array<{ readonly sourceId: string; readonly eventId?: string; readonly bounds: Rect }> = voices.flatMap((voice) => [
-    ...voice.noteheads.map((item) => ({ sourceId: item.eventId, eventId: item.eventId, bounds: item.bounds })),
+  const items: Array<{ readonly sourceId: string; readonly eventId?: string; readonly bounds: Rect; readonly grace?: boolean }> = voices.flatMap((voice) => [
+    ...voice.noteheads.map((item) => ({ sourceId: item.grace ? item.sourceId : item.eventId, eventId: item.eventId, bounds: item.bounds, ...(item.grace ? { grace: true } : {}) })),
     ...voice.rests.map((item) => ({ sourceId: item.eventId, eventId: item.eventId, bounds: item.bounds })),
     ...voice.accidentals.map((item) => ({ sourceId: `${item.eventId}-accidental-${item.pitchIndex}`, eventId: item.eventId, bounds: item.bounds })),
   ]);
@@ -584,7 +597,7 @@ function detectCollisions(voices: readonly VoiceGeometry[], marks: readonly Mark
       emitted.add(pair);
       diagnostics.push({
         severity: "warning",
-        code: "GEOMETRY_COLLISION",
+        code: left.grace === true || right.grace === true ? "GEOMETRY_GRACE_COLLISION" : "GEOMETRY_COLLISION",
         message: `Geometry for ${left.sourceId} and ${right.sourceId} overlaps`,
       });
       collisionCount += 1;
@@ -637,6 +650,10 @@ function createBoundedGeometryDiagnostics(): Diagnostic[] {
 
 function rectanglesOverlap(left: Rect, right: Rect): boolean {
   return left.x < right.x + right.width && left.x + left.width > right.x && left.y < right.y + right.height && left.y + left.height > right.y;
+}
+
+function expandRect(bounds: Rect, padding: number): Rect {
+  return { x: bounds.x - padding, y: bounds.y - padding, width: bounds.width + padding * 2, height: bounds.height + padding * 2 };
 }
 
 function unionBounds(bounds: readonly Rect[]): Rect {

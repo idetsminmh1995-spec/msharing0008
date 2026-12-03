@@ -182,23 +182,27 @@ test("round-trips lyric verses, syllables, elision, and extensions with determin
   assert.ok(codes(unsupportedAttribute).includes("UNSUPPORTED_LYRIC_ATTRIBUTE"));
 });
 
-test("attaches ordered grace notes without changing principal timing and diagnoses unengraved geometry", async () => {
+test("attaches ordered grace notes, retains timing-steal semantics, and engraves their geometry", async () => {
   const source = await readFile(graceFixturePath, "utf8");
   const parsed = parseMusicXml(source);
   assert.ok(parsed.document);
-  assert.ok(codes(parsed).includes("UNSUPPORTED_GRACE_TIMING_ATTRIBUTE"));
+  assert.equal(codes(parsed).includes("UNSUPPORTED_GRACE_TIMING_ATTRIBUTE"), false);
   const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
   assert.equal(events.length, 2);
   assert.deepEqual(events[0].graceNotes, [
-    { pitch: { step: "A", alter: 0, octave: 4 }, slash: true },
-    { pitch: { step: "B", alter: 0, octave: 4 }, slash: false },
+    { pitch: { step: "A", alter: 0, octave: 4 }, slash: true, stealTimeFollowing: 5 },
+    { pitch: { step: "B", alter: 0, octave: 4 }, slash: false, stealTimePrevious: 10, makeTime: { numerator: 1, denominator: 4 } },
   ]);
   assert.deepEqual(events.map(({ onsetPosition }) => onsetPosition), [
     { numerator: 0, denominator: 1 },
     { numerator: 1, denominator: 4 },
   ]);
   assert.deepEqual(validateScore(parsed.document), []);
-  const roundTrip = parseMusicXml(exportMusicXml(parsed.document).source);
+  const exported = exportMusicXml(parsed.document);
+  assert.match(exported.source, /steal-time-following="5"/);
+  assert.match(exported.source, /steal-time-previous="10"/);
+  assert.match(exported.source, /make-time="4"/);
+  const roundTrip = parseMusicXml(exported.source);
   assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ graceNotes }) => graceNotes), events.map(({ graceNotes }) => graceNotes));
   const geometry = engraveScore(parsed.document);
   assert.equal(geometry.diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_NOTES_NOT_ENGRAVED"), false);
@@ -218,6 +222,43 @@ test("attaches ordered grace notes without changing principal timing and diagnos
   const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
   assert.match(svg, /data-kind="grace note A4"/);
   assert.match(svg, /data-glyph-id="grace-slash"/);
+});
+
+test("shifts grace-note groups clear of preceding same-voice geometry", async () => {
+  const parsed = parseMusicXml(await readFile(graceFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  const document = structuredClone(parsed.document);
+  const measure = document.parts[0].staves[0].measures[0];
+  const voice = measure.voices[0];
+  const [principalWithGrace, following] = voice.events;
+  assert.ok(principalWithGrace && following);
+  const preceding = { ...following, id: "preceding-event", onsetPosition: { numerator: 1, denominator: 8 }, pitch: { step: "B", alter: 0, octave: 4 } };
+  const principal = { ...principalWithGrace, onsetPosition: { numerator: 1, denominator: 4 } };
+  const testMeasure = { ...measure, voices: [{ ...voice, events: [preceding, principal] }] };
+  const testDocument = { ...document, parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [testMeasure] }] }] };
+  const geometry = engraveScore(testDocument, { measureWidth: 120 });
+  const voiceGeometry = geometry.geometry.staves[0].measures[0].voices[0];
+  const grace = voiceGeometry.noteheads.filter(({ grace: isGrace }) => isGrace);
+  const baselineMeasure = { ...testMeasure, voices: [{ ...voice, events: [principal] }] };
+  const baselineDocument = { ...document, parts: [{ ...document.parts[0], staves: [{ ...document.parts[0].staves[0], measures: [baselineMeasure] }] }] };
+  const baselineGrace = engraveScore(baselineDocument, { measureWidth: 120 }).geometry.staves[0].measures[0].voices[0].noteheads.filter(({ grace: isGrace }) => isGrace);
+  const previousHead = voiceGeometry.noteheads.find(({ eventId }) => eventId === "preceding-event");
+  assert.ok(previousHead);
+  assert.ok(grace.every((head, index) => head.center.x < baselineGrace[index].center.x));
+  assert.ok(grace.every((head) => !((head.bounds.x < previousHead.bounds.x + previousHead.bounds.width && head.bounds.x + head.bounds.width > previousHead.bounds.x) && (head.bounds.y < previousHead.bounds.y + previousHead.bounds.height && head.bounds.y + head.bounds.height > previousHead.bounds.y))));
+  assert.equal(geometry.diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_SPACING_UNRESOLVED"), false);
+});
+
+test("validates grace timing percentages while keeping them outside principal score timing", async () => {
+  const parsed = parseMusicXml(await readFile(graceFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  const invalid = structuredClone(parsed.document);
+  invalid.parts[0].staves[0].measures[0].voices[0].events[0].graceNotes[0].stealTimeFollowing = 101;
+  assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_GRACE_STEAL_PERCENTAGE"));
+  assert.deepEqual(parsed.document.parts[0].staves[0].measures[0].voices[0].events.map(({ onsetPosition }) => onsetPosition), [
+    { numerator: 0, denominator: 1 },
+    { numerator: 1, denominator: 4 },
+  ]);
 });
 
 test("parses the owned MusicXML subset deterministically", async () => {

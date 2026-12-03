@@ -87,6 +87,9 @@ function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]
       divisions = lcm(divisions, event.duration.denominator);
       if (event.onsetPosition !== undefined) divisions = lcm(divisions, event.onsetPosition.denominator);
       if (event.tuplet !== undefined) divisions = lcm(divisions, event.duration.denominator * event.tuplet.actual);
+      if (event.kind === "note" || event.kind === "chord") for (const grace of event.graceNotes ?? []) {
+        if (grace.makeTime !== undefined) divisions = lcm(divisions, grace.makeTime.denominator);
+      }
     }
   }
   if (divisions > 16384) {
@@ -125,7 +128,7 @@ function voiceXml(voice: Voice, divisions: number, staff: number, fallbackVoiceN
       diagnostics.push({ severity: "warning", code: "EXPORT_UNREPRESENTABLE_DURATION", message: `Event ${event.id} duration is below the selected MusicXML division` });
       continue;
     }
-    if (event.kind === "note" || event.kind === "chord") for (const grace of event.graceNotes ?? []) xml += graceNoteXml(grace, voiceIdentifier, staff);
+    if (event.kind === "note" || event.kind === "chord") for (const grace of event.graceNotes ?? []) xml += graceNoteXml(grace, voiceIdentifier, staff, divisions, diagnostics);
     if (event.kind === "rest") xml += noteXml(event, null, ticks, voiceIdentifier, staff, false);
     else if (event.kind === "note") xml += noteXml(event, event.pitch, ticks, voiceIdentifier, staff, false);
     else if (event.kind === "unpitched") xml += noteXml(event, null, ticks, voiceIdentifier, staff, false);
@@ -168,10 +171,19 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
 }
 
-function graceNoteXml(grace: GraceNote, voice: string, staff: number): string {
+function graceNoteXml(grace: GraceNote, voice: string, staff: number, divisions: number, diagnostics: Diagnostic[]): string {
   const pitch = grace.pitch;
   const slash = grace.slash === undefined ? "" : ` slash="${grace.slash ? "yes" : "no"}"`;
-  return `<note><grace${slash}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml(voice)}</voice><staff>${staff}</staff></note>`;
+  const previous = grace.stealTimePrevious === undefined ? "" : ` steal-time-previous="${grace.stealTimePrevious}"`;
+  const following = grace.stealTimeFollowing === undefined ? "" : ` steal-time-following="${grace.stealTimeFollowing}"`;
+  let makeTime = "";
+  if (grace.makeTime !== undefined) {
+    const exactTicks = grace.makeTime.numerator * divisions * 4 / grace.makeTime.denominator;
+    const ticks = Math.round(exactTicks);
+    if (Math.abs(exactTicks - ticks) > 1e-12) diagnostics.push({ severity: "warning", code: "EXPORT_GRACE_MAKE_TIME_ROUNDED", message: "Grace-note make-time was rounded to the selected MusicXML divisions" });
+    makeTime = ` make-time="${ticks}"`;
+  }
+  return `<note><grace${slash}${previous}${following}${makeTime}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml(voice)}</voice><staff>${staff}</staff></note>`;
 }
 
 function directionXml(directions: readonly DirectionMark[], measureTempo: Tempo | undefined, staff: number, diagnostics: Diagnostic[]): string {

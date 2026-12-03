@@ -156,8 +156,9 @@ export function graceNotehead(
   index: number,
   count: number,
   context: GeometryMeasureContext,
+  horizontalShift = 0,
 ): NoteheadGeometry {
-  const x = eventX(event.onset, event.duration, context, event.onsetPosition) - (count - index) * context.staffSpace * 0.8;
+  const x = eventX(event.onset, event.duration, context, event.onsetPosition) - (count - index) * context.staffSpace * 0.8 - horizontalShift;
   const y = pitchY(grace.pitch, context.clef, context.originY, context.staffSpace);
   const position = staffPositionForPitch(grace.pitch, context.clef);
   const width = NOTEHEAD_WIDTH * context.staffSpace * 0.62;

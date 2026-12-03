@@ -307,7 +307,7 @@ function parseMeasure(
     const voiceId = childText(child, "voice") || "1";
     if (hasChild(child, "grace")) {
       if (isTargetStaff) {
-        const graceNote = parseGraceNote(child, diagnostics);
+        const graceNote = parseGraceNote(child, state.divisions, diagnostics);
         if (graceNote !== undefined) pendingGraceNotes.set(voiceId, [...(pendingGraceNotes.get(voiceId) ?? []), graceNote]);
       }
       continue;
@@ -529,22 +529,45 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   return previous.tempo === undefined ? { divisions, meter, clef, keySignature } : { divisions, meter, clef, keySignature, tempo: previous.tempo };
 }
 
-function parseGraceNote(node: XmlNode, diagnostics: Diagnostic[]): GraceNote | undefined {
+function parseGraceNote(node: XmlNode, divisions: number, diagnostics: Diagnostic[]): GraceNote | undefined {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_NOTE_ATTRIBUTE", "Grace-note event attributes are not represented", node));
   warnUnsupportedChildren(node, ["grace", "pitch", "voice", "staff"], diagnostics, "UNSUPPORTED_GRACE_NOTE_ELEMENT");
   const grace = firstChild(node, "grace");
   if (grace === undefined) return undefined;
-  if (Object.keys(grace.attributes).some((name) => name !== "slash")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_TIMING_ATTRIBUTE", "Grace-note steal-time and make-time attributes are not represented", grace));
+  const supportedAttributes = new Set(["slash", "steal-time-previous", "steal-time-following", "make-time"]);
+  if (Object.keys(grace.attributes).some((name) => !supportedAttributes.has(name))) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_GRACE_TIMING_ATTRIBUTE", "Grace-note attributes other than slash, steal-time-previous, steal-time-following and make-time are not represented", grace));
   const slashValue = attr(grace, "slash");
   const slash = slashValue === "yes" ? true : slashValue === "no" ? false : undefined;
   if (slashValue !== undefined && slash === undefined) diagnostics.push(xmlDiagnostic("warning", "INVALID_GRACE_NOTE_SLASH", "Grace-note slash must be yes or no", grace));
+  const stealTimePrevious = parseGracePercentage(attr(grace, "steal-time-previous"), "steal-time-previous", grace, diagnostics);
+  const stealTimeFollowing = parseGracePercentage(attr(grace, "steal-time-following"), "steal-time-following", grace, diagnostics);
+  const makeTimeText = attr(grace, "make-time");
+  const makeTimeTicks = makeTimeText === undefined ? undefined : parseInteger(makeTimeText, "INVALID_GRACE_MAKE_TIME", "Grace-note make-time must be a positive integer duration", grace, diagnostics);
+  if (makeTimeTicks !== undefined && makeTimeTicks <= 0) diagnostics.push(xmlDiagnostic("warning", "INVALID_GRACE_MAKE_TIME", "Grace-note make-time must be a positive integer duration", grace));
+  const makeTime = makeTimeTicks === undefined || makeTimeTicks <= 0 ? undefined : duration(makeTimeTicks, divisions * 4);
   const pitchNode = firstChild(node, "pitch");
   if (pitchNode === undefined) {
     diagnostics.push(xmlDiagnostic("error", "MISSING_GRACE_NOTE_PITCH", "Grace note must contain pitch", node));
     return undefined;
   }
   const pitch = parsePitch(pitchNode, diagnostics);
-  return pitch === null ? undefined : { pitch, ...(slash === undefined ? {} : { slash }) };
+  return pitch === null ? undefined : {
+    pitch,
+    ...(slash === undefined ? {} : { slash }),
+    ...(stealTimePrevious === undefined ? {} : { stealTimePrevious }),
+    ...(stealTimeFollowing === undefined ? {} : { stealTimeFollowing }),
+    ...(makeTime === undefined ? {} : { makeTime }),
+  };
+}
+
+function parseGracePercentage(value: string | undefined, attribute: string, node: XmlNode, diagnostics: Diagnostic[]): number | undefined {
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_GRACE_STEAL_PERCENTAGE", `Grace-note ${attribute} must be a finite percentage from 0 to 100`, node));
+    return undefined;
+  }
+  return parsed;
 }
 
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {

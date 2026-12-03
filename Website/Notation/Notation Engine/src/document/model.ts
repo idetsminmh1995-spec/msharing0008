@@ -30,6 +30,12 @@ export interface LyricSyllable {
 export interface GraceNote {
   readonly pitch: Pitch;
   readonly slash?: boolean;
+  /** Percentage of the preceding principal note's duration, in MusicXML's 0–100 scale. */
+  readonly stealTimePrevious?: number;
+  /** Percentage of the following principal note's duration, in MusicXML's 0–100 scale. */
+  readonly stealTimeFollowing?: number;
+  /** Fixed grace duration in whole-note units; retained as a rational without advancing the score cursor. */
+  readonly makeTime?: WrittenDuration;
 }
 
 export interface NoteEvent {
@@ -382,6 +388,11 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               for (const [graceIndex, grace] of (event.graceNotes ?? []).entries()) {
                 validatePitch(grace.pitch, `${event.id}-grace-${graceIndex + 1}`, diagnostics);
                 if (grace.slash !== undefined && typeof grace.slash !== "boolean") diagnostics.push({ severity: "error", code: "INVALID_GRACE_NOTE_SLASH", message: `Event ${event.id} grace note slash flag must be boolean` });
+                for (const field of ["stealTimePrevious", "stealTimeFollowing"] as const) {
+                  const percentage = grace[field];
+                  if (percentage !== undefined && (!Number.isFinite(percentage) || percentage < 0 || percentage > 100)) diagnostics.push({ severity: "error", code: "INVALID_GRACE_STEAL_PERCENTAGE", message: `Event ${event.id} grace note ${field} must be a finite percentage from 0 to 100` });
+                }
+                if (grace.makeTime !== undefined) validateDuration(grace.makeTime, `${event.id}-grace-${graceIndex + 1}`, diagnostics);
               }
               for (const lyric of event.lyricSyllables ?? []) {
                 if (lyric.verse.trim().length === 0 || lyric.text.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_TEXT", message: `Event ${event.id} lyric verse and text must not be empty` });

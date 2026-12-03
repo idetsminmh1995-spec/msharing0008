@@ -2074,6 +2074,36 @@ git diff --check -> pass
 
 This is basic attached-grace display geometry, not complete grace-note engraving. The layout checks demonstrate separation among the two fixture grace heads and their principal head but do not resolve grace stems/flags/slashes against preceding events, adjacent voices, beams, lyrics, system boundaries, or a wider range of grace groups. Grace-note beams, ornaments, alternate rhythmic display types, and MusicXML steal-time/make-time semantics remain unsupported or diagnosed. Grace notes therefore remain **partial** under PLAN.md §4.2, and Phase 7 remains in progress.
 
+## Phase 7M — Grace timing semantics and local collision-aware spacing
+
+**Date:** 2026-12-04
+**Status:** Partial; timing attributes and local same-voice spacing are implemented, while cross-voice and full engraving behavior remain open
+
+### Completed work
+
+- Added semantic `stealTimePrevious` and `stealTimeFollowing` percentage fields and rational `makeTime` duration to grace-note events.
+- MusicXML import/export preserves `steal-time-previous`, `steal-time-following`, and `make-time`; make-time is converted between MusicXML divisions and whole-note rational duration.
+- Validation rejects non-finite/out-of-range steal percentages and invalid make-time durations. These values are semantic timing instructions only: the engine has no playback scheduler, and grace events do not advance the notation cursor or alter principal event onsets.
+- Grace groups now shift left in deterministic small increments to clear preceding same-voice noteheads/rests, within available measure space; unresolved local conflicts and overlaps involving grace heads receive stable diagnostics.
+- Added fixture assertions for timing metadata round-trip, unchanged principal timing, percentage validation, and local spacing, plus explicit pending test cases for the remaining Phase 7 acceptance gates.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/primitives.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-grace.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Limits and gate decision
+
+Grace-note collision handling currently resolves only against preceding same-voice noteheads/rests. Grace-note groups may still overlap other voices, marks, stems/beams, lyrics, measure/system edges, or complex ornament geometry; these areas need owned fixtures and full deterministic layout tests. The timing metadata is retained and validated but is not applied to playback durations because the engine has no playback timeline. `test/phase-7-remaining.test.mjs` lists outstanding Phase 7 acceptance cases as TODOs; these TODOs are not passing feature evidence. Grace notes remain **partial**, and Phase 7 remains in progress.
+
 ## Phase 8A — Bounded MusicXML parser resource limits
 
 **Date:** 2026-12-03
