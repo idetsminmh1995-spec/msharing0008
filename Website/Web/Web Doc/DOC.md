@@ -207,3 +207,29 @@ Decide the official app-store URLs and payment-provider set, then replace the pl
 - `node --check` passes for `theme.js` and `drum-studio.js`.
 - Static checks cover the two-panel workspace, all requested controls, live-binding markers, and all three ratio dimensions.
 - `git diff --check` will be run before commit.
+
+## 2026-12-03 — Phase 2E full Web View and compact action row
+
+**Status:** Implemented as a tighter full-view Drum workspace. Further visual details remain open.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+- Removed the route-level `Create Video / Drum` and `Drum Studio` heading block from the Drum route.
+- Reduced route-level padding so the working split uses the Web View more fully.
+- Kept the left Drum Studio panel and right Preview Video panel as the primary workspace.
+- Moved Cancel into the same row as Generate Video and Download video.
+- Added route-specific full-view styling without changing the compact Header Bar and Bottom Bar contracts.
+
+### Not completed / next work
+
+- No video rendering or download service was added.
+- MusicXML and drum behavior remain preview scaffolding.
+- Further layout and control details will follow the next specification pass.
+
+### Verification
+
+- Confirmed the route-level extra headings are removed from the Drum Studio markup.
+- Confirmed the three action controls share one action row.
+- Confirmed the full-view route class and reduced-spacing CSS markers are present.
+- `node --check` and `git diff --check` pass before commit.

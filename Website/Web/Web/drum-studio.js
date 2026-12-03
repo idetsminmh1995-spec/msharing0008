@@ -66,6 +66,7 @@
     const active = window.location.hash === "#drum";
     if (chooser) chooser.hidden = active;
     if (studio) studio.hidden = !active;
+    page.classList.toggle("is-drum-route", active);
   };
 
   page.querySelectorAll("[data-live-field]").forEach((field) => field.addEventListener("input", syncPreview));

@@ -231,3 +231,23 @@ Video Ratio must provide all three choices: `16:9` at `1920 × 1080`, `9:16` at 
 - Download video is currently a status placeholder; no generated file exists yet.
 - Sound Model, Count Voice, and drum-specific behavior need final product decisions.
 - The detailed visual design and preview content will be refined after the user supplies the next specifications.
+
+## 11. Phase 2E — Full Web View and compact action row
+
+### Revised layout direction
+
+The Drum route must use the available Web View as fully as practical. The extra `Create Video / Drum` eyebrow and `Drum Studio` page heading are removed from the top of the route. The two working areas remain identified by their panel headings, while unnecessary top whitespace is removed.
+
+The action controls are one compact row at the bottom of the Drum Studio panel: Generate Video, Download video, and Cancel. Cancel is not a separate top-level action.
+
+### Completed in this slice
+
+- Removed the extra route-level `Create Video / Drum` and `Drum Studio` heading block.
+- Added full-view route styling with reduced outer spacing.
+- Kept the Drum Studio and Preview Video panels as the main split view.
+- Moved Cancel into the same action row as Generate Video and Download video.
+
+### Still open
+
+- The user will provide the next detailed visual and behavior requirements.
+- Video rendering, MusicXML interpretation, and download output remain unconnected.
