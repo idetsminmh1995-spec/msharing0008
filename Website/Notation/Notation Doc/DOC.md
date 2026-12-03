@@ -2047,9 +2047,9 @@ Reference environment: Node.js v22.23.4, linux-arm64 hosted sandbox. Observed re
 
 | Score size | Input | Pipeline median | Full relayout after one-event change | RSS high-water | Heap after GC | SVG output |
 |---:|---:|---:|---:|---:|---:|---:|
-| 100 events | 10.1 KiB | 14.05 ms | 2.23 ms | 54.5 MiB | 5.4 MiB | 141.2 KiB |
-| 1,000 events | 98.4 KiB | 138.07 ms | 8.68 ms | 96.8 MiB | 9.0 MiB | 1,442.5 KiB |
-| 5,000 events | 491.3 KiB | 1,411.04 ms | 31.87 ms | 156.4 MiB | 24.5 MiB | 7,322.3 KiB |
+| 100 events | 10.1 KiB | 13.83 ms | 2.11 ms | 53.6 MiB | 5.5 MiB | 141.2 KiB |
+| 1,000 events | 98.4 KiB | 136.53 ms | 8.69 ms | 98.4 MiB | 9.1 MiB | 1,442.5 KiB |
+| 5,000 events | 491.3 KiB | 1,411.81 ms | 37.39 ms | 156.0 MiB | 24.5 MiB | 7,322.3 KiB |
 
 Reference budgets for this same runtime/architecture and benchmark methodology are: pipeline ≤50/500/5,000 ms; full relayout after one event change ≤10/50/250 ms; process RSS high-water ≤64/128/256 MiB for 100/1,000/5,000 events respectively. The observed reference run met each budget. These are performance guardrails for comparison, not hardware-independent CI thresholds or a promise for arbitrary scores/hosts. Every benchmark run prints fresh measurements; DOC values are evidence from the recorded run above.
 
@@ -2059,14 +2059,14 @@ Commands run from `Website/Notation/Notation Engine/`:
 
 ```text
 npm ci --ignore-scripts -> pass; added 1 package; 0 vulnerabilities
-npm run verify          -> pass; lint, format, typecheck/build, 138 passed, 0 failed, 0 skipped, and release:check
-npm run benchmark       -> pass; 100/1,000/5,000-event measurements recorded above
+npm run verify          -> pass; lint, format, typecheck/build, 139 passed, 0 failed, 0 skipped, and release:check
+npm run benchmark       -> pass; fresh 100/1,000/5,000-event measurements recorded above
 npm run release:check   -> pass; private tarball preview contained 35 files
 git diff --check        -> pass
 ```
 
 ### Declared subset, limits, and gate decision
 
-Phase 8 is complete for the private v0.1 quality subset described here. This is not a general production-readiness declaration: Phase 7 still contains partial/deferred feature families, and the overall definition-of-done remains conditional on a clearly declared supported feature matrix. The benchmark is synthetic and does not establish performance for every instrument, score shape, browser, assistive technology, printer, or concurrent workload. There is no incremental-layout cache; the measured edit path fully re-engraves and re-layouts the score. SVG exposes a labeled image and structural reading order, but does not provide note-by-note semantic narration or verified assistive-technology interoperability. Print output is vector-safe SVG only, not PDF or a certified physical-print pipeline. The deterministic 300-input corpus is bounded stress/property testing, not an exhaustive coverage-guided fuzzer. The package is private and the tarball was previewed locally only.
+Phase 8 is complete for the private v0.1 quality subset described here. This is not a general production-readiness declaration: Phase 7 still contains partial/deferred feature families, and the overall definition-of-done remains conditional on a clearly declared supported feature matrix. The benchmark is synthetic and does not establish performance for every instrument, score shape, browser, assistive technology, printer, or concurrent workload. There is no incremental-layout cache; the measured edit path fully re-engraves and re-layouts the score. SVG exposes a labeled image and structural reading order, but does not provide note-by-note semantic narration or verified assistive-technology interoperability. Print output is vector-safe SVG only, not PDF or a certified physical-print pipeline. The deterministic 300-input corpus is bounded stress/property testing, not an exhaustive coverage-guided fuzzer. The package is private and the tarball was previewed locally only. The fresh current-main verification run recorded 139 passing tests; the benchmark values above are a new reference run on the same declared environment/methodology.
 
-Final gate decision: **Phase 8 quality/release subset passed** on a clean install with 138 passing tests and a passing local release preview. No unsupported Phase 7 capability is upgraded by these quality checks.
+Final gate decision: **Phase 8 quality/release subset passed** on a clean install with 139 passing tests and a passing local release preview. No unsupported Phase 7 capability is upgraded by these quality checks.
