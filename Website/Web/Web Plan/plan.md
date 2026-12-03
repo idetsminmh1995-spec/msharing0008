@@ -777,3 +777,10 @@ This repository does not yet contain a video renderer or export path. The logo i
 - Remove the built-in drum SVG after a valid user logo loads, so the preview shows only the uploaded logo.
 - Make Title 1/Title 2 text, size, and color controls update the preview immediately; preserve foreground contrast for the selected Video Color.
 - Keep Time/BPM/Counts values as placeholders until MusicXML metadata processing is explicitly implemented. The reference currently also shows placeholder dashes.
+
+
+## 41. Drum Preview — Larger logo, outline metadata, fixed positioning
+
+- Increase the logo display slot to 52 × 52 px so uploaded logo artwork is more visible.
+- Render Time, BPM, and Counts with a red outline and transparent fill.
+- Keep the strip height and the logo/metadata anchors fixed; title resizing stays within its reserved area and must not move the other elements.

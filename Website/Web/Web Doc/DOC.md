@@ -653,3 +653,10 @@ Verification: JavaScript syntax check, HTML parse, logo-propagation assertions, 
 The old drum SVG is now removed after a valid custom logo loads, rather than merely being hidden inside the logo grid. Title 1/Title 2 preview text now follows the Studio fields, including font size and color. Title strip fallback contrast follows the selected Video Color. Time/BPM/Counts remain em-dash placeholders; the reference image also shows placeholders, and MusicXML metadata parsing remains unimplemented.
 
 Verification: JavaScript syntax, HTML parse, live-title/logo assertions, and `git diff --check` passed.
+
+
+## 2026-12-04 — Logo scale, outline-only metadata, stable title strip
+
+Increased the logo slot to 52 × 52 px and scaled contained logo artwork slightly for visibility. Time/BPM/Counts cards now have a red stroke with transparent fill. The title strip uses a fixed-height grid with separate logo/title and metadata columns; title text changes remain clipped to their reserved area so the logo and metadata anchors do not shift.
+
+Verification: JavaScript syntax, CSS structure assertions, and `git diff --check` passed.
