@@ -533,3 +533,21 @@ The control row includes Play/Pause, a horizontal video progress line, a small e
 
 - The controls currently operate on the local preview scaffold; an actual generated video source will replace this local playback state later.
 - MusicXML parsing and generated-video output remain open.
+
+## 26. Phase 2T — Edge-to-edge Preview stage inside outer panel
+
+### Corrected spacing rule
+
+The outer Preview panel remains boxed, but its inner video stage must extend to the panel's inner edges. The panel no longer adds content padding around the stage. The heading keeps only its own compact padding, and the heading-to-stage margin is removed so no gap remains between the requested outer target area and the video stage.
+
+### Completed in this slice
+
+- Removed Preview panel content padding around the video stage.
+- Made the stage use the full panel width and height available below the heading.
+- Removed the heading-to-stage gap.
+- Preserved the outer Preview panel border and bottom playback controls.
+
+### Still open
+
+- The next screenshot review may refine exact control iconography and spacing.
+- Actual generated video playback remains pending the renderer media source.

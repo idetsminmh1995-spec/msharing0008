@@ -402,3 +402,12 @@ Based on the supplied screenshot, the Preview panel remains boxed, while the ent
 A bottom control row now contains Play/Pause, a horizontal progress line, elapsed time, and Full screen. The progress line is draggable and advances while the local preview is playing. The outer Preview panel box and existing live preview bindings remain intact.
 
 Verification completed: HTML parse, full-stage structure checks, playback-control checks, progress-line checks, Fullscreen API checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2T edge-to-edge Preview stage inside outer panel
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The Preview panel keeps its outer border, while the inner video stage now reaches the panel's inner edges. Preview content padding was removed, the stage no longer preserves a smaller aspect-ratio box, and the heading-to-stage gap was closed. The bottom playback controls remain inside the stage.
+
+Verification completed: exact Preview panel CSS checks, edge-to-edge stage checks, heading-gap checks, `node --check`, and `git diff --check`.
