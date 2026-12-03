@@ -457,3 +457,24 @@ Title Font Size bars must respond to dragging. The range inputs are excluded fro
 
 - Count patterns and title settings remain local UI state until connected to the renderer.
 - MusicXML parsing and generated-video output remain open.
+
+## 22. Phase 2P — Borderless full Preview Video controls
+
+### Revised preview behavior
+
+The Preview Video area should not look like a nested card or boxed video. The preview surface uses the available Preview panel area directly, with the preview stage expanded and the panel border/padding removed.
+
+The preview now includes Play/Pause and Full screen controls. Play toggles the visible playing state of the local preview scaffold, while Full screen uses the browser Fullscreen API on the preview frame.
+
+### Completed in this slice
+
+- Removed the Preview panel's outer border and padding.
+- Expanded the preview frame to use the available panel area.
+- Added Play/Pause control with accessible labels.
+- Added Full screen control using the browser Fullscreen API.
+- Added a subtle visible playing-state animation for the current local preview scaffold.
+
+### Still open
+
+- The current preview is still a local visual scaffold; actual generated video playback will be connected when the renderer provides a media file or stream.
+- MusicXML parsing and generated-video output remain open.

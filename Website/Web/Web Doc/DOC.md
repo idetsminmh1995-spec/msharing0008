@@ -358,3 +358,14 @@ Count now provides exactly three choices: `1 2 3 4`, `1& 2& 3& 4&`, and `1e&a 2e
 The title Font Size range controls were repaired so dragging the bar updates the number and preview instead of being immediately overwritten by the generic listener. Number input continues to update the bar. The custom mouse pointer styling was removed so the normal pointer remains unchanged.
 
 Verification completed: HTML parse, exact Count-option checks, range-listener event-order checks, absence of custom cursor styling, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2P borderless full Preview Video controls
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The Preview Video panel no longer renders as a nested bordered card. Its preview frame expands into the available panel area without the previous outer panel border and padding.
+
+Play/Pause and Full screen controls were added. Play toggles the local preview playing state and updates its accessible label; Full screen uses the browser Fullscreen API on the preview frame. A subtle playing-state animation makes the local scaffold state visible until an actual generated video source is connected.
+
+Verification completed: HTML parse, preview-control presence checks, Play/Pause state checks, Fullscreen API checks, borderless-preview CSS checks, `node --check`, and `git diff --check`.
