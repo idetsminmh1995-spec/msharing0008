@@ -583,3 +583,32 @@ The form does not yet construct a Notation Engine document, persist the score, r
 The red-marked blank area below the Preview Video playback controls was caused by the Drum route forcing the Preview panel to `height: 100%` of the full split workspace. The Preview panel now sizes itself to its content and aligns to the top of the split layout. The fixed Video Area, Play/progress/time/Full screen controls, heading, and Drum Studio full-height behavior remain unchanged.
 
 Verification completed with CSS assertions, HTML checks, `node --check`, `git diff --check`, and local HTTP response checks.
+
+
+## 2026-12-04 — Phase 2Z Drum preview upper title and metadata strip
+
+**Status:** Implemented as a visual-only upper-strip scaffold. Logo selection and MusicXML metadata behavior remain unconnected.
+
+### Completed work
+
+- Added an upper strip inside the Drum Preview Video area, with a drum-mark logo placeholder beside Title 1 and Title 2 below it.
+- Added right-side Time, BPM, and Counts boxes with empty em-dash values.
+- Added responsive styling that keeps the title/logo group and metadata boxes together across screen sizes.
+- Kept the remainder of the video design and all existing workflow controls unchanged.
+
+### Changed files
+
+- `Website/Web/Web/create-video.html`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Doc/DOC.md`
+
+### Not completed
+
+- The logo is a visual placeholder; no R2 asset URL or user-logo replacement behavior was added.
+- Time, BPM, and Counts are placeholders; MusicXML parsing and Counts mapping were not added.
+
+### Verification
+
+- HTML parser check passed for `create-video.html`.
+- CSS brace-balance check passed.
+- `git diff --check` passed.
