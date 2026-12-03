@@ -160,6 +160,11 @@ export interface CreateScoreOptions {
   readonly keySignature?: KeySignature;
 }
 
+export interface ScoreParseResult {
+  readonly document: ScoreDocument | null;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
 export function createScore(options: CreateScoreOptions = {}): ScoreDocument {
   const meter = options.meter ?? { beats: 4, beatUnit: 4 };
   const clef = options.clef ?? { sign: "G", line: 2 };
@@ -205,6 +210,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
   }
   if (document.title.trim().length === 0) {
     diagnostics.push({ severity: "warning", code: "EMPTY_SCORE_TITLE", message: "Score title is empty" });
+  }
+  if (document.parts.length === 0) {
+    diagnostics.push({ severity: "error", code: "SCORE_WITHOUT_PART", message: "Score must contain at least one part" });
   }
   for (const part of document.parts) {
     checkUniqueId(part.id, "part", ids, diagnostics);
@@ -410,6 +418,36 @@ export function serializeScore(document: ScoreDocument): string {
   return JSON.stringify(document);
 }
 
+export function parseScore(source: string): ScoreParseResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source) as unknown;
+  } catch (error: unknown) {
+    return {
+      document: null,
+      diagnostics: [{
+        severity: "error",
+        code: "MALFORMED_SCORE_JSON",
+        message: error instanceof Error ? error.message : "Score JSON is malformed",
+      }],
+    };
+  }
+
+  if (!isScoreRootShape(parsed)) {
+    return {
+      document: null,
+      diagnostics: [{
+        severity: "error",
+        code: "INVALID_SCORE_DOCUMENT",
+        message: "Serialized score must contain a schemaVersion, id, title, and parts array",
+      }],
+    };
+  }
+
+  const document = parsed as ScoreDocument;
+  return { document, diagnostics: validateScore(document) };
+}
+
 function checkUniqueId(
   id: string,
   kind: string,
@@ -557,4 +595,13 @@ function validateDuration(
       message: error instanceof Error ? error.message : `Event ${eventId} has invalid duration`,
     });
   }
+}
+
+function isScoreRootShape(value: unknown): value is Pick<ScoreDocument, "schemaVersion" | "id" | "title" | "parts"> {
+  if (value === null || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return "schemaVersion" in candidate
+    && typeof candidate.id === "string"
+    && typeof candidate.title === "string"
+    && Array.isArray(candidate.parts);
 }

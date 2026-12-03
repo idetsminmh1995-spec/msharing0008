@@ -7,6 +7,7 @@ import {
   createScore,
   duration,
   effectiveTimingDuration,
+  parseScore,
   subtractTimingPositions,
   serializeScore,
   timingPosition,
@@ -127,6 +128,31 @@ test("validates the owned Phase 1 semantic fixture", async () => {
 
   assert.deepEqual(validateScore(fixture), []);
   assert.equal(serializeScore(fixture), JSON.stringify(fixture));
+});
+
+test("round-trips the owned semantic fixture through the public score parser", async () => {
+  const fixture = JSON.parse(
+    await readFile(new URL("./fixtures/phase-1-basic-score.json", import.meta.url), "utf8"),
+  );
+  const parsed = parseScore(serializeScore(fixture));
+
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.deepEqual(parsed.document, fixture);
+  assert.equal(serializeScore(parsed.document), serializeScore(fixture));
+});
+
+test("returns bounded diagnostics for malformed or semantically invalid score JSON", () => {
+  const malformed = parseScore("{not-json");
+  assert.equal(malformed.document, null);
+  assert.equal(malformed.diagnostics[0]?.code, "MALFORMED_SCORE_JSON");
+
+  const invalid = parseScore(JSON.stringify({ schemaVersion: 1, id: "invalid", title: "Invalid", parts: [] }));
+  assert.ok(invalid.document);
+  assert.deepEqual(invalid.diagnostics.map(({ code }) => code), ["SCORE_WITHOUT_PART"]);
+
+  const unsupported = parseScore(JSON.stringify({ schemaVersion: 2, id: "future", title: "Future", parts: [] }));
+  assert.ok(unsupported.document);
+  assert.deepEqual(unsupported.diagnostics.map(({ code }) => code), ["UNSUPPORTED_SCHEMA_VERSION", "SCORE_WITHOUT_PART"]);
 });
 
 test("reports deterministic diagnostics for invalid semantic values", () => {

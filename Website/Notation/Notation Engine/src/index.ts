@@ -10,6 +10,7 @@ export const NOTATION_ENGINE_VERSION = "0.1.0" as const;
 export type { Diagnostic } from "./diagnostics.js";
 export {
   createScore,
+  parseScore,
   serializeScore,
   validateScore,
   type ChordEvent,
@@ -26,6 +27,7 @@ export {
   type Part,
   type RestEvent,
   type ScoreDocument,
+  type ScoreParseResult,
   type ScoreEvent,
   type Staff,
   type Voice,

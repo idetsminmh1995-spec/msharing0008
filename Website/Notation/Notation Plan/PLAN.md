@@ -217,7 +217,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Test model semantics without layout, SVG, Writer Engine, or DOM.
 - Full phase completion requires the richer semantics and acceptance coverage listed in Sections 4 and 5.1; the existing timing milestones alone do not close it.
 
-**Status:** In progress. DOC.md records Phase 1A–1J work and the current phase remains open. Historical checkpoints and their verification counts are listed in Section 6.
+**Status:** Complete for the declared, tested semantic core subset. DOC.md records the Phase 1A–1L evidence, including deterministic validation/timing, bounded MusicXML recovery, and public JSON score serialization round-trip. This does not claim universal MusicXML coverage or close the separate advanced notation/instrument work in Phase 7.
 
 ### Phase 2 — Core commands, transactions, and history
 
@@ -339,6 +339,7 @@ The following records preserve the progress documented in `Website/Notation/Nota
 | Phase 1H | Exact rational timing positions; 17 tests. | Phase 1 |
 | Phase 1I | Tuplet-effective timing and bounded recovery; 20 tests. | Phase 1 |
 | Phase 1J | Bounded backup/forward recovery; 22 tests; timing gate complete, overall old Phase 1 still open. | Phase 1 timing evidence + Phase 3 parser recovery; neither revised phase is thereby complete. |
+| Phase 1L | Public JSON score parser, malformed-payload diagnostics, empty-score validation, and deterministic semantic round-trip; 141 tests. | Phase 1 declared semantic core completion gate |
 | Phase 2A | Atomic event commands; 27 tests. | Phase 2 |
 | Phase 2B | Metadata commands and undo/redo history; 30 tests. | Phase 2 |
 | Phase 2C + versioned-envelope follow-up | Command serialization, atomic transactions, defensive parsing; 37 then 40 tests. | Phase 2 |

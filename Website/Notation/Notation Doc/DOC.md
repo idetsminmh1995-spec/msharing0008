@@ -2070,3 +2070,45 @@ git diff --check        -> pass
 Phase 8 is complete for the private v0.1 quality subset described here. This is not a general production-readiness declaration: Phase 7 still contains partial/deferred feature families, and the overall definition-of-done remains conditional on a clearly declared supported feature matrix. The benchmark is synthetic and does not establish performance for every instrument, score shape, browser, assistive technology, printer, or concurrent workload. There is no incremental-layout cache; the measured edit path fully re-engraves and re-layouts the score. SVG exposes a labeled image and structural reading order, but does not provide note-by-note semantic narration or verified assistive-technology interoperability. Print output is vector-safe SVG only, not PDF or a certified physical-print pipeline. The deterministic 300-input corpus is bounded stress/property testing, not an exhaustive coverage-guided fuzzer. The package is private and the tarball was previewed locally only. The fresh current-main verification run recorded 139 passing tests; the benchmark values above are a new reference run on the same declared environment/methodology.
 
 Final gate decision: **Phase 8 quality/release subset passed** on a clean install with 139 passing tests and a passing local release preview. No unsupported Phase 7 capability is upgraded by these quality checks.
+
+
+## Phase 1L — Semantic core completion gate
+
+**Date:** 2026-12-04
+**Status:** Complete for the declared, tested semantic core subset
+
+### Completed work
+
+- Added public `parseScore()` and `ScoreParseResult` APIs for deterministic JSON score deserialization through the supported package entry point.
+- Added malformed JSON and invalid serialized-root diagnostics without throwing: `MALFORMED_SCORE_JSON` and `INVALID_SCORE_DOCUMENT`.
+- Added `SCORE_WITHOUT_PART` validation so a serialized score cannot silently contain an empty musical root.
+- Added owned regression coverage for serialize → parse → validate → serialize identity, malformed JSON recovery, unsupported schema diagnostics, and empty-score validation.
+- Preserved the existing immutable semantic model, exact rational timing, tuplet-effective timing, bounded MusicXML cursor recovery, deterministic diagnostics, and renderer-independent test contract.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/` after fast-forwarding to remote `origin/main`:
+
+```text
+npm ci --ignore-scripts -> pass; 0 vulnerabilities
+npm run verify          -> pass; typecheck, format, build, 141 passed, 0 failed, 0 skipped, and release:check
+npm run release:check   -> pass; private tarball preview contained 35 files
+npm run benchmark       -> previously passed on the same current-main baseline; Phase 1 changes are semantic-only
+git diff --check        -> pass
+```
+
+### Gate decision and limits
+
+**Phase 1 gate: passed for the declared semantic core subset.** The package now has deterministic document construction, validation, exact timing and tuplet semantics, bounded parser recovery, and public serialized-score round-trip evidence. This gate does not claim universal MusicXML 4.0 compatibility, commercial notation semantics, complete instrument-family behavior, advanced engraving/layout, or the separate Phase 7 acceptance matrix. Phase 7 remains in progress; Phase 0 revised-scope acceptance also remains pending under PLAN.md.
+
+### Next step
+
+Proceed with Phase 7 only through independently scoped capability fixtures, or address the pending revised Phase 0 scope acceptance; do not reopen Phase 1 unless the declared semantic schema or acceptance boundary changes.
