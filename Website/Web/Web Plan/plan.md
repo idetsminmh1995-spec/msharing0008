@@ -739,3 +739,14 @@ At the former Video Ratio position, Drum Studio now presents **Notation View** w
 ### Scope boundary
 
 This is a control-layout change only. No notation reflow, page rendering, or other view behavior is added here.
+
+
+## 37. Drum Studio — Preview actions and content-fit panel
+
+### Approved layout change
+
+Move **Generate Video**, **Download video**, and **Cancel** into the Preview Video panel, directly below its Play/timeline/time/Full screen controls. Remove forced split-panel minimum height and Drum Studio full-height styling so the Drum Studio panel ends with its content.
+
+### Scope boundary
+
+Keep the existing button handlers and preview behavior unchanged; this change only moves the controls and removes unused panel height.

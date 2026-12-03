@@ -623,3 +623,14 @@ The former Video Ratio position now contains a **Notation View** selector with *
 Changed file: `Website/Web/Web/create-video.html`.
 
 Verification: HTML parse and `git diff --check` passed.
+
+
+## 2026-12-04 — Drum Studio actions moved into Preview Video
+
+**Status:** Implemented as a layout-only change; existing button handlers are preserved.
+
+Moved **Generate Video**, **Download video**, and **Cancel** into Preview Video below its playback controls. Removed the forced split minimum height and Drum Studio `height: 100%` so the Studio panel ends at its content.
+
+Changed files: `Website/Web/Web/create-video.html`, `Website/Web/Web/styles.css`, `Website/Web/Web Plan/plan.md`, and this document.
+
+Verification: HTML parse, JavaScript syntax check, and `git diff --check` passed.
