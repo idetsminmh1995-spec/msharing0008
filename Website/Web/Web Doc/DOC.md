@@ -129,3 +129,42 @@ Decide the official app-store URLs and payment-provider set, then replace the pl
 - Menu trigger and menu panel expose the expected `aria-expanded` and `aria-hidden` states.
 - Escape and outside-click handlers are covered by the implementation logic.
 - `node --check` passes for both browser scripts, and `git diff --check` passes before commit.
+
+
+
+## 2026-12-03 — Phase 2C direct Create Video page and brand color
+
+**Status:** Implemented as a direct page navigation and compact choice page. Instrument workflows remain open.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+- Replaced the Create Video dropdown interaction with a direct link to `create-video.html`.
+- Removed the arrow from the Create Video Header Bar label.
+- Created a dedicated Create Video page containing compact boxes for Drum, Piano, Guitar, Bass, Violin, Cello, and Metronome.
+- Added `aria-current="page"` and an active navigation style on the Create Video page.
+- Set the Web accent token to the approved brand color `#FF0006` / `rgb(255, 0, 6)` for both theme modes.
+- Kept the existing Dark/Light Mode and Bottom Bar on the new page.
+
+### Changed files
+
+- `Website/Web/Web/index.html`
+- `Website/Web/Web/create-video.html`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+- Removed the unused `Website/Web/Web/header.js` dropdown controller.
+
+### Not completed / next work
+
+- The seven choice boxes still use placeholder destinations and do not start real workflows.
+- No instrument setup, Metronome controls, video timeline, or rendering flow was added.
+- Final icon artwork and the production instrument taxonomy still need confirmation.
+
+### Verification
+
+- Confirmed Create Video is a direct link with no arrow markup.
+- Confirmed the dedicated page contains all seven compact choices.
+- Confirmed the accent token is `#FF0006` and the RGB contract is documented.
+- Confirmed the existing theme and footer controls are present on the new page.
+- `node --check` and `git diff --check` pass before commit.

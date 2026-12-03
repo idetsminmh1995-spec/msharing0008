@@ -170,3 +170,36 @@ The box size is intentionally constrained. Cards must be easy to scan and click,
 - Active selection state and route destinations are not implemented.
 - The menu's final icon artwork and detailed instrument taxonomy remain open.
 - Mobile navigation and menu placement need a dedicated interaction pass.
+
+
+
+## 9. Phase 2C — Direct Create Video page and brand color
+
+### Revised decision
+
+Create Video is a direct page destination, not a dropdown menu. Selecting Create Video from the Header Bar must navigate to `create-video.html`, and the Header Bar must not show an arrow beside the label.
+
+The dedicated Create Video page contains compact boxes for Drum, Piano, Guitar, Bass, Violin, Cello, and Metronome. These are page-level starting choices, not oversized dashboard tiles. Their real workflows will be added in later slices.
+
+### Brand color contract
+
+The Web theme accent color is fixed as:
+
+- HEX: `#FF0006`
+- RGB: `255, 0, 6`
+
+This color is used as the primary brand/accent token across light and dark theme surfaces. Any future color variation requires an explicit Plan update.
+
+### Completed in this slice
+
+- Removed the Create Video dropdown and arrow behavior.
+- Added direct navigation from the Header Bar to the Create Video page.
+- Added the dedicated Create Video page with seven compact choice boxes.
+- Added an active navigation state for Create Video on its page.
+- Applied the approved `#FF0006` / `rgb(255, 0, 6)` brand accent token.
+
+### Still open
+
+- Instrument and Metronome boxes still use placeholder destinations.
+- Creation workflows, setup forms, and video rendering are not implemented.
+- Final icon artwork and detailed instrument taxonomy remain open.
