@@ -411,3 +411,14 @@ Verification completed: HTML parse, full-stage structure checks, playback-contro
 The Preview panel keeps its outer border, while the inner video stage now reaches the panel's inner edges. Preview content padding was removed, the stage no longer preserves a smaller aspect-ratio box, and the heading-to-stage gap was closed. The bottom playback controls remain inside the stage.
 
 Verification completed: exact Preview panel CSS checks, edge-to-edge stage checks, heading-gap checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2U restore Preview to earlier simple version
+
+**Status:** Restored and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The Preview Video was returned to the earlier simple version: Preview Video heading plus the live preview stage only. The screenshot-specific edge-to-edge stage changes, Play/Pause, progress line, Full screen, and playback animation were removed.
+
+All Drum Studio form controls and live preview bindings remain unchanged. Further Preview changes are deferred until the user gives the next explicit specification.
+
+Verification completed: HTML parse, removal checks for playback controls and wrapper markup, preview-stage checks, `node --check`, and `git diff --check`.

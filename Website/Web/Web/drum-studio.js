@@ -29,6 +29,7 @@
     color: page.querySelector("[data-field='color']")
   };
   const preview = {
+    stage: page.querySelector("[data-preview-stage]"),
     titleOne: page.querySelector("[data-preview-title-one]"),
     titleTwo: page.querySelector("[data-preview-title-two]"),
     brand: page.querySelector("[data-preview-brand]"),
@@ -37,12 +38,7 @@
     soundModel: page.querySelector("[data-preview-sound-model]"),
     count: page.querySelector("[data-preview-count]"),
     logo: page.querySelector("[data-preview-logo]"),
-    ratioLabel: page.querySelector("[data-preview-ratio]"),
-    play: page.querySelector("[data-preview-play]"),
-    progress: page.querySelector("[data-preview-progress]"),
-    time: page.querySelector("[data-preview-time]"),
-    stage: page.querySelector("[data-preview-stage]"),
-    fullscreen: page.querySelector("[data-preview-fullscreen]")
+    ratioLabel: page.querySelector("[data-preview-ratio]")
   };
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
@@ -123,40 +119,6 @@
       preview.logo.hidden = false;
     });
     reader.readAsDataURL(file);
-  });
-
-
-  let previewTimer;
-  const updatePreviewTime = () => {
-    const seconds = Math.round(Number(preview.progress?.value || 0) * 0.6);
-    if (preview.time) preview.time.textContent = `0:${String(seconds).padStart(2, "0")}`;
-  };
-
-  preview.progress?.addEventListener("input", updatePreviewTime);
-  preview.play?.addEventListener("click", () => {
-    const playing = preview.stage?.classList.toggle("is-playing");
-    if (preview.play) {
-      preview.play.textContent = playing ? "Pause" : "Play";
-      preview.play.setAttribute("aria-label", playing ? "Pause preview" : "Play preview");
-    }
-    window.clearInterval(previewTimer);
-    if (playing) {
-      previewTimer = window.setInterval(() => {
-        if (!preview.progress) return;
-        const next = Number(preview.progress.value) + 1;
-        preview.progress.value = next > 100 ? 0 : next;
-        updatePreviewTime();
-      }, 600);
-    }
-  });
-
-  preview.fullscreen?.addEventListener("click", async () => {
-    if (!preview.stage) return;
-    if (document.fullscreenElement) {
-      await document.exitFullscreen?.();
-      return;
-    }
-    await preview.stage.requestFullscreen?.();
   });
 
   page.querySelector("[data-cancel-studio]")?.addEventListener("click", () => {

@@ -551,3 +551,20 @@ The outer Preview panel remains boxed, but its inner video stage must extend to 
 
 - The next screenshot review may refine exact control iconography and spacing.
 - Actual generated video playback remains pending the renderer media source.
+
+## 27. Phase 2U — Restore Preview to the earlier simple version
+
+### User-requested rollback
+
+The Preview Video has been returned to the earlier simple state for now: the Preview Video heading and the live preview stage remain, while the screenshot-specific edge-to-edge layout, playback row, progress line, and Full screen controls are removed.
+
+### Completed in this slice
+
+- Restored the simple Preview Video markup and styling.
+- Removed the screenshot-specific playback controls and progress behavior.
+- Removed the edge-to-edge stage adjustments.
+- Kept all Drum Studio form controls and live preview bindings unchanged.
+
+### Still open
+
+- Preview design will be revisited only after the user provides the next explicit specification.
