@@ -1,0 +1,156 @@
+# M Sharing Sound Engine — Product Direction and Implementation Plan
+
+**Status:** Draft; implementation should wait until this plan is reviewed and accepted
+**Scope date:** 2026-12-03
+**Owner:** M Sharing
+**Target package:** `Website/Sound/Sound Engine/`
+**Evidence/documentation:** `Website/Sound/Sound Doc/`
+
+---
+
+## 1. ရည်ရွယ်ချက်နှင့် ရွေးချယ်ထားသော ဦးတည်ချက်
+
+M Sharing Sound Engine သည် Notation Engine မှ ထုတ်ပေးသော score/event/timing data ကို အသံအဖြစ်ဖွင့်ပေးမည့် သီးခြား audio component ဖြစ်သည်။ ပထမ SoundFont အဖြစ် **MuseScore General SF2** ကို အသုံးပြုရန် ရွေးထားပြီး SF2 asset ကို repository ထဲမထည့်ဘဲ Cloudflare R2 တွင်ထားမည်ဟု သတ်မှတ်ထားသည်။ Sound Engine သည် R2 မှ asset ကို လိုအပ်သလို load လုပ်ပြီး Notation Engine ၏ score data နှင့်ချိတ်ဆက်ကာ playback ပြုလုပ်မည်။
+
+ဤစာတမ်းသည် planning-only ဖြစ်သည်။ SoundFont ကို R2 သို့တင်ခြင်း၊ R2 object များပြင်ဆင်ခြင်း၊ code ရေးခြင်း၊ package/library ရွေးချယ်ခြင်းတို့ကို ယခုအဆင့်တွင် မလုပ်ရသေးပါ။
+
+## 2. Engine တစ်ခုချင်း၏ တာဝန်နယ်နိမိတ်
+
+Notation Engine ၏ လက်ရှိ Plan အရ Notation Engine သည် SoundFont management၊ audio synthesis နှင့် playback ကို မလုပ်ရ၊ ထိုအရာများအပေါ် dependency မဖြစ်ရပါ။ ထို့ကြောင့် “Notation Engine အတွက် အသံထွက်ပေးခြင်း” ကို အောက်ပါ one-way consumer integration အဖြစ် အဓိပ္ပာယ်ဖွင့်ထားသည်—
+
+```text
+Host / Notation consumer
+        │ Notation Engine public API မှ ScoreDocument နှင့် timing ကို ရယူ
+        ▼
+Sound Engine adapter (score → playback event mapping)
+        ▼
+SF2 synthesizer / audio backend
+        ▼
+စက်၏ audio output
+
+R2 ── MuseScore General SF2 asset ──► Sound Engine asset loader
+```
+
+Sound Engine သို့မဟုတ် Sound adapter က Notation Engine ၏ documented public API ကို အသုံးပြုနိုင်သည်။ သို့သော် Notation Engine core က Sound Engine ကို import/ခေါ်ဆိုရန် မလိုအပ်စေရ။ ထိုသို့ထားခြင်းဖြင့် Notation Engine ကို audio မပါဘဲ test လုပ်နိုင်ပြီး အခြား consumer များကလည်း လွတ်လပ်စွာအသုံးပြုနိုင်မည်။ Direct dependency ပြောင်းလဲလိုပါက Notation Plan ကို သီးခြားပြန်လည်အတည်ပြုရမည်။
+
+### Sound Engine ၏ ရည်ရွယ်ထားသော တာဝန်များ
+
+- MuseScore General SF2 asset ၏ version/source/provenance ကိုမှတ်တမ်းတင်ပြီး runtime တွင် load/unload လုပ်ခြင်း။
+- SF2 preset/program များကို score part/instrument များနှင့် mapping လုပ်ခြင်း။
+- Note/chord event များကို audio note-on/note-off event များအဖြစ် ပြောင်းလဲပြီး မှန်ကန်သောအချိန်တွင် schedule လုပ်ခြင်း။
+- Playback lifecycle/control API နှင့် load/playback diagnostics ပေးခြင်း။
+- Synthesizer implementation ကို adapter နောက်ကွယ်တွင်ထားပြီး နောက်ပိုင်းတွင် ပြောင်းလဲနိုင်စေခြင်း။
+
+### Sound Engine ၏ non-goals
+
+- Score document, MusicXML parser/exporter, notation semantics, engraving/layout သို့မဟုတ် note-editing workflow များကို Sound Engine က ကိုင်တွယ်မည်မဟုတ်ပါ။
+- UI/editor ကို Notation Engine အတွင်း မတည်ဆောက်ပါ။
+- R2 credential/secret ကို browser bundle သို့မဟုတ် public client code ထဲ မထည့်ပါ။
+- ပထမဗားရှင်းတွင် audio recording, audio export, realtime collaboration, video sync သို့မဟုတ် instrument family အားလုံးအတွက် preset mapping ကို ကတိမပေးပါ။
+
+## 3. လက်ရှိ Notation Engine API နှင့် ဆက်စပ်သော အခြေအနေ
+
+2026-12-03 ရက်နေ့တွင် စစ်ဆေးထားသော public model တွင် `ScoreDocument`, part/staff/measure/voice, note/rest/chord, `Pitch`, `WrittenDuration`, exact `TimingPosition` (`onsetPosition`), tuplet ratio နှင့် measure-level tempo ပါဝင်သည်။ `Part.instrument` တွင် လက်ရှိ name/family/transposition metadata ပါဝင်သော်လည်း SF2 bank/program preset mapping ကို မသတ်မှတ်ထားပါ။
+
+ဤအချက်များသည် Sound adapter စတင်ရန် အခြေခံဖြစ်သော်လည်း playback contract အပြည့်အဝ အတည်ပြုပြီးပြီဟု မဆိုလိုပါ။
+
+- Event များတွင် `onsetPosition` မရှိနိုင်သည်။ မရှိသော timing ကို Sound Engine က တိတ်တဆိတ် ခန့်မှန်းမည့်အစား mapping/diagnostic policy သတ်မှတ်ရမည်။
+- Exact timing ကို audio-clock seconds အဖြစ်ပြောင်းရန် tempo/beat-unit policy လိုသည်။ Tempo သည် measure တွင်ရှိနိုင်သကဲ့သို့ direction အဖြစ်လည်းရှိနိုင်သည်။ Tempo change များ၏ precedence နှင့် score တစ်ခုလုံးအပေါ်သက်ရောက်ပုံကို fixture ဖြင့်သတ်မှတ်ရမည်။
+- Notation model က written-to-concert transposition metadata ကို ဖော်ပြနိုင်သည်။ Playback သည် concert pitch ကို အသံထွက်မည်လား၊ written pitch ကို အသံထွက်မည်လားဆိုသည့် policy ကို အတည်ပြုရန်လိုသည်။
+- Repeat/endings/segno/coda များ၏ semantic/navigation behavior သည် Notation Plan အရ ဆက်လက်လုပ်ဆောင်နေဆဲဖြစ်သည်။ ပထမ playback subset သည် linear measure order ကိုသာ ဖွင့်ပြီး မထောက်ပံ့သော navigation ကို diagnostic ဖြင့်ဖော်ပြရမည်။
+- Grace notes, dynamics, articulations, ties နှင့် instrument-family behavior များကို feature တစ်ခုချင်းစီအလိုက် support/partial/deferred ဟုသတ်မှတ်ရမည်။
+
+Notation Engine ၏ API/type များပြောင်းလဲသည့်အခါ Sound Engine သည် public entry point မှသာအသုံးပြုပြီး internal module path များကို dependency မလုပ်ရ။
+
+## 4. MuseScore General SF2 နှင့် R2 asset စည်းမျဉ်း
+
+MuseScore General SF2 ကို ပထမ SoundFont အဖြစ်ရွေးထားသည်။ မူရင်းတရားဝင် source တွင် SF2 file version 0.2.0 ဟုဖော်ပြထားသည်။ Asset ကို Git repository ထဲ commit မလုပ်ပါ။ အသုံးပြုသူ ရွေးထားသော R2 တည်နေရာမှာ bucket `msharing0008` နှင့် prefix `SoundEngine/` ဖြစ်ပြီး အဓိက object key သည် `SoundEngine/MuseScore_General.sf2` ဖြစ်သည်။ ZIP ကို local တွင်ဖြည်ပြီး `.sf2` ဖိုင်နှင့် license/source sidecar ဖိုင်များကို ထို prefix အောက်သို့ upload လုပ်ရန် ရည်ရွယ်ထားသည်။ Upload ကို အသုံးပြုသူကိုယ်တိုင် ပြုလုပ်မည်။ Implementation မစမီ access နှင့် delivery setting များကို အတည်ပြုရမည်—
+
+- Exact edition/version, authoritative source/download record, file size နှင့် SHA-256 checksum.
+- License/provenance/attribution နှင့် မိမိ၏ hosting/distribution ရည်ရွယ်ချက်အတွက် ခွင့်ပြုချက်ရှိ/မရှိ.
+- Public သို့မဟုတ် private access policy, URL lifecycle နှင့် caching policy.
+- Browser အသုံးပြုပါက CORS၊ range request/streaming လိုအပ်ချက်၊ fetch failure/retry/cancel behavior.
+- SF2 ကို client ကတိုက်ရိုက်ရယူမည်ဆိုပါက public URL သို့မဟုတ် short-lived signed URL မည်သည်ကို အသုံးပြုမည်။ Secret key များကို client သို့ မပို့ရ။
+
+License/provenance နှင့် access policy မပြီးမချင်း asset ကို public ဖြန့်ချိရန်၊ အခြားနေရာသို့ ကူးယူရန် သို့မဟုတ် license သင့်တော်သည်ဟု ကြေညာရန် မလုပ်ရ။ R2 ပေါ်က asset ကို ဤ Plan က မပြင်/မဖျက်ပါ။
+
+## 5. အကောင်အထည်ဖော်မှုအဆင့်များနှင့် gate များ
+
+### Phase 0 — Scope နှင့် dependency boundary ကို အတည်ပြုခြင်း
+
+- Sound Engine ၏ one-way consumer/adapter role ကို လက်ခံအတည်ပြုရန်။
+- ပထမ target runtime (browser, Node, သို့မဟုတ် နှစ်မျိုး) နှင့် playback ကိုခေါ်မည့် host ကို သတ်မှတ်ရန်။
+- Notation core ကို audio-independent အဖြစ်ထားမည့်အချက်ကို လက်ခံရန်။
+
+**Gate:** Plan ကို အတည်ပြုပြီး integration contract များကို သတ်မှတ်ပြီးမှ implementation စတင်ရန်။
+
+### Phase 1 — SF2 provenance နှင့် R2 delivery contract
+
+- MuseScore General SF2 ၏ version၊ license/provenance၊ checksum နှင့် asset metadata မှတ်တမ်းတင်ရန်။
+- R2 object access, CORS, caching, URL/security နည်းလမ်းကို ဆုံးဖြတ်ရန်။
+- Runtime config နှင့် asset fetch error contract ကို ရေးဆွဲရန်။
+
+**Gate:** Asset တရားဝင်ရင်းမြစ်/အသုံးပြုခွင့်ကို မှတ်တမ်းတင်ပြီး deployment နည်းလမ်း လုံခြုံမှသာဆက်ရန်။
+
+### Phase 2 — Synthesizer backend စမ်းသပ်ရွေးချယ်ခြင်း
+
+- SF2 ဖွင့်နိုင်မှု၊ target runtime compatibility, license, maintenance, latency, memory/polyphony, instrument/program support ကို စံတူ fixture ဖြင့် နှိုင်းယှဉ်ရန်။
+- Browser-first ဖြစ်ပါက Web Audio/WebAssembly နှင့် main-thread blocking/CORS ကို စမ်းသပ်ရန်။
+- Library/backend ကို Plan/Doc တွင် အကြောင်းပြချက်နှင့်အတူ မှတ်တမ်းတင်ရန်။
+
+**Gate:** Prototype က SF2 preset တစ်ခုဖြင့် deterministic test tone ထုတ်နိုင်ပြီး load time/memory ကို တိုင်းတာပြီးမှ backend ကိုရွေးရန်။
+
+### Phase 3 — Score-to-playback event adapter
+
+- Public `ScoreDocument` မှ playable note/chord event များကို ဖတ်ပြီး rest များကို အသံမထုတ်ရန်။
+- Exact onset/duration/tuplet timing နှင့် tempo policy ကို သတ်မှတ်ထားသော event stream အဖြစ်ပြောင်းရန်။
+- Pitch → MIDI/synth pitch၊ part/instrument → SF2 preset, tie/note-off, multiple voices/polyphony ကို fixture ဖြင့်စမ်းရန်။
+- မရှိသော သို့မဟုတ် မထောက်ပံ့သော timing, instrument, navigation နှင့် notation data များအတွက် တည်ငြိမ်သော diagnostic ပေးပြီး မူရင်း score ကို မပြောင်းလဲစေရ။
+
+**Gate:** Hand-authored score fixtures အတွက် expected event list နှင့် schedule time များကို တိတိကျကျအတည်ပြုရမည်။
+
+### Phase 4 — Playback lifecycle နှင့် host integration
+
+- Load, ready, play, pause/resume, stop နှင့် seek လိုအပ်ချက်များကို စတင်မီ scope အဖြစ်အတည်ပြုရန်။
+- Audio context/synth resource lifecycle, repeated play, failure/cancel နှင့် user-visible status/error boundary ကို သတ်မှတ်ရန်။
+- Notation consumer/host က Sound Engine ကိုခေါ်သုံးသည့် integration test တည်ဆောက်ရန်; Notation core တွင် audio dependency မထည့်ရန်။
+
+### Phase 5 — Verification နှင့် release evidence
+
+- Unit tests များကို fake/mock synth ဖြင့်လုပ်နိုင်စေပြီး ပုံမှန် CI/test run အတွက် R2 credential သို့မဟုတ် SF2 download မလိုစေရ။
+- Integration smoke test အတွက် သီးခြား opt-in config ဖြင့် R2 asset ကို အသုံးပြုရန်။
+- Asset loading error, unsupported event diagnostics, deterministic event mapping, cleanup, memory/polyphony နှင့် target-device latency ကိုတိုင်းတာရန်။
+- Measurable load-time, memory, polyphony နှင့် scheduling/latency budget များကို prototype measurement ပြီးမှ သတ်မှတ်ပြီး Doc တွင်ရလဒ်မှတ်တမ်းတင်ရန်။
+
+## 6. လက်ခံမှုစံနှုန်း (ပထမ release subset)
+
+Sound Engine v0.1 ကို အကန့်အသတ်ရှိသော playback subset အဖြစ်သာ သတ်မှတ်နိုင်ရန် အောက်ပါအချက်များလိုအပ်သည်—
+
+1. Notation Engine ကို Sound/audio dependency မပါဘဲ build/test လုပ်နိုင်ခြင်း; Sound Engine သည် supported public Notation API ကိုသာအသုံးပြုခြင်း။
+2. MuseScore General SF2 version/source/license/checksum နှင့် R2 delivery config ကို မှတ်တမ်းတင်ထားခြင်း; client ထဲတွင် secret မပါခြင်း။
+3. Note/rest/chord, exact timing/tuplet, tempo, pitch/instrument mapping အတွက် owned fixtures နှင့် deterministic expected playback-event tests ရှိခြင်း။
+4. Repeats/navigation, unsupported tempo, missing onset, unmapped preset စသည့် case များကို သတ်မှတ်ထားသလို diagnostic ပေးခြင်း; silent incorrect playback မဖြစ်ခြင်း။
+5. Mock backend ဖြင့် offline test အောင်မြင်ခြင်း၊ asset/backend failure များကို ခန့်မှန်းနိုင်သည့် error အဖြစ် ပြန်ပေးခြင်း၊ stop/unload လုပ်ရာတွင် resource မကျန်ခြင်း။
+6. Browser/device performance claim တစ်ခုချင်းစီအတွက် တိုင်းတာချက်နှင့် target environment ကို Doc တွင်ဖော်ပြထားခြင်း။
+
+ဤစံနှုန်းများပြည့်မီခြင်းသည် MuseScore General အားလုံးကို အပြည့်အဝတုပြီးကြောင်း၊ notation/tempo/navigation အားလုံး support ဖြစ်ကြောင်း သို့မဟုတ် production-ready ဖြစ်ကြောင်း မဆိုလိုပါ။
+
+## 7. လက်ရှိဖွင့်ထားသော ဆုံးဖြတ်ချက်များ
+
+- ပထမ target runtime နှင့် အသုံးပြုမည့် host/application.
+- API ပုံစံ—Sound-side `playScore(score, options)` လား၊ consumer မှပေးသော normalized playback event stream လား။
+- SF2 synthesizer/backend နှင့် ၎င်း၏ license/maintenance ဆုံးဖြတ်ချက်။
+- SF2 R2 object ကို public URL သို့မဟုတ် signed URL ဖြင့်ပေးမည်လား၊ range loading လိုအပ်မလား။
+- Instrument/preset default mapping နှင့် written-pitch/concert-pitch policy။
+- ပထမ release တွင် tempo changes, ties, dynamics, repeats နှင့် seek ကို မည်မျှ support လုပ်မည်။
+- Latency, SF2 load time, memory နှင့် polyphony အတွက် measured budget များ။
+
+---
+
+## 8. လုပ်ငန်းစဉ်နှင့် ပြောင်းလဲမှုထိန်းချုပ်ခြင်း
+
+1. ဤ Plan ၏ scope, ဖွင့်ထားသော ဆုံးဖြတ်ချက်များနှင့် acceptance criteria များကို implementation မစမီ အတည်ပြုရန်။
+2. အတည်ပြုမပြီးမချင်း Sound Engine implementation၊ dependency/library တပ်ဆင်ခြင်း သို့မဟုတ် R2 object ပြင်ဆင်ခြင်း မလုပ်ရန်။
+3. Phase တစ်ခုစီကို သီးခြားလုပ်ဆောင်ပြီး လိုအပ်သော Sound Engine code/test/fixture များသာ ပြင်ဆင်ရန်။
+4. စမ်းသပ်မှု၏ အမှန်တကယ်ရလဒ်ကို `Website/Sound/Sound Doc/` တွင် မှတ်တမ်းတင်ရန်။ Notation Engine ဖိုင်များပြင်ရန်လိုပါက Notation ၏ သီးခြားအတည်ပြုမှုနှင့် change-control ကို အရင်ဆောင်ရွက်ရန်။
+5. ကန့်သတ်ချက်များနှင့် မထောက်ပံ့သော behavior များကို မှတ်တမ်းတင်ပြီးမှသာ phase ကို complete ဟု သတ်မှတ်ရန်။
