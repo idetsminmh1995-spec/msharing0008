@@ -259,3 +259,16 @@ Decide the official app-store URLs and payment-provider set, then replace the pl
 - Confirmed control rows no longer use individual bordered cards.
 - Confirmed the existing two-panel full Web View and same-row action controls remain intact.
 - `node --check` and `git diff --check` pass before commit.
+
+## 2026-12-03 — Phase 2G media row and title styling
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+MusicXML file and Logo now share one desktop form row. Video Color is a select control with only Black and White; the selected value changes the Preview Video background and foreground contrast. Video Ratio now shows only `16:9`, `9:16`, and `1:1` in both the form and preview label.
+
+Title 1 and Title 2 remain editable text inputs. Each title now has its own Font Size number control and Font Color picker, with changes applied live to the Preview Video.
+
+The current implementation still uses local preview behavior; MusicXML parsing, validation, and actual video rendering remain unfinished. Final typography ranges and default values are also pending product confirmation.
+
+Verification completed: HTML parse, title-control presence checks, Black/White and ratio-option checks, `node --check`, and `git diff --check`.

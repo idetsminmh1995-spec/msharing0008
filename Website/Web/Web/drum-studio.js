@@ -9,6 +9,10 @@
   const fields = {
     titleOne: page.querySelector("[data-field='title-one']"),
     titleTwo: page.querySelector("[data-field='title-two']"),
+    titleOneSize: page.querySelector("[data-field='title-one-size']"),
+    titleOneColor: page.querySelector("[data-field='title-one-color']"),
+    titleTwoSize: page.querySelector("[data-field='title-two-size']"),
+    titleTwoColor: page.querySelector("[data-field='title-two-color']"),
     brand: page.querySelector("[data-field='brand']"),
     model: page.querySelector("[data-field='model']"),
     countVoice: page.querySelector("[data-field='count-voice']"),
@@ -55,11 +59,23 @@
     setText(preview.soundModel, fields.soundModel?.value, "Sound Model");
     setText(preview.count, fields.count?.value, "1  2  3  4");
 
+    if (preview.titleOne) {
+      preview.titleOne.style.fontSize = `${fields.titleOneSize?.value || 24}px`;
+      preview.titleOne.style.color = fields.titleOneColor?.value || "#FFFFFF";
+    }
+    if (preview.titleTwo) {
+      preview.titleTwo.style.fontSize = `${fields.titleTwoSize?.value || 11}px`;
+      preview.titleTwo.style.color = fields.titleTwoColor?.value || "#FFFFFF";
+    }
+
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
     preview.stage?.style.setProperty("--preview-ratio", `${ratio.width} / ${ratio.height}`);
-    setText(preview.ratioLabel, `${fields.ratio?.value} · ${ratio.width} × ${ratio.height}`);
-    if (preview.stage && fields.color?.value) preview.stage.style.setProperty("--preview-color", fields.color.value);
-    if (colorValue && fields.color?.value) colorValue.textContent = fields.color.value.toUpperCase();
+    setText(preview.ratioLabel, fields.ratio?.value || "16:9");
+    if (preview.stage && fields.color?.value) {
+      const isWhite = fields.color.value === "white";
+      preview.stage.style.setProperty("--preview-color", isWhite ? "#FFFFFF" : "#000000");
+      preview.stage.style.setProperty("--preview-foreground", isWhite ? "#202020" : "#FFFFFF");
+    }
   };
 
   const showRoute = () => {

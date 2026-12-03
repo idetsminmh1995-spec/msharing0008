@@ -272,3 +272,25 @@ Drum Brand, Drum Model, and Count are selection controls, not free-text fields. 
 
 - Final brand/model/count option lists need product confirmation.
 - MusicXML validation and supported asset rules remain open.
+
+## 13. Phase 2G — Drum Studio media row and title styling
+
+### Revised requirements
+
+MusicXML file and Logo controls share one row on the desktop Drum Studio form. Video Color is a two-option selection containing only Black and White. Video Ratio displays only `16:9`, `9:16`, and `1:1`, without resolution text in the control or preview label.
+
+Title 1 and Title 2 remain editable text fields. Each title also needs an editable font size and font color so those settings update the Preview Video directly.
+
+### Completed in this slice
+
+- Placed MusicXML file and Logo in the same desktop form row.
+- Replaced Video Color with Black/White selection and mapped it to the preview background.
+- Simplified Video Ratio labels to the three requested ratio values.
+- Added Title 1 and Title 2 font-size controls.
+- Added Title 1 and Title 2 font-color controls.
+- Added live preview updates for title text, size, color, ratio, and background color.
+
+### Still open
+
+- Final title typography limits and default values need product confirmation.
+- MusicXML rendering and generated-video output remain open.
