@@ -233,3 +233,29 @@ Decide the official app-store URLs and payment-provider set, then replace the pl
 - Confirmed the three action controls share one action row.
 - Confirmed the full-view route class and reduced-spacing CSS markers are present.
 - `node --check` and `git diff --check` pass before commit.
+
+
+## 2026-12-03 — Phase 2F simplified Drum Studio controls
+
+**Status:** Implemented as compact form rows with selection controls for brand, model, and count.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+### Completed work
+
+- Removed the individual card-like box treatment from MusicXML, Logo, Title 1, Title 2, and related Drum Studio control rows.
+- Changed Drum Brand from free text to a selectable dropdown.
+- Changed Drum Model from free text to a selectable dropdown.
+- Changed Count from free text to a selectable count-pattern dropdown.
+- Preserved live preview updates for the selected values.
+
+### Not completed / next work
+
+- The option lists are initial placeholders until the final product values are confirmed.
+- MusicXML parsing, validation, and renderer behavior remain unconnected.
+
+### Verification
+
+- Confirmed Drum Brand, Drum Model, and Count use `select` controls.
+- Confirmed control rows no longer use individual bordered cards.
+- Confirmed the existing two-panel full Web View and same-row action controls remain intact.
+- `node --check` and `git diff --check` pass before commit.

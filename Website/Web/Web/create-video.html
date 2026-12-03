@@ -55,17 +55,17 @@
           <section class="studio-panel" aria-labelledby="studio-controls-title">
             <div class="panel-heading"><h2 id="studio-controls-title">Drum Studio</h2><span class="panel-kicker">Settings</span></div>
             <div class="studio-form">
-              <label class="file-box"><span>MusicXML file</span><input data-musicxml-input type="file" accept=".xml,.musicxml,application/xml,text/xml" /><strong data-musicxml-name>Choose a MusicXML file</strong></label>
-              <label class="file-box"><span>Logo</span><input data-logo-input type="file" accept="image/*" /><strong>Choose a logo image</strong></label>
-              <label class="field-box"><span>Title 1</span><input data-live-field data-field="title-one" value="Drum Performance" /></label>
-              <label class="field-box"><span>Title 2</span><input data-live-field data-field="title-two" value="M Sharing" /></label>
-              <label class="field-box"><span>Drum Brand</span><input data-live-field data-field="brand" value="M Sharing Drums" /></label>
-              <label class="field-box"><span>Drum Model</span><input data-live-field data-field="model" value="Studio Kit" /></label>
-              <label class="field-box"><span>Count Voice</span><select data-live-field data-field="count-voice"><option>Count Voice 1</option><option>Count Voice 2</option><option>None</option></select></label>
-              <label class="field-box"><span>Sound Model</span><select data-live-field data-field="sound-model"><option>Studio Natural</option><option>Live Room</option><option>Electronic</option></select></label>
-              <label class="field-box"><span>Count</span><input data-live-field data-field="count" value="1  2  3  4" /></label>
-              <label class="field-box"><span>Video Ratio</span><select data-live-field data-field="ratio"><option value="16:9">16:9 — 1920 × 1080</option><option value="9:16">9:16 — 1080 × 1920</option><option value="1:1">1:1 — 1080 × 1080</option></select></label>
-              <label class="field-box color-box"><span>Video Color</span><input data-live-field data-field="color" type="color" value="#FF0006" /><strong data-color-value>#FF0006</strong></label>
+              <label class="file-row"><span>MusicXML file</span><input data-musicxml-input type="file" accept=".xml,.musicxml,application/xml,text/xml" /><strong data-musicxml-name>Choose a MusicXML file</strong></label>
+              <label class="file-row"><span>Logo</span><input data-logo-input type="file" accept="image/*" /><strong>Choose a logo image</strong></label>
+              <label class="field-row"><span>Title 1</span><input data-live-field data-field="title-one" value="Drum Performance" /></label>
+              <label class="field-row"><span>Title 2</span><input data-live-field data-field="title-two" value="M Sharing" /></label>
+              <label class="field-row"><span>Drum Brand</span><select data-live-field data-field="brand"><option>M Sharing Drums</option><option>Yamaha</option><option>Pearl</option><option>Tama</option><option>Roland</option></select></label>
+              <label class="field-row"><span>Drum Model</span><select data-live-field data-field="model"><option>Studio Kit</option><option>Stage Kit</option><option>Live Room Kit</option><option>Electronic Kit</option></select></label>
+              <label class="field-row"><span>Count Voice</span><select data-live-field data-field="count-voice"><option>Count Voice 1</option><option>Count Voice 2</option><option>None</option></select></label>
+              <label class="field-row"><span>Sound Model</span><select data-live-field data-field="sound-model"><option>Studio Natural</option><option>Live Room</option><option>Electronic</option></select></label>
+              <label class="field-row"><span>Count</span><select data-live-field data-field="count"><option value="1  2  3  4">1  2  3  4</option><option value="1  2  3  4  5  6">1  2  3  4  5  6</option><option value="1  2  3  4  5  6  7  8">1  2  3  4  5  6  7  8</option></select></label>
+              <label class="field-row"><span>Video Ratio</span><select data-live-field data-field="ratio"><option value="16:9">16:9 — 1920 × 1080</option><option value="9:16">9:16 — 1080 × 1920</option><option value="1:1">1:1 — 1080 × 1080</option></select></label>
+              <label class="field-row color-row"><span>Video Color</span><input data-live-field data-field="color" type="color" value="#FF0006" /><strong data-color-value>#FF0006</strong></label>
             </div>
             <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button><button class="small-button" type="button" data-cancel-studio>Cancel</button></div>
             <p class="studio-status" data-studio-status role="status">Preview settings are ready to edit.</p>

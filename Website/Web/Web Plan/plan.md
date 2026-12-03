@@ -251,3 +251,24 @@ The action controls are one compact row at the bottom of the Drum Studio panel: 
 
 - The user will provide the next detailed visual and behavior requirements.
 - Video rendering, MusicXML interpretation, and download output remain unconnected.
+
+
+## 12. Phase 2F — Simplified Drum Studio controls
+
+### Revised control direction
+
+MusicXML file, Logo, Title 1, Title 2, and similar control rows do not need individual card-like boxes. They should remain compact, readable form rows inside the Drum Studio panel without unnecessary nested boxes.
+
+Drum Brand, Drum Model, and Count are selection controls, not free-text fields. They must be presented as selectable options so the user chooses a supported value instead of typing arbitrary text.
+
+### Completed in this slice
+
+- Removed individual boxed-card treatment from Drum Studio control rows.
+- Converted Drum Brand, Drum Model, and Count to select controls.
+- Added initial option sets for supported brands, models, and count patterns.
+- Kept MusicXML, Logo, titles, Count Voice, Sound Model, Video Ratio, and Video Color compact and readable.
+
+### Still open
+
+- Final brand/model/count option lists need product confirmation.
+- MusicXML validation and supported asset rules remain open.
