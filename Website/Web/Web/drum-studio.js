@@ -77,8 +77,8 @@
     if (!Number.isInteger(beatCount) || beatCount < 1 || beatCount > 32) return "—";
     return Array.from({ length: beatCount }, (_, index) => {
       const beat = index + 1;
-      if (mode === "eighth") return `${beat}&`;
-      if (mode === "sixteenth") return `${beat}e&a`;
+      if (mode === "eighth") return `${beat} &`;
+      if (mode === "sixteenth") return `${beat} e & a`;
       return String(beat);
     }).join(" ");
   };

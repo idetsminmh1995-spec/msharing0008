@@ -799,6 +799,7 @@ The **Notation Engine** owns loading and interpreting the MusicXML score and ren
 ### Current metadata-bridge acceptance
 
 - For the temporary metadata preview only, support namespaced or unnamespaced `score-partwise` and `score-timewise` MusicXML, including additive meters and common/cut time symbols.
-- For that preview, prefer the first `<sound tempo>` value and fall back to the first metronome `<per-minute>` value; update Count choices and displayed Counts from the meter and selected subdivision.
+- For that preview, prefer the first `<sound tempo>` value and fall back to the first metronome `<per-minute>` value. Derive the number of beats from MusicXML and show one beat at a time; render subdivisions as separate labels (`1 &` for eighths, `1 e & a` for sixteenths), not concatenated labels such as `1&` or `1e&a`.
+- Update Count choices and the displayed Count sequence from the meter and selected subdivision.
 - Keep the current metadata preview local to the browser; do not upload or persist the score.
 - This work updates Preview only. Final video rendering/export is not available until a renderer is implemented.

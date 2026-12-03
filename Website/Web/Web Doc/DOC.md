@@ -695,3 +695,10 @@ Counts are generated from the meter’s beat count and selected Count mode: quar
 **Architecture clarification:** The current Drum Studio browser parser is only a temporary, limited Preview metadata bridge for Time, BPM, and meter-driven Count labels; it is not the full MusicXML import or notation-rendering pipeline. The **Notation Engine** owns reading and interpreting MusicXML and rendering the notation to appear over the video. The **SoundEngine** provides the corresponding synchronized audio. Web should connect to both through their documented public contracts rather than duplicating score interpretation, notation rendering, or audio generation.
 
 No code behavior changed in this clarification. The final video renderer/export path also remains unavailable.
+
+
+## 2026-12-04 — Count subdivisions displayed separately per beat
+
+Updated the temporary Drum Studio Preview Count formatting so each MusicXML-derived beat is shown as its own unit. Quarter mode keeps one beat number (`1 2 3 4`); eighth mode separates the beat number and `&` (`1 & 2 & 3 & 4 &`); sixteenth mode separates all syllables (`1 e & a 2 e & a ...`). Count selector labels follow the same spacing. The former concatenated forms (`1&`, `1e&a`) are no longer used.
+
+Verification: JavaScript syntax, HTML parse, Chromium checks for quarter/eighth/sixteenth output in a 3-beat meter and sixteenth output in an additive 5-beat meter, and `git diff --check`.
