@@ -1,6 +1,5 @@
 (() => {
   const openCard = document.querySelector('[data-open-score]');
-  const changeButton = document.querySelector('[data-change-score]');
   const fileInput = document.querySelector('[data-score-file-input]');
   const status = document.querySelector('[data-open-status]');
   const fileName = document.querySelector('[data-open-file-name]');
@@ -11,7 +10,7 @@
   const editorEntry = document.querySelector('[data-editor-entry]');
   const editorSummary = document.querySelector('[data-editor-summary]');
 
-  if (!openCard || !changeButton || !fileInput || !status || !fileName || !fileMeta || !createCard || !createPanel || !createForm || !editorEntry || !editorSummary) return;
+  if (!openCard || !fileInput || !status || !fileName || !fileMeta || !createCard || !createPanel || !createForm || !editorEntry || !editorSummary) return;
 
   const supportedExtensions = /\.(musicxml|xml|mxl|mid|midi)$/i;
   const formatFor = (file) => {
@@ -29,7 +28,6 @@
   const chooseFile = () => fileInput.click();
 
   openCard.addEventListener('click', chooseFile);
-  changeButton.addEventListener('click', chooseFile);
   fileInput.addEventListener('change', () => {
     const [file] = fileInput.files;
     if (!file) return;

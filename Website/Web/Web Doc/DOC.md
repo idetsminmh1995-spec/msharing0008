@@ -513,7 +513,7 @@ Selecting **Notation Lab** from the Web Header Bar opens a dedicated page with t
 
 The Notation Lab **Open** choice now launches the user's device file picker instead of navigating to a placeholder anchor. The input accepts MusicXML files (`.musicxml`, `.xml`, `.mxl`) and MIDI files (`.mid`, `.midi`) with matching MIME hints.
 
-After selection, the page validates the extension locally and shows a compact status panel containing the selected filename, detected format, file size, and a readiness message. **Choose another** reopens the picker so the user can replace the current selection. Unsupported extensions show an inline error state.
+After selection, the page validates the extension locally and shows a compact status panel containing the selected filename, detected format, file size, and a readiness message. Unsupported extensions show an inline error state.
 
 The workflow is intentionally local to the browser. It does not upload, persist, parse, or render the score yet; the selected `File` remains ready for the later Notation Engine import contract.
 
