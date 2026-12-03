@@ -478,3 +478,19 @@ The preview now includes Play/Pause and Full screen controls. Play toggles the v
 
 - The current preview is still a local visual scaffold; actual generated video playback will be connected when the renderer provides a media file or stream.
 - MusicXML parsing and generated-video output remain open.
+
+## 23. Phase 2Q — Preview panel box with borderless video stage
+
+### Corrected visual rule
+
+The Preview Video panel keeps the same compact outer box treatment as the Drum Studio panel. The video preview itself must not receive a second independent border or frame; it sits directly inside the Preview panel. Play/Pause and Full screen controls remain available within the preview stage.
+
+### Completed in this slice
+
+- Restored the Preview panel's compact outer border, radius, and padding.
+- Kept the inner preview frame and video stage free of an additional border.
+- Preserved the expanded stage sizing and preview controls.
+
+### Still open
+
+- Actual generated video playback remains pending a renderer-provided media source.

@@ -369,3 +369,14 @@ The Preview Video panel no longer renders as a nested bordered card. Its preview
 Play/Pause and Full screen controls were added. Play toggles the local preview playing state and updates its accessible label; Full screen uses the browser Fullscreen API on the preview frame. A subtle playing-state animation makes the local scaffold state visible until an actual generated video source is connected.
 
 Verification completed: HTML parse, preview-control presence checks, Play/Pause state checks, Fullscreen API checks, borderless-preview CSS checks, `node --check`, and `git diff --check`.
+
+## 2026-12-04 — Phase 2Q Preview panel box with borderless video stage
+
+**Status:** Implemented and pushed.
+**Plan:** `Website/Web/Web Plan/plan.md`
+
+The Preview Video panel now has the compact outer box treatment again, matching the Drum Studio panel. The inner video preview stage and preview frame do not have a separate border, so the video is not enclosed by an extra video-file frame.
+
+Play/Pause and Full screen controls remain available inside the Preview panel.
+
+Verification completed: panel-box CSS checks, borderless preview-stage checks, `node --check`, and `git diff --check`.
