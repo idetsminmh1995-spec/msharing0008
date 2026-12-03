@@ -42,6 +42,7 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
     const semanticStaff = findStaff(options.document, staff.staffId);
     body.push(renderStaff(staff, semanticStaff, diagnostics, staffIndex + 1));
   }
+  for (const beam of geometry.crossStaffBeams ?? []) body.push(renderBeam(beam));
   body.push("</g>");
   const attributes = [
     `xmlns="http://www.w3.org/2000/svg"`,
@@ -85,7 +86,7 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
   const staffSpace = firstLine !== undefined && secondLine !== undefined ? Math.abs(secondLine - firstLine) : 10;
   const centerY = (measure.staff.top + measure.staff.bottom) / 2;
   const startX = measure.staff.bounds.x + staffSpace * 1.5;
-  const clefId = semanticMeasure.clef.sign === "G" ? "clef-g" : semanticMeasure.clef.sign === "F" ? "clef-f" : semanticMeasure.clef.sign === "C" ? "clef-c" : undefined;
+  const clefId = semanticMeasure.clef.sign === "G" ? "clef-g" : semanticMeasure.clef.sign === "F" ? "clef-f" : semanticMeasure.clef.sign === "C" ? "clef-c" : semanticMeasure.clef.sign === "percussion" ? "clef-percussion" : undefined;
   const children: string[] = [];
   let nextX = startX;
   if (clefId === undefined) {
@@ -112,7 +113,7 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
   return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children.join("")}</g>`;
 }
 
-function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f" | "clef-c">, x: number, centerY: number, staffSpace: number, octaveChange?: number): string {
+function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f" | "clef-c" | "clef-percussion">, x: number, centerY: number, staffSpace: number, octaveChange?: number): string {
   const width = staffSpace * glyphDefinition(glyph).metrics.width;
   const height = staffSpace * glyphDefinition(glyph).metrics.height;
   const bounds = { x, y: centerY - height / 2, width, height };
@@ -120,7 +121,9 @@ function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f"
     ? `M ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y)} C ${formatNumber(x - width * 0.2)} ${formatNumber(bounds.y + height * 0.25)} ${formatNumber(x + width * 1.1)} ${formatNumber(bounds.y + height * 0.5)} ${formatNumber(x + width * 0.3)} ${formatNumber(bounds.y + height * 0.65)} C ${formatNumber(x - width * 0.15)} ${formatNumber(bounds.y + height * 0.85)} ${formatNumber(x + width * 0.9)} ${formatNumber(bounds.y + height)} ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y + height)}`
     : glyph === "clef-f"
       ? `M ${formatNumber(x)} ${formatNumber(centerY - staffSpace * 0.35)} q ${formatNumber(width * 0.6)} ${formatNumber(-staffSpace * 0.45)} ${formatNumber(width)} 0 M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY - staffSpace * 0.05)} h ${formatNumber(width * 0.65)} M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY + staffSpace * 0.25)} h ${formatNumber(width * 0.65)}`
-      : `M ${formatNumber(x + width * 0.9)} ${formatNumber(centerY - staffSpace * 0.7)} Q ${formatNumber(x)} ${formatNumber(centerY)} ${formatNumber(x + width * 0.9)} ${formatNumber(centerY + staffSpace * 0.7)} M ${formatNumber(x + width * 0.1)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)} M ${formatNumber(x + width * 0.7)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)}`;
+      : glyph === "clef-c"
+        ? `M ${formatNumber(x + width * 0.9)} ${formatNumber(centerY - staffSpace * 0.7)} Q ${formatNumber(x)} ${formatNumber(centerY)} ${formatNumber(x + width * 0.9)} ${formatNumber(centerY + staffSpace * 0.7)} M ${formatNumber(x + width * 0.1)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)} M ${formatNumber(x + width * 0.7)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)}`
+        : `M ${formatNumber(x + width * 0.25)} ${formatNumber(centerY - staffSpace * 0.55)} v ${formatNumber(staffSpace * 1.1)} M ${formatNumber(x + width * 0.75)} ${formatNumber(centerY - staffSpace * 0.55)} v ${formatNumber(staffSpace * 1.1)} M ${formatNumber(x + width * 0.25)} ${formatNumber(centerY)} h ${formatNumber(width * 0.5)}`;
   const octave = octaveChange === undefined ? "" : ` data-octave-change="${octaveChange}"`;
   const label = octaveChange === undefined ? `clef ${glyph}` : `clef ${glyph} octave ${octaveChange}`;
   return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(sourceId)}" data-glyph-id="${glyph}"${octave} aria-label="${escapeXml(label)}" data-bounds="${rectString(bounds)}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/></g>`;
@@ -164,11 +167,16 @@ function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[], readingOrd
 }
 
 function renderNotehead(item: NoteheadGeometry): string {
-  const glyph: GlyphId = item.filled ? "notehead-filled" : item.bounds.width > item.bounds.height * 1.4 ? "notehead-whole" : "notehead-open";
+  const glyph: GlyphId = item.percussionNotehead === "x" ? "notehead-x" : item.filled ? "notehead-filled" : item.bounds.width > item.bounds.height * 1.4 ? "notehead-whole" : "notehead-open";
   const definition = glyphDefinition(glyph);
   const staffSpace = item.bounds.height / 0.85;
   const ledgerLines = renderLedgerLines(item, staffSpace);
-  const note = element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `note ${item.pitch.step}${item.pitch.octave}` , definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`);
+  const percussion = item.percussionInstrumentId === undefined ? "" : ` data-percussion-instrument-id="${escapeXml(item.percussionInstrumentId)}"`;
+  const label = item.percussionInstrumentId === undefined ? `note ${item.pitch.step}${item.pitch.octave}` : `percussion ${item.percussionNotehead ?? "normal"} note ${item.pitch.step}${item.pitch.octave} instrument ${item.percussionInstrumentId}`;
+  const body = item.percussionNotehead === "x"
+    ? `path d="M ${formatNumber(item.center.x - item.bounds.width * 0.42)} ${formatNumber(item.center.y - item.bounds.height * 0.5)} L ${formatNumber(item.center.x + item.bounds.width * 0.42)} ${formatNumber(item.center.y + item.bounds.height * 0.5)} M ${formatNumber(item.center.x + item.bounds.width * 0.42)} ${formatNumber(item.center.y - item.bounds.height * 0.5)} L ${formatNumber(item.center.x - item.bounds.width * 0.42)} ${formatNumber(item.center.y + item.bounds.height * 0.5)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, item.bounds.height * 0.18))}"`
+    : `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`;
+  const note = element(item, glyph, body, label, definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`).replace(" data-bounds=", `${percussion} data-bounds=`);
   return `${ledgerLines}${note}`;
 }
 

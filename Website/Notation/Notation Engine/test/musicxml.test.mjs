@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { engraveScore, exportMusicXml, parseMusicXml, renderScoreSvg, serializeScore, validateScore } from "../dist/index.js";
+import { engraveScore, exportMusicXml, layoutScore, parseMusicXml, renderScoreSvg, serializeScore, validateScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
 const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
@@ -10,6 +10,7 @@ const repeatFixturePath = new URL("./fixtures/phase-7-repeats.musicxml", import.
 const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.meta.url);
 const graceFixturePath = new URL("./fixtures/phase-7-grace.musicxml", import.meta.url);
 const chordSymbolFixturePath = new URL("./fixtures/phase-7-chord-symbols.musicxml", import.meta.url);
+const multipleVoicesFixturePath = new URL("./fixtures/phase-7-multiple-voices.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
@@ -55,6 +56,59 @@ test("round-trips supported chord-symbol semantics and renders deterministic geo
   const invalid = structuredClone(parsed.document);
   invalid.parts[0].staves[0].measures[0].chordSymbols[0].alterations[0].degree = 14;
   assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_CHORD_SYMBOL_ALTERATION"));
+});
+
+test("preserves exact multi-voice timing and round-trips a beamed grand-staff fixture deterministically", async () => {
+  const source = await readFile(multipleVoicesFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.ok(parsed.document);
+  assert.deepEqual(validateScore(parsed.document), []);
+
+  const upper = parsed.document.parts[0].staves[0].measures[0];
+  const lower = parsed.document.parts[0].staves[1].measures[0];
+  assert.equal(parsed.document.parts[0].staves.length, 2);
+  assert.equal(upper.voices.length, 2);
+  assert.deepEqual(upper.voices.map((voice) => voice.events.map(({ onsetPosition }) => onsetPosition)), [
+    [{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 8 }, { numerator: 1, denominator: 4 }],
+    [{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 8 }, { numerator: 1, denominator: 4 }, { numerator: 3, denominator: 8 }],
+  ]);
+  assert.deepEqual(lower.voices.map((voice) => voice.events.map(({ onsetPosition }) => onsetPosition)), [[
+    { numerator: 0, denominator: 1 }, { numerator: 1, denominator: 4 },
+    { numerator: 1, denominator: 2 }, { numerator: 3, denominator: 4 },
+  ]]);
+
+  const engraved = engraveScore(parsed.document);
+  assert.deepEqual(engraved.diagnostics, []);
+  assert.deepEqual(engraved, engraveScore(parsed.document));
+  const [upperVoice1, upperVoice2] = engraved.geometry.staves[0].measures[0].voices;
+  assert.ok(upperVoice1);
+  assert.ok(upperVoice2);
+  assert.ok(upperVoice1.stems.length > 0);
+  assert.ok(upperVoice1.stems.every(({ direction }) => direction === "up"));
+  assert.ok(upperVoice2.stems.length > 0);
+  assert.ok(upperVoice2.stems.every(({ direction }) => direction === "down"));
+  assert.deepEqual(upperVoice1.beams.map(({ eventIds, direction }) => ({ eventIds, direction })), [{
+    eventIds: upper.voices[0].events.slice(0, 2).map(({ id }) => id), direction: "up",
+  }]);
+  assert.deepEqual(upperVoice2.beams.map(({ eventIds, direction }) => ({ eventIds, direction })), [
+    { eventIds: upper.voices[1].events.slice(0, 2).map(({ id }) => id), direction: "down" },
+    { eventIds: upper.voices[1].events.slice(2, 4).map(({ id }) => id), direction: "down" },
+  ]);
+  const firstLayout = layoutScore(engraved.geometry);
+  assert.deepEqual(firstLayout.diagnostics, []);
+  assert.deepEqual(firstLayout, layoutScore(engraved.geometry));
+
+  const exported = exportMusicXml(parsed.document);
+  assert.deepEqual(exported.diagnostics, []);
+  const reparsed = parseMusicXml(exported.source);
+  assert.deepEqual(reparsed.diagnostics, []);
+  assert.ok(reparsed.document);
+  const eventSemantics = (document) => document.parts[0].staves.map((staff) => staff.measures.map((measure) =>
+    measure.voices.map((voice) => voice.events.map(({ id, ...event }) => event))));
+  assert.deepEqual(eventSemantics(reparsed.document), eventSemantics(parsed.document));
+  assert.deepEqual(engraveScore(reparsed.document).geometry, engraved.geometry);
+  assert.deepEqual(layoutScore(engraveScore(reparsed.document).geometry), firstLayout);
 });
 
 test("round-trips repeat barlines and first-ending boundaries with semantic validation", async () => {

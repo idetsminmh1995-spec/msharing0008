@@ -27,9 +27,26 @@ export interface LyricSyllable {
   readonly extend?: "start" | "continue" | "stop";
 }
 
+export interface BeamMark {
+  readonly number: number;
+  readonly value: "begin" | "continue" | "end";
+}
+
 export interface GraceNote {
   readonly pitch: Pitch;
   readonly slash?: boolean;
+}
+
+export interface UnpitchedNoteMetadata {
+  readonly instrumentId: string;
+  readonly notehead?: "normal" | "x";
+}
+
+export interface PercussionInstrumentMapping {
+  readonly id: string;
+  readonly name: string;
+  /** Supported MusicXML midi-unpitched values: 36 kick, 38 snare, 42 closed hi-hat. */
+  readonly midiUnpitched: 36 | 38 | 42;
 }
 
 export interface NoteEvent {
@@ -38,7 +55,10 @@ export interface NoteEvent {
   readonly duration: WrittenDuration;
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
+  readonly beams?: readonly BeamMark[];
   readonly pitch: Pitch;
+  /** Present when pitch is a MusicXML display position for an unpitched percussion event. */
+  readonly unpitched?: UnpitchedNoteMetadata;
   readonly graceNotes?: readonly GraceNote[];
   readonly tuplet?: TupletRatio;
   readonly tieStart?: boolean;
@@ -66,6 +86,7 @@ export interface ChordEvent {
   readonly duration: WrittenDuration;
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
+  readonly beams?: readonly BeamMark[];
   readonly pitches: readonly Pitch[];
   readonly graceNotes?: readonly GraceNote[];
   readonly pitchTies?: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[];
@@ -130,11 +151,21 @@ export interface Staff {
 
 export type InstrumentFamily = "keyboard" | "percussion" | "plucked" | "strings" | "woodwind" | "brass" | "voice" | "other";
 
+/** Explicit pitch bounds for a particular instrument, in its written-pitch representation. */
+export interface InstrumentPitchRange {
+  readonly lowest: Pitch;
+  readonly highest: Pitch;
+}
+
 /** Optional instrument facts; transposition is written pitch to concert pitch. */
 export interface InstrumentMetadata {
   readonly name: string;
   readonly family: InstrumentFamily;
   readonly transposition?: Readonly<{ readonly chromaticSemitones: number; readonly diatonicSteps: number }>;
+  /** No range is inferred from a broad family label. */
+  readonly range?: InstrumentPitchRange;
+  /** Out-of-range notes warn by default; `error` makes validation/transposition atomic. */
+  readonly rangePolicy?: "ignore" | "warn" | "error";
 }
 
 export interface Part {
@@ -142,6 +173,7 @@ export interface Part {
   readonly name: string;
   readonly staves: readonly Staff[];
   readonly instrument?: InstrumentMetadata;
+  readonly percussionInstruments?: readonly PercussionInstrumentMapping[];
 }
 
 export interface ScoreDocument {
@@ -208,6 +240,13 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
   }
   for (const part of document.parts) {
     checkUniqueId(part.id, "part", ids, diagnostics);
+    const percussionIds = new Set<string>();
+    for (const percussion of part.percussionInstruments ?? []) {
+      if (percussion.id.trim().length === 0 || percussion.name.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_PERCUSSION_INSTRUMENT_MAPPING", message: `Part ${part.id} percussion instrument id and name must not be empty` });
+      if (percussionIds.has(percussion.id)) diagnostics.push({ severity: "error", code: "DUPLICATE_PERCUSSION_INSTRUMENT_ID", message: `Part ${part.id} has duplicate percussion instrument id ${percussion.id}` });
+      percussionIds.add(percussion.id);
+      if (![36, 38, 42].includes(percussion.midiUnpitched)) diagnostics.push({ severity: "error", code: "UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING", message: `Part ${part.id} percussion instrument ${percussion.id} uses an unsupported mapping` });
+    }
     if (part.instrument !== undefined) {
       if (part.instrument.name.trim().length === 0) diagnostics.push({ severity: "error", code: "EMPTY_INSTRUMENT_NAME", message: `Part ${part.id} instrument name must not be empty` });
       if (!instrumentFamilies.has(part.instrument.family)) {
@@ -215,6 +254,16 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
       }
       if (part.instrument.transposition !== undefined && (!Number.isInteger(part.instrument.transposition.chromaticSemitones) || !Number.isInteger(part.instrument.transposition.diatonicSteps))) {
         diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_TRANSPOSITION", message: `Part ${part.id} instrument transposition must use integer chromatic and diatonic intervals` });
+      }
+      if (part.instrument.rangePolicy !== undefined && !["ignore", "warn", "error"].includes(part.instrument.rangePolicy)) {
+        diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_RANGE_POLICY", message: `Part ${part.id} instrument range policy must be ignore, warn, or error` });
+      }
+      if (part.instrument.range !== undefined) {
+        validatePitch(part.instrument.range.lowest, `${part.id}-range-lowest`, diagnostics);
+        validatePitch(part.instrument.range.highest, `${part.id}-range-highest`, diagnostics);
+        if (pitchSemitones(part.instrument.range.lowest) > pitchSemitones(part.instrument.range.highest)) {
+          diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_RANGE", message: `Part ${part.id} instrument range lowest pitch must not exceed its highest pitch` });
+        }
       }
     }
     if (part.staves.length === 0) {
@@ -315,6 +364,11 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             if (event.onset !== undefined && (!Number.isFinite(event.onset) || event.onset < 0)) {
               diagnostics.push({ severity: "error", code: "INVALID_EVENT_ONSET", message: `Event ${event.id} onset must be finite and non-negative` });
             }
+            for (const beam of (event.kind === "rest" ? [] : event.beams ?? [])) {
+              if (!Number.isInteger(beam.number) || beam.number <= 0 || (beam.value !== "begin" && beam.value !== "continue" && beam.value !== "end")) {
+                diagnostics.push({ severity: "error", code: "INVALID_BEAM_MARK", message: `Event ${event.id} has an invalid beam marker` });
+              }
+            }
             validateDuration(event.duration, event.id, diagnostics);
             if (event.duration === undefined || event.duration === null || typeof event.duration !== "object") {
               continue;
@@ -360,6 +414,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             if (event.kind !== "rest") {
               for (const [graceIndex, grace] of (event.graceNotes ?? []).entries()) {
                 validatePitch(grace.pitch, `${event.id}-grace-${graceIndex + 1}`, diagnostics);
+                validateInstrumentPitch(grace.pitch, `${event.id}-grace-${graceIndex + 1}`, part, diagnostics);
                 if (grace.slash !== undefined && typeof grace.slash !== "boolean") diagnostics.push({ severity: "error", code: "INVALID_GRACE_NOTE_SLASH", message: `Event ${event.id} grace note slash flag must be boolean` });
               }
               for (const lyric of event.lyricSyllables ?? []) {
@@ -370,6 +425,12 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             }
             if (event.kind === "note") {
               validatePitch(event.pitch, event.id, diagnostics);
+              if (event.unpitched !== undefined) {
+                if (event.unpitched.instrumentId.trim().length === 0 || !percussionIds.has(event.unpitched.instrumentId)) diagnostics.push({ severity: "error", code: "UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE", message: `Event ${event.id} references an unmapped percussion instrument ${event.unpitched.instrumentId}` });
+                if (event.unpitched.notehead !== undefined && event.unpitched.notehead !== "normal" && event.unpitched.notehead !== "x") diagnostics.push({ severity: "error", code: "UNSUPPORTED_PERCUSSION_NOTEHEAD", message: `Event ${event.id} uses an unsupported percussion notehead` });
+                for (const articulation of event.articulations ?? []) if (articulation !== "staccato") diagnostics.push({ severity: "error", code: "UNSUPPORTED_PERCUSSION_ARTICULATION", message: `Event ${event.id} uses unsupported percussion articulation ${articulation}` });
+              }
+              validateInstrumentPitch(event.pitch, event.id, part, diagnostics);
             } else if (event.kind === "chord") {
               if (event.pitches.length === 0) {
                 diagnostics.push({
@@ -380,6 +441,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               }
               for (const pitch of event.pitches) {
                 validatePitch(pitch, event.id, diagnostics);
+                validateInstrumentPitch(pitch, event.id, part, diagnostics);
               }
               if (event.pitchTies !== undefined && (event.pitchTies.length !== event.pitches.length || event.pitchTies.some((ties) => (ties.tieStart !== undefined && typeof ties.tieStart !== "boolean") || (ties.tieStop !== undefined && typeof ties.tieStop !== "boolean")))) {
                 diagnostics.push({ severity: "error", code: "INVALID_CHORD_TIES", message: `Chord ${event.id} tie flags must align with its pitches` });
@@ -514,6 +576,25 @@ function validatePitch(pitch: Pitch, eventId: string, diagnostics: Diagnostic[])
       message: `Event ${eventId} pitch octave must be an integer`,
     });
   }
+}
+
+function validateInstrumentPitch(pitch: Pitch, eventId: string, part: Part, diagnostics: Diagnostic[]): void {
+  const metadata = part.instrument;
+  const range = metadata?.range;
+  if (metadata === undefined || range === undefined || metadata.rangePolicy === "ignore") return;
+  const midi = pitchSemitones(pitch);
+  if (!Number.isFinite(midi) || midi < pitchSemitones(range.lowest) || midi > pitchSemitones(range.highest)) {
+    diagnostics.push({
+      severity: metadata.rangePolicy === "error" ? "error" : "warning",
+      code: "INSTRUMENT_RANGE_EXCEEDED",
+      message: `Event ${eventId} pitch is outside the declared written range for instrument ${metadata.name}`,
+    });
+  }
+}
+
+function pitchSemitones(pitch: Pitch): number {
+  const natural: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  return (pitch.octave + 1) * 12 + (natural[pitch.step] ?? Number.NaN) + pitch.alter;
 }
 
 function isValidTimingPosition(value: TimingPosition): boolean {

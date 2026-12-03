@@ -1,5 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { ChordEvent, NoteEvent, ScoreDocument, ScoreEvent } from "../document/model.js";
+import type { ChordEvent, InstrumentMetadata, NoteEvent, ScoreDocument, ScoreEvent } from "../document/model.js";
 import type { KeySignature, Pitch, PitchStep } from "./primitives.js";
 
 export interface TranspositionInterval {
@@ -13,6 +13,8 @@ export type KeySignaturePolicy = "preserve" | "transpose";
 
 export interface TranspositionOptions {
   readonly keySignaturePolicy?: KeySignaturePolicy;
+  /** Overrides a part's declared range policy; absent means its metadata policy or `warn`. */
+  readonly rangePolicy?: "ignore" | "warn" | "error";
   /** Maximum absolute accidental to generate. Defaults to double accidental. */
   readonly accidentalLimit?: number;
   /** Supported semantic octave interval. Defaults to MusicXML's -1 through 9 range. */
@@ -48,10 +50,27 @@ export function transposeScore(
     return { document, diagnostics: [diagnostic("error", "INVALID_KEY_SIGNATURE_POLICY", "Key signature policy must be preserve or transpose")] };
   }
 
-  const transposeEvent = (event: ScoreEvent): ScoreEvent => {
+  const transposeEvent = (event: ScoreEvent, instrument: InstrumentMetadata | undefined): ScoreEvent => {
     if (event.kind === "rest") return event;
-    if (event.kind === "note") return { ...event, pitch: transposePitch(event.pitch, interval, accidentalLimit, octaveRange, event.id, diagnostics) } satisfies NoteEvent;
-    return { ...event, pitches: event.pitches.map((pitch, index) => transposePitch(pitch, interval, accidentalLimit, octaveRange, `${event.id}[${index}]`, diagnostics)) } satisfies ChordEvent;
+    const applyRangePolicy = (pitch: Pitch, eventLabel: string): Pitch => {
+      const result = transposePitch(pitch, interval, accidentalLimit, octaveRange, eventLabel, diagnostics);
+      const policy = options.rangePolicy ?? instrument?.rangePolicy ?? "warn";
+      const range = instrument?.range;
+      if (policy !== "ignore" && range !== undefined && !withinRange(result, range.lowest, range.highest)) {
+        diagnostics.push(diagnostic(policy === "error" ? "error" : "warning", "INSTRUMENT_RANGE_EXCEEDED", `Transposition of event ${eventLabel} leaves the declared written range for instrument ${instrument?.name ?? "<unnamed>"}`));
+      }
+      return result;
+    };
+    const graceNotes = event.graceNotes?.map((grace, index) => ({
+      ...grace,
+      pitch: applyRangePolicy(grace.pitch, `${event.id}-grace-${index + 1}`),
+    }));
+    if (event.kind === "note") return { ...event, pitch: applyRangePolicy(event.pitch, event.id), ...(graceNotes === undefined ? {} : { graceNotes }) } satisfies NoteEvent;
+    return {
+      ...event,
+      pitches: event.pitches.map((pitch, index) => applyRangePolicy(pitch, `${event.id}[${index}]`)),
+      ...(graceNotes === undefined ? {} : { graceNotes }),
+    } satisfies ChordEvent;
   };
   const fifthsDelta = 7 * interval.chromaticSemitones - 12 * interval.diatonicSteps;
   const parts = document.parts.map((part) => ({
@@ -71,7 +90,7 @@ export function transposeScore(
         return {
           ...measure,
           keySignature,
-          voices: measure.voices.map((voice) => ({ ...voice, events: voice.events.map(transposeEvent) })),
+          voices: measure.voices.map((voice) => ({ ...voice, events: voice.events.map((event) => transposeEvent(event, part.instrument)) })),
         };
       }),
     })),
@@ -113,7 +132,11 @@ export function transposeScoreByInstrumentMetadata(
     const selected = direction === "written-to-concert"
       ? interval
       : { chromaticSemitones: -interval.chromaticSemitones, diatonicSteps: -interval.diatonicSteps };
-    const result = transposeScore({ ...document, parts: [part] }, selected, options);
+    const result = transposeScore({ ...document, parts: [part] }, selected, {
+      ...options,
+      // The declared instrument bounds are written-pitch bounds, not concert-pitch bounds.
+      ...(direction === "written-to-concert" ? { rangePolicy: "ignore" as const } : {}),
+    });
     diagnostics.push(...result.diagnostics);
     return result.document.parts[0] ?? part;
   });
@@ -155,4 +178,13 @@ function transposePitch(
 
 function diagnostic(severity: Diagnostic["severity"], code: string, message: string): Diagnostic {
   return { severity, code, message };
+}
+
+function withinRange(pitch: Pitch, lowest: Pitch, highest: Pitch): boolean {
+  const value = midiValue(pitch);
+  return Number.isFinite(value) && value >= midiValue(lowest) && value <= midiValue(highest);
+}
+
+function midiValue(pitch: Pitch): number {
+  return (pitch.octave + 1) * 12 + naturalSemitones[pitch.step] + pitch.alter;
 }

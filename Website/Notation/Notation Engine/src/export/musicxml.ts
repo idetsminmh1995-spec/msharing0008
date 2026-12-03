@@ -11,11 +11,17 @@ export interface MusicXmlExportResult {
 export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
   const diagnostics: Diagnostic[] = [];
   for (const part of document.parts) {
-    if (part.instrument !== undefined && part.instrument.family !== "other") diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", message: `Part ${part.id} instrument family '${part.instrument.family}' has no equivalent in the current MusicXML export subset` });
+    if (part.instrument !== undefined && part.instrument.family !== "other" && !(part.instrument.family === "percussion" && (part.percussionInstruments?.length ?? 0) > 0)) diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", message: `Part ${part.id} instrument family '${part.instrument.family}' has no equivalent in the current MusicXML export subset` });
+    if (part.instrument?.range !== undefined) diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_RANGE_NOT_PRESERVED", message: `Part ${part.id} declared instrument pitch range has no equivalent in the current MusicXML export subset` });
     part.staves.forEach((staff, staffIndex) => {
       if (staff.name !== `${part.id} staff ${staffIndex + 1}`) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_NAME_NOT_PRESERVED", message: `Staff ${staff.id} name cannot be represented by the current MusicXML export subset` });
       const warnedLabels = new Set<string>();
+      for (const instrument of part.percussionInstruments ?? []) if (![36, 38, 42].includes(instrument.midiUnpitched)) diagnostics.push({ severity: "warning", code: "EXPORT_UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING", message: `Part ${part.id} percussion instrument ${instrument.id} uses an unsupported MIDI mapping` });
       for (const measure of staff.measures) for (const voice of measure.voices) {
+        for (const event of voice.events) if (event.kind === "note" && event.unpitched !== undefined) {
+          if (!(part.percussionInstruments ?? []).some((instrument) => instrument.id === event.unpitched?.instrumentId && [36, 38, 42].includes(instrument.midiUnpitched))) diagnostics.push({ severity: "warning", code: "EXPORT_UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING", message: `Event ${event.id} references percussion instrument ${event.unpitched.instrumentId} without a supported instrument mapping` });
+          if (event.unpitched.notehead !== undefined && event.unpitched.notehead !== "normal" && event.unpitched.notehead !== "x") diagnostics.push({ severity: "warning", code: "EXPORT_UNSUPPORTED_PERCUSSION_NOTEHEAD", message: `Event ${event.id} uses an unsupported percussion notehead` });
+        }
         if (voice.label !== undefined && voice.label.length > 0 && !warnedLabels.has(voice.label)) {
           diagnostics.push({ severity: "warning", code: "EXPORT_VOICE_LABEL_NOT_PRESERVED", message: `Voice ${voice.id} label cannot be represented independently from its MusicXML voice identifier` });
           warnedLabels.add(voice.label);
@@ -56,7 +62,11 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
     if (part.staves.some((staff) => staff.measures.length !== (part.staves[0]?.measures.length ?? 0))) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_MEASURE_MISMATCH", message: `Part ${part.id} has staves with different measure counts` });
     return `<part id="${escapeXml(part.id)}">${partXml.join("")}</part>`;
   });
-  const partList = document.parts.map((part) => `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name>${part.instrument === undefined ? "" : `<score-instrument id="${escapeXml(`${part.id}-instrument`)}"><instrument-name>${escapeXml(part.instrument.name)}</instrument-name></score-instrument>`}</score-part>`).join("");
+  const partList = document.parts.map((part) => {
+    const declaredInstrument = part.instrument === undefined ? "" : `<score-instrument id="${escapeXml(`${part.id}-instrument`)}"><instrument-name>${escapeXml(part.instrument.name)}</instrument-name></score-instrument>`;
+    const percussion = (part.percussionInstruments ?? []).map((instrument) => `<score-instrument id="${escapeXml(instrument.id)}"><instrument-name>${escapeXml(instrument.name)}</instrument-name></score-instrument><midi-instrument id="${escapeXml(instrument.id)}"><midi-unpitched>${instrument.midiUnpitched}</midi-unpitched></midi-instrument>`).join("");
+    return `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name>${declaredInstrument}${percussion}</score-part>`;
+  }).join("");
   const source = `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><work><work-title>${escapeXml(document.title)}</work-title></work><part-list>${partList}</part-list>${parts.join("")}</score-partwise>`;
   return { source, diagnostics };
 }
@@ -146,7 +156,9 @@ function canonicalVoiceIdentifier(voice: Voice, fallbackVoiceNumber: number, dia
 }
 
 function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alter: number; readonly octave: number } | null, ticks: number, voice: string, staff: number, chordTone: boolean, chordTie?: Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>): string {
-  const pitchXml = pitch === null ? "<rest/>" : `<pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch>`;
+  const pitchXml = pitch === null ? "<rest/>" : event.kind === "note" && event.unpitched !== undefined
+    ? `<unpitched><display-step>${pitch.step}</display-step><display-octave>${pitch.octave}</display-octave></unpitched>`
+    : `<pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch>`;
   const chordXml = chordTone ? "<chord/>" : "";
   const tieFlags = chordTie ?? event;
   const ties = "tieStart" in tieFlags && tieFlags.tieStart ? '<tie type="start"/>' : "";
@@ -161,8 +173,11 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
     ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml(lyric.verse)}">${lyric.syllabic === undefined ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml(lyric.text)}</text>${lyric.elision === undefined ? "" : `<elision>${escapeXml(lyric.elision)}</elision>`}${lyric.extend === undefined ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("")
     : "lyrics" in event ? (event.lyrics ?? []).map((text) => `<lyric><text>${escapeXml(text)}</text></lyric>`).join("") : "";
   const text = "text" in event && event.text ? `<text>${escapeXml(event.text)}</text>` : "";
+  const percussionInstrument = event.kind === "note" && event.unpitched !== undefined ? `<instrument id="${escapeXml(event.unpitched.instrumentId)}"/>` : "";
+  const percussionNotehead = event.kind === "note" && event.unpitched?.notehead !== undefined ? `<notehead>${event.unpitched.notehead}</notehead>` : "";
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
-  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
+  const beams = (event.kind === "rest" ? [] : event.beams ?? []).map((beam) => `<beam number="${beam.number}">${beam.value}</beam>`).join("");
+  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}${percussionInstrument}<voice>${escapeXml(voice)}</voice>${percussionNotehead}${notationXml}${text}${lyrics}<staff>${staff}</staff>${beams}</note>`;
 }
 
 function graceNoteXml(grace: GraceNote, voice: string, staff: number): string {

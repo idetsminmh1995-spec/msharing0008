@@ -16,6 +16,7 @@ import {
 import type { Diagnostic } from "../diagnostics.js";
 import type {
   BarlineMark,
+  BeamMark,
   ChordEvent,
   ChordSymbol,
   DirectionMark,
@@ -29,6 +30,7 @@ import type {
   ScoreEvent,
   Staff,
   Voice,
+  PercussionInstrumentMapping,
 } from "../document/model.js";
 
 interface XmlNode {
@@ -112,9 +114,13 @@ export function parseMusicXml(source: string, options: MusicXmlParseOptions = {}
   if (work !== undefined) warnUnsupportedChildren(work, ["work-title"], diagnostics, "UNSUPPORTED_WORK_ELEMENT");
   const partList = firstChild(root, "part-list");
   if (partList !== undefined) warnUnsupportedChildren(partList, ["score-part"], diagnostics, "UNSUPPORTED_PART_LIST_ELEMENT");
+  const percussionByPart = new Map<string, PercussionInstrumentMapping[]>();
   for (const scorePart of children(partList, "score-part")) {
-    warnUnsupportedChildren(scorePart, ["part-name", "score-instrument"], diagnostics, "UNSUPPORTED_PART_METADATA");
-    for (const instrument of children(scorePart, "score-instrument")) warnUnsupportedChildren(instrument, ["instrument-name"], diagnostics, "UNSUPPORTED_INSTRUMENT_METADATA");
+    warnUnsupportedChildren(scorePart, ["part-name", "score-instrument", "midi-instrument"], diagnostics, "UNSUPPORTED_PART_METADATA");
+    const id = attr(scorePart, "id");
+    const mappings = parsePercussionInstrumentMappings(scorePart, diagnostics);
+    if (id !== undefined && mappings.length > 0) percussionByPart.set(id, mappings);
+    for (const instrument of children(scorePart, "score-instrument")) warnUnsupportedChildren(instrument, ["instrument-name", "midi-instrument"], diagnostics, "UNSUPPORTED_INSTRUMENT_METADATA");
   }
 
   const title = firstChild(firstChild(root, "work"), "work-title")?.text.trim()
@@ -139,7 +145,7 @@ export function parseMusicXml(source: string, options: MusicXmlParseOptions = {}
   for (let partIndex = 0; partIndex < partNodes.length; partIndex += 1) {
     const partNode = partNodes[partIndex];
     if (partNode === undefined) continue;
-    parts.push(parsePart(partNode, partIndex, partNames, instrumentNames, diagnostics));
+    parts.push(parsePart(partNode, partIndex, partNames, instrumentNames, percussionByPart.get(attr(partNode, "id") ?? "") ?? [], diagnostics));
   }
   const document: ScoreDocument = {
     schemaVersion: 1,
@@ -150,7 +156,7 @@ export function parseMusicXml(source: string, options: MusicXmlParseOptions = {}
   return { document, diagnostics };
 }
 
-function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, instrumentNames: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): Part {
+function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, instrumentNames: ReadonlyMap<string, string>, percussionInstruments: readonly PercussionInstrumentMapping[], diagnostics: Diagnostic[]): Part {
   warnUnsupportedChildren(node, ["measure"], diagnostics, "UNSUPPORTED_PART_ELEMENT");
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
   const measureNodes = children(node, "measure");
@@ -159,8 +165,9 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
   for (const staffNumber of staffNumbers) {
     const measures: Measure[] = [];
     let state = DEFAULT_STATE;
+    const percussionById = new Map(percussionInstruments.map((mapping) => [mapping.id, mapping] as const));
     for (const [measureIndex, measureNode] of measureNodes.entries()) {
-      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true);
+      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true, percussionById);
       state = parsed.state;
       measures.push(parsed.measure);
     }
@@ -168,18 +175,41 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
   }
   const transposition = parsePartTransposition(measureNodes, diagnostics);
   const instrumentName = instrumentNames.get(partId);
+  const isPercussion = percussionInstruments.length > 0;
   return {
     id: partId,
     name: partNames.get(partId) ?? partName(partId),
     staves,
-    ...(instrumentName === undefined && transposition === undefined ? {} : {
+    ...(percussionInstruments.length === 0 ? {} : { percussionInstruments }),
+    ...(instrumentName === undefined && transposition === undefined && !isPercussion ? {} : {
       instrument: {
-        name: instrumentName ?? partNames.get(partId) ?? partName(partId),
-        family: "other" as const,
+        name: isPercussion ? (partNames.get(partId) ?? instrumentName ?? partName(partId)) : (instrumentName ?? partNames.get(partId) ?? partName(partId)),
+        family: isPercussion ? "percussion" as const : "other" as const,
         ...(transposition === undefined ? {} : { transposition }),
       },
     }),
   };
+}
+
+function parsePercussionInstrumentMappings(scorePart: XmlNode, diagnostics: Diagnostic[]): PercussionInstrumentMapping[] {
+  const names = new Map(children(scorePart, "score-instrument").flatMap((instrument) => {
+    const id = attr(instrument, "id");
+    return id === undefined ? [] : [[id, childText(instrument, "instrument-name")?.trim() || id] as const];
+  }));
+  const mappings: PercussionInstrumentMapping[] = [];
+  for (const midiInstrument of children(scorePart, "midi-instrument")) {
+    warnUnsupportedChildren(midiInstrument, ["midi-unpitched"], diagnostics, "UNSUPPORTED_MIDI_INSTRUMENT_METADATA");
+    const id = attr(midiInstrument, "id");
+    const value = childText(midiInstrument, "midi-unpitched");
+    if (value === undefined) continue;
+    const midiUnpitched = Number(value);
+    if (id === undefined || !names.has(id) || !Number.isInteger(midiUnpitched) || ![36, 38, 42].includes(midiUnpitched)) {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING", `MusicXML percussion mapping '${value}' is outside the supported kick/snare/closed-hi-hat subset`, midiInstrument));
+      continue;
+    }
+    mappings.push({ id, name: names.get(id) ?? id, midiUnpitched: midiUnpitched as 36 | 38 | 42 });
+  }
+  return mappings;
 }
 
 function parsePartTransposition(measures: readonly XmlNode[], diagnostics: Diagnostic[]): { readonly chromaticSemitones: number; readonly diatonicSteps: number } | undefined {
@@ -229,6 +259,7 @@ function parseMeasure(
   diagnostics: Diagnostic[],
   staffNumber = 1,
   parseAttributesNode = true,
+  percussionById: ReadonlyMap<string, PercussionInstrumentMapping> = new Map(),
 ): { readonly state: PartState; readonly measure: Measure } {
   const attributeNodes = children(node, "attributes");
   const firstNoteOffset = children(node, "note")[0]?.offset;
@@ -311,7 +342,8 @@ function parseMeasure(
       }
       continue;
     }
-    let event = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
+    const eventId = `${measureId}${staffNumber === 1 ? "" : `-staff-${staffNumber}`}-event-${eventIndex + 1}`;
+    let event = parseNote(child, state.divisions, eventId, cursor, isTargetStaff ? diagnostics : [], percussionById);
     if (!isTargetStaff) {
       if (event !== null && !hasChild(child, "chord")) cursor = addTimingPositions(cursor, effectiveTimingDuration(event.duration, event.tuplet));
       continue;
@@ -327,12 +359,17 @@ function parseMeasure(
     const events = voices.get(voiceId) ?? [];
     if (hasChild(child, "chord") && events.length > 0) {
       const previous = events[events.length - 1];
-      if (previous !== undefined && event.kind === "note" && chordToneMetadataDiffers(previous, event)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_TONE_METADATA", "Chord-tone-specific articulation, lyric, or text metadata cannot be represented independently", child));
-      const merged = previous === undefined ? null : mergeChord(previous, event);
-      if (merged !== null) events[events.length - 1] = merged;
-      else {
-        diagnostics.push(xmlDiagnostic("warning", "CHORD_DURATION_MISMATCH", "Chord note does not match the preceding event's duration or tuplet; retained as a separate note", child));
+      if ((event.kind === "note" && event.unpitched !== undefined) || (previous?.kind === "note" && previous.unpitched !== undefined)) {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_UNPITCHED_CHORD", "Unpitched percussion chord tones are not represented; the event is retained separately", child));
         events.push(event);
+      } else {
+        if (previous !== undefined && event.kind === "note" && chordToneMetadataDiffers(previous, event)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_TONE_METADATA", "Chord-tone-specific articulation, lyric, or text metadata cannot be represented independently", child));
+        const merged = previous === undefined ? null : mergeChord(previous, event);
+        if (merged !== null) events[events.length - 1] = merged;
+        else {
+          diagnostics.push(xmlDiagnostic("warning", "CHORD_DURATION_MISMATCH", "Chord note does not match the preceding event's duration or tuplet; retained as a separate note", child));
+          events.push(event);
+        }
       }
     } else {
       events.push(event);
@@ -544,9 +581,9 @@ function parseGraceNote(node: XmlNode, diagnostics: Diagnostic[]): GraceNote | u
   return pitch === null ? undefined : { pitch, ...(slash === undefined ? {} : { slash }) };
 }
 
-function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
+function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[], percussionById: ReadonlyMap<string, PercussionInstrumentMapping>): ScoreEvent | null {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTE_ATTRIBUTE", "MusicXML note attributes are not represented by the semantic event model", node));
-  warnUnsupportedChildren(node, ["chord", "pitch", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
+  warnUnsupportedChildren(node, ["chord", "pitch", "unpitched", "instrument", "notehead", "rest", "duration", "voice", "staff", "tie", "beam", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
   const tieNodes = children(node, "tie");
   for (const tie of tieNodes) {
     const type = attr(tie, "type");
@@ -578,7 +615,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   const displayFields = [
     ...(children(node, "dot").length === 0 ? [] : ["dot"]),
     ...(firstChild(node, "accidental") === undefined ? [] : ["accidental"]),
-    ...(firstChild(node, "notehead") === undefined ? [] : ["notehead"]),
+    ...(firstChild(node, "notehead") === undefined || firstChild(node, "unpitched") !== undefined ? [] : ["notehead"]),
     ...(typeNode !== undefined && (typeDuration === undefined || typeDuration.numerator !== writtenDuration.numerator || typeDuration.denominator !== writtenDuration.denominator) ? ["type"] : []),
   ];
   if (displayFields.length > 0) {
@@ -592,11 +629,24 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   const tuplet = parseTuplet(node, diagnostics);
   const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
   const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
+  const beams = children(node, "beam").flatMap((beam): BeamMark[] => {
+    if (Object.keys(beam.attributes).some((name) => name !== "number")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_BEAM_ATTRIBUTE", "Unsupported MusicXML beam attributes were ignored", beam));
+    const numberText = attr(beam, "number") ?? "1";
+    const number = parsePositiveInteger(numberText, "INVALID_BEAM_NUMBER", "Beam number must be a positive integer", beam, diagnostics);
+    const value = beam.text.trim();
+    if (number === undefined) return [];
+    if (value !== "begin" && value !== "continue" && value !== "end") {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_BEAM_VALUE", `MusicXML beam value ${value || "(empty)"} is not represented`, beam));
+      return [];
+    }
+    return [{ number, value }];
+  });
   const common = {
     id,
     duration: writtenDuration,
     onset: timingPositionValue(onsetPosition),
     onsetPosition,
+    ...(beams.length === 0 ? {} : { beams }),
     ...(tuplet === undefined ? {} : { tuplet }),
   };
   const articulations = parseArticulations(node);
@@ -606,22 +656,43 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   const rest = firstChild(node, "rest");
   if (rest !== undefined) {
     warnUnsupportedChildren(rest, [], diagnostics, "UNSUPPORTED_REST_ELEMENT");
+    if (beams.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_BEAM", "MusicXML beam relationships on rests are not modeled", node));
     if (Object.keys(rest.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_ATTRIBUTE", "MusicXML rest attributes are not represented by the semantic rest model", rest));
     if (articulations.length > 0 || lyrics.length > 0 || (text !== undefined && text.length > 0)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
-    return { kind: "rest", ...common } satisfies RestEvent;
+    const { beams: _beams, ...restCommon } = common;
+    return { kind: "rest", ...restCommon } satisfies RestEvent;
   }
   const pitchNode = firstChild(node, "pitch");
-  if (pitchNode === undefined) {
-    diagnostics.push(xmlDiagnostic("error", "MISSING_NOTE_PITCH", "A non-rest note must contain pitch", node));
+  const unpitchedNode = firstChild(node, "unpitched");
+  if (pitchNode !== undefined && unpitchedNode !== undefined) diagnostics.push(xmlDiagnostic("warning", "AMBIGUOUS_PERCUSSION_PITCH", "A note containing both pitch and unpitched uses its unpitched display position", unpitchedNode));
+  if (pitchNode === undefined && unpitchedNode === undefined) {
+    diagnostics.push(xmlDiagnostic("error", "MISSING_NOTE_PITCH", "A non-rest note must contain pitch or unpitched display position", node));
     return null;
   }
-  const pitch = parsePitch(pitchNode, diagnostics);
+  const pitch = unpitchedNode === undefined ? parsePitch(pitchNode as XmlNode, diagnostics) : parseUnpitchedDisplayPitch(unpitchedNode, diagnostics);
   if (pitch === null) return null;
+  const instrumentNode = firstChild(node, "instrument");
+  const instrumentId = attr(instrumentNode, "id");
+  let unpitched: NoteEvent["unpitched"];
+  if (unpitchedNode !== undefined) {
+    const mapping = instrumentId === undefined ? undefined : percussionById.get(instrumentId);
+    if (mapping === undefined) {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PERCUSSION_INSTRUMENT_REFERENCE", `Unpitched note references unmapped percussion instrument '${instrumentId ?? "(missing)"}'`, instrumentNode ?? unpitchedNode));
+    } else {
+      const requestedHead = childText(node, "notehead") ?? "normal";
+      const notehead = requestedHead === "x" || requestedHead === "normal" ? requestedHead : "normal";
+      if (notehead !== requestedHead) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PERCUSSION_NOTEHEAD", `Percussion notehead '${requestedHead}' is not supported; normal used`, firstChild(node, "notehead") ?? node));
+      unpitched = { instrumentId: mapping.id, ...(notehead === "normal" ? {} : { notehead }) };
+    }
+  } else if (instrumentNode !== undefined) {
+    diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PERCUSSION_INSTRUMENT_REFERENCE", "Instrument identity on a pitched note is not represented by the percussion subset", instrumentNode));
+  }
   return {
     kind: "note",
     ...common,
     pitch,
+    ...(unpitched === undefined ? {} : { unpitched }),
     ...(tieStart ? { tieStart: true } : {}),
     ...(tieStop ? { tieStop: true } : {}),
     ...(articulations.length === 0 ? {} : { articulations }),
@@ -729,6 +800,18 @@ function parsePitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
     return null;
   }
   return { step, alter, octave };
+}
+
+function parseUnpitchedDisplayPitch(node: XmlNode, diagnostics: Diagnostic[]): Pitch | null {
+  warnUnsupportedChildren(node, ["display-step", "display-octave"], diagnostics, "UNSUPPORTED_UNPITCHED_ELEMENT");
+  const step = childText(node, "display-step");
+  const octaveText = childText(node, "display-octave");
+  if (step !== "A" && step !== "B" && step !== "C" && step !== "D" && step !== "E" && step !== "F" && step !== "G") {
+    diagnostics.push(xmlDiagnostic("error", "INVALID_UNPITCHED_DISPLAY_POSITION", "Unpitched display-step must be A through G", node));
+    return null;
+  }
+  const octave = parseInteger(octaveText ?? "", "INVALID_UNPITCHED_DISPLAY_POSITION", "Unpitched display-octave must be an integer", node, diagnostics);
+  return octave === undefined ? null : { step, alter: 0, octave };
 }
 
 function parseTuplet(node: XmlNode, diagnostics: Diagnostic[]): { readonly actual: number; readonly normal: number } | undefined {

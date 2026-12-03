@@ -70,6 +70,7 @@ export interface ScoreGeometry {
   readonly kind: "score-geometry";
   readonly bounds: Rect;
   readonly staves: readonly StaffLayoutGeometry[];
+  readonly crossStaffBeams?: readonly BeamGeometry[];
 }
 
 export interface GeometryOptions {
@@ -124,10 +125,27 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
     }
   }
 
-  const scoreBounds = staves.length > 0
-    ? unionBounds(staves.map((staff) => staff.bounds))
-    : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
-  return { geometry: { kind: "score-geometry", staves, bounds: scoreBounds }, diagnostics };
+  const crossStaff = engraveCrossStaffBeams(document, staves, resolved.staffSpace);
+  for (const [staffIndex, staff] of staves.entries()) {
+    const measures = staff.measures.map((measure, measureIndex) => {
+      const changed = crossStaff.stems.get(`${staffIndex}:${measureIndex}`);
+      if (changed === undefined) return measure;
+      const voices = measure.voices.map((voice) => ({
+        ...voice,
+        stems: voice.stems.map((stem) => changed.get(`${stem.eventId}:${stem.pitchIndex}`) ?? stem),
+        flags: voice.flags.filter((flag) => !crossStaff.beamedEvents.has(`${staffIndex}:${measureIndex}:${flag.eventId}`)),
+      }));
+      const bounds = unionBounds([measure.bounds, ...voices.flatMap((voice) => voice.stems.map((stem) => stem.bounds))]);
+      return { ...measure, voices, bounds };
+    });
+    staves[staffIndex] = { ...staff, measures, bounds: unionBounds(measures.map((measure) => measure.bounds)) };
+  }
+  const crossStaffBeams = crossStaff.beams;
+  const scoreBounds = unionBounds([
+    ...(staves.length > 0 ? staves.map((staff) => staff.bounds) : [{ x: resolved.originX, y: resolved.originY, width: 0, height: 0 }]),
+    ...crossStaffBeams.map((beam) => beam.bounds),
+  ]);
+  return { geometry: { kind: "score-geometry", staves, crossStaffBeams, bounds: scoreBounds }, diagnostics };
 }
 
 export function engraveMeasure(
@@ -160,7 +178,11 @@ function engraveMeasureCore(
     meter: measure.meter,
   };
   const staff = staffGeometry(context, measure.id);
-  const voices = measure.voices.map((voice) => engraveVoice(voice, context));
+  const voices = measure.voices.map((voice, index) => engraveVoice(
+    voice,
+    context,
+    measure.voices.length > 1 ? (index % 2 === 0 ? "up" : "down") : undefined,
+  ));
   for (const direction of measure.directions ?? []) if (direction.kind === "navigation") {
     diagnostics.push({ severity: "warning", code: "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED", message: `Navigation mark ${direction.id} is positioned as text; its dedicated glyph is not yet engraved` });
   }
@@ -193,6 +215,95 @@ function engraveMeasureCore(
   return { kind: "measure", sourceId: measure.id, bounds, staff, voices, ties: [], slurs: [], marks };
 }
 
+interface CrossStaffBeamResult {
+  readonly beams: BeamGeometry[];
+  readonly stems: Map<string, Map<string, StemGeometry>>;
+  readonly beamedEvents: Set<string>;
+}
+
+function engraveCrossStaffBeams(document: ScoreDocument, staves: StaffLayoutGeometry[], staffSpace: number): CrossStaffBeamResult {
+  const groups = new Map<string, Array<{ staffIndex: number; measureIndex: number; event: ScoreEvent; voiceId: string }>>();
+  let geometryStaffIndex = 0;
+  for (const part of document.parts) {
+    const partStart = geometryStaffIndex;
+    geometryStaffIndex += part.staves.length;
+    for (const [localStaffIndex, sourceStaff] of part.staves.entries()) {
+      const staffIndex = partStart + localStaffIndex;
+      for (const [measureIndex, measure] of sourceStaff.measures.entries()) {
+        for (const voice of measure.voices) for (const event of voice.events) {
+          if (event.kind === "rest") continue;
+          for (const beam of event.beams ?? []) {
+            const voiceNumber = /-(\d+)$/.exec(voice.id)?.[1] ?? voice.id;
+            const key = `${part.id}:${measureIndex}:${voiceNumber}:${beam.number}`;
+            const records = groups.get(key) ?? [];
+            records.push({ staffIndex, measureIndex, event, voiceId: voice.id });
+            groups.set(key, records);
+          }
+        }
+      }
+    }
+  }
+  const beams: BeamGeometry[] = [];
+  const stems = new Map<string, Map<string, StemGeometry>>();
+  const beamedEvents = new Set<string>();
+  for (const [key, records] of groups) {
+    const staffIds = new Set(records.map((item) => item.staffIndex));
+    if (staffIds.size < 2) continue;
+    records.sort((left, right) => eventOnset(left.event) - eventOnset(right.event) || left.staffIndex - right.staffIndex);
+    const heads = records.map((record) => {
+      const geometry = staves[record.staffIndex]?.measures[record.measureIndex];
+      const head = geometry?.voices.flatMap((voice) => voice.noteheads).find((item) => item.eventId === record.event.id);
+      return { ...record, head };
+    }).filter((item): item is typeof item & { head: NoteheadGeometry } => item.head !== undefined);
+    if (heads.length < 2) continue;
+    const upper = Math.min(...heads.map((item) => item.staffIndex));
+    const lower = Math.max(...heads.map((item) => item.staffIndex));
+    const upperBottom = staves[upper]?.measures[heads[0]?.measureIndex ?? 0]?.staff.bottom ?? 0;
+    const lowerTop = staves[lower]?.measures[heads[0]?.measureIndex ?? 0]?.staff.top ?? upperBottom + staffSpace;
+    const beamY = (upperBottom + lowerTop) / 2;
+    const thickness = staffSpace * 0.35;
+    const first = heads[0];
+    const last = heads[heads.length - 1];
+    if (first === undefined || last === undefined) continue;
+    const polygon = [
+      { x: first.head.center.x, y: beamY - thickness / 2 },
+      { x: last.head.center.x, y: beamY - thickness / 2 },
+      { x: last.head.center.x, y: beamY + thickness / 2 },
+      { x: first.head.center.x, y: beamY + thickness / 2 },
+    ];
+    const sourceId = `${heads[0]?.event.id ?? "event"}-cross-staff-beam-${key.split(":")[2]}`;
+    beams.push({ kind: "beam", sourceId, eventIds: heads.map((item) => item.event.id), direction: "down", polygon, bounds: boundsOfPoints(polygon) });
+    for (const item of heads) {
+      const direction = item.staffIndex === upper ? "down" : "up";
+      const x = item.head.center.x;
+      const start = direction === "down"
+        ? { x, y: item.head.bounds.y + item.head.bounds.height }
+        : { x, y: item.head.bounds.y };
+      const stem: StemGeometry = {
+        kind: "stem", sourceId: item.event.id, eventId: item.event.id, pitchIndex: 0, direction,
+        start, end: { x, y: beamY },
+        bounds: { x, y: Math.min(start.y, beamY), width: 0.12 * staffSpace, height: Math.abs(start.y - beamY) },
+      };
+      const bucketKey = `${item.staffIndex}:${item.measureIndex}`;
+      const bucket = stems.get(bucketKey) ?? new Map<string, StemGeometry>();
+      bucket.set(`${item.event.id}:0`, stem);
+      stems.set(bucketKey, bucket);
+      beamedEvents.add(`${item.staffIndex}:${item.measureIndex}:${item.event.id}`);
+    }
+  }
+  return { beams, stems, beamedEvents };
+}
+
+function eventOnset(event: ScoreEvent): number {
+  return event.onsetPosition === undefined ? (event.onset ?? 0) : timingPositionValue(event.onsetPosition);
+}
+
+function boundsOfPoints(points: readonly { readonly x: number; readonly y: number }[]): Rect {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+}
+
 interface BeamCandidate {
   readonly event: NoteEvent | ChordEvent;
   readonly onset: number;
@@ -202,7 +313,7 @@ interface BeamCandidate {
   readonly effectiveValue: number;
 }
 
-function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeometry {
+function engraveVoice(voice: Voice, context: GeometryMeasureContext, voiceDirection?: "up" | "down"): VoiceGeometry {
   const noteheads: NoteheadGeometry[] = [];
   const stems: StemGeometry[] = [];
   const rests: RestGeometry[] = [];
@@ -238,9 +349,9 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext): VoiceGeome
       if (firstHead === undefined) {
         beamInputs.push(null);
       } else {
-        const direction = event.kind === "note"
+        const direction = voiceDirection ?? (event.kind === "note"
           ? noteDirection(resolvedEvent as NoteEvent, context)
-          : (firstHead.staffPosition < 4 ? "up" : "down");
+          : (firstHead.staffPosition < 4 ? "up" : "down"));
         const stemHead = eventHeads.reduce((chosen, head) => {
           if (direction === "up") return head.staffPosition > chosen.staffPosition ? head : chosen;
           return head.staffPosition < chosen.staffPosition ? head : chosen;

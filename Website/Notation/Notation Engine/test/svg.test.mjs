@@ -20,9 +20,9 @@ test("catalogs every Phase 5 fixture glyph with owned provenance and positive me
   assert.equal(GLYPH_CATALOG_VERSION, "phase-5-v1");
   const catalog = glyphCatalog();
   const expected = [
-    "notehead-filled", "notehead-open", "notehead-whole", "rest-quarter",
+    "notehead-filled", "notehead-x", "notehead-open", "notehead-whole", "rest-quarter",
     "accidental-sharp", "dot", "flag", "beam", "stem", "tie", "slur",
-    "staff-line", "ledger-line", "clef-g", "clef-f", "clef-c",
+    "staff-line", "ledger-line", "clef-g", "clef-f", "clef-c", "clef-percussion",
     "key-signature-sharp", "key-signature-flat", "key-signature-natural",
     "time-signature", "text-fallback",
   ];
@@ -188,7 +188,7 @@ test("diagnoses unsupported clefs and key signatures instead of dropping headers
       ...part,
       staves: part.staves.map((staff) => ({
         ...staff,
-        measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "percussion" }, keySignature: { fifths: 9, mode: "major" } })),
+        measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "TAB" }, keySignature: { fifths: 9, mode: "major" } })),
       })),
     })),
   };

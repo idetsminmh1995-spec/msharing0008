@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "phase-7-instrument-range",
+  "title": "Declared instrument range policy fixture",
+  "parts": [
+    {
+      "id": "bass-clarinet-part",
+      "name": "Bass Clarinet",
+      "instrument": {
+        "name": "Named Bass Clarinet (fixture policy only)",
+        "family": "woodwind",
+        "transposition": {
+          "chromaticSemitones": -14,
+          "diatonicSteps": -8
+        },
+        "range": {
+          "lowest": { "step": "C", "alter": 0, "octave": 3 },
+          "highest": { "step": "F", "alter": 0, "octave": 6 }
+        },
+        "rangePolicy": "error"
+      },
+      "staves": [
+        {
+          "id": "bass-clarinet-staff",
+          "name": "Bass Clarinet",
+          "measures": [
+            {
+              "id": "bass-clarinet-measure",
+              "number": 1,
+              "meter": { "beats": 4, "beatUnit": 4 },
+              "clef": { "sign": "G", "line": 2 },
+              "keySignature": { "fifths": 0, "mode": "major" },
+              "voices": [
+                {
+                  "id": "bass-clarinet-voice",
+                  "events": [
+                    {
+                      "kind": "note",
+                      "id": "upper-boundary-note",
+                      "duration": { "numerator": 1, "denominator": 4 },
+                      "pitch": { "step": "F", "alter": 0, "octave": 6 }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -33,6 +33,8 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly center: Point;
   readonly staffPosition: number;
   readonly filled: boolean;
+  readonly percussionInstrumentId?: string;
+  readonly percussionNotehead?: "normal" | "x";
 }
 
 export interface StemGeometry extends GeometryBase {
@@ -89,6 +91,7 @@ export function staffLineY(originY: number, line: number, staffSpace: number): n
 
 export function staffPositionForPitch(pitch: Pitch, clef: Clef): number {
   const clefLine = clef.line ?? (clef.sign === "F" ? 4 : clef.sign === "C" ? 3 : 2);
+  // Percussion staff positions use the written display pitch against the same neutral G4 reference as the default staff.
   const clefStep = clef.sign === "F" ? 3 : clef.sign === "C" ? 0 : 4;
   // The F clef's reference pitch is F3; G and C clefs use G4 and C4.
   const clefOctave = clef.sign === "F" ? 3 : 4;
@@ -131,6 +134,7 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
   const x = eventX(event.onset, event.duration, context, event.onsetPosition);
   const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
   const position = staffPositionForPitch(pitch, context.clef);
+  const unpitched = event.kind === "note" ? event.unpitched : undefined;
   const width = NOTEHEAD_WIDTH * context.staffSpace;
   const height = NOTEHEAD_HEIGHT * context.staffSpace;
   return {
@@ -142,6 +146,7 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
     center: { x, y },
     staffPosition: position,
     filled: event.duration.numerator / event.duration.denominator < 1 / 2,
+    ...(unpitched === undefined ? {} : { percussionInstrumentId: unpitched.instrumentId, percussionNotehead: unpitched.notehead ?? "normal" }),
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }
