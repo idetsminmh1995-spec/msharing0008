@@ -51,7 +51,7 @@ export interface SlurGeometry {
 }
 
 export interface MarkGeometry {
-  readonly kind: "direction" | "lyric" | "text" | "articulation";
+  readonly kind: "direction" | "lyric" | "text" | "articulation" | "chord-symbol";
   /** Stable mark/direction identity. */
   readonly sourceId: string;
   /** Semantic note/chord that owns the mark, when applicable. */

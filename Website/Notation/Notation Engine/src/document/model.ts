@@ -99,6 +99,16 @@ export interface BarlineMark {
   readonly ending?: Readonly<{ readonly number: string; readonly type: "start" | "stop" | "discontinue" }>;
 }
 
+export interface ChordSymbol {
+  readonly id: string;
+  readonly onsetPosition: TimingPosition;
+  readonly staffNumber: number;
+  readonly root: Readonly<{ readonly step: Pitch["step"]; readonly alter: number }>;
+  readonly quality: string;
+  readonly alterations?: readonly Readonly<{ readonly degree: number; readonly alter: number }>[];
+  readonly bass?: Readonly<{ readonly step: Pitch["step"]; readonly alter: number }>;
+}
+
 export interface Measure {
   readonly id: string;
   readonly number: number;
@@ -108,6 +118,7 @@ export interface Measure {
   readonly tempo?: Tempo;
   readonly directions?: readonly DirectionMark[];
   readonly barlines?: readonly BarlineMark[];
+  readonly chordSymbols?: readonly ChordSymbol[];
   readonly voices: readonly Voice[];
 }
 
@@ -225,6 +236,15 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
       const openEndings = new Set<string>();
       for (const measure of staff.measures) {
         checkUniqueId(measure.id, "measure", ids, diagnostics);
+        for (const symbol of measure.chordSymbols ?? []) {
+          checkUniqueId(symbol.id, "chord symbol", ids, diagnostics);
+          if (!isValidTimingPosition(symbol.onsetPosition)) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ONSET", message: `Chord symbol ${symbol.id} onset must be a non-negative rational value` });
+          if (!Number.isInteger(symbol.staffNumber) || symbol.staffNumber < 1) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_STAFF", message: `Chord symbol ${symbol.id} staff number must be positive` });
+          if (!("ABCDEFG" as string).includes(symbol.root.step) || !Number.isFinite(symbol.root.alter)) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ROOT", message: `Chord symbol ${symbol.id} has an invalid root` });
+          if (symbol.quality.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_QUALITY", message: `Chord symbol ${symbol.id} quality must not be empty` });
+          if (symbol.bass !== undefined && (!("ABCDEFG" as string).includes(symbol.bass.step) || !Number.isFinite(symbol.bass.alter))) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_BASS", message: `Chord symbol ${symbol.id} has an invalid bass note` });
+          for (const alteration of symbol.alterations ?? []) if (!Number.isInteger(alteration.degree) || alteration.degree < 1 || alteration.degree > 13 || !Number.isFinite(alteration.alter)) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ALTERATION", message: `Chord symbol ${symbol.id} has an invalid degree alteration` });
+        }
         for (const direction of measure.directions ?? []) {
           checkUniqueId(direction.id, "direction", ids, diagnostics);
           if (direction.kind !== "tempo" && direction.kind !== "dynamic" && direction.kind !== "text" && direction.kind !== "navigation") {

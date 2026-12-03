@@ -487,6 +487,16 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
     event.kind === "rest" ? [] : (event.lyricSyllables ?? []).map((lyric) => lyric.verse),
   )))].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
   const marks = (measure.directions ?? []).map((direction) => directionMark(direction, firstX, context));
+  for (const symbol of measure.chordSymbols ?? []) {
+    const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
+    const measureDuration = context.meter.beats / context.meter.beatUnit;
+    const x = context.originX + context.staffSpace * 2 + Math.max(0, Math.min(1, onset / measureDuration)) * (context.width - context.staffSpace * 4);
+    const rootAlter = symbol.root.alter === 0 ? "" : symbol.root.alter === 1 ? "♯" : symbol.root.alter === -1 ? "♭" : symbol.root.alter > 0 ? `+${symbol.root.alter}` : String(symbol.root.alter);
+    const alterations = (symbol.alterations ?? []).map((item) => `${item.alter < 0 ? "♭" : item.alter > 0 ? "♯" : ""}${item.degree}`).join("");
+    const bass = symbol.bass === undefined ? "" : `/${symbol.bass.step}${symbol.bass.alter === 1 ? "♯" : symbol.bass.alter === -1 ? "♭" : ""}`;
+    const value = `${symbol.root.step}${rootAlter}${symbol.quality}${alterations}${bass}`;
+    marks.push({ ...textMark(symbol.id, value, x, context, false), kind: "chord-symbol" });
+  }
   for (const voice of measure.voices) {
     for (const event of voice.events) {
       if (event.kind !== "note" && event.kind !== "chord") continue;

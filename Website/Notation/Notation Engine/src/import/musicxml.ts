@@ -17,6 +17,7 @@ import type { Diagnostic } from "../diagnostics.js";
 import type {
   BarlineMark,
   ChordEvent,
+  ChordSymbol,
   DirectionMark,
   GraceNote,
   Measure,
@@ -243,6 +244,7 @@ function parseMeasure(
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
   const barlines: BarlineMark[] = [];
+  const chordSymbols: ChordSymbol[] = [];
   const pendingGraceNotes = new Map<string, GraceNote[]>();
   let eventIndex = 0;
   let directionIndex = 0;
@@ -271,6 +273,14 @@ function parseMeasure(
     }
     if (child.name === "barline") {
       barlines.push(...parseBarline(child, diagnostics));
+      continue;
+    }
+    if (child.name === "harmony") {
+      const harmonyStaff = parseStaffNumber(child, diagnostics);
+      if (harmonyStaff === staffNumber) {
+        const symbol = parseHarmony(child, state.divisions, `${measureId}-harmony-${chordSymbols.length + 1}`, cursor, staffNumber, diagnostics);
+        if (symbol !== undefined) chordSymbols.push(symbol);
+      }
       continue;
     }
     if (child.name !== "note") {
@@ -346,9 +356,73 @@ function parseMeasure(
       ...(currentTempo === undefined ? {} : { tempo: currentTempo }),
       ...(directions.length === 0 ? {} : { directions }),
       ...(barlines.length === 0 ? {} : { barlines }),
+      ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
       voices: voiceEntries,
     },
   };
+}
+
+function parseHarmony(node: XmlNode, divisions: number, id: string, cursor: TimingPosition, staffNumber: number, diagnostics: Diagnostic[]): ChordSymbol | undefined {
+  warnUnsupportedChildren(node, ["root", "kind", "degree", "bass", "offset", "staff"], diagnostics, "UNSUPPORTED_CHORD_SYMBOL_ELEMENT");
+  const root = firstChild(node, "root");
+  const rootStep = childText(root, "root-step");
+  const qualityNode = firstChild(node, "kind");
+  const quality = qualityNode?.text.trim();
+  const validStep = (step: string | undefined): step is Pitch["step"] => step !== undefined && "ABCDEFG".includes(step);
+  if (!validStep(rootStep) || quality === undefined || quality.length === 0) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL", "Harmony requires a valid root-step and non-empty kind", node));
+    return undefined;
+  }
+  const rootAlter = numericAlter(childText(root, "root-alter"), root ?? node, diagnostics);
+  const bassNode = firstChild(node, "bass");
+  const bassStep = childText(bassNode, "bass-step");
+  if (bassStep !== undefined && !validStep(bassStep)) diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL_BASS", "Harmony bass-step must be A through G", bassNode ?? node));
+  const bassAlter = bassNode === undefined ? 0 : numericAlter(childText(bassNode, "bass-alter"), bassNode, diagnostics);
+  const alterations = children(node, "degree").flatMap((degree) => {
+    const degreeValue = Number(childText(degree, "degree-value"));
+    const alter = Number(childText(degree, "degree-alter"));
+    if (!Number.isInteger(degreeValue) || degreeValue < 1 || degreeValue > 13 || !Number.isFinite(alter)) {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_SYMBOL_DEGREE", "Harmony degree must have an integer value from 1 to 13 and a finite alteration", degree));
+      return [];
+    }
+    const degreeType = childText(degree, "degree-type");
+    if (degreeType !== undefined && !["alter", "add", "subtract"].includes(degreeType)) {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_SYMBOL_DEGREE_TYPE", `Harmony degree type ${degreeType} is unsupported`, degree));
+      return [];
+    }
+    return [{ degree: degreeValue, alter: degreeType === "subtract" ? -Math.abs(alter || 1) : alter }];
+  });
+  let onsetPosition = cursor;
+  const offsetNode = firstChild(node, "offset");
+  if (offsetNode !== undefined) {
+    const offset = Number(offsetNode.text.trim());
+    if (!Number.isSafeInteger(offset)) diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL_OFFSET", "Harmony offset must be an integer MusicXML duration", offsetNode));
+    else {
+      const shift = duration(Math.abs(offset), divisions * 4);
+      const position = timingPosition(shift.numerator, shift.denominator);
+      onsetPosition = offset < 0 ? subtractTimingPositions(cursor, position) ?? timingPosition(0, 1) : addTimingPositions(cursor, position);
+    }
+  }
+  if (rootAlter === undefined || bassAlter === undefined) return undefined;
+  return {
+    id,
+    onsetPosition,
+    staffNumber,
+    root: { step: rootStep, alter: rootAlter },
+    quality,
+    ...(alterations.length === 0 ? {} : { alterations }),
+    ...(validStep(bassStep) ? { bass: { step: bassStep, alter: bassAlter } } : {}),
+  };
+}
+
+function numericAlter(text: string | undefined, node: XmlNode, diagnostics: Diagnostic[]): number | undefined {
+  if (text === undefined) return 0;
+  const value = Number(text);
+  if (!Number.isFinite(value)) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL_ALTER", "Chord-symbol alteration must be finite", node));
+    return undefined;
+  }
+  return value;
 }
 
 function parseBarline(node: XmlNode, diagnostics: Diagnostic[]): BarlineMark[] {

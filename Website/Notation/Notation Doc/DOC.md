@@ -1928,7 +1928,45 @@ git diff --check -> pass
 
 ### Limits and remaining work
 
-This is text-mark fallback, not a dedicated lyric engraving system: hyphens and extender indicators are appended to syllable text rather than laid out as inter-note connector geometry. It does not yet reserve spacing for long lyrics, resolve verse collisions across measures/systems/pages, or prove clipping-free multi-system lyric layout. Elision uses the preserved text marker without a dedicated glyph. Lyric placement metadata that MusicXML cannot represent remains diagnostic. Expanded lyrics therefore remain **partial**, and Phase 7 remains in progress. Cross-staff piano/voice policy, percussion, guitar/bass family rules, linked tablature, orchestral conventions, grace-note layout, navigation relationships/engraving, chord symbols, dynamics/articulation placement, and their capability-specific owned fixtures and acceptance tests remain open.
+This is text-mark fallback, not a dedicated lyric engraving system: hyphens and extender indicators are appended to syllable text rather than laid out as inter-note connector geometry. It does not yet reserve spacing for long lyrics, resolve verse collisions across measures/systems/pages, or prove clipping-free multi-system lyric layout. Elision uses the preserved text marker without a dedicated glyph. Lyric placement metadata that MusicXML cannot represent remains diagnostic. Expanded lyrics therefore remain **partial**, and Phase 7 remains in progress. Cross-staff piano/voice policy, percussion, guitar/bass family rules, linked tablature, orchestral conventions, grace-note layout, navigation relationships/engraving, dynamics/articulation placement, and their capability-specific owned fixtures and acceptance tests remain open. Chord symbols are addressed as a partial subset in Phase 7I below.
+
+## Phase 7I — Chord-symbol semantic and MusicXML subset
+
+**Date:** 2026-12-03
+**Status:** Implemented and verified for a partial subset; Phase 7 remains in progress
+
+### Completed work
+
+- Added public `ChordSymbol` semantics on measures for rational onset position, staff identity, root pitch/alteration, quality text, altered degrees, and optional bass pitch.
+- Added MusicXML `<harmony>` import for root, kind text, degree alterations, bass, staff, and quarter-division offsets. Invalid roots/offsets/degree values and unsupported children produce stable diagnostics.
+- Added deterministic MusicXML harmony export, including divisions selection for rational harmony positions and a warning if the offset must be rounded.
+- Added renderer-neutral chord-symbol text marks and SVG fallback output. The owned fixture verifies root/quality/alteration/bass content, geometry determinism, semantic MusicXML re-import, and invalid alteration validation.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-chord-symbols.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run verify -> pass; lint, format, typecheck/build, 139 passed, 0 failed, 0 skipped, release:check passed
+git diff --check -> pass
+```
+
+### Limits and gate decision
+
+Chord-symbol support is **partial**, not complete. The renderer currently places a text mark at a proportional measure x-position and does not reserve rhythmic/vertical space or resolve collisions with notes, lyrics, other chord symbols, or system/page boundaries. The model retains quality as text rather than a normalized chord-quality algebra; full MusicXML kind attributes/text interpretation and every degree type/arrangement are not claimed. The Phase 7 chord-symbol capability therefore remains partial under the plan's broader collision-aware layout/render acceptance gate. Cross-staff piano/voice policy, percussion, guitar/bass family rules, linked tablature, orchestral conventions, grace-note spacing/collision layout, navigation relationships/engraving, complete lyric extender spacing, and dynamics/articulation placement also remain open. **Phase 7 remains in progress.**
 
 ## Phase 8A — Bounded MusicXML parser resource limits
 

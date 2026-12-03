@@ -9,6 +9,7 @@ const multipartFixturePath = new URL("./fixtures/phase-3-multipart.musicxml", im
 const repeatFixturePath = new URL("./fixtures/phase-7-repeats.musicxml", import.meta.url);
 const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.meta.url);
 const graceFixturePath = new URL("./fixtures/phase-7-grace.musicxml", import.meta.url);
+const chordSymbolFixturePath = new URL("./fixtures/phase-7-chord-symbols.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
@@ -21,6 +22,40 @@ function withoutIds(value) {
   }
   return value;
 }
+
+test("round-trips supported chord-symbol semantics and renders deterministic geometry", async () => {
+  const source = await readFile(chordSymbolFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.ok(parsed.document);
+  const measure = parsed.document.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.chordSymbols, [{
+    id: "part-1-measure-1-harmony-1",
+    onsetPosition: { numerator: 1, denominator: 8 },
+    staffNumber: 1,
+    root: { step: "C", alter: 0 },
+    quality: "major-seventh",
+    alterations: [{ degree: 9, alter: -1 }],
+    bass: { step: "E", alter: -1 },
+  }]);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const exported = exportMusicXml(parsed.document);
+  assert.deepEqual(exported.diagnostics, []);
+  assert.match(exported.source, /<kind>major-seventh<\/kind>/);
+  assert.match(exported.source, /<offset>4<\/offset>/);
+  const reparsed = parseMusicXml(exported.source);
+  assert.deepEqual(reparsed.diagnostics, []);
+  assert.deepEqual(reparsed.document.parts[0].staves[0].measures[0].chordSymbols, measure.chordSymbols);
+  const geometry = engraveScore(parsed.document).geometry;
+  assert.deepEqual(geometry, engraveScore(reparsed.document).geometry);
+  const mark = geometry.staves[0].measures[0].marks.find(({ kind }) => kind === "chord-symbol");
+  assert.equal(mark.value, "Cmajor-seventh♭9/E♭");
+  const svg = renderScoreSvg(geometry, { document: parsed.document }).svg;
+  assert.match(svg, /Cmajor-seventh♭9\/E♭/);
+  const invalid = structuredClone(parsed.document);
+  invalid.parts[0].staves[0].measures[0].chordSymbols[0].alterations[0].degree = 14;
+  assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_CHORD_SYMBOL_ALTERATION"));
+});
 
 test("round-trips repeat barlines and first-ending boundaries with semantic validation", async () => {
   const source = await readFile(repeatFixturePath, "utf8");

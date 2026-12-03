@@ -38,6 +38,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
         const staffNumber = staffIndex + 1;
         const voices = staffMeasure.voices;
         let xml = staffIndex === 0 ? attributes : "";
+        xml += harmonyXml(staffMeasure.chordSymbols ?? [], staffNumber, divisions, diagnostics);
         for (let voiceIndex = 0; voiceIndex < voices.length; voiceIndex += 1) {
           const voice = voices[voiceIndex];
           if (voice === undefined) continue;
@@ -81,6 +82,7 @@ function barlineXml(barlines: Measure["barlines"]): string {
 function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]): number {
   let divisions = 1;
   for (const measure of measures) {
+    for (const symbol of measure.chordSymbols ?? []) divisions = lcm(divisions, symbol.onsetPosition.denominator);
     for (const voice of measure.voices) for (const event of voice.events) {
       divisions = lcm(divisions, event.duration.denominator);
       if (event.onsetPosition !== undefined) divisions = lcm(divisions, event.onsetPosition.denominator);
@@ -91,6 +93,19 @@ function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]
     diagnostics.push({ severity: "warning", code: "EXPORT_DIVISIONS_LIMITED", message: "Exact durations require more than 16384 MusicXML divisions; exported positions may be rounded" });
   }
   return Math.max(1, Math.min(divisions, 16384));
+}
+
+function harmonyXml(symbols: NonNullable<Measure["chordSymbols"]>, staff: number, divisions: number, diagnostics: Diagnostic[]): string {
+  return symbols.filter((symbol) => symbol.staffNumber === staff).map((symbol) => {
+    const ticksExact = symbol.onsetPosition.numerator * divisions * 4 / symbol.onsetPosition.denominator;
+    const ticks = Math.round(ticksExact);
+    if (Math.abs(ticks - ticksExact) > 1e-12) diagnostics.push({ severity: "warning", code: "EXPORT_CHORD_SYMBOL_OFFSET_ROUNDED", message: `Chord symbol ${symbol.id} onset was rounded to MusicXML divisions` });
+    const root = `<root><root-step>${symbol.root.step}</root-step>${symbol.root.alter === 0 ? "" : `<root-alter>${symbol.root.alter}</root-alter>`}</root>`;
+    const bass = symbol.bass === undefined ? "" : `<bass><bass-step>${symbol.bass.step}</bass-step>${symbol.bass.alter === 0 ? "" : `<bass-alter>${symbol.bass.alter}</bass-alter>`}</bass>`;
+    const degrees = (symbol.alterations ?? []).map((item) => `<degree><degree-value>${item.degree}</degree-value><degree-alter>${item.alter}</degree-alter><degree-type>alter</degree-type></degree>`).join("");
+    const offset = ticks === 0 ? "" : `<offset>${ticks}</offset>`;
+    return `<harmony>${root}<kind>${escapeXml(symbol.quality)}</kind>${bass}${degrees}${offset}<staff>${staff}</staff></harmony>`;
+  }).join("");
 }
 
 function voiceXml(voice: Voice, divisions: number, staff: number, fallbackVoiceNumber: number, diagnostics: Diagnostic[]): { readonly xml: string; readonly cursor: number } {
