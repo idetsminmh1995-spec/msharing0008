@@ -12,7 +12,7 @@ The default public asset base is the managed R2 domain. Runtime clients only rec
 
 ## Playback scope
 
-The v0.1 adapter supports linear note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, percussion channel routing, transposition, ties, and deterministic diagnostics. Events without `onsetPosition` are rejected rather than silently guessed. Repeats/navigation, dynamics, grace-note rendering, and real SF2 decoding remain backend/host work and are reported as diagnostics when encountered.
+The v0.1 adapter supports note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, percussion channel routing, transposition, ties, forward/backward repeats with common numbered endings, and standard dynamic-to-velocity rendering. Events without `onsetPosition` are rejected rather than silently guessed. Segno/coda traversal, complex repeat graphs, grace-note rendering, and real SF2 decoding remain backend/host work.
 
 ## Phase 2 browser backend
 
@@ -20,4 +20,4 @@ The v0.1 adapter supports linear note/chord playback with exact rational onset p
 
 See [`Sound Doc/Phase-2-Backend.md`](../Sound%20Doc/Phase-2-Backend.md) for the decision, measurements, alternatives, and browser/R2 limitations.
 
-Phase 3 now verifies multi-voice and chord playback, cumulative measure timing across tempo changes, tuplets, per-tone ties, and deterministic unsupported-feature diagnostics. Navigation/repeat traversal and unpitched percussion remain explicitly diagnostic rather than silently guessed. See [`Sound Doc/Phase-3-Playback-Adapter.md`](../Sound%20Doc/Phase-3-Playback-Adapter.md) for the adapter gate evidence.
+Phase 3 verifies multi-voice and chord playback, cumulative measure timing across tempo changes, tuplets, per-tone ties, and deterministic unsupported-feature diagnostics. Phase 4 adds repeat traversal and dynamics. Phase 5 adds offline loader/error-boundary tests; `npm run smoke:r2` is the separate opt-in live-bank parser check. See the documents under [`Sound Doc/`](../Sound%20Doc/) for the phase evidence.

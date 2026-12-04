@@ -194,3 +194,11 @@ The first Phase 4 slice is implemented in the existing score-to-playback adapter
 Standard dynamic direction values are rendered as deterministic normalized note-on velocities. The mapping covers the standard `pppp`–`ffff` family and common accents (`sf`, `sfp`, `sfz`, `fz`, `rfz`, and related values); the current value persists until another dynamic mark. Unknown dynamic text produces `UNSUPPORTED_DYNAMIC` rather than silently changing playback. Owned fixtures verify repeat timing and dynamic velocities. The Sound Engine suite now passes 15/15 and the Notation Engine verification remains 144 passed, 10 TODO, 0 failed.
 
 This slice does not yet claim segno/coda graph traversal, nested or irregular repeat graphs, crescendo/diminuendo hairpins, articulation-specific synthesis, or the Phase 4 host lifecycle requirements (load/ready/play/pause/resume/stop/seek and cancellation/status boundaries).
+
+## 13. Phase 5 progress update — verification and release evidence — 2026-12-05
+
+The offline Phase 5 gate now includes deterministic R2 loader contract tests for HTTP failure, expected-byte-size mismatch, abort-signal forwarding, and credential-free URL construction. It also verifies that a backend load failure does not leave `SoundEngine.model` marked as loaded. These fixtures do not require R2 credentials or SoundFont downloads and are run by the normal `npm test` command.
+
+The opt-in `npm run smoke:r2` command remains the live integration gate: with `SOUND_ENGINE_R2_SMOKE=1`, it downloads each of the three public R2 objects, parses the bank metadata through `spessasynth_core` with sample data disabled, and reports byte count, preset count, and elapsed load time. Offline deterministic backend measurements remain contract/overhead measurements only; no browser/device latency or decoded-memory claim is made without a target-browser run.
+
+The live gate passed on 2026-12-05: MuseScore General loaded 215,614,036 bytes with 309 presets in 5,952.7 ms; FluidR3 GM loaded 148,398,306 bytes with 189 presets in 6,085.0 ms; and MS Basic loaded 51,278,610 bytes with 309 presets in 6,349.9 ms. The smoke parser used `sampleData: false`, so these results verify public R2 delivery and SoundFont metadata parsing only.
