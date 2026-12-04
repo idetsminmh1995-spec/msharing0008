@@ -826,3 +826,9 @@ Added a Key selector to the Create details step for pitched instruments. It defa
 The Web Plan now records this instrument-dependent rule. No score-generation or notation-rendering behavior was added.
 
 Verification: `node --check` passed for `notation-lab.js`; the Writer Engine standalone dialog test passed; Chromium confirmed Drum has no active Key field while Piano exposes the required selector with `C major` default, alongside BPM and Time signature; both flows reached the Header-only Editor without browser errors; `git diff --check` passed.
+
+## 2026-12-05 — Right-align Preview Time/BPM/Counts boxes
+
+Restored the Time, BPM, and Counts cards to the far right of the upper Preview strip, with the strip’s compact right inset. The logo slot remains 52 × 52 px; resizing titles does not move the metadata group. Responsive layout keeps the same right-edge alignment.
+
+Verification: HTML/CSS parsing, Chromium geometry checks at desktop and narrow widths (metadata aligned to the right inset; logo remains 52 × 52 px; title resizing leaves both anchors fixed), and `git diff --check`.

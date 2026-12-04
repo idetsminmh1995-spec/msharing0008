@@ -853,3 +853,9 @@ The user explicitly assigns the modal box to Writer Engine. `Website/Writer/Writ
 - Key is shown and required for pitched instruments, with C major as the default; selecting Drum hides and disables Key.
 - Title and Composer may be blank; BPM and Time signature are required, with `4/4` as the default.
 - Done navigates to `notation-editor.html`, which contains only the shared Header Bar and theme behavior, with no footer or editor content.
+
+## 46. Drum Preview — Right-aligned Time, BPM, and Counts boxes
+
+### Approved visual correction
+
+Place the Time, BPM, and Counts boxes as a compact group at the far right of the upper Preview strip, using the strip’s small right inset. Preserve the current compact strip spacing, keep the logo at 52 × 52 px, and keep metadata anchored when either title changes size. The right alignment must remain responsive.
