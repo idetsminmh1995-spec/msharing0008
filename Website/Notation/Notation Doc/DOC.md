@@ -2104,6 +2104,46 @@ This is basic attached-grace display geometry, not complete grace-note engraving
 
 Grace-note collision handling currently resolves only against preceding same-voice noteheads/rests. Grace-note groups may still overlap other voices, marks, stems/beams, lyrics, measure/system edges, or complex ornament geometry; these areas need owned fixtures and full deterministic layout tests. The timing metadata is retained and validated but is not applied to playback durations because the engine has no playback timeline. `test/phase-7-remaining.test.mjs` lists outstanding Phase 7 acceptance cases as TODOs; these TODOs are not passing feature evidence. Grace notes remain **partial**, and Phase 7 remains in progress.
 
+## Phase 7N — Octave-change instrument transposition subset
+
+**Date:** 2026-12-05
+**Status:** Partial; integer octave-change semantics, written/concert conversion, and MusicXML round-trip are implemented for one owned fixture
+
+### Completed work
+
+- Extended instrument transposition metadata with optional integer `octaveChange`, kept separate from chromatic semitones and diatonic steps so MusicXML meaning round-trips explicitly.
+- Applied octave displacement during explicit and metadata-driven transposition as the corresponding 12-semitone and 7-diatonic-step interval; concert-to-written conversion negates the complete interval. Existing octave-range bounds and atomic rollback still apply.
+- MusicXML import now parses and validates `<octave-change>` and includes it in cross-measure transposition conflict detection. Export preserves the subelement instead of silently losing it or warning that it is unsupported.
+- Added an owned guitar fixture for written E4 sounding E3, inverse conversion back to E4, MusicXML export/import preservation, and malformed metadata/XML diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/music/transposition.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-octave-guitar.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-octave-transposition.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine/document/model.js`
+- `Website/Web/Web/notation-engine/export/musicxml.js`
+- `Website/Web/Web/notation-engine/import/musicxml.js`
+- `Website/Web/Web/notation-engine/music/transposition.js`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+Focused: npm run lint && npm run build && node --test test/phase-7-octave-transposition.test.mjs -> pass; 2 passed, 0 failed
+Sync:    npm run web:sync -> pass; synchronized 17 compiled ESM modules; runtime parity test passed
+Full:    npm run verify -> pass; 149 passed, 0 failed, 10 TODOs; release check passed (37-file private tarball preview)
+         git diff --check -> pass
+```
+
+### Limits and gate decision
+
+**Phase 7N slice: passed; Phase 7 remains in progress.** The fixture proves the explicit octave-change subset, not an instrument-family policy matrix. Automatic written/concert display modes, octave-transposing families beyond the owned guitar case, broader MusicXML interoperation, and interaction with other Phase 7 engraving/layout capabilities remain open. The corresponding TODO in `test/phase-7-remaining.test.mjs` is intentionally retained; its wider acceptance contract has not been met. Phase 8 remains complete for the declared private v0.1 subset and is not reopened by this change.
+
 ## Phase 8A — Bounded MusicXML parser resource limits
 
 **Date:** 2026-12-03

@@ -56,8 +56,8 @@ export function validateScore(document) {
             if (!instrumentFamilies.has(part.instrument.family)) {
                 diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_FAMILY", message: `Part ${part.id} instrument family is unsupported` });
             }
-            if (part.instrument.transposition !== undefined && (!Number.isInteger(part.instrument.transposition.chromaticSemitones) || !Number.isInteger(part.instrument.transposition.diatonicSteps))) {
-                diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_TRANSPOSITION", message: `Part ${part.id} instrument transposition must use integer chromatic and diatonic intervals` });
+            if (part.instrument.transposition !== undefined && (!Number.isInteger(part.instrument.transposition.chromaticSemitones) || !Number.isInteger(part.instrument.transposition.diatonicSteps) || (part.instrument.transposition.octaveChange !== undefined && !Number.isInteger(part.instrument.transposition.octaveChange)))) {
+                diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_TRANSPOSITION", message: `Part ${part.id} instrument transposition must use integer chromatic, diatonic, and octave intervals` });
             }
         }
         if (part.staves.length === 0) {

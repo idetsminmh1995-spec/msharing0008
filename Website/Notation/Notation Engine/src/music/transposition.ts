@@ -7,6 +7,8 @@ export interface TranspositionInterval {
   readonly chromaticSemitones: number;
   /** Diatonic movement in letter steps; supplied separately to preserve spelling. */
   readonly diatonicSteps: number;
+  /** Additional octave displacement from instrument metadata or MusicXML. */
+  readonly octaveChange?: number;
 }
 
 export type KeySignaturePolicy = "preserve" | "transpose";
@@ -36,9 +38,13 @@ export function transposeScore(
   options: TranspositionOptions = {},
 ): TranspositionResult {
   const diagnostics: Diagnostic[] = [];
-  if (!Number.isInteger(interval.chromaticSemitones) || !Number.isInteger(interval.diatonicSteps)) {
-    return { document, diagnostics: [diagnostic("error", "INVALID_TRANSPOSITION_INTERVAL", "Chromatic semitones and diatonic steps must be integers")] };
+  if (!Number.isInteger(interval.chromaticSemitones) || !Number.isInteger(interval.diatonicSteps) || (interval.octaveChange !== undefined && !Number.isInteger(interval.octaveChange))) {
+    return { document, diagnostics: [diagnostic("error", "INVALID_TRANSPOSITION_INTERVAL", "Chromatic semitones, diatonic steps, and octave change must be integers")] };
   }
+  const effectiveInterval = {
+    chromaticSemitones: interval.chromaticSemitones + (interval.octaveChange ?? 0) * 12,
+    diatonicSteps: interval.diatonicSteps + (interval.octaveChange ?? 0) * 7,
+  };
   const accidentalLimit = options.accidentalLimit ?? 2;
   const octaveRange = options.octaveRange ?? { minimum: -1, maximum: 9 };
   if (!Number.isFinite(accidentalLimit) || accidentalLimit < 0 || !Number.isInteger(octaveRange.minimum) || !Number.isInteger(octaveRange.maximum) || octaveRange.minimum > octaveRange.maximum) {
@@ -50,10 +56,10 @@ export function transposeScore(
 
   const transposeEvent = (event: ScoreEvent): ScoreEvent => {
     if (event.kind === "rest" || event.kind === "unpitched") return event;
-    if (event.kind === "note") return { ...event, pitch: transposePitch(event.pitch, interval, accidentalLimit, octaveRange, event.id, diagnostics) } satisfies NoteEvent;
-    return { ...event, pitches: event.pitches.map((pitch, index) => transposePitch(pitch, interval, accidentalLimit, octaveRange, `${event.id}[${index}]`, diagnostics)) } satisfies ChordEvent;
+    if (event.kind === "note") return { ...event, pitch: transposePitch(event.pitch, effectiveInterval, accidentalLimit, octaveRange, event.id, diagnostics) } satisfies NoteEvent;
+    return { ...event, pitches: event.pitches.map((pitch, index) => transposePitch(pitch, effectiveInterval, accidentalLimit, octaveRange, `${event.id}[${index}]`, diagnostics)) } satisfies ChordEvent;
   };
-  const fifthsDelta = 7 * interval.chromaticSemitones - 12 * interval.diatonicSteps;
+  const fifthsDelta = 7 * effectiveInterval.chromaticSemitones - 12 * effectiveInterval.diatonicSteps;
   const parts = document.parts.map((part) => ({
     ...part,
     staves: part.staves.map((staff) => ({
@@ -112,7 +118,7 @@ export function transposeScoreByInstrumentMetadata(
     }
     const selected = direction === "written-to-concert"
       ? interval
-      : { chromaticSemitones: -interval.chromaticSemitones, diatonicSteps: -interval.diatonicSteps };
+      : { chromaticSemitones: -interval.chromaticSemitones, diatonicSteps: -interval.diatonicSteps, ...(interval.octaveChange === undefined ? {} : { octaveChange: -interval.octaveChange }) };
     const result = transposeScore({ ...document, parts: [part] }, selected, options);
     diagnostics.push(...result.diagnostics);
     return result.document.parts[0] ?? part;

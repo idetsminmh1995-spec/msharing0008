@@ -125,13 +125,15 @@ function parsePartTransposition(measures, diagnostics) {
         const diatonicSteps = parseInteger(childText(node, "diatonic") ?? "0", "INVALID_INSTRUMENT_TRANSPOSITION", "MusicXML diatonic transposition must be an integer", node, diagnostics);
         if (chromaticSemitones === undefined || diatonicSteps === undefined)
             return undefined;
-        if (firstChild(node, "octave-change") !== undefined)
-            diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_INSTRUMENT_OCTAVE_DISPLACEMENT", "MusicXML octave-change transposition is not represented by the instrument metadata subset", node));
-        if (selected !== undefined && (selected.chromaticSemitones !== chromaticSemitones || selected.diatonicSteps !== diatonicSteps)) {
+        const octaveChangeText = childText(node, "octave-change");
+        const octaveChange = octaveChangeText === undefined ? undefined : parseInteger(octaveChangeText, "INVALID_INSTRUMENT_TRANSPOSITION", "MusicXML octave-change transposition must be an integer", node, diagnostics);
+        if (octaveChangeText !== undefined && octaveChange === undefined)
+            return undefined;
+        if (selected !== undefined && (selected.chromaticSemitones !== chromaticSemitones || selected.diatonicSteps !== diatonicSteps || (selected.octaveChange ?? 0) !== (octaveChange ?? 0))) {
             diagnostics.push(xmlDiagnostic("warning", "CONFLICTING_INSTRUMENT_TRANSPOSITION", "Part changes its instrument transposition across measures; the first declared interval is retained", node));
             continue;
         }
-        selected ?? (selected = { chromaticSemitones, diatonicSteps });
+        selected ?? (selected = { chromaticSemitones, diatonicSteps, ...(octaveChange === undefined ? {} : { octaveChange }) });
     }
     return selected;
 }
