@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildPlaybackEvents, SOUND_FONT_MODELS, SoundEngine, soundFontUrl } from "../dist/index.js";
+
+const note = (id, midiOctave = 4, onset = 0) => ({
+  kind: "note", id, duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: onset, denominator: 4 },
+  pitch: { step: "C", alter: 0, octave: midiOctave },
+});
+const score = (event, instrument) => ({ schemaVersion: 1, id: "score", title: "test", parts: [{ id: "part", name: "Part", instrument, staves: [{ id: "staff", name: "Staff", measures: [{ id: "m1", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" }, tempo: { beatsPerMinute: 120, beatUnit: 4 }, voices: [{ id: "voice", events: [event] }] }] }] }] });
+
+test("registers the three verified R2 models without changing MS Basic's sf3 format", () => {
+  assert.equal(Object.keys(SOUND_FONT_MODELS).length, 3);
+  assert.equal(SOUND_FONT_MODELS["ms-basic"].format, "sf3");
+  assert.match(soundFontUrl("muse-score-general"), /SoundEngine\/Model%201\/MuseScore_General\.sf2$/);
+});
+
+test("maps exact quarter timing to note-on and note-off seconds", () => {
+  const result = buildPlaybackEvents(score(note("n1", 4, 1)));
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.events.map(({ type, midiNote, timeSeconds }) => ({ type, midiNote, timeSeconds })), [
+    { type: "note-on", midiNote: 60, timeSeconds: 0.5 },
+    { type: "note-off", midiNote: 60, timeSeconds: 1 },
+  ]);
+});
+
+test("applies concert transposition and percussion channel routing", () => {
+  const result = buildPlaybackEvents(score(note("n1"), { name: "Bb Clarinet", family: "woodwind", transposition: { chromaticSemitones: 2, diatonicSteps: 1 } }));
+  assert.equal(result.events[0].midiNote, 62);
+  const drum = buildPlaybackEvents(score(note("d1"), { name: "Drums", family: "percussion" }));
+  assert.equal(drum.events[0].channel, 9);
+});
+
+test("does not guess an onset that the notation model did not provide", () => {
+  const noOnset = { ...note("missing"), onsetPosition: undefined };
+  const result = buildPlaybackEvents(score(noOnset));
+  assert.equal(result.events.length, 0);
+  assert.equal(result.diagnostics[0].code, "MISSING_EVENT_ONSET");
+});
+
+test("SoundEngine requires a loaded model and forwards schedules to the backend", async () => {
+  const scheduled = [];
+  const backend = { loadSoundFont: async () => {}, schedule: (event) => scheduled.push(event), stop() {}, unload() {} };
+  const loader = { load: async () => new ArrayBuffer(4) };
+  const engine = new SoundEngine(loader, backend);
+  assert.throws(() => engine.play(score(note("n1"))), /SOUNDFONT_NOT_LOADED/);
+  await engine.load("fluid-r3-gm");
+  const result = engine.play(score(note("n1")));
+  assert.equal(engine.model, "fluid-r3-gm");
+  assert.equal(scheduled.length, result.events.length);
+  engine.unload();
+  assert.equal(engine.model, null);
+});

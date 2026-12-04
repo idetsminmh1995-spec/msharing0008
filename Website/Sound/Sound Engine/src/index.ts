@@ -1,0 +1,245 @@
+import type {
+  ChordEvent,
+  NoteEvent,
+  Part,
+  ScoreDocument,
+  ScoreEvent,
+  TimingPosition,
+} from "m-sharing-notation-engine";
+
+export const SOUND_ENGINE_VERSION = "0.1.0" as const;
+export const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
+
+export type SoundFontModelId = "muse-score-general" | "fluid-r3-gm" | "ms-basic";
+
+export interface SoundFontModel {
+  readonly id: SoundFontModelId;
+  readonly displayName: string;
+  readonly format: "sf2" | "sf3";
+  readonly objectKey: string;
+  readonly bytes: number;
+  readonly sha256: string;
+  readonly source: string;
+}
+
+export const SOUND_FONT_MODELS: Readonly<Record<SoundFontModelId, SoundFontModel>> = {
+  "muse-score-general": {
+    id: "muse-score-general",
+    displayName: "MuseScore General SF2",
+    format: "sf2",
+    objectKey: "SoundEngine/Model 1/MuseScore_General.sf2",
+    bytes: 215614036,
+    sha256: "ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3",
+    source: "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
+  },
+  "fluid-r3-gm": {
+    id: "fluid-r3-gm",
+    displayName: "FluidR3 GM",
+    format: "sf2",
+    objectKey: "SoundEngine/Model 2/FluidR3_GM.sf2",
+    bytes: 148398306,
+    sha256: "74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0",
+    source: "https://github.com/pianobooster/fluid-soundfont/releases/tag/v3.1",
+  },
+  "ms-basic": {
+    id: "ms-basic",
+    displayName: "MuseScore MS Basic",
+    format: "sf3",
+    objectKey: "SoundEngine/Model 3/MS Basic.sf3",
+    bytes: 51278610,
+    sha256: "5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a2744b27b9b3c2d99c",
+    source: "https://github.com/musescore/MuseScore/tree/deprecated_master/share/sound",
+  },
+};
+
+export function soundFontUrl(model: SoundFontModelId): string {
+  return `${R2_PUBLIC_BASE}/${SOUND_FONT_MODELS[model].objectKey.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+export interface SoundFontLoader {
+  load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
+}
+
+export class R2SoundFontLoader implements SoundFontLoader {
+  constructor(private readonly fetchImpl: typeof fetch = fetch) {}
+
+  async load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer> {
+    const init: RequestInit = signal === undefined ? {} : { signal };
+    const response = await this.fetchImpl(soundFontUrl(model), init);
+    if (!response.ok) throw new Error(`SOUNDFONT_FETCH_FAILED: ${response.status} ${response.statusText}`);
+    const expected = SOUND_FONT_MODELS[model].bytes;
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength !== expected) throw new Error(`SOUNDFONT_SIZE_MISMATCH: expected ${expected}, received ${bytes.byteLength}`);
+    return bytes;
+  }
+}
+
+export type PlaybackDiagnosticCode =
+  | "MISSING_EVENT_ONSET"
+  | "UNSUPPORTED_NAVIGATION"
+  | "INVALID_TEMPO"
+  | "UNSUPPORTED_GRACE_NOTES";
+
+export interface PlaybackDiagnostic {
+  readonly severity: "warning" | "error";
+  readonly code: PlaybackDiagnosticCode;
+  readonly message: string;
+  readonly partId?: string;
+  readonly eventId?: string;
+}
+
+export interface PlaybackEvent {
+  readonly type: "note-on" | "note-off";
+  readonly partId: string;
+  readonly eventId: string;
+  readonly channel: number;
+  readonly program: number;
+  readonly midiNote: number;
+  readonly timeSeconds: number;
+  readonly durationSeconds: number;
+  readonly velocity: number;
+}
+
+export interface PlaybackBuildResult {
+  readonly events: readonly PlaybackEvent[];
+  readonly diagnostics: readonly PlaybackDiagnostic[];
+}
+
+export interface PlaybackOptions {
+  readonly defaultTempoBpm?: number;
+  readonly velocity?: number;
+  readonly concertPitch?: boolean;
+}
+
+const DEFAULT_TEMPO_BPM = 120;
+const DEFAULT_VELOCITY = 0.8;
+const PROGRAM_BY_FAMILY: Readonly<Record<string, number>> = {
+  keyboard: 0,
+  strings: 48,
+  plucked: 24,
+  woodwind: 72,
+  brass: 56,
+  voice: 52,
+  percussion: 0,
+  other: 0,
+};
+
+function rationalToNumber(value: TimingPosition): number {
+  return value.numerator / value.denominator;
+}
+
+function pitchToMidi(pitch: { step: string; alter: number; octave: number }, transposition: number): number {
+  const semitones: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  return 12 * (pitch.octave + 1) + (semitones[pitch.step] ?? 0) + pitch.alter + transposition;
+}
+
+function eventPitches(event: ScoreEvent): readonly NoteEvent["pitch"][] {
+  if (event.kind === "note") return [event.pitch];
+  if (event.kind === "chord") return event.pitches;
+  return [];
+}
+
+function eventTies(event: ScoreEvent, index: number): { tieStart?: boolean; tieStop?: boolean } {
+  if (event.kind === "note") {
+    const ties: { tieStart?: boolean; tieStop?: boolean } = {};
+    if (event.tieStart !== undefined) ties.tieStart = event.tieStart;
+    if (event.tieStop !== undefined) ties.tieStop = event.tieStop;
+    return ties;
+  }
+  if (event.kind === "chord") return event.pitchTies?.[index] ?? {};
+  return {};
+}
+
+function eventDurationWholeNotes(event: ScoreEvent): number {
+  const tuplet = event.tuplet;
+  return (event.duration.numerator / event.duration.denominator) * (tuplet?.normal ?? 1) / (tuplet?.actual ?? 1);
+}
+
+function measureSecondsPerWholeNote(measure: { tempo?: { beatsPerMinute: number; beatUnit: number } }, options: PlaybackOptions, diagnostics: PlaybackDiagnostic[], partId: string): number {
+  const tempo = measure.tempo;
+  const bpm = tempo?.beatsPerMinute ?? options.defaultTempoBpm ?? DEFAULT_TEMPO_BPM;
+  const beatUnit = tempo?.beatUnit ?? 4;
+  if (!Number.isFinite(bpm) || bpm <= 0 || !Number.isInteger(beatUnit) || beatUnit <= 0) {
+    diagnostics.push({ severity: "error", code: "INVALID_TEMPO", message: `Invalid tempo in part ${partId}` , partId });
+    return 60 / DEFAULT_TEMPO_BPM * 4;
+  }
+  return (60 / bpm) * beatUnit;
+}
+
+export function buildPlaybackEvents(score: ScoreDocument, options: PlaybackOptions = {}): PlaybackBuildResult {
+  const events: PlaybackEvent[] = [];
+  const diagnostics: PlaybackDiagnostic[] = [];
+  for (const part of score.parts) {
+    let partWholeNoteOffset = 0;
+    const isPercussion = part.instrument?.family === "percussion";
+    const channel = isPercussion ? 9 : 0;
+    const program = PROGRAM_BY_FAMILY[part.instrument?.family ?? "other"] ?? 0;
+    const transposition = options.concertPitch === false ? 0 : part.instrument?.transposition?.chromaticSemitones ?? 0;
+    for (const staff of part.staves) {
+      let staffOffset = partWholeNoteOffset;
+      for (const measure of staff.measures) {
+        const secondsPerWhole = measureSecondsPerWholeNote(measure, options, diagnostics, part.id);
+        for (const voice of measure.voices) {
+          for (const event of voice.events) {
+            if (event.kind === "rest") continue;
+            if (event.onsetPosition === undefined) {
+              diagnostics.push({ severity: "error", code: "MISSING_EVENT_ONSET", message: `Event ${event.id} has no exact onsetPosition`, partId: part.id, eventId: event.id });
+              continue;
+            }
+            if (event.graceNotes?.length) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_GRACE_NOTES", message: `Grace notes on ${event.id} are deferred`, partId: part.id, eventId: event.id });
+            const onsetWhole = staffOffset + rationalToNumber(event.onsetPosition);
+            const timeSeconds = onsetWhole * secondsPerWhole;
+            const durationSeconds = eventDurationWholeNotes(event) * secondsPerWhole;
+            for (const [index, pitch] of eventPitches(event).entries()) {
+              const tie = eventTies(event, index);
+              const midiNote = pitchToMidi(pitch, transposition);
+              if (!tie.tieStop) events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds, durationSeconds, velocity: options.velocity ?? DEFAULT_VELOCITY });
+              if (!tie.tieStart) events.push({ type: "note-off", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+            }
+          }
+        }
+        staffOffset += measure.meter.beats * (4 / measure.meter.beatUnit);
+      }
+      partWholeNoteOffset = Math.max(partWholeNoteOffset, staffOffset);
+    }
+  }
+  events.sort((left, right) => {
+    const time = left.timeSeconds - right.timeSeconds;
+    if (time !== 0) return time;
+    if (left.type !== right.type) return left.type === "note-off" ? -1 : 1;
+    return left.midiNote - right.midiNote;
+  });
+  return { events, diagnostics };
+}
+
+export interface SoundBackend {
+  loadSoundFont(bytes: ArrayBuffer): Promise<void>;
+  schedule(event: PlaybackEvent): void;
+  stop(): void;
+  unload(): void;
+}
+
+export class SoundEngine {
+  private loadedModel: SoundFontModelId | null = null;
+
+  constructor(private readonly loader: SoundFontLoader, private readonly backend: SoundBackend) {}
+
+  async load(model: SoundFontModelId): Promise<void> {
+    const bytes = await this.loader.load(model);
+    await this.backend.loadSoundFont(bytes);
+    this.loadedModel = model;
+  }
+
+  play(score: ScoreDocument, options: PlaybackOptions = {}): PlaybackBuildResult {
+    if (this.loadedModel === null) throw new Error("SOUNDFONT_NOT_LOADED");
+    const result = buildPlaybackEvents(score, options);
+    for (const event of result.events) this.backend.schedule(event);
+    return result;
+  }
+
+  stop(): void { this.backend.stop(); }
+  unload(): void { this.backend.unload(); this.loadedModel = null; }
+  get model(): SoundFontModelId | null { return this.loadedModel; }
+}
+
+export type { ChordEvent, Part, ScoreDocument };

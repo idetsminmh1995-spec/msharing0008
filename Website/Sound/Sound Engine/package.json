@@ -1,0 +1,21 @@
+{
+  "name": "m-sharing-sound-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "M Sharing Sound Engine: R2 SoundFont loading and Notation Engine playback adaptation.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test test/**/*.test.mjs"
+  },
+  "dependencies": {
+    "m-sharing-notation-engine": "file:../../Notation/Notation Engine"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

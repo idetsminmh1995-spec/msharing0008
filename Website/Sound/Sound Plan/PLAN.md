@@ -154,3 +154,17 @@ Sound Engine v0.1 ကို အကန့်အသတ်ရှိသော playba
 3. Phase တစ်ခုစီကို သီးခြားလုပ်ဆောင်ပြီး လိုအပ်သော Sound Engine code/test/fixture များသာ ပြင်ဆင်ရန်။
 4. စမ်းသပ်မှု၏ အမှန်တကယ်ရလဒ်ကို `Website/Sound/Sound Doc/` တွင် မှတ်တမ်းတင်ရန်။ Notation Engine ဖိုင်များပြင်ရန်လိုပါက Notation ၏ သီးခြားအတည်ပြုမှုနှင့် change-control ကို အရင်ဆောင်ရွက်ရန်။
 5. ကန့်သတ်ချက်များနှင့် မထောက်ပံ့သော behavior များကို မှတ်တမ်းတင်ပြီးမှသာ phase ကို complete ဟု သတ်မှတ်ရန်။
+
+## 9. Verified implementation update — 2026-12-03
+
+The owner explicitly authorized continuing after the R2 token connection. The three selected assets are now uploaded and verified in bucket `msharing0008`:
+
+- `SoundEngine/Model 1/MuseScore_General.sf2` — 215,614,036 bytes.
+- `SoundEngine/Model 2/FluidR3_GM.sf2` — 148,398,306 bytes.
+- `SoundEngine/Model 3/MS Basic.sf3` — 51,278,610 bytes.
+
+The source SHA-256 values and R2 ETags are recorded in `Website/Sound/Sound Doc/R2-Assets.md`. The managed public domain returned HTTP 200 and the expected byte count/content type for every object. The temporary authenticated multipart transfer Worker and local transfer server were removed after verification.
+
+The initial one-way integration is implemented in `Website/Sound/Sound Engine/`. It imports the Notation Engine package boundary, provides the three-model registry and credential-free R2 loader, maps exact `ScoreDocument` note/chord timing into deterministic note-on/note-off events, handles tuplets, tempo, transposition, program defaults, percussion channel 10, and lifecycle injection through `SoundBackend`. Missing onset positions produce `MISSING_EVENT_ONSET`; the adapter does not guess timing. Offline Sound Engine tests and the full Notation Engine verification suite pass.
+
+This implementation does not claim a concrete SF2 decoder or WebAudio backend: those remain the Phase 2 backend choice and Phase 4 host lifecycle work. The Sound Engine core remains audio-independent and the Notation Engine does not import it.

@@ -1,0 +1,70 @@
+import type { ChordEvent, Part, ScoreDocument } from "m-sharing-notation-engine";
+export declare const SOUND_ENGINE_VERSION: "0.1.0";
+export declare const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
+export type SoundFontModelId = "muse-score-general" | "fluid-r3-gm" | "ms-basic";
+export interface SoundFontModel {
+    readonly id: SoundFontModelId;
+    readonly displayName: string;
+    readonly format: "sf2" | "sf3";
+    readonly objectKey: string;
+    readonly bytes: number;
+    readonly sha256: string;
+    readonly source: string;
+}
+export declare const SOUND_FONT_MODELS: Readonly<Record<SoundFontModelId, SoundFontModel>>;
+export declare function soundFontUrl(model: SoundFontModelId): string;
+export interface SoundFontLoader {
+    load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
+}
+export declare class R2SoundFontLoader implements SoundFontLoader {
+    private readonly fetchImpl;
+    constructor(fetchImpl?: typeof fetch);
+    load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
+}
+export type PlaybackDiagnosticCode = "MISSING_EVENT_ONSET" | "UNSUPPORTED_NAVIGATION" | "INVALID_TEMPO" | "UNSUPPORTED_GRACE_NOTES";
+export interface PlaybackDiagnostic {
+    readonly severity: "warning" | "error";
+    readonly code: PlaybackDiagnosticCode;
+    readonly message: string;
+    readonly partId?: string;
+    readonly eventId?: string;
+}
+export interface PlaybackEvent {
+    readonly type: "note-on" | "note-off";
+    readonly partId: string;
+    readonly eventId: string;
+    readonly channel: number;
+    readonly program: number;
+    readonly midiNote: number;
+    readonly timeSeconds: number;
+    readonly durationSeconds: number;
+    readonly velocity: number;
+}
+export interface PlaybackBuildResult {
+    readonly events: readonly PlaybackEvent[];
+    readonly diagnostics: readonly PlaybackDiagnostic[];
+}
+export interface PlaybackOptions {
+    readonly defaultTempoBpm?: number;
+    readonly velocity?: number;
+    readonly concertPitch?: boolean;
+}
+export declare function buildPlaybackEvents(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;
+export interface SoundBackend {
+    loadSoundFont(bytes: ArrayBuffer): Promise<void>;
+    schedule(event: PlaybackEvent): void;
+    stop(): void;
+    unload(): void;
+}
+export declare class SoundEngine {
+    private readonly loader;
+    private readonly backend;
+    private loadedModel;
+    constructor(loader: SoundFontLoader, backend: SoundBackend);
+    load(model: SoundFontModelId): Promise<void>;
+    play(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;
+    stop(): void;
+    unload(): void;
+    get model(): SoundFontModelId | null;
+}
+export type { ChordEvent, Part, ScoreDocument };

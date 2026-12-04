@@ -1,0 +1,15 @@
+# M Sharing Sound Engine
+
+The Sound Engine is an audio-side consumer of the Notation Engine. It does not parse MusicXML, edit scores, or import the Notation Engine back into its core. Hosts pass a public `ScoreDocument` to `buildPlaybackEvents()` and provide a synthesizer backend for scheduled note events.
+
+## R2 models
+
+- Model 1: `MuseScore General SF2` — `SoundEngine/Model 1/MuseScore_General.sf2`
+- Model 2: `FluidR3 GM` — `SoundEngine/Model 2/FluidR3_GM.sf2`
+- Model 3: `MuseScore MS Basic` — `SoundEngine/Model 3/MS Basic.sf3`
+
+The default public asset base is the managed R2 domain. Runtime clients only receive public object URLs; no R2 credentials are bundled.
+
+## Playback scope
+
+The v0.1 adapter supports linear note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, percussion channel routing, transposition, ties, and deterministic diagnostics. Events without `onsetPosition` are rejected rather than silently guessed. Repeats/navigation, dynamics, grace-note rendering, and real SF2 decoding remain backend/host work and are reported as diagnostics when encountered.
