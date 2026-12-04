@@ -29,6 +29,9 @@ Repository-specific knowledge for the M Sharing music platform.
   Notation Lab entry chooser is a narrowly scoped DOM/UI exception in
   `entry-chooser.js`; keep other engine logic DOM-free. The engine is published
   as `Website/Website/assets/writer-engine.js` and read as `window.WriterEngine`.
+  For the Notation Lab chooser UI specifically, keep its browser asset at
+  `Website/Web/Web/writer-entry-chooser.js`, because `wrangler.jsonc` publishes
+  `Website/Web/Web/` as the Cloudflare Pages asset root.
   Run `npm run verify` there after changing it; the notation engine's
   `npm run build` re-derives the page's `?v=` key for the asset.
 

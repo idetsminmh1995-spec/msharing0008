@@ -27,3 +27,10 @@ This is a narrowly scoped, user-approved DOM/UI exception for the entry chooser.
 - `node "Website/Writer/Writer Engine/test/entry-chooser.test.js"` passed for dialog composition, action callback routing, close behavior, and focus return.
 - Chromium integration passed for the page-level Create trigger, exactly three in-dialog choices, Open/Create/Scan callbacks, Escape, backdrop and close-button dismissal, focus restoration, and one-column mobile layout.
 - `git diff --check` passed.
+
+
+## 2026-12-04 — Serve chooser from the deployed Web asset root
+
+The dialog failed to appear on the deployed Web page because Cloudflare Pages publishes `Website/Web/Web/` only; the prior script URL pointed outside that static root. Writer Engine remains the chooser's source and owner. Its browser asset is now shipped as `Website/Web/Web/writer-entry-chooser.js`, and Notation Lab loads that same-root URL. The standalone test compares the deployed asset byte-for-byte with the Writer Engine source to prevent drift.
+
+Verification: the standalone test passed and confirms the deployed asset is byte-identical to Engine source. Chromium with `Website/Web/Web/` as the HTTP document root received HTTP 200 for the chooser bundle, opened the dialog from page-level Create, showed exactly Open/Create/Scan, and reached the existing setup form from the dialog's Create choice. Syntax checks and `git diff --check` passed.

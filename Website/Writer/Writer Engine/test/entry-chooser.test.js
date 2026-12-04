@@ -70,7 +70,11 @@ const document = {
 };
 const window = {};
 const enginePath = path.join(__dirname, '..', 'entry-chooser.js');
-vm.runInNewContext(fs.readFileSync(enginePath, 'utf8'), { document, window });
+const publishedPath = path.resolve(__dirname, '../../../Web/Web/writer-entry-chooser.js');
+const engineSource = fs.readFileSync(enginePath, 'utf8');
+const publishedSource = fs.readFileSync(publishedPath, 'utf8');
+assert.equal(publishedSource, engineSource, 'published Web asset stays identical to Writer Engine source');
+vm.runInNewContext(publishedSource, { document, window });
 
 const actions = [];
 const trigger = new FakeElement('button');

@@ -760,3 +760,12 @@ This is a narrowly scoped, explicitly requested DOM/UI exception in Writer Engin
 Changed files: `Website/Writer/Writer Engine/entry-chooser.js`, its standalone test, the Writer Engine Plan/Doc, `Website/Web/Web/notation-lab.html`, `Website/Web/Web/notation-lab.js`, the Web Plan/Doc, and `AGENTS.md`.
 
 Verification: Writer Engine standalone Node tests and syntax checks passed. Chromium confirmed Writer Engine loading, dialog contents and callbacks, close/Escape/backdrop behavior, focus restoration, and responsive single-column choices at mobile width. `git diff --check` passed.
+
+
+## 2026-12-04 — Fix Create chooser script delivery from Web asset root
+
+The Create dialog was not appearing on the deployed page because `wrangler.jsonc` serves only `Website/Web/Web/`, while the original script URL pointed outside that published root into `Website/Writer/`. Updated Notation Lab to load a root-local `writer-entry-chooser.js` browser asset, copied from the Writer Engine source. The standalone Writer Engine test now asserts the published browser asset is byte-identical to its source. This fixes delivery without moving chooser ownership or workflow logic out of Writer Engine/Web respectively.
+
+Changed files: `Website/Web/Web/notation-lab.html`, `Website/Web/Web/writer-entry-chooser.js`, `Website/Writer/Writer Engine/test/entry-chooser.test.js`, both relevant Plan/Doc files, and `AGENTS.md`.
+
+Verification: Node syntax checks and the Writer Engine unit test passed; its regression guard confirmed the Web bundle is byte-identical to source. With `Website/Web/Web/` as the HTTP document root, Chromium confirmed the bundle returned HTTP 200, page-level Create opened a visible dialog with exactly Open/Create/Scan, and dialog Create opened the existing setup form. `git diff --check` passed.

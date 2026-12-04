@@ -17,6 +17,8 @@ Writer Engine owns score-document behavior and, for the user-approved Notation L
 
 `entry-chooser.js` owns the dialog element, markup, isolated styles, basic accessibility, and action dispatch. This is a narrowly scoped exception to the DOM-free Writer Engine core, explicitly approved for this UI surface. The host retains ownership of each action's existing workflow. Notation Engine remains untouched.
 
+The Cloudflare Pages asset root is `Website/Web/Web/`. Publish the browser-ready chooser there as `writer-entry-chooser.js`, load it from the Notation Lab page using a root-local path, and keep the published file byte-identical to `entry-chooser.js` (enforced by the standalone test). Do not load the source through a path outside the deployed asset root.
+
 ### Verification
 
 Run the standalone Node test with:

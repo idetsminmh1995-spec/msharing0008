@@ -848,3 +848,4 @@ The user explicitly assigns this single chooser surface to Writer Engine. `Websi
 - Open, Create, and Scan dispatch to their existing Web host behaviors.
 - Close, Escape, backdrop click, keyboard focus, responsive layout, and light/dark styling work.
 - The previous top-level Open and Scan controls and the existing Create setup/editor flow remain unchanged.
+- The chooser browser script is served from `Website/Web/Web/`, the configured Cloudflare Pages asset root; it must not depend on files outside that root.
