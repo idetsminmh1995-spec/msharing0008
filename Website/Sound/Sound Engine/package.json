@@ -10,10 +10,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "npm run build && node --test test/**/*.test.mjs"
+    "test": "npm run build && node --test test/**/*.test.mjs",
+    "smoke:r2": "npm run build && node test/r2-smoke.mjs"
   },
   "dependencies": {
-    "m-sharing-notation-engine": "file:../../Notation/Notation Engine"
+    "m-sharing-notation-engine": "file:../../Notation/Notation Engine",
+    "spessasynth_lib": "4.4.12"
   },
   "devDependencies": {
     "typescript": "5.9.3"

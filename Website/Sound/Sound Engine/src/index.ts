@@ -186,7 +186,7 @@ export function buildPlaybackEvents(score: ScoreDocument, options: PlaybackOptio
               diagnostics.push({ severity: "error", code: "MISSING_EVENT_ONSET", message: `Event ${event.id} has no exact onsetPosition`, partId: part.id, eventId: event.id });
               continue;
             }
-            if (event.graceNotes?.length) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_GRACE_NOTES", message: `Grace notes on ${event.id} are deferred`, partId: part.id, eventId: event.id });
+            if ("graceNotes" in event && event.graceNotes?.length) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_GRACE_NOTES", message: `Grace notes on ${event.id} are deferred`, partId: part.id, eventId: event.id });
             const onsetWhole = staffOffset + rationalToNumber(event.onsetPosition);
             const timeSeconds = onsetWhole * secondsPerWhole;
             const durationSeconds = eventDurationWholeNotes(event) * secondsPerWhole;
@@ -241,5 +241,8 @@ export class SoundEngine {
   unload(): void { this.backend.unload(); this.loadedModel = null; }
   get model(): SoundFontModelId | null { return this.loadedModel; }
 }
+
+export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";
+export type { BrowserSoundBackendOptions, DeterministicTone, DeterministicToneOptions } from "./backend.js";
 
 export type { ChordEvent, Part, ScoreDocument };

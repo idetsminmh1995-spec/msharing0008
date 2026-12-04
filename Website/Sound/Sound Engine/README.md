@@ -13,3 +13,9 @@ The default public asset base is the managed R2 domain. Runtime clients only rec
 ## Playback scope
 
 The v0.1 adapter supports linear note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, percussion channel routing, transposition, ties, and deterministic diagnostics. Events without `onsetPosition` are rejected rather than silently guessed. Repeats/navigation, dynamics, grace-note rendering, and real SF2 decoding remain backend/host work and are reported as diagnostics when encountered.
+
+## Phase 2 browser backend
+
+`SpessaSynthBrowserBackend` uses `spessasynth_lib`'s AudioWorklet-based `WorkletSynthesizer` to load the R2 SF2/SF3 bytes and schedule program/note events on the audio clock. The browser host must serve `spessasynth_processor.min.js` from `node_modules/spessasynth_lib/dist/` and pass that URL to the constructor. `DeterministicToneBackend` is available for offline CI and does not decode or download SoundFonts.
+
+See [`Sound Doc/Phase-2-Backend.md`](../Sound%20Doc/Phase-2-Backend.md) for the decision, measurements, alternatives, and browser/R2 limitations.

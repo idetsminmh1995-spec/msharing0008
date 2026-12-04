@@ -1,0 +1,120 @@
+import { WorkletSynthesizer } from "spessasynth_lib";
+/**
+ * Browser-first SoundFont backend using spessasynth_lib's AudioWorklet wrapper.
+ * The host must copy spessasynth_processor.min.js into its served assets and pass
+ * its URL because AudioWorklet.addModule resolves URLs relative to the page.
+ */
+export class SpessaSynthBrowserBackend {
+    constructor(context, options) {
+        this.context = context;
+        this.synth = null;
+        this.options = {
+            workletUrl: options.workletUrl,
+            soundBankId: options.soundBankId ?? "m-sharing-soundfont",
+            maxVoices: options.maxVoices ?? 64,
+        };
+    }
+    async loadSoundFont(bytes) {
+        if (bytes.byteLength === 0)
+            throw new Error("SOUNDFONT_EMPTY");
+        this.unload();
+        await this.context.audioWorklet.addModule(this.options.workletUrl);
+        const synth = new WorkletSynthesizer(this.context);
+        try {
+            await synth.isReady;
+            synth.setSystemParameter("voiceCap", this.options.maxVoices);
+            await synth.soundBankManager.addSoundBank(bytes, this.options.soundBankId);
+            this.synth = synth;
+        }
+        catch (error) {
+            synth.destroy();
+            const detail = error instanceof Error ? error.message : String(error);
+            throw new Error(`SOUNDFONT_BACKEND_LOAD_FAILED: ${detail}`);
+        }
+    }
+    schedule(event) {
+        const synth = this.synth;
+        if (synth === null)
+            throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
+        const time = synth.currentTime + event.timeSeconds;
+        const options = { time };
+        if (event.type === "note-on") {
+            synth.programChange(event.channel, event.program, options);
+            synth.noteOn(event.channel, event.midiNote, Math.round(event.velocity * 127), options);
+        }
+        else {
+            synth.noteOff(event.channel, event.midiNote, options);
+        }
+    }
+    stop() {
+        this.synth?.stopAll(true);
+    }
+    unload() {
+        this.synth?.destroy();
+        this.synth = null;
+    }
+    get loaded() {
+        return this.synth !== null;
+    }
+}
+/**
+ * Offline test fixture. It intentionally does not decode a SoundFont; it provides
+ * a reproducible gate for load/program/scheduling/polyphony/lifecycle behavior.
+ */
+export class DeterministicToneBackend {
+    constructor(polyphonyLimit = 64) {
+        this.polyphonyLimit = polyphonyLimit;
+        this.loaded = false;
+        this.scheduled = [];
+        this.activeNotes = new Set();
+    }
+    async loadSoundFont(bytes) {
+        if (bytes.byteLength === 0)
+            throw new Error("SOUNDFONT_EMPTY");
+        this.loaded = true;
+        this.scheduled.length = 0;
+        this.activeNotes.clear();
+    }
+    schedule(event) {
+        if (!this.loaded)
+            throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
+        const key = `${event.channel}:${event.midiNote}`;
+        if (event.type === "note-on") {
+            if (!this.activeNotes.has(key) && this.activeNotes.size >= this.polyphonyLimit) {
+                throw new Error("SYNTH_POLYPHONY_LIMIT");
+            }
+            this.activeNotes.add(key);
+        }
+        else {
+            this.activeNotes.delete(key);
+        }
+        this.scheduled.push(event);
+    }
+    stop() {
+        this.activeNotes.clear();
+    }
+    unload() {
+        this.stop();
+        this.scheduled.length = 0;
+        this.loaded = false;
+    }
+    renderTone(options = {}) {
+        const sampleRate = options.sampleRate ?? 8000;
+        const durationSeconds = options.durationSeconds ?? 0.25;
+        const presetProgram = options.program ?? 0;
+        const frequencyHz = options.frequencyHz ?? 220 + presetProgram;
+        const sampleCount = Math.floor(sampleRate * durationSeconds);
+        const samples = [];
+        for (let index = 0; index < sampleCount; index += 1) {
+            const envelope = Math.min(1, index / Math.max(1, sampleRate * 0.01)) * Math.min(1, (sampleCount - index) / Math.max(1, sampleRate * 0.03));
+            samples.push(Math.round(Math.sin((2 * Math.PI * frequencyHz * index) / sampleRate) * envelope * 0.5 * 32767));
+        }
+        return { sampleRate, samples, presetProgram };
+    }
+    get scheduledEvents() {
+        return this.scheduled;
+    }
+    get isLoaded() {
+        return this.loaded;
+    }
+}

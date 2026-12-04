@@ -67,4 +67,6 @@ export declare class SoundEngine {
     unload(): void;
     get model(): SoundFontModelId | null;
 }
+export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";
+export type { BrowserSoundBackendOptions, DeterministicTone, DeterministicToneOptions } from "./backend.js";
 export type { ChordEvent, Part, ScoreDocument };

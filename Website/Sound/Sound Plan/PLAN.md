@@ -168,3 +168,13 @@ The source SHA-256 values and R2 ETags are recorded in `Website/Sound/Sound Doc/
 The initial one-way integration is implemented in `Website/Sound/Sound Engine/`. It imports the Notation Engine package boundary, provides the three-model registry and credential-free R2 loader, maps exact `ScoreDocument` note/chord timing into deterministic note-on/note-off events, handles tuplets, tempo, transposition, program defaults, percussion channel 10, and lifecycle injection through `SoundBackend`. Missing onset positions produce `MISSING_EVENT_ONSET`; the adapter does not guess timing. Offline Sound Engine tests and the full Notation Engine verification suite pass.
 
 This implementation does not claim a concrete SF2 decoder or WebAudio backend: those remain the Phase 2 backend choice and Phase 4 host lifecycle work. The Sound Engine core remains audio-independent and the Notation Engine does not import it.
+
+## 10. Verified Phase 2 backend update — 2026-12-05
+
+Phase 2 selected `spessasynth_lib` 4.4.12 with `spessasynth_core` 4.4.15 as the browser-first backend prototype. The package is Apache-2.0 licensed and provides an AudioWorklet-based `WorkletSynthesizer` with SoundFont loading through `soundBankManager.addSoundBank()`, program/note methods, and audio-clock scheduling. `SpessaSynthBrowserBackend` implements the existing injected `SoundBackend` contract; the Notation Engine remains audio-independent. The host must serve and register the library's `spessasynth_processor.min.js` worklet asset.
+
+The alternatives were not selected for this phase because WebAudioFontPlayer requires an `sf2-json` conversion pipeline instead of directly consuming the R2 SF2/SF3 objects, while Csound browser is a general WebAssembly/WebAudio synthesis runtime rather than a direct SoundFont backend. Both remain replaceable behind the same boundary if later requirements change.
+
+The Phase 2 gate is satisfied by `DeterministicToneBackend`, an offline fixture that produces a reproducible PCM tone, preserves program/timing data, rejects empty or unloaded banks, enforces a 64-voice limit, and verifies cleanup. Sound Engine tests pass 10/10. The measured fixture results are 0.506 ms load-call time, 5,032 bytes observed Node heap delta, and 0.464 ms to schedule 64 note-on events with the 65th active note rejected. These are contract/overhead measurements, not browser SoundFont decode claims.
+
+Browser AudioWorklet startup, actual SF2/SF3 parsing and decoded memory, first-note latency, and device-specific sustained polyphony still require the documented opt-in browser/R2 smoke path. Those measurements and pause/resume/seek lifecycle work remain Phase 4/5 scope.

@@ -122,7 +122,7 @@ export function buildPlaybackEvents(score, options = {}) {
                             diagnostics.push({ severity: "error", code: "MISSING_EVENT_ONSET", message: `Event ${event.id} has no exact onsetPosition`, partId: part.id, eventId: event.id });
                             continue;
                         }
-                        if (event.graceNotes?.length)
+                        if ("graceNotes" in event && event.graceNotes?.length)
                             diagnostics.push({ severity: "warning", code: "UNSUPPORTED_GRACE_NOTES", message: `Grace notes on ${event.id} are deferred`, partId: part.id, eventId: event.id });
                         const onsetWhole = staffOffset + rationalToNumber(event.onsetPosition);
                         const timeSeconds = onsetWhole * secondsPerWhole;
@@ -175,3 +175,4 @@ export class SoundEngine {
     unload() { this.backend.unload(); this.loadedModel = null; }
     get model() { return this.loadedModel; }
 }
+export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";
