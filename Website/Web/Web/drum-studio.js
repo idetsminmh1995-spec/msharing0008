@@ -150,7 +150,7 @@
     syncTitle(preview.titleTwo, fields.titleTwo, fields.titleTwoSize, fields.titleTwoColor, "Title 2");
     setText(preview.meter, currentMeter?.display);
     setText(preview.bpm, currentBpm);
-    setText(preview.counts, currentMeter ? countPattern(currentMeter.beatCount, fields.count?.value) : "—");
+    updatePreviewTime();
     if (preview.stage && fields.color?.value) {
       const isWhite = fields.color.value === "white";
       preview.stage.style.setProperty("--preview-color", isWhite ? "#FFFFFF" : "#000000");
@@ -242,13 +242,42 @@
   });
 
 
+  const previewDurationSeconds = 60;
   let previewTimer;
-  const updatePreviewTime = () => {
-    const seconds = Math.round(Number(preview.progress?.value || 0) * 0.6);
-    if (preview.time) preview.time.textContent = `0:${String(seconds).padStart(2, "0")}`;
+  let playbackElapsedSeconds = 0;
+  let playbackStartedAt = null;
+
+  const getPlaybackElapsedSeconds = () => {
+    const elapsed = playbackElapsedSeconds + (playbackStartedAt === null ? 0 : (performance.now() - playbackStartedAt) / 1000);
+    return elapsed % previewDurationSeconds;
   };
 
-  preview.progress?.addEventListener("input", updatePreviewTime);
+  const currentCountLabel = (elapsedSeconds) => {
+    const bpm = Number(currentBpm);
+    if (!currentMeter || !Number.isFinite(bpm) || bpm <= 0) return "—";
+
+    const mode = fields.count?.value || "quarter";
+    const subdivisionLabels = { quarter: [], eighth: ["&"], sixteenth: ["e", "&", "a"] };
+    const labels = subdivisionLabels[mode] || subdivisionLabels.quarter;
+    const subdivisionsPerBeat = labels.length + 1;
+    const pulseDuration = 60 / bpm / subdivisionsPerBeat;
+    const pulseIndex = Math.floor(Math.max(0, elapsedSeconds) / pulseDuration + 1e-9);
+    const beatNumber = Math.floor(pulseIndex / subdivisionsPerBeat) % currentMeter.beatCount + 1;
+    const subdivisionIndex = pulseIndex % subdivisionsPerBeat;
+    return subdivisionIndex === 0 ? String(beatNumber) : labels[subdivisionIndex - 1];
+  };
+
+  const updatePreviewTime = (elapsedSeconds = getPlaybackElapsedSeconds()) => {
+    const seconds = Math.floor(elapsedSeconds);
+    if (preview.time) preview.time.textContent = `0:${String(seconds).padStart(2, "0")}`;
+    setText(preview.counts, currentCountLabel(elapsedSeconds));
+  };
+
+  preview.progress?.addEventListener("input", () => {
+    playbackElapsedSeconds = Number(preview.progress.value || 0) * 0.6;
+    if (playbackStartedAt !== null) playbackStartedAt = performance.now();
+    updatePreviewTime(playbackElapsedSeconds);
+  });
   preview.play?.addEventListener("click", () => {
     const playing = preview.stage?.classList.toggle("is-playing");
     if (preview.play) {
@@ -257,12 +286,17 @@
     }
     window.clearInterval(previewTimer);
     if (playing) {
+      playbackStartedAt = performance.now();
       previewTimer = window.setInterval(() => {
         if (!preview.progress) return;
-        const next = Number(preview.progress.value) + 1;
-        preview.progress.value = next > 100 ? 0 : next;
-        updatePreviewTime();
-      }, 600);
+        const elapsed = getPlaybackElapsedSeconds();
+        preview.progress.value = String(Math.floor(elapsed / 0.6));
+        updatePreviewTime(elapsed);
+      }, 40);
+    } else {
+      playbackElapsedSeconds = getPlaybackElapsedSeconds();
+      playbackStartedAt = null;
+      updatePreviewTime(playbackElapsedSeconds);
     }
   });
 

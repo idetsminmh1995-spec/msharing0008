@@ -832,3 +832,14 @@ Verification: `node --check` passed for `notation-lab.js`; the Writer Engine sta
 Restored the Time, BPM, and Counts cards to the far right of the upper Preview strip, with the strip’s compact right inset. The logo slot remains 52 × 52 px; resizing titles does not move the metadata group. Responsive layout keeps the same right-edge alignment.
 
 Verification: HTML/CSS parsing, Chromium geometry checks at desktop and narrow widths (metadata aligned to the right inset; logo remains 52 × 52 px; title resizing leaves both anchors fixed), and `git diff --check`.
+
+
+## 2026-12-05 — Show one active Count pulse in Preview
+
+**Status:** Implemented and verified.
+
+Changed the Preview Counts box from a static full-bar sequence to one active beat/subdivision token at a time. In quarter mode, the box shows `1` during beat 1, then replaces it with `2` when beat 2 begins; it never displays `1 2 3 4` simultaneously. Eighth and sixteenth modes remain selectable and advance through one token at a time (`1`, `&`, `2`; or `1`, `e`, `&`, `a`, `2`). The temporary Preview bridge uses MusicXML meter and positive BPM to time the active token. Pause holds the current token and timeline seeking recalculates it. When no positive BPM is available, the live Count remains `—` rather than implying unsourced timing.
+
+This changes Preview only. Full MusicXML interpretation, notation overlay and synchronized audio remain owned by Notation Engine and SoundEngine; final video rendering/export is still unavailable until a renderer exists.
+
+Verification: Chromium with a 4/4, 120 BPM MusicXML fixture confirmed the initial `1`, transition to `2` at the next quarter beat, one-token-only output, pause hold, seek repositioning, and eighth/sixteenth subdivision transitions. `node --check` for `drum-studio.js`, HTML/CSS structure checks, and `git diff --check` passed.

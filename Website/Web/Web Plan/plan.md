@@ -799,8 +799,9 @@ The **Notation Engine** owns loading and interpreting the MusicXML score and ren
 ### Current metadata-bridge acceptance
 
 - For the temporary metadata preview only, support namespaced or unnamespaced `score-partwise` and `score-timewise` MusicXML, including additive meters and common/cut time symbols.
-- For that preview, prefer the first `<sound tempo>` value and fall back to the first metronome `<per-minute>` value. Derive the number of beats from MusicXML and show one beat at a time; render subdivisions as separate labels (`1 &` for eighths, `1 e & a` for sixteenths), not concatenated labels such as `1&` or `1e&a`.
-- Update Count choices and the displayed Count sequence from the meter and selected subdivision.
+- For that preview, prefer the first `<sound tempo>` value and fall back to the first metronome `<per-minute>` value. Derive the number of beats from MusicXML and time the active Count pulse from that BPM.
+- In the Preview Counts box, show only the active token, never the whole bar at once. Quarter mode shows one beat number (`1`, then `2`, and so on); replace it with the next number at the next beat. Eighth and sixteenth modes preserve subdivisions but show one token at a time (`1`, `&`, `2`; or `1`, `e`, `&`, `a`, `2`), not combined labels.
+- Keep Count-choice options derived from the meter and selected subdivision. Playback updates the active token; pausing holds it, and scrubbing repositions it. If no positive MusicXML tempo is available, show `—` because the Preview cannot time the beat.
 - Keep the current metadata preview local to the browser; do not upload or persist the score.
 - This work updates Preview only. Final video rendering/export is not available until a renderer is implemented.
 
@@ -859,3 +860,10 @@ The user explicitly assigns the modal box to Writer Engine. `Website/Writer/Writ
 ### Approved visual correction
 
 Place the Time, BPM, and Counts boxes as a compact group at the far right of the upper Preview strip, using the strip’s small right inset. Preserve the current compact strip spacing, keep the logo at 52 × 52 px, and keep metadata anchored when either title changes size. The right alignment must remain responsive.
+
+
+## 47. Drum Preview — Show one active Counts pulse
+
+### Approved behavior
+
+The Preview Counts box shows only the beat or subdivision that is active at the current playback position. In quarter mode, beat 1 is the only count shown during beat 1; when playback reaches beat 2, replace it with `2` and hide `1`. The value follows the MusicXML-derived meter and BPM, holds when playback is paused, and updates when the Preview timeline is scrubbed. The selected eighth/sixteenth subdivision remains available, with one pulse token shown at a time. This remains a Preview-only bridge; final video export awaits a renderer.
