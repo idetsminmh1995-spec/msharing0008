@@ -2219,6 +2219,40 @@ The minimum Piano grand-staff acceptance in PLAN.md §4.2 is met for this owned 
 
 This does **not** establish universal piano support. The implementation and evidence cover numbered begin/continue/end beams in a same-measure, same-voice cross-staff group; additional voice assignments, broader collision cases, and keyboard instrument policies remain in the Piano-family TODO. Percussion mapping and engraving limitations, as well as other Phase 7 family and notation work, remain open. **Phase 7 remains in progress.**
 
+## Phase 7Q — Percussion instrument-reference validation
+
+**Date:** 2026-12-05
+**Status:** Partial; declared instrument identities are retained and unresolved references diagnosed; percussion-family acceptance remains open
+
+### Completed work
+
+- Imported MusicXML `<score-instrument>` IDs and names into per-part instrument declarations and re-exported those declarations so valid unpitched-note references remain resolvable through round-trip.
+- Added source-located warnings for unpitched notes with a missing instrument reference or an ID not declared in that part. Unknown IDs remain in the semantic event rather than being silently replaced.
+- Semantic score validation rejects undeclared unpitched-event instrument IDs, and export reports a warning if an unpitched event lacks a reference or points outside the retained declarations.
+- Expanded the owned percussion MusicXML test with declared-ID preservation, valid round-trip, unknown-ID and missing-reference diagnostics, semantic validation, and export warning checks.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Web/Web/notation-engine/` (generated browser ESM mirror)
+
+### Verification evidence
+
+```text
+npm run web:sync -> pass; checked-in Web ESM runtime matches the Engine build
+npm run verify -> pass; 161 tests, 151 passed, 0 failed, 10 TODO; release check passed
+git diff --check -> pass
+```
+
+### Limits and gate decision
+
+This slice validates identity references only. It is not a drum-map registry and does not choose instrument-specific noteheads or resolve an instrument ID to a display-position mapping. The dedicated percussion clef still lacks its own SVG glyph, and percussion-specific collision-safe layout remains untested. The PLAN.md §4.2 percussion minimum is therefore **not met**; keep the broader percussion TODO and Phase 7 open.
+
 ## Phase 8A — Bounded MusicXML parser resource limits
 
 **Date:** 2026-12-03

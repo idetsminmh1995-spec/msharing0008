@@ -59,6 +59,7 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   const parsed = parseMusicXml(source);
   assert.ok(parsed.document);
   assert.deepEqual(parsed.diagnostics, []);
+  assert.deepEqual(parsed.document.parts[0].instrumentDeclarations, [{ id: "P1-snare", name: "Snare" }]);
   const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
   assert.deepEqual(events.map(({ kind, displayStep, displayOctave, instrumentId, articulations }) => ({ kind, displayStep, displayOctave, instrumentId, articulations })), [
     { kind: "unpitched", displayStep: "C", displayOctave: 5, instrumentId: "P1-snare", articulations: ["staccato"] },
@@ -66,6 +67,7 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   ]);
   assert.deepEqual(validateScore(parsed.document), []);
   const exported = exportMusicXml(parsed.document);
+  assert.match(exported.source, /<score-instrument id="P1-snare"><instrument-name>Snare<\/instrument-name><\/score-instrument>/);
   assert.match(exported.source, /<unpitched><display-step>C<\/display-step><display-octave>5<\/display-octave><\/unpitched>/);
   assert.match(exported.source, /<instrument id="P1-snare"\/>/);
   const roundTrip = parseMusicXml(exported.source);
@@ -85,6 +87,21 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
   assert.match(svg, /data-instrument-id="P1-snare"/);
   assert.match(svg, /data-kind="unpitched note C5"/);
+
+  const unknownReference = parseMusicXml(source.replace('<instrument id="P1-snare"/>', '<instrument id="P1-unknown"/>'));
+  const unknownDiagnostic = unknownReference.diagnostics.find(({ code }) => code === "UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE");
+  assert.ok(unknownDiagnostic);
+  assert.equal(unknownDiagnostic.severity, "warning");
+  assert.equal(unknownDiagnostic.line, 11);
+  assert.ok(unknownDiagnostic.column > 0);
+  assert.equal(unknownReference.document.parts[0].staves[0].measures[0].voices[0].events[0].instrumentId, "P1-unknown", "unsupported identity is retained while diagnosed");
+  assert.ok(validateScore(unknownReference.document).some(({ code }) => code === "UNDECLARED_PERCUSSION_INSTRUMENT_ID"));
+  assert.ok(exportMusicXml(unknownReference.document).diagnostics.some(({ code }) => code === "EXPORT_UNDECLARED_PERCUSSION_INSTRUMENT_ID"));
+
+  const missingReference = parseMusicXml(source.replace('<instrument id="P1-snare"/>', ""));
+  const missingDiagnostic = missingReference.diagnostics.find(({ code }) => code === "MISSING_PERCUSSION_INSTRUMENT_REFERENCE");
+  assert.ok(missingDiagnostic);
+  assert.equal(missingDiagnostic.line, 11);
 
   const invalid = structuredClone(parsed.document);
   invalid.parts[0].staves[0].measures[0].voices[0].events[0].displayStep = "H";

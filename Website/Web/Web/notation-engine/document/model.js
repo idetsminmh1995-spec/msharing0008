@@ -50,6 +50,16 @@ export function validateScore(document) {
     }
     for (const part of document.parts) {
         checkUniqueId(part.id, "part", ids, diagnostics);
+        const instrumentDeclarationIds = new Set();
+        for (const declaration of part.instrumentDeclarations ?? []) {
+            if (declaration.id.trim().length === 0)
+                diagnostics.push({ severity: "error", code: "EMPTY_SCORE_INSTRUMENT_ID", message: `Part ${part.id} has an empty score-instrument id` });
+            else if (instrumentDeclarationIds.has(declaration.id))
+                diagnostics.push({ severity: "error", code: "DUPLICATE_SCORE_INSTRUMENT_ID", message: `Part ${part.id} repeats score-instrument id ${declaration.id}` });
+            instrumentDeclarationIds.add(declaration.id);
+            if (declaration.name.trim().length === 0)
+                diagnostics.push({ severity: "error", code: "EMPTY_SCORE_INSTRUMENT_NAME", message: `Score-instrument ${declaration.id} name must not be empty` });
+        }
         if (part.instrument !== undefined) {
             if (part.instrument.name.trim().length === 0)
                 diagnostics.push({ severity: "error", code: "EMPTY_INSTRUMENT_NAME", message: `Part ${part.id} instrument name must not be empty` });
@@ -250,6 +260,8 @@ export function validateScore(document) {
                                 diagnostics.push({ severity: "error", code: "INVALID_UNPITCHED_DISPLAY_OCTAVE", message: `Event ${event.id} display octave must be an integer` });
                             if (event.instrumentId !== undefined && event.instrumentId.trim().length === 0)
                                 diagnostics.push({ severity: "error", code: "INVALID_PERCUSSION_INSTRUMENT_ID", message: `Event ${event.id} percussion instrument id must not be empty` });
+                            else if (event.instrumentId !== undefined && !instrumentDeclarationIds.has(event.instrumentId))
+                                diagnostics.push({ severity: "error", code: "UNDECLARED_PERCUSSION_INSTRUMENT_ID", message: `Event ${event.id} references undeclared score-instrument id ${event.instrumentId}` });
                         }
                         else if (event.kind === "note") {
                             validatePitch(event.pitch, event.id, diagnostics);

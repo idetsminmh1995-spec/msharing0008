@@ -59,12 +59,23 @@ export function parseMusicXml(source, options = {}) {
     }
     const partNames = new Map();
     const instrumentNames = new Map();
+    const instrumentDeclarationsByPart = new Map();
     for (const scorePart of children(firstChild(root, "part-list"), "score-part")) {
         const id = attr(scorePart, "id");
         const name = childText(scorePart, "part-name");
         if (id !== undefined && name !== undefined && name.length > 0)
             partNames.set(id, name);
-        const instrumentName = childText(children(scorePart, "score-instrument")[0], "instrument-name");
+        const scoreInstruments = children(scorePart, "score-instrument");
+        const instrumentDeclarations = scoreInstruments.flatMap((instrument) => {
+            const instrumentId = attr(instrument, "id");
+            const instrumentName = childText(instrument, "instrument-name");
+            return instrumentId === undefined || instrumentId.trim().length === 0 || instrumentName === undefined || instrumentName.trim().length === 0
+                ? []
+                : [{ id: instrumentId, name: instrumentName }];
+        });
+        if (id !== undefined)
+            instrumentDeclarationsByPart.set(id, instrumentDeclarations);
+        const instrumentName = childText(scoreInstruments[0], "instrument-name");
         if (id !== undefined && instrumentName !== undefined && instrumentName.length > 0)
             instrumentNames.set(id, instrumentName);
     }
@@ -73,7 +84,8 @@ export function parseMusicXml(source, options = {}) {
         const partNode = partNodes[partIndex];
         if (partNode === undefined)
             continue;
-        parts.push(parsePart(partNode, partIndex, partNames, instrumentNames, diagnostics));
+        const partId = attr(partNode, "id") || `part-${partIndex + 1}`;
+        parts.push(parsePart(partNode, partIndex, partNames, instrumentNames, instrumentDeclarationsByPart.get(partId) ?? [], diagnostics));
     }
     const document = {
         schemaVersion: 1,
@@ -83,11 +95,13 @@ export function parseMusicXml(source, options = {}) {
     };
     return { document, diagnostics };
 }
-function parsePart(node, partIndex, partNames, instrumentNames, diagnostics) {
+function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclarations, diagnostics) {
     warnUnsupportedChildren(node, ["measure"], diagnostics, "UNSUPPORTED_PART_ELEMENT");
     const partId = attr(node, "id") || `part-${partIndex + 1}`;
     const measureNodes = children(node, "measure");
     const staffNumbers = collectStaffNumbers(measureNodes, diagnostics);
+    const declaredInstrumentIds = new Set(instrumentDeclarations.map(({ id }) => id));
+    measureNodes.forEach((measure) => diagnosePercussionInstrumentReferences(measure, declaredInstrumentIds, diagnostics));
     const staves = [];
     for (const staffNumber of staffNumbers) {
         const measures = [];
@@ -112,6 +126,7 @@ function parsePart(node, partIndex, partNames, instrumentNames, diagnostics) {
         id: partId,
         name: partNames.get(partId) ?? partName(partId),
         staves,
+        ...(instrumentDeclarations.length === 0 ? {} : { instrumentDeclarations }),
         ...(instrumentName === undefined && transposition === undefined ? {} : {
             instrument: {
                 name: instrumentName ?? partNames.get(partId) ?? partName(partId),
@@ -120,6 +135,21 @@ function parsePart(node, partIndex, partNames, instrumentNames, diagnostics) {
             },
         }),
     };
+}
+function diagnosePercussionInstrumentReferences(measure, declaredInstruments, diagnostics) {
+    for (const note of children(measure, "note")) {
+        if (firstChild(note, "unpitched") === undefined)
+            continue;
+        const instrument = firstChild(note, "instrument");
+        if (instrument === undefined || attr(instrument, "id") === undefined) {
+            diagnostics.push(xmlDiagnostic("warning", "MISSING_PERCUSSION_INSTRUMENT_REFERENCE", "Unpitched note has no instrument id reference", instrument ?? note));
+            continue;
+        }
+        const instrumentId = attr(instrument, "id").trim();
+        if (instrumentId.length > 0 && !declaredInstruments.has(instrumentId)) {
+            diagnostics.push(xmlDiagnostic("warning", "UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE", `Unpitched note references undeclared score-instrument id ${instrumentId}`, instrument));
+        }
+    }
 }
 function parsePartTransposition(measures, diagnostics) {
     let selected;

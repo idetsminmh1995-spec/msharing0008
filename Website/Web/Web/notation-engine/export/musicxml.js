@@ -3,6 +3,7 @@ import { effectiveTimingDuration } from "../music/primitives.js";
 export function exportMusicXml(document) {
     const diagnostics = [];
     for (const part of document.parts) {
+        const declaredInstrumentIds = new Set((part.instrumentDeclarations ?? []).map(({ id }) => id));
         if (part.instrument !== undefined && part.instrument.family !== "other")
             diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", message: `Part ${part.id} instrument family '${part.instrument.family}' has no equivalent in the current MusicXML export subset` });
         part.staves.forEach((staff, staffIndex) => {
@@ -11,6 +12,14 @@ export function exportMusicXml(document) {
             const warnedLabels = new Set();
             for (const measure of staff.measures)
                 for (const voice of measure.voices) {
+                    for (const event of voice.events) {
+                        if (event.kind !== "unpitched")
+                            continue;
+                        if (event.instrumentId === undefined)
+                            diagnostics.push({ severity: "warning", code: "EXPORT_MISSING_PERCUSSION_INSTRUMENT_REFERENCE", message: `Unpitched event ${event.id} has no instrument id reference` });
+                        else if (!declaredInstrumentIds.has(event.instrumentId))
+                            diagnostics.push({ severity: "warning", code: "EXPORT_UNDECLARED_PERCUSSION_INSTRUMENT_ID", message: `Unpitched event ${event.id} references undeclared score-instrument id ${event.instrumentId}` });
+                    }
                     if (voice.label !== undefined && voice.label.length > 0 && !warnedLabels.has(voice.label)) {
                         diagnostics.push({ severity: "warning", code: "EXPORT_VOICE_LABEL_NOT_PRESERVED", message: `Voice ${voice.id} label cannot be represented independently from its MusicXML voice identifier` });
                         warnedLabels.add(voice.label);
@@ -55,7 +64,13 @@ export function exportMusicXml(document) {
             diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_MEASURE_MISMATCH", message: `Part ${part.id} has staves with different measure counts` });
         return `<part id="${escapeXml(part.id)}">${partXml.join("")}</part>`;
     });
-    const partList = document.parts.map((part) => `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name>${part.instrument === undefined ? "" : `<score-instrument id="${escapeXml(`${part.id}-instrument`)}"><instrument-name>${escapeXml(part.instrument.name)}</instrument-name></score-instrument>`}</score-part>`).join("");
+    const partList = document.parts.map((part) => {
+        const instruments = (part.instrumentDeclarations ?? []).map(({ id, name }) => `<score-instrument id="${escapeXml(id)}"><instrument-name>${escapeXml(name)}</instrument-name></score-instrument>`).join("");
+        const fallbackInstrument = instruments.length === 0 && part.instrument !== undefined
+            ? `<score-instrument id="${escapeXml(`${part.id}-instrument`)}"><instrument-name>${escapeXml(part.instrument.name)}</instrument-name></score-instrument>`
+            : "";
+        return `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name>${instruments}${fallbackInstrument}</score-part>`;
+    }).join("");
     const source = `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><work><work-title>${escapeXml(document.title)}</work-title></work><part-list>${partList}</part-list>${parts.join("")}</score-partwise>`;
     return { source, diagnostics };
 }
