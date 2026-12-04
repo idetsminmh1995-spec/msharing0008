@@ -69,3 +69,36 @@ test("Phase 3 reports unsupported navigation and unpitched events without mutati
   assert.deepEqual([...new Set(result.diagnostics.map(({ code }) => code))].sort(), ["UNSUPPORTED_NAVIGATION", "UNSUPPORTED_UNPITCHED_EVENT"]);
   assert.deepEqual(score, original);
 });
+
+test("Phase 4 traverses a forward/backward repeat the requested number of times", () => {
+  const score = scoreWithMeasures([
+    baseMeasure("m1", 1, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("a", "C", 4, { numerator: 0, denominator: 4 })] }], {
+      barlines: [{ location: "left", repeat: { direction: "forward" } }],
+    }),
+    baseMeasure("m2", 2, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("b", "D", 4, { numerator: 0, denominator: 4 })] }], {
+      barlines: [{ location: "right", repeat: { direction: "backward", times: 2 } }],
+    }),
+  ]);
+  const result = buildPlaybackEvents(score);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.events.filter(({ type }) => type === "note-on").map(({ midiNote, timeSeconds }) => ({ midiNote, timeSeconds })), [
+    { midiNote: 60, timeSeconds: 0 },
+    { midiNote: 62, timeSeconds: 2 },
+    { midiNote: 60, timeSeconds: 4 },
+    { midiNote: 62, timeSeconds: 6 },
+  ]);
+});
+
+test("Phase 4 renders standard dynamic marks as deterministic note velocities", () => {
+  const score = scoreWithMeasures([
+    baseMeasure("m1", 1, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("a", "C", 4, { numerator: 0, denominator: 4 })] }], {
+      directions: [{ id: "mf", kind: "dynamic", value: "mf" }],
+    }),
+    baseMeasure("m2", 2, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("b", "D", 4, { numerator: 0, denominator: 4 })] }], {
+      directions: [{ id: "ff", kind: "dynamic", value: "ff" }],
+    }),
+  ]);
+  const result = buildPlaybackEvents(score);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.events.filter(({ type }) => type === "note-on").map(({ velocity }) => velocity), [0.68, 0.9]);
+});

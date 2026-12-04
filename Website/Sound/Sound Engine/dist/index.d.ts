@@ -21,7 +21,7 @@ export declare class R2SoundFontLoader implements SoundFontLoader {
     constructor(fetchImpl?: typeof fetch);
     load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
 }
-export type PlaybackDiagnosticCode = "MISSING_EVENT_ONSET" | "UNSUPPORTED_NAVIGATION" | "INVALID_TEMPO" | "UNSUPPORTED_GRACE_NOTES" | "UNSUPPORTED_UNPITCHED_EVENT";
+export type PlaybackDiagnosticCode = "MISSING_EVENT_ONSET" | "UNSUPPORTED_NAVIGATION" | "INVALID_TEMPO" | "UNSUPPORTED_GRACE_NOTES" | "UNSUPPORTED_UNPITCHED_EVENT" | "UNSUPPORTED_DYNAMIC";
 export interface PlaybackDiagnostic {
     readonly severity: "warning" | "error";
     readonly code: PlaybackDiagnosticCode;

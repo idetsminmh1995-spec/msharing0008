@@ -79,7 +79,8 @@ export type PlaybackDiagnosticCode =
   | "UNSUPPORTED_NAVIGATION"
   | "INVALID_TEMPO"
   | "UNSUPPORTED_GRACE_NOTES"
-  | "UNSUPPORTED_UNPITCHED_EVENT";
+  | "UNSUPPORTED_UNPITCHED_EVENT"
+  | "UNSUPPORTED_DYNAMIC";
 
 export interface PlaybackDiagnostic {
   readonly severity: "warning" | "error";
@@ -124,6 +125,29 @@ const PROGRAM_BY_FAMILY: Readonly<Record<string, number>> = {
   percussion: 0,
   other: 0,
 };
+const VELOCITY_BY_DYNAMIC: Readonly<Record<string, number>> = {
+  pppp: 0.18,
+  ppp: 0.24,
+  pp: 0.32,
+  p: 0.42,
+  mp: 0.55,
+  mf: 0.68,
+  f: 0.8,
+  ff: 0.9,
+  fff: 0.97,
+  ffff: 1,
+  sf: 0.88,
+  sfp: 0.82,
+  sfpp: 0.76,
+  fp: 0.76,
+  rf: 0.82,
+  rfz: 0.88,
+  sfz: 0.92,
+  sffz: 0.96,
+  fz: 0.9,
+  n: 0.68,
+  pf: 0.72,
+};
 
 function rationalToNumber(value: TimingPosition): number {
   return value.numerator / value.denominator;
@@ -167,6 +191,74 @@ function measureSecondsPerWholeNote(measure: { tempo?: { beatsPerMinute: number;
   return (60 / bpm) * beatUnit;
 }
 
+type PlaybackMeasure = ScoreDocument["parts"][number]["staves"][number]["measures"][number];
+
+function endingNumbers(value: string): Set<number> {
+  const result = new Set<number>();
+  for (const token of value.split(",")) {
+    const trimmed = token.trim();
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(trimmed);
+    if (range !== null) {
+      const start = Number(range[1]);
+      const end = Number(range[2]);
+      for (let number = Math.min(start, end); number <= Math.max(start, end); number += 1) result.add(number);
+    } else if (/^\d+$/.test(trimmed)) {
+      result.add(Number(trimmed));
+    }
+  }
+  return result;
+}
+
+/** Materialize the common forward/backward repeat and first/second ending subset. */
+function traverseMeasures(measures: readonly PlaybackMeasure[]): readonly PlaybackMeasure[] {
+  const output: PlaybackMeasure[] = [];
+  let index = 0;
+  let repeatStart = 0;
+  let repeatPass = 1;
+  let repeatCount = 0;
+  let skipEnding = false;
+  let guard = 0;
+  while (index < measures.length && guard < Math.max(1, measures.length * 16)) {
+    guard += 1;
+    const measure = measures[index]!;
+    const leftOrMiddle = (measure.barlines ?? []).filter((barline) => barline.location !== "right");
+    for (const barline of leftOrMiddle) {
+      if (barline.repeat?.direction === "forward") repeatStart = Math.min(index + (barline.location === "left" ? 0 : 1), measures.length);
+      if (barline.ending?.type === "start" && !endingNumbers(barline.ending.number).has(repeatPass)) skipEnding = true;
+    }
+    if (!skipEnding) output.push(measure);
+    const rightOrMiddle = (measure.barlines ?? []).filter((barline) => barline.location !== "left");
+    let jumped = false;
+    for (const barline of rightOrMiddle) {
+      if (barline.ending?.type === "stop" || barline.ending?.type === "discontinue") skipEnding = false;
+      if (barline.repeat?.direction === "backward") {
+        const times = barline.repeat.times ?? 2;
+        if (Number.isInteger(times) && times >= 2 && repeatCount < times - 1) {
+          repeatCount += 1;
+          repeatPass = repeatCount + 1;
+          index = repeatStart;
+          jumped = true;
+          break;
+        }
+        repeatCount = 0;
+        repeatPass = 1;
+      }
+    }
+    if (jumped) continue;
+    index += 1;
+  }
+  return output;
+}
+
+function dynamicVelocity(value: string | undefined, fallback: number, diagnostics: PlaybackDiagnostic[], partId: string): number {
+  if (value === undefined) return fallback;
+  const normalized = value.trim().toLowerCase();
+  const velocity = VELOCITY_BY_DYNAMIC[normalized];
+  if (velocity !== undefined) return velocity;
+  diagnostics.push({ severity: "warning", code: "UNSUPPORTED_DYNAMIC", message: `Dynamic ${value} has no deterministic velocity mapping`, partId });
+  return fallback;
+}
+
 export function buildPlaybackEvents(score: ScoreDocument, options: PlaybackOptions = {}): PlaybackBuildResult {
   const events: PlaybackEvent[] = [];
   const diagnostics: PlaybackDiagnostic[] = [];
@@ -177,13 +269,12 @@ export function buildPlaybackEvents(score: ScoreDocument, options: PlaybackOptio
     const transposition = options.concertPitch === false ? 0 : part.instrument?.transposition?.chromaticSemitones ?? 0;
     for (const staff of part.staves) {
       let elapsedSeconds = 0;
-      for (const measure of staff.measures) {
+      let currentVelocity = options.velocity ?? DEFAULT_VELOCITY;
+      for (const measure of traverseMeasures(staff.measures)) {
         const secondsPerWhole = measureSecondsPerWholeNote(measure, options, diagnostics, part.id);
         for (const direction of measure.directions ?? []) {
           if (direction.kind === "navigation") diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation mark ${direction.value} on measure ${measure.number} is not traversed`, partId: part.id });
-        }
-        for (const barline of measure.barlines ?? []) {
-          if (barline.repeat !== undefined || barline.ending !== undefined) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Repeat or ending on measure ${measure.number} is not traversed`, partId: part.id });
+          if (direction.kind === "dynamic") currentVelocity = dynamicVelocity(direction.value, currentVelocity, diagnostics, part.id);
         }
         for (const voice of measure.voices) {
           for (const event of voice.events) {
@@ -202,7 +293,7 @@ export function buildPlaybackEvents(score: ScoreDocument, options: PlaybackOptio
             for (const [index, pitch] of eventPitches(event).entries()) {
               const tie = eventTies(event, index);
               const midiNote = pitchToMidi(pitch, transposition);
-              if (!tie.tieStop) events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds, durationSeconds, velocity: options.velocity ?? DEFAULT_VELOCITY });
+              if (!tie.tieStop) events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds, durationSeconds, velocity: currentVelocity });
               if (!tie.tieStart) events.push({ type: "note-off", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
             }
           }
