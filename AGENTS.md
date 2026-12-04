@@ -25,7 +25,9 @@ Repository-specific knowledge for the M Sharing music platform.
   `Website/Notation/Notation Doc/DOC.md`, and the generated
   `Website/Notation/Notation Plan/Documentation/API.md`.
 - Writer Engine: `Website/Writer/Writer Engine/` (plain JavaScript, no build
-  step, no DOM). It owns the score document and the edit commands, published
+  step). Its core owns the score document and edit commands. The user-approved
+  Notation Lab entry chooser is a narrowly scoped DOM/UI exception in
+  `entry-chooser.js`; keep other engine logic DOM-free. The engine is published
   as `Website/Website/assets/writer-engine.js` and read as `window.WriterEngine`.
   Run `npm run verify` there after changing it; the notation engine's
   `npm run build` re-derives the page's `?v=` key for the asset.

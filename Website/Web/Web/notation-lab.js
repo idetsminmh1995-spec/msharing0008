@@ -36,15 +36,20 @@
   const openCreatePanel = () => {
     createPanel.hidden = false;
     editorEntry.hidden = true;
-    createCard.setAttribute('aria-expanded', 'true');
     showCreateStep(1);
     createPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  createCard.addEventListener('click', openCreatePanel);
+  createCard.addEventListener('click', () => {
+    window.WriterEngine.openEntryChooser({
+      trigger: createCard,
+      onOpen: chooseFile,
+      onCreate: openCreatePanel,
+      onScan: () => { scanStatus.hidden = false; },
+    });
+  });
   createPanel.querySelector('[data-close-create]').addEventListener('click', () => {
     createPanel.hidden = true;
-    createCard.setAttribute('aria-expanded', 'false');
   });
   createPanel.querySelector('[data-create-next]').addEventListener('click', () => {
     const instrument = createForm.elements.instrument;
@@ -66,7 +71,6 @@
     const timeSignature = values.get('timeSignature');
     editorSummary.textContent = `${title} · ${instrument} · ${sheet.replaceAll('-', ' ')} · ${key} · ${timeSignature} · ${bpm} BPM · ${composer}`;
     createPanel.hidden = true;
-    createCard.setAttribute('aria-expanded', 'false');
     editorEntry.hidden = false;
     editorEntry.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });

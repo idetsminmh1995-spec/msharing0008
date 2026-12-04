@@ -687,7 +687,7 @@ The selected `File` is not yet passed to the Notation Engine parser or rendered 
 
 ### Approved direction
 
-Selecting **Create** opens a compact setup box in Notation Lab, inspired by the first-step flow of MuseScore. The setup is intentionally split into two steps. Step 1 selects the instrument and sheet type. Step 2 collects score metadata: Title, Composer, BPM, Key, and Time signature, including the requested `4/4` default.
+Selecting **Create** inside the Create-triggered Writer Engine chooser opens a compact setup box in Notation Lab, inspired by the first-step flow of MuseScore. The setup is intentionally split into two steps. Step 1 selects the instrument and sheet type. Step 2 collects score metadata: Title, Composer, BPM, Key, and Time signature, including the requested `4/4` default.
 
 Selecting **Done** closes the setup box and opens the Notation Lab **Note Editor** entry state. This Web slice is the Writer-style host workflow; it does not move Writer Engine UI responsibilities into the independent Notation Engine package.
 
@@ -815,11 +815,11 @@ Reduce the excess unused space in the blue-marked upper strip by tightening its 
 
 ### Approved direction
 
-Present **Open**, **Create**, and **Scan** together as three compact responsive choice cards on the Notation Lab entry page. Do not add a separate titled heading or enclosing chooser box around them. Open continues to invoke the local MusicXML/MIDI picker; Create continues to open its existing two-step score setup; Scan remains an explicit coming-soon choice until camera/image ingestion and recognition are approved and implemented.
+Keep the page-level **Open**, **Create**, and **Scan** cards visible as three compact responsive choices, without an enclosing chooser box. Selecting page-level **Create** opens the Writer Engine chooser described in Phase 3F. The chooser's Open, Create, and Scan actions continue to route to the existing local file picker, score setup, and Scan-coming-soon state.
 
 ### Ownership and boundaries
 
-The current Plan assigns this host flow to Web/Writer-style UI and prohibits moving browser DOM/editor UI into Notation Engine. The Writer Engine package and its former Plan/Doc are absent from current `main`; this slice therefore groups the entry choices in Web without recreating that deleted package or claiming an engine contract that does not exist.
+The Web page retains the host workflows, while the Create-triggered action chooser is owned by Writer Engine as specified in Phase 3F. Browser DOM/editor UI remains outside Notation Engine.
 
 ### Acceptance criteria
 
@@ -828,3 +828,23 @@ The current Plan assigns this host flow to Web/Writer-style UI and prohibits mov
 - Scan communicates that it is not yet available and does not imply camera/OCR support.
 - The three choice cards remain keyboard accessible, responsive, and compatible with light/dark themes.
 - Actual implementation and verification evidence are recorded in `Website/Web/Web Doc/DOC.md`.
+
+## 45. Phase 3F — Create-triggered Writer Engine entry chooser
+
+### Approved direction
+
+Selecting the page-level **Create** choice opens one Writer Engine-owned dialog box. That box contains the three compact **Open**, **Create**, and **Scan** choice boxes. Selecting a choice dispatches to the existing Web host workflow: Open launches the local file picker, Create opens the existing score setup, and Scan shows the existing coming-soon status. The dialog can be dismissed with its close control, Escape, or the backdrop.
+
+Do not add a descriptive heading to the dialog; its visible contents are the close control and the three requested choices.
+
+### Ownership boundary
+
+The user explicitly assigns this single chooser surface to Writer Engine. `Website/Writer/Writer Engine/entry-chooser.js` owns the dialog DOM, its compact styles, accessibility, and action dispatch. The Web page supplies callbacks for its existing local workflows. This is a narrowly scoped UI exception to the Writer Engine's prior DOM-free core; it does not move UI into Notation Engine or implement score editing in the chooser.
+
+### Acceptance criteria
+
+- Clicking the page-level Create choice opens the Writer Engine dialog.
+- The dialog visibly groups exactly Open, Create, and Scan without an added heading.
+- Open, Create, and Scan dispatch to their existing Web host behaviors.
+- Close, Escape, backdrop click, keyboard focus, responsive layout, and light/dark styling work.
+- The previous top-level Open and Scan controls and the existing Create setup/editor flow remain unchanged.

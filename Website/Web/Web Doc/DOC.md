@@ -749,3 +749,14 @@ Verification: HTML parsing confirms the heading and wrapper are absent while all
 Removed the Selected score status panel and its filename/metadata presentation. The Open button still opens the local MusicXML/MIDI picker, and unsupported extensions are still rejected by clearing the local file input; no upload or persistence was added. Updated Phase 3B in the Web Plan to reflect the current UI.
 
 Verification: HTML parsing confirms no Selected score panel remains; JavaScript syntax, local page response, and `git diff --check` passed.
+
+
+## 2026-12-04 — Create-triggered Writer Engine entry chooser
+
+Selecting the page-level Create card now opens a Writer Engine-owned native dialog containing exactly the Open, Create, and Scan choice boxes, with no descriptive heading. The Engine module owns the dialog DOM and component styles; the Web host passes callbacks that reuse the existing local Open file picker, Create score setup, and Scan-coming-soon state. Closing by the close control, Escape, or backdrop returns focus to the page-level Create card.
+
+This is a narrowly scoped, explicitly requested DOM/UI exception in Writer Engine. Notation Engine remains untouched; score parsing/editing and camera/OCR behavior remain out of scope.
+
+Changed files: `Website/Writer/Writer Engine/entry-chooser.js`, its standalone test, the Writer Engine Plan/Doc, `Website/Web/Web/notation-lab.html`, `Website/Web/Web/notation-lab.js`, the Web Plan/Doc, and `AGENTS.md`.
+
+Verification: Writer Engine standalone Node tests and syntax checks passed. Chromium confirmed Writer Engine loading, dialog contents and callbacks, close/Escape/backdrop behavior, focus restoration, and responsive single-column choices at mobile width. `git diff --check` passed.
