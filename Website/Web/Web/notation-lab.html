@@ -39,20 +39,24 @@
         <p class="eyebrow">Notation Lab</p>
         <h1 id="notation-lab-title">Start with your score</h1>
         <p class="page-description">Open an existing score, create a new one, or scan printed notation to begin.</p>
-        <div class="notation-choice-grid" aria-label="Notation Lab starting choices">
-          <button class="notation-card notation-card--button" type="button" data-open-score>
-            <span class="notation-icon notation-icon--open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5h6l1.8 2h9.2v9.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" /><path d="M3.5 6.5V5.7A1.7 1.7 0 0 1 5.2 4h4l1.8 2" /></svg></span>
-            <span class="notation-card-copy"><strong>Open</strong><small>Continue with an existing score</small></span>
-          </button>
-          <button class="notation-card notation-card--button" type="button" data-create-score aria-expanded="false" aria-controls="create-score-panel">
-            <span class="notation-icon notation-icon--create" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
-            <span class="notation-card-copy"><strong>Create</strong><small>Start a new notation document</small></span>
-          </button>
-          <a class="notation-card" href="#scan-score">
-            <span class="notation-icon notation-icon--scan" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4H5.8A1.8 1.8 0 0 0 4 5.8V8M16 4h2.2A1.8 1.8 0 0 1 20 5.8V8M8 20H5.8A1.8 1.8 0 0 1 4 18.2V16M16 20h2.2a1.8 1.8 0 0 0 1.8-1.8V16M7 12h10" /></svg></span>
-            <span class="notation-card-copy"><strong>Scan</strong><small>Bring printed music into the lab</small></span>
-          </a>
-        </div>
+        <section class="notation-chooser" aria-labelledby="notation-chooser-title">
+          <h2 id="notation-chooser-title">Choose how to begin</h2>
+          <div class="notation-choice-grid" aria-label="Notation Lab starting choices">
+            <button class="notation-card notation-card--button" type="button" data-open-score>
+              <span class="notation-icon notation-icon--open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5h6l1.8 2h9.2v9.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" /><path d="M3.5 6.5V5.7A1.7 1.7 0 0 1 5.2 4h4l1.8 2" /></svg></span>
+              <span class="notation-card-copy"><strong>Open</strong><small>Continue with an existing score</small></span>
+            </button>
+            <button class="notation-card notation-card--button" type="button" data-create-score aria-expanded="false" aria-controls="create-score-panel">
+              <span class="notation-icon notation-icon--create" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
+              <span class="notation-card-copy"><strong>Create</strong><small>Start a new notation document</small></span>
+            </button>
+            <button class="notation-card notation-card--button" type="button" data-scan-score>
+              <span class="notation-icon notation-icon--scan" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4H5.8A1.8 1.8 0 0 0 4 5.8V8M16 4h2.2A1.8 1.8 0 0 1 20 5.8V8M8 20H5.8A1.8 1.8 0 0 1 4 18.2V16M16 20h2.2a1.8 1.8 0 0 0 1.8-1.8V16M7 12h10" /></svg></span>
+              <span class="notation-card-copy"><strong>Scan</strong><small>Camera and image scanning coming soon</small></span>
+            </button>
+          </div>
+          <p class="notation-scan-status" id="scan-status" data-scan-status role="status" aria-live="polite" hidden>Scan is coming soon. Camera and image recognition are not available yet.</p>
+        </section>
         <input class="visually-hidden" id="score-file-input" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,application/x-midi,audio/midi,audio/x-midi" data-score-file-input />
         <section class="notation-open-status" data-open-status hidden aria-live="polite" aria-labelledby="open-status-title">
           <div>

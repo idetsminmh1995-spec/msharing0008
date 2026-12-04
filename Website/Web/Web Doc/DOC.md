@@ -709,3 +709,29 @@ Verification: JavaScript syntax, HTML parse, Chromium checks for quarter/eighth/
 Tightened the blue-marked Preview header area by reducing the strip inset, height, padding, identity gap, and metadata-card spacing. The desktop layout reserves a narrower, fixed share for the logo/title group so the Time/BPM/Counts boxes sit closer while remaining right-aligned. Small-screen layout continues to use the flexible columns. The logo slot remains exactly 52 × 52 px and custom logo scaling is unchanged.
 
 Verification: CSS and HTML structure checks, Chromium layout geometry checks for desktop and narrow viewports (including the unchanged 52 × 52 logo), JavaScript syntax, and `git diff --check`.
+
+
+## 2026-12-04 — Phase 3E unified Notation Lab entry chooser
+
+**Status:** Implemented as one visible, responsive chooser containing Open, Create, and Scan. Existing Open and Create behavior is retained; Scan reports its current unavailable state.
+
+The three entry actions are now grouped inside a single bordered chooser surface. Open still opens the local MusicXML/MIDI file picker and reports selected-file information. Create still opens the existing two-step score setup and Note Editor entry scaffold. Scan is now a button that announces that camera/image recognition is coming soon; no camera permission, upload, OCR, or recognition behavior is claimed.
+
+This UI remains in the Web host layer in accordance with current Plan §34. Notation Engine stays separate, and this change does not recreate the removed Writer Engine package or assert a nonexistent engine contract.
+
+### Changed files
+
+- `Website/Web/Web/notation-lab.html`
+- `Website/Web/Web/notation-lab.js`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- `node --check` passed for `notation-lab.js`, `theme.js`, and `drum-studio.js`.
+- Python's HTML parser confirmed the page structure, chooser heading, status target, and exactly one each of the Open, Create, and Scan actions.
+- Chromium headless successfully loaded the local HTTP page and rendered the unified chooser and all three actions.
+- Controller interaction checks passed for opening the local picker, showing valid MusicXML selection feedback, announcing Scan availability, advancing Create setup, and reaching the Note Editor entry state.
+- Confirmed the chooser uses a three-column desktop grid and stacks to one column at narrow viewport widths; the existing visible-focus rules and theme tokens remain in use.
+- CSS brace-balance check and `git diff --check` passed.
