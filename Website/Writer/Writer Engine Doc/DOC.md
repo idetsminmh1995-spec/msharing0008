@@ -34,3 +34,12 @@ This is a narrowly scoped, user-approved DOM/UI exception for the entry chooser.
 The dialog failed to appear on the deployed Web page because Cloudflare Pages publishes `Website/Web/Web/` only; the prior script URL pointed outside that static root. Writer Engine remains the chooser's source and owner. Its browser asset is now shipped as `Website/Web/Web/writer-entry-chooser.js`, and Notation Lab loads that same-root URL. The standalone test compares the deployed asset byte-for-byte with the Writer Engine source to prevent drift.
 
 Verification: the standalone test passed and confirms the deployed asset is byte-identical to Engine source. Chromium with `Website/Web/Web/` as the HTTP document root received HTTP 200 for the chooser bundle, opened the dialog from page-level Create, showed exactly Open/Create/Scan, and reached the existing setup form from the dialog's Create choice. Syntax checks and `git diff --check` passed.
+
+
+## 2026-12-04 — Create transitions to host setup inside the same dialog
+
+The Writer Engine dialog now keeps itself open when its **Create** choice is selected. It exposes a modal screen-transition context to the Web host: the host changes the accessible dialog state, hides the three chooser cards, and mounts its existing score form inside the modal. Writer Engine owns the box and transition; the Web host still owns Instrument/Sheet and score metadata fields, required-field validation, completion, and editor-entry behavior. Completing the form closes the same modal; Escape and the close control restore the hidden host form to its original location.
+
+The host form now has required Instrument, Sheet, Title, Composer, and BPM fields, with selectable Time signature defaulting to `4/4`; the unrequested Key field is absent. The deployed browser asset remains byte-identical to this source.
+
+Verification: standalone Engine tests and syntax checks passed. Chromium served from the configured Web static root passed the complete modal flow, required-selector validation, details/Time signature selection, completion, and Escape/close restoration at mobile width. `git diff --check` passed.

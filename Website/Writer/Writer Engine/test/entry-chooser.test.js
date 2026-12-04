@@ -23,6 +23,7 @@ class FakeElement {
       button.dataset.writerEntryAction = id;
       return button;
     });
+    this.choiceGroup = new FakeElement('div');
     this.closeButton = new FakeElement('button');
   }
 
@@ -42,6 +43,7 @@ class FakeElement {
   }
   querySelector(selector) {
     if (selector === '[data-writer-chooser-close]') return this.closeButton;
+    if (selector === '[data-writer-entry-choices]') return this.choiceGroup;
     const match = selector.match(/data-writer-entry-action="([^"]+)"/);
     if (match) return this.actionButtons.find((button) => button.dataset.writerEntryAction === match[1]);
     return null;
@@ -93,7 +95,9 @@ assert.equal(dialog.innerHTML.includes('Choose an action'), false);
 assert.equal(head.children.length, 1, 'engine installs its dialog styles once');
 dialog.actionButtons[1].dispatch('click');
 assert.deepEqual(actions, ['create'], 'Create choice invokes host callback');
-assert.equal(dialog.open, false);
+assert.equal(dialog.open, true, 'Create keeps the modal open for the setup screen');
+assert.equal(dialog.removed, false);
+dialog.close();
 assert.equal(dialog.removed, true);
 assert.equal(trigger.focused, true, 'focus returns to triggering Create button');
 
@@ -108,5 +112,21 @@ assert.equal(third.removed, true, 'close control dismisses dialog');
 const fourth = window.WriterEngine.openEntryChooser({ trigger });
 fourth.dispatch('click', { target: fourth });
 assert.equal(fourth.removed, true, 'backdrop click dismisses dialog');
+
+let createDialog;
+const fifth = window.WriterEngine.openEntryChooser({
+  trigger,
+  onCreate: (screen) => {
+    createDialog = screen.dialog;
+    screen.showCreateScreen();
+  },
+});
+fifth.actionButtons[1].dispatch('click');
+assert.equal(createDialog, fifth, 'Create callback receives the open Engine dialog');
+assert.equal(fifth.open, true, 'Create keeps the modal open for setup');
+assert.equal(fifth.choiceGroup.hidden, true, 'Create hides the Open/Create/Scan choice screen');
+assert.equal(fifth.dataset.writerEntryScreen, 'create');
+assert.equal(fifth.attributes['aria-label'], 'Create score');
+fifth.close();
 
 console.log('Writer Engine entry chooser tests passed.');

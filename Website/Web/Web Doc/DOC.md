@@ -769,3 +769,12 @@ The Create dialog was not appearing on the deployed page because `wrangler.jsonc
 Changed files: `Website/Web/Web/notation-lab.html`, `Website/Web/Web/writer-entry-chooser.js`, `Website/Writer/Writer Engine/test/entry-chooser.test.js`, both relevant Plan/Doc files, and `AGENTS.md`.
 
 Verification: Node syntax checks and the Writer Engine unit test passed; its regression guard confirmed the Web bundle is byte-identical to source. With `Website/Web/Web/` as the HTTP document root, Chromium confirmed the bundle returned HTTP 200, page-level Create opened a visible dialog with exactly Open/Create/Scan, and dialog Create opened the existing setup form. `git diff --check` passed.
+
+
+## 2026-12-04 — Keep score setup inside the Writer Engine dialog
+
+Selecting **Create** inside the Writer Engine chooser now keeps the same dialog open and replaces the Open/Create/Scan cards with the existing Web-hosted two-step score form. Step 1 requires Instrument and Sheet before **Next**. Step 2 requires Title, Composer, and BPM, and offers Time signature choices with `4/4` selected by default. The unrequested Key field was removed. Completing the form closes the modal and opens the existing Note Editor entry state; Escape and the dialog close control dismiss it without exposing the form behind the modal.
+
+Changed files: `Website/Writer/Writer Engine/entry-chooser.js`, the deployed `Website/Web/Web/writer-entry-chooser.js` bundle, `Website/Writer/Writer Engine/test/entry-chooser.test.js`, `Website/Web/Web/notation-lab.html`, `Website/Web/Web/notation-lab.js`, `Website/Web/Web/styles.css`, and the relevant Plans/Docs.
+
+Verification: Node syntax checks, the Writer Engine unit test, and byte-for-byte source/bundle comparison passed. Chromium, served with `Website/Web/Web/` as its document root, passed the full Create → setup → Next → required score details → Done flow; also verified the `4/4` default, alternative meter selection, empty required-select validation, Escape/close dismissal, mobile-width rendering, and no browser page errors. `git diff --check` passed.

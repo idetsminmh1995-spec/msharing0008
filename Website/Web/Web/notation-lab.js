@@ -33,11 +33,32 @@
     steps.forEach((panel) => { panel.hidden = panel.dataset.createStep !== String(step); });
     indicators.forEach((indicator) => indicator.classList.toggle('notation-step--active', indicator.dataset.stepIndicator === String(step)));
   };
-  const openCreatePanel = () => {
+  let createPanelPlaceholder = null;
+  let activeCreateDialog = null;
+  const restoreCreatePanel = () => {
+    createPanel.hidden = true;
+    if (createPanelPlaceholder?.parentNode) {
+      createPanelPlaceholder.before(createPanel);
+      createPanelPlaceholder.remove();
+    }
+    createPanelPlaceholder = null;
+    createPanel.classList.remove('notation-create-panel--dialog');
+    activeCreateDialog = null;
+  };
+  const openCreatePanel = ({ dialog, showCreateScreen }) => {
+    showCreateScreen();
+    activeCreateDialog = dialog;
+    if (!createPanelPlaceholder) {
+      createPanelPlaceholder = document.createComment('Create form return point');
+      createPanel.before(createPanelPlaceholder);
+    }
+    createPanel.classList.add('notation-create-panel--dialog');
     createPanel.hidden = false;
     editorEntry.hidden = true;
     showCreateStep(1);
-    createPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    dialog.append(createPanel);
+    dialog.addEventListener('close', restoreCreatePanel, { once: true });
+    createForm.elements.instrument.focus();
   };
 
   createCard.addEventListener('click', () => {
@@ -48,9 +69,7 @@
       onScan: () => { scanStatus.hidden = false; },
     });
   });
-  createPanel.querySelector('[data-close-create]').addEventListener('click', () => {
-    createPanel.hidden = true;
-  });
+  createPanel.querySelector('[data-close-create]').addEventListener('click', () => activeCreateDialog?.close());
   createPanel.querySelector('[data-create-next]').addEventListener('click', () => {
     const instrument = createForm.elements.instrument;
     const sheet = createForm.elements.sheet;
@@ -65,14 +84,14 @@
     const instrument = values.get('instrument');
     const sheet = values.get('sheet');
     const title = values.get('title');
-    const composer = values.get('composer') || 'Composer not set';
+    const composer = values.get('composer');
     const bpm = values.get('bpm');
-    const key = values.get('key');
     const timeSignature = values.get('timeSignature');
-    editorSummary.textContent = `${title} · ${instrument} · ${sheet.replaceAll('-', ' ')} · ${key} · ${timeSignature} · ${bpm} BPM · ${composer}`;
+    editorSummary.textContent = `${title} · ${instrument} · ${sheet.replaceAll('-', ' ')} · ${timeSignature} · ${bpm} BPM · ${composer}`;
     createPanel.hidden = true;
     editorEntry.hidden = false;
+    activeCreateDialog?.close();
     editorEntry.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
-  editorEntry.querySelector('[data-edit-score]').addEventListener('click', openCreatePanel);
+  editorEntry.querySelector('[data-edit-score]').addEventListener('click', () => createCard.click());
 })();

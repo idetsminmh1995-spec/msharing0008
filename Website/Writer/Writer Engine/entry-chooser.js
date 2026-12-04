@@ -15,6 +15,8 @@
       .writer-entry-chooser {
         width: min(680px, calc(100vw - 28px));
         max-width: 680px;
+        max-height: calc(100vh - 28px);
+        overflow-y: auto;
         padding: 52px 18px 18px;
         border: 1px solid var(--header-border, #e9eeeb);
         border-radius: 14px;
@@ -26,6 +28,7 @@
       .writer-entry-chooser { position: relative; }
       .writer-entry-chooser__close { position: absolute; top: 10px; right: 10px; display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 8px; color: var(--muted-ink, #59645f); background: var(--surface-muted, #f7eeee); font: inherit; font-size: 20px; cursor: pointer; }
       .writer-entry-chooser__choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+      .writer-entry-chooser__choices[hidden] { display: none; }
       .writer-entry-chooser__choice { display: grid; min-height: 94px; align-content: center; gap: 6px; padding: 14px; border: 1px solid var(--header-border, #e9eeeb); border-radius: 10px; color: var(--muted-ink, #59645f); background: var(--surface, #fff); text-align: left; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease; }
       .writer-entry-chooser__choice:hover { border-color: var(--accent, #ff0006); background: var(--surface-muted, #f7eeee); transform: translateY(-1px); }
       .writer-entry-chooser__choice:focus-visible, .writer-entry-chooser__close:focus-visible { outline: 2px solid var(--accent, #ff0006); outline-offset: 3px; }
@@ -56,7 +59,7 @@
     dialog.setAttribute('aria-label', 'Open, Create, or Scan');
     dialog.innerHTML = `
       <button class="writer-entry-chooser__close" type="button" data-writer-chooser-close aria-label="Close chooser">×</button>
-      <div class="writer-entry-chooser__choices" aria-label="Open, Create, or Scan">
+      <div class="writer-entry-chooser__choices" data-writer-entry-choices aria-label="Open, Create, or Scan">
         ${choices.map(({ id, title, description }) => `
           <button class="writer-entry-chooser__choice" type="button" data-writer-entry-action="${id}">
             <strong>${title}</strong><span>${description}</span>
@@ -68,6 +71,11 @@
     const close = () => {
       if (dialog.open) dialog.close();
     };
+    const showCreateScreen = () => {
+      dialog.dataset.writerEntryScreen = 'create';
+      dialog.setAttribute('aria-label', 'Create score');
+      dialog.querySelector('[data-writer-entry-choices]').hidden = true;
+    };
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) close();
     });
@@ -75,8 +83,12 @@
     dialog.querySelectorAll('[data-writer-entry-action]').forEach((button) => {
       button.addEventListener('click', () => {
         const action = button.dataset.writerEntryAction;
-        close();
         const callback = { open: onOpen, create: onCreate, scan: onScan }[action];
+        if (action === 'create' && typeof callback === 'function') {
+          callback({ dialog, close, showCreateScreen });
+          return;
+        }
+        close();
         if (typeof callback === 'function') callback();
       });
     });

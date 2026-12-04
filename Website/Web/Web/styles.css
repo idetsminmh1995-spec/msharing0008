@@ -46,6 +46,8 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding-top: var(--header
 .notation-create-panel, .notation-editor-entry { max-width: 760px; margin: 14px auto 0; padding: 16px; border: 1px solid var(--header-border); border-radius: 12px; background: var(--surface); text-align: left; box-shadow: 0 8px 24px rgb(32 42 39 / 5%); }
 .notation-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .notation-panel-heading h2 { margin: 2px 0 0; color: var(--ink); font-size: 16px; letter-spacing: -0.02em; }
+.notation-create-panel--dialog { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.notation-create-panel--dialog [data-close-create] { display: none; }
 .notation-stepper { display: flex; gap: 6px; margin: 14px 0; }
 .notation-step { padding: 6px 9px; border-radius: 999px; color: var(--muted-ink); background: var(--surface-muted); font-size: 10px; font-weight: 700; }
 .notation-step--active { color: #fff; background: var(--accent); }
