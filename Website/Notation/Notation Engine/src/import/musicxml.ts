@@ -161,7 +161,13 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
     const measures: Measure[] = [];
     let state = DEFAULT_STATE;
     for (const [measureIndex, measureNode] of measureNodes.entries()) {
-      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true);
+      const voiceHomeStaffNumbers = new Map<string, number>();
+      for (const note of children(measureNode, "note")) {
+        const voiceId = childText(note, "voice") || "1";
+        const staffValue = Number(childText(note, "staff") ?? "1");
+        if (Number.isInteger(staffValue) && staffValue > 0 && staffValue <= 64 && !voiceHomeStaffNumbers.has(voiceId)) voiceHomeStaffNumbers.set(voiceId, staffValue);
+      }
+      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true, voiceHomeStaffNumbers);
       state = parsed.state;
       measures.push(parsed.measure);
     }
@@ -232,6 +238,7 @@ function parseMeasure(
   diagnostics: Diagnostic[],
   staffNumber = 1,
   parseAttributesNode = true,
+  voiceHomeStaffNumbers: ReadonlyMap<string, number> = new Map(),
 ): { readonly state: PartState; readonly measure: Measure } {
   const attributeNodes = children(node, "attributes");
   const firstNoteOffset = children(node, "note")[0]?.offset;
@@ -322,6 +329,10 @@ function parseMeasure(
     eventIndex += 1;
     if (parsedEvent === null) continue;
     let event: ScoreEvent = parsedEvent;
+    const voiceHomeStaffNumber = voiceHomeStaffNumbers.get(voiceId) ?? staffNumber;
+    if ((event.kind === "note" || event.kind === "chord") && staffNumber !== voiceHomeStaffNumber) {
+      event = { ...event, crossStaffFrom: voiceHomeStaffNumber };
+    }
     const attachedGraceNotes = pendingGraceNotes.get(voiceId) ?? [];
     if (attachedGraceNotes.length > 0) {
       pendingGraceNotes.delete(voiceId);
@@ -574,7 +585,7 @@ function parseGracePercentage(value: string | undefined, attribute: string, node
 
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTE_ATTRIBUTE", "MusicXML note attributes are not represented by the semantic event model", node));
-  warnUnsupportedChildren(node, ["chord", "pitch", "unpitched", "instrument", "rest", "duration", "voice", "staff", "tie", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
+  warnUnsupportedChildren(node, ["chord", "pitch", "unpitched", "instrument", "rest", "duration", "voice", "staff", "tie", "beam", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
   const tieNodes = children(node, "tie");
   for (const tie of tieNodes) {
     const type = attr(tie, "type");
@@ -630,6 +641,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   const articulations = parseArticulations(node);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const lyricSyllables = parseLyricSyllables(node, diagnostics);
+  const beamMarkers = parseBeamMarkers(node, diagnostics);
   const text = childText(node, "text");
   const rest = firstChild(node, "rest");
   if (rest !== undefined) {
@@ -673,6 +685,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     kind: "note",
     ...common,
     pitch,
+    ...(beamMarkers.length === 0 ? {} : { beamMarkers }),
     ...(tieStart ? { tieStart: true } : {}),
     ...(tieStop ? { tieStop: true } : {}),
     ...(articulations.length === 0 ? {} : { articulations }),
@@ -680,6 +693,20 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     ...(lyricSyllables.length === 0 ? {} : { lyricSyllables }),
     ...(text === undefined || text.length === 0 ? {} : { text }),
   } satisfies NoteEvent;
+}
+
+function parseBeamMarkers(node: XmlNode, diagnostics: Diagnostic[]): NonNullable<Extract<ScoreEvent, { readonly kind: "note" }>['beamMarkers']> {
+  return children(node, "beam").flatMap((beam) => {
+    if (Object.keys(beam.attributes).some((name) => name !== "number")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_BEAM_ATTRIBUTE", "Unsupported MusicXML beam attributes were ignored", beam));
+    const numberText = attr(beam, "number") ?? "1";
+    const number = Number(numberText);
+    const value = beam.text.trim();
+    if (!Number.isInteger(number) || number <= 0 || !["begin", "continue", "end", "forward hook", "backward hook"].includes(value)) {
+      diagnostics.push(xmlDiagnostic("warning", "INVALID_BEAM_MARKER", "MusicXML beam requires a positive number and a supported beam value", beam));
+      return [];
+    }
+    return [{ number, value: value as "begin" | "continue" | "end" | "forward hook" | "backward hook" }];
+  });
 }
 
 function parseLyricSyllables(node: XmlNode, diagnostics: Diagnostic[]): LyricSyllable[] {
@@ -819,6 +846,8 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     ...(previous.onset === undefined ? {} : { onset: previous.onset }),
     ...(previous.onsetPosition === undefined ? {} : { onsetPosition: previous.onsetPosition }),
     pitches: [previous.pitch, pitch],
+    ...(previous.beamMarkers === undefined ? {} : { beamMarkers: previous.beamMarkers }),
+    ...(previous.crossStaffFrom === undefined ? {} : { crossStaffFrom: previous.crossStaffFrom }),
     ...(hasAnyTie(pitchTies) ? { pitchTies } : {}),
     ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }),
     ...(previous.articulations === undefined ? {} : { articulations: previous.articulations }),

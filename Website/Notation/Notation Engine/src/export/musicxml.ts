@@ -157,6 +157,9 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   const tieFlags = chordTie ?? event;
   const ties = "tieStart" in tieFlags && tieFlags.tieStart ? '<tie type="start"/>' : "";
   const tieStop = "tieStop" in tieFlags && tieFlags.tieStop ? '<tie type="stop"/>' : "";
+  const beams = event.kind === "note" || event.kind === "chord"
+    ? (event.beamMarkers ?? []).map((beam) => `<beam number="${beam.number}">${beam.value}</beam>`).join("")
+    : "";
   const notations: string[] = [];
   if (ties || tieStop) notations.push(`<tied type="${ties ? "start" : "stop"}"/>`, ...(ties && tieStop ? ['<tied type="stop"/>'] : []));
   if (event.tuplet !== undefined) notations.push(`<tuplet type="start"><tuplet-actual><tuplet-number>${event.tuplet.actual}</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>${event.tuplet.normal}</tuplet-number></tuplet-normal></tuplet>`);
@@ -168,7 +171,7 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
     : "lyrics" in event ? (event.lyrics ?? []).map((text) => `<lyric><text>${escapeXml(text)}</text></lyric>`).join("") : "";
   const text = "text" in event && event.text ? `<text>${escapeXml(event.text)}</text>` : "";
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
-  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
+  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${beams}${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
 }
 
 function graceNoteXml(grace: GraceNote, voice: string, staff: number, divisions: number, diagnostics: Diagnostic[]): string {

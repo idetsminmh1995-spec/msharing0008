@@ -37,13 +37,12 @@ test("routes a shared piano voice across aligned treble and bass staves with exa
   assert.equal(new Set([...upperEvents, ...lowerEvents].map(({ id }) => id)).size, upperEvents.length + lowerEvents.length, "staff-routed events retain distinct source IDs");
   assert.equal(treble.measures[0].voices[0].id.endsWith("-1"), true);
   assert.equal(bass.measures[0].voices[0].id.endsWith("-1"), true);
-  assert.deepEqual(upperEvents.map(({ pitch, onsetPosition }) => ({ pitch, onsetPosition })), [
-    { pitch: { step: "C", alter: 0, octave: 5 }, onsetPosition: { numerator: 0, denominator: 1 } },
-    { pitch: { step: "D", alter: 0, octave: 5 }, onsetPosition: { numerator: 1, denominator: 8 } },
+  assert.deepEqual(upperEvents.map(({ pitch, onsetPosition, beamMarkers }) => ({ pitch, onsetPosition, beamMarkers })), [
+    { pitch: { step: "C", alter: 0, octave: 4 }, onsetPosition: { numerator: 0, denominator: 1 }, beamMarkers: [{ number: 1, value: "begin" }, { number: 2, value: "begin" }] },
+    { pitch: { step: "E", alter: 0, octave: 4 }, onsetPosition: { numerator: 1, denominator: 8 }, beamMarkers: [{ number: 1, value: "end" }, { number: 2, value: "end" }] },
   ]);
-  assert.deepEqual(lowerEvents.map(({ pitch, onsetPosition }) => ({ pitch, onsetPosition })), [
-    { pitch: { step: "C", alter: 0, octave: 3 }, onsetPosition: { numerator: 0, denominator: 1 } },
-    { pitch: { step: "B", alter: 0, octave: 2 }, onsetPosition: { numerator: 1, denominator: 8 } },
+  assert.deepEqual(lowerEvents.map(({ pitch, onsetPosition, beamMarkers, crossStaffFrom }) => ({ pitch, onsetPosition, beamMarkers, crossStaffFrom })), [
+    { pitch: { step: "D", alter: 0, octave: 4 }, onsetPosition: { numerator: 1, denominator: 16 }, beamMarkers: [{ number: 1, value: "continue" }, { number: 2, value: "continue" }], crossStaffFrom: 1 },
   ]);
   assert.deepEqual(validateScore(parsed.document), []);
 
@@ -51,7 +50,7 @@ test("routes a shared piano voice across aligned treble and bass staves with exa
   assert.deepEqual(exported.diagnostics, []);
   const roundTrip = parseMusicXml(exported.source);
   assert.ok(roundTrip.document);
-  const eventSemantics = (document) => document.parts[0].staves.map((staff) => staff.measures.map((measure) => measure.voices.flatMap((voice) => voice.events.map(({ kind, pitch, onsetPosition, duration }) => ({ kind, pitch, onsetPosition, duration })))));
+  const eventSemantics = (document) => document.parts[0].staves.map((staff) => staff.measures.map((measure) => measure.voices.flatMap((voice) => voice.events.map(({ kind, pitch, onsetPosition, duration, beamMarkers, crossStaffFrom }) => ({ kind, pitch, onsetPosition, duration, beamMarkers, crossStaffFrom })))));
   assert.deepEqual(eventSemantics(roundTrip.document), eventSemantics(parsed.document));
 });
 

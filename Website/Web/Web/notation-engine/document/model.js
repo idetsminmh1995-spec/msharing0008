@@ -216,6 +216,12 @@ export function validateScore(document) {
                                 latestEnd = Math.max(latestEnd, event.onset + eventDuration);
                         }
                         if (event.kind === "note" || event.kind === "chord") {
+                            if (event.crossStaffFrom !== undefined && (!Number.isInteger(event.crossStaffFrom) || event.crossStaffFrom <= 0))
+                                diagnostics.push({ severity: "error", code: "INVALID_CROSS_STAFF_SOURCE", message: `Event ${event.id} cross-staff source must be a positive staff number` });
+                            for (const beam of event.beamMarkers ?? []) {
+                                if (!Number.isInteger(beam.number) || beam.number <= 0 || !["begin", "continue", "end", "forward hook", "backward hook"].includes(beam.value))
+                                    diagnostics.push({ severity: "error", code: "INVALID_BEAM_MARKER", message: `Event ${event.id} has an invalid beam marker` });
+                            }
                             for (const [graceIndex, grace] of (event.graceNotes ?? []).entries()) {
                                 validatePitch(grace.pitch, `${event.id}-grace-${graceIndex + 1}`, diagnostics);
                                 if (grace.slash !== undefined && typeof grace.slash !== "boolean")

@@ -38,6 +38,11 @@ export interface GraceNote {
   readonly makeTime?: WrittenDuration;
 }
 
+export interface BeamMarker {
+  readonly number: number;
+  readonly value: "begin" | "continue" | "end" | "forward hook" | "backward hook";
+}
+
 export interface NoteEvent {
   readonly kind: "note";
   readonly id: string;
@@ -45,6 +50,10 @@ export interface NoteEvent {
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
   readonly pitch: Pitch;
+  /** MusicXML beam level retained for explicitly grouped cross-staff beams. */
+  readonly beamMarkers?: readonly BeamMarker[];
+  /** MusicXML staff number that owns this voice when the notehead is routed elsewhere. */
+  readonly crossStaffFrom?: number;
   readonly graceNotes?: readonly GraceNote[];
   readonly tuplet?: TupletRatio;
   readonly tieStart?: boolean;
@@ -86,6 +95,10 @@ export interface ChordEvent {
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
   readonly pitches: readonly Pitch[];
+  /** MusicXML beam level retained for explicitly grouped cross-staff beams. */
+  readonly beamMarkers?: readonly BeamMarker[];
+  /** MusicXML staff number that owns this voice when the notehead is routed elsewhere. */
+  readonly crossStaffFrom?: number;
   readonly graceNotes?: readonly GraceNote[];
   readonly pitchTies?: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[];
   readonly slurStart?: boolean;
@@ -385,6 +398,10 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               if (Number.isFinite(eventDuration)) latestEnd = Math.max(latestEnd, event.onset + eventDuration);
             }
             if (event.kind === "note" || event.kind === "chord") {
+              if (event.crossStaffFrom !== undefined && (!Number.isInteger(event.crossStaffFrom) || event.crossStaffFrom <= 0)) diagnostics.push({ severity: "error", code: "INVALID_CROSS_STAFF_SOURCE", message: `Event ${event.id} cross-staff source must be a positive staff number` });
+              for (const beam of event.beamMarkers ?? []) {
+                if (!Number.isInteger(beam.number) || beam.number <= 0 || !["begin", "continue", "end", "forward hook", "backward hook"].includes(beam.value)) diagnostics.push({ severity: "error", code: "INVALID_BEAM_MARKER", message: `Event ${event.id} has an invalid beam marker` });
+              }
               for (const [graceIndex, grace] of (event.graceNotes ?? []).entries()) {
                 validatePitch(grace.pitch, `${event.id}-grace-${graceIndex + 1}`, diagnostics);
                 if (grace.slash !== undefined && typeof grace.slash !== "boolean") diagnostics.push({ severity: "error", code: "INVALID_GRACE_NOTE_SLASH", message: `Event ${event.id} grace note slash flag must be boolean` });

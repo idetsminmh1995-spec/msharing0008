@@ -2180,6 +2180,45 @@ npm run verify -> pass; 151 passed, 0 failed, 10 TODO; release check passed
 
 This slice verifies that a MusicXML voice can move between grand-staff assignments and that both staves' measures share deterministic layout columns. It does not model a semantic cross-staff beam relationship, draw a beam spanning both staves, resolve cross-staff beam collisions, prove all piano note/voice collision cases, or establish a full keyboard instrument policy. Piano remains **partial**, the piano cross-staff beaming TODO remains, and Phase 7 remains in progress.
 
+## Phase 7P — Cross-staff beaming and minimum Piano acceptance
+
+**Date:** 2026-12-05
+**Status:** Minimum Piano grand-staff acceptance passed for the tested cross-staff beaming subset; broader Piano coverage and Phase 7 remain in progress
+
+### Completed work
+
+- Added semantic beam markers with numbered levels and a `crossStaffFrom` home-staff reference for routed notes/chords. MusicXML import reads numbered `<beam>` markers and identifies each voice's initial staff assignment; export preserves the markers for round-trip.
+- Engraving now joins a same-voice, same-measure beam group routed across staves, extends its stems to the shared primary beam, draws additional numbered beam levels, and reports incomplete, unresolved, or colliding cross-staff groups. Collision checks compare both beam and routed-stem bounds with unrelated noteheads, stems, rests, accidentals, beams, and marks on the participating staves.
+- Expanded the owned piano fixture to a synchronized two-staff grand staff with treble and bass clefs, three sixteenth notes routed upper → lower → upper, two beam levels, and a second aligned measure.
+- MusicXML tests assert exact onset, beam-level markers, home-staff relationship, validation, and parse → export → parse semantic equivalence. Layout/render tests assert the shared beam and extended stems, aligned staff measure columns, no collision/overflow/unresolved-beam diagnostics, no layout or SVG diagnostics, both beam levels in SVG, and beam bounds within the page. Controlled unrelated-note tests assert that `GEOMETRY_CROSS_STAFF_BEAM_COLLISION` is emitted for intersections with either a beam or a routed stem between the staves.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-piano-cross-staff.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/layout-render.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine/` (generated browser ESM mirror)
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run web:sync -> pass; checked-in Web ESM runtime matches the Engine build
+npm run verify -> pass; 161 tests, 151 passed, 0 failed, 10 TODO; release check passed
+git diff --check -> pass
+```
+
+### Limits and gate decision
+
+The minimum Piano grand-staff acceptance in PLAN.md §4.2 is met for this owned cross-staff beam fixture: treble/bass staves and aligned measures are present, a same-voice cross-staff relationship is retained through MusicXML round-trip, and the approved layout/render checks report no unintended collision, overflow, or page clipping of the beams. This closes the minimum Piano gate and permits work to proceed to the next family.
+
+This does **not** establish universal piano support. The implementation and evidence cover numbered begin/continue/end beams in a same-measure, same-voice cross-staff group; additional voice assignments, broader collision cases, and keyboard instrument policies remain in the Piano-family TODO. Percussion mapping and engraving limitations, as well as other Phase 7 family and notation work, remain open. **Phase 7 remains in progress.**
+
 ## Phase 8A — Bounded MusicXML parser resource limits
 
 **Date:** 2026-12-03

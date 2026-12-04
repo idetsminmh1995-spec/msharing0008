@@ -31,10 +31,153 @@ export function engraveScore(document, options = {}) {
             staffOffsetY += resolved.staffSpace * 9;
         }
     }
-    const scoreBounds = staves.length > 0
-        ? unionBounds(staves.map((staff) => staff.bounds))
+    const withCrossStaffBeams = connectCrossStaffBeams(document.parts, staves, resolved.staffSpace, diagnostics);
+    const scoreBounds = withCrossStaffBeams.length > 0
+        ? unionBounds(withCrossStaffBeams.map((staff) => staff.bounds))
         : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
-    return { geometry: { kind: "score-geometry", staves, bounds: scoreBounds }, diagnostics };
+    return { geometry: { kind: "score-geometry", staves: withCrossStaffBeams, bounds: scoreBounds }, diagnostics };
+}
+function connectCrossStaffBeams(parts, sourceGeometry, staffSpace, diagnostics) {
+    const geometry = sourceGeometry.map((staff) => ({ ...staff, measures: [...staff.measures] }));
+    const updateVoice = (staffIndex, measureIndex, voiceIndex, update, extraBounds = []) => {
+        const staff = geometry[staffIndex];
+        const measure = staff?.measures[measureIndex];
+        const voice = measure?.voices[voiceIndex];
+        if (staff === undefined || measure === undefined || voice === undefined)
+            return;
+        const voices = [...measure.voices];
+        voices[voiceIndex] = update(voice);
+        const bounds = unionBounds([measure.bounds, ...extraBounds]);
+        const measures = [...staff.measures];
+        measures[measureIndex] = { ...measure, voices, bounds };
+        geometry[staffIndex] = { ...staff, measures, bounds: unionBounds(measures.map((item) => item.bounds)) };
+    };
+    for (const part of parts) {
+        const staffIndices = part.staves.map((staff) => geometry.findIndex((item) => item.staffId === staff.id));
+        if (part.staves.length < 2 || staffIndices.some((index) => index < 0))
+            continue;
+        const measureCount = Math.min(...part.staves.map((staff) => staff.measures.length));
+        for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+            const beamCandidates = new Map();
+            part.staves.forEach((staff, localStaffIndex) => {
+                const measure = staff.measures[measureIndex];
+                if (measure === undefined)
+                    return;
+                measure.voices.forEach((voice, voiceIndex) => {
+                    const voiceNumber = /-(\d+)$/.exec(voice.id)?.[1] ?? voice.id;
+                    for (const event of voice.events) {
+                        if (event.kind !== "note" && event.kind !== "chord")
+                            continue;
+                        for (const marker of event.beamMarkers ?? []) {
+                            const key = `${voiceNumber}:${marker.number}`;
+                            const candidates = beamCandidates.get(key) ?? [];
+                            candidates.push({ staffIndex: localStaffIndex, measureIndex, voiceIndex, voiceNumber, event, marker });
+                            beamCandidates.set(key, candidates);
+                        }
+                    }
+                });
+            });
+            for (const [beamKey, candidates] of beamCandidates) {
+                candidates.sort((left, right) => eventOnset(left.event) - eventOnset(right.event) || left.staffIndex - right.staffIndex || left.event.id.localeCompare(right.event.id));
+                let open;
+                const groups = [];
+                for (const candidate of candidates) {
+                    if (candidate.marker.value === "begin")
+                        open = [candidate];
+                    else if (candidate.marker.value === "continue")
+                        (open ?? (open = [])).push(candidate);
+                    else if (candidate.marker.value === "end") {
+                        const completed = [...(open ?? []), candidate];
+                        if (completed.length > 1)
+                            groups.push(completed);
+                        open = undefined;
+                    }
+                }
+                for (const group of groups) {
+                    if (new Set(group.map((item) => item.staffIndex)).size < 2)
+                        continue;
+                    const sourceStaff = group.find((item) => item.event.crossStaffFrom !== undefined)?.event.crossStaffFrom;
+                    const homeStaffLocalIndex = sourceStaff === undefined
+                        ? group.map((item) => item.staffIndex).sort((a, b) => group.filter((item) => item.staffIndex === b).length - group.filter((item) => item.staffIndex === a).length)[0] ?? group[0].staffIndex
+                        : Math.max(0, part.staves.findIndex((staff) => staff.id.endsWith(`-staff-${sourceStaff}`)));
+                    const homeMember = group.find((item) => item.staffIndex === homeStaffLocalIndex) ?? group[0];
+                    const homeGeometryIndex = staffIndices[homeStaffLocalIndex];
+                    if (homeGeometryIndex === undefined || homeGeometryIndex < 0)
+                        continue;
+                    const renderedMembers = group.flatMap((item) => {
+                        const geometryStaffIndex = staffIndices[item.staffIndex];
+                        const measureGeometry = geometry[geometryStaffIndex ?? -1]?.measures[measureIndex];
+                        const voiceGeometry = measureGeometry?.voices[item.voiceIndex];
+                        const head = voiceGeometry?.noteheads.find((candidate) => candidate.eventId === item.event.id && !candidate.grace);
+                        const priorStem = voiceGeometry?.stems.find((candidate) => candidate.eventId === item.event.id);
+                        return head === undefined || priorStem === undefined || geometryStaffIndex === undefined
+                            ? []
+                            : [{ item, geometryStaffIndex, head, priorStem }];
+                    }).sort((left, right) => left.head.center.x - right.head.center.x);
+                    if (renderedMembers.length !== group.length) {
+                        diagnostics.push({ severity: "warning", code: "GEOMETRY_CROSS_STAFF_BEAM_INCOMPLETE", message: `Cross-staff beam ${beamKey} is missing one or more rendered members` });
+                        continue;
+                    }
+                    const homeRendered = renderedMembers.find(({ item }) => item.staffIndex === homeStaffLocalIndex) ?? renderedMembers[0];
+                    const direction = homeRendered.priorStem.direction;
+                    const beamLevel = group[0]?.marker.number ?? 1;
+                    const extremeY = direction === "up"
+                        ? Math.min(...renderedMembers.map(({ head }) => head.center.y))
+                        : Math.max(...renderedMembers.map(({ head }) => head.center.y));
+                    const primaryBeamY = extremeY + (direction === "up" ? -1 : 1) * staffSpace * 3.5;
+                    const beamY = primaryBeamY + (beamLevel - 1) * (direction === "up" ? 1 : -1) * staffSpace * 0.6;
+                    const extendedStems = renderedMembers.map(({ head }) => {
+                        const stem = stemForNotehead(head, direction, staffSpace);
+                        const minY = Math.min(stem.start.y, beamY);
+                        return { ...stem, end: { x: stem.end.x, y: beamY }, bounds: { x: stem.bounds.x, y: minY, width: stem.bounds.width, height: Math.abs(beamY - stem.start.y) } };
+                    });
+                    const beam = beamForHeads(renderedMembers.map(({ head }) => head), extendedStems, `cross-staff-beam-${beamKey}-${measureIndex + 1}`, staffSpace);
+                    if (beam === undefined) {
+                        diagnostics.push({ severity: "warning", code: "GEOMETRY_CROSS_STAFF_BEAM_UNRESOLVED", message: `Cross-staff beam ${beamKey} could not resolve one consistent stem direction` });
+                        continue;
+                    }
+                    const memberIds = new Set(group.map((item) => item.event.id));
+                    if (beamLevel === 1)
+                        renderedMembers.forEach(({ item, geometryStaffIndex }, index) => {
+                            const replacement = extendedStems[index];
+                            if (replacement === undefined)
+                                return;
+                            updateVoice(geometryStaffIndex, measureIndex, item.voiceIndex, (voice) => ({
+                                ...voice,
+                                stems: [...voice.stems.filter((stem) => stem.eventId !== item.event.id), replacement],
+                                flags: voice.flags.filter((flag) => !memberIds.has(flag.eventId)),
+                                beams: voice.beams.filter((existing) => !existing.eventIds.some((id) => memberIds.has(id))),
+                            }), [replacement.bounds]);
+                        });
+                    updateVoice(homeGeometryIndex, measureIndex, homeMember.voiceIndex, (voice) => ({ ...voice, beams: [...voice.beams, beam] }), [beam.bounds]);
+                    const unrelatedGeometry = [];
+                    for (const geometryStaffIndex of new Set(renderedMembers.map(({ geometryStaffIndex }) => geometryStaffIndex))) {
+                        const measureGeometry = geometry[geometryStaffIndex]?.measures[measureIndex];
+                        if (measureGeometry === undefined)
+                            continue;
+                        for (const voice of measureGeometry.voices) {
+                            unrelatedGeometry.push(...voice.noteheads.filter((head) => !head.grace && !memberIds.has(head.eventId)).map((head) => ({ sourceId: head.eventId, bounds: head.bounds })), ...voice.stems.filter((stem) => !memberIds.has(stem.eventId)).map((stem) => ({ sourceId: stem.sourceId, bounds: stem.bounds })), ...voice.rests.map((rest) => ({ sourceId: rest.eventId, bounds: rest.bounds })), ...voice.accidentals.filter((item) => !memberIds.has(item.eventId)).map((item) => ({ sourceId: item.sourceId, bounds: item.bounds })), ...voice.beams.filter((item) => !item.eventIds.some((id) => memberIds.has(id))).map((item) => ({ sourceId: item.sourceId, bounds: item.bounds })));
+                        }
+                        unrelatedGeometry.push(...measureGeometry.marks.map((mark) => ({ sourceId: mark.sourceId, bounds: mark.bounds })));
+                    }
+                    const routedGeometry = [
+                        { sourceId: beam.sourceId, bounds: beam.bounds },
+                        ...extendedStems.map((stem) => ({ sourceId: stem.sourceId, bounds: stem.bounds })),
+                    ];
+                    const collision = routedGeometry.flatMap((routed) => {
+                        const overlap = unrelatedGeometry.find((item) => rectanglesOverlap(routed.bounds, item.bounds));
+                        return overlap === undefined ? [] : [{ routed, overlap }];
+                    })[0];
+                    if (collision !== undefined)
+                        diagnostics.push({ severity: "warning", code: "GEOMETRY_CROSS_STAFF_BEAM_COLLISION", message: `Cross-staff beam or stem ${collision.routed.sourceId} overlaps ${collision.overlap.sourceId}` });
+                }
+            }
+        }
+    }
+    return geometry;
+}
+function eventOnset(event) {
+    return event.onsetPosition === undefined ? event.onset ?? 0 : timingPositionValue(event.onsetPosition);
 }
 export function engraveMeasure(measure, options, diagnostics = createBoundedGeometryDiagnostics()) {
     const base = engraveMeasureCore(measure, options, diagnostics);

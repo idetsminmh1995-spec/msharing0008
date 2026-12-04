@@ -108,7 +108,16 @@ test("lays out and renders the piano cross-staff fixture with aligned treble/bas
   const parsed = parseMusicXml(source);
   assert.ok(parsed.document);
   const geometryResult = engraveScore(parsed.document, { measureWidth: 180 });
-  assert.equal(geometryResult.diagnostics.some(({ code }) => ["GEOMETRY_MEASURE_OVERFLOW", "GEOMETRY_COLLISION", "GEOMETRY_GRACE_COLLISION"].includes(code)), false);
+  assert.equal(geometryResult.diagnostics.some(({ code }) => ["GEOMETRY_MEASURE_OVERFLOW", "GEOMETRY_COLLISION", "GEOMETRY_GRACE_COLLISION", "GEOMETRY_CROSS_STAFF_BEAM_COLLISION", "GEOMETRY_CROSS_STAFF_BEAM_UNRESOLVED", "GEOMETRY_CROSS_STAFF_BEAM_INCOMPLETE"].includes(code)), false);
+  const upperVoice = geometryResult.geometry.staves[0].measures[0].voices[0];
+  const lowerVoice = geometryResult.geometry.staves[1].measures[0].voices[0];
+  const crossStaffBeam = upperVoice.beams.find(({ sourceId }) => sourceId.startsWith("cross-staff-beam-"));
+  assert.ok(crossStaffBeam, "the marked voice is rendered as one shared cross-staff beam");
+  assert.equal(crossStaffBeam.eventIds.length, 3);
+  const memberStems = [...upperVoice.stems, ...lowerVoice.stems].filter(({ eventId }) => crossStaffBeam.eventIds.includes(eventId));
+  assert.equal(memberStems.length, 3);
+  assert.equal(new Set(memberStems.map(({ end }) => end.y)).size, 1, "all cross-staff stems meet one beam line");
+  assert.ok(Math.max(...memberStems.map(({ start, end }) => Math.abs(end.y - start.y))) > 6 * 10, "the routed bass-staff stem spans the grand-staff gap");
   const layoutResult = layoutScore(geometryResult.geometry, {
     mode: "page",
     systemWidth: 430,
@@ -129,6 +138,34 @@ test("lays out and renders the piano cross-staff fixture with aligned treble/bas
   assert.deepEqual(rendered.diagnostics, []);
   assert.equal(rendered.pages.length, 1);
   assert.match(rendered.pages[0].svg, /data-kind="staff"/);
-  assert.match(rendered.pages[0].svg, /data-kind="note C5"/);
+  assert.match(rendered.pages[0].svg, /data-kind="note C4"/);
+  assert.match(rendered.pages[0].svg, /data-kind="beam up"/);
+  const beamElements = [...rendered.pages[0].svg.matchAll(/<g[^>]*data-kind="beam up"[^>]*data-bounds="([^"]+)"/g)];
+  assert.equal(beamElements.length, 2, "primary and secondary cross-staff beams both render");
+  const beamBounds = beamElements.map((match) => match[1].split(",").map(Number));
+  for (const [beamX, beamY, beamWidth, beamHeight] of beamBounds) assert.ok(beamX >= 0 && beamY >= 0 && beamX + beamWidth <= rendered.pages[0].width && beamY + beamHeight <= rendered.pages[0].height, "cross-staff beam is not clipped by the page viewport");
+  assert.notEqual(beamBounds[0][1], beamBounds[1][1], "secondary beam is visibly offset from the primary beam");
   assert.match(rendered.pages[0].svg, /Piano cross-staff render, page 1/);
+
+  const collisionDocument = structuredClone(parsed.document);
+  const collisionEvent = structuredClone(collisionDocument.parts[0].staves[0].measures[0].voices[0].events[0]);
+  collisionEvent.id = "piano-cross-staff-collision-note";
+  collisionEvent.pitch = { step: "E", alter: 0, octave: 5 };
+  collisionEvent.onset = 1 / 16;
+  collisionEvent.onsetPosition = { numerator: 1, denominator: 16 };
+  delete collisionEvent.beamMarkers;
+  delete collisionEvent.crossStaffFrom;
+  collisionDocument.parts[0].staves[0].measures[0].voices.push({ id: "piano-staff-1-voice-2", events: [collisionEvent] });
+  assert.ok(engraveScore(collisionDocument, { measureWidth: 180 }).diagnostics.some(({ code }) => code === "GEOMETRY_CROSS_STAFF_BEAM_COLLISION"), "an unrelated notehead intersecting the beam produces a collision diagnostic");
+
+  const stemCollisionDocument = structuredClone(parsed.document);
+  const stemCollisionEvent = structuredClone(stemCollisionDocument.parts[0].staves[0].measures[0].voices[0].events[0]);
+  stemCollisionEvent.id = "piano-cross-staff-stem-collision-note";
+  stemCollisionEvent.pitch = { step: "G", alter: 0, octave: 4 };
+  stemCollisionEvent.onset = 1 / 16;
+  stemCollisionEvent.onsetPosition = { numerator: 1, denominator: 16 };
+  delete stemCollisionEvent.beamMarkers;
+  delete stemCollisionEvent.crossStaffFrom;
+  stemCollisionDocument.parts[0].staves[0].measures[0].voices.push({ id: "piano-staff-1-voice-2", events: [stemCollisionEvent] });
+  assert.ok(engraveScore(stemCollisionDocument, { measureWidth: 180 }).diagnostics.some(({ code }) => code === "GEOMETRY_CROSS_STAFF_BEAM_COLLISION"), "an unrelated notehead intersecting a routed stem between the staves produces a collision diagnostic");
 });
