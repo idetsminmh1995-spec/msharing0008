@@ -742,3 +742,10 @@ This UI remains in the Web host layer in accordance with current Plan §34. Nota
 Removed the unrequested “Choose how to begin” heading and its enclosing bordered surface. Open, Create, and Scan remain as the existing three compact choice cards; their file selection, score setup, and Scan-coming-soon behavior are unchanged. Updated Phase 3E in the Web Plan accordingly.
 
 Verification: HTML parsing confirms the heading and wrapper are absent while all three choices remain; JavaScript syntax and `git diff --check` passed.
+
+
+## 2026-12-04 — Remove the Notation Lab Selected score box
+
+Removed the Selected score status panel and its filename/metadata presentation. The Open button still opens the local MusicXML/MIDI picker, and unsupported extensions are still rejected by clearing the local file input; no upload or persistence was added. Updated Phase 3B in the Web Plan to reflect the current UI.
+
+Verification: HTML parsing confirms no Selected score panel remains; JavaScript syntax, local page response, and `git diff --check` passed.

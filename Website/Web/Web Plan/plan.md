@@ -668,14 +668,14 @@ Selecting **Open** from Notation Lab must open the user's local file picker. The
 
 - Replaced the Open placeholder anchor with an accessible button that launches a hidden file input.
 - Added the supported MusicXML and MIDI extensions and MIME hints to the file input.
-- Added client-side extension validation and a selected-file status panel showing the file name, detected format, size, and readiness state.
-- Added responsive status-panel styling for narrow screens.
+- Added client-side extension validation while keeping the selected `File` local in the hidden file input.
+- The selected-score status panel is not part of the current Open flow.
 
 ### Acceptance criteria
 
 - Clicking Open invokes the device file picker.
 - The picker accepts MusicXML and MIDI file types while rejecting unsupported extensions in the page state.
-- The selected file name and metadata are visible after selection.
+- The selected file remains in local page state without a selected-score status panel.
 - No file is uploaded or persisted by this static Web slice.
 - The implementation remains keyboard accessible and does not break the existing three-choice layout.
 

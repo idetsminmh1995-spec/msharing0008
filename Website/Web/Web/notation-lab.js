@@ -1,9 +1,6 @@
 (() => {
   const openCard = document.querySelector('[data-open-score]');
   const fileInput = document.querySelector('[data-score-file-input]');
-  const status = document.querySelector('[data-open-status]');
-  const fileName = document.querySelector('[data-open-file-name]');
-  const fileMeta = document.querySelector('[data-open-file-meta]');
   const createCard = document.querySelector('[data-create-score]');
   const scanCard = document.querySelector('[data-scan-score]');
   const scanStatus = document.querySelector('[data-scan-status]');
@@ -12,21 +9,9 @@
   const editorEntry = document.querySelector('[data-editor-entry]');
   const editorSummary = document.querySelector('[data-editor-summary]');
 
-  if (!openCard || !fileInput || !status || !fileName || !fileMeta || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !editorEntry || !editorSummary) return;
+  if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !editorEntry || !editorSummary) return;
 
   const supportedExtensions = /\.(musicxml|xml|mxl|mid|midi)$/i;
-  const formatFor = (file) => {
-    const extension = file.name.split('.').pop().toLowerCase();
-    if (extension === 'mid' || extension === 'midi') return 'MIDI';
-    if (extension === 'mxl') return 'Compressed MusicXML';
-    return 'MusicXML';
-  };
-  const sizeFor = (bytes) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
   const chooseFile = () => fileInput.click();
 
   openCard.addEventListener('click', chooseFile);
@@ -39,17 +24,7 @@
 
     if (!supportedExtensions.test(file.name)) {
       fileInput.value = '';
-      status.hidden = false;
-      fileName.textContent = 'Unsupported file type';
-      fileMeta.textContent = 'Choose a MusicXML (.musicxml, .xml, .mxl) or MIDI (.mid, .midi) file.';
-      status.dataset.state = 'error';
-      return;
     }
-
-    fileName.textContent = file.name;
-    fileMeta.textContent = `${formatFor(file)} · ${sizeFor(file.size)} · Ready to open in Notation Lab`;
-    status.hidden = false;
-    status.dataset.state = 'ready';
   });
 
   const steps = [...createPanel.querySelectorAll('[data-create-step]')];
