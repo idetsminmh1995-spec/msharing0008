@@ -52,6 +52,7 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding-top: var(--header
 .notation-step--active { color: #fff; background: var(--accent); }
 .notation-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .notation-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: var(--muted-ink); font-size: 10px; font-weight: 700; }
+.notation-field[hidden] { display: none; }
 .notation-field--wide { grid-column: 1 / -1; }
 .notation-field input, .notation-field select { width: 100%; min-height: 36px; padding: 8px 9px; border: 1px solid var(--header-border); border-radius: 7px; outline: 0; color: var(--ink); background: var(--page); font: inherit; font-size: 11px; }
 .notation-field input:focus-visible, .notation-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

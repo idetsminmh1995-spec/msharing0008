@@ -12,6 +12,7 @@ Writer Engine owns the modal container for the approved Notation Lab Create setu
 - Do not show Open/Create/Scan choice boxes inside the modal. Open and Scan remain separate page-level Notation Lab choices.
 - The Web host mounts its existing setup form into the Engine-owned dialog. Sheet options are enabled and populated according to the selected instrument.
 - Title and Composer are optional. BPM and Time signature remain required; Time signature defaults to `4/4`.
+- The Web host shows a required Key selector for pitched instruments (default `C major`) and hides/disables it for Drum, preserving Drum's existing details form.
 - Done closes the setup dialog and navigates to `notation-editor.html`, whose visible page content is only the existing Header Bar.
 - Close button, Escape, and backdrop click dismiss the dialog; focus returns to the page-level Create trigger.
 

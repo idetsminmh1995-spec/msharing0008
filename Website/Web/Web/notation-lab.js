@@ -8,8 +8,10 @@
   const createForm = document.querySelector('[data-create-form]');
   const instrumentSelect = createForm?.elements.instrument;
   const sheetSelect = createForm?.elements.sheet;
+  const keyField = createForm?.querySelector('[data-key-field]');
+  const keySelect = createForm?.elements.key;
 
-  if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !instrumentSelect || !sheetSelect) return;
+  if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !instrumentSelect || !sheetSelect || !keyField || !keySelect) return;
 
   const supportedExtensions = /\.(musicxml|xml|mxl|mid|midi)$/i;
   const sheetChoices = {
@@ -43,7 +45,7 @@
   let createPanelPlaceholder = null;
   let activeCreateDialog = null;
 
-  const refreshSheetChoices = () => {
+  const refreshInstrumentChoices = () => {
     const placeholder = document.createElement('option');
     placeholder.value = '';
     placeholder.textContent = instrumentSelect.value ? 'Choose a sheet' : 'Choose an instrument first';
@@ -56,9 +58,14 @@
       sheetSelect.append(option);
     });
     sheetSelect.disabled = choices.length === 0;
+
+    const hasKey = Boolean(instrumentSelect.value) && instrumentSelect.value !== 'drums';
+    keyField.hidden = !hasKey;
+    keySelect.disabled = !hasKey;
+    keySelect.required = hasKey;
   };
-  instrumentSelect.addEventListener('change', refreshSheetChoices);
-  refreshSheetChoices();
+  instrumentSelect.addEventListener('change', refreshInstrumentChoices);
+  refreshInstrumentChoices();
 
   const restoreCreatePanel = () => {
     createPanel.hidden = true;

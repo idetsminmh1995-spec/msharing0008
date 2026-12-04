@@ -815,3 +815,14 @@ Title and Composer are optional. Instrument, Sheet, BPM, and Time signature rema
 ### Remaining work
 
 The new Editor page is intentionally a Header-only shell. Creating a score document, rendering notation, and implementing editing controls are not included in this slice.
+
+
+## 2026-12-04 — Conditional Key selection for pitched instruments
+
+**Status:** Implemented and verified.
+
+Added a Key selector to the Create details step for pitched instruments. It defaults to `C major` and offers the conventional major key signatures. When Drum is selected, the Key field is hidden, disabled, and excluded from validation, leaving the Drum setup details unchanged. Sheet selection remains instrument-dependent; BPM and Time signature remain present for both paths.
+
+The Web Plan now records this instrument-dependent rule. No score-generation or notation-rendering behavior was added.
+
+Verification: `node --check` passed for `notation-lab.js`; the Writer Engine standalone dialog test passed; Chromium confirmed Drum has no active Key field while Piano exposes the required selector with `C major` default, alongside BPM and Time signature; both flows reached the Header-only Editor without browser errors; `git diff --check` passed.

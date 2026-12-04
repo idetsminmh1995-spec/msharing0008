@@ -833,7 +833,7 @@ The Web page retains the host workflows, while the Create setup modal is owned b
 
 ### Approved direction
 
-Selecting the page-level **Create** choice opens the Writer Engine-owned dialog directly at the Web-hosted two-step score setup form. The dialog starts with Instrument and the instrument-dependent Sheet selector; it does not show Open/Create/Scan choices. The form requires Instrument, Sheet, BPM, and Time signature, with `4/4` as the default. Title and Composer are optional. Close, Escape, and backdrop dismissal remain supported.
+Selecting the page-level **Create** choice opens the Writer Engine-owned dialog directly at the Web-hosted two-step score setup form. The dialog starts with Instrument and the instrument-dependent Sheet selector; it does not show Open/Create/Scan choices. The form requires Instrument, Sheet, BPM, and Time signature, with `4/4` as the default. Title and Composer are optional. For every pitched instrument, show a required Key selector alongside BPM and Time signature; hide and disable Key for Drum so the existing Drum details form remains unchanged. Close, Escape, and backdrop dismissal remain supported.
 
 Open and Scan remain page-level choices outside the dialog. The dialog includes its close control and setup form.
 
@@ -850,5 +850,6 @@ The user explicitly assigns the modal box to Writer Engine. `Website/Writer/Writ
 - The page-level Open and Scan controls remain separate from the modal; setup fields and validation run inside it.
 - The chooser browser script is served from `Website/Web/Web/`, the configured Cloudflare Pages asset root; it must not depend on files outside that root.
 - Sheet options depend on the chosen instrument; Next requires Instrument and Sheet.
+- Key is shown and required for pitched instruments, with C major as the default; selecting Drum hides and disables Key.
 - Title and Composer may be blank; BPM and Time signature are required, with `4/4` as the default.
 - Done navigates to `notation-editor.html`, which contains only the shared Header Bar and theme behavior, with no footer or editor content.

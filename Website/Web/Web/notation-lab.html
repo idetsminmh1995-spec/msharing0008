@@ -100,6 +100,14 @@
                 <label class="notation-field">Composer
                   <input name="composer" type="text" placeholder="Your name" maxlength="120" />
                 </label>
+                <label class="notation-field" data-key-field hidden>Key
+                  <select name="key" disabled>
+                    <option value="C" selected>C major</option>
+                    <option value="G">G major</option><option value="D">D major</option><option value="A">A major</option><option value="E">E major</option><option value="B">B major</option>
+                    <option value="F#">F♯ major</option><option value="C#">C♯ major</option><option value="F">F major</option><option value="Bb">B♭ major</option><option value="Eb">E♭ major</option>
+                    <option value="Ab">A♭ major</option><option value="Db">D♭ major</option><option value="Gb">G♭ major</option><option value="Cb">C♭ major</option>
+                  </select>
+                </label>
                 <label class="notation-field">BPM
                   <input name="bpm" type="number" min="20" max="320" value="120" required />
                 </label>

@@ -78,3 +78,10 @@ The instrument selection populates compatible Sheet options (piano: grand/single
 ### Remaining scope
 
 The Editor route intentionally contains no editor tools or score content yet. Score construction, notation rendering, persistence, and editing are future work.
+
+
+## 2026-12-04 — Conditional Key field in host setup
+
+The Web-hosted setup now presents a required Key selector when the selected instrument is pitched. Its default is `C major`; the selector offers conventional major key signatures. When Drum is selected, Key is hidden and disabled, so the Drum details step and validation remain unchanged. Writer Engine continues to own only the modal container; the Web host owns this field and its conditional behavior.
+
+Chromium verified both Drum and Piano paths, including Key visibility/required state, the default value, BPM/Time availability, and successful navigation to the Header-only Editor. The Engine standalone test and `git diff --check` passed.
