@@ -314,7 +314,7 @@ function parseMeasure(
       }
       continue;
     }
-    const parsedEvent = parseNote(child, state.divisions, `${measureId}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
+    const parsedEvent = parseNote(child, state.divisions, `${measureId}-staff-${staffNumber}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
     if (!isTargetStaff) {
       if (parsedEvent !== null && !hasChild(child, "chord")) cursor = addTimingPositions(cursor, effectiveTimingDuration(parsedEvent.duration, parsedEvent.tuplet));
       continue;

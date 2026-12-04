@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { engraveScore, layoutScore, renderScoreLayoutSvg, validateScore } from "../dist/index.js";
+import { engraveScore, layoutScore, parseMusicXml, renderScoreLayoutSvg, validateScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-4-geometry.json", import.meta.url);
+const pianoFixturePath = new URL("./fixtures/phase-7-piano-cross-staff.musicxml", import.meta.url);
 
 async function expandedDocument() {
   const base = JSON.parse(await readFile(fixturePath, "utf8"));
@@ -100,4 +101,34 @@ test("keeps Horizontal layout in one continuous wide system and renders every me
   assert.equal(rendered.pages.length, 1);
   assert.equal(renderedMeasureIds(rendered.pages[0].svg).length, geometry.staves.reduce((sum, staff) => sum + staff.measures.length, 0));
   assert.ok(rendered.pages[0].width > 720, "wide score remains wider than the default page system");
+});
+
+test("lays out and renders the piano cross-staff fixture with aligned treble/bass measures", async () => {
+  const source = await readFile(pianoFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.ok(parsed.document);
+  const geometryResult = engraveScore(parsed.document, { measureWidth: 180 });
+  assert.equal(geometryResult.diagnostics.some(({ code }) => ["GEOMETRY_MEASURE_OVERFLOW", "GEOMETRY_COLLISION", "GEOMETRY_GRACE_COLLISION"].includes(code)), false);
+  const layoutResult = layoutScore(geometryResult.geometry, {
+    mode: "page",
+    systemWidth: 430,
+    pageWidth: 490,
+    pageHeight: 500,
+    marginX: 30,
+    marginY: 30,
+    staffGap: 24,
+    systemGap: 32,
+  });
+  assert.deepEqual(layoutResult.diagnostics, []);
+  assert.equal(layoutResult.layout.systems.length, 1);
+  const system = layoutResult.layout.systems[0];
+  assert.equal(system.staves.length, 2);
+  assert.deepEqual(system.staves[0].measures.map(({ measureIndex }) => measureIndex), system.staves[1].measures.map(({ measureIndex }) => measureIndex));
+  assert.deepEqual(system.staves[0].measures.map(({ bounds }) => bounds.x), system.staves[1].measures.map(({ bounds }) => bounds.x));
+  const rendered = renderScoreLayoutSvg(geometryResult.geometry, layoutResult.layout, { document: parsed.document, title: "Piano cross-staff render" });
+  assert.deepEqual(rendered.diagnostics, []);
+  assert.equal(rendered.pages.length, 1);
+  assert.match(rendered.pages[0].svg, /data-kind="staff"/);
+  assert.match(rendered.pages[0].svg, /data-kind="note C5"/);
+  assert.match(rendered.pages[0].svg, /Piano cross-staff render, page 1/);
 });

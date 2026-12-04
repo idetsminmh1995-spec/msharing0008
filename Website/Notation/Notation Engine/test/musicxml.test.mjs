@@ -11,10 +11,49 @@ const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.me
 const graceFixturePath = new URL("./fixtures/phase-7-grace.musicxml", import.meta.url);
 const chordSymbolFixturePath = new URL("./fixtures/phase-7-chord-symbols.musicxml", import.meta.url);
 const percussionFixturePath = new URL("./fixtures/phase-7-percussion.musicxml", import.meta.url);
+const pianoCrossStaffFixturePath = new URL("./fixtures/phase-7-piano-cross-staff.musicxml", import.meta.url);
 
 function codes(result) {
   return result.diagnostics.map((diagnostic) => diagnostic.code);
 }
+
+test("routes a shared piano voice across aligned treble and bass staves with exact MusicXML round-trip", async () => {
+  const source = await readFile(pianoCrossStaffFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.ok(parsed.document);
+  assert.deepEqual(parsed.diagnostics, []);
+  const part = parsed.document.parts[0];
+  assert.equal(part.name, "Piano");
+  assert.equal(part.staves.length, 2);
+  const treble = part.staves[0];
+  const bass = part.staves[1];
+  assert.deepEqual([treble.measures[0].clef, bass.measures[0].clef], [
+    { sign: "G", line: 2 },
+    { sign: "F", line: 4 },
+  ]);
+  assert.deepEqual(treble.measures.map(({ number }) => number), bass.measures.map(({ number }) => number));
+  const upperEvents = treble.measures[0].voices[0].events;
+  const lowerEvents = bass.measures[0].voices[0].events;
+  assert.equal(new Set([...upperEvents, ...lowerEvents].map(({ id }) => id)).size, upperEvents.length + lowerEvents.length, "staff-routed events retain distinct source IDs");
+  assert.equal(treble.measures[0].voices[0].id.endsWith("-1"), true);
+  assert.equal(bass.measures[0].voices[0].id.endsWith("-1"), true);
+  assert.deepEqual(upperEvents.map(({ pitch, onsetPosition }) => ({ pitch, onsetPosition })), [
+    { pitch: { step: "C", alter: 0, octave: 5 }, onsetPosition: { numerator: 0, denominator: 1 } },
+    { pitch: { step: "D", alter: 0, octave: 5 }, onsetPosition: { numerator: 1, denominator: 8 } },
+  ]);
+  assert.deepEqual(lowerEvents.map(({ pitch, onsetPosition }) => ({ pitch, onsetPosition })), [
+    { pitch: { step: "C", alter: 0, octave: 3 }, onsetPosition: { numerator: 0, denominator: 1 } },
+    { pitch: { step: "B", alter: 0, octave: 2 }, onsetPosition: { numerator: 1, denominator: 8 } },
+  ]);
+  assert.deepEqual(validateScore(parsed.document), []);
+
+  const exported = exportMusicXml(parsed.document);
+  assert.deepEqual(exported.diagnostics, []);
+  const roundTrip = parseMusicXml(exported.source);
+  assert.ok(roundTrip.document);
+  const eventSemantics = (document) => document.parts[0].staves.map((staff) => staff.measures.map((measure) => measure.voices.flatMap((voice) => voice.events.map(({ kind, pitch, onsetPosition, duration }) => ({ kind, pitch, onsetPosition, duration })))));
+  assert.deepEqual(eventSemantics(roundTrip.document), eventSemantics(parsed.document));
+});
 
 test("retains an owned unpitched percussion subset through MusicXML round-trip with explicit engraving limits", async () => {
   const source = await readFile(percussionFixturePath, "utf8");

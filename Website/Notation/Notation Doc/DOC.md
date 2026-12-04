@@ -1731,17 +1731,17 @@ Owned tests verify metadata validation, B-flat clarinet written-to-concert conve
 
 ### Phase 7 capability status (current)
 
-- Instrument identity/family and declared transposition metadata: **partial**; the generic part-level model/validation is implemented, but named family-specific ranges, identity registries, octave policies, and fixture-tested family conventions remain open.
-- Chromatic/diatonic score transposition and key-signature policies: **partial**; explicit intervals and rollback bounds are covered, with metadata-driven per-part direction added. Cross-family engraving and instrument metadata MusicXML round-trip remain open.
-- Piano grand staff/layout: **partial**; Phase 6 verifies two-staff layout/page packing, but Phase 7's cross-staff relationship semantics and dedicated cross-staff engraving fixture are not implemented.
-- Multiple voices: **partial for Phase 7 acceptance**; existing engine behavior is not reclassified as passing the complete Phase 7 owned stem/beam plus multi-staff MusicXML round-trip gate here.
-- Drum/percussion: **deferred**; no unpitched instrument mapping, percussion notehead identity, or articulation fixture.
-- Guitar/bass: **partial** only at generic instrument/transposition metadata level; range policy and instrument-specific marks are absent.
-- Standard notation/tab linkage: **deferred**; no string/fret semantic model, synchronization, or rendered/round-trip fixture.
-- Violin/viola/cello/orchestral families: **partial** only at the extensible family label; no owned range/clef/transposition/layout family fixtures.
-- Grace notes; segno/coda; chord symbols: **deferred**; semantic models and corresponding import/export/layout fixtures are not delivered. Repeat/ending barlines are **partial** after Phase 7D; their rendering/layout acceptance remains open.
-- Expanded lyrics: **partial** after Phase 7E adds verse number, syllabification, elision, extension, MusicXML round-trip, and deterministic legacy text-mark engraving. Syllabic hyphens/elision/extension placement is not yet rendered. Dynamics/articulations remain **partial**; the full Phase 7 placement and export-loss fixture matrix remains open.
-- Advanced engraving/beaming: **deferred for the Phase 7 gate**; no family-specific collision-resolved engraving evidence is claimed.
+- Piano grand staff: **partial**; the Phase 7O owned fixture now verifies treble/bass staff routing for a shared voice, synchronized onsets, exact MusicXML round-trip, aligned multi-measure layout, and SVG rendering. Cross-staff beams and complete collision/clipping gates remain open.
+- Multiple voices: **partial for Phase 7 acceptance**; complete owned stem/beam plus multi-staff MusicXML round-trip and collision evidence remains open.
+- Drum/percussion: **partial**; generic display-position geometry is implemented, but instrument mapping, specific noteheads, clef, registry validation, and collision-aware layout remain open.
+- Guitar/bass and orchestral families: **partial**; generic instrument metadata and one guitar octave-change fixture exist, but family policies/range/marks/layout fixtures are incomplete.
+- Standard notation/tab linkage: **deferred**; string/fret semantics, synchronization, and rendered round-trip fixture remain absent.
+- Grace notes: **partial**; ordered display, timing metadata, and local same-voice spacing are implemented; cross-voice/mark/beam/boundary layout and playback timing remain open.
+- Repeats/endings/navigation: **partial**; repeat/ending semantics and visual segno/coda retention exist, but navigation relationships/traversal and dedicated engraving/layout remain open.
+- Chord symbols: **partial**; the semantic/import-export/text subset exists, but complete harmony interpretation and collision-aware layout remain open.
+- Lyrics: **partial**; structured verse/syllable data and text fallback exist, but extender connectors and multi-system collision/clipping acceptance remain open.
+- Dynamics and articulations: **partial**; semantic and basic geometry subsets exist; the full placement/loss fixture matrix and collision handling remain open.
+- Advanced engraving/beaming: **deferred for the Phase 7 gate**; cross-staff beam geometry and family-specific collision-resolved evidence are not established.
 
 ### Remaining work
 
@@ -2143,6 +2143,42 @@ Full:    npm run verify -> pass; 149 passed, 0 failed, 10 TODOs; release check p
 ### Limits and gate decision
 
 **Phase 7N slice: passed; Phase 7 remains in progress.** The fixture proves the explicit octave-change subset, not an instrument-family policy matrix. Automatic written/concert display modes, octave-transposing families beyond the owned guitar case, broader MusicXML interoperation, and interaction with other Phase 7 engraving/layout capabilities remain open. The corresponding TODO in `test/phase-7-remaining.test.mjs` is intentionally retained; its wider acceptance contract has not been met. Phase 8 remains complete for the declared private v0.1 subset and is not reopened by this change.
+
+## Phase 7O — Piano grand-staff routing and aligned cross-staff voice fixture
+
+**Date:** 2026-12-05
+**Status:** Partial piano/cross-staff evidence implemented and verified; Phase 7 remains in progress
+
+### Completed work
+
+- Added `test/fixtures/phase-7-piano-cross-staff.musicxml` with two measures, treble and bass clefs, synchronized same-voice notes assigned across the two staves, and an owned grand-staff score name.
+- Added a MusicXML test for two-staff construction, clef and measure alignment, same numeric voice identity, exact rational onset/pitch routing, semantic validation, and parse → export → parse equivalence.
+- Added layout/render coverage for aligned measure columns, one-system/page composition, SVG staff/note output, and absence of geometry/layout/render diagnostics for the fixture.
+- Made generated MusicXML event IDs include their staff number so notes routed to different staves in one part retain distinct source identities.
+- Narrowed the remaining piano TODO to cross-staff beaming/collision handling and the broader family acceptance matrix; this TODO is still outstanding.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-piano-cross-staff.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/layout-render.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine/import/musicxml.js`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run web:sync -> pass
+npm run verify -> pass; 151 passed, 0 failed, 10 TODO; release check passed
+ git diff --check -> pass
+```
+
+### Limits and gate decision
+
+This slice verifies that a MusicXML voice can move between grand-staff assignments and that both staves' measures share deterministic layout columns. It does not model a semantic cross-staff beam relationship, draw a beam spanning both staves, resolve cross-staff beam collisions, prove all piano note/voice collision cases, or establish a full keyboard instrument policy. Piano remains **partial**, the piano cross-staff beaming TODO remains, and Phase 7 remains in progress.
 
 ## Phase 8A — Bounded MusicXML parser resource limits
 

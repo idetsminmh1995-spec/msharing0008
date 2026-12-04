@@ -1,6 +1,6 @@
 import test from "node:test";
 
-test.todo("piano cross-staff relationships: owned fixture, semantic validation, deterministic shared layout, and MusicXML round-trip");
+test.todo("piano cross-staff beaming and collision handling: shared beam geometry across staff boundaries, clipping checks, and full piano-family acceptance matrix");
 test.todo("percussion mappings: instrument registry, instrument-specific noteheads, percussion clef glyphs, and collision-safe placement");
 test.todo("guitar and bass families: owned standard-notation fixtures, transposition behavior, and MusicXML loss diagnostics");
 test.todo("linked tablature: string/fret semantics, assignment to standard notes, synchronized rendering, and interchange round-trip");
