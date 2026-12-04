@@ -19,3 +19,5 @@ The v0.1 adapter supports linear note/chord playback with exact rational onset p
 `SpessaSynthBrowserBackend` uses `spessasynth_lib`'s AudioWorklet-based `WorkletSynthesizer` to load the R2 SF2/SF3 bytes and schedule program/note events on the audio clock. The browser host must serve `spessasynth_processor.min.js` from `node_modules/spessasynth_lib/dist/` and pass that URL to the constructor. `DeterministicToneBackend` is available for offline CI and does not decode or download SoundFonts.
 
 See [`Sound Doc/Phase-2-Backend.md`](../Sound%20Doc/Phase-2-Backend.md) for the decision, measurements, alternatives, and browser/R2 limitations.
+
+Phase 3 now verifies multi-voice and chord playback, cumulative measure timing across tempo changes, tuplets, per-tone ties, and deterministic unsupported-feature diagnostics. Navigation/repeat traversal and unpitched percussion remain explicitly diagnostic rather than silently guessed. See [`Sound Doc/Phase-3-Playback-Adapter.md`](../Sound%20Doc/Phase-3-Playback-Adapter.md) for the adapter gate evidence.

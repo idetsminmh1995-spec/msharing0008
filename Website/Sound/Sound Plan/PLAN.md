@@ -178,3 +178,11 @@ The alternatives were not selected for this phase because WebAudioFontPlayer req
 The Phase 2 gate is satisfied by `DeterministicToneBackend`, an offline fixture that produces a reproducible PCM tone, preserves program/timing data, rejects empty or unloaded banks, enforces a 64-voice limit, and verifies cleanup. Sound Engine tests pass 10/10. The measured fixture results are 0.506 ms load-call time, 5,032 bytes observed Node heap delta, and 0.464 ms to schedule 64 note-on events with the 65th active note rejected. These are contract/overhead measurements, not browser SoundFont decode claims.
 
 Browser AudioWorklet startup, actual SF2/SF3 parsing and decoded memory, first-note latency, and device-specific sustained polyphony still require the documented opt-in browser/R2 smoke path. Those measurements and pause/resume/seek lifecycle work remain Phase 4/5 scope.
+
+## 11. Verified Phase 3 score-to-playback update — 2026-12-05
+
+Phase 3 completes the linear score-to-playback adapter subset. The adapter maps public `ScoreDocument` note/chord events, ignores rests, supports multiple voices, applies tuplets and per-tone ties, maps instrument-family programs and percussion channel 10, and preserves the one-way Notation Engine boundary.
+
+The timing implementation now accumulates elapsed seconds by measure using the public meter semantics `beats / beatUnit`. Later measure tempo changes therefore affect only their own measure and following events. Navigation directions and repeat/ending barlines produce `UNSUPPORTED_NAVIGATION`; unpitched events produce `UNSUPPORTED_UNPITCHED_EVENT`; neither behavior mutates the source score or silently invents playback.
+
+The Phase 3 gate is verified by hand-authored fixtures for polyphonic voices/chords, rests, tempo changes, tuplets, ties, navigation diagnostics, unpitched diagnostics, and immutability. Sound Engine tests pass 13/13. Repeat traversal, dynamics, articulations, grace-note stolen-time rendering, complete instrument preset catalogs, and host lifecycle remain intentionally outside this phase and are recorded in `Website/Sound/Sound Doc/Phase-3-Playback-Adapter.md`.

@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildPlaybackEvents } from "../dist/index.js";
+
+const baseMeasure = (id, number, tempo, voices, extras = {}) => ({
+  id,
+  number,
+  meter: { beats: 4, beatUnit: 4 },
+  clef: { sign: "G", line: 2 },
+  keySignature: { fifths: 0, mode: "major" },
+  tempo,
+  voices,
+  ...extras,
+});
+const note = (id, step, octave, onset, duration = { numerator: 1, denominator: 4 }, extra = {}) => ({
+  kind: "note", id, duration, onsetPosition: onset, pitch: { step, alter: 0, octave }, ...extra,
+});
+const scoreWithMeasures = (measures) => ({
+  schemaVersion: 1,
+  id: "phase3-score",
+  title: "Phase 3 fixture",
+  parts: [{ id: "part", name: "Piano", instrument: { name: "Piano", family: "keyboard" }, staves: [{ id: "staff", name: "Staff", measures }] }],
+});
+
+test("Phase 3 maps voices and chord tones into deterministic polyphonic events", () => {
+  const score = scoreWithMeasures([baseMeasure("m1", 1, { beatsPerMinute: 120, beatUnit: 4 }, [
+    { id: "v1", events: [note("c", "C", 4, { numerator: 0, denominator: 4 })] },
+    { id: "v2", events: [{ kind: "chord", id: "eg", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 1, denominator: 4 }, pitches: [{ step: "E", alter: 0, octave: 4 }, { step: "G", alter: 0, octave: 4 }] }] },
+    { id: "v3", events: [{ kind: "rest", id: "r", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 2, denominator: 4 } }] },
+  ])]);
+  const result = buildPlaybackEvents(score);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.events.map(({ type, midiNote, timeSeconds }) => ({ type, midiNote, timeSeconds })), [
+    { type: "note-on", midiNote: 60, timeSeconds: 0 },
+    { type: "note-off", midiNote: 60, timeSeconds: 0.5 },
+    { type: "note-on", midiNote: 64, timeSeconds: 0.5 },
+    { type: "note-on", midiNote: 67, timeSeconds: 0.5 },
+    { type: "note-off", midiNote: 64, timeSeconds: 1 },
+    { type: "note-off", midiNote: 67, timeSeconds: 1 },
+  ]);
+});
+
+test("Phase 3 accumulates elapsed time across a tempo change and preserves ties/tuplets", () => {
+  const score = scoreWithMeasures([
+    baseMeasure("m1", 1, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("tie-start", "A", 4, { numerator: 0, denominator: 4 }, undefined, { tieStart: true })] }]),
+    baseMeasure("m2", 2, { beatsPerMinute: 60, beatUnit: 4 }, [{ id: "v1", events: [
+      note("tie-stop", "A", 4, { numerator: 0, denominator: 4 }, { numerator: 1, denominator: 2 }, { tieStop: true }),
+      note("triplet", "C", 5, { numerator: 1, denominator: 4 }, { numerator: 1, denominator: 8, }, { tuplet: { actual: 3, normal: 2 } }),
+    ] }]),
+  ]);
+  const result = buildPlaybackEvents(score);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.events.map(({ type, midiNote, timeSeconds }) => ({ type, midiNote, timeSeconds })), [
+    { type: "note-on", midiNote: 69, timeSeconds: 0 },
+    { type: "note-on", midiNote: 72, timeSeconds: 3 },
+    { type: "note-off", midiNote: 72, timeSeconds: 3 + (1 / 3) },
+    { type: "note-off", midiNote: 69, timeSeconds: 4 },
+  ]);
+});
+
+test("Phase 3 reports unsupported navigation and unpitched events without mutating the score", () => {
+  const score = scoreWithMeasures([baseMeasure("m1", 1, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [{ kind: "unpitched", id: "drum", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 4 }, displayStep: "C", displayOctave: 5 }] }], {
+    directions: [{ id: "segno", kind: "navigation", value: "segno" }],
+    barlines: [{ location: "right", repeat: { direction: "backward", times: 2 } }],
+  })]);
+  const original = structuredClone(score);
+  const result = buildPlaybackEvents(score);
+  assert.equal(result.events.length, 0);
+  assert.deepEqual([...new Set(result.diagnostics.map(({ code }) => code))].sort(), ["UNSUPPORTED_NAVIGATION", "UNSUPPORTED_UNPITCHED_EVENT"]);
+  assert.deepEqual(score, original);
+});

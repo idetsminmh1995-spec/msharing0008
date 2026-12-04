@@ -78,7 +78,8 @@ export type PlaybackDiagnosticCode =
   | "MISSING_EVENT_ONSET"
   | "UNSUPPORTED_NAVIGATION"
   | "INVALID_TEMPO"
-  | "UNSUPPORTED_GRACE_NOTES";
+  | "UNSUPPORTED_GRACE_NOTES"
+  | "UNSUPPORTED_UNPITCHED_EVENT";
 
 export interface PlaybackDiagnostic {
   readonly severity: "warning" | "error";
@@ -170,25 +171,33 @@ export function buildPlaybackEvents(score: ScoreDocument, options: PlaybackOptio
   const events: PlaybackEvent[] = [];
   const diagnostics: PlaybackDiagnostic[] = [];
   for (const part of score.parts) {
-    let partWholeNoteOffset = 0;
     const isPercussion = part.instrument?.family === "percussion";
     const channel = isPercussion ? 9 : 0;
     const program = PROGRAM_BY_FAMILY[part.instrument?.family ?? "other"] ?? 0;
     const transposition = options.concertPitch === false ? 0 : part.instrument?.transposition?.chromaticSemitones ?? 0;
     for (const staff of part.staves) {
-      let staffOffset = partWholeNoteOffset;
+      let elapsedSeconds = 0;
       for (const measure of staff.measures) {
         const secondsPerWhole = measureSecondsPerWholeNote(measure, options, diagnostics, part.id);
+        for (const direction of measure.directions ?? []) {
+          if (direction.kind === "navigation") diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation mark ${direction.value} on measure ${measure.number} is not traversed`, partId: part.id });
+        }
+        for (const barline of measure.barlines ?? []) {
+          if (barline.repeat !== undefined || barline.ending !== undefined) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Repeat or ending on measure ${measure.number} is not traversed`, partId: part.id });
+        }
         for (const voice of measure.voices) {
           for (const event of voice.events) {
             if (event.kind === "rest") continue;
+            if (event.kind === "unpitched") {
+              diagnostics.push({ severity: "warning", code: "UNSUPPORTED_UNPITCHED_EVENT", message: `Unpitched event ${event.id} has no deterministic SF2 drum-key mapping`, partId: part.id, eventId: event.id });
+              continue;
+            }
             if (event.onsetPosition === undefined) {
               diagnostics.push({ severity: "error", code: "MISSING_EVENT_ONSET", message: `Event ${event.id} has no exact onsetPosition`, partId: part.id, eventId: event.id });
               continue;
             }
             if ("graceNotes" in event && event.graceNotes?.length) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_GRACE_NOTES", message: `Grace notes on ${event.id} are deferred`, partId: part.id, eventId: event.id });
-            const onsetWhole = staffOffset + rationalToNumber(event.onsetPosition);
-            const timeSeconds = onsetWhole * secondsPerWhole;
+            const timeSeconds = elapsedSeconds + rationalToNumber(event.onsetPosition) * secondsPerWhole;
             const durationSeconds = eventDurationWholeNotes(event) * secondsPerWhole;
             for (const [index, pitch] of eventPitches(event).entries()) {
               const tie = eventTies(event, index);
@@ -198,9 +207,8 @@ export function buildPlaybackEvents(score: ScoreDocument, options: PlaybackOptio
             }
           }
         }
-        staffOffset += measure.meter.beats * (4 / measure.meter.beatUnit);
+        elapsedSeconds += (measure.meter.beats / measure.meter.beatUnit) * secondsPerWhole;
       }
-      partWholeNoteOffset = Math.max(partWholeNoteOffset, staffOffset);
     }
   }
   events.sort((left, right) => {
