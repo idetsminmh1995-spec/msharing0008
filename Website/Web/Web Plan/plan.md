@@ -811,11 +811,11 @@ The **Notation Engine** owns loading and interpreting the MusicXML score and ren
 
 Reduce the excess unused space in the blue-marked upper strip by tightening its outer inset, padding, and gaps between the identity group and Time/BPM/Counts boxes. Keep the logo slot and uploaded logo display at their current 52 × 52 px size. Preserve responsive fit and keep title resizing from shifting the logo or metadata anchors.
 
-## 44. Phase 3E — Unified Notation Lab entry chooser
+## 44. Phase 3E — Notation Lab entry choices
 
 ### Approved direction
 
-Present **Open**, **Create**, and **Scan** together inside one compact chooser box on the Notation Lab entry page, rather than as unrelated page-level cards. Keep the three actions visible together and responsive. Open continues to invoke the local MusicXML/MIDI picker; Create continues to open its existing two-step score setup; Scan remains an explicit coming-soon choice until camera/image ingestion and recognition are approved and implemented.
+Present **Open**, **Create**, and **Scan** together as three compact responsive choice cards on the Notation Lab entry page. Do not add a separate titled heading or enclosing chooser box around them. Open continues to invoke the local MusicXML/MIDI picker; Create continues to open its existing two-step score setup; Scan remains an explicit coming-soon choice until camera/image ingestion and recognition are approved and implemented.
 
 ### Ownership and boundaries
 
@@ -823,8 +823,8 @@ The current Plan assigns this host flow to Web/Writer-style UI and prohibits mov
 
 ### Acceptance criteria
 
-- Exactly three entry choices—Open, Create, and Scan—are grouped inside one visible chooser surface.
+- Exactly three entry choices—Open, Create, and Scan—remain visible as compact cards without an additional outer chooser box or heading.
 - Open's supported-file selection and Create's existing setup/editor-entry flow remain intact.
 - Scan communicates that it is not yet available and does not imply camera/OCR support.
-- The chooser remains keyboard accessible, responsive, and compatible with light/dark themes.
+- The three choice cards remain keyboard accessible, responsive, and compatible with light/dark themes.
 - Actual implementation and verification evidence are recorded in `Website/Web/Web Doc/DOC.md`.

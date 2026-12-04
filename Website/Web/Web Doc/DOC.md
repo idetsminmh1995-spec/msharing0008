@@ -735,3 +735,10 @@ This UI remains in the Web host layer in accordance with current Plan §34. Nota
 - Controller interaction checks passed for opening the local picker, showing valid MusicXML selection feedback, announcing Scan availability, advancing Create setup, and reaching the Note Editor entry state.
 - Confirmed the chooser uses a three-column desktop grid and stacks to one column at narrow viewport widths; the existing visible-focus rules and theme tokens remain in use.
 - CSS brace-balance check and `git diff --check` passed.
+
+
+## 2026-12-04 — Remove the extra Notation Lab chooser box
+
+Removed the unrequested “Choose how to begin” heading and its enclosing bordered surface. Open, Create, and Scan remain as the existing three compact choice cards; their file selection, score setup, and Scan-coming-soon behavior are unchanged. Updated Phase 3E in the Web Plan accordingly.
+
+Verification: HTML parsing confirms the heading and wrapper are absent while all three choices remain; JavaScript syntax and `git diff --check` passed.
