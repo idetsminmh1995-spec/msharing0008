@@ -1,3 +1,5 @@
+import { renderMusicXmlPreview } from "./notation-preview.js";
+
 (() => {
   const page = document.querySelector("[data-drum-page]");
   if (!page) return;
@@ -26,7 +28,8 @@
     soundModelVolumeRange: page.querySelector("[data-field='sound-model-volume-range']"),
     count: page.querySelector("[data-field='count']"),
     ratio: page.querySelector("[data-field='ratio']"),
-    color: page.querySelector("[data-field='color']")
+    color: page.querySelector("[data-field='color']"),
+    notationView: page.querySelector("[data-field='notation-view']")
   };
   const preview = {
     stage: page.querySelector("[data-preview-stage]"),
@@ -39,7 +42,8 @@
     play: page.querySelector("[data-preview-play]"),
     progress: page.querySelector("[data-preview-progress]"),
     time: page.querySelector("[data-preview-time]"),
-    fullscreen: page.querySelector("[data-preview-fullscreen]")
+    fullscreen: page.querySelector("[data-preview-fullscreen]"),
+    notation: page.querySelector("[data-notation-preview]")
   };
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
@@ -50,9 +54,13 @@
   const status = page.querySelector("[data-studio-status]");
   const download = page.querySelector("[data-download-video]");
   const colorValue = page.querySelector("[data-color-value]");
+  const diagnosticDetails = page.querySelector("[data-notation-diagnostics]");
+  const diagnosticSummary = page.querySelector("[data-notation-diagnostics-summary]");
+  const diagnosticList = page.querySelector("[data-notation-diagnostics-list]");
   let currentLogoUrl = null;
   let currentMeter = null;
   let currentBpm = null;
+  let currentMusicXmlSource = null;
   let musicXmlRequest = 0;
 
   const ratios = {
@@ -143,6 +151,101 @@
     return { timeSignature, bpm: bpm === null || bpm === undefined ? null : displayNumber(bpm) };
   };
 
+  const metadataStatusMessage = () => {
+    const available = [currentMeter && `Time ${currentMeter.display}`, currentBpm && `BPM ${currentBpm}`].filter(Boolean);
+    return available.length ? `MusicXML metadata read: ${available.join(", ")}.` : "MusicXML loaded; no Time signature or BPM was found.";
+  };
+
+  const setNotationDiagnostics = (diagnostics = []) => {
+    if (!diagnosticDetails || !diagnosticSummary || !diagnosticList) return;
+    diagnosticList.replaceChildren();
+    diagnosticDetails.hidden = diagnostics.length === 0;
+    if (diagnostics.length === 0) return;
+
+    const errorCount = diagnostics.filter((item) => item.severity === "error").length;
+    const warningCount = diagnostics.filter((item) => item.severity === "warning").length;
+    diagnosticSummary.textContent = `Notation Engine diagnostics — ${errorCount} error(s), ${warningCount} warning(s)`;
+    for (const diagnostic of diagnostics.slice(0, 40)) {
+      const item = document.createElement("li");
+      item.dataset.severity = diagnostic.severity;
+      const location = diagnostic.line ? ` (line ${diagnostic.line}${diagnostic.column ? `, column ${diagnostic.column}` : ""})` : "";
+      item.textContent = `${diagnostic.code}: ${diagnostic.message}${location}`;
+      diagnosticList.append(item);
+    }
+    if (diagnostics.length > 40) {
+      const item = document.createElement("li");
+      item.textContent = `${diagnostics.length - 40} additional diagnostic(s) not shown.`;
+      diagnosticList.append(item);
+    }
+  };
+
+  const clearNotationPreview = () => {
+    preview.notation?.replaceChildren();
+    if (preview.notation) preview.notation.hidden = true;
+    setNotationDiagnostics();
+  };
+
+  const renderCurrentNotation = () => {
+    if (!preview.notation || !currentMusicXmlSource) {
+      clearNotationPreview();
+      return;
+    }
+
+    const view = fields.notationView?.value === "page" ? "page" : "horizontal";
+    preview.notation.dataset.layout = view;
+    try {
+      const result = renderMusicXmlPreview(currentMusicXmlSource, view);
+      setNotationDiagnostics(result.diagnostics);
+      preview.notation.replaceChildren();
+      if (!result.document) {
+        preview.notation.hidden = true;
+        const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";
+        if (status) status.textContent = `${metadataStatusMessage()} Notation preview unavailable: ${reason}`;
+        return;
+      }
+      if (result.pages.length === 0) {
+        preview.notation.hidden = true;
+        if (status) status.textContent = `${metadataStatusMessage()} No notation measures were found to display.`;
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const pageResult of result.pages) {
+        const svgDocument = new DOMParser().parseFromString(pageResult.svg, "image/svg+xml");
+        const svgElement = svgDocument.documentElement;
+        if (svgElement?.localName !== "svg" || svgDocument.getElementsByTagName("parsererror").length > 0) {
+          throw new Error("The Notation Engine returned an invalid SVG preview.");
+        }
+        const pageElement = document.createElement("div");
+        pageElement.className = "preview-notation-page";
+        pageElement.setAttribute("role", "group");
+        pageElement.setAttribute("aria-label", `Page ${pageResult.pageIndex + 1} of ${result.pages.length}`);
+        pageElement.append(document.importNode(svgElement, true));
+        fragment.append(pageElement);
+      }
+      preview.notation.replaceChildren(fragment);
+      preview.notation.hidden = false;
+      preview.notation.setAttribute("aria-label", `MusicXML notation preview, ${view} layout`);
+
+      const errorCount = result.diagnostics.filter((item) => item.severity === "error").length;
+      const warningCount = result.diagnostics.filter((item) => item.severity === "warning").length;
+      const layoutName = view === "page" ? "Page" : "Horizontal";
+      const pageCount = result.pages.length > 1 ? `, ${result.pages.length} pages` : "";
+      const diagnosticNote = result.diagnostics.length > 0 ? ` ${errorCount} error(s), ${warningCount} warning(s) are listed below.` : "";
+      if (status) status.textContent = `${metadataStatusMessage()} Notation preview rendered (${layoutName}${pageCount}).${diagnosticNote}`;
+    } catch (error) {
+      const diagnostic = {
+        severity: "error",
+        code: "WEB_NOTATION_PREVIEW_RENDER_FAILED",
+        message: error?.message || "The notation preview could not be rendered.",
+      };
+      setNotationDiagnostics([diagnostic]);
+      preview.notation.replaceChildren();
+      preview.notation.hidden = true;
+      if (status) status.textContent = `${metadataStatusMessage()} Notation preview unavailable: ${diagnostic.message}`;
+    }
+  };
+
   const syncPreview = () => {
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
     setText(preview.ratioLabel, fields.ratio?.value || "16:9");
@@ -166,6 +269,7 @@
   };
 
   page.querySelectorAll("[data-live-field]:not([type='range'])").forEach((field) => field.addEventListener("input", syncPreview));
+  fields.notationView?.addEventListener("change", renderCurrentNotation);
   fields.titleOneSizeRange?.addEventListener("input", () => { if (fields.titleOneSize) fields.titleOneSize.value = fields.titleOneSizeRange.value; syncPreview(); });
   fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
   fields.countVoiceVolumeRange?.addEventListener("input", () => { if (fields.countVoiceVolume) fields.countVoiceVolume.value = fields.countVoiceVolumeRange.value; syncPreview(); });
@@ -178,28 +282,31 @@
     const file = musicXmlInput.files?.[0];
     if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a MusicXML file";
     const request = ++musicXmlRequest;
+    currentMusicXmlSource = null;
     currentMeter = null;
     currentBpm = null;
     updateCountOptions(4);
     syncPreview();
+    clearNotationPreview();
     if (!file) return;
     if (status) status.textContent = "Reading MusicXML metadata...";
 
     try {
-      const metadata = parseMusicXmlMetadata(await file.text());
+      const source = await file.text();
       if (request !== musicXmlRequest) return;
+      const metadata = parseMusicXmlMetadata(source);
       currentMeter = metadata.timeSignature;
       currentBpm = metadata.bpm;
+      currentMusicXmlSource = source;
       updateCountOptions(currentMeter?.beatCount || 4);
       syncPreview();
-      if (status) {
-        const available = [currentMeter && `Time ${currentMeter.display}`, currentBpm && `BPM ${currentBpm}`].filter(Boolean);
-        status.textContent = available.length ? `MusicXML metadata read: ${available.join(", ")}.` : "MusicXML loaded; no Time signature or BPM was found.";
-      }
+      renderCurrentNotation();
     } catch (error) {
       if (request !== musicXmlRequest) return;
+      currentMusicXmlSource = null;
       updateCountOptions(4);
       syncPreview();
+      clearNotationPreview();
       if (status) status.textContent = error.message || "Could not read MusicXML metadata.";
     }
   });

@@ -14,7 +14,7 @@ assert.equal(packageJson.exports.types, "./dist/index.d.ts");
 
 const runtime = await import(new URL("../dist/index.js", import.meta.url));
 assert.equal(runtime.NOTATION_ENGINE_VERSION, packageJson.version);
-for (const name of ["parseMusicXml", "exportMusicXml", "createScore", "serializeScore", "validateScore", "applyCommand", "applyTransaction", "layoutScore", "renderScoreSvg", "engraveScore", "transposeScore"]) {
+for (const name of ["parseMusicXml", "exportMusicXml", "createScore", "serializeScore", "validateScore", "applyCommand", "applyTransaction", "layoutScore", "renderScoreSvg", "renderScoreLayoutSvg", "engraveScore", "transposeScore"]) {
   assert.equal(typeof runtime[name], "function", `missing public runtime export: ${name}`);
 }
 

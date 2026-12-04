@@ -2248,3 +2248,46 @@ git diff --check        -> pass
 ### Next step
 
 Proceed with Phase 7 only through independently scoped capability fixtures, or address the pending revised Phase 0 scope acceptance; do not reopen Phase 1 unless the declared semantic schema or acceptance boundary changes.
+
+
+## 2026-12-05 — Layout-aware SVG composition for Drum Studio Preview integration
+
+**Status:** Implemented and verified as the narrow Engine support separately authorized for the Drum Studio Preview integration. This does not reopen unrelated Engine phases or mark any additional Phase 7 notation family as supported.
+
+### Completed work
+
+- Added the public `renderScoreLayoutSvg(geometry, layout, options)` API. It composes the existing renderer output at the positions assigned by `layoutScore`, returning one page-sized SVG per Page-layout page or one continuous SVG for a continuous layout, together with diagnostics.
+- Preserved semantic measure headers when a layout selects/reorders a subset of geometry by matching source measure IDs instead of relying on array positions.
+- Repositioned measure geometry and event-anchored tie/slur spans using layout placements. A tie or slur that crosses a system/page break is omitted with a stable layout warning rather than rendered at a misleading position.
+- Added owned tests proving page renders contain exactly their layout-assigned measures and semantic headers, and Horizontal continuous layout renders every measure in one wide system.
+- Added `npm run web:sync` and a parity test that requires the Web-root ESM mirror to contain the complete compiled Engine JavaScript import graph byte-for-byte.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/render/layout.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/layout-render.test.mjs`
+- `Website/Notation/Notation Engine/test/web-runtime.test.mjs`
+- `Website/Notation/Notation Engine/tools/sync-web-runtime.mjs`
+- `Website/Notation/Notation Engine/tools/release-check.mjs`
+- `Website/Notation/Notation Engine/package.json`
+- `Website/Web/Web/notation-engine/` (compiled ESM mirror consumed by the Web adapter)
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm run build      -> pass
+npm run web:sync   -> pass
+npm run verify     -> pass; typecheck, format check, build, 147 passed, 0 failed, and release:check
+```
+
+The runtime parity test passed. The release check passed with a private tarball preview containing 37 files. Chromium consumed the published browser ESM graph through the Drum Studio adapter and verified the Horizontal and Page compositions plus supported/unsupported MusicXML behavior; detailed host-level evidence is recorded in `Website/Web/Web Doc/DOC.md`. `git diff --check` passed.
+
+### Limits
+
+`renderScoreLayoutSvg` composes the Engine's current geometry and layout contracts; it does not expand parser support or promise complete MusicXML rendering. The browser integration currently accepts raw `score-partwise` XML only. No browser DOM, audio, video timeline, or final video renderer was added to the Engine.

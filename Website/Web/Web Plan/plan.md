@@ -867,3 +867,30 @@ Place the Time, BPM, and Counts boxes as a compact group at the far right of the
 ### Approved behavior
 
 The Preview Counts box shows only the beat or subdivision that is active at the current playback position. In quarter mode, beat 1 is the only count shown during beat 1; when playback reaches beat 2, replace it with `2` and hide `1`. The value follows the MusicXML-derived meter and BPM, holds when playback is paused, and updates when the Preview timeline is scrubbed. The selected eighth/sixteenth subdivision remains available, with one pulse token shown at a time. This remains a Preview-only bridge; final video export awaits a renderer.
+
+## 48. Phase 4A — Drum Studio MusicXML notation in Preview
+
+### Approved direction
+
+Connect the Drum Studio MusicXML file to the independent Notation Engine so the score's notes render inside the existing Preview Video stage. The existing **Notation View** selector controls the rendered layout: **Horizontal** is a single wide, horizontally scrollable system; **Page** uses the Engine's page/system breaks and presents each page as a horizontally swipeable page. Page selection must affect the actual SVG geometry, not only the CSS label or viewport.
+
+### Ownership boundary
+
+The Notation Engine remains responsible for MusicXML parsing, engraving geometry, layout placements, SVG rendering, and stable diagnostics. The Web host owns the local file selection, the Notation View selector, and the preview overlay. A minimal Engine-owned layout-aware SVG composition API is allowed only to connect the already existing geometry/layout/renderer layers. Compiled ESM modules required by the browser must be served from `Website/Web/Web/`, the Cloudflare Pages asset root; they must be synchronized from the Engine build and checked for exact parity. Sound synchronization, final video encoding/export, uploads, and broader MusicXML support are not part of this slice.
+
+### Acceptance criteria
+
+- A valid supported `score-partwise` MusicXML file renders Engine-generated notation in the Preview stage.
+- Switching **Horizontal** / **Page** rerenders the same score using the corresponding actual Engine layout; Horizontal remains one continuous wide system, and Page uses page-sized SVGs with layout-assigned measure placements.
+- Time, BPM, and Counts metadata plus the one-active-beat/subdivision behavior remain unchanged.
+- Parser, engraving, layout, and render diagnostics are visible to the user; an unsupported file reports the Engine's reason without losing metadata already readable by the existing Preview metadata bridge.
+- The browser module import graph is available beneath `Website/Web/Web/` and parity with the compiled Engine ESM build is verified.
+- Final video rendering and download remain unavailable until a video renderer is implemented.
+
+### Known limits
+
+The Engine currently accepts raw `score-partwise` XML only (not `score-timewise` or compressed `.mxl`) and renders its declared notation subset. Unsupported or partial constructs remain visible as Engine diagnostics. This Preview connection does not imply general MusicXML fidelity, audio playback, or final video export.
+
+### Current status
+
+**Implemented and verified on 2026-12-05** for the declared integration scope. Engine tests, browser runtime parity, and Chromium checks for Horizontal/Page rendering, metadata/Counts preservation, custom logo behavior, and unsupported-root diagnostics are recorded in `Website/Web/Web Doc/DOC.md`. Final video rendering/export remains open.

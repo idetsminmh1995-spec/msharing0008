@@ -20,6 +20,7 @@
     "lint": "npm run typecheck",
     "format:check": "node tools/format-check.mjs",
     "build": "tsc",
+    "web:sync": "node tools/sync-web-runtime.mjs",
     "test": "npm run build && node --test test/**/*.test.mjs",
     "verify": "npm run lint && npm run format:check && npm run test && npm run release:check",
     "release:check": "npm run build && node tools/release-check.mjs",

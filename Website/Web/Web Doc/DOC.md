@@ -843,3 +843,40 @@ Changed the Preview Counts box from a static full-bar sequence to one active bea
 This changes Preview only. Full MusicXML interpretation, notation overlay and synchronized audio remain owned by Notation Engine and SoundEngine; final video rendering/export is still unavailable until a renderer exists.
 
 Verification: Chromium with a 4/4, 120 BPM MusicXML fixture confirmed the initial `1`, transition to `2` at the next quarter beat, one-token-only output, pause hold, seek repositioning, and eighth/sixteenth subdivision transitions. `node --check` for `drum-studio.js`, HTML/CSS structure checks, and `git diff --check` passed.
+
+
+## 2026-12-05 — Phase 4A Drum Studio MusicXML notation in Preview
+
+**Status:** Implemented and verified for the Notation Engine's declared raw `score-partwise` MusicXML subset. Final video rendering and download remain unavailable until a video renderer is implemented.
+
+### Completed work
+
+- Connected the local MusicXML source to the public Notation Engine flow through a small Web adapter: parse → engrave → layout → layout-aware SVG render.
+- Added the score SVG overlay to the existing Preview Video stage. **Horizontal** requests a single wide continuous layout; **Page** requests page layout and re-renders the score when the selector changes.
+- Added browser ESM loading and a build-to-Web synchronization command so the compiled Engine import graph is served beneath `Website/Web/Web/`.
+- Added an accessible expandable diagnostics disclosure for Engine errors and warnings. If the Engine rejects a file, stale notation is removed and the reason is shown while metadata already read by the existing metadata bridge remains visible.
+- Preserved the existing meter/BPM extraction, meter-derived Count choices, single-active-beat/subdivision display, and custom-logo replacement behavior.
+
+### Changed files
+
+- `Website/Web/Web/create-video.html`
+- `Website/Web/Web/drum-studio.js`
+- `Website/Web/Web/notation-preview.js`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web/notation-engine/` (compiled Engine ESM runtime mirror)
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- `node --check` passed for `drum-studio.js` and `notation-preview.js`; HTML structure and CSS brace/layout-selector checks passed.
+- Engine `npm run web:sync` completed. `npm run verify` passed, including typecheck, format check, build, 147 passing tests, 0 failures, and release check; 10 existing TODO tests remain TODO. Release check passed with a 37-file private tarball preview.
+- The browser-runtime parity test confirmed that every compiled Engine JavaScript module under the Web asset root matches `dist` exactly.
+- Chromium rendered an eight-measure `score-partwise` fixture in Horizontal mode as one wide SVG (viewBox width 1577) and in Page mode as an 800-unit page SVG; changing the selector recomputed the layout.
+- Chromium confirmed Time `4/4` and BPM `96` remained visible, quarter Counts changed from `1` to `2`, and eighth mode showed one active token at a time (`1`, then `&`). The custom logo still replaced the fallback drum mark.
+- A `score-timewise` fixture produced the Engine's `UNSUPPORTED_MUSICXML_ROOT` diagnostic and no stale notation SVG, while the existing metadata bridge still displayed Time `3/4`, BPM `120`, and meter-derived Count choices. No browser runtime exceptions were observed.
+- `git diff --check` passed.
+
+### Limits and remaining work
+
+Notation display currently accepts raw `score-partwise` XML only; `score-timewise`, compressed `.mxl`, and unsupported notation constructs do not render and are surfaced through diagnostics. Metadata reading remains broader than Engine notation support. This work does not connect SoundEngine audio or synchronization and does not implement final video encoding/export; Drum Studio settings currently affect the live Preview only.

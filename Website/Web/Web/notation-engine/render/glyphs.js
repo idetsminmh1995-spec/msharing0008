@@ -1,0 +1,55 @@
+const DEFINITIONS = [
+    { id: "notehead-filled", name: "M Sharing filled notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
+    { id: "notehead-open", name: "M Sharing open notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
+    { id: "notehead-whole", name: "M Sharing whole notehead", provenance: "m-sharing-original", metrics: { width: 1.5, height: 0.9, advance: 1.6, baseline: 0.5 } },
+    { id: "grace-slash", name: "M Sharing grace-note slash", provenance: "m-sharing-original", metrics: { width: 0.9, height: 0.9, advance: 0.9, baseline: 0.5 } },
+    { id: "rest-whole", name: "M Sharing whole rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
+    { id: "rest-half", name: "M Sharing half rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
+    { id: "rest-quarter", name: "M Sharing quarter rest", provenance: "m-sharing-original", metrics: { width: 0.9, height: 0.75, advance: 1.1, baseline: 0.5 } },
+    { id: "rest-short", name: "M Sharing short rest", provenance: "m-sharing-original", metrics: { width: 0.9, height: 0.75, advance: 1.1, baseline: 0.5 } },
+    { id: "accidental-sharp", name: "M Sharing sharp", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+    { id: "accidental-flat", name: "M Sharing flat", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+    { id: "accidental-natural", name: "M Sharing natural", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+    { id: "accidental-double-sharp", name: "M Sharing double sharp", provenance: "m-sharing-original", metrics: { width: 0.8, height: 1.1, advance: 0.95, baseline: 0.5 } },
+    { id: "accidental-double-flat", name: "M Sharing double flat", provenance: "m-sharing-original", metrics: { width: 0.8, height: 1.1, advance: 0.95, baseline: 0.5 } },
+    { id: "dot", name: "M Sharing augmentation dot", provenance: "m-sharing-original", metrics: { width: 0.36, height: 0.36, advance: 0.5, baseline: 0.5 } },
+    { id: "flag", name: "M Sharing rhythmic flag", provenance: "m-sharing-original", metrics: { width: 0.85, height: 2.05, advance: 0.9, baseline: 0.5 } },
+    { id: "beam", name: "M Sharing beam", provenance: "m-sharing-original", metrics: { width: 1, height: 0.35, advance: 1, baseline: 0.5 } },
+    { id: "stem", name: "M Sharing stem", provenance: "m-sharing-original", metrics: { width: 0.12, height: 3.5, advance: 0.12, baseline: 0.5 } },
+    { id: "tie", name: "M Sharing tie", provenance: "m-sharing-original", metrics: { width: 1, height: 0.5, advance: 1, baseline: 0.5 } },
+    { id: "slur", name: "M Sharing slur", provenance: "m-sharing-original", metrics: { width: 1, height: 1.2, advance: 1, baseline: 0.5 } },
+    { id: "staff-line", name: "M Sharing staff line", provenance: "m-sharing-original", metrics: { width: 1, height: 0.1, advance: 1, baseline: 0.5 } },
+    { id: "ledger-line", name: "M Sharing ledger line", provenance: "m-sharing-original", metrics: { width: 1.6, height: 0.1, advance: 1.6, baseline: 0.5 } },
+    { id: "clef-g", name: "M Sharing G clef", provenance: "m-sharing-original", metrics: { width: 2.2, height: 4.2, advance: 2.5, baseline: 0.5 } },
+    { id: "clef-f", name: "M Sharing F clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.8, advance: 2.3, baseline: 0.5 } },
+    { id: "clef-c", name: "M Sharing C clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.6, advance: 2.3, baseline: 0.5 } },
+    { id: "key-signature-sharp", name: "M Sharing key-signature sharp", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+    { id: "key-signature-flat", name: "M Sharing key-signature flat", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+    { id: "key-signature-natural", name: "M Sharing key-signature natural", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
+    { id: "time-signature", name: "M Sharing time signature", provenance: "m-sharing-original", metrics: { width: 1.1, height: 2, advance: 1.3, baseline: 0.5 } },
+    { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } },
+];
+const CATALOG = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
+export const GLYPH_CATALOG_VERSION = "phase-5-v2";
+export function glyphDefinition(id) {
+    const definition = CATALOG.get(id);
+    if (definition === undefined)
+        throw new Error(`Unknown glyph: ${id}`);
+    return definition;
+}
+export function glyphCatalog() {
+    return DEFINITIONS;
+}
+export function glyphIdForAccidental(alter) {
+    if (alter === 1)
+        return "accidental-sharp";
+    if (alter === -1)
+        return "accidental-flat";
+    if (alter === 0)
+        return "accidental-natural";
+    if (alter === 2)
+        return "accidental-double-sharp";
+    if (alter === -2)
+        return "accidental-double-flat";
+    return undefined;
+}

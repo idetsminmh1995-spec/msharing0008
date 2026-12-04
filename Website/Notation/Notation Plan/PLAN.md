@@ -1,6 +1,6 @@
 # M Sharing Notation Engine — Product Direction and Implementation Plan
 
-**Status:** Scope re-baselined; implementation is paused until this plan is accepted
+**Status:** Core implementation remains paused under the re-baselined scope; the narrow Drum Studio Preview integration support below was separately authorized on 2026-12-05
 **Scope date:** 2026-12-02
 **Owner:** M Sharing
 **Product:** Independent, reusable Music Notation Core Engine
@@ -132,6 +132,10 @@ Engine implementation phases may change only the files necessary within `Website
 - Sound Engine, SoundFont assets, or audio synthesis.
 - Production deployment, account systems, or collaboration backend.
 - Unrelated repository files.
+
+### 3.1 Explicitly authorized Drum Studio Preview integration support
+
+On 2026-12-05, the user separately authorized the Web Plan's Phase 4A consumer integration: display supported MusicXML notes from Drum Studio inside its existing Preview Video stage, with selectable Horizontal and Page layouts. The Web host owns file controls, selector behavior, and the preview overlay. The Engine may receive only the minimal public layout-aware SVG composition bridge and focused tests needed because `renderScoreSvg` currently accepts geometry but does not consume `ScoreLayout`; the browser ESM mirror is published and parity-checked under the Web asset root. This is a narrow integration exception to the general pause and does not accept the re-baselined Engine Plan as a whole, reopen unrelated Engine phases, promote Phase 7 notation families, or authorize video rendering, playback, or other consumer integrations.
 
 Create directories and modules only when a phase needs them. Do not create empty scaffolding in advance.
 

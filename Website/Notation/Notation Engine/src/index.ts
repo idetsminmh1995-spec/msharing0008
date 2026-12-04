@@ -172,6 +172,11 @@ export {
   type SvgRenderResult,
 } from "./render/svg.js";
 export {
+  renderScoreLayoutSvg,
+  type ScoreLayoutSvgPage,
+  type ScoreLayoutSvgResult,
+} from "./render/layout.js";
+export {
   layoutScore,
   type LayoutMode,
   type LayoutOptions,

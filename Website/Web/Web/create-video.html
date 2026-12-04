@@ -7,7 +7,7 @@
     <title>Create Video — M Sharing</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="theme.js" defer></script>
-    <script src="drum-studio.js" defer></script>
+    <script type="module" src="drum-studio.js"></script>
   </head>
   <body>
     <header class="site-header">
@@ -69,6 +69,10 @@
               <div class="control-field"><span>Video Color</span><div class="control-box"><select data-live-field data-field="color"><option value="black">Black</option><option value="white">White</option></select></div></div>
             </div>
               <p class="studio-status" data-studio-status role="status">Preview settings are ready to edit.</p>
+              <details class="notation-diagnostics" data-notation-diagnostics hidden>
+                <summary data-notation-diagnostics-summary>Notation Engine diagnostics</summary>
+                <ul data-notation-diagnostics-list></ul>
+              </details>
             </section>
 
           <section class="preview-panel" aria-labelledby="preview-title">
@@ -94,6 +98,7 @@
                   <div class="preview-metadata-card"><span class="preview-metadata-label">Counts</span><span class="preview-metadata-value" data-preview-counts>—</span></div>
                 </div>
               </div>
+              <div class="preview-notation" data-notation-preview hidden role="region" aria-label="MusicXML notation preview"></div>
             </div>
             <div class="preview-controls" aria-label="Preview video controls"><button class="preview-control" type="button" data-preview-play aria-label="Play preview">Play</button><input class="preview-progress" data-preview-progress type="range" min="0" max="100" value="0" aria-label="Preview video timeline" /><span class="preview-time" data-preview-time>0:00</span><button class="preview-control" type="button" data-preview-fullscreen aria-label="View preview full screen">Full screen</button></div>
             <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button><button class="small-button" type="button" data-cancel-studio>Cancel</button></div>

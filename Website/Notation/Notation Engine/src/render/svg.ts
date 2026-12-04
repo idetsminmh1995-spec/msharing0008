@@ -59,7 +59,7 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
 }
 
 function renderStaff(staff: StaffLayoutGeometry, semanticStaff: Staff | undefined, diagnostics: Diagnostic[], readingOrder: number): string {
-  const children = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures[index], diagnostics, `${readingOrder}.${index + 1}`)).join("");
+  const children = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`)).join("");
   return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml(staff.staffId)}">${children}</g>`;
 }
 
