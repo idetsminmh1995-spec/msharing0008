@@ -6,12 +6,23 @@
   const scanStatus = document.querySelector('[data-scan-status]');
   const createPanel = document.querySelector('[data-create-panel]');
   const createForm = document.querySelector('[data-create-form]');
-  const editorEntry = document.querySelector('[data-editor-entry]');
-  const editorSummary = document.querySelector('[data-editor-summary]');
+  const instrumentSelect = createForm?.elements.instrument;
+  const sheetSelect = createForm?.elements.sheet;
 
-  if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !editorEntry || !editorSummary) return;
+  if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !instrumentSelect || !sheetSelect) return;
 
   const supportedExtensions = /\.(musicxml|xml|mxl|mid|midi)$/i;
+  const sheetChoices = {
+    piano: [['grand-staff', 'Grand staff'], ['single-staff', 'Single staff']],
+    guitar: [['tablature', 'Tablature'], ['single-staff', 'Standard staff']],
+    bass: [['tablature', 'Tablature'], ['single-staff', 'Standard staff']],
+    drums: [['drum-staff', 'Drum staff']],
+    violin: [['single-staff', 'Single staff']],
+    viola: [['single-staff', 'Single staff']],
+    cello: [['single-staff', 'Single staff']],
+    flute: [['single-staff', 'Single staff']],
+    clarinet: [['single-staff', 'Single staff']],
+  };
   const chooseFile = () => fileInput.click();
 
   openCard.addEventListener('click', chooseFile);
@@ -20,11 +31,7 @@
   });
   fileInput.addEventListener('change', () => {
     const [file] = fileInput.files;
-    if (!file) return;
-
-    if (!supportedExtensions.test(file.name)) {
-      fileInput.value = '';
-    }
+    if (file && !supportedExtensions.test(file.name)) fileInput.value = '';
   });
 
   const steps = [...createPanel.querySelectorAll('[data-create-step]')];
@@ -35,6 +42,24 @@
   };
   let createPanelPlaceholder = null;
   let activeCreateDialog = null;
+
+  const refreshSheetChoices = () => {
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = instrumentSelect.value ? 'Choose a sheet' : 'Choose an instrument first';
+    sheetSelect.replaceChildren(placeholder);
+    const choices = sheetChoices[instrumentSelect.value] || [];
+    choices.forEach(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      sheetSelect.append(option);
+    });
+    sheetSelect.disabled = choices.length === 0;
+  };
+  instrumentSelect.addEventListener('change', refreshSheetChoices);
+  refreshSheetChoices();
+
   const restoreCreatePanel = () => {
     createPanel.hidden = true;
     if (createPanelPlaceholder?.parentNode) {
@@ -44,9 +69,10 @@
     createPanelPlaceholder = null;
     createPanel.classList.remove('notation-create-panel--dialog');
     activeCreateDialog = null;
+    createCard.setAttribute('aria-expanded', 'false');
   };
-  const openCreatePanel = ({ dialog, showCreateScreen }) => {
-    showCreateScreen();
+
+  const openCreatePanel = ({ dialog }) => {
     activeCreateDialog = dialog;
     if (!createPanelPlaceholder) {
       createPanelPlaceholder = document.createComment('Create form return point');
@@ -54,44 +80,25 @@
     }
     createPanel.classList.add('notation-create-panel--dialog');
     createPanel.hidden = false;
-    editorEntry.hidden = true;
+    createCard.setAttribute('aria-expanded', 'true');
     showCreateStep(1);
     dialog.append(createPanel);
     dialog.addEventListener('close', restoreCreatePanel, { once: true });
-    createForm.elements.instrument.focus();
+    instrumentSelect.focus();
   };
 
   createCard.addEventListener('click', () => {
-    window.WriterEngine.openEntryChooser({
-      trigger: createCard,
-      onOpen: chooseFile,
-      onCreate: openCreatePanel,
-      onScan: () => { scanStatus.hidden = false; },
-    });
+    window.WriterEngine.openCreateDialog({ trigger: createCard, onReady: openCreatePanel });
   });
-  createPanel.querySelector('[data-close-create]').addEventListener('click', () => activeCreateDialog?.close());
   createPanel.querySelector('[data-create-next]').addEventListener('click', () => {
-    const instrument = createForm.elements.instrument;
-    const sheet = createForm.elements.sheet;
-    if (!instrument.reportValidity() || !sheet.reportValidity()) return;
+    if (!instrumentSelect.reportValidity() || !sheetSelect.reportValidity()) return;
     showCreateStep(2);
   });
   createPanel.querySelector('[data-create-back]').addEventListener('click', () => showCreateStep(1));
   createForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!createForm.reportValidity()) return;
-    const values = new FormData(createForm);
-    const instrument = values.get('instrument');
-    const sheet = values.get('sheet');
-    const title = values.get('title');
-    const composer = values.get('composer');
-    const bpm = values.get('bpm');
-    const timeSignature = values.get('timeSignature');
-    editorSummary.textContent = `${title} · ${instrument} · ${sheet.replaceAll('-', ' ')} · ${timeSignature} · ${bpm} BPM · ${composer}`;
-    createPanel.hidden = true;
-    editorEntry.hidden = false;
     activeCreateDialog?.close();
-    editorEntry.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    window.location.assign('notation-editor.html');
   });
-  editorEntry.querySelector('[data-edit-score]').addEventListener('click', () => createCard.click());
 })();

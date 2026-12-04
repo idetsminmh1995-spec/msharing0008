@@ -778,3 +778,40 @@ Selecting **Create** inside the Writer Engine chooser now keeps the same dialog 
 Changed files: `Website/Writer/Writer Engine/entry-chooser.js`, the deployed `Website/Web/Web/writer-entry-chooser.js` bundle, `Website/Writer/Writer Engine/test/entry-chooser.test.js`, `Website/Web/Web/notation-lab.html`, `Website/Web/Web/notation-lab.js`, `Website/Web/Web/styles.css`, and the relevant Plans/Docs.
 
 Verification: Node syntax checks, the Writer Engine unit test, and byte-for-byte source/bundle comparison passed. Chromium, served with `Website/Web/Web/` as its document root, passed the full Create → setup → Next → required score details → Done flow; also verified the `4/4` default, alternative meter selection, empty required-select validation, Escape/close dismissal, mobile-width rendering, and no browser page errors. `git diff --check` passed.
+
+
+## 2026-12-04 — Phase 3F revised: direct Create setup and Header-only Editor route
+
+**Status:** Implemented and verified. This entry supersedes the earlier Phase 3F description that placed Open/Create/Scan choices inside the Writer Engine modal and required Title/Composer.
+
+The page-level **Create** card now opens the Writer Engine-owned modal directly at Instrument and Sheet setup. The modal no longer displays Open/Create/Scan boxes; Open and Scan remain separate page-level choices. Sheet options are derived from the selected instrument: piano offers grand/single staff, guitar and bass offer tablature/standard staff, drums offer drum staff, and the other listed instruments offer single staff.
+
+Title and Composer are optional. Instrument, Sheet, BPM, and Time signature remain required; BPM defaults to 120 and Time signature defaults to `4/4`. Selecting **Done** navigates to `notation-editor.html`. That page contains the existing Header Bar and theme script only; it has no footer, editor canvas, or other visible page content.
+
+### Changed files
+
+- `Website/Writer/Writer Engine/entry-chooser.js`
+- `Website/Writer/Writer Engine/test/entry-chooser.test.js`
+- `Website/Writer/Writer Engine Plan/plan.md`
+- `Website/Writer/Writer Engine Doc/DOC.md`
+- `Website/Web/Web/notation-lab.html`
+- `Website/Web/Web/notation-lab.js`
+- `Website/Web/Web/writer-entry-chooser.js`
+- `Website/Web/Web/notation-editor.html`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- Writer Engine standalone Node test passed; deployed bundle is byte-identical to Engine source.
+- `node --check` passed for Engine source, test, deployed bundle, and Notation Lab controller.
+- HTML parser and static acceptance checks passed for optional metadata, BPM/meter requirements, removal of the inline editor scaffold, and Header-only Editor markup.
+- Chromium end-to-end passed for Create → instrument-dependent Sheet → details → Done → `notation-editor.html`, leaving Title and Composer blank and selecting `6/8`.
+- Chromium confirmed no inner Open/Create/Scan choice boxes, no page errors, and only one direct body child (the Header Bar) on the Editor route.
+- Chromium confirmed Escape, close-button, and backdrop dismissal restore focus to the page-level Create action.
+- `git diff --check` passed.
+
+### Remaining work
+
+The new Editor page is intentionally a Header-only shell. Creating a score document, rendering notation, and implementing editing controls are not included in this slice.

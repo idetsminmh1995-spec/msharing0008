@@ -43,3 +43,38 @@ The Writer Engine dialog now keeps itself open when its **Create** choice is sel
 The host form now has required Instrument, Sheet, Title, Composer, and BPM fields, with selectable Time signature defaulting to `4/4`; the unrequested Key field is absent. The deployed browser asset remains byte-identical to this source.
 
 Verification: standalone Engine tests and syntax checks passed. Chromium served from the configured Web static root passed the complete modal flow, required-selector validation, details/Time signature selection, completion, and Escape/close restoration at mobile width. `git diff --check` passed.
+
+
+## 2026-12-04 — Direct Create setup modal (revised behavior)
+
+**Status:** Implemented and verified. This entry supersedes the earlier Open/Create/Scan-in-modal behavior above.
+
+Clicking the Notation Lab page-level **Create** card now opens the Writer Engine modal directly at the host-provided Instrument/Sheet setup form. The modal does not contain Open/Create/Scan choice cards. Open and Scan remain separate page-level actions. Writer Engine owns the modal container and close behavior; Web retains the form, instrument-dependent Sheet options, validation, and route navigation.
+
+The instrument selection populates compatible Sheet options (piano: grand/single staff; guitar and bass: tablature/standard staff; drums: drum staff; other listed pitched instruments: single staff). Title and Composer are optional. BPM and Time signature remain required; the default tempo is 120 and the default meter is 4/4. Done navigates to the new Header-only `notation-editor.html` route.
+
+### Files
+
+- `Website/Writer/Writer Engine/entry-chooser.js`
+- `Website/Writer/Writer Engine/test/entry-chooser.test.js`
+- `Website/Writer/Writer Engine Plan/plan.md`
+- `Website/Web/Web/notation-lab.html`
+- `Website/Web/Web/notation-lab.js`
+- `Website/Web/Web/writer-entry-chooser.js`
+- `Website/Web/Web/notation-editor.html`
+- `Website/Web/Web/styles.css`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- Engine standalone Node test passed; source and deployed browser bundle compare byte-identically.
+- `node --check` passed for Engine, test, bundle, and host controller.
+- Chromium confirmed direct modal display, absence of inner action cards, guitar-specific Sheet options, optional Title/Composer, 4/4 default, alternative 6/8 selection, Done navigation, and a page containing only the Header Bar.
+- Chromium confirmed Escape, close-button, and backdrop dismissal all return focus to the Create trigger.
+- HTML parsing, Create/Editor acceptance assertions, and `git diff --check` passed.
+- No browser page errors were observed in the completed setup-to-editor flow.
+
+### Remaining scope
+
+The Editor route intentionally contains no editor tools or score content yet. Score construction, notation rendering, persistence, and editing are future work.

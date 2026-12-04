@@ -815,16 +815,16 @@ Reduce the excess unused space in the blue-marked upper strip by tightening its 
 
 ### Approved direction
 
-Keep the page-level **Open**, **Create**, and **Scan** cards visible as three compact responsive choices, without an enclosing chooser box. Selecting page-level **Create** opens the Writer Engine chooser described in Phase 3F. The chooser's Open, Create, and Scan actions continue to route to the existing local file picker, score setup, and Scan-coming-soon state.
+Keep the page-level **Open**, **Create**, and **Scan** cards visible as three compact responsive choices, without an enclosing chooser box. Selecting page-level **Create** opens the Writer Engine modal directly at Instrument and Sheet setup. Open and Scan remain their own page-level choices.
 
 ### Ownership and boundaries
 
-The Web page retains the host workflows, while the Create-triggered action chooser is owned by Writer Engine as specified in Phase 3F. Browser DOM/editor UI remains outside Notation Engine.
+The Web page retains the host workflows, while the Create setup modal is owned by Writer Engine as specified in Phase 3F. Browser DOM/editor UI remains outside Notation Engine.
 
 ### Acceptance criteria
 
 - Exactly three entry choices—Open, Create, and Scan—remain visible as compact cards without an additional outer chooser box or heading.
-- Open's supported-file selection and Create's existing setup/editor-entry flow remain intact.
+- Open's supported-file selection and Scan-coming-soon behavior remain intact; Create starts the setup modal directly.
 - Scan communicates that it is not yet available and does not imply camera/OCR support.
 - The three choice cards remain keyboard accessible, responsive, and compatible with light/dark themes.
 - Actual implementation and verification evidence are recorded in `Website/Web/Web Doc/DOC.md`.
@@ -833,20 +833,22 @@ The Web page retains the host workflows, while the Create-triggered action choos
 
 ### Approved direction
 
-Selecting the page-level **Create** choice opens one Writer Engine-owned dialog box. That box contains the three compact **Open**, **Create**, and **Scan** choice boxes. Selecting Open launches the local file picker; selecting Scan shows the existing coming-soon status. Selecting Create keeps the same dialog open, replaces the choices with the Web-hosted two-step score setup form, and preserves the modal close/Escape/backdrop behavior. The form requires instrument, sheet, Title, Composer, and BPM; Time signature defaults to `4/4`.
+Selecting the page-level **Create** choice opens the Writer Engine-owned dialog directly at the Web-hosted two-step score setup form. The dialog starts with Instrument and the instrument-dependent Sheet selector; it does not show Open/Create/Scan choices. The form requires Instrument, Sheet, BPM, and Time signature, with `4/4` as the default. Title and Composer are optional. Close, Escape, and backdrop dismissal remain supported.
 
-Do not add a descriptive heading to the dialog; its visible contents are the close control and the three requested choices.
+Open and Scan remain page-level choices outside the dialog. The dialog includes its close control and setup form.
 
 ### Ownership boundary
 
-The user explicitly assigns the modal box to Writer Engine. `Website/Writer/Writer Engine/entry-chooser.js` owns the dialog DOM, compact styles, accessibility, and transition from the Open/Create/Scan choices to the create screen. The Web page supplies the existing setup form and keeps ownership of field validation, score setup behavior, and other host workflows. This is a narrowly scoped UI exception to the Writer Engine's prior DOM-free core; it does not move UI into Notation Engine or implement score editing in the chooser.
+The user explicitly assigns the modal box to Writer Engine. `Website/Writer/Writer Engine/entry-chooser.js` owns the dialog DOM, compact styles, accessibility, and dismissal behavior. The Web page supplies the setup form, instrument-dependent Sheet options, field validation, and route transition. This is a narrowly scoped UI exception to the Writer Engine's prior DOM-free core; it does not move UI into Notation Engine or implement score editing in the chooser.
 
 ### Acceptance criteria
 
 - Clicking the page-level Create choice opens the Writer Engine dialog.
-- The dialog visibly groups exactly Open, Create, and Scan without an added heading.
-- Open, Create, and Scan dispatch to their existing Web host behaviors.
+- The dialog opens directly to Instrument/Sheet setup and contains no Open/Create/Scan choice box.
+- The page-level Open and Scan cards retain their existing Web host behaviors.
 - Close, Escape, backdrop click, keyboard focus, responsive layout, and light/dark styling work.
-- The previous top-level Open and Scan controls remain unchanged; the existing setup fields, validation, and editor-entry behavior run inside the modal.
+- The page-level Open and Scan controls remain separate from the modal; setup fields and validation run inside it.
 - The chooser browser script is served from `Website/Web/Web/`, the configured Cloudflare Pages asset root; it must not depend on files outside that root.
-- Choosing Create keeps the modal open and shows the two-step setup within that box; Next requires Instrument and Sheet, then Title, Composer, BPM, and Time signature are collected with 4/4 as the default.
+- Sheet options depend on the chosen instrument; Next requires Instrument and Sheet.
+- Title and Composer may be blank; BPM and Time signature are required, with `4/4` as the default.
+- Done navigates to `notation-editor.html`, which contains only the shared Header Bar and theme behavior, with no footer or editor content.

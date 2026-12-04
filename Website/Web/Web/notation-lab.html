@@ -62,7 +62,6 @@
               <p class="notation-status-label">New score</p>
               <h2 id="create-panel-title">Set up your score</h2>
             </div>
-            <button class="small-button" type="button" data-close-create>Close</button>
           </div>
           <div class="notation-stepper" aria-label="Score setup progress">
             <span class="notation-step notation-step--active" data-step-indicator="1">1. Instrument &amp; sheet</span>
@@ -74,24 +73,20 @@
                 <label class="notation-field">Instrument
                   <select name="instrument" required>
                     <option value="">Choose an instrument</option>
-                    <option>Piano</option>
-                    <option>Guitar</option>
-                    <option>Bass</option>
-                    <option>Drums</option>
-                    <option>Violin</option>
-                    <option>Viola</option>
-                    <option>Cello</option>
-                    <option>Flute</option>
-                    <option>Clarinet</option>
+                    <option value="piano">Piano</option>
+                    <option value="guitar">Guitar</option>
+                    <option value="bass">Bass</option>
+                    <option value="drums">Drums</option>
+                    <option value="violin">Violin</option>
+                    <option value="viola">Viola</option>
+                    <option value="cello">Cello</option>
+                    <option value="flute">Flute</option>
+                    <option value="clarinet">Clarinet</option>
                   </select>
                 </label>
                 <label class="notation-field">Sheet
-                  <select name="sheet" required>
+                  <select name="sheet" required disabled>
                     <option value="">Choose a sheet</option>
-                    <option value="single-staff">Single staff</option>
-                    <option value="grand-staff">Grand staff</option>
-                    <option value="tablature">Tablature</option>
-                    <option value="drum-staff">Drum staff</option>
                   </select>
                 </label>
               </div>
@@ -100,17 +95,17 @@
             <div class="notation-form-step" data-create-step="2" hidden>
               <div class="notation-form-grid">
                 <label class="notation-field notation-field--wide">Title
-                  <input name="title" type="text" placeholder="Untitled score" maxlength="120" required />
+                  <input name="title" type="text" placeholder="Untitled score" maxlength="120" />
                 </label>
                 <label class="notation-field">Composer
-                  <input name="composer" type="text" placeholder="Your name" maxlength="120" required />
+                  <input name="composer" type="text" placeholder="Your name" maxlength="120" />
                 </label>
                 <label class="notation-field">BPM
                   <input name="bpm" type="number" min="20" max="320" value="120" required />
                 </label>
                 <label class="notation-field">Time signature
-                  <select name="timeSignature">
-                    <option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option><option>12/8</option>
+                  <select name="timeSignature" required>
+                    <option value="4/4" selected>4/4</option><option value="3/4">3/4</option><option value="2/4">2/4</option><option value="6/8">6/8</option><option value="12/8">12/8</option>
                   </select>
                 </label>
               </div>
@@ -119,18 +114,7 @@
             </div>
           </form>
         </section>
-        <section class="notation-editor-entry" data-editor-entry hidden aria-labelledby="editor-entry-title">
-          <div class="notation-panel-heading">
-            <div>
-              <p class="notation-status-label">Writer Engine workspace</p>
-              <h2 id="editor-entry-title">Note Editor</h2>
-            </div>
-            <button class="small-button" type="button" data-edit-score>Setup</button>
-          </div>
-          <p class="notation-editor-summary" data-editor-summary></p>
-          <div class="notation-editor-canvas" aria-label="Note Editor canvas placeholder"><span>Score canvas ready</span><small>Note input and notation rendering will connect to the Writer Engine editor.</small></div>
         </section>
-      </section>
     </main>
 
     <footer class="site-footer"><div class="footer-shell"><div class="footer-downloads" aria-label="Download the app"><a class="footer-link footer-badge" href="#app-store" aria-label="Download on the App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 12.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7-1.3 0-2.5.8-3.2 1.9-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.6 2 .9 0 1.3-.6 2.5-.6 1.2 0 1.5.6 2.5.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.4-.9-2.4-3.1ZM14.9 6.7c.5-.7.9-1.7.8-2.7-.8 0-1.8.5-2.4 1.2-.5.6-.9 1.6-.8 2.5.9.1 1.8-.4 2.4-1.2Z" /></svg><span>App Store</span></a><a class="footer-link footer-badge" href="#google-play" aria-label="Get it on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 3.8 9 8.2-9 8.2c-.3-.3-.5-.8-.5-1.4V5.2c0-.6.2-1.1.5-1.4Z" /><path d="m13.5 12 2.7-2.5 3.2 1.8c.7.4.7 1 0 1.4l-3.2 1.8L13.5 12Z" /></svg><span>Google Play</span></a></div><p class="copyright">© 2026 M Sharing</p><div class="payment-icons" aria-label="Accepted payment methods"><span class="payment-mark" aria-label="Visa">VISA</span><span class="payment-mark payment-mark--mastercard" aria-label="Mastercard">MC</span><span class="payment-mark payment-mark--wallet" aria-label="Digital wallet">PAY</span></div></div></footer>

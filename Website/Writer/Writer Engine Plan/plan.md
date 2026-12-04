@@ -1,25 +1,27 @@
-# Writer Engine — Entry Chooser Plan
+# Writer Engine — Notation Lab Create Dialog Plan
 
 ## Purpose
 
-Writer Engine owns score-document behavior and, for the user-approved Notation Lab entry flow, the compact Create-triggered action chooser.
+Writer Engine owns the modal container for the approved Notation Lab Create setup. The Web host owns the setup fields, instrument-specific Sheet choices, validation, and route transition. This narrowly scoped UI exception does not move browser UI into Notation Engine.
 
-## Phase 1 — Create-triggered entry chooser
+## Phase 1 — Direct Create setup dialog
 
 ### Approved behavior
 
-- The Web host's page-level Create action asks Writer Engine to open a modal chooser.
-- The Writer Engine-owned dialog contains exactly three choice boxes: Open, Create, and Scan. It has no descriptive heading.
-- Open, Create, and Scan invoke callbacks provided by the Web host. The Create callback may transition the same dialog from its choice screen to a host-provided setup screen; Writer Engine does not own the score fields, validation, file parsing, scanning, OCR, or persistence.
+- Clicking the page-level Create card opens the Writer Engine modal directly at the Instrument and Sheet selection step.
+- Do not show Open/Create/Scan choice boxes inside the modal. Open and Scan remain separate page-level Notation Lab choices.
+- The Web host mounts its existing setup form into the Engine-owned dialog. Sheet options are enabled and populated according to the selected instrument.
+- Title and Composer are optional. BPM and Time signature remain required; Time signature defaults to `4/4`.
+- Done closes the setup dialog and navigates to `notation-editor.html`, whose visible page content is only the existing Header Bar.
 - Close button, Escape, and backdrop click dismiss the dialog; focus returns to the page-level Create trigger.
 
 ### Implementation boundary
 
-`entry-chooser.js` owns the dialog element, choice markup, isolated styles, basic accessibility, and the modal screen transition. This is a narrowly scoped exception to the DOM-free Writer Engine core, explicitly approved for this UI surface. The Web host moves its existing score setup form into the modal and retains ownership of the form fields, validation, score workflow, and all other action behavior. Notation Engine remains untouched.
+`entry-chooser.js` owns the native dialog, isolated modal styles, close control, backdrop handling, and focus return. The Web host retains ownership of Instrument/Sheet choices, form fields, validation, and routing. Notation Engine remains untouched.
 
-The Cloudflare Pages asset root is `Website/Web/Web/`. Publish the browser-ready chooser there as `writer-entry-chooser.js`, load it from the Notation Lab page using a root-local path, and keep the published file byte-identical to `entry-chooser.js` (enforced by the standalone test). Do not load the source through a path outside the deployed asset root.
+The Cloudflare Pages asset root is `Website/Web/Web/`. Publish the browser-ready dialog there as `writer-entry-chooser.js`, load it from the Notation Lab page using a root-local path, and keep the published file byte-identical to `entry-chooser.js` (enforced by the standalone test). Do not load the source through a path outside the deployed asset root.
 
-### Verification
+## Verification
 
 Run the standalone Node test with:
 
@@ -27,10 +29,10 @@ Run the standalone Node test with:
 node "Website/Writer/Writer Engine/test/entry-chooser.test.js"
 ```
 
-Also run `node --check` on the engine and host scripts and verify the Notation Lab page in a browser.
+Also run `node --check` on the Engine and host scripts, compare source and published bundle, and verify the complete flow in a browser.
 
-### Not in scope
+## Not in scope
 
 - Score document model or editing commands.
 - MusicXML/MIDI parsing, persistence, camera input, or notation recognition.
-- Replacing the Web host's existing Open/Create/Scan workflow handlers.
+- Editor canvas or tools; the initial Editor route intentionally remains Header-only.

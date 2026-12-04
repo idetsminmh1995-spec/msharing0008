@@ -17,13 +17,6 @@ class FakeElement {
 
   set innerHTML(value) {
     this._innerHTML = value;
-    const actions = [...value.matchAll(/data-writer-entry-action="([^"]+)"/g)];
-    this.actionButtons = actions.map(([, id]) => {
-      const button = new FakeElement('button');
-      button.dataset.writerEntryAction = id;
-      return button;
-    });
-    this.choiceGroup = new FakeElement('div');
     this.closeButton = new FakeElement('button');
   }
 
@@ -43,13 +36,7 @@ class FakeElement {
   }
   querySelector(selector) {
     if (selector === '[data-writer-chooser-close]') return this.closeButton;
-    if (selector === '[data-writer-entry-choices]') return this.choiceGroup;
-    const match = selector.match(/data-writer-entry-action="([^"]+)"/);
-    if (match) return this.actionButtons.find((button) => button.dataset.writerEntryAction === match[1]);
     return null;
-  }
-  querySelectorAll(selector) {
-    return selector === '[data-writer-entry-action]' ? this.actionButtons : [];
   }
   append(...items) { this.children.push(...items); }
   remove() { this.removed = true; }
@@ -78,55 +65,32 @@ const publishedSource = fs.readFileSync(publishedPath, 'utf8');
 assert.equal(publishedSource, engineSource, 'published Web asset stays identical to Writer Engine source');
 vm.runInNewContext(publishedSource, { document, window });
 
-const actions = [];
 const trigger = new FakeElement('button');
-const dialog = window.WriterEngine.openEntryChooser({
+const hostSetupForm = new FakeElement('form');
+let readyContext;
+const dialog = window.WriterEngine.openCreateDialog({
   trigger,
-  onOpen: () => actions.push('open'),
-  onCreate: () => actions.push('create'),
-  onScan: () => actions.push('scan'),
-});
-
-assert.equal(dialog.open, true, 'dialog opens modally');
-assert.equal(dialog.attributes['aria-label'], 'Open, Create, or Scan');
-assert.deepEqual(dialog.actionButtons.map((button) => button.dataset.writerEntryAction), ['open', 'create', 'scan']);
-assert.equal(dialog.innerHTML.includes('Choose how to begin'), false);
-assert.equal(dialog.innerHTML.includes('Choose an action'), false);
-assert.equal(head.children.length, 1, 'engine installs its dialog styles once');
-dialog.actionButtons[1].dispatch('click');
-assert.deepEqual(actions, ['create'], 'Create choice invokes host callback');
-assert.equal(dialog.open, true, 'Create keeps the modal open for the setup screen');
-assert.equal(dialog.removed, false);
-dialog.close();
-assert.equal(dialog.removed, true);
-assert.equal(trigger.focused, true, 'focus returns to triggering Create button');
-
-const second = window.WriterEngine.openEntryChooser({ trigger, onOpen: () => actions.push('open') });
-second.actionButtons[0].dispatch('click');
-assert.deepEqual(actions, ['create', 'open'], 'Open choice invokes host callback');
-
-const third = window.WriterEngine.openEntryChooser({ trigger, onScan: () => actions.push('scan') });
-third.closeButton.dispatch('click');
-assert.equal(third.removed, true, 'close control dismisses dialog');
-
-const fourth = window.WriterEngine.openEntryChooser({ trigger });
-fourth.dispatch('click', { target: fourth });
-assert.equal(fourth.removed, true, 'backdrop click dismisses dialog');
-
-let createDialog;
-const fifth = window.WriterEngine.openEntryChooser({
-  trigger,
-  onCreate: (screen) => {
-    createDialog = screen.dialog;
-    screen.showCreateScreen();
+  onReady: (context) => {
+    readyContext = context;
+    context.dialog.append(hostSetupForm);
   },
 });
-fifth.actionButtons[1].dispatch('click');
-assert.equal(createDialog, fifth, 'Create callback receives the open Engine dialog');
-assert.equal(fifth.open, true, 'Create keeps the modal open for setup');
-assert.equal(fifth.choiceGroup.hidden, true, 'Create hides the Open/Create/Scan choice screen');
-assert.equal(fifth.dataset.writerEntryScreen, 'create');
-assert.equal(fifth.attributes['aria-label'], 'Create score');
-fifth.close();
 
-console.log('Writer Engine entry chooser tests passed.');
+assert.equal(dialog.open, true, 'dialog opens immediately for Create setup');
+assert.equal(dialog.attributes['aria-label'], 'Create score setup');
+assert.equal(dialog.innerHTML.includes('Open'), false, 'modal does not render Open choice');
+assert.equal(dialog.innerHTML.includes('Create'), false, 'modal does not render Create choice');
+assert.equal(dialog.innerHTML.includes('Scan'), false, 'modal does not render Scan choice');
+assert.equal(dialog.children.includes(hostSetupForm), true, 'host-provided setup form mounts inside Engine dialog');
+assert.equal(typeof readyContext.close, 'function', 'host receives a close callback');
+assert.equal(head.children.length, 1, 'Engine installs its dialog styles once');
+
+dialog.closeButton.dispatch('click');
+assert.equal(dialog.removed, true, 'close control dismisses dialog');
+assert.equal(trigger.focused, true, 'focus returns to the page-level Create trigger');
+
+const backdropDialog = window.WriterEngine.openCreateDialog({ trigger });
+backdropDialog.dispatch('click', { target: backdropDialog });
+assert.equal(backdropDialog.removed, true, 'backdrop click dismisses dialog');
+
+console.log('Writer Engine Create dialog tests passed.');
