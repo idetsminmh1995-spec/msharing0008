@@ -202,3 +202,13 @@ The offline Phase 5 gate now includes deterministic R2 loader contract tests for
 The opt-in `npm run smoke:r2` command remains the live integration gate: with `SOUND_ENGINE_R2_SMOKE=1`, it downloads each of the three public R2 objects, parses the bank metadata through `spessasynth_core` with sample data disabled, and reports byte count, preset count, and elapsed load time. Offline deterministic backend measurements remain contract/overhead measurements only; no browser/device latency or decoded-memory claim is made without a target-browser run.
 
 The live gate passed on 2026-12-05: MuseScore General loaded 215,614,036 bytes with 309 presets in 5,952.7 ms; FluidR3 GM loaded 148,398,306 bytes with 189 presets in 6,085.0 ms; and MS Basic loaded 51,278,610 bytes with 309 presets in 6,349.9 ms. The smoke parser used `sampleData: false`, so these results verify public R2 delivery and SoundFont metadata parsing only.
+
+## 14. Remaining work register — checked against GitHub `main` — 2026-12-05
+
+After fetching and inspecting `origin/main` at `fd754bc9`, the Sound Engine backlog is recorded as follows. The current implementation now includes an injected lifecycle controller with `ready`, `playing`, `paused`, `stopped`, and `error` states plus repeated play, pause/resume, stop, and seek behavior over the deterministic event timeline.
+
+- Segno/coda target resolution, D.S./D.C. traversal, nested/irregular repeat graphs, and complex ending graphs remain unsupported.
+- Crescendo/diminuendo hairpins, articulation-specific timing/velocity behavior, grace-note stolen-time scheduling, and richer dynamic interpolation remain unsupported.
+- Complete SF2 preset/bank catalogs, explicit program/bank metadata in the Notation public model, and deterministic unpitched percussion key mapping remain incomplete.
+- Browser-specific AudioContext user-gesture activation, real AudioWorklet ready/cancel/end-of-timeline status, and target-browser lifecycle integration remain incomplete.
+- Decoded sample-memory, first-note latency, sustained-polyphony, and target-device performance measurements remain required for final release evidence; Node fixture and `sampleData: false` smoke results are not substitutes.

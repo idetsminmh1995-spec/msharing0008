@@ -318,27 +318,129 @@ export interface SoundBackend {
   unload(): void;
 }
 
+export type SoundEngineStatus = "idle" | "loading" | "ready" | "playing" | "paused" | "stopped" | "error";
+
+export interface SoundEngineOptions {
+  readonly nowSeconds?: () => number;
+}
+
 export class SoundEngine {
   private loadedModel: SoundFontModelId | null = null;
+  private playbackEvents: readonly PlaybackEvent[] = [];
+  private playbackDurationSeconds = 0;
+  private playbackPositionSeconds = 0;
+  private playbackStartedAtSeconds = 0;
+  private playbackStatus: SoundEngineStatus = "idle";
+  private playbackError: Error | null = null;
 
-  constructor(private readonly loader: SoundFontLoader, private readonly backend: SoundBackend) {}
+  constructor(
+    private readonly loader: SoundFontLoader,
+    private readonly backend: SoundBackend,
+    private readonly options: SoundEngineOptions = {},
+  ) {}
+
+  private nowSeconds(): number {
+    return this.options.nowSeconds?.() ?? Date.now() / 1000;
+  }
+
+  private scheduleFrom(positionSeconds: number): void {
+    for (const event of this.playbackEvents) {
+      if (event.timeSeconds < positionSeconds) continue;
+      this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds });
+    }
+  }
 
   async load(model: SoundFontModelId): Promise<void> {
-    const bytes = await this.loader.load(model);
-    await this.backend.loadSoundFont(bytes);
-    this.loadedModel = model;
+    this.playbackStatus = "loading";
+    this.playbackError = null;
+    this.backend.stop();
+    this.backend.unload();
+    this.loadedModel = null;
+    this.playbackEvents = [];
+    this.playbackPositionSeconds = 0;
+    this.playbackDurationSeconds = 0;
+    try {
+      const bytes = await this.loader.load(model);
+      await this.backend.loadSoundFont(bytes);
+      this.loadedModel = model;
+      this.playbackStatus = "ready";
+    } catch (error) {
+      this.playbackStatus = "error";
+      this.playbackError = error instanceof Error ? error : new Error(String(error));
+      throw error;
+    }
   }
 
   play(score: ScoreDocument, options: PlaybackOptions = {}): PlaybackBuildResult {
     if (this.loadedModel === null) throw new Error("SOUNDFONT_NOT_LOADED");
-    const result = buildPlaybackEvents(score, options);
-    for (const event of result.events) this.backend.schedule(event);
-    return result;
+    try {
+      const result = buildPlaybackEvents(score, options);
+      this.backend.stop();
+      this.playbackEvents = result.events;
+      this.playbackDurationSeconds = result.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
+      this.playbackPositionSeconds = 0;
+      this.scheduleFrom(0);
+      this.playbackStartedAtSeconds = this.nowSeconds();
+      this.playbackStatus = "playing";
+      this.playbackError = null;
+      return result;
+    } catch (error) {
+      this.backend.stop();
+      this.playbackStatus = "error";
+      this.playbackError = error instanceof Error ? error : new Error(String(error));
+      throw error;
+    }
   }
 
-  stop(): void { this.backend.stop(); }
-  unload(): void { this.backend.unload(); this.loadedModel = null; }
+  pause(): void {
+    if (this.playbackStatus !== "playing") return;
+    this.playbackPositionSeconds = Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));
+    this.backend.stop();
+    this.playbackStatus = "paused";
+  }
+
+  resume(): void {
+    if (this.playbackStatus !== "paused") return;
+    this.scheduleFrom(this.playbackPositionSeconds);
+    this.playbackStartedAtSeconds = this.nowSeconds() - this.playbackPositionSeconds;
+    this.playbackStatus = "playing";
+  }
+
+  seek(positionSeconds: number): void {
+    if (!Number.isFinite(positionSeconds) || positionSeconds < 0) throw new Error("INVALID_SEEK_POSITION");
+    if (this.playbackEvents.length === 0 && this.loadedModel === null) throw new Error("PLAYBACK_NOT_READY");
+    this.playbackPositionSeconds = Math.min(this.playbackDurationSeconds, positionSeconds);
+    this.backend.stop();
+    if (this.playbackStatus === "playing") {
+      this.scheduleFrom(this.playbackPositionSeconds);
+      this.playbackStartedAtSeconds = this.nowSeconds() - this.playbackPositionSeconds;
+    }
+  }
+
+  stop(): void {
+    this.backend.stop();
+    this.playbackPositionSeconds = 0;
+    this.playbackStatus = this.loadedModel === null ? "idle" : "stopped";
+  }
+
+  unload(): void {
+    this.backend.unload();
+    this.loadedModel = null;
+    this.playbackEvents = [];
+    this.playbackDurationSeconds = 0;
+    this.playbackPositionSeconds = 0;
+    this.playbackStatus = "idle";
+    this.playbackError = null;
+  }
+
   get model(): SoundFontModelId | null { return this.loadedModel; }
+  get status(): SoundEngineStatus { return this.playbackStatus; }
+  get positionSeconds(): number {
+    if (this.playbackStatus !== "playing") return this.playbackPositionSeconds;
+    return Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));
+  }
+  get durationSeconds(): number { return this.playbackDurationSeconds; }
+  get error(): Error | null { return this.playbackError; }
 }
 
 export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";

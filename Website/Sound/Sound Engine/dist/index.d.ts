@@ -56,16 +56,36 @@ export interface SoundBackend {
     stop(): void;
     unload(): void;
 }
+export type SoundEngineStatus = "idle" | "loading" | "ready" | "playing" | "paused" | "stopped" | "error";
+export interface SoundEngineOptions {
+    readonly nowSeconds?: () => number;
+}
 export declare class SoundEngine {
     private readonly loader;
     private readonly backend;
+    private readonly options;
     private loadedModel;
-    constructor(loader: SoundFontLoader, backend: SoundBackend);
+    private playbackEvents;
+    private playbackDurationSeconds;
+    private playbackPositionSeconds;
+    private playbackStartedAtSeconds;
+    private playbackStatus;
+    private playbackError;
+    constructor(loader: SoundFontLoader, backend: SoundBackend, options?: SoundEngineOptions);
+    private nowSeconds;
+    private scheduleFrom;
     load(model: SoundFontModelId): Promise<void>;
     play(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;
+    pause(): void;
+    resume(): void;
+    seek(positionSeconds: number): void;
     stop(): void;
     unload(): void;
     get model(): SoundFontModelId | null;
+    get status(): SoundEngineStatus;
+    get positionSeconds(): number;
+    get durationSeconds(): number;
+    get error(): Error | null;
 }
 export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";
 export type { BrowserSoundBackendOptions, DeterministicTone, DeterministicToneOptions } from "./backend.js";
