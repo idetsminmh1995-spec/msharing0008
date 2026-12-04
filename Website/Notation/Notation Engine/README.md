@@ -1,6 +1,8 @@
 # M Sharing Notation Engine
 
-ဤ folder သည် M Sharing ၏ ကိုယ်ပိုင် Notation Engine အသစ်၏ source root ဖြစ်သည်။
+ဤ folder သည် M Sharing ၏ ကိုယ်ပိုင် Notation Engine ၏ တစ်ခုတည်းသော source root ဖြစ်သည်။ TypeScript source၊ public API နှင့် engine tests များအားလုံးသည် `Website/Notation/Notation Engine/` အောက်တွင်သာ ရှိသည်။
+
+Web သည် engine ကို သီးခြား source copy အဖြစ် မထိန်းသိမ်းပါ။ `npm run build` သည် canonical `dist/index.js` မှ browser အတွက် `Website/Web/Web/notation-engine.js` single bundle ကို အလိုအလျောက်ထုတ်ပေးသည်။ ထို file သည် generated artifact ဖြစ်ပြီး လက်ဖြင့်ပြင်ဆင်ရမည်မဟုတ်ပါ။
 
 လက်ရှိ implementation ကို အစမှ ပြန်တည်ဆောက်မည်။ လုပ်ဆောင်ရမည့် scope၊ phase gates နှင့် definition of done ကို [Notation Plan](../Notation%20Plan/PLAN.md) တွင် ထိန်းသိမ်းထားသည်။
 
@@ -17,5 +19,7 @@ npm run benchmark
 ```
 
 `verify` သည် strict TypeScript check၊ format policy စစ်ဆေးမှု၊ test suite နှင့် private package အဖြစ် ထုတ်ပိုးနိုင်မှု/API compatibility စစ်ဆေးမှုများကို လုပ်ဆောင်သည်။ `benchmark` သည် representative synthetic score 100/1,000/5,000 event များအတွက် parse → engrave → layout → SVG pipeline နှင့် full relayout ကို တိုင်းတာသည်။ Benchmarks များသည် CI အတွင်း hardware-independent pass/fail gate မဟုတ်ဘဲ DOC.md တွင် သတ်မှတ်ထားသော reference environment ပေါ်က performance budget များနှင့် နှိုင်းယှဉ်ရန်ဖြစ်သည်။
+
+`release:check` သည် package boundary ကိုစစ်ဆေးပြီး Web runtime test သည် browser bundle တစ်ခုတည်းက canonical engine build မှန်ကန်စွာ ဆင်းသက်ကြောင်းနှင့် အဟောင်း duplicate module directory မရှိကြောင်း စစ်ဆေးသည်။
 
 Engine သည် လက်ရှိတွင် private ဖြစ်သည်။ `release:check` သည် publish မလုပ်ဘဲ local tarball preview ဖြင့် public runtime/type entry points နှင့် package contents ကိုစစ်ဆေးသည်။ SVG သည် vector, self-contained, aspect-ratio ထိန်းသိမ်းသည့် print input ဖြစ်ပြီး PDF generation သို့မဟုတ် printer/color-management fidelity ကို မဆိုလိုပါ။ Accessibility သည် SVG အမည်/ဖော်ပြချက်နှင့် DOM reading order အတွက်ဖြစ်ပြီး full semantic music-score narration သို့မဟုတ် screen-reader note-by-note navigation ကို မဆိုလိုပါ။

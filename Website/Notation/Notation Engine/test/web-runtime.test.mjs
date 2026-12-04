@@ -1,35 +1,30 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { access, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-const distRoot = fileURLToPath(new URL("../dist/", import.meta.url));
-const webRuntimeRoot = fileURLToPath(new URL("../../../Web/Web/notation-engine/", import.meta.url));
+const distEntry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+const webRuntimeBundle = fileURLToPath(new URL("../../../Web/Web/notation-engine.js", import.meta.url));
+const legacyWebRuntimeDirectory = fileURLToPath(new URL("../../../Web/Web/notation-engine/", import.meta.url));
 
-async function collectJavaScript(directory, root = directory) {
-  const files = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...await collectJavaScript(path, root));
-    else if (entry.isFile() && entry.name.endsWith(".js")) files.push(relative(root, path));
+async function exists(path) {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
   }
-  return files.sort();
 }
 
-test("published Web ESM runtime exactly mirrors every compiled Engine module", async () => {
-  const [engineFiles, webFiles] = await Promise.all([
-    collectJavaScript(distRoot),
-    collectJavaScript(webRuntimeRoot),
+test("published Web runtime is one bundle derived from the canonical Engine build", async () => {
+  assert.equal(await exists(legacyWebRuntimeDirectory), false, "the Web root must not contain a second notation-engine module tree");
+  assert.equal(await exists(webRuntimeBundle), true, "the Web root must contain the generated notation-engine.js bundle");
+
+  const [engine, browserBundle] = await Promise.all([
+    import(distEntry),
+    readFile(webRuntimeBundle, "utf8"),
   ]);
-  assert.deepEqual(webFiles, engineFiles, "the static Web root must include the complete compiled ESM import graph");
-  for (const file of engineFiles) {
-    assert.equal(
-      await readFile(join(webRuntimeRoot, file), "utf8"),
-      await readFile(join(distRoot, file), "utf8"),
-      `the published Web module ${file} must match the Engine build`,
-    );
-  }
-  const runtime = await import("../dist/index.js");
-  assert.equal(typeof runtime.renderScoreLayoutSvg, "function");
+  assert.ok(browserBundle.includes("NOTATION_ENGINE_VERSION"), "the browser bundle must include the Engine public boundary");
+  assert.equal(typeof engine.renderScoreLayoutSvg, "function");
+  assert.equal(typeof engine.parseMusicXml, "function");
 });

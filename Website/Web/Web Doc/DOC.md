@@ -880,3 +880,14 @@ Verification: Chromium with a 4/4, 120 BPM MusicXML fixture confirmed the initia
 ### Limits and remaining work
 
 Notation display currently accepts raw `score-partwise` XML only; `score-timewise`, compressed `.mxl`, and unsupported notation constructs do not render and are surfaced through diagnostics. Metadata reading remains broader than Engine notation support. This work does not connect SoundEngine audio or synchronization and does not implement final video encoding/export; Drum Studio settings currently affect the live Preview only.
+
+
+## 2026-12-05 — Consolidated Notation Engine Web runtime
+
+**Status:** Implemented and verified on GitHub `main`.
+
+The apparent duplicate under `Website/Web/Web/notation-engine/` was a generated ESM mirror of the canonical `Website/Notation/Notation Engine/` build, not a second independently owned engine. It has been removed to make the ownership boundary explicit. The canonical TypeScript package now produces one browser bundle at `Website/Web/Web/notation-engine.js`, and `notation-preview.js` imports that bundle directly.
+
+The Notation Engine build owns the synchronization step and uses pinned `esbuild` tooling. The browser runtime test verifies that the old directory is absent and that the generated bundle includes the canonical public boundary. No Web-side engine source is maintained.
+
+Verification: `npm run verify` passed with 151 passing tests, 0 failures, 10 existing TODO tests, and `release:check` passed.

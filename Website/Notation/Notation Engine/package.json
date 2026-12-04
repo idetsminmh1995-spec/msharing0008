@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "npm run typecheck",
     "format:check": "node tools/format-check.mjs",
-    "build": "tsc",
+    "build": "tsc && npm run web:sync",
     "web:sync": "node tools/sync-web-runtime.mjs",
     "test": "npm run build && node --test test/**/*.test.mjs",
     "verify": "npm run lint && npm run format:check && npm run test && npm run release:check",
@@ -27,6 +27,7 @@
     "benchmark": "npm run build && node --expose-gc tools/benchmark.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.24.2",
     "typescript": "5.9.3"
   }
 }

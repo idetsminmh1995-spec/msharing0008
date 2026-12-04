@@ -1,4 +1,4 @@
-import { engraveScore, layoutScore, parseMusicXml, renderScoreLayoutSvg } from "./notation-engine/index.js";
+import { engraveScore, layoutScore, parseMusicXml, renderScoreLayoutSvg } from "./notation-engine.js";
 
 export function renderMusicXmlPreview(source, selectedView = "horizontal") {
   const view = selectedView === "page" ? "page" : "horizontal";

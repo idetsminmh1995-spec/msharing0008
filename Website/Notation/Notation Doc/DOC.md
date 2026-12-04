@@ -2440,3 +2440,29 @@ The runtime parity test passed. The release check passed with a private tarball 
 ### Limits
 
 `renderScoreLayoutSvg` composes the Engine's current geometry and layout contracts; it does not expand parser support or promise complete MusicXML rendering. The browser integration currently accepts raw `score-partwise` XML only. No browser DOM, audio, video timeline, or final video renderer was added to the Engine.
+
+## 2026-12-05 — Single Notation Engine source with one Web runtime bundle
+
+**Status:** Implemented and verified on the GitHub `main` baseline.
+
+### Finding
+
+GitHub `main` contained one canonical TypeScript engine at `Website/Notation/Notation Engine/`. The apparent second engine at `Website/Web/Web/notation-engine/` was not an independently authored engine; it was a generated copy of the canonical package's compiled `dist` ESM import graph, produced by `tools/sync-web-runtime.mjs` for browser delivery. Its source-like directory shape made the Web appear to contain a second Notation Engine and allowed the generated copy to be mistaken for a place to edit.
+
+### Consolidation
+
+- The canonical TypeScript package remains the only Notation Engine source and public API boundary.
+- The old Web module directory was removed.
+- The build now produces one browser artifact, `Website/Web/Web/notation-engine.js`, directly from `dist/index.js` with the pinned `esbuild` tool.
+- `Website/Web/Web/notation-preview.js` imports only that single generated bundle.
+- The Web runtime test rejects the old duplicate directory and verifies that the single bundle contains the canonical public boundary.
+- The generated browser artifact must not be edited manually; run `npm run build` after changing engine source.
+
+### Verification evidence
+
+```text
+GitHub main before the change: 8804cd7886d54e176ffaaae246be2c234384164c
+npm run verify -> pass; 151 passed, 0 failed, 10 TODO, release:check passed
+```
+
+The Web now has one Notation Engine source and one generated browser runtime artifact, with no second source/module tree under `Website/Web/Web/notation-engine/`.
