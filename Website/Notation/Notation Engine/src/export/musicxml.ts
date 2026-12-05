@@ -177,7 +177,7 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   const tieFlags = chordTie ?? event;
   const ties = "tieStart" in tieFlags && tieFlags.tieStart ? '<tie type="start"/>' : "";
   const tieStop = "tieStop" in tieFlags && tieFlags.tieStop ? '<tie type="stop"/>' : "";
-  const beams = event.kind === "note" || event.kind === "chord"
+  const beams = event.kind === "note" || event.kind === "chord" || event.kind === "rest"
     ? (event.beamMarkers ?? []).map((beam) => `<beam number="${beam.number}">${beam.value}</beam>`).join("")
     : "";
   const notations: string[] = [];

@@ -3126,3 +3126,45 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 The comparison uses ordered measure-number/iteration visit sequences; it reports and exposes disagreement rather than reconciling or propagating controls. Top-level part traversal remains first-staff based. This does not provide an application playback scheduler, synchronize playback state, or complete MusicXML navigation semantics. Phase 7 remains in progress.
+
+
+## Phase 7AB — bounded explicit beaming through one rest
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for a single short rest explicitly marked as a continuation of the primary beam; broad advanced beaming remains open.
+
+### Completed work
+
+- Added optional primary/secondary beam-marker storage to semantic rest events, including score validation, MusicXML import, and export preservation.
+- The engraver now allows one short rest to bridge two or more pitched events only when marker level 1 explicitly continues across the rest (`begin`/`continue` before it, `continue` on the rest, and `continue`/`end` after it). Beam geometry connects pitched note stems only; the rest is not represented as a stem-bearing beam member.
+- Added an owned MusicXML fixture and regression test covering parsing, marker validation, deterministic geometry, SVG beam output, MusicXML marker round-trip, and the implicit behavior where an unmarked rest still separates a beam group.
+- Narrowed the advanced-beaming TODO and recorded remaining rest patterns, tuplets, collision resolution, and broader rendering fixtures as incomplete.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-beam-through-rest.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/musicxml.test.mjs -> 59 passed, 0 failed
+npm ci --ignore-scripts -> pass; npm reported one moderate severity dependency advisory
+npm run verify -> pass; 189 tests, 186 passed, 0 failed, 3 TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+```
+
+### Boundary and remaining work
+
+This slice does not infer beams through unmarked rests, bridge multiple rests, create secondary beams from rest markers, support tuplet-specific beam grouping, or resolve all beam/rest collisions. The bridge is bounded to one short rest and explicit primary-beam marker continuity; Phase 7 remains in progress.

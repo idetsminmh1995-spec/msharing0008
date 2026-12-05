@@ -816,7 +816,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     if (Object.keys(rest.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_ATTRIBUTE", "MusicXML rest attributes are not represented by the semantic rest model", rest));
     if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== undefined || lyrics.length > 0 || (text !== undefined && text.length > 0)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, string-technique, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
-    return { kind: "rest", ...common } satisfies RestEvent;
+    return { kind: "rest", ...common, ...(beamMarkers.length === 0 ? {} : { beamMarkers }) } satisfies RestEvent;
   }
   const unpitched = firstChild(node, "unpitched");
   if (unpitched !== undefined) {

@@ -1,5 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { BeamMarker, ChordEvent, ChordSymbol, Measure, NoteEvent, Part, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
+import type { BeamMarker, ChordEvent, ChordSymbol, Measure, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
 import { effectiveTimingDuration, timingPositionValue } from "../music/primitives.js";
 import { percussionInstrumentMapping, type PercussionInstrumentMapping } from "../music/percussion.js";
 import {
@@ -464,11 +464,19 @@ function resolveCrossVoiceGraceSpacing(
 }
 
 interface BeamCandidate {
+  readonly kind: "event";
   readonly event: NoteEvent | ChordEvent | Extract<ScoreEvent, { readonly kind: "unpitched" }>;
   readonly onset: number;
   readonly heads: readonly NoteheadGeometry[];
   readonly stem: StemGeometry;
   readonly representative: NoteheadGeometry;
+  readonly effectiveValue: number;
+}
+
+interface BeamRestCandidate {
+  readonly kind: "rest";
+  readonly event: RestEvent;
+  readonly onset: number;
   readonly effectiveValue: number;
 }
 
@@ -481,7 +489,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
   const flags: FlagGeometry[] = [];
   const anchors: EventAnchor[] = [];
   const restRanges: Array<{ readonly left: number; readonly right: number }> = [];
-  const beamInputs: Array<BeamCandidate | null> = [];
+  const beamInputs: Array<BeamCandidate | BeamRestCandidate | null> = [];
   let cursor = 0;
 
   for (const event of voice.events) {
@@ -502,7 +510,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
       if (dot !== undefined) dots.push(dot);
       const flag = flagForDuration(stem, effective, context.staffSpace);
       if (flag !== undefined) flags.push(flag);
-      beamInputs.push({ event, onset, heads: [head], stem, representative: head, effectiveValue });
+      beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue });
     } else if (event.kind === "rest") {
       const rest = restGeometry(resolvedEvent as typeof event, context);
       rests.push(rest);
@@ -511,7 +519,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         left: rest.bounds.x - context.staffSpace * 0.5,
         right: rest.bounds.x + rest.bounds.width + context.staffSpace * 0.5,
       });
-      beamInputs.push(null);
+      beamInputs.push({ kind: "rest", event, onset, effectiveValue: timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet)) });
     } else {
       const pitchedEvent = resolvedEvent as NoteEvent | ChordEvent;
       const graceNotes = event.graceNotes ?? [];
@@ -565,7 +573,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         const effectiveValue = timingPositionValue(effective);
         const flag = flagForDuration(stem, effective, context.staffSpace);
         if (flag !== undefined) flags.push(flag);
-        beamInputs.push({ event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue });
+        beamInputs.push({ kind: "event", event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue });
       }
     }
     cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
@@ -633,7 +641,7 @@ function shiftStem(stem: StemGeometry, shift: number): StemGeometry {
 }
 
 function groupBeamEvents(
-  inputs: readonly (BeamCandidate | null)[],
+  inputs: readonly (BeamCandidate | BeamRestCandidate | null)[],
   restRanges: readonly { readonly left: number; readonly right: number }[],
   context: GeometryMeasureContext,
 ): BeamCandidate[][] {
@@ -646,25 +654,38 @@ function groupBeamEvents(
     if (current.length >= 2) result.push(current);
     current = [];
   };
+  let pendingRest: BeamRestCandidate | undefined;
 
   for (const input of inputs) {
     if (input === null || input.effectiveValue >= 1 / 4) {
       flush();
+      pendingRest = undefined;
+      continue;
+    }
+    if (input.kind === "rest") {
+      if (current.length > 0 && pendingRest === undefined) pendingRest = input;
+      else {
+        flush();
+        pendingRest = undefined;
+      }
       continue;
     }
     const previous = current[current.length - 1];
+    const bridgesRest = pendingRest !== undefined && previous !== undefined && explicitlyBridgesPrimaryBeamRest(previous, pendingRest, input);
+    if (pendingRest !== undefined && !bridgesRest) flush();
     const eventX = input.representative.center.x;
     const previousX = previous?.representative.center.x ?? eventX;
-    const crossesRest = previous !== undefined && restRanges.some(
+    const crossesRest = !bridgesRest && previous !== undefined && restRanges.some(
       (range) => range.left < eventX && range.right > previousX,
     );
     const crossesBeat = previous !== undefined &&
       Math.floor((previous.onset + 1e-9) / beatDuration) !== Math.floor((input.onset + 1e-9) / beatDuration);
-    const explicitlyContinuesAcrossBeat = previous !== undefined && explicitlyContinuesPrimaryBeam(previous, input);
+    const explicitlyContinuesAcrossBeat = bridgesRest || (previous !== undefined && explicitlyContinuesPrimaryBeam(previous, input));
     const changesDirection = previous !== undefined && previous.stem.direction !== input.stem.direction;
     const tooFar = previous !== undefined && Math.abs(eventX - previousX) > context.staffSpace * 4;
     if (crossesRest || (crossesBeat && !explicitlyContinuesAcrossBeat) || changesDirection || tooFar) flush();
     current.push(input);
+    pendingRest = undefined;
   }
   flush();
   return result;
@@ -677,6 +698,13 @@ function explicitlyContinuesPrimaryBeam(previous: BeamCandidate, current: BeamCa
     marker.number === 1 && (marker.value === "begin" || marker.value === "continue") &&
     currentMarkers.some((candidate) => candidate.number === 1 && (candidate.value === "continue" || candidate.value === "end")),
   );
+}
+
+function explicitlyBridgesPrimaryBeamRest(previous: BeamCandidate, rest: BeamRestCandidate, current: BeamCandidate): boolean {
+  const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
+  return previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue")) &&
+    rest.event.beamMarkers?.some((marker) => marker.number === 1 && marker.value === "continue") === true &&
+    current.event.kind !== "unpitched" && current.event.beamMarkers?.some((marker) => marker.number === 1 && (marker.value === "continue" || marker.value === "end")) === true;
 }
 
 interface SpanBucket {

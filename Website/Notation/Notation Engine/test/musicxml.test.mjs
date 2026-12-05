@@ -11,6 +11,7 @@ const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.me
 const graceFixturePath = new URL("./fixtures/phase-7-grace.musicxml", import.meta.url);
 const graceCrossVoiceFixturePath = new URL("./fixtures/phase-7-grace-cross-voice.musicxml", import.meta.url);
 const crossBeatBeamFixturePath = new URL("./fixtures/phase-7-cross-beat-beam.musicxml", import.meta.url);
+const beamThroughRestFixturePath = new URL("./fixtures/phase-7-beam-through-rest.musicxml", import.meta.url);
 const chordSymbolFixturePath = new URL("./fixtures/phase-7-chord-symbols.musicxml", import.meta.url);
 const percussionFixturePath = new URL("./fixtures/phase-7-percussion.musicxml", import.meta.url);
 const pianoCrossStaffFixturePath = new URL("./fixtures/phase-7-piano-cross-staff.musicxml", import.meta.url);
@@ -89,6 +90,40 @@ test("honors explicit MusicXML beam markers across beat boundaries", async () =>
     events.slice(0, 2).map(({ id }) => id),
     events.slice(2).map(({ id }) => id),
   ]);
+});
+
+test("bridges one short rest only when MusicXML explicitly continues the primary beam through it", async () => {
+  const parsed = parseMusicXml(await readFile(beamThroughRestFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events.map(({ kind, beamMarkers }) => ({ kind, beamMarkers })), [
+    { kind: "note", beamMarkers: [{ number: 1, value: "begin" }] },
+    { kind: "rest", beamMarkers: [{ number: 1, value: "continue" }] },
+    { kind: "note", beamMarkers: [{ number: 1, value: "continue" }] },
+    { kind: "note", beamMarkers: [{ number: 1, value: "end" }] },
+  ]);
+  const invalidMarkers = structuredClone(parsed.document);
+  invalidMarkers.parts[0].staves[0].measures[0].voices[0].events[1].beamMarkers[0].number = 0;
+  assert.deepEqual(validateScore(invalidMarkers).map(({ code }) => code), ["INVALID_BEAM_MARKER"]);
+
+  const result = engraveScore(parsed.document);
+  const voice = result.geometry.staves[0].measures[0].voices[0];
+  assert.deepEqual(voice.beams.map(({ eventIds }) => eventIds), [[events[0].id, events[2].id, events[3].id]]);
+  assert.deepEqual(result.geometry, engraveScore(parsed.document).geometry);
+  assert.equal((renderScoreSvg(result.geometry, { document: parsed.document }).svg.match(/data-kind="beam up"/g) ?? []).length, 1);
+
+  const exported = exportMusicXml(parsed.document);
+  assert.deepEqual(exported.diagnostics, []);
+  const roundTrip = parseMusicXml(exported.source);
+  assert.ok(roundTrip.document);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ beamMarkers }) => beamMarkers), events.map(({ beamMarkers }) => beamMarkers));
+
+  const implicitDocument = structuredClone(parsed.document);
+  for (const event of implicitDocument.parts[0].staves[0].measures[0].voices[0].events) delete event.beamMarkers;
+  const implicitBeams = engraveScore(implicitDocument).geometry.staves[0].measures[0].voices[0].beams;
+  assert.deepEqual(implicitBeams.map(({ eventIds }) => eventIds), [[events[2].id, events[3].id]]);
 });
 
 test("retains an owned unpitched percussion subset through MusicXML round-trip with explicit engraving limits", async () => {

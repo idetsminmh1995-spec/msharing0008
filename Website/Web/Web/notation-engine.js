@@ -385,6 +385,12 @@ function validateScore(document) {
                   diagnostics.push({ severity: "error", code: "INVALID_LYRIC_EXTEND", message: `Event ${event.id} lyric extension value is unsupported` });
               }
             }
+            if (event.kind === "rest") {
+              for (const beam of event.beamMarkers ?? []) {
+                if (!Number.isInteger(beam.number) || beam.number <= 0 || !["begin", "continue", "end", "forward hook", "backward hook"].includes(beam.value))
+                  diagnostics.push({ severity: "error", code: "INVALID_BEAM_MARKER", message: `Event ${event.id} has an invalid beam marker` });
+              }
+            }
             if (event.kind === "unpitched") {
               if (!"ABCDEFG".includes(event.displayStep))
                 diagnostics.push({ severity: "error", code: "INVALID_UNPITCHED_DISPLAY_STEP", message: `Event ${event.id} display step must be A through G` });
@@ -1692,7 +1698,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, string-technique, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
-    return { kind: "rest", ...common };
+    return { kind: "rest", ...common, ...beamMarkers.length === 0 ? {} : { beamMarkers } };
   }
   const unpitched = firstChild(node, "unpitched");
   if (unpitched !== void 0) {
@@ -2484,7 +2490,7 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
   const tieFlags = chordTie ?? event;
   const ties = "tieStart" in tieFlags && tieFlags.tieStart ? '<tie type="start"/>' : "";
   const tieStop = "tieStop" in tieFlags && tieFlags.tieStop ? '<tie type="stop"/>' : "";
-  const beams = event.kind === "note" || event.kind === "chord" ? (event.beamMarkers ?? []).map((beam) => `<beam number="${beam.number}">${beam.value}</beam>`).join("") : "";
+  const beams = event.kind === "note" || event.kind === "chord" || event.kind === "rest" ? (event.beamMarkers ?? []).map((beam) => `<beam number="${beam.number}">${beam.value}</beam>`).join("") : "";
   const notations = [];
   if (ties || tieStop)
     notations.push(`<tied type="${ties ? "start" : "stop"}"/>`, ...ties && tieStop ? ['<tied type="stop"/>'] : []);
@@ -3470,7 +3476,7 @@ function engraveVoice(voice, context, diagnostics) {
       const flag = flagForDuration(stem, effective, context.staffSpace);
       if (flag !== void 0)
         flags.push(flag);
-      beamInputs.push({ event, onset, heads: [head], stem, representative: head, effectiveValue });
+      beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue });
     } else if (event.kind === "rest") {
       const rest = restGeometry(resolvedEvent, context);
       rests.push(rest);
@@ -3479,7 +3485,7 @@ function engraveVoice(voice, context, diagnostics) {
         left: rest.bounds.x - context.staffSpace * 0.5,
         right: rest.bounds.x + rest.bounds.width + context.staffSpace * 0.5
       });
-      beamInputs.push(null);
+      beamInputs.push({ kind: "rest", event, onset, effectiveValue: timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet)) });
     } else {
       const pitchedEvent = resolvedEvent;
       const graceNotes = event.graceNotes ?? [];
@@ -3533,7 +3539,7 @@ function engraveVoice(voice, context, diagnostics) {
         const flag = flagForDuration(stem, effective, context.staffSpace);
         if (flag !== void 0)
           flags.push(flag);
-        beamInputs.push({ event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue });
+        beamInputs.push({ kind: "event", event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue });
       }
     }
     cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
@@ -3601,22 +3607,37 @@ function groupBeamEvents(inputs, restRanges, context) {
       result.push(current);
     current = [];
   };
+  let pendingRest;
   for (const input of inputs) {
     if (input === null || input.effectiveValue >= 1 / 4) {
       flush();
+      pendingRest = void 0;
+      continue;
+    }
+    if (input.kind === "rest") {
+      if (current.length > 0 && pendingRest === void 0)
+        pendingRest = input;
+      else {
+        flush();
+        pendingRest = void 0;
+      }
       continue;
     }
     const previous = current[current.length - 1];
+    const bridgesRest = pendingRest !== void 0 && previous !== void 0 && explicitlyBridgesPrimaryBeamRest(previous, pendingRest, input);
+    if (pendingRest !== void 0 && !bridgesRest)
+      flush();
     const eventX2 = input.representative.center.x;
     const previousX = previous?.representative.center.x ?? eventX2;
-    const crossesRest = previous !== void 0 && restRanges.some((range) => range.left < eventX2 && range.right > previousX);
+    const crossesRest = !bridgesRest && previous !== void 0 && restRanges.some((range) => range.left < eventX2 && range.right > previousX);
     const crossesBeat = previous !== void 0 && Math.floor((previous.onset + 1e-9) / beatDuration) !== Math.floor((input.onset + 1e-9) / beatDuration);
-    const explicitlyContinuesAcrossBeat = previous !== void 0 && explicitlyContinuesPrimaryBeam(previous, input);
+    const explicitlyContinuesAcrossBeat = bridgesRest || previous !== void 0 && explicitlyContinuesPrimaryBeam(previous, input);
     const changesDirection = previous !== void 0 && previous.stem.direction !== input.stem.direction;
     const tooFar = previous !== void 0 && Math.abs(eventX2 - previousX) > context.staffSpace * 4;
     if (crossesRest || crossesBeat && !explicitlyContinuesAcrossBeat || changesDirection || tooFar)
       flush();
     current.push(input);
+    pendingRest = void 0;
   }
   flush();
   return result;
@@ -3625,6 +3646,10 @@ function explicitlyContinuesPrimaryBeam(previous, current) {
   const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
   const currentMarkers = current.event.kind === "unpitched" ? [] : current.event.beamMarkers ?? [];
   return previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue") && currentMarkers.some((candidate) => candidate.number === 1 && (candidate.value === "continue" || candidate.value === "end")));
+}
+function explicitlyBridgesPrimaryBeamRest(previous, rest, current) {
+  const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
+  return previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue")) && rest.event.beamMarkers?.some((marker) => marker.number === 1 && marker.value === "continue") === true && current.event.kind !== "unpitched" && current.event.beamMarkers?.some((marker) => marker.number === 1 && (marker.value === "continue" || marker.value === "end")) === true;
 }
 function collectScoreSpans(sourceMeasures, geometries, staffSpace, diagnostics) {
   const spans = /* @__PURE__ */ new Map();

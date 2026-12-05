@@ -88,6 +88,7 @@ export interface RestEvent {
   readonly duration: WrittenDuration;
   readonly onset?: number;
   readonly onsetPosition?: TimingPosition;
+  readonly beamMarkers?: readonly BeamMarker[];
   readonly tuplet?: TupletRatio;
 }
 
@@ -539,6 +540,11 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
                 if (lyric.verse.trim().length === 0 || lyric.text.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_TEXT", message: `Event ${event.id} lyric verse and text must not be empty` });
                 if (lyric.syllabic !== undefined && !["single", "begin", "middle", "end"].includes(lyric.syllabic)) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_SYLLABIC", message: `Event ${event.id} lyric syllabic value is unsupported` });
                 if (lyric.extend !== undefined && !["start", "continue", "stop"].includes(lyric.extend)) diagnostics.push({ severity: "error", code: "INVALID_LYRIC_EXTEND", message: `Event ${event.id} lyric extension value is unsupported` });
+              }
+            }
+            if (event.kind === "rest") {
+              for (const beam of event.beamMarkers ?? []) {
+                if (!Number.isInteger(beam.number) || beam.number <= 0 || !["begin", "continue", "end", "forward hook", "backward hook"].includes(beam.value)) diagnostics.push({ severity: "error", code: "INVALID_BEAM_MARKER", message: `Event ${event.id} has an invalid beam marker` });
               }
             }
             if (event.kind === "unpitched") {
