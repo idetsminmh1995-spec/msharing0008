@@ -10,9 +10,36 @@ import {
   parseScore,
   subtractTimingPositions,
   serializeScore,
+  summarizeDiagnostics,
   timingPosition,
   validateScore,
 } from "../dist/index.js";
+
+test("summarizes diagnostics without replacing the source-located array", () => {
+  const diagnostics = [
+    { severity: "warning", code: "UNSUPPORTED_NOTE_DISPLAY", message: "display loss", line: 2, column: 4 },
+    { severity: "error", code: "INVALID_KEY_SIGNATURE", message: "bad key", line: 3, column: 6 },
+    { severity: "warning", code: "GEOMETRY_BEAM_COLLISION_UNRESOLVED", message: "beam unresolved" },
+    { severity: "warning", code: "MUSICXML_DIAGNOSTICS_TRUNCATED", message: "truncated" },
+  ];
+  const summary = summarizeDiagnostics(diagnostics);
+  assert.deepEqual(summary, {
+    total: 4,
+    errors: 1,
+    warnings: 3,
+    sourceLocated: 2,
+    truncated: true,
+    byCode: {
+      UNSUPPORTED_NOTE_DISPLAY: 1,
+      INVALID_KEY_SIGNATURE: 1,
+      GEOMETRY_BEAM_COLLISION_UNRESOLVED: 1,
+      MUSICXML_DIAGNOSTICS_TRUNCATED: 1,
+    },
+    byCategory: { unsupported: 1, invalid: 1, limit: 1, geometry: 1, other: 0 },
+  });
+  assert.deepEqual(diagnostics[0], { severity: "warning", code: "UNSUPPORTED_NOTE_DISPLAY", message: "display loss", line: 2, column: 4 });
+  assert.deepEqual(summarizeDiagnostics(diagnostics), summarizeDiagnostics([...diagnostics]));
+});
 
 test("creates a stable semantic score document", () => {
   const first = createScore({ id: "fixture-score", title: "Foundation" });

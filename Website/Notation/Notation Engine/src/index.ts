@@ -7,7 +7,7 @@
 
 export const NOTATION_ENGINE_VERSION = "0.1.0" as const;
 
-export type { Diagnostic } from "./diagnostics.js";
+export { diagnosticCategory, summarizeDiagnostics, type Diagnostic, type DiagnosticCategory, type DiagnosticSummary } from "./diagnostics.js";
 export {
   createScore,
   parseScore,

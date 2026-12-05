@@ -1,3 +1,43 @@
+// dist/diagnostics.js
+function diagnosticCategory(code) {
+  if (code.startsWith("UNSUPPORTED_") || code.startsWith("EXPORT_UNSUPPORTED_"))
+    return "unsupported";
+  if (code.includes("LIMIT") || code.includes("TRUNCATED"))
+    return "limit";
+  if (code.startsWith("GEOMETRY_"))
+    return "geometry";
+  if (code.startsWith("INVALID_") || code.startsWith("MALFORMED_") || code.startsWith("MISSING_") || code.startsWith("EMPTY_") || code.startsWith("DUPLICATE_"))
+    return "invalid";
+  return "other";
+}
+function summarizeDiagnostics(diagnostics) {
+  const byCode = {};
+  const byCategory = { unsupported: 0, invalid: 0, limit: 0, geometry: 0, other: 0 };
+  let errors = 0;
+  let warnings = 0;
+  let sourceLocated = 0;
+  for (const diagnostic2 of diagnostics) {
+    if (diagnostic2.severity === "error")
+      errors += 1;
+    else
+      warnings += 1;
+    if (diagnostic2.line !== void 0 || diagnostic2.column !== void 0)
+      sourceLocated += 1;
+    byCode[diagnostic2.code] = (byCode[diagnostic2.code] ?? 0) + 1;
+    const category = diagnosticCategory(diagnostic2.code);
+    byCategory[category] += 1;
+  }
+  return {
+    total: diagnostics.length,
+    errors,
+    warnings,
+    sourceLocated,
+    truncated: diagnostics.some(({ code }) => code.endsWith("_TRUNCATED") || code === "MUSICXML_DIAGNOSTICS_TRUNCATED"),
+    byCode,
+    byCategory
+  };
+}
+
 // dist/music/chords.js
 var MUSICXML_CHORD_QUALITIES = [
   "none",
@@ -6695,6 +6735,7 @@ export {
   createHistory,
   createScore,
   detectMusicFormat,
+  diagnosticCategory,
   directionMark,
   dotForEvent,
   duration,
@@ -6742,6 +6783,7 @@ export {
   staffPositionForPitch,
   stemForNotehead,
   subtractTimingPositions,
+  summarizeDiagnostics,
   textMark,
   tieBetween,
   timingPosition,
