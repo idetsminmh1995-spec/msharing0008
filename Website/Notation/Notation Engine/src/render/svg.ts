@@ -10,7 +10,7 @@ import type {
 } from "../geometry/primitives.js";
 import type { MarkGeometry, BeamGeometry, DotGeometry, FlagGeometry, SlurGeometry, TieGeometry } from "../geometry/marks.js";
 import type { MeasureGeometry, ScoreGeometry, StaffLayoutGeometry, VoiceGeometry } from "../geometry/engraver.js";
-import { glyphDefinition, glyphIdForAccidental, type GlyphId } from "./glyphs.js";
+import { articulationGlyphId, GLYPH_CATALOG_VERSION, glyphDefinition, glyphIdForAccidental, type GlyphId } from "./glyphs.js";
 
 export interface SvgRenderOptions {
   readonly padding?: number;
@@ -53,7 +53,7 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
     `role="img"`,
     `aria-labelledby="score-title${options.description === undefined ? "" : " score-description"}"`,
     `data-renderer="m-sharing-notation-svg"`,
-    `data-glyph-catalog="phase-7-v1"`,
+    `data-glyph-catalog="${GLYPH_CATALOG_VERSION}"`,
   ];
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
@@ -268,8 +268,33 @@ function renderSlur(item: SlurGeometry): string {
 function renderMark(item: MarkGeometry): string {
   const event = item.eventId === undefined ? "" : ` data-event-id="${escapeXml(item.eventId)}"`;
   const verse = item.verse === undefined ? "" : ` data-verse="${escapeXml(item.verse)}"`;
+  const placement = item.placement === undefined ? "" : ` data-placement="${item.placement}"`;
   if (item.kind === "direction" && (item.value === "segno" || item.value === "coda")) return navigationGlyph(item, item.value, event);
-  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(item.value)}">${escapeXml(item.value)}</text>`;
+  if (item.kind === "articulation") {
+    const glyph = articulationGlyphId(item.value);
+    if (glyph !== undefined) return renderArticulation(item, glyph, placement);
+  }
+  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event}${verse}${placement} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(item.value)}">${escapeXml(item.value)}</text>`;
+}
+
+function renderArticulation(item: MarkGeometry, glyph: GlyphId, placement: string): string {
+  const { x, y, width, height } = item.bounds;
+  const centerX = item.anchor.x;
+  const centerY = item.anchor.y;
+  const strokeWidth = Math.max(0.8, height * 0.14);
+  let body: string;
+  if (glyph === "articulation-staccato") {
+    body = `circle cx="${formatNumber(centerX)}" cy="${formatNumber(centerY)}" r="${formatNumber(Math.min(width, height) * 0.17)}" fill="currentColor"`;
+  } else if (glyph === "articulation-staccatissimo") {
+    body = `path d="M ${formatNumber(centerX - width * 0.24)} ${formatNumber(centerY - height * 0.15)} L ${formatNumber(centerX + width * 0.24)} ${formatNumber(centerY - height * 0.15)} L ${formatNumber(centerX)} ${formatNumber(centerY + height * 0.28)} Z" fill="currentColor"`;
+  } else if (glyph === "articulation-accent") {
+    body = `path d="M ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.18)} L ${formatNumber(x + width * 0.82)} ${formatNumber(centerY)} L ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.82)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"`;
+  } else if (glyph === "articulation-marcato") {
+    body = `path d="M ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.78)} L ${formatNumber(centerX)} ${formatNumber(y + height * 0.18)} L ${formatNumber(x + width * 0.82)} ${formatNumber(y + height * 0.78)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"`;
+  } else {
+    body = `path d="M ${formatNumber(x + width * 0.16)} ${formatNumber(centerY)} H ${formatNumber(x + width * 0.84)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round"`;
+  }
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="articulation" data-source-id="${escapeXml(item.sourceId)}"${item.eventId === undefined ? "" : ` data-event-id="${escapeXml(item.eventId)}"`}${placement} data-glyph-id="${glyph}" aria-label="${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
 }
 
 function navigationGlyph(item: MarkGeometry, glyph: "segno" | "coda", event: string): string {

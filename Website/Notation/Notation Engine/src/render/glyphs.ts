@@ -34,6 +34,11 @@ export type GlyphId =
   | "time-signature"
   | "segno"
   | "coda"
+  | "articulation-staccato"
+  | "articulation-staccatissimo"
+  | "articulation-accent"
+  | "articulation-marcato"
+  | "articulation-tenuto"
   | "text-fallback";
 
 export interface GlyphMetrics {
@@ -86,12 +91,17 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
   { id: "time-signature", name: "M Sharing time signature", provenance: "m-sharing-original", metrics: { width: 1.1, height: 2, advance: 1.3, baseline: 0.5 } },
   { id: "segno", name: "M Sharing segno navigation mark", provenance: "m-sharing-original", metrics: { width: 1.4, height: 2.2, advance: 1.6, baseline: 0.5 } },
   { id: "coda", name: "M Sharing coda navigation mark", provenance: "m-sharing-original", metrics: { width: 1.8, height: 1.8, advance: 2, baseline: 0.5 } },
+  { id: "articulation-staccato", name: "M Sharing staccato articulation", provenance: "m-sharing-original", metrics: { width: 0.55, height: 0.55, advance: 0.7, baseline: 0.5 } },
+  { id: "articulation-staccatissimo", name: "M Sharing staccatissimo articulation", provenance: "m-sharing-original", metrics: { width: 0.7, height: 0.8, advance: 0.85, baseline: 0.5 } },
+  { id: "articulation-accent", name: "M Sharing accent articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.8, advance: 1.1, baseline: 0.5 } },
+  { id: "articulation-marcato", name: "M Sharing marcato articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.9, advance: 1.1, baseline: 0.5 } },
+  { id: "articulation-tenuto", name: "M Sharing tenuto articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.35, advance: 1.1, baseline: 0.5 } },
   { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } },
 ];
 
 const CATALOG = new Map(DEFINITIONS.map((definition) => [definition.id, definition] as const));
 
-export const GLYPH_CATALOG_VERSION = "phase-7-v1" as const;
+export const GLYPH_CATALOG_VERSION = "phase-7-v2" as const;
 
 export function glyphDefinition(id: GlyphId): GlyphDefinition {
   const definition = CATALOG.get(id);
@@ -109,5 +119,14 @@ export function glyphIdForAccidental(alter: number): GlyphId | undefined {
   if (alter === 0) return "accidental-natural";
   if (alter === 2) return "accidental-double-sharp";
   if (alter === -2) return "accidental-double-flat";
+  return undefined;
+}
+
+export function articulationGlyphId(value: string): GlyphId | undefined {
+  if (value === "staccato") return "articulation-staccato";
+  if (value === "staccatissimo") return "articulation-staccatissimo";
+  if (value === "accent") return "articulation-accent";
+  if (value === "strong-accent" || value === "marcato") return "articulation-marcato";
+  if (value === "tenuto") return "articulation-tenuto";
   return undefined;
 }

@@ -121,7 +121,7 @@ function harmonyXml(symbols: NonNullable<Measure["chordSymbols"]>, staff: number
     if (Math.abs(ticks - ticksExact) > 1e-12) diagnostics.push({ severity: "warning", code: "EXPORT_CHORD_SYMBOL_OFFSET_ROUNDED", message: `Chord symbol ${symbol.id} onset was rounded to MusicXML divisions` });
     const root = `<root><root-step>${symbol.root.step}</root-step>${symbol.root.alter === 0 ? "" : `<root-alter>${symbol.root.alter}</root-alter>`}</root>`;
     const bass = symbol.bass === undefined ? "" : `<bass><bass-step>${symbol.bass.step}</bass-step>${symbol.bass.alter === 0 ? "" : `<bass-alter>${symbol.bass.alter}</bass-alter>`}</bass>`;
-    const degrees = (symbol.alterations ?? []).map((item) => `<degree><degree-value>${item.degree}</degree-value><degree-alter>${item.alter}</degree-alter><degree-type>alter</degree-type></degree>`).join("");
+    const degrees = (symbol.alterations ?? []).map((item) => `<degree><degree-value>${item.degree}</degree-value><degree-alter>${item.alter}</degree-alter><degree-type>${item.type ?? "alter"}</degree-type></degree>`).join("");
     const offset = ticks === 0 ? "" : `<offset>${ticks}</offset>`;
     return `<harmony>${root}<kind>${escapeXml(symbol.quality)}</kind>${bass}${degrees}${offset}<staff>${staff}</staff></harmony>`;
   }).join("");
@@ -180,7 +180,8 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   if (ties || tieStop) notations.push(`<tied type="${ties ? "start" : "stop"}"/>`, ...(ties && tieStop ? ['<tied type="stop"/>'] : []));
   if (event.tuplet !== undefined) notations.push(`<tuplet type="start"><tuplet-actual><tuplet-number>${event.tuplet.actual}</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>${event.tuplet.normal}</tuplet-number></tuplet-normal></tuplet>`);
   const articulations = "articulations" in event ? event.articulations ?? [] : [];
-  if (articulations.length > 0) notations.push(`<articulations>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml(item)}</other-articulation>`).join("")}</articulations>`);
+  const articulationPlacement = "articulationPlacement" in event ? event.articulationPlacement : undefined;
+  if (articulations.length > 0 || articulationPlacement !== undefined) notations.push(`<articulations${articulationPlacement === undefined ? "" : ` placement="${articulationPlacement}"`}>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml(item)}</other-articulation>`).join("")}</articulations>`);
   const lyricSyllables = "lyricSyllables" in event ? event.lyricSyllables ?? [] : [];
   const lyrics = lyricSyllables.length > 0
     ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml(lyric.verse)}">${lyric.syllabic === undefined ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml(lyric.text)}</text>${lyric.elision === undefined ? "" : `<elision>${escapeXml(lyric.elision)}</elision>`}${lyric.extend === undefined ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("")

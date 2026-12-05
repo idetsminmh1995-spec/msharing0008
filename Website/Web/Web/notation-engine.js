@@ -180,9 +180,10 @@ function validateScore(document) {
             diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_QUALITY", message: `Chord symbol ${symbol.id} quality must not be empty` });
           if (symbol.bass !== void 0 && (!"ABCDEFG".includes(symbol.bass.step) || !Number.isFinite(symbol.bass.alter)))
             diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_BASS", message: `Chord symbol ${symbol.id} has an invalid bass note` });
-          for (const alteration of symbol.alterations ?? [])
-            if (!Number.isInteger(alteration.degree) || alteration.degree < 1 || alteration.degree > 13 || !Number.isFinite(alteration.alter))
+          for (const alteration of symbol.alterations ?? []) {
+            if (!Number.isInteger(alteration.degree) || alteration.degree < 1 || alteration.degree > 13 || !Number.isFinite(alteration.alter) || alteration.type !== void 0 && !["alter", "add", "subtract"].includes(alteration.type))
               diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ALTERATION", message: `Chord symbol ${symbol.id} has an invalid degree alteration` });
+          }
         }
         for (const direction of measure.directions ?? []) {
           checkUniqueId(direction.id, "direction", ids, diagnostics);
@@ -259,6 +260,9 @@ function validateScore(document) {
               diagnostics.push({ severity: "error", code: "INVALID_EVENT_ONSET", message: `Event ${event.id} onset must be finite and non-negative` });
             }
             validateDuration(event.duration, event.id, diagnostics);
+            if (event.kind !== "rest" && event.articulationPlacement !== void 0 && event.articulationPlacement !== "above" && event.articulationPlacement !== "below") {
+              diagnostics.push({ severity: "error", code: "INVALID_ARTICULATION_PLACEMENT", message: `Event ${event.id} articulation placement must be above or below` });
+            }
             if (event.duration === void 0 || event.duration === null || typeof event.duration !== "object") {
               continue;
             }
@@ -1205,10 +1209,14 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
 }
 function parseHarmony(node, divisions, id, cursor, staffNumber, diagnostics) {
   warnUnsupportedChildren(node, ["root", "kind", "degree", "bass", "offset", "staff"], diagnostics, "UNSUPPORTED_CHORD_SYMBOL_ELEMENT");
+  if (Object.keys(node.attributes).length > 0)
+    diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_SYMBOL_ATTRIBUTE", "Harmony attributes are not represented by the semantic chord-symbol model", node));
   const root = firstChild(node, "root");
   const rootStep = childText(root, "root-step");
   const qualityNode = firstChild(node, "kind");
   const quality = qualityNode?.text.trim();
+  if (qualityNode !== void 0 && Object.keys(qualityNode.attributes).length > 0)
+    diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_SYMBOL_KIND_ATTRIBUTE", "Harmony kind formatting attributes are not represented by the semantic chord-symbol model", qualityNode));
   const validStep = (step) => step !== void 0 && "ABCDEFG".includes(step);
   if (!validStep(rootStep) || quality === void 0 || quality.length === 0) {
     diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL", "Harmony requires a valid root-step and non-empty kind", node));
@@ -1221,6 +1229,8 @@ function parseHarmony(node, divisions, id, cursor, staffNumber, diagnostics) {
     diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL_BASS", "Harmony bass-step must be A through G", bassNode ?? node));
   const bassAlter = bassNode === void 0 ? 0 : numericAlter(childText(bassNode, "bass-alter"), bassNode, diagnostics);
   const alterations = children(node, "degree").flatMap((degree) => {
+    if (Object.keys(degree.attributes).length > 0)
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_SYMBOL_DEGREE_ATTRIBUTE", "Harmony degree attributes are not represented by the semantic chord-symbol model", degree));
     const degreeValue = Number(childText(degree, "degree-value"));
     const alter = Number(childText(degree, "degree-alter"));
     if (!Number.isInteger(degreeValue) || degreeValue < 1 || degreeValue > 13 || !Number.isFinite(alter)) {
@@ -1232,11 +1242,13 @@ function parseHarmony(node, divisions, id, cursor, staffNumber, diagnostics) {
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_SYMBOL_DEGREE_TYPE", `Harmony degree type ${degreeType} is unsupported`, degree));
       return [];
     }
-    return [{ degree: degreeValue, alter: degreeType === "subtract" ? -Math.abs(alter || 1) : alter }];
+    return [{ degree: degreeValue, alter, ...degreeType === void 0 || degreeType === "alter" ? {} : { type: degreeType } }];
   });
   let onsetPosition = cursor;
   const offsetNode = firstChild(node, "offset");
   if (offsetNode !== void 0) {
+    if (Object.keys(offsetNode.attributes).length > 0)
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_SYMBOL_OFFSET_ATTRIBUTE", "Harmony offset attributes are not represented by the semantic chord-symbol model", offsetNode));
     const offset = Number(offsetNode.text.trim());
     if (!Number.isSafeInteger(offset))
       diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL_OFFSET", "Harmony offset must be an integer MusicXML duration", offsetNode));
@@ -1481,7 +1493,8 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     onsetPosition,
     ...tuplet === void 0 ? {} : { tuplet }
   };
-  const articulations = parseArticulations(node);
+  const articulationData = parseArticulations(node, diagnostics);
+  const articulations = articulationData.values;
   const tablature = parseTablaturePosition(node, diagnostics);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const lyricSyllables = parseLyricSyllables(node, diagnostics);
@@ -1492,7 +1505,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     warnUnsupportedChildren(rest, [], diagnostics, "UNSUPPORTED_REST_ELEMENT");
     if (Object.keys(rest.attributes).length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_ATTRIBUTE", "MusicXML rest attributes are not represented by the semantic rest model", rest));
-    if (articulations.length > 0 || lyrics.length > 0 || text !== void 0 && text.length > 0)
+    if (articulations.length > 0 || articulationData.placement !== void 0 || lyrics.length > 0 || text !== void 0 && text.length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
@@ -1523,7 +1536,8 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
       displayStep,
       displayOctave,
       ...instrumentId === void 0 || instrumentId.trim().length === 0 ? {} : { instrumentId },
-      ...articulations.length === 0 ? {} : { articulations }
+      ...articulations.length === 0 ? {} : { articulations },
+      ...articulationData.placement === void 0 ? {} : { articulationPlacement: articulationData.placement }
     };
   }
   const pitchNode = firstChild(node, "pitch");
@@ -1542,6 +1556,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     ...tieStart ? { tieStart: true } : {},
     ...tieStop ? { tieStop: true } : {},
     ...articulations.length === 0 ? {} : { articulations },
+    ...articulationData.placement === void 0 ? {} : { articulationPlacement: articulationData.placement },
     ...lyrics.length === 0 ? {} : { lyrics },
     ...lyricSyllables.length === 0 ? {} : { lyricSyllables },
     ...text === void 0 || text.length === 0 ? {} : { text },
@@ -1648,8 +1663,30 @@ function parseDirectionMarks(node, idPrefix, tempo, diagnostics) {
   }
   return marks;
 }
-function parseArticulations(node) {
-  return children(node, "notations").flatMap((notations) => children(notations, "articulations").flatMap((articulations) => articulations.children.map((child) => child.name === "other-articulation" ? child.text.trim() : child.name).filter((value) => value.length > 0)));
+function parseArticulations(node, diagnostics) {
+  const containers = children(node, "notations").flatMap((notations) => children(notations, "articulations"));
+  const values = containers.flatMap((container) => container.children.map((child) => child.name === "other-articulation" ? child.text.trim() : child.name).filter((value) => value.length > 0));
+  const placements = [];
+  for (const container of containers) {
+    const unsupportedAttributes = Object.keys(container.attributes).filter((name) => name !== "placement");
+    if (unsupportedAttributes.length > 0)
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_ARTICULATION_ATTRIBUTE", "Articulation attributes other than placement are not represented by the semantic model", container));
+    const placement2 = attr(container, "placement");
+    if (placement2 === void 0)
+      continue;
+    if (placement2 !== "above" && placement2 !== "below") {
+      diagnostics.push(xmlDiagnostic("warning", "INVALID_ARTICULATION_PLACEMENT", "Articulation placement must be above or below; default placement used", container));
+      continue;
+    }
+    placements.push(placement2);
+  }
+  const distinctPlacements = [...new Set(placements)];
+  if (distinctPlacements.length > 1) {
+    const source = containers.find((container) => attr(container, "placement") === placements[0]) ?? node;
+    diagnostics.push(xmlDiagnostic("warning", "CONFLICTING_ARTICULATION_PLACEMENT", "Conflicting articulation placements were found; the first valid placement was used", source));
+  }
+  const placement = placements[0];
+  return { values, ...placement === void 0 ? {} : { placement } };
 }
 function typeDurationValue(value) {
   const durations = {
@@ -1728,6 +1765,7 @@ function mergeChord(previous, next) {
       ...hasAnyTie(pitchTies) ? { pitchTies } : {},
       ...previous.tuplet === void 0 ? {} : { tuplet: previous.tuplet },
       ...previous.articulations === void 0 ? {} : { articulations: previous.articulations },
+      ...previous.articulationPlacement === void 0 ? {} : { articulationPlacement: previous.articulationPlacement },
       ...previous.lyrics === void 0 ? {} : { lyrics: previous.lyrics },
       ...previous.lyricSyllables === void 0 ? {} : { lyricSyllables: previous.lyricSyllables },
       ...previous.text === void 0 ? {} : { text: previous.text },
@@ -1745,6 +1783,8 @@ function chordToneMetadataDiffers(previous, next) {
     if (JSON.stringify(prior) !== JSON.stringify(next.articulations))
       return true;
   }
+  if (next.articulationPlacement !== void 0 && (!("articulationPlacement" in previous) || previous.articulationPlacement !== next.articulationPlacement))
+    return true;
   if (next.lyrics !== void 0 && next.lyrics.length > 0) {
     const prior = "lyrics" in previous ? previous.lyrics ?? [] : [];
     if (JSON.stringify(prior) !== JSON.stringify(next.lyrics))
@@ -2169,7 +2209,7 @@ function harmonyXml(symbols, staff, divisions, diagnostics) {
       diagnostics.push({ severity: "warning", code: "EXPORT_CHORD_SYMBOL_OFFSET_ROUNDED", message: `Chord symbol ${symbol.id} onset was rounded to MusicXML divisions` });
     const root = `<root><root-step>${symbol.root.step}</root-step>${symbol.root.alter === 0 ? "" : `<root-alter>${symbol.root.alter}</root-alter>`}</root>`;
     const bass = symbol.bass === void 0 ? "" : `<bass><bass-step>${symbol.bass.step}</bass-step>${symbol.bass.alter === 0 ? "" : `<bass-alter>${symbol.bass.alter}</bass-alter>`}</bass>`;
-    const degrees = (symbol.alterations ?? []).map((item) => `<degree><degree-value>${item.degree}</degree-value><degree-alter>${item.alter}</degree-alter><degree-type>alter</degree-type></degree>`).join("");
+    const degrees = (symbol.alterations ?? []).map((item) => `<degree><degree-value>${item.degree}</degree-value><degree-alter>${item.alter}</degree-alter><degree-type>${item.type ?? "alter"}</degree-type></degree>`).join("");
     const offset = ticks === 0 ? "" : `<offset>${ticks}</offset>`;
     return `<harmony>${root}<kind>${escapeXml2(symbol.quality)}</kind>${bass}${degrees}${offset}<staff>${staff}</staff></harmony>`;
   }).join("");
@@ -2236,8 +2276,9 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
   if (event.tuplet !== void 0)
     notations.push(`<tuplet type="start"><tuplet-actual><tuplet-number>${event.tuplet.actual}</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>${event.tuplet.normal}</tuplet-number></tuplet-normal></tuplet>`);
   const articulations = "articulations" in event ? event.articulations ?? [] : [];
-  if (articulations.length > 0)
-    notations.push(`<articulations>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml2(item)}</other-articulation>`).join("")}</articulations>`);
+  const articulationPlacement = "articulationPlacement" in event ? event.articulationPlacement : void 0;
+  if (articulations.length > 0 || articulationPlacement !== void 0)
+    notations.push(`<articulations${articulationPlacement === void 0 ? "" : ` placement="${articulationPlacement}"`}>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml2(item)}</other-articulation>`).join("")}</articulations>`);
   const lyricSyllables = "lyricSyllables" in event ? event.lyricSyllables ?? [] : [];
   const lyrics = lyricSyllables.length > 0 ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml2(lyric.verse)}">${lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml2(lyric.text)}</text>${lyric.elision === void 0 ? "" : `<elision>${escapeXml2(lyric.elision)}</elision>`}${lyric.extend === void 0 ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("") : "lyrics" in event ? (event.lyrics ?? []).map((text2) => `<lyric><text>${escapeXml2(text2)}</text></lyric>`).join("") : "";
   const text = "text" in event && event.text ? `<text>${escapeXml2(event.text)}</text>` : "";
@@ -2730,13 +2771,14 @@ function lyricExtenderMark(sourceId, fromX, toX, context, verse = "1", verseInde
     bounds: { x: fromX, y: y - context.staffSpace * 0.15, width, height: context.staffSpace * 0.3 }
   };
 }
-function articulationMark(sourceId, eventId, value, anchorX, index, context) {
+function articulationMark(sourceId, eventId, value, anchorX, index, context, placement = "above") {
   const width = context.staffSpace * Math.max(0.8, Math.min(2.2, value.length * 0.12));
-  const y = context.originY - context.staffSpace * (1.8 + index * 0.55);
+  const y = placement === "above" ? context.originY - context.staffSpace * (1.8 + index * 0.7) : context.originY + context.staffSpace * (5.8 + index * 0.7);
   return {
     kind: "articulation",
     sourceId,
     eventId,
+    placement,
     value,
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.25, width, height: context.staffSpace * 0.5 }
@@ -2955,7 +2997,7 @@ function engraveMeasureCore(measure, options, diagnostics) {
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
-  const marks = collectMarks(measure, voices, context);
+  const marks = resolveCollisionAwareMarks(voices, collectMarks(measure, voices, context), context, diagnostics);
   const allGeometry = [
     staff,
     ...voices.flatMap((voice) => [
@@ -3303,10 +3345,7 @@ function collectMarks(measure, voices, context) {
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
     const measureDuration = context.meter.beats / context.meter.beatUnit;
     const x = context.originX + context.staffSpace * 2 + Math.max(0, Math.min(1, onset / measureDuration)) * (context.width - context.staffSpace * 4);
-    const rootAlter = symbol.root.alter === 0 ? "" : symbol.root.alter === 1 ? "\u266F" : symbol.root.alter === -1 ? "\u266D" : symbol.root.alter > 0 ? `+${symbol.root.alter}` : String(symbol.root.alter);
-    const alterations = (symbol.alterations ?? []).map((item) => `${item.alter < 0 ? "\u266D" : item.alter > 0 ? "\u266F" : ""}${item.degree}`).join("");
-    const bass = symbol.bass === void 0 ? "" : `/${symbol.bass.step}${symbol.bass.alter === 1 ? "\u266F" : symbol.bass.alter === -1 ? "\u266D" : ""}`;
-    const value = `${symbol.root.step}${rootAlter}${symbol.quality}${alterations}${bass}`;
+    const value = chordSymbolText(symbol);
     marks.push({ ...textMark(symbol.id, value, x, context, false), kind: "chord-symbol" });
   }
   for (const voice of measure.voices) {
@@ -3339,11 +3378,97 @@ function collectMarks(measure, voices, context) {
         marks.push({ ...mark, eventId: event.id });
       }
       for (const [index, articulation] of (event.articulations ?? []).entries()) {
-        marks.push(articulationMark(`${event.id}-articulation-${index + 1}`, event.id, articulation, anchorX, index, context));
+        marks.push(articulationMark(`${event.id}-articulation-${index + 1}`, event.id, articulation, anchorX, index, context, event.articulationPlacement ?? "above"));
       }
     }
   }
   return marks;
+}
+function chordSymbolText(symbol) {
+  const alteration = (value) => {
+    if (value === 0)
+      return "";
+    if (value === 1)
+      return "\u266F";
+    if (value === -1)
+      return "\u266D";
+    if (value === 2)
+      return "\u{1D12A}";
+    if (value === -2)
+      return "\u{1D12B}";
+    return value > 0 ? `+${value}` : String(value);
+  };
+  const degrees = (symbol.alterations ?? []).map((item) => {
+    const type = item.type ?? "alter";
+    if (type === "add")
+      return `add${alteration(item.alter)}${item.degree}`;
+    if (type === "subtract")
+      return `no${item.degree}`;
+    return `${alteration(item.alter)}${item.degree}`;
+  }).join("");
+  const bass = symbol.bass === void 0 ? "" : `/${symbol.bass.step}${alteration(symbol.bass.alter)}`;
+  return `${symbol.root.step}${alteration(symbol.root.alter)}${symbol.quality}${degrees}${bass}`;
+}
+function resolveCollisionAwareMarks(voices, marks, context, diagnostics) {
+  const padding = context.staffSpace * 0.08;
+  const fixedGeometry = voices.flatMap((voice) => [
+    ...voice.noteheads,
+    ...voice.stems,
+    ...voice.rests,
+    ...voice.accidentals,
+    ...voice.dots,
+    ...voice.flags,
+    ...voice.beams
+  ]).map(({ bounds }) => bounds);
+  const isTarget = (mark) => mark.kind === "articulation" || mark.kind === "chord-symbol";
+  const occupied = [...fixedGeometry, ...marks.filter((mark) => !isTarget(mark)).map((mark) => mark.bounds)];
+  const targets = marks.map((mark, index) => ({ mark, index })).filter(({ mark }) => isTarget(mark)).sort((left, right) => left.mark.anchor.x - right.mark.anchor.x || (left.mark.sourceId < right.mark.sourceId ? -1 : left.mark.sourceId > right.mark.sourceId ? 1 : 0));
+  const resolved = [...marks];
+  const laneLimit = 12;
+  for (const { mark: original, index } of targets) {
+    let mark = original;
+    if (mark.kind === "chord-symbol") {
+      const minimumCenter = context.originX + padding + mark.bounds.width / 2;
+      const maximumCenter = context.originX + context.width - padding - mark.bounds.width / 2;
+      if (minimumCenter > maximumCenter) {
+        diagnostics.push({ severity: "warning", code: "GEOMETRY_CHORD_SYMBOL_OVERFLOW", message: `Chord symbol ${mark.sourceId} is wider than its measure` });
+        resolved[index] = mark;
+        occupied.push(mark.bounds);
+        continue;
+      }
+      const centerX = Math.max(minimumCenter, Math.min(maximumCenter, mark.anchor.x));
+      mark = shiftMark(mark, centerX - mark.anchor.x, 0);
+    }
+    const step = Math.max(mark.bounds.height + padding * 2, context.staffSpace * (mark.kind === "chord-symbol" ? 1.2 : 0.75));
+    const offsets = mark.kind === "chord-symbol" ? Array.from({ length: laneLimit + 1 }, (_, lane) => -lane * step) : articulationLaneOffsets(mark.placement ?? "above", step, laneLimit);
+    let placed;
+    for (const offset of offsets) {
+      const candidate = shiftMark(mark, 0, offset);
+      if (!occupied.some((bounds) => rectanglesOverlap(expandRect(candidate.bounds, padding), bounds))) {
+        placed = candidate;
+        occupied.push(candidate.bounds);
+        break;
+      }
+    }
+    if (placed === void 0) {
+      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
+      diagnostics.push({ severity: "warning", code, message: `${mark.kind} ${mark.sourceId} could not be placed without overlap within ${laneLimit} deterministic lanes` });
+      placed = mark;
+      occupied.push(mark.bounds);
+    }
+    resolved[index] = placed;
+  }
+  return resolved;
+}
+function articulationLaneOffsets(placement, step, laneLimit) {
+  return Array.from({ length: laneLimit + 1 }, (_, lane) => (placement === "above" ? -1 : 1) * lane * step);
+}
+function shiftMark(mark, x, y) {
+  return {
+    ...mark,
+    anchor: { x: mark.anchor.x + x, y: mark.anchor.y + y },
+    bounds: { ...mark.bounds, x: mark.bounds.x + x, y: mark.bounds.y + y }
+  };
 }
 function detectCollisions(voices, marks, diagnostics) {
   const items = voices.flatMap((voice) => [
@@ -4057,10 +4182,15 @@ var DEFINITIONS = [
   { id: "time-signature", name: "M Sharing time signature", provenance: "m-sharing-original", metrics: { width: 1.1, height: 2, advance: 1.3, baseline: 0.5 } },
   { id: "segno", name: "M Sharing segno navigation mark", provenance: "m-sharing-original", metrics: { width: 1.4, height: 2.2, advance: 1.6, baseline: 0.5 } },
   { id: "coda", name: "M Sharing coda navigation mark", provenance: "m-sharing-original", metrics: { width: 1.8, height: 1.8, advance: 2, baseline: 0.5 } },
+  { id: "articulation-staccato", name: "M Sharing staccato articulation", provenance: "m-sharing-original", metrics: { width: 0.55, height: 0.55, advance: 0.7, baseline: 0.5 } },
+  { id: "articulation-staccatissimo", name: "M Sharing staccatissimo articulation", provenance: "m-sharing-original", metrics: { width: 0.7, height: 0.8, advance: 0.85, baseline: 0.5 } },
+  { id: "articulation-accent", name: "M Sharing accent articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.8, advance: 1.1, baseline: 0.5 } },
+  { id: "articulation-marcato", name: "M Sharing marcato articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.9, advance: 1.1, baseline: 0.5 } },
+  { id: "articulation-tenuto", name: "M Sharing tenuto articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.35, advance: 1.1, baseline: 0.5 } },
   { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } }
 ];
 var CATALOG2 = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
-var GLYPH_CATALOG_VERSION = "phase-7-v1";
+var GLYPH_CATALOG_VERSION = "phase-7-v2";
 function glyphDefinition(id) {
   const definition = CATALOG2.get(id);
   if (definition === void 0)
@@ -4081,6 +4211,19 @@ function glyphIdForAccidental(alter) {
     return "accidental-double-sharp";
   if (alter === -2)
     return "accidental-double-flat";
+  return void 0;
+}
+function articulationGlyphId(value) {
+  if (value === "staccato")
+    return "articulation-staccato";
+  if (value === "staccatissimo")
+    return "articulation-staccatissimo";
+  if (value === "accent")
+    return "articulation-accent";
+  if (value === "strong-accent" || value === "marcato")
+    return "articulation-marcato";
+  if (value === "tenuto")
+    return "articulation-tenuto";
   return void 0;
 }
 
@@ -4112,7 +4255,7 @@ function renderScoreSvg(geometry, options = {}) {
     `role="img"`,
     `aria-labelledby="score-title${options.description === void 0 ? "" : " score-description"}"`,
     `data-renderer="m-sharing-notation-svg"`,
-    `data-glyph-catalog="phase-7-v1"`
+    `data-glyph-catalog="${GLYPH_CATALOG_VERSION}"`
   ];
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
@@ -4316,9 +4459,34 @@ function renderSlur(item) {
 function renderMark(item) {
   const event = item.eventId === void 0 ? "" : ` data-event-id="${escapeXml3(item.eventId)}"`;
   const verse = item.verse === void 0 ? "" : ` data-verse="${escapeXml3(item.verse)}"`;
+  const placement = item.placement === void 0 ? "" : ` data-placement="${item.placement}"`;
   if (item.kind === "direction" && (item.value === "segno" || item.value === "coda"))
     return navigationGlyph(item, item.value, event);
-  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml3(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml3(item.value)}">${escapeXml3(item.value)}</text>`;
+  if (item.kind === "articulation") {
+    const glyph = articulationGlyphId(item.value);
+    if (glyph !== void 0)
+      return renderArticulation(item, glyph, placement);
+  }
+  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml3(item.sourceId)}"${event}${verse}${placement} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml3(item.value)}">${escapeXml3(item.value)}</text>`;
+}
+function renderArticulation(item, glyph, placement) {
+  const { x, y, width, height } = item.bounds;
+  const centerX = item.anchor.x;
+  const centerY = item.anchor.y;
+  const strokeWidth = Math.max(0.8, height * 0.14);
+  let body;
+  if (glyph === "articulation-staccato") {
+    body = `circle cx="${formatNumber(centerX)}" cy="${formatNumber(centerY)}" r="${formatNumber(Math.min(width, height) * 0.17)}" fill="currentColor"`;
+  } else if (glyph === "articulation-staccatissimo") {
+    body = `path d="M ${formatNumber(centerX - width * 0.24)} ${formatNumber(centerY - height * 0.15)} L ${formatNumber(centerX + width * 0.24)} ${formatNumber(centerY - height * 0.15)} L ${formatNumber(centerX)} ${formatNumber(centerY + height * 0.28)} Z" fill="currentColor"`;
+  } else if (glyph === "articulation-accent") {
+    body = `path d="M ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.18)} L ${formatNumber(x + width * 0.82)} ${formatNumber(centerY)} L ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.82)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"`;
+  } else if (glyph === "articulation-marcato") {
+    body = `path d="M ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.78)} L ${formatNumber(centerX)} ${formatNumber(y + height * 0.18)} L ${formatNumber(x + width * 0.82)} ${formatNumber(y + height * 0.78)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"`;
+  } else {
+    body = `path d="M ${formatNumber(x + width * 0.16)} ${formatNumber(centerY)} H ${formatNumber(x + width * 0.84)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round"`;
+  }
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="articulation" data-source-id="${escapeXml3(item.sourceId)}"${item.eventId === void 0 ? "" : ` data-event-id="${escapeXml3(item.eventId)}"`}${placement} data-glyph-id="${glyph}" aria-label="${escapeXml3(item.value)}" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
 }
 function navigationGlyph(item, glyph, event) {
   const definition = glyphDefinition(glyph);
@@ -4768,6 +4936,7 @@ export {
   applyHistoryCommand,
   applyHistoryTransaction,
   applyTransaction,
+  articulationGlyphId,
   articulationMark,
   beamForHeads,
   compareTimingPositions,

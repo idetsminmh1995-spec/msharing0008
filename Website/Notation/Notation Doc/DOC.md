@@ -2760,3 +2760,46 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 This does not claim cross-system lyric extender continuation, complete lyric hyphen collision policy, dynamic hairpin semantics, or multi-staff collision resolution. Those remain the narrowed TODO boundary. Unsupported or unrelated geometry overlaps continue to produce the engine's stable collision diagnostics.
+
+
+## Phase 7 — bounded articulation and chord-symbol placement
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for the declared bounded subset; Phase 7 remains in progress.
+
+### Scope and implementation
+
+MusicXML articulation placement (`above`/`below`) is preserved through import/export and applied to renderer-neutral mark geometry. Chord-symbol degrees retain `add`, `alter`, and `subtract` types through import/export and are rendered deterministically with their root, quality, degree modifiers, and optional bass. Articulations and chord symbols are assigned to bounded collision-aware vertical lanes; the placement pass retains stable diagnostics when lane limits prevent placement and reports overwide chord symbols explicitly. The renderer uses owned M Sharing vector glyphs for the supported common articulations, with readable text fallback for unowned articulation names.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/glyphs.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/phase-7-articulation-chord-placement.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-articulation-chord-placement.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Engine/test/svg.test.mjs`
+- `Website/Web/Web/notation-engine.js` (canonical browser runtime)
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/phase-7-articulation-chord-placement.test.mjs -> 3 passed, 0 failed
+npm run verify -> 165 passed, 0 failed, 5 existing TODO; release check passed (253 files, version 0.1.0)
+```
+
+The acceptance tests cover deterministic SVG and geometry, no overlap for the fixture's articulation/chord-symbol marks against event and measure-mark geometry, exact stable unresolved-articulation and chord-overflow diagnostics, and MusicXML semantic round-trip for articulation placement and chord-degree type.
+
+### Boundary and remaining work
+
+This slice does not claim complete chord-quality nomenclature, family-specific orchestral/bowing semantics, cross-staff collision resolution, or unbounded placement. Unsupported articulations remain represented as text. Broader conventions and additional cross-staff/layout cases remain separate Phase 7 work.

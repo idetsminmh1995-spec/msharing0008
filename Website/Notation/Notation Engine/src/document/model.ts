@@ -28,6 +28,16 @@ export interface LyricSyllable {
   readonly extend?: "start" | "continue" | "stop";
 }
 
+export type ArticulationPlacement = "above" | "below";
+export type ChordSymbolDegreeType = "alter" | "add" | "subtract";
+
+export interface ChordSymbolDegree {
+  readonly degree: number;
+  readonly alter: number;
+  /** Omitted means `alter` for backwards-compatible score documents. */
+  readonly type?: ChordSymbolDegreeType;
+}
+
 export interface GraceNote {
   readonly pitch: Pitch;
   readonly slash?: boolean;
@@ -62,6 +72,7 @@ export interface NoteEvent {
   readonly slurStart?: boolean;
   readonly slurStop?: boolean;
   readonly articulations?: readonly string[];
+  readonly articulationPlacement?: ArticulationPlacement;
   readonly lyrics?: readonly string[];
   readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
@@ -87,6 +98,7 @@ export interface UnpitchedEvent {
   readonly displayOctave: number;
   readonly instrumentId?: string;
   readonly articulations?: readonly string[];
+  readonly articulationPlacement?: ArticulationPlacement;
   readonly tuplet?: TupletRatio;
 }
 
@@ -107,6 +119,7 @@ export interface ChordEvent {
   readonly slurStop?: boolean;
   readonly tuplet?: TupletRatio;
   readonly articulations?: readonly string[];
+  readonly articulationPlacement?: ArticulationPlacement;
   readonly lyrics?: readonly string[];
   readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
@@ -140,7 +153,7 @@ export interface ChordSymbol {
   readonly staffNumber: number;
   readonly root: Readonly<{ readonly step: Pitch["step"]; readonly alter: number }>;
   readonly quality: string;
-  readonly alterations?: readonly Readonly<{ readonly degree: number; readonly alter: number }>[];
+  readonly alterations?: readonly ChordSymbolDegree[];
   readonly bass?: Readonly<{ readonly step: Pitch["step"]; readonly alter: number }>;
 }
 
@@ -332,7 +345,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           if (!("ABCDEFG" as string).includes(symbol.root.step) || !Number.isFinite(symbol.root.alter)) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ROOT", message: `Chord symbol ${symbol.id} has an invalid root` });
           if (symbol.quality.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_QUALITY", message: `Chord symbol ${symbol.id} quality must not be empty` });
           if (symbol.bass !== undefined && (!("ABCDEFG" as string).includes(symbol.bass.step) || !Number.isFinite(symbol.bass.alter))) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_BASS", message: `Chord symbol ${symbol.id} has an invalid bass note` });
-          for (const alteration of symbol.alterations ?? []) if (!Number.isInteger(alteration.degree) || alteration.degree < 1 || alteration.degree > 13 || !Number.isFinite(alteration.alter)) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ALTERATION", message: `Chord symbol ${symbol.id} has an invalid degree alteration` });
+          for (const alteration of symbol.alterations ?? []) {
+            if (!Number.isInteger(alteration.degree) || alteration.degree < 1 || alteration.degree > 13 || !Number.isFinite(alteration.alter) || (alteration.type !== undefined && !["alter", "add", "subtract"].includes(alteration.type))) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ALTERATION", message: `Chord symbol ${symbol.id} has an invalid degree alteration` });
+          }
         }
         for (const direction of measure.directions ?? []) {
           checkUniqueId(direction.id, "direction", ids, diagnostics);
@@ -405,6 +420,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
               diagnostics.push({ severity: "error", code: "INVALID_EVENT_ONSET", message: `Event ${event.id} onset must be finite and non-negative` });
             }
             validateDuration(event.duration, event.id, diagnostics);
+            if (event.kind !== "rest" && event.articulationPlacement !== undefined && event.articulationPlacement !== "above" && event.articulationPlacement !== "below") {
+              diagnostics.push({ severity: "error", code: "INVALID_ARTICULATION_PLACEMENT", message: `Event ${event.id} articulation placement must be above or below` });
+            }
             if (event.duration === undefined || event.duration === null || typeof event.duration !== "object") {
               continue;
             }

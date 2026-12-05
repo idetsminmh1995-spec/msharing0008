@@ -57,6 +57,7 @@ export interface MarkGeometry {
   /** Semantic note/chord that owns the mark, when applicable. */
   readonly eventId?: string;
   readonly verse?: string;
+  readonly placement?: "above" | "below";
   readonly value: string;
   readonly bounds: Rect;
   readonly anchor: Point;
@@ -222,13 +223,17 @@ export function articulationMark(
   anchorX: number,
   index: number,
   context: GeometryMeasureContext,
+  placement: "above" | "below" = "above",
 ): MarkGeometry {
   const width = context.staffSpace * Math.max(0.8, Math.min(2.2, value.length * 0.12));
-  const y = context.originY - context.staffSpace * (1.8 + index * 0.55);
+  const y = placement === "above"
+    ? context.originY - context.staffSpace * (1.8 + index * 0.7)
+    : context.originY + context.staffSpace * (5.8 + index * 0.7);
   return {
     kind: "articulation",
     sourceId,
     eventId,
+    placement,
     value,
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.25, width, height: context.staffSpace * 0.5 },

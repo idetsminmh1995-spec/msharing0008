@@ -15,8 +15,11 @@ export {
   validateScore,
   type ChordEvent,
   type ChordSymbol,
+  type ChordSymbolDegree,
+  type ChordSymbolDegreeType,
   type BarlineMark,
   type CreateScoreOptions,
+  type ArticulationPlacement,
   type DirectionMark,
   type InstrumentFamily,
   type InstrumentConvention,
@@ -181,6 +184,7 @@ export {
 
 export {
   GLYPH_CATALOG_VERSION,
+  articulationGlyphId,
   glyphCatalog,
   glyphDefinition,
   glyphIdForAccidental,

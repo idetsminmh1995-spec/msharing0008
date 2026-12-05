@@ -1,5 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { BeamMarker, ChordEvent, Measure, NoteEvent, Part, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
+import type { BeamMarker, ChordEvent, ChordSymbol, Measure, NoteEvent, Part, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
 import { effectiveTimingDuration, timingPositionValue } from "../music/primitives.js";
 import { percussionInstrumentMapping, type PercussionInstrumentMapping } from "../music/percussion.js";
 import {
@@ -332,7 +332,7 @@ function engraveMeasureCore(
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
-  const marks = collectMarks(measure, voices, context);
+  const marks = resolveCollisionAwareMarks(voices, collectMarks(measure, voices, context), context, diagnostics);
   const allGeometry: GeometryBase[] = [
     staff,
     ...voices.flatMap((voice) => [
@@ -739,10 +739,7 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
     const measureDuration = context.meter.beats / context.meter.beatUnit;
     const x = context.originX + context.staffSpace * 2 + Math.max(0, Math.min(1, onset / measureDuration)) * (context.width - context.staffSpace * 4);
-    const rootAlter = symbol.root.alter === 0 ? "" : symbol.root.alter === 1 ? "♯" : symbol.root.alter === -1 ? "♭" : symbol.root.alter > 0 ? `+${symbol.root.alter}` : String(symbol.root.alter);
-    const alterations = (symbol.alterations ?? []).map((item) => `${item.alter < 0 ? "♭" : item.alter > 0 ? "♯" : ""}${item.degree}`).join("");
-    const bass = symbol.bass === undefined ? "" : `/${symbol.bass.step}${symbol.bass.alter === 1 ? "♯" : symbol.bass.alter === -1 ? "♭" : ""}`;
-    const value = `${symbol.root.step}${rootAlter}${symbol.quality}${alterations}${bass}`;
+    const value = chordSymbolText(symbol);
     marks.push({ ...textMark(symbol.id, value, x, context, false), kind: "chord-symbol" });
   }
   for (const voice of measure.voices) {
@@ -773,11 +770,105 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
         marks.push({ ...mark, eventId: event.id });
       }
       for (const [index, articulation] of (event.articulations ?? []).entries()) {
-        marks.push(articulationMark(`${event.id}-articulation-${index + 1}`, event.id, articulation, anchorX, index, context));
+        marks.push(articulationMark(`${event.id}-articulation-${index + 1}`, event.id, articulation, anchorX, index, context, event.articulationPlacement ?? "above"));
       }
     }
   }
   return marks;
+}
+
+function chordSymbolText(symbol: ChordSymbol): string {
+  const alteration = (value: number): string => {
+    if (value === 0) return "";
+    if (value === 1) return "♯";
+    if (value === -1) return "♭";
+    if (value === 2) return "𝄪";
+    if (value === -2) return "𝄫";
+    return value > 0 ? `+${value}` : String(value);
+  };
+  const degrees = (symbol.alterations ?? []).map((item) => {
+    const type = item.type ?? "alter";
+    if (type === "add") return `add${alteration(item.alter)}${item.degree}`;
+    if (type === "subtract") return `no${item.degree}`;
+    return `${alteration(item.alter)}${item.degree}`;
+  }).join("");
+  const bass = symbol.bass === undefined ? "" : `/${symbol.bass.step}${alteration(symbol.bass.alter)}`;
+  return `${symbol.root.step}${alteration(symbol.root.alter)}${symbol.quality}${degrees}${bass}`;
+}
+
+function resolveCollisionAwareMarks(
+  voices: readonly VoiceGeometry[],
+  marks: readonly MarkGeometry[],
+  context: GeometryMeasureContext,
+  diagnostics: Diagnostic[],
+): MarkGeometry[] {
+  const padding = context.staffSpace * 0.08;
+  const fixedGeometry = voices.flatMap((voice) => [
+    ...voice.noteheads,
+    ...voice.stems,
+    ...voice.rests,
+    ...voice.accidentals,
+    ...voice.dots,
+    ...voice.flags,
+    ...voice.beams,
+  ]).map(({ bounds }) => bounds);
+  const isTarget = (mark: MarkGeometry): boolean => mark.kind === "articulation" || mark.kind === "chord-symbol";
+  const occupied = [...fixedGeometry, ...marks.filter((mark) => !isTarget(mark)).map((mark) => mark.bounds)];
+  const targets = marks.map((mark, index) => ({ mark, index })).filter(({ mark }) => isTarget(mark)).sort((left, right) =>
+    left.mark.anchor.x - right.mark.anchor.x || (left.mark.sourceId < right.mark.sourceId ? -1 : left.mark.sourceId > right.mark.sourceId ? 1 : 0),
+  );
+  const resolved = [...marks];
+  const laneLimit = 12;
+
+  for (const { mark: original, index } of targets) {
+    let mark = original;
+    if (mark.kind === "chord-symbol") {
+      const minimumCenter = context.originX + padding + mark.bounds.width / 2;
+      const maximumCenter = context.originX + context.width - padding - mark.bounds.width / 2;
+      if (minimumCenter > maximumCenter) {
+        diagnostics.push({ severity: "warning", code: "GEOMETRY_CHORD_SYMBOL_OVERFLOW", message: `Chord symbol ${mark.sourceId} is wider than its measure` });
+        resolved[index] = mark;
+        occupied.push(mark.bounds);
+        continue;
+      }
+      const centerX = Math.max(minimumCenter, Math.min(maximumCenter, mark.anchor.x));
+      mark = shiftMark(mark, centerX - mark.anchor.x, 0);
+    }
+
+    const step = Math.max(mark.bounds.height + padding * 2, context.staffSpace * (mark.kind === "chord-symbol" ? 1.2 : 0.75));
+    const offsets = mark.kind === "chord-symbol"
+      ? Array.from({ length: laneLimit + 1 }, (_, lane) => -lane * step)
+      : articulationLaneOffsets(mark.placement ?? "above", step, laneLimit);
+    let placed: MarkGeometry | undefined;
+    for (const offset of offsets) {
+      const candidate = shiftMark(mark, 0, offset);
+      if (!occupied.some((bounds) => rectanglesOverlap(expandRect(candidate.bounds, padding), bounds))) {
+        placed = candidate;
+        occupied.push(candidate.bounds);
+        break;
+      }
+    }
+    if (placed === undefined) {
+      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
+      diagnostics.push({ severity: "warning", code, message: `${mark.kind} ${mark.sourceId} could not be placed without overlap within ${laneLimit} deterministic lanes` });
+      placed = mark;
+      occupied.push(mark.bounds);
+    }
+    resolved[index] = placed;
+  }
+  return resolved;
+}
+
+function articulationLaneOffsets(placement: "above" | "below", step: number, laneLimit: number): number[] {
+  return Array.from({ length: laneLimit + 1 }, (_, lane) => (placement === "above" ? -1 : 1) * lane * step);
+}
+
+function shiftMark(mark: MarkGeometry, x: number, y: number): MarkGeometry {
+  return {
+    ...mark,
+    anchor: { x: mark.anchor.x + x, y: mark.anchor.y + y },
+    bounds: { ...mark.bounds, x: mark.bounds.x + x, y: mark.bounds.y + y },
+  };
 }
 
 function detectCollisions(voices: readonly VoiceGeometry[], marks: readonly MarkGeometry[], diagnostics: Diagnostic[]): void {
