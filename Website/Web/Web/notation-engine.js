@@ -150,6 +150,8 @@ function validateScore(document) {
       if (part.staves.length === 2 && part.staves[0]?.measures.length !== part.staves[1]?.measures.length)
         diagnostics.push({ severity: "error", code: "KEYBOARD_STAFF_MEASURE_MISMATCH", message: `Keyboard part ${part.id} requires aligned measure counts across its two staves` });
     }
+    for (const staff of part.staves)
+      validateTablatureStaff(staff, diagnostics);
     for (const [staffIndex, staff] of part.staves.entries()) {
       checkUniqueId(staff.id, "staff", ids, diagnostics);
       if (staff.measures.length === 0) {
@@ -469,6 +471,38 @@ function validateTuplet(tuplet, eventId, diagnostics) {
     });
   }
 }
+function validateTablatureStaff(staff, diagnostics) {
+  if (staff.notationKind !== "tablature") {
+    if (staff.tuning !== void 0)
+      diagnostics.push({ severity: "error", code: "TAB_TUNING_ON_STANDARD_STAFF", message: `Staff ${staff.id} has tuning metadata but is not a tablature staff` });
+    return;
+  }
+  const tuning = staff.tuning ?? [];
+  if (tuning.length < 1 || tuning.length > 12)
+    diagnostics.push({ severity: "error", code: "INVALID_TAB_TUNING", message: `Tablature staff ${staff.id} must have between 1 and 12 tuned strings` });
+  tuning.forEach((pitch, index) => validatePitch(pitch, `${staff.id}-string-${index + 1}`, diagnostics));
+  for (const measure of staff.measures)
+    for (const voice of measure.voices)
+      for (const event of voice.events) {
+        const positions = event.kind === "note" ? event.tablature === void 0 ? [] : [event.tablature] : event.kind === "chord" ? event.tablaturePositions ?? [] : [];
+        if ((event.kind === "note" || event.kind === "chord") && positions.length === 0)
+          diagnostics.push({ severity: "warning", code: "TAB_EVENT_WITHOUT_POSITION", message: `Tablature event ${event.id} has no string/fret position` });
+        for (const position of positions) {
+          if (!Number.isInteger(position.string) || position.string < 1 || position.string > tuning.length)
+            diagnostics.push({ severity: "error", code: "INVALID_TAB_STRING", message: `Tablature event ${event.id} references string ${String(position.string)} outside tuning` });
+          if (!Number.isInteger(position.fret) || position.fret < 0 || position.fret > fretsForStaff(staff))
+            diagnostics.push({ severity: "error", code: "INVALID_TAB_FRET", message: `Tablature event ${event.id} has an invalid fret` });
+          if (position.linkedEventId !== void 0 && position.linkedEventId.trim().length === 0)
+            diagnostics.push({ severity: "error", code: "INVALID_TAB_LINK", message: `Tablature event ${event.id} has an empty linked standard-note id` });
+          for (const technique of position.techniques ?? [])
+            if (!["hammer-on", "pull-off", "slide", "bend"].includes(technique))
+              diagnostics.push({ severity: "error", code: "UNSUPPORTED_TAB_TECHNIQUE", message: `Tablature event ${event.id} has an unsupported technique` });
+        }
+      }
+}
+function fretsForStaff(_staff) {
+  return 36;
+}
 function validateInstrumentRange(part, diagnostics) {
   const range = part.instrument?.range;
   if (range === void 0 || !isValidPitch(range.lowest) || !isValidPitch(range.highest))
@@ -552,6 +586,127 @@ function isScoreRootShape(value) {
     return false;
   const candidate = value;
   return "schemaVersion" in candidate && typeof candidate.id === "string" && typeof candidate.title === "string" && Array.isArray(candidate.parts);
+}
+
+// dist/music/tablature.js
+var DEFAULTS = { measureWidth: 180, stringSpacing: 10, originX: 0, originY: 0 };
+function linkTablature(document) {
+  const diagnostics = [];
+  const parts = document.parts.map((part) => {
+    const standardStaves = part.staves.filter((staff) => staff.notationKind !== "tablature");
+    const standardEvents = standardStaves.flatMap((staff) => staff.measures.flatMap((measure) => measure.voices.flatMap((voice) => voice.events.filter(isPitchedEvent).map((event) => ({ event })))));
+    const staves = part.staves.map((staff) => staff.notationKind !== "tablature" ? staff : linkTabStaff(staff, standardEvents, diagnostics));
+    return { ...part, staves };
+  });
+  return { document: { ...document, parts }, diagnostics };
+}
+function linkTabStaff(staff, standardEvents, diagnostics) {
+  const measures = staff.measures.map((measure) => ({
+    ...measure,
+    voices: measure.voices.map((voice) => ({
+      ...voice,
+      events: voice.events.map((event) => {
+        if (event.kind === "note" && event.tablature !== void 0) {
+          const match = findMatch(event.pitch, event, standardEvents);
+          return { ...event, tablature: linkedPosition(event.tablature, match, event.id, diagnostics) };
+        }
+        if (event.kind === "chord" && event.tablaturePositions !== void 0) {
+          const positions = event.tablaturePositions.map((position, index) => {
+            const pitch = event.pitches[index];
+            const match = pitch === void 0 ? void 0 : findMatch(pitch, event, standardEvents);
+            return linkedPosition(position, match, event.id, diagnostics);
+          });
+          return { ...event, tablaturePositions: positions };
+        }
+        return event;
+      })
+    }))
+  }));
+  return { ...staff, measures };
+}
+function isPitchedEvent(event) {
+  return event.kind === "note" || event.kind === "chord";
+}
+function findMatch(pitch, tabEvent, standardEvents) {
+  const tabOnset = tabEvent.onsetPosition === void 0 ? tabEvent.onset ?? 0 : timingPositionValue(tabEvent.onsetPosition);
+  const tabDuration = timingPositionValue(effectiveTimingDuration(tabEvent.duration, tabEvent.tuplet));
+  return standardEvents.find(({ event }) => {
+    const onset = event.onsetPosition === void 0 ? event.onset ?? 0 : timingPositionValue(event.onsetPosition);
+    const duration2 = timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
+    if (Math.abs(onset - tabOnset) > 1e-9 || Math.abs(duration2 - tabDuration) > 1e-9)
+      return false;
+    return event.kind === "note" ? samePitch(event.pitch, pitch) : event.pitches.some((candidate) => samePitch(candidate, pitch));
+  })?.event.id;
+}
+function samePitch(left, right) {
+  return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
+}
+function linkedPosition(position, match, eventId, diagnostics) {
+  if (match === void 0) {
+    diagnostics.push({ severity: "warning", code: "TAB_UNLINKED_EVENT", message: `Tablature event ${eventId} has no matching standard-notation event` });
+    return position;
+  }
+  return { ...position, linkedEventId: match };
+}
+function layoutTablature(document, options = {}) {
+  const resolved = { ...DEFAULTS, ...options };
+  const diagnostics = [];
+  const geometry = [];
+  let staffOriginY = resolved.originY;
+  for (const part of document.parts)
+    for (const staff of part.staves) {
+      if (staff.notationKind !== "tablature")
+        continue;
+      const stringCount = staff.tuning?.length ?? 6;
+      const lineY = Array.from({ length: stringCount }, (_, index) => staffOriginY + index * resolved.stringSpacing);
+      const measures = staff.measures.map((measure, measureIndex) => {
+        const x = resolved.originX + measureIndex * resolved.measureWidth;
+        const notes = measure.voices.flatMap((voice) => voice.events.flatMap((event) => tabNotes(event, x, resolved.measureWidth, measure.meter.beats / measure.meter.beatUnit, resolved.stringSpacing, lineY, diagnostics)));
+        return { sourceId: measure.id, x, width: resolved.measureWidth, notes };
+      });
+      geometry.push({ staffId: staff.id, stringCount, lineY, measures });
+      staffOriginY += Math.max(1, stringCount - 1) * resolved.stringSpacing + resolved.stringSpacing * 4;
+    }
+  return { geometry, diagnostics };
+}
+function tabNotes(event, x, width, measureWholeNotes, spacing, lineY, diagnostics) {
+  if (event.kind !== "note" && event.kind !== "chord")
+    return [];
+  const positions = event.kind === "note" ? event.tablature === void 0 ? [] : [event.tablature] : event.tablaturePositions ?? [];
+  const onset = event.onsetPosition === void 0 ? event.onset ?? 0 : timingPositionValue(event.onsetPosition);
+  const centerX = x + spacing * 2 + Math.max(0, Math.min(1, onset / measureWholeNotes)) * (width - spacing * 4);
+  return positions.flatMap((position, index) => {
+    const y = lineY[position.string - 1];
+    if (y === void 0) {
+      diagnostics.push({ severity: "error", code: "TAB_STRING_OUT_OF_GEOMETRY", message: `Tablature event ${event.id} string ${position.string} has no geometry line` });
+      return [];
+    }
+    const bounds = { x: centerX - spacing * 0.55, y: y - spacing * 0.7, width: spacing * 1.1, height: spacing * 1.4 };
+    return [{ sourceId: `${event.id}-tab-${index + 1}`, eventId: event.id, string: position.string, fret: position.fret, techniques: position.techniques ?? [], ...position.linkedEventId === void 0 ? {} : { linkedEventId: position.linkedEventId }, center: { x: centerX, y }, bounds }];
+  });
+}
+function renderTablatureSvg(geometry, title = "M Sharing tablature") {
+  const body = [`<title id="tablature-title">${escapeXml(title)}</title>`, `<g id="tablature-score" data-kind="tablature">`];
+  for (const staff of geometry) {
+    body.push(`<g id="tab-staff-${escapeXml(staff.staffId)}" data-kind="tablature-staff" data-string-count="${staff.stringCount}">`);
+    const lastMeasure = staff.measures[staff.measures.length - 1];
+    for (const [index, y] of staff.lineY.entries())
+      body.push(`<line data-kind="tablature-string" data-string="${index + 1}" x1="0" y1="${format(y)}" x2="${format((lastMeasure?.x ?? 0) + (lastMeasure?.width ?? 0))}" y2="${format(y)}" stroke="currentColor"/>`);
+    for (const measure of staff.measures)
+      for (const note of measure.notes)
+        body.push(`<text data-kind="tablature-fret" data-source-id="${escapeXml(note.sourceId)}" data-linked-event-id="${escapeXml(note.linkedEventId ?? "")}" data-techniques="${escapeXml(note.techniques.join(","))}" x="${format(note.center.x)}" y="${format(note.center.y)}" text-anchor="middle" dominant-baseline="middle">${note.fret}</text>`);
+    body.push("</g>");
+  }
+  body.push("</g>");
+  const width = Math.max(1, ...geometry.flatMap((staff) => staff.measures.map((measure) => measure.x + measure.width)));
+  const height = Math.max(1, ...geometry.flatMap((staff) => staff.lineY.map((line) => line + 20)));
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tablature-title" width="${format(width)}" height="${format(height)}" viewBox="0 0 ${format(width)} ${format(height)}">${body.join("")}</svg>`, diagnostics: [] };
+}
+function format(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+}
+function escapeXml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
 // dist/music/transposition.js
@@ -749,7 +904,9 @@ function parseMusicXml(source, options = {}) {
     title,
     parts
   };
-  return { document, diagnostics };
+  const linked = linkTablature(document);
+  diagnostics.push(...linked.diagnostics);
+  return { document: linked.document, diagnostics };
 }
 function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclarations, diagnostics) {
   warnUnsupportedChildren(node, ["measure"], diagnostics, "UNSUPPORTED_PART_ELEMENT");
@@ -774,7 +931,8 @@ function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclar
       state = parsed.state;
       measures.push(parsed.measure);
     }
-    staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures });
+    const metadata = parseStaffMetadata(measureNodes, staffNumber, diagnostics);
+    staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures, ...metadata });
   }
   const transposition = parsePartTransposition(measureNodes, diagnostics);
   const instrumentName = instrumentNames.get(partId);
@@ -829,6 +987,33 @@ function parsePartTransposition(measures, diagnostics) {
     selected ?? (selected = { chromaticSemitones, diatonicSteps, ...octaveChange === void 0 ? {} : { octaveChange } });
   }
   return selected;
+}
+function parseStaffMetadata(measures, staffNumber, diagnostics) {
+  for (const measure of measures) {
+    const attributes = firstChild(measure, "attributes");
+    const details = staffAttribute(attributes ?? measure, "staff-details", staffNumber);
+    if (details === void 0)
+      continue;
+    warnUnsupportedChildren(details, ["staff-lines", "staff-tuning"], diagnostics, "UNSUPPORTED_STAFF_DETAILS_ELEMENT");
+    const linesText = childText(details, "staff-lines");
+    const lines = linesText === void 0 ? void 0 : parsePositiveInteger(linesText, "INVALID_TAB_STRING_COUNT", "MusicXML staff-lines must be a positive integer", details, diagnostics);
+    const tuning = children(details, "staff-tuning").flatMap((node) => {
+      const line = parsePositiveInteger(attr(node, "line") ?? "", "INVALID_TAB_TUNING_LINE", "MusicXML staff-tuning line must be a positive integer", node, diagnostics);
+      const step = childText(node, "tuning-step");
+      const octave = parseInteger(childText(node, "tuning-octave") ?? "", "INVALID_TAB_TUNING_OCTAVE", "MusicXML tuning-octave must be an integer", node, diagnostics);
+      const alterText = childText(node, "tuning-alter");
+      const alter = alterText === void 0 ? 0 : Number(alterText);
+      if (line === void 0 || octave === void 0 || step === void 0 || !"ABCDEFG".includes(step) || !Number.isInteger(alter)) {
+        diagnostics.push(xmlDiagnostic("warning", "INVALID_TAB_TUNING", "MusicXML staff-tuning requires a valid line, step, octave, and integer alter", node));
+        return [];
+      }
+      return [{ line, pitch: { step, alter, octave } }];
+    }).sort((left, right) => left.line - right.line);
+    if ((lines ?? 0) >= 6 || tuning.length > 0)
+      return { notationKind: "tablature", ...tuning.length === 0 ? {} : { tuning: tuning.map(({ pitch }) => pitch) } };
+    return { notationKind: "standard" };
+  }
+  return {};
 }
 function collectStaffNumbers(measures, diagnostics) {
   const values = /* @__PURE__ */ new Set([1]);
@@ -1175,7 +1360,7 @@ function parseAttributes(node, previous, diagnostics, staffNumber) {
       diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", "Key mode must be major or minor", key));
   }
   let clef = previous.clef;
-  warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves", "transpose"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
+  warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves", "transpose", "staff-details"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
   const clefNode = staffAttribute(node, "clef", staffNumber);
   if (clefNode !== void 0) {
     warnUnsupportedChildren(clefNode, ["sign", "line", "clef-octave-change"], diagnostics, "UNSUPPORTED_CLEF_ELEMENT");
@@ -1245,7 +1430,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_ATTRIBUTE", "Unsupported <tie> attributes were ignored", tie));
   }
   const visualTies = children(node, "notations").flatMap((notations) => {
-    warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied"], diagnostics, "UNSUPPORTED_NOTATION");
+    warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied", "technical"], diagnostics, "UNSUPPORTED_NOTATION");
     return children(notations, "tied");
   });
   for (const tied of visualTies) {
@@ -1290,6 +1475,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     ...tuplet === void 0 ? {} : { tuplet }
   };
   const articulations = parseArticulations(node);
+  const tablature = parseTablaturePosition(node, diagnostics);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const lyricSyllables = parseLyricSyllables(node, diagnostics);
   const beamMarkers = parseBeamMarkers(node, diagnostics);
@@ -1351,8 +1537,25 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     ...articulations.length === 0 ? {} : { articulations },
     ...lyrics.length === 0 ? {} : { lyrics },
     ...lyricSyllables.length === 0 ? {} : { lyricSyllables },
-    ...text === void 0 || text.length === 0 ? {} : { text }
+    ...text === void 0 || text.length === 0 ? {} : { text },
+    ...tablature === void 0 ? {} : { tablature }
   };
+}
+function parseTablaturePosition(node, diagnostics) {
+  const technical = children(node, "notations").flatMap((notations) => children(notations, "technical"))[0];
+  if (technical === void 0)
+    return void 0;
+  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
+  const stringText = childText(technical, "string");
+  const fretText = childText(technical, "fret");
+  const string = stringText === void 0 ? void 0 : Number(stringText);
+  const fret = fretText === void 0 ? void 0 : Number(fretText);
+  if (string === void 0 || fret === void 0 || !Number.isInteger(string) || string < 1 || !Number.isInteger(fret) || fret < 0) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_TAB_POSITION", "Tablature technical data requires a positive string and non-negative fret", technical));
+    return void 0;
+  }
+  const techniques = ["hammer-on", "pull-off", "slide", "bend"].filter((name) => firstChild(technical, name) !== void 0);
+  return { string, fret, ...techniques.length === 0 ? {} : { techniques } };
 }
 function parseBeamMarkers(node, diagnostics) {
   return children(node, "beam").flatMap((beam) => {
@@ -1501,7 +1704,8 @@ function mergeChord(previous, next) {
   const hasAnyTie = (ties) => ties.some((tie) => tie.tieStart === true || tie.tieStop === true);
   if (previous.kind === "chord") {
     const pitchTies = [...previous.pitchTies ?? previous.pitches.map(() => ({})), flags(next)];
-    return { ...previous, pitches: [...previous.pitches, pitch], ...hasAnyTie(pitchTies) ? { pitchTies } : {} };
+    const positions = [...previous.tablaturePositions ?? previous.pitches.map(() => void 0), next.tablature];
+    return { ...previous, pitches: [...previous.pitches, pitch], ...hasAnyTie(pitchTies) ? { pitchTies } : {}, ...positions.some((position) => position !== void 0) ? { tablaturePositions: positions.map((position) => position ?? { string: 1, fret: 0 }) } : {} };
   }
   if (previous.kind === "note") {
     const pitchTies = [flags(previous), flags(next)];
@@ -1519,7 +1723,8 @@ function mergeChord(previous, next) {
       ...previous.articulations === void 0 ? {} : { articulations: previous.articulations },
       ...previous.lyrics === void 0 ? {} : { lyrics: previous.lyrics },
       ...previous.lyricSyllables === void 0 ? {} : { lyricSyllables: previous.lyricSyllables },
-      ...previous.text === void 0 ? {} : { text: previous.text }
+      ...previous.text === void 0 ? {} : { text: previous.text },
+      ...previous.tablature === void 0 && next.tablature === void 0 ? {} : { tablaturePositions: [previous.tablature ?? { string: 1, fret: 0 }, next.tablature ?? { string: 1, fret: 0 }] }
     };
   }
   return null;
@@ -1853,7 +2058,7 @@ function exportMusicXml(document) {
       }
       const available = staffMeasures.filter((item) => item !== void 0);
       const divisions = chooseDivisions(available, diagnostics);
-      const attributes = attributesXml(available, divisions, part.instrument?.transposition);
+      const attributes = attributesXml(available, divisions, part.instrument?.transposition, part.staves);
       let priorCursor = 0;
       let hasPriorVoice = false;
       const body = available.map((staffMeasure, staffIndex) => {
@@ -1880,22 +2085,24 @@ function exportMusicXml(document) {
     }) ?? [];
     if (part.staves.some((staff) => staff.measures.length !== (part.staves[0]?.measures.length ?? 0)))
       diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_MEASURE_MISMATCH", message: `Part ${part.id} has staves with different measure counts` });
-    return `<part id="${escapeXml(part.id)}">${partXml.join("")}</part>`;
+    return `<part id="${escapeXml2(part.id)}">${partXml.join("")}</part>`;
   });
   const partList = document.parts.map((part) => {
-    const instruments = (part.instrumentDeclarations ?? []).map(({ id, name }) => `<score-instrument id="${escapeXml(id)}"><instrument-name>${escapeXml(name)}</instrument-name></score-instrument>`).join("");
-    const fallbackInstrument = instruments.length === 0 && part.instrument !== void 0 ? `<score-instrument id="${escapeXml(`${part.id}-instrument`)}"><instrument-name>${escapeXml(part.instrument.name)}</instrument-name></score-instrument>` : "";
-    return `<score-part id="${escapeXml(part.id)}"><part-name>${escapeXml(part.name)}</part-name>${instruments}${fallbackInstrument}</score-part>`;
+    const instruments = (part.instrumentDeclarations ?? []).map(({ id, name }) => `<score-instrument id="${escapeXml2(id)}"><instrument-name>${escapeXml2(name)}</instrument-name></score-instrument>`).join("");
+    const fallbackInstrument = instruments.length === 0 && part.instrument !== void 0 ? `<score-instrument id="${escapeXml2(`${part.id}-instrument`)}"><instrument-name>${escapeXml2(part.instrument.name)}</instrument-name></score-instrument>` : "";
+    return `<score-part id="${escapeXml2(part.id)}"><part-name>${escapeXml2(part.name)}</part-name>${instruments}${fallbackInstrument}</score-part>`;
   }).join("");
   const source = `<?xml version="1.0" encoding="UTF-8"?>
-<score-partwise version="4.0"><work><work-title>${escapeXml(document.title)}</work-title></work><part-list>${partList}</part-list>${parts.join("")}</score-partwise>`;
+<score-partwise version="4.0"><work><work-title>${escapeXml2(document.title)}</work-title></work><part-list>${partList}</part-list>${parts.join("")}</score-partwise>`;
   return { source, diagnostics };
 }
-function attributesXml(measures, divisions, transposition) {
+function attributesXml(measures, divisions, transposition, staves) {
   const staffCount = measures.length;
   const parts = measures.map((measure, index) => {
     const number = staffCount > 1 ? ` number="${index + 1}"` : "";
-    return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml(measure.keySignature.mode)}</mode></key><time${number}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === void 0 ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === void 0 ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>`;
+    const staff = staves[index];
+    const details = staff?.notationKind === "tablature" ? `<staff-details${number}><staff-lines>${staff.tuning?.length ?? 6}</staff-lines>${(staff.tuning ?? []).map((pitch, tuningIndex) => `<staff-tuning line="${tuningIndex + 1}"><tuning-step>${pitch.step}</tuning-step>${pitch.alter === 0 ? "" : `<tuning-alter>${pitch.alter}</tuning-alter>`}<tuning-octave>${pitch.octave}</tuning-octave></staff-tuning>`).join("")}</staff-details>` : "";
+    return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml2(measure.keySignature.mode)}</mode></key><time${number}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml2(measure.clef.sign)}</sign>${measure.clef.line === void 0 ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === void 0 ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>${details}`;
   }).join("");
   const transpose = transposition === void 0 ? "" : `<transpose><diatonic>${transposition.diatonicSteps}</diatonic><chromatic>${transposition.chromaticSemitones}</chromatic>${transposition.octaveChange === void 0 ? "" : `<octave-change>${transposition.octaveChange}</octave-change>`}</transpose>`;
   return `<attributes><divisions>${divisions}</divisions><staves>${staffCount}</staves>${parts}${transpose}</attributes>`;
@@ -1903,7 +2110,7 @@ function attributesXml(measures, divisions, transposition) {
 function barlineXml(barlines) {
   return (barlines ?? []).map((barline) => {
     const repeat = barline.repeat === void 0 ? "" : `<repeat direction="${barline.repeat.direction}"${barline.repeat.times === void 0 ? "" : ` times="${barline.repeat.times}"`}/>`;
-    const ending = barline.ending === void 0 ? "" : `<ending number="${escapeXml(barline.ending.number)}" type="${barline.ending.type}"/>`;
+    const ending = barline.ending === void 0 ? "" : `<ending number="${escapeXml2(barline.ending.number)}" type="${barline.ending.type}"/>`;
     return `<barline location="${barline.location}">${ending}${repeat}</barline>`;
   }).join("");
 }
@@ -1941,7 +2148,7 @@ function harmonyXml(symbols, staff, divisions, diagnostics) {
     const bass = symbol.bass === void 0 ? "" : `<bass><bass-step>${symbol.bass.step}</bass-step>${symbol.bass.alter === 0 ? "" : `<bass-alter>${symbol.bass.alter}</bass-alter>`}</bass>`;
     const degrees = (symbol.alterations ?? []).map((item) => `<degree><degree-value>${item.degree}</degree-value><degree-alter>${item.alter}</degree-alter><degree-type>alter</degree-type></degree>`).join("");
     const offset = ticks === 0 ? "" : `<offset>${ticks}</offset>`;
-    return `<harmony>${root}<kind>${escapeXml(symbol.quality)}</kind>${bass}${degrees}${offset}<staff>${staff}</staff></harmony>`;
+    return `<harmony>${root}<kind>${escapeXml2(symbol.quality)}</kind>${bass}${degrees}${offset}<staff>${staff}</staff></harmony>`;
   }).join("");
 }
 function voiceXml(voice, divisions, staff, fallbackVoiceNumber, diagnostics) {
@@ -1954,7 +2161,7 @@ function voiceXml(voice, divisions, staff, fallbackVoiceNumber, diagnostics) {
     if (Math.abs(targetTicks / (divisions * 4) - onset) > 1e-12)
       diagnostics.push({ severity: "warning", code: "EXPORT_ONSET_ROUNDED", message: `Event ${event.id} onset was rounded to the selected MusicXML divisions` });
     if (targetTicks > cursor)
-      xml += `<forward><duration>${targetTicks - cursor}</duration><voice>${escapeXml(voiceIdentifier)}</voice><staff>${staff}</staff></forward>`;
+      xml += `<forward><duration>${targetTicks - cursor}</duration><voice>${escapeXml2(voiceIdentifier)}</voice><staff>${staff}</staff></forward>`;
     else if (targetTicks < cursor)
       xml += `<backup><duration>${cursor - targetTicks}</duration></backup>`;
     const exactTicks = event.duration.numerator * divisions * 4 / event.duration.denominator;
@@ -1994,7 +2201,7 @@ function canonicalVoiceIdentifier(voice, fallbackVoiceNumber, diagnostics) {
   return String(fallbackVoiceNumber);
 }
 function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
-  const pitchXml = event.kind === "unpitched" ? `<unpitched><display-step>${event.displayStep}</display-step><display-octave>${event.displayOctave}</display-octave></unpitched>${event.instrumentId === void 0 ? "" : `<instrument id="${escapeXml(event.instrumentId)}"/>`}` : pitch === null ? "<rest/>" : `<pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch>`;
+  const pitchXml = event.kind === "unpitched" ? `<unpitched><display-step>${event.displayStep}</display-step><display-octave>${event.displayOctave}</display-octave></unpitched>${event.instrumentId === void 0 ? "" : `<instrument id="${escapeXml2(event.instrumentId)}"/>`}` : pitch === null ? "<rest/>" : `<pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch>`;
   const chordXml = chordTone ? "<chord/>" : "";
   const tieFlags = chordTie ?? event;
   const ties = "tieStart" in tieFlags && tieFlags.tieStart ? '<tie type="start"/>' : "";
@@ -2007,12 +2214,18 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
     notations.push(`<tuplet type="start"><tuplet-actual><tuplet-number>${event.tuplet.actual}</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>${event.tuplet.normal}</tuplet-number></tuplet-normal></tuplet>`);
   const articulations = "articulations" in event ? event.articulations ?? [] : [];
   if (articulations.length > 0)
-    notations.push(`<articulations>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml(item)}</other-articulation>`).join("")}</articulations>`);
+    notations.push(`<articulations>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml2(item)}</other-articulation>`).join("")}</articulations>`);
   const lyricSyllables = "lyricSyllables" in event ? event.lyricSyllables ?? [] : [];
-  const lyrics = lyricSyllables.length > 0 ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml(lyric.verse)}">${lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml(lyric.text)}</text>${lyric.elision === void 0 ? "" : `<elision>${escapeXml(lyric.elision)}</elision>`}${lyric.extend === void 0 ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("") : "lyrics" in event ? (event.lyrics ?? []).map((text2) => `<lyric><text>${escapeXml(text2)}</text></lyric>`).join("") : "";
-  const text = "text" in event && event.text ? `<text>${escapeXml(event.text)}</text>` : "";
+  const lyrics = lyricSyllables.length > 0 ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml2(lyric.verse)}">${lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml2(lyric.text)}</text>${lyric.elision === void 0 ? "" : `<elision>${escapeXml2(lyric.elision)}</elision>`}${lyric.extend === void 0 ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("") : "lyrics" in event ? (event.lyrics ?? []).map((text2) => `<lyric><text>${escapeXml2(text2)}</text></lyric>`).join("") : "";
+  const text = "text" in event && event.text ? `<text>${escapeXml2(event.text)}</text>` : "";
+  const tabPositions = event.kind === "note" ? event.tablature === void 0 ? [] : [event.tablature] : event.kind === "chord" ? event.tablaturePositions ?? [] : [];
+  if (tabPositions.length > 0)
+    for (const position of tabPositions) {
+      const techniques = (position.techniques ?? []).map((technique) => technique === "bend" ? `<bend><bend-alter>1</bend-alter></bend>` : `<${technique} type="start"/>`).join("");
+      notations.push(`<technical><string>${position.string}</string><fret>${position.fret}</fret>${techniques}</technical>`);
+    }
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
-  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${beams}${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
+  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml2(voice)}</voice>${beams}${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
 }
 function graceNoteXml(grace, voice, staff, divisions, diagnostics) {
   const pitch = grace.pitch;
@@ -2027,7 +2240,7 @@ function graceNoteXml(grace, voice, staff, divisions, diagnostics) {
       diagnostics.push({ severity: "warning", code: "EXPORT_GRACE_MAKE_TIME_ROUNDED", message: "Grace-note make-time was rounded to the selected MusicXML divisions" });
     makeTime = ` make-time="${ticks}"`;
   }
-  return `<note><grace${slash}${previous}${following}${makeTime}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml(voice)}</voice><staff>${staff}</staff></note>`;
+  return `<note><grace${slash}${previous}${following}${makeTime}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml2(voice)}</voice><staff>${staff}</staff></note>`;
 }
 function directionXml(directions, measureTempo, staff, diagnostics) {
   const hasMatchingTempo = measureTempo !== void 0 && directions.some((direction) => direction.kind === "tempo" && Number(direction.value) === measureTempo.beatsPerMinute);
@@ -2038,7 +2251,7 @@ function directionXml(directions, measureTempo, staff, diagnostics) {
       const bpm = Number(direction.value);
       if (!Number.isFinite(bpm) || bpm <= 0) {
         diagnostics.push({ severity: "warning", code: "EXPORT_INVALID_TEMPO_DIRECTION", message: `Direction ${direction.id} has a non-numeric tempo value and was exported as words` });
-        return `<direction${placement}><direction-type><words>${escapeXml(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
+        return `<direction${placement}><direction-type><words>${escapeXml2(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
       }
       const beatUnit = measureTempo?.beatsPerMinute === bpm ? measureTempo.beatUnit : 4;
       const beatUnitName = { 1: "whole", 2: "half", 4: "quarter", 8: "eighth", 16: "16th", 32: "32nd" }[beatUnit];
@@ -2056,11 +2269,11 @@ function directionXml(directions, measureTempo, staff, diagnostics) {
     if (direction.kind === "dynamic" && /^(pppp|ppp|pp|p|mp|mf|f|ff|fff|ffff|sf|sfp|sfpp|fp|rf|rfz|sfz|sffz|fz|n|pf)$/.test(direction.value))
       return `<direction${placement}><direction-type><dynamics><${direction.value}/></dynamics></direction-type><staff>${staff}</staff></direction>`;
     if (direction.kind === "dynamic")
-      return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
-    return `<direction${placement}><direction-type><words>${escapeXml(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
+      return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml2(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
+    return `<direction${placement}><direction-type><words>${escapeXml2(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
   }).join("");
 }
-function escapeXml(value) {
+function escapeXml2(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 function gcd(a, b) {
@@ -2857,14 +3070,14 @@ function collectScoreSpans(sourceMeasures, geometries, staffSpace, diagnostics) 
       const to = records[index + 1];
       if (from === void 0 || to === void 0 || !adjacentEvents(from, to))
         continue;
-      if (!isPitchedEvent(from.event) || !isPitchedEvent(to.event))
+      if (!isPitchedEvent2(from.event) || !isPitchedEvent2(to.event))
         continue;
       const fromEvent = from.event;
       const toEvent = to.event;
       for (const fromHead of from.heads) {
         if (!eventTieFlag(fromEvent, fromHead.pitchIndex, "tieStart"))
           continue;
-        const target = to.heads.find((head) => !matchedTieStops.has(spanToneKey(to, head.pitchIndex)) && samePitch(fromHead.pitch, head.pitch) && eventTieFlag(toEvent, head.pitchIndex, "tieStop"));
+        const target = to.heads.find((head) => !matchedTieStops.has(spanToneKey(to, head.pitchIndex)) && samePitch2(fromHead.pitch, head.pitch) && eventTieFlag(toEvent, head.pitchIndex, "tieStop"));
         if (target === void 0)
           continue;
         matchedTieStarts.add(spanToneKey(from, fromHead.pitchIndex));
@@ -2885,7 +3098,7 @@ function collectScoreSpans(sourceMeasures, geometries, staffSpace, diagnostics) 
       }
     }
     for (const record of records) {
-      if (isPitchedEvent(record.event)) {
+      if (isPitchedEvent2(record.event)) {
         for (const head of record.heads) {
           if (eventTieFlag(record.event, head.pitchIndex, "tieStart") && !matchedTieStarts.has(spanToneKey(record, head.pitchIndex))) {
             diagnostics.push({
@@ -2916,7 +3129,7 @@ function collectScoreSpans(sourceMeasures, geometries, staffSpace, diagnostics) 
 function adjacentEvents(from, to) {
   return to.measureIndex === from.measureIndex || to.measureIndex === from.measureIndex + 1;
 }
-function isPitchedEvent(event) {
+function isPitchedEvent2(event) {
   return event.kind === "note" || event.kind === "chord";
 }
 function eventTieFlag(event, pitchIndex, kind) {
@@ -2927,7 +3140,7 @@ function eventTieFlag(event, pitchIndex, kind) {
 function eventSlurFlag(event, kind) {
   return (event.kind === "note" || event.kind === "chord") && event[kind] === true;
 }
-function samePitch(left, right) {
+function samePitch2(left, right) {
   return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
 }
 function spanToneKey(record, pitchIndex) {
@@ -3733,10 +3946,10 @@ function renderScoreSvg(geometry, options = {}) {
   const width = options.width ?? viewBox.width;
   const height = options.height ?? viewBox.height;
   const body = [];
-  body.push(`<title id="score-title">${escapeXml2(options.title ?? "M Sharing notation score")}</title>`);
+  body.push(`<title id="score-title">${escapeXml3(options.title ?? "M Sharing notation score")}</title>`);
   if (options.description !== void 0)
-    body.push(`<desc id="score-description">${escapeXml2(options.description)}</desc>`);
-  body.push(`<g id="score-geometry" data-kind="score" data-source-id="${escapeXml2(geometry.kind)}">`);
+    body.push(`<desc id="score-description">${escapeXml3(options.description)}</desc>`);
+  body.push(`<g id="score-geometry" data-kind="score" data-source-id="${escapeXml3(geometry.kind)}">`);
   for (const [staffIndex, staff] of geometry.staves.entries()) {
     const semanticStaff = findStaff2(options.document, staff.staffId);
     body.push(renderStaff(staff, semanticStaff, diagnostics, staffIndex + 1));
@@ -3758,13 +3971,13 @@ function renderScoreSvg(geometry, options = {}) {
 }
 function renderStaff(staff, semanticStaff, diagnostics, readingOrder) {
   const children2 = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`)).join("");
-  return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml2(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml2(staff.staffId)}">${children2}</g>`;
+  return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml3(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml3(staff.staffId)}">${children2}</g>`;
 }
 function renderMeasure(measure, semanticMeasure, diagnostics, readingOrder) {
   const children2 = [];
   if (semanticMeasure !== void 0)
     children2.push(renderMeasureHeader(measure, semanticMeasure, diagnostics));
-  children2.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml2(measure.staff.sourceId)}">`);
+  children2.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml3(measure.staff.sourceId)}">`);
   for (const [index, y] of measure.staff.lineY.entries()) {
     const glyph = glyphDefinition("staff-line");
     children2.push(`<line id="${idFor("staff-line", `${measure.staff.sourceId}-${index + 1}`)}" data-glyph-id="${glyph.id}" x1="${formatNumber(measure.staff.bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(measure.staff.bounds.x + measure.staff.bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(glyph.metrics.height)}" vector-effect="non-scaling-stroke"/>`);
@@ -3778,7 +3991,7 @@ function renderMeasure(measure, semanticMeasure, diagnostics, readingOrder) {
     children2.push(renderSlur(slur));
   for (const mark of measure.marks)
     children2.push(renderMark(mark));
-  return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml2(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml2(measure.sourceId)}">${children2.join("")}</g>`;
+  return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml3(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml3(measure.sourceId)}">${children2.join("")}</g>`;
 }
 function renderMeasureHeader(measure, semanticMeasure, diagnostics) {
   const firstLine = measure.staff.lineY[0];
@@ -3809,7 +4022,7 @@ function renderMeasureHeader(measure, semanticMeasure, diagnostics) {
   }
   nextX += keyCount * staffSpace * 0.7 + (keyCount > 0 ? staffSpace * 0.4 : 0);
   children2.push(timeGlyph(`${semanticMeasure.id}-time`, semanticMeasure.meter.beats, semanticMeasure.meter.beatUnit, nextX, centerY, staffSpace));
-  return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml2(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children2.join("")}</g>`;
+  return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml3(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children2.join("")}</g>`;
 }
 function clefGlyph(sourceId, glyph, x, centerY, staffSpace, octaveChange) {
   const width = staffSpace * glyphDefinition(glyph).metrics.width;
@@ -3818,7 +4031,7 @@ function clefGlyph(sourceId, glyph, x, centerY, staffSpace, octaveChange) {
   const path = glyph === "clef-g" ? `M ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y)} C ${formatNumber(x - width * 0.2)} ${formatNumber(bounds.y + height * 0.25)} ${formatNumber(x + width * 1.1)} ${formatNumber(bounds.y + height * 0.5)} ${formatNumber(x + width * 0.3)} ${formatNumber(bounds.y + height * 0.65)} C ${formatNumber(x - width * 0.15)} ${formatNumber(bounds.y + height * 0.85)} ${formatNumber(x + width * 0.9)} ${formatNumber(bounds.y + height)} ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y + height)}` : glyph === "clef-f" ? `M ${formatNumber(x)} ${formatNumber(centerY - staffSpace * 0.35)} q ${formatNumber(width * 0.6)} ${formatNumber(-staffSpace * 0.45)} ${formatNumber(width)} 0 M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY - staffSpace * 0.05)} h ${formatNumber(width * 0.65)} M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY + staffSpace * 0.25)} h ${formatNumber(width * 0.65)}` : glyph === "clef-c" ? `M ${formatNumber(x + width * 0.9)} ${formatNumber(centerY - staffSpace * 0.7)} Q ${formatNumber(x)} ${formatNumber(centerY)} ${formatNumber(x + width * 0.9)} ${formatNumber(centerY + staffSpace * 0.7)} M ${formatNumber(x + width * 0.1)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)} M ${formatNumber(x + width * 0.7)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)}` : `M ${formatNumber(x + width * 0.35)} ${formatNumber(bounds.y)} V ${formatNumber(bounds.y + height)} M ${formatNumber(x + width * 0.65)} ${formatNumber(bounds.y)} V ${formatNumber(bounds.y + height)}`;
   const octave = octaveChange === void 0 ? "" : ` data-octave-change="${octaveChange}"`;
   const label = octaveChange === void 0 ? `clef ${glyph}` : `clef ${glyph} octave ${octaveChange}`;
-  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml2(label)}" data-source-id="${escapeXml2(sourceId)}" data-glyph-id="${glyph}"${octave} aria-label="${escapeXml2(label)}" data-bounds="${rectString(bounds)}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/></g>`;
+  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml3(label)}" data-source-id="${escapeXml3(sourceId)}" data-glyph-id="${glyph}"${octave} aria-label="${escapeXml3(label)}" data-bounds="${rectString(bounds)}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/></g>`;
 }
 function accidentalGlyph(sourceId, glyph, x, centerY, staffSpace) {
   const mapped = glyph === "key-signature-sharp" ? "accidental-sharp" : glyph === "key-signature-flat" ? "accidental-flat" : "accidental-natural";
@@ -3828,14 +4041,14 @@ function accidentalGlyph(sourceId, glyph, x, centerY, staffSpace) {
 function timeGlyph(sourceId, beats, beatUnit, x, centerY, staffSpace) {
   const glyph = glyphDefinition("time-signature");
   const bounds = { x, y: centerY - staffSpace, width: staffSpace * glyph.metrics.width, height: staffSpace * 2 };
-  return `<g id="${idFor("time-signature", sourceId)}" data-kind="time-signature" data-source-id="${escapeXml2(sourceId)}" data-glyph-id="time-signature" aria-label="Time signature ${beats}/${beatUnit}" data-bounds="${rectString(bounds)}"><text x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY - staffSpace * 0.25)}" text-anchor="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(staffSpace)}" fill="currentColor">${beats}</text><text x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY + staffSpace * 0.75)}" text-anchor="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(staffSpace)}" fill="currentColor">${beatUnit}</text></g>`;
+  return `<g id="${idFor("time-signature", sourceId)}" data-kind="time-signature" data-source-id="${escapeXml3(sourceId)}" data-glyph-id="time-signature" aria-label="Time signature ${beats}/${beatUnit}" data-bounds="${rectString(bounds)}"><text x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY - staffSpace * 0.25)}" text-anchor="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(staffSpace)}" fill="currentColor">${beats}</text><text x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY + staffSpace * 0.75)}" text-anchor="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(staffSpace)}" fill="currentColor">${beatUnit}</text></g>`;
 }
 function glyphGroup(sourceId, glyph, bounds, body, label) {
-  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml2(label)}" data-source-id="${escapeXml2(sourceId)}" data-glyph-id="${glyph}" aria-label="${escapeXml2(label)}" data-bounds="${rectString(bounds)}">${body}</g>`;
+  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml3(label)}" data-source-id="${escapeXml3(sourceId)}" data-glyph-id="${glyph}" aria-label="${escapeXml3(label)}" data-bounds="${rectString(bounds)}">${body}</g>`;
 }
 function textGlyph(sourceId, value, glyph, x, centerY, height, label) {
   const bounds = { x, y: centerY - height / 2, width: height, height };
-  return `<text id="${idFor(glyph, sourceId)}" data-kind="${escapeXml2(label)}" data-source-id="${escapeXml2(sourceId)}" data-glyph-id="${glyph}" x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(height)}" fill="currentColor" aria-label="${escapeXml2(label)}">${escapeXml2(value)}</text>`;
+  return `<text id="${idFor(glyph, sourceId)}" data-kind="${escapeXml3(label)}" data-source-id="${escapeXml3(sourceId)}" data-glyph-id="${glyph}" x="${formatNumber(x + bounds.width / 2)}" y="${formatNumber(centerY)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(height)}" fill="currentColor" aria-label="${escapeXml3(label)}">${escapeXml3(value)}</text>`;
 }
 function findStaff2(document, staffId) {
   return document?.parts.flatMap((part) => part.staves).find((staff) => staff.id === staffId);
@@ -3856,7 +4069,7 @@ function renderVoice(voice, diagnostics, readingOrder) {
     children2.push(renderFlag(flag));
   for (const beam of voice.beams)
     children2.push(renderBeam(beam));
-  return `<g id="${idFor("voice", voice.voiceId)}" data-kind="voice" data-source-id="${escapeXml2(voice.voiceId)}" data-reading-order="${readingOrder}" aria-label="Voice ${escapeXml2(voice.voiceId)}">${children2.join("")}</g>`;
+  return `<g id="${idFor("voice", voice.voiceId)}" data-kind="voice" data-source-id="${escapeXml3(voice.voiceId)}" data-reading-order="${readingOrder}" aria-label="Voice ${escapeXml3(voice.voiceId)}">${children2.join("")}</g>`;
 }
 function renderNotehead(item) {
   const glyph = item.noteheadShape === "x" ? "notehead-x" : item.noteheadShape === "diamond" ? "notehead-diamond" : item.noteheadShape === "triangle" ? "notehead-triangle" : item.noteheadShape === "square" ? "notehead-square" : item.filled ? "notehead-filled" : item.bounds.width > item.bounds.height * 1.4 ? "notehead-whole" : "notehead-open";
@@ -3954,17 +4167,17 @@ function renderSlur(item) {
   return element(item, "slur", `path d="${path}" fill="none" stroke="currentColor" stroke-width="0.8"`, `slur ${item.fromEventId} to ${item.toEventId}`, "slur", `${item.fromEventId} ${item.toEventId}`);
 }
 function renderMark(item) {
-  const event = item.eventId === void 0 ? "" : ` data-event-id="${escapeXml2(item.eventId)}"`;
-  const verse = item.verse === void 0 ? "" : ` data-verse="${escapeXml2(item.verse)}"`;
-  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml2(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml2(item.value)}">${escapeXml2(item.value)}</text>`;
+  const event = item.eventId === void 0 ? "" : ` data-event-id="${escapeXml3(item.eventId)}"`;
+  const verse = item.verse === void 0 ? "" : ` data-verse="${escapeXml3(item.verse)}"`;
+  return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml3(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml3(item.value)}">${escapeXml3(item.value)}</text>`;
 }
 function element(item, glyph, body, label, catalogGlyph = glyph, eventId, identity = item.sourceId, instrumentId) {
-  const event = eventId === void 0 ? "" : ` data-event-id="${escapeXml2(eventId)}"`;
-  const instrument = instrumentId === void 0 ? "" : ` data-instrument-id="${escapeXml2(instrumentId)}"`;
-  return `<g id="${idFor(glyph, identity)}" data-kind="${escapeXml2(label)}" data-source-id="${escapeXml2(item.sourceId)}"${event}${instrument} data-glyph-id="${catalogGlyph}" aria-label="${escapeXml2(label)}" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
+  const event = eventId === void 0 ? "" : ` data-event-id="${escapeXml3(eventId)}"`;
+  const instrument = instrumentId === void 0 ? "" : ` data-instrument-id="${escapeXml3(instrumentId)}"`;
+  return `<g id="${idFor(glyph, identity)}" data-kind="${escapeXml3(label)}" data-source-id="${escapeXml3(item.sourceId)}"${event}${instrument} data-glyph-id="${catalogGlyph}" aria-label="${escapeXml3(label)}" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
 }
 function textElement(item, value, glyph, label) {
-  return `<text id="${idFor(glyph, item.sourceId)}" data-kind="${escapeXml2(label)}" data-source-id="${escapeXml2(item.sourceId)}" data-glyph-id="text-fallback" x="${formatNumber(item.bounds.x + item.bounds.width / 2)}" y="${formatNumber(item.bounds.y + item.bounds.height / 2)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height))}" fill="currentColor" aria-label="${escapeXml2(label)}">${escapeXml2(value)}</text>`;
+  return `<text id="${idFor(glyph, item.sourceId)}" data-kind="${escapeXml3(label)}" data-source-id="${escapeXml3(item.sourceId)}" data-glyph-id="text-fallback" x="${formatNumber(item.bounds.x + item.bounds.width / 2)}" y="${formatNumber(item.bounds.y + item.bounds.height / 2)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height))}" fill="currentColor" aria-label="${escapeXml3(label)}">${escapeXml3(value)}</text>`;
 }
 function shapeMarkup(attributes) {
   const space = attributes.indexOf(" ");
@@ -3999,7 +4212,7 @@ function rectString(rect) {
 function formatNumber(value) {
   return Number(value.toFixed(6)).toString();
 }
-function escapeXml2(value) {
+function escapeXml3(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
@@ -4419,6 +4632,8 @@ export {
   glyphIdForAccidental,
   greatestCommonDivisor,
   layoutScore,
+  layoutTablature,
+  linkTablature,
   lyricMark,
   notehead,
   parseCommand,
@@ -4428,6 +4643,7 @@ export {
   redo,
   renderScoreLayoutSvg,
   renderScoreSvg,
+  renderTablatureSvg,
   restGeometry,
   serializeCommand,
   serializeScore,

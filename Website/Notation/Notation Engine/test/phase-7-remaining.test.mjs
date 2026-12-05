@@ -1,7 +1,5 @@
 import test from "node:test";
 
-test.todo("guitar and bass-specific supported marks and deterministic standard-notation rendering remain open; the owned family/transposition/loss-diagnostic slice is covered separately");
-test.todo("linked tablature: string/fret semantics, assignment to standard notes, synchronized rendering, and interchange round-trip");
 test.todo("violin, viola, cello, and orchestral conventions: per-family owned fixtures, supported conventions, and unsupported-feature diagnostics");
 test.todo("navigation: repeat/ending relationships, segno/coda targets, traversal semantics, dedicated glyphs, and round-trip tests");
 test.todo("lyrics and dynamics: melisma/extender spans and collision-aware placement across verses and nearby notation");

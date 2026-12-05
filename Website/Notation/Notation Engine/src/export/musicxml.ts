@@ -1,6 +1,6 @@
 import { effectiveTimingDuration, type Tempo } from "../music/primitives.js";
 import type { Diagnostic } from "../diagnostics.js";
-import type { DirectionMark, GraceNote, Measure, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
+import type { DirectionMark, GraceNote, Measure, Part, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
 
 export interface MusicXmlExportResult {
   readonly source: string;
@@ -38,7 +38,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
       }
       const available = staffMeasures.filter((item): item is Measure => item !== undefined);
       const divisions = chooseDivisions(available, diagnostics);
-      const attributes = attributesXml(available, divisions, part.instrument?.transposition);
+      const attributes = attributesXml(available, divisions, part.instrument?.transposition, part.staves);
       let priorCursor = 0;
       let hasPriorVoice = false;
       const body = available.map((staffMeasure, staffIndex) => {
@@ -74,11 +74,13 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
   return { source, diagnostics };
 }
 
-function attributesXml(measures: readonly Measure[], divisions: number, transposition?: Readonly<{ readonly chromaticSemitones: number; readonly diatonicSteps: number; readonly octaveChange?: number }>): string {
+function attributesXml(measures: readonly Measure[], divisions: number, transposition: Readonly<{ readonly chromaticSemitones: number; readonly diatonicSteps: number; readonly octaveChange?: number }> | undefined, staves: readonly Part["staves"][number][]): string {
   const staffCount = measures.length;
   const parts = measures.map((measure, index) => {
     const number = staffCount > 1 ? ` number="${index + 1}"` : "";
-    return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml(measure.keySignature.mode)}</mode></key><time${number}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === undefined ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === undefined ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>`;
+    const staff = staves[index];
+    const details = staff?.notationKind === "tablature" ? `<staff-details${number}><staff-lines>${staff.tuning?.length ?? 6}</staff-lines>${(staff.tuning ?? []).map((pitch, tuningIndex) => `<staff-tuning line="${tuningIndex + 1}"><tuning-step>${pitch.step}</tuning-step>${pitch.alter === 0 ? "" : `<tuning-alter>${pitch.alter}</tuning-alter>`}<tuning-octave>${pitch.octave}</tuning-octave></staff-tuning>`).join("")}</staff-details>` : "";
+    return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml(measure.keySignature.mode)}</mode></key><time${number}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === undefined ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === undefined ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>${details}`;
   }).join("");
   const transpose = transposition === undefined ? "" : `<transpose><diatonic>${transposition.diatonicSteps}</diatonic><chromatic>${transposition.chromaticSemitones}</chromatic>${transposition.octaveChange === undefined ? "" : `<octave-change>${transposition.octaveChange}</octave-change>`}</transpose>`;
   return `<attributes><divisions>${divisions}</divisions><staves>${staffCount}</staves>${parts}${transpose}</attributes>`;
@@ -183,6 +185,11 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
     ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml(lyric.verse)}">${lyric.syllabic === undefined ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml(lyric.text)}</text>${lyric.elision === undefined ? "" : `<elision>${escapeXml(lyric.elision)}</elision>`}${lyric.extend === undefined ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("")
     : "lyrics" in event ? (event.lyrics ?? []).map((text) => `<lyric><text>${escapeXml(text)}</text></lyric>`).join("") : "";
   const text = "text" in event && event.text ? `<text>${escapeXml(event.text)}</text>` : "";
+  const tabPositions = event.kind === "note" ? (event.tablature === undefined ? [] : [event.tablature]) : event.kind === "chord" ? event.tablaturePositions ?? [] : [];
+  if (tabPositions.length > 0) for (const position of tabPositions) {
+    const techniques = (position.techniques ?? []).map((technique) => technique === "bend" ? `<bend><bend-alter>1</bend-alter></bend>` : `<${technique} type="start"/>`).join("");
+    notations.push(`<technical><string>${position.string}</string><fret>${position.fret}</fret>${techniques}</technical>`);
+  }
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
   return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${beams}${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
 }

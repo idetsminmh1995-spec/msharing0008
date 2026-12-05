@@ -31,6 +31,7 @@ import type {
   Staff,
   Voice,
 } from "../document/model.js";
+import { linkTablature } from "../music/tablature.js";
 
 interface XmlNode {
   readonly name: string;
@@ -159,7 +160,9 @@ export function parseMusicXml(source: string, options: MusicXmlParseOptions = {}
     title,
     parts,
   };
-  return { document, diagnostics };
+  const linked = linkTablature(document);
+  diagnostics.push(...linked.diagnostics);
+  return { document: linked.document, diagnostics };
 }
 
 function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, instrumentNames: ReadonlyMap<string, string>, instrumentDeclarations: NonNullable<Part["instrumentDeclarations"]>, diagnostics: Diagnostic[]): Part {
@@ -184,7 +187,8 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
       state = parsed.state;
       measures.push(parsed.measure);
     }
-    staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures });
+    const metadata = parseStaffMetadata(measureNodes, staffNumber, diagnostics);
+    staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures, ...metadata });
   }
   const transposition = parsePartTransposition(measureNodes, diagnostics);
   const instrumentName = instrumentNames.get(partId);
@@ -237,6 +241,32 @@ function parsePartTransposition(measures: readonly XmlNode[], diagnostics: Diagn
     selected ??= { chromaticSemitones, diatonicSteps, ...(octaveChange === undefined ? {} : { octaveChange }) };
   }
   return selected;
+}
+
+function parseStaffMetadata(measures: readonly XmlNode[], staffNumber: number, diagnostics: Diagnostic[]): Pick<Staff, "notationKind" | "tuning"> {
+  for (const measure of measures) {
+    const attributes = firstChild(measure, "attributes");
+    const details = staffAttribute(attributes ?? measure, "staff-details", staffNumber);
+    if (details === undefined) continue;
+    warnUnsupportedChildren(details, ["staff-lines", "staff-tuning"], diagnostics, "UNSUPPORTED_STAFF_DETAILS_ELEMENT");
+    const linesText = childText(details, "staff-lines");
+    const lines = linesText === undefined ? undefined : parsePositiveInteger(linesText, "INVALID_TAB_STRING_COUNT", "MusicXML staff-lines must be a positive integer", details, diagnostics);
+    const tuning = children(details, "staff-tuning").flatMap((node) => {
+      const line = parsePositiveInteger(attr(node, "line") ?? "", "INVALID_TAB_TUNING_LINE", "MusicXML staff-tuning line must be a positive integer", node, diagnostics);
+      const step = childText(node, "tuning-step");
+      const octave = parseInteger(childText(node, "tuning-octave") ?? "", "INVALID_TAB_TUNING_OCTAVE", "MusicXML tuning-octave must be an integer", node, diagnostics);
+      const alterText = childText(node, "tuning-alter");
+      const alter = alterText === undefined ? 0 : Number(alterText);
+      if (line === undefined || octave === undefined || step === undefined || !"ABCDEFG".includes(step) || !Number.isInteger(alter)) {
+        diagnostics.push(xmlDiagnostic("warning", "INVALID_TAB_TUNING", "MusicXML staff-tuning requires a valid line, step, octave, and integer alter", node));
+        return [];
+      }
+      return [{ line, pitch: { step: step as Pitch["step"], alter, octave } }];
+    }).sort((left, right) => left.line - right.line);
+    if ((lines ?? 0) >= 6 || tuning.length > 0) return { notationKind: "tablature", ...(tuning.length === 0 ? {} : { tuning: tuning.map(({ pitch }) => pitch) }) };
+    return { notationKind: "standard" };
+  }
+  return {};
 }
 
 function collectStaffNumbers(measures: readonly XmlNode[], diagnostics: Diagnostic[]): number[] {
@@ -559,7 +589,7 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
     else if (mode !== "major" && mode !== "minor") diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", "Key mode must be major or minor", key));
   }
   let clef = previous.clef;
-  warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves", "transpose"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
+  warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves", "transpose", "staff-details"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
   const clefNode = staffAttribute(node, "clef", staffNumber);
   if (clefNode !== undefined) {
     warnUnsupportedChildren(clefNode, ["sign", "line", "clef-octave-change"], diagnostics, "UNSUPPORTED_CLEF_ELEMENT");
@@ -622,7 +652,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     if (Object.keys(tie.attributes).some((name) => name !== "type")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_ATTRIBUTE", "Unsupported <tie> attributes were ignored", tie));
   }
   const visualTies = children(node, "notations").flatMap((notations) => {
-    warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied"], diagnostics, "UNSUPPORTED_NOTATION");
+    warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied", "technical"], diagnostics, "UNSUPPORTED_NOTATION");
     return children(notations, "tied");
   });
   for (const tied of visualTies) {
@@ -668,6 +698,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     ...(tuplet === undefined ? {} : { tuplet }),
   };
   const articulations = parseArticulations(node);
+  const tablature = parseTablaturePosition(node, diagnostics);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const lyricSyllables = parseLyricSyllables(node, diagnostics);
   const beamMarkers = parseBeamMarkers(node, diagnostics);
@@ -721,7 +752,24 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(lyricSyllables.length === 0 ? {} : { lyricSyllables }),
     ...(text === undefined || text.length === 0 ? {} : { text }),
+    ...(tablature === undefined ? {} : { tablature }),
   } satisfies NoteEvent;
+}
+
+function parseTablaturePosition(node: XmlNode, diagnostics: Diagnostic[]): { readonly string: number; readonly fret: number } | undefined {
+  const technical = children(node, "notations").flatMap((notations) => children(notations, "technical"))[0];
+  if (technical === undefined) return undefined;
+  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
+  const stringText = childText(technical, "string");
+  const fretText = childText(technical, "fret");
+  const string = stringText === undefined ? undefined : Number(stringText);
+  const fret = fretText === undefined ? undefined : Number(fretText);
+  if (string === undefined || fret === undefined || !Number.isInteger(string) || string < 1 || !Number.isInteger(fret) || fret < 0) {
+    diagnostics.push(xmlDiagnostic("warning", "INVALID_TAB_POSITION", "Tablature technical data requires a positive string and non-negative fret", technical));
+    return undefined;
+  }
+  const techniques = (["hammer-on", "pull-off", "slide", "bend"] as const).filter((name) => firstChild(technical, name) !== undefined);
+  return { string, fret, ...(techniques.length === 0 ? {} : { techniques }) };
 }
 
 function parseBeamMarkers(node: XmlNode, diagnostics: Diagnostic[]): NonNullable<Extract<ScoreEvent, { readonly kind: "note" }>['beamMarkers']> {
@@ -864,7 +912,8 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
   const hasAnyTie = (ties: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[]): boolean => ties.some((tie) => tie.tieStart === true || tie.tieStop === true);
   if (previous.kind === "chord") {
     const pitchTies = [...(previous.pitchTies ?? previous.pitches.map(() => ({}))), flags(next)];
-    return { ...previous, pitches: [...previous.pitches, pitch], ...(hasAnyTie(pitchTies) ? { pitchTies } : {}) };
+    const positions = [...(previous.tablaturePositions ?? previous.pitches.map(() => undefined)), next.tablature];
+    return { ...previous, pitches: [...previous.pitches, pitch], ...(hasAnyTie(pitchTies) ? { pitchTies } : {}), ...(positions.some((position) => position !== undefined) ? { tablaturePositions: positions.map((position) => position ?? { string: 1, fret: 0 }) } : {}) };
   }
   if (previous.kind === "note") {
     const pitchTies = [flags(previous), flags(next)];
@@ -883,6 +932,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     ...(previous.lyrics === undefined ? {} : { lyrics: previous.lyrics }),
     ...(previous.lyricSyllables === undefined ? {} : { lyricSyllables: previous.lyricSyllables }),
     ...(previous.text === undefined ? {} : { text: previous.text }),
+    ...((previous.tablature === undefined && next.tablature === undefined) ? {} : { tablaturePositions: [previous.tablature ?? { string: 1, fret: 0 }, next.tablature ?? { string: 1, fret: 0 }] }),
   };
   }
   return null;

@@ -20,6 +20,7 @@ export {
   type DirectionMark,
   type InstrumentFamily,
   type InstrumentMetadata,
+  type TablaturePosition,
   type GraceNote,
   type LyricSyllable,
   type Measure,
@@ -33,6 +34,18 @@ export {
   type Staff,
   type Voice,
 } from "./document/model.js";
+export {
+  linkTablature,
+  layoutTablature,
+  renderTablatureSvg,
+  type TablatureGeometryOptions,
+  type TablatureGeometryResult,
+  type TablatureLinkResult,
+  type TablatureMeasureGeometry,
+  type TablatureNoteGeometry,
+  type TablatureStaffGeometry,
+  type TablatureSvgResult,
+} from "./music/tablature.js";
 export {
   duration,
   durationValue,

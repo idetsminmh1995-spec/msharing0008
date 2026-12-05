@@ -64,6 +64,7 @@ export interface NoteEvent {
   readonly lyrics?: readonly string[];
   readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
+  readonly tablature?: TablaturePosition;
 }
 
 export interface RestEvent {
@@ -108,6 +109,7 @@ export interface ChordEvent {
   readonly lyrics?: readonly string[];
   readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
+  readonly tablaturePositions?: readonly TablaturePosition[];
 }
 
 export type ScoreEvent = NoteEvent | RestEvent | UnpitchedEvent | ChordEvent;
@@ -158,6 +160,17 @@ export interface Staff {
   readonly id: string;
   readonly name: string;
   readonly measures: readonly Measure[];
+  readonly notationKind?: "standard" | "tablature";
+  /** Tuning is ordered by MusicXML staff line number. */
+  readonly tuning?: readonly Pitch[];
+}
+
+export interface TablaturePosition {
+  readonly string: number;
+  readonly fret: number;
+  readonly techniques?: readonly ("hammer-on" | "pull-off" | "slide" | "bend")[];
+  /** Derived semantic link to the matching standard-notation event. */
+  readonly linkedEventId?: string;
 }
 
 export type InstrumentFamily = "keyboard" | "percussion" | "plucked" | "strings" | "woodwind" | "brass" | "voice" | "other";
@@ -291,6 +304,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
       if (part.staves.length > 2) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_KEYBOARD_STAFF_LAYOUT", message: `Keyboard part ${part.id} has ${part.staves.length} staves; the supported piano policy is one or two staves` });
       if (part.staves.length === 2 && part.staves[0]?.measures.length !== part.staves[1]?.measures.length) diagnostics.push({ severity: "error", code: "KEYBOARD_STAFF_MEASURE_MISMATCH", message: `Keyboard part ${part.id} requires aligned measure counts across its two staves` });
     }
+    for (const staff of part.staves) validateTablatureStaff(staff, diagnostics);
     for (const [staffIndex, staff] of part.staves.entries()) {
       checkUniqueId(staff.id, "staff", ids, diagnostics);
       if (staff.measures.length === 0) {
@@ -603,6 +617,28 @@ function validateTuplet(tuplet: TupletRatio, eventId: string, diagnostics: Diagn
     });
   }
 }
+
+function validateTablatureStaff(staff: Staff, diagnostics: Diagnostic[]): void {
+  if (staff.notationKind !== "tablature") {
+    if (staff.tuning !== undefined) diagnostics.push({ severity: "error", code: "TAB_TUNING_ON_STANDARD_STAFF", message: `Staff ${staff.id} has tuning metadata but is not a tablature staff` });
+    return;
+  }
+  const tuning = staff.tuning ?? [];
+  if (tuning.length < 1 || tuning.length > 12) diagnostics.push({ severity: "error", code: "INVALID_TAB_TUNING", message: `Tablature staff ${staff.id} must have between 1 and 12 tuned strings` });
+  tuning.forEach((pitch, index) => validatePitch(pitch, `${staff.id}-string-${index + 1}`, diagnostics));
+  for (const measure of staff.measures) for (const voice of measure.voices) for (const event of voice.events) {
+    const positions = event.kind === "note" ? (event.tablature === undefined ? [] : [event.tablature]) : event.kind === "chord" ? event.tablaturePositions ?? [] : [];
+    if ((event.kind === "note" || event.kind === "chord") && positions.length === 0) diagnostics.push({ severity: "warning", code: "TAB_EVENT_WITHOUT_POSITION", message: `Tablature event ${event.id} has no string/fret position` });
+    for (const position of positions) {
+      if (!Number.isInteger(position.string) || position.string < 1 || position.string > tuning.length) diagnostics.push({ severity: "error", code: "INVALID_TAB_STRING", message: `Tablature event ${event.id} references string ${String(position.string)} outside tuning` });
+      if (!Number.isInteger(position.fret) || position.fret < 0 || position.fret >  fretsForStaff(staff)) diagnostics.push({ severity: "error", code: "INVALID_TAB_FRET", message: `Tablature event ${event.id} has an invalid fret` });
+      if (position.linkedEventId !== undefined && position.linkedEventId.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_TAB_LINK", message: `Tablature event ${event.id} has an empty linked standard-note id` });
+      for (const technique of position.techniques ?? []) if (!["hammer-on", "pull-off", "slide", "bend"].includes(technique)) diagnostics.push({ severity: "error", code: "UNSUPPORTED_TAB_TECHNIQUE", message: `Tablature event ${event.id} has an unsupported technique` });
+    }
+  }
+}
+
+function fretsForStaff(_staff: Staff): number { return 36; }
 
 function validateInstrumentRange(part: Part, diagnostics: Diagnostic[]): void {
   const range = part.instrument?.range;

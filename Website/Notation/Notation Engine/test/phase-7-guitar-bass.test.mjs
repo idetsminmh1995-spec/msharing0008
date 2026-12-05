@@ -50,9 +50,9 @@ test("Guitar/Bass written-range policy is validated without changing standard no
 
 test("unsupported guitar-specific technical marks are diagnosed instead of silently discarded", async () => {
   const source = await readFile(fixturePath, "utf8");
-  const withTechnicalMark = source.replace("<type>quarter</type>", "<type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations>");
+  const withTechnicalMark = source.replace("<type>quarter</type>", "<type>quarter</type><notations><technical><string>6</string><fret>0</fret><tap/></technical></notations>");
   const parsed = parseMusicXml(withTechnicalMark);
   assert.ok(parsed.document);
-  assert.ok(parsed.diagnostics.some(({ code }) => code === "UNSUPPORTED_NOTATION"));
+  assert.ok(parsed.diagnostics.some(({ code }) => code === "UNSUPPORTED_TAB_TECHNICAL"));
   assert.deepEqual(firstPitch(parsed.document, 0), { step: "E", alter: 0, octave: 4 });
 });

@@ -2572,3 +2572,52 @@ node --test test/phase-7-guitar-bass.test.mjs \
 ### Limits and gate decision
 
 This slice does not mark the full Guitar/Bass acceptance complete. The engine currently diagnoses, but does not model or render, linked tablature string/fret assignments or Guitar/Bass-specific technical marks. The optional range is written-pitch policy metadata and is intentionally not serialized into the current MusicXML subset. The completed claims are limited to the owned standard-notation fixture, instrument family inference, instrument transposition, range diagnostics, deterministic round-trip, and explicit MusicXML loss diagnostics.
+
+
+## 2026-12-05 — Bounded Guitar/Bass marks and linked tablature acceptance
+
+**Status:** Bounded-supported for the owned Guitar/Bass and linked-tablature subsets below; Phase 7 remains in progress.
+
+### Completed work
+
+- Completed the owned Guitar/Bass standard-notation slice: MusicXML name-based `plucked` family inference, explicit instrument transposition including the owned octave-change case, inclusive written-range validation, supported Guitar/Bass technical marks, and stable diagnostics for unsupported technical constructs. No user-facing Guitar/Bass panel or Writer Engine/UI code was added.
+- Added tablature semantics to the core model. A staff may declare `notationKind: "tablature"` and a tuning; note events carry one `TablaturePosition`, while chord events carry multiple positions. Positions retain string/fret, supported techniques, and a derived linked-event identity.
+- Added deterministic `linkTablature()` assignment between standard and tablature events using part/staff, voice, onset, and event ordering. Linking is immutable and reports unresolved or invalid relationships rather than silently inventing assignments.
+- Added validation for tablature tuning, string and fret bounds, linked-event references, and the bounded technique vocabulary: `hammer-on`, `pull-off`, `slide`, and `bend`. Unsupported MusicXML technical marks such as `tap` produce `UNSUPPORTED_TAB_TECHNICAL` diagnostics.
+- Added renderer-neutral `layoutTablature()` geometry and deterministic `renderTablatureSvg()` output for staff lines, string/fret positions, labels, and supported technique marks. Output is stable for identical input and remains independent of DOM, Writer Engine, UI, network, and playback.
+- MusicXML import/export now preserves the owned `staff-details`, `staff-lines`, `staff-tuning`, string/fret, and supported technique subset. The owned fixture verifies parse → link → validate → layout/SVG and supported technique round-trip behavior.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/music/tablature.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-linked-tablature.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-linked-tablature.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-guitar-bass.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine.js` (generated browser runtime)
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands were run from `Website/Notation/Notation Engine/` after fetching GitHub `origin/main` at baseline `50ee8934dc1e5c81bea2d5bee666a81355cfb099`:
+
+```text
+npm ci --ignore-scripts -> pass
+npm run verify          -> pass; 164 tests, 158 passed, 0 failed, 6 TODO
+npm run release:check   -> pass; private tarball preview
+node --test test/phase-7-guitar-bass.test.mjs test/phase-7-linked-tablature.test.mjs
+                         -> pass; 6 passed, 0 failed
+npm run build          -> pass; generated Web runtime synchronized
+ git diff --check       -> pass
+```
+
+### Gate decision and explicit limits
+
+The Guitar/Bass and linked-tablature gates are **passed for the declared, owned subset**: standard/tab event synchronization, tuning and string/fret constraints, supported techniques, MusicXML round-trip of supported fields, deterministic tablature geometry, and deterministic SVG serialization are all covered by implementation and tests. The six remaining Phase 7 TODOs are unrelated capability gates and remain open.
+
+This is not universal Guitar/Bass or tablature support and does not claim commercial engraving parity. Unsupported techniques, broader MusicXML technical vocabulary, alternate tuning conventions beyond the declared model, automatic fingering/voice-leading, collision-aware publication engraving, page/system tablature composition, and every instrument-specific convention remain outside this gate and must retain diagnostics or be handled by future bounded fixtures. The engine boundary remains semantic/import-export/geometry/rendering only; no user-facing Guitar/Bass panel, tablature editor, Writer Engine, or UI was added.
