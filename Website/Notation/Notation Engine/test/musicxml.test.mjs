@@ -455,6 +455,50 @@ test("attaches ordered grace notes, retains timing-steal semantics, and engraves
   assert.match(svg, /data-glyph-id="grace-slash"/);
 });
 
+test("moves grace-note groups clear of direction marks and their principal note", async () => {
+  const parsed = parseMusicXml(await readFile(graceFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  const document = structuredClone(parsed.document);
+  const measure = document.parts[0].staves[0].measures[0];
+  measure.directions = [{ id: "grace-spacing-mark", kind: "text", value: "rit.", placement: "above" }];
+  const first = engraveScore(document);
+  const second = engraveScore(document);
+  assert.deepEqual(first.geometry, second.geometry);
+  assert.deepEqual(first.diagnostics, second.diagnostics);
+
+  const geometry = first.geometry.staves[0].measures[0];
+  const voice = geometry.voices[0];
+  const graceHeads = voice.noteheads.filter(({ grace }) => grace === true);
+  const principal = voice.noteheads.find(({ eventId, grace }) => eventId === measure.voices[0].events[0].id && grace !== true);
+  const mark = geometry.marks.find(({ sourceId }) => sourceId === "grace-spacing-mark");
+  assert.ok(principal);
+  assert.ok(mark);
+  const overlaps = (left, right) => left.x < right.x + right.width && left.x + left.width > right.x &&
+    left.y < right.y + right.height && left.y + left.height > right.y;
+  assert.ok(graceHeads.every((head) => !overlaps(head.bounds, principal.bounds)));
+  assert.ok(graceHeads.every((head) => !overlaps(head.bounds, mark.bounds)));
+  assert.equal(first.diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_PLACEMENT_UNRESOLVED"), false);
+});
+
+test("retains complete geometry bounds and deterministic warning for bounded leading grace overflow", async () => {
+  const parsed = parseMusicXml(await readFile(graceFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  const first = engraveScore(parsed.document);
+  const second = engraveScore(parsed.document);
+  const firstMeasure = first.geometry.staves[0].measures[0];
+  const secondMeasure = second.geometry.staves[0].measures[0];
+  const graceHeads = firstMeasure.voices.flatMap((voice) => voice.noteheads.filter(({ grace }) => grace === true));
+  assert.ok(graceHeads.length > 0);
+  assert.ok(Math.min(...graceHeads.map(({ bounds }) => bounds.x)) < firstMeasure.staff.bounds.x);
+  assert.ok(firstMeasure.bounds.x <= Math.min(...graceHeads.map(({ bounds }) => bounds.x)));
+  assert.ok(firstMeasure.bounds.x + firstMeasure.bounds.width >= Math.max(...graceHeads.map(({ bounds }) => bounds.x + bounds.width)));
+  const warnings = first.diagnostics.filter(({ code }) => code === "GEOMETRY_GRACE_BOUNDARY_OVERFLOW");
+  assert.ok(warnings.length > 0);
+  assert.ok(warnings.every(({ severity, message }) => severity === "warning" && message.includes("complete group")));
+  assert.deepEqual(warnings, second.diagnostics.filter(({ code }) => code === "GEOMETRY_GRACE_BOUNDARY_OVERFLOW"));
+  assert.deepEqual(firstMeasure, secondMeasure);
+});
+
 test("shifts grace-note groups clear of preceding same-voice geometry", async () => {
   const parsed = parseMusicXml(await readFile(graceFixturePath, "utf8"));
   assert.ok(parsed.document);

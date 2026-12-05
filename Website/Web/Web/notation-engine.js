@@ -3226,8 +3226,8 @@ function engraveScore(document, options = {}) {
       const sourceMeasures = sourceStaff.measures;
       const baseMeasures = [];
       let measureX = resolved.originX;
-      for (const measure of sourceMeasures) {
-        baseMeasures.push(engraveMeasureCore(measure, { ...resolved, originX: measureX, originY: staffOffsetY, percussionInstruments }, diagnostics));
+      for (const [measureIndex, measure] of sourceMeasures.entries()) {
+        baseMeasures.push(engraveMeasureCore(measure, { ...resolved, originX: measureX, originY: staffOffsetY, percussionInstruments }, diagnostics, measureIndex === 0));
         measureX += resolved.measureWidth;
       }
       const continuedMeasures = addCrossMeasureContinuationMarks(sourceMeasures, baseMeasures, resolved.staffSpace, diagnostics);
@@ -3447,7 +3447,7 @@ function engraveMeasure(measure, options, diagnostics = createBoundedGeometryDia
     bounds: unionBounds([base.bounds, ...spans.ties.map((item) => item.bounds), ...spans.slurs.map((item) => item.bounds)])
   };
 }
-function engraveMeasureCore(measure, options, diagnostics) {
+function engraveMeasureCore(measure, options, diagnostics, allowLeadingGraceOverflow = false) {
   const resolved = { ...DEFAULT_OPTIONS, ...options };
   const context = {
     originX: resolved.originX,
@@ -3462,9 +3462,10 @@ function engraveMeasureCore(measure, options, diagnostics) {
   const voicesWithGraceSpacing = resolveCrossVoiceGraceSpacing(measure.voices.map((voice) => engraveVoice(voice, context, diagnostics)), context, diagnostics);
   const voices = resolveSameStaffBeamCollisions(voicesWithGraceSpacing, context, diagnostics);
   const marks = resolveCollisionAwareMarks(voices, collectMarks(measure, voices, context, diagnostics), context, diagnostics);
+  const graceSpacedVoices = resolveGraceNoteMarkBoundarySpacing(voices, marks, context, diagnostics, allowLeadingGraceOverflow);
   const allGeometry = [
     staff,
-    ...voices.flatMap((voice) => [
+    ...graceSpacedVoices.flatMap((voice) => [
       ...voice.noteheads,
       ...voice.stems,
       ...voice.rests,
@@ -3476,7 +3477,7 @@ function engraveMeasureCore(measure, options, diagnostics) {
     ...marks
   ];
   const bounds = unionBounds(allGeometry.map((item) => item.bounds));
-  detectCollisions(voices, marks, diagnostics);
+  detectCollisions(graceSpacedVoices, marks, diagnostics);
   if (bounds.x < context.originX || bounds.x + bounds.width > context.originX + context.width) {
     diagnostics.push({
       severity: "warning",
@@ -3484,7 +3485,7 @@ function engraveMeasureCore(measure, options, diagnostics) {
       message: `Measure ${measure.id} geometry extends beyond its allocated width`
     });
   }
-  return { kind: "measure", sourceId: measure.id, bounds, staff, voices, ties: [], slurs: [], marks };
+  return { kind: "measure", sourceId: measure.id, bounds, staff, voices: graceSpacedVoices, ties: [], slurs: [], marks };
 }
 function resolveCrossVoiceGraceSpacing(voices, context, diagnostics) {
   const resolved = voices.map((voice) => ({
@@ -3561,6 +3562,96 @@ function resolveCrossVoiceGraceSpacing(voices, context, diagnostics) {
       stems: voice.stems.map((stem) => sourceIds.has(stem.sourceId) ? { ...stem, start: { ...stem.start, x: stem.start.x + displacement }, end: { ...stem.end, x: stem.end.x + displacement }, bounds: { ...stem.bounds, x: stem.bounds.x + displacement } } : stem),
       flags: voice.flags.map((flag) => sourceIds.has(flag.sourceId) ? { ...flag, bounds: { ...flag.bounds, x: flag.bounds.x + displacement } } : flag)
     };
+  }
+  return resolved;
+}
+function resolveGraceNoteMarkBoundarySpacing(voices, marks, context, diagnostics, allowLeadingOverflow) {
+  const resolved = voices.map((voice) => ({
+    ...voice,
+    noteheads: [...voice.noteheads],
+    stems: [...voice.stems],
+    flags: [...voice.flags]
+  }));
+  const groups = voices.flatMap((voice, voiceIndex) => {
+    const headsByEvent = /* @__PURE__ */ new Map();
+    for (const head of voice.noteheads) {
+      if (head.grace !== true)
+        continue;
+      const heads = headsByEvent.get(head.eventId) ?? [];
+      heads.push(head);
+      headsByEvent.set(head.eventId, heads);
+    }
+    return [...headsByEvent].map(([eventId, heads]) => ({ voiceIndex, voiceId: voice.voiceId, eventId, heads }));
+  }).sort((left, right) => Math.min(...left.heads.map(({ center }) => center.x)) - Math.min(...right.heads.map(({ center }) => center.x)) || left.voiceId.localeCompare(right.voiceId) || left.eventId.localeCompare(right.eventId));
+  const padding = context.staffSpace * 0.08;
+  const step = context.staffSpace * 0.25;
+  const maxAttempts = 32;
+  const leftLimit = context.originX - (allowLeadingOverflow ? context.staffSpace * 2 : 0);
+  const rightLimit = context.originX + context.width;
+  for (const group of groups) {
+    const sourceIds = new Set(group.heads.map(({ sourceId }) => sourceId));
+    const fixedBounds = resolved.flatMap((voice2) => [
+      ...voice2.noteheads.filter((head) => !sourceIds.has(head.sourceId)),
+      ...voice2.stems.filter((stem) => !sourceIds.has(stem.sourceId)),
+      ...voice2.rests,
+      ...voice2.accidentals,
+      ...voice2.dots,
+      ...voice2.flags.filter((flag) => !sourceIds.has(flag.sourceId)),
+      ...voice2.beams
+    ]).map(({ bounds }) => bounds).concat(marks.map(({ bounds }) => bounds));
+    const principalHeads = resolved.flatMap((voice2) => voice2.noteheads.filter((head) => head.eventId === group.eventId && head.grace !== true));
+    const candidateAt = (displacement2) => group.heads.map((head) => ({
+      ...head,
+      center: { ...head.center, x: head.center.x + displacement2 },
+      bounds: { ...head.bounds, x: head.bounds.x + displacement2 }
+    }));
+    const acceptable = (heads) => {
+      const minX = Math.min(...heads.map(({ bounds }) => bounds.x));
+      const maxX = Math.max(...heads.map(({ bounds }) => bounds.x + bounds.width));
+      if (minX < leftLimit || maxX > rightLimit)
+        return false;
+      if (principalHeads.some((principal) => heads.some((head) => head.center.x >= principal.center.x)))
+        return false;
+      return !heads.some((head) => fixedBounds.some((bounds) => rectanglesOverlap(expandRect(head.bounds, padding), bounds)));
+    };
+    let placed;
+    const candidates = [0];
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1)
+      candidates.push(-attempt * step, attempt * step);
+    for (const displacement2 of candidates) {
+      const shifted = candidateAt(displacement2);
+      if (acceptable(shifted)) {
+        placed = shifted;
+        break;
+      }
+    }
+    if (placed === void 0) {
+      diagnostics.push({
+        severity: "warning",
+        code: "GEOMETRY_GRACE_PLACEMENT_UNRESOLVED",
+        message: `Grace-note group on event ${group.eventId} in voice ${group.voiceId} could not clear its principal note, marks, and bounded measure area`
+      });
+      continue;
+    }
+    const displacement = placed[0] === void 0 ? 0 : placed[0].center.x - (group.heads[0]?.center.x ?? 0);
+    if (displacement === 0)
+      continue;
+    const voice = resolved[group.voiceIndex];
+    if (voice === void 0)
+      continue;
+    resolved[group.voiceIndex] = {
+      ...voice,
+      noteheads: voice.noteheads.map((head) => sourceIds.has(head.sourceId) ? { ...head, center: { ...head.center, x: head.center.x + displacement }, bounds: { ...head.bounds, x: head.bounds.x + displacement } } : head),
+      stems: voice.stems.map((stem) => sourceIds.has(stem.sourceId) ? { ...stem, start: { ...stem.start, x: stem.start.x + displacement }, end: { ...stem.end, x: stem.end.x + displacement }, bounds: { ...stem.bounds, x: stem.bounds.x + displacement } } : stem),
+      flags: voice.flags.map((flag) => sourceIds.has(flag.sourceId) ? { ...flag, bounds: { ...flag.bounds, x: flag.bounds.x + displacement } } : flag)
+    };
+    if (Math.min(...placed.map(({ bounds }) => bounds.x)) < context.originX) {
+      diagnostics.push({
+        severity: "warning",
+        code: "GEOMETRY_GRACE_BOUNDARY_OVERFLOW",
+        message: `Grace-note group on event ${group.eventId} extends before the measure; its geometry bounds retain the complete group`
+      });
+    }
   }
   return resolved;
 }
