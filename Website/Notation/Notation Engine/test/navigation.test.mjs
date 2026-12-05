@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseMusicXml, traverseScore } from "../dist/index.js";
+import { exportMusicXml, parseMusicXml, traverseScore, validateScore } from "../dist/index.js";
 
 const source = `<score-partwise version="4.0"><part id="P1">
   <measure number="1"><barline location="left"><repeat direction="forward"/></barline><note><rest/><duration>1</duration></note></measure>
@@ -29,4 +29,54 @@ test("reports missing segno and repeat targets deterministically", () => {
   const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure number="1"><barline location="right"><repeat direction="backward"/></barline><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
   const result = traverseScore(parsed.document, { startAt: "segno" });
   assert.deepEqual(result.diagnostics.map(({ code }) => code), ["NAVIGATION_SEGNO_TARGET_NOT_FOUND", "NAVIGATION_REPEAT_WITHOUT_START"]);
+});
+
+test("traverses D.C. once and honors Fine only after the jump", () => {
+  const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure number="1"><note><rest/><duration>1</duration></note></measure><measure number="2"><direction><sound dacapo="yes"/></direction><note><rest/><duration>1</duration></note></measure><measure number="3"><direction><sound fine="yes"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.deepEqual(parsed.document.parts[0].staves[0].measures[1].navigationControls, [{ kind: "da-capo" }]);
+  const result = traverseScore(parsed.document);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.parts[0].visits.map(({ measureNumber }) => measureNumber), [1, 2, 1, 2, 3]);
+  const reparsed = parseMusicXml(exportMusicXml(parsed.document).source);
+  assert.deepEqual(reparsed.document.parts[0].staves[0].measures.map(({ navigationControls }) => navigationControls ?? []), parsed.document.parts[0].staves[0].measures.map(({ navigationControls }) => navigationControls ?? []));
+});
+
+test("traverses named D.S. and To Coda controls and resolves named targets", () => {
+  const source = `<score-partwise><part id="P1"><measure number="1"><note><rest/><duration>1</duration></note></measure><measure number="2"><direction><direction-type><segno/></direction-type><sound segno="S"/></direction><note><rest/><duration>1</duration></note></measure><measure number="3"><direction><sound dalsegno="S"/></direction><note><rest/><duration>1</duration></note></measure><measure number="4"><direction><sound tocoda="C"/></direction><note><rest/><duration>1</duration></note></measure><measure number="5"><direction><direction-type><coda/></direction-type><sound coda="C"/><sound fine="yes"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`;
+  const parsed = parseMusicXml(source);
+  assert.deepEqual(parsed.diagnostics, []);
+  const result = traverseScore(parsed.document);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.parts[0].targets.map(({ kind, targetId }) => [kind, targetId]), [["segno", "S"], ["coda", "C"]]);
+  assert.deepEqual(result.parts[0].visits.map(({ measureNumber }) => measureNumber), [1, 2, 3, 2, 3, 4, 5]);
+  const roundTrip = parseMusicXml(exportMusicXml(parsed.document).source);
+  assert.deepEqual(roundTrip.diagnostics, []);
+  assert.deepEqual(traverseScore(roundTrip.document).parts[0].visits.map(({ measureNumber }) => measureNumber), [1, 2, 3, 2, 3, 4, 5]);
+});
+
+test("keeps part visit sequences synchronized when score navigation controls agree", () => {
+  const measure = (number, control = "") => `<measure number="${number}">${control}<note><rest/><duration>1</duration></note></measure>`;
+  const source = `<score-partwise><part id="P1">${measure(1)}${measure(2, "<direction><sound dacapo=\"yes\"/></direction>")}${measure(3, "<direction><sound fine=\"yes\"/></direction>")}</part><part id="P2">${measure(1)}${measure(2, "<direction><sound dacapo=\"yes\"/></direction>")}${measure(3, "<direction><sound fine=\"yes\"/></direction>")}</part></score-partwise>`;
+  const parsed = parseMusicXml(source);
+  assert.deepEqual(parsed.diagnostics, []);
+  const result = traverseScore(parsed.document);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.parts[0].visits.map(({ measureNumber }) => measureNumber), result.parts[1].visits.map(({ measureNumber }) => measureNumber));
+});
+
+test("warns deterministically when parts have conflicting playback traversal", () => {
+  const source = `<score-partwise><part id="P1"><measure number="1"><direction><sound dacapo="yes"/></direction><note><rest/><duration>1</duration></note></measure></part><part id="P2"><measure number="1"><note><rest/><duration>1</duration></note></measure></part></score-partwise>`;
+  const parsed = parseMusicXml(source);
+  const result = traverseScore(parsed.document);
+  assert.deepEqual(result.diagnostics.map(({ code }) => code), ["NAVIGATION_PARTS_OUT_OF_SYNC"]);
+  assert.notDeepEqual(result.parts[0].visits, result.parts[1].visits);
+});
+
+test("diagnoses malformed MusicXML navigation controls and semantic target combinations", () => {
+  const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure number="1"><direction><sound dacapo="sometimes"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  assert.deepEqual(parsed.diagnostics.map(({ code }) => code), ["INVALID_NAVIGATION_CONTROL"]);
+  const invalid = structuredClone(parsed.document);
+  invalid.parts[0].staves[0].measures[0].navigationControls = [{ kind: "fine", targetId: "not-allowed" }];
+  assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_NAVIGATION_TARGET_ID"));
 });

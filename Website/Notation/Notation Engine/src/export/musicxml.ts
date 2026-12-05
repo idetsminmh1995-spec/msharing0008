@@ -51,7 +51,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
           const voice = voices[voiceIndex];
           if (voice === undefined) continue;
           if (hasPriorVoice && priorCursor > 0) xml += `<backup><duration>${priorCursor}</duration></backup>`;
-          if (voiceIndex === 0) xml += directionXml(staffMeasure.directions ?? [], staffMeasure.hairpins ?? [], staffMeasure.tempo, staffNumber, divisions, diagnostics);
+          if (voiceIndex === 0) xml += directionXml(staffMeasure.directions ?? [], staffMeasure.navigationControls ?? [], staffMeasure.hairpins ?? [], staffMeasure.tempo, staffNumber, divisions, diagnostics);
           const rendered = voiceXml(voice, divisions, staffNumber, voiceIndex + 1, diagnostics);
           xml += rendered.xml;
           priorCursor = rendered.cursor;
@@ -220,7 +220,7 @@ function graceNoteXml(grace: GraceNote, voice: string, staff: number, divisions:
   return `<note><grace${slash}${previous}${following}${makeTime}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml(voice)}</voice><staff>${staff}</staff></note>`;
 }
 
-function directionXml(directions: readonly DirectionMark[], hairpins: NonNullable<Measure["hairpins"]>, measureTempo: Tempo | undefined, staff: number, divisions: number, diagnostics: Diagnostic[]): string {
+function directionXml(directions: readonly DirectionMark[], navigationControls: NonNullable<Measure["navigationControls"]>, hairpins: NonNullable<Measure["hairpins"]>, measureTempo: Tempo | undefined, staff: number, divisions: number, diagnostics: Diagnostic[]): string {
   const hasMatchingTempo = measureTempo !== undefined && directions.some((direction) => direction.kind === "tempo" && Number(direction.value) === measureTempo.beatsPerMinute);
   const tempoDirection: DirectionMark[] = measureTempo !== undefined && !hasMatchingTempo
     ? [{ id: "export-tempo", kind: "tempo", value: String(measureTempo.beatsPerMinute) }]
@@ -243,7 +243,8 @@ function directionXml(directions: readonly DirectionMark[], hairpins: NonNullabl
         diagnostics.push({ severity: "warning", code: "EXPORT_INVALID_NAVIGATION_MARK", message: `Direction ${direction.id} has an unsupported navigation mark and was omitted` });
         return "";
       }
-      return `<direction${placement}><direction-type><${direction.value}/></direction-type><staff>${staff}</staff></direction>`;
+      const targetId = direction.targetId === undefined ? "" : ` ${direction.value}="${escapeXml(direction.targetId)}"`;
+      return `<direction${placement}><direction-type><${direction.value}/></direction-type>${targetId.length === 0 ? "" : `<sound${targetId}/>`}<staff>${staff}</staff></direction>`;
     }
     if (direction.kind === "dynamic" && /^(pppp|ppp|pp|p|mp|mf|f|ff|fff|ffff|sf|sfp|sfpp|fp|rf|rfz|sfz|sffz|fz|n|pf)$/.test(direction.value)) return `<direction${placement}><direction-type><dynamics><${direction.value}/></dynamics></direction-type><staff>${staff}</staff></direction>`;
     if (direction.kind === "dynamic") return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
@@ -261,7 +262,14 @@ function directionXml(directions: readonly DirectionMark[], hairpins: NonNullabl
     const stop = `<direction${placement}><direction-type><wedge type="stop" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.endPosition)}</offset><staff>${staff}</staff></direction>`;
     return start + stop;
   }).join("");
-  return directionMarkup + hairpinMarkup;
+  const controlMarkup = navigationControls.map((control) => {
+    const sound = control.kind === "da-capo" ? 'dacapo="yes"'
+      : control.kind === "fine" ? 'fine="yes"'
+      : control.kind === "dal-segno" ? `dalsegno="${escapeXml(control.targetId ?? "segno")}"`
+      : `tocoda="${escapeXml(control.targetId ?? "coda")}"`;
+    return `<direction><sound ${sound}/><staff>${staff}</staff></direction>`;
+  }).join("");
+  return directionMarkup + hairpinMarkup + controlMarkup;
 }
 
 function escapeXml(value: string): string { return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"); }

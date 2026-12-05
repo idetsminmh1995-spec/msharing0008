@@ -1,5 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { Measure, Part, ScoreDocument } from "../document/model.js";
+import type { Measure, NavigationControl, Part, ScoreDocument } from "../document/model.js";
 
 export interface NavigationTraversalOptions {
   readonly maxSteps?: number;
@@ -14,6 +14,7 @@ export interface NavigationVisit {
 
 export interface NavigationTarget {
   readonly kind: "segno" | "coda";
+  readonly targetId?: string;
   readonly directionId: string;
   readonly measureId: string;
   readonly measureNumber: number;
@@ -32,14 +33,15 @@ export interface NavigationTraversalResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-/**
- * Resolve the bounded, deterministic navigation subset owned by the engine.
- * Repeat/ending traversal is modeled; segno/coda are resolved as named targets.
- * MusicXML playback controls such as dalsegno/tocoda/fine remain outside this API.
- */
+/** Resolve bounded, deterministic repeat, ending, and playback-navigation semantics per part. */
 export function traverseScore(document: ScoreDocument, options: NavigationTraversalOptions = {}): NavigationTraversalResult {
   const parts = document.parts.map((part) => traversePart(part, options));
-  return { parts, diagnostics: parts.flatMap(({ diagnostics }) => diagnostics) };
+  const diagnostics = parts.flatMap(({ diagnostics }) => diagnostics);
+  const reference = parts[0]?.visits.map(({ measureNumber, iteration }) => `${measureNumber}:${iteration}`).join(",");
+  if (reference !== undefined && parts.slice(1).some(({ visits }) => visits.map(({ measureNumber, iteration }) => `${measureNumber}:${iteration}`).join(",") !== reference)) {
+    diagnostics.push({ severity: "warning", code: "NAVIGATION_PARTS_OUT_OF_SYNC", message: "Parts produce different measure/iteration traversal sequences; synchronized playback requires matching navigation structure" });
+  }
+  return { parts, diagnostics };
 }
 
 function traversePart(part: Part, options: NavigationTraversalOptions): PartNavigationTraversal {
@@ -51,7 +53,7 @@ function traversePart(part: Part, options: NavigationTraversalOptions): PartNavi
   const measures = staff.measures;
   const targets = measures.flatMap((measure) => (measure.directions ?? [])
     .filter((direction): direction is typeof direction & { kind: "navigation"; value: "segno" | "coda" } => direction.kind === "navigation" && (direction.value === "segno" || direction.value === "coda"))
-    .map((direction) => ({ kind: direction.value, directionId: direction.id, measureId: measure.id, measureNumber: measure.number })));
+    .map((direction) => ({ kind: direction.value, ...(direction.targetId === undefined ? {} : { targetId: direction.targetId }), directionId: direction.id, measureId: measure.id, measureNumber: measure.number })));
   const diagnostics: Diagnostic[] = [];
   if (measures.length === 0) return { partId: part.id, staffId: staff.id, visits: [], targets, diagnostics };
 
@@ -64,8 +66,12 @@ function traversePart(part: Part, options: NavigationTraversalOptions): PartNavi
 
   const visits: NavigationVisit[] = [];
   const repeatStart = new Map<number, number>();
+  const usedJumpControls = new Set<string>();
   let iteration = 1;
   let steps = 0;
+  let navigationJumped = false;
+  let codaTaken = false;
+  let stoppedAtFine = false;
   const maxSteps = options.maxSteps ?? Math.max(32, measures.length * 8);
   while (index >= 0 && index < measures.length && steps < maxSteps) {
     const measure = measures[index];
@@ -80,9 +86,52 @@ function traversePart(part: Part, options: NavigationTraversalOptions): PartNavi
       diagnostics.push({ severity: "error", code: "NAVIGATION_ENDING_TARGET_NOT_FOUND", message: `Part ${part.id} ending ${ending.number} has no closing boundary` });
       break;
     }
-
     visits.push({ measureId: measure.id, measureNumber: measure.number, iteration });
     steps += 1;
+    const controls = measure.navigationControls ?? [];
+
+    if (navigationJumped && controls.some(({ kind }) => kind === "fine")) {
+      stoppedAtFine = true;
+      break;
+    }
+
+    if (navigationJumped && !codaTaken) {
+      const toCoda = controls.find(({ kind }) => kind === "to-coda");
+      if (toCoda !== undefined) {
+        const target = resolveTarget(targets, "coda", toCoda.targetId);
+        if (target === undefined) diagnostics.push({ severity: "warning", code: "NAVIGATION_CODA_TARGET_NOT_FOUND", message: `Part ${part.id} requested coda target ${toCoda.targetId ?? "(first)"} but none matched` });
+        else {
+          index = measures.findIndex(({ id }) => id === target.measureId);
+          codaTaken = true;
+          continue;
+        }
+      }
+    }
+
+    const jumpControls = controls.filter(({ kind }) => kind === "da-capo" || kind === "dal-segno");
+    if (jumpControls.length > 1) diagnostics.push({ severity: "warning", code: "MULTIPLE_NAVIGATION_JUMPS", message: `Part ${part.id} has multiple D.C./D.S. controls in measure ${measure.number}; only the first is used` });
+    const control = jumpControls.find((candidate) => !usedJumpControls.has(controlKey(index, candidate)));
+    if (control !== undefined) {
+      usedJumpControls.add(controlKey(index, control));
+      let destination = 0;
+      let validTarget = true;
+      if (control.kind === "dal-segno") {
+        const target = resolveTarget(targets, "segno", control.targetId);
+        if (target === undefined) {
+          diagnostics.push({ severity: "warning", code: "NAVIGATION_SEGNO_TARGET_NOT_FOUND", message: `Part ${part.id} requested segno target ${control.targetId ?? "(first)"} but none matched` });
+          validTarget = false;
+        } else destination = measures.findIndex(({ id }) => id === target.measureId);
+      }
+      if (validTarget) {
+        navigationJumped = true;
+        codaTaken = false;
+        repeatStart.clear();
+        iteration = 1;
+        index = destination;
+        continue;
+      }
+    }
+
     const backward = (measure.barlines ?? []).find(({ repeat }) => repeat?.direction === "backward")?.repeat;
     if (backward !== undefined) {
       const startIndex = findRepeatStart(measures, index);
@@ -102,8 +151,16 @@ function traversePart(part: Part, options: NavigationTraversalOptions): PartNavi
     }
     index += 1;
   }
-  if (steps >= maxSteps && index < measures.length) diagnostics.push({ severity: "error", code: "NAVIGATION_STEP_LIMIT", message: `Part ${part.id} navigation exceeded the bounded step limit of ${maxSteps}` });
+  if (steps >= maxSteps && index < measures.length && !stoppedAtFine) diagnostics.push({ severity: "error", code: "NAVIGATION_STEP_LIMIT", message: `Part ${part.id} navigation exceeded the bounded step limit of ${maxSteps}` });
   return { partId: part.id, staffId: staff.id, visits, targets, diagnostics };
+}
+
+function resolveTarget(targets: readonly NavigationTarget[], kind: NavigationTarget["kind"], targetId: string | undefined): NavigationTarget | undefined {
+  return targets.find((target) => target.kind === kind && (targetId === undefined || target.targetId === targetId));
+}
+
+function controlKey(index: number, control: NavigationControl): string {
+  return `${index}:${control.kind}:${control.targetId ?? ""}`;
 }
 
 function endingAt(measure: Measure, type: "start" | "stop" | "discontinue"): { readonly number: string } | undefined {
@@ -111,7 +168,7 @@ function endingAt(measure: Measure, type: "start" | "stop" | "discontinue"): { r
 }
 
 function endingNumber(value: string): number {
-  const parsed = Number.parseInt(value.split(/[,\s]+/u)[0] ?? "", 10);
+  const parsed = Number.parseInt(value.split(/[ ,]+/u)[0] ?? "", 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 

@@ -24,6 +24,7 @@ import type {
   DynamicHairpinSpan,
   GraceNote,
   Measure,
+  NavigationControl,
   LyricSyllable,
   NoteEvent,
   Part,
@@ -319,6 +320,7 @@ function parseMeasure(
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
+  const navigationControls: NavigationControl[] = [];
   const hairpins: DynamicHairpinSpan[] = [];
   const openHairpins = new Map<number, { readonly type: "crescendo" | "diminuendo"; readonly startPosition: TimingPosition; readonly placement?: "above" | "below"; readonly id: string; readonly node: XmlNode }>();
   const barlines: BarlineMark[] = [];
@@ -335,16 +337,41 @@ function parseMeasure(
         warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice", "offset"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
         if (Object.keys(child.attributes).some((name) => name !== "placement")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child));
         if (firstChild(child, "voice") !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_VOICE", "Direction voice placement is not represented by the measure-owned direction model", firstChild(child, "voice") ?? child));
-        for (const sound of children(child, "sound")) {
-          if (Object.keys(sound.attributes).some((name) => name !== "tempo")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
-          if (attr(sound, "dalsegno") !== undefined || attr(sound, "tocoda") !== undefined || attr(sound, "fine") !== undefined || attr(sound, "segno") !== undefined || attr(sound, "coda") !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NAVIGATION_CONTROL", "MusicXML sound navigation controls are not modeled; visual segno/coda marks are retained", sound));
-        }
       }
       const directionStaff = parseStaffNumber(child, diagnostics);
       if (directionStaff !== staffNumber) continue;
+      if (staffNumber === 1) for (const sound of children(child, "sound")) {
+        const allowed = new Set(["tempo", "dacapo", "dalsegno", "tocoda", "fine", "segno", "coda"]);
+        if (Object.keys(sound.attributes).some((name) => !allowed.has(name))) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
+        const parseTargetControl = (name: "dalsegno" | "tocoda", kind: "dal-segno" | "to-coda"): void => {
+          const value = attr(sound, name);
+          if (value === undefined) return;
+          if (value.trim().length === 0) diagnostics.push(xmlDiagnostic("warning", "INVALID_NAVIGATION_CONTROL", `MusicXML sound ${name} target must not be empty`, sound));
+          else navigationControls.push({ kind, targetId: value.trim() });
+        };
+        const yesNo = (name: "dacapo" | "fine", kind: "da-capo" | "fine"): void => {
+          const value = attr(sound, name);
+          if (value === undefined) return;
+          if (value === "yes" || value === "true") navigationControls.push({ kind });
+          else if (value !== "no" && value !== "false") diagnostics.push(xmlDiagnostic("warning", "INVALID_NAVIGATION_CONTROL", `MusicXML sound ${name} must be yes or no`, sound));
+        };
+        yesNo("dacapo", "da-capo");
+        parseTargetControl("dalsegno", "dal-segno");
+        parseTargetControl("tocoda", "to-coda");
+        yesNo("fine", "fine");
+      }
       const tempo = parseTempo(child, diagnostics);
       if (tempo !== undefined) currentTempo = tempo;
       const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
+      const sounds = children(child, "sound");
+      const targetLabels = { segno: sounds.map((sound) => attr(sound, "segno")).find((value) => value !== undefined), coda: sounds.map((sound) => attr(sound, "coda")).find((value) => value !== undefined) };
+      for (let markIndex = 0; markIndex < marks.length; markIndex += 1) {
+        const mark = marks[markIndex];
+        if (mark?.kind === "navigation" && (mark.value === "segno" || mark.value === "coda")) {
+          const targetId = targetLabels[mark.value];
+          if (targetId !== undefined) marks[markIndex] = { ...mark, targetId };
+        }
+      }
       directions.push(...marks);
       const wedgeNodes = children(child, "direction-type").flatMap((directionType) => children(directionType, "wedge"));
       if (wedgeNodes.length > 0) {
@@ -502,6 +529,7 @@ function parseMeasure(
       keySignature: state.keySignature,
       ...(currentTempo === undefined ? {} : { tempo: currentTempo }),
       ...(directions.length === 0 ? {} : { directions }),
+      ...(navigationControls.length === 0 ? {} : { navigationControls }),
       ...(hairpins.length === 0 ? {} : { hairpins }),
       ...(barlines.length === 0 ? {} : { barlines }),
       ...(chordSymbols.length === 0 ? {} : { chordSymbols }),

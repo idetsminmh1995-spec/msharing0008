@@ -30,6 +30,7 @@ export {
   type GraceNote,
   type LyricSyllable,
   type Measure,
+  type NavigationControl,
   type NoteEvent,
   type Part,
   type RestEvent,

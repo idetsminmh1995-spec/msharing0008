@@ -2725,7 +2725,7 @@ git diff --check -> pass
 
 ### Boundary and remaining work
 
-This does not claim a playback engine or universal MusicXML navigation semantics. `dalsegno`, `tocoda`, and `fine` sound controls remain diagnosed as unsupported, and cross-part synchronization and application playback commands remain open. The completed contract is deterministic semantic traversal and target resolution for the owned repeat/ending/segno/coda subset.
+This does not claim a playback engine or universal MusicXML navigation semantics. The original subset described here is extended by Phase 7W below with bounded `dacapo`, `dalsegno`, `tocoda`, and `fine` traversal controls. Application playback commands and multi-staff control placement remain open.
 
 
 ## Phase 7 — bounded lyrics/dynamics collision-aware placement
@@ -2929,3 +2929,45 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 The policy is bounded to the three listed technical marks. It does not infer playable ranges, model pizzicato/arco/col legno or artificial harmonics, implement instrument-specific bowing/playback behavior, or claim complete orchestral support. Declared written ranges remain caller-supplied metadata. Unsupported generic MusicXML technical elements continue to receive stable diagnostics.
+
+
+## Phase 7W — bounded playback navigation controls
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for bounded MusicXML control semantics and deterministic per-part traversal; full Phase 7 remains in progress.
+
+### Completed work
+
+- Added typed measure-owned navigation controls for MusicXML `dacapo`, `dalsegno`, `tocoda`, and `fine`, plus optional named target labels on visual segno/coda marks.
+- MusicXML import validates yes/no D.C./Fine flags and non-empty target names; export preserves the supported controls and target labels. Model validation reports malformed control/target combinations.
+- `traverseScore()` performs a D.C. or D.S. jump at most once, arms To Coda only after the jump, resolves named coda targets, and terminates at Fine only on the post-jump traversal. Existing repeat/ending iteration accounting and the bounded step limit remain intact.
+- Cross-part visit/iteration sequences are compared. Identical paths remain diagnostic-free; differing paths produce `NAVIGATION_PARTS_OUT_OF_SYNC` instead of implying synchronized playback.
+- Regression tests cover D.C./Fine, named D.S./To Coda, import/export/import, identical cross-part traversal, and deterministic mismatch diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/music/navigation.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/navigation.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm run verify -> pass; 180 passed, 0 failed, 3 remaining TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+focused navigation + MusicXML tests -> 62 passed, 0 failed
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+Controls are measure-owned and navigation is evaluated independently per part. The engine reports mismatched part visit sequences but does not reconcile them, assign controls to individual staves/voices, or invoke a host application's playback scheduler. D.C./D.S. are one-shot jumps per part; To Coda is armed by the first such jump and the first matching coda is taken; Fine terminates only after a navigation jump. This is not complete MusicXML navigation or application playback integration.

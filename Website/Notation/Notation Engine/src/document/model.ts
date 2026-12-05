@@ -137,6 +137,14 @@ export interface DirectionMark {
   readonly kind: "tempo" | "dynamic" | "text" | "navigation";
   readonly value: string;
   readonly placement?: "above" | "below";
+  /** Optional MusicXML navigation target label for segno/coda marks. */
+  readonly targetId?: string;
+}
+
+export interface NavigationControl {
+  readonly kind: "da-capo" | "dal-segno" | "to-coda" | "fine";
+  /** Optional MusicXML target label; omitted labels resolve to the first matching target. */
+  readonly targetId?: string;
 }
 
 /** A bounded same-measure crescendo or diminuendo span. */
@@ -179,6 +187,7 @@ export interface Measure {
   readonly keySignature: KeySignature;
   readonly tempo?: Tempo;
   readonly directions?: readonly DirectionMark[];
+  readonly navigationControls?: readonly NavigationControl[];
   readonly hairpins?: readonly DynamicHairpinSpan[];
   readonly barlines?: readonly BarlineMark[];
   readonly chordSymbols?: readonly ChordSymbol[];
@@ -388,12 +397,18 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             diagnostics.push({ severity: "error", code: "UNSUPPORTED_DIRECTION_KIND", message: `Direction ${direction.id} kind is unsupported` });
           }
           if (direction.kind === "navigation" && direction.value !== "segno" && direction.value !== "coda") diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_MARK", message: `Navigation mark ${direction.id} must be segno or coda` });
+          if (direction.targetId !== undefined && (direction.kind !== "navigation" || direction.targetId.trim().length === 0)) diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_TARGET_ID", message: `Direction ${direction.id} target label requires a navigation mark and non-empty text` });
           if (direction.placement !== undefined && direction.placement !== "above" && direction.placement !== "below") {
             diagnostics.push({ severity: "error", code: "INVALID_DIRECTION_PLACEMENT", message: `Direction ${direction.id} placement is unsupported` });
           }
           if (direction.value.trim().length === 0) {
             diagnostics.push({ severity: "warning", code: "EMPTY_DIRECTION", message: `Direction ${direction.id} is empty` });
           }
+        }
+        for (const control of measure.navigationControls ?? []) {
+          if (!("da-capo" === control.kind || "dal-segno" === control.kind || "to-coda" === control.kind || "fine" === control.kind)) diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_CONTROL", message: `Measure ${measure.id} has an unsupported playback navigation control` });
+          if ((control.kind === "dal-segno" || control.kind === "to-coda") && control.targetId !== undefined && control.targetId.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_TARGET_ID", message: `Measure ${measure.id} navigation control target label must not be empty` });
+          if ((control.kind === "da-capo" || control.kind === "fine") && control.targetId !== undefined) diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_TARGET_ID", message: `Measure ${measure.id} ${control.kind} control must not specify a target label` });
         }
         validatePositiveInteger(measure.number, `measure ${measure.id} number`, diagnostics);
         validateMeter(measure.meter, measure.id, diagnostics);

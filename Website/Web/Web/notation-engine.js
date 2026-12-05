@@ -222,12 +222,22 @@ function validateScore(document) {
           }
           if (direction.kind === "navigation" && direction.value !== "segno" && direction.value !== "coda")
             diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_MARK", message: `Navigation mark ${direction.id} must be segno or coda` });
+          if (direction.targetId !== void 0 && (direction.kind !== "navigation" || direction.targetId.trim().length === 0))
+            diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_TARGET_ID", message: `Direction ${direction.id} target label requires a navigation mark and non-empty text` });
           if (direction.placement !== void 0 && direction.placement !== "above" && direction.placement !== "below") {
             diagnostics.push({ severity: "error", code: "INVALID_DIRECTION_PLACEMENT", message: `Direction ${direction.id} placement is unsupported` });
           }
           if (direction.value.trim().length === 0) {
             diagnostics.push({ severity: "warning", code: "EMPTY_DIRECTION", message: `Direction ${direction.id} is empty` });
           }
+        }
+        for (const control of measure.navigationControls ?? []) {
+          if (!("da-capo" === control.kind || "dal-segno" === control.kind || "to-coda" === control.kind || "fine" === control.kind))
+            diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_CONTROL", message: `Measure ${measure.id} has an unsupported playback navigation control` });
+          if ((control.kind === "dal-segno" || control.kind === "to-coda") && control.targetId !== void 0 && control.targetId.trim().length === 0)
+            diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_TARGET_ID", message: `Measure ${measure.id} navigation control target label must not be empty` });
+          if ((control.kind === "da-capo" || control.kind === "fine") && control.targetId !== void 0)
+            diagnostics.push({ severity: "error", code: "INVALID_NAVIGATION_TARGET_ID", message: `Measure ${measure.id} ${control.kind} control must not specify a target label` });
         }
         validatePositiveInteger(measure.number, `measure ${measure.id} number`, diagnostics);
         validateMeter(measure.meter, measure.id, diagnostics);
@@ -1127,6 +1137,7 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = /* @__PURE__ */ new Map();
   const directions = [];
+  const navigationControls = [];
   const hairpins = [];
   const openHairpins = /* @__PURE__ */ new Map();
   const barlines = [];
@@ -1145,20 +1156,52 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
           diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child));
         if (firstChild(child, "voice") !== void 0)
           diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_VOICE", "Direction voice placement is not represented by the measure-owned direction model", firstChild(child, "voice") ?? child));
-        for (const sound of children(child, "sound")) {
-          if (Object.keys(sound.attributes).some((name) => name !== "tempo"))
-            diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
-          if (attr(sound, "dalsegno") !== void 0 || attr(sound, "tocoda") !== void 0 || attr(sound, "fine") !== void 0 || attr(sound, "segno") !== void 0 || attr(sound, "coda") !== void 0)
-            diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NAVIGATION_CONTROL", "MusicXML sound navigation controls are not modeled; visual segno/coda marks are retained", sound));
-        }
       }
       const directionStaff = parseStaffNumber(child, diagnostics);
       if (directionStaff !== staffNumber)
         continue;
+      if (staffNumber === 1)
+        for (const sound of children(child, "sound")) {
+          const allowed = /* @__PURE__ */ new Set(["tempo", "dacapo", "dalsegno", "tocoda", "fine", "segno", "coda"]);
+          if (Object.keys(sound.attributes).some((name) => !allowed.has(name)))
+            diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
+          const parseTargetControl = (name, kind) => {
+            const value = attr(sound, name);
+            if (value === void 0)
+              return;
+            if (value.trim().length === 0)
+              diagnostics.push(xmlDiagnostic("warning", "INVALID_NAVIGATION_CONTROL", `MusicXML sound ${name} target must not be empty`, sound));
+            else
+              navigationControls.push({ kind, targetId: value.trim() });
+          };
+          const yesNo = (name, kind) => {
+            const value = attr(sound, name);
+            if (value === void 0)
+              return;
+            if (value === "yes" || value === "true")
+              navigationControls.push({ kind });
+            else if (value !== "no" && value !== "false")
+              diagnostics.push(xmlDiagnostic("warning", "INVALID_NAVIGATION_CONTROL", `MusicXML sound ${name} must be yes or no`, sound));
+          };
+          yesNo("dacapo", "da-capo");
+          parseTargetControl("dalsegno", "dal-segno");
+          parseTargetControl("tocoda", "to-coda");
+          yesNo("fine", "fine");
+        }
       const tempo = parseTempo(child, diagnostics);
       if (tempo !== void 0)
         currentTempo = tempo;
       const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
+      const sounds = children(child, "sound");
+      const targetLabels = { segno: sounds.map((sound) => attr(sound, "segno")).find((value) => value !== void 0), coda: sounds.map((sound) => attr(sound, "coda")).find((value) => value !== void 0) };
+      for (let markIndex = 0; markIndex < marks.length; markIndex += 1) {
+        const mark = marks[markIndex];
+        if (mark?.kind === "navigation" && (mark.value === "segno" || mark.value === "coda")) {
+          const targetId = targetLabels[mark.value];
+          if (targetId !== void 0)
+            marks[markIndex] = { ...mark, targetId };
+        }
+      }
       directions.push(...marks);
       const wedgeNodes = children(child, "direction-type").flatMap((directionType) => children(directionType, "wedge"));
       if (wedgeNodes.length > 0) {
@@ -1338,6 +1381,7 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
       keySignature: state.keySignature,
       ...currentTempo === void 0 ? {} : { tempo: currentTempo },
       ...directions.length === 0 ? {} : { directions },
+      ...navigationControls.length === 0 ? {} : { navigationControls },
       ...hairpins.length === 0 ? {} : { hairpins },
       ...barlines.length === 0 ? {} : { barlines },
       ...chordSymbols.length === 0 ? {} : { chordSymbols },
@@ -2303,7 +2347,7 @@ function exportMusicXml(document) {
           if (hasPriorVoice && priorCursor > 0)
             xml += `<backup><duration>${priorCursor}</duration></backup>`;
           if (voiceIndex === 0)
-            xml += directionXml(staffMeasure.directions ?? [], staffMeasure.hairpins ?? [], staffMeasure.tempo, staffNumber, divisions, diagnostics);
+            xml += directionXml(staffMeasure.directions ?? [], staffMeasure.navigationControls ?? [], staffMeasure.hairpins ?? [], staffMeasure.tempo, staffNumber, divisions, diagnostics);
           const rendered = voiceXml(voice, divisions, staffNumber, voiceIndex + 1, diagnostics);
           xml += rendered.xml;
           priorCursor = rendered.cursor;
@@ -2482,7 +2526,7 @@ function graceNoteXml(grace, voice, staff, divisions, diagnostics) {
   }
   return `<note><grace${slash}${previous}${following}${makeTime}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml2(voice)}</voice><staff>${staff}</staff></note>`;
 }
-function directionXml(directions, hairpins, measureTempo, staff, divisions, diagnostics) {
+function directionXml(directions, navigationControls, hairpins, measureTempo, staff, divisions, diagnostics) {
   const hasMatchingTempo = measureTempo !== void 0 && directions.some((direction) => direction.kind === "tempo" && Number(direction.value) === measureTempo.beatsPerMinute);
   const tempoDirection = measureTempo !== void 0 && !hasMatchingTempo ? [{ id: "export-tempo", kind: "tempo", value: String(measureTempo.beatsPerMinute) }] : [];
   const directionMarkup = [...tempoDirection, ...directions].map((direction) => {
@@ -2504,7 +2548,8 @@ function directionXml(directions, hairpins, measureTempo, staff, divisions, diag
         diagnostics.push({ severity: "warning", code: "EXPORT_INVALID_NAVIGATION_MARK", message: `Direction ${direction.id} has an unsupported navigation mark and was omitted` });
         return "";
       }
-      return `<direction${placement}><direction-type><${direction.value}/></direction-type><staff>${staff}</staff></direction>`;
+      const targetId = direction.targetId === void 0 ? "" : ` ${direction.value}="${escapeXml2(direction.targetId)}"`;
+      return `<direction${placement}><direction-type><${direction.value}/></direction-type>${targetId.length === 0 ? "" : `<sound${targetId}/>`}<staff>${staff}</staff></direction>`;
     }
     if (direction.kind === "dynamic" && /^(pppp|ppp|pp|p|mp|mf|f|ff|fff|ffff|sf|sfp|sfpp|fp|rf|rfz|sfz|sffz|fz|n|pf)$/.test(direction.value))
       return `<direction${placement}><direction-type><dynamics><${direction.value}/></dynamics></direction-type><staff>${staff}</staff></direction>`;
@@ -2525,7 +2570,11 @@ function directionXml(directions, hairpins, measureTempo, staff, divisions, diag
     const stop = `<direction${placement}><direction-type><wedge type="stop" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.endPosition)}</offset><staff>${staff}</staff></direction>`;
     return start + stop;
   }).join("");
-  return directionMarkup + hairpinMarkup;
+  const controlMarkup = navigationControls.map((control) => {
+    const sound = control.kind === "da-capo" ? 'dacapo="yes"' : control.kind === "fine" ? 'fine="yes"' : control.kind === "dal-segno" ? `dalsegno="${escapeXml2(control.targetId ?? "segno")}"` : `tocoda="${escapeXml2(control.targetId ?? "coda")}"`;
+    return `<direction><sound ${sound}/><staff>${staff}</staff></direction>`;
+  }).join("");
+  return directionMarkup + hairpinMarkup + controlMarkup;
 }
 function escapeXml2(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -2542,7 +2591,12 @@ function lcm(a, b) {
 // dist/music/navigation.js
 function traverseScore(document, options = {}) {
   const parts = document.parts.map((part) => traversePart(part, options));
-  return { parts, diagnostics: parts.flatMap(({ diagnostics }) => diagnostics) };
+  const diagnostics = parts.flatMap(({ diagnostics: diagnostics2 }) => diagnostics2);
+  const reference = parts[0]?.visits.map(({ measureNumber, iteration }) => `${measureNumber}:${iteration}`).join(",");
+  if (reference !== void 0 && parts.slice(1).some(({ visits }) => visits.map(({ measureNumber, iteration }) => `${measureNumber}:${iteration}`).join(",") !== reference)) {
+    diagnostics.push({ severity: "warning", code: "NAVIGATION_PARTS_OUT_OF_SYNC", message: "Parts produce different measure/iteration traversal sequences; synchronized playback requires matching navigation structure" });
+  }
+  return { parts, diagnostics };
 }
 function traversePart(part, options) {
   const staff = part.staves[0];
@@ -2551,7 +2605,7 @@ function traversePart(part, options) {
     return { partId: part.id, staffId: "", visits: [], targets: [], diagnostics: [diagnostic2] };
   }
   const measures = staff.measures;
-  const targets = measures.flatMap((measure) => (measure.directions ?? []).filter((direction) => direction.kind === "navigation" && (direction.value === "segno" || direction.value === "coda")).map((direction) => ({ kind: direction.value, directionId: direction.id, measureId: measure.id, measureNumber: measure.number })));
+  const targets = measures.flatMap((measure) => (measure.directions ?? []).filter((direction) => direction.kind === "navigation" && (direction.value === "segno" || direction.value === "coda")).map((direction) => ({ kind: direction.value, ...direction.targetId === void 0 ? {} : { targetId: direction.targetId }, directionId: direction.id, measureId: measure.id, measureNumber: measure.number })));
   const diagnostics = [];
   if (measures.length === 0)
     return { partId: part.id, staffId: staff.id, visits: [], targets, diagnostics };
@@ -2565,8 +2619,12 @@ function traversePart(part, options) {
   }
   const visits = [];
   const repeatStart = /* @__PURE__ */ new Map();
+  const usedJumpControls = /* @__PURE__ */ new Set();
   let iteration = 1;
   let steps2 = 0;
+  let navigationJumped = false;
+  let codaTaken = false;
+  let stoppedAtFine = false;
   const maxSteps = options.maxSteps ?? Math.max(32, measures.length * 8);
   while (index >= 0 && index < measures.length && steps2 < maxSteps) {
     const measure = measures[index];
@@ -2584,6 +2642,49 @@ function traversePart(part, options) {
     }
     visits.push({ measureId: measure.id, measureNumber: measure.number, iteration });
     steps2 += 1;
+    const controls = measure.navigationControls ?? [];
+    if (navigationJumped && controls.some(({ kind }) => kind === "fine")) {
+      stoppedAtFine = true;
+      break;
+    }
+    if (navigationJumped && !codaTaken) {
+      const toCoda = controls.find(({ kind }) => kind === "to-coda");
+      if (toCoda !== void 0) {
+        const target = resolveTarget(targets, "coda", toCoda.targetId);
+        if (target === void 0)
+          diagnostics.push({ severity: "warning", code: "NAVIGATION_CODA_TARGET_NOT_FOUND", message: `Part ${part.id} requested coda target ${toCoda.targetId ?? "(first)"} but none matched` });
+        else {
+          index = measures.findIndex(({ id }) => id === target.measureId);
+          codaTaken = true;
+          continue;
+        }
+      }
+    }
+    const jumpControls = controls.filter(({ kind }) => kind === "da-capo" || kind === "dal-segno");
+    if (jumpControls.length > 1)
+      diagnostics.push({ severity: "warning", code: "MULTIPLE_NAVIGATION_JUMPS", message: `Part ${part.id} has multiple D.C./D.S. controls in measure ${measure.number}; only the first is used` });
+    const control = jumpControls.find((candidate) => !usedJumpControls.has(controlKey(index, candidate)));
+    if (control !== void 0) {
+      usedJumpControls.add(controlKey(index, control));
+      let destination = 0;
+      let validTarget = true;
+      if (control.kind === "dal-segno") {
+        const target = resolveTarget(targets, "segno", control.targetId);
+        if (target === void 0) {
+          diagnostics.push({ severity: "warning", code: "NAVIGATION_SEGNO_TARGET_NOT_FOUND", message: `Part ${part.id} requested segno target ${control.targetId ?? "(first)"} but none matched` });
+          validTarget = false;
+        } else
+          destination = measures.findIndex(({ id }) => id === target.measureId);
+      }
+      if (validTarget) {
+        navigationJumped = true;
+        codaTaken = false;
+        repeatStart.clear();
+        iteration = 1;
+        index = destination;
+        continue;
+      }
+    }
     const backward = (measure.barlines ?? []).find(({ repeat }) => repeat?.direction === "backward")?.repeat;
     if (backward !== void 0) {
       const startIndex = findRepeatStart(measures, index);
@@ -2603,15 +2704,21 @@ function traversePart(part, options) {
     }
     index += 1;
   }
-  if (steps2 >= maxSteps && index < measures.length)
+  if (steps2 >= maxSteps && index < measures.length && !stoppedAtFine)
     diagnostics.push({ severity: "error", code: "NAVIGATION_STEP_LIMIT", message: `Part ${part.id} navigation exceeded the bounded step limit of ${maxSteps}` });
   return { partId: part.id, staffId: staff.id, visits, targets, diagnostics };
+}
+function resolveTarget(targets, kind, targetId) {
+  return targets.find((target) => target.kind === kind && (targetId === void 0 || target.targetId === targetId));
+}
+function controlKey(index, control) {
+  return `${index}:${control.kind}:${control.targetId ?? ""}`;
 }
 function endingAt(measure, type) {
   return (measure.barlines ?? []).find((barline) => barline.ending?.type === type)?.ending;
 }
 function endingNumber(value) {
-  const parsed = Number.parseInt(value.split(/[,\s]+/u)[0] ?? "", 10);
+  const parsed = Number.parseInt(value.split(/[ ,]+/u)[0] ?? "", 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 function findEndingClose(measures, start, number) {

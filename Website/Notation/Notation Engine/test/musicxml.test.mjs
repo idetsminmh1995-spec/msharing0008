@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { engraveScore, exportMusicXml, parseMusicXml, renderScoreSvg, serializeScore, validateScore } from "../dist/index.js";
+import { engraveScore, exportMusicXml, parseMusicXml, renderScoreSvg, serializeScore, traverseScore, validateScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-1-subset.musicxml", import.meta.url);
 const multistaffFixturePath = new URL("./fixtures/phase-1-multistaff.musicxml", import.meta.url);
@@ -198,21 +198,25 @@ test("round-trips repeat barlines and first-ending boundaries with semantic vali
   assert.ok(validationCodes.includes("ENDING_WITHOUT_START"));
 });
 
-test("round-trips visual segno/coda marks and diagnoses unsupported navigation actions", () => {
-  const source = `<score-partwise><part id="P1"><measure><direction><direction-type><segno/></direction-type></direction><direction><direction-type><coda/></direction-type><sound dalsegno="segno"/></direction></measure></part></score-partwise>`;
+test("round-trips visual segno/coda marks and retains named D.S. playback controls", () => {
+  const source = `<score-partwise><part id="P1"><measure><direction><direction-type><segno/></direction-type><sound segno="segno"/></direction><direction><direction-type><coda/></direction-type><sound dalsegno="segno"/></direction></measure></part></score-partwise>`;
   const result = parseMusicXml(source);
   assert.ok(result.document);
   assert.deepEqual(result.document.parts[0].staves[0].measures[0].directions.map(({ kind, value }) => ({ kind, value })), [
     { kind: "navigation", value: "segno" },
     { kind: "navigation", value: "coda" },
   ]);
-  assert.ok(codes(result).includes("UNSUPPORTED_NAVIGATION_CONTROL"));
+  assert.ok(!codes(result).includes("UNSUPPORTED_NAVIGATION_CONTROL"));
+  assert.deepEqual(result.document.parts[0].staves[0].measures[0].navigationControls, [{ kind: "dal-segno", targetId: "segno" }]);
+  assert.equal(result.document.parts[0].staves[0].measures[0].directions[0].targetId, "segno");
   assert.deepEqual(validateScore(result.document), []);
   const roundTrip = parseMusicXml(exportMusicXml(result.document).source);
   assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].directions.map(({ kind, value }) => ({ kind, value })), [
     { kind: "navigation", value: "segno" },
     { kind: "navigation", value: "coda" },
   ]);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].navigationControls, [{ kind: "dal-segno", targetId: "segno" }]);
+  assert.deepEqual(traverseScore(roundTrip.document).parts[0].visits.map(({ measureNumber }) => measureNumber), [1, 1]);
   const geometryResult = engraveScore(result.document);
   assert.deepEqual(geometryResult.diagnostics, []);
   const svg = renderScoreSvg(geometryResult.geometry, { document: result.document }).svg;
