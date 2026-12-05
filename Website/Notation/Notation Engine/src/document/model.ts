@@ -419,7 +419,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
         validatePositiveInteger(measure.number, `measure ${measure.id} number`, diagnostics);
         validateMeter(measure.meter, measure.id, diagnostics);
         validateClef(measure.clef, measure.id, diagnostics);
-        validateKeySignature(measure.keySignature, measure.id, diagnostics);
+        validateKeySignature(measure.keySignature, measure.id, diagnostics, part.instrument?.family === "percussion" || measure.clef.sign === "percussion");
         for (const barline of measure.barlines ?? []) {
           if (barline.location !== "left" && barline.location !== "middle" && barline.location !== "right") {
             diagnostics.push({ severity: "error", code: "INVALID_BARLINE_LOCATION", message: `Measure ${measure.id} has an unsupported barline location` });
@@ -673,6 +673,7 @@ function validateKeySignature(
   keySignature: KeySignature,
   measureId: string,
   diagnostics: Diagnostic[],
+  allowNoKey: boolean,
 ): void {
   if (!Number.isInteger(keySignature.fifths)) {
     diagnostics.push({
@@ -681,7 +682,7 @@ function validateKeySignature(
       message: `Measure ${measureId} key signature fifths must be an integer`,
     });
   }
-  if (keySignature.mode !== "major" && keySignature.mode !== "minor") {
+  if (keySignature.mode !== "major" && keySignature.mode !== "minor" && !(allowNoKey && keySignature.mode === "none")) {
     diagnostics.push({
       severity: "error",
       code: "INVALID_KEY_SIGNATURE",

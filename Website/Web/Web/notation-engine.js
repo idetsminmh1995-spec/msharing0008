@@ -367,7 +367,7 @@ function validateScore(document) {
         validatePositiveInteger(measure.number, `measure ${measure.id} number`, diagnostics);
         validateMeter(measure.meter, measure.id, diagnostics);
         validateClef(measure.clef, measure.id, diagnostics);
-        validateKeySignature(measure.keySignature, measure.id, diagnostics);
+        validateKeySignature(measure.keySignature, measure.id, diagnostics, part.instrument?.family === "percussion" || measure.clef.sign === "percussion");
         for (const barline of measure.barlines ?? []) {
           if (barline.location !== "left" && barline.location !== "middle" && barline.location !== "right") {
             diagnostics.push({ severity: "error", code: "INVALID_BARLINE_LOCATION", message: `Measure ${measure.id} has an unsupported barline location` });
@@ -624,7 +624,7 @@ function validateClef(clef, measureId, diagnostics) {
     });
   }
 }
-function validateKeySignature(keySignature, measureId, diagnostics) {
+function validateKeySignature(keySignature, measureId, diagnostics, allowNoKey) {
   if (!Number.isInteger(keySignature.fifths)) {
     diagnostics.push({
       severity: "error",
@@ -632,7 +632,7 @@ function validateKeySignature(keySignature, measureId, diagnostics) {
       message: `Measure ${measureId} key signature fifths must be an integer`
     });
   }
-  if (keySignature.mode !== "major" && keySignature.mode !== "minor") {
+  if (keySignature.mode !== "major" && keySignature.mode !== "minor" && !(allowNoKey && keySignature.mode === "none")) {
     diagnostics.push({
       severity: "error",
       code: "INVALID_KEY_SIGNATURE",
@@ -1686,10 +1686,11 @@ function parseAttributes(node, previous, diagnostics, staffNumber) {
     warnUnsupportedChildren(key, ["fifths", "mode"], diagnostics, "UNSUPPORTED_KEY_ELEMENT");
     const fifths = parseInteger(childText(key, "fifths") ?? "", "INVALID_KEY_SIGNATURE", "Key fifths must be an integer", key, diagnostics);
     const mode = childText(key, "mode") ?? "major";
-    if (fifths !== void 0 && (mode === "major" || mode === "minor"))
+    const percussionClef = previous.clef.sign === "percussion" || childText(staffAttribute(node, "clef", staffNumber), "sign") === "percussion";
+    if (fifths !== void 0 && (mode === "major" || mode === "minor" || mode === "none" && percussionClef))
       keySignature = { fifths, mode };
     else if (mode !== "major" && mode !== "minor")
-      diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", "Key mode must be major or minor", key));
+      diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", percussionClef ? "Key mode must be major, minor, or none for percussion" : "Key mode must be major or minor", key));
   }
   let clef = previous.clef;
   warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves", "transpose", "staff-details"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");

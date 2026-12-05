@@ -36,7 +36,7 @@ export interface Clef {
 
 export interface KeySignature {
   readonly fifths: number;
-  readonly mode: "major" | "minor";
+  readonly mode: "major" | "minor" | "none";
 }
 
 export interface Tempo {

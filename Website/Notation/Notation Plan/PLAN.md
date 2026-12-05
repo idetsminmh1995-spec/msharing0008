@@ -711,3 +711,9 @@ The following phases extend the existing MusicXML work; they do not erase comple
 **Acceptance gates:** a machine-readable matrix records import/export direction, fidelity class, supported fields, known losses, fixtures, parser version, and verification command for every format. Equivalent MuseScore/MusicXML/MEI/ABC fixtures are compared semantically; MIDI is compared at event/timing level; reference-media outputs are compared with confidence-aware expectations. Clean-install verification, fuzz/resource-limit checks, deterministic repeated runs, and documentation evidence must pass before a format is promoted from `planned` to `supported`.
 
 The broad-format target therefore means: **one canonical Notation Engine, many controlled format adapters, explicit fidelity, and separate reconstruction services**—not a collection of unrelated parsers or an untestable promise to accept every file ever produced by a music application.
+
+## Phase 7AH — bounded Drum-safe no-key key-signature policy (2026-12-06)
+
+MusicXML `<mode>none</mode>` is now accepted as an explicit no-tonal-key value only for a percussion clef (current or declared in the same attributes block). Semantic validation permits the value only for percussion clefs or percussion-family parts; pitched parts retain strict `major`/`minor` validation and `INVALID_KEY_SIGNATURE` diagnostics. Export preserves the accepted mode for deterministic percussion round-trip. Owned percussion and focused pitched-rejection tests cover parse, validation, export, and recovery behavior.
+
+This closes only Priority A's no-key policy slice from the Drum Preview compatibility plan. Diagnostic categorization/aggregation, real-world exporter metadata fixtures, tempo-attribute hardening, broader percussion completeness, and Preview release evidence remain separate planned work. The engine remains independent of Sound Engine, Video Engine, Writer Engine, Web UI, and browser/audio resources.

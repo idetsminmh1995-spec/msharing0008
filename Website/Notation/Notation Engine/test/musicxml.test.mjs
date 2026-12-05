@@ -200,6 +200,7 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   assert.ok(parsed.document);
   assert.deepEqual(parsed.diagnostics, []);
   assert.deepEqual(parsed.document.parts[0].instrumentDeclarations, [{ id: "P1-snare", name: "Snare" }]);
+  assert.equal(parsed.document.parts[0].staves[0].measures[0].keySignature.mode, "none");
   const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
   assert.deepEqual(events.map(({ kind, displayStep, displayOctave, instrumentId, articulations }) => ({ kind, displayStep, displayOctave, instrumentId, articulations })), [
     { kind: "unpitched", displayStep: "C", displayOctave: 5, instrumentId: "P1-snare", articulations: ["staccato"] },
@@ -213,6 +214,7 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   const roundTrip = parseMusicXml(exported.source);
   assert.deepEqual(codes(roundTrip), []);
   assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events, events);
+  assert.match(exported.source, /<key><fifths>0<\/fifths><mode>none<\/mode><\/key>/);
   const geometry = engraveScore(parsed.document);
   assert.equal(geometry.diagnostics.some(({ code }) => code === "GEOMETRY_UNPITCHED_NOTE_NOT_ENGRAVED"), false);
   const measureGeometry = geometry.geometry.staves[0].measures[0];
@@ -1129,4 +1131,13 @@ test("warns on unsupported tie types and attributes while retaining the note", (
   for (const code of ["UNSUPPORTED_TIE_TYPE", "UNSUPPORTED_TIE_ATTRIBUTE", "UNMATCHED_VISUAL_TIE"]) assert.ok(codes(result).includes(code), code);
   assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
   assert.ok(result.diagnostics.filter(({ code }) => code.startsWith("UNSUPPORTED_") || code === "UNMATCHED_VISUAL_TIE").every(({ line, column }) => Number.isInteger(line) && Number.isInteger(column)));
+});
+
+test("accepts MusicXML mode none only with a percussion clef", () => {
+  const percussion = parseMusicXml("<score-partwise><part id=\"P1\"><measure number=\"1\"><attributes><key><fifths>0</fifths><mode>none</mode></key><clef><sign>percussion</sign><line>2</line></clef></attributes><note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>1</duration></note></measure></part></score-partwise>");
+  assert.equal(percussion.diagnostics.some(({ code }) => code === "INVALID_KEY_SIGNATURE"), false);
+  assert.equal(percussion.document?.parts[0]?.staves[0]?.measures[0]?.keySignature.mode, "none");
+  const pitched = parseMusicXml("<score-partwise><part id=\"P1\"><measure number=\"1\"><attributes><key><fifths>0</fifths><mode>none</mode></key><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>");
+  assert.ok(pitched.diagnostics.some(({ code }) => code === "INVALID_KEY_SIGNATURE"));
+  assert.equal(pitched.document?.parts[0]?.staves[0]?.measures[0]?.keySignature.mode, "major");
 });

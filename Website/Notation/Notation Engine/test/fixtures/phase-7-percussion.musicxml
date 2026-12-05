@@ -7,7 +7,7 @@
   </part-list>
   <part id="P1">
     <measure number="1">
-      <attributes><divisions>4</divisions><clef><sign>percussion</sign><line>2</line></clef></attributes>
+      <attributes><divisions>4</divisions><key><fifths>0</fifths><mode>none</mode></key><clef><sign>percussion</sign><line>2</line></clef></attributes>
       <note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><instrument id="P1-snare"/><duration>1</duration><voice>1</voice><notations><articulations><staccato/></articulations></notations></note>
       <note><unpitched><display-step>E</display-step><display-octave>5</display-octave></unpitched><instrument id="P1-snare"/><duration>1</duration><voice>1</voice></note>
     </measure>

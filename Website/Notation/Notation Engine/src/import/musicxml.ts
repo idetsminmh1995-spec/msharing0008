@@ -700,8 +700,9 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
     warnUnsupportedChildren(key, ["fifths", "mode"], diagnostics, "UNSUPPORTED_KEY_ELEMENT");
     const fifths = parseInteger(childText(key, "fifths") ?? "", "INVALID_KEY_SIGNATURE", "Key fifths must be an integer", key, diagnostics);
     const mode = childText(key, "mode") ?? "major";
-    if (fifths !== undefined && (mode === "major" || mode === "minor")) keySignature = { fifths, mode };
-    else if (mode !== "major" && mode !== "minor") diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", "Key mode must be major or minor", key));
+    const percussionClef = previous.clef.sign === "percussion" || childText(staffAttribute(node, "clef", staffNumber), "sign") === "percussion";
+    if (fifths !== undefined && (mode === "major" || mode === "minor" || (mode === "none" && percussionClef))) keySignature = { fifths, mode };
+    else if (mode !== "major" && mode !== "minor") diagnostics.push(xmlDiagnostic("error", "INVALID_KEY_SIGNATURE", percussionClef ? "Key mode must be major, minor, or none for percussion" : "Key mode must be major or minor", key));
   }
   let clef = previous.clef;
   warnUnsupportedChildren(node, ["divisions", "key", "time", "clef", "staves", "transpose", "staff-details"], diagnostics, "UNSUPPORTED_ATTRIBUTE_ELEMENT");
