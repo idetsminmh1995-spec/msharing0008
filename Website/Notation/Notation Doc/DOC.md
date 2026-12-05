@@ -3048,3 +3048,42 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 The search is intentionally bounded and only attempts to separate grace noteheads from other-voice principal noteheads/rests and grace noteheads already placed in this measure. If it fails, a stable warning exposes the unresolved case rather than hiding the overlap. Mark collision, broader measure-boundary accommodation, playback/timing behavior, and other grace-note conventions remain open; this is not universal grace-note engraving or completion of Phase 7.
+
+
+## Phase 7Z — bounded explicit cross-beat beaming
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for adjacent events with compatible explicit primary MusicXML beam markers across a metric beat; the broader advanced-beaming TODO remains open.
+
+### Completed work
+
+- The beam grouper now permits an explicitly marked primary beam to continue across a metric beat boundary when the preceding event has a `begin`/`continue` marker and the next event has a `continue`/`end` marker at beam level 1.
+- Unmarked events retain the existing beat-based grouping. Rests, inconsistent stem directions, and events beyond the existing horizontal-gap bound still break a group.
+- Added an owned four-eighth-note MusicXML fixture crossing a 4/4 beat boundary. Tests verify exact onsets and markers, deterministic single-group geometry and SVG, MusicXML marker round-trip, and that removing markers restores the original implicit per-beat grouping.
+- Retained the broader advanced-beaming TODO, narrowing its description to the remaining rests, tuplet grouping, collision resolution, and additional render fixtures.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-cross-beat-beam.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass; npm reported one moderate severity dependency advisory
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/musicxml.test.mjs -> 58 passed, 0 failed
+npm run verify -> pass; 187 tests, 184 passed, 0 failed, 3 existing TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+This slice consumes compatible explicit primary beam markers already present on adjacent semantic events. It does not infer cross-beat grouping without markers, beam through rests, implement tuplet-specific grouping, or claim comprehensive advanced beaming or collision-free placement in all cases. Phase 7 remains in progress.

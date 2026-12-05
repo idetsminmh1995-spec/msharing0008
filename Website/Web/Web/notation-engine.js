@@ -3583,14 +3583,20 @@ function groupBeamEvents(inputs, restRanges, context) {
     const previousX = previous?.representative.center.x ?? eventX2;
     const crossesRest = previous !== void 0 && restRanges.some((range) => range.left < eventX2 && range.right > previousX);
     const crossesBeat = previous !== void 0 && Math.floor((previous.onset + 1e-9) / beatDuration) !== Math.floor((input.onset + 1e-9) / beatDuration);
+    const explicitlyContinuesAcrossBeat = previous !== void 0 && explicitlyContinuesPrimaryBeam(previous, input);
     const changesDirection = previous !== void 0 && previous.stem.direction !== input.stem.direction;
     const tooFar = previous !== void 0 && Math.abs(eventX2 - previousX) > context.staffSpace * 4;
-    if (crossesRest || crossesBeat || changesDirection || tooFar)
+    if (crossesRest || crossesBeat && !explicitlyContinuesAcrossBeat || changesDirection || tooFar)
       flush();
     current.push(input);
   }
   flush();
   return result;
+}
+function explicitlyContinuesPrimaryBeam(previous, current) {
+  const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
+  const currentMarkers = current.event.kind === "unpitched" ? [] : current.event.beamMarkers ?? [];
+  return previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue") && currentMarkers.some((candidate) => candidate.number === 1 && (candidate.value === "continue" || candidate.value === "end")));
 }
 function collectScoreSpans(sourceMeasures, geometries, staffSpace, diagnostics) {
   const spans = /* @__PURE__ */ new Map();

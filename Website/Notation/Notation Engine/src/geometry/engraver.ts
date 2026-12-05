@@ -660,13 +660,23 @@ function groupBeamEvents(
     );
     const crossesBeat = previous !== undefined &&
       Math.floor((previous.onset + 1e-9) / beatDuration) !== Math.floor((input.onset + 1e-9) / beatDuration);
+    const explicitlyContinuesAcrossBeat = previous !== undefined && explicitlyContinuesPrimaryBeam(previous, input);
     const changesDirection = previous !== undefined && previous.stem.direction !== input.stem.direction;
     const tooFar = previous !== undefined && Math.abs(eventX - previousX) > context.staffSpace * 4;
-    if (crossesRest || crossesBeat || changesDirection || tooFar) flush();
+    if (crossesRest || (crossesBeat && !explicitlyContinuesAcrossBeat) || changesDirection || tooFar) flush();
     current.push(input);
   }
   flush();
   return result;
+}
+
+function explicitlyContinuesPrimaryBeam(previous: BeamCandidate, current: BeamCandidate): boolean {
+  const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
+  const currentMarkers = current.event.kind === "unpitched" ? [] : current.event.beamMarkers ?? [];
+  return previousMarkers.some((marker) =>
+    marker.number === 1 && (marker.value === "begin" || marker.value === "continue") &&
+    currentMarkers.some((candidate) => candidate.number === 1 && (candidate.value === "continue" || candidate.value === "end")),
+  );
 }
 
 interface SpanBucket {
