@@ -430,3 +430,12 @@ Passing this checklist does not mean feature parity with MuseScore or any other 
 This slice is complete for a deliberately bounded convention profile, not universal orchestral support. The engine now recognizes owned MusicXML instrument-name fixtures for `Violin`, `Viola`, `Violoncello`/`Cello`, `Double Bass`/`Contrabass`, and `String Orchestra`/`String Ensemble`; maps them to the existing `strings` family where appropriate; and carries a validated `InstrumentConvention` policy value (`violin`, `viola`, `cello`, `double-bass`, or `orchestral-strings`). Existing MusicXML clefs remain authoritative and are covered by G, C, and F clef evidence. Export emits stable `EXPORT_INSTRUMENT_CONVENTION_NOT_PRESERVED` diagnostics because this policy metadata is not a native MusicXML convention element.
 
 Owned acceptance evidence is in `test/fixtures/phase-7-strings-orchestral.musicxml` and `test/phase-7-strings-orchestral.test.mjs`: import inference, model validation, clef-aware engraving/SVG glyph presence, export loss diagnostics, and MusicXML re-import all pass. Broader orchestral articulations, divisi, instrument-specific range policies, clef-change policy, bowing/fingering semantics, playback/traversal, and collision-aware engraving remain separate TODO work.
+
+
+## Phase 7 — bounded navigation traversal and relationship semantics (2026-12-05)
+
+This navigation slice is complete for the declared bounded contract. The engine now exposes `traverseScore()` with deterministic per-part traversal over the first staff: forward/backward repeats with explicit or default repeat counts, first/second ending skip/selection, bounded step limits, and stable diagnostics for missing repeat starts, missing ending closures, and missing requested segno targets. Segno and coda marks are resolved to stable measure targets. Existing visual glyph rendering and MusicXML mark round-trip remain supported.
+
+This slice intentionally does not claim playback-engine integration or full MusicXML navigation control semantics. `dalsegno`, `tocoda`, and `fine` sound controls, cross-part synchronization, and application playback commands remain the narrowed TODO boundary.
+
+Owned acceptance evidence is in `test/navigation.test.mjs`: a repeat/first-ending/second-ending fixture verifies deterministic measure visit order and iteration numbers, segno/coda target resolution, segno-start behavior, and stable missing-target diagnostics.

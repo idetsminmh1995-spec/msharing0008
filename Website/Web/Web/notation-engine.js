@@ -2308,6 +2308,101 @@ function lcm(a, b) {
   return Math.abs(a * b) / gcd(a, b);
 }
 
+// dist/music/navigation.js
+function traverseScore(document, options = {}) {
+  const parts = document.parts.map((part) => traversePart(part, options));
+  return { parts, diagnostics: parts.flatMap(({ diagnostics }) => diagnostics) };
+}
+function traversePart(part, options) {
+  const staff = part.staves[0];
+  if (staff === void 0) {
+    const diagnostic2 = { severity: "error", code: "NAVIGATION_PART_WITHOUT_STAFF", message: `Part ${part.id} has no staff for navigation traversal` };
+    return { partId: part.id, staffId: "", visits: [], targets: [], diagnostics: [diagnostic2] };
+  }
+  const measures = staff.measures;
+  const targets = measures.flatMap((measure) => (measure.directions ?? []).filter((direction) => direction.kind === "navigation" && (direction.value === "segno" || direction.value === "coda")).map((direction) => ({ kind: direction.value, directionId: direction.id, measureId: measure.id, measureNumber: measure.number })));
+  const diagnostics = [];
+  if (measures.length === 0)
+    return { partId: part.id, staffId: staff.id, visits: [], targets, diagnostics };
+  let index = 0;
+  if (options.startAt === "segno") {
+    const segno = targets.find(({ kind }) => kind === "segno");
+    if (segno === void 0)
+      diagnostics.push({ severity: "warning", code: "NAVIGATION_SEGNO_TARGET_NOT_FOUND", message: `Part ${part.id} requested segno start but has no segno target` });
+    else
+      index = measures.findIndex(({ id }) => id === segno.measureId);
+  }
+  const visits = [];
+  const repeatStart = /* @__PURE__ */ new Map();
+  let iteration = 1;
+  let steps2 = 0;
+  const maxSteps = options.maxSteps ?? Math.max(32, measures.length * 8);
+  while (index >= 0 && index < measures.length && steps2 < maxSteps) {
+    const measure = measures[index];
+    if (measure === void 0)
+      break;
+    const ending = endingAt(measure, "start");
+    if (ending !== void 0 && iteration > endingNumber(ending.number)) {
+      const closingIndex = findEndingClose(measures, index, ending.number);
+      if (closingIndex >= index) {
+        index = closingIndex + 1;
+        continue;
+      }
+      diagnostics.push({ severity: "error", code: "NAVIGATION_ENDING_TARGET_NOT_FOUND", message: `Part ${part.id} ending ${ending.number} has no closing boundary` });
+      break;
+    }
+    visits.push({ measureId: measure.id, measureNumber: measure.number, iteration });
+    steps2 += 1;
+    const backward = (measure.barlines ?? []).find(({ repeat }) => repeat?.direction === "backward")?.repeat;
+    if (backward !== void 0) {
+      const startIndex = findRepeatStart(measures, index);
+      if (startIndex < 0) {
+        diagnostics.push({ severity: "error", code: "NAVIGATION_REPEAT_WITHOUT_START", message: `Part ${part.id} has a backward repeat without a forward repeat start` });
+        break;
+      }
+      const times = backward.times ?? 2;
+      const completed = repeatStart.get(startIndex) ?? 1;
+      if (completed < times) {
+        const nextIteration = completed + 1;
+        repeatStart.set(startIndex, nextIteration);
+        iteration = nextIteration;
+        index = startIndex;
+        continue;
+      }
+    }
+    index += 1;
+  }
+  if (steps2 >= maxSteps && index < measures.length)
+    diagnostics.push({ severity: "error", code: "NAVIGATION_STEP_LIMIT", message: `Part ${part.id} navigation exceeded the bounded step limit of ${maxSteps}` });
+  return { partId: part.id, staffId: staff.id, visits, targets, diagnostics };
+}
+function endingAt(measure, type) {
+  return (measure.barlines ?? []).find((barline) => barline.ending?.type === type)?.ending;
+}
+function endingNumber(value) {
+  const parsed = Number.parseInt(value.split(/[,\s]+/u)[0] ?? "", 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+}
+function findEndingClose(measures, start, number) {
+  for (let index = start; index < measures.length; index += 1) {
+    const measure = measures[index];
+    if (measure === void 0)
+      continue;
+    const ending = endingAt(measure, "stop") ?? endingAt(measure, "discontinue");
+    if (ending?.number === number)
+      return index;
+  }
+  return -1;
+}
+function findRepeatStart(measures, end) {
+  for (let index = end; index >= 0; index -= 1) {
+    const measure = measures[index];
+    if (measure !== void 0 && (measure.barlines ?? []).some(({ repeat }) => repeat?.direction === "forward"))
+      return index;
+  }
+  return -1;
+}
+
 // dist/music/percussion.js
 var CATALOG = [
   { aliases: ["bass drum", "bass drum 1", "bass drum 2", "kick", "kick drum"], mapping: { staffPosition: 0, notehead: "normal", stemDirection: "up" } },
@@ -4692,6 +4787,7 @@ export {
   transposeScore,
   transposeScoreByInstrumentInterval,
   transposeScoreByInstrumentMetadata,
+  traverseScore,
   undo,
   validateScore
 };

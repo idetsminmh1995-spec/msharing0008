@@ -81,6 +81,14 @@ export {
 export { parseMusicXml, type MusicXmlParseOptions, type MusicXmlParseResult } from "./import/musicxml.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export {
+  traverseScore,
+  type NavigationTarget,
+  type NavigationTraversalOptions,
+  type NavigationTraversalResult,
+  type NavigationVisit,
+  type PartNavigationTraversal,
+} from "./music/navigation.js";
+export {
   engraveMeasure,
   engraveScore,
   type GeometryOptions,

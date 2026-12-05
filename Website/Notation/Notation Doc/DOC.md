@@ -2692,3 +2692,37 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 This does not claim universal orchestral support. Divisi, orchestral section/staff grouping, family-specific articulations and bowing/fingering, instrument-specific written ranges, clef-change policy, playback/traversal, and collision-aware orchestral engraving remain open and are represented by the narrowed Phase 7 TODO. The convention metadata is an engine policy value and therefore has an explicit export-loss diagnostic even though the instrument name allows the bounded profile to be inferred again on re-import.
+
+
+## Phase 7 — bounded navigation traversal and relationship semantics
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for the declared bounded subset; Phase 7 remains in progress.
+
+### Scope and implementation
+
+Added the public `traverseScore()` API and canonical `src/music/navigation.ts` module. The bounded traversal model operates per part on the first staff and resolves forward/backward repeats, default or explicit repeat counts, first/second ending selection, and stable visit iteration numbers. It also resolves visual `segno` and `coda` directions to stable measure targets and supports starting from the first segno target. Traversal is bounded by a deterministic step limit and reports stable diagnostics rather than looping indefinitely or silently repairing malformed relationships.
+
+Added focused coverage for repeat traversal, first-ending skip on the second iteration, second-ending selection, segno/coda target discovery, segno-start traversal, and missing segno/repeat target diagnostics. The existing MusicXML and SVG tests continue to cover visual navigation mark import/export and glyph rendering.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/navigation.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/navigation.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine.js` (canonical build output)
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/navigation.test.mjs test/phase-7-remaining.test.mjs -> 2 passed, 0 failed, 6 TODO
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+This does not claim a playback engine or universal MusicXML navigation semantics. `dalsegno`, `tocoda`, and `fine` sound controls remain diagnosed as unsupported, and cross-part synchronization and application playback commands remain open. The completed contract is deterministic semantic traversal and target resolution for the owned repeat/ending/segno/coda subset.
