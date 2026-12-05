@@ -118,8 +118,9 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
         measureX += resolved.measureWidth;
       }
 
-      const spans = collectScoreSpans(sourceMeasures, baseMeasures, resolved.staffSpace, diagnostics);
-      const measures = baseMeasures.map((measure, index) => {
+      const continuedMeasures = addCrossMeasureContinuationMarks(sourceMeasures, baseMeasures, resolved.staffSpace, diagnostics);
+      const spans = collectScoreSpans(sourceMeasures, continuedMeasures, resolved.staffSpace, diagnostics);
+      const measures = continuedMeasures.map((measure, index) => {
         const measureSpans = spans.get(index) ?? { ties: [], slurs: [] };
         const bounds = unionBounds([measure.bounds, ...measureSpans.ties.map((item) => item.bounds), ...measureSpans.slurs.map((item) => item.bounds)]);
         return { ...measure, ties: measureSpans.ties, slurs: measureSpans.slurs, bounds };
@@ -133,11 +134,12 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
   }
 
   const withCrossStaffBeams = connectCrossStaffBeams(document.parts, staves, resolved.staffSpace, diagnostics);
+  const reconciledStaves = resolveMultiStaffMarkCollisions(document.parts, withCrossStaffBeams, resolved.staffSpace, diagnostics);
 
-  const scoreBounds = withCrossStaffBeams.length > 0
-    ? unionBounds(withCrossStaffBeams.map((staff) => staff.bounds))
+  const scoreBounds = reconciledStaves.length > 0
+    ? unionBounds(reconciledStaves.map((staff) => staff.bounds))
     : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
-  return { geometry: { kind: "score-geometry", staves: withCrossStaffBeams, bounds: scoreBounds }, diagnostics };
+  return { geometry: { kind: "score-geometry", staves: reconciledStaves, bounds: scoreBounds }, diagnostics };
 }
 
 function percussionMappings(part: Part): ReadonlyMap<string, PercussionInstrumentMapping> {
@@ -145,6 +147,51 @@ function percussionMappings(part: Part): ReadonlyMap<string, PercussionInstrumen
     const mapping = percussionInstrumentMapping(id, name);
     return mapping === undefined ? [] : [[id, mapping] as const];
   }));
+}
+
+function resolveMultiStaffMarkCollisions(parts: readonly Part[], sourceGeometry: readonly StaffLayoutGeometry[], staffSpace: number, diagnostics: Diagnostic[]): StaffLayoutGeometry[] {
+  const geometry = sourceGeometry.map((staff) => ({ ...staff, measures: [...staff.measures] }));
+  for (const part of parts) {
+    const indices = part.staves.map((staff) => geometry.findIndex((candidate) => candidate.staffId === staff.id)).filter((index) => index >= 0);
+    for (let pair = 1; pair < indices.length; pair += 1) {
+      const upper = geometry[indices[pair - 1]!];
+      const lower = geometry[indices[pair]!];
+      if (upper === undefined || lower === undefined) continue;
+      const measureCount = Math.min(upper.measures.length, lower.measures.length);
+      for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+        const upperMarks = upper.measures[measureIndex]?.marks ?? [];
+        const lowerMeasure = lower.measures[measureIndex];
+        if (lowerMeasure === undefined) continue;
+        const occupied = upperMarks.map(({ bounds }) => bounds);
+        const marks = [...lowerMeasure.marks];
+        let changed = false;
+        for (let markIndex = 0; markIndex < marks.length; markIndex += 1) {
+          const mark = marks[markIndex];
+          if (mark === undefined || !["lyric", "lyric-hyphen", "direction", "hairpin"].includes(mark.kind)) continue;
+          let candidate = mark;
+          let resolved = !occupied.some((bounds) => rectanglesOverlap(candidate.bounds, bounds));
+          for (let attempt = 1; !resolved && attempt <= 8; attempt += 1) {
+            candidate = shiftMark(mark, 0, staffSpace * 0.75 * attempt);
+            resolved = !occupied.some((bounds) => rectanglesOverlap(candidate.bounds, bounds));
+          }
+          if (candidate !== mark) {
+            marks[markIndex] = candidate;
+            changed = true;
+            diagnostics.push({ severity: "warning", code: "GEOMETRY_MULTI_STAFF_MARK_RECONCILED", message: `Mark ${mark.sourceId} on staff ${lower.staffId} was shifted to avoid a neighboring staff mark` });
+          }
+          occupied.push(candidate.bounds);
+          if (!resolved) diagnostics.push({ severity: "warning", code: "GEOMETRY_MULTI_STAFF_MARK_UNRESOLVED", message: `Mark ${mark.sourceId} on staff ${lower.staffId} still overlaps a neighboring staff after bounded separation` });
+        }
+        if (changed) {
+          const bounds = unionBounds([lowerMeasure.bounds, ...marks.map(({ bounds: markBounds }) => markBounds)]);
+          const measures = [...lower.measures];
+          measures[measureIndex] = { ...lowerMeasure, marks, bounds };
+          geometry[indices[pair]!] = { ...lower, measures, bounds: unionBounds(measures.map(({ bounds: measureBounds }) => measureBounds)) };
+        }
+      }
+    }
+  }
+  return geometry;
 }
 
 interface CrossStaffBeamCandidate {
@@ -863,6 +910,99 @@ function tieSourceId(fromRecord: SpanEventRecord, from: NoteheadGeometry, toReco
   return `${fromRecord.event.id}-pitch-${from.pitchIndex}-tie-${toRecord.event.id}-pitch-${to.pitchIndex}`;
 }
 
+interface LyricAnchorRecord {
+  readonly measureIndex: number;
+  readonly eventId: string;
+  readonly verse: string;
+  readonly text: string;
+  readonly syllabic?: "single" | "begin" | "middle" | "end";
+  readonly extend?: "start" | "continue" | "stop";
+  readonly anchor: EventAnchor;
+}
+
+function addCrossMeasureContinuationMarks(sourceMeasures: readonly Measure[], geometries: readonly MeasureGeometry[], staffSpace: number, diagnostics: Diagnostic[]): MeasureGeometry[] {
+  const resolved = geometries.map((measure) => ({ ...measure, marks: [...measure.marks] }));
+  const anchors: LyricAnchorRecord[] = [];
+  for (const [measureIndex, measure] of sourceMeasures.entries()) {
+    const geometry = geometries[measureIndex];
+    if (geometry === undefined) continue;
+    const anchorByEvent = new Map(geometry.voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor] as const)));
+    for (const voice of measure.voices) for (const event of voice.events) {
+      if (event.kind !== "note" && event.kind !== "chord") continue;
+      const anchor = anchorByEvent.get(event.id);
+      if (anchor === undefined) continue;
+      for (const lyric of event.lyricSyllables ?? []) anchors.push({ measureIndex, eventId: event.id, ...lyric, anchor });
+    }
+  }
+  const contextFor = (index: number): GeometryMeasureContext | undefined => {
+    const measure = sourceMeasures[index];
+    const geometry = geometries[index];
+    if (measure === undefined || geometry === undefined) return undefined;
+    return { originX: geometry.staff.bounds.x, originY: geometry.staff.lineY[4] ?? geometry.staff.top, width: geometry.staff.bounds.width, staffSpace, clef: measure.clef, meter: measure.meter };
+  };
+  const innerLeft = (geometry: MeasureGeometry): number => geometry.staff.bounds.x + staffSpace * 2;
+  const innerRight = (geometry: MeasureGeometry): number => geometry.staff.bounds.x + geometry.staff.bounds.width - staffSpace * 2;
+  for (const entry of anchors) {
+    const needsExtender = entry.extend === "start" || entry.extend === "continue";
+    const needsHyphen = entry.syllabic === "begin" || entry.syllabic === "middle";
+    if (!needsExtender && !needsHyphen) continue;
+    const localNext = anchors.some((candidate) => candidate.measureIndex === entry.measureIndex && candidate.verse === entry.verse && candidate.anchor.x > entry.anchor.x + staffSpace * 0.25);
+    if (localNext) continue;
+    const target = anchors.filter((candidate) => candidate.verse === entry.verse && candidate.measureIndex > entry.measureIndex).sort((left, right) => left.measureIndex - right.measureIndex || left.anchor.x - right.anchor.x || left.eventId.localeCompare(right.eventId))[0];
+    if (target === undefined || target.measureIndex - entry.measureIndex > 8) {
+      if (needsExtender) diagnostics.push({ severity: "warning", code: "GEOMETRY_LYRIC_EXTENDER_UNRESOLVED", message: `Lyric extender for event ${entry.eventId}, verse ${entry.verse} has no bounded cross-measure target` });
+      continue;
+    }
+    const current = resolved[entry.measureIndex];
+    const context = contextFor(entry.measureIndex);
+    if (needsHyphen && current !== undefined && context !== undefined) {
+      const markIndex = current.marks.findIndex((mark) => mark.kind === "lyric" && mark.eventId === entry.eventId && mark.verse === entry.verse);
+      if (markIndex >= 0) {
+        const lyric = lyricMark(`${entry.eventId}-lyric-cross-measure-${entry.verse}`, `${entry.text}${entry.extend === "start" || entry.extend === "continue" ? " ‾" : ""}`, entry.anchor.x, context, entry.verse, 0);
+        const hyphen = { ...lyricMark(`${entry.eventId}-lyric-cross-measure-hyphen-${entry.verse}`, "-", innerRight(current) - staffSpace * 1.2, context, entry.verse, 0), kind: "lyric-hyphen" as const, eventId: entry.eventId };
+        const marks = [...current.marks];
+        marks[markIndex] = { ...lyric, eventId: entry.eventId };
+        marks.push(hyphen);
+        resolved[entry.measureIndex] = { ...current, marks, bounds: unionBounds([current.bounds, ...marks.map((mark) => mark.bounds)]) };
+      }
+    }
+    if (needsExtender) for (let index = entry.measureIndex; index <= target.measureIndex; index += 1) {
+      const measure = resolved[index];
+      const measureContext = contextFor(index);
+      if (measure === undefined || measureContext === undefined) continue;
+      const fromX = index === entry.measureIndex ? entry.anchor.x + staffSpace : innerLeft(measure);
+      const toX = index === target.measureIndex ? target.anchor.x - staffSpace * 1.5 : innerRight(measure);
+      const segment = lyricExtenderMark(`${entry.eventId}-lyric-${entry.verse}-cross-segment-${index - entry.measureIndex + 1}`, fromX, toX, measureContext, entry.verse, 0);
+      if (segment === undefined) continue;
+      const mark = { ...segment, eventId: entry.eventId };
+      resolved[index] = { ...measure, marks: [...measure.marks, mark], bounds: unionBounds([measure.bounds, mark.bounds]) };
+    }
+  }
+  for (const [endIndex, measure] of sourceMeasures.entries()) for (const hairpin of (measure.hairpins ?? []).filter((candidate) => candidate.startMeasureId !== undefined)) {
+    const startIndex = sourceMeasures.findIndex((candidate) => candidate.id === hairpin.startMeasureId || candidate.id.startsWith(`${hairpin.startMeasureId}-staff-`));
+    if (startIndex < 0 || startIndex >= endIndex) {
+      diagnostics.push({ severity: "warning", code: "GEOMETRY_HAIRPIN_CONTINUATION_UNRESOLVED", message: `Hairpin ${hairpin.id} has no valid bounded start measure` });
+      continue;
+    }
+    const positionX = (index: number, position: { readonly numerator: number; readonly denominator: number }): number => {
+      const context = contextFor(index)!;
+      const duration = context.meter.beats / context.meter.beatUnit;
+      return context.originX + staffSpace * 2 + Math.max(0, Math.min(1, timingPositionValue(position) / duration)) * (context.width - staffSpace * 4);
+    };
+    for (let index = startIndex; index <= endIndex; index += 1) {
+      const targetMeasure = resolved[index];
+      const context = contextFor(index);
+      if (targetMeasure === undefined || context === undefined) continue;
+      const fromX = index === startIndex ? positionX(startIndex, hairpin.startPosition) : innerLeft(targetMeasure);
+      const toX = index === endIndex ? positionX(endIndex, hairpin.endPosition) : innerRight(targetMeasure);
+      if (toX <= fromX) continue;
+      const segment = hairpinMark({ ...hairpin, id: `${hairpin.id}-segment-${index - startIndex + 1}` }, fromX, toX, context);
+      resolved[index] = { ...targetMeasure, marks: [...targetMeasure.marks, segment], bounds: unionBounds([targetMeasure.bounds, segment.bounds]) };
+    }
+  }
+  return resolved;
+}
+
 function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], context: GeometryMeasureContext, diagnostics: Diagnostic[]): MarkGeometry[] {
   const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor] as const)));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
@@ -890,7 +1030,7 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
     const ratio = Math.max(0, Math.min(1, timingPositionValue(position) / measureDuration));
     return context.originX + context.staffSpace * 2 + ratio * (context.width - context.staffSpace * 4);
   };
-  for (const hairpin of measure.hairpins ?? []) {
+  for (const hairpin of (measure.hairpins ?? []).filter((candidate) => candidate.startMeasureId === undefined)) {
     const hairpinContext = hairpin.placement === "above" ? context : lyricLaneContext;
     marks.push(hairpinMark(hairpin, xForPosition(hairpin.startPosition), xForPosition(hairpin.endPosition), hairpinContext));
   }

@@ -88,6 +88,15 @@ interface PartState {
   readonly tempo?: Tempo;
 }
 
+interface OpenHairpin {
+  readonly type: "crescendo" | "diminuendo";
+  readonly startPosition: TimingPosition;
+  readonly placement?: "above" | "below";
+  readonly id: string;
+  readonly measureId: string;
+  readonly node: XmlNode;
+}
+
 const DEFAULT_STATE: PartState = {
   divisions: 1,
   meter: { beats: 4, beatUnit: 4 },
@@ -181,6 +190,7 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
   for (const staffNumber of staffNumbers) {
     const measures: Measure[] = [];
     let state = DEFAULT_STATE;
+    const openHairpins = new Map<number, OpenHairpin>();
     for (const [measureIndex, measureNode] of measureNodes.entries()) {
       const voiceHomeStaffNumbers = new Map<string, number>();
       for (const note of children(measureNode, "note")) {
@@ -188,10 +198,11 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
         const staffValue = Number(childText(note, "staff") ?? "1");
         if (Number.isInteger(staffValue) && staffValue > 0 && staffValue <= 64 && !voiceHomeStaffNumbers.has(voiceId)) voiceHomeStaffNumbers.set(voiceId, staffValue);
       }
-      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true, voiceHomeStaffNumbers);
+      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true, voiceHomeStaffNumbers, openHairpins);
       state = parsed.state;
       measures.push(parsed.measure);
     }
+    for (const [number, start] of [...openHairpins].sort(([left], [right]) => left - right)) diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_START", `Wedge start number ${number} (${start.type}) has no matching stop`, start.node));
     const metadata = parseStaffMetadata(measureNodes, staffNumber, diagnostics);
     staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures, ...metadata });
   }
@@ -306,6 +317,7 @@ function parseMeasure(
   staffNumber = 1,
   parseAttributesNode = true,
   voiceHomeStaffNumbers: ReadonlyMap<string, number> = new Map(),
+  openHairpins: Map<number, OpenHairpin> = new Map(),
 ): { readonly state: PartState; readonly measure: Measure } {
   const attributeNodes = children(node, "attributes");
   const firstNoteOffset = children(node, "note")[0]?.offset;
@@ -322,7 +334,6 @@ function parseMeasure(
   const directions: DirectionMark[] = [];
   const navigationControls: NavigationControl[] = [];
   const hairpins: DynamicHairpinSpan[] = [];
-  const openHairpins = new Map<number, { readonly type: "crescendo" | "diminuendo"; readonly startPosition: TimingPosition; readonly placement?: "above" | "below"; readonly id: string; readonly node: XmlNode }>();
   const barlines: BarlineMark[] = [];
   const chordSymbols: ChordSymbol[] = [];
   const pendingGraceNotes = new Map<string, GraceNote[]>();
@@ -416,7 +427,7 @@ function parseMeasure(
               continue;
             }
             const id = `${measureId}-hairpin-${hairpins.length + openHairpins.size + 1}`;
-            openHairpins.set(number, { type, startPosition: wedgePosition, ...(placement === undefined ? {} : { placement }), id, node: wedge });
+            openHairpins.set(number, { type, startPosition: wedgePosition, ...(placement === undefined ? {} : { placement }), id, measureId, node: wedge });
           } else if (type === "stop") {
             const start = openHairpins.get(number);
             if (start === undefined) {
@@ -424,11 +435,11 @@ function parseMeasure(
               continue;
             }
             openHairpins.delete(number);
-            if (compareTimingPositions(wedgePosition, start.startPosition) <= 0) {
+            if (start.measureId === measureId && compareTimingPositions(wedgePosition, start.startPosition) <= 0) {
               diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_SPAN", `Wedge number ${number} stop must follow its start`, wedge));
               continue;
             }
-            hairpins.push({ id: start.id, number, type: start.type, startPosition: start.startPosition, endPosition: wedgePosition, ...(start.placement === undefined ? {} : { placement: start.placement }) });
+            hairpins.push({ id: start.id, number, type: start.type, startPosition: start.startPosition, endPosition: wedgePosition, ...(start.measureId === measureId ? {} : { startMeasureId: `${start.measureId}-staff-${staffNumber}` }), ...(start.placement === undefined ? {} : { placement: start.placement }) });
           } else {
             diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_TYPE", `MusicXML wedge type '${type ?? "missing"}' is not supported; expected crescendo, diminuendo, or stop`, wedge));
           }
@@ -515,7 +526,6 @@ function parseMeasure(
     }
     voices.set(voiceId, events);
   }
-  for (const [number, start] of [...openHairpins].sort(([left], [right]) => left - right)) diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_START", `Wedge start number ${number} (${start.type}) in measure ${measureId} has no matching stop in that measure`, start.node));
   for (const [voiceId, graceNotes] of pendingGraceNotes) if (graceNotes.length > 0) diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PRINCIPAL", `Grace notes in voice ${voiceId} have no following principal note and were omitted`, node));
   const voiceEntries: Voice[] = [...voices.entries()].map(([voiceId, events]) => ({ id: `${measureId}-staff-${staffNumber}-${voiceId}`, events }));
   if (voiceEntries.length === 0) voiceEntries.push({ id: `${measureId}-staff-${staffNumber}-1`, events: [] });

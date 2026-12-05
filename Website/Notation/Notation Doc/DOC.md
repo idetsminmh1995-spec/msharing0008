@@ -3210,3 +3210,41 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 `buildPlaybackPlan()` is deliberately not an audio scheduler. A host application owns clocking, event timing, sound generation, pause/resume, and user-facing playback state. The plan reconciles staff navigation only within each part; it does not guess or rewrite mismatched cross-part structures. The broader Phase 7 notation TODOs remain in progress.
+
+
+## Phase 7 item 2 — bounded cross-measure lyrics/dynamics continuation and multi-staff mark reconciliation
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for the bounded acceptance slice; Phase 7 item 3 remains TODO.
+
+### Completed work
+
+- Added optional `DynamicHairpinSpan.startMeasureId` metadata with validation that permits cross-measure spans while retaining same-measure bounds checks and rejecting empty references.
+- MusicXML import now carries numbered open wedges across measures and stores the completed span on its ending measure with a staff-qualified start-measure reference. Export emits the matching start and stop wedge directions in their respective measures, preserving the cross-measure semantic on round-trip.
+- Engraving now creates bounded lyric extender segments across measure and system boundaries, adds cross-measure lyric-hyphen continuation marks, and creates bounded hairpin segments for each covered measure. Unresolved continuation targets produce stable geometry diagnostics rather than unbounded geometry.
+- Added deterministic adjacent-staff mark reconciliation for lyric, lyric-hyphen, direction, and hairpin marks. The resolver applies a bounded vertical shift, updates measure/staff bounds, and emits `GEOMETRY_MULTI_STAFF_MARK_RECONCILED` or a bounded unresolved diagnostic when separation cannot be achieved.
+- Added owned acceptance tests for cross-measure lyric extender/hyphen continuation, cross-measure hairpin import/export round-trip, forced multi-system layout, deterministic multi-staff reconciliation, and item-2 TODO closure. The advanced-beaming item-3 TODO remains unchanged.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/phase-7-lyrics-dynamics.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+npm run build -> pass; canonical browser runtime regenerated locally and reverted because it is outside this implementation scope
+node --test test/phase-7-lyrics-dynamics.test.mjs test/phase-7-remaining.test.mjs -> 6 passed, 0 failed, 1 TODO
+```
+
+### Boundary and remaining work
+
+This slice is bounded to lyric continuation and hyphen/extender spacing across at most eight following measures, cross-measure wedge retention and segmented geometry, and adjacent-staff mark separation over a bounded search. It does not provide arbitrary lyric syllable semantics, unlimited continuation distance, global spacing optimization, grace-note mark/boundary spacing and playback, complete chord-symbol engraving, or universal dynamic collision quality. Phase 7 item 3, advanced beaming beyond the explicit cross-beat and single-rest subsets, remains TODO; no Phase 7 capability is promoted to universal notation parity.

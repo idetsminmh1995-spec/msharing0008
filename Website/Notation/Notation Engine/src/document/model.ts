@@ -155,6 +155,8 @@ export interface DynamicHairpinSpan {
   readonly type: "crescendo" | "diminuendo";
   readonly startPosition: TimingPosition;
   readonly endPosition: TimingPosition;
+  /** Set when the wedge starts in an earlier measure and ends in this measure. */
+  readonly startMeasureId?: string;
   readonly placement?: "above" | "below";
 }
 
@@ -380,7 +382,8 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           if (hairpin.type !== "crescendo" && hairpin.type !== "diminuendo") diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_TYPE", message: `Hairpin ${hairpin.id} type must be crescendo or diminuendo` });
           if (!isValidTimingPosition(hairpin.startPosition) || !isValidTimingPosition(hairpin.endPosition)) diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_POSITION", message: `Hairpin ${hairpin.id} positions must be non-negative rational values` });
           else if (compareTimingPositions(hairpin.endPosition, hairpin.startPosition) <= 0) diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_SPAN", message: `Hairpin ${hairpin.id} end must follow its start` });
-          else if (Number.isInteger(measure.meter.beats) && measure.meter.beats > 0 && Number.isInteger(measure.meter.beatUnit) && measure.meter.beatUnit > 0 && compareTimingPositions(hairpin.endPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0) diagnostics.push({ severity: "error", code: "HAIRPIN_OUTSIDE_MEASURE", message: `Hairpin ${hairpin.id} ends after measure ${measure.id}` });
+          else if (hairpin.startMeasureId === undefined && Number.isInteger(measure.meter.beats) && measure.meter.beats > 0 && Number.isInteger(measure.meter.beatUnit) && measure.meter.beatUnit > 0 && compareTimingPositions(hairpin.endPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0) diagnostics.push({ severity: "error", code: "HAIRPIN_OUTSIDE_MEASURE", message: `Hairpin ${hairpin.id} ends after measure ${measure.id}` });
+          if (hairpin.startMeasureId !== undefined && hairpin.startMeasureId.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_START_MEASURE", message: `Hairpin ${hairpin.id} start measure reference must not be empty` });
           if (hairpin.placement !== undefined && hairpin.placement !== "above" && hairpin.placement !== "below") diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_PLACEMENT", message: `Hairpin ${hairpin.id} placement must be above or below` });
         }
         const hairpins = measure.hairpins ?? [];

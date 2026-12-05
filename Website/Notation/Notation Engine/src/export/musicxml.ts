@@ -51,7 +51,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
           const voice = voices[voiceIndex];
           if (voice === undefined) continue;
           if (hasPriorVoice && priorCursor > 0) xml += `<backup><duration>${priorCursor}</duration></backup>`;
-          if (voiceIndex === 0) xml += directionXml(staffMeasure.directions ?? [], staffMeasure.navigationControls ?? [], staffMeasure.hairpins ?? [], staffMeasure.tempo, staffNumber, divisions, diagnostics);
+          if (voiceIndex === 0) xml += directionXml(staffMeasure.directions ?? [], staffMeasure.navigationControls ?? [], exportHairpinsForMeasure(staffMeasure, part.staves[staffIndex]?.measures ?? []), staffMeasure.tempo, staffNumber, divisions, diagnostics);
           const rendered = voiceXml(voice, divisions, staffNumber, voiceIndex + 1, diagnostics);
           xml += rendered.xml;
           priorCursor = rendered.cursor;
@@ -116,6 +116,20 @@ function chooseDivisions(measures: readonly Measure[], diagnostics: Diagnostic[]
     diagnostics.push({ severity: "warning", code: "EXPORT_DIVISIONS_LIMITED", message: "Exact durations require more than 16384 MusicXML divisions; exported positions may be rounded" });
   }
   return Math.max(1, Math.min(divisions, 16384));
+}
+
+interface HairpinExportEntry {
+  readonly hairpin: NonNullable<Measure["hairpins"]>[number];
+  readonly mode: "both" | "start" | "stop";
+}
+
+function exportHairpinsForMeasure(measure: Measure, staffMeasures: readonly Measure[]): readonly HairpinExportEntry[] {
+  const entries: HairpinExportEntry[] = [];
+  for (const hairpin of measure.hairpins ?? []) entries.push({ hairpin, mode: hairpin.startMeasureId === undefined ? "both" : "stop" });
+  for (const candidate of staffMeasures.flatMap((item) => item.hairpins ?? [])) {
+    if (candidate.startMeasureId === measure.id || measure.id.startsWith(`${candidate.startMeasureId}-staff-`)) entries.push({ hairpin: candidate, mode: "start" });
+  }
+  return entries;
 }
 
 function harmonyXml(symbols: NonNullable<Measure["chordSymbols"]>, staff: number, divisions: number, diagnostics: Diagnostic[]): string {
@@ -220,7 +234,7 @@ function graceNoteXml(grace: GraceNote, voice: string, staff: number, divisions:
   return `<note><grace${slash}${previous}${following}${makeTime}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml(voice)}</voice><staff>${staff}</staff></note>`;
 }
 
-function directionXml(directions: readonly DirectionMark[], navigationControls: NonNullable<Measure["navigationControls"]>, hairpins: NonNullable<Measure["hairpins"]>, measureTempo: Tempo | undefined, staff: number, divisions: number, diagnostics: Diagnostic[]): string {
+function directionXml(directions: readonly DirectionMark[], navigationControls: NonNullable<Measure["navigationControls"]>, hairpins: readonly HairpinExportEntry[], measureTempo: Tempo | undefined, staff: number, divisions: number, diagnostics: Diagnostic[]): string {
   const hasMatchingTempo = measureTempo !== undefined && directions.some((direction) => direction.kind === "tempo" && Number(direction.value) === measureTempo.beatsPerMinute);
   const tempoDirection: DirectionMark[] = measureTempo !== undefined && !hasMatchingTempo
     ? [{ id: "export-tempo", kind: "tempo", value: String(measureTempo.beatsPerMinute) }]
@@ -250,7 +264,7 @@ function directionXml(directions: readonly DirectionMark[], navigationControls: 
     if (direction.kind === "dynamic") return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
     return `<direction${placement}><direction-type><words>${escapeXml(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
   }).join("");
-  const hairpinMarkup = hairpins.map((hairpin) => {
+  const hairpinMarkup = hairpins.map(({ hairpin, mode }) => {
     const positionTicks = (position: NonNullable<Measure["hairpins"]>[number]["startPosition"]): number => {
       const exact = position.numerator * divisions * 4 / position.denominator;
       const ticks = Math.round(exact);
@@ -258,8 +272,8 @@ function directionXml(directions: readonly DirectionMark[], navigationControls: 
       return ticks;
     };
     const placement = hairpin.placement === undefined ? "" : ` placement="${hairpin.placement}"`;
-    const start = `<direction${placement}><direction-type><wedge type="${hairpin.type}" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.startPosition)}</offset><staff>${staff}</staff></direction>`;
-    const stop = `<direction${placement}><direction-type><wedge type="stop" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.endPosition)}</offset><staff>${staff}</staff></direction>`;
+    const start = mode === "stop" ? "" : `<direction${placement}><direction-type><wedge type="${hairpin.type}" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.startPosition)}</offset><staff>${staff}</staff></direction>`;
+    const stop = mode === "start" ? "" : `<direction${placement}><direction-type><wedge type="stop" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.endPosition)}</offset><staff>${staff}</staff></direction>`;
     return start + stop;
   }).join("");
   const controlMarkup = navigationControls.map((control) => {
