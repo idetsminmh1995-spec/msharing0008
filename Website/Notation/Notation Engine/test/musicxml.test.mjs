@@ -9,6 +9,7 @@ const multipartFixturePath = new URL("./fixtures/phase-3-multipart.musicxml", im
 const repeatFixturePath = new URL("./fixtures/phase-7-repeats.musicxml", import.meta.url);
 const lyricFixturePath = new URL("./fixtures/phase-7-lyrics.musicxml", import.meta.url);
 const graceFixturePath = new URL("./fixtures/phase-7-grace.musicxml", import.meta.url);
+const graceCrossVoiceFixturePath = new URL("./fixtures/phase-7-grace-cross-voice.musicxml", import.meta.url);
 const chordSymbolFixturePath = new URL("./fixtures/phase-7-chord-symbols.musicxml", import.meta.url);
 const percussionFixturePath = new URL("./fixtures/phase-7-percussion.musicxml", import.meta.url);
 const pianoCrossStaffFixturePath = new URL("./fixtures/phase-7-piano-cross-staff.musicxml", import.meta.url);
@@ -338,6 +339,40 @@ test("shifts grace-note groups clear of preceding same-voice geometry", async ()
   assert.ok(grace.every((head, index) => head.center.x < baselineGrace[index].center.x));
   assert.ok(grace.every((head) => !((head.bounds.x < previousHead.bounds.x + previousHead.bounds.width && head.bounds.x + head.bounds.width > previousHead.bounds.x) && (head.bounds.y < previousHead.bounds.y + previousHead.bounds.height && head.bounds.y + head.bounds.height > previousHead.bounds.y))));
   assert.equal(geometry.diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_SPACING_UNRESOLVED"), false);
+});
+
+test("separates simultaneous grace-note groups across voices deterministically", async () => {
+  const parsed = parseMusicXml(await readFile(graceCrossVoiceFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const result = engraveScore(parsed.document);
+  assert.deepEqual(result.geometry, engraveScore(parsed.document).geometry);
+  const voices = result.geometry.staves[0].measures[0].voices;
+  assert.equal(voices.length, 2);
+  const groups = voices.map((voice) => voice.noteheads.filter(({ grace }) => grace === true));
+  assert.deepEqual(groups.map((group) => group.length), [2, 2]);
+  const overlaps = (left, right) => left.bounds.x < right.bounds.x + right.bounds.width &&
+    left.bounds.x + left.bounds.width > right.bounds.x &&
+    left.bounds.y < right.bounds.y + right.bounds.height &&
+    left.bounds.y + left.bounds.height > right.bounds.y;
+  for (const left of groups[0]) for (const right of groups[1]) assert.equal(overlaps(left, right), false);
+  assert.equal(result.diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_CROSS_VOICE_UNRESOLVED"), false);
+  assert.equal(result.diagnostics.some(({ code }) => code === "GEOMETRY_GRACE_COLLISION"), false);
+  const svg = renderScoreSvg(result.geometry, { document: parsed.document }).svg;
+  assert.equal((svg.match(/grace note A4/g) ?? []).length, 4);
+});
+
+test("reports deterministic unresolved diagnostics when cross-voice grace spacing cannot fit", async () => {
+  const parsed = parseMusicXml(await readFile(graceCrossVoiceFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  const first = engraveScore(parsed.document, { measureWidth: 30 });
+  const second = engraveScore(parsed.document, { measureWidth: 30 });
+  const unresolved = first.diagnostics.filter(({ code }) => code === "GEOMETRY_GRACE_CROSS_VOICE_UNRESOLVED");
+  assert.ok(unresolved.length > 0);
+  assert.ok(unresolved.every(({ severity, message }) => severity === "warning" && message.includes("Grace-note group on event") && message.includes("bounded spacing adjustment")));
+  assert.deepEqual(unresolved, second.diagnostics.filter(({ code }) => code === "GEOMETRY_GRACE_CROSS_VOICE_UNRESOLVED"));
+  assert.deepEqual(first.geometry, second.geometry);
 });
 
 test("validates grace timing percentages while keeping them outside principal score timing", async () => {

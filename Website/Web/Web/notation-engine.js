@@ -3309,7 +3309,7 @@ function engraveMeasureCore(measure, options, diagnostics) {
     ...resolved.percussionInstruments === void 0 ? {} : { percussionInstruments: resolved.percussionInstruments }
   };
   const staff = staffGeometry(context, measure.id);
-  const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
+  const voices = resolveCrossVoiceGraceSpacing(measure.voices.map((voice) => engraveVoice(voice, context, diagnostics)), context, diagnostics);
   const marks = resolveCollisionAwareMarks(voices, collectMarks(measure, voices, context, diagnostics), context, diagnostics);
   const allGeometry = [
     staff,
@@ -3334,6 +3334,84 @@ function engraveMeasureCore(measure, options, diagnostics) {
     });
   }
   return { kind: "measure", sourceId: measure.id, bounds, staff, voices, ties: [], slurs: [], marks };
+}
+function resolveCrossVoiceGraceSpacing(voices, context, diagnostics) {
+  const resolved = voices.map((voice) => ({
+    ...voice,
+    noteheads: [...voice.noteheads],
+    stems: [...voice.stems],
+    flags: [...voice.flags]
+  }));
+  const groups = voices.flatMap((voice, voiceIndex) => {
+    const headsByEvent = /* @__PURE__ */ new Map();
+    for (const head of voice.noteheads) {
+      if (head.grace !== true)
+        continue;
+      const heads = headsByEvent.get(head.eventId) ?? [];
+      heads.push(head);
+      headsByEvent.set(head.eventId, heads);
+    }
+    return [...headsByEvent].map(([eventId, heads]) => ({ voiceIndex, voiceId: voice.voiceId, eventId, heads }));
+  }).sort((left, right) => {
+    const leftX = Math.min(...left.heads.map(({ center }) => center.x));
+    const rightX = Math.min(...right.heads.map(({ center }) => center.x));
+    return leftX - rightX || left.voiceId.localeCompare(right.voiceId) || left.eventId.localeCompare(right.eventId);
+  });
+  const placedGraceHeads = [];
+  const padding = context.staffSpace * 0.08;
+  for (const group of groups) {
+    const fixedGeometry = voices.flatMap((voice2, voiceIndex) => voiceIndex === group.voiceIndex ? [] : [
+      ...voice2.noteheads.filter((head) => head.grace !== true),
+      ...voice2.rests
+    ]);
+    const overlapsPlaced = (heads) => heads.some((head) => [...fixedGeometry, ...placedGraceHeads].some((other) => rectanglesOverlap(expandRect(head.bounds, padding), other.bounds)));
+    let displacement = 0;
+    if (overlapsPlaced(group.heads)) {
+      let found = false;
+      const step = context.staffSpace * 0.25;
+      for (let attempt = 1; attempt <= 32 && !found; attempt += 1) {
+        for (const candidate of [-attempt * step, attempt * step]) {
+          const shifted = group.heads.map((head) => ({
+            ...head,
+            center: { ...head.center, x: head.center.x + candidate },
+            bounds: { ...head.bounds, x: head.bounds.x + candidate }
+          }));
+          const inMeasure = shifted.every((head) => head.bounds.x >= context.originX && head.bounds.x + head.bounds.width <= context.originX + context.width);
+          if (inMeasure && !overlapsPlaced(shifted)) {
+            displacement = candidate;
+            found = true;
+            break;
+          }
+        }
+      }
+      if (!found) {
+        diagnostics.push({
+          severity: "warning",
+          code: "GEOMETRY_GRACE_CROSS_VOICE_UNRESOLVED",
+          message: `Grace-note group on event ${group.eventId} in voice ${group.voiceId} still collides with geometry from another voice after bounded spacing adjustment`
+        });
+      }
+    }
+    const movedHeads = displacement === 0 ? group.heads : group.heads.map((head) => ({
+      ...head,
+      center: { ...head.center, x: head.center.x + displacement },
+      bounds: { ...head.bounds, x: head.bounds.x + displacement }
+    }));
+    placedGraceHeads.push(...movedHeads);
+    if (displacement === 0)
+      continue;
+    const sourceIds = new Set(group.heads.map(({ sourceId }) => sourceId));
+    const voice = resolved[group.voiceIndex];
+    if (voice === void 0)
+      continue;
+    resolved[group.voiceIndex] = {
+      ...voice,
+      noteheads: voice.noteheads.map((head) => sourceIds.has(head.sourceId) ? { ...head, center: { ...head.center, x: head.center.x + displacement }, bounds: { ...head.bounds, x: head.bounds.x + displacement } } : head),
+      stems: voice.stems.map((stem) => sourceIds.has(stem.sourceId) ? { ...stem, start: { ...stem.start, x: stem.start.x + displacement }, end: { ...stem.end, x: stem.end.x + displacement }, bounds: { ...stem.bounds, x: stem.bounds.x + displacement } } : stem),
+      flags: voice.flags.map((flag) => sourceIds.has(flag.sourceId) ? { ...flag, bounds: { ...flag.bounds, x: flag.bounds.x + displacement } } : flag)
+    };
+  }
+  return resolved;
 }
 function engraveVoice(voice, context, diagnostics) {
   const noteheads = [];

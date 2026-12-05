@@ -3010,3 +3010,41 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 This slice handles only same-measure spacing. Cross-measure/system target resolution and continuation remain open; when there is no same-measure target, the inline fallback is retained rather than guessing a cross-measure layout. The width calculation follows the engine's approximate text geometry and is not a font-specific text measurement or a claim of universal lyric engraving convention. Phase 7 as a whole remains in progress.
+
+
+## Phase 7Y — bounded cross-voice grace-note spacing
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for deterministic cross-voice grace-group spacing within the owned fixture; grace-note support and full Phase 7 remain in progress.
+
+### Completed work
+
+- Added a measure-level deterministic, bounded horizontal placement pass for grace-note groups in different voices. It checks against principal noteheads and rests in other voices and previously placed grace noteheads, while preserving the existing single-voice preceding-geometry placement behavior.
+- Moves grace noteheads, stems, and flags together when a candidate is found. When the bounded search cannot find an in-measure placement, the original geometry is retained and warning `GEOMETRY_GRACE_CROSS_VOICE_UNRESOLVED` is emitted.
+- Added an owned two-voice MusicXML fixture with simultaneous grace groups. Regression tests verify parse/validation, deterministic and non-overlapping geometry, stable SVG grace labels, and a deterministic unresolved diagnostic for a narrow measure where spacing cannot fit.
+- Updated the Phase 7 Plan status and remaining-work description; no Phase 7 TODO category was removed.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-grace-cross-voice.musicxml`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass; npm reported one moderate severity dependency advisory
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/musicxml.test.mjs -> 57 passed, 0 failed
+npm run verify -> pass; 186 tests, 183 passed, 0 failed, 3 existing TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+The search is intentionally bounded and only attempts to separate grace noteheads from other-voice principal noteheads/rests and grace noteheads already placed in this measure. If it fails, a stable warning exposes the unresolved case rather than hiding the overlap. Mark collision, broader measure-boundary accommodation, playback/timing behavior, and other grace-note conventions remain open; this is not universal grace-note engraving or completion of Phase 7.
