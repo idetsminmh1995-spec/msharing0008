@@ -270,11 +270,26 @@ function renderMark(item: MarkGeometry): string {
   const verse = item.verse === undefined ? "" : ` data-verse="${escapeXml(item.verse)}"`;
   const placement = item.placement === undefined ? "" : ` data-placement="${item.placement}"`;
   if (item.kind === "direction" && (item.value === "segno" || item.value === "coda")) return navigationGlyph(item, item.value, event);
+  if (item.kind === "hairpin") return renderHairpin(item, placement);
   if (item.kind === "articulation") {
     const glyph = articulationGlyphId(item.value);
     if (glyph !== undefined) return renderArticulation(item, glyph, placement);
   }
   return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event}${verse}${placement} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(item.value)}">${escapeXml(item.value)}</text>`;
+}
+
+function renderHairpin(item: MarkGeometry, placement: string): string {
+  const { x, width, height } = item.bounds;
+  const centerY = item.anchor.y;
+  const halfGap = height * 0.38;
+  const startClosed = item.value === "crescendo";
+  const upperStart = startClosed ? centerY : centerY - halfGap;
+  const lowerStart = startClosed ? centerY : centerY + halfGap;
+  const upperEnd = startClosed ? centerY - halfGap : centerY;
+  const lowerEnd = startClosed ? centerY + halfGap : centerY;
+  const strokeWidth = Math.max(0.7, height * 0.09);
+  const body = `path d="M ${formatNumber(x)} ${formatNumber(upperStart)} L ${formatNumber(x + width)} ${formatNumber(upperEnd)} M ${formatNumber(x)} ${formatNumber(lowerStart)} L ${formatNumber(x + width)} ${formatNumber(lowerEnd)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round"`;
+  return `<g id="${idFor("hairpin", item.sourceId)}" data-kind="hairpin" data-source-id="${escapeXml(item.sourceId)}"${placement} data-type="${escapeXml(item.value)}" aria-label="${escapeXml(item.value)} hairpin" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
 }
 
 function renderArticulation(item: MarkGeometry, glyph: GlyphId, placement: string): string {

@@ -185,6 +185,35 @@ function validateScore(document) {
               diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ALTERATION", message: `Chord symbol ${symbol.id} has an invalid degree alteration` });
           }
         }
+        for (const hairpin of measure.hairpins ?? []) {
+          checkUniqueId(hairpin.id, "dynamic hairpin", ids, diagnostics);
+          if (!Number.isSafeInteger(hairpin.number) || hairpin.number < 1)
+            diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_NUMBER", message: `Hairpin ${hairpin.id} number must be a positive integer` });
+          if (hairpin.type !== "crescendo" && hairpin.type !== "diminuendo")
+            diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_TYPE", message: `Hairpin ${hairpin.id} type must be crescendo or diminuendo` });
+          if (!isValidTimingPosition(hairpin.startPosition) || !isValidTimingPosition(hairpin.endPosition))
+            diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_POSITION", message: `Hairpin ${hairpin.id} positions must be non-negative rational values` });
+          else if (compareTimingPositions(hairpin.endPosition, hairpin.startPosition) <= 0)
+            diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_SPAN", message: `Hairpin ${hairpin.id} end must follow its start` });
+          else if (Number.isInteger(measure.meter.beats) && measure.meter.beats > 0 && Number.isInteger(measure.meter.beatUnit) && measure.meter.beatUnit > 0 && compareTimingPositions(hairpin.endPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0)
+            diagnostics.push({ severity: "error", code: "HAIRPIN_OUTSIDE_MEASURE", message: `Hairpin ${hairpin.id} ends after measure ${measure.id}` });
+          if (hairpin.placement !== void 0 && hairpin.placement !== "above" && hairpin.placement !== "below")
+            diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_PLACEMENT", message: `Hairpin ${hairpin.id} placement must be above or below` });
+        }
+        const hairpins = measure.hairpins ?? [];
+        for (let index = 0; index < hairpins.length; index += 1)
+          for (let otherIndex = index + 1; otherIndex < hairpins.length; otherIndex += 1) {
+            const first = hairpins[index];
+            const second = hairpins[otherIndex];
+            if (first === void 0 || second === void 0 || first.number !== second.number)
+              continue;
+            if (![first.startPosition, first.endPosition, second.startPosition, second.endPosition].every(isValidTimingPosition))
+              continue;
+            if (compareTimingPositions(first.endPosition, first.startPosition) <= 0 || compareTimingPositions(second.endPosition, second.startPosition) <= 0)
+              continue;
+            if (compareTimingPositions(first.startPosition, second.endPosition) < 0 && compareTimingPositions(second.startPosition, first.endPosition) < 0)
+              diagnostics.push({ severity: "error", code: "OVERLAPPING_HAIRPIN_NUMBER", message: `Overlapping hairpins ${first.id} and ${second.id} reuse wedge number ${first.number}` });
+          }
         for (const direction of measure.directions ?? []) {
           checkUniqueId(direction.id, "direction", ids, diagnostics);
           if (direction.kind !== "tempo" && direction.kind !== "dynamic" && direction.kind !== "text" && direction.kind !== "navigation") {
@@ -1062,6 +1091,8 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = /* @__PURE__ */ new Map();
   const directions = [];
+  const hairpins = [];
+  const openHairpins = /* @__PURE__ */ new Map();
   const barlines = [];
   const chordSymbols = [];
   const pendingGraceNotes = /* @__PURE__ */ new Map();
@@ -1073,7 +1104,7 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
   for (const child of node.children) {
     if (child.name === "direction") {
       if (staffNumber === 1) {
-        warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
+        warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice", "offset"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
         if (Object.keys(child.attributes).some((name) => name !== "placement"))
           diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child));
         if (firstChild(child, "voice") !== void 0)
@@ -1093,6 +1124,74 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
         currentTempo = tempo;
       const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
       directions.push(...marks);
+      const wedgeNodes = children(child, "direction-type").flatMap((directionType) => children(directionType, "wedge"));
+      if (wedgeNodes.length > 0) {
+        let wedgePosition = cursor;
+        const offsetNode = firstChild(child, "offset");
+        if (offsetNode !== void 0) {
+          if (Object.keys(offsetNode.attributes).some((name) => name !== "sound"))
+            diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_OFFSET_ATTRIBUTE", "Unsupported MusicXML wedge offset attributes were ignored", offsetNode));
+          if (attr(offsetNode, "sound") === "yes")
+            diagnostics.push(xmlDiagnostic("warning", "WEDGE_PLAYBACK_OFFSET_IGNORED", "Hairpin offsets are retained as visual positions only; playback offsets are not modeled", offsetNode));
+          const offsetText = offsetNode.text.trim();
+          const offsetTicks = Number(offsetText);
+          const offsetDenominator = state.divisions * 4;
+          const targetNumerator = cursor.numerator * offsetDenominator + offsetTicks * cursor.denominator;
+          const targetDenominator = cursor.denominator * offsetDenominator;
+          if (offsetText.length === 0 || !Number.isSafeInteger(offsetTicks) || !Number.isSafeInteger(targetNumerator) || !Number.isSafeInteger(targetDenominator)) {
+            diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_OFFSET", "MusicXML wedge offset must resolve to a safe integer division count", offsetNode));
+            wedgePosition = void 0;
+          } else if (targetNumerator < 0) {
+            diagnostics.push(xmlDiagnostic("warning", "WEDGE_POSITION_OUTSIDE_MEASURE", "MusicXML wedge offset places a hairpin endpoint before its measure; wedge ignored", offsetNode));
+            wedgePosition = void 0;
+          } else {
+            const candidate = timingPosition(targetNumerator, targetDenominator);
+            if (compareTimingPositions(candidate, measureEnd) > 0) {
+              diagnostics.push(xmlDiagnostic("warning", "WEDGE_POSITION_OUTSIDE_MEASURE", "MusicXML wedge offset places a hairpin endpoint after its measure; wedge ignored", offsetNode));
+              wedgePosition = void 0;
+            } else
+              wedgePosition = candidate;
+          }
+        }
+        if (wedgePosition !== void 0)
+          for (const wedge of wedgeNodes) {
+            if (Object.keys(wedge.attributes).some((name) => name !== "type" && name !== "number"))
+              diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_ATTRIBUTE", "MusicXML wedge formatting attributes are not represented by the hairpin model", wedge));
+            const type = attr(wedge, "type");
+            const numberText = attr(wedge, "number");
+            const number = numberText === void 0 ? 1 : Number(numberText);
+            if (!Number.isSafeInteger(number) || number < 1) {
+              diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_NUMBER", "MusicXML wedge number must be a positive integer; wedge ignored", wedge));
+              continue;
+            }
+            const placementValue = attr(child, "placement");
+            const placement = placementValue === "above" || placementValue === "below" ? placementValue : void 0;
+            if (type === "crescendo" || type === "diminuendo") {
+              if (openHairpins.has(number)) {
+                diagnostics.push(xmlDiagnostic("warning", "DUPLICATE_WEDGE_START", `Wedge number ${number} already has an open start; later start ignored`, wedge));
+                continue;
+              }
+              const id = `${measureId}-hairpin-${hairpins.length + openHairpins.size + 1}`;
+              openHairpins.set(number, { type, startPosition: wedgePosition, ...placement === void 0 ? {} : { placement }, id, node: wedge });
+            } else if (type === "stop") {
+              const start = openHairpins.get(number);
+              if (start === void 0) {
+                diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_STOP", `Wedge stop number ${number} has no matching start in measure ${measureId}`, wedge));
+                continue;
+              }
+              openHairpins.delete(number);
+              if (compareTimingPositions(wedgePosition, start.startPosition) <= 0) {
+                diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_SPAN", `Wedge number ${number} stop must follow its start`, wedge));
+                continue;
+              }
+              hairpins.push({ id: start.id, number, type: start.type, startPosition: start.startPosition, endPosition: wedgePosition, ...start.placement === void 0 ? {} : { placement: start.placement } });
+            } else {
+              diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_TYPE", `MusicXML wedge type '${type ?? "missing"}' is not supported; expected crescendo, diminuendo, or stop`, wedge));
+            }
+            if (wedge.children.length > 0 || wedge.text.trim().length > 0)
+              diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_CONTENT", "MusicXML wedge content is not represented", wedge));
+          }
+      }
       directionIndex += 1;
       continue;
     }
@@ -1185,6 +1284,8 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
     }
     voices.set(voiceId, events);
   }
+  for (const [number, start] of [...openHairpins].sort(([left], [right]) => left - right))
+    diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_START", `Wedge start number ${number} (${start.type}) in measure ${measureId} has no matching stop in that measure`, start.node));
   for (const [voiceId, graceNotes] of pendingGraceNotes)
     if (graceNotes.length > 0)
       diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PRINCIPAL", `Grace notes in voice ${voiceId} have no following principal note and were omitted`, node));
@@ -1201,6 +1302,7 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
       keySignature: state.keySignature,
       ...currentTempo === void 0 ? {} : { tempo: currentTempo },
       ...directions.length === 0 ? {} : { directions },
+      ...hairpins.length === 0 ? {} : { hairpins },
       ...barlines.length === 0 ? {} : { barlines },
       ...chordSymbols.length === 0 ? {} : { chordSymbols },
       voices: voiceEntries
@@ -1630,7 +1732,7 @@ function parseDirectionMarks(node, idPrefix, tempo, diagnostics) {
   if (tempo !== void 0)
     marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), ...normalizedPlacement === void 0 ? {} : { placement: normalizedPlacement } });
   for (const directionType of children(node, "direction-type")) {
-    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome", "segno", "coda"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
+    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome", "segno", "coda", "wedge"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
     for (const name of ["segno", "coda"])
       for (const [index, symbol] of children(directionType, name).entries()) {
         if (symbol.children.length > 0 || symbol.text.trim().length > 0)
@@ -2136,7 +2238,7 @@ function exportMusicXml(document) {
           if (hasPriorVoice && priorCursor > 0)
             xml += `<backup><duration>${priorCursor}</duration></backup>`;
           if (voiceIndex === 0)
-            xml += directionXml(staffMeasure.directions ?? [], staffMeasure.tempo, staffNumber, diagnostics);
+            xml += directionXml(staffMeasure.directions ?? [], staffMeasure.hairpins ?? [], staffMeasure.tempo, staffNumber, divisions, diagnostics);
           const rendered = voiceXml(voice, divisions, staffNumber, voiceIndex + 1, diagnostics);
           xml += rendered.xml;
           priorCursor = rendered.cursor;
@@ -2182,6 +2284,10 @@ function chooseDivisions(measures, diagnostics) {
   for (const measure of measures) {
     for (const symbol of measure.chordSymbols ?? [])
       divisions = lcm(divisions, symbol.onsetPosition.denominator);
+    for (const hairpin of measure.hairpins ?? []) {
+      divisions = lcm(divisions, hairpin.startPosition.denominator);
+      divisions = lcm(divisions, hairpin.endPosition.denominator);
+    }
     for (const voice of measure.voices)
       for (const event of voice.events) {
         divisions = lcm(divisions, event.duration.denominator);
@@ -2306,10 +2412,10 @@ function graceNoteXml(grace, voice, staff, divisions, diagnostics) {
   }
   return `<note><grace${slash}${previous}${following}${makeTime}/><pitch><step>${pitch.step}</step>${pitch.alter === 0 ? "" : `<alter>${pitch.alter}</alter>`}<octave>${pitch.octave}</octave></pitch><voice>${escapeXml2(voice)}</voice><staff>${staff}</staff></note>`;
 }
-function directionXml(directions, measureTempo, staff, diagnostics) {
+function directionXml(directions, hairpins, measureTempo, staff, divisions, diagnostics) {
   const hasMatchingTempo = measureTempo !== void 0 && directions.some((direction) => direction.kind === "tempo" && Number(direction.value) === measureTempo.beatsPerMinute);
   const tempoDirection = measureTempo !== void 0 && !hasMatchingTempo ? [{ id: "export-tempo", kind: "tempo", value: String(measureTempo.beatsPerMinute) }] : [];
-  return [...tempoDirection, ...directions].map((direction) => {
+  const directionMarkup = [...tempoDirection, ...directions].map((direction) => {
     const placement = direction.placement === void 0 ? "" : ` placement="${direction.placement}"`;
     if (direction.kind === "tempo") {
       const bpm = Number(direction.value);
@@ -2336,6 +2442,20 @@ function directionXml(directions, measureTempo, staff, diagnostics) {
       return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml2(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
     return `<direction${placement}><direction-type><words>${escapeXml2(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
   }).join("");
+  const hairpinMarkup = hairpins.map((hairpin) => {
+    const positionTicks = (position) => {
+      const exact = position.numerator * divisions * 4 / position.denominator;
+      const ticks = Math.round(exact);
+      if (Math.abs(ticks - exact) > 1e-12)
+        diagnostics.push({ severity: "warning", code: "EXPORT_HAIRPIN_OFFSET_ROUNDED", message: `Hairpin ${hairpin.id} endpoint was rounded to the selected MusicXML divisions` });
+      return ticks;
+    };
+    const placement = hairpin.placement === void 0 ? "" : ` placement="${hairpin.placement}"`;
+    const start = `<direction${placement}><direction-type><wedge type="${hairpin.type}" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.startPosition)}</offset><staff>${staff}</staff></direction>`;
+    const stop = `<direction${placement}><direction-type><wedge type="stop" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.endPosition)}</offset><staff>${staff}</staff></direction>`;
+    return start + stop;
+  }).join("");
+  return directionMarkup + hairpinMarkup;
 }
 function escapeXml2(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -2732,6 +2852,19 @@ function directionMark(direction, anchorX, context) {
     value: direction.value,
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.55, width, height: context.staffSpace * 1.1 }
+  };
+}
+function hairpinMark(hairpin, startX, endX, context) {
+  const width = Math.max(context.staffSpace * 0.5, endX - startX);
+  const height = context.staffSpace * 1.2;
+  const centerY = hairpin.placement === "above" ? context.originY - context.staffSpace * 4.5 : context.originY + context.staffSpace * 7;
+  return {
+    kind: "hairpin",
+    sourceId: hairpin.id,
+    placement: hairpin.placement ?? "below",
+    value: hairpin.type,
+    anchor: { x: startX + width / 2, y: centerY },
+    bounds: { x: startX, y: centerY - height / 2, width, height }
   };
 }
 function textMark(sourceId, value, anchorX, context, below) {
@@ -3341,10 +3474,19 @@ function collectMarks(measure, voices, context) {
     }
   lyricAnchors.sort((left, right) => left.x - right.x || left.verse.localeCompare(right.verse, void 0, { numeric: true }));
   const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), direction.placement === "below" ? lyricLaneContext : context));
+  const measureDuration = Math.max(1e-9, context.meter.beats / context.meter.beatUnit);
+  const xForPosition = (position) => {
+    const ratio = Math.max(0, Math.min(1, timingPositionValue(position) / measureDuration));
+    return context.originX + context.staffSpace * 2 + ratio * (context.width - context.staffSpace * 4);
+  };
+  for (const hairpin of measure.hairpins ?? []) {
+    const hairpinContext = hairpin.placement === "above" ? context : lyricLaneContext;
+    marks.push(hairpinMark(hairpin, xForPosition(hairpin.startPosition), xForPosition(hairpin.endPosition), hairpinContext));
+  }
   for (const symbol of measure.chordSymbols ?? []) {
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
-    const measureDuration = context.meter.beats / context.meter.beatUnit;
-    const x = context.originX + context.staffSpace * 2 + Math.max(0, Math.min(1, onset / measureDuration)) * (context.width - context.staffSpace * 4);
+    const measureDuration2 = context.meter.beats / context.meter.beatUnit;
+    const x = context.originX + context.staffSpace * 2 + Math.max(0, Math.min(1, onset / measureDuration2)) * (context.width - context.staffSpace * 4);
     const value = chordSymbolText(symbol);
     marks.push({ ...textMark(symbol.id, value, x, context, false), kind: "chord-symbol" });
   }
@@ -3420,7 +3562,7 @@ function resolveCollisionAwareMarks(voices, marks, context, diagnostics) {
     ...voice.flags,
     ...voice.beams
   ]).map(({ bounds }) => bounds);
-  const isTarget = (mark) => mark.kind === "articulation" || mark.kind === "chord-symbol";
+  const isTarget = (mark) => mark.kind === "articulation" || mark.kind === "chord-symbol" || mark.kind === "hairpin";
   const occupied = [...fixedGeometry, ...marks.filter((mark) => !isTarget(mark)).map((mark) => mark.bounds)];
   const targets = marks.map((mark, index) => ({ mark, index })).filter(({ mark }) => isTarget(mark)).sort((left, right) => left.mark.anchor.x - right.mark.anchor.x || (left.mark.sourceId < right.mark.sourceId ? -1 : left.mark.sourceId > right.mark.sourceId ? 1 : 0));
   const resolved = [...marks];
@@ -3451,7 +3593,7 @@ function resolveCollisionAwareMarks(voices, marks, context, diagnostics) {
       }
     }
     if (placed === void 0) {
-      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
+      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : mark.kind === "hairpin" ? "GEOMETRY_HAIRPIN_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
       diagnostics.push({ severity: "warning", code, message: `${mark.kind} ${mark.sourceId} could not be placed without overlap within ${laneLimit} deterministic lanes` });
       placed = mark;
       occupied.push(mark.bounds);
@@ -4462,12 +4604,27 @@ function renderMark(item) {
   const placement = item.placement === void 0 ? "" : ` data-placement="${item.placement}"`;
   if (item.kind === "direction" && (item.value === "segno" || item.value === "coda"))
     return navigationGlyph(item, item.value, event);
+  if (item.kind === "hairpin")
+    return renderHairpin(item, placement);
   if (item.kind === "articulation") {
     const glyph = articulationGlyphId(item.value);
     if (glyph !== void 0)
       return renderArticulation(item, glyph, placement);
   }
   return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml3(item.sourceId)}"${event}${verse}${placement} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml3(item.value)}">${escapeXml3(item.value)}</text>`;
+}
+function renderHairpin(item, placement) {
+  const { x, width, height } = item.bounds;
+  const centerY = item.anchor.y;
+  const halfGap = height * 0.38;
+  const startClosed = item.value === "crescendo";
+  const upperStart = startClosed ? centerY : centerY - halfGap;
+  const lowerStart = startClosed ? centerY : centerY + halfGap;
+  const upperEnd = startClosed ? centerY - halfGap : centerY;
+  const lowerEnd = startClosed ? centerY + halfGap : centerY;
+  const strokeWidth = Math.max(0.7, height * 0.09);
+  const body = `path d="M ${formatNumber(x)} ${formatNumber(upperStart)} L ${formatNumber(x + width)} ${formatNumber(upperEnd)} M ${formatNumber(x)} ${formatNumber(lowerStart)} L ${formatNumber(x + width)} ${formatNumber(lowerEnd)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round"`;
+  return `<g id="${idFor("hairpin", item.sourceId)}" data-kind="hairpin" data-source-id="${escapeXml3(item.sourceId)}"${placement} data-type="${escapeXml3(item.value)}" aria-label="${escapeXml3(item.value)} hairpin" data-bounds="${rectString(item.bounds)}">${shapeMarkup(body)}</g>`;
 }
 function renderArticulation(item, glyph, placement) {
   const { x, y, width, height } = item.bounds;

@@ -21,6 +21,7 @@ export {
   type CreateScoreOptions,
   type ArticulationPlacement,
   type DirectionMark,
+  type DynamicHairpinSpan,
   type InstrumentFamily,
   type InstrumentConvention,
   type InstrumentMetadata,

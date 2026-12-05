@@ -222,6 +222,38 @@ test("validates direction identity and empty direction values", () => {
   assert.deepEqual(validateScore(document).map(({ code }) => code), ["EMPTY_DIRECTION", "DUPLICATE_ID"]);
 });
 
+test("validates dynamic hairpin identity, number, span, measure bounds, and placement", () => {
+  const original = createScore({ id: "hairpin-validation-score" });
+  const measure = original.parts[0].staves[0].measures[0];
+  const document = {
+    ...original,
+    parts: [{
+      ...original.parts[0],
+      staves: [{
+        ...original.parts[0].staves[0],
+        measures: [{
+          ...measure,
+          hairpins: [
+            { id: "bad-number", number: 0, type: "crescendo", startPosition: { numerator: 0, denominator: 1 }, endPosition: { numerator: 1, denominator: 4 }, placement: "middle" },
+            { id: "outside", number: 1, type: "crescendo", startPosition: { numerator: 0, denominator: 1 }, endPosition: { numerator: 5, denominator: 4 } },
+            { id: "empty", number: 2, type: "diminuendo", startPosition: { numerator: 1, denominator: 2 }, endPosition: { numerator: 1, denominator: 2 } },
+            { id: "same-number-a", number: 3, type: "crescendo", startPosition: { numerator: 0, denominator: 1 }, endPosition: { numerator: 1, denominator: 2 } },
+            { id: "same-number-b", number: 3, type: "diminuendo", startPosition: { numerator: 1, denominator: 4 }, endPosition: { numerator: 3, denominator: 4 } },
+          ],
+        }],
+      }],
+    }],
+  };
+
+  assert.deepEqual(validateScore(document).map(({ code }) => code), [
+    "INVALID_HAIRPIN_NUMBER",
+    "INVALID_HAIRPIN_PLACEMENT",
+    "HAIRPIN_OUTSIDE_MEASURE",
+    "INVALID_HAIRPIN_SPAN",
+    "OVERLAPPING_HAIRPIN_NUMBER",
+  ]);
+});
+
 test("rejects invalid event onset metadata", () => {
   const original = createScore({ id: "onset-score" });
   const measure = original.parts[0].staves[0].measures[0];

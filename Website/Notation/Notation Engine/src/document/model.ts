@@ -135,6 +135,16 @@ export interface DirectionMark {
   readonly placement?: "above" | "below";
 }
 
+/** A bounded same-measure crescendo or diminuendo span. */
+export interface DynamicHairpinSpan {
+  readonly id: string;
+  readonly number: number;
+  readonly type: "crescendo" | "diminuendo";
+  readonly startPosition: TimingPosition;
+  readonly endPosition: TimingPosition;
+  readonly placement?: "above" | "below";
+}
+
 export interface Voice {
   readonly id: string;
   readonly label?: string;
@@ -165,6 +175,7 @@ export interface Measure {
   readonly keySignature: KeySignature;
   readonly tempo?: Tempo;
   readonly directions?: readonly DirectionMark[];
+  readonly hairpins?: readonly DynamicHairpinSpan[];
   readonly barlines?: readonly BarlineMark[];
   readonly chordSymbols?: readonly ChordSymbol[];
   readonly voices: readonly Voice[];
@@ -348,6 +359,24 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           for (const alteration of symbol.alterations ?? []) {
             if (!Number.isInteger(alteration.degree) || alteration.degree < 1 || alteration.degree > 13 || !Number.isFinite(alteration.alter) || (alteration.type !== undefined && !["alter", "add", "subtract"].includes(alteration.type))) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ALTERATION", message: `Chord symbol ${symbol.id} has an invalid degree alteration` });
           }
+        }
+        for (const hairpin of measure.hairpins ?? []) {
+          checkUniqueId(hairpin.id, "dynamic hairpin", ids, diagnostics);
+          if (!Number.isSafeInteger(hairpin.number) || hairpin.number < 1) diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_NUMBER", message: `Hairpin ${hairpin.id} number must be a positive integer` });
+          if (hairpin.type !== "crescendo" && hairpin.type !== "diminuendo") diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_TYPE", message: `Hairpin ${hairpin.id} type must be crescendo or diminuendo` });
+          if (!isValidTimingPosition(hairpin.startPosition) || !isValidTimingPosition(hairpin.endPosition)) diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_POSITION", message: `Hairpin ${hairpin.id} positions must be non-negative rational values` });
+          else if (compareTimingPositions(hairpin.endPosition, hairpin.startPosition) <= 0) diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_SPAN", message: `Hairpin ${hairpin.id} end must follow its start` });
+          else if (Number.isInteger(measure.meter.beats) && measure.meter.beats > 0 && Number.isInteger(measure.meter.beatUnit) && measure.meter.beatUnit > 0 && compareTimingPositions(hairpin.endPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0) diagnostics.push({ severity: "error", code: "HAIRPIN_OUTSIDE_MEASURE", message: `Hairpin ${hairpin.id} ends after measure ${measure.id}` });
+          if (hairpin.placement !== undefined && hairpin.placement !== "above" && hairpin.placement !== "below") diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_PLACEMENT", message: `Hairpin ${hairpin.id} placement must be above or below` });
+        }
+        const hairpins = measure.hairpins ?? [];
+        for (let index = 0; index < hairpins.length; index += 1) for (let otherIndex = index + 1; otherIndex < hairpins.length; otherIndex += 1) {
+          const first = hairpins[index];
+          const second = hairpins[otherIndex];
+          if (first === undefined || second === undefined || first.number !== second.number) continue;
+          if (![first.startPosition, first.endPosition, second.startPosition, second.endPosition].every(isValidTimingPosition)) continue;
+          if (compareTimingPositions(first.endPosition, first.startPosition) <= 0 || compareTimingPositions(second.endPosition, second.startPosition) <= 0) continue;
+          if (compareTimingPositions(first.startPosition, second.endPosition) < 0 && compareTimingPositions(second.startPosition, first.endPosition) < 0) diagnostics.push({ severity: "error", code: "OVERLAPPING_HAIRPIN_NUMBER", message: `Overlapping hairpins ${first.id} and ${second.id} reuse wedge number ${first.number}` });
         }
         for (const direction of measure.directions ?? []) {
           checkUniqueId(direction.id, "direction", ids, diagnostics);

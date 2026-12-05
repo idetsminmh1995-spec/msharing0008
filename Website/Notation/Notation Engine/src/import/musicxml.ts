@@ -21,6 +21,7 @@ import type {
   ChordSymbol,
   ChordSymbolDegree,
   DirectionMark,
+  DynamicHairpinSpan,
   GraceNote,
   Measure,
   LyricSyllable,
@@ -317,6 +318,8 @@ function parseMeasure(
   const measureId = `part-${partIndex + 1}-measure-${measureIndex + 1}`;
   const voices = new Map<string, ScoreEvent[]>();
   const directions: DirectionMark[] = [];
+  const hairpins: DynamicHairpinSpan[] = [];
+  const openHairpins = new Map<number, { readonly type: "crescendo" | "diminuendo"; readonly startPosition: TimingPosition; readonly placement?: "above" | "below"; readonly id: string; readonly node: XmlNode }>();
   const barlines: BarlineMark[] = [];
   const chordSymbols: ChordSymbol[] = [];
   const pendingGraceNotes = new Map<string, GraceNote[]>();
@@ -328,7 +331,7 @@ function parseMeasure(
   for (const child of node.children) {
     if (child.name === "direction") {
       if (staffNumber === 1) {
-        warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
+        warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice", "offset"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
         if (Object.keys(child.attributes).some((name) => name !== "placement")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child));
         if (firstChild(child, "voice") !== undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_VOICE", "Direction voice placement is not represented by the measure-owned direction model", firstChild(child, "voice") ?? child));
         for (const sound of children(child, "sound")) {
@@ -342,6 +345,68 @@ function parseMeasure(
       if (tempo !== undefined) currentTempo = tempo;
       const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
       directions.push(...marks);
+      const wedgeNodes = children(child, "direction-type").flatMap((directionType) => children(directionType, "wedge"));
+      if (wedgeNodes.length > 0) {
+        let wedgePosition: TimingPosition | undefined = cursor;
+        const offsetNode = firstChild(child, "offset");
+        if (offsetNode !== undefined) {
+          if (Object.keys(offsetNode.attributes).some((name) => name !== "sound")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_OFFSET_ATTRIBUTE", "Unsupported MusicXML wedge offset attributes were ignored", offsetNode));
+          if (attr(offsetNode, "sound") === "yes") diagnostics.push(xmlDiagnostic("warning", "WEDGE_PLAYBACK_OFFSET_IGNORED", "Hairpin offsets are retained as visual positions only; playback offsets are not modeled", offsetNode));
+          const offsetText = offsetNode.text.trim();
+          const offsetTicks = Number(offsetText);
+          const offsetDenominator = state.divisions * 4;
+          const targetNumerator = cursor.numerator * offsetDenominator + offsetTicks * cursor.denominator;
+          const targetDenominator = cursor.denominator * offsetDenominator;
+          if (offsetText.length === 0 || !Number.isSafeInteger(offsetTicks) || !Number.isSafeInteger(targetNumerator) || !Number.isSafeInteger(targetDenominator)) {
+            diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_OFFSET", "MusicXML wedge offset must resolve to a safe integer division count", offsetNode));
+            wedgePosition = undefined;
+          } else if (targetNumerator < 0) {
+            diagnostics.push(xmlDiagnostic("warning", "WEDGE_POSITION_OUTSIDE_MEASURE", "MusicXML wedge offset places a hairpin endpoint before its measure; wedge ignored", offsetNode));
+            wedgePosition = undefined;
+          } else {
+            const candidate = timingPosition(targetNumerator, targetDenominator);
+            if (compareTimingPositions(candidate, measureEnd) > 0) {
+              diagnostics.push(xmlDiagnostic("warning", "WEDGE_POSITION_OUTSIDE_MEASURE", "MusicXML wedge offset places a hairpin endpoint after its measure; wedge ignored", offsetNode));
+              wedgePosition = undefined;
+            } else wedgePosition = candidate;
+          }
+        }
+        if (wedgePosition !== undefined) for (const wedge of wedgeNodes) {
+          if (Object.keys(wedge.attributes).some((name) => name !== "type" && name !== "number")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_ATTRIBUTE", "MusicXML wedge formatting attributes are not represented by the hairpin model", wedge));
+          const type = attr(wedge, "type");
+          const numberText = attr(wedge, "number");
+          const number = numberText === undefined ? 1 : Number(numberText);
+          if (!Number.isSafeInteger(number) || number < 1) {
+            diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_NUMBER", "MusicXML wedge number must be a positive integer; wedge ignored", wedge));
+            continue;
+          }
+          const placementValue = attr(child, "placement");
+          const placement = placementValue === "above" || placementValue === "below" ? placementValue : undefined;
+          if (type === "crescendo" || type === "diminuendo") {
+            if (openHairpins.has(number)) {
+              diagnostics.push(xmlDiagnostic("warning", "DUPLICATE_WEDGE_START", `Wedge number ${number} already has an open start; later start ignored`, wedge));
+              continue;
+            }
+            const id = `${measureId}-hairpin-${hairpins.length + openHairpins.size + 1}`;
+            openHairpins.set(number, { type, startPosition: wedgePosition, ...(placement === undefined ? {} : { placement }), id, node: wedge });
+          } else if (type === "stop") {
+            const start = openHairpins.get(number);
+            if (start === undefined) {
+              diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_STOP", `Wedge stop number ${number} has no matching start in measure ${measureId}`, wedge));
+              continue;
+            }
+            openHairpins.delete(number);
+            if (compareTimingPositions(wedgePosition, start.startPosition) <= 0) {
+              diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_SPAN", `Wedge number ${number} stop must follow its start`, wedge));
+              continue;
+            }
+            hairpins.push({ id: start.id, number, type: start.type, startPosition: start.startPosition, endPosition: wedgePosition, ...(start.placement === undefined ? {} : { placement: start.placement }) });
+          } else {
+            diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_TYPE", `MusicXML wedge type '${type ?? "missing"}' is not supported; expected crescendo, diminuendo, or stop`, wedge));
+          }
+          if (wedge.children.length > 0 || wedge.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_CONTENT", "MusicXML wedge content is not represented", wedge));
+        }
+      }
       directionIndex += 1;
       continue;
     }
@@ -422,6 +487,7 @@ function parseMeasure(
     }
     voices.set(voiceId, events);
   }
+  for (const [number, start] of [...openHairpins].sort(([left], [right]) => left - right)) diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_START", `Wedge start number ${number} (${start.type}) in measure ${measureId} has no matching stop in that measure`, start.node));
   for (const [voiceId, graceNotes] of pendingGraceNotes) if (graceNotes.length > 0) diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PRINCIPAL", `Grace notes in voice ${voiceId} have no following principal note and were omitted`, node));
   const voiceEntries: Voice[] = [...voices.entries()].map(([voiceId, events]) => ({ id: `${measureId}-staff-${staffNumber}-${voiceId}`, events }));
   if (voiceEntries.length === 0) voiceEntries.push({ id: `${measureId}-staff-${staffNumber}-1`, events: [] });
@@ -435,6 +501,7 @@ function parseMeasure(
       keySignature: state.keySignature,
       ...(currentTempo === undefined ? {} : { tempo: currentTempo }),
       ...(directions.length === 0 ? {} : { directions }),
+      ...(hairpins.length === 0 ? {} : { hairpins }),
       ...(barlines.length === 0 ? {} : { barlines }),
       ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
       voices: voiceEntries,
@@ -830,7 +897,7 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
   if (placement !== undefined && normalizedPlacement === undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_PLACEMENT", `Direction placement ${placement} is not represented`, node));
   if (tempo !== undefined) marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
   for (const directionType of children(node, "direction-type")) {
-    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome", "segno", "coda"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
+    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome", "segno", "coda", "wedge"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
     for (const name of ["segno", "coda"] as const) for (const [index, symbol] of children(directionType, name).entries()) {
       if (symbol.children.length > 0 || symbol.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NAVIGATION_MARK_CONTENT", `MusicXML ${name} mark content is not represented`, symbol));
       marks.push({ id: `${idPrefix}-${name}-${index + 1}`, kind: "navigation", value: name, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });

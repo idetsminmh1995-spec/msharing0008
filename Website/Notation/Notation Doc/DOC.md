@@ -2759,7 +2759,7 @@ git diff --check -> pass
 
 ### Boundary and remaining work
 
-This does not claim cross-system lyric extender continuation, complete lyric hyphen collision policy, dynamic hairpin semantics, or multi-staff collision resolution. Those remain the narrowed TODO boundary. Unsupported or unrelated geometry overlaps continue to produce the engine's stable collision diagnostics.
+At this earlier checkpoint, dynamic hairpin semantics were not yet implemented. Phase 7T below adds paired same-measure spans; cross-system lyric extender continuation, lyric hyphen collision policy, cross-measure/system hairpins, and multi-staff collision resolution remain outside this bounded slice. Unsupported or unrelated geometry overlaps continue to produce the engine's stable collision diagnostics.
 
 
 ## Phase 7 — bounded articulation and chord-symbol placement
@@ -2803,3 +2803,46 @@ The acceptance tests cover deterministic SVG and geometry, no overlap for the fi
 ### Boundary and remaining work
 
 This slice does not claim complete chord-quality nomenclature, family-specific orchestral/bowing semantics, cross-staff collision resolution, or unbounded placement. Unsupported articulations remain represented as text. Broader conventions and additional cross-staff/layout cases remain separate Phase 7 work.
+
+
+## Phase 7T — bounded dynamic hairpin semantics and engraving
+
+**Date:** 2026-12-05
+
+**Status:** Implemented for paired, same-measure crescendo and diminuendo spans. Phase 7 remains in progress.
+
+### Scope and implementation
+
+The semantic model now carries stable hairpin IDs, positive MusicXML wedge numbers, a `crescendo`/`diminuendo` type, exact rational start/end positions, and optional above/below placement. Validation checks IDs, numbers, legal types, rational positions, ordered endpoints, placement, and measure bounds. The MusicXML importer pairs wedge starts and stops by number, defaults an omitted number to 1, applies `<offset>` in divisions relative to the measure cursor, and reports stable source-located diagnostics for invalid, duplicate, unmatched, unsupported, or out-of-measure wedges. The exporter emits paired start/stop wedges and exact offsets when the selected division count permits. Wedge endpoint denominators participate in division selection.
+
+The renderer-neutral geometry stores a time-aligned hairpin span and sends it through the bounded collision-lane resolver. SVG output uses deterministic vector paths with source IDs, type labels, accessible names, and bounds rather than text fallback. The owned MusicXML fixture and tests cover overlapping numbered spans, exact offset round-trip, deterministic failure diagnostics, model validation, separated collision lanes, and repeatable SVG.
+
+MusicXML wedge pairing follows the [MusicXML 4.0 wedge element reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/wedge/). The visual offset uses the [MusicXML 4.0 offset element reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/offset/).
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/model.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-dynamic-hairpins.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-dynamic-hairpins.musicxml`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine.js` (canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm run verify -> 171 passed, 0 failed, 5 existing TODO; release check passed (253 files, version 0.1.0)
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+Only paired same-measure `crescendo`/`diminuendo` wedges with start/stop semantics and visual division offsets are represented. A start that has no stop in the same measure, a stop without a same-measure start, wedge `continue`, formatting attributes such as niente/spread/line style, and playback offsets are not modeled and produce diagnostics. Cross-measure/system continuation, system-break hooks, dynamic playback semantics, and cross-staff/multi-staff collision resolution remain open Phase 7 work. This does not claim complete MusicXML wedge coverage or commercial engraving parity.

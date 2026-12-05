@@ -692,7 +692,7 @@ test("emits stable warnings for unsupported MusicXML constructs instead of dropp
   <identification><creator>Composer</creator></identification>
   <part id="P1"><measure>
     <attributes><transpose><chromatic>2</chromatic></transpose></attributes>
-    <direction><direction-type><wedge type="crescendo"/></direction-type></direction>
+    <direction><direction-type><other-direction>custom indication</other-direction></direction-type></direction>
     <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><accidental>natural</accidental><notations><ornaments><trill-mark/></ornaments><slur type="start"/></notations></note>
   </measure></part>
 </score-partwise>`;

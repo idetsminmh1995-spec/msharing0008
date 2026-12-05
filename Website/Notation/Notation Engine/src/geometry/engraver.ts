@@ -27,6 +27,7 @@ import {
   directionMark,
   dotForEvent,
   flagForDuration,
+  hairpinMark,
   lyricExtenderMark,
   lyricMark,
   noteDirection,
@@ -735,6 +736,15 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
   }
   lyricAnchors.sort((left, right) => left.x - right.x || left.verse.localeCompare(right.verse, undefined, { numeric: true }));
   const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), direction.placement === "below" ? lyricLaneContext : context));
+  const measureDuration = Math.max(1e-9, context.meter.beats / context.meter.beatUnit);
+  const xForPosition = (position: { readonly numerator: number; readonly denominator: number }): number => {
+    const ratio = Math.max(0, Math.min(1, timingPositionValue(position) / measureDuration));
+    return context.originX + context.staffSpace * 2 + ratio * (context.width - context.staffSpace * 4);
+  };
+  for (const hairpin of measure.hairpins ?? []) {
+    const hairpinContext = hairpin.placement === "above" ? context : lyricLaneContext;
+    marks.push(hairpinMark(hairpin, xForPosition(hairpin.startPosition), xForPosition(hairpin.endPosition), hairpinContext));
+  }
   for (const symbol of measure.chordSymbols ?? []) {
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
     const measureDuration = context.meter.beats / context.meter.beatUnit;
@@ -812,7 +822,7 @@ function resolveCollisionAwareMarks(
     ...voice.flags,
     ...voice.beams,
   ]).map(({ bounds }) => bounds);
-  const isTarget = (mark: MarkGeometry): boolean => mark.kind === "articulation" || mark.kind === "chord-symbol";
+  const isTarget = (mark: MarkGeometry): boolean => mark.kind === "articulation" || mark.kind === "chord-symbol" || mark.kind === "hairpin";
   const occupied = [...fixedGeometry, ...marks.filter((mark) => !isTarget(mark)).map((mark) => mark.bounds)];
   const targets = marks.map((mark, index) => ({ mark, index })).filter(({ mark }) => isTarget(mark)).sort((left, right) =>
     left.mark.anchor.x - right.mark.anchor.x || (left.mark.sourceId < right.mark.sourceId ? -1 : left.mark.sourceId > right.mark.sourceId ? 1 : 0),
@@ -849,7 +859,7 @@ function resolveCollisionAwareMarks(
       }
     }
     if (placed === undefined) {
-      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
+      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : mark.kind === "hairpin" ? "GEOMETRY_HAIRPIN_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
       diagnostics.push({ severity: "warning", code, message: `${mark.kind} ${mark.sourceId} could not be placed without overlap within ${laneLimit} deterministic lanes` });
       placed = mark;
       occupied.push(mark.bounds);

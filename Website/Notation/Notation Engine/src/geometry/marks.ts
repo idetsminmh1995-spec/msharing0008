@@ -1,4 +1,4 @@
-import type { DirectionMark, NoteEvent, ScoreEvent } from "../document/model.js";
+import type { DirectionMark, DynamicHairpinSpan, NoteEvent, ScoreEvent } from "../document/model.js";
 import type { WrittenDuration } from "../music/primitives.js";
 import type { GeometryMeasureContext, NoteheadGeometry, Point, Rect, StemGeometry } from "./primitives.js";
 import { eventX, staffPositionForPitch } from "./primitives.js";
@@ -51,7 +51,7 @@ export interface SlurGeometry {
 }
 
 export interface MarkGeometry {
-  readonly kind: "direction" | "lyric" | "text" | "articulation" | "chord-symbol";
+  readonly kind: "direction" | "lyric" | "text" | "articulation" | "chord-symbol" | "hairpin";
   /** Stable mark/direction identity. */
   readonly sourceId: string;
   /** Semantic note/chord that owns the mark, when applicable. */
@@ -174,6 +174,27 @@ export function directionMark(direction: DirectionMark, anchorX: number, context
     value: direction.value,
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.55, width, height: context.staffSpace * 1.1 },
+  };
+}
+
+export function hairpinMark(
+  hairpin: DynamicHairpinSpan,
+  startX: number,
+  endX: number,
+  context: GeometryMeasureContext,
+): MarkGeometry {
+  const width = Math.max(context.staffSpace * 0.5, endX - startX);
+  const height = context.staffSpace * 1.2;
+  const centerY = hairpin.placement === "above"
+    ? context.originY - context.staffSpace * 4.5
+    : context.originY + context.staffSpace * 7;
+  return {
+    kind: "hairpin",
+    sourceId: hairpin.id,
+    placement: hairpin.placement ?? "below",
+    value: hairpin.type,
+    anchor: { x: startX + width / 2, y: centerY },
+    bounds: { x: startX, y: centerY - height / 2, width, height },
   };
 }
 
