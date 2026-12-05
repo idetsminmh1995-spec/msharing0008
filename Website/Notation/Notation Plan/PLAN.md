@@ -413,3 +413,13 @@ Notation Engine may be called production-ready only for a clearly declared relea
 - No UI, Writer Engine, browser DOM, account, network, audio, Video Engine, Cloudflare, or Supabase dependency is needed for core operation or tests.
 
 Passing this checklist does not mean feature parity with MuseScore or any other application. It means only that the explicitly documented release subset meets its own tested contract.
+
+## Phase 7S — Bounded navigation glyph engraving
+
+**Status:** Implemented for the bounded visual subset; navigation traversal remains open.
+
+- Added owned `segno` and `coda` glyph definitions.
+- Rendered parsed navigation marks as deterministic source-linked SVG glyph groups instead of text fallback.
+- Added deterministic spacing for multiple navigation marks in one measure.
+- Preserved MusicXML parse/export round-trip for the visual marks.
+- Kept repeat/ending relationship targets and traversal/playback semantics as a separate remaining acceptance item.

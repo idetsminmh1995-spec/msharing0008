@@ -2823,10 +2823,6 @@ function engraveMeasureCore(measure, options, diagnostics) {
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
-  for (const direction of measure.directions ?? [])
-    if (direction.kind === "navigation") {
-      diagnostics.push({ severity: "warning", code: "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED", message: `Navigation mark ${direction.id} is positioned as text; its dedicated glyph is not yet engraved` });
-    }
   const marks = collectMarks(measure, voices, context);
   const allGeometry = [
     staff,
@@ -3159,7 +3155,7 @@ function collectMarks(measure, voices, context) {
   const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor])));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
   const verses = [...new Set(measure.voices.flatMap((voice) => voice.events.flatMap((event) => event.kind === "note" || event.kind === "chord" ? (event.lyricSyllables ?? []).map((lyric) => lyric.verse) : [])))].sort((left, right) => left.localeCompare(right, void 0, { numeric: true }));
-  const marks = (measure.directions ?? []).map((direction) => directionMark(direction, firstX, context));
+  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), context));
   for (const symbol of measure.chordSymbols ?? []) {
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
     const measureDuration = context.meter.beats / context.meter.beatUnit;
@@ -3910,6 +3906,8 @@ var DEFINITIONS = [
   { id: "key-signature-flat", name: "M Sharing key-signature flat", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
   { id: "key-signature-natural", name: "M Sharing key-signature natural", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
   { id: "time-signature", name: "M Sharing time signature", provenance: "m-sharing-original", metrics: { width: 1.1, height: 2, advance: 1.3, baseline: 0.5 } },
+  { id: "segno", name: "M Sharing segno navigation mark", provenance: "m-sharing-original", metrics: { width: 1.4, height: 2.2, advance: 1.6, baseline: 0.5 } },
+  { id: "coda", name: "M Sharing coda navigation mark", provenance: "m-sharing-original", metrics: { width: 1.8, height: 1.8, advance: 2, baseline: 0.5 } },
   { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } }
 ];
 var CATALOG2 = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
@@ -4169,7 +4167,18 @@ function renderSlur(item) {
 function renderMark(item) {
   const event = item.eventId === void 0 ? "" : ` data-event-id="${escapeXml3(item.eventId)}"`;
   const verse = item.verse === void 0 ? "" : ` data-verse="${escapeXml3(item.verse)}"`;
+  if (item.kind === "direction" && (item.value === "segno" || item.value === "coda"))
+    return navigationGlyph(item, item.value, event);
   return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml3(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml3(item.value)}">${escapeXml3(item.value)}</text>`;
+}
+function navigationGlyph(item, glyph, event) {
+  const definition = glyphDefinition(glyph);
+  const width = item.bounds.width;
+  const height = item.bounds.height;
+  const x = item.anchor.x - width / 2;
+  const y = item.anchor.y - height / 2;
+  const body = glyph === "segno" ? `<path d="M ${formatNumber(x + width * 0.72)} ${formatNumber(y)} C ${formatNumber(x + width * 0.15)} ${formatNumber(y + height * 0.12)} ${formatNumber(x + width * 0.85)} ${formatNumber(y + height * 0.42)} ${formatNumber(x + width * 0.28)} ${formatNumber(y + height * 0.58)} C ${formatNumber(x - width * 0.12)} ${formatNumber(y + height * 0.82)} ${formatNumber(x + width * 0.7)} ${formatNumber(y + height * 0.9)} ${formatNumber(x + width * 0.42)} ${formatNumber(y + height)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, height * 0.11))}"/><path d="M ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.05)} L ${formatNumber(x + width * 0.82)} ${formatNumber(y + height * 0.95)} M ${formatNumber(x + width * 0.82)} ${formatNumber(y + height * 0.05)} L ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.95)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.7, height * 0.09))}"/>` : `<circle cx="${formatNumber(x + width * 0.5)}" cy="${formatNumber(y + height * 0.5)}" r="${formatNumber(Math.min(width, height) * 0.34)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, height * 0.1))}"/><path d="M ${formatNumber(x + width * 0.5)} ${formatNumber(y)} V ${formatNumber(y + height)} M ${formatNumber(x)} ${formatNumber(y + height * 0.5)} H ${formatNumber(x + width)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.7, height * 0.09))}"/>`;
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="navigation" data-source-id="${escapeXml3(item.sourceId)}"${event} data-glyph-id="${definition.id}" aria-label="${glyph}" data-bounds="${rectString(item.bounds)}">${body}</g>`;
 }
 function element(item, glyph, body, label, catalogGlyph = glyph, eventId, identity = item.sourceId, instrumentId) {
   const event = eventId === void 0 ? "" : ` data-event-id="${escapeXml3(eventId)}"`;

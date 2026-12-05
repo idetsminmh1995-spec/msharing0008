@@ -331,9 +331,6 @@ function engraveMeasureCore(
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
-  for (const direction of measure.directions ?? []) if (direction.kind === "navigation") {
-    diagnostics.push({ severity: "warning", code: "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED", message: `Navigation mark ${direction.id} is positioned as text; its dedicated glyph is not yet engraved` });
-  }
   const marks = collectMarks(measure, voices, context);
   const allGeometry: GeometryBase[] = [
     staff,
@@ -728,7 +725,7 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
   const verses = [...new Set(measure.voices.flatMap((voice) => voice.events.flatMap((event) =>
     event.kind === "note" || event.kind === "chord" ? (event.lyricSyllables ?? []).map((lyric) => lyric.verse) : [],
   )))].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
-  const marks = (measure.directions ?? []).map((direction) => directionMark(direction, firstX, context));
+  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), context));
   for (const symbol of measure.chordSymbols ?? []) {
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
     const measureDuration = context.meter.beats / context.meter.beatUnit;

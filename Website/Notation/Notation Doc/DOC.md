@@ -2621,3 +2621,37 @@ npm run build          -> pass; generated Web runtime synchronized
 The Guitar/Bass and linked-tablature gates are **passed for the declared, owned subset**: standard/tab event synchronization, tuning and string/fret constraints, supported techniques, MusicXML round-trip of supported fields, deterministic tablature geometry, and deterministic SVG serialization are all covered by implementation and tests. The six remaining Phase 7 TODOs are unrelated capability gates and remain open.
 
 This is not universal Guitar/Bass or tablature support and does not claim commercial engraving parity. Unsupported techniques, broader MusicXML technical vocabulary, alternate tuning conventions beyond the declared model, automatic fingering/voice-leading, collision-aware publication engraving, page/system tablature composition, and every instrument-specific convention remain outside this gate and must retain diagnostics or be handled by future bounded fixtures. The engine boundary remains semantic/import-export/geometry/rendering only; no user-facing Guitar/Bass panel, tablature editor, Writer Engine, or UI was added.
+
+## 2026-12-05 — Bounded navigation glyph engraving
+
+**Status:** Implemented and verified for the visual navigation subset; Phase 7 remains in progress.
+
+### Completed work
+
+- Added M Sharing-owned `segno` and `coda` glyph definitions with positive catalog metrics.
+- Replaced the previous navigation text fallback with deterministic SVG glyph groups carrying stable source IDs, navigation kind metadata, glyph IDs, accessible labels, and bounds.
+- Added deterministic spacing for multiple navigation marks in one measure so the owned segno/coda fixture has no geometry collision.
+- Preserved the existing MusicXML parse → model → export → parse behavior for visual segno/coda marks.
+- Removed the obsolete `GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED` warning for the supported visual subset.
+- Narrowed the remaining navigation TODO to repeat/ending relationship targets and traversal/playback semantics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/render/glyphs.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/test/svg.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- Generated build outputs under `Website/Notation/Notation Engine/dist/` and `Website/Web/Web/notation-engine.js`
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass
+npm run verify -> pass
+node --test test/musicxml.test.mjs test/svg.test.mjs test/phase-7-remaining.test.mjs -> pass
+```
+
+The full navigation capability is not claimed: repeat/ending target relationships and traversal/playback semantics remain open and are still represented by a TODO.

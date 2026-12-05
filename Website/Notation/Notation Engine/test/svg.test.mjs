@@ -24,7 +24,7 @@ test("catalogs every Phase 5 fixture glyph with owned provenance and positive me
     "accidental-sharp", "dot", "flag", "beam", "stem", "tie", "slur",
     "staff-line", "ledger-line", "clef-g", "clef-f", "clef-c", "clef-percussion",
     "key-signature-sharp", "key-signature-flat", "key-signature-natural",
-    "time-signature", "text-fallback",
+    "time-signature", "segno", "coda", "text-fallback",
   ];
   for (const id of expected) {
     const glyph = glyphDefinition(id);

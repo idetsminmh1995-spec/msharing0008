@@ -213,7 +213,11 @@ test("round-trips visual segno/coda marks and diagnoses unsupported navigation a
     { kind: "navigation", value: "segno" },
     { kind: "navigation", value: "coda" },
   ]);
-  assert.ok(engraveScore(result.document).diagnostics.some(({ code }) => code === "GEOMETRY_NAVIGATION_GLYPH_NOT_ENGRAVED"));
+  const geometryResult = engraveScore(result.document);
+  assert.deepEqual(geometryResult.diagnostics, []);
+  const svg = renderScoreSvg(geometryResult.geometry, { document: result.document }).svg;
+  assert.match(svg, /data-glyph-id="segno"/);
+  assert.match(svg, /data-glyph-id="coda"/);
 });
 
 test("round-trips lyric verses, syllables, elision, and extensions with deterministic engraving", async () => {

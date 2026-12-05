@@ -268,7 +268,20 @@ function renderSlur(item: SlurGeometry): string {
 function renderMark(item: MarkGeometry): string {
   const event = item.eventId === undefined ? "" : ` data-event-id="${escapeXml(item.eventId)}"`;
   const verse = item.verse === undefined ? "" : ` data-verse="${escapeXml(item.verse)}"`;
+  if (item.kind === "direction" && (item.value === "segno" || item.value === "coda")) return navigationGlyph(item, item.value, event);
   return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event}${verse} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(item.value)}">${escapeXml(item.value)}</text>`;
+}
+
+function navigationGlyph(item: MarkGeometry, glyph: "segno" | "coda", event: string): string {
+  const definition = glyphDefinition(glyph);
+  const width = item.bounds.width;
+  const height = item.bounds.height;
+  const x = item.anchor.x - width / 2;
+  const y = item.anchor.y - height / 2;
+  const body = glyph === "segno"
+    ? `<path d="M ${formatNumber(x + width * 0.72)} ${formatNumber(y)} C ${formatNumber(x + width * 0.15)} ${formatNumber(y + height * 0.12)} ${formatNumber(x + width * 0.85)} ${formatNumber(y + height * 0.42)} ${formatNumber(x + width * 0.28)} ${formatNumber(y + height * 0.58)} C ${formatNumber(x - width * 0.12)} ${formatNumber(y + height * 0.82)} ${formatNumber(x + width * 0.7)} ${formatNumber(y + height * 0.9)} ${formatNumber(x + width * 0.42)} ${formatNumber(y + height)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, height * 0.11))}"/><path d="M ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.05)} L ${formatNumber(x + width * 0.82)} ${formatNumber(y + height * 0.95)} M ${formatNumber(x + width * 0.82)} ${formatNumber(y + height * 0.05)} L ${formatNumber(x + width * 0.18)} ${formatNumber(y + height * 0.95)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.7, height * 0.09))}"/>`
+    : `<circle cx="${formatNumber(x + width * 0.5)}" cy="${formatNumber(y + height * 0.5)}" r="${formatNumber(Math.min(width, height) * 0.34)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, height * 0.1))}"/><path d="M ${formatNumber(x + width * 0.5)} ${formatNumber(y)} V ${formatNumber(y + height)} M ${formatNumber(x)} ${formatNumber(y + height * 0.5)} H ${formatNumber(x + width)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.7, height * 0.09))}"/>`;
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="navigation" data-source-id="${escapeXml(item.sourceId)}"${event} data-glyph-id="${definition.id}" aria-label="${glyph}" data-bounds="${rectString(item.bounds)}">${body}</g>`;
 }
 
 function element(item: { readonly sourceId: string; readonly bounds: Rect }, glyph: GlyphId, body: string, label: string, catalogGlyph: GlyphId = glyph, eventId?: string, identity = item.sourceId, instrumentId?: string): string {
