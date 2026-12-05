@@ -41,6 +41,31 @@ export interface NavigationTraversalResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+export interface PlaybackVisit extends NavigationVisit {
+  readonly sequence: number;
+  readonly partId: string;
+  readonly staffId: string;
+}
+
+export interface StaffPlaybackPlan {
+  readonly staffId: string;
+  readonly visits: readonly PlaybackVisit[];
+  readonly reconciled: boolean;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface PartPlaybackPlan {
+  readonly partId: string;
+  readonly visits: readonly PlaybackVisit[];
+  readonly staffPlans: readonly StaffPlaybackPlan[];
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface PlaybackPlanResult {
+  readonly parts: readonly PartPlaybackPlan[];
+  readonly diagnostics: readonly Diagnostic[];
+}
+
 /** Resolve bounded, deterministic repeat, ending, and playback-navigation semantics per part. */
 export function traverseScore(document: ScoreDocument, options: NavigationTraversalOptions = {}): NavigationTraversalResult {
   const parts = document.parts.map((part) => traversePart(part, options));
@@ -50,6 +75,73 @@ export function traverseScore(document: ScoreDocument, options: NavigationTraver
     diagnostics.push({ severity: "warning", code: "NAVIGATION_PARTS_OUT_OF_SYNC", message: "Parts produce different measure/iteration traversal sequences; synchronized playback requires matching navigation structure" });
   }
   return { parts, diagnostics };
+}
+
+/**
+ * Build a deterministic navigation plan for a host playback scheduler.
+ *
+ * The engine does not schedule audio. The first staff of each part remains the
+ * canonical path; secondary staves are projected onto that path so a multi-
+ * staff part cannot play different visits on different staves.
+ */
+export function buildPlaybackPlan(document: ScoreDocument, options: NavigationTraversalOptions = {}): PlaybackPlanResult {
+  const traversal = traverseScore(document, options);
+  const parts = document.parts.map((part, partIndex) => {
+    const source = traversal.parts[partIndex];
+    if (source === undefined) return { partId: part.id, visits: [], staffPlans: [], diagnostics: [] };
+    const canonicalVisits = source.visits.map((visit, sequence) => ({ ...visit, sequence, partId: part.id, staffId: source.staffId }));
+    const staffTraversals = source.staffTraversals ?? [{ staffId: source.staffId, visits: source.visits, targets: source.targets, diagnostics: [] }];
+    const staffPlans = part.staves.map((staff, staffIndex) => {
+      const staffTraversal = staffTraversals[staffIndex] ?? staffTraversals[0];
+      if (staffTraversal === undefined) return { staffId: staff.id, visits: [], reconciled: false, diagnostics: [] };
+      const samePath = visitSignature(staffTraversal.visits) === visitSignature(source.visits);
+      const reconciliation = samePath
+        ? { visits: staffTraversal.visits.map((visit, sequence) => ({ ...visit, sequence, partId: part.id, staffId: staff.id })), diagnostics: [] as Diagnostic[] }
+        : reconcileStaffVisits(part.id, staff, canonicalVisits, staffTraversal.visits);
+      return { staffId: staff.id, visits: reconciliation.visits, reconciled: !samePath, diagnostics: reconciliation.diagnostics };
+    });
+    const diagnostics = source.diagnostics.concat(staffPlans.flatMap(({ diagnostics: staffDiagnostics }) => staffDiagnostics)).concat(staffPlans.some(({ reconciled }) => reconciled) ? [{
+      severity: "warning" as const,
+      code: "NAVIGATION_STAVES_RECONCILED",
+      message: `Part ${part.id} secondary staff navigation was reconciled to the canonical primary-staff path`,
+    }] : []);
+    return { partId: part.id, visits: canonicalVisits, staffPlans, diagnostics };
+  });
+  return { parts, diagnostics: parts.flatMap(({ diagnostics }) => diagnostics) };
+}
+
+function reconcileStaffVisits(
+  partId: string,
+  staff: Part["staves"][number],
+  canonicalVisits: readonly PlaybackVisit[],
+  staffVisits: readonly NavigationVisit[],
+): { readonly visits: readonly PlaybackVisit[]; readonly diagnostics: readonly Diagnostic[] } {
+  const occurrences = new Map<number, number>();
+  const sourceByNumber = new Map<number, NavigationVisit[]>();
+  const diagnostics: Diagnostic[] = [];
+  for (const visit of staffVisits) {
+    const values = sourceByNumber.get(visit.measureNumber) ?? [];
+    values.push(visit);
+    sourceByNumber.set(visit.measureNumber, values);
+  }
+  const visits = canonicalVisits.map((canonical, sequence) => {
+    const occurrence = occurrences.get(canonical.measureNumber) ?? 0;
+    occurrences.set(canonical.measureNumber, occurrence + 1);
+    const matching = sourceByNumber.get(canonical.measureNumber)?.[occurrence];
+    const fallback = staff.measures[canonical.measureNumber - 1];
+    if (matching === undefined && fallback === undefined) diagnostics.push({
+      severity: "error",
+      code: "NAVIGATION_STAFF_MEASURE_NOT_FOUND",
+      message: `Part ${partId} staff ${staff.id} cannot reconcile canonical measure ${canonical.measureNumber}`,
+    });
+    return {
+      ...canonical,
+      sequence,
+      staffId: staff.id,
+      measureId: matching?.measureId ?? fallback?.id ?? canonical.measureId,
+    };
+  });
+  return { visits, diagnostics };
 }
 
 function traversePart(part: Part, options: NavigationTraversalOptions): PartNavigationTraversal {

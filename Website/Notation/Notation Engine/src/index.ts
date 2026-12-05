@@ -88,12 +88,17 @@ export {
 export { parseMusicXml, type MusicXmlParseOptions, type MusicXmlParseResult } from "./import/musicxml.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export {
+  buildPlaybackPlan,
   traverseScore,
   type NavigationTarget,
   type NavigationTraversalOptions,
   type NavigationTraversalResult,
   type NavigationVisit,
+  type PartPlaybackPlan,
   type PartNavigationTraversal,
+  type PlaybackPlanResult,
+  type PlaybackVisit,
+  type StaffPlaybackPlan,
   type StaffNavigationTraversal,
 } from "./music/navigation.js";
 export {

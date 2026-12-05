@@ -3168,3 +3168,45 @@ release check -> pass; 43 files, version 0.1.0, private tarball preview
 ### Boundary and remaining work
 
 This slice does not infer beams through unmarked rests, bridge multiple rests, create secondary beams from rest markers, support tuplet-specific beam grouping, or resolve all beam/rest collisions. The bridge is bounded to one short rest and explicit primary-beam marker continuity; Phase 7 remains in progress.
+
+
+## Phase 7AC — bounded host playback-plan integration and automatic staff reconciliation
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for the independent-core boundary. The engine now exposes deterministic playback-ready navigation data and automatically reconciles divergent staff paths; actual host audio scheduling remains outside the engine.
+
+### Completed work
+
+- Added public `buildPlaybackPlan(document, options)` to the Notation Engine API. It returns each part's canonical first-staff visit sequence plus per-staff playback plans with stable sequence numbers and source measure IDs.
+- Secondary staff paths are projected onto the canonical primary-staff path by measure-number occurrence, preserving bounded repeat, ending, D.C., D.S., To Coda, Fine, segno, and coda traversal semantics already implemented by `traverseScore()`.
+- Matching staff paths remain diagnostic-free. Divergent paths retain the existing `NAVIGATION_STAVES_OUT_OF_SYNC` warning and add `NAVIGATION_STAVES_RECONCILED`; an unrepresentable canonical measure produces stable `NAVIGATION_STAFF_MEASURE_NOT_FOUND` evidence instead of silently dropping the visit.
+- The API is a host-consumption boundary only: it does not invoke audio, a scheduler, browser APIs, Writer Engine, or any external service. Cross-part mismatch reporting remains available through `traverseScore()` and is not falsely reconciled.
+- Added regression coverage for matching staff paths, automatic divergent-staff reconciliation, repeat/ending/D.C./D.S./To Coda/Fine retention through the canonical path, deterministic impossible-mapping diagnostics, and repeated-result determinism. Only the first Phase 7 remaining TODO was closed; the lyric/dynamics and advanced-beaming TODOs remain.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/navigation.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/navigation.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass
+npm run build -> pass; canonical browser runtime synchronized during verification (generated runtime intentionally not included in this scoped commit)
+node --test test/navigation.test.mjs test/phase-7-remaining.test.mjs -> 13 passed, 0 failed, 2 TODO
+npm run verify -> pass; 189 passed, 0 failed, 2 TODO
+npm run release:check -> pass
+npm run benchmark -> pass
+npm run lint -> pass
+npm run format:check -> pass
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+`buildPlaybackPlan()` is deliberately not an audio scheduler. A host application owns clocking, event timing, sound generation, pause/resume, and user-facing playback state. The plan reconciles staff navigation only within each part; it does not guess or rewrite mismatched cross-part structures. The broader Phase 7 notation TODOs remain in progress.

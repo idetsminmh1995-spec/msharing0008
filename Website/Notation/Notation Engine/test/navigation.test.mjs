@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exportMusicXml, parseMusicXml, traverseScore, validateScore } from "../dist/index.js";
+import { buildPlaybackPlan, exportMusicXml, parseMusicXml, traverseScore, validateScore } from "../dist/index.js";
 
 const source = `<score-partwise version="4.0"><part id="P1">
   <measure number="1"><barline location="left"><repeat direction="forward"/></barline><note><rest/><duration>1</duration></note></measure>
@@ -112,6 +112,44 @@ test("returns per-staff navigation visits and diagnoses unsynchronized staff pat
     [1, 2, 3],
   ]);
   assert.deepEqual(mismatch, traverseScore(divergent));
+});
+
+test("builds a host playback plan and reconciles divergent staff paths to the primary traversal", () => {
+  const parsed = parseMusicXml(source);
+  const document = structuredClone(parsed.document);
+  const primaryStaff = document.parts[0].staves[0];
+  primaryStaff.measures[3].navigationControls = [{ kind: "da-capo" }];
+  primaryStaff.measures[6].navigationControls = [{ kind: "fine" }];
+  const secondStaff = {
+    ...primaryStaff,
+    id: `${primaryStaff.id}-second`,
+    measures: primaryStaff.measures.map((measure) => ({
+      ...measure,
+      id: `${measure.id}-second`,
+      navigationControls: [],
+    })),
+  };
+  document.parts[0].staves.push(secondStaff);
+
+  const plan = buildPlaybackPlan(document);
+  const part = plan.parts[0];
+  assert.equal(part.staffPlans.length, 2);
+  assert.equal(part.staffPlans[0].reconciled, false);
+  assert.equal(part.staffPlans[1].reconciled, true);
+  assert.deepEqual(part.staffPlans[1].visits.map(({ measureNumber, iteration }) => [measureNumber, iteration]), part.visits.map(({ measureNumber, iteration }) => [measureNumber, iteration]));
+  assert.ok(part.staffPlans[1].visits.every(({ measureId }) => measureId.endsWith("-second")));
+  assert.deepEqual(plan.diagnostics.map(({ code }) => code), ["NAVIGATION_STAVES_OUT_OF_SYNC", "NAVIGATION_STAVES_RECONCILED"]);
+  assert.deepEqual(buildPlaybackPlan(document), plan);
+});
+
+test("reports a stable error when a secondary staff cannot represent a canonical measure", () => {
+  const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure number="1"><note><rest/><duration>1</duration></note></measure><measure number="2"><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
+  const document = structuredClone(parsed.document);
+  const primaryStaff = document.parts[0].staves[0];
+  document.parts[0].staves.push({ ...primaryStaff, id: "P1-S2", measures: [{ ...primaryStaff.measures[0], id: "P1-S2-M1", number: 1 }] });
+  const plan = buildPlaybackPlan(document);
+  assert.deepEqual(plan.parts[0].staffPlans[1].diagnostics.map(({ code }) => code), ["NAVIGATION_STAFF_MEASURE_NOT_FOUND"]);
+  assert.deepEqual(plan.diagnostics.map(({ code }) => code), ["NAVIGATION_STAVES_OUT_OF_SYNC", "NAVIGATION_STAFF_MEASURE_NOT_FOUND", "NAVIGATION_STAVES_RECONCILED"]);
 });
 
 test("diagnoses malformed MusicXML navigation controls and semantic target combinations", () => {
