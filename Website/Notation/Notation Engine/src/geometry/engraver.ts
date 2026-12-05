@@ -1,5 +1,6 @@
 import type { Diagnostic } from "../diagnostics.js";
 import type { BeamMarker, ChordEvent, ChordSymbol, Measure, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
+import { chordSymbolLabel } from "../music/chords.js";
 import { effectiveTimingDuration, timingPositionValue } from "../music/primitives.js";
 import { percussionInstrumentMapping, type PercussionInstrumentMapping } from "../music/percussion.js";
 import {
@@ -1318,22 +1319,7 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
 }
 
 function chordSymbolText(symbol: ChordSymbol): string {
-  const alteration = (value: number): string => {
-    if (value === 0) return "";
-    if (value === 1) return "♯";
-    if (value === -1) return "♭";
-    if (value === 2) return "𝄪";
-    if (value === -2) return "𝄫";
-    return value > 0 ? `+${value}` : String(value);
-  };
-  const degrees = (symbol.alterations ?? []).map((item) => {
-    const type = item.type ?? "alter";
-    if (type === "add") return `add${alteration(item.alter)}${item.degree}`;
-    if (type === "subtract") return `no${item.degree}`;
-    return `${alteration(item.alter)}${item.degree}`;
-  }).join("");
-  const bass = symbol.bass === undefined ? "" : `/${symbol.bass.step}${alteration(symbol.bass.alter)}`;
-  return `${symbol.root.step}${alteration(symbol.root.alter)}${symbol.quality}${degrees}${bass}`;
+  return chordSymbolLabel(symbol);
 }
 
 function resolveCollisionAwareMarks(

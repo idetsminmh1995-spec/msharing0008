@@ -1,4 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
+import { resolveChordQuality } from "../music/chords.js";
 import {
   addTimingPositions,
   compareTimingPositions,
@@ -371,6 +372,7 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
           if (!Number.isInteger(symbol.staffNumber) || symbol.staffNumber < 1) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_STAFF", message: `Chord symbol ${symbol.id} staff number must be positive` });
           if (!("ABCDEFG" as string).includes(symbol.root.step) || !Number.isFinite(symbol.root.alter)) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ROOT", message: `Chord symbol ${symbol.id} has an invalid root` });
           if (symbol.quality.trim().length === 0) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_QUALITY", message: `Chord symbol ${symbol.id} quality must not be empty` });
+          else if (!resolveChordQuality(symbol.quality).supported) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_CHORD_SYMBOL_QUALITY", message: `Chord symbol ${symbol.id} quality ${symbol.quality} is outside the bounded MusicXML quality registry` });
           if (symbol.bass !== undefined && (!("ABCDEFG" as string).includes(symbol.bass.step) || !Number.isFinite(symbol.bass.alter))) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_BASS", message: `Chord symbol ${symbol.id} has an invalid bass note` });
           for (const alteration of symbol.alterations ?? []) {
             if (!Number.isInteger(alteration.degree) || alteration.degree < 1 || alteration.degree > 13 || !Number.isFinite(alteration.alter) || (alteration.type !== undefined && !["alter", "add", "subtract"].includes(alteration.type))) diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ALTERATION", message: `Chord symbol ${symbol.id} has an invalid degree alteration` });

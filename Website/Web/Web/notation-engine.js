@@ -1,3 +1,124 @@
+// dist/music/chords.js
+var MUSICXML_CHORD_QUALITIES = [
+  "none",
+  "major",
+  "minor",
+  "augmented",
+  "diminished",
+  "dominant",
+  "major-seventh",
+  "minor-seventh",
+  "diminished-seventh",
+  "augmented-seventh",
+  "half-diminished",
+  "major-minor",
+  "major-sixth",
+  "minor-sixth",
+  "dominant-ninth",
+  "major-ninth",
+  "minor-ninth",
+  "dominant-11th",
+  "major-11th",
+  "minor-11th",
+  "dominant-13th",
+  "major-13th",
+  "minor-13th",
+  "suspended-second",
+  "suspended-fourth",
+  "power",
+  "pedal",
+  "Tristan",
+  "Italian",
+  "French",
+  "German",
+  "Neapolitan",
+  "other"
+];
+var ALIASES = {
+  M: "major",
+  maj: "major",
+  m: "minor",
+  min: "minor",
+  aug: "augmented",
+  dim: "diminished",
+  dom: "dominant",
+  "7": "dominant",
+  "maj7": "major-seventh",
+  \u03947: "major-seventh",
+  "m7": "minor-seventh",
+  "dim7": "diminished-seventh",
+  \u00F8: "half-diminished",
+  "+7": "augmented-seventh",
+  sus2: "suspended-second",
+  sus4: "suspended-fourth",
+  "5": "power"
+};
+var LABELS = {
+  none: "",
+  major: "",
+  minor: "m",
+  augmented: "+",
+  diminished: "\xB0",
+  dominant: "7",
+  "major-seventh": "\u03947",
+  "minor-seventh": "m7",
+  "diminished-seventh": "\xB07",
+  "augmented-seventh": "+7",
+  "half-diminished": "\xF87",
+  "major-minor": "m\u03947",
+  "major-sixth": "6",
+  "minor-sixth": "m6",
+  "dominant-ninth": "9",
+  "major-ninth": "\u03949",
+  "minor-ninth": "m9",
+  "dominant-11th": "11",
+  "major-11th": "\u039411",
+  "minor-11th": "m11",
+  "dominant-13th": "13",
+  "major-13th": "\u039413",
+  "minor-13th": "m13",
+  "suspended-second": "sus2",
+  "suspended-fourth": "sus4",
+  power: "5",
+  pedal: "pedal",
+  Tristan: "Tristan",
+  Italian: "It+6",
+  French: "Fr+6",
+  German: "Ger+6",
+  Neapolitan: "N",
+  other: ""
+};
+function resolveChordQuality(value) {
+  const input = value.trim();
+  const canonical = MUSICXML_CHORD_QUALITIES.includes(input) ? input : ALIASES[input];
+  return { input, canonical, label: canonical === void 0 ? input : LABELS[canonical], supported: canonical !== void 0 };
+}
+function chordSymbolLabel(symbol) {
+  const quality = resolveChordQuality(symbol.quality);
+  const root = `${symbol.root.step}${alterationLabel(symbol.root.alter)}`;
+  const degrees = (symbol.alterations ?? []).map((degree) => {
+    const alteration = alterationLabel(degree.alter);
+    if (degree.type === "subtract")
+      return `no${degree.degree}`;
+    if (degree.type === "add")
+      return `add${alteration}${degree.degree}`;
+    return `${alteration}${degree.degree}`;
+  }).join("");
+  const bass = symbol.bass === void 0 ? "" : `/${symbol.bass.step}${alterationLabel(symbol.bass.alter)}`;
+  return `${root}${quality.label}${degrees}${bass}`;
+}
+function alterationLabel(value) {
+  if (value === 1)
+    return "\u266F";
+  if (value === -1)
+    return "\u266D";
+  if (value === 2)
+    return "\u{1D12A}";
+  if (value === -2)
+    return "\u{1D12B}";
+  return "";
+}
+
 // dist/music/primitives.js
 function duration(numerator, denominator) {
   if (!Number.isInteger(numerator) || numerator <= 0) {
@@ -179,6 +300,8 @@ function validateScore(document) {
             diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_ROOT", message: `Chord symbol ${symbol.id} has an invalid root` });
           if (symbol.quality.trim().length === 0)
             diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_QUALITY", message: `Chord symbol ${symbol.id} quality must not be empty` });
+          else if (!resolveChordQuality(symbol.quality).supported)
+            diagnostics.push({ severity: "warning", code: "UNSUPPORTED_CHORD_SYMBOL_QUALITY", message: `Chord symbol ${symbol.id} quality ${symbol.quality} is outside the bounded MusicXML quality registry` });
           if (symbol.bass !== void 0 && (!"ABCDEFG".includes(symbol.bass.step) || !Number.isFinite(symbol.bass.alter)))
             diagnostics.push({ severity: "error", code: "INVALID_CHORD_SYMBOL_BASS", message: `Chord symbol ${symbol.id} has an invalid bass note` });
           for (const alteration of symbol.alterations ?? []) {
@@ -4269,29 +4392,7 @@ function collectMarks(measure, voices, context, diagnostics) {
   return marks;
 }
 function chordSymbolText(symbol) {
-  const alteration = (value) => {
-    if (value === 0)
-      return "";
-    if (value === 1)
-      return "\u266F";
-    if (value === -1)
-      return "\u266D";
-    if (value === 2)
-      return "\u{1D12A}";
-    if (value === -2)
-      return "\u{1D12B}";
-    return value > 0 ? `+${value}` : String(value);
-  };
-  const degrees = (symbol.alterations ?? []).map((item) => {
-    const type = item.type ?? "alter";
-    if (type === "add")
-      return `add${alteration(item.alter)}${item.degree}`;
-    if (type === "subtract")
-      return `no${item.degree}`;
-    return `${alteration(item.alter)}${item.degree}`;
-  }).join("");
-  const bass = symbol.bass === void 0 ? "" : `/${symbol.bass.step}${alteration(symbol.bass.alter)}`;
-  return `${symbol.root.step}${alteration(symbol.root.alter)}${symbol.quality}${degrees}${bass}`;
+  return chordSymbolLabel(symbol);
 }
 function resolveCollisionAwareMarks(voices, marks, context, diagnostics) {
   const padding = context.staffSpace * 0.08;
@@ -6540,6 +6641,7 @@ function failedImport(formatId, containerId, diagnostics) {
 var NOTATION_ENGINE_VERSION = "0.1.0";
 export {
   GLYPH_CATALOG_VERSION,
+  MUSICXML_CHORD_QUALITIES,
   NOTATION_ENGINE_VERSION,
   accidentalGeometry,
   addTimingPositions,
@@ -6551,6 +6653,7 @@ export {
   articulationMark,
   beamForHeads,
   buildPlaybackPlan,
+  chordSymbolLabel,
   compareTimingPositions,
   createHistory,
   createScore,
@@ -6592,6 +6695,7 @@ export {
   renderScoreLayoutSvg,
   renderScoreSvg,
   renderTablatureSvg,
+  resolveChordQuality,
   restGeometry,
   serializeCommand,
   serializeScore,

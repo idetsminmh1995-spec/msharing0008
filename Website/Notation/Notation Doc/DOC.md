@@ -3464,3 +3464,44 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 The resolver searches a finite set of nearby positions and handles leading overflow only in the first measure. It does not perform global/system spacing, promise a solution for crowded groups, model grace-note playback, or cover every grace-note convention. Those cases remain partial and unresolved conditions are surfaced through deterministic warnings.
+
+## 2026-12-06 — Bounded MusicXML chord-quality registry and canonical labels
+
+**Status:** Implemented and verified for the declared MusicXML chord-quality vocabulary; the broader chord-symbol and harmony capability remains partial.
+
+### Completed work
+
+- Added a public registry of the declared MusicXML chord-kind vocabulary, including major/minor, augmented/diminished, dominant and extended seventh/ninth/11th/13th forms, suspended and power chords, pedal/other values, and the documented augmented-sixth/Neapolitan names.
+- Added deterministic aliases for common caller notation such as `M`, `maj7`, `m7`, `dim7`, `ø`, `sus2`, `sus4`, and `5`. The raw `quality` value remains unchanged in the semantic model so MusicXML export/import round-trip preserves the source field exactly.
+- Added `resolveChordQuality()` and `chordSymbolLabel()` to the public engine API. Canonical labels use deterministic owned symbols (`Δ7`, `m7`, `°7`, `ø7`, `♭9`, `E♭`, and related forms) while preserving add/subtract degree semantics and slash bass notation.
+- `validateScore()` now emits `UNSUPPORTED_CHORD_SYMBOL_QUALITY` for non-empty quality values outside the bounded registry instead of silently treating an unknown quality as supported. The chord symbol remains retained for recovery and export.
+- Existing renderer-neutral chord-symbol geometry and SVG now consume the canonical label resolver. MusicXML `<kind>` text remains lossless; unsupported quality vocabulary is explicit rather than guessed.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/chords.ts`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/phase-7-chord-quality.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Web/Web/notation-engine.js` (generated runtime)
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+Commands were run from `Website/Notation/Notation Engine/` after fetching GitHub `origin/main` at baseline `d7c455679a27a8c6045460082da86728ec3fd598`:
+
+```text
+npm run build -> pass; generated Web runtime synchronized
+node --test test/phase-7-chord-quality.test.mjs \
+  test/phase-7-articulation-chord-placement.test.mjs \
+  test/musicxml.test.mjs -> pass; 69 passed, 0 failed, 0 TODO
+npm run verify -> pass; 208 tests passed, 0 failed, 0 TODO
+npm run release:check -> pass; 55-file private tarball preview
+ git diff --check -> pass
+```
+
+### Boundary and gate decision
+
+The bounded chord-quality vocabulary and canonical label slice is complete for its owned registry and tests. This does not claim every MusicXML `<kind>` extension, arbitrary harmony text interpretation, complete figured-bass semantics, universal chord-quality nomenclature, or unconstrained cross-system/page harmony engraving. Unknown quality values remain in the model with a stable warning, and the broader Chord Symbols row in PLAN.md remains **partial** until those wider contracts receive independent owned fixtures and acceptance evidence.

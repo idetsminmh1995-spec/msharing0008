@@ -303,9 +303,9 @@ test("round-trips supported chord-symbol semantics and renders deterministic geo
   const geometry = engraveScore(parsed.document).geometry;
   assert.deepEqual(geometry, engraveScore(reparsed.document).geometry);
   const mark = geometry.staves[0].measures[0].marks.find(({ kind }) => kind === "chord-symbol");
-  assert.equal(mark.value, "Cmajor-seventh♭9/E♭");
+  assert.equal(mark.value, "CΔ7♭9/E♭");
   const svg = renderScoreSvg(geometry, { document: parsed.document }).svg;
-  assert.match(svg, /Cmajor-seventh♭9\/E♭/);
+  assert.match(svg, /CΔ7♭9\/E♭/);
   const invalid = structuredClone(parsed.document);
   invalid.parts[0].staves[0].measures[0].chordSymbols[0].alterations[0].degree = 14;
   assert.ok(validateScore(invalid).some(({ code }) => code === "INVALID_CHORD_SYMBOL_ALTERATION"));

@@ -85,6 +85,13 @@ export {
   type TranspositionOptions,
   type TranspositionResult,
 } from "./music/transposition.js";
+export {
+  MUSICXML_CHORD_QUALITIES,
+  chordSymbolLabel,
+  resolveChordQuality,
+  type ChordQualityResolution,
+  type MusicXmlChordQuality,
+} from "./music/chords.js";
 export { parseMusicXml, type MusicXmlParseOptions, type MusicXmlParseResult } from "./import/musicxml.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export {
