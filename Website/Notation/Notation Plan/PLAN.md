@@ -353,6 +353,10 @@ The engine retains and exports MusicXML `dacapo`, `dalsegno`, `tocoda`, and `fin
 
 The engine now accepts a bounded primary-beam group across multiple consecutive short rests only when every rest and both neighboring pitched events carry compatible explicit MusicXML beam number 1 markers. The accepted group has deterministic renderer-neutral geometry, excludes rests from beam event IDs, suppresses member flags, and is covered by parse/export round-trip plus deterministic SVG tests. Unmarked or incompletely marked rest runs remain separated; tuplet-specific subdivision, arbitrary beam collision resolution, and broader render fixtures remain deferred under the single advanced-beaming TODO.
 
+### Phase 7AE — bounded same-ratio tuplet beam grouping
+
+Beam grouping now treats each event's effective tuplet ratio as an explicit semantic boundary. Consecutive short notes with the same ratio, including the owned 3:2 triplet fixture, beam deterministically; normal short notes and incompatible tuplet ratios do not join that group even when their onsets share a beat. MusicXML parse/export, exact rational onset assertions, deterministic geometry, and deterministic SVG checks are covered. Arbitrary beam/notehead collision resolution and broader render fixtures remain deferred under the single advanced-beaming TODO.
+
 ---
 
 ## 6. Historical progress and old-to-new phase mapping

@@ -518,6 +518,7 @@ interface BeamCandidate {
   readonly stem: StemGeometry;
   readonly representative: NoteheadGeometry;
   readonly effectiveValue: number;
+  readonly tupletSignature: string;
 }
 
 interface BeamRestCandidate {
@@ -525,6 +526,11 @@ interface BeamRestCandidate {
   readonly event: RestEvent;
   readonly onset: number;
   readonly effectiveValue: number;
+  readonly tupletSignature: string;
+}
+
+function beamTupletSignature(event: ScoreEvent): string {
+  return event.tuplet === undefined ? "none" : `${event.tuplet.actual}:${event.tuplet.normal}`;
 }
 
 function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics: Diagnostic[]): VoiceGeometry {
@@ -557,7 +563,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
       if (dot !== undefined) dots.push(dot);
       const flag = flagForDuration(stem, effective, context.staffSpace);
       if (flag !== undefined) flags.push(flag);
-      beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue });
+      beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue, tupletSignature: beamTupletSignature(event) });
     } else if (event.kind === "rest") {
       const rest = restGeometry(resolvedEvent as typeof event, context);
       rests.push(rest);
@@ -566,7 +572,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         left: rest.bounds.x - context.staffSpace * 0.5,
         right: rest.bounds.x + rest.bounds.width + context.staffSpace * 0.5,
       });
-      beamInputs.push({ kind: "rest", event, onset, effectiveValue: timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet)) });
+      beamInputs.push({ kind: "rest", event, onset, effectiveValue: timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet)), tupletSignature: beamTupletSignature(event) });
     } else {
       const pitchedEvent = resolvedEvent as NoteEvent | ChordEvent;
       const graceNotes = event.graceNotes ?? [];
@@ -620,7 +626,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         const effectiveValue = timingPositionValue(effective);
         const flag = flagForDuration(stem, effective, context.staffSpace);
         if (flag !== undefined) flags.push(flag);
-        beamInputs.push({ kind: "event", event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue });
+        beamInputs.push({ kind: "event", event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue, tupletSignature: beamTupletSignature(event) });
       }
     }
     cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
@@ -712,7 +718,7 @@ function groupBeamEvents(
       continue;
     }
     if (input.kind === "rest") {
-      if (current.length > 0) pendingRests.push(input);
+      if (current.length > 0 && current[current.length - 1]?.tupletSignature === input.tupletSignature) pendingRests.push(input);
       else {
         flush();
         pendingRests = [];
@@ -722,6 +728,7 @@ function groupBeamEvents(
     const previous = current[current.length - 1];
     const bridgesRest = pendingRests.length > 0 && previous !== undefined && explicitlyBridgesPrimaryBeamRests(previous, pendingRests, input);
     if (pendingRests.length > 0 && !bridgesRest) flush();
+    if (previous !== undefined && previous.tupletSignature !== input.tupletSignature) flush();
     const eventX = input.representative.center.x;
     const previousX = previous?.representative.center.x ?? eventX;
     const crossesRest = !bridgesRest && !bridgedRestInCurrent && previous !== undefined && restRanges.some(
@@ -753,6 +760,7 @@ function explicitlyContinuesPrimaryBeam(previous: BeamCandidate, current: BeamCa
 function explicitlyBridgesPrimaryBeamRests(previous: BeamCandidate, rests: readonly BeamRestCandidate[], current: BeamCandidate): boolean {
   const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
   return rests.length > 0 &&
+    rests.every((rest) => rest.tupletSignature === previous.tupletSignature && rest.tupletSignature === current.tupletSignature) &&
     previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue")) &&
     rests.every((rest) => rest.event.beamMarkers?.some((marker) => marker.number === 1 && marker.value === "continue") === true) &&
     current.event.kind !== "unpitched" && current.event.beamMarkers?.some((marker) => marker.number === 1 && (marker.value === "continue" || marker.value === "end")) === true;

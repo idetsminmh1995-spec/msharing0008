@@ -13,6 +13,7 @@ const graceCrossVoiceFixturePath = new URL("./fixtures/phase-7-grace-cross-voice
 const crossBeatBeamFixturePath = new URL("./fixtures/phase-7-cross-beat-beam.musicxml", import.meta.url);
 const beamThroughRestFixturePath = new URL("./fixtures/phase-7-beam-through-rest.musicxml", import.meta.url);
 const beamThroughMultipleRestsFixturePath = new URL("./fixtures/phase-7-beam-through-multiple-rests.musicxml", import.meta.url);
+const tupletBeamFixturePath = new URL("./fixtures/phase-7-tuplet-beam.musicxml", import.meta.url);
 const chordSymbolFixturePath = new URL("./fixtures/phase-7-chord-symbols.musicxml", import.meta.url);
 const percussionFixturePath = new URL("./fixtures/phase-7-percussion.musicxml", import.meta.url);
 const pianoCrossStaffFixturePath = new URL("./fixtures/phase-7-piano-cross-staff.musicxml", import.meta.url);
@@ -161,6 +162,36 @@ test("bridges multiple consecutive short rests only when every rest explicitly c
   delete missingMarker.parts[0].staves[0].measures[0].voices[0].events[2].beamMarkers;
   const unbridged = engraveScore(missingMarker).geometry.staves[0].measures[0].voices[0];
   assert.equal(unbridged.beams.some(({ eventIds }) => eventIds.includes(events[0].id)), false);
+});
+
+test("groups same-ratio tuplet notes and does not mix a normal short note in the same beat", async () => {
+  const parsed = parseMusicXml(await readFile(tupletBeamFixturePath, "utf8"));
+  assert.ok(parsed.document);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.deepEqual(validateScore(parsed.document), []);
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events.map(({ onsetPosition, tuplet }) => ({ onsetPosition, tuplet })), [
+    { onsetPosition: { numerator: 0, denominator: 1 }, tuplet: { actual: 3, normal: 2 } },
+    { onsetPosition: { numerator: 1, denominator: 24 }, tuplet: { actual: 3, normal: 2 } },
+    { onsetPosition: { numerator: 1, denominator: 12 }, tuplet: { actual: 3, normal: 2 } },
+    { onsetPosition: { numerator: 1, denominator: 8 }, tuplet: undefined },
+  ]);
+
+  const result = engraveScore(parsed.document);
+  const voice = result.geometry.staves[0].measures[0].voices[0];
+  assert.deepEqual(voice.beams.map(({ eventIds }) => eventIds), [[events[0].id, events[1].id, events[2].id]]);
+  assert.deepEqual(voice.flags.map(({ eventId }) => eventId), [events[3].id]);
+  assert.deepEqual(result.geometry, engraveScore(parsed.document).geometry);
+  const firstSvg = renderScoreSvg(result.geometry, { document: parsed.document });
+  const secondSvg = renderScoreSvg(result.geometry, { document: parsed.document });
+  assert.deepEqual(firstSvg, secondSvg);
+  assert.equal((firstSvg.svg.match(/data-kind="beam up"/g) ?? []).length, 1);
+
+  const exported = exportMusicXml(parsed.document);
+  assert.deepEqual(exported.diagnostics, []);
+  const roundTrip = parseMusicXml(exported.source);
+  assert.ok(roundTrip.document);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ tuplet }) => tuplet), events.map(({ tuplet }) => tuplet));
 });
 
 test("retains an owned unpitched percussion subset through MusicXML round-trip with explicit engraving limits", async () => {

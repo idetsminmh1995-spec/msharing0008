@@ -3278,4 +3278,36 @@ npm run verify -> pending final main verification
 
 ### Boundary and remaining work
 
-This slice does not infer beaming through unmarked rests, implement tuplet-specific beam subdivision, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Those capabilities remain represented by the single TODO in `test/phase-7-remaining.test.mjs`.
+This slice does not infer beaming through unmarked rests, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Those capabilities remain represented by the single TODO in `test/phase-7-remaining.test.mjs`.
+
+## 2026-12-06 — Phase 7AE bounded same-ratio tuplet beam grouping
+
+**Status:** Implemented and verified for same-ratio short-note tuplet runs and explicit separation from normal or incompatible-ratio events. Phase 7 remains in progress.
+
+### Completed work
+
+- Added a deterministic tuplet-ratio signature to renderer-neutral beam candidates, including rests.
+- Same-ratio short-note runs may beam together; normal events and different tuplet ratios are hard boundaries even when the events are within one beat.
+- Explicit consecutive-rest bridging now also requires the rests to carry the same tuplet ratio as the neighboring pitched events.
+- Added an owned 3:2 triplet fixture with exact rational onset assertions, one normal same-beat short-note boundary, MusicXML round-trip, deterministic geometry, and deterministic SVG coverage.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-tuplet-beam.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine.js` (generated browser runtime)
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+node --test test/musicxml.test.mjs test/geometry.test.mjs -> pass; 79 passed, 0 failed
+npm run verify -> pending final main verification
+```
+
+### Boundary and remaining work
+
+This bounded slice does not perform automatic tuplet subdivision across arbitrary notation levels, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Those remaining cases stay in the single TODO in `test/phase-7-remaining.test.mjs`.
