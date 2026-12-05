@@ -192,6 +192,8 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
   }
   const transposition = parsePartTransposition(measureNodes, diagnostics);
   const instrumentName = instrumentNames.get(partId);
+  const resolvedInstrumentName = instrumentName ?? partNames.get(partId) ?? partName(partId);
+  const convention = instrumentConventionForName(resolvedInstrumentName);
   return {
     id: partId,
     name: partNames.get(partId) ?? partName(partId),
@@ -199,8 +201,9 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
     ...(instrumentDeclarations.length === 0 ? {} : { instrumentDeclarations }),
     ...(instrumentName === undefined && transposition === undefined ? {} : {
       instrument: {
-        name: instrumentName ?? partNames.get(partId) ?? partName(partId),
-        family: instrumentFamilyForName(instrumentName ?? partNames.get(partId) ?? partName(partId)),
+        name: resolvedInstrumentName,
+        family: instrumentFamilyForName(resolvedInstrumentName),
+        ...(convention === undefined ? {} : { convention }),
         ...(transposition === undefined ? {} : { transposition }),
       },
     }),
@@ -1191,11 +1194,21 @@ function partName(id: string): string {
   return id.startsWith("P") ? id : `Part ${id}`;
 }
 
+function instrumentConventionForName(name: string): "violin" | "viola" | "cello" | "double-bass" | "orchestral-strings" | undefined {
+  const normalized = name.trim().toLowerCase();
+  if (normalized.includes("orchestra") || normalized.includes("string ensemble")) return "orchestral-strings";
+  if (normalized.includes("violin")) return "violin";
+  if (normalized.includes("viola")) return "viola";
+  if (normalized.includes("cello") || normalized.includes("violoncello")) return "cello";
+  if (normalized.includes("double bass") || normalized.includes("contrabass")) return "double-bass";
+  return undefined;
+}
+
 function instrumentFamilyForName(name: string): "plucked" | "strings" | "percussion" | "other" {
   const normalized = name.trim().toLowerCase();
   if (normalized.includes("bass drum") || normalized.includes("percussion") || normalized.includes("drum kit")) return "percussion";
   if (normalized.includes("guitar") || normalized.includes("banjo") || normalized.includes("mandolin") || normalized.includes("ukulele") || normalized === "bass" || normalized.includes("bass guitar") || normalized.includes("electric bass")) return "plucked";
-  if (normalized.includes("violin") || normalized.includes("viola") || normalized.includes("cello") || normalized.includes("double bass") || normalized.includes("contrabass")) return "strings";
+  if (normalized.includes("violin") || normalized.includes("viola") || normalized.includes("cello") || normalized.includes("double bass") || normalized.includes("contrabass") || normalized.includes("orchestra") || normalized.includes("string ensemble")) return "strings";
   return "other";
 }
 

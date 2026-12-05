@@ -18,6 +18,7 @@ import {
 } from "../music/primitives.js";
 
 const instrumentFamilies = new Set<InstrumentFamily>(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
+const instrumentConventions = new Set<InstrumentConvention>(["violin", "viola", "cello", "double-bass", "orchestral-strings"]);
 
 export interface LyricSyllable {
   readonly verse: string;
@@ -176,9 +177,13 @@ export interface TablaturePosition {
 export type InstrumentFamily = "keyboard" | "percussion" | "plucked" | "strings" | "woodwind" | "brass" | "voice" | "other";
 
 /** Optional instrument facts; transposition is written pitch to concert pitch. */
+export type InstrumentConvention = "violin" | "viola" | "cello" | "double-bass" | "orchestral-strings";
+
 export interface InstrumentMetadata {
   readonly name: string;
   readonly family: InstrumentFamily;
+  /** Bounded M Sharing convention profile inferred from an owned string-family name subset. */
+  readonly convention?: InstrumentConvention;
   /** Optional inclusive written-pitch range; this is policy metadata, not a tablature model. */
   readonly range?: Readonly<{ readonly lowest: Pitch; readonly highest: Pitch }>;
   readonly transposition?: Readonly<{ readonly chromaticSemitones: number; readonly diatonicSteps: number; readonly octaveChange?: number }>;
@@ -280,6 +285,9 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
       if (part.instrument.name.trim().length === 0) diagnostics.push({ severity: "error", code: "EMPTY_INSTRUMENT_NAME", message: `Part ${part.id} instrument name must not be empty` });
       if (!instrumentFamilies.has(part.instrument.family)) {
         diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_FAMILY", message: `Part ${part.id} instrument family is unsupported` });
+      }
+      if (part.instrument.convention !== undefined && !instrumentConventions.has(part.instrument.convention)) {
+        diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_CONVENTION", message: `Part ${part.id} instrument convention is unsupported` });
       }
       if (part.instrument.range !== undefined) {
         validatePitch(part.instrument.range.lowest, `${part.id}-instrument-range-lowest`, diagnostics);

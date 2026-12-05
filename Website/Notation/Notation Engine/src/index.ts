@@ -19,6 +19,7 @@ export {
   type CreateScoreOptions,
   type DirectionMark,
   type InstrumentFamily,
+  type InstrumentConvention,
   type InstrumentMetadata,
   type TablaturePosition,
   type GraceNote,

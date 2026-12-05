@@ -59,6 +59,7 @@ function compareTimingPositions(left, right) {
 
 // dist/document/model.js
 var instrumentFamilies = /* @__PURE__ */ new Set(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
+var instrumentConventions = /* @__PURE__ */ new Set(["violin", "viola", "cello", "double-bass", "orchestral-strings"]);
 function createScore(options = {}) {
   const meter = options.meter ?? { beats: 4, beatUnit: 4 };
   const clef = options.clef ?? { sign: "G", line: 2 };
@@ -124,6 +125,9 @@ function validateScore(document) {
         diagnostics.push({ severity: "error", code: "EMPTY_INSTRUMENT_NAME", message: `Part ${part.id} instrument name must not be empty` });
       if (!instrumentFamilies.has(part.instrument.family)) {
         diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_FAMILY", message: `Part ${part.id} instrument family is unsupported` });
+      }
+      if (part.instrument.convention !== void 0 && !instrumentConventions.has(part.instrument.convention)) {
+        diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_CONVENTION", message: `Part ${part.id} instrument convention is unsupported` });
       }
       if (part.instrument.range !== void 0) {
         validatePitch(part.instrument.range.lowest, `${part.id}-instrument-range-lowest`, diagnostics);
@@ -936,6 +940,8 @@ function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclar
   }
   const transposition = parsePartTransposition(measureNodes, diagnostics);
   const instrumentName = instrumentNames.get(partId);
+  const resolvedInstrumentName = instrumentName ?? partNames.get(partId) ?? partName(partId);
+  const convention = instrumentConventionForName(resolvedInstrumentName);
   return {
     id: partId,
     name: partNames.get(partId) ?? partName(partId),
@@ -943,8 +949,9 @@ function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclar
     ...instrumentDeclarations.length === 0 ? {} : { instrumentDeclarations },
     ...instrumentName === void 0 && transposition === void 0 ? {} : {
       instrument: {
-        name: instrumentName ?? partNames.get(partId) ?? partName(partId),
-        family: instrumentFamilyForName(instrumentName ?? partNames.get(partId) ?? partName(partId)),
+        name: resolvedInstrumentName,
+        family: instrumentFamilyForName(resolvedInstrumentName),
+        ...convention === void 0 ? {} : { convention },
         ...transposition === void 0 ? {} : { transposition }
       }
     }
@@ -1991,13 +1998,27 @@ function attr(node, name) {
 function partName(id) {
   return id.startsWith("P") ? id : `Part ${id}`;
 }
+function instrumentConventionForName(name) {
+  const normalized = name.trim().toLowerCase();
+  if (normalized.includes("orchestra") || normalized.includes("string ensemble"))
+    return "orchestral-strings";
+  if (normalized.includes("violin"))
+    return "violin";
+  if (normalized.includes("viola"))
+    return "viola";
+  if (normalized.includes("cello") || normalized.includes("violoncello"))
+    return "cello";
+  if (normalized.includes("double bass") || normalized.includes("contrabass"))
+    return "double-bass";
+  return void 0;
+}
 function instrumentFamilyForName(name) {
   const normalized = name.trim().toLowerCase();
   if (normalized.includes("bass drum") || normalized.includes("percussion") || normalized.includes("drum kit"))
     return "percussion";
   if (normalized.includes("guitar") || normalized.includes("banjo") || normalized.includes("mandolin") || normalized.includes("ukulele") || normalized === "bass" || normalized.includes("bass guitar") || normalized.includes("electric bass"))
     return "plucked";
-  if (normalized.includes("violin") || normalized.includes("viola") || normalized.includes("cello") || normalized.includes("double bass") || normalized.includes("contrabass"))
+  if (normalized.includes("violin") || normalized.includes("viola") || normalized.includes("cello") || normalized.includes("double bass") || normalized.includes("contrabass") || normalized.includes("orchestra") || normalized.includes("string ensemble"))
     return "strings";
   return "other";
 }
@@ -2029,6 +2050,8 @@ function exportMusicXml(document) {
       diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", message: `Part ${part.id} instrument family '${part.instrument.family}' has no equivalent in the current MusicXML export subset` });
     if (part.instrument?.range !== void 0)
       diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_RANGE_NOT_PRESERVED", message: `Part ${part.id} instrument written range is engine policy metadata and is not representable in the current MusicXML export subset` });
+    if (part.instrument?.convention !== void 0)
+      diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_CONVENTION_NOT_PRESERVED", message: `Part ${part.id} instrument convention '${part.instrument.convention}' is engine policy metadata and is not directly representable in the current MusicXML export subset` });
     part.staves.forEach((staff, staffIndex) => {
       if (staff.name !== `${part.id} staff ${staffIndex + 1}`)
         diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_NAME_NOT_PRESERVED", message: `Staff ${staff.id} name cannot be represented by the current MusicXML export subset` });

@@ -2655,3 +2655,40 @@ node --test test/musicxml.test.mjs test/svg.test.mjs test/phase-7-remaining.test
 ```
 
 The full navigation capability is not claimed: repeat/ending target relationships and traversal/playback semantics remain open and are still represented by a TODO.
+
+
+## Phase 7 — bounded violin/viola/cello/orchestral conventions
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for the declared bounded subset; Phase 7 remains in progress.
+
+### Scope and implementation
+
+Added `InstrumentConvention` policy metadata to the canonical instrument model with validation for `violin`, `viola`, `cello`, `double-bass`, and `orchestral-strings`. MusicXML import infers these profiles from the owned instrument-name subset and maps the corresponding orchestral string names to the existing `strings` family. The existing clef model remains authoritative rather than being silently replaced by an instrument default. MusicXML export reports `EXPORT_INSTRUMENT_CONVENTION_NOT_PRESERVED` for this engine policy metadata, while ordinary family-loss diagnostics remain explicit.
+
+Added an owned four-part fixture covering Violin/G clef, Viola/C clef, Violoncello/F clef, and String Orchestra/G clef. The focused regression verifies inference, validation, engraving diagnostics, deterministic SVG clef glyph presence, export loss reporting, and re-import of the convention profile.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-strings-orchestral.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-strings-orchestral.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine.js` (canonical build output)
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/phase-7-strings-orchestral.test.mjs test/phase-7-remaining.test.mjs -> 1 passed, 0 failed, 6 TODO
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+This does not claim universal orchestral support. Divisi, orchestral section/staff grouping, family-specific articulations and bowing/fingering, instrument-specific written ranges, clef-change policy, playback/traversal, and collision-aware orchestral engraving remain open and are represented by the narrowed Phase 7 TODO. The convention metadata is an engine policy value and therefore has an explicit export-loss diagnostic even though the instrument name allows the bounded profile to be inferred again on re-import.

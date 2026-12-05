@@ -423,3 +423,10 @@ Passing this checklist does not mean feature parity with MuseScore or any other 
 - Added deterministic spacing for multiple navigation marks in one measure.
 - Preserved MusicXML parse/export round-trip for the visual marks.
 - Kept repeat/ending relationship targets and traversal/playback semantics as a separate remaining acceptance item.
+
+
+## Phase 7 — bounded violin/viola/cello/orchestral conventions slice (2026-12-05)
+
+This slice is complete for a deliberately bounded convention profile, not universal orchestral support. The engine now recognizes owned MusicXML instrument-name fixtures for `Violin`, `Viola`, `Violoncello`/`Cello`, `Double Bass`/`Contrabass`, and `String Orchestra`/`String Ensemble`; maps them to the existing `strings` family where appropriate; and carries a validated `InstrumentConvention` policy value (`violin`, `viola`, `cello`, `double-bass`, or `orchestral-strings`). Existing MusicXML clefs remain authoritative and are covered by G, C, and F clef evidence. Export emits stable `EXPORT_INSTRUMENT_CONVENTION_NOT_PRESERVED` diagnostics because this policy metadata is not a native MusicXML convention element.
+
+Owned acceptance evidence is in `test/fixtures/phase-7-strings-orchestral.musicxml` and `test/phase-7-strings-orchestral.test.mjs`: import inference, model validation, clef-aware engraving/SVG glyph presence, export loss diagnostics, and MusicXML re-import all pass. Broader orchestral articulations, divisi, instrument-specific range policies, clef-change policy, bowing/fingering semantics, playback/traversal, and collision-aware engraving remain separate TODO work.
