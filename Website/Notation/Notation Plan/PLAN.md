@@ -349,6 +349,10 @@ The engine retains and exports MusicXML `dacapo`, `dalsegno`, `tocoda`, and `fin
 
 **Status:** Complete for the explicitly declared private v0.1 quality/release subset (2026-12-03); evidence, performance budgets, output contract, and exclusions are recorded in DOC.md. This does not complete Phase 7 feature coverage or declare the engine production-ready; expanding the supported feature matrix requires new owned fixtures and release-gate evidence.
 
+### Phase 7AD — bounded explicit beaming through multiple short rests
+
+The engine now accepts a bounded primary-beam group across multiple consecutive short rests only when every rest and both neighboring pitched events carry compatible explicit MusicXML beam number 1 markers. The accepted group has deterministic renderer-neutral geometry, excludes rests from beam event IDs, suppresses member flags, and is covered by parse/export round-trip plus deterministic SVG tests. Unmarked or incompletely marked rest runs remain separated; tuplet-specific subdivision, arbitrary beam collision resolution, and broader render fixtures remain deferred under the single advanced-beaming TODO.
+
 ---
 
 ## 6. Historical progress and old-to-new phase mapping

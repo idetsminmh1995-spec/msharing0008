@@ -196,8 +196,10 @@ function validateScore(document) {
             diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_POSITION", message: `Hairpin ${hairpin.id} positions must be non-negative rational values` });
           else if (compareTimingPositions(hairpin.endPosition, hairpin.startPosition) <= 0)
             diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_SPAN", message: `Hairpin ${hairpin.id} end must follow its start` });
-          else if (Number.isInteger(measure.meter.beats) && measure.meter.beats > 0 && Number.isInteger(measure.meter.beatUnit) && measure.meter.beatUnit > 0 && compareTimingPositions(hairpin.endPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0)
+          else if (hairpin.startMeasureId === void 0 && Number.isInteger(measure.meter.beats) && measure.meter.beats > 0 && Number.isInteger(measure.meter.beatUnit) && measure.meter.beatUnit > 0 && compareTimingPositions(hairpin.endPosition, timingPosition(measure.meter.beats, measure.meter.beatUnit)) > 0)
             diagnostics.push({ severity: "error", code: "HAIRPIN_OUTSIDE_MEASURE", message: `Hairpin ${hairpin.id} ends after measure ${measure.id}` });
+          if (hairpin.startMeasureId !== void 0 && hairpin.startMeasureId.trim().length === 0)
+            diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_START_MEASURE", message: `Hairpin ${hairpin.id} start measure reference must not be empty` });
           if (hairpin.placement !== void 0 && hairpin.placement !== "above" && hairpin.placement !== "below")
             diagnostics.push({ severity: "error", code: "INVALID_HAIRPIN_PLACEMENT", message: `Hairpin ${hairpin.id} placement must be above or below` });
         }
@@ -1008,6 +1010,7 @@ function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclar
   for (const staffNumber of staffNumbers) {
     const measures = [];
     let state = DEFAULT_STATE;
+    const openHairpins = /* @__PURE__ */ new Map();
     for (const [measureIndex, measureNode] of measureNodes.entries()) {
       const voiceHomeStaffNumbers = /* @__PURE__ */ new Map();
       for (const note of children(measureNode, "note")) {
@@ -1016,10 +1019,12 @@ function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclar
         if (Number.isInteger(staffValue) && staffValue > 0 && staffValue <= 64 && !voiceHomeStaffNumbers.has(voiceId))
           voiceHomeStaffNumbers.set(voiceId, staffValue);
       }
-      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true, voiceHomeStaffNumbers);
+      const parsed = parseMeasure(measureNode, partIndex, measureIndex, state, diagnostics, staffNumber, true, voiceHomeStaffNumbers, openHairpins);
       state = parsed.state;
       measures.push(parsed.measure);
     }
+    for (const [number, start] of [...openHairpins].sort(([left], [right]) => left - right))
+      diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_START", `Wedge start number ${number} (${start.type}) has no matching stop`, start.node));
     const metadata = parseStaffMetadata(measureNodes, staffNumber, diagnostics);
     staves.push({ id: `${partId}-staff-${staffNumber}`, name: `${partId} staff ${staffNumber}`, measures, ...metadata });
   }
@@ -1129,7 +1134,7 @@ function collectStaffNumbers(measures, diagnostics) {
   }
   return [...values].sort((left, right) => left - right);
 }
-function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics, staffNumber = 1, parseAttributesNode = true, voiceHomeStaffNumbers = /* @__PURE__ */ new Map()) {
+function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics, staffNumber = 1, parseAttributesNode = true, voiceHomeStaffNumbers = /* @__PURE__ */ new Map(), openHairpins = /* @__PURE__ */ new Map()) {
   const attributeNodes = children(node, "attributes");
   const firstNoteOffset = children(node, "note")[0]?.offset;
   if (staffNumber === 1) {
@@ -1145,7 +1150,6 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
   const directions = [];
   const navigationControls = [];
   const hairpins = [];
-  const openHairpins = /* @__PURE__ */ new Map();
   const barlines = [];
   const chordSymbols = [];
   const pendingGraceNotes = /* @__PURE__ */ new Map();
@@ -1257,7 +1261,7 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
                 continue;
               }
               const id = `${measureId}-hairpin-${hairpins.length + openHairpins.size + 1}`;
-              openHairpins.set(number, { type, startPosition: wedgePosition, ...placement === void 0 ? {} : { placement }, id, node: wedge });
+              openHairpins.set(number, { type, startPosition: wedgePosition, ...placement === void 0 ? {} : { placement }, id, measureId, node: wedge });
             } else if (type === "stop") {
               const start = openHairpins.get(number);
               if (start === void 0) {
@@ -1265,11 +1269,11 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
                 continue;
               }
               openHairpins.delete(number);
-              if (compareTimingPositions(wedgePosition, start.startPosition) <= 0) {
+              if (start.measureId === measureId && compareTimingPositions(wedgePosition, start.startPosition) <= 0) {
                 diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_SPAN", `Wedge number ${number} stop must follow its start`, wedge));
                 continue;
               }
-              hairpins.push({ id: start.id, number, type: start.type, startPosition: start.startPosition, endPosition: wedgePosition, ...start.placement === void 0 ? {} : { placement: start.placement } });
+              hairpins.push({ id: start.id, number, type: start.type, startPosition: start.startPosition, endPosition: wedgePosition, ...start.measureId === measureId ? {} : { startMeasureId: `${start.measureId}-staff-${staffNumber}` }, ...start.placement === void 0 ? {} : { placement: start.placement } });
             } else {
               diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_TYPE", `MusicXML wedge type '${type ?? "missing"}' is not supported; expected crescendo, diminuendo, or stop`, wedge));
             }
@@ -1369,8 +1373,6 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
     }
     voices.set(voiceId, events);
   }
-  for (const [number, start] of [...openHairpins].sort(([left], [right]) => left - right))
-    diagnostics.push(xmlDiagnostic("warning", "UNMATCHED_WEDGE_START", `Wedge start number ${number} (${start.type}) in measure ${measureId} has no matching stop in that measure`, start.node));
   for (const [voiceId, graceNotes] of pendingGraceNotes)
     if (graceNotes.length > 0)
       diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PRINCIPAL", `Grace notes in voice ${voiceId} have no following principal note and were omitted`, node));
@@ -2353,7 +2355,7 @@ function exportMusicXml(document) {
           if (hasPriorVoice && priorCursor > 0)
             xml += `<backup><duration>${priorCursor}</duration></backup>`;
           if (voiceIndex === 0)
-            xml += directionXml(staffMeasure.directions ?? [], staffMeasure.navigationControls ?? [], staffMeasure.hairpins ?? [], staffMeasure.tempo, staffNumber, divisions, diagnostics);
+            xml += directionXml(staffMeasure.directions ?? [], staffMeasure.navigationControls ?? [], exportHairpinsForMeasure(staffMeasure, part.staves[staffIndex]?.measures ?? []), staffMeasure.tempo, staffNumber, divisions, diagnostics);
           const rendered = voiceXml(voice, divisions, staffNumber, voiceIndex + 1, diagnostics);
           xml += rendered.xml;
           priorCursor = rendered.cursor;
@@ -2421,6 +2423,16 @@ function chooseDivisions(measures, diagnostics) {
     diagnostics.push({ severity: "warning", code: "EXPORT_DIVISIONS_LIMITED", message: "Exact durations require more than 16384 MusicXML divisions; exported positions may be rounded" });
   }
   return Math.max(1, Math.min(divisions, 16384));
+}
+function exportHairpinsForMeasure(measure, staffMeasures) {
+  const entries = [];
+  for (const hairpin of measure.hairpins ?? [])
+    entries.push({ hairpin, mode: hairpin.startMeasureId === void 0 ? "both" : "stop" });
+  for (const candidate of staffMeasures.flatMap((item) => item.hairpins ?? [])) {
+    if (candidate.startMeasureId === measure.id || measure.id.startsWith(`${candidate.startMeasureId}-staff-`))
+      entries.push({ hairpin: candidate, mode: "start" });
+  }
+  return entries;
 }
 function harmonyXml(symbols, staff, divisions, diagnostics) {
   return symbols.filter((symbol) => symbol.staffNumber === staff).map((symbol) => {
@@ -2563,7 +2575,7 @@ function directionXml(directions, navigationControls, hairpins, measureTempo, st
       return `<direction${placement}><direction-type><dynamics><other-dynamics>${escapeXml2(direction.value)}</other-dynamics></dynamics></direction-type><staff>${staff}</staff></direction>`;
     return `<direction${placement}><direction-type><words>${escapeXml2(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
   }).join("");
-  const hairpinMarkup = hairpins.map((hairpin) => {
+  const hairpinMarkup = hairpins.map(({ hairpin, mode }) => {
     const positionTicks = (position) => {
       const exact = position.numerator * divisions * 4 / position.denominator;
       const ticks = Math.round(exact);
@@ -2572,8 +2584,8 @@ function directionXml(directions, navigationControls, hairpins, measureTempo, st
       return ticks;
     };
     const placement = hairpin.placement === void 0 ? "" : ` placement="${hairpin.placement}"`;
-    const start = `<direction${placement}><direction-type><wedge type="${hairpin.type}" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.startPosition)}</offset><staff>${staff}</staff></direction>`;
-    const stop = `<direction${placement}><direction-type><wedge type="stop" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.endPosition)}</offset><staff>${staff}</staff></direction>`;
+    const start = mode === "stop" ? "" : `<direction${placement}><direction-type><wedge type="${hairpin.type}" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.startPosition)}</offset><staff>${staff}</staff></direction>`;
+    const stop = mode === "start" ? "" : `<direction${placement}><direction-type><wedge type="stop" number="${hairpin.number}"/></direction-type><offset>${positionTicks(hairpin.endPosition)}</offset><staff>${staff}</staff></direction>`;
     return start + stop;
   }).join("");
   const controlMarkup = navigationControls.map((control) => {
@@ -2603,6 +2615,60 @@ function traverseScore(document, options = {}) {
     diagnostics.push({ severity: "warning", code: "NAVIGATION_PARTS_OUT_OF_SYNC", message: "Parts produce different measure/iteration traversal sequences; synchronized playback requires matching navigation structure" });
   }
   return { parts, diagnostics };
+}
+function buildPlaybackPlan(document, options = {}) {
+  const traversal = traverseScore(document, options);
+  const parts = document.parts.map((part, partIndex) => {
+    const source = traversal.parts[partIndex];
+    if (source === void 0)
+      return { partId: part.id, visits: [], staffPlans: [], diagnostics: [] };
+    const canonicalVisits = source.visits.map((visit, sequence) => ({ ...visit, sequence, partId: part.id, staffId: source.staffId }));
+    const staffTraversals = source.staffTraversals ?? [{ staffId: source.staffId, visits: source.visits, targets: source.targets, diagnostics: [] }];
+    const staffPlans = part.staves.map((staff, staffIndex) => {
+      const staffTraversal = staffTraversals[staffIndex] ?? staffTraversals[0];
+      if (staffTraversal === void 0)
+        return { staffId: staff.id, visits: [], reconciled: false, diagnostics: [] };
+      const samePath = visitSignature(staffTraversal.visits) === visitSignature(source.visits);
+      const reconciliation = samePath ? { visits: staffTraversal.visits.map((visit, sequence) => ({ ...visit, sequence, partId: part.id, staffId: staff.id })), diagnostics: [] } : reconcileStaffVisits(part.id, staff, canonicalVisits, staffTraversal.visits);
+      return { staffId: staff.id, visits: reconciliation.visits, reconciled: !samePath, diagnostics: reconciliation.diagnostics };
+    });
+    const diagnostics = source.diagnostics.concat(staffPlans.flatMap(({ diagnostics: staffDiagnostics }) => staffDiagnostics)).concat(staffPlans.some(({ reconciled }) => reconciled) ? [{
+      severity: "warning",
+      code: "NAVIGATION_STAVES_RECONCILED",
+      message: `Part ${part.id} secondary staff navigation was reconciled to the canonical primary-staff path`
+    }] : []);
+    return { partId: part.id, visits: canonicalVisits, staffPlans, diagnostics };
+  });
+  return { parts, diagnostics: parts.flatMap(({ diagnostics }) => diagnostics) };
+}
+function reconcileStaffVisits(partId, staff, canonicalVisits, staffVisits) {
+  const occurrences = /* @__PURE__ */ new Map();
+  const sourceByNumber = /* @__PURE__ */ new Map();
+  const diagnostics = [];
+  for (const visit of staffVisits) {
+    const values = sourceByNumber.get(visit.measureNumber) ?? [];
+    values.push(visit);
+    sourceByNumber.set(visit.measureNumber, values);
+  }
+  const visits = canonicalVisits.map((canonical, sequence) => {
+    const occurrence = occurrences.get(canonical.measureNumber) ?? 0;
+    occurrences.set(canonical.measureNumber, occurrence + 1);
+    const matching = sourceByNumber.get(canonical.measureNumber)?.[occurrence];
+    const fallback = staff.measures[canonical.measureNumber - 1];
+    if (matching === void 0 && fallback === void 0)
+      diagnostics.push({
+        severity: "error",
+        code: "NAVIGATION_STAFF_MEASURE_NOT_FOUND",
+        message: `Part ${partId} staff ${staff.id} cannot reconcile canonical measure ${canonical.measureNumber}`
+      });
+    return {
+      ...canonical,
+      sequence,
+      staffId: staff.id,
+      measureId: matching?.measureId ?? fallback?.id ?? canonical.measureId
+    };
+  });
+  return { visits, diagnostics };
 }
 function traversePart(part, options) {
   const staff = part.staves[0];
@@ -3164,8 +3230,9 @@ function engraveScore(document, options = {}) {
         baseMeasures.push(engraveMeasureCore(measure, { ...resolved, originX: measureX, originY: staffOffsetY, percussionInstruments }, diagnostics));
         measureX += resolved.measureWidth;
       }
-      const spans = collectScoreSpans(sourceMeasures, baseMeasures, resolved.staffSpace, diagnostics);
-      const measures = baseMeasures.map((measure, index) => {
+      const continuedMeasures = addCrossMeasureContinuationMarks(sourceMeasures, baseMeasures, resolved.staffSpace, diagnostics);
+      const spans = collectScoreSpans(sourceMeasures, continuedMeasures, resolved.staffSpace, diagnostics);
+      const measures = continuedMeasures.map((measure, index) => {
         const measureSpans = spans.get(index) ?? { ties: [], slurs: [] };
         const bounds = unionBounds([measure.bounds, ...measureSpans.ties.map((item) => item.bounds), ...measureSpans.slurs.map((item) => item.bounds)]);
         return { ...measure, ties: measureSpans.ties, slurs: measureSpans.slurs, bounds };
@@ -3176,14 +3243,63 @@ function engraveScore(document, options = {}) {
     }
   }
   const withCrossStaffBeams = connectCrossStaffBeams(document.parts, staves, resolved.staffSpace, diagnostics);
-  const scoreBounds = withCrossStaffBeams.length > 0 ? unionBounds(withCrossStaffBeams.map((staff) => staff.bounds)) : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
-  return { geometry: { kind: "score-geometry", staves: withCrossStaffBeams, bounds: scoreBounds }, diagnostics };
+  const reconciledStaves = resolveMultiStaffMarkCollisions(document.parts, withCrossStaffBeams, resolved.staffSpace, diagnostics);
+  const scoreBounds = reconciledStaves.length > 0 ? unionBounds(reconciledStaves.map((staff) => staff.bounds)) : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
+  return { geometry: { kind: "score-geometry", staves: reconciledStaves, bounds: scoreBounds }, diagnostics };
 }
 function percussionMappings(part) {
   return new Map((part.instrumentDeclarations ?? []).flatMap(({ id, name }) => {
     const mapping = percussionInstrumentMapping(id, name);
     return mapping === void 0 ? [] : [[id, mapping]];
   }));
+}
+function resolveMultiStaffMarkCollisions(parts, sourceGeometry, staffSpace, diagnostics) {
+  const geometry = sourceGeometry.map((staff) => ({ ...staff, measures: [...staff.measures] }));
+  for (const part of parts) {
+    const indices = part.staves.map((staff) => geometry.findIndex((candidate) => candidate.staffId === staff.id)).filter((index) => index >= 0);
+    for (let pair = 1; pair < indices.length; pair += 1) {
+      const upper = geometry[indices[pair - 1]];
+      const lower = geometry[indices[pair]];
+      if (upper === void 0 || lower === void 0)
+        continue;
+      const measureCount = Math.min(upper.measures.length, lower.measures.length);
+      for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+        const upperMarks = upper.measures[measureIndex]?.marks ?? [];
+        const lowerMeasure = lower.measures[measureIndex];
+        if (lowerMeasure === void 0)
+          continue;
+        const occupied = upperMarks.map(({ bounds }) => bounds);
+        const marks = [...lowerMeasure.marks];
+        let changed = false;
+        for (let markIndex = 0; markIndex < marks.length; markIndex += 1) {
+          const mark = marks[markIndex];
+          if (mark === void 0 || !["lyric", "lyric-hyphen", "direction", "hairpin"].includes(mark.kind))
+            continue;
+          let candidate = mark;
+          let resolved = !occupied.some((bounds) => rectanglesOverlap(candidate.bounds, bounds));
+          for (let attempt = 1; !resolved && attempt <= 8; attempt += 1) {
+            candidate = shiftMark(mark, 0, staffSpace * 0.75 * attempt);
+            resolved = !occupied.some((bounds) => rectanglesOverlap(candidate.bounds, bounds));
+          }
+          if (candidate !== mark) {
+            marks[markIndex] = candidate;
+            changed = true;
+            diagnostics.push({ severity: "warning", code: "GEOMETRY_MULTI_STAFF_MARK_RECONCILED", message: `Mark ${mark.sourceId} on staff ${lower.staffId} was shifted to avoid a neighboring staff mark` });
+          }
+          occupied.push(candidate.bounds);
+          if (!resolved)
+            diagnostics.push({ severity: "warning", code: "GEOMETRY_MULTI_STAFF_MARK_UNRESOLVED", message: `Mark ${mark.sourceId} on staff ${lower.staffId} still overlaps a neighboring staff after bounded separation` });
+        }
+        if (changed) {
+          const bounds = unionBounds([lowerMeasure.bounds, ...marks.map(({ bounds: markBounds }) => markBounds)]);
+          const measures = [...lower.measures];
+          measures[measureIndex] = { ...lowerMeasure, marks, bounds };
+          geometry[indices[pair]] = { ...lower, measures, bounds: unionBounds(measures.map(({ bounds: measureBounds }) => measureBounds)) };
+        }
+      }
+    }
+  }
+  return geometry;
 }
 function connectCrossStaffBeams(parts, sourceGeometry, staffSpace, diagnostics) {
   const geometry = sourceGeometry.map((staff) => ({ ...staff, measures: [...staff.measures] }));
@@ -3602,34 +3718,36 @@ function groupBeamEvents(inputs, restRanges, context) {
   const result = [];
   let current = [];
   const beatDuration = context.meter.beatUnit === 8 && context.meter.beats >= 6 && context.meter.beats % 3 === 0 ? 3 / 8 : 1 / context.meter.beatUnit;
+  let bridgedRestInCurrent = false;
   const flush = () => {
     if (current.length >= 2)
       result.push(current);
     current = [];
+    bridgedRestInCurrent = false;
   };
-  let pendingRest;
+  let pendingRests = [];
   for (const input of inputs) {
     if (input === null || input.effectiveValue >= 1 / 4) {
       flush();
-      pendingRest = void 0;
+      pendingRests = [];
       continue;
     }
     if (input.kind === "rest") {
-      if (current.length > 0 && pendingRest === void 0)
-        pendingRest = input;
+      if (current.length > 0)
+        pendingRests.push(input);
       else {
         flush();
-        pendingRest = void 0;
+        pendingRests = [];
       }
       continue;
     }
     const previous = current[current.length - 1];
-    const bridgesRest = pendingRest !== void 0 && previous !== void 0 && explicitlyBridgesPrimaryBeamRest(previous, pendingRest, input);
-    if (pendingRest !== void 0 && !bridgesRest)
+    const bridgesRest = pendingRests.length > 0 && previous !== void 0 && explicitlyBridgesPrimaryBeamRests(previous, pendingRests, input);
+    if (pendingRests.length > 0 && !bridgesRest)
       flush();
     const eventX2 = input.representative.center.x;
     const previousX = previous?.representative.center.x ?? eventX2;
-    const crossesRest = !bridgesRest && previous !== void 0 && restRanges.some((range) => range.left < eventX2 && range.right > previousX);
+    const crossesRest = !bridgesRest && !bridgedRestInCurrent && previous !== void 0 && restRanges.some((range) => range.left < eventX2 && range.right > previousX);
     const crossesBeat = previous !== void 0 && Math.floor((previous.onset + 1e-9) / beatDuration) !== Math.floor((input.onset + 1e-9) / beatDuration);
     const explicitlyContinuesAcrossBeat = bridgesRest || previous !== void 0 && explicitlyContinuesPrimaryBeam(previous, input);
     const changesDirection = previous !== void 0 && previous.stem.direction !== input.stem.direction;
@@ -3637,7 +3755,9 @@ function groupBeamEvents(inputs, restRanges, context) {
     if (crossesRest || crossesBeat && !explicitlyContinuesAcrossBeat || changesDirection || tooFar)
       flush();
     current.push(input);
-    pendingRest = void 0;
+    if (bridgesRest)
+      bridgedRestInCurrent = true;
+    pendingRests = [];
   }
   flush();
   return result;
@@ -3647,9 +3767,9 @@ function explicitlyContinuesPrimaryBeam(previous, current) {
   const currentMarkers = current.event.kind === "unpitched" ? [] : current.event.beamMarkers ?? [];
   return previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue") && currentMarkers.some((candidate) => candidate.number === 1 && (candidate.value === "continue" || candidate.value === "end")));
 }
-function explicitlyBridgesPrimaryBeamRest(previous, rest, current) {
+function explicitlyBridgesPrimaryBeamRests(previous, rests, current) {
   const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
-  return previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue")) && rest.event.beamMarkers?.some((marker) => marker.number === 1 && marker.value === "continue") === true && current.event.kind !== "unpitched" && current.event.beamMarkers?.some((marker) => marker.number === 1 && (marker.value === "continue" || marker.value === "end")) === true;
+  return rests.length > 0 && previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue")) && rests.every((rest) => rest.event.beamMarkers?.some((marker) => marker.number === 1 && marker.value === "continue") === true) && current.event.kind !== "unpitched" && current.event.beamMarkers?.some((marker) => marker.number === 1 && (marker.value === "continue" || marker.value === "end")) === true;
 }
 function collectScoreSpans(sourceMeasures, geometries, staffSpace, diagnostics) {
   const spans = /* @__PURE__ */ new Map();
@@ -3775,6 +3895,103 @@ function tieSourceId(fromRecord, from, toRecord, to) {
   }
   return `${fromRecord.event.id}-pitch-${from.pitchIndex}-tie-${toRecord.event.id}-pitch-${to.pitchIndex}`;
 }
+function addCrossMeasureContinuationMarks(sourceMeasures, geometries, staffSpace, diagnostics) {
+  const resolved = geometries.map((measure) => ({ ...measure, marks: [...measure.marks] }));
+  const anchors = [];
+  for (const [measureIndex, measure] of sourceMeasures.entries()) {
+    const geometry = geometries[measureIndex];
+    if (geometry === void 0)
+      continue;
+    const anchorByEvent = new Map(geometry.voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor])));
+    for (const voice of measure.voices)
+      for (const event of voice.events) {
+        if (event.kind !== "note" && event.kind !== "chord")
+          continue;
+        const anchor = anchorByEvent.get(event.id);
+        if (anchor === void 0)
+          continue;
+        for (const lyric of event.lyricSyllables ?? [])
+          anchors.push({ measureIndex, eventId: event.id, ...lyric, anchor });
+      }
+  }
+  const contextFor = (index) => {
+    const measure = sourceMeasures[index];
+    const geometry = geometries[index];
+    if (measure === void 0 || geometry === void 0)
+      return void 0;
+    return { originX: geometry.staff.bounds.x, originY: geometry.staff.lineY[4] ?? geometry.staff.top, width: geometry.staff.bounds.width, staffSpace, clef: measure.clef, meter: measure.meter };
+  };
+  const innerLeft = (geometry) => geometry.staff.bounds.x + staffSpace * 2;
+  const innerRight = (geometry) => geometry.staff.bounds.x + geometry.staff.bounds.width - staffSpace * 2;
+  for (const entry of anchors) {
+    const needsExtender = entry.extend === "start" || entry.extend === "continue";
+    const needsHyphen = entry.syllabic === "begin" || entry.syllabic === "middle";
+    if (!needsExtender && !needsHyphen)
+      continue;
+    const localNext = anchors.some((candidate) => candidate.measureIndex === entry.measureIndex && candidate.verse === entry.verse && candidate.anchor.x > entry.anchor.x + staffSpace * 0.25);
+    if (localNext)
+      continue;
+    const target = anchors.filter((candidate) => candidate.verse === entry.verse && candidate.measureIndex > entry.measureIndex).sort((left, right) => left.measureIndex - right.measureIndex || left.anchor.x - right.anchor.x || left.eventId.localeCompare(right.eventId))[0];
+    if (target === void 0 || target.measureIndex - entry.measureIndex > 8) {
+      if (needsExtender)
+        diagnostics.push({ severity: "warning", code: "GEOMETRY_LYRIC_EXTENDER_UNRESOLVED", message: `Lyric extender for event ${entry.eventId}, verse ${entry.verse} has no bounded cross-measure target` });
+      continue;
+    }
+    const current = resolved[entry.measureIndex];
+    const context = contextFor(entry.measureIndex);
+    if (needsHyphen && current !== void 0 && context !== void 0) {
+      const markIndex = current.marks.findIndex((mark) => mark.kind === "lyric" && mark.eventId === entry.eventId && mark.verse === entry.verse);
+      if (markIndex >= 0) {
+        const lyric = lyricMark(`${entry.eventId}-lyric-cross-measure-${entry.verse}`, `${entry.text}${entry.extend === "start" || entry.extend === "continue" ? " \u203E" : ""}`, entry.anchor.x, context, entry.verse, 0);
+        const hyphen = { ...lyricMark(`${entry.eventId}-lyric-cross-measure-hyphen-${entry.verse}`, "-", innerRight(current) - staffSpace * 1.2, context, entry.verse, 0), kind: "lyric-hyphen", eventId: entry.eventId };
+        const marks = [...current.marks];
+        marks[markIndex] = { ...lyric, eventId: entry.eventId };
+        marks.push(hyphen);
+        resolved[entry.measureIndex] = { ...current, marks, bounds: unionBounds([current.bounds, ...marks.map((mark) => mark.bounds)]) };
+      }
+    }
+    if (needsExtender)
+      for (let index = entry.measureIndex; index <= target.measureIndex; index += 1) {
+        const measure = resolved[index];
+        const measureContext = contextFor(index);
+        if (measure === void 0 || measureContext === void 0)
+          continue;
+        const fromX = index === entry.measureIndex ? entry.anchor.x + staffSpace : innerLeft(measure);
+        const toX = index === target.measureIndex ? target.anchor.x - staffSpace * 1.5 : innerRight(measure);
+        const segment = lyricExtenderMark(`${entry.eventId}-lyric-${entry.verse}-cross-segment-${index - entry.measureIndex + 1}`, fromX, toX, measureContext, entry.verse, 0);
+        if (segment === void 0)
+          continue;
+        const mark = { ...segment, eventId: entry.eventId };
+        resolved[index] = { ...measure, marks: [...measure.marks, mark], bounds: unionBounds([measure.bounds, mark.bounds]) };
+      }
+  }
+  for (const [endIndex, measure] of sourceMeasures.entries())
+    for (const hairpin of (measure.hairpins ?? []).filter((candidate) => candidate.startMeasureId !== void 0)) {
+      const startIndex = sourceMeasures.findIndex((candidate) => candidate.id === hairpin.startMeasureId || candidate.id.startsWith(`${hairpin.startMeasureId}-staff-`));
+      if (startIndex < 0 || startIndex >= endIndex) {
+        diagnostics.push({ severity: "warning", code: "GEOMETRY_HAIRPIN_CONTINUATION_UNRESOLVED", message: `Hairpin ${hairpin.id} has no valid bounded start measure` });
+        continue;
+      }
+      const positionX = (index, position) => {
+        const context = contextFor(index);
+        const duration2 = context.meter.beats / context.meter.beatUnit;
+        return context.originX + staffSpace * 2 + Math.max(0, Math.min(1, timingPositionValue(position) / duration2)) * (context.width - staffSpace * 4);
+      };
+      for (let index = startIndex; index <= endIndex; index += 1) {
+        const targetMeasure = resolved[index];
+        const context = contextFor(index);
+        if (targetMeasure === void 0 || context === void 0)
+          continue;
+        const fromX = index === startIndex ? positionX(startIndex, hairpin.startPosition) : innerLeft(targetMeasure);
+        const toX = index === endIndex ? positionX(endIndex, hairpin.endPosition) : innerRight(targetMeasure);
+        if (toX <= fromX)
+          continue;
+        const segment = hairpinMark({ ...hairpin, id: `${hairpin.id}-segment-${index - startIndex + 1}` }, fromX, toX, context);
+        resolved[index] = { ...targetMeasure, marks: [...targetMeasure.marks, segment], bounds: unionBounds([targetMeasure.bounds, segment.bounds]) };
+      }
+    }
+  return resolved;
+}
 function collectMarks(measure, voices, context, diagnostics) {
   const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor])));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
@@ -3797,7 +4014,7 @@ function collectMarks(measure, voices, context, diagnostics) {
     const ratio = Math.max(0, Math.min(1, timingPositionValue(position) / measureDuration));
     return context.originX + context.staffSpace * 2 + ratio * (context.width - context.staffSpace * 4);
   };
-  for (const hairpin of measure.hairpins ?? []) {
+  for (const hairpin of (measure.hairpins ?? []).filter((candidate) => candidate.startMeasureId === void 0)) {
     const hairpinContext = hairpin.placement === "above" ? context : lyricLaneContext;
     marks.push(hairpinMark(hairpin, xForPosition(hairpin.startPosition), xForPosition(hairpin.endPosition), hairpinContext));
   }
@@ -5467,6 +5684,7 @@ export {
   articulationGlyphId,
   articulationMark,
   beamForHeads,
+  buildPlaybackPlan,
   compareTimingPositions,
   createHistory,
   createScore,

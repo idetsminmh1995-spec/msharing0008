@@ -3247,4 +3247,35 @@ node --test test/phase-7-lyrics-dynamics.test.mjs test/phase-7-remaining.test.mj
 
 ### Boundary and remaining work
 
-This slice is bounded to lyric continuation and hyphen/extender spacing across at most eight following measures, cross-measure wedge retention and segmented geometry, and adjacent-staff mark separation over a bounded search. It does not provide arbitrary lyric syllable semantics, unlimited continuation distance, global spacing optimization, grace-note mark/boundary spacing and playback, complete chord-symbol engraving, or universal dynamic collision quality. Phase 7 item 3, advanced beaming beyond the explicit cross-beat and single-rest subsets, remains TODO; no Phase 7 capability is promoted to universal notation parity.
+This slice is bounded to lyric continuation and hyphen/extender spacing across at most eight following measures, cross-measure wedge retention and segmented geometry, and adjacent-staff mark separation over a bounded search. It does not provide arbitrary lyric syllable semantics, unlimited continuation distance, global spacing optimization, grace-note mark/boundary spacing and playback, complete chord-symbol engraving, or universal dynamic collision quality. Phase 7 item 3, advanced beaming beyond the explicit cross-beat and explicit consecutive-short-rest subsets, remains TODO; no Phase 7 capability is promoted to universal notation parity.
+
+## 2026-12-06 — Phase 7AD bounded explicit beaming through multiple short rests
+
+**Status:** Implemented and verified for a primary beam containing multiple consecutive short rests, when every rest and both neighboring pitched events carry compatible explicit MusicXML primary-beam markers. Phase 7 remains in progress.
+
+### Completed work
+
+- Extended renderer-neutral beam grouping from one pending short rest to an ordered run of consecutive short rests.
+- Requires every rest in the run to carry primary beam number 1 with `continue`; an incomplete marker sequence is rejected rather than inferred.
+- Preserves deterministic stem/beam geometry and suppresses flags for every rendered pitched member of the accepted group while leaving rests out of `eventIds`.
+- Added an owned MusicXML fixture covering note–rest–rest–note–note grouping, exact parse/export marker round-trip, deterministic geometry, deterministic SVG serialization, and safe rejection when one rest marker is removed.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-beam-through-multiple-rests.musicxml`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine.js` (generated browser runtime)
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+node --test test/musicxml.test.mjs test/geometry.test.mjs -> pass; 78 passed, 0 failed
+npm run verify -> pending final main verification
+```
+
+### Boundary and remaining work
+
+This slice does not infer beaming through unmarked rests, implement tuplet-specific beam subdivision, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Those capabilities remain represented by the single TODO in `test/phase-7-remaining.test.mjs`.

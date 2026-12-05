@@ -697,32 +697,34 @@ function groupBeamEvents(
   const beatDuration = context.meter.beatUnit === 8 && context.meter.beats >= 6 && context.meter.beats % 3 === 0
     ? 3 / 8
     : 1 / context.meter.beatUnit;
+  let bridgedRestInCurrent = false;
   const flush = (): void => {
     if (current.length >= 2) result.push(current);
     current = [];
+    bridgedRestInCurrent = false;
   };
-  let pendingRest: BeamRestCandidate | undefined;
+  let pendingRests: BeamRestCandidate[] = [];
 
   for (const input of inputs) {
     if (input === null || input.effectiveValue >= 1 / 4) {
       flush();
-      pendingRest = undefined;
+      pendingRests = [];
       continue;
     }
     if (input.kind === "rest") {
-      if (current.length > 0 && pendingRest === undefined) pendingRest = input;
+      if (current.length > 0) pendingRests.push(input);
       else {
         flush();
-        pendingRest = undefined;
+        pendingRests = [];
       }
       continue;
     }
     const previous = current[current.length - 1];
-    const bridgesRest = pendingRest !== undefined && previous !== undefined && explicitlyBridgesPrimaryBeamRest(previous, pendingRest, input);
-    if (pendingRest !== undefined && !bridgesRest) flush();
+    const bridgesRest = pendingRests.length > 0 && previous !== undefined && explicitlyBridgesPrimaryBeamRests(previous, pendingRests, input);
+    if (pendingRests.length > 0 && !bridgesRest) flush();
     const eventX = input.representative.center.x;
     const previousX = previous?.representative.center.x ?? eventX;
-    const crossesRest = !bridgesRest && previous !== undefined && restRanges.some(
+    const crossesRest = !bridgesRest && !bridgedRestInCurrent && previous !== undefined && restRanges.some(
       (range) => range.left < eventX && range.right > previousX,
     );
     const crossesBeat = previous !== undefined &&
@@ -732,7 +734,8 @@ function groupBeamEvents(
     const tooFar = previous !== undefined && Math.abs(eventX - previousX) > context.staffSpace * 4;
     if (crossesRest || (crossesBeat && !explicitlyContinuesAcrossBeat) || changesDirection || tooFar) flush();
     current.push(input);
-    pendingRest = undefined;
+    if (bridgesRest) bridgedRestInCurrent = true;
+    pendingRests = [];
   }
   flush();
   return result;
@@ -747,10 +750,11 @@ function explicitlyContinuesPrimaryBeam(previous: BeamCandidate, current: BeamCa
   );
 }
 
-function explicitlyBridgesPrimaryBeamRest(previous: BeamCandidate, rest: BeamRestCandidate, current: BeamCandidate): boolean {
+function explicitlyBridgesPrimaryBeamRests(previous: BeamCandidate, rests: readonly BeamRestCandidate[], current: BeamCandidate): boolean {
   const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
-  return previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue")) &&
-    rest.event.beamMarkers?.some((marker) => marker.number === 1 && marker.value === "continue") === true &&
+  return rests.length > 0 &&
+    previousMarkers.some((marker) => marker.number === 1 && (marker.value === "begin" || marker.value === "continue")) &&
+    rests.every((rest) => rest.event.beamMarkers?.some((marker) => marker.number === 1 && marker.value === "continue") === true) &&
     current.event.kind !== "unpitched" && current.event.beamMarkers?.some((marker) => marker.number === 1 && (marker.value === "continue" || marker.value === "end")) === true;
 }
 
