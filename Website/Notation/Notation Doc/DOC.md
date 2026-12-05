@@ -3278,7 +3278,7 @@ npm run verify -> pending final main verification
 
 ### Boundary and remaining work
 
-This slice does not infer beaming through unmarked rests, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Those capabilities remain represented by the single TODO in `test/phase-7-remaining.test.mjs`.
+This slice does not infer beaming through unmarked rests, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. The integrated render-fixture evidence for the bounded rest/tuplet/collision subsets is completed in Phase 7AG; broader behavior remains outside this acceptance slice.
 
 ## 2026-12-06 — Phase 7AE bounded same-ratio tuplet beam grouping
 
@@ -3310,7 +3310,7 @@ npm run verify -> pending final main verification
 
 ### Boundary and remaining work
 
-This bounded slice does not perform automatic tuplet subdivision across arbitrary notation levels, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Those remaining cases stay in the single TODO in `test/phase-7-remaining.test.mjs`.
+This bounded slice does not perform automatic tuplet subdivision across arbitrary notation levels, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Phase 7AG later adds integrated rendering evidence for the accepted bounded tuplets and collision subset; unrestricted cases remain out of scope.
 
 ## 2026-12-06 — Phase 7AF bounded same-staff beam/notehead collision resolution
 
@@ -3342,4 +3342,34 @@ node --test test/geometry.test.mjs test/layout-render.test.mjs test/svg.test.mjs
 
 ### Boundary and remaining work
 
-This is not a global spacing optimizer or commercial engraving parity claim. It resolves only same-staff beam collisions against unrelated noteheads/rests/accidentals within the fixed 16-lane search and reports unresolved cases instead of hiding them. Cross-staff behavior remains governed by the existing cross-staff policy. Additional advanced-beaming render fixtures remain in the single Phase 7 TODO.
+This is not a global spacing optimizer or commercial engraving parity claim. It resolves only same-staff beam collisions against unrelated noteheads/rests/accidentals within the fixed 16-lane search and reports unresolved cases instead of hiding them. Cross-staff behavior remains governed by the existing cross-staff policy. Phase 7AG adds integrated owned render coverage with rest bridges and tuplets; unrelated advanced-beaming behavior remains outside the bounded claim.
+
+## 2026-12-06 — Phase 7AG integrated advanced-beaming render acceptance
+
+**Status:** Implemented and verified for integrated rendering of the bounded features in Phases 7AD–7AF. This closes the remaining render-fixture TODO, not the broader Phase 7 advanced-beaming feature family.
+
+### Completed work
+
+- Added owned fixture `test/fixtures/phase-7-advanced-beaming-render.musicxml` combining three previously bounded cases: an explicit primary beam through two consecutive short rests, a 3:2 tuplet beam separated from a normal short note, and a same-staff unrelated notehead that intersects the original beam lane.
+- Replaced the advanced-beaming `test.todo` with acceptance assertions for imported semantics, validation, pitched-member beam IDs/rest exclusion, tuplets and flag behavior, beam collision avoidance and stem attachment, deterministic layout and render output, multi-system composition, accessible SVG labels/glyphs, and MusicXML export/re-import.
+- Confirmed the unrelated D5 obstacle intersects the unoccluded beam bounds and that the bounded resolver shifts the actual beam clear of it; the fixture renders without geometry, layout, or SVG diagnostics at its owned measure width.
+- Kept the bounded behavior explicitly limited. The test provides integration evidence and does not add automatic grouping inference, arbitrary tuplet subdivision, unlimited collision resolution, or commercial engraving parity.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-advanced-beaming-render.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+
+### Verification evidence
+
+```text
+node --test test/phase-7-remaining.test.mjs -> 3 passed, 0 failed, 0 TODO
+npm run verify -> pass; 196 tests passed, 0 failed, 0 TODO
+format:check -> pass; release check -> pass (253 files, version 0.1.0, private tarball preview)
+```
+
+### Boundary and remaining work
+
+Phase 7 remains in progress. This acceptance closes the single advanced-beaming render-fixture TODO for explicit multi-rest beams, same-ratio tuplets, and bounded same-staff collision resolution; cross-staff advanced-beam resolution, arbitrary grouping/subdivision, unbounded/global spacing optimization, and universal notation parity remain unsupported or outside the tested contract.
