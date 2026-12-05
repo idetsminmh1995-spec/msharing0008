@@ -5,6 +5,8 @@ import { engraveScore, layoutScore, parseMusicXml, renderScoreLayoutSvg, validat
 
 const fixturePath = new URL("./fixtures/phase-4-geometry.json", import.meta.url);
 const pianoFixturePath = new URL("./fixtures/phase-7-piano-cross-staff.musicxml", import.meta.url);
+const overlaps = (left, right) => left.x < right.x + right.width && left.x + left.width > right.x &&
+  left.y < right.y + right.height && left.y + left.height > right.y;
 
 async function expandedDocument() {
   const base = JSON.parse(await readFile(fixturePath, "utf8"));
@@ -156,7 +158,32 @@ test("lays out and renders the piano cross-staff fixture with aligned treble/bas
   delete collisionEvent.beamMarkers;
   delete collisionEvent.crossStaffFrom;
   collisionDocument.parts[0].staves[0].measures[0].voices.push({ id: "piano-staff-1-voice-2", events: [collisionEvent] });
-  assert.ok(engraveScore(collisionDocument, { measureWidth: 180 }).diagnostics.some(({ code }) => code === "GEOMETRY_CROSS_STAFF_BEAM_COLLISION"), "an unrelated notehead intersecting the beam produces a collision diagnostic");
+  const resolvedCollision = engraveScore(collisionDocument, { measureWidth: 180 });
+  const collisionMeasure = resolvedCollision.geometry.staves[0].measures[0];
+  const collisionBeam = collisionMeasure.voices[0].beams.find(({ sourceId }) => sourceId.startsWith("cross-staff-beam-"));
+  const collisionObstacle = collisionMeasure.voices[1].noteheads.find(({ eventId }) => eventId === collisionEvent.id);
+  const baselineBeam = geometryResult.geometry.staves[0].measures[0].voices[0].beams.find(({ sourceId }) => sourceId === collisionBeam.sourceId);
+  assert.ok(collisionBeam && collisionObstacle && baselineBeam);
+  assert.equal(overlaps(baselineBeam.bounds, collisionObstacle.bounds), true, "the fixture obstacle intersects the original shared beam lane");
+  assert.equal(overlaps(collisionBeam.bounds, collisionObstacle.bounds), false, "the bounded resolver shifts the shared beam clear of the unrelated notehead");
+  assert.notEqual(collisionBeam.bounds.y, baselineBeam.bounds.y);
+  const beamShift = collisionBeam.bounds.y - baselineBeam.bounds.y;
+  for (const eventId of collisionBeam.eventIds) {
+    const oldStem = geometryResult.geometry.staves.flatMap(({ measures }) => measures[0].voices.flatMap(({ stems }) => stems)).find(({ eventId: id }) => id === eventId);
+    const newStaff = resolvedCollision.geometry.staves.find(({ measures }) => measures[0]?.voices.some(({ stems }) => stems.some(({ eventId: id }) => id === eventId)));
+    const newMeasure = newStaff?.measures[0];
+    const newStem = newMeasure?.voices.flatMap(({ stems }) => stems).find(({ eventId: id }) => id === eventId);
+    assert.ok(oldStem && newStem, `cross-staff member ${eventId} retains its stem`);
+    assert.equal(newStem.end.x, oldStem.end.x);
+    assert.equal(newStem.end.y, oldStem.end.y + beamShift, `stem ${eventId} follows the shifted shared beam lane`);
+    assert.equal(newMeasure.bounds.x <= newStem.bounds.x && newMeasure.bounds.x + newMeasure.bounds.width >= newStem.bounds.x + newStem.bounds.width, true);
+    assert.equal(newMeasure.bounds.y <= newStem.bounds.y && newMeasure.bounds.y + newMeasure.bounds.height >= newStem.bounds.y + newStem.bounds.height, true);
+  }
+  assert.equal(collisionMeasure.bounds.x <= collisionBeam.bounds.x && collisionMeasure.bounds.x + collisionMeasure.bounds.width >= collisionBeam.bounds.x + collisionBeam.bounds.width, true);
+  assert.equal(collisionMeasure.bounds.y <= collisionBeam.bounds.y && collisionMeasure.bounds.y + collisionMeasure.bounds.height >= collisionBeam.bounds.y + collisionBeam.bounds.height, true);
+  assert.equal(resolvedCollision.diagnostics.some(({ code }) => code === "GEOMETRY_CROSS_STAFF_BEAM_COLLISION"), false);
+  const repeatedCollision = engraveScore(collisionDocument, { measureWidth: 180 });
+  assert.deepEqual(resolvedCollision, repeatedCollision);
 
   const stemCollisionDocument = structuredClone(parsed.document);
   const stemCollisionEvent = structuredClone(stemCollisionDocument.parts[0].staves[0].measures[0].voices[0].events[0]);
@@ -167,7 +194,10 @@ test("lays out and renders the piano cross-staff fixture with aligned treble/bas
   delete stemCollisionEvent.beamMarkers;
   delete stemCollisionEvent.crossStaffFrom;
   stemCollisionDocument.parts[0].staves[0].measures[0].voices.push({ id: "piano-staff-1-voice-2", events: [stemCollisionEvent] });
-  assert.ok(engraveScore(stemCollisionDocument, { measureWidth: 180 }).diagnostics.some(({ code }) => code === "GEOMETRY_CROSS_STAFF_BEAM_COLLISION"), "an unrelated notehead intersecting a routed stem between the staves produces a collision diagnostic");
+  const unresolvedCollision = engraveScore(stemCollisionDocument, { measureWidth: 180 });
+  assert.ok(unresolvedCollision.diagnostics.some(({ code, message }) => code === "GEOMETRY_CROSS_STAFF_BEAM_COLLISION" && message.includes("bounded vertical separation was unsuccessful")), "an obstacle that blocks a routed stem through the staff gap remains explicitly diagnosed");
+  assert.ok(unresolvedCollision.geometry.staves[0].measures[0].voices[0].beams.some(({ sourceId }) => sourceId.startsWith("cross-staff-beam-")), "unresolved collisions retain the original beam geometry");
+  assert.ok(unresolvedCollision.geometry.staves.some(({ measures }) => measures[0]?.voices.some(({ stems }) => stems.some(({ eventId }) => eventId === stemCollisionDocument.parts[0].staves[1].measures[0].voices[0].events[0].id))), "unresolved collisions retain the routed member stems");
 });
 
 test("enforces the bounded piano policy across independent voices and staff references", async () => {

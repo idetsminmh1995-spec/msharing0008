@@ -3549,8 +3549,26 @@ function connectCrossStaffBeams(parts, sourceGeometry, staffSpace, diagnostics) 
             const overlap = unrelatedGeometry.find((item) => rectanglesOverlap(routed.bounds, item.bounds));
             return overlap === void 0 ? [] : [{ routed, overlap }];
           })[0];
-          if (collision !== void 0)
-            diagnostics.push({ severity: "warning", code: "GEOMETRY_CROSS_STAFF_BEAM_COLLISION", message: `Cross-staff beam or stem ${collision.routed.sourceId} overlaps ${collision.overlap.sourceId}` });
+          if (collision !== void 0) {
+            const resolved = resolveCrossStaffBeamCollision(beam, extendedStems, unrelatedGeometry, staffSpace);
+            if (resolved === void 0) {
+              diagnostics.push({ severity: "warning", code: "GEOMETRY_CROSS_STAFF_BEAM_COLLISION", message: `Cross-staff beam or stem ${collision.routed.sourceId} overlaps ${collision.overlap.sourceId}; bounded vertical separation was unsuccessful` });
+            } else {
+              renderedMembers.forEach(({ item, geometryStaffIndex }) => {
+                const replacement = resolved.stems.find((stem) => stem.eventId === item.event.id);
+                if (replacement === void 0)
+                  return;
+                updateVoice(geometryStaffIndex, measureIndex, item.voiceIndex, (voice) => ({
+                  ...voice,
+                  stems: voice.stems.map((stem) => stem.sourceId === replacement.sourceId ? replacement : stem)
+                }), [replacement.bounds]);
+              });
+              updateVoice(homeGeometryIndex, measureIndex, homeMember.voiceIndex, (voice) => ({
+                ...voice,
+                beams: voice.beams.map((candidate) => candidate.sourceId === beam.sourceId ? resolved.beam : candidate)
+              }), [resolved.beam.bounds]);
+            }
+          }
         }
       }
     }
@@ -3559,6 +3577,24 @@ function connectCrossStaffBeams(parts, sourceGeometry, staffSpace, diagnostics) 
 }
 function eventOnset(event) {
   return event.onsetPosition === void 0 ? event.onset ?? 0 : timingPositionValue(event.onsetPosition);
+}
+function resolveCrossStaffBeamCollision(beam, memberStems, obstacles, staffSpace) {
+  const collides = (candidateBeam, candidateStems) => obstacles.some((obstacle) => rectanglesOverlap(candidateBeam.bounds, obstacle.bounds) || candidateStems.some((stem) => rectanglesOverlap(stem.bounds, obstacle.bounds)));
+  if (!collides(beam, memberStems))
+    return { beam, stems: memberStems };
+  const step = staffSpace * 0.5;
+  const preferredDirection = beam.direction === "up" ? -1 : 1;
+  for (let attempt = 1; attempt <= 16; attempt += 1) {
+    for (const direction of [preferredDirection, -preferredDirection]) {
+      const shift = direction * attempt * step;
+      const candidateBeam = shiftBeam(beam, shift);
+      const candidateStems = memberStems.map((stem) => shiftStemEnd(stem, shift));
+      const preservesStemDirection = candidateStems.every((stem) => beam.direction === "up" ? stem.end.y < stem.start.y : stem.end.y > stem.start.y);
+      if (preservesStemDirection && !collides(candidateBeam, candidateStems))
+        return { beam: candidateBeam, stems: candidateStems };
+    }
+  }
+  return void 0;
 }
 function engraveMeasure(measure, options, diagnostics = createBoundedGeometryDiagnostics()) {
   const base = engraveMeasureCore(measure, options, diagnostics);

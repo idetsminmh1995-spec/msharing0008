@@ -3392,9 +3392,15 @@ At this Phase 7AG checkpoint, Phase 7 remained in progress. This acceptance clos
 | Chord symbols | Partial — owned root/quality/degree/bass and collision-aware placement subset | `test/phase-7-articulation-chord-placement.test.mjs` | Full harmony syntax, complete chord-quality nomenclature, and unconstrained engraving remain deferred. |
 | Lyrics | Partial — owned multi-verse, syllable/separator, hyphen, and bounded cross-measure extender subset | `test/phase-7-lyrics-dynamics.test.mjs`, `test/musicxml.test.mjs` | Arbitrary lyric semantics and continuation beyond the documented search bound are not claimed. |
 | Dynamics and articulations | Partial — supported marks, paired hairpins, bounded continuation, and collision-aware lanes | `test/phase-7-dynamic-hairpins.test.mjs`, `test/phase-7-articulation-chord-placement.test.mjs`, `test/phase-7-lyrics-dynamics.test.mjs` | Not every MusicXML wedge attribute, mark convention, or global collision case is modeled. |
-| Advanced beaming and engraving | Partial — explicit marked rest bridges, same-ratio tuplets, and bounded same-staff beam collision resolution | `test/phase-7-remaining.test.mjs`, `test/geometry.test.mjs`, `test/layout-render.test.mjs`, `test/svg.test.mjs` | Automatic beam inference, arbitrary subdivision, cross-staff beam collision resolution, and global spacing optimization remain deferred. |
+| Advanced beaming and engraving | Partial — explicit marked rest bridges, same-ratio tuplets, and bounded same-/cross-staff beam collision resolution | `test/phase-7-remaining.test.mjs`, `test/geometry.test.mjs`, `test/layout-render.test.mjs`, `test/svg.test.mjs` | Automatic beam inference, arbitrary subdivision, and global spacing optimization remain deferred. |
 
 The Phase 7 completion gate is therefore limited to the owned fixtures, semantics, diagnostics, round-trip paths, and deterministic geometry/render checks listed above. The broader unsupported cases remain partial/deferred and must not be advertised as supported. The newly added Format Phases A–I and Drum Preview compatibility priorities A–E are independent planned work and are not included in this Phase 7 closeout.
+
+### Bounded cross-staff beam collision resolution
+
+The cross-staff engraver now attempts deterministic vertical separation when a shared beam or one of its routed stems intersects unrelated geometry on the participating staves. It tests both directions in half-staff-space increments, up to 16 increments per direction, and moves the beam together with its member stem endpoints while preserving stem direction. Updated stem and beam bounds are propagated into their measure/staff bounds. If no candidate is clear within this bounded search, the original geometry is retained and `GEOMETRY_CROSS_STAFF_BEAM_COLLISION` reports that separation was unsuccessful.
+
+The owned piano regression in `test/layout-render.test.mjs` verifies that the fixture obstacle intersects the original beam lane, the resolved beam and member stems move together clear of it, measure bounds enclose the updated geometry, repeat engraving is deterministic, and no collision warning is emitted for the resolved case. A separate stem-gap obstacle remains unresolved and verifies both the warning and retention of the original beam/stem geometry. This is a local bounded resolution for participating-staff geometry, not global spacing optimization or a guarantee that every cross-staff collision can be resolved.
 
 ### Verification evidence
 
@@ -3408,6 +3414,17 @@ release:check                    -> pass; private tarball preview
 ```
 
 No engine runtime source or generated browser artifact changed in this closeout. The implementation evidence cited in the matrix is already covered by the passing current-main verification suite.
+
+**Follow-up implementation verification — 2026-12-06, GitHub `main` baseline `e426b293503db1d768de825e6331e1100bf9f252`:**
+
+```text
+node --test --test-name-pattern='piano cross-staff' test/layout-render.test.mjs -> pass; 1 passed
+npm run verify                                                                  -> pass; lint/typecheck, format:check, build, tests, release:check; 208 tests passed, 0 failed, 0 skipped
+npm run release:check                                                           -> pass; 55 files, private tarball preview
+git diff --check                                                                -> pass
+```
+
+The follow-up changes the cross-staff engraving source, its owned integration regression, this capability note, and the generated browser runtime synchronized by the engine build. The Format Phase files are unchanged.
 
 
 ## Format Phase A — canonical registry and safe intake (2026-12-06)
