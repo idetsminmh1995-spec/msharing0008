@@ -10,7 +10,7 @@
 
 ## 0. Cross-engine source-of-truth contract — approved 2026-12-06
 
-Notation Engine is the central source of truth for MusicXML interpretation, semantic score meaning, exact notation timing, notation layout, and notation rendering. Writer Engine, Sound Engine, Video Engine, and the Web host are downstream consumers or orchestrators; none may create a parallel score model, MusicXML notation interpreter, or conflicting timing policy.
+Notation Engine is the central source of truth for supported music-file interpretation, semantic score meaning, exact notation timing, notation layout, and notation rendering. Writer Engine, Sound Engine, Video Engine, and the Web host are downstream consumers or orchestrators; none may create a parallel score model, file-format interpreter, or conflicting timing policy.
 
 - Writer Engine calls this public API for authoring, validation, transformation, and rendering; it owns the editor UI, not the notation model.
 - Sound Engine consumes this score/timing contract to produce audio; it does not own a standalone Play/Pause UI.
@@ -34,7 +34,7 @@ The target core includes these capability areas, delivered incrementally and sub
 3. **Programmatic editing API:** immutable insert/delete/replace/update and structural/metadata commands; atomic compound transactions; undo/redo history. These are APIs for calling software, not user-facing editing tools.
 4. **Engraving and layout:** notation geometry, note/stem/beam/flag/dot/accidental placement, ties/slurs, mark placement, staff spacing, collision handling, measures, systems, pages, and page composition.
 5. **Glyphs and rendering:** an M Sharing-owned glyph catalog and metrics, deterministic SVG generation, score rendering, and page rendering.
-6. **Interchange and output:** MusicXML import/export, documented semantic round-trip expectations, SVG output, and later PDF/print-ready output. Unsupported or lossy content must be surfaced through diagnostics rather than silently discarded.
+6. **Interchange and output:** format detection, native and adapter-based import/export, documented semantic round-trip expectations, SVG output, and later PDF/print-ready output. Unsupported or lossy content must be surfaced through diagnostics rather than silently discarded.
 
 The plan describes intended capabilities, not delivered ones. Naming a feature here does not imply that it already exists, that it is complete, or that the engine has parity with any commercial or open-source notation application.
 
@@ -94,7 +94,7 @@ Commands / Transactions / History
         ↓
 Validation / Exact Timing / Transformations
         ↓
-MusicXML Import and Export
+Format Detection / Import Adapters / Export Adapters
         ↓
 Engraving Geometry and Glyph Metrics
         ↓
@@ -112,7 +112,8 @@ The public package entry point (`src/index.ts`) is the supported boundary; consu
 The API is expected to grow around the existing and planned operations, including:
 
 - Create, validate, and serialize semantic score documents.
-- Parse/import and export MusicXML, returning diagnostics and explicit loss information.
+- Detect supported input formats and import/export through documented adapters, returning diagnostics and explicit loss information.
+- Parse/import and export MusicXML and other approved notation formats with per-format fidelity contracts.
 - Apply individual commands and atomic transactions; create/use undo/redo history.
 - Calculate timing and supported score transformations such as transposition.
 - Engrave/layout a score into renderer-neutral geometry and page/system results.
@@ -197,9 +198,82 @@ Instrument-specific input interfaces are excluded, but the semantic model, impor
 
 ### 4.4 Interchange and round-trip
 
-- MusicXML import/export is a documented subset. Owned hand-authored fixtures must parse → model → export → parse with semantic equivalence for every field claimed as supported.
+- Every supported notation-file adapter must convert into the canonical `ScoreDocument`; no consumer may use a format-specific document model as a second source of truth.
+- Each format must declare its direction (`import`, `export`, or `round-trip`), fidelity class, supported semantic fields, unsupported/lossy fields, container/resource limits, and owned fixtures before it is called supported.
+- MusicXML import/export is one documented subset, not the whole interchange plan. Owned hand-authored fixtures must parse → model → export → parse with semantic equivalence for every field claimed as supported.
 - Formatting byte equality is not required unless a later contract explicitly requires it. Layout-specific preservation must be stated separately.
 - Every ignored, downgraded, approximated, or unsupported feature must produce a stable diagnostic or documented loss report where applicable. Valid score content should be retained during bounded recovery.
+
+### 4.5 Broad music-file coverage and format boundaries
+
+The product target is broad music-file interoperability, similar in spirit to a notation application, but “all music files” must be implemented as a measured capability matrix rather than an unsafe promise of universal compatibility. The canonical model is always `ScoreDocument`; file formats are transport/import/export representations around it.
+
+#### A. Tier 1 — native structured notation formats
+
+These formats are the first priority because they contain semantic score structure and can preserve notation meaning more reliably:
+
+| Format family | Extensions/containers | Initial direction | Planned fidelity |
+|---|---|---|---|
+| M Sharing/MuseScore native interchange | `.mscx` XML, `.mscz` ZIP package | Import first; export after native schema contract | Bounded semantic/native round-trip for the declared schema subset |
+| MusicXML | `.xml`, `.musicxml`, compressed `.mxl` ZIP | Import/export | Declared semantic subset; compressed container must produce the same result as uncompressed XML |
+| MIDI sequence | `.mid`, `.midi` | Import first; export | Event/timing/instrument mapping only; notation reconstruction is quantized and explicitly lossy |
+| MEI | `.mei`, optional compressed/container forms if later approved | Import first, export after semantic coverage | Bounded semantic subset with explicit editorial/notation loss |
+| ABC notation | `.abc` | Import first; export after syntax contract | Bounded melody/chord/lyrics subset; layout directives are not automatically semantic |
+
+`.mscx`/`.mscz` support must be treated as a first-class product requirement, not as a Web-only parser. `.mscz` is a package/container boundary: the engine must inspect package entries, identify the score payload and relevant embedded resources, enforce limits, and hand the score representation to the native adapter. It must not depend on the MuseScore application, browser APIs, network services, or undocumented host state.
+
+#### B. Tier 2 — adapter-based notation formats
+
+These formats may be supported through isolated adapters only after legal/provenance review and owned fixtures:
+
+- Guitar Pro-family files such as `.gp`, `.gpx`, and later approved versions, with standard notation/tab, tuning, string/fret, rhythm, and technique fields mapped into the canonical model where possible.
+- Capella-family files such as `.cap`/`.capx`, if a stable and license-safe parser boundary is available.
+- LilyPond source `.ly` and other text notation languages only through a deliberately bounded parser; arbitrary source-language execution is forbidden.
+- Other application-specific score formats only when their specification, parser license, security model, and fixture provenance are documented in the format registry.
+
+Tier 2 adapters must never be silently treated as Tier 1. Unsupported proprietary layout directives, playback settings, plugin data, linked parts, or application metadata must appear in the adapter's loss report.
+
+#### C. Tier 3 — reference or reconstruction inputs, not native notation documents
+
+The following are music-related files but do not directly contain a complete semantic score in the same sense as a notation file:
+
+- PDF and print-oriented documents: reference/print input; editable score recovery requires a separate OMR pipeline.
+- PNG/JPEG/TIFF/SVG score images: reference input; image-to-score conversion is OMR, not ordinary file parsing.
+- WAV/AIFF/FLAC/MP3/M4A/OGG audio: reference input; note extraction is audio transcription, not notation import.
+- Video files: reference media; score extraction is a separate vision/audio workflow.
+
+These inputs must have separate APIs and phases (`importReference`, OMR, or transcription) and must not be allowed to create a false claim that the core parser supports editable notation from arbitrary media. Any future OMR/transcription service remains downstream of the canonical model and must return confidence, provenance, and uncertainty diagnostics.
+
+#### D. Fidelity classes
+
+Every format adapter must label its result with one of these classes:
+
+1. **Exact semantic round-trip:** supported score meaning survives import/export/re-import with deterministic equivalence.
+2. **Bounded semantic import/export:** the declared subset survives, while known fields are reported as loss or approximation.
+3. **Event/timing import:** notes, rests, durations, tempo, and instrument events are recovered, but engraving/editorial meaning is intentionally not preserved (the expected initial MIDI class).
+4. **Reference/reconstruction:** the input is evidence for a separate OMR/transcription process and is not an editable score by itself.
+
+The API must expose detected format, container kind, adapter version, fidelity class, diagnostics, loss report, and the resulting document when recovery succeeds. Extension names alone are insufficient; detection must use content signatures/container inspection and return an explicit `FORMAT_DETECTION_AMBIGUOUS` diagnostic when needed.
+
+#### E. Shared requirements for every format
+
+- No format adapter may import Sound Engine, Video Engine, Writer Engine, Web UI, browser DOM, or audio resources.
+- Import must be bounded against malformed XML, ZIP bombs, path traversal, decompression size, nesting depth, event count, and excessive text/resource sizes.
+- Embedded fonts, images, plugins, scripts, and external links are never executed; only explicitly supported safe resources may be read.
+- Format-specific metadata must not alter the canonical timing policy without a documented semantic conversion rule.
+- Diagnostics must identify format, source location or package entry where available, severity, code, recoverability, and affected semantic field.
+- Equivalent content from equivalent supported containers must produce deterministic canonical documents and diagnostics, independent of file path or archive entry order.
+
+#### F. Phased implementation roadmap
+
+1. **Format foundation:** introduce a public format registry, content sniffing, `ImportRequest`/`ImportResult`, `ExportRequest`/`ExportResult`, fidelity/loss-report types, safe container inspection, and capability queries without changing the core document model.
+2. **MuseScore native files:** define the supported `.mscx` semantic subset, inspect `.mscz` packages, import score structure/resources safely, add native fixtures, and document which MuseScore application features are intentionally deferred. Export follows only after deterministic import and re-import evidence.
+3. **MusicXML containers:** complete `.xml`/`.musicxml` compatibility hardening, add `.mxl` package support, preserve the same canonical result across compressed/uncompressed inputs, and finish the Drum Preview key/diagnostic work already listed above.
+4. **MIDI event interchange:** import PPQ, tempo map, channels, programs, controller policy, percussion channel events, note durations, and quantization diagnostics; export a declared event subset. Do not pretend MIDI contains page engraving, exact voices, lyrics, or editorial layout.
+5. **MEI and ABC adapters:** add one format at a time with independent parsers, semantic mapping tables, round-trip fixtures, and explicit loss contracts. Do not share ad-hoc parsing code with MusicXML.
+6. **Third-party notation adapters:** evaluate Guitar Pro, Capella, LilyPond, and other requested formats individually; implement only those with safe, license-compatible, maintainable parser boundaries and owned fixtures.
+7. **Reference media boundary:** define separate OMR and audio-transcription contracts only after the notation import tiers are stable; return confidence and provenance rather than silently creating exact-looking notes.
+8. **Release matrix:** publish a machine-readable supported-format matrix and run clean-install verification across every adapter, container, fidelity class, and representative score family.
 
 ---
 
@@ -248,11 +322,11 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 
 **Status:** Complete per DOC.md Phase 2 gate. This means the documented Phase 2 command/history scope passed; it does not imply that all future musical editing operations are implemented.
 
-### Phase 3 — MusicXML import/export and interchange
+### Phase 3 — Structured notation interchange foundation (MusicXML first)
 
-**Goal:** Exchange a declared semantic subset and make unsupported/lossy fields visible.
+**Goal:** Establish the canonical interchange/adaptor boundary by completing a declared MusicXML subset first, then use the same contracts for additional structured notation formats.
 
-**Scope:** deterministic MusicXML subset parser/exporter; multi-staff and voice timing; score/part/staff/measure/event and supported directions/notations; parser recovery; loss diagnostics; semantic round-trip fixtures.
+**Scope:** deterministic format detection contracts; MusicXML subset parser/exporter; multi-staff and voice timing; score/part/staff/measure/event and supported directions/notations; parser recovery; loss diagnostics; semantic round-trip fixtures. Additional formats are separate adapters and do not share ad-hoc parsing logic.
 
 **Acceptance criteria:**
 - Every claimed supported field has an owned import/export/round-trip fixture.
@@ -261,7 +335,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Explicitly document byte-format, layout, and semantic fidelity limits; do not claim complete MusicXML coverage.
 - Run `npm run verify`; retain specific test count and results in DOC.md.
 
-**Status:** Complete for the declared, tested MusicXML subset. DOC.md records the Phase 3A–3Y implementation and verification evidence. This does not claim complete MusicXML 4.0 coverage; unsupported and lossy constructs remain explicitly diagnosed and documented. Latest documented run: 83 tests passed, 0 failed.
+**Status:** Complete for the declared, tested MusicXML subset and its existing public boundary. This does not claim complete MusicXML 4.0 coverage or completion of the broader format roadmap. `.mxl`, MuseScore native files, MIDI, MEI, ABC, third-party notation files, and reference-media reconstruction remain separate follow-up adapters with their own fidelity gates.
 
 ### Phase 4 — Music engraving geometry
 
@@ -556,3 +630,82 @@ This is a planning update only. It does not claim that these compatibility items
 ## Phase 7AG — integrated advanced-beaming render acceptance
 
 The owned `test/fixtures/phase-7-advanced-beaming-render.musicxml` fixture exercises explicit primary beaming through two consecutive short rests, same-ratio 3:2 tuplet grouping with a normal-note boundary, and a two-voice same-staff beam/notehead intersection resolved by the bounded lane search. `test/phase-7-remaining.test.mjs` verifies parsing/model validation, beam membership and flag suppression, obstacle non-overlap and stem attachment, deterministic multi-system page layout and accessible SVG output, plus MusicXML export/re-import preservation. This closes the advanced-beaming render-fixture TODO for these already bounded features; automatic beam inference, arbitrary tuplet subdivision, unbounded/global collision optimization, and commercial engraving parity remain out of scope.
+## 10. Broad format implementation phases — newly approved direction
+
+The following phases extend the existing MusicXML work; they do not erase completed history or mark unsupported formats as already implemented. Each phase must update the format registry, owned fixtures, public API contract, diagnostics/loss report, and `Notation Doc/DOC.md` evidence before it is called complete.
+
+### Format Phase A — Canonical format registry and safe intake
+
+**Goal:** Give every consumer one deterministic entry point for identifying and loading music files.
+
+**Planned contract:** `detectMusicFormat(input)`, `listSupportedFormats()`, `importMusic(input, options)`, and `exportMusic(document, format, options)` at the public package boundary. Results expose `formatId`, `containerId`, `adapterVersion`, `fidelityClass`, `document`, diagnostics, and loss report.
+
+**Acceptance gates:** content sniffing works even when extensions are wrong; XML, ZIP, MIDI, and text signatures are distinguished; ambiguous or unsupported files return stable diagnostics; input bytes are not mutated; ZIP path traversal, decompression size, nesting depth, entry count, and resource-size limits are tested; no browser/DOM/network dependency is introduced.
+
+### Format Phase B — MuseScore native `.mscx` importer
+
+**Goal:** Import the supported semantic subset of MuseScore's XML score representation directly into `ScoreDocument`.
+
+**Priority fields:** score metadata, parts/instruments, staves, measures, voices, notes, rests, chords, durations, tuplets, ties, clefs, key/time signatures, dynamics, articulations, lyrics, tempo/directions, repeats, and percussion declarations where the canonical model can represent them.
+
+**Acceptance gates:** sanitized `.mscx` fixtures for piano, multi-voice, drum, lyrics, dynamics, repeats, and string/tab cases; deterministic model output; source-located unsupported-field diagnostics; no application-specific playback/plugin/script execution; semantic comparison against equivalent MusicXML fixtures where both formats express the same subset.
+
+### Format Phase C — MuseScore native `.mscz` package importer
+
+**Goal:** Load the packaged form without treating ZIP extraction as trusted application code.
+
+**Priority behavior:** inspect archive entries, locate the score payload, retain only approved embedded resources, reject unsafe paths and oversized/compressed payloads, and report missing/ambiguous score entries explicitly.
+
+**Acceptance gates:** `.mscz` and its extracted `.mscx` produce equivalent canonical documents and diagnostics; archive entry ordering does not change results; embedded image/font/plugin resources are not executed; package-only metadata has a documented loss policy; fixture provenance and parser license are recorded.
+
+### Format Phase D — MusicXML container completion
+
+**Goal:** Finish the existing XML subset and add compressed MusicXML without creating a second semantic pipeline.
+
+**Acceptance gates:** `.xml`, `.musicxml`, and `.mxl` route through the same canonical MusicXML adapter; `container.xml` and root score selection are bounded and deterministic; the Drum no-key policy, diagnostic severity policy, and real-world exporter fixtures pass; equivalent compressed/uncompressed inputs retain event onset, duration, measure traversal, percussion identity, and supported tempo.
+
+### Format Phase E — MIDI event interchange
+
+**Goal:** Support MIDI as an event/timing format while making its notation losses explicit.
+
+**Import scope:** SMF header/track parsing, PPQ and supported SMPTE timing, tempo maps, note-on/off pairing, channels, programs, percussion channel, velocity policy, controllers selected by contract, track/part naming, and bounded quantization into measures/voices.
+
+**Export scope:** deterministic MIDI for the declared event subset, tempo map, channel/program policy, percussion routing, and stable note ordering.
+
+**Acceptance gates:** malformed running status, overlapping notes, missing note-offs, tempo changes, quantization boundaries, sustain/controller policy, and unsupported meta events have deterministic diagnostics. Tests must explicitly show that MIDI import does not claim exact beams, engraving, lyrics, page layout, or editorial intent.
+
+### Format Phase F — MEI and ABC adapters
+
+**Goal:** Add open text-based notation formats one at a time through independent adapters.
+
+**MEI scope:** bounded score/staff/layer/event hierarchy, durations, tuplets, clefs, key/time, lyrics, directions, and supported editorial metadata with explicit loss reporting.
+
+**ABC scope:** bounded voices, notes, rests, meter, key, tempo, chords, lyrics, repeats, and selected directives; unsupported text/layout directives remain diagnosed rather than treated as semantic score data.
+
+**Acceptance gates:** each adapter has independent tokenizer/parser modules, format-specific fixtures, canonical-model equivalence assertions, deterministic export only for fields with a declared output contract, and no shared format-specific shortcuts in the MusicXML adapter.
+
+### Format Phase G — Third-party notation adapters
+
+**Goal:** Evaluate and add requested application formats without compromising legal, security, or maintenance boundaries.
+
+**Candidates:** Guitar Pro `.gp`/`.gpx`, Capella `.cap`/`.capx`, LilyPond `.ly`, and other formats explicitly requested later. Each candidate is a separate decision, not an automatic commitment.
+
+**Acceptance gates:** parser specification or compatible license is documented; no proprietary application binary is required at runtime; parser behavior is bounded and deterministic; standard notation/tab/tuning/technique mapping has owned fixtures; proprietary layout, plugin, playback, and linked-part features have explicit loss reports; unsupported candidates remain `deferred` in the registry.
+
+### Format Phase H — PDF/image/audio/video reconstruction boundaries
+
+**Goal:** Define how music-related media can become notation without falsely claiming that media files are structured score files.
+
+- PDF/PNG/JPEG/TIFF/SVG score inputs route to a future OMR adapter that returns confidence per reconstructed object and provenance back to source regions.
+- WAV/AIFF/FLAC/MP3/M4A/OGG inputs route to a future audio-transcription adapter that returns estimated notes, beat grid, instrument hypotheses, and uncertainty; it must not claim exact original notation.
+- Video inputs route to a future vision/audio extraction workflow; frame/time provenance is mandatory.
+
+**Acceptance gates:** these adapters are separate from native import, cannot silently overwrite a precise `ScoreDocument`, expose confidence/uncertainty, and are excluded from core Notation Engine verification until their resource and quality budgets are defined.
+
+### Format Phase I — Cross-format conformance and release matrix
+
+**Goal:** Prove that all supported formats converge on the same canonical semantics where they overlap.
+
+**Acceptance gates:** a machine-readable matrix records import/export direction, fidelity class, supported fields, known losses, fixtures, parser version, and verification command for every format. Equivalent MuseScore/MusicXML/MEI/ABC fixtures are compared semantically; MIDI is compared at event/timing level; reference-media outputs are compared with confidence-aware expectations. Clean-install verification, fuzz/resource-limit checks, deterministic repeated runs, and documentation evidence must pass before a format is promoted from `planned` to `supported`.
+
+The broad-format target therefore means: **one canonical Notation Engine, many controlled format adapters, explicit fidelity, and separate reconstruction services**—not a collection of unrelated parsers or an untestable promise to accept every file ever produced by a music application.
