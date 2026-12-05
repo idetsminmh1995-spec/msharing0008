@@ -2716,6 +2716,20 @@ function lyricMark(sourceId, value, anchorX, context, verse = "1", verseIndex = 
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.5, width, height: context.staffSpace }
   };
 }
+function lyricExtenderMark(sourceId, fromX, toX, context, verse = "1", verseIndex = 0) {
+  if (!Number.isFinite(fromX) || !Number.isFinite(toX) || toX <= fromX + context.staffSpace * 0.5)
+    return void 0;
+  const y = context.originY + context.staffSpace * (7.6 + verseIndex * 1.2);
+  const width = toX - fromX;
+  return {
+    kind: "lyric",
+    sourceId,
+    verse,
+    value: "\u203E",
+    anchor: { x: fromX + width / 2, y },
+    bounds: { x: fromX, y: y - context.staffSpace * 0.15, width, height: context.staffSpace * 0.3 }
+  };
+}
 function articulationMark(sourceId, eventId, value, anchorX, index, context) {
   const width = context.staffSpace * Math.max(0.8, Math.min(2.2, value.length * 0.12));
   const y = context.originY - context.staffSpace * (1.8 + index * 0.55);
@@ -3273,7 +3287,18 @@ function collectMarks(measure, voices, context) {
   const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor])));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
   const verses = [...new Set(measure.voices.flatMap((voice) => voice.events.flatMap((event) => event.kind === "note" || event.kind === "chord" ? (event.lyricSyllables ?? []).map((lyric) => lyric.verse) : [])))].sort((left, right) => left.localeCompare(right, void 0, { numeric: true }));
-  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), context));
+  const lyricLaneContext = verses.length === 0 ? context : { ...context, originY: context.originY + context.staffSpace * (3 + verses.length * 1.2) };
+  const lyricAnchors = [];
+  for (const voice of measure.voices)
+    for (const event of voice.events) {
+      if (event.kind !== "note" && event.kind !== "chord")
+        continue;
+      const x = anchorByEvent.get(event.id)?.x ?? firstX;
+      for (const lyric of event.lyricSyllables ?? [])
+        lyricAnchors.push({ verse: lyric.verse, x });
+    }
+  lyricAnchors.sort((left, right) => left.x - right.x || left.verse.localeCompare(right.verse, void 0, { numeric: true }));
+  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), direction.placement === "below" ? lyricLaneContext : context));
   for (const symbol of measure.chordSymbols ?? []) {
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
     const measureDuration = context.meter.beats / context.meter.beatUnit;
@@ -3296,6 +3321,12 @@ function collectMarks(measure, voices, context) {
           const extender = lyric.extend === "start" || lyric.extend === "continue" ? " \u203E" : "";
           const mark = lyricMark(`${event.id}-lyric-${lyric.verse}-${index + 1}`, `${lyric.text}${separator}${elision}${extender}`, anchorX, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
           marks.push({ ...mark, eventId: event.id });
+          if (lyric.extend === "start" || lyric.extend === "continue") {
+            const next = lyricAnchors.find((candidate) => candidate.verse === lyric.verse && candidate.x > anchorX + context.staffSpace * 0.25);
+            const extenderMark = next === void 0 ? void 0 : lyricExtenderMark(`${event.id}-lyric-${lyric.verse}-extender-${index + 1}`, anchorX + context.staffSpace, next.x - context.staffSpace * 1.5, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
+            if (extenderMark !== void 0)
+              marks.push({ ...extenderMark, eventId: event.id });
+          }
         }
       } else if (event.kind !== "unpitched") {
         for (const [index, lyric] of (event.lyrics ?? []).entries()) {

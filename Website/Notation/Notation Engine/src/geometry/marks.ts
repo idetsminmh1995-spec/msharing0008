@@ -201,6 +201,20 @@ export function lyricMark(sourceId: string, value: string, anchorX: number, cont
   };
 }
 
+export function lyricExtenderMark(sourceId: string, fromX: number, toX: number, context: GeometryMeasureContext, verse = "1", verseIndex = 0): MarkGeometry | undefined {
+  if (!Number.isFinite(fromX) || !Number.isFinite(toX) || toX <= fromX + context.staffSpace * 0.5) return undefined;
+  const y = context.originY + context.staffSpace * (7.6 + verseIndex * 1.2);
+  const width = toX - fromX;
+  return {
+    kind: "lyric",
+    sourceId,
+    verse,
+    value: "‾",
+    anchor: { x: fromX + width / 2, y },
+    bounds: { x: fromX, y: y - context.staffSpace * 0.15, width, height: context.staffSpace * 0.3 },
+  };
+}
+
 export function articulationMark(
   sourceId: string,
   eventId: string,

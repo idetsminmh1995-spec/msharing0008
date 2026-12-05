@@ -439,3 +439,10 @@ This navigation slice is complete for the declared bounded contract. The engine 
 This slice intentionally does not claim playback-engine integration or full MusicXML navigation control semantics. `dalsegno`, `tocoda`, and `fine` sound controls, cross-part synchronization, and application playback commands remain the narrowed TODO boundary.
 
 Owned acceptance evidence is in `test/navigation.test.mjs`: a repeat/first-ending/second-ending fixture verifies deterministic measure visit order and iteration numbers, segno/coda target resolution, segno-start behavior, and stable missing-target diagnostics.
+
+
+## Phase 7 — bounded lyrics/dynamics collision-aware placement (2026-12-05)
+
+This slice is complete for the declared bounded engraving contract. Lyric `extend=start|continue` now produces a renderer-neutral extender span between the owning event anchor and the next matching verse anchor when space permits. Existing syllabic/elision text remains preserved. Multiple lyric verses retain deterministic vertical lanes, and below-staff directions are placed in a lane below the lyric stack so dynamics do not overlap lyric geometry. The placement remains source-linked and deterministic; normal collision diagnostics still report unrelated mark collisions rather than hiding them.
+
+Owned acceptance evidence is in `test/phase-7-lyrics-dynamics.test.mjs`: a MusicXML fixture verifies two lyric verses, an extender span, below `mf`, no geometry collisions, deterministic SVG retention, and lyric MusicXML round-trip. Cross-system extender continuation, lyric hyphen collision policy, dynamic hairpins, and multi-staff collision resolution remain separate TODO work.

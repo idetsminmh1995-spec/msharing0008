@@ -2726,3 +2726,37 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 This does not claim a playback engine or universal MusicXML navigation semantics. `dalsegno`, `tocoda`, and `fine` sound controls remain diagnosed as unsupported, and cross-part synchronization and application playback commands remain open. The completed contract is deterministic semantic traversal and target resolution for the owned repeat/ending/segno/coda subset.
+
+
+## Phase 7 — bounded lyrics/dynamics collision-aware placement
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for the declared bounded subset; Phase 7 remains in progress.
+
+### Scope and implementation
+
+Added deterministic lyric extender span geometry for `extend=start|continue`, linking the source lyric mark to the next matching verse anchor without changing the semantic MusicXML model. Existing lyric text continues to include syllabic separators, elisions, and the established extender indicator for compatibility. Multi-verse lyric lanes remain ordered and deterministic. Below-staff directions, including dynamics, are moved into a calculated lane below the complete lyric stack, preventing lyric/dynamic overlap in the owned fixture while preserving source IDs and renderer-neutral mark geometry.
+
+Added the owned `phase-7-lyrics-dynamics.test.mjs` regression covering parse/import, semantic validation, extender geometry, multi-verse lane ordering, below-dynamic separation, no-collision diagnostics, SVG output, and MusicXML round-trip.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/phase-7-lyrics-dynamics.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine.js` (canonical build output)
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/phase-7-lyrics-dynamics.test.mjs test/musicxml.test.mjs test/geometry.test.mjs -> 74 passed, 0 failed
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+This does not claim cross-system lyric extender continuation, complete lyric hyphen collision policy, dynamic hairpin semantics, or multi-staff collision resolution. Those remain the narrowed TODO boundary. Unsupported or unrelated geometry overlaps continue to produce the engine's stable collision diagnostics.

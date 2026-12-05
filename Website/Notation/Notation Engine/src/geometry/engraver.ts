@@ -27,6 +27,7 @@ import {
   directionMark,
   dotForEvent,
   flagForDuration,
+  lyricExtenderMark,
   lyricMark,
   noteDirection,
   slurBetween,
@@ -725,7 +726,15 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
   const verses = [...new Set(measure.voices.flatMap((voice) => voice.events.flatMap((event) =>
     event.kind === "note" || event.kind === "chord" ? (event.lyricSyllables ?? []).map((lyric) => lyric.verse) : [],
   )))].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
-  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), context));
+  const lyricLaneContext = verses.length === 0 ? context : { ...context, originY: context.originY + context.staffSpace * (3 + verses.length * 1.2) };
+  const lyricAnchors: Array<{ readonly verse: string; readonly x: number }> = [];
+  for (const voice of measure.voices) for (const event of voice.events) {
+    if (event.kind !== "note" && event.kind !== "chord") continue;
+    const x = anchorByEvent.get(event.id)?.x ?? firstX;
+    for (const lyric of event.lyricSyllables ?? []) lyricAnchors.push({ verse: lyric.verse, x });
+  }
+  lyricAnchors.sort((left, right) => left.x - right.x || left.verse.localeCompare(right.verse, undefined, { numeric: true }));
+  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), direction.placement === "below" ? lyricLaneContext : context));
   for (const symbol of measure.chordSymbols ?? []) {
     const onset = symbol.onsetPosition.numerator / symbol.onsetPosition.denominator;
     const measureDuration = context.meter.beats / context.meter.beatUnit;
@@ -747,6 +756,11 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
           const extender = lyric.extend === "start" || lyric.extend === "continue" ? " ‾" : "";
           const mark = lyricMark(`${event.id}-lyric-${lyric.verse}-${index + 1}`, `${lyric.text}${separator}${elision}${extender}`, anchorX, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
           marks.push({ ...mark, eventId: event.id });
+          if (lyric.extend === "start" || lyric.extend === "continue") {
+            const next = lyricAnchors.find((candidate) => candidate.verse === lyric.verse && candidate.x > anchorX + context.staffSpace * 0.25);
+            const extenderMark = next === undefined ? undefined : lyricExtenderMark(`${event.id}-lyric-${lyric.verse}-extender-${index + 1}`, anchorX + context.staffSpace, next.x - context.staffSpace * 1.5, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
+            if (extenderMark !== undefined) marks.push({ ...extenderMark, eventId: event.id });
+          }
         }
       } else if (event.kind !== "unpitched") {
         for (const [index, lyric] of (event.lyrics ?? []).entries()) {
