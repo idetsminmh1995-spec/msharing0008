@@ -3372,4 +3372,39 @@ format:check -> pass; release check -> pass (253 files, version 0.1.0, private t
 
 ### Boundary and remaining work
 
-Phase 7 remains in progress. This acceptance closes the single advanced-beaming render-fixture TODO for explicit multi-rest beams, same-ratio tuplets, and bounded same-staff collision resolution; cross-staff advanced-beam resolution, arbitrary grouping/subdivision, unbounded/global spacing optimization, and universal notation parity remain unsupported or outside the tested contract.
+At this Phase 7AG checkpoint, Phase 7 remained in progress. This acceptance closes the single advanced-beaming render-fixture TODO for explicit multi-rest beams, same-ratio tuplets, and bounded same-staff collision resolution; cross-staff advanced-beam resolution, arbitrary grouping/subdivision, unbounded/global spacing optimization, and universal notation parity remain unsupported or outside the tested contract. The bounded Phase 7 closeout is recorded in the following section.
+
+
+## 2026-12-06 — Phase 7 bounded acceptance closeout
+
+**Status:** Phase 7 acceptance is complete for the explicitly bounded, fixture-tested capability set. This is not a claim that every capability is universally supported. The statuses below distinguish current verified subsets from broader behavior that remains partial or deferred, as required by PLAN.md Sections 4.2 and 5.
+
+| Capability | Status | Owned acceptance evidence | Remaining boundary |
+|---|---|---|---|
+| Piano grand staff | Partial — bounded two-staff keyboard profile | `test/layout-render.test.mjs`, `test/musicxml.test.mjs` | Cross-staff routing and collision behavior remain bounded to explicit supported cases; no universal piano engraving claim. |
+| Multiple voices | Partial — exact event timing and bounded voice-aware geometry | `test/musicxml.test.mjs`, `test/geometry.test.mjs`, `test/layout-render.test.mjs` | Unsupported timing/voice constructs remain diagnostic; no universal MusicXML timing claim. |
+| Drum/percussion | Partial — owned common instrument-map subset | `test/musicxml.test.mjs`, `test/svg.test.mjs` | Ambiguous/unmapped instruments are not guessed; broad percussion vocabulary and the Drum Preview hardening priorities A–E remain separate future work. |
+| Guitar and bass | Partial — owned standard-notation, range/transposition, and supported-mark subset | `test/phase-7-guitar-bass.test.mjs`, `test/phase-7-octave-transposition.test.mjs` | Instrument catalogs and technical-mark vocabulary are bounded; unsupported constructs remain diagnosed. |
+| Standard notation and tablature | Partial — linked standard/tab subset, tuning, string/fret, and declared techniques | `test/phase-7-linked-tablature.test.mjs` | Alternate conventions, unsupported techniques, and publication-grade page/system tablature remain outside the tested contract. |
+| Violin, viola, cello, orchestral instruments | Partial — owned string-family convention and technique subset | `test/phase-7-strings-orchestral.test.mjs` | Divisi, broad orchestral techniques, automatic range inference, and universal orchestral engraving remain deferred. |
+| Grace notes | Partial — deterministic spacing for the owned overlapping cross-voice groups | `test/musicxml.test.mjs`, `test/geometry.test.mjs` | General mark/boundary spacing, playback semantics, and all grace-note conventions are not claimed. |
+| Repeats, endings, segno, coda | Partial — bounded repeat/ending and D.C./D.S./To Coda/Fine traversal | `test/navigation.test.mjs`, `test/musicxml.test.mjs` | The engine returns navigation data, not an application audio scheduler; unsupported placement/control cases remain diagnosed. |
+| Chord symbols | Partial — owned root/quality/degree/bass and collision-aware placement subset | `test/phase-7-articulation-chord-placement.test.mjs` | Full harmony syntax, complete chord-quality nomenclature, and unconstrained engraving remain deferred. |
+| Lyrics | Partial — owned multi-verse, syllable/separator, hyphen, and bounded cross-measure extender subset | `test/phase-7-lyrics-dynamics.test.mjs`, `test/musicxml.test.mjs` | Arbitrary lyric semantics and continuation beyond the documented search bound are not claimed. |
+| Dynamics and articulations | Partial — supported marks, paired hairpins, bounded continuation, and collision-aware lanes | `test/phase-7-dynamic-hairpins.test.mjs`, `test/phase-7-articulation-chord-placement.test.mjs`, `test/phase-7-lyrics-dynamics.test.mjs` | Not every MusicXML wedge attribute, mark convention, or global collision case is modeled. |
+| Advanced beaming and engraving | Partial — explicit marked rest bridges, same-ratio tuplets, and bounded same-staff beam collision resolution | `test/phase-7-remaining.test.mjs`, `test/geometry.test.mjs`, `test/layout-render.test.mjs`, `test/svg.test.mjs` | Automatic beam inference, arbitrary subdivision, cross-staff beam collision resolution, and global spacing optimization remain deferred. |
+
+The Phase 7 completion gate is therefore limited to the owned fixtures, semantics, diagnostics, round-trip paths, and deterministic geometry/render checks listed above. The broader unsupported cases remain partial/deferred and must not be advertised as supported. The newly added Format Phases A–I and Drum Preview compatibility priorities A–E are independent planned work and are not included in this Phase 7 closeout.
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/` on GitHub `main` baseline `3044afffc03038b2bcd9fe617a0ad78635377291` before this documentation-only closeout:
+
+```text
+npm ci                           -> pass; 3 packages installed; npm reported 1 moderate advisory
+npm run verify                   -> pass; 196 tests passed, 0 failed, 0 skipped, 0 TODO
+format:check                     -> pass
+release:check                    -> pass; private tarball preview
+```
+
+No engine runtime source or generated browser artifact changed in this closeout. The implementation evidence cited in the matrix is already covered by the passing current-main verification suite.
