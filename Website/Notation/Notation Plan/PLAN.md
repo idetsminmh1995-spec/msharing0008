@@ -513,3 +513,42 @@ A single short rest may occur inside an otherwise valid primary beam group only 
 ## Phase 7AF — bounded same-staff beam/notehead collision resolution
 
 The geometry post-pass now treats unrelated same-staff noteheads, rests, and accidentals as beam obstacles, then searches deterministic half-staff-space vertical lanes: upward beams move upward, downward beams move downward, and member stem endpoints follow the resolved beam. The search is bounded at 16 lanes and emits `GEOMETRY_BEAM_COLLISION_UNRESOLVED` when no lane is available. Owned regression coverage verifies obstacle non-overlap, stem attachment, repeated engraving equality, and repeated SVG equality. This is a bounded collision resolver, not global spacing optimization or commercial engraving parity; additional advanced-beaming render fixtures remain in the single TODO.
+
+## Next planned update — MusicXML compatibility hardening for Drum Preview (2026-12-06)
+
+The Drum Video Preview diagnostic output confirms that the current engine can recover useful notation content from a real MusicXML file, but the declared import subset still needs a compatibility-hardening pass before the Preview can be described as quiet and production-friendly. The attached example produced one semantic error (`INVALID_KEY_SIGNATURE` because its key `<mode>` is not `major` or `minor`) and many explicit loss warnings for metadata, print/layout, MIDI metadata, note display fields, direction attributes, and metronome attributes. These diagnostics are valuable and must not be hidden, but the plan should distinguish harmless loss from content that affects semantic timing, notation, or downstream Sound Engine playback.
+
+### Priority A — Drum-safe key-signature policy
+
+- Accept a missing key signature and a percussion/no-key declaration such as `<mode>none</mode>` or another explicitly documented no-tonal-key form as a valid “no key signature” state for percussion parts.
+- Preserve strict diagnostics for unknown or malformed tonal modes on pitched parts; do not silently reinterpret arbitrary values.
+- Define whether the semantic model stores an explicit `none` policy or omits the key signature, and make import/export deterministic for that choice.
+- Add owned drum fixtures for `major`, `minor`, no-key, and unknown-mode cases, covering document output, diagnostics, SVG, and Sound Engine-consumable timing preservation.
+
+### Priority B — Diagnostic severity and recovery contract
+
+- Classify unsupported metadata that cannot change score meaning (for example `<identification>`, `<defaults>`, `<credit>`, `<midi-device>`, and `<midi-instrument>`) separately from unsupported semantic or visual content.
+- Keep every ignored or lossy field source-located and deterministic, but provide stable aggregation/category information so a large exporter-generated file does not appear to have dozens of independent fatal errors.
+- Preserve the current recovery rule: valid notes, rests, measure order, exact timing, percussion identity, and supported directions remain available when unrelated metadata is unsupported.
+- Add a bounded diagnostic-count/summary contract for hosts, while retaining the full diagnostics array for programmatic consumers.
+
+### Priority C — Real-world MusicXML subset coverage
+
+- Add sanitized, license-safe fixtures exported by at least the supported Drum workflow for `<print>`, `<defaults>`, `<credit>`, MIDI metadata, note display fields, direction attributes, and metronome attributes.
+- Decide per field whether it is supported, intentionally ignored, approximated, or deferred; record the decision in the import/export loss diagnostics instead of adding broad parser behavior without acceptance tests.
+- Preserve semantic tempo when a metronome contains supported BPM information, while diagnosing unsupported metronome attributes without discarding the usable tempo.
+- Add round-trip tests proving that unsupported presentation metadata does not change event onset, duration, measure traversal, percussion mapping, or the shared source consumed by Sound Engine.
+
+### Priority D — Bounded percussion completeness
+
+- Expand the owned percussion fixture beyond the current common mapping subset to cover percussion clef, declared instrument names, display-position fallback, noteheads, articulations, and unmapped instruments.
+- Keep unmapped percussion events explicit through stable diagnostics; never guess a General MIDI key from an ambiguous name or position.
+- Verify that Notation Engine remains audio-independent: these tests validate the notation/timing contract and event identity only, while Sound Engine tests validate the downstream audio mapping separately.
+
+### Priority E — Preview acceptance and release evidence
+
+- Run the actual Drum Video MusicXML fixture through parse → engrave → layout → SVG and confirm that one recoverable import issue does not clear the valid notation document.
+- Confirm the same resulting `ScoreDocument` remains the only source for Sound Engine preview scheduling; Web must not add a second MusicXML parser or a key-signature workaround.
+- Record the updated diagnostic counts, `npm run verify` result, fixture names, and known limits in `Notation Doc/DOC.md` when implementation begins.
+
+This is a planning update only. It does not claim that these compatibility items are implemented, does not change the Notation Engine public contract yet, and does not reopen final video encoding/export. The Notation Engine remains independent of Sound Engine, Video Engine, Writer Engine, Web UI, browser DOM, and audio resources.
