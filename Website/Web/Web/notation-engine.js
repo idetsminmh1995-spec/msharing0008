@@ -2020,6 +2020,30 @@ function lcm(a, b) {
   return Math.abs(a * b) / gcd(a, b);
 }
 
+// dist/music/percussion.js
+var CATALOG = [
+  { aliases: ["bass drum", "bass drum 1", "bass drum 2", "kick", "kick drum"], mapping: { staffPosition: 0, notehead: "normal", stemDirection: "up" } },
+  { aliases: ["snare", "snare drum", "side drum", "acoustic snare"], mapping: { staffPosition: 4, notehead: "normal", stemDirection: "up" } },
+  { aliases: ["closed hi-hat", "closed hihat", "hi-hat", "hihat", "pedal hi-hat"], mapping: { staffPosition: 8, notehead: "x", stemDirection: "up" } },
+  { aliases: ["open hi-hat", "open hihat"], mapping: { staffPosition: 8, notehead: "x", stemDirection: "up" } },
+  { aliases: ["ride cymbal", "ride bell", "crash cymbal", "crash"], mapping: { staffPosition: 6, notehead: "x", stemDirection: "up" } },
+  { aliases: ["high tom", "hi tom", "high floor tom"], mapping: { staffPosition: 6, notehead: "normal", stemDirection: "up" } },
+  { aliases: ["low tom", "lo tom", "low floor tom"], mapping: { staffPosition: 2, notehead: "normal", stemDirection: "down" } },
+  { aliases: ["tambourine"], mapping: { staffPosition: 6, notehead: "diamond", stemDirection: "up" } },
+  { aliases: ["cowbell"], mapping: { staffPosition: 4, notehead: "triangle", stemDirection: "up" } },
+  { aliases: ["triangle"], mapping: { staffPosition: 6, notehead: "triangle", stemDirection: "up" } }
+];
+function normalize(value) {
+  return value.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function percussionInstrumentMapping(id, name) {
+  const haystack = [id, name].filter((value) => value !== void 0).map(normalize).join(" ");
+  for (const entry of CATALOG)
+    if (entry.aliases.some((alias) => haystack.includes(alias)))
+      return entry.mapping;
+  return void 0;
+}
+
 // dist/geometry/primitives.js
 var NOTEHEAD_WIDTH = 1.25;
 var NOTEHEAD_HEIGHT = 0.85;
@@ -2103,8 +2127,9 @@ function graceNotehead(event, grace, index, count, context, horizontalShift = 0)
 function unpitchedNotehead(event, context) {
   const pitch = { step: event.displayStep, alter: 0, octave: event.displayOctave };
   const x = eventX(event.onset, event.duration, context, event.onsetPosition);
-  const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
-  const position = staffPositionForPitch(pitch, context.clef);
+  const mapping = event.instrumentId === void 0 ? void 0 : context.percussionInstruments?.get(event.instrumentId);
+  const position = mapping?.staffPosition ?? staffPositionForPitch(pitch, context.clef);
+  const y = context.originY + (8 - position) * (context.staffSpace / 2);
   const width = NOTEHEAD_WIDTH * context.staffSpace;
   const height = NOTEHEAD_HEIGHT * context.staffSpace;
   return {
@@ -2118,6 +2143,7 @@ function unpitchedNotehead(event, context) {
     filled: event.duration.numerator / event.duration.denominator < 1 / 2,
     unpitched: true,
     ...event.instrumentId === void 0 ? {} : { instrumentId: event.instrumentId },
+    ...mapping === void 0 ? {} : { noteheadShape: mapping.notehead, stemDirection: mapping.stemDirection },
     bounds: { x: x - width / 2, y: y - height / 2, width, height }
   };
 }
@@ -2344,11 +2370,12 @@ function engraveScore(document, options = {}) {
   let staffOffsetY = resolved.originY;
   for (const part of document.parts) {
     for (const sourceStaff of part.staves) {
+      const percussionInstruments = percussionMappings(part);
       const sourceMeasures = sourceStaff.measures;
       const baseMeasures = [];
       let measureX = resolved.originX;
       for (const measure of sourceMeasures) {
-        baseMeasures.push(engraveMeasureCore(measure, { ...resolved, originX: measureX, originY: staffOffsetY }, diagnostics));
+        baseMeasures.push(engraveMeasureCore(measure, { ...resolved, originX: measureX, originY: staffOffsetY, percussionInstruments }, diagnostics));
         measureX += resolved.measureWidth;
       }
       const spans = collectScoreSpans(sourceMeasures, baseMeasures, resolved.staffSpace, diagnostics);
@@ -2365,6 +2392,12 @@ function engraveScore(document, options = {}) {
   const withCrossStaffBeams = connectCrossStaffBeams(document.parts, staves, resolved.staffSpace, diagnostics);
   const scoreBounds = withCrossStaffBeams.length > 0 ? unionBounds(withCrossStaffBeams.map((staff) => staff.bounds)) : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
   return { geometry: { kind: "score-geometry", staves: withCrossStaffBeams, bounds: scoreBounds }, diagnostics };
+}
+function percussionMappings(part) {
+  return new Map((part.instrumentDeclarations ?? []).flatMap(({ id, name }) => {
+    const mapping = percussionInstrumentMapping(id, name);
+    return mapping === void 0 ? [] : [[id, mapping]];
+  }));
 }
 function connectCrossStaffBeams(parts, sourceGeometry, staffSpace, diagnostics) {
   const geometry = sourceGeometry.map((staff) => ({ ...staff, measures: [...staff.measures] }));
@@ -2520,7 +2553,8 @@ function engraveMeasureCore(measure, options, diagnostics) {
     width: resolved.measureWidth,
     staffSpace: resolved.staffSpace,
     clef: measure.clef,
-    meter: measure.meter
+    meter: measure.meter,
+    ...resolved.percussionInstruments === void 0 ? {} : { percussionInstruments: resolved.percussionInstruments }
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
@@ -2650,6 +2684,7 @@ function engraveVoice(voice, context, diagnostics) {
     }
     cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
   }
+  const resolvedPercussion = resolvePercussionCollisions(noteheads, stems, context.staffSpace);
   const beamGroups = groupBeamEvents(beamInputs, restRanges, context);
   const beams = beamGroups.flatMap((group) => {
     const beam = beamForHeads(group.map((candidate) => candidate.representative), group.map((candidate) => candidate.stem), `${voice.id}-beam-${group[0]?.event.id ?? "empty"}`, context.staffSpace);
@@ -2659,14 +2694,49 @@ function engraveVoice(voice, context, diagnostics) {
   return {
     voiceId: voice.id,
     anchors,
-    noteheads,
-    stems,
+    noteheads: resolvedPercussion.noteheads,
+    stems: resolvedPercussion.stems,
     rests,
     accidentals,
     dots,
     flags: flags.filter((flag) => !beamedEvents.has(flag.eventId)),
     beams
   };
+}
+function resolvePercussionCollisions(noteheads, stems, staffSpace) {
+  const placed = [];
+  const shifts = /* @__PURE__ */ new Map();
+  for (const head of noteheads) {
+    if (!head.unpitched) {
+      placed.push(head);
+      continue;
+    }
+    let shift = 0;
+    let candidate = head;
+    for (let attempt = 0; attempt < 32; attempt += 1) {
+      const overlap = placed.some((prior) => prior.unpitched && Math.abs(prior.center.x - candidate.center.x) < staffSpace * 0.2 && rectanglesOverlap(prior.bounds, candidate.bounds));
+      if (!overlap)
+        break;
+      shift += staffSpace * 0.5;
+      candidate = shiftNotehead(head, shift);
+    }
+    if (shift !== 0)
+      shifts.set(`${head.eventId}:${head.pitchIndex}`, shift);
+    placed.push(candidate);
+  }
+  return {
+    noteheads: placed,
+    stems: stems.map((stem) => {
+      const shift = shifts.get(`${stem.eventId}:${stem.pitchIndex}`) ?? 0;
+      return shift === 0 ? stem : shiftStem(stem, shift);
+    })
+  };
+}
+function shiftNotehead(head, shift) {
+  return { ...head, center: { ...head.center, y: head.center.y + shift }, bounds: { ...head.bounds, y: head.bounds.y + shift } };
+}
+function shiftStem(stem, shift) {
+  return { ...stem, start: { ...stem.start, y: stem.start.y + shift }, end: { ...stem.end, y: stem.end.y + shift }, bounds: { ...stem.bounds, y: stem.bounds.y + shift } };
 }
 function groupBeamEvents(inputs, restRanges, context) {
   const result = [];
@@ -3545,6 +3615,10 @@ var DEFINITIONS = [
   { id: "notehead-filled", name: "M Sharing filled notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
   { id: "notehead-open", name: "M Sharing open notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
   { id: "notehead-whole", name: "M Sharing whole notehead", provenance: "m-sharing-original", metrics: { width: 1.5, height: 0.9, advance: 1.6, baseline: 0.5 } },
+  { id: "notehead-x", name: "M Sharing x percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.95, advance: 1.35, baseline: 0.5 } },
+  { id: "notehead-diamond", name: "M Sharing diamond percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.1, height: 1.1, advance: 1.25, baseline: 0.5 } },
+  { id: "notehead-triangle", name: "M Sharing triangle percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 1.1, advance: 1.35, baseline: 0.5 } },
+  { id: "notehead-square", name: "M Sharing square percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.1, height: 1.1, advance: 1.25, baseline: 0.5 } },
   { id: "grace-slash", name: "M Sharing grace-note slash", provenance: "m-sharing-original", metrics: { width: 0.9, height: 0.9, advance: 0.9, baseline: 0.5 } },
   { id: "rest-whole", name: "M Sharing whole rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
   { id: "rest-half", name: "M Sharing half rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
@@ -3566,16 +3640,17 @@ var DEFINITIONS = [
   { id: "clef-g", name: "M Sharing G clef", provenance: "m-sharing-original", metrics: { width: 2.2, height: 4.2, advance: 2.5, baseline: 0.5 } },
   { id: "clef-f", name: "M Sharing F clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.8, advance: 2.3, baseline: 0.5 } },
   { id: "clef-c", name: "M Sharing C clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.6, advance: 2.3, baseline: 0.5 } },
+  { id: "clef-percussion", name: "M Sharing percussion clef", provenance: "m-sharing-original", metrics: { width: 1.8, height: 3.2, advance: 2, baseline: 0.5 } },
   { id: "key-signature-sharp", name: "M Sharing key-signature sharp", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
   { id: "key-signature-flat", name: "M Sharing key-signature flat", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
   { id: "key-signature-natural", name: "M Sharing key-signature natural", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
   { id: "time-signature", name: "M Sharing time signature", provenance: "m-sharing-original", metrics: { width: 1.1, height: 2, advance: 1.3, baseline: 0.5 } },
   { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } }
 ];
-var CATALOG = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
-var GLYPH_CATALOG_VERSION = "phase-5-v2";
+var CATALOG2 = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
+var GLYPH_CATALOG_VERSION = "phase-7-v1";
 function glyphDefinition(id) {
-  const definition = CATALOG.get(id);
+  const definition = CATALOG2.get(id);
   if (definition === void 0)
     throw new Error(`Unknown glyph: ${id}`);
   return definition;
@@ -3625,7 +3700,7 @@ function renderScoreSvg(geometry, options = {}) {
     `role="img"`,
     `aria-labelledby="score-title${options.description === void 0 ? "" : " score-description"}"`,
     `data-renderer="m-sharing-notation-svg"`,
-    `data-glyph-catalog="phase-5-v2"`
+    `data-glyph-catalog="phase-7-v1"`
   ];
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
@@ -3659,7 +3734,7 @@ function renderMeasureHeader(measure, semanticMeasure, diagnostics) {
   const staffSpace = firstLine !== void 0 && secondLine !== void 0 ? Math.abs(secondLine - firstLine) : 10;
   const centerY = (measure.staff.top + measure.staff.bottom) / 2;
   const startX = measure.staff.bounds.x + staffSpace * 1.5;
-  const clefId = semanticMeasure.clef.sign === "G" ? "clef-g" : semanticMeasure.clef.sign === "F" ? "clef-f" : semanticMeasure.clef.sign === "C" ? "clef-c" : void 0;
+  const clefId = semanticMeasure.clef.sign === "G" ? "clef-g" : semanticMeasure.clef.sign === "F" ? "clef-f" : semanticMeasure.clef.sign === "C" ? "clef-c" : semanticMeasure.clef.sign === "percussion" ? "clef-percussion" : void 0;
   const children2 = [];
   let nextX = startX;
   if (clefId === void 0) {
@@ -3688,7 +3763,7 @@ function clefGlyph(sourceId, glyph, x, centerY, staffSpace, octaveChange) {
   const width = staffSpace * glyphDefinition(glyph).metrics.width;
   const height = staffSpace * glyphDefinition(glyph).metrics.height;
   const bounds = { x, y: centerY - height / 2, width, height };
-  const path = glyph === "clef-g" ? `M ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y)} C ${formatNumber(x - width * 0.2)} ${formatNumber(bounds.y + height * 0.25)} ${formatNumber(x + width * 1.1)} ${formatNumber(bounds.y + height * 0.5)} ${formatNumber(x + width * 0.3)} ${formatNumber(bounds.y + height * 0.65)} C ${formatNumber(x - width * 0.15)} ${formatNumber(bounds.y + height * 0.85)} ${formatNumber(x + width * 0.9)} ${formatNumber(bounds.y + height)} ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y + height)}` : glyph === "clef-f" ? `M ${formatNumber(x)} ${formatNumber(centerY - staffSpace * 0.35)} q ${formatNumber(width * 0.6)} ${formatNumber(-staffSpace * 0.45)} ${formatNumber(width)} 0 M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY - staffSpace * 0.05)} h ${formatNumber(width * 0.65)} M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY + staffSpace * 0.25)} h ${formatNumber(width * 0.65)}` : `M ${formatNumber(x + width * 0.9)} ${formatNumber(centerY - staffSpace * 0.7)} Q ${formatNumber(x)} ${formatNumber(centerY)} ${formatNumber(x + width * 0.9)} ${formatNumber(centerY + staffSpace * 0.7)} M ${formatNumber(x + width * 0.1)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)} M ${formatNumber(x + width * 0.7)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)}`;
+  const path = glyph === "clef-g" ? `M ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y)} C ${formatNumber(x - width * 0.2)} ${formatNumber(bounds.y + height * 0.25)} ${formatNumber(x + width * 1.1)} ${formatNumber(bounds.y + height * 0.5)} ${formatNumber(x + width * 0.3)} ${formatNumber(bounds.y + height * 0.65)} C ${formatNumber(x - width * 0.15)} ${formatNumber(bounds.y + height * 0.85)} ${formatNumber(x + width * 0.9)} ${formatNumber(bounds.y + height)} ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y + height)}` : glyph === "clef-f" ? `M ${formatNumber(x)} ${formatNumber(centerY - staffSpace * 0.35)} q ${formatNumber(width * 0.6)} ${formatNumber(-staffSpace * 0.45)} ${formatNumber(width)} 0 M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY - staffSpace * 0.05)} h ${formatNumber(width * 0.65)} M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY + staffSpace * 0.25)} h ${formatNumber(width * 0.65)}` : glyph === "clef-c" ? `M ${formatNumber(x + width * 0.9)} ${formatNumber(centerY - staffSpace * 0.7)} Q ${formatNumber(x)} ${formatNumber(centerY)} ${formatNumber(x + width * 0.9)} ${formatNumber(centerY + staffSpace * 0.7)} M ${formatNumber(x + width * 0.1)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)} M ${formatNumber(x + width * 0.7)} ${formatNumber(centerY - staffSpace * 0.7)} v ${formatNumber(staffSpace * 1.4)}` : `M ${formatNumber(x + width * 0.35)} ${formatNumber(bounds.y)} V ${formatNumber(bounds.y + height)} M ${formatNumber(x + width * 0.65)} ${formatNumber(bounds.y)} V ${formatNumber(bounds.y + height)}`;
   const octave = octaveChange === void 0 ? "" : ` data-octave-change="${octaveChange}"`;
   const label = octaveChange === void 0 ? `clef ${glyph}` : `clef ${glyph} octave ${octaveChange}`;
   return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml2(label)}" data-source-id="${escapeXml2(sourceId)}" data-glyph-id="${glyph}"${octave} aria-label="${escapeXml2(label)}" data-bounds="${rectString(bounds)}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/></g>`;
@@ -3732,13 +3807,27 @@ function renderVoice(voice, diagnostics, readingOrder) {
   return `<g id="${idFor("voice", voice.voiceId)}" data-kind="voice" data-source-id="${escapeXml2(voice.voiceId)}" data-reading-order="${readingOrder}" aria-label="Voice ${escapeXml2(voice.voiceId)}">${children2.join("")}</g>`;
 }
 function renderNotehead(item) {
-  const glyph = item.filled ? "notehead-filled" : item.bounds.width > item.bounds.height * 1.4 ? "notehead-whole" : "notehead-open";
+  const glyph = item.noteheadShape === "x" ? "notehead-x" : item.noteheadShape === "diamond" ? "notehead-diamond" : item.noteheadShape === "triangle" ? "notehead-triangle" : item.noteheadShape === "square" ? "notehead-square" : item.filled ? "notehead-filled" : item.bounds.width > item.bounds.height * 1.4 ? "notehead-whole" : "notehead-open";
   const definition = glyphDefinition(glyph);
   const staffSpace = item.bounds.height / 0.85;
   const ledgerLines = renderLedgerLines(item, staffSpace);
-  const note = element(item, glyph, `ellipse cx="${formatNumber(item.center.x)}" cy="${formatNumber(item.center.y)}" rx="${formatNumber(item.bounds.width / 2)}" ry="${formatNumber(item.bounds.height / 2)}" transform="rotate(-20 ${formatNumber(item.center.x)} ${formatNumber(item.center.y)})" fill="${item.filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"`, `${item.grace ? "grace note" : item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`, definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
+  const note = element(item, glyph, noteheadMarkup(item, glyph), `${item.grace ? "grace note" : item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`, definition.id, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
   const slash = item.graceSlash ? glyphGroup(`${item.sourceId}-slash`, "grace-slash", item.bounds, `<path d="M ${formatNumber(item.bounds.x)} ${formatNumber(item.bounds.y + item.bounds.height)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(item.bounds.y)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"/>`, "grace slash") : "";
   return `${ledgerLines}${note}${slash}`;
+}
+function noteheadMarkup(item, glyph) {
+  const { x, y, width: w, height: h } = item.bounds;
+  const { x: cx, y: cy } = item.center;
+  const stroke = `stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, h * 0.12))}"`;
+  if (glyph === "notehead-x")
+    return `path d="M ${formatNumber(x)} ${formatNumber(y)} L ${formatNumber(x + w)} ${formatNumber(y + h)} M ${formatNumber(x + w)} ${formatNumber(y)} L ${formatNumber(x)} ${formatNumber(y + h)}" ${stroke} fill="none"`;
+  if (glyph === "notehead-diamond")
+    return `polygon points="${formatNumber(cx)},${formatNumber(y)} ${formatNumber(x + w)},${formatNumber(cy)} ${formatNumber(cx)},${formatNumber(y + h)} ${formatNumber(x)},${formatNumber(cy)}" ${stroke} fill="${item.filled ? "currentColor" : "none"}"`;
+  if (glyph === "notehead-triangle")
+    return `polygon points="${formatNumber(cx)},${formatNumber(y)} ${formatNumber(x + w)},${formatNumber(y + h)} ${formatNumber(x)},${formatNumber(y + h)}" ${stroke} fill="${item.filled ? "currentColor" : "none"}"`;
+  if (glyph === "notehead-square")
+    return `rect x="${formatNumber(x)}" y="${formatNumber(y)}" width="${formatNumber(w)}" height="${formatNumber(h)}" ${stroke} fill="${item.filled ? "currentColor" : "none"}"`;
+  return `ellipse cx="${formatNumber(cx)}" cy="${formatNumber(cy)}" rx="${formatNumber(w / 2)}" ry="${formatNumber(h / 2)}" transform="rotate(-20 ${formatNumber(cx)} ${formatNumber(cy)})" fill="${item.filled ? "currentColor" : "none"}" ${stroke}`;
 }
 function renderLedgerLines(item, staffSpace) {
   const positions = [];

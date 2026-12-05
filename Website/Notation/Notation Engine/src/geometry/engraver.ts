@@ -1,6 +1,7 @@
 import type { Diagnostic } from "../diagnostics.js";
 import type { BeamMarker, ChordEvent, Measure, NoteEvent, Part, ScoreDocument, ScoreEvent, Voice } from "../document/model.js";
 import { effectiveTimingDuration, timingPositionValue } from "../music/primitives.js";
+import { percussionInstrumentMapping, type PercussionInstrumentMapping } from "../music/percussion.js";
 import {
   accidentalGeometry,
   eventAnchor,
@@ -79,6 +80,7 @@ export interface GeometryOptions {
   readonly staffSpace?: number;
   readonly originX?: number;
   readonly originY?: number;
+  readonly percussionInstruments?: ReadonlyMap<string, PercussionInstrumentMapping>;
 }
 
 export interface GeometryResult {
@@ -86,7 +88,7 @@ export interface GeometryResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-const DEFAULT_OPTIONS: Required<GeometryOptions> = { measureWidth: 180, staffSpace: 10, originX: 0, originY: 0 };
+const DEFAULT_OPTIONS = { measureWidth: 180, staffSpace: 10, originX: 0, originY: 0 } as const;
 const MAX_GEOMETRY_DIAGNOSTICS = 1_000;
 const MAX_COLLISION_DIAGNOSTICS_PER_MEASURE = 100;
 
@@ -98,6 +100,7 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
 
   for (const part of document.parts) {
     for (const sourceStaff of part.staves) {
+      const percussionInstruments = percussionMappings(part);
       const sourceMeasures = sourceStaff.measures;
       const baseMeasures: MeasureGeometry[] = [];
       let measureX = resolved.originX;
@@ -105,7 +108,7 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
         baseMeasures.push(
           engraveMeasureCore(
             measure,
-            { ...resolved, originX: measureX, originY: staffOffsetY },
+            { ...resolved, originX: measureX, originY: staffOffsetY, percussionInstruments },
             diagnostics,
           ),
         );
@@ -132,6 +135,13 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
     ? unionBounds(withCrossStaffBeams.map((staff) => staff.bounds))
     : { x: resolved.originX, y: resolved.originY, width: 0, height: 0 };
   return { geometry: { kind: "score-geometry", staves: withCrossStaffBeams, bounds: scoreBounds }, diagnostics };
+}
+
+function percussionMappings(part: Part): ReadonlyMap<string, PercussionInstrumentMapping> {
+  return new Map((part.instrumentDeclarations ?? []).flatMap(({ id, name }) => {
+    const mapping = percussionInstrumentMapping(id, name);
+    return mapping === undefined ? [] : [[id, mapping] as const];
+  }));
 }
 
 interface CrossStaffBeamCandidate {
@@ -317,6 +327,7 @@ function engraveMeasureCore(
     staffSpace: resolved.staffSpace,
     clef: measure.clef,
     meter: measure.meter,
+    ...(resolved.percussionInstruments === undefined ? {} : { percussionInstruments: resolved.percussionInstruments }),
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
@@ -457,6 +468,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
     cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
   }
 
+  const resolvedPercussion = resolvePercussionCollisions(noteheads, stems, context.staffSpace);
   const beamGroups = groupBeamEvents(beamInputs, restRanges, context);
   const beams = beamGroups.flatMap((group) => {
     const beam = beamForHeads(
@@ -471,14 +483,50 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
   return {
     voiceId: voice.id,
     anchors,
-    noteheads,
-    stems,
+    noteheads: resolvedPercussion.noteheads,
+    stems: resolvedPercussion.stems,
     rests,
     accidentals,
     dots,
     flags: flags.filter((flag) => !beamedEvents.has(flag.eventId)),
     beams,
   };
+}
+
+function resolvePercussionCollisions(noteheads: readonly NoteheadGeometry[], stems: readonly StemGeometry[], staffSpace: number): { readonly noteheads: readonly NoteheadGeometry[]; readonly stems: readonly StemGeometry[] } {
+  const placed: NoteheadGeometry[] = [];
+  const shifts = new Map<string, number>();
+  for (const head of noteheads) {
+    if (!head.unpitched) {
+      placed.push(head);
+      continue;
+    }
+    let shift = 0;
+    let candidate = head;
+    for (let attempt = 0; attempt < 32; attempt += 1) {
+      const overlap = placed.some((prior) => prior.unpitched && Math.abs(prior.center.x - candidate.center.x) < staffSpace * 0.2 && rectanglesOverlap(prior.bounds, candidate.bounds));
+      if (!overlap) break;
+      shift += staffSpace * 0.5;
+      candidate = shiftNotehead(head, shift);
+    }
+    if (shift !== 0) shifts.set(`${head.eventId}:${head.pitchIndex}`, shift);
+    placed.push(candidate);
+  }
+  return {
+    noteheads: placed,
+    stems: stems.map((stem) => {
+      const shift = shifts.get(`${stem.eventId}:${stem.pitchIndex}`) ?? 0;
+      return shift === 0 ? stem : shiftStem(stem, shift);
+    }),
+  };
+}
+
+function shiftNotehead(head: NoteheadGeometry, shift: number): NoteheadGeometry {
+  return { ...head, center: { ...head.center, y: head.center.y + shift }, bounds: { ...head.bounds, y: head.bounds.y + shift } };
+}
+
+function shiftStem(stem: StemGeometry, shift: number): StemGeometry {
+  return { ...stem, start: { ...stem.start, y: stem.start.y + shift }, end: { ...stem.end, y: stem.end.y + shift }, bounds: { ...stem.bounds, y: stem.bounds.y + shift } };
 }
 
 function groupBeamEvents(

@@ -2,6 +2,10 @@ export type GlyphId =
   | "notehead-filled"
   | "notehead-open"
   | "notehead-whole"
+  | "notehead-x"
+  | "notehead-diamond"
+  | "notehead-triangle"
+  | "notehead-square"
   | "grace-slash"
   | "rest-whole"
   | "rest-half"
@@ -23,6 +27,7 @@ export type GlyphId =
   | "clef-g"
   | "clef-f"
   | "clef-c"
+  | "clef-percussion"
   | "key-signature-sharp"
   | "key-signature-flat"
   | "key-signature-natural"
@@ -47,6 +52,10 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
   { id: "notehead-filled", name: "M Sharing filled notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
   { id: "notehead-open", name: "M Sharing open notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.85, advance: 1.35, baseline: 0.5 } },
   { id: "notehead-whole", name: "M Sharing whole notehead", provenance: "m-sharing-original", metrics: { width: 1.5, height: 0.9, advance: 1.6, baseline: 0.5 } },
+  { id: "notehead-x", name: "M Sharing x percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 0.95, advance: 1.35, baseline: 0.5 } },
+  { id: "notehead-diamond", name: "M Sharing diamond percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.1, height: 1.1, advance: 1.25, baseline: 0.5 } },
+  { id: "notehead-triangle", name: "M Sharing triangle percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.25, height: 1.1, advance: 1.35, baseline: 0.5 } },
+  { id: "notehead-square", name: "M Sharing square percussion notehead", provenance: "m-sharing-original", metrics: { width: 1.1, height: 1.1, advance: 1.25, baseline: 0.5 } },
   { id: "grace-slash", name: "M Sharing grace-note slash", provenance: "m-sharing-original", metrics: { width: 0.9, height: 0.9, advance: 0.9, baseline: 0.5 } },
   { id: "rest-whole", name: "M Sharing whole rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
   { id: "rest-half", name: "M Sharing half rest", provenance: "m-sharing-original", metrics: { width: 1.2, height: 0.55, advance: 1.4, baseline: 0.5 } },
@@ -68,6 +77,7 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
   { id: "clef-g", name: "M Sharing G clef", provenance: "m-sharing-original", metrics: { width: 2.2, height: 4.2, advance: 2.5, baseline: 0.5 } },
   { id: "clef-f", name: "M Sharing F clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.8, advance: 2.3, baseline: 0.5 } },
   { id: "clef-c", name: "M Sharing C clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.6, advance: 2.3, baseline: 0.5 } },
+  { id: "clef-percussion", name: "M Sharing percussion clef", provenance: "m-sharing-original", metrics: { width: 1.8, height: 3.2, advance: 2, baseline: 0.5 } },
   { id: "key-signature-sharp", name: "M Sharing key-signature sharp", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
   { id: "key-signature-flat", name: "M Sharing key-signature flat", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
   { id: "key-signature-natural", name: "M Sharing key-signature natural", provenance: "m-sharing-original", metrics: { width: 0.65, height: 1.1, advance: 0.8, baseline: 0.5 } },
@@ -77,7 +87,7 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
 
 const CATALOG = new Map(DEFINITIONS.map((definition) => [definition.id, definition] as const));
 
-export const GLYPH_CATALOG_VERSION = "phase-5-v2" as const;
+export const GLYPH_CATALOG_VERSION = "phase-7-v1" as const;
 
 export function glyphDefinition(id: GlyphId): GlyphDefinition {
   const definition = CATALOG.get(id);

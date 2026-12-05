@@ -87,6 +87,25 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
   assert.match(svg, /data-instrument-id="P1-snare"/);
   assert.match(svg, /data-kind="unpitched note C5"/);
+  assert.match(svg, /data-glyph-id="clef-percussion"/);
+  assert.doesNotMatch(svg, /SVG_MISSING_GLYPH/);
+
+  const hiHatDocument = structuredClone(parsed.document);
+  hiHatDocument.parts[0].instrumentDeclarations[0].id = "P1-hihat";
+  hiHatDocument.parts[0].instrumentDeclarations[0].name = "Closed Hi-Hat";
+  for (const event of hiHatDocument.parts[0].staves[0].measures[0].voices[0].events) event.instrumentId = "P1-hihat";
+  hiHatDocument.parts[0].staves[0].measures[0].voices[0].events[0].onsetPosition = { numerator: 0, denominator: 1 };
+  hiHatDocument.parts[0].staves[0].measures[0].voices[0].events[1].onsetPosition = { numerator: 0, denominator: 1 };
+  const hiHatGeometry = engraveScore(hiHatDocument);
+  const hiHatVoice = hiHatGeometry.geometry.staves[0].measures[0].voices[0];
+  assert.deepEqual(hiHatVoice.noteheads.map(({ noteheadShape, staffPosition }) => ({ noteheadShape, staffPosition })), [
+    { noteheadShape: "x", staffPosition: 8 },
+    { noteheadShape: "x", staffPosition: 8 },
+  ]);
+  assert.notEqual(hiHatVoice.noteheads[0].center.y, hiHatVoice.noteheads[1].center.y);
+  assert.equal(hiHatGeometry.diagnostics.some(({ code }) => code === "GEOMETRY_COLLISION"), false);
+  const hiHatSvg = renderScoreSvg(hiHatGeometry.geometry, { document: hiHatDocument }).svg;
+  assert.match(hiHatSvg, /data-glyph-id="notehead-x"/);
 
   const unknownReference = parseMusicXml(source.replace('<instrument id="P1-snare"/>', '<instrument id="P1-unknown"/>'));
   const unknownDiagnostic = unknownReference.diagnostics.find(({ code }) => code === "UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE");

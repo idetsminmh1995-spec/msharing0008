@@ -2466,3 +2466,38 @@ npm run verify -> pass; 151 passed, 0 failed, 10 TODO, release:check passed
 ```
 
 The Web now has one Notation Engine source and one generated browser runtime artifact, with no second source/module tree under `Website/Web/Web/notation-engine/`.
+
+## 2026-12-05 — Bounded percussion mapping, rendering, and collision acceptance
+
+**Status:** Bounded-supported for the owned common percussion subset; Phase 7 remains in progress.
+
+### Completed work
+
+- Added deterministic declaration/name-based mappings for bass drum, snare, hi-hat, cymbal, tom, tambourine, cowbell, and triangle identities.
+- Mapped supported unpitched events to instrument-specific staff positions, notehead shapes, and stem directions without changing the serialized semantic event shape.
+- Added owned SVG glyph definitions for percussion clef, x, diamond, triangle, and square noteheads, while retaining the existing generic pitched-notehead path.
+- Added deterministic same-onset percussion collision separation in geometry and moved corresponding stems with the resolved noteheads.
+- Extended the owned percussion MusicXML acceptance with parse → model → export → parse preservation, percussion-clef rendering, instrument identity metadata, x-notehead rendering, and collision-safe same-onset geometry.
+- Removed the dedicated percussion TODO; the remaining Phase 7 TODO count is now nine.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/percussion.ts`
+- `Website/Notation/Notation Engine/src/geometry/primitives.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/glyphs.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/svg.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run verify -> pass; 160 passed, 0 failed, 9 TODO, release:check passed
+```
+
+### Limits and gate decision
+
+This is not a universal General MIDI drum-map implementation. Unknown instrument identities retain their semantic references and continue to produce the existing diagnostics; unsupported mappings fall back to display-pitch geometry and generic noteheads. The collision resolver is intentionally bounded to same-onset/overlapping percussion heads in the owned geometry subset. Broader percussion articulations, voices, tuplets, ornaments, and full MusicXML 4.0 percussion coverage remain outside this gate. The percussion minimum is met for the documented owned subset, while Phase 7 overall remains in progress.

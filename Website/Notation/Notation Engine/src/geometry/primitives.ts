@@ -1,5 +1,6 @@
 import type { Clef, Meter, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
 import type { ChordEvent, GraceNote, NoteEvent, RestEvent, UnpitchedEvent } from "../document/model.js";
+import type { PercussionInstrumentMapping } from "../music/percussion.js";
 
 export interface Point {
   readonly x: number;
@@ -35,6 +36,8 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly filled: boolean;
   readonly unpitched?: boolean;
   readonly instrumentId?: string;
+  readonly noteheadShape?: "normal" | "x" | "diamond" | "triangle" | "square";
+  readonly stemDirection?: "up" | "down";
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
 }
@@ -78,6 +81,7 @@ export interface GeometryMeasureContext {
   readonly staffSpace: number;
   readonly clef: Clef;
   readonly meter: Meter;
+  readonly percussionInstruments?: ReadonlyMap<string, PercussionInstrumentMapping>;
 }
 
 export const NOTEHEAD_WIDTH = 1.25;
@@ -181,8 +185,9 @@ export function graceNotehead(
 export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasureContext): NoteheadGeometry {
   const pitch: Pitch = { step: event.displayStep, alter: 0, octave: event.displayOctave };
   const x = eventX(event.onset, event.duration, context, event.onsetPosition);
-  const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
-  const position = staffPositionForPitch(pitch, context.clef);
+  const mapping = event.instrumentId === undefined ? undefined : context.percussionInstruments?.get(event.instrumentId);
+  const position = mapping?.staffPosition ?? staffPositionForPitch(pitch, context.clef);
+  const y = context.originY + (8 - position) * (context.staffSpace / 2);
   const width = NOTEHEAD_WIDTH * context.staffSpace;
   const height = NOTEHEAD_HEIGHT * context.staffSpace;
   return {
@@ -196,6 +201,7 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
     filled: event.duration.numerator / event.duration.denominator < 1 / 2,
     unpitched: true,
     ...(event.instrumentId === undefined ? {} : { instrumentId: event.instrumentId }),
+    ...(mapping === undefined ? {} : { noteheadShape: mapping.notehead, stemDirection: mapping.stemDirection }),
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }
