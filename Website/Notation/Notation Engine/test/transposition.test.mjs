@@ -112,10 +112,28 @@ test("MusicXML round-trips instrument name and transposition and diagnoses famil
   assert.ok(!neutralExport.diagnostics.some(({ code }) => code === "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED"));
 });
 
+test("transposes A clarinet written C4 to concert A3 and inversely restores the written pitch", () => {
+  const base = scoreWithPitch({ step: "C", alter: 0, octave: 4 });
+  const interval = instrumentTranspositionPolicy("A clarinet");
+  assert.deepEqual(interval, { chromaticSemitones: -3, diatonicSteps: -2 });
+  const source = { ...base, parts: [{ ...base.parts[0], instrument: { name: "A clarinet", family: "woodwind", transposition: interval } }] };
+  assert.deepEqual(validateScore(source), []);
+
+  const concert = transposeScoreByInstrumentMetadata(source, "written-to-concert");
+  assert.deepEqual(concert.diagnostics, []);
+  assert.deepEqual(event(concert.document, "n1").pitch, { step: "A", alter: 0, octave: 3 });
+  const written = transposeScoreByInstrumentMetadata(concert.document, "concert-to-written");
+  assert.deepEqual(written.diagnostics, []);
+  assert.deepEqual(event(written.document, "n1").pitch, { step: "C", alter: 0, octave: 4 });
+  assert.deepEqual(written.document.parts[0].instrument, source.parts[0].instrument);
+});
+
 test("provides bounded written-to-concert policies for named instrument conventions", () => {
   for (const [name, expected] of [
     ["B-flat clarinet", { chromaticSemitones: -2, diatonicSteps: -1 }],
     ["Clarinet in Bb", { chromaticSemitones: -2, diatonicSteps: -1 }],
+    ["A clarinet", { chromaticSemitones: -3, diatonicSteps: -2 }],
+    ["Clarinet in A", { chromaticSemitones: -3, diatonicSteps: -2 }],
     ["E-flat clarinet", { chromaticSemitones: -9, diatonicSteps: -5 }],
     ["Alto saxophone", { chromaticSemitones: -9, diatonicSteps: -5 }],
     ["Tenor saxophone", { chromaticSemitones: -14, diatonicSteps: -8 }],

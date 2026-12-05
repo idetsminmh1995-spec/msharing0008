@@ -943,6 +943,8 @@ var naturalSemitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 var instrumentTranspositionPolicies = {
   bbclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
   bflatclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  aclarinet: { chromaticSemitones: -3, diatonicSteps: -2 },
+  clarinetina: { chromaticSemitones: -3, diatonicSteps: -2 },
   clarinetinbb: { chromaticSemitones: -2, diatonicSteps: -1 },
   clarinetinbflat: { chromaticSemitones: -2, diatonicSteps: -1 },
   ebclarinet: { chromaticSemitones: -9, diatonicSteps: -5 },

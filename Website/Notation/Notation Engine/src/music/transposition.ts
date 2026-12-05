@@ -34,6 +34,8 @@ const naturalSemitones: Readonly<Record<PitchStep, number>> = { C: 0, D: 2, E: 4
 const instrumentTranspositionPolicies: Readonly<Record<string, TranspositionInterval>> = {
   bbclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
   bflatclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  aclarinet: { chromaticSemitones: -3, diatonicSteps: -2 },
+  clarinetina: { chromaticSemitones: -3, diatonicSteps: -2 },
   clarinetinbb: { chromaticSemitones: -2, diatonicSteps: -1 },
   clarinetinbflat: { chromaticSemitones: -2, diatonicSteps: -1 },
   ebclarinet: { chromaticSemitones: -9, diatonicSteps: -5 },

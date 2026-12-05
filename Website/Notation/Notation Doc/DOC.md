@@ -2887,6 +2887,14 @@ git diff --check -> pass
 
 The policy catalog is deliberately bounded, not exhaustive. It does not infer intervals from arbitrary instrument labels, distinguish all regional/clef-specific conventions, or add a user-facing written/concert pitch display mode. MusicXML family metadata is still not fully preserved by the current export subset; that stable family-loss warning remains separate from the retained interval and octave-change data. This completion is not a claim of universal transposing-instrument support.
 
+### 2026-12-06 follow-up — A clarinet
+
+- Added only the unambiguous `A clarinet` and `Clarinet in A` name aliases, both using written-to-concert `-3` chromatic semitones and `-2` diatonic steps.
+- Added regression coverage that resolves the policy, converts written C4 to concert A3, converts back to C4, and preserves the part's instrument metadata. Generic `Clarinet` remains unsupported and is not guessed.
+- The interval direction is explicit in Texas A&M's [Open Music Theory transposing-instruments chapter](https://odp.library.tamu.edu/stepstomusictheory/chapter/transposing-instruments/) and UTEP's [instrument transposition chart](https://utminers.utep.edu/charlesl/transpose.html): an A clarinet sounds a minor third below written pitch. This follows MusicXML 4.0's [`<transpose>` written-to-sounding semantics](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/transpose/).
+- This follow-up adds no instrument-family rendering, range inference, automatic policy for other clarinets, or user-facing pitch-display feature; it does not change broader Phase 7 status.
+- Verification: `npm run verify` passed with 213 tests and zero failures; the release check passed for 55 files; `git diff --check` passed.
+
 
 ## Phase 7V — bounded string-family techniques and convention diagnostics
 
