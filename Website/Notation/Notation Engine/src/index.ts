@@ -253,3 +253,28 @@ export interface NotationEngine<TScore = unknown, TLayout = unknown> {
   layout(score: TScore): LayoutResult<TLayout>;
   render(layout: TLayout): RenderResult;
 }
+
+export { detectMusicFormat, type DetectMusicFormatOptions } from "./formats/detect.js";
+export { importMusic, exportMusic } from "./formats/api.js";
+export { listFormatCapabilities, listSupportedFormats } from "./formats/registry.js";
+export { inspectZipContainer, type ZipEntrySummary, type ZipInspectionResult } from "./formats/zip.js";
+export {
+  emptyLossReport,
+  lossReport,
+  type ContainerId,
+  type DetectionEvidence,
+  type ExportRequest,
+  type FidelityClass,
+  type FormatCapability,
+  type FormatDetectionResult,
+  type FormatId,
+  type FormatLimits,
+  type FormatStatus,
+  type ImportRequest,
+  type LossAction,
+  type LossEntry,
+  type LossReport,
+  type MusicExportResult,
+  type MusicImportResult,
+  type MusicInput,
+} from "./formats/contracts.js";

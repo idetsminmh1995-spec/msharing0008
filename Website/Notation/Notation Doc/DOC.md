@@ -3408,3 +3408,28 @@ release:check                    -> pass; private tarball preview
 ```
 
 No engine runtime source or generated browser artifact changed in this closeout. The implementation evidence cited in the matrix is already covered by the passing current-main verification suite.
+
+
+## Format Phase A — canonical registry and safe intake (2026-12-06)
+
+**Status:** Phase A implementation and verification completed for the bounded intake contract below. This is not a claim that every detected format can be imported or exported.
+
+The package boundary now exports `detectMusicFormat`, `listSupportedFormats`, `listFormatCapabilities`, `inspectZipContainer`, `importMusic`, and `exportMusic`, with shared format, container, fidelity, diagnostic, and loss-report contracts. Detection uses content signatures/structure first and treats filename extensions and declared media types only as weak hints. It recognizes MusicXML, MuseScore XML, MEI, ABC, LilyPond source, Standard MIDI File headers, and ZIP package markers; a ZIP with a single `.mscx` entry is identified as a MuseScore package candidate, while multiple or conflicting markers remain ambiguous. XML carrying DTD/entity declarations is rejected for safe intake. Caller-owned bytes are not mutated.
+
+`importMusic` and `exportMusic` dispatch only the already-implemented MusicXML score-partwise semantic subset (adapter version `1`, bounded-semantic fidelity). The supported-format list contains only this real adapter. All other entries are explicitly `deferred` or `reference-only`, and unsupported directions return stable diagnostics and no document/data. Detection is not equivalent to parser support.
+
+ZIP inspection is deliberately metadata-only and does not decompress or extract members. The preflight checks central/local headers, archive bounds, duplicate/colliding normalized names, traversal/absolute/drive paths, symbolic links, encrypted entries, unsupported compression methods, inconsistent local metadata, overlapping payload ranges, ZIP64/multi-disk archive limits, compressed/expanded sizes, per-entry size, compression ratio, entry count, and container depth. Defaults are 16 MiB input, 64 MiB total declared expanded bytes, 16 MiB per entry, 256 entries, compression ratio 100, and depth 1, with stricter hard caps. These checks do not validate compressed payload integrity or make ZIP/XML contents trusted; ZIP64, decompression, member extraction, `.mscz` import, and `.mxl` root-score selection are not implemented.
+
+| Verified capability | Evidence | Boundary / not claimed |
+|---|---|---|
+| Format registry distinguishes implemented, deferred, and reference-only candidates | `test/formats-foundation.test.mjs`: implemented directions only appear in supported list | Deferred candidates are not import/export adapters |
+| Content-based detection and weak-hint mismatch diagnostics | `test/formats-foundation.test.mjs`: misleading suffixes and media/container signatures | Sniffing is bounded identification, not semantic validation |
+| ZIP metadata preflight and configured safety limits | `test/formats-foundation.test.mjs`: traversal, duplicate paths, symlinks, size/ratio/count/method/encryption/input limits | No decompression, extraction, ZIP64, or nested package processing |
+| MusicXML public import/export and explicit unsupported-format diagnostics | `test/formats-foundation.test.mjs` and existing MusicXML round-trip suite | Existing MusicXML subset only; no new semantic fields are implied |
+| No DTD/entity processing and no mutation of input bytes | `test/formats-foundation.test.mjs` | Parser hardening still does not substitute for application-level sandboxing |
+
+**Known format status after Phase A:** MusicXML score-partwise subset is the only supported import/export adapter. MuseScore XML/package, compressed MusicXML package, MIDI, MEI, ABC, LilyPond, Guitar Pro, Capella, PDF, score images, audio, and video remain deferred or reference-only. Recognition of a signature or archive marker does not mean the engine can parse, export, reconstruct, or preserve that format.
+
+**Verification evidence:** `npm run verify` passed after the final detection and public-surface changes: typecheck, format check, build, 203 tests (0 failed, 0 skipped), Web runtime verification, and release check (private tarball preview) all passed. The focused Phase A suite comprises 7 tests. `git diff --check` also passed. Clean installation reported one moderate advisory in the existing pinned development dependency `esbuild@0.24.2`; no dependency upgrade was made as part of this format phase.
+
+**References informing the contract:** [IANA Media Types](https://www.iana.org/assignments/media-types) and [RFC 6838](https://www.rfc-editor.org/rfc/rfc6838.html) distinguish media-type metadata from format capability; [OWASP XXE Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html) informs the DTD/entity rejection policy; [Apache Commons Compress ZIP limitations](https://commons.apache.org/compress/limitations.html) inform the explicit ZIP metadata/decompression boundary. The format-specific evidence for subsequent phases is maintained in the Plan and will be recorded when each phase is implemented.

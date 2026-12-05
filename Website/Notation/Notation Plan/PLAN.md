@@ -642,6 +642,8 @@ The following phases extend the existing MusicXML work; they do not erase comple
 
 **Acceptance gates:** content sniffing works even when extensions are wrong; XML, ZIP, MIDI, and text signatures are distinguished; ambiguous or unsupported files return stable diagnostics; input bytes are not mutated; ZIP path traversal, decompression size, nesting depth, entry count, and resource-size limits are tested; no browser/DOM/network dependency is introduced.
 
+**Implementation status (2026-12-06): Complete for the Phase A intake contract.** `npm run verify` passes with the public registry/detection/import/export APIs and Phase A tests. Only the existing MusicXML score-partwise subset has import/export adapters. ZIP handling is bounded metadata inspection only—no decompression/extraction, ZIP64, nested packages, `.mscx`/`.mscz`/`.mxl` import, MIDI/MEI/ABC/LilyPond parsing, or reference-media reconstruction is claimed. Evidence and the exact verification result are recorded in `Notation Doc/DOC.md` under “Format Phase A — canonical registry and safe intake.”
+
 ### Format Phase B — MuseScore native `.mscx` importer
 
 **Goal:** Import the supported semantic subset of MuseScore's XML score representation directly into `ScoreDocument`.

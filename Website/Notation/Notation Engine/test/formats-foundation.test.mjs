@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { deflateRawSync } from "node:zlib";
+import test from "node:test";
+import {
+  detectMusicFormat,
+  exportMusic,
+  importMusic,
+  inspectZipContainer,
+  listFormatCapabilities,
+  listSupportedFormats,
+} from "../dist/index.js";
+
+const musicXml = '<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note></measure></part></score-partwise>';
+
+function zip(entries) {
+  const localRecords = [];
+  const centralRecords = [];
+  let localOffset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, "utf8");
+    const plain = Buffer.from(entry.data ?? "", "utf8");
+    const method = entry.method ?? 0;
+    const compressed = method === 8 ? deflateRawSync(plain) : plain;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(entry.flags ?? 0, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(0, 14);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(plain.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const localRecord = Buffer.concat([local, name, compressed]);
+    localRecords.push(localRecord);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(entry.unix ? 0x0314 : 20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(entry.flags ?? 0, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(0, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(plain.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(entry.externalAttributes ?? 0, 38);
+    central.writeUInt32LE(localOffset, 42);
+    centralRecords.push(Buffer.concat([central, name]));
+    localOffset += localRecord.length;
+  }
+  const localBytes = Buffer.concat(localRecords);
+  const centralBytes = Buffer.concat(centralRecords);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBytes.length, 12);
+  end.writeUInt32LE(localBytes.length, 16);
+  return new Uint8Array(Buffer.concat([localBytes, centralBytes, end]));
+}
+
+const codes = (result) => result.diagnostics.map(({ code }) => code);
+
+test("the supported list contains only adapters with an implemented direction", () => {
+  const supported = listSupportedFormats();
+  assert.ok(supported.length > 0);
+  assert.ok(supported.every((entry) => entry.status === "supported-subset" && (entry.import || entry.export)));
+  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml"]);
+  assert.ok(listFormatCapabilities().some(({ formatId, status, import: canImport }) => formatId === "guitar-pro" && status === "deferred" && !canImport));
+});
+
+test("content signatures identify MusicXML, MuseScore XML, MEI, ABC, LilyPond, MIDI and ZIP independently of misleading suffixes", () => {
+  assert.equal(detectMusicFormat(musicXml, { fileName: "score.abc" }).formatId, "musicxml");
+  assert.ok(codes(detectMusicFormat(musicXml, { fileName: "score.abc" })).includes("FORMAT_HINT_MISMATCH"));
+  assert.equal(detectMusicFormat('<museScore version="4.00"><Score/></museScore>').formatId, "musescore-xml");
+  assert.equal(detectMusicFormat('<mei xmlns="http://www.music-encoding.org/ns/mei"><music/></mei>').formatId, "mei");
+  assert.equal(detectMusicFormat("X:1\nT:Example\nM:4/4\nL:1/4\nK:C\nC D E F|").formatId, "abc");
+  assert.equal(detectMusicFormat('\\version "2.24.0"\n\\score { c4 }').formatId, "lilypond");
+  assert.equal(detectMusicFormat(new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6])).formatId, "midi");
+  assert.equal(detectMusicFormat(zip([{ name: "main.mscx", data: '<museScore version="4.00"/>' }])).formatId, "musescore-package");
+  assert.equal(detectMusicFormat(zip([{ name: "META-INF/container.xml", data: "not decompressed during Phase A" }])).formatId, "musicxml-container");
+});
+
+test("generic ZIP containers remain ambiguous and safe inspection rejects traversal and duplicate paths", () => {
+  const generic = detectMusicFormat(zip([{ name: "readme.txt", data: "x" }]), { fileName: "file.mxl" });
+  assert.equal(generic.formatId, null);
+  assert.equal(generic.containerId, "zip");
+  assert.ok(codes(generic).includes("FORMAT_DETECTION_AMBIGUOUS"));
+
+  assert.equal(inspectZipContainer(zip([{ name: "../outside.mscx", data: "x" }])).diagnostics[0]?.code, "ZIP_UNSAFE_ENTRY_PATH");
+  assert.equal(inspectZipContainer(zip([{ name: "Score.mscx", data: "x" }, { name: "score.MSCX", data: "y" }])).diagnostics[0]?.code, "ZIP_DUPLICATE_ENTRY_PATH");
+  assert.equal(inspectZipContainer(zip([{ name: "a/b.mscx", data: "x" }, { name: "a//b.mscx", data: "y" }])).diagnostics[0]?.code, "ZIP_UNSAFE_ENTRY_PATH");
+  assert.equal(inspectZipContainer(zip([{ name: "link.mscx", data: "x", unix: true, externalAttributes: (0xa1ff << 16) >>> 0 }])).diagnostics[0]?.code, "ZIP_SYMLINK_ENTRY_UNSUPPORTED");
+});
+
+test("ZIP preflight enforces entry, expanded-byte, ratio, method, encryption, and input limits", () => {
+  const two = zip([{ name: "a", data: "1" }, { name: "b", data: "2" }]);
+  assert.equal(inspectZipContainer(two, { maxEntries: 1 }).diagnostics[0]?.code, "ZIP_ENTRY_COUNT_LIMIT_EXCEEDED");
+  assert.equal(inspectZipContainer(zip([{ name: "a", data: "12345" }]), { maxExpandedBytes: 4 }).diagnostics[0]?.code, "ZIP_EXPANDED_SIZE_LIMIT_EXCEEDED");
+  assert.equal(inspectZipContainer(zip([{ name: "a", data: "x".repeat(4096), method: 8 }])).diagnostics[0]?.code, "ZIP_COMPRESSION_RATIO_LIMIT_EXCEEDED");
+  assert.equal(inspectZipContainer(zip([{ name: "a", data: "x", method: 12 }])).diagnostics[0]?.code, "ZIP_COMPRESSION_UNSUPPORTED");
+  assert.equal(inspectZipContainer(zip([{ name: "a", data: "x", flags: 1 }])).diagnostics[0]?.code, "ZIP_ENCRYPTED_ENTRY_UNSUPPORTED");
+  assert.equal(inspectZipContainer(two, { maxInputBytes: 8 }).diagnostics[0]?.code, "ZIP_INPUT_LIMIT_EXCEEDED");
+  assert.equal(inspectZipContainer(two, { maxExpandedBytes: Number.MAX_SAFE_INTEGER }).diagnostics[0]?.code, "INVALID_FORMAT_LIMIT");
+  assert.equal(inspectZipContainer(zip([{ name: "large", data: "123" }]), { maxEntryBytes: 1 }).diagnostics[0]?.code, "ZIP_ENTRY_SIZE_LIMIT_EXCEEDED");
+  assert.equal(inspectZipContainer(two, { maxContainerDepth: 2 }).diagnostics[0]?.code, "INVALID_FORMAT_LIMIT");
+});
+
+test("format sniffing and ZIP inspection do not mutate caller-owned bytes", () => {
+  const bytes = zip([{ name: "song.mscx", data: "safe" }]);
+  const before = bytes.slice();
+  detectMusicFormat(bytes);
+  inspectZipContainer(bytes);
+  assert.deepEqual(bytes, before);
+});
+
+test("public import/export routes the declared MusicXML subset and reports unsupported formats explicitly", () => {
+  const imported = importMusic(musicXml);
+  assert.ok(imported.document);
+  assert.equal(imported.formatId, "musicxml");
+  assert.equal(imported.adapterVersion, "1");
+  assert.equal(imported.lossReport.lossy, false);
+  const exported = exportMusic(imported.document, "musicxml");
+  assert.equal(typeof exported.data, "string");
+  assert.equal(exported.lossReport.lossy, false);
+  const again = importMusic(exported.data);
+  assert.deepEqual(again.document, imported.document);
+
+  const unsupported = importMusic('<museScore version="4.00"/>');
+  assert.equal(unsupported.document, null);
+  assert.ok(codes(unsupported).includes("FORMAT_ADAPTER_NOT_IMPLEMENTED"));
+  assert.equal(exportMusic(imported.document, "midi").data, null);
+  assert.ok(codes(exportMusic(imported.document, "midi")).includes("FORMAT_EXPORT_NOT_IMPLEMENTED"));
+  assert.equal(importMusic(musicXml, { formatId: "abc" }).document, null);
+  assert.ok(codes(importMusic(musicXml, { formatId: "abc" })).includes("FORMAT_SELECTION_MISMATCH"));
+  assert.ok(codes(importMusic(musicXml, { limits: { maxTextBytes: 32 } })).includes("FORMAT_TEXT_LIMIT_EXCEEDED"));
+  assert.ok(codes(importMusic(musicXml, { limits: { maxNestingDepth: 1 } })).includes("MUSICXML_DEPTH_LIMIT_EXCEEDED"));
+  const withExternalEntity = '<!DOCTYPE score-partwise [<!ENTITY x SYSTEM "file:///etc/passwd">]><score-partwise>&x;</score-partwise>';
+  assert.equal(detectMusicFormat(withExternalEntity).formatId, null);
+  assert.ok(codes(detectMusicFormat(withExternalEntity)).includes("XML_DTD_FORBIDDEN"));
+  assert.ok(codes(importMusic(withExternalEntity)).includes("XML_DTD_FORBIDDEN"));
+});
+
+test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {
+  assert.ok(codes(detectMusicFormat(new Uint8Array())).includes("EMPTY_FORMAT_INPUT"));
+  assert.ok(codes(detectMusicFormat("x".repeat(100), { maxInputBytes: 10 })).includes("FORMAT_INPUT_LIMIT_EXCEEDED"));
+  assert.ok(codes(detectMusicFormat(new Uint8Array([0xff, 0xfe, 0x00, 0x00]))).includes("UNSUPPORTED_TEXT_ENCODING"));
+  assert.ok(codes(detectMusicFormat("ordinary text")).includes("UNSUPPORTED_FILE_FORMAT"));
+});

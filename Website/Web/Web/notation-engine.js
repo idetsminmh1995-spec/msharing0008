@@ -870,9 +870,9 @@ function transposeScoreByInstrumentMetadata(document, direction = "written-to-co
       return part;
     }
     const selected = direction === "written-to-concert" ? interval : { chromaticSemitones: -interval.chromaticSemitones, diatonicSteps: -interval.diatonicSteps, ...interval.octaveChange === void 0 ? {} : { octaveChange: -interval.octaveChange } };
-    const result = transposeScore({ ...document, parts: [part] }, selected, options);
-    diagnostics.push(...result.diagnostics);
-    return result.document.parts[0] ?? part;
+    const result2 = transposeScore({ ...document, parts: [part] }, selected, options);
+    diagnostics.push(...result2.diagnostics);
+    return result2.document.parts[0] ?? part;
   });
   if (diagnostics.some((item) => item.severity === "error"))
     return { document, diagnostics };
@@ -1788,7 +1788,7 @@ function parseBeamMarkers(node, diagnostics) {
   });
 }
 function parseLyricSyllables(node, diagnostics) {
-  const result = [];
+  const result2 = [];
   for (const lyric of children(node, "lyric")) {
     warnUnsupportedChildren(lyric, ["syllabic", "text", "elision", "extend"], diagnostics, "UNSUPPORTED_LYRIC_ELEMENT");
     if (Object.keys(lyric.attributes).some((name) => name !== "number"))
@@ -1811,9 +1811,9 @@ function parseLyricSyllables(node, diagnostics) {
       diagnostics.push(xmlDiagnostic("warning", "INVALID_LYRIC_EXTEND", `Unsupported lyric extension type ${extendValue}`, extendNode));
     if (extendNode !== void 0 && Object.keys(extendNode.attributes).some((name) => name !== "type"))
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_EXTEND_ATTRIBUTE", "Unsupported lyric extension attributes were ignored", extendNode));
-    result.push({ verse, text, ...syllabic === void 0 ? {} : { syllabic }, ...elision === void 0 ? {} : { elision }, ...extend === void 0 ? {} : { extend } });
+    result2.push({ verse, text, ...syllabic === void 0 ? {} : { syllabic }, ...elision === void 0 ? {} : { elision }, ...extend === void 0 ? {} : { extend } });
   }
-  return result;
+  return result2;
 }
 function parseDirectionMarks(node, idPrefix, tempo, diagnostics) {
   const marks = [];
@@ -1883,23 +1883,23 @@ function parseArticulations(node, diagnostics) {
   return { values, ...placement === void 0 ? {} : { placement } };
 }
 function parseStringTechniques(node, diagnostics) {
-  const result = [];
+  const result2 = [];
   for (const technical of children(node, "notations").flatMap((notations) => children(notations, "technical"))) {
     if (Object.keys(technical.attributes).length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technical attributes are not represented by the bounded convention model", technical));
     for (const child of technical.children) {
       if (child.name === "up-bow" || child.name === "down-bow")
-        result.push(child.name);
+        result2.push(child.name);
       else if (child.name === "harmonic") {
         const natural = firstChild(child, "natural");
         if (natural === void 0 || child.children.some((item) => item.name !== "natural")) {
           diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_HARMONIC_TYPE", "Only natural string harmonics are represented; artificial or untyped harmonics were not retained", child));
         } else
-          result.push("natural-harmonic");
+          result2.push("natural-harmonic");
       }
     }
   }
-  return [...new Set(result)];
+  return [...new Set(result2)];
 }
 function typeDurationValue(value) {
   const durations = {
@@ -2425,14 +2425,14 @@ function chooseDivisions(measures, diagnostics) {
   return Math.max(1, Math.min(divisions, 16384));
 }
 function exportHairpinsForMeasure(measure, staffMeasures) {
-  const entries = [];
+  const entries2 = [];
   for (const hairpin of measure.hairpins ?? [])
-    entries.push({ hairpin, mode: hairpin.startMeasureId === void 0 ? "both" : "stop" });
+    entries2.push({ hairpin, mode: hairpin.startMeasureId === void 0 ? "both" : "stop" });
   for (const candidate of staffMeasures.flatMap((item) => item.hairpins ?? [])) {
     if (candidate.startMeasureId === measure.id || measure.id.startsWith(`${candidate.startMeasureId}-staff-`))
-      entries.push({ hairpin: candidate, mode: "start" });
+      entries2.push({ hairpin: candidate, mode: "start" });
   }
-  return entries;
+  return entries2;
 }
 function harmonyXml(symbols, staff, divisions, diagnostics) {
   return symbols.filter((symbol) => symbol.staffNumber === staff).map((symbol) => {
@@ -3777,13 +3777,13 @@ function shiftStem(stem, shift) {
   return { ...stem, start: { ...stem.start, y: stem.start.y + shift }, end: { ...stem.end, y: stem.end.y + shift }, bounds: { ...stem.bounds, y: stem.bounds.y + shift } };
 }
 function groupBeamEvents(inputs, restRanges, context) {
-  const result = [];
+  const result2 = [];
   let current = [];
   const beatDuration = context.meter.beatUnit === 8 && context.meter.beats >= 6 && context.meter.beats % 3 === 0 ? 3 / 8 : 1 / context.meter.beatUnit;
   let bridgedRestInCurrent = false;
   const flush = () => {
     if (current.length >= 2)
-      result.push(current);
+      result2.push(current);
     current = [];
     bridgedRestInCurrent = false;
   };
@@ -3824,7 +3824,7 @@ function groupBeamEvents(inputs, restRanges, context) {
     pendingRests = [];
   }
   flush();
-  return result;
+  return result2;
 }
 function explicitlyContinuesPrimaryBeam(previous, current) {
   const previousMarkers = previous.event.kind === "unpitched" ? [] : previous.event.beamMarkers ?? [];
@@ -4864,9 +4864,9 @@ function applyTransaction(document, commands) {
   let candidate = document;
   const diagnostics = [];
   for (let index = 0; index < commands.length; index += 1) {
-    let result;
+    let result2;
     try {
-      result = applyCommand(candidate, commands[index]);
+      result2 = applyCommand(candidate, commands[index]);
     } catch {
       return {
         document,
@@ -4877,8 +4877,8 @@ function applyTransaction(document, commands) {
         ]
       };
     }
-    diagnostics.push(...result.diagnostics);
-    if (!result.applied) {
+    diagnostics.push(...result2.diagnostics);
+    if (!result2.applied) {
       return {
         document,
         applied: false,
@@ -4888,7 +4888,7 @@ function applyTransaction(document, commands) {
         ]
       };
     }
-    candidate = result.document;
+    candidate = result2.document;
   }
   return { document: candidate, applied: true, diagnostics };
 }
@@ -4898,23 +4898,23 @@ function createHistory(document) {
   return { past: [], present: document, future: [] };
 }
 function applyHistoryCommand(history, command) {
-  const result = applyCommand(history.present, command);
-  if (!result.applied)
-    return { history, applied: false, diagnostics: result.diagnostics };
+  const result2 = applyCommand(history.present, command);
+  if (!result2.applied)
+    return { history, applied: false, diagnostics: result2.diagnostics };
   return {
-    history: { past: [...history.past, history.present], present: result.document, future: [] },
+    history: { past: [...history.past, history.present], present: result2.document, future: [] },
     applied: true,
-    diagnostics: result.diagnostics
+    diagnostics: result2.diagnostics
   };
 }
 function applyHistoryTransaction(history, commands) {
-  const result = applyTransaction(history.present, commands);
-  if (!result.applied)
-    return { history, applied: false, diagnostics: result.diagnostics };
+  const result2 = applyTransaction(history.present, commands);
+  if (!result2.applied)
+    return { history, applied: false, diagnostics: result2.diagnostics };
   return {
-    history: { past: [...history.past, history.present], present: result.document, future: [] },
+    history: { past: [...history.past, history.present], present: result2.document, future: [] },
     applied: true,
-    diagnostics: result.diagnostics
+    diagnostics: result2.diagnostics
   };
 }
 function undo(history) {
@@ -5429,7 +5429,7 @@ function collectPlacements(geometry, layout) {
   return placements;
 }
 function collectEventPlacements(geometry, placements) {
-  const result = /* @__PURE__ */ new Map();
+  const result2 = /* @__PURE__ */ new Map();
   for (const staff of geometry.staves) {
     for (const measure of staff.measures) {
       const placement = placements.get(placementKey(staff.staffId, measure.sourceId));
@@ -5437,14 +5437,14 @@ function collectEventPlacements(geometry, placements) {
         continue;
       for (const voice of measure.voices) {
         for (const anchor of voice.anchors)
-          result.set(anchor.eventId, placement);
+          result2.set(anchor.eventId, placement);
       }
     }
   }
-  return result;
+  return result2;
 }
 function relocateSpans(spans, fallback, eventPlacements, diagnostics, reportedSpans) {
-  const result = [];
+  const result2 = [];
   for (const span of spans) {
     const from = eventPlacements.get(span.fromEventId);
     const to = eventPlacements.get(span.toEventId);
@@ -5460,9 +5460,9 @@ function relocateSpans(spans, fallback, eventPlacements, diagnostics, reportedSp
       }
       continue;
     }
-    result.push(translateSpan(span, fallback, from ?? fallback, to ?? fallback));
+    result2.push(translateSpan(span, fallback, from ?? fallback, to ?? fallback));
   }
-  return result;
+  return result2;
 }
 function translateSpan(span, fallback, from, to) {
   const moved = translateCoordinates(span, fallback.dx, fallback.dy);
@@ -5501,16 +5501,16 @@ function translateCoordinates(value, dx, dy, parentKey = "") {
       return value + dy;
     return value;
   }
-  const result = {};
+  const result2 = {};
   for (const [key, child] of Object.entries(value)) {
     if (key === "x" && typeof child === "number")
-      result[key] = child + dx;
+      result2[key] = child + dx;
     else if ((key === "y" || key === "top" || key === "bottom") && typeof child === "number")
-      result[key] = child + dy;
+      result2[key] = child + dy;
     else
-      result[key] = translateCoordinates(child, dx, dy, key);
+      result2[key] = translateCoordinates(child, dx, dy, key);
   }
-  return result;
+  return result2;
 }
 function translatePoint(point, dx, dy) {
   return { x: point.x + dx, y: point.y + dy };
@@ -5734,6 +5734,717 @@ function unionBounds3(rects) {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+// dist/formats/zip.js
+var DEFAULTS2 = {
+  maxInputBytes: 16 * 1024 * 1024,
+  maxExpandedBytes: 64 * 1024 * 1024,
+  maxEntryBytes: 16 * 1024 * 1024,
+  maxEntries: 256,
+  maxCompressionRatio: 100,
+  maxContainerDepth: 1
+};
+var HARD = {
+  maxInputBytes: 32 * 1024 * 1024,
+  maxExpandedBytes: 128 * 1024 * 1024,
+  maxEntryBytes: 64 * 1024 * 1024,
+  maxEntries: 4096,
+  maxCompressionRatio: 1e3,
+  maxContainerDepth: 1
+};
+var EOCD_SIGNATURE = 101010256;
+var CENTRAL_SIGNATURE = 33639248;
+var LOCAL_SIGNATURE = 67324752;
+function inspectZipContainer(input, requested = {}) {
+  const diagnostics = [];
+  const limits = resolveZipLimits(requested);
+  if (limits === null)
+    return failure2("INVALID_FORMAT_LIMIT", "ZIP limits must be positive safe integers within the hard safety caps");
+  if (input.byteLength > limits.maxInputBytes)
+    return failure2("ZIP_INPUT_LIMIT_EXCEEDED", `ZIP input exceeds ${limits.maxInputBytes} bytes`);
+  if (input.byteLength < 22)
+    return failure2("MALFORMED_ZIP", "ZIP input is too short to contain an end-of-central-directory record");
+  const view = new DataView(input.buffer, input.byteOffset, input.byteLength);
+  const eocd = findEndOfCentralDirectory(view);
+  if (eocd < 0)
+    return failure2("MALFORMED_ZIP", "ZIP end-of-central-directory record was not found");
+  const disk = view.getUint16(eocd + 4, true);
+  const centralDisk = view.getUint16(eocd + 6, true);
+  const diskEntries = view.getUint16(eocd + 8, true);
+  const entryCount = view.getUint16(eocd + 10, true);
+  const centralSize = view.getUint32(eocd + 12, true);
+  const centralOffset = view.getUint32(eocd + 16, true);
+  const commentLength = view.getUint16(eocd + 20, true);
+  if (disk !== 0 || centralDisk !== 0 || diskEntries !== entryCount)
+    return failure2("UNSUPPORTED_MULTIDISK_ZIP", "Multi-disk ZIP archives are not supported");
+  if (entryCount === 65535 || centralSize === 4294967295 || centralOffset === 4294967295)
+    return failure2("UNSUPPORTED_ZIP64", "ZIP64 archives are not supported by the bounded intake adapter");
+  if (entryCount > limits.maxEntries)
+    return failure2("ZIP_ENTRY_COUNT_LIMIT_EXCEEDED", `ZIP archive contains more than ${limits.maxEntries} entries`);
+  if (eocd + 22 + commentLength !== input.byteLength)
+    return failure2("MALFORMED_ZIP", "ZIP end record has an inconsistent comment length or trailing data");
+  if (centralOffset + centralSize > eocd || centralOffset + centralSize > input.byteLength)
+    return failure2("MALFORMED_ZIP", "ZIP central directory lies outside the archive bounds");
+  let cursor = centralOffset;
+  let totalExpanded = 0;
+  const entries2 = [];
+  const names = /* @__PURE__ */ new Set();
+  const localRanges = [];
+  for (let index = 0; index < entryCount; index += 1) {
+    if (cursor + 46 > centralOffset + centralSize || view.getUint32(cursor, true) !== CENTRAL_SIGNATURE)
+      return failure2("MALFORMED_ZIP", `ZIP central-directory entry ${index + 1} is malformed`);
+    const madeBy = view.getUint16(cursor + 4, true);
+    const flags = view.getUint16(cursor + 8, true);
+    const method = view.getUint16(cursor + 10, true);
+    const compressedBytes = view.getUint32(cursor + 20, true);
+    const expandedBytes = view.getUint32(cursor + 24, true);
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const entryCommentLength = view.getUint16(cursor + 32, true);
+    const startDisk = view.getUint16(cursor + 34, true);
+    const externalAttributes = view.getUint32(cursor + 38, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const recordEnd = cursor + 46 + nameLength + extraLength + entryCommentLength;
+    if (recordEnd > centralOffset + centralSize)
+      return failure2("MALFORMED_ZIP", `ZIP central-directory entry ${index + 1} exceeds the declared directory bounds`);
+    if (startDisk !== 0 || compressedBytes === 4294967295 || expandedBytes === 4294967295 || localOffset === 4294967295)
+      return failure2("UNSUPPORTED_ZIP64", "ZIP64 member metadata is not supported");
+    if ((flags & 1) !== 0)
+      return failure2("ZIP_ENCRYPTED_ENTRY_UNSUPPORTED", "Encrypted ZIP entries are not supported");
+    if ((flags & 64) !== 0)
+      return failure2("ZIP_STRONG_ENCRYPTION_UNSUPPORTED", "Strongly encrypted ZIP entries are not supported");
+    if (method !== 0 && method !== 8)
+      return failure2("ZIP_COMPRESSION_UNSUPPORTED", `ZIP compression method ${method} is not supported`);
+    if (expandedBytes > limits.maxEntryBytes)
+      return failure2("ZIP_ENTRY_SIZE_LIMIT_EXCEEDED", `ZIP entry ${index + 1} exceeds ${limits.maxEntryBytes} expanded bytes`);
+    totalExpanded += expandedBytes;
+    if (!Number.isSafeInteger(totalExpanded) || totalExpanded > limits.maxExpandedBytes)
+      return failure2("ZIP_EXPANDED_SIZE_LIMIT_EXCEEDED", `ZIP archive exceeds ${limits.maxExpandedBytes} expanded bytes`);
+    if (expandedBytes > 0 && (compressedBytes === 0 || expandedBytes / compressedBytes > limits.maxCompressionRatio))
+      return failure2("ZIP_COMPRESSION_RATIO_LIMIT_EXCEEDED", `ZIP entry ${index + 1} exceeds the configured compression-ratio limit`);
+    const nameBytes = input.subarray(cursor + 46, cursor + 46 + nameLength);
+    const decodedName = decodeEntryName(nameBytes, (flags & 2048) !== 0);
+    if (decodedName === null)
+      return failure2("ZIP_ENTRY_NAME_ENCODING_UNSUPPORTED", `ZIP entry ${index + 1} has an invalid or unsupported name encoding`);
+    const normalized = validateEntryPath(decodedName);
+    if (normalized === null)
+      return failure2("ZIP_UNSAFE_ENTRY_PATH", `ZIP entry path is unsafe: ${decodedName}`);
+    const collisionKey = normalized.toLowerCase();
+    if (names.has(collisionKey))
+      return failure2("ZIP_DUPLICATE_ENTRY_PATH", `ZIP archive contains duplicate or colliding normalized path ${normalized}`);
+    names.add(collisionKey);
+    const platform = madeBy >>> 8;
+    const unixMode = externalAttributes >>> 16;
+    if (platform === 3 && (unixMode & 61440) === 40960)
+      return failure2("ZIP_SYMLINK_ENTRY_UNSUPPORTED", `ZIP symbolic-link entry is not supported: ${normalized}`);
+    if (localOffset + 30 > centralOffset || view.getUint32(localOffset, true) !== LOCAL_SIGNATURE)
+      return failure2("MALFORMED_ZIP", `ZIP local header for ${normalized} is missing or invalid`);
+    const localFlags = view.getUint16(localOffset + 6, true);
+    const localMethod = view.getUint16(localOffset + 8, true);
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    if (localMethod !== method || (localFlags & 2057) !== (flags & 2057))
+      return failure2("MALFORMED_ZIP", `ZIP local and central metadata disagree for ${normalized}`);
+    const localNameEnd = localOffset + 30 + localNameLength;
+    const dataStart = localNameEnd + localExtraLength;
+    const dataEnd = dataStart + compressedBytes;
+    if (localNameEnd > centralOffset || dataStart > centralOffset || dataEnd > centralOffset || dataEnd > input.byteLength)
+      return failure2("MALFORMED_ZIP", `ZIP payload bounds are invalid for ${normalized}`);
+    const localName = decodeEntryName(input.subarray(localOffset + 30, localNameEnd), (localFlags & 2048) !== 0);
+    if (localName !== decodedName)
+      return failure2("MALFORMED_ZIP", `ZIP local and central names disagree for ${normalized}`);
+    if (method === 0 && compressedBytes !== expandedBytes)
+      return failure2("MALFORMED_ZIP", `Stored ZIP entry has inconsistent sizes: ${normalized}`);
+    entries2.push({ path: normalized, compressedBytes, expandedBytes, compressionMethod: method });
+    localRanges.push({ start: localOffset, end: dataEnd, path: normalized });
+    cursor = recordEnd;
+  }
+  if (cursor !== centralOffset + centralSize)
+    return failure2("MALFORMED_ZIP", "ZIP central-directory size does not match its entries");
+  localRanges.sort((left, right) => left.start - right.start);
+  for (let index = 1; index < localRanges.length; index += 1) {
+    const previous = localRanges[index - 1];
+    const current = localRanges[index];
+    if (previous !== void 0 && current !== void 0 && current.start < previous.end)
+      return failure2("MALFORMED_ZIP", `ZIP payloads overlap: ${previous.path} and ${current.path}`);
+  }
+  return { ok: true, entries: entries2, diagnostics };
+  function failure2(code, message) {
+    diagnostics.push({ severity: "error", code, message });
+    return { ok: false, entries: [], diagnostics };
+  }
+}
+function resolveZipLimits(requested) {
+  const values = {
+    maxInputBytes: requested.maxInputBytes ?? DEFAULTS2.maxInputBytes,
+    maxExpandedBytes: requested.maxExpandedBytes ?? DEFAULTS2.maxExpandedBytes,
+    maxEntryBytes: requested.maxEntryBytes ?? DEFAULTS2.maxEntryBytes,
+    maxEntries: requested.maxEntries ?? DEFAULTS2.maxEntries,
+    maxCompressionRatio: requested.maxCompressionRatio ?? DEFAULTS2.maxCompressionRatio,
+    maxContainerDepth: requested.maxContainerDepth ?? DEFAULTS2.maxContainerDepth
+  };
+  for (const key of ["maxInputBytes", "maxExpandedBytes", "maxEntryBytes", "maxEntries", "maxContainerDepth"]) {
+    const value = values[key];
+    if (!Number.isSafeInteger(value) || value <= 0 || value > HARD[key])
+      return null;
+  }
+  if (!Number.isFinite(values.maxCompressionRatio) || values.maxCompressionRatio <= 0 || values.maxCompressionRatio > HARD.maxCompressionRatio)
+    return null;
+  return values;
+}
+function findEndOfCentralDirectory(view) {
+  const minimum = Math.max(0, view.byteLength - 22 - 65535);
+  for (let offset = view.byteLength - 22; offset >= minimum; offset -= 1) {
+    if (view.getUint32(offset, true) === EOCD_SIGNATURE && offset + 22 + view.getUint16(offset + 20, true) === view.byteLength)
+      return offset;
+  }
+  return -1;
+}
+function decodeEntryName(bytes, utf8) {
+  if (!utf8 && bytes.some((byte) => byte > 127))
+    return null;
+  try {
+    return new TextDecoder(utf8 ? "utf-8" : "ascii", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+function validateEntryPath(path) {
+  if (path.length === 0 || path.includes("\\") || path.includes("\0") || path.startsWith("/") || /^[A-Za-z]:/.test(path))
+    return null;
+  const segments = path.normalize("NFC").split("/");
+  if (segments[segments.length - 1] === "")
+    segments.pop();
+  if (segments.length === 0 || segments.some((segment) => segment.length === 0 || segment === "." || segment === ".."))
+    return null;
+  return segments.join("/");
+}
+
+// dist/formats/registry.js
+var entries = [
+  {
+    formatId: "musicxml",
+    displayName: "MusicXML score-partwise",
+    extensions: [".xml", ".musicxml"],
+    mediaTypes: ["application/vnd.recordare.musicxml+xml", "application/vnd.recordare.musicxml"],
+    status: "supported-subset",
+    import: true,
+    export: true,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: "1",
+    supportedFields: ["parts", "staves", "measures", "voices", "notes", "rests", "chords", "pitch", "duration", "meter", "clef", "key", "tempo", "supported directions and notations"],
+    knownLosses: ["unsupported MusicXML elements", "page engraving and application-specific metadata"],
+    fixturePaths: ["test/fixtures/phase-1-subset.musicxml", "test/fixtures/phase-3-multipart.musicxml"],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "musicxml-container",
+    displayName: "Compressed MusicXML package",
+    extensions: [".mxl"],
+    mediaTypes: ["application/vnd.recordare.musicxml"],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["container and rootfile selection are not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "musescore-xml",
+    displayName: "MuseScore native XML",
+    extensions: [".mscx"],
+    mediaTypes: ["application/vnd.musescore.score"],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["versioned native semantic import is not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "musescore-package",
+    displayName: "MuseScore compressed package",
+    extensions: [".mscz"],
+    mediaTypes: ["application/vnd.musescore.score"],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["ZIP metadata preflight exists, but payload decompression and deterministic MSCX score selection are not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "midi",
+    displayName: "Standard MIDI File",
+    extensions: [".mid", ".midi"],
+    mediaTypes: ["audio/midi", "audio/x-midi"],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "event-timing",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["notation reconstruction and event interchange are not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "mei",
+    displayName: "Music Encoding Initiative",
+    extensions: [".mei"],
+    mediaTypes: ["application/mei+xml"],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["MEI-to-score semantic subset is not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "abc",
+    displayName: "ABC notation",
+    extensions: [".abc"],
+    mediaTypes: ["text/vnd.abc"],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["ABC semantic parser and writer are not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "guitar-pro",
+    displayName: "Guitar Pro family",
+    extensions: [".gp", ".gpx"],
+    mediaTypes: [],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["parser specification, license, security, and fixture provenance review pending"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "capella",
+    displayName: "Capella family",
+    extensions: [".cap", ".capx"],
+    mediaTypes: [],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["parser specification, license, security, and fixture provenance review pending"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "lilypond",
+    displayName: "LilyPond source",
+    extensions: [".ly"],
+    mediaTypes: ["text/x-lilypond"],
+    status: "deferred",
+    import: false,
+    export: false,
+    fidelityClass: "bounded-semantic",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["safe bounded source parser is not implemented; source execution is never supported"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "pdf",
+    displayName: "PDF score reference",
+    extensions: [".pdf"],
+    mediaTypes: ["application/pdf"],
+    status: "reference-only",
+    import: false,
+    export: false,
+    fidelityClass: "reference-reconstruction",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["PDF is not parsed as an editable notation document; OMR is not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "score-image",
+    displayName: "Score image reference",
+    extensions: [".png", ".jpg", ".jpeg", ".tif", ".tiff", ".svg"],
+    mediaTypes: ["image/png", "image/jpeg", "image/tiff", "image/svg+xml"],
+    status: "reference-only",
+    import: false,
+    export: false,
+    fidelityClass: "reference-reconstruction",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["images are not parsed as editable notation; OMR is not implemented"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "audio",
+    displayName: "Audio reference",
+    extensions: [".wav", ".aiff", ".flac", ".mp3", ".m4a", ".ogg"],
+    mediaTypes: ["audio/wav", "audio/aiff", "audio/flac", "audio/mpeg", "audio/mp4", "audio/ogg"],
+    status: "reference-only",
+    import: false,
+    export: false,
+    fidelityClass: "reference-reconstruction",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["audio transcription is not implemented; no exact notation is inferred"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  },
+  {
+    formatId: "video",
+    displayName: "Video reference",
+    extensions: [".mp4", ".mov", ".mkv", ".webm"],
+    mediaTypes: ["video/mp4", "video/quicktime", "video/x-matroska", "video/webm"],
+    status: "reference-only",
+    import: false,
+    export: false,
+    fidelityClass: "reference-reconstruction",
+    adapterVersion: null,
+    supportedFields: [],
+    knownLosses: ["vision/audio reconstruction is not implemented; frame/time provenance is required"],
+    fixturePaths: [],
+    verificationCommand: "npm run verify"
+  }
+];
+var capabilities = Object.freeze(entries.map((entry) => Object.freeze({
+  ...entry,
+  extensions: Object.freeze([...entry.extensions]),
+  mediaTypes: Object.freeze([...entry.mediaTypes]),
+  supportedFields: Object.freeze([...entry.supportedFields]),
+  knownLosses: Object.freeze([...entry.knownLosses]),
+  fixturePaths: Object.freeze([...entry.fixturePaths])
+})));
+function listSupportedFormats() {
+  return capabilities.filter((capability) => capability.status === "supported-subset" && (capability.import || capability.export));
+}
+function listFormatCapabilities() {
+  return capabilities;
+}
+function getFormatCapability(formatId) {
+  const capability = capabilities.find((candidate) => candidate.formatId === formatId);
+  if (capability === void 0)
+    throw new Error(`Missing canonical format registry entry: ${formatId}`);
+  return capability;
+}
+
+// dist/formats/detect.js
+var MAX_SNIFF_BYTES = 16 * 1024 * 1024;
+var MAX_TEXT_PREFIX = 64 * 1024;
+function detectMusicFormat(input, options = {}) {
+  const diagnostics = [];
+  const evidence = [];
+  const bytes = inputBytes(input, options.maxInputBytes ?? MAX_SNIFF_BYTES);
+  if (bytes === null)
+    return result(null, "unknown", [], evidence, [{ severity: "error", code: "FORMAT_INPUT_LIMIT_EXCEEDED", message: "Input exceeds the format-detection byte limit" }]);
+  if (bytes.byteLength === 0)
+    return result(null, "unknown", [], evidence, [{ severity: "error", code: "EMPTY_FORMAT_INPUT", message: "Cannot identify an empty input" }]);
+  const extensionId = formatIdForExtension(options.fileName);
+  if (extensionId !== null)
+    evidence.push({ kind: "extension", value: extensionOf(options.fileName), strength: "weak" });
+  const mediaId = formatIdForMediaType(options.declaredMediaType);
+  if (mediaId !== null)
+    evidence.push({ kind: "declared-media-type", value: options.declaredMediaType ?? "", strength: "weak" });
+  let formatId = null;
+  let containerId = "plain-text";
+  let candidates = [];
+  if (startsWith(bytes, [77, 84, 104, 100])) {
+    formatId = "midi";
+    containerId = "midi-smf";
+    candidates = [formatId];
+    evidence.push({ kind: "signature", value: "MThd", strength: "strong" });
+  } else if (isZipSignature(bytes)) {
+    containerId = "zip";
+    evidence.push({ kind: "signature", value: "PK ZIP local/end record", strength: "strong" });
+    const inspection = inspectZipContainer(bytes, options);
+    if (!inspection.ok)
+      return result(null, "zip", [], evidence, inspection.diagnostics);
+    const lowerNames = inspection.entries.map(({ path }) => path.toLowerCase());
+    const mscxEntries = lowerNames.filter((path) => path.endsWith(".mscx"));
+    if (mscxEntries.length === 1)
+      candidates.push("musescore-package");
+    if (lowerNames.includes("meta-inf/container.xml"))
+      candidates.push("musicxml-container");
+    if (candidates.length === 1) {
+      formatId = candidates[0] ?? null;
+      evidence.push({ kind: "structure", value: `ZIP member names identify the ${formatId} package family`, strength: "strong" });
+    } else if (candidates.length > 0) {
+      diagnostics.push({ severity: "warning", code: "FORMAT_DETECTION_AMBIGUOUS", message: "ZIP package has structural indicators for multiple music formats" });
+    } else {
+      diagnostics.push({ severity: "warning", code: "FORMAT_DETECTION_AMBIGUOUS", message: "ZIP signature is valid but its members do not identify a supported score package" });
+    }
+  } else {
+    containerId = "plain-text";
+    const text = decodeTextPrefix(bytes);
+    if (text === null) {
+      return result(null, containerId, [], evidence, [{ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "Text format detection supports UTF-8 input only; the byte sequence is not valid UTF-8" }]);
+    }
+    const root = findXmlRoot(text);
+    if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text)) {
+      diagnostics.push({ severity: "error", code: "XML_DTD_FORBIDDEN", message: "XML DTD and entity declarations are disabled for untrusted score input" });
+      return result(null, containerId, [], evidence, diagnostics);
+    }
+    if (root === "score-partwise") {
+      formatId = "musicxml";
+      candidates = [formatId];
+      evidence.push({ kind: "structure", value: "XML score-partwise root", strength: "strong" });
+    } else if (root === "museScore") {
+      formatId = "musescore-xml";
+      candidates = [formatId];
+      evidence.push({ kind: "structure", value: "XML museScore root", strength: "strong" });
+    } else if (root === "mei") {
+      formatId = "mei";
+      candidates = [formatId];
+      evidence.push({ kind: "structure", value: "XML mei root", strength: "strong" });
+    } else if (looksLikeAbc(text)) {
+      formatId = "abc";
+      candidates = [formatId];
+      evidence.push({ kind: "structure", value: "ABC reference fields and key header", strength: "strong" });
+    } else if (looksLikeLilypond(text)) {
+      formatId = "lilypond";
+      candidates = [formatId];
+      evidence.push({ kind: "structure", value: "LilyPond source directive", strength: "strong" });
+    }
+  }
+  if (formatId !== null) {
+    if (extensionId !== null && extensionId !== formatId && !isContainerAlias(formatId, extensionId)) {
+      diagnostics.push({ severity: "warning", code: "FORMAT_HINT_MISMATCH", message: `File extension ${extensionOf(options.fileName)} suggests ${extensionId}, but content identifies ${formatId}` });
+    }
+    if (mediaId !== null && mediaId !== formatId && !isContainerAlias(formatId, mediaId)) {
+      diagnostics.push({ severity: "warning", code: "FORMAT_MEDIA_TYPE_MISMATCH", message: `Declared media type suggests ${mediaId}, but content identifies ${formatId}` });
+    }
+  } else if (candidates.length === 0 && !diagnostics.some(({ code }) => code === "FORMAT_DETECTION_AMBIGUOUS")) {
+    if (extensionId !== null || mediaId !== null)
+      diagnostics.push({ severity: "warning", code: "FORMAT_HINT_UNVERIFIED", message: "A filename extension or media type was supplied, but input content does not verify a known format" });
+    else
+      diagnostics.push({ severity: "warning", code: "UNSUPPORTED_FILE_FORMAT", message: "Input content does not match a recognized music format signature" });
+  }
+  return result(formatId, containerId, candidates, evidence, diagnostics);
+}
+function inputBytes(input, maxBytes) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || maxBytes > MAX_SNIFF_BYTES)
+    return null;
+  if (input instanceof Uint8Array)
+    return input.byteLength <= maxBytes ? input : null;
+  if (input.length > maxBytes)
+    return null;
+  const bytes = new TextEncoder().encode(input);
+  return bytes.byteLength <= maxBytes ? bytes : null;
+}
+function decodeTextPrefix(bytes) {
+  const prefix = bytes.subarray(0, Math.min(bytes.byteLength, MAX_TEXT_PREFIX));
+  let start = 0;
+  if (prefix.length >= 3 && prefix[0] === 239 && prefix[1] === 187 && prefix[2] === 191)
+    start = 3;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(prefix.subarray(start), { stream: true });
+  } catch {
+    return null;
+  }
+}
+function findXmlRoot(source) {
+  const withoutProlog = source.replace(/^\uFEFF?\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*/, "");
+  if (/^<!DOCTYPE\b/i.test(withoutProlog)) {
+    const doctypeRoot = /^<!DOCTYPE\s+([A-Za-z_][\w.:-]*)\b/i.exec(withoutProlog)?.[1];
+    if (doctypeRoot !== void 0)
+      return doctypeRoot.split(":").pop() ?? doctypeRoot;
+  }
+  const match = /^<([A-Za-z_][\w.:-]*)\b/.exec(withoutProlog);
+  if (match?.[1] === void 0)
+    return null;
+  const qualifiedNameParts = match[1].split(":");
+  const name = qualifiedNameParts[qualifiedNameParts.length - 1] ?? match[1];
+  return name;
+}
+function looksLikeAbc(source) {
+  const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/).slice(0, 40).map((line) => line.trim());
+  const reference = lines.findIndex((line) => /^X:\s*\d+\s*$/.test(line));
+  const key = lines.findIndex((line) => /^K:\s*[^\s%]+/.test(line));
+  return reference >= 0 && key > reference && lines.slice(key + 1).some((line) => /[A-Ga-gzZ|]/.test(line));
+}
+function looksLikeLilypond(source) {
+  return /(?:^|\n)\s*\\version\s+"[^"]+"/.test(source) || /(?:^|\n)\s*\\score\s*\{/.test(source);
+}
+function formatIdForExtension(fileName) {
+  const extension = extensionOf(fileName);
+  if (extension.length === 0)
+    return null;
+  for (const format2 of listFormatCapabilities())
+    if (format2.extensions.includes(extension))
+      return format2.formatId;
+  return null;
+}
+function formatIdForMediaType(mediaType) {
+  if (mediaType === void 0)
+    return null;
+  const base = mediaType.split(";", 1)[0]?.trim().toLowerCase();
+  if (base === void 0)
+    return null;
+  for (const format2 of listFormatCapabilities())
+    if (format2.mediaTypes.some((candidate) => candidate.toLowerCase() === base))
+      return format2.formatId;
+  return null;
+}
+function extensionOf(fileName) {
+  if (fileName === void 0)
+    return "";
+  const pathParts = fileName.split(/[\\/]/);
+  const name = pathParts[pathParts.length - 1] ?? fileName;
+  const index = name.lastIndexOf(".");
+  return index < 0 ? "" : name.slice(index).toLowerCase();
+}
+function isZipSignature(bytes) {
+  return bytes.length >= 4 && bytes[0] === 80 && bytes[1] === 75 && (bytes[2] === 3 && bytes[3] === 4 || bytes[2] === 5 && bytes[3] === 6 || bytes[2] === 7 && bytes[3] === 8);
+}
+function startsWith(bytes, signature) {
+  return signature.every((byte, index) => bytes[index] === byte);
+}
+function isContainerAlias(actual, hinted) {
+  return actual === "musescore-package" && hinted === "musescore-xml" || actual === "musicxml-container" && hinted === "musicxml";
+}
+function result(formatId, containerId, candidates, evidence, diagnostics) {
+  return { formatId, containerId, candidates, evidence, diagnostics };
+}
+
+// dist/formats/contracts.js
+function emptyLossReport() {
+  return { lossy: false, entries: [] };
+}
+function lossReport(entries2) {
+  return { lossy: entries2.some((entry) => entry.action !== "preserved"), entries: entries2 };
+}
+
+// dist/formats/api.js
+function importMusic(input, options = {}) {
+  const detected = detectMusicFormat(input, {
+    ...options.fileName === void 0 ? {} : { fileName: options.fileName },
+    ...options.declaredMediaType === void 0 ? {} : { declaredMediaType: options.declaredMediaType },
+    ...options.limits?.maxInputBytes === void 0 ? {} : { maxInputBytes: options.limits.maxInputBytes },
+    ...options.limits?.maxExpandedBytes === void 0 ? {} : { maxExpandedBytes: options.limits.maxExpandedBytes },
+    ...options.limits?.maxEntryBytes === void 0 ? {} : { maxEntryBytes: options.limits.maxEntryBytes },
+    ...options.limits?.maxEntries === void 0 ? {} : { maxEntries: options.limits.maxEntries },
+    ...options.limits?.maxCompressionRatio === void 0 ? {} : { maxCompressionRatio: options.limits.maxCompressionRatio },
+    ...options.limits?.maxContainerDepth === void 0 ? {} : { maxContainerDepth: options.limits.maxContainerDepth }
+  });
+  const formatId = options.formatId ?? detected.formatId ?? (detected.candidates.length === 1 ? detected.candidates[0] ?? null : null);
+  const diagnostics = [...detected.diagnostics];
+  if (formatId === null)
+    return failedImport(null, detected.containerId, diagnostics);
+  const capability = getFormatCapability(formatId);
+  if (detected.formatId !== null && detected.formatId !== formatId) {
+    diagnostics.push({ severity: "error", code: "FORMAT_SELECTION_MISMATCH", message: `Requested format ${formatId} conflicts with content identified as ${detected.formatId}` });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (detected.formatId === null && !detected.candidates.includes(formatId)) {
+    diagnostics.push({ severity: "error", code: "FORMAT_SELECTION_UNVERIFIED", message: `Requested format ${formatId} is not supported by the input's detected content` });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (!capability.import || capability.adapterVersion === null) {
+    diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (formatId !== "musicxml") {
+    diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  const source = textSource(input);
+  if (source === null) {
+    diagnostics.push({ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "MusicXML byte input must be valid UTF-8" });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(source)) {
+    if (!diagnostics.some(({ code }) => code === "XML_DTD_FORBIDDEN"))
+      diagnostics.push({ severity: "error", code: "XML_DTD_FORBIDDEN", message: "XML DTD and entity declarations are disabled for untrusted score input" });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  const textLimit = options.limits?.maxTextBytes ?? 5 * 1024 * 1024;
+  const textBytes = new TextEncoder().encode(source).byteLength;
+  if (!Number.isSafeInteger(textLimit) || textLimit <= 0 || textLimit > 16 * 1024 * 1024) {
+    diagnostics.push({ severity: "error", code: "INVALID_FORMAT_LIMIT", message: "maxTextBytes must be a positive safe integer no greater than 16777216" });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (textBytes > textLimit) {
+    diagnostics.push({ severity: "error", code: "FORMAT_TEXT_LIMIT_EXCEEDED", message: `Text input exceeds ${textLimit} UTF-8 bytes` });
+    return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  const parsed = parseMusicXml(source, {
+    ...options.limits?.maxInputBytes === void 0 ? {} : { maxInputBytes: options.limits.maxInputBytes },
+    ...options.limits?.maxNestingDepth === void 0 ? {} : { maxXmlDepth: options.limits.maxNestingDepth }
+  });
+  const allDiagnostics = [...diagnostics, ...parsed.diagnostics];
+  const report = lossReport(parsed.diagnostics.filter((item) => item.severity === "warning").map((item) => ({
+    code: item.code,
+    field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(),
+    action: item.code.includes("UNSUPPORTED") ? "unsupported" : "omitted",
+    message: item.message
+  })));
+  return {
+    formatId,
+    containerId: detected.containerId,
+    adapterVersion: capability.adapterVersion,
+    fidelityClass: capability.fidelityClass,
+    document: parsed.document,
+    diagnostics: allDiagnostics,
+    lossReport: report
+  };
+}
+function exportMusic(document, formatId, _options = {}) {
+  const capability = getFormatCapability(formatId);
+  if (!capability.export || capability.adapterVersion === null) {
+    const diagnostic2 = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `Export adapter for ${formatId} is not implemented; registry status is ${capability.status}` };
+    return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion ?? "0", fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic2], lossReport: emptyLossReport() };
+  }
+  if (formatId !== "musicxml") {
+    const diagnostic2 = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `No export adapter is available for ${formatId}` };
+    return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic2], lossReport: emptyLossReport() };
+  }
+  const exported = exportMusicXml(document);
+  const report = lossReport(exported.diagnostics.map((item) => ({
+    code: item.code,
+    field: item.code.replace(/^EXPORT_/, "").toLowerCase(),
+    action: item.code.includes("NOT_PRESERVED") || item.code.includes("NOT_REPRESENTED") ? "omitted" : "transformed",
+    message: item.message
+  })));
+  return { formatId, containerId: "plain-text", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: exported.source, diagnostics: exported.diagnostics, lossReport: report };
+}
+function textSource(input) {
+  if (typeof input === "string")
+    return input;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(input);
+  } catch {
+    return null;
+  }
+}
+function failedImport(formatId, containerId, diagnostics) {
+  return { formatId, containerId, adapterVersion: null, fidelityClass: null, document: null, diagnostics, lossReport: emptyLossReport() };
+}
+
 // dist/index.js
 var NOTATION_ENGINE_VERSION = "0.1.0";
 export {
@@ -5752,15 +6463,18 @@ export {
   compareTimingPositions,
   createHistory,
   createScore,
+  detectMusicFormat,
   directionMark,
   dotForEvent,
   duration,
   durationValue,
   effectiveTimingDuration,
+  emptyLossReport,
   engraveMeasure,
   engraveScore,
   eventAnchor,
   eventX,
+  exportMusic,
   exportMusicXml,
   flagForDuration,
   flagForStem,
@@ -5768,10 +6482,15 @@ export {
   glyphDefinition,
   glyphIdForAccidental,
   greatestCommonDivisor,
+  importMusic,
+  inspectZipContainer,
   instrumentTranspositionPolicy,
   layoutScore,
   layoutTablature,
   linkTablature,
+  listFormatCapabilities,
+  listSupportedFormats,
+  lossReport,
   lyricMark,
   notehead,
   parseCommand,

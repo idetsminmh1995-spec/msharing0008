@@ -14,12 +14,12 @@ assert.equal(packageJson.exports.types, "./dist/index.d.ts");
 
 const runtime = await import(new URL("../dist/index.js", import.meta.url));
 assert.equal(runtime.NOTATION_ENGINE_VERSION, packageJson.version);
-for (const name of ["parseMusicXml", "exportMusicXml", "createScore", "serializeScore", "validateScore", "applyCommand", "applyTransaction", "layoutScore", "renderScoreSvg", "renderScoreLayoutSvg", "engraveScore", "transposeScore"]) {
+for (const name of ["parseMusicXml", "exportMusicXml", "createScore", "serializeScore", "validateScore", "applyCommand", "applyTransaction", "layoutScore", "renderScoreSvg", "renderScoreLayoutSvg", "engraveScore", "transposeScore", "detectMusicFormat", "listSupportedFormats", "listFormatCapabilities", "importMusic", "exportMusic", "inspectZipContainer"]) {
   assert.equal(typeof runtime[name], "function", `missing public runtime export: ${name}`);
 }
 
 const declarations = await readFile(new URL("../dist/index.d.ts", import.meta.url), "utf8");
-for (const declaration of ["MusicXmlParseOptions", "ScoreDocument", "LayoutOptions", "SvgRenderOptions", "ScoreCommand"]) {
+for (const declaration of ["MusicXmlParseOptions", "ScoreDocument", "LayoutOptions", "SvgRenderOptions", "ScoreCommand", "FormatCapability", "ImportRequest", "MusicImportResult", "LossReport", "FormatDetectionResult"]) {
   assert.ok(declarations.includes(declaration), `missing public type declaration: ${declaration}`);
 }
 
