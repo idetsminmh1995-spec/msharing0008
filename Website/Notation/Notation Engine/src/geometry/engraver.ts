@@ -334,7 +334,7 @@ function engraveMeasureCore(
   };
   const staff = staffGeometry(context, measure.id);
   const voices = measure.voices.map((voice) => engraveVoice(voice, context, diagnostics));
-  const marks = resolveCollisionAwareMarks(voices, collectMarks(measure, voices, context), context, diagnostics);
+  const marks = resolveCollisionAwareMarks(voices, collectMarks(measure, voices, context, diagnostics), context, diagnostics);
   const allGeometry: GeometryBase[] = [
     staff,
     ...voices.flatMap((voice) => [
@@ -722,7 +722,7 @@ function tieSourceId(fromRecord: SpanEventRecord, from: NoteheadGeometry, toReco
   return `${fromRecord.event.id}-pitch-${from.pitchIndex}-tie-${toRecord.event.id}-pitch-${to.pitchIndex}`;
 }
 
-function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], context: GeometryMeasureContext): MarkGeometry[] {
+function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], context: GeometryMeasureContext, diagnostics: Diagnostic[]): MarkGeometry[] {
   const anchorByEvent = new Map(voices.flatMap((voice) => voice.anchors.map((anchor) => [anchor.eventId, anchor] as const)));
   const firstX = voices[0]?.anchors[0]?.x ?? context.originX + context.staffSpace * 2;
   const verses = [...new Set(measure.voices.flatMap((voice) => voice.events.flatMap((event) =>
@@ -730,6 +730,13 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
   )))].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
   const lyricLaneContext = verses.length === 0 ? context : { ...context, originY: context.originY + context.staffSpace * (3 + verses.length * 1.2) };
   const lyricAnchors: Array<{ readonly verse: string; readonly x: number }> = [];
+  const lyricEntries: Array<{
+    readonly eventId: string;
+    readonly lyric: NonNullable<NoteEvent["lyricSyllables"]>[number];
+    readonly anchorX: number;
+    readonly verseIndex: number;
+    readonly markIndex: number;
+  }> = [];
   for (const voice of measure.voices) for (const event of voice.events) {
     if (event.kind !== "note" && event.kind !== "chord") continue;
     const x = anchorByEvent.get(event.id)?.x ?? firstX;
@@ -759,11 +766,13 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
       const anchorX = anchorByEvent.get(event.id)?.x ?? firstX;
       if (event.kind !== "unpitched" && (event.lyricSyllables?.length ?? 0) > 0) {
         for (const [index, lyric] of (event.lyricSyllables ?? []).entries()) {
-          const separator = lyric.syllabic === "begin" || lyric.syllabic === "middle" ? "-" : "";
           const elision = lyric.elision ?? "";
           const extender = lyric.extend === "start" || lyric.extend === "continue" ? " ‾" : "";
-          const mark = lyricMark(`${event.id}-lyric-${lyric.verse}-${index + 1}`, `${lyric.text}${separator}${elision}${extender}`, anchorX, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
+          const verseIndex = Math.max(0, verses.indexOf(lyric.verse));
+          const mark = lyricMark(`${event.id}-lyric-${lyric.verse}-${index + 1}`, `${lyric.text}${elision}${extender}`, anchorX, context, lyric.verse, verseIndex);
+          const markIndex = marks.length;
           marks.push({ ...mark, eventId: event.id });
+          lyricEntries.push({ eventId: event.id, lyric, anchorX, verseIndex, markIndex });
           if (lyric.extend === "start" || lyric.extend === "continue") {
             const next = lyricAnchors.find((candidate) => candidate.verse === lyric.verse && candidate.x > anchorX + context.staffSpace * 0.25);
             const extenderMark = next === undefined ? undefined : lyricExtenderMark(`${event.id}-lyric-${lyric.verse}-extender-${index + 1}`, anchorX + context.staffSpace, next.x - context.staffSpace * 1.5, context, lyric.verse, Math.max(0, verses.indexOf(lyric.verse)));
@@ -787,6 +796,53 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
         marks.push(stringTechniqueMark(`${event.id}-technique-${index + 1}`, event.id, technique, anchorX, (event.articulations?.length ?? 0) + index, context));
       }
     }
+  }
+  for (const entry of lyricEntries) {
+    const { lyric } = entry;
+    if (lyric.syllabic !== "begin" && lyric.syllabic !== "middle") continue;
+    const currentMark = marks[entry.markIndex];
+    if (currentMark === undefined) continue;
+    const next = lyricEntries
+      .filter((candidate) => candidate.lyric.verse === lyric.verse && candidate.anchorX > entry.anchorX + context.staffSpace * 0.25)
+      .sort((left, right) => left.anchorX - right.anchorX || left.eventId.localeCompare(right.eventId))[0];
+    const elision = lyric.elision ?? "";
+    const extender = lyric.extend === "start" || lyric.extend === "continue" ? " ‾" : "";
+    if (next === undefined) {
+      const fallback = lyricMark(currentMark.sourceId, `${lyric.text}-${elision}${extender}`, entry.anchorX, context, lyric.verse, entry.verseIndex);
+      marks[entry.markIndex] = { ...fallback, eventId: entry.eventId };
+      continue;
+    }
+    const nextMark = marks[next.markIndex];
+    if (nextMark === undefined) continue;
+    const gapStart = currentMark.bounds.x + currentMark.bounds.width;
+    const gapEnd = nextMark.bounds.x;
+    const minimumGap = context.staffSpace * 1.5;
+    if (gapEnd - gapStart < minimumGap) {
+      diagnostics.push({
+        severity: "warning",
+        code: "GEOMETRY_LYRIC_HYPHEN_UNRESOLVED",
+        message: `Lyric hyphen for event ${entry.eventId}, verse ${lyric.verse} has insufficient same-measure space; separator omitted`,
+      });
+      continue;
+    }
+    const hyphen = lyricMark(`${currentMark.sourceId}-hyphen`, "-", (gapStart + gapEnd) / 2, context, lyric.verse, entry.verseIndex);
+    const placedHyphen: MarkGeometry = { ...hyphen, kind: "lyric-hyphen", eventId: entry.eventId };
+    const overlapsLyricGeometry = marks.some((other, index) => {
+      if (index === entry.markIndex || index === next.markIndex || (other.kind !== "lyric" && other.kind !== "lyric-hyphen") || other.verse !== lyric.verse) return false;
+      return placedHyphen.bounds.x < other.bounds.x + other.bounds.width &&
+        placedHyphen.bounds.x + placedHyphen.bounds.width > other.bounds.x &&
+        placedHyphen.bounds.y < other.bounds.y + other.bounds.height &&
+        placedHyphen.bounds.y + placedHyphen.bounds.height > other.bounds.y;
+    });
+    if (overlapsLyricGeometry) {
+      diagnostics.push({
+        severity: "warning",
+        code: "GEOMETRY_LYRIC_HYPHEN_UNRESOLVED",
+        message: `Lyric hyphen for event ${entry.eventId}, verse ${lyric.verse} collides with same-verse lyric geometry; separator omitted`,
+      });
+      continue;
+    }
+    marks.push(placedHyphen);
   }
   return marks;
 }

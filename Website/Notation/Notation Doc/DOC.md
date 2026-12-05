@@ -2971,3 +2971,42 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 Controls are measure-owned and navigation is evaluated independently per part. The engine reports mismatched part visit sequences but does not reconcile them, assign controls to individual staves/voices, or invoke a host application's playback scheduler. D.C./D.S. are one-shot jumps per part; To Coda is armed by the first such jump and the first matching coda is taken; Fine terminates only after a navigation jump. This is not complete MusicXML navigation or application playback integration.
+
+
+## Phase 7X — bounded same-measure lyric-hyphen placement
+
+**Date:** 2026-12-05
+
+**Status:** Implemented for the bounded same-measure subset; Phase 7 remains in progress.
+
+### Scope and implementation
+
+MusicXML syllabic `begin` and `middle` hyphens are now explicit renderer-neutral `lyric-hyphen` marks rather than suffix characters on the lyric label whenever the next lyric of the same verse is available in the same measure. Placement is deterministic: the engraver uses the existing approximate lyric-label bounds, requires a gap of at least 1.5 staff spaces, centers a staff-space-wide separator in that gap, and rejects overlap with other same-verse lyric geometry such as extenders. Insufficient space or a same-verse collision omits the separator and emits stable warning `GEOMETRY_LYRIC_HYPHEN_UNRESOLVED`. With no next same-measure target, the existing inline trailing-hyphen appearance is retained as a bounded measure-boundary fallback.
+
+SVG emits the separate hyphen with stable source/event/verse metadata and accessible label `lyric syllable separator`. The owned tests cover clear-gap placement, non-overlap against adjacent lyric bounds, explicit resolution diagnostics under squeezed spacing and same-verse extender collisions, the inline boundary fallback, SVG accessibility/source metadata, and semantic MusicXML round-trip.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/render/svg.ts`
+- `Website/Notation/Notation Engine/test/phase-7-lyrics-dynamics.test.mjs`
+- `Website/Notation/Notation Engine/test/musicxml.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass; npm reported one moderate advisory in the unchanged dependency tree
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/phase-7-lyrics-dynamics.test.mjs -> 2 passed, 0 failed
+npm run verify -> pass; 181 passed, 0 failed, 3 remaining Phase 7 TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+This slice handles only same-measure spacing. Cross-measure/system target resolution and continuation remain open; when there is no same-measure target, the inline fallback is retained rather than guessing a cross-measure layout. The width calculation follows the engine's approximate text geometry and is not a font-specific text measurement or a claim of universal lyric engraving convention. Phase 7 as a whole remains in progress.

@@ -245,16 +245,25 @@ test("round-trips lyric verses, syllables, elision, and extensions with determin
   const lyrics = geometry.staves[0].measures[0].marks.filter(({ kind }) => kind === "lyric");
   assert.equal(lyrics.length, 4);
   assert.deepEqual(lyrics.map(({ verse, value }) => ({ verse, value })), [
-    { verse: "1", value: "hel-" },
+    { verse: "1", value: "hel" },
     { verse: "2", value: "hi" },
     { verse: "1", value: "lo‿" },
     { verse: "2", value: "there ‾" },
   ]);
+  const hyphens = geometry.staves[0].measures[0].marks.filter(({ kind }) => kind === "lyric-hyphen");
+  assert.equal(hyphens.length, 1);
+  assert.equal(hyphens[0].value, "-");
+  const firstSyllable = lyrics.find(({ eventId, verse }) => eventId === events[0].id && verse === "1");
+  const nextSyllable = lyrics.find(({ eventId, verse }) => eventId === events[1].id && verse === "1");
+  assert.ok(hyphens[0].bounds.x >= firstSyllable.bounds.x + firstSyllable.bounds.width);
+  assert.ok(hyphens[0].bounds.x + hyphens[0].bounds.width <= nextSyllable.bounds.x);
   assert.ok(lyrics.find(({ verse }) => verse === "2").anchor.y > lyrics.find(({ verse }) => verse === "1").anchor.y);
   const svg = renderScoreSvg(geometry, { document: parsed.document }).svg;
   assert.match(svg, /data-verse="1"/);
   assert.match(svg, /data-verse="2"/);
-  assert.match(svg, /hel-/);
+  assert.match(svg, /hel/);
+  assert.match(svg, /data-kind="lyric-hyphen"/);
+  assert.match(svg, /aria-label="lyric syllable separator"/);
   assert.match(svg, /there ‾/);
 
   const invalid = structuredClone(parsed.document);
