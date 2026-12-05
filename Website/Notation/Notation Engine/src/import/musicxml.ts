@@ -196,7 +196,7 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
     ...(instrumentName === undefined && transposition === undefined ? {} : {
       instrument: {
         name: instrumentName ?? partNames.get(partId) ?? partName(partId),
-        family: "other" as const,
+        family: instrumentFamilyForName(instrumentName ?? partNames.get(partId) ?? partName(partId)),
         ...(transposition === undefined ? {} : { transposition }),
       },
     }),
@@ -1139,6 +1139,14 @@ function attr(node: XmlNode | undefined, name: string): string | undefined {
 
 function partName(id: string): string {
   return id.startsWith("P") ? id : `Part ${id}`;
+}
+
+function instrumentFamilyForName(name: string): "plucked" | "strings" | "percussion" | "other" {
+  const normalized = name.trim().toLowerCase();
+  if (normalized.includes("bass drum") || normalized.includes("percussion") || normalized.includes("drum kit")) return "percussion";
+  if (normalized.includes("guitar") || normalized.includes("banjo") || normalized.includes("mandolin") || normalized.includes("ukulele") || normalized === "bass" || normalized.includes("bass guitar") || normalized.includes("electric bass")) return "plucked";
+  if (normalized.includes("violin") || normalized.includes("viola") || normalized.includes("cello") || normalized.includes("double bass") || normalized.includes("contrabass")) return "strings";
+  return "other";
 }
 
 function decodeXml(value: string): string {

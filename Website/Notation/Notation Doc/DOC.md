@@ -2531,3 +2531,44 @@ node --test test/layout-render.test.mjs test/phase-7-remaining.test.mjs -> pass;
 ### Limits and gate decision
 
 The policy is intentionally bounded to one- or two-staff keyboard parts and does not infer a universal keyboard instrument taxonomy from arbitrary MusicXML names. Cross-staff beaming remains limited to explicit numbered beam markers within a same-measure same-voice group; unrelated intersections remain diagnostics rather than automatic collision repair. The owned Piano acceptance is expanded and documented, but universal piano notation and commercial engraving parity are not claimed.
+
+## 2026-12-05 — Bounded Guitar/Bass standard-notation and policy slice
+
+**Status:** Bounded-supported for the owned standard-notation family/transposition/loss-diagnostic subset; Guitar/Bass-specific marks and tablature remain open. Phase 7 remains in progress.
+
+### Completed work
+
+- MusicXML instrument names now infer the `plucked` family for Guitar, Bass Guitar, Electric Bass, and the related owned plucked-name subset; bass drum/percussion names remain percussion and common bowed-string names remain strings.
+- Added an optional inclusive written-range policy to `InstrumentMetadata`. `validateScore()` reports invalid range ordering as `INVALID_INSTRUMENT_RANGE` and notes outside a valid declared range as `INSTRUMENT_RANGE_EXCEEDED` without mutating or rejecting the standard-notation document.
+- Added an owned Guitar/Bass MusicXML fixture with standard pitches, octave transposition metadata, and deterministic written-to-concert / concert-to-written tests.
+- MusicXML export now reports `EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED` for family metadata and `EXPORT_INSTRUMENT_RANGE_NOT_PRESERVED` for engine-only range policy metadata. Unsupported MusicXML technical marks such as string/fret tablature data continue to emit `UNSUPPORTED_NOTATION` rather than being silently discarded.
+- The remaining Phase 7 TODO was narrowed to supported Guitar/Bass-specific marks and deterministic rendering; linked tablature remains a separate TODO.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-guitar-bass.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-guitar-bass.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-octave-transposition.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Web/Web/notation-engine.js` (generated browser bundle)
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm ci --ignore-scripts                         -> pass
+npm run verify                                  -> pass; 155 passed, 0 failed, 8 TODO
+npm run release:check                           -> pass; 39-file private tarball preview
+node --test test/phase-7-guitar-bass.test.mjs \
+  test/phase-7-octave-transposition.test.mjs    -> pass; 5 passed, 0 failed
+```
+
+`git diff --check` passed, and a fresh `git fetch origin main` confirmed the implementation started from and has not diverged from the remote baseline before commit. No user-facing Guitar/Bass panel, tablature editor, string/fret semantic model, or Writer Engine/UI code was added.
+
+### Limits and gate decision
+
+This slice does not mark the full Guitar/Bass acceptance complete. The engine currently diagnoses, but does not model or render, linked tablature string/fret assignments or Guitar/Bass-specific technical marks. The optional range is written-pitch policy metadata and is intentionally not serialized into the current MusicXML subset. The completed claims are limited to the owned standard-notation fixture, instrument family inference, instrument transposition, range diagnostics, deterministic round-trip, and explicit MusicXML loss diagnostics.

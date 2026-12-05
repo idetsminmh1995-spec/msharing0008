@@ -125,9 +125,17 @@ function validateScore(document) {
       if (!instrumentFamilies.has(part.instrument.family)) {
         diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_FAMILY", message: `Part ${part.id} instrument family is unsupported` });
       }
+      if (part.instrument.range !== void 0) {
+        validatePitch(part.instrument.range.lowest, `${part.id}-instrument-range-lowest`, diagnostics);
+        validatePitch(part.instrument.range.highest, `${part.id}-instrument-range-highest`, diagnostics);
+        if (isValidPitch(part.instrument.range.lowest) && isValidPitch(part.instrument.range.highest) && pitchMidi(part.instrument.range.lowest) > pitchMidi(part.instrument.range.highest)) {
+          diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_RANGE", message: `Part ${part.id} instrument range lowest pitch must not exceed highest pitch` });
+        }
+      }
       if (part.instrument.transposition !== void 0 && (!Number.isInteger(part.instrument.transposition.chromaticSemitones) || !Number.isInteger(part.instrument.transposition.diatonicSteps) || part.instrument.transposition.octaveChange !== void 0 && !Number.isInteger(part.instrument.transposition.octaveChange))) {
         diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_TRANSPOSITION", message: `Part ${part.id} instrument transposition must use integer chromatic, diatonic, and octave intervals` });
       }
+      validateInstrumentRange(part, diagnostics);
     }
     if (part.staves.length === 0) {
       diagnostics.push({
@@ -461,6 +469,30 @@ function validateTuplet(tuplet, eventId, diagnostics) {
     });
   }
 }
+function validateInstrumentRange(part, diagnostics) {
+  const range = part.instrument?.range;
+  if (range === void 0 || !isValidPitch(range.lowest) || !isValidPitch(range.highest))
+    return;
+  for (const staff of part.staves)
+    for (const measure of staff.measures)
+      for (const voice of measure.voices)
+        for (const event of voice.events) {
+          const pitches = event.kind === "note" ? [event.pitch] : event.kind === "chord" ? event.pitches : [];
+          for (const pitch of pitches) {
+            if (!isValidPitch(pitch))
+              continue;
+            if (pitchMidi(pitch) < pitchMidi(range.lowest) || pitchMidi(pitch) > pitchMidi(range.highest))
+              diagnostics.push({ severity: "warning", code: "INSTRUMENT_RANGE_EXCEEDED", message: `Part ${part.id} event ${event.id} is outside the declared written range` });
+          }
+        }
+}
+function isValidPitch(pitch) {
+  return pitch !== null && typeof pitch === "object" && ["A", "B", "C", "D", "E", "F", "G"].includes(pitch.step) && Number.isInteger(pitch.octave) && Number.isFinite(pitch.alter);
+}
+function pitchMidi(pitch) {
+  const natural = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  return (pitch.octave + 1) * 12 + natural[pitch.step] + pitch.alter;
+}
 function validatePitch(pitch, eventId, diagnostics) {
   if (!"ABCDEFG".includes(pitch.step)) {
     diagnostics.push({
@@ -754,7 +786,7 @@ function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclar
     ...instrumentName === void 0 && transposition === void 0 ? {} : {
       instrument: {
         name: instrumentName ?? partNames.get(partId) ?? partName(partId),
-        family: "other",
+        family: instrumentFamilyForName(instrumentName ?? partNames.get(partId) ?? partName(partId)),
         ...transposition === void 0 ? {} : { transposition }
       }
     }
@@ -1754,6 +1786,16 @@ function attr(node, name) {
 function partName(id) {
   return id.startsWith("P") ? id : `Part ${id}`;
 }
+function instrumentFamilyForName(name) {
+  const normalized = name.trim().toLowerCase();
+  if (normalized.includes("bass drum") || normalized.includes("percussion") || normalized.includes("drum kit"))
+    return "percussion";
+  if (normalized.includes("guitar") || normalized.includes("banjo") || normalized.includes("mandolin") || normalized.includes("ukulele") || normalized === "bass" || normalized.includes("bass guitar") || normalized.includes("electric bass"))
+    return "plucked";
+  if (normalized.includes("violin") || normalized.includes("viola") || normalized.includes("cello") || normalized.includes("double bass") || normalized.includes("contrabass"))
+    return "strings";
+  return "other";
+}
 function decodeXml(value) {
   return value.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 }
@@ -1780,6 +1822,8 @@ function exportMusicXml(document) {
     const declaredInstrumentIds = new Set((part.instrumentDeclarations ?? []).map(({ id }) => id));
     if (part.instrument !== void 0 && part.instrument.family !== "other")
       diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", message: `Part ${part.id} instrument family '${part.instrument.family}' has no equivalent in the current MusicXML export subset` });
+    if (part.instrument?.range !== void 0)
+      diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_RANGE_NOT_PRESERVED", message: `Part ${part.id} instrument written range is engine policy metadata and is not representable in the current MusicXML export subset` });
     part.staves.forEach((staff, staffIndex) => {
       if (staff.name !== `${part.id} staff ${staffIndex + 1}`)
         diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_NAME_NOT_PRESERVED", message: `Staff ${staff.id} name cannot be represented by the current MusicXML export subset` });

@@ -13,6 +13,7 @@ export function exportMusicXml(document: ScoreDocument): MusicXmlExportResult {
   for (const part of document.parts) {
     const declaredInstrumentIds = new Set((part.instrumentDeclarations ?? []).map(({ id }) => id));
     if (part.instrument !== undefined && part.instrument.family !== "other") diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", message: `Part ${part.id} instrument family '${part.instrument.family}' has no equivalent in the current MusicXML export subset` });
+    if (part.instrument?.range !== undefined) diagnostics.push({ severity: "warning", code: "EXPORT_INSTRUMENT_RANGE_NOT_PRESERVED", message: `Part ${part.id} instrument written range is engine policy metadata and is not representable in the current MusicXML export subset` });
     part.staves.forEach((staff, staffIndex) => {
       if (staff.name !== `${part.id} staff ${staffIndex + 1}`) diagnostics.push({ severity: "warning", code: "EXPORT_STAFF_NAME_NOT_PRESERVED", message: `Staff ${staff.id} name cannot be represented by the current MusicXML export subset` });
       const warnedLabels = new Set<string>();

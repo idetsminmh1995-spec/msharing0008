@@ -17,7 +17,7 @@ test("retains octave-transposing instrument metadata and converts written and co
   assert.deepEqual(validateScore(parsed.document), []);
   assert.deepEqual(parsed.document.parts[0].instrument, {
     name: "Guitar",
-    family: "other",
+    family: "plucked",
     transposition: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 },
   });
   assert.deepEqual(firstPitch(parsed.document), { step: "E", alter: 0, octave: 4 });
@@ -30,7 +30,7 @@ test("retains octave-transposing instrument metadata and converts written and co
   assert.deepEqual(firstPitch(written.document), { step: "E", alter: 0, octave: 4 });
 
   const exported = exportMusicXml(parsed.document);
-  assert.deepEqual(exported.diagnostics, []);
+  assert.deepEqual(exported.diagnostics.map(({ code }) => code), ["EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED"]);
   assert.match(exported.source, /<transpose><diatonic>0<\/diatonic><chromatic>0<\/chromatic><octave-change>-1<\/octave-change><\/transpose>/);
   const roundTrip = parseMusicXml(exported.source);
   assert.deepEqual(roundTrip.diagnostics, []);

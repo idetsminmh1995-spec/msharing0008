@@ -166,6 +166,8 @@ export type InstrumentFamily = "keyboard" | "percussion" | "plucked" | "strings"
 export interface InstrumentMetadata {
   readonly name: string;
   readonly family: InstrumentFamily;
+  /** Optional inclusive written-pitch range; this is policy metadata, not a tablature model. */
+  readonly range?: Readonly<{ readonly lowest: Pitch; readonly highest: Pitch }>;
   readonly transposition?: Readonly<{ readonly chromaticSemitones: number; readonly diatonicSteps: number; readonly octaveChange?: number }>;
 }
 
@@ -266,9 +268,17 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
       if (!instrumentFamilies.has(part.instrument.family)) {
         diagnostics.push({ severity: "error", code: "UNSUPPORTED_INSTRUMENT_FAMILY", message: `Part ${part.id} instrument family is unsupported` });
       }
+      if (part.instrument.range !== undefined) {
+        validatePitch(part.instrument.range.lowest, `${part.id}-instrument-range-lowest`, diagnostics);
+        validatePitch(part.instrument.range.highest, `${part.id}-instrument-range-highest`, diagnostics);
+        if (isValidPitch(part.instrument.range.lowest) && isValidPitch(part.instrument.range.highest) && pitchMidi(part.instrument.range.lowest) > pitchMidi(part.instrument.range.highest)) {
+          diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_RANGE", message: `Part ${part.id} instrument range lowest pitch must not exceed highest pitch` });
+        }
+      }
       if (part.instrument.transposition !== undefined && (!Number.isInteger(part.instrument.transposition.chromaticSemitones) || !Number.isInteger(part.instrument.transposition.diatonicSteps) || (part.instrument.transposition.octaveChange !== undefined && !Number.isInteger(part.instrument.transposition.octaveChange)))) {
         diagnostics.push({ severity: "error", code: "INVALID_INSTRUMENT_TRANSPOSITION", message: `Part ${part.id} instrument transposition must use integer chromatic, diatonic, and octave intervals` });
       }
+      validateInstrumentRange(part, diagnostics);
     }
     if (part.staves.length === 0) {
       diagnostics.push({
@@ -592,6 +602,27 @@ function validateTuplet(tuplet: TupletRatio, eventId: string, diagnostics: Diagn
       message: `Event ${eventId} tuplet ratio must contain positive integers`,
     });
   }
+}
+
+function validateInstrumentRange(part: Part, diagnostics: Diagnostic[]): void {
+  const range = part.instrument?.range;
+  if (range === undefined || !isValidPitch(range.lowest) || !isValidPitch(range.highest)) return;
+  for (const staff of part.staves) for (const measure of staff.measures) for (const voice of measure.voices) for (const event of voice.events) {
+    const pitches = event.kind === "note" ? [event.pitch] : event.kind === "chord" ? event.pitches : [];
+    for (const pitch of pitches) {
+      if (!isValidPitch(pitch)) continue;
+      if (pitchMidi(pitch) < pitchMidi(range.lowest) || pitchMidi(pitch) > pitchMidi(range.highest)) diagnostics.push({ severity: "warning", code: "INSTRUMENT_RANGE_EXCEEDED", message: `Part ${part.id} event ${event.id} is outside the declared written range` });
+    }
+  }
+}
+
+function isValidPitch(pitch: Pitch): boolean {
+  return pitch !== null && typeof pitch === "object" && ["A", "B", "C", "D", "E", "F", "G"].includes(pitch.step) && Number.isInteger(pitch.octave) && Number.isFinite(pitch.alter);
+}
+
+function pitchMidi(pitch: Pitch): number {
+  const natural: Readonly<Record<Pitch["step"], number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  return (pitch.octave + 1) * 12 + natural[pitch.step] + pitch.alter;
 }
 
 function validatePitch(pitch: Pitch, eventId: string, diagnostics: Diagnostic[]): void {
