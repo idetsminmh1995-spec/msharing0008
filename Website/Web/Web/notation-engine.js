@@ -749,6 +749,32 @@ function escapeXml(value) {
 // dist/music/transposition.js
 var steps = ["C", "D", "E", "F", "G", "A", "B"];
 var naturalSemitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+var instrumentTranspositionPolicies = {
+  bbclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  bflatclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  clarinetinbb: { chromaticSemitones: -2, diatonicSteps: -1 },
+  clarinetinbflat: { chromaticSemitones: -2, diatonicSteps: -1 },
+  ebclarinet: { chromaticSemitones: -9, diatonicSteps: -5 },
+  eflatclarinet: { chromaticSemitones: -9, diatonicSteps: -5 },
+  clarinetineb: { chromaticSemitones: -9, diatonicSteps: -5 },
+  clarinetineflat: { chromaticSemitones: -9, diatonicSteps: -5 },
+  piccoloclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  bassclarinet: { chromaticSemitones: -14, diatonicSteps: -8 },
+  altosaxophone: { chromaticSemitones: -9, diatonicSteps: -5 },
+  tenorsaxophone: { chromaticSemitones: -14, diatonicSteps: -8 },
+  trumpetinbb: { chromaticSemitones: -2, diatonicSteps: -1 },
+  bbtrumpet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  horninf: { chromaticSemitones: -7, diatonicSteps: -4 },
+  frenchhorn: { chromaticSemitones: -7, diatonicSteps: -4 },
+  piccolo: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: 1 },
+  guitar: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 },
+  doublebass: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 }
+};
+function instrumentTranspositionPolicy(name) {
+  const key = name.toLocaleLowerCase("en-US").replace(/[^a-z0-9]/g, "");
+  const interval = instrumentTranspositionPolicies[key];
+  return interval === void 0 ? void 0 : { ...interval };
+}
 function transposeScore(document, interval, options = {}) {
   const diagnostics = [];
   if (!Number.isInteger(interval.chromaticSemitones) || !Number.isInteger(interval.diatonicSteps) || interval.octaveChange !== void 0 && !Number.isInteger(interval.octaveChange)) {
@@ -5115,6 +5141,7 @@ export {
   glyphDefinition,
   glyphIdForAccidental,
   greatestCommonDivisor,
+  instrumentTranspositionPolicy,
   layoutScore,
   layoutTablature,
   linkTablature,

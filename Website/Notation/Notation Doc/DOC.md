@@ -2846,3 +2846,43 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 Only paired same-measure `crescendo`/`diminuendo` wedges with start/stop semantics and visual division offsets are represented. A start that has no stop in the same measure, a stop without a same-measure start, wedge `continue`, formatting attributes such as niente/spread/line style, and playback offsets are not modeled and produce diagnostics. Cross-measure/system continuation, system-break hooks, dynamic playback semantics, and cross-staff/multi-staff collision resolution remain open Phase 7 work. This does not claim complete MusicXML wedge coverage or commercial engraving parity.
+
+## Phase 7U — bounded instrument transposition policies
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for the explicitly listed instrument-name subset; Phase 7 remains in progress.
+
+### Completed work
+
+- Added the public `instrumentTranspositionPolicy(name)` lookup. It normalizes case and punctuation and returns a fresh interval only for supported names/aliases; unknown names such as a generic `Clarinet` or an unlisted instrument return `undefined`, so the core does not silently guess.
+- Added written-to-concert interval profiles for B-flat and E-flat clarinet, bass clarinet, alto and tenor saxophone, B-flat trumpet, F horn, piccolo (written octave below sounding), guitar, and double bass (written octave above sounding).
+- Reused the existing `transposeScoreByInstrumentMetadata()` contract for immutable written-to-concert and concert-to-written conversion; no implicit mutation of imported metadata or pitch display mode was added.
+- Added an owned two-part MusicXML fixture with octave-up piccolo and octave-down double bass metadata. Tests cover both conversion directions, policy equality, and import/export/import retention of octave-change intervals. Existing B-flat clarinet and guitar fixtures continue to cover chromatic/diatonic and octave transposition round-trips.
+- Removed only the transposition item from `phase-7-remaining.test.mjs`; the other four Phase 7 TODOs remain.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/transposition.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/transposition.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-octave-transposition.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-octave-policies.musicxml`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+Commands run from `Website/Notation/Notation Engine/`:
+
+```text
+npm ci --ignore-scripts -> pass
+npm run verify -> pass; 173 passed, 0 failed, 4 TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+The policy catalog is deliberately bounded, not exhaustive. It does not infer intervals from arbitrary instrument labels, distinguish all regional/clef-specific conventions, or add a user-facing written/concert pitch display mode. MusicXML family metadata is still not fully preserved by the current export subset; that stable family-loss warning remains separate from the retained interval and octave-change data. This completion is not a claim of universal transposing-instrument support.

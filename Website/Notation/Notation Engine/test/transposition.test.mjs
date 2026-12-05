@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createScore, exportMusicXml, parseMusicXml, transposeScore, transposeScoreByInstrumentInterval, transposeScoreByInstrumentMetadata, validateScore } from "../dist/index.js";
+import { createScore, exportMusicXml, instrumentTranspositionPolicy, parseMusicXml, transposeScore, transposeScoreByInstrumentInterval, transposeScoreByInstrumentMetadata, validateScore } from "../dist/index.js";
 
 function scoreWithPitch(pitch, fifths = 0) {
   const base = createScore({ keySignature: { fifths, mode: "major" } });
@@ -110,4 +110,26 @@ test("MusicXML round-trips instrument name and transposition and diagnoses famil
   const neutralExport = exportMusicXml(neutralFamily);
   assert.deepEqual(parseMusicXml(neutralExport.source).document.parts[0].instrument, neutralFamily.parts[0].instrument);
   assert.ok(!neutralExport.diagnostics.some(({ code }) => code === "EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED"));
+});
+
+test("provides bounded written-to-concert policies for named instrument conventions", () => {
+  for (const [name, expected] of [
+    ["B-flat clarinet", { chromaticSemitones: -2, diatonicSteps: -1 }],
+    ["Clarinet in Bb", { chromaticSemitones: -2, diatonicSteps: -1 }],
+    ["E-flat clarinet", { chromaticSemitones: -9, diatonicSteps: -5 }],
+    ["Alto saxophone", { chromaticSemitones: -9, diatonicSteps: -5 }],
+    ["Tenor saxophone", { chromaticSemitones: -14, diatonicSteps: -8 }],
+    ["Trumpet in Bb", { chromaticSemitones: -2, diatonicSteps: -1 }],
+    ["French horn", { chromaticSemitones: -7, diatonicSteps: -4 }],
+    ["Piccolo", { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: 1 }],
+    ["Guitar", { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 }],
+    ["Double Bass", { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 }],
+  ]) {
+    assert.deepEqual(instrumentTranspositionPolicy(name), expected, name);
+  }
+  assert.equal(instrumentTranspositionPolicy("Clarinet"), undefined);
+  assert.equal(instrumentTranspositionPolicy("Oboe"), undefined);
+  const result = instrumentTranspositionPolicy("Guitar");
+  assert.ok(result);
+  assert.notEqual(result, instrumentTranspositionPolicy("Guitar"));
 });

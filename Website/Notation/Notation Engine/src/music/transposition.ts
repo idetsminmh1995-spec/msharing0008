@@ -31,6 +31,35 @@ export type InstrumentTranspositionDirection = "written-to-concert" | "concert-t
 const steps: readonly PitchStep[] = ["C", "D", "E", "F", "G", "A", "B"];
 const naturalSemitones: Readonly<Record<PitchStep, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
+const instrumentTranspositionPolicies: Readonly<Record<string, TranspositionInterval>> = {
+  bbclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  bflatclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  clarinetinbb: { chromaticSemitones: -2, diatonicSteps: -1 },
+  clarinetinbflat: { chromaticSemitones: -2, diatonicSteps: -1 },
+  ebclarinet: { chromaticSemitones: -9, diatonicSteps: -5 },
+  eflatclarinet: { chromaticSemitones: -9, diatonicSteps: -5 },
+  clarinetineb: { chromaticSemitones: -9, diatonicSteps: -5 },
+  clarinetineflat: { chromaticSemitones: -9, diatonicSteps: -5 },
+  piccoloclarinet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  bassclarinet: { chromaticSemitones: -14, diatonicSteps: -8 },
+  altosaxophone: { chromaticSemitones: -9, diatonicSteps: -5 },
+  tenorsaxophone: { chromaticSemitones: -14, diatonicSteps: -8 },
+  trumpetinbb: { chromaticSemitones: -2, diatonicSteps: -1 },
+  bbtrumpet: { chromaticSemitones: -2, diatonicSteps: -1 },
+  horninf: { chromaticSemitones: -7, diatonicSteps: -4 },
+  frenchhorn: { chromaticSemitones: -7, diatonicSteps: -4 },
+  piccolo: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: 1 },
+  guitar: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 },
+  doublebass: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 },
+};
+
+/** Return a known written-to-concert interval for an unambiguous supported name. */
+export function instrumentTranspositionPolicy(name: string): TranspositionInterval | undefined {
+  const key = name.toLocaleLowerCase("en-US").replace(/[^a-z0-9]/g, "");
+  const interval = instrumentTranspositionPolicies[key];
+  return interval === undefined ? undefined : { ...interval };
+}
+
 /** Transpose a score by an explicit chromatic/diatonic interval, immutably and atomically. */
 export function transposeScore(
   document: ScoreDocument,

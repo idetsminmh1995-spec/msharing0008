@@ -76,6 +76,7 @@ export {
   transposeScore,
   transposeScoreByInstrumentInterval,
   transposeScoreByInstrumentMetadata,
+  instrumentTranspositionPolicy,
   type InstrumentTranspositionDirection,
   type KeySignaturePolicy,
   type TranspositionInterval,

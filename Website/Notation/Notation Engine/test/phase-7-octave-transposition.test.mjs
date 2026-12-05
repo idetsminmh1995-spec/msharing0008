@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { exportMusicXml, parseMusicXml, transposeScoreByInstrumentMetadata, validateScore } from "../dist/index.js";
+import { exportMusicXml, instrumentTranspositionPolicy, parseMusicXml, transposeScoreByInstrumentMetadata, validateScore } from "../dist/index.js";
 
 const fixturePath = new URL("./fixtures/phase-7-octave-guitar.musicxml", import.meta.url);
+const policyFixturePath = new URL("./fixtures/phase-7-octave-policies.musicxml", import.meta.url);
 
 function firstPitch(document) {
   return document.parts[0].staves[0].measures[0].voices[0].events[0].pitch;
@@ -48,4 +49,38 @@ test("rejects malformed octave-change values in score metadata and MusicXML", as
 
   const malformed = parseMusicXml(source.replace("<octave-change>-1</octave-change>", "<octave-change>0.5</octave-change>"));
   assert.ok(malformed.diagnostics.some(({ code }) => code === "INVALID_INSTRUMENT_TRANSPOSITION"));
+});
+
+test("round-trips octave-up and octave-down instrument policies across multiple parts", async () => {
+  const source = await readFile(policyFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.ok(parsed.document);
+  assert.deepEqual(validateScore(parsed.document), []);
+  assert.deepEqual(parsed.document.parts.map(({ instrument }) => instrument?.transposition), [
+    instrumentTranspositionPolicy("Piccolo"),
+    instrumentTranspositionPolicy("Double Bass"),
+  ]);
+
+  const concert = transposeScoreByInstrumentMetadata(parsed.document, "written-to-concert");
+  assert.deepEqual(concert.diagnostics, []);
+  assert.deepEqual(concert.document.parts.map((part) => part.staves[0].measures[0].voices[0].events[0].pitch), [
+    { step: "C", alter: 0, octave: 5 },
+    { step: "G", alter: 0, octave: 2 },
+  ]);
+  const written = transposeScoreByInstrumentMetadata(concert.document, "concert-to-written");
+  assert.deepEqual(written.diagnostics, []);
+  assert.deepEqual(written.document.parts.map((part) => part.staves[0].measures[0].voices[0].events[0].pitch), [
+    { step: "C", alter: 0, octave: 4 },
+    { step: "G", alter: 0, octave: 3 },
+  ]);
+
+  const exported = exportMusicXml(parsed.document);
+  assert.deepEqual(exported.diagnostics.map(({ code }) => code), ["EXPORT_INSTRUMENT_FAMILY_NOT_PRESERVED", "EXPORT_INSTRUMENT_CONVENTION_NOT_PRESERVED"]);
+  const roundTrip = parseMusicXml(exported.source);
+  assert.deepEqual(roundTrip.diagnostics, []);
+  assert.deepEqual(roundTrip.document.parts.map(({ instrument }) => instrument?.transposition), [
+    instrumentTranspositionPolicy("Piccolo"),
+    instrumentTranspositionPolicy("Double Bass"),
+  ]);
 });
