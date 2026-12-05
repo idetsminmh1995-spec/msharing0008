@@ -26,9 +26,23 @@ The live R2 smoke gate was run successfully on 2026-12-05 with `SOUND_ENGINE_R2_
 
 The following list is the current source-of-truth backlog after checking `origin/main` at `fd754bc9` and implementing the generic lifecycle slice in the Sound Engine package:
 
-- **Completed:** R2 registry and three-model delivery, offline backend fixture, score-to-event mapping, tuplets/tempo/transposition/ties, forward/backward repeats with common numbered endings, standard dynamic velocity mapping, deterministic diagnostics, loader failure/cancellation boundaries, and injected `ready/playing/paused/stopped/error` lifecycle state.
+- **Completed:** R2 registry and three-model delivery, offline backend fixture, score-to-event mapping, tuplets/tempo/transposition/ties, forward/backward repeats with common numbered endings, standard dynamic velocity mapping, deterministic diagnostics, loader failure/cancellation boundaries, deterministic General MIDI mapping for supported Notation Engine unpitched percussion events, and injected `ready/playing/paused/stopped/error` lifecycle state.
 - **Still remaining — navigation:** segno/coda target resolution, D.S./D.C. traversal, nested/irregular repeat graphs, and more than the common numbered-ending subset.
 - **Still remaining — expression:** crescendo/diminuendo hairpins, articulation-specific timing/velocity behavior, grace-note stolen-time scheduling, and richer dynamic placement/interpolation semantics.
-- **Still remaining — instruments:** complete SF2 preset catalogs, explicit program/bank metadata in the Notation public model, and deterministic unpitched percussion key mapping.
-- **Still remaining — browser host:** AudioContext user-gesture activation, actual AudioWorklet startup/ready status, browser cancellation behavior, end-of-timeline status, and device-specific pause/resume/seek integration.
+- **Still remaining — instruments:** complete SF2 preset catalogs, explicit program/bank metadata in the Notation public model, and richer percussion catalog coverage.
+- **Still remaining — browser host:** target-browser AudioContext/AudioWorklet measurements, browser cancellation behavior, end-of-timeline status, and device-specific pause/resume/seek validation; the initial Drum Video connection is recorded below.
 - **Still remaining — release evidence:** decoded sample-memory, first-note latency, sustained-polyphony, and target-device measurements with a real browser/audio context. The existing Node and `sampleData: false` smoke results must not be used as substitutes.
+
+## 15. Drum Video Preview audio connection — 2026-12-06
+
+The Web Drum Studio now uses the Notation Engine-produced `ScoreDocument` as the input to Sound Engine playback. `drum-studio.js` lazily creates an `AudioContext`, loads the selected SoundFont from the public R2 registry, registers the served `spessasynth_processor.min.js` AudioWorklet, and routes the existing Preview Play/Pause and timeline seek controls to the host-consumable `SoundEngine` lifecycle API. No Sound Engine UI was added.
+
+The Sound Engine now maps supported unpitched events to General MIDI drum keys using declared MusicXML percussion instrument names, with standard display-position fallbacks. This allows Drum MusicXML to produce audible channel-10 events while the Notation Engine SVG remains visible in the same Preview Video stage.
+
+### Verification
+
+- Sound Engine `npm test`: 20 passed, 0 failed.
+- Sound Engine browser bundle exports `R2SoundFontLoader`, `SoundEngine`, and `SpessaSynthBrowserBackend`.
+- Web asset-root checks returned HTTP 200 for `sound-engine.js`, `spessasynth_processor.min.js`, `drum-studio.js`, `notation-preview.js`, and `notation-engine.js`.
+- The MS Basic R2 object returned HTTP 200 with the expected 51,278,610-byte content length and permissive CORS headers.
+- Final encoded video generation/download and target-browser audio latency/end-of-timeline measurements remain open.

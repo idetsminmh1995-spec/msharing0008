@@ -30,6 +30,24 @@ test("applies concert transposition and percussion channel routing", () => {
   assert.equal(drum.events[0].channel, 9);
 });
 
+test("maps Notation Engine unpitched drum events to General MIDI drum keys", () => {
+  const drumEvent = {
+    kind: "unpitched", id: "kick", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 1 },
+    displayStep: "F", displayOctave: 4, instrumentId: "P1-I1",
+  };
+  const base = score(drumEvent, { name: "Drums", family: "percussion" });
+  const drumScore = {
+    ...base,
+    parts: [{ ...base.parts[0], instrumentDeclarations: [{ id: "P1-I1", name: "Bass Drum 1" }] }],
+  };
+  const result = buildPlaybackEvents(drumScore);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.events.map(({ type, channel, midiNote }) => ({ type, channel, midiNote })), [
+    { type: "note-on", channel: 9, midiNote: 36 },
+    { type: "note-off", channel: 9, midiNote: 36 },
+  ]);
+});
+
 test("does not guess an onset that the notation model did not provide", () => {
   const noOnset = { ...note("missing"), onsetPosition: undefined };
   const result = buildPlaybackEvents(score(noOnset));

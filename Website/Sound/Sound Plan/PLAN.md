@@ -191,7 +191,7 @@ Browser AudioWorklet startup, actual SF2/SF3 parsing and decoded memory, first-n
 
 Phase 3 completes the linear score-to-playback adapter subset. The adapter maps public `ScoreDocument` note/chord events, ignores rests, supports multiple voices, applies tuplets and per-tone ties, maps instrument-family programs and percussion channel 10, and preserves the one-way Notation Engine boundary.
 
-The timing implementation now accumulates elapsed seconds by measure using the public meter semantics `beats / beatUnit`. Later measure tempo changes therefore affect only their own measure and following events. Navigation directions and repeat/ending barlines produce `UNSUPPORTED_NAVIGATION`; unpitched events produce `UNSUPPORTED_UNPITCHED_EVENT`; neither behavior mutates the source score or silently invents playback.
+The timing implementation now accumulates elapsed seconds by measure using the public meter semantics `beats / beatUnit`. Later measure tempo changes therefore affect only their own measure and following events. Navigation directions and repeat/ending barlines produce `UNSUPPORTED_NAVIGATION`; Notation Engine unpitched percussion events now map to deterministic General MIDI drum keys (using declared percussion instrument names first and standard display-position fallbacks), while unmapped events produce `UNSUPPORTED_PERCUSSION_MAPPING` without mutating the source score.
 
 The Phase 3 gate is verified by hand-authored fixtures for polyphonic voices/chords, rests, tempo changes, tuplets, ties, navigation diagnostics, unpitched diagnostics, and immutability. Sound Engine tests pass 13/13. Repeat traversal, dynamics, articulations, grace-note stolen-time rendering, complete instrument preset catalogs, and host lifecycle remain intentionally outside this phase and are recorded in `Website/Sound/Sound Doc/Phase-3-Playback-Adapter.md`.
 
@@ -217,6 +217,12 @@ After fetching and inspecting `origin/main` at `fd754bc9`, the Sound Engine back
 
 - Segno/coda target resolution, D.S./D.C. traversal, nested/irregular repeat graphs, and complex ending graphs remain unsupported.
 - Crescendo/diminuendo hairpins, articulation-specific timing/velocity behavior, grace-note stolen-time scheduling, and richer dynamic interpolation remain unsupported.
-- Complete SF2 preset/bank catalogs, explicit program/bank metadata in the Notation public model, and deterministic unpitched percussion key mapping remain incomplete.
-- Browser-specific AudioContext user-gesture activation, real AudioWorklet ready/cancel/end-of-timeline status, and target-browser lifecycle integration remain incomplete.
+- Complete SF2 preset/bank catalogs, explicit program/bank metadata in the Notation public model, and richer percussion instrument mapping remain incomplete.
+- Browser-specific AudioContext user-gesture activation, real AudioWorklet ready/cancel/end-of-timeline status, and target-browser lifecycle measurements remain incomplete; the first Drum Video host connection is now implemented below.
 - Decoded sample-memory, first-note latency, sustained-polyphony, and target-device performance measurements remain required for final release evidence; Node fixture and `sampleData: false` smoke results are not substitutes.
+
+## 15. Drum Video host audio connection — started 2026-12-06
+
+The Drum Video Preview now calls the Sound Engine from the Web host using the same `ScoreDocument` produced by the Notation Engine preview adapter. The host lazily creates an `AudioContext`, loads the selected R2 SoundFont through `R2SoundFontLoader`, registers `spessasynth_processor.min.js`, and invokes the Sound Engine lifecycle from the existing Preview Play/Pause/timeline controls. The browser bundle and worklet are served from `Website/Web/Web/`, while Sound Engine remains the owner of audio scheduling and SoundFont adaptation.
+
+Unpitched percussion events are translated to General MIDI drum keys so standard Drum MusicXML can be heard on channel 10. The default UI Sound Model labels map to MuseScore General, FluidR3 GM, and MS Basic respectively. This is a Preview audio slice: final encoded video composition/download, end-of-score UI behavior, browser performance measurements, and full percussion catalog coverage remain open.

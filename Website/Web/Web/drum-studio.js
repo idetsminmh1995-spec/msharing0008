@@ -1,4 +1,5 @@
 import { renderMusicXmlPreview } from "./notation-preview.js";
+import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -61,7 +62,11 @@ import { renderMusicXmlPreview } from "./notation-preview.js";
   let currentMeter = null;
   let currentBpm = null;
   let currentMusicXmlSource = null;
+  let currentNotationDocument = null;
   let musicXmlRequest = 0;
+  let soundAudioContext = null;
+  let soundEngine = null;
+  let soundLoadPromise = null;
 
   const ratios = {
     "16:9": { width: 1920, height: 1080 },
@@ -180,6 +185,7 @@ import { renderMusicXmlPreview } from "./notation-preview.js";
   };
 
   const clearNotationPreview = () => {
+    currentNotationDocument = null;
     preview.notation?.replaceChildren();
     if (preview.notation) preview.notation.hidden = true;
     setNotationDiagnostics();
@@ -208,6 +214,8 @@ import { renderMusicXmlPreview } from "./notation-preview.js";
         if (status) status.textContent = `${metadataStatusMessage()} No notation measures were found to display.`;
         return;
       }
+
+      currentNotationDocument = result.document;
 
       const fragment = document.createDocumentFragment();
       for (const pageResult of result.pages) {
@@ -261,6 +269,38 @@ import { renderMusicXmlPreview } from "./notation-preview.js";
     }
   };
 
+  const soundModelIds = {
+    "Studio Natural": "muse-score-general",
+    "Live Room": "fluid-r3-gm",
+    Electronic: "ms-basic",
+  };
+
+  const selectedSoundModel = () => soundModelIds[fields.soundModel?.value] || "ms-basic";
+
+  const ensureSoundEngine = async () => {
+    if (!currentNotationDocument) throw new Error("NOTATION_SCORE_NOT_READY");
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) throw new Error("BROWSER_AUDIO_UNAVAILABLE");
+    soundAudioContext ??= new AudioContextConstructor();
+    await soundAudioContext.resume();
+
+    const model = selectedSoundModel();
+    if (soundEngine?.model !== model) {
+      soundEngine?.unload();
+      soundEngine = new SoundEngine(
+        new R2SoundFontLoader(),
+        new SpessaSynthBrowserBackend(soundAudioContext, {
+          workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url),
+        }),
+      );
+    }
+    if (soundEngine.model !== model) {
+      soundLoadPromise ??= soundEngine.load(model).finally(() => { soundLoadPromise = null; });
+      await soundLoadPromise;
+    }
+    return soundEngine;
+  };
+
   const showRoute = () => {
     const active = window.location.hash === "#drum";
     if (chooser) chooser.hidden = active;
@@ -283,8 +323,10 @@ import { renderMusicXmlPreview } from "./notation-preview.js";
     if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a MusicXML file";
     const request = ++musicXmlRequest;
     currentMusicXmlSource = null;
+    currentNotationDocument = null;
     currentMeter = null;
     currentBpm = null;
+    soundEngine?.stop();
     updateCountOptions(4);
     syncPreview();
     clearNotationPreview();
@@ -346,6 +388,8 @@ import { renderMusicXmlPreview } from "./notation-preview.js";
 
   window.addEventListener("beforeunload", () => {
     if (currentLogoUrl) URL.revokeObjectURL(currentLogoUrl);
+    soundEngine?.unload();
+    soundAudioContext?.close();
   });
 
 
@@ -383,27 +427,60 @@ import { renderMusicXmlPreview } from "./notation-preview.js";
   preview.progress?.addEventListener("input", () => {
     playbackElapsedSeconds = Number(preview.progress.value || 0) * 0.6;
     if (playbackStartedAt !== null) playbackStartedAt = performance.now();
+    if (soundEngine && currentNotationDocument) {
+      try { soundEngine.seek(playbackElapsedSeconds); } catch { /* Audio may still be loading. */ }
+    }
     updatePreviewTime(playbackElapsedSeconds);
   });
-  preview.play?.addEventListener("click", () => {
-    const playing = preview.stage?.classList.toggle("is-playing");
-    if (preview.play) {
-      preview.play.textContent = playing ? "Pause" : "Play";
-      preview.play.setAttribute("aria-label", playing ? "Pause preview" : "Play preview");
+  preview.play?.addEventListener("click", async () => {
+    const currentlyPlaying = preview.stage?.classList.contains("is-playing");
+    if (currentlyPlaying) {
+      playbackElapsedSeconds = getPlaybackElapsedSeconds();
+      playbackStartedAt = null;
+      soundEngine?.pause();
+      preview.stage?.classList.remove("is-playing");
+      if (preview.play) {
+        preview.play.textContent = "Play";
+        preview.play.setAttribute("aria-label", "Play preview");
+      }
+      window.clearInterval(previewTimer);
+      updatePreviewTime(playbackElapsedSeconds);
+      return;
     }
-    window.clearInterval(previewTimer);
-    if (playing) {
+
+    if (!currentNotationDocument) {
+      if (status) status.textContent = "Choose a valid MusicXML file before starting audio preview.";
+      return;
+    }
+
+    if (preview.play) preview.play.disabled = true;
+    if (status) status.textContent = "Loading the selected Sound Engine model...";
+    try {
+      const engine = await ensureSoundEngine();
+      if (engine.status === "paused") engine.resume();
+      else {
+        engine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
+        if (playbackElapsedSeconds > 0) engine.seek(playbackElapsedSeconds);
+      }
+      preview.stage?.classList.add("is-playing");
+      if (preview.play) {
+        preview.play.textContent = "Pause";
+        preview.play.setAttribute("aria-label", "Pause preview");
+      }
+      if (status) status.textContent = "Notation preview and Sound Engine audio are playing.";
       playbackStartedAt = performance.now();
+      window.clearInterval(previewTimer);
       previewTimer = window.setInterval(() => {
         if (!preview.progress) return;
         const elapsed = getPlaybackElapsedSeconds();
         preview.progress.value = String(Math.floor(elapsed / 0.6));
         updatePreviewTime(elapsed);
       }, 40);
-    } else {
-      playbackElapsedSeconds = getPlaybackElapsedSeconds();
-      playbackStartedAt = null;
-      updatePreviewTime(playbackElapsedSeconds);
+    } catch (error) {
+      preview.stage?.classList.remove("is-playing");
+      if (status) status.textContent = `Audio preview unavailable: ${error?.message || "Sound Engine could not start."}`;
+    } finally {
+      if (preview.play) preview.play.disabled = false;
     }
   });
 

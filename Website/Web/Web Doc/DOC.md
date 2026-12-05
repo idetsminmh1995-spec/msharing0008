@@ -906,3 +906,39 @@ The apparent duplicate under `Website/Web/Web/notation-engine/` was a generated 
 The Notation Engine build owns the synchronization step and uses pinned `esbuild` tooling. The browser runtime test verifies that the old directory is absent and that the generated bundle includes the canonical public boundary. No Web-side engine source is maintained.
 
 Verification: `npm run verify` passed with 151 passing tests, 0 failures, 10 existing TODO tests, and `release:check` passed.
+
+## 2026-12-06 — Phase 4B Drum Video Preview audio connection
+
+**Status:** Implemented as the first visible-and-audible Drum Video Preview slice. Final encoded video export remains open.
+
+The Drum Studio host now keeps the `ScoreDocument` returned by the Notation Engine preview adapter and passes that same document to Sound Engine. Preview Play/Pause and timeline seeking invoke the host-consumable Sound Engine lifecycle. SoundFont loading is lazy and begins from the user's Play gesture through `R2SoundFontLoader`, `SpessaSynthBrowserBackend`, and the served AudioWorklet processor. Sound Engine remains downstream of Notation Engine and no standalone Sound Engine UI was added.
+
+Supported unpitched percussion events are mapped to General MIDI drum keys in Sound Engine, allowing standard Drum MusicXML to produce channel-10 audio while the Notation Engine SVG remains visible in the existing Preview Video stage. The browser bundle and worklet are served from the static `Website/Web/Web/` asset root.
+
+### Changed files
+
+- `Website/Sound/Sound Engine/src/index.ts`
+- `Website/Sound/Sound Engine/dist/index.js`
+- `Website/Sound/Sound Engine/dist/index.d.ts`
+- `Website/Sound/Sound Engine/test/phase3.test.mjs`
+- `Website/Sound/Sound Engine/test/playback.test.mjs`
+- `Website/Web/Web/drum-studio.js`
+- `Website/Web/Web/sound-engine.js`
+- `Website/Web/Web/spessasynth_processor.min.js`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+- `Website/Sound/Sound Plan/PLAN.md`
+- `Website/Sound/Sound Doc/DOC.md`
+
+### Verification
+
+- Sound Engine `npm test`: 20 passed, 0 failed.
+- Sound Engine browser bundle exports `R2SoundFontLoader`, `SoundEngine`, and `SpessaSynthBrowserBackend`.
+- `node --check` passed for the Drum Studio and notation preview modules; `git diff --check` passed.
+- Local HTTP checks returned 200 for the Drum Video page, notation assets, Sound Engine bundle, and AudioWorklet processor.
+- MS Basic R2 returned HTTP 200 with the expected 51,278,610-byte content length and permissive CORS headers.
+- Chromium headless loaded `create-video.html#drum` with the Drum Studio and notation preview slot present.
+
+### Remaining scope
+
+Actual end-of-score stopping/status, target-browser latency and sustained-playback measurements, complete percussion key coverage, final notation-plus-audio video encoding, and Download video output remain open. The Preview connection is not yet a final video renderer.

@@ -97,6 +97,47 @@ function eventPitches(event) {
         return event.pitches;
     return [];
 }
+const PERCUSSION_MIDI_BY_NAME = [
+    ["bass drum", 36],
+    ["kick drum", 36],
+    ["kick", 36],
+    ["snare", 38],
+    ["side drum", 38],
+    ["closed hi-hat", 42],
+    ["closed hihat", 42],
+    ["pedal hi-hat", 44],
+    ["open hi-hat", 46],
+    ["open hihat", 46],
+    ["low floor tom", 41],
+    ["low tom", 45],
+    ["high floor tom", 43],
+    ["high tom", 50],
+    ["crash cymbal", 49],
+    ["crash", 49],
+    ["ride cymbal", 51],
+    ["ride bell", 53],
+    ["tambourine", 54],
+    ["cowbell", 56],
+    ["triangle", 81],
+];
+const PERCUSSION_MIDI_BY_DISPLAY = {
+    F4: 36,
+    C5: 38,
+    G5: 42,
+    A5: 46,
+    F5: 49,
+    D5: 51,
+};
+function percussionMidiNote(event, part) {
+    const declaration = part.instrumentDeclarations?.find((item) => item.id === event.instrumentId);
+    const name = declaration?.name?.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+    if (name !== undefined) {
+        const match = PERCUSSION_MIDI_BY_NAME.find(([alias]) => name.includes(alias));
+        if (match !== undefined)
+            return match[1];
+    }
+    return PERCUSSION_MIDI_BY_DISPLAY[`${event.displayStep}${event.displayOctave}`];
+}
 function eventTies(event, index) {
     if (event.kind === "note") {
         const ties = {};
@@ -219,10 +260,6 @@ export function buildPlaybackEvents(score, options = {}) {
                     for (const event of voice.events) {
                         if (event.kind === "rest")
                             continue;
-                        if (event.kind === "unpitched") {
-                            diagnostics.push({ severity: "warning", code: "UNSUPPORTED_UNPITCHED_EVENT", message: `Unpitched event ${event.id} has no deterministic SF2 drum-key mapping`, partId: part.id, eventId: event.id });
-                            continue;
-                        }
                         if (event.onsetPosition === undefined) {
                             diagnostics.push({ severity: "error", code: "MISSING_EVENT_ONSET", message: `Event ${event.id} has no exact onsetPosition`, partId: part.id, eventId: event.id });
                             continue;
@@ -231,9 +268,14 @@ export function buildPlaybackEvents(score, options = {}) {
                             diagnostics.push({ severity: "warning", code: "UNSUPPORTED_GRACE_NOTES", message: `Grace notes on ${event.id} are deferred`, partId: part.id, eventId: event.id });
                         const timeSeconds = elapsedSeconds + rationalToNumber(event.onsetPosition) * secondsPerWhole;
                         const durationSeconds = eventDurationWholeNotes(event) * secondsPerWhole;
-                        for (const [index, pitch] of eventPitches(event).entries()) {
+                        const pitches = event.kind === "unpitched" ? [undefined] : eventPitches(event);
+                        for (const [index, pitch] of pitches.entries()) {
                             const tie = eventTies(event, index);
-                            const midiNote = pitchToMidi(pitch, transposition);
+                            const midiNote = event.kind === "unpitched" ? percussionMidiNote(event, part) : pitchToMidi(pitch, transposition);
+                            if (midiNote === undefined) {
+                                diagnostics.push({ severity: "warning", code: "UNSUPPORTED_PERCUSSION_MAPPING", message: `Unpitched event ${event.id} has no deterministic General MIDI drum-key mapping`, partId: part.id, eventId: event.id });
+                                continue;
+                            }
                             if (!tie.tieStop)
                                 events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds, durationSeconds, velocity: currentVelocity });
                             if (!tie.tieStart)

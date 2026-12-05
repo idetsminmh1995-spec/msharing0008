@@ -940,3 +940,29 @@ The Engine currently accepts raw `score-partwise` XML only (not `score-timewise`
 ### Current status
 
 **Implemented and verified on 2026-12-05** for the declared integration scope. Engine tests, browser runtime parity, and Chromium checks for Horizontal/Page rendering, metadata/Counts preservation, custom logo behavior, and unsupported-root diagnostics are recorded in `Website/Web/Web Doc/DOC.md`. Final video rendering/export remains open.
+
+## 49. Phase 4B — Drum Video notation preview audio connection
+
+### Approved direction
+
+Start the Drum Video workflow with both visible notation and audible playback. The Web host passes the same Notation Engine-produced `ScoreDocument` to Sound Engine; it must not parse the MusicXML a second time or synthesize an unrelated preview sound. The existing Preview Video stage remains the host surface where the Notation Engine SVG is shown, while Sound Engine produces the corresponding SoundFont audio behind the host-owned Play/Pause/timeline controls.
+
+### Ownership boundary
+
+- **Notation Engine:** MusicXML parsing, semantic score, notation layout/rendering, and the score/timing source.
+- **Sound Engine:** notation-derived playback event generation, percussion General MIDI key mapping, SoundFont loading, and AudioWorklet scheduling. It owns no user-facing buttons.
+- **Web/Drum Studio:** local file selection, Preview Video stage, status/diagnostic presentation, and host invocation of Sound Engine lifecycle methods.
+- **Video Engine:** final composition/encoding/export, which is not enabled by this preview slice.
+
+### Completed in this slice
+
+- Added deterministic Sound Engine mapping for supported Notation Engine unpitched drum events to General MIDI drum keys on channel 10.
+- Bundled the tested Sound Engine browser entry under `Website/Web/Web/sound-engine.js` and served `spessasynth_processor.min.js` from the same static asset root.
+- Connected Preview Play/Pause and timeline seek to lazy AudioContext/SoundFont loading and Sound Engine `play`, `pause`, `resume`, and `seek` calls.
+- Preserved the existing Notation Engine SVG display and diagnostics in the Preview Video stage.
+
+### Still open
+
+- Final notation-plus-audio video encoding and Download video output.
+- End-of-score stopping/status, browser/device audio latency measurements, and full percussion catalog coverage.
+- `.mxl`/`score-timewise` support and broader unsupported MusicXML constructs.

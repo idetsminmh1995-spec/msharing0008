@@ -58,15 +58,20 @@ test("Phase 3 accumulates elapsed time across a tempo change and preserves ties/
   ]);
 });
 
-test("Phase 3 reports unsupported navigation and unpitched events without mutating the score", () => {
+test("Phase 3 maps unpitched events and reports unsupported navigation without mutating the score", () => {
   const score = scoreWithMeasures([baseMeasure("m1", 1, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [{ kind: "unpitched", id: "drum", duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 4 }, displayStep: "C", displayOctave: 5 }] }], {
     directions: [{ id: "segno", kind: "navigation", value: "segno" }],
     barlines: [{ location: "right", repeat: { direction: "backward", times: 2 } }],
   })]);
   const original = structuredClone(score);
   const result = buildPlaybackEvents(score);
-  assert.equal(result.events.length, 0);
-  assert.deepEqual([...new Set(result.diagnostics.map(({ code }) => code))].sort(), ["UNSUPPORTED_NAVIGATION", "UNSUPPORTED_UNPITCHED_EVENT"]);
+  assert.deepEqual(result.events.map(({ type, channel, midiNote }) => ({ type, channel, midiNote })), [
+    { type: "note-on", channel: 0, midiNote: 38 },
+    { type: "note-off", channel: 0, midiNote: 38 },
+    { type: "note-on", channel: 0, midiNote: 38 },
+    { type: "note-off", channel: 0, midiNote: 38 },
+  ]);
+  assert.deepEqual([...new Set(result.diagnostics.map(({ code }) => code))].sort(), ["UNSUPPORTED_NAVIGATION"]);
   assert.deepEqual(score, original);
 });
 
