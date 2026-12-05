@@ -20,6 +20,7 @@ export {
   type BarlineMark,
   type CreateScoreOptions,
   type ArticulationPlacement,
+  type StringTechnique,
   type DirectionMark,
   type DynamicHairpinSpan,
   type InstrumentFamily,

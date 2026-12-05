@@ -32,6 +32,7 @@ import {
   lyricMark,
   noteDirection,
   slurBetween,
+  stringTechniqueMark,
   textMark,
   tieBetween,
   type BeamGeometry,
@@ -782,6 +783,9 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
       for (const [index, articulation] of (event.articulations ?? []).entries()) {
         marks.push(articulationMark(`${event.id}-articulation-${index + 1}`, event.id, articulation, anchorX, index, context, event.articulationPlacement ?? "above"));
       }
+      if (event.kind !== "unpitched") for (const [index, technique] of (event.stringTechniques ?? []).entries()) {
+        marks.push(stringTechniqueMark(`${event.id}-technique-${index + 1}`, event.id, technique, anchorX, (event.articulations?.length ?? 0) + index, context));
+      }
     }
   }
   return marks;
@@ -822,7 +826,7 @@ function resolveCollisionAwareMarks(
     ...voice.flags,
     ...voice.beams,
   ]).map(({ bounds }) => bounds);
-  const isTarget = (mark: MarkGeometry): boolean => mark.kind === "articulation" || mark.kind === "chord-symbol" || mark.kind === "hairpin";
+  const isTarget = (mark: MarkGeometry): boolean => mark.kind === "articulation" || mark.kind === "technique" || mark.kind === "chord-symbol" || mark.kind === "hairpin";
   const occupied = [...fixedGeometry, ...marks.filter((mark) => !isTarget(mark)).map((mark) => mark.bounds)];
   const targets = marks.map((mark, index) => ({ mark, index })).filter(({ mark }) => isTarget(mark)).sort((left, right) =>
     left.mark.anchor.x - right.mark.anchor.x || (left.mark.sourceId < right.mark.sourceId ? -1 : left.mark.sourceId > right.mark.sourceId ? 1 : 0),
@@ -859,7 +863,7 @@ function resolveCollisionAwareMarks(
       }
     }
     if (placed === undefined) {
-      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : mark.kind === "hairpin" ? "GEOMETRY_HAIRPIN_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
+      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : mark.kind === "technique" ? "GEOMETRY_STRING_TECHNIQUE_PLACEMENT_UNRESOLVED" : mark.kind === "hairpin" ? "GEOMETRY_HAIRPIN_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
       diagnostics.push({ severity: "warning", code, message: `${mark.kind} ${mark.sourceId} could not be placed without overlap within ${laneLimit} deterministic lanes` });
       placed = mark;
       occupied.push(mark.bounds);

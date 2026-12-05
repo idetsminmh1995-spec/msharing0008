@@ -19,6 +19,7 @@ import {
 
 const instrumentFamilies = new Set<InstrumentFamily>(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
 const instrumentConventions = new Set<InstrumentConvention>(["violin", "viola", "cello", "double-bass", "orchestral-strings"]);
+const supportedStringTechniques = new Set<StringTechnique>(["up-bow", "down-bow", "natural-harmonic"]);
 
 export interface LyricSyllable {
   readonly verse: string;
@@ -29,6 +30,7 @@ export interface LyricSyllable {
 }
 
 export type ArticulationPlacement = "above" | "below";
+export type StringTechnique = "up-bow" | "down-bow" | "natural-harmonic";
 export type ChordSymbolDegreeType = "alter" | "add" | "subtract";
 
 export interface ChordSymbolDegree {
@@ -73,6 +75,7 @@ export interface NoteEvent {
   readonly slurStop?: boolean;
   readonly articulations?: readonly string[];
   readonly articulationPlacement?: ArticulationPlacement;
+  readonly stringTechniques?: readonly StringTechnique[];
   readonly lyrics?: readonly string[];
   readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
@@ -120,6 +123,7 @@ export interface ChordEvent {
   readonly tuplet?: TupletRatio;
   readonly articulations?: readonly string[];
   readonly articulationPlacement?: ArticulationPlacement;
+  readonly stringTechniques?: readonly StringTechnique[];
   readonly lyrics?: readonly string[];
   readonly lyricSyllables?: readonly LyricSyllable[];
   readonly text?: string;
@@ -451,6 +455,14 @@ export function validateScore(document: ScoreDocument): readonly Diagnostic[] {
             validateDuration(event.duration, event.id, diagnostics);
             if (event.kind !== "rest" && event.articulationPlacement !== undefined && event.articulationPlacement !== "above" && event.articulationPlacement !== "below") {
               diagnostics.push({ severity: "error", code: "INVALID_ARTICULATION_PLACEMENT", message: `Event ${event.id} articulation placement must be above or below` });
+            }
+            if (event.kind === "note" || event.kind === "chord") {
+              for (const technique of event.stringTechniques ?? []) {
+                if (!supportedStringTechniques.has(technique)) diagnostics.push({ severity: "error", code: "UNSUPPORTED_STRING_TECHNIQUE", message: `Event ${event.id} has an unsupported string technique` });
+              }
+              if ((event.stringTechniques?.length ?? 0) > 0 && part.instrument !== undefined && part.instrument.family !== "strings") {
+                diagnostics.push({ severity: "warning", code: "STRING_TECHNIQUE_ON_NON_STRING_INSTRUMENT", message: `Part ${part.id} uses a string-family technique with declared instrument family ${part.instrument.family}` });
+              }
             }
             if (event.duration === undefined || event.duration === null || typeof event.duration !== "object") {
               continue;

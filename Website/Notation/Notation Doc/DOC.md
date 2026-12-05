@@ -2886,3 +2886,46 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 The policy catalog is deliberately bounded, not exhaustive. It does not infer intervals from arbitrary instrument labels, distinguish all regional/clef-specific conventions, or add a user-facing written/concert pitch display mode. MusicXML family metadata is still not fully preserved by the current export subset; that stable family-loss warning remains separate from the retained interval and octave-change data. This completion is not a claim of universal transposing-instrument support.
+
+
+## Phase 7V — bounded string-family techniques and convention diagnostics
+
+**Date:** 2026-12-05
+
+**Status:** Implemented for the owned violin/viola/cello/string-orchestra subset; full Phase 7 remains in progress.
+
+### Completed work
+
+- Added typed `stringTechniques` semantics for `up-bow`, `down-bow`, and `natural-harmonic` on pitched notes and chords.
+- MusicXML import reads `<technical><up-bow/>`, `<down-bow/>`, and `<harmonic><natural/></harmonic>`; export writes those elements. Artificial or untyped harmonics produce `UNSUPPORTED_STRING_HARMONIC_TYPE` rather than being approximated.
+- Renderer-neutral technique labels use the same deterministic collision-aware mark lanes as articulations. Unsupported technique/instrument-family combinations warn with `STRING_TECHNIQUE_ON_NON_STRING_INSTRUMENT`.
+- Extended the owned multi-part string-family MusicXML fixture with violin bow-up, viola bow-down, and cello natural-harmonic marks. Existing G/C/F clef checks remain in place; caller-supplied written ranges are validated against violin, viola, and cello pitches in tests, including a stable out-of-range diagnostic.
+- Removed only the broader orchestral TODO from `phase-7-remaining.test.mjs`; the remaining three Phase 7 TODOs stay open.
+
+### Changed files
+
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/src/import/musicxml.ts`
+- `Website/Notation/Notation Engine/src/export/musicxml.ts`
+- `Website/Notation/Notation Engine/src/geometry/marks.ts`
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/phase-7-strings-orchestral.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/phase-7-strings-orchestral.musicxml`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm run verify -> pass; 175 passed, 0 failed, 3 existing TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+focused orchestral tests -> 3 passed, 0 failed
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+The policy is bounded to the three listed technical marks. It does not infer playable ranges, model pizzicato/arco/col legno or artificial harmonics, implement instrument-specific bowing/playback behavior, or claim complete orchestral support. Declared written ranges remain caller-supplied metadata. Unsupported generic MusicXML technical elements continue to receive stable diagnostics.

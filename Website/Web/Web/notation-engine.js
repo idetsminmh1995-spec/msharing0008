@@ -60,6 +60,7 @@ function compareTimingPositions(left, right) {
 // dist/document/model.js
 var instrumentFamilies = /* @__PURE__ */ new Set(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
 var instrumentConventions = /* @__PURE__ */ new Set(["violin", "viola", "cello", "double-bass", "orchestral-strings"]);
+var supportedStringTechniques = /* @__PURE__ */ new Set(["up-bow", "down-bow", "natural-harmonic"]);
 function createScore(options = {}) {
   const meter = options.meter ?? { beats: 4, beatUnit: 4 };
   const clef = options.clef ?? { sign: "G", line: 2 };
@@ -291,6 +292,15 @@ function validateScore(document) {
             validateDuration(event.duration, event.id, diagnostics);
             if (event.kind !== "rest" && event.articulationPlacement !== void 0 && event.articulationPlacement !== "above" && event.articulationPlacement !== "below") {
               diagnostics.push({ severity: "error", code: "INVALID_ARTICULATION_PLACEMENT", message: `Event ${event.id} articulation placement must be above or below` });
+            }
+            if (event.kind === "note" || event.kind === "chord") {
+              for (const technique of event.stringTechniques ?? []) {
+                if (!supportedStringTechniques.has(technique))
+                  diagnostics.push({ severity: "error", code: "UNSUPPORTED_STRING_TECHNIQUE", message: `Event ${event.id} has an unsupported string technique` });
+              }
+              if ((event.stringTechniques?.length ?? 0) > 0 && part.instrument !== void 0 && part.instrument.family !== "strings") {
+                diagnostics.push({ severity: "warning", code: "STRING_TECHNIQUE_ON_NON_STRING_INSTRUMENT", message: `Part ${part.id} uses a string-family technique with declared instrument family ${part.instrument.family}` });
+              }
             }
             if (event.duration === void 0 || event.duration === null || typeof event.duration !== "object") {
               continue;
@@ -1623,6 +1633,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
   };
   const articulationData = parseArticulations(node, diagnostics);
   const articulations = articulationData.values;
+  const stringTechniques = parseStringTechniques(node, diagnostics);
   const tablature = parseTablaturePosition(node, diagnostics);
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const lyricSyllables = parseLyricSyllables(node, diagnostics);
@@ -1633,8 +1644,8 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     warnUnsupportedChildren(rest, [], diagnostics, "UNSUPPORTED_REST_ELEMENT");
     if (Object.keys(rest.attributes).length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_ATTRIBUTE", "MusicXML rest attributes are not represented by the semantic rest model", rest));
-    if (articulations.length > 0 || articulationData.placement !== void 0 || lyrics.length > 0 || text !== void 0 && text.length > 0)
-      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, lyric, or text metadata on rests is not represented by the semantic rest model", node));
+    if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== void 0 || lyrics.length > 0 || text !== void 0 && text.length > 0)
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, string-technique, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
     return { kind: "rest", ...common };
@@ -1653,8 +1664,8 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
       diagnostics.push(xmlDiagnostic("error", "MISSING_UNPITCHED_DISPLAY_OCTAVE", "Unpitched note requires display-octave", unpitched));
       return null;
     }
-    if (lyrics.length > 0 || lyricSyllables.length > 0 || text !== void 0)
-      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_UNPITCHED_NOTE_METADATA", "Lyrics and text on unpitched notes are not represented", node));
+    if (lyrics.length > 0 || lyricSyllables.length > 0 || text !== void 0 || stringTechniques.length > 0)
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_UNPITCHED_NOTE_METADATA", "Lyrics, text, and string techniques on unpitched notes are not represented", node));
     const instrumentId = attr(firstChild(node, "instrument"), "id");
     if (instrumentId !== void 0 && instrumentId.trim().length === 0)
       diagnostics.push(xmlDiagnostic("warning", "INVALID_PERCUSSION_INSTRUMENT_ID", "Instrument id must not be empty", firstChild(node, "instrument") ?? node));
@@ -1685,6 +1696,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     ...tieStop ? { tieStop: true } : {},
     ...articulations.length === 0 ? {} : { articulations },
     ...articulationData.placement === void 0 ? {} : { articulationPlacement: articulationData.placement },
+    ...stringTechniques.length === 0 ? {} : { stringTechniques },
     ...lyrics.length === 0 ? {} : { lyrics },
     ...lyricSyllables.length === 0 ? {} : { lyricSyllables },
     ...text === void 0 || text.length === 0 ? {} : { text },
@@ -1695,9 +1707,11 @@ function parseTablaturePosition(node, diagnostics) {
   const technical = children(node, "notations").flatMap((notations) => children(notations, "technical"))[0];
   if (technical === void 0)
     return void 0;
-  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
+  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend", "up-bow", "down-bow", "harmonic"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
   const stringText = childText(technical, "string");
   const fretText = childText(technical, "fret");
+  if (stringText === void 0 && fretText === void 0)
+    return void 0;
   const string = stringText === void 0 ? void 0 : Number(stringText);
   const fret = fretText === void 0 ? void 0 : Number(fretText);
   if (string === void 0 || fret === void 0 || !Number.isInteger(string) || string < 1 || !Number.isInteger(fret) || fret < 0) {
@@ -1816,6 +1830,25 @@ function parseArticulations(node, diagnostics) {
   const placement = placements[0];
   return { values, ...placement === void 0 ? {} : { placement } };
 }
+function parseStringTechniques(node, diagnostics) {
+  const result = [];
+  for (const technical of children(node, "notations").flatMap((notations) => children(notations, "technical"))) {
+    if (Object.keys(technical.attributes).length > 0)
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technical attributes are not represented by the bounded convention model", technical));
+    for (const child of technical.children) {
+      if (child.name === "up-bow" || child.name === "down-bow")
+        result.push(child.name);
+      else if (child.name === "harmonic") {
+        const natural = firstChild(child, "natural");
+        if (natural === void 0 || child.children.some((item) => item.name !== "natural")) {
+          diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_HARMONIC_TYPE", "Only natural string harmonics are represented; artificial or untyped harmonics were not retained", child));
+        } else
+          result.push("natural-harmonic");
+      }
+    }
+  }
+  return [...new Set(result)];
+}
 function typeDurationValue(value) {
   const durations = {
     breve: { numerator: 2, denominator: 1 },
@@ -1894,6 +1927,7 @@ function mergeChord(previous, next) {
       ...previous.tuplet === void 0 ? {} : { tuplet: previous.tuplet },
       ...previous.articulations === void 0 ? {} : { articulations: previous.articulations },
       ...previous.articulationPlacement === void 0 ? {} : { articulationPlacement: previous.articulationPlacement },
+      ...previous.stringTechniques === void 0 ? {} : { stringTechniques: previous.stringTechniques },
       ...previous.lyrics === void 0 ? {} : { lyrics: previous.lyrics },
       ...previous.lyricSyllables === void 0 ? {} : { lyricSyllables: previous.lyricSyllables },
       ...previous.text === void 0 ? {} : { text: previous.text },
@@ -1906,6 +1940,11 @@ function sameTuplet(left, right) {
   return left?.actual === right?.actual && left?.normal === right?.normal;
 }
 function chordToneMetadataDiffers(previous, next) {
+  if (next.stringTechniques !== void 0 && next.stringTechniques.length > 0) {
+    const prior = "stringTechniques" in previous ? previous.stringTechniques ?? [] : [];
+    if (JSON.stringify(prior) !== JSON.stringify(next.stringTechniques))
+      return true;
+  }
   if (next.articulations !== void 0 && next.articulations.length > 0) {
     const prior = "articulations" in previous ? previous.articulations ?? [] : [];
     if (JSON.stringify(prior) !== JSON.stringify(next.articulations))
@@ -2420,6 +2459,11 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
       const techniques = (position.techniques ?? []).map((technique) => technique === "bend" ? `<bend><bend-alter>1</bend-alter></bend>` : `<${technique} type="start"/>`).join("");
       notations.push(`<technical><string>${position.string}</string><fret>${position.fret}</fret>${techniques}</technical>`);
     }
+  const stringTechniques = event.kind === "note" || event.kind === "chord" ? event.stringTechniques ?? [] : [];
+  if (stringTechniques.length > 0) {
+    const techniques = stringTechniques.map((technique) => technique === "natural-harmonic" ? "<harmonic><natural/></harmonic>" : `<${technique}/>`).join("");
+    notations.push(`<technical>${techniques}</technical>`);
+  }
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
   return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml2(voice)}</voice>${beams}${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
 }
@@ -2942,6 +2986,9 @@ function articulationMark(sourceId, eventId, value, anchorX, index, context, pla
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.25, width, height: context.staffSpace * 0.5 }
   };
+}
+function stringTechniqueMark(sourceId, eventId, value, anchorX, index, context) {
+  return { ...articulationMark(sourceId, eventId, value, anchorX, index, context), kind: "technique" };
 }
 function noteDirection(event, context) {
   return staffPositionForPitch(event.pitch, context.clef) < 4 ? "up" : "down";
@@ -3548,6 +3595,10 @@ function collectMarks(measure, voices, context) {
       for (const [index, articulation] of (event.articulations ?? []).entries()) {
         marks.push(articulationMark(`${event.id}-articulation-${index + 1}`, event.id, articulation, anchorX, index, context, event.articulationPlacement ?? "above"));
       }
+      if (event.kind !== "unpitched")
+        for (const [index, technique] of (event.stringTechniques ?? []).entries()) {
+          marks.push(stringTechniqueMark(`${event.id}-technique-${index + 1}`, event.id, technique, anchorX, (event.articulations?.length ?? 0) + index, context));
+        }
     }
   }
   return marks;
@@ -3588,7 +3639,7 @@ function resolveCollisionAwareMarks(voices, marks, context, diagnostics) {
     ...voice.flags,
     ...voice.beams
   ]).map(({ bounds }) => bounds);
-  const isTarget = (mark) => mark.kind === "articulation" || mark.kind === "chord-symbol" || mark.kind === "hairpin";
+  const isTarget = (mark) => mark.kind === "articulation" || mark.kind === "technique" || mark.kind === "chord-symbol" || mark.kind === "hairpin";
   const occupied = [...fixedGeometry, ...marks.filter((mark) => !isTarget(mark)).map((mark) => mark.bounds)];
   const targets = marks.map((mark, index) => ({ mark, index })).filter(({ mark }) => isTarget(mark)).sort((left, right) => left.mark.anchor.x - right.mark.anchor.x || (left.mark.sourceId < right.mark.sourceId ? -1 : left.mark.sourceId > right.mark.sourceId ? 1 : 0));
   const resolved = [...marks];
@@ -3619,7 +3670,7 @@ function resolveCollisionAwareMarks(voices, marks, context, diagnostics) {
       }
     }
     if (placed === void 0) {
-      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : mark.kind === "hairpin" ? "GEOMETRY_HAIRPIN_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
+      const code = mark.kind === "articulation" ? "GEOMETRY_ARTICULATION_PLACEMENT_UNRESOLVED" : mark.kind === "technique" ? "GEOMETRY_STRING_TECHNIQUE_PLACEMENT_UNRESOLVED" : mark.kind === "hairpin" ? "GEOMETRY_HAIRPIN_PLACEMENT_UNRESOLVED" : "GEOMETRY_CHORD_SYMBOL_PLACEMENT_UNRESOLVED";
       diagnostics.push({ severity: "warning", code, message: `${mark.kind} ${mark.sourceId} could not be placed without overlap within ${laneLimit} deterministic lanes` });
       placed = mark;
       occupied.push(mark.bounds);

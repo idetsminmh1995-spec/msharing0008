@@ -51,7 +51,7 @@ export interface SlurGeometry {
 }
 
 export interface MarkGeometry {
-  readonly kind: "direction" | "lyric" | "text" | "articulation" | "chord-symbol" | "hairpin";
+  readonly kind: "direction" | "lyric" | "text" | "articulation" | "technique" | "chord-symbol" | "hairpin";
   /** Stable mark/direction identity. */
   readonly sourceId: string;
   /** Semantic note/chord that owns the mark, when applicable. */
@@ -259,6 +259,10 @@ export function articulationMark(
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.25, width, height: context.staffSpace * 0.5 },
   };
+}
+
+export function stringTechniqueMark(sourceId: string, eventId: string, value: string, anchorX: number, index: number, context: GeometryMeasureContext): MarkGeometry {
+  return { ...articulationMark(sourceId, eventId, value, anchorX, index, context), kind: "technique" };
 }
 
 export function noteDirection(event: NoteEvent, context: GeometryMeasureContext): "up" | "down" {

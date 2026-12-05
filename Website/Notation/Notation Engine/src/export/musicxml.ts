@@ -196,6 +196,11 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
     const techniques = (position.techniques ?? []).map((technique) => technique === "bend" ? `<bend><bend-alter>1</bend-alter></bend>` : `<${technique} type="start"/>`).join("");
     notations.push(`<technical><string>${position.string}</string><fret>${position.fret}</fret>${techniques}</technical>`);
   }
+  const stringTechniques = event.kind === "note" || event.kind === "chord" ? event.stringTechniques ?? [] : [];
+  if (stringTechniques.length > 0) {
+    const techniques = stringTechniques.map((technique) => technique === "natural-harmonic" ? "<harmonic><natural/></harmonic>" : `<${technique}/>`).join("");
+    notations.push(`<technical>${techniques}</technical>`);
+  }
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
   return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml(voice)}</voice>${beams}${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
 }
