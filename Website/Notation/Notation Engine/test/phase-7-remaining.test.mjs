@@ -1,6 +1,5 @@
 import test from "node:test";
 
-test.todo("broader piano-family coverage beyond the minimum cross-staff acceptance: additional voice assignments, collision cases, and keyboard instrument policy");
 test.todo("guitar and bass families: owned standard-notation fixtures, transposition behavior, and MusicXML loss diagnostics");
 test.todo("linked tablature: string/fret semantics, assignment to standard notes, synchronized rendering, and interchange round-trip");
 test.todo("violin, viola, cello, and orchestral conventions: per-family owned fixtures, supported conventions, and unsupported-feature diagnostics");

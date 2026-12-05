@@ -2501,3 +2501,33 @@ npm run verify -> pass; 160 passed, 0 failed, 9 TODO, release:check passed
 ### Limits and gate decision
 
 This is not a universal General MIDI drum-map implementation. Unknown instrument identities retain their semantic references and continue to produce the existing diagnostics; unsupported mappings fall back to display-pitch geometry and generic noteheads. The collision resolver is intentionally bounded to same-onset/overlapping percussion heads in the owned geometry subset. Broader percussion articulations, voices, tuplets, ornaments, and full MusicXML 4.0 percussion coverage remain outside this gate. The percussion minimum is met for the documented owned subset, while Phase 7 overall remains in progress.
+
+## 2026-12-05 — Bounded Piano family policy and broader cross-staff acceptance
+
+**Status:** Bounded-supported for the owned piano/grand-staff subset; Phase 7 remains in progress.
+
+### Completed work
+
+- Added semantic validation for cross-staff source references that point beyond the part's declared staff range.
+- Added an explicit keyboard policy: one-staff keyboard parts are accepted, two-staff keyboard parts require aligned measure counts, and layouts with more than two staves produce a stable unsupported-layout warning.
+- Added acceptance coverage for independent voices on a lower grand-staff staff without incorrectly joining them into a cross-staff beam group.
+- Retained and exercised controlled diagnostics for unrelated notehead and routed-stem intersections with a cross-staff beam.
+- Removed the broader piano-family TODO from `test/phase-7-remaining.test.mjs`; remaining Phase 7 TODOs are now eight.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/document/model.ts`
+- `Website/Notation/Notation Engine/test/layout-render.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+node --test test/layout-render.test.mjs test/phase-7-remaining.test.mjs -> pass; 4 passed, 8 TODO, 0 failed
+```
+
+### Limits and gate decision
+
+The policy is intentionally bounded to one- or two-staff keyboard parts and does not infer a universal keyboard instrument taxonomy from arbitrary MusicXML names. Cross-staff beaming remains limited to explicit numbered beam markers within a same-measure same-voice group; unrelated intersections remain diagnostics rather than automatic collision repair. The owned Piano acceptance is expanded and documented, but universal piano notation and commercial engraving parity are not claimed.

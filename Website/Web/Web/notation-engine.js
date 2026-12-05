@@ -136,6 +136,12 @@ function validateScore(document) {
         message: `Part ${part.id} must contain at least one staff`
       });
     }
+    if (part.instrument?.family === "keyboard") {
+      if (part.staves.length > 2)
+        diagnostics.push({ severity: "warning", code: "UNSUPPORTED_KEYBOARD_STAFF_LAYOUT", message: `Keyboard part ${part.id} has ${part.staves.length} staves; the supported piano policy is one or two staves` });
+      if (part.staves.length === 2 && part.staves[0]?.measures.length !== part.staves[1]?.measures.length)
+        diagnostics.push({ severity: "error", code: "KEYBOARD_STAFF_MEASURE_MISMATCH", message: `Keyboard part ${part.id} requires aligned measure counts across its two staves` });
+    }
     for (const [staffIndex, staff] of part.staves.entries()) {
       checkUniqueId(staff.id, "staff", ids, diagnostics);
       if (staff.measures.length === 0) {
@@ -285,6 +291,8 @@ function validateScore(document) {
             if (event.kind === "note" || event.kind === "chord") {
               if (event.crossStaffFrom !== void 0 && (!Number.isInteger(event.crossStaffFrom) || event.crossStaffFrom <= 0))
                 diagnostics.push({ severity: "error", code: "INVALID_CROSS_STAFF_SOURCE", message: `Event ${event.id} cross-staff source must be a positive staff number` });
+              else if (event.crossStaffFrom !== void 0 && event.crossStaffFrom > part.staves.length)
+                diagnostics.push({ severity: "error", code: "CROSS_STAFF_SOURCE_OUT_OF_RANGE", message: `Event ${event.id} cross-staff source ${event.crossStaffFrom} does not exist in part ${part.id}` });
               for (const beam of event.beamMarkers ?? []) {
                 if (!Number.isInteger(beam.number) || beam.number <= 0 || !["begin", "continue", "end", "forward hook", "backward hook"].includes(beam.value))
                   diagnostics.push({ severity: "error", code: "INVALID_BEAM_MARKER", message: `Event ${event.id} has an invalid beam marker` });

@@ -169,3 +169,38 @@ test("lays out and renders the piano cross-staff fixture with aligned treble/bas
   stemCollisionDocument.parts[0].staves[0].measures[0].voices.push({ id: "piano-staff-1-voice-2", events: [stemCollisionEvent] });
   assert.ok(engraveScore(stemCollisionDocument, { measureWidth: 180 }).diagnostics.some(({ code }) => code === "GEOMETRY_CROSS_STAFF_BEAM_COLLISION"), "an unrelated notehead intersecting a routed stem between the staves produces a collision diagnostic");
 });
+
+test("enforces the bounded piano policy across independent voices and staff references", async () => {
+  const source = await readFile(pianoFixturePath, "utf8");
+  const parsed = parseMusicXml(source);
+  assert.ok(parsed.document);
+  const piano = structuredClone(parsed.document);
+  piano.parts[0].instrument = { name: "Piano", family: "keyboard" };
+  assert.deepEqual(validateScore(piano), []);
+
+  const independentVoice = structuredClone(piano);
+  const lowerMeasure = independentVoice.parts[0].staves[1].measures[0];
+  lowerMeasure.voices = [...lowerMeasure.voices, {
+    id: "part-1-measure-1-staff-2-voice-2",
+    events: [
+      { kind: "note", id: "piano-independent-voice-2-a", duration: { numerator: 1, denominator: 16 }, onsetPosition: { numerator: 0, denominator: 1 }, pitch: { step: "G", alter: 0, octave: 2 } },
+      { kind: "note", id: "piano-independent-voice-2-b", duration: { numerator: 1, denominator: 16 }, onsetPosition: { numerator: 1, denominator: 16 }, pitch: { step: "A", alter: 0, octave: 2 } },
+    ],
+  }];
+  assert.deepEqual(validateScore(independentVoice), []);
+  const independentGeometry = engraveScore(independentVoice, { measureWidth: 180 });
+  assert.equal(independentGeometry.diagnostics.some(({ code }) => code === "GEOMETRY_CROSS_STAFF_BEAM_UNRESOLVED"), false);
+  assert.ok(independentGeometry.geometry.staves[1].measures[0].voices.length >= 2);
+
+  const invalidSource = structuredClone(piano);
+  invalidSource.parts[0].staves[0].measures[0].voices[0].events[0].crossStaffFrom = 3;
+  assert.ok(validateScore(invalidSource).some(({ code }) => code === "CROSS_STAFF_SOURCE_OUT_OF_RANGE"));
+
+  const misaligned = structuredClone(piano);
+  misaligned.parts[0].staves[1].measures = misaligned.parts[0].staves[1].measures.slice(0, 1);
+  assert.ok(validateScore(misaligned).some(({ code }) => code === "KEYBOARD_STAFF_MEASURE_MISMATCH"));
+
+  const tooManyStaves = structuredClone(piano);
+  tooManyStaves.parts[0].staves = [...tooManyStaves.parts[0].staves, structuredClone(tooManyStaves.parts[0].staves[1])];
+  assert.ok(validateScore(tooManyStaves).some(({ code }) => code === "UNSUPPORTED_KEYBOARD_STAFF_LAYOUT"));
+});
