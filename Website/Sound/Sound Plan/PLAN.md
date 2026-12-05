@@ -8,6 +8,14 @@
 
 ---
 
+## 0. Architecture contract — downstream of Notation Engine — approved 2026-12-06
+
+Sound Engine is always downstream of Notation Engine. Notation Engine is the source of truth for MusicXML interpretation, semantic notation, exact score timing, and notation-derived playback meaning. Sound Engine consumes the documented public score/timing or host playback-plan contract and adapts it to SoundFont/backend audio output.
+
+Sound Engine does **not** need its own Play/Pause/Stop buttons or standalone playback UI. A Web, Writer, or Video host owns user-facing controls and invokes the Sound Engine API. Any lifecycle methods in this package are consumer-facing control APIs, not a Sound Engine UI or a second product workflow.
+
+For Drum Video, the same Notation Engine interpretation drives both the notation shown in the reserved Video Area and the audio event timing. Sound Engine must not parse MusicXML independently or invent a timing policy that conflicts with Notation Engine.
+
 ## 1. ရည်ရွယ်ချက်နှင့် ရွေးချယ်ထားသော ဦးတည်ချက်
 
 M Sharing Sound Engine သည် Notation Engine မှ ထုတ်ပေးသော score/event/timing data ကို အသံအဖြစ်ဖွင့်ပေးမည့် သီးခြား audio component ဖြစ်သည်။ ပထမ SoundFont အဖြစ် **MuseScore General SF2** ကို အသုံးပြုရန် ရွေးထားပြီး SF2 asset ကို repository ထဲမထည့်ဘဲ Cloudflare R2 တွင်ထားမည်ဟု သတ်မှတ်ထားသည်။ Sound Engine သည် R2 မှ asset ကို လိုအပ်သလို load လုပ်ပြီး Notation Engine ၏ score data နှင့်ချိတ်ဆက်ကာ playback ပြုလုပ်မည်။

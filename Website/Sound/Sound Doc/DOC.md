@@ -1,5 +1,11 @@
 # Sound Engine implementation record
 
+## Cross-engine architecture contract — approved 2026-12-06
+
+Sound Engine is permanently downstream of Notation Engine. Notation Engine owns MusicXML interpretation, semantic notation, exact score timing, and the notation-derived meaning that audio must follow. Sound Engine only adapts that public contract to SoundFont/backend output.
+
+This package has no standalone Play/Pause/Stop UI. Its lifecycle methods are host-invoked APIs for Web, Writer, or Video integration. For Drum Video, Notation Engine supplies the meaning/timing used both by the notation displayed in the reserved Video Area and by Sound Engine audio scheduling. The Sound Engine must not become a second MusicXML parser or independent notation/timing authority.
+
 The Sound Engine v0.1 implementation is a one-way consumer of the Notation Engine package. It imports only the public `m-sharing-notation-engine` types, turns exact `ScoreDocument` timing into deterministic `PlaybackEvent` records, and leaves SF2 decoding to an injected `SoundBackend`.
 
 The R2 asset registry contains three verified models: MuseScore General SF2, FluidR3 GM, and MuseScore MS Basic SF3. `R2SoundFontLoader` uses only the managed public R2 base URL and validates the expected byte count; it never contains an R2 credential. Hosts can select a model with `SoundEngine.load()` and call `play()` after loading.

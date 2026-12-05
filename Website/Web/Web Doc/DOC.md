@@ -1,5 +1,20 @@
 # M Sharing Web — Implementation Documentation
 
+## Cross-engine architecture contract — approved 2026-12-06
+
+Notation Engine is the source of truth for MusicXML reading, semantic score meaning, exact notation timing, notation layout, and notation rendering. Web, Writer Engine, Sound Engine, and Video Engine are downstream consumers or orchestrators and must use documented public contracts rather than creating parallel notation interpreters.
+
+For **Create Video → Drum Video**, the intended flow is:
+
+```text
+MusicXML → Notation Engine → notation view in the reserved Video Area
+                         └→ timing/events → Sound Engine → generated audio
+```
+
+The Video Engine owns composition/export, while Web owns controls and workflow orchestration. The Sound Engine has no standalone Play/Pause UI; its API is called by the host using Notation Engine-derived score/timing. In Notation Lab, Writer Engine owns the authoring/editor workflow and calls Notation Engine for score creation, validation, transformation, and rendering.
+
+The existing Drum Studio local MusicXML metadata reader and preview scaffold are transitional behavior. They do not constitute the final notation/audio integration and remain open migration work.
+
 ## 2026-12-03 — Phase 1 compact Header Bar
 
 **Status:** Implemented for structure, compact styling, responsive layout, and accessibility. Product behavior remains open.  

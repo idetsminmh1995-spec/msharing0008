@@ -1,5 +1,17 @@
 # Writer Engine — Notation Lab Create Dialog Plan
 
+## Architecture contract — Writer Engine consumes Notation Engine — approved 2026-12-06
+
+Writer Engine owns the Notation Lab writing experience: editor workflow, note-entry UI, selection/cursor interaction, menus/toolbars, and authoring orchestration. It calls the Notation Engine public API to create, validate, transform, serialize, and render the semantic score. Writer Engine must not create a parallel MusicXML/score model or move notation semantics into its UI package.
+
+The dependency direction is:
+
+```text
+Writer Engine UI/workflow → Notation Engine public API → score/timing/notation output
+```
+
+Sound and Video remain separate downstream consumers of Notation Engine. Writer Engine does not own Sound Engine playback buttons or Video Engine composition.
+
 ## Purpose
 
 Writer Engine owns the modal container for the approved Notation Lab Create setup. The Web host owns the setup fields, instrument-specific Sheet choices, validation, and route transition. This narrowly scoped UI exception does not move browser UI into Notation Engine.

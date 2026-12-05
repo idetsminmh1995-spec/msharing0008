@@ -8,6 +8,17 @@
 
 ---
 
+## 0. Cross-engine source-of-truth contract — approved 2026-12-06
+
+Notation Engine is the central source of truth for MusicXML interpretation, semantic score meaning, exact notation timing, notation layout, and notation rendering. Writer Engine, Sound Engine, Video Engine, and the Web host are downstream consumers or orchestrators; none may create a parallel score model, MusicXML notation interpreter, or conflicting timing policy.
+
+- Writer Engine calls this public API for authoring, validation, transformation, and rendering; it owns the editor UI, not the notation model.
+- Sound Engine consumes this score/timing contract to produce audio; it does not own a standalone Play/Pause UI.
+- Video Engine consumes notation/layout output for the reserved Drum Video notation area and consumes the same timing meaning for composition; it does not parse MusicXML a second time.
+- Web owns routes, controls, and orchestration, while keeping each engine in its own package and preserving this one-way dependency direction.
+
+The Notation Engine remains audio-independent and video-independent. Its public API must stay independently testable in a non-UI runtime.
+
 ## 1. Purpose and product boundary
 
 M Sharing Notation Engine is an independent software core for understanding, validating, transforming, timing, engraving, laying out, and rendering musical notation. It is a reusable engine/library, not a music-writing application. Multiple present or future applications may call it without the engine depending on any one consumer.

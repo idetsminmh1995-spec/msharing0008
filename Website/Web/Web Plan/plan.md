@@ -8,6 +8,52 @@
 
 ---
 
+## 0. Product architecture rule — Notation Engine is the source of truth
+
+The **Notation Engine is always the central, downstream-consumed notation authority**. It owns reading MusicXML into the public score model, interpreting notation semantics and timing, and producing the notation/layout/rendering data that other products display or use. Other engines and Web workflows must call the Notation Engine public API instead of independently reimplementing MusicXML interpretation, notation semantics, or score timing.
+
+The intended dependency direction is:
+
+```text
+MusicXML / score input
+          │
+          ▼
+Notation Engine — semantic score, timing, layout, notation rendering
+       ┌──────────────┬─────────────────┬─────────────────────┐
+       ▼              ▼                 ▼                     ▼
+Writer Engine     Sound Engine      Video Engine          Web host/UI
+writing workflow  audio adapter     video composition      orchestration
+       │              │                 │
+       └──── calls documented Notation Engine APIs ──────────┘
+```
+
+### 0.1 Engine responsibilities
+
+- **Notation Engine:** Read and understand MusicXML, own the semantic score, exact timing, notation layout/rendering, and the public score/notation contracts. It is not a page editor, audio player UI, or video renderer.
+- **Writer Engine:** Own the Notation Lab writing experience, editor workflow, note-entry UI, selection/cursor behavior, and authoring commands. It calls Notation Engine to create, validate, transform, and render the score; it does not replace the Notation Engine model.
+- **Sound Engine:** Stay behind Notation Engine as an audio consumer. It converts the Notation Engine score/timing or host-provided notation playback plan into backend audio events and SoundFont output. It does **not** need its own Play/Pause buttons or standalone playback UI; the Web/Writer/Video host owns user controls and calls the Sound Engine API when needed.
+- **Video Engine / Create Video:** Own video composition, frame timing, export, and download. For Drum Video, the MusicXML file is read through Notation Engine; the resulting notation view is displayed inside the reserved Video Area, and audio is produced from the same Notation Engine notation/timing through Sound Engine. Video Engine must not implement a second MusicXML/notation interpreter.
+- **Web:** Own routes, forms, workflow orchestration, and user-facing controls. Web may connect the engines through their documented public APIs but must not move engine implementations into the Web folder.
+
+### 0.2 Drum Video contract
+
+```text
+Drum Studio MusicXML file
+          ▼
+Notation Engine parses/normalizes score and produces notation + timing
+       ┌──────────────┴──────────────┐
+       ▼                             ▼
+Video Area notation view        Sound Engine audio events
+       ▼                             ▼
+Video composition/export        Drum/SoundFont audio output
+```
+
+The Drum Video Preview must reserve a notation display area. The notation shown in the final video is a Notation Engine output, not a separately drawn Web approximation. The generated audio follows the same notation timing and event meaning. The current local MusicXML metadata preview and empty video scaffold are transitional Web behavior and must be migrated to this contract before the Create Video workflow is called complete.
+
+### 0.3 Change-control rule
+
+When an engine needs a new capability, first extend or consume the appropriate Notation Engine public contract. Do not add a parallel parser, score model, timing policy, notation renderer, or user-facing playback control to a downstream engine. Every integration must preserve the one-way dependency direction and keep Notation Engine independently testable.
+
 ## 1. Plan purpose
 
 This is the single living plan for the M Sharing Web product. It will be expanded one approved feature at a time while implementation proceeds. Each completed change must be recorded in `Website/Web/Web Doc/DOC.md`, including the changed files, verification result, completed work, and remaining work.
