@@ -221,7 +221,7 @@ function compareTimingPositions(left, right) {
 // dist/document/model.js
 var instrumentFamilies = /* @__PURE__ */ new Set(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
 var instrumentConventions = /* @__PURE__ */ new Set(["violin", "viola", "cello", "double-bass", "orchestral-strings"]);
-var supportedStringTechniques = /* @__PURE__ */ new Set(["up-bow", "down-bow", "natural-harmonic"]);
+var supportedStringTechniques = /* @__PURE__ */ new Set(["up-bow", "down-bow", "natural-harmonic", "snap-pizzicato"]);
 function createScore(options = {}) {
   const meter = options.meter ?? { beats: 4, beatUnit: 4 };
   const clef = options.clef ?? { sign: "G", line: 2 };
@@ -1923,7 +1923,7 @@ function parseTablaturePosition(node, diagnostics) {
   const technical = children(node, "notations").flatMap((notations) => children(notations, "technical"))[0];
   if (technical === void 0)
     return void 0;
-  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend", "up-bow", "down-bow", "harmonic"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
+  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend", "up-bow", "down-bow", "harmonic", "snap-pizzicato"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
   const stringText = childText(technical, "string");
   const fretText = childText(technical, "fret");
   if (stringText === void 0 && fretText === void 0)
@@ -2052,8 +2052,13 @@ function parseStringTechniques(node, diagnostics) {
     if (Object.keys(technical.attributes).length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technical attributes are not represented by the bounded convention model", technical));
     for (const child of technical.children) {
+      if ((child.name === "up-bow" || child.name === "down-bow" || child.name === "snap-pizzicato" || child.name === "harmonic") && Object.keys(child.attributes).length > 0) {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technique element attributes are not represented by the bounded convention model", child));
+      }
       if (child.name === "up-bow" || child.name === "down-bow")
         result2.push(child.name);
+      else if (child.name === "snap-pizzicato")
+        result2.push("snap-pizzicato");
       else if (child.name === "harmonic") {
         const natural = firstChild(child, "natural");
         if (natural === void 0 || child.children.some((item) => item.name !== "natural")) {
@@ -3359,7 +3364,11 @@ function articulationMark(sourceId, eventId, value, anchorX, index, context, pla
   };
 }
 function stringTechniqueMark(sourceId, eventId, value, anchorX, index, context) {
-  return { ...articulationMark(sourceId, eventId, value, anchorX, index, context), kind: "technique" };
+  const mark = articulationMark(sourceId, eventId, value, anchorX, index, context);
+  if (value !== "snap-pizzicato")
+    return { ...mark, kind: "technique" };
+  const size = context.staffSpace * 0.7;
+  return { ...mark, kind: "technique", bounds: { x: mark.anchor.x - size / 2, y: mark.anchor.y - size / 2, width: size, height: size } };
 }
 function noteDirection(event, context) {
   return staffPositionForPitch(event.pitch, context.clef) < 4 ? "up" : "down";
@@ -5249,10 +5258,11 @@ var DEFINITIONS = [
   { id: "articulation-accent", name: "M Sharing accent articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.8, advance: 1.1, baseline: 0.5 } },
   { id: "articulation-marcato", name: "M Sharing marcato articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.9, advance: 1.1, baseline: 0.5 } },
   { id: "articulation-tenuto", name: "M Sharing tenuto articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.35, advance: 1.1, baseline: 0.5 } },
+  { id: "snap-pizzicato", name: "M Sharing snap-pizzicato string technique", provenance: "m-sharing-original", metrics: { width: 0.7, height: 0.7, advance: 0.8, baseline: 0.5 } },
   { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } }
 ];
 var CATALOG2 = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
-var GLYPH_CATALOG_VERSION = "phase-7-v2";
+var GLYPH_CATALOG_VERSION = "phase-7-v3";
 function glyphDefinition(id) {
   const definition = CATALOG2.get(id);
   if (definition === void 0)
@@ -5526,6 +5536,8 @@ function renderMark(item) {
     return navigationGlyph(item, item.value, event);
   if (item.kind === "hairpin")
     return renderHairpin(item, placement);
+  if (item.kind === "technique" && item.value === "snap-pizzicato")
+    return renderSnapPizzicato(item, event, placement);
   if (item.kind === "articulation") {
     const glyph = articulationGlyphId(item.value);
     if (glyph !== void 0)
@@ -5533,6 +5545,15 @@ function renderMark(item) {
   }
   const ariaLabel = item.kind === "lyric-hyphen" ? "lyric syllable separator" : item.value;
   return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml3(item.sourceId)}"${event}${verse}${placement} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml3(ariaLabel)}">${escapeXml3(item.value)}</text>`;
+}
+function renderSnapPizzicato(item, event, placement) {
+  const definition = glyphDefinition("snap-pizzicato");
+  const radius = Math.min(item.bounds.width, item.bounds.height) * 0.32;
+  const strokeWidth = Math.max(0.8, radius * 0.28);
+  const { x, y } = item.anchor;
+  const circle = `<circle cx="${formatNumber(x)}" cy="${formatNumber(y)}" r="${formatNumber(radius)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}"/>`;
+  const line = `<path d="M ${formatNumber(x)} ${formatNumber(y - radius)} V ${formatNumber(y + radius * 0.3)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round"/>`;
+  return `<g id="${idFor("technique", item.sourceId)}" data-kind="technique" data-source-id="${escapeXml3(item.sourceId)}"${event}${placement} data-glyph-id="${definition.id}" aria-label="snap-pizzicato" data-bounds="${rectString(item.bounds)}">${circle}${line}</g>`;
 }
 function renderHairpin(item, placement) {
   const { x, width, height } = item.bounds;

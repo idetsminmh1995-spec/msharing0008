@@ -271,12 +271,23 @@ function renderMark(item: MarkGeometry): string {
   const placement = item.placement === undefined ? "" : ` data-placement="${item.placement}"`;
   if (item.kind === "direction" && (item.value === "segno" || item.value === "coda")) return navigationGlyph(item, item.value, event);
   if (item.kind === "hairpin") return renderHairpin(item, placement);
+  if (item.kind === "technique" && item.value === "snap-pizzicato") return renderSnapPizzicato(item, event, placement);
   if (item.kind === "articulation") {
     const glyph = articulationGlyphId(item.value);
     if (glyph !== undefined) return renderArticulation(item, glyph, placement);
   }
   const ariaLabel = item.kind === "lyric-hyphen" ? "lyric syllable separator" : item.value;
   return `<text id="${idFor(item.kind, item.sourceId)}" data-kind="${item.kind}" data-source-id="${escapeXml(item.sourceId)}"${event}${verse}${placement} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="${escapeXml(ariaLabel)}">${escapeXml(item.value)}</text>`;
+}
+
+function renderSnapPizzicato(item: MarkGeometry, event: string, placement: string): string {
+  const definition = glyphDefinition("snap-pizzicato");
+  const radius = Math.min(item.bounds.width, item.bounds.height) * 0.32;
+  const strokeWidth = Math.max(0.8, radius * 0.28);
+  const { x, y } = item.anchor;
+  const circle = `<circle cx="${formatNumber(x)}" cy="${formatNumber(y)}" r="${formatNumber(radius)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}"/>`;
+  const line = `<path d="M ${formatNumber(x)} ${formatNumber(y - radius)} V ${formatNumber(y + radius * 0.3)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round"/>`;
+  return `<g id="${idFor("technique", item.sourceId)}" data-kind="technique" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="${definition.id}" aria-label="snap-pizzicato" data-bounds="${rectString(item.bounds)}">${circle}${line}</g>`;
 }
 
 function renderHairpin(item: MarkGeometry, placement: string): string {

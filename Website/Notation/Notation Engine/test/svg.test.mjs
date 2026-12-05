@@ -17,14 +17,14 @@ async function fixture() {
 }
 
 test("catalogs every Phase 5 fixture glyph with owned provenance and positive metrics", () => {
-  assert.equal(GLYPH_CATALOG_VERSION, "phase-7-v2");
+  assert.equal(GLYPH_CATALOG_VERSION, "phase-7-v3");
   const catalog = glyphCatalog();
   const expected = [
     "notehead-filled", "notehead-open", "notehead-whole", "notehead-x", "notehead-diamond", "notehead-triangle", "notehead-square", "grace-slash", "rest-quarter",
     "accidental-sharp", "dot", "flag", "beam", "stem", "tie", "slur",
     "staff-line", "ledger-line", "clef-g", "clef-f", "clef-c", "clef-percussion",
     "key-signature-sharp", "key-signature-flat", "key-signature-natural",
-    "time-signature", "segno", "coda", "articulation-staccato", "articulation-staccatissimo", "articulation-accent", "articulation-marcato", "articulation-tenuto", "text-fallback",
+    "time-signature", "segno", "coda", "articulation-staccato", "articulation-staccatissimo", "articulation-accent", "articulation-marcato", "articulation-tenuto", "snap-pizzicato", "text-fallback",
   ];
   for (const id of expected) {
     const glyph = glyphDefinition(id);
@@ -48,7 +48,7 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assert.deepEqual(first.diagnostics, []);
   assert.match(first.svg, /^<svg /);
   assert.match(first.svg, /data-renderer="m-sharing-notation-svg"/);
-  assert.match(first.svg, /data-glyph-catalog="phase-7-v2"/);
+  assert.match(first.svg, /data-glyph-catalog="phase-7-v3"/);
   assert.match(first.svg, /id="msharing-notehead-filled-note-1-pitch-0"/);
   assert.match(first.svg, /data-source-id="note-1"/);
   assert.match(first.svg, /data-event-id="note-1"/);
