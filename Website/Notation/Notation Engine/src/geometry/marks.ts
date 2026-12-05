@@ -263,7 +263,7 @@ export function articulationMark(
 
 export function stringTechniqueMark(sourceId: string, eventId: string, value: string, anchorX: number, index: number, context: GeometryMeasureContext): MarkGeometry {
   const mark = articulationMark(sourceId, eventId, value, anchorX, index, context);
-  if (value !== "snap-pizzicato") return { ...mark, kind: "technique" };
+  if (value !== "snap-pizzicato" && value !== "open-string") return { ...mark, kind: "technique" };
   const size = context.staffSpace * 0.7;
   return { ...mark, kind: "technique", bounds: { x: mark.anchor.x - size / 2, y: mark.anchor.y - size / 2, width: size, height: size } };
 }

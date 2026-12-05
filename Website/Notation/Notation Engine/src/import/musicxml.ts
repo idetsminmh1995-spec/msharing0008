@@ -880,7 +880,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
 function parseTablaturePosition(node: XmlNode, diagnostics: Diagnostic[]): { readonly string: number; readonly fret: number } | undefined {
   const technical = children(node, "notations").flatMap((notations) => children(notations, "technical"))[0];
   if (technical === undefined) return undefined;
-  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend", "up-bow", "down-bow", "harmonic", "snap-pizzicato"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
+  warnUnsupportedChildren(technical, ["string", "fret", "hammer-on", "pull-off", "slide", "bend", "up-bow", "down-bow", "harmonic", "snap-pizzicato", "open-string"], diagnostics, "UNSUPPORTED_TAB_TECHNICAL");
   const stringText = childText(technical, "string");
   const fretText = childText(technical, "fret");
   if (stringText === undefined && fretText === undefined) return undefined;
@@ -1000,11 +1000,12 @@ function parseStringTechniques(node: XmlNode, diagnostics: Diagnostic[]): String
   for (const technical of children(node, "notations").flatMap((notations) => children(notations, "technical"))) {
     if (Object.keys(technical.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technical attributes are not represented by the bounded convention model", technical));
     for (const child of technical.children) {
-      if ((child.name === "up-bow" || child.name === "down-bow" || child.name === "snap-pizzicato" || child.name === "harmonic") && Object.keys(child.attributes).length > 0) {
+      if ((child.name === "up-bow" || child.name === "down-bow" || child.name === "snap-pizzicato" || child.name === "open-string" || child.name === "harmonic") && Object.keys(child.attributes).length > 0) {
         diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technique element attributes are not represented by the bounded convention model", child));
       }
       if (child.name === "up-bow" || child.name === "down-bow") result.push(child.name);
       else if (child.name === "snap-pizzicato") result.push("snap-pizzicato");
+      else if (child.name === "open-string") result.push("open-string");
       else if (child.name === "harmonic") {
         const natural = firstChild(child, "natural");
         if (natural === undefined || child.children.some((item) => item.name !== "natural")) {

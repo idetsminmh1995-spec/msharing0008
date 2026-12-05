@@ -40,6 +40,7 @@ export type GlyphId =
   | "articulation-marcato"
   | "articulation-tenuto"
   | "snap-pizzicato"
+  | "open-string"
   | "text-fallback";
 
 export interface GlyphMetrics {
@@ -98,12 +99,13 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
   { id: "articulation-marcato", name: "M Sharing marcato articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.9, advance: 1.1, baseline: 0.5 } },
   { id: "articulation-tenuto", name: "M Sharing tenuto articulation", provenance: "m-sharing-original", metrics: { width: 1, height: 0.35, advance: 1.1, baseline: 0.5 } },
   { id: "snap-pizzicato", name: "M Sharing snap-pizzicato string technique", provenance: "m-sharing-original", metrics: { width: 0.7, height: 0.7, advance: 0.8, baseline: 0.5 } },
+  { id: "open-string", name: "M Sharing open-string symbol", provenance: "m-sharing-original", metrics: { width: 0.7, height: 0.7, advance: 0.8, baseline: 0.5 } },
   { id: "text-fallback", name: "M Sharing text fallback", provenance: "m-sharing-original", metrics: { width: 1, height: 1, advance: 1, baseline: 0.8 } },
 ];
 
 const CATALOG = new Map(DEFINITIONS.map((definition) => [definition.id, definition] as const));
 
-export const GLYPH_CATALOG_VERSION = "phase-7-v3" as const;
+export const GLYPH_CATALOG_VERSION = "phase-7-v4" as const;
 
 export function glyphDefinition(id: GlyphId): GlyphDefinition {
   const definition = CATALOG.get(id);

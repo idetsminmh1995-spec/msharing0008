@@ -20,7 +20,7 @@ import {
 
 const instrumentFamilies = new Set<InstrumentFamily>(["keyboard", "percussion", "plucked", "strings", "woodwind", "brass", "voice", "other"]);
 const instrumentConventions = new Set<InstrumentConvention>(["violin", "viola", "cello", "double-bass", "orchestral-strings"]);
-const supportedStringTechniques = new Set<StringTechnique>(["up-bow", "down-bow", "natural-harmonic", "snap-pizzicato"]);
+const supportedStringTechniques = new Set<StringTechnique>(["up-bow", "down-bow", "natural-harmonic", "snap-pizzicato", "open-string"]);
 
 export interface LyricSyllable {
   readonly verse: string;
@@ -31,7 +31,7 @@ export interface LyricSyllable {
 }
 
 export type ArticulationPlacement = "above" | "below";
-export type StringTechnique = "up-bow" | "down-bow" | "natural-harmonic" | "snap-pizzicato";
+export type StringTechnique = "up-bow" | "down-bow" | "natural-harmonic" | "snap-pizzicato" | "open-string";
 export type ChordSymbolDegreeType = "alter" | "add" | "subtract";
 
 export interface ChordSymbolDegree {
