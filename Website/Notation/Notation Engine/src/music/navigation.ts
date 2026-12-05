@@ -20,12 +20,20 @@ export interface NavigationTarget {
   readonly measureNumber: number;
 }
 
+export interface StaffNavigationTraversal {
+  readonly staffId: string;
+  readonly visits: readonly NavigationVisit[];
+  readonly targets: readonly NavigationTarget[];
+  readonly diagnostics: readonly Diagnostic[];
+}
+
 export interface PartNavigationTraversal {
   readonly partId: string;
   readonly staffId: string;
   readonly visits: readonly NavigationVisit[];
   readonly targets: readonly NavigationTarget[];
   readonly diagnostics: readonly Diagnostic[];
+  readonly staffTraversals?: readonly StaffNavigationTraversal[];
 }
 
 export interface NavigationTraversalResult {
@@ -50,12 +58,37 @@ function traversePart(part: Part, options: NavigationTraversalOptions): PartNavi
     const diagnostic = { severity: "error" as const, code: "NAVIGATION_PART_WITHOUT_STAFF", message: `Part ${part.id} has no staff for navigation traversal` };
     return { partId: part.id, staffId: "", visits: [], targets: [], diagnostics: [diagnostic] };
   }
+  const staffTraversals = part.staves.map((candidate) => traverseStaff(part, candidate, options));
+  const primary = staffTraversals[0]!;
+  const diagnostics = [...new Map(staffTraversals.flatMap(({ diagnostics: staffDiagnostics }) => staffDiagnostics).map((diagnostic) => [
+    `${diagnostic.severity}:${diagnostic.code}:${diagnostic.message}`,
+    diagnostic,
+  ])).values()];
+  const primarySignature = visitSignature(primary.visits);
+  for (const other of staffTraversals.slice(1)) {
+    if (visitSignature(other.visits) !== primarySignature) diagnostics.push({
+      severity: "warning",
+      code: "NAVIGATION_STAVES_OUT_OF_SYNC",
+      message: `Part ${part.id} staves ${primary.staffId} and ${other.staffId} produce different measure/iteration traversal sequences`,
+    });
+  }
+  return {
+    partId: part.id,
+    staffId: primary.staffId,
+    visits: primary.visits,
+    targets: primary.targets,
+    diagnostics,
+    ...(staffTraversals.length > 1 ? { staffTraversals } : {}),
+  };
+}
+
+function traverseStaff(part: Part, staff: Part["staves"][number], options: NavigationTraversalOptions): StaffNavigationTraversal {
   const measures = staff.measures;
   const targets = measures.flatMap((measure) => (measure.directions ?? [])
     .filter((direction): direction is typeof direction & { kind: "navigation"; value: "segno" | "coda" } => direction.kind === "navigation" && (direction.value === "segno" || direction.value === "coda"))
     .map((direction) => ({ kind: direction.value, ...(direction.targetId === undefined ? {} : { targetId: direction.targetId }), directionId: direction.id, measureId: measure.id, measureNumber: measure.number })));
   const diagnostics: Diagnostic[] = [];
-  if (measures.length === 0) return { partId: part.id, staffId: staff.id, visits: [], targets, diagnostics };
+  if (measures.length === 0) return { staffId: staff.id, visits: [], targets, diagnostics };
 
   let index = 0;
   if (options.startAt === "segno") {
@@ -152,7 +185,11 @@ function traversePart(part: Part, options: NavigationTraversalOptions): PartNavi
     index += 1;
   }
   if (steps >= maxSteps && index < measures.length && !stoppedAtFine) diagnostics.push({ severity: "error", code: "NAVIGATION_STEP_LIMIT", message: `Part ${part.id} navigation exceeded the bounded step limit of ${maxSteps}` });
-  return { partId: part.id, staffId: staff.id, visits, targets, diagnostics };
+  return { staffId: staff.id, visits, targets, diagnostics };
+}
+
+function visitSignature(visits: readonly NavigationVisit[]): string {
+  return visits.map(({ measureNumber, iteration }) => `${measureNumber}:${iteration}`).join(",");
 }
 
 function resolveTarget(targets: readonly NavigationTarget[], kind: NavigationTarget["kind"], targetId: string | undefined): NavigationTarget | undefined {

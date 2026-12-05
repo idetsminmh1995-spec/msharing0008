@@ -3087,3 +3087,42 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 This slice consumes compatible explicit primary beam markers already present on adjacent semantic events. It does not infer cross-beat grouping without markers, beam through rests, implement tuplet-specific grouping, or claim comprehensive advanced beaming or collision-free placement in all cases. Phase 7 remains in progress.
+
+
+## Phase 7AA — bounded multi-staff navigation path comparison
+
+**Date:** 2026-12-05
+
+**Status:** Implemented and verified for exposing per-staff navigation paths and detecting divergent measure/iteration sequences; automatic control reconciliation and application playback integration remain open.
+
+### Completed work
+
+- `traverseScore()` now evaluates every staff in each part independently using the existing bounded repeat, ending, and D.C./D.S./To Coda/Fine traversal rules.
+- Multi-staff part results expose `staffTraversals` with each staff’s ID, visit sequence, resolved segno/coda targets, and staff-local diagnostics. Existing top-level `staffId`, `visits`, and `targets` remain the first staff’s canonical path for compatibility.
+- Added stable warning `NAVIGATION_STAVES_OUT_OF_SYNC` when any staff’s ordered measure-number/iteration sequence differs from the first staff. Part-level diagnostics collect staff diagnostics deterministically and deduplicate identical code/message pairs.
+- Added regression coverage for matching and divergent staff paths, returned per-staff visits, stable diagnostics, score validation, and preservation of the first-staff result. The Phase 7 TODO is narrowed: automatic cross-staff reconciliation and host playback integration remain open.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/music/navigation.ts`
+- `Website/Notation/Notation Engine/src/index.ts`
+- `Website/Notation/Notation Engine/test/navigation.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Web/Web/notation-engine.js` (generated canonical browser runtime)
+
+### Verification evidence
+
+```text
+npm ci --ignore-scripts -> pass; npm reported one moderate severity dependency advisory
+npm run build -> pass; canonical browser runtime synchronized
+node --test test/navigation.test.mjs -> 8 passed, 0 failed
+npm run verify -> pass; 188 tests, 185 passed, 0 failed, 3 TODO
+release check -> pass; 43 files, version 0.1.0, private tarball preview
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+The comparison uses ordered measure-number/iteration visit sequences; it reports and exposes disagreement rather than reconciling or propagating controls. Top-level part traversal remains first-staff based. This does not provide an application playback scheduler, synchronize playback state, or complete MusicXML navigation semantics. Phase 7 remains in progress.

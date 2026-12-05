@@ -73,6 +73,47 @@ test("warns deterministically when parts have conflicting playback traversal", (
   assert.notDeepEqual(result.parts[0].visits, result.parts[1].visits);
 });
 
+test("returns per-staff navigation visits and diagnoses unsynchronized staff paths", () => {
+  const source = `<score-partwise><part id="P1"><measure number="1"><note><rest/><duration>1</duration></note></measure><measure number="2"><direction><sound dacapo="yes"/></direction><note><rest/><duration>1</duration></note></measure><measure number="3"><direction><sound fine="yes"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`;
+  const parsed = parseMusicXml(source);
+  assert.deepEqual(parsed.diagnostics, []);
+  const document = structuredClone(parsed.document);
+  const primaryStaff = document.parts[0].staves[0];
+  const secondStaff = {
+    ...primaryStaff,
+    id: `${primaryStaff.id}-second`,
+    name: `${primaryStaff.name} second`,
+    measures: primaryStaff.measures.map((measure) => ({
+      ...measure,
+      id: `${measure.id}-second`,
+      voices: measure.voices.map((voice) => ({
+        ...voice,
+        id: `${voice.id}-second`,
+        events: voice.events.map((event) => ({ ...event, id: `${event.id}-second` })),
+      })),
+    })),
+  };
+  document.parts[0].staves.push(secondStaff);
+  assert.deepEqual(validateScore(document), []);
+
+  const synchronized = traverseScore(document);
+  assert.deepEqual(synchronized.diagnostics, []);
+  assert.deepEqual(synchronized.parts[0].staffTraversals.map(({ visits }) => visits.map(({ measureNumber, iteration }) => [measureNumber, iteration])), [
+    [[1, 1], [2, 1], [1, 1], [2, 1], [3, 1]],
+    [[1, 1], [2, 1], [1, 1], [2, 1], [3, 1]],
+  ]);
+
+  const divergent = structuredClone(document);
+  for (const measure of divergent.parts[0].staves[1].measures) measure.navigationControls = [];
+  const mismatch = traverseScore(divergent);
+  assert.deepEqual(mismatch.diagnostics.map(({ code }) => code), ["NAVIGATION_STAVES_OUT_OF_SYNC"]);
+  assert.deepEqual(mismatch.parts[0].staffTraversals.map(({ visits }) => visits.map(({ measureNumber }) => measureNumber)), [
+    [1, 2, 1, 2, 3],
+    [1, 2, 3],
+  ]);
+  assert.deepEqual(mismatch, traverseScore(divergent));
+});
+
 test("diagnoses malformed MusicXML navigation controls and semantic target combinations", () => {
   const parsed = parseMusicXml(`<score-partwise><part id="P1"><measure number="1"><direction><sound dacapo="sometimes"/></direction><note><rest/><duration>1</duration></note></measure></part></score-partwise>`);
   assert.deepEqual(parsed.diagnostics.map(({ code }) => code), ["INVALID_NAVIGATION_CONTROL"]);

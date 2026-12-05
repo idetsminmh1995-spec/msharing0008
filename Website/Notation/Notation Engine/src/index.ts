@@ -94,6 +94,7 @@ export {
   type NavigationTraversalResult,
   type NavigationVisit,
   type PartNavigationTraversal,
+  type StaffNavigationTraversal,
 } from "./music/navigation.js";
 export {
   engraveMeasure,

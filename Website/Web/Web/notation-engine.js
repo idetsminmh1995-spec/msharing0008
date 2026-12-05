@@ -2604,11 +2604,36 @@ function traversePart(part, options) {
     const diagnostic2 = { severity: "error", code: "NAVIGATION_PART_WITHOUT_STAFF", message: `Part ${part.id} has no staff for navigation traversal` };
     return { partId: part.id, staffId: "", visits: [], targets: [], diagnostics: [diagnostic2] };
   }
+  const staffTraversals = part.staves.map((candidate) => traverseStaff(part, candidate, options));
+  const primary = staffTraversals[0];
+  const diagnostics = [...new Map(staffTraversals.flatMap(({ diagnostics: staffDiagnostics }) => staffDiagnostics).map((diagnostic2) => [
+    `${diagnostic2.severity}:${diagnostic2.code}:${diagnostic2.message}`,
+    diagnostic2
+  ])).values()];
+  const primarySignature = visitSignature(primary.visits);
+  for (const other of staffTraversals.slice(1)) {
+    if (visitSignature(other.visits) !== primarySignature)
+      diagnostics.push({
+        severity: "warning",
+        code: "NAVIGATION_STAVES_OUT_OF_SYNC",
+        message: `Part ${part.id} staves ${primary.staffId} and ${other.staffId} produce different measure/iteration traversal sequences`
+      });
+  }
+  return {
+    partId: part.id,
+    staffId: primary.staffId,
+    visits: primary.visits,
+    targets: primary.targets,
+    diagnostics,
+    ...staffTraversals.length > 1 ? { staffTraversals } : {}
+  };
+}
+function traverseStaff(part, staff, options) {
   const measures = staff.measures;
   const targets = measures.flatMap((measure) => (measure.directions ?? []).filter((direction) => direction.kind === "navigation" && (direction.value === "segno" || direction.value === "coda")).map((direction) => ({ kind: direction.value, ...direction.targetId === void 0 ? {} : { targetId: direction.targetId }, directionId: direction.id, measureId: measure.id, measureNumber: measure.number })));
   const diagnostics = [];
   if (measures.length === 0)
-    return { partId: part.id, staffId: staff.id, visits: [], targets, diagnostics };
+    return { staffId: staff.id, visits: [], targets, diagnostics };
   let index = 0;
   if (options.startAt === "segno") {
     const segno = targets.find(({ kind }) => kind === "segno");
@@ -2706,7 +2731,10 @@ function traversePart(part, options) {
   }
   if (steps2 >= maxSteps && index < measures.length && !stoppedAtFine)
     diagnostics.push({ severity: "error", code: "NAVIGATION_STEP_LIMIT", message: `Part ${part.id} navigation exceeded the bounded step limit of ${maxSteps}` });
-  return { partId: part.id, staffId: staff.id, visits, targets, diagnostics };
+  return { staffId: staff.id, visits, targets, diagnostics };
+}
+function visitSignature(visits) {
+  return visits.map(({ measureNumber, iteration }) => `${measureNumber}:${iteration}`).join(",");
 }
 function resolveTarget(targets, kind, targetId) {
   return targets.find((target) => target.kind === kind && (targetId === void 0 || target.targetId === targetId));
