@@ -7,6 +7,7 @@ import {
   eventX,
   notehead,
   pitchY,
+  renderScoreSvg,
   staffPositionForPitch,
   validateScore,
 } from "../dist/index.js";
@@ -69,6 +70,45 @@ test("groups short notes into a beam and emits flags for an isolated short note"
   assert.equal(measure.voices[0].flags.length, 1);
   assert.equal(measure.voices[0].flags[0].count, 2);
   assert.deepEqual(measure.voices[0].beams[0].eventIds, ["a", "b"]);
+});
+
+test("resolves bounded same-staff beam/notehead collisions deterministically", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "beam-collision-score",
+    title: "Beam collision",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [
+        { id: "beam-voice", events: [
+          { kind: "note", id: "beam-a", onset: 0, duration: { numerator: 1, denominator: 8 }, pitch: { step: "C", alter: 0, octave: 4 } },
+          { kind: "note", id: "beam-b", onset: 0.125, duration: { numerator: 1, denominator: 8 }, pitch: { step: "D", alter: 0, octave: 4 } },
+        ] },
+        { id: "obstacle-voice", events: [
+          { kind: "note", id: "obstacle", onset: 0.0625, duration: { numerator: 1, denominator: 8 }, pitch: { step: "C", alter: 0, octave: 5 } },
+        ] },
+      ],
+    }] }] }],
+  };
+  const first = engraveScore(document);
+  const second = engraveScore(document);
+  assert.deepEqual(first, second);
+  assert.equal(first.diagnostics.some(({ code }) => code === "GEOMETRY_BEAM_COLLISION_UNRESOLVED"), false);
+  const measure = first.geometry.staves[0].measures[0];
+  const beamVoice = measure.voices[0];
+  const beam = beamVoice.beams[0];
+  const obstacle = measure.voices[1].noteheads[0].bounds;
+  const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  assert.equal(overlaps(beam.bounds, obstacle), false);
+  for (const stem of beamVoice.stems) {
+    assert.ok(beam.eventIds.includes(stem.eventId));
+    assert.ok(stem.end.x >= beam.bounds.x - 1e-9 && stem.end.x <= beam.bounds.x + beam.bounds.width + 1e-9);
+    assert.ok(stem.end.y >= beam.bounds.y - 1e-9 && stem.end.y <= beam.bounds.y + beam.bounds.height + 1e-9);
+  }
+  const firstSvg = renderScoreSvg(first.geometry, { title: document.title, description: "bounded beam collision" });
+  const secondSvg = renderScoreSvg(second.geometry, { title: document.title, description: "bounded beam collision" });
+  assert.deepEqual(firstSvg, secondSvg);
+  assert.match(firstSvg.svg, /data-glyph-id="beam"/);
 });
 
 test("reports voice collisions and unmatched ties without throwing", () => {

@@ -3459,7 +3459,8 @@ function engraveMeasureCore(measure, options, diagnostics) {
     ...resolved.percussionInstruments === void 0 ? {} : { percussionInstruments: resolved.percussionInstruments }
   };
   const staff = staffGeometry(context, measure.id);
-  const voices = resolveCrossVoiceGraceSpacing(measure.voices.map((voice) => engraveVoice(voice, context, diagnostics)), context, diagnostics);
+  const voicesWithGraceSpacing = resolveCrossVoiceGraceSpacing(measure.voices.map((voice) => engraveVoice(voice, context, diagnostics)), context, diagnostics);
+  const voices = resolveSameStaffBeamCollisions(voicesWithGraceSpacing, context, diagnostics);
   const marks = resolveCollisionAwareMarks(voices, collectMarks(measure, voices, context, diagnostics), context, diagnostics);
   const allGeometry = [
     staff,
@@ -3665,22 +3666,80 @@ function engraveVoice(voice, context, diagnostics) {
   }
   const resolvedPercussion = resolvePercussionCollisions(noteheads, stems, context.staffSpace);
   const beamGroups = groupBeamEvents(beamInputs, restRanges, context);
+  let resolvedStems = [...resolvedPercussion.stems];
   const beams = beamGroups.flatMap((group) => {
     const beam = beamForHeads(group.map((candidate) => candidate.representative), group.map((candidate) => candidate.stem), `${voice.id}-beam-${group[0]?.event.id ?? "empty"}`, context.staffSpace);
-    return beam === void 0 ? [] : [beam];
+    if (beam === void 0)
+      return [];
+    const memberIds = new Set(group.map((candidate) => candidate.event.id));
+    const collision = resolveBeamCollision(beam, group.map((candidate) => candidate.stem), memberIds, [...noteheads, ...rests, ...accidentals], context.staffSpace, diagnostics);
+    if (collision === void 0)
+      return [beam];
+    resolvedStems = resolvedStems.map((stem) => collision.stems.find((candidate) => candidate.eventId === stem.eventId && candidate.pitchIndex === stem.pitchIndex) ?? stem);
+    return [collision.beam];
   });
   const beamedEvents = new Set(beams.flatMap((beam) => beam.eventIds));
   return {
     voiceId: voice.id,
     anchors,
     noteheads: resolvedPercussion.noteheads,
-    stems: resolvedPercussion.stems,
+    stems: resolvedStems,
     rests,
     accidentals,
     dots,
     flags: flags.filter((flag) => !beamedEvents.has(flag.eventId)),
     beams
   };
+}
+function resolveBeamCollision(beam, memberStems, memberIds, obstacles, staffSpace, diagnostics) {
+  const unrelated = obstacles.filter((item) => ![...memberIds].some((eventId) => item.sourceId === eventId || item.sourceId.startsWith(`${eventId}-accidental-`)));
+  if (!unrelated.some((item) => rectanglesOverlap(beam.bounds, item.bounds)))
+    return void 0;
+  const step = staffSpace * 0.5;
+  const direction = beam.direction === "up" ? -1 : 1;
+  for (let attempt = 1; attempt <= 16; attempt += 1) {
+    const shift = direction * attempt * step;
+    const candidateBeam = shiftBeam(beam, shift);
+    if (unrelated.some((item) => rectanglesOverlap(candidateBeam.bounds, item.bounds)))
+      continue;
+    const candidateStems = memberStems.map((stem) => shiftStemEnd(stem, shift));
+    return { beam: candidateBeam, stems: candidateStems };
+  }
+  diagnostics.push({ severity: "warning", code: "GEOMETRY_BEAM_COLLISION_UNRESOLVED", message: `Beam ${beam.sourceId} could not be separated from unrelated geometry within 16 deterministic lanes` });
+  return { beam, stems: memberStems };
+}
+function shiftBeam(beam, shift) {
+  const polygon = beam.polygon.map((point) => ({ ...point, y: point.y + shift }));
+  return { ...beam, polygon, bounds: { ...beam.bounds, y: beam.bounds.y + shift } };
+}
+function shiftStemEnd(stem, shift) {
+  const end = { ...stem.end, y: stem.end.y + shift };
+  const minY = Math.min(stem.start.y, end.y);
+  return { ...stem, end, bounds: { ...stem.bounds, y: minY, height: Math.abs(end.y - stem.start.y) } };
+}
+function resolveSameStaffBeamCollisions(sourceVoices, context, diagnostics) {
+  const voices = sourceVoices.map((voice) => ({ ...voice, stems: [...voice.stems], beams: [...voice.beams] }));
+  for (const [voiceIndex, voice] of voices.entries()) {
+    for (const beam of voice.beams) {
+      const memberIds = new Set(beam.eventIds);
+      const obstacles = voices.flatMap((candidate) => [
+        ...candidate.noteheads,
+        ...candidate.rests,
+        ...candidate.accidentals
+      ]);
+      const memberStems = voice.stems.filter((stem) => memberIds.has(stem.eventId));
+      const collision = resolveBeamCollision(beam, memberStems, memberIds, obstacles, context.staffSpace, diagnostics);
+      if (collision === void 0)
+        continue;
+      const currentVoice = voices[voiceIndex];
+      voices[voiceIndex] = {
+        ...currentVoice,
+        beams: currentVoice.beams.map((candidate) => candidate.sourceId === beam.sourceId ? collision.beam : candidate),
+        stems: currentVoice.stems.map((stem) => collision.stems.find((candidate) => candidate.eventId === stem.eventId && candidate.pitchIndex === stem.pitchIndex) ?? stem)
+      };
+    }
+  }
+  return voices;
 }
 function resolvePercussionCollisions(noteheads, stems, staffSpace) {
   const placed = [];

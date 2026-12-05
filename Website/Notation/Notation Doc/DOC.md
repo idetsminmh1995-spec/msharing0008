@@ -3311,3 +3311,35 @@ npm run verify -> pending final main verification
 ### Boundary and remaining work
 
 This bounded slice does not perform automatic tuplet subdivision across arbitrary notation levels, solve arbitrary beam/notehead collisions, or claim universal advanced-beaming or commercial engraving parity. Those remaining cases stay in the single TODO in `test/phase-7-remaining.test.mjs`.
+
+## 2026-12-06 — Phase 7AF bounded same-staff beam/notehead collision resolution
+
+**Status:** Implemented and verified for bounded same-staff beam collisions. Phase 7 remains in progress.
+
+### Completed work
+
+- Added a same-staff post-pass that treats noteheads, rests, and accidentals from unrelated voices as beam obstacles while excluding a beam member's own accidental geometry.
+- Added deterministic vertical lane search: upward beams try lanes above the obstacle field, downward beams try lanes below it, in half-staff-space increments, with a fixed maximum of 16 lanes.
+- Shifted each resolved beam's polygon/bounds and every member stem endpoint together, preserving the beam-to-stem relationship.
+- Added stable `GEOMETRY_BEAM_COLLISION_UNRESOLVED` warning output when the bounded lane search cannot resolve a collision.
+- Added deterministic geometry and SVG regression coverage for a two-voice same-staff fixture, including obstacle non-overlap, stem attachment, repeated engraving equality, and repeated SVG equality.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/src/geometry/engraver.ts`
+- `Website/Notation/Notation Engine/test/geometry.test.mjs`
+- `Website/Notation/Notation Engine/test/phase-7-remaining.test.mjs`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Web/Web/notation-engine.js` (generated browser runtime)
+
+### Verification evidence
+
+```text
+npm run typecheck -> pass
+npm run build -> pass; browser runtime synchronized
+node --test test/geometry.test.mjs test/layout-render.test.mjs test/svg.test.mjs test/phase-7-remaining.test.mjs -> pass; 33 passed, 0 failed, 1 TODO
+```
+
+### Boundary and remaining work
+
+This is not a global spacing optimizer or commercial engraving parity claim. It resolves only same-staff beam collisions against unrelated noteheads/rests/accidentals within the fixed 16-lane search and reports unresolved cases instead of hiding them. Cross-staff behavior remains governed by the existing cross-staff policy. Additional advanced-beaming render fixtures remain in the single Phase 7 TODO.
