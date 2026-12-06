@@ -135,6 +135,8 @@ test("provides bounded written-to-concert policies for named instrument conventi
     ["A clarinet", { chromaticSemitones: -3, diatonicSteps: -2 }],
     ["Clarinet in A", { chromaticSemitones: -3, diatonicSteps: -2 }],
     ["E-flat clarinet", { chromaticSemitones: -9, diatonicSteps: -5 }],
+    ["E-flat alto clarinet", { chromaticSemitones: -9, diatonicSteps: -5 }],
+    ["Alto clarinet in Eb", { chromaticSemitones: -9, diatonicSteps: -5 }],
     ["Soprano saxophone", { chromaticSemitones: -2, diatonicSteps: -1 }],
     ["B-flat soprano saxophone", { chromaticSemitones: -2, diatonicSteps: -1 }],
     ["Soprano saxophone in Bb", { chromaticSemitones: -2, diatonicSteps: -1 }],
@@ -210,6 +212,35 @@ test("transposes E-flat baritone saxophone written C4 to concert E-flat2 and inv
 
   const exported = exportMusicXml(source);
   assert.match(exported.source, /<transpose><diatonic>-12<\/diatonic><chromatic>-21<\/chromatic><\/transpose>/);
+  const roundTrip = parseMusicXml(exported.source);
+  assert.ok(roundTrip.document);
+  assert.deepEqual(roundTrip.document.parts[0].instrument.transposition, interval);
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events[0].pitch, { step: "C", alter: 0, octave: 4 });
+});
+
+test("transposes E-flat alto clarinet written C4 to concert E-flat3 and inversely restores it", () => {
+  const interval = instrumentTranspositionPolicy("E-flat alto clarinet");
+  assert.deepEqual(interval, { chromaticSemitones: -9, diatonicSteps: -5 });
+  const base = scoreWithPitch({ step: "C", alter: 0, octave: 4 });
+  const source = {
+    ...base,
+    parts: [{
+      ...base.parts[0],
+      instrument: { name: "E-flat alto clarinet", family: "woodwind", transposition: interval },
+    }],
+  };
+  assert.deepEqual(validateScore(source), []);
+
+  const concert = transposeScoreByInstrumentMetadata(source, "written-to-concert");
+  assert.deepEqual(concert.diagnostics, []);
+  assert.deepEqual(event(concert.document, "n1").pitch, { step: "E", alter: -1, octave: 3 });
+  const written = transposeScoreByInstrumentMetadata(concert.document, "concert-to-written");
+  assert.deepEqual(written.diagnostics, []);
+  assert.deepEqual(event(written.document, "n1").pitch, { step: "C", alter: 0, octave: 4 });
+  assert.deepEqual(written.document.parts[0].instrument, source.parts[0].instrument);
+
+  const exported = exportMusicXml(source);
+  assert.match(exported.source, /<transpose><diatonic>-5<\/diatonic><chromatic>-9<\/chromatic><\/transpose>/);
   const roundTrip = parseMusicXml(exported.source);
   assert.ok(roundTrip.document);
   assert.deepEqual(roundTrip.document.parts[0].instrument.transposition, interval);

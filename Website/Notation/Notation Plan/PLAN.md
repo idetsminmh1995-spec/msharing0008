@@ -396,7 +396,7 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 
 ### Phase 7U — bounded instrument transposition policy and MusicXML interoperation
 
-A public name-based policy lookup may return explicit written-to-concert intervals only for its documented, unambiguous aliases. The owned subset covers A/B-flat/E-flat clarinet, bass clarinet, B-flat soprano/alto/tenor saxophone, E-flat baritone saxophone, B-flat trumpet, F horn, piccolo, guitar, and double bass. The engine does not guess for unknown or ambiguous names; callers can apply a returned interval through the existing immutable transposition operations. Owned tests must verify both directions, octave-up and octave-down behavior, preservation of policy metadata, and MusicXML import/export round-trip. This bounded completion does not claim a complete policy catalog for every instrument or every transposition convention.
+A public name-based policy lookup may return explicit written-to-concert intervals only for its documented, unambiguous aliases. The owned subset covers A/B-flat/E-flat clarinet, E-flat alto clarinet, bass clarinet, B-flat soprano/alto/tenor saxophone, E-flat baritone saxophone, B-flat trumpet, F horn, piccolo, guitar, and double bass. The engine does not guess for unknown or ambiguous names; callers can apply a returned interval through the existing immutable transposition operations. Owned tests must verify both directions, octave-up and octave-down behavior, preservation of policy metadata, and MusicXML import/export round-trip. This bounded completion does not claim a complete policy catalog for every instrument or every transposition convention.
 
 
 ### Phase 7V — bounded string-family techniques and convention diagnostics
