@@ -125,7 +125,7 @@ export function dotCount(event: ScoreEvent): number {
   for (let dots = 4; dots >= 1; dots -= 1) {
     const base = value / (2 - 1 / 2 ** dots);
     const log2 = Math.log2(base);
-    if (Number.isInteger(log2) && log2 <= 0 && log2 >= -8) return dots;
+    if (Number.isInteger(log2) && log2 <= 2 && log2 >= -8) return dots;
   }
   return 0;
 }

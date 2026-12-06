@@ -123,7 +123,37 @@ export function placeSmuflGlyphAtOrigin(name: string, originX: number, originY: 
   };
 }
 
-export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, whole: boolean): string {
+export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, whole: boolean, doubleWhole = false): string {
+  if (doubleWhole) {
+    switch (shape) {
+      case "x": return "noteheadXDoubleWhole";
+      case "diamond": return "noteheadDiamondDoubleWhole";
+      case "triangle": return "noteheadTriangleUpDoubleWhole";
+      case "inverted-triangle": return "noteheadTriangleDownDoubleWhole";
+      case "square":
+      case "rectangle": return "noteheadDoubleWholeSquare";
+      case "slash": return "noteheadSlashWhiteDoubleWhole";
+      case "circle-x": return "noteheadCircleXDoubleWhole";
+      case "circled": return "noteheadCircledDoubleWhole";
+      case "slashed": return "noteheadSlashedDoubleWhole1";
+      case "back-slashed": return "noteheadSlashedDoubleWhole2";
+      case "plus": return "noteheadPlusDoubleWhole";
+      case "cluster": return "noteheadClusterDoubleWhole2nd";
+      case "arrow-up": return "noteheadLargeArrowUpDoubleWhole";
+      case "arrow-down": return "noteheadLargeArrowDownDoubleWhole";
+      case "shape-do": return "noteShapeIsoscelesTriangleDoubleWhole";
+      case "shape-re": return "noteShapeMoonDoubleWhole";
+      case "shape-mi": return "noteShapeDiamondDoubleWhole";
+      case "shape-fa": return "noteShapeTriangleRightDoubleWhole";
+      case "shape-fa-up":
+      case "shape-ti": return "noteShapeTriangleUpDoubleWhole";
+      case "shape-so": return "noteShapeSquareDoubleWhole";
+      case "shape-la": return "noteShapeKeystoneDoubleWhole";
+      case "none": return "noteheadNull";
+      case "normal":
+      default: return "noteheadDoubleWhole";
+    }
+  }
   const suffix = whole ? "Whole" : filled ? "Black" : "Half";
   switch (shape) {
     case "x": return `noteheadX${suffix}`;
@@ -156,6 +186,9 @@ export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, who
 }
 
 export function restGlyphName(durationValue: number): string {
+  if (durationValue >= 8) return "restMaxima";
+  if (durationValue >= 4) return "restLonga";
+  if (durationValue >= 2) return "restDoubleWhole";
   if (durationValue >= 1) return "restWhole";
   if (durationValue >= 0.5) return "restHalf";
   if (durationValue >= 0.25) return "restQuarter";

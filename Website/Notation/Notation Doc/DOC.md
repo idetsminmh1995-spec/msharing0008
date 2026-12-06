@@ -4277,6 +4277,39 @@ git diff --check -> pass
 - Ties and slurs stay computed tapered lenses (SMuFL defines no tie/slur glyph); only their thicknesses come from `engravingDefaults`.
 - A double-whole (breve) note still uses the whole-note head; the model has no breve duration yet.
 
+## 2026-12-06 — Note-shape boundary extensions, part 4: double-whole (breve) heads and stem correctness
+
+**Status:** Implemented and verified. This section continues the part-3 boundary extension.
+
+### Completed work
+
+- **Breve (double-whole) noteheads.** The parser already read `<type>breve</type>` (2/1) but the geometry treated every value >= 1 as a whole note, so a breve drew `noteheadWhole`. `notehead()` / `unpitchedNotehead()` now carry `doubleWhole` (value >= 2) and `whole` (value >= 1 and not double whole). `noteheadGlyphName()` takes a `doubleWhole` flag and maps the shape to its own glyph: `noteheadDoubleWhole`, `noteheadXDoubleWhole`, `noteheadDiamondDoubleWhole`, `noteheadTriangleUp/DownDoubleWhole`, `noteheadDoubleWholeSquare`, `noteheadSlashWhiteDoubleWhole`, `noteheadCircleXDoubleWhole`, `noteheadCircledDoubleWhole`, `noteheadSlashedDoubleWhole1/2`, `noteheadPlusDoubleWhole`, `noteheadClusterDoubleWhole2nd`, `noteheadLargeArrowUp/DownDoubleWhole`, and the `noteShape...DoubleWhole` family. The pinned set is now 144 glyphs.
+- **Whole and double-whole notes draw no stem.** `stemForNotehead()` used to return a stem for every head (the whole-note path fell back to the box edge), so a whole note rendered with a stem. `engraveVoice()` now skips the stem for `head.whole` and `head.doubleWhole`, and pushes a `null` beam input; whole/breve notes are not beamed. A whole-note fixture now has zero stems.
+- **Breve rests and dotted breves.** `restGlyphName()` now maps `>= 2` to `restDoubleWhole`, `>= 4` to `restLonga` and `>= 8` to `restMaxima`, so a breve rest no longer draws a whole rest. `dotCount()` extends its power-of-two base to 4/1, so a dotted breve (`3/1`) keeps its dot.
+- **Unpitched heads use their shape metrics.** `unpitchedNotehead()` used the fixed black-head box for every shaped percussion head. It now resolves the mapped `noteheadShape` through `noteheadMetrics()`, so a diamond/x/square percussion head gets its own bBox and stem anchor. The `filled` / `whole` / `doubleWhole` flags are computed the same way as a pitched head.
+- **Tests.** `test/notehead-shapes.test.mjs` adds a whole-note no-stem assertion, the breve `noteheadDoubleWhole` / `noteheadXDoubleWhole` / `noteShapeIsoscelesTriangleDoubleWhole` glyphs, and the diamond whole head.
+
+### Verification evidence
+
+```text
+npm run verify -> pass
+  format:check -> pass
+  bravura:check -> pass; 5 pinned files verified
+  tests -> 269 passed, 0 failed, 0 skipped, 0 TODO
+  release:check -> pass; 74-file private tarball preview
+  bundle -> 374,595 bytes (under the 500,000-byte budget)
+git diff --check -> pass
+```
+
+### Boundary
+
+- The double-whole family is bounded to the 25 shapes above; a shape with no `...DoubleWhole` glyph falls back to the normal double-whole head.
+- Longa/maxima rests use `restLonga` / `restMaxima`; their noteheads still use the double-whole head because SMuFL has no standard longa notehead. The parser maps `breve` from MusicXML and `longa` from MuseScore.
+- `rectangle` / `back-slashed` / `harmonic` approximations remain as before.
+- Microtonal accidentals remain bounded to the six alter values.
+- The spacing law does not reserve a flag's right-side ink.
+- Ties and slurs stay computed tapered lenses.
+
 ## 2026-12-06 — Bounded public diagnostic summary contract
 
 **Status:** Implemented and verified as a host-facing aggregation layer for import/export results. The full diagnostics array remains authoritative and unchanged.

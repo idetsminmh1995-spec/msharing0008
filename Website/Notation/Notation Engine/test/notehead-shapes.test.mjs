@@ -499,3 +499,50 @@ test("a quadruple-dotted duration draws four dots", () => {
   assert.deepEqual(rendered.diagnostics, []);
   assert.equal((rendered.svg.match(/data-glyph-id="augmentationDot"/g) ?? []).length, 4);
 });
+
+test("whole and double-whole notes draw no stem and use their own glyphs", () => {
+  const wholeXml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
+  const whole = parseMusicXml(wholeXml);
+  assert.ok(whole.document);
+  const wholeVoice = engraveScore(whole.document).geometry.staves[0].measures[0].voices[0];
+  assert.equal(wholeVoice.stems.length, 0, "a whole note has no stem");
+  assert.equal(wholeVoice.noteheads[0].whole, true);
+  assert.match(renderScoreSvg(engraveScore(whole.document).geometry, { document: whole.document }).svg, /data-glyph-id="noteheadWhole"/);
+
+  const breve = (head) => {
+    const xml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>2</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><type>breve</type>${head === undefined ? "" : `<notehead>${head}</notehead>`}</note></measure></part></score-partwise>`;
+    const parsed = parseMusicXml(xml);
+    assert.ok(parsed.document);
+    const geometry = engraveScore(parsed.document).geometry;
+    return { voice: geometry.staves[0].measures[0].voices[0], svg: renderScoreSvg(geometry, { document: parsed.document }).svg };
+  };
+  const normal = breve(undefined);
+  assert.equal(normal.voice.stems.length, 0, "a breve has no stem");
+  assert.equal(normal.voice.noteheads[0].doubleWhole, true);
+  assert.equal(normal.voice.noteheads[0].whole, false);
+  assert.match(normal.svg, /data-glyph-id="noteheadDoubleWhole"/);
+  assert.match(breve("x").svg, /data-glyph-id="noteheadXDoubleWhole"/);
+  assert.match(breve("do").svg, /data-glyph-id="noteShapeIsoscelesTriangleDoubleWhole"/);
+
+  const diamondWholeXml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type><notehead>diamond</notehead></note></measure></part></score-partwise>`;
+  const diamondWhole = parseMusicXml(diamondWholeXml);
+  assert.ok(diamondWhole.document);
+  assert.match(renderScoreSvg(engraveScore(diamondWhole.document).geometry, { document: diamondWhole.document }).svg, /data-glyph-id="noteheadDiamondWhole"/);
+});
+
+test("breve rests use restDoubleWhole and a dotted breve keeps its dot", () => {
+  const restXml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>2</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><rest/><duration>8</duration><type>breve</type></note></measure></part></score-partwise>`;
+  const restParsed = parseMusicXml(restXml);
+  assert.ok(restParsed.document);
+  assert.match(renderScoreSvg(engraveScore(restParsed.document).geometry, { document: restParsed.document }).svg, /data-glyph-id="restDoubleWhole"/);
+
+  const dottedXml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>6</beats><beat-type>2</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>12</duration><type>breve</type><dot/></note></measure></part></score-partwise>`;
+  const dottedParsed = parseMusicXml(dottedXml);
+  assert.ok(dottedParsed.document);
+  const dottedVoice = engraveScore(dottedParsed.document).geometry.staves[0].measures[0].voices[0];
+  assert.equal(dottedVoice.noteheads[0].doubleWhole, true);
+  assert.equal(dottedVoice.dots.length, 1, "a dotted breve keeps one dot");
+  const dottedSvg = renderScoreSvg(engraveScore(dottedParsed.document).geometry, { document: dottedParsed.document }).svg;
+  assert.match(dottedSvg, /data-glyph-id="noteheadDoubleWhole"/);
+  assert.match(dottedSvg, /data-glyph-id="augmentationDot"/);
+});

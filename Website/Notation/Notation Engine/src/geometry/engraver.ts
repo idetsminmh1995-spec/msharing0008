@@ -740,15 +740,19 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
       const head = makeUnpitchedNotehead(resolvedEvent as typeof event, context);
       noteheads.push(head);
       anchors.push(eventAnchor(head));
-      const direction = head.staffPosition < 4 ? "up" : "down";
-      const stem = stemForNotehead(head, direction, context.staffSpace);
-      stems.push(stem);
       const effective = effectiveTimingDuration(event.duration, event.tuplet);
       const effectiveValue = timingPositionValue(effective);
       dots.push(...dotsForEvent(resolvedEvent, head, context));
-      const flag = flagForDuration(stem, effective, context.staffSpace);
-      if (flag !== undefined) flags.push(flag);
-      beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue, tupletSignature: beamTupletSignature(event) });
+      if (head.whole || head.doubleWhole === true) {
+        beamInputs.push(null);
+      } else {
+        const direction = head.staffPosition < 4 ? "up" : "down";
+        const stem = stemForNotehead(head, direction, context.staffSpace);
+        stems.push(stem);
+        const flag = flagForDuration(stem, effective, context.staffSpace);
+        if (flag !== undefined) flags.push(flag);
+        beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue, tupletSignature: beamTupletSignature(event) });
+      }
     } else if (event.kind === "rest") {
       const rest = restGeometry(resolvedEvent as typeof event, context);
       rests.push(rest);
@@ -793,15 +797,6 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
       if (firstHead === undefined) {
         beamInputs.push(null);
       } else {
-        const direction = event.kind === "note"
-          ? noteDirection(resolvedEvent as NoteEvent, context)
-          : (firstHead.staffPosition < 4 ? "up" : "down");
-        const stemHead = eventHeads.reduce((chosen, head) => {
-          if (direction === "up") return head.staffPosition > chosen.staffPosition ? head : chosen;
-          return head.staffPosition < chosen.staffPosition ? head : chosen;
-        }, firstHead);
-        const stem = stemForNotehead(stemHead, direction, context.staffSpace);
-        stems.push(stem);
         const eventAccidentals = assignAccidentalColumns(
           eventHeads
             .map((head) => accidentalGeometry(head, context))
@@ -812,9 +807,22 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         dots.push(...dotsForEvent(resolvedEvent, firstHead, context));
         const effective = effectiveTimingDuration(event.duration, event.tuplet);
         const effectiveValue = timingPositionValue(effective);
-        const flag = flagForDuration(stem, effective, context.staffSpace);
-        if (flag !== undefined) flags.push(flag);
-        beamInputs.push({ kind: "event", event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue, tupletSignature: beamTupletSignature(event) });
+        if (firstHead.whole || firstHead.doubleWhole === true) {
+          beamInputs.push(null);
+        } else {
+          const direction = event.kind === "note"
+            ? noteDirection(resolvedEvent as NoteEvent, context)
+            : (firstHead.staffPosition < 4 ? "up" : "down");
+          const stemHead = eventHeads.reduce((chosen, head) => {
+            if (direction === "up") return head.staffPosition > chosen.staffPosition ? head : chosen;
+            return head.staffPosition < chosen.staffPosition ? head : chosen;
+          }, firstHead);
+          const stem = stemForNotehead(stemHead, direction, context.staffSpace);
+          stems.push(stem);
+          const flag = flagForDuration(stem, effective, context.staffSpace);
+          if (flag !== undefined) flags.push(flag);
+          beamInputs.push({ kind: "event", event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue, tupletSignature: beamTupletSignature(event) });
+        }
       }
     }
     cursor = onset + timingPositionValue(effectiveTimingDuration(event.duration, event.tuplet));
