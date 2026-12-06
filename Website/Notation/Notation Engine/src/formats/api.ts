@@ -5,6 +5,8 @@ import { exportMidi } from "../export/midi.js";
 import { parseMusicXml } from "../import/musicxml.js";
 import { parseMuseScore } from "../import/musescore.js";
 import { parseMidi } from "../import/midi.js";
+import { parseMei } from "../import/mei.js";
+import { parseAbc } from "../import/abc.js";
 import { detectMusicFormat } from "./detect.js";
 import { extractZipContainer } from "./zip.js";
 import { emptyLossReport, lossReport, type FormatId, type ImportRequest, type MusicExportResult, type MusicImportResult } from "./contracts.js";
@@ -38,7 +40,7 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml" && formatId !== "musescore-package" && formatId !== "midi") {
+  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml" && formatId !== "musescore-package" && formatId !== "midi" && formatId !== "mei" && formatId !== "abc") {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
@@ -70,6 +72,27 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
   if (textBytes > textLimit) {
     diagnostics.push({ severity: "error", code: "FORMAT_TEXT_LIMIT_EXCEEDED", message: `Text input exceeds ${textLimit} UTF-8 bytes` });
     return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (formatId === "mei" || formatId === "abc") {
+    const parsed = formatId === "mei"
+      ? parseMei(source, {
+          ...(options.limits?.maxInputBytes === undefined ? {} : { maxInputBytes: options.limits.maxInputBytes }),
+          ...(options.limits?.maxNestingDepth === undefined ? {} : { maxXmlDepth: options.limits.maxNestingDepth }),
+        })
+      : parseAbc(source, {
+          ...(options.limits?.maxInputBytes === undefined ? {} : { maxInputBytes: options.limits.maxInputBytes }),
+        });
+    const allDiagnostics = [...diagnostics, ...parsed.diagnostics];
+    return {
+      formatId,
+      containerId: detected.containerId,
+      adapterVersion: capability.adapterVersion,
+      fidelityClass: capability.fidelityClass,
+      document: parsed.document,
+      diagnostics: allDiagnostics,
+      diagnosticSummary: summarizeDiagnostics(allDiagnostics),
+      lossReport: lossReport(parsed.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported" as const, message: item.message }))),
+    };
   }
   if (formatId === "musescore-xml" || formatId === "musescore-package") {
     const parsed = parseMuseScore(source, {

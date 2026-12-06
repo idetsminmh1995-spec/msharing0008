@@ -93,6 +93,8 @@ export {
   type MusicXmlChordQuality,
 } from "./music/chords.js";
 export { parseMusicXml, parseSafeXml, type MusicXmlParseOptions, type MusicXmlParseResult, type SafeXmlParseResult, type XmlNode } from "./import/musicxml.js";
+export { parseMei, type MeiParseResult } from "./import/mei.js";
+export { parseAbc, type AbcParseResult } from "./import/abc.js";
 export { parseMuseScore, type MuseScoreParseResult } from "./import/musescore.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export { exportMidi, type MidiExportResult } from "./export/midi.js";

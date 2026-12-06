@@ -20,6 +20,8 @@ await build({
   outfile: canonicalBundle,
   platform: "browser",
   target: "es2020",
+  minify: true,
+  charset: "utf8",
   legalComments: "none",
   sourcemap: false,
 });

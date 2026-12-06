@@ -66,7 +66,7 @@ test("the supported list contains only adapters with an implemented direction", 
   const supported = listSupportedFormats();
   assert.ok(supported.length > 0);
   assert.ok(supported.every((entry) => entry.status === "supported-subset" && (entry.import || entry.export)));
-  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container", "musescore-xml", "musescore-package", "midi"]);
+  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container", "musescore-xml", "musescore-package", "midi", "mei", "abc"]);
   assert.ok(listFormatCapabilities().some(({ formatId, status, import: canImport }) => formatId === "guitar-pro" && status === "deferred" && !canImport));
 });
 
@@ -129,7 +129,7 @@ test("public import/export routes the declared MusicXML subset and reports unsup
   const again = importMusic(exported.data);
   assert.deepEqual(again.document, imported.document);
 
-  const unsupported = importMusic('<mei xmlns="http://www.music-encoding.org/ns/mei"><music/></mei>');
+  const unsupported = importMusic('\\version "2.24.0"\n\\score { c4 }');
   assert.equal(unsupported.document, null);
   assert.ok(codes(unsupported).includes("FORMAT_ADAPTER_NOT_IMPLEMENTED"));
   assert.equal(unsupported.diagnosticSummary.total, unsupported.diagnostics.length);
