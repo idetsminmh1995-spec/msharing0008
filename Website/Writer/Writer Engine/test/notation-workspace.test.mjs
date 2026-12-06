@@ -20,71 +20,74 @@ for (const [sourceName, publishedName] of [
   });
 }
 
-test("workspace markup exposes the approved score, notation and sound controls", () => {
-  const markup = createNotationWorkspaceMarkup();
-  for (const contract of [
-    'aria-label="Notation Editor workspace"',
-    'data-action="open"',
-    'data-action="insert-note"',
-    'data-action="insert-rest"',
-    'data-action="undo"',
-    'data-action="redo"',
-    'data-view',
-    'data-measure',
-    'data-voice',
-    'data-action="load-sound"',
-    'data-action="play"',
-    'data-action="stop"',
-    "215,614,036 bytes",
-    'data-score-canvas',
-    'data-diagnostic-list',
-  ]) assert.ok(markup.includes(contract), `Missing workspace contract: ${contract}`);
-  assert.ok(markup.includes('accept=".xml,.musicxml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml"'));
-});
-
-test("Editor Header places Back before the confirmed screenshot icons as action-neutral placeholders", () => {
+test("Editor Header renders the established 28 controls enabled in order after Back", () => {
   const markup = createNotationWorkspaceMarkup();
   const headerStart = markup.indexOf('<header class="writer-editor-header"');
   const headerEnd = markup.indexOf("</header>", headerStart) + "</header>".length;
-  const workspaceTopbar = markup.indexOf('<div class="writer-workspace__topbar">');
-  assert.ok(headerStart >= 0 && headerStart < workspaceTopbar, "Editor Header must lead the workspace beneath the site Main Header");
+  assert.ok(headerStart >= 0, "Editor Header should render");
   const header = markup.slice(headerStart, headerEnd);
-  assert.ok(header.indexOf("data-editor-header-back") < header.indexOf('data-editor-control="control-01"'), "Back must precede the first screenshot pictogram");
-  assert.deepEqual([...header.matchAll(/data-editor-control="(control-\d+)"/g)].map(([, id]) => id),
-    Array.from({ length: 28 }, (_, index) => `control-${String(index + 1).padStart(2, "0")}`));
-  const controls = [...header.matchAll(/<button class="writer-editor-header__control[^>]*>/g)].map(([tag]) => tag);
-  assert.equal(controls.length, 28);
-  assert.ok(controls.every((tag) => /\sdisabled>/.test(tag)), "pictogram controls must remain disabled until their actions are confirmed");
-  assert.doesNotMatch(header, /data-action=/, "actions must not be guessed before the user confirms them");
-  assert.doesNotMatch(header, /data-editor-icon=/, "ambiguous pictograms must use neutral identifiers");
-  assert.match(header, /Back; destination not assigned/);
-  assert.match(header, /meaning and action not confirmed/);
+  const ids = [
+    "mode-note-entry", "mode-select",
+    "note-64th", "note-32nd", "note-16th", "note-eighth", "note-quarter", "note-half", "note-whole", "note-dotted-quarter", "rest",
+    "accidental-double-flat", "accidental-flat", "accidental-natural", "accidental-sharp", "accidental-double-sharp",
+    "tie", "beam", "marcato", "accent", "tenuto", "staccato", "tuplet-3-2", "slur", "voice-1", "voice-2", "add-measure", "settings",
+  ];
+  assert.deepEqual([...header.matchAll(/data-editor-control="([^"]+)"/g)].map(([, id]) => id), ids);
+  assert.equal((header.match(/<button class="writer-editor-header__control/g) || []).length, 28);
+  assert.ok(header.indexOf("data-editor-header-back") < header.indexOf(`data-editor-control="${ids[0]}"`));
+  assert.doesNotMatch(header, /\sdisabled(?:\s|>)/, "Header controls must be enabled");
+  assert.match(header, /data-editor-settings/);
+  assert.match(header, /data-editor-status role="status" aria-live="polite"/);
 });
 
-test("host adapter consumes public Notation and Sound Engine APIs and stores drafts locally", async () => {
+test("Editor route contains no score canvas or obsolete below-Header workspace UI", async () => {
+  const [markup, host] = await Promise.all([
+    Promise.resolve(createNotationWorkspaceMarkup()),
+    readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8"),
+  ]);
+  for (const oldSurface of ["data-score-canvas", "data-score-viewport", "writer-workspace__body", "writer-inspector", "writer-sound-disclosure", "data-diagnostic-list"]) {
+    assert.ok(!markup.includes(oldSurface), `Unexpected old visible surface: ${oldSurface}`);
+  }
+  assert.match(host, /function render\(\)\s*\{\s*\/\/ This route intentionally contains only the pinned Editor Header/);
+  assert.doesNotMatch(host, /collectScoreLayout|renderScoreLayoutSvg|engraveScore\(/);
+});
+
+test("Header stays pinned under Main Header and follows shared theme variables", async () => {
+  const css = await readFile(new URL("notation-workspace.css", writerRoot), "utf8");
+  assert.match(css, /position:\s*fixed/);
+  assert.match(css, /top:\s*var\(--header-height\)/);
+  for (const token of ["--surface", "--surface-muted", "--ink", "--muted-ink", "--header-border", "--accent"]) {
+    assert.ok(css.includes(`var(${token})`), `Expected shared theme token ${token}`);
+  }
+  assert.match(css, /overflow-x:\s*auto/);
+  assert.doesNotMatch(css, /#(?:2d2d30|ebebeb|1e1e1e)/i, "Do not hard-code the old dark Header palette");
+});
+
+test("host routes notation actions through Engine history and persists local drafts", async () => {
   const source = await readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8");
   for (const contract of [
-    "createScore(",
-    "parseMusicXml(",
-    "engraveScore(",
-    "layoutScore(",
-    "renderScoreLayoutSvg(",
-    "applyHistoryCommand(",
-    "changeHistory(undo)",
-    "changeHistory(redo)",
-    "new R2SoundFontLoader(",
-    "new SpessaSynthBrowserBackend(",
-    "new SoundEngine(",
-    "soundEngine.play(",
-    "soundEngine.stop(",
-    "item.timeSeconds",
-    "window.setTimeout(",
+    "onEditorControl: (id) => handleEditorControl(id)",
+    "onBack: () => window.location.assign(\"notation-lab.html\")",
+    "applyHistoryCommand(history",
+    "applyHistoryTransaction(history, commands)",
+    "const activeTarget = selectedEditorTarget()",
+    "const measureId = selection.measureId || activeTarget?.measure.id",
+    "const voiceId = selection.voiceId || activeTarget?.voice.id",
+    'type: "insert-event"',
+    'type: "replace-event"',
+    'type: "add-measure"',
+    'type: "add-voice"',
+    "beamMarkers:",
+    "tieStart: true",
+    "slurStart: true",
+    "tuplet: { actual: 3, normal: 2 }",
+    "articulations:",
     "localStorage.setItem(DRAFT_KEY",
-  ]) assert.ok(source.includes(contract), `Missing host API integration: ${contract}`);
-  assert.ok(source.includes("new URL(\"./spessasynth_processor.min.js\", import.meta.url)"));
+  ]) assert.ok(source.includes(contract), `Missing host action contract: ${contract}`);
+  assert.ok(source.includes("applyHistoryCommand(history, {"));
 });
 
-test("Notation Lab passes a selected file through local IndexedDB without upload", async () => {
+test("Notation Lab still hands off local files without uploading them", async () => {
   const [lab, host] = await Promise.all([
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-lab.js", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8"),
@@ -92,7 +95,7 @@ test("Notation Lab passes a selected file through local IndexedDB without upload
   for (const contract of ["indexedDB.open(handoffDbName, 1)", "put(file, 'pending-file')", "await saveLocalFileHandoff(file)", "window.location.assign('notation-editor.html')"]) {
     assert.ok(lab.includes(contract), `Missing local-file handoff contract: ${contract}`);
   }
-  for (const contract of ["indexedDB.open(HANDOFF_DB_NAME, 1)", "store.get(\"pending-file\")", "store.delete(\"pending-file\")", "await openLocalFile(pendingFile)"]) {
+  for (const contract of ["indexedDB.open(HANDOFF_DB_NAME, 1)", 'store.get("pending-file")', 'store.delete("pending-file")', "await openLocalFile(pendingFile)"]) {
     assert.ok(host.includes(contract), `Missing Editor file-consumption contract: ${contract}`);
   }
   assert.ok(!lab.includes("fetch(file"), "The selected file must not be uploaded");

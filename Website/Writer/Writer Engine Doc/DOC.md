@@ -128,3 +128,21 @@ The Header uses a full-bleed graphite bar with a responsive horizontal scroll re
 ### Remaining scope
 
 The screenshot contains no labels, so control names, semantic meanings, Back destination, and all actions remain pending user confirmation. The user also noted that further controls will be specified later. Do not enable or wire these placeholders until those details are provided. Sidebar/Bottom Bar work and the broader Editor UI/UX redesign remain separate slices.
+
+
+## 2026-12-06 — Header-only Editor and functional notation controls
+
+**Status:** Implemented in source and Web runtime mirrors; automated checks passed. This update supersedes the previous screenshot-only/disabled Header slice and the earlier workspace/canvas plan where it conflicts with the user's latest direction.
+
+The Editor route now renders only the 42-pixel fixed Editor Header beneath the unchanged site Main Header. The score canvas, previous workspace toolbar, inspector, Sound controls, diagnostics display, and all other prior below-Header content are removed from visible markup. The Header's controls remain in the existing 28-icon order, with responsive horizontal scrolling for the icon groups. Header and settings colors use the shared light/dark theme variables; state/status feedback is within the Header.
+
+The Web host maps duration buttons to immediate note insertion at the current voice cursor, rest to the chosen duration, accidentals to the next note, tie to the last two adjacent matching notes, beam/slur to the latest eligible pair, articulations to the latest note/chord, and the 3:2 tuplet to the latest three eligible events. Voice 2 is created through Engine commands across measures when needed; Add Measure creates aligned empty measures; settings control the default pitch/octave; Back returns to Notation Lab. `applyHistoryCommand` / `applyHistoryTransaction` perform the score edits, and successful edits persist through the existing local draft flow. Select mode is a state toggle only because the requested Header-only page has no score surface to select. No score rendering/layout is performed on the Editor route.
+
+### Verification
+
+- Writer Header suite: **7/7 passing**; the Writer entry-chooser regression suite also passed.
+- Notation Engine full package suite: **214/214 passing** (`npm test`).
+- `node --check`, `git diff --check`, and JS/CSS source-to-runtime parity checks passed.
+- Browser confirmed all 28 controls render with only the Header below the Main Header; note/rest insertion, measure and voice creation, tuplets, ties, slurs, beam markers, articulations, and settings were exercised against the persisted local Engine document.
+- Browser confirmed Editor Header placement at the Main Header height and matching light/dark theme changes; the site Main Header files were not modified.
+- Live `main` reconciliation and push are the remaining publication steps for this slice.

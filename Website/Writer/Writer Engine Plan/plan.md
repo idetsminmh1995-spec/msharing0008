@@ -82,6 +82,13 @@ The updated workspace suite passes **5/5**, including static contract checks for
 
 ## Phase 3 — Writer Engine UI/UX direction (2026-12-06)
 
+### Current active decision — Header-only route (2026-12-06, supersedes the initial Phase 3 page structure and planning gate below)
+
+The user's latest direction explicitly removes **all existing content below the Editor Header, including the score canvas**. Do not retain or restore the score canvas, old workspace toolbar, inspector, Sound controls, diagnostics panel, or other below-Header UI unless separately requested. Keep the site Main Header unchanged. The Writer Editor Header remains fixed at `top: var(--header-height)`, uses the Main Header's theme variables, and its controls remain enabled.
+
+The 28 toolbar icons use the conventional Notation Engine-backed mapping selected after the user asked to proceed without further clarification: note durations immediately insert notes at the active voice cursor; rest inserts the selected duration; an accidental is held for the next inserted note; tie joins the last two adjacent matching notes; beam/slur use the latest two eligible note/chord events; articulation marks the latest note/chord; 3:2 tuplet modifies the latest three eligible events; voice 1/2 selects the voice (creating voice 2 across measures if necessary); plus adds aligned measures; gear opens default pitch/octave settings; Back returns to Notation Lab. The score itself is intentionally not drawn or selectable on this route. Header status and pressed states provide feedback. All model edits use existing Engine commands/history and persist in the browser-local draft.
+
+
 **အသုံးပြုသူ၏ UI/UX ဦးတည်ချက်။** Main Header ကို လုံးဝမပြောင်းရ။ ယခင် full-page screenshot သည် အသုံးပြုသူမလိုချင်သော လက်ရှိပုံစံကိုသာ ပြထားသည်။ နောက်ဆုံးပေးထားသော အလျားလိုက် toolbar screenshot သည် Editor Header အတွက် ပထမ reference ဖြစ်သည်။ အသုံးပြုသူက screenshot ထဲရှိ လက်ရှိ icon အစဉ်ကို Back နောက်တွင် ထားရန် အတည်ပြုထားပြီး၊ နောက်ထပ် controls များကို နောက်ပိုင်း ထပ်ထည့်မည်ဟု ပြောထားသောကြောင့် ဒီစာရင်းသည် မပြီးဆုံးသေးပါ။
 
 ### Page structure requested

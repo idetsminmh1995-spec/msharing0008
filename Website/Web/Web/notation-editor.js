@@ -1,14 +1,12 @@
 import {
   addTimingPositions,
   applyHistoryCommand,
+  applyHistoryTransaction,
   createHistory,
   createScore,
   duration,
   effectiveTimingDuration,
-  engraveScore,
-  layoutScore,
   parseMusicXml,
-  renderScoreLayoutSvg,
   redo,
   timingPosition,
   undo,
@@ -45,6 +43,12 @@ let soundEngine = null;
 let loadedSoundModel = null;
 let selectedMeasureId = null;
 let selectedVoiceId = null;
+let selectedVoiceNumber = 1;
+let selectedDuration = "1/4";
+let pendingAlter = null;
+let editorMode = "note-entry";
+let pitchStep = "G";
+let pitchOctave = 4;
 
 const instrumentSetup = {
   piano: { name: "Piano", family: "keyboard", clef: { sign: "G", line: 2 } },
@@ -60,20 +64,14 @@ const instrumentSetup = {
 const keyFifths = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7 };
 
 editor = mountNotationWorkspace(workspaceRoot, {
-  onNew: () => setScoreFromSetup({}),
-  onFile: (file) => openLocalFile(file),
-  onUndo: () => changeHistory(undo),
-  onRedo: () => changeHistory(redo),
-  onView: (mode) => { view = mode === "page" ? "page" : "continuous"; render(); },
-  onTargetChange: (selection) => {
-    selectedMeasureId = selection.measureId;
-    selectedVoiceId = selection.voiceId;
+  onBack: () => window.location.assign("notation-lab.html"),
+  onPitchChange: ({ step, octave }) => {
+    pitchStep = step;
+    pitchOctave = octave;
+    status = `Default note pitch set to ${pitchStep}${pitchOctave}.`;
     updateWorkspace();
   },
-  onInsert: (kind, selection) => insertEvent(kind, selection),
-  onLoadSound: (model) => loadSound(model),
-  onPlay: () => playScore(),
-  onStop: () => stopPlayback(),
+  onEditorControl: (id) => handleEditorControl(id),
 });
 
 function createId(prefix) {
@@ -148,67 +146,25 @@ function selectedLocations() {
   const measures = documentModel ? measureLocations(documentModel) : [];
   if (!measures.some((item) => item.id === selectedMeasureId)) selectedMeasureId = measures[0]?.id ?? null;
   const voices = documentModel && selectedMeasureId ? voiceLocations(documentModel, selectedMeasureId) : [];
-  if (!voices.some((item) => item.id === selectedVoiceId)) selectedVoiceId = voices[0]?.id ?? null;
+  selectedVoiceId = voices[selectedVoiceNumber - 1]?.id ?? voices[0]?.id ?? null;
   return { measures, selectedMeasureId, voices, selectedVoiceId };
 }
 
-function collectScoreLayout(score) {
-  const engraved = engraveScore(score);
-  const measureCount = Math.max(0, ...engraved.geometry.staves.map((staff) => staff.measures.length));
-  const totalMeasureWidth = Math.max(1, ...engraved.geometry.staves.map((staff) => staff.measures.reduce((sum, measure) => sum + measure.bounds.width, 0)));
-  const isPage = view === "page";
-  const systemWidth = isPage ? 744 : Math.max(720, totalMeasureWidth + Math.max(0, measureCount - 1) * 8 + 1);
-  const layoutResult = layoutScore(engraved.geometry, isPage
-    ? { mode: "page", systemWidth, pageWidth: 840, pageHeight: 1100, marginX: 48, marginY: 52, systemGap: 64 }
-    : { mode: "continuous", systemWidth, pageWidth: systemWidth + 96, pageHeight: Math.max(1000, engraved.geometry.bounds.height + 120), marginX: 48, marginY: 48, systemGap: 0 });
-  const rendered = renderScoreLayoutSvg(engraved.geometry, layoutResult.layout, {
-    document: score,
-    title: score.title,
-    description: `Notation Engine ${view} layout for ${score.title}`,
-  });
-  return { pages: rendered.pages, diagnostics: [...engraved.diagnostics, ...layoutResult.diagnostics, ...rendered.diagnostics] };
-}
-
 function render() {
-  if (!documentModel) {
-    editor.showPages([]);
-    updateWorkspace();
-    return;
-  }
-  try {
-    const rendered = collectScoreLayout(documentModel);
-    editor.showPages(rendered.pages);
-    diagnostics = [...diagnostics.filter((item) => item.code?.startsWith("UNSUPPORTED_") || item.code?.startsWith("MUSICXML_") || item.code?.startsWith("SOUND_")), ...rendered.diagnostics];
-    updateWorkspace();
-  } catch (error) {
-    editor.showPages([]);
-    diagnostics = [...diagnostics, { severity: "error", code: "EDITOR_RENDER_FAILED", message: error instanceof Error ? error.message : String(error) }];
-    status = "The score could not be rendered by the Notation Engine.";
-    updateWorkspace();
-  }
+  // This route intentionally contains only the pinned Editor Header; all score edits still live in Engine state.
+  updateWorkspace();
 }
 
 function updateWorkspace() {
-  const locations = selectedLocations();
+  selectedLocations();
   editor.setState({
-    title: documentModel?.title || "Untitled score",
-    subtitle: composer ? `Composer: ${composer} · local workspace` : "Local score workspace",
-    source: sourceLabel,
-    meta: documentModel ? `${documentModel.parts.length} part${documentModel.parts.length === 1 ? "" : "s"} · ${view === "page" ? "Page layout" : "Continuous layout"}` : "No supported score loaded",
+    editorMode,
+    selectedDuration,
+    pendingAlter,
+    selectedVoiceNumber,
+    pitchStep,
+    pitchOctave,
     status,
-    view,
-    hasScore: Boolean(documentModel),
-    canUndo: Boolean(history?.past.length),
-    canRedo: Boolean(history?.future.length),
-    measures: locations.measures,
-    selectedMeasureId: locations.selectedMeasureId,
-    voices: locations.voices,
-    selectedVoiceId: locations.selectedVoiceId,
-    diagnostics,
-    soundStatus,
-    soundLoading,
-    soundLoaded: Boolean(loadedSoundModel && soundEngine?.model === loadedSoundModel),
-    isPlaying,
   });
 }
 
@@ -231,10 +187,14 @@ function changeHistory(operation) {
 }
 
 function insertEvent(kind, selection) {
-  if (!history || !documentModel || !selection.measureId || !selection.voiceId) return;
+  if (!history || !documentModel) return;
+  const activeTarget = selectedEditorTarget();
+  const measureId = selection.measureId || activeTarget?.measure.id;
+  const voiceId = selection.voiceId || activeTarget?.voice.id;
+  if (!measureId || !voiceId) return;
   const target = documentModel.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures
-    .filter((measure) => measure.id === selection.measureId)
-    .flatMap((measure) => measure.voices.filter((voice) => voice.id === selection.voiceId).map((voice) => ({ part, staff, measure, voice })))))[0];
+    .filter((measure) => measure.id === measureId)
+    .flatMap((measure) => measure.voices.filter((voice) => voice.id === voiceId).map((voice) => ({ part, staff, measure, voice })))))[0];
   if (!target) return;
   const [numerator, denominator] = selection.duration.split("/").map(Number);
   const eventDuration = duration(numerator, denominator);
@@ -244,10 +204,11 @@ function insertEvent(kind, selection) {
     const end = addTimingPositions(onset, effectiveTimingDuration(event.duration, event.tuplet));
     if (end.numerator * cursor.denominator > cursor.numerator * end.denominator) cursor = end;
   }
-  const [step, octaveText] = selection.pitch.match(/^([A-G])(-?\d+)$/)?.slice(1) || ["G", "4"];
+  const step = selection.step || pitchStep;
+  const octaveText = String(selection.octave || pitchOctave);
   const event = kind === "rest"
     ? { kind: "rest", id: createId("rest"), onsetPosition: cursor, duration: eventDuration }
-    : { kind: "note", id: createId("note"), onsetPosition: cursor, duration: eventDuration, pitch: { step, alter: 0, octave: Number(octaveText) } };
+    : { kind: "note", id: createId("note"), onsetPosition: cursor, duration: eventDuration, pitch: { step, alter: Number.isFinite(selection.alter) ? selection.alter : pendingAlter, octave: Number(octaveText) } };
   const result = applyHistoryCommand(history, {
     type: "insert-event",
     partId: target.part.id,
@@ -266,8 +227,199 @@ function insertEvent(kind, selection) {
   documentModel = history.present;
   diagnostics = [];
   status = `${kind === "rest" ? "Rest" : `Note ${step}${octaveText}`} inserted through the Notation Engine.`;
+  pendingAlter = null;
   persistDraft();
   render();
+}
+
+
+function selectedEditorTarget() {
+  if (!documentModel) return null;
+  const locations = selectedLocations();
+  for (const part of documentModel.parts) for (const staff of part.staves) {
+    const measure = staff.measures.find((item) => item.id === locations.selectedMeasureId);
+    const voice = measure?.voices.find((item) => item.id === locations.selectedVoiceId);
+    if (measure && voice) return { part, staff, measure, voice };
+  }
+  return null;
+}
+
+function applyToolbarCommands(commands, successMessage) {
+  if (!history || !documentModel) {
+    status = "Create or open a score before using notation controls.";
+    updateWorkspace();
+    return false;
+  }
+  const result = commands.length === 1
+    ? applyHistoryCommand(history, commands[0])
+    : applyHistoryTransaction(history, commands);
+  if (!result.applied) {
+    diagnostics = [...result.diagnostics];
+    status = `${result.diagnostics[0]?.message || "The Notation Engine rejected this edit."}`;
+    updateWorkspace();
+    return false;
+  }
+  history = result.history;
+  documentModel = history.present;
+  diagnostics = [];
+  status = successMessage;
+  persistDraft();
+  render();
+  return true;
+}
+
+function latestEvents(target, count = 1) {
+  return target?.voice.events.slice(-count) ?? [];
+}
+
+function addSecondaryVoice() {
+  if (!documentModel) return false;
+  const commands = [];
+  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+    if (measure.voices.length < 2) commands.push({
+      type: "add-voice",
+      measureId: measure.id,
+      index: 1,
+      voice: { id: createId("voice"), label: "Voice 2", events: [] },
+    });
+  }
+  if (!commands.length) return true;
+  return applyToolbarCommands(commands, "Voice 2 added across the score through the Notation Engine.");
+}
+
+function addScoreMeasure() {
+  if (!documentModel) {
+    status = "Create or open a score before adding a measure.";
+    updateWorkspace();
+    return;
+  }
+  const commands = [];
+  for (const part of documentModel.parts) for (const staff of part.staves) {
+    const last = staff.measures.at(-1);
+    if (!last) continue;
+    commands.push({
+      type: "add-measure",
+      staffId: staff.id,
+      index: staff.measures.length,
+      measure: {
+        ...last,
+        id: createId("measure"),
+        number: Math.max(...staff.measures.map((measure) => measure.number)) + 1,
+        directions: [],
+        navigationControls: [],
+        hairpins: [],
+        barlines: [],
+        chordSymbols: [],
+        voices: last.voices.map((voice) => ({ ...voice, id: createId("voice"), events: [] })),
+      },
+    });
+  }
+  if (applyToolbarCommands(commands, "Measure added through the Notation Engine.")) {
+    const firstStaff = documentModel.parts[0]?.staves[0];
+    selectedMeasureId = firstStaff?.measures.at(-1)?.id ?? selectedMeasureId;
+    render();
+  }
+}
+
+function editLatestEvents(action) {
+  const target = selectedEditorTarget();
+  if (!target) {
+    status = "Create or open a score before applying notation marks.";
+    updateWorkspace();
+    return;
+  }
+  let commands = [];
+  let message = "Notation mark applied through the Notation Engine.";
+  if (["marcato", "accent", "tenuto", "staccato"].includes(action)) {
+    const event = latestEvents(target)[0];
+    if (!event || event.kind === "rest") {
+      status = "Add a note first; articulations apply to the latest note.";
+      updateWorkspace();
+      return;
+    }
+    commands = [{ type: "replace-event", eventId: event.id, event: { ...event, articulations: [...new Set([...(event.articulations ?? []), action])] } }];
+    message = `${action} articulation applied to the latest note.`;
+  } else if (action === "slur" || action === "tuplet" || action === "beam") {
+    const count = action === "tuplet" ? 3 : 2;
+    const events = latestEvents(target, count);
+    if (events.length !== count || events.some((event) => event.kind !== "note" && event.kind !== "chord")) {
+      status = `Add ${count} eligible notes first to apply ${action}.`;
+      updateWorkspace();
+      return;
+    }
+    if (action === "slur") {
+      commands = events.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, ...(index === 0 ? { slurStart: true } : { slurStop: true }) } }));
+      message = "Slur applied to the latest two notes.";
+    } else if (action === "tuplet") {
+      commands = events.map((event) => ({ type: "replace-event", eventId: event.id, event: { ...event, tuplet: { actual: 3, normal: 2 } } }));
+      message = "3:2 tuplet applied to the latest three notes.";
+    } else {
+      commands = events.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, beamMarkers: [{ number: 1, value: index === 0 ? "begin" : "end" }] } }));
+      message = "Beam joined across the latest two notes.";
+    }
+  } else if (action === "tie") {
+    const [previous, last] = target.voice.events.slice(-2);
+    if (!last || !previous || previous.kind !== "note" || last.kind !== "note" || previous.pitch.step !== last.pitch.step || previous.pitch.alter !== last.pitch.alter || previous.pitch.octave !== last.pitch.octave) {
+      status = "Tie needs two matching-pitch notes in the current voice.";
+      updateWorkspace();
+      return;
+    }
+    commands = [
+      { type: "replace-event", eventId: previous.id, event: { ...previous, tieStart: true } },
+      { type: "replace-event", eventId: last.id, event: { ...last, tieStop: true } },
+    ];
+    message = "Matching notes tied through the Notation Engine.";
+  }
+  applyToolbarCommands(commands, message);
+}
+
+function handleEditorControl(id) {
+  const durationByControl = {
+    "note-64th": "1/64", "note-32nd": "1/32", "note-16th": "1/16", "note-eighth": "1/8",
+    "note-quarter": "1/4", "note-half": "1/2", "note-whole": "1/1", "note-dotted-quarter": "3/8",
+  };
+  if (id in durationByControl) {
+    selectedDuration = durationByControl[id];
+    editorMode = "note-entry";
+    insertEvent("note", { duration: selectedDuration, step: pitchStep, octave: pitchOctave, alter: pendingAlter ?? 0 });
+    return;
+  }
+  if (id === "mode-note-entry" || id === "mode-select") {
+    editorMode = id === "mode-note-entry" ? "note-entry" : "select";
+    status = editorMode === "select" ? "Select mode is active; this Header-only Editor has no score surface to select from." : "Note-entry mode is active; duration controls insert at the current voice cursor.";
+    updateWorkspace();
+    return;
+  }
+  if (id === "rest") {
+    insertEvent("rest", { duration: selectedDuration });
+    return;
+  }
+  const accidentalAlter = { "accidental-double-flat": -2, "accidental-flat": -1, "accidental-natural": 0, "accidental-sharp": 1, "accidental-double-sharp": 2 };
+  if (id in accidentalAlter) {
+    pendingAlter = accidentalAlter[id];
+    status = `Next inserted note uses accidental alteration ${pendingAlter}.`;
+    updateWorkspace();
+    return;
+  }
+  if (id === "voice-1" || id === "voice-2") {
+    const desired = Number(id.at(-1));
+    if (desired === 2 && documentModel?.parts.some((part) => part.staves.some((staff) => staff.measures.some((measure) => measure.voices.length < 2)))) {
+      if (!addSecondaryVoice()) return;
+    }
+    selectedVoiceNumber = desired;
+    const locations = selectedLocations();
+    selectedVoiceId = locations.voices[desired - 1]?.id ?? locations.voices[0]?.id ?? null;
+    status = `Voice ${desired} selected.`;
+    updateWorkspace();
+    return;
+  }
+  if (id === "add-measure") return addScoreMeasure();
+  if (id === "settings") {
+    status = "Editor settings opened.";
+    updateWorkspace();
+    return;
+  }
+  editLatestEvents(id);
 }
 
 async function openLocalFile(file) {
