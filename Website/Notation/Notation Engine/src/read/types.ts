@@ -1,0 +1,68 @@
+import type { Diagnostic, ScoreDocument } from "../model.js";
+
+export const READER_VERSION = "0.1.0";
+
+export type ReadFormat = "musicxml" | "unknown";
+export type ReadContainer = "xml" | "zip" | "unknown";
+export type Fidelity = "semantic" | "event-timing" | "lossy";
+
+export interface LossReport {
+  readonly code: string;
+  readonly message: string;
+  readonly path?: string;
+}
+
+export interface ReadResult {
+  readonly format: ReadFormat;
+  readonly container: ReadContainer;
+  readonly readerVersion: string;
+  readonly fidelity: Fidelity;
+  readonly score?: ScoreDocument;
+  readonly diagnostics: readonly Diagnostic[];
+  readonly losses: readonly LossReport[];
+}
+
+export interface ReadOptions {
+  readonly filename?: string;
+  readonly maxInputBytes?: number;
+  readonly maxXmlDepth?: number;
+  readonly maxXmlNodes?: number;
+  readonly maxXmlTextBytes?: number;
+  readonly maxZipEntries?: number;
+  readonly maxZipUncompressedBytes?: number;
+  readonly maxMeasures?: number;
+  readonly maxEvents?: number;
+}
+
+export const DEFAULT_LIMITS = {
+  maxInputBytes: 32 * 1024 * 1024,
+  maxXmlDepth: 100,
+  maxXmlNodes: 200_000,
+  maxXmlTextBytes: 16 * 1024 * 1024,
+  maxZipEntries: 2_000,
+  maxZipUncompressedBytes: 64 * 1024 * 1024,
+  maxMeasures: 10_000,
+  maxEvents: 500_000,
+} as const;
+
+export function resolveOptions(options: ReadOptions | undefined): Required<Omit<ReadOptions, "filename">> & { readonly filename?: string } {
+  return {
+    ...(options?.filename === undefined ? {} : { filename: options.filename }),
+    maxInputBytes: options?.maxInputBytes ?? DEFAULT_LIMITS.maxInputBytes,
+    maxXmlDepth: options?.maxXmlDepth ?? DEFAULT_LIMITS.maxXmlDepth,
+    maxXmlNodes: options?.maxXmlNodes ?? DEFAULT_LIMITS.maxXmlNodes,
+    maxXmlTextBytes: options?.maxXmlTextBytes ?? DEFAULT_LIMITS.maxXmlTextBytes,
+    maxZipEntries: options?.maxZipEntries ?? DEFAULT_LIMITS.maxZipEntries,
+    maxZipUncompressedBytes: options?.maxZipUncompressedBytes ?? DEFAULT_LIMITS.maxZipUncompressedBytes,
+    maxMeasures: options?.maxMeasures ?? DEFAULT_LIMITS.maxMeasures,
+    maxEvents: options?.maxEvents ?? DEFAULT_LIMITS.maxEvents,
+  };
+}
+
+export function loss(code: string, message: string, path?: string): LossReport {
+  return { code, message, ...(path === undefined ? {} : { path }) };
+}
+
+export function diagnostic(code: string, message: string, path?: string, severity: Diagnostic["severity"] = "error"): Diagnostic {
+  return { code, severity, message, ...(path === undefined ? {} : { path }) };
+}

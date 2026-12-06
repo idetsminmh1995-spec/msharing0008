@@ -89,3 +89,53 @@ The valid fixture covers a piano grand staff, a Bb clarinet (written C4 -> sound
 ### Next step
 
 Phase 2 (file-reading framework and MusicXML) starts only after the owner says it is ready, per Section 11 of the plan.
+
+## Phase 2 — File-reading framework and MusicXML (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `src/read/types.ts` — `ReadResult`, `LossReport`, read limits, and stable diagnostic helpers.
+- `src/read/xml.ts` — bounded XML parser (no DOM, no network) with entity, comment, CDATA, depth, node, and text limits.
+- `src/read/zip.ts` — bounded ZIP reader for stored and deflated entries, unsafe paths, ZIP64, entry count, expansion size, and compression-ratio checks.
+- `src/read/detect.ts` — content-based MusicXML / ZIP detection and `FORMAT_DETECTION_AMBIGUOUS`.
+- `src/read/musicxml.ts` — MusicXML to `ScoreDocument` reader for the declared subset.
+- `src/read/index.ts` — `readMusicFile`, `readMusicXml`, `readMxl`, and the read-result shape.
+- `test/read-musicxml.test.mjs` and `test/fixtures/phase2.musicxml` — owned fixture and tests; `test/helpers/zip.mjs` builds `.mxl` archives for tests.
+
+### Supported MusicXML subset
+
+- Content detection for plain XML and `.mxl` ZIP archives; `META-INF/container.xml` rootfile; single-entry fallback with a warning.
+- Safe intake: input size, XML depth/nodes/text, ZIP entry count/uncompressed size/compression ratio, unsafe archive paths, ZIP64 and unsupported methods.
+- `score-partwise`; work/movement title; composer; part-list, part names, score instruments.
+- Measures, divisions, key, time, clef per staff, `staves`, `transpose`, tempo.
+- Notes, rests, chords, unpitched percussion; pitch; duration/type/dots; `time-modification`; ties; grace notes; stem, notehead, beam; lyrics; articulations; unpitched instrument identity.
+- Directions: dynamics, words, metronome, segno/coda, pedal, octave-shift, wedge, rehearsal; `sound` tempo, da-capo, dal-segno, to-coda, fine; harmony.
+- Barlines: style, repeat, ending.
+- Multi-voice measures with `backup`/`forward`; grand staff with per-staff clefs and measures.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  test -> 43 passed, 0 failed
+```
+
+The owned fixture covers a piano grand staff, a Bb clarinet (`<transpose>` written C4 -> sounding Bb3), percussion, ties, grace notes, a quarter-note triplet, chords, dynamics, words, metronome, segno/coda, pedal, octave-shift, wedge, rehearsal, harmony, lyrics, articulations, repeats, endings, and D.C./D.S./Fine controls. The same score read from `.xml` and from a deflated `.mxl` is deep-equal, with the same diagnostics and losses. Malformed XML, unsafe archive paths, over-nested XML, oversized input, ambiguous/missing roots, unsupported ZIP methods, and reader limits are covered by tests; the input bytes are checked to be unmodified.
+
+### Limitations recorded for this phase
+
+- `score-timewise` is detected but not read; it returns `UNSUPPORTED_MUSICXML_ROOT`.
+- `<print>`, layout, measure-style, figured-bass, slurs, ornaments, fermatas, part groups, and display-only details are loss-reported, not represented.
+- A mid-part `<transpose>` change uses the first transposition and is loss-reported; a later `staves` increase is loss-reported.
+- Attributes after notes are applied to the whole measure and loss-reported.
+- ZIP64 and encrypted archives are not supported.
+- MIDI, MuseScore, ABC, and MEI are Phase 5/8 work; the playback timeline is Phase 4.
+- Grace-note playback duration and the display-sound consistency check are Phase 4/7 work.
+
+### Next step
+
+Phase 3 (public API) starts only after the owner says it is ready, per Section 11 of the plan.
