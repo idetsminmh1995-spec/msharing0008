@@ -5,7 +5,13 @@ import {
   articulationGlyphName,
   clefGlyphName,
   dynamicGlyphName,
+  fermataGlyphName,
   flagGlyphName,
+  metNoteGlyphName,
+  ornamentGlyphName,
+  ottavaGlyphName,
+  pedalGlyphName,
+  tupletDigitGlyphName,
   hasSmuflGlyph,
   noteheadGlyphName,
   restGlyphName,
@@ -61,7 +67,32 @@ test("every glyph the engine can ask for is pinned in Bravura", () => {
     const glyph = dynamicGlyphName(value);
     if (glyph !== undefined) names.add(glyph);
   }
-  for (const glyph of ["segno", "coda", "pluckedSnapPizzicatoAbove", "pluckedSnapPizzicatoBelow", "graceNoteSlashStemUp", "graceNoteSlashStemDown", "dynamicCrescendoHairpin", "dynamicDiminuendoHairpin", "augmentationDot"]) names.add(glyph);
+  for (const type of ["normal", "angled", "square", "double-angled", "double-square", "double-dot", "half-curve", "curlew"]) {
+    for (const placement of ["above", "below"]) {
+      const glyph = fermataGlyphName(type, placement);
+      if (glyph !== undefined) names.add(glyph);
+    }
+  }
+  for (const ornament of ["trill", "mordent", "inverted-mordent", "turn", "inverted-turn", "delayed-turn", "delayed-inverted-turn", "vertical-turn", "shake", "haydn"]) {
+    const glyph = ornamentGlyphName(ornament);
+    if (glyph !== undefined) names.add(glyph);
+  }
+  for (const beatUnit of [1, 2, 4, 8, 16, 32]) {
+    for (const placement of ["above", "below"]) {
+      const glyph = metNoteGlyphName(beatUnit, placement);
+      if (glyph !== undefined) names.add(glyph);
+    }
+  }
+  for (let digit = 0; digit <= 9; digit += 1) names.add(tupletDigitGlyphName(digit));
+  for (const value of ["start", "continue", "stop", "change"]) {
+    const glyph = pedalGlyphName(value);
+    if (glyph !== undefined) names.add(glyph);
+  }
+  for (const placement of ["above", "below"]) {
+    const glyph = ottavaGlyphName("8", placement);
+    if (glyph !== undefined) names.add(glyph);
+  }
+  for (const glyph of ["segno", "coda", "pluckedSnapPizzicatoAbove", "pluckedSnapPizzicatoBelow", "graceNoteSlashStemUp", "graceNoteSlashStemDown", "dynamicCrescendoHairpin", "dynamicDiminuendoHairpin", "timeSigCommon", "timeSigCutCommon", "augmentationDot", "repeatDot"]) names.add(glyph);
 
   const missing = [...names].filter((name) => name !== "noteheadNull" && !hasSmuflGlyph(name));
   assert.deepEqual(missing, []);

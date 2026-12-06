@@ -21,9 +21,13 @@ export interface TupletRatio {
   readonly normal: number;
 }
 
+export type TimeSignatureSymbol = "common" | "cut";
+
 export interface Meter {
   readonly beats: number;
   readonly beatUnit: number;
+  /** MusicXML <time symbol="common|cut">; the glyph is timeSigCommon or timeSigCutCommon. */
+  readonly symbol?: TimeSignatureSymbol;
 }
 
 export type ClefSign = "G" | "F" | "C" | "percussion" | "TAB";
@@ -42,6 +46,7 @@ export interface KeySignature {
 export interface Tempo {
   readonly beatsPerMinute: number;
   readonly beatUnit: number;
+  readonly beatUnitDots?: number;
 }
 
 export function duration(numerator: number, denominator: number): WrittenDuration {

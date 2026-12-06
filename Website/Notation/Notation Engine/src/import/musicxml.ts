@@ -22,7 +22,9 @@ import type {
   ChordSymbolDegree,
   DirectionMark,
   DynamicHairpinSpan,
+  FermataMark,
   GraceNote,
+  OrnamentName,
   Measure,
   NavigationControl,
   LyricSyllable,
@@ -716,9 +718,20 @@ function parseAttributes(node: XmlNode | undefined, previous: PartState, diagnos
   const time = staffAttribute(node, "time", staffNumber);
   if (time !== undefined) {
     warnUnsupportedChildren(time, ["beats", "beat-type"], diagnostics, "UNSUPPORTED_TIME_ELEMENT");
-    const beats = parsePositiveInteger(childText(time, "beats") ?? "", "INVALID_METER", "Time beats must be a positive integer", time, diagnostics);
-    const beatUnit = parsePositiveInteger(childText(time, "beat-type") ?? "", "INVALID_METER", "Time beat-type must be a positive integer", time, diagnostics);
-    if (beats !== undefined && beatUnit !== undefined) meter = { beats, beatUnit };
+    const symbolText = attr(time, "symbol");
+    const symbol = symbolText === "common" || symbolText === "cut" ? symbolText : undefined;
+    if (symbolText !== undefined && symbol === undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIME_SYMBOL", `Time symbol ${symbolText} is not represented; numeric time signature used`, time));
+    const unsupportedTimeAttributes = Object.keys(time.attributes).filter((name) => name !== "symbol" && name !== "number");
+    if (unsupportedTimeAttributes.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIME_ATTRIBUTE", "Unsupported time attributes were ignored", time));
+    const beatsText = childText(time, "beats");
+    const beatUnitText = childText(time, "beat-type");
+    const beats = beatsText === undefined && symbol !== undefined
+      ? (symbol === "common" ? 4 : 2)
+      : parsePositiveInteger(beatsText ?? "", "INVALID_METER", "Time beats must be a positive integer", time, diagnostics);
+    const beatUnit = beatUnitText === undefined && symbol !== undefined
+      ? (symbol === "common" ? 4 : 2)
+      : parsePositiveInteger(beatUnitText ?? "", "INVALID_METER", "Time beat-type must be a positive integer", time, diagnostics);
+    if (beats !== undefined && beatUnit !== undefined) meter = { beats, beatUnit, ...(symbol === undefined ? {} : { symbol }) };
   }
   let keySignature = previous.keySignature;
   const key = staffAttribute(node, "key", staffNumber);
@@ -846,7 +859,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     if (Object.keys(tie.attributes).some((name) => name !== "type")) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TIE_ATTRIBUTE", "Unsupported <tie> attributes were ignored", tie));
   }
   const visualTies = children(node, "notations").flatMap((notations) => {
-    warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied", "technical"], diagnostics, "UNSUPPORTED_NOTATION");
+    warnUnsupportedChildren(notations, ["tuplet", "articulations", "tied", "technical", "fermata", "ornaments"], diagnostics, "UNSUPPORTED_NOTATION");
     return children(notations, "tied");
   });
   for (const tied of visualTies) {
@@ -884,12 +897,15 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   const tuplet = parseTuplet(node, diagnostics);
   const tieStart = children(node, "tie").some((tie) => attr(tie, "type") === "start");
   const tieStop = children(node, "tie").some((tie) => attr(tie, "type") === "stop");
+  const fermatas = parseFermatas(node, diagnostics);
+  const ornaments = parseOrnaments(node, diagnostics);
   const common = {
     id,
     duration: writtenDuration,
     onset: timingPositionValue(onsetPosition),
     onsetPosition,
     ...(tuplet === undefined ? {} : { tuplet }),
+    ...(fermatas.length === 0 ? {} : { fermatas }),
   };
   const articulationData = parseArticulations(node, diagnostics);
   const articulations = articulationData.values;
@@ -903,7 +919,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   if (rest !== undefined) {
     warnUnsupportedChildren(rest, [], diagnostics, "UNSUPPORTED_REST_ELEMENT");
     if (Object.keys(rest.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_ATTRIBUTE", "MusicXML rest attributes are not represented by the semantic rest model", rest));
-    if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== undefined || lyrics.length > 0 || (text !== undefined && text.length > 0)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, string-technique, lyric, or text metadata on rests is not represented by the semantic rest model", node));
+    if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== undefined || ornaments.length > 0 || lyrics.length > 0 || (text !== undefined && text.length > 0)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, ornament, string-technique, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
     return { kind: "rest", ...common, ...(beamMarkers.length === 0 ? {} : { beamMarkers }) } satisfies RestEvent;
   }
@@ -931,6 +947,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
       ...(instrumentId === undefined || instrumentId.trim().length === 0 ? {} : { instrumentId }),
       ...(articulations.length === 0 ? {} : { articulations }),
       ...(articulationData.placement === undefined ? {} : { articulationPlacement: articulationData.placement }),
+      ...(ornaments.length === 0 ? {} : { ornaments }),
     } satisfies UnpitchedEvent;
   }
   const pitchNode = firstChild(node, "pitch");
@@ -951,6 +968,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     ...(tieStop ? { tieStop: true } : {}),
     ...(articulations.length === 0 ? {} : { articulations }),
     ...(articulationData.placement === undefined ? {} : { articulationPlacement: articulationData.placement }),
+    ...(ornaments.length === 0 ? {} : { ornaments }),
     ...(stringTechniques.length === 0 ? {} : { stringTechniques }),
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(lyricSyllables.length === 0 ? {} : { lyricSyllables }),
@@ -1020,9 +1038,9 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
   const placement = attr(node, "placement");
   const normalizedPlacement = placement === "above" || placement === "below" ? placement : undefined;
   if (placement !== undefined && normalizedPlacement === undefined) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_PLACEMENT", `Direction placement ${placement} is not represented`, node));
-  if (tempo !== undefined) marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
+  if (tempo !== undefined) marks.push({ id: `${idPrefix}-tempo`, kind: "tempo", value: String(tempo.beatsPerMinute), beatUnit: tempo.beatUnit, ...(tempo.beatUnitDots === undefined ? {} : { beatUnitDots: tempo.beatUnitDots }), ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
   for (const directionType of children(node, "direction-type")) {
-    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome", "segno", "coda", "wedge"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
+    warnUnsupportedChildren(directionType, ["dynamics", "words", "metronome", "segno", "coda", "wedge", "pedal", "octave-shift"], diagnostics, "UNSUPPORTED_DIRECTION_TYPE");
     for (const name of ["segno", "coda"] as const) for (const [index, symbol] of children(directionType, name).entries()) {
       if (symbol.children.length > 0 || symbol.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NAVIGATION_MARK_CONTENT", `MusicXML ${name} mark content is not represented`, symbol));
       marks.push({ id: `${idPrefix}-${name}-${index + 1}`, kind: "navigation", value: name, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
@@ -1042,6 +1060,38 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
         marks.push({ id: `${idPrefix}-dynamic-${marks.length + 1}`, kind: "dynamic", value, ...(normalizedPlacement === undefined ? {} : { placement: normalizedPlacement }) });
       }
     }
+    for (const pedal of children(directionType, "pedal")) {
+      const type = attr(pedal, "type");
+      if (type !== "start" && type !== "stop" && type !== "change" && type !== "continue") {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PEDAL_TYPE", `Pedal type ${type ?? "(missing)"} is not represented`, pedal));
+        continue;
+      }
+      const unsupported = Object.keys(pedal.attributes).filter((name) => name !== "type" && name !== "line" && name !== "sign" && name !== "number");
+      if (unsupported.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PEDAL_ATTRIBUTE", "Unsupported pedal attributes were ignored", pedal));
+      if (pedal.children.length > 0 || pedal.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PEDAL_CONTENT", "Pedal content is not represented", pedal));
+      marks.push({ id: `${idPrefix}-pedal-${marks.length + 1}`, kind: "pedal", value: type, placement: normalizedPlacement ?? "below" });
+    }
+    for (const shift of children(directionType, "octave-shift")) {
+      const type = attr(shift, "type");
+      const size = attr(shift, "size") ?? "8";
+      if (type === "stop") continue;
+      if (type !== "up" && type !== "down") {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_OCTAVE_SHIFT_TYPE", `Octave-shift type ${type ?? "(missing)"} is not represented`, shift));
+        continue;
+      }
+      if (size !== "8" && size !== "15" && size !== "22") {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_OCTAVE_SHIFT_SIZE", `Octave-shift size ${size} is not represented`, shift));
+        continue;
+      }
+      if (size !== "8") {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_OCTAVE_SHIFT_SIZE", `Octave-shift size ${size} has no SMuFL glyph; 8va/8vb is the supported subset`, shift));
+        continue;
+      }
+      const unsupported = Object.keys(shift.attributes).filter((name) => name !== "type" && name !== "size" && name !== "number");
+      if (unsupported.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_OCTAVE_SHIFT_ATTRIBUTE", "Unsupported octave-shift attributes were ignored", shift));
+      if (shift.children.length > 0 || shift.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_OCTAVE_SHIFT_CONTENT", "Octave-shift content is not represented", shift));
+      marks.push({ id: `${idPrefix}-ottava-${marks.length + 1}`, kind: "ottava", value: size, placement: type === "up" ? "above" : "below" });
+    }
     for (const wordsNode of children(directionType, "words")) {
       if (Object.keys(wordsNode.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WORDS_ATTRIBUTE", "MusicXML words formatting attributes are not represented by the semantic text direction model", wordsNode));
       const words = wordsNode.text.trim();
@@ -1049,6 +1099,52 @@ function parseDirectionMarks(node: XmlNode, idPrefix: string, tempo: Tempo | und
     }
   }
   return marks;
+}
+
+function parseFermatas(node: XmlNode, diagnostics: Diagnostic[]): FermataMark[] {
+  const allowed = new Set(["normal", "angled", "square", "double-angled", "double-square", "double-dot", "half-curve", "curlew"]);
+  return children(node, "notations").flatMap((notations) => children(notations, "fermata")).map((fermata) => {
+    const typeText = attr(fermata, "type");
+    const type = typeText !== undefined && allowed.has(typeText) ? typeText as FermataMark["type"] : "normal";
+    if (typeText !== undefined && !allowed.has(typeText)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_FERMATA_TYPE", `Fermata type ${typeText} is not represented; normal fermata used`, fermata));
+    const placementText = attr(fermata, "placement");
+    const placement = placementText === "above" || placementText === "below" ? placementText : undefined;
+    if (placementText !== undefined && placement === undefined) diagnostics.push(xmlDiagnostic("warning", "INVALID_FERMATA_PLACEMENT", "Fermata placement must be above or below; default placement used", fermata));
+    const unsupported = Object.keys(fermata.attributes).filter((name) => name !== "type" && name !== "placement");
+    if (unsupported.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_FERMATA_ATTRIBUTE", "Unsupported fermata attributes were ignored", fermata));
+    if (fermata.children.length > 0 || fermata.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_FERMATA_CONTENT", "Fermata content is not represented", fermata));
+    return { type, ...(placement === undefined ? {} : { placement }) };
+  });
+}
+
+function parseOrnaments(node: XmlNode, diagnostics: Diagnostic[]): OrnamentName[] {
+  const names: Readonly<Record<string, OrnamentName>> = {
+    "trill-mark": "trill",
+    mordent: "mordent",
+    "inverted-mordent": "inverted-mordent",
+    turn: "turn",
+    "inverted-turn": "inverted-turn",
+    "delayed-turn": "delayed-turn",
+    "delayed-inverted-turn": "delayed-inverted-turn",
+    "vertical-turn": "vertical-turn",
+    shake: "shake",
+    haydn: "haydn",
+  };
+  const result: OrnamentName[] = [];
+  for (const ornaments of children(node, "notations").flatMap((notations) => children(notations, "ornaments"))) {
+    if (Object.keys(ornaments.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_ORNAMENTS_ATTRIBUTE", "Ornament container attributes are not represented", ornaments));
+    for (const child of ornaments.children) {
+      const name = names[child.name];
+      if (name === undefined) {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_ORNAMENT", `Ornament ${child.name} is not represented`, child));
+        continue;
+      }
+      if (Object.keys(child.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_ORNAMENT_ATTRIBUTE", `Ornament ${child.name} attributes are not represented`, child));
+      if (child.children.length > 0 || child.text.trim().length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_ORNAMENT_CONTENT", `Ornament ${child.name} content is not represented`, child));
+      result.push(name);
+    }
+  }
+  return result;
 }
 
 function parseArticulations(node: XmlNode, diagnostics: Diagnostic[]): { readonly values: string[]; readonly placement?: ArticulationPlacement } {
@@ -1155,6 +1251,8 @@ function parseTuplet(node: XmlNode, diagnostics: Diagnostic[]): { readonly actua
 
 function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
   if (previous.duration.numerator !== next.duration.numerator || previous.duration.denominator !== next.duration.denominator || next.kind !== "note" || !sameTuplet(previous.tuplet, next.tuplet)) return null;
+  if (JSON.stringify(previous.fermatas ?? []) !== JSON.stringify(next.fermatas ?? [])) return null;
+  if (JSON.stringify("ornaments" in previous ? previous.ornaments ?? [] : []) !== JSON.stringify("ornaments" in next ? next.ornaments ?? [] : [])) return null;
   const pitch = next.pitch;
   const flags = (event: NoteEvent): Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }> => ({ ...(event.tieStart ? { tieStart: true } : {}), ...(event.tieStop ? { tieStop: true } : {}) });
   const hasAnyTie = (ties: readonly Readonly<{ readonly tieStart?: boolean; readonly tieStop?: boolean }>[]): boolean => ties.some((tie) => tie.tieStart === true || tie.tieStop === true);
@@ -1178,6 +1276,8 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     ...(previous.crossStaffFrom === undefined ? {} : { crossStaffFrom: previous.crossStaffFrom }),
     ...(hasAnyTie(pitchTies) ? { pitchTies } : {}),
     ...(previous.tuplet === undefined ? {} : { tuplet: previous.tuplet }),
+    ...(previous.fermatas === undefined ? {} : { fermatas: previous.fermatas }),
+    ...(previous.ornaments === undefined ? {} : { ornaments: previous.ornaments }),
     ...(previous.articulations === undefined ? {} : { articulations: previous.articulations }),
     ...(previous.articulationPlacement === undefined ? {} : { articulationPlacement: previous.articulationPlacement }),
     ...(previous.stringTechniques === undefined ? {} : { stringTechniques: previous.stringTechniques }),
@@ -1220,7 +1320,7 @@ function parseTempo(node: XmlNode, diagnostics: Diagnostic[]): Tempo | undefined
   const sound = firstChild(node, "sound");
   const metronome = children(node, "direction-type").map((directionType) => firstChild(directionType, "metronome")).find((item) => item !== undefined);
   if (metronome !== undefined) {
-    warnUnsupportedChildren(metronome, ["beat-unit", "per-minute"], diagnostics, "UNSUPPORTED_METRONOME_ELEMENT");
+    warnUnsupportedChildren(metronome, ["beat-unit", "beat-unit-dot", "per-minute"], diagnostics, "UNSUPPORTED_METRONOME_ELEMENT");
     if (Object.keys(metronome.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_METRONOME_ATTRIBUTE", "Metronome attributes are not represented by the semantic tempo model", metronome));
   }
   const value = attr(sound, "tempo") ?? childText(metronome, "per-minute");
@@ -1234,7 +1334,8 @@ function parseTempo(node: XmlNode, diagnostics: Diagnostic[]): Tempo | undefined
   const supportedBeatUnits = new Set(["whole", "half", "quarter", "eighth", "16th", "32nd"]);
   if (beatUnitText !== undefined && !supportedBeatUnits.has(beatUnitText)) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_TEMPO_BEAT_UNIT", `Tempo beat unit ${beatUnitText} is unsupported; quarter note assumed`, metronome ?? node));
   const beatUnit = metronome === undefined ? 4 : beatUnitValue(beatUnitText);
-  return { beatsPerMinute, beatUnit };
+  const beatUnitDots = metronome === undefined ? 0 : children(metronome, "beat-unit-dot").length;
+  return { beatsPerMinute, beatUnit, ...(beatUnitDots === 0 ? {} : { beatUnitDots }) };
 }
 
 function beatUnitValue(value: string | undefined): number {

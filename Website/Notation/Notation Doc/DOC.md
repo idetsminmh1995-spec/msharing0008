@@ -4370,10 +4370,10 @@ Three symbols were not using Bravura and are now fixed:
 npm run verify -> pass
   format:check -> pass
   bravura:check -> pass; 5 pinned files verified
-  tests -> 276 passed, 0 failed, 0 skipped, 0 TODO
+  tests -> 284 passed, 0 failed, 0 skipped, 0 TODO
   release:check -> pass; 74-file private tarball preview
-  bundle -> 439,326 bytes (under the 500,000-byte budget)
-pinned glyphs -> 177
+  bundle -> 488,354 bytes (under the 500,000-byte budget)
+pinned glyphs -> 224
 git diff --check -> pass
 ```
 
@@ -4703,3 +4703,32 @@ SMuFL defines no tie or slur anchors and no open-string glyph, so tie/slur geome
 - **Boundary.** SMuFL has no tie/slur anchors or open-string glyph, so tie/slur geometry stays computed and the open string stays a drawn circle. Rest and mark boxes remain engine placement boxes; secondary beam levels remain Phase 7 breadth; the standard SVG renderer keeps its five-line staff geometry while the dedicated tablature renderer owns the six-string display. The Drum Studio Preview browser acceptance run still has no harness in this repository; the mirror parity test is the available evidence that the published engine output matches the canonical build.
 
 **Phase status (2026-12-06):** Phase 5R is complete for the engine/package scope. The earlier "not complete as a phase" note referred to the Preview parity and the remaining Phase 7 fixture checks; this completion pass added `test/phase-5r-fixtures.test.mjs` (all accepted fixtures resolve), `test/phase-5r-mirror-parity.test.mjs` (the published mirror is byte-identical), and `test/web-runtime.test.mjs` (the canonical bundle and the Web copy are byte-identical). The Web Preview browser acceptance remains a Section 3.1 consumer item because no browser harness lives in this repository. The owned glyph catalog and `src/render/glyphs.ts` are gone.
+
+## 2026-12-06 — Remaining glyph coverage: fermatas, ornaments, metronome, tuplets, repeats, pedals, ottava, common/cut time
+
+**Status:** Implemented and verified for the bounded subset described below. This closes the Section 9.1 items that have a SMuFL glyph; the remaining boundaries are listed at the end.
+
+### What changed
+
+- **Common/cut time.** `Meter.symbol` carries MusicXML `<time symbol="common|cut">`; the parser defaults the numeric meter when beats/beat-type are omitted; the writer round-trips the attribute; the renderer draws `timeSigCommon` / `timeSigCutCommon`.
+- **Fermatas.** `<fermata type="..." placement="...">` is parsed into `fermatas` on note/chord/unpitched/rest events. Normal, angled, square, double-angled and double-square map to the `fermata*Above/Below` glyph family; double-dot, half-curve and curlew use the normal glyph. The writer emits the same element.
+- **Ornaments.** `<ornaments>` is parsed into ten semantic names (trill, mordent, inverted-mordent, turn, inverted-turn, delayed-turn, delayed-inverted-turn, vertical-turn, shake, haydn). The renderer uses `ornamentTrill`, `ornamentMordent`, `ornamentShortTrill`, `ornamentTurn`, `ornamentTurnInverted`, `ornamentTurnSlash`, `ornamentShake3` and `ornamentHaydn`; delayed turns are offset to the right. The writer round-trips the child names. Wavy-line and tremolo remain unsupported.
+- **Metronome beat unit.** `beat-unit` and `beat-unit-dot` are parsed into the tempo direction. The renderer draws `metNote*` plus `augmentationDot` and the `= N` text; the writer emits the same metronome elements.
+- **Tuplet numbers/brackets.** A per-voice group of consecutive events that carry the same tuplet ratio gets a bracket and `tuplet0`–`tuplet9` number. Events that only carry `<time-modification>` are not yet grouped; that propagation remains partial.
+- **Repeat barlines/dots.** The renderer draws a normal barline at every measure end, and a thick/thin repeat barline with two `repeatDot` glyphs for forward/backward repeats. The parser and writer already carried `barline.repeat`.
+- **Pedals.** `<pedal type="start|stop|change|continue">` becomes a direction mark; the renderer uses `keyboardPedalPed`, `keyboardPedalUp` and `keyboardPedalHalf`. The dashed continuation line and onset placement remain partial.
+- **Ottava.** `<octave-shift type="up|down" size="8">` becomes an `ottava` direction; the renderer uses `ottavaAlta` / `ottavaBassa`. Sizes 15 and 22 have no SMuFL glyph and are diagnosed as unsupported.
+- **Notation Editor.** The browser bundle was rebuilt and published to `Website/Web/Web/notation-engine.js`; `notation-editor.js` imports it with `?v=2026-12-06` and the HTML script tag is keyed the same way. `test/remaining-glyphs.test.mjs` exercises the editor's `layoutScore` + `renderScoreLayoutSvg` path and finds the new glyphs.
+
+### Verification
+
+```text
+npm run verify -> pass
+node --test test/*.test.mjs -> 284 passed, 0 failed
+pinned glyphs -> 224
+bundle -> 488,354 bytes (under the 500,000-byte budget)
+```
+
+### Boundary
+
+The following remain partial or unsupported and are recorded in PLAN.md Section 9.1: wavy-line and tremolo ornaments, 15/22 ottava, pedal span lines and onset placement, `<time-modification>` tuplet propagation for events without `<notations><tuplet>`, and repeat endings/navigation relationships. Geometry-only marks (ties, slurs, beams, stems, staff/ledger lines, barlines) and text (tempo numbers, lyrics, chord symbols, titles, plain words) stay documented exceptions.

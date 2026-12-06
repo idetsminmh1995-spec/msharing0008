@@ -30,7 +30,10 @@ import {
   directionMark,
   dotsForBounds,
   dotsForEvent,
+  fermataMark,
   flagForDuration,
+  ornamentMark,
+  tupletMark,
   graceSlashFor,
   hairpinMark,
   lyricExtenderMark,
@@ -1370,6 +1373,44 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
       if (event.kind !== "unpitched") for (const [index, technique] of (event.stringTechniques ?? []).entries()) {
         marks.push(stringTechniqueMark(`${event.id}-technique-${index + 1}`, event.id, technique, anchorX, (event.articulations?.length ?? 0) + index, context));
       }
+    }
+  }
+  for (const voice of measure.voices) for (const event of voice.events) {
+    if (event.fermatas === undefined) continue;
+    const anchorX = anchorByEvent.get(event.id)?.x ?? firstX;
+    for (const [index, fermata] of event.fermatas.entries()) {
+      marks.push(fermataMark(`${event.id}-fermata-${index + 1}`, event.id, fermata.type, fermata.placement, anchorX, index, context));
+    }
+  }
+  for (const voice of measure.voices) {
+    let tupletGroup: Array<{ readonly event: ScoreEvent; readonly x: number }> = [];
+    const flushTuplet = (): void => {
+      const first = tupletGroup[0];
+      if (first !== undefined && first.event.tuplet !== undefined) {
+        const last = tupletGroup[tupletGroup.length - 1] ?? first;
+        marks.push(tupletMark(`${first.event.id}-tuplet`, first.event.id, String(first.event.tuplet.actual), first.x - context.staffSpace * 0.4, last.x + context.staffSpace * 1.6, context));
+      }
+      tupletGroup = [];
+    };
+    for (const event of voice.events) {
+      if (event.tuplet === undefined) {
+        flushTuplet();
+        continue;
+      }
+      const x = anchorByEvent.get(event.id)?.x ?? firstX;
+      if (tupletGroup.length > 0) {
+        const ratio = tupletGroup[0]?.event.tuplet;
+        if (ratio === undefined || ratio.actual !== event.tuplet.actual || ratio.normal !== event.tuplet.normal) flushTuplet();
+      }
+      tupletGroup.push({ event, x });
+    }
+    flushTuplet();
+  }
+  for (const voice of measure.voices) for (const event of voice.events) {
+    if (!("ornaments" in event) || event.ornaments === undefined) continue;
+    const anchorX = anchorByEvent.get(event.id)?.x ?? firstX;
+    for (const [index, ornament] of event.ornaments.entries()) {
+      marks.push(ornamentMark(`${event.id}-ornament-${index + 1}`, event.id, ornament, anchorX, index, context));
     }
   }
   for (const entry of lyricEntries) {

@@ -18,7 +18,13 @@ import {
   articulationGlyphName,
   clefGlyphName,
   dynamicGlyphName,
+  fermataGlyphName,
   flagGlyphName,
+  metNoteGlyphName,
+  ornamentGlyphName,
+  ottavaGlyphName,
+  pedalGlyphName,
+  tupletDigitGlyphName,
   noteheadGlyphName,
   placeSmuflGlyph,
   placeSmuflGlyphAtOrigin,
@@ -92,6 +98,17 @@ function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | unde
     children.push(`<line id="${idFor("staff-line", `${measure.staff.sourceId}-${index + 1}`)}" data-primitive="staff-line" x1="${formatNumber(measure.staff.bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(measure.staff.bounds.x + measure.staff.bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(STAFF_LINE_THICKNESS)}" vector-effect="non-scaling-stroke"/>`);
   }
   children.push("</g>");
+  const firstLine = measure.staff.lineY[0];
+  const secondLine = measure.staff.lineY[1];
+  const staffSpace = firstLine !== undefined && secondLine !== undefined ? Math.abs(secondLine - firstLine) : 10;
+  const centerY = (measure.staff.top + measure.staff.bottom) / 2;
+  const leftX = measure.staff.bounds.x;
+  const rightX = measure.staff.bounds.x + measure.staff.bounds.width;
+  const leftRepeat = semanticMeasure?.barlines?.find((barline) => barline.location === "left" && barline.repeat !== undefined);
+  const rightRepeat = semanticMeasure?.barlines?.find((barline) => barline.location === "right" && barline.repeat !== undefined);
+  if (leftRepeat !== undefined) children.push(renderRepeatBarline(`${measure.sourceId}-repeat-left`, leftX, "forward", measure.staff.top, measure.staff.bottom, centerY, staffSpace));
+  if (rightRepeat !== undefined) children.push(renderRepeatBarline(`${measure.sourceId}-repeat-right`, rightX, "backward", measure.staff.top, measure.staff.bottom, centerY, staffSpace));
+  else children.push(`<line id="${idFor("barline", measure.sourceId)}" data-kind="barline" data-source-id="${escapeXml(measure.sourceId)}" data-primitive="barline" x1="${formatNumber(rightX)}" y1="${formatNumber(measure.staff.top)}" x2="${formatNumber(rightX)}" y2="${formatNumber(measure.staff.bottom)}" stroke="currentColor" stroke-width="${formatNumber(STAFF_LINE_THICKNESS)}" vector-effect="non-scaling-stroke"/>`);
   for (const [voiceIndex, voice] of measure.voices.entries()) children.push(renderVoice(voice, diagnostics, `${readingOrder}.${voiceIndex + 1}`));
   for (const tie of measure.ties) children.push(renderTie(tie));
   for (const slur of measure.slurs) children.push(renderSlur(slur));
@@ -99,12 +116,26 @@ function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | unde
   return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml(measure.sourceId)}">${children.join("")}</g>`;
 }
 
+function renderRepeatBarline(sourceId: string, x: number, direction: "forward" | "backward", top: number, bottom: number, centerY: number, staffSpace: number): string {
+  const thickX = direction === "forward" ? x + staffSpace * 0.35 : x - staffSpace * 0.35;
+  const thinX = direction === "forward" ? x + staffSpace * 0.95 : x - staffSpace * 0.95;
+  const dotX = direction === "forward" ? x + staffSpace * 1.35 : x - staffSpace * 1.35;
+  const thick = `<line data-primitive="barline-thick" x1="${formatNumber(thickX)}" y1="${formatNumber(top)}" x2="${formatNumber(thickX)}" y2="${formatNumber(bottom)}" stroke="currentColor" stroke-width="${formatNumber(staffSpace * 0.25)}" vector-effect="non-scaling-stroke"/>`;
+  const thin = `<line data-primitive="barline-thin" x1="${formatNumber(thinX)}" y1="${formatNumber(top)}" x2="${formatNumber(thinX)}" y2="${formatNumber(bottom)}" stroke="currentColor" stroke-width="${formatNumber(STAFF_LINE_THICKNESS)}" vector-effect="non-scaling-stroke"/>`;
+  const dots = [-0.5, 0.5].map((offset) => {
+    const bounds = { x: dotX - staffSpace * 0.18, y: centerY + offset * staffSpace - staffSpace * 0.18, width: staffSpace * 0.36, height: staffSpace * 0.36 };
+    return `<g data-kind="repeat-dot" data-glyph-id="repeatDot" data-bounds="${rectString(bounds)}">${glyphPath("repeatDot", bounds)}</g>`;
+  }).join("");
+  return `<g id="${idFor("barline", sourceId)}" data-kind="barline" data-source-id="${escapeXml(sourceId)}" data-repeat="${direction}" data-primitive="barline-repeat">${thick}${thin}${dots}</g>`;
+}
+
 function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure, diagnostics: Diagnostic[], stringCount?: number): string {
   const firstLine = measure.staff.lineY[0];
   const secondLine = measure.staff.lineY[1];
   const staffSpace = firstLine !== undefined && secondLine !== undefined ? Math.abs(secondLine - firstLine) : 10;
   const centerY = (measure.staff.top + measure.staff.bottom) / 2;
-  const startX = measure.staff.bounds.x + staffSpace * 1.5;
+  const repeatInset = semanticMeasure.barlines?.some((barline) => barline.location === "left" && barline.repeat !== undefined) ? staffSpace * 1.8 : 0;
+  const startX = measure.staff.bounds.x + staffSpace * 1.5 + repeatInset;
   const clefName = clefGlyphName(semanticMeasure.clef.sign, stringCount);
   const clefLine = semanticMeasure.clef.line ?? 2;
   const clefReferenceY = measure.staff.lineY[clefLine - 1] ?? centerY;
@@ -130,7 +161,7 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
     children.push(accidentalGlyph(`${semanticMeasure.id}-key-${index + 1}`, keyGlyph, nextX + index * staffSpace * 0.7, y, staffSpace));
   }
   nextX += keyCount * staffSpace * 0.7 + (keyCount > 0 ? staffSpace * 0.4 : 0);
-  children.push(timeGlyph(`${semanticMeasure.id}-time`, semanticMeasure.meter.beats, semanticMeasure.meter.beatUnit, nextX, centerY, staffSpace));
+  children.push(timeGlyph(`${semanticMeasure.id}-time`, semanticMeasure.meter.beats, semanticMeasure.meter.beatUnit, nextX, centerY, staffSpace, semanticMeasure.meter.symbol));
   return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children.join("")}</g>`;
 }
 
@@ -148,7 +179,13 @@ function accidentalGlyph(sourceId: string, glyph: string, x: number, centerY: nu
   return glyphGroup(sourceId, glyph, bounds, glyphPath(glyph, bounds), `key signature ${glyph}`);
 }
 
-function timeGlyph(sourceId: string, beats: number, beatUnit: number, x: number, centerY: number, staffSpace: number): string {
+function timeGlyph(sourceId: string, beats: number, beatUnit: number, x: number, centerY: number, staffSpace: number, symbol?: "common" | "cut"): string {
+  if (symbol !== undefined) {
+    const glyph = symbol === "common" ? "timeSigCommon" : "timeSigCutCommon";
+    const label = symbol === "common" ? "Common time" : "Cut time";
+    const bounds = { x, y: centerY - staffSpace * 0.8, width: staffSpace * 1.4, height: staffSpace * 1.6 };
+    return `<g id="${idFor("time-signature", sourceId)}" data-kind="time-signature" data-source-id="${escapeXml(sourceId)}" data-glyph-id="${glyph}" aria-label="${label}" data-bounds="${rectString(bounds)}">${glyphPath(glyph, bounds)}</g>`;
+  }
   const bounds = { x, y: centerY - staffSpace, width: staffSpace * 1.1, height: staffSpace * 2 };
   const digitWidth = staffSpace * 0.9;
   const digitHeight = staffSpace * 0.95;
@@ -361,10 +398,31 @@ function renderMark(item: MarkGeometry): string {
   const verse = item.verse === undefined ? "" : ` data-verse="${escapeXml(item.verse)}"`;
   const placement = item.placement === undefined ? "" : ` data-placement="${item.placement}"`;
   if (item.kind === "direction" && (item.value === "segno" || item.value === "coda")) return navigationGlyph(item, item.value, event);
+  if (item.kind === "direction" && item.directionKind === "tempo" && item.beatUnit !== undefined) {
+    const glyph = metNoteGlyphName(item.beatUnit, item.placement);
+    if (glyph !== undefined) return renderMetronome(item, glyph, event, placement);
+  }
   if (item.kind === "direction" && item.directionKind === "dynamic") {
     const glyph = dynamicGlyphName(item.value);
     if (glyph !== undefined) return renderDirectionGlyph(item, glyph, event, placement);
   }
+  if (item.kind === "direction" && item.directionKind === "pedal") {
+    const glyph = pedalGlyphName(item.value);
+    if (glyph !== undefined) return renderDirectionGlyph(item, glyph, event, placement);
+  }
+  if (item.kind === "direction" && item.directionKind === "ottava") {
+    const glyph = ottavaGlyphName(item.value, item.placement);
+    if (glyph !== undefined) return renderDirectionGlyph(item, glyph, event, placement);
+  }
+  if (item.kind === "fermata") {
+    const glyph = fermataGlyphName(item.value, item.placement);
+    if (glyph !== undefined) return renderFermata(item, glyph, event, placement);
+  }
+  if (item.kind === "ornament") {
+    const glyph = ornamentGlyphName(item.value);
+    if (glyph !== undefined) return renderOrnament(item, glyph, event);
+  }
+  if (item.kind === "tuplet") return renderTuplet(item, event);
   if (item.kind === "hairpin") return renderHairpin(item, placement);
   if (item.kind === "technique" && item.value === "snap-pizzicato") return renderSnapPizzicato(item, event, placement);
   if (item.kind === "technique" && item.value === "open-string") return renderOpenString(item, event, placement);
@@ -395,7 +453,45 @@ function renderHairpin(item: MarkGeometry, placement: string): string {
 }
 
 function renderDirectionGlyph(item: MarkGeometry, glyph: string, event: string, placement: string): string {
-  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="direction" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="${glyph}" aria-label="${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="direction" data-direction-kind="${item.directionKind ?? "text"}" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="${glyph}" aria-label="${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
+}
+
+function renderTuplet(item: MarkGeometry, event: string): string {
+  const lineY = item.bounds.y + item.bounds.height * 0.8;
+  const thickness = Math.max(0.8, item.bounds.height * 0.05);
+  const tick = item.bounds.height * 0.28;
+  const bracket = `<path data-primitive="tuplet-bracket" d="M ${formatNumber(item.bounds.x)} ${formatNumber(lineY)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(lineY)} M ${formatNumber(item.bounds.x)} ${formatNumber(lineY - tick)} L ${formatNumber(item.bounds.x)} ${formatNumber(lineY)} M ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(lineY - tick)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(lineY)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>`;
+  const digitSize = item.bounds.height * 0.5;
+  const digits = String(item.value).split("");
+  const totalWidth = digits.length * digitSize * 0.75;
+  const startX = item.bounds.x + (item.bounds.width - totalWidth) / 2;
+  const number = digits.map((digit, index) => {
+    const glyph = tupletDigitGlyphName(Number(digit));
+    const bounds = { x: startX + index * digitSize * 0.75, y: item.bounds.y + item.bounds.height * 0.18, width: digitSize * 0.75, height: digitSize };
+    const placed = placeSmuflGlyph(glyph, bounds);
+    return `<path data-glyph-id="${glyph}" d="${placed.d}" transform="${placed.transform}" fill="currentColor"/>`;
+  }).join("");
+  return `<g id="${idFor("tuplet", item.sourceId)}" data-kind="tuplet" data-source-id="${escapeXml(item.sourceId)}"${event} data-value="${escapeXml(item.value)}" aria-label="tuplet ${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${bracket}${number}</g>`;
+}
+
+function renderMetronome(item: MarkGeometry, glyph: string, event: string, placement: string): string {
+  const size = item.bounds.height;
+  const glyphBounds = { x: item.bounds.x, y: item.bounds.y, width: size * 0.75, height: size };
+  const dots = Array.from({ length: item.beatUnitDots ?? 0 }, (_, index) => {
+    const dotBounds = { x: glyphBounds.x + glyphBounds.width + size * 0.1 + index * size * 0.3, y: glyphBounds.y + size * 0.45, width: size * 0.25, height: size * 0.25 };
+    return glyphPath("augmentationDot", dotBounds);
+  }).join("");
+  const textX = glyphBounds.x + glyphBounds.width + (item.beatUnitDots ?? 0) * size * 0.3 + size * 0.45;
+  const text = `<text x="${formatNumber(textX)}" y="${formatNumber(item.bounds.y + size / 2)}" text-anchor="start" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(size * 0.7)}" fill="currentColor">= ${escapeXml(item.value)}</text>`;
+  return `<g id="${idFor("direction", item.sourceId)}" data-kind="direction" data-direction-kind="tempo" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="${glyph}" aria-label="tempo ${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, glyphBounds)}${dots}${text}</g>`;
+}
+
+function renderOrnament(item: MarkGeometry, glyph: string, event: string): string {
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="ornament" data-source-id="${escapeXml(item.sourceId)}"${event} data-glyph-id="${glyph}" aria-label="ornament ${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
+}
+
+function renderFermata(item: MarkGeometry, glyph: string, event: string, placement: string): string {
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="fermata" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="${glyph}" aria-label="fermata ${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
 }
 
 function renderArticulation(item: MarkGeometry, glyph: string, placement: string): string {

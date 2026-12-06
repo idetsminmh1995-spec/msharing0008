@@ -2,7 +2,7 @@ import type { DirectionMark, DynamicHairpinSpan, NoteEvent, ScoreEvent } from ".
 import type { WrittenDuration } from "../music/primitives.js";
 import type { GeometryMeasureContext, NoteheadGeometry, Point, Rect, StemGeometry } from "./primitives.js";
 import { eventX, staffPositionForPitch } from "./primitives.js";
-import { SMUFL_ENGRAVING_DEFAULTS, SMUFL_UNITS_PER_STAFF_SPACE, dynamicGlyphName, flagGlyphName, smuflAnchor, smuflGlyph, smuflGlyphMetrics } from "../glyphs/smufl.js";
+import { SMUFL_ENGRAVING_DEFAULTS, SMUFL_UNITS_PER_STAFF_SPACE, dynamicGlyphName, flagGlyphName, ottavaGlyphName, pedalGlyphName, smuflAnchor, smuflGlyph, smuflGlyphMetrics } from "../glyphs/smufl.js";
 
 export interface BeamGeometry {
   readonly kind: "beam";
@@ -54,9 +54,11 @@ export interface SlurGeometry {
 }
 
 export interface MarkGeometry {
-  readonly kind: "direction" | "lyric" | "lyric-hyphen" | "text" | "articulation" | "technique" | "chord-symbol" | "hairpin";
+  readonly kind: "direction" | "lyric" | "lyric-hyphen" | "text" | "articulation" | "technique" | "chord-symbol" | "hairpin" | "fermata" | "ornament" | "tuplet";
   /** The DirectionMark kind for a direction mark; the renderer picks its SMuFL glyph. */
-  readonly directionKind?: "tempo" | "dynamic" | "text" | "navigation";
+  readonly directionKind?: "tempo" | "dynamic" | "text" | "navigation" | "pedal" | "ottava";
+  readonly beatUnit?: number;
+  readonly beatUnitDots?: number;
   /** Stable mark/direction identity. */
   readonly sourceId: string;
   /** Semantic note/chord that owns the mark, when applicable. */
@@ -222,14 +224,25 @@ export function slurBetween(from: NoteheadGeometry, to: NoteheadGeometry, source
 }
 
 export function directionMark(direction: DirectionMark, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
-  const glyph = direction.kind === "dynamic" ? dynamicGlyphName(direction.value) : undefined;
+  const glyph = direction.kind === "dynamic"
+    ? dynamicGlyphName(direction.value)
+    : direction.kind === "pedal"
+      ? pedalGlyphName(direction.value)
+      : direction.kind === "ottava"
+        ? ottavaGlyphName(direction.value, direction.placement)
+        : undefined;
   const metrics = glyph === undefined ? undefined : smuflGlyphMetrics(glyph);
-  const width = metrics === undefined ? Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45) : metrics.width * context.staffSpace;
-  const height = metrics === undefined ? context.staffSpace * 1.1 : metrics.height * context.staffSpace;
+  const tempoMark = direction.kind === "tempo" && direction.beatUnit !== undefined;
+  const width = tempoMark
+    ? context.staffSpace * (3.0 + direction.value.length * 0.5)
+    : metrics === undefined ? Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45) : metrics.width * context.staffSpace;
+  const height = tempoMark ? context.staffSpace * 1.6 : metrics === undefined ? context.staffSpace * 1.1 : metrics.height * context.staffSpace;
   const y = direction.placement === "below" ? context.originY + context.staffSpace * 5.2 : context.originY - context.staffSpace * 2.2;
   return {
     kind: "direction",
     directionKind: direction.kind,
+    ...(direction.beatUnit === undefined ? {} : { beatUnit: direction.beatUnit }),
+    ...(direction.beatUnitDots === undefined ? {} : { beatUnitDots: direction.beatUnitDots }),
     ...(direction.placement === undefined ? {} : { placement: direction.placement }),
     sourceId: direction.id,
     value: direction.value,
@@ -319,6 +332,52 @@ export function articulationMark(
     value,
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.25, width, height: context.staffSpace * 0.5 },
+  };
+}
+
+export function fermataMark(sourceId: string, eventId: string, type: string, placement: "above" | "below" | undefined, anchorX: number, index: number, context: GeometryMeasureContext): MarkGeometry {
+  const below = placement === "below";
+  const width = context.staffSpace * 1.8;
+  const height = context.staffSpace * 1.2;
+  const y = below ? context.originY + context.staffSpace * (5.6 + index * 1.1) : context.originY - context.staffSpace * (2.2 + index * 1.1);
+  return {
+    kind: "fermata",
+    sourceId,
+    eventId,
+    ...(placement === undefined ? {} : { placement }),
+    value: type,
+    anchor: { x: anchorX, y },
+    bounds: { x: anchorX - width / 2, y: y - height / 2, width, height },
+  };
+}
+
+export function tupletMark(sourceId: string, eventId: string, value: string, startX: number, endX: number, context: GeometryMeasureContext): MarkGeometry {
+  const width = Math.max(context.staffSpace * 1.8, endX - startX);
+  const height = context.staffSpace * 1.4;
+  const y = context.originY - context.staffSpace * 3.4;
+  return {
+    kind: "tuplet",
+    sourceId,
+    eventId,
+    value,
+    anchor: { x: startX + width / 2, y },
+    bounds: { x: startX, y: y - height / 2, width, height },
+  };
+}
+
+export function ornamentMark(sourceId: string, eventId: string, value: string, anchorX: number, index: number, context: GeometryMeasureContext): MarkGeometry {
+  const delayed = value === "delayed-turn" || value === "delayed-inverted-turn";
+  const x = anchorX + (delayed ? context.staffSpace * 0.9 : 0);
+  const width = context.staffSpace * 1.6;
+  const height = context.staffSpace * 1.2;
+  const y = context.originY - context.staffSpace * (2.2 + index * 1.1);
+  return {
+    kind: "ornament",
+    sourceId,
+    eventId,
+    value,
+    anchor: { x, y },
+    bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }
 

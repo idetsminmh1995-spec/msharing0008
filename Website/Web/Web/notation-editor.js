@@ -14,7 +14,7 @@ import {
   timingPosition,
   undo,
   validateScore,
-} from "./notation-engine.js";
+} from "./notation-engine.js?v=2026-12-06";
 import {
   R2SoundFontLoader,
   SOUND_FONT_MODELS,

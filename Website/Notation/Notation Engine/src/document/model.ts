@@ -84,6 +84,15 @@ export interface BeamMarker {
   readonly value: "begin" | "continue" | "end" | "forward hook" | "backward hook";
 }
 
+export type OrnamentName = "trill" | "mordent" | "inverted-mordent" | "turn" | "inverted-turn" | "delayed-turn" | "delayed-inverted-turn" | "vertical-turn" | "shake" | "haydn";
+
+export type FermataType = "normal" | "angled" | "square" | "double-angled" | "double-square" | "double-dot" | "half-curve" | "curlew";
+
+export interface FermataMark {
+  readonly type: FermataType;
+  readonly placement?: "above" | "below";
+}
+
 export interface NoteEvent {
   readonly kind: "note";
   readonly id: string;
@@ -101,6 +110,8 @@ export interface NoteEvent {
   readonly crossStaffFrom?: number;
   readonly graceNotes?: readonly GraceNote[];
   readonly tuplet?: TupletRatio;
+  readonly fermatas?: readonly FermataMark[];
+  readonly ornaments?: readonly OrnamentName[];
   readonly tieStart?: boolean;
   readonly tieStop?: boolean;
   readonly slurStart?: boolean;
@@ -122,6 +133,7 @@ export interface RestEvent {
   readonly onsetPosition?: TimingPosition;
   readonly beamMarkers?: readonly BeamMarker[];
   readonly tuplet?: TupletRatio;
+  readonly fermatas?: readonly FermataMark[];
 }
 
 export interface UnpitchedEvent {
@@ -140,6 +152,8 @@ export interface UnpitchedEvent {
   readonly articulations?: readonly string[];
   readonly articulationPlacement?: ArticulationPlacement;
   readonly tuplet?: TupletRatio;
+  readonly fermatas?: readonly FermataMark[];
+  readonly ornaments?: readonly OrnamentName[];
 }
 
 export interface ChordEvent {
@@ -162,6 +176,8 @@ export interface ChordEvent {
   readonly slurStart?: boolean;
   readonly slurStop?: boolean;
   readonly tuplet?: TupletRatio;
+  readonly fermatas?: readonly FermataMark[];
+  readonly ornaments?: readonly OrnamentName[];
   readonly articulations?: readonly string[];
   readonly articulationPlacement?: ArticulationPlacement;
   readonly stringTechniques?: readonly StringTechnique[];
@@ -175,9 +191,12 @@ export type ScoreEvent = NoteEvent | RestEvent | UnpitchedEvent | ChordEvent;
 
 export interface DirectionMark {
   readonly id: string;
-  readonly kind: "tempo" | "dynamic" | "text" | "navigation";
+  readonly kind: "tempo" | "dynamic" | "text" | "navigation" | "pedal" | "ottava";
   readonly value: string;
   readonly placement?: "above" | "below";
+  /** Metronome beat-unit denominator (1, 2, 4, 8, 16, 32). */
+  readonly beatUnit?: number;
+  readonly beatUnitDots?: number;
   /** Optional MusicXML navigation target label for segno/coda marks. */
   readonly targetId?: string;
 }

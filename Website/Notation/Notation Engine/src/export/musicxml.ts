@@ -81,7 +81,7 @@ function attributesXml(measures: readonly Measure[], divisions: number, transpos
     const number = staffCount > 1 ? ` number="${index + 1}"` : "";
     const staff = staves[index];
     const details = staff?.notationKind === "tablature" ? `<staff-details${number}><staff-lines>${staff.tuning?.length ?? 6}</staff-lines>${(staff.tuning ?? []).map((pitch, tuningIndex) => `<staff-tuning line="${tuningIndex + 1}"><tuning-step>${pitch.step}</tuning-step>${pitch.alter === 0 ? "" : `<tuning-alter>${pitch.alter}</tuning-alter>`}<tuning-octave>${pitch.octave}</tuning-octave></staff-tuning>`).join("")}</staff-details>` : "";
-    return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml(measure.keySignature.mode)}</mode></key><time${number}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === undefined ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === undefined ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>${details}`;
+    return `<key${number}><fifths>${measure.keySignature.fifths}</fifths><mode>${escapeXml(measure.keySignature.mode)}</mode></key><time${number}${measure.meter.symbol === undefined ? "" : ` symbol="${measure.meter.symbol}"`}><beats>${measure.meter.beats}</beats><beat-type>${measure.meter.beatUnit}</beat-type></time><clef${number}><sign>${escapeXml(measure.clef.sign)}</sign>${measure.clef.line === undefined ? "" : `<line>${measure.clef.line}</line>`}${measure.clef.octaveChange === undefined ? "" : `<clef-octave-change>${measure.clef.octaveChange}</clef-octave-change>`}</clef>${details}`;
   }).join("");
   const transpose = transposition === undefined ? "" : `<transpose><diatonic>${transposition.diatonicSteps}</diatonic><chromatic>${transposition.chromaticSemitones}</chromatic>${transposition.octaveChange === undefined ? "" : `<octave-change>${transposition.octaveChange}</octave-change>`}</transpose>`;
   return `<attributes><divisions>${divisions}</divisions><staves>${staffCount}</staves>${parts}${transpose}</attributes>`;
@@ -197,6 +197,11 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   const notations: string[] = [];
   if (ties || tieStop) notations.push(`<tied type="${ties ? "start" : "stop"}"/>`, ...(ties && tieStop ? ['<tied type="stop"/>'] : []));
   if (event.tuplet !== undefined) notations.push(`<tuplet type="start"><tuplet-actual><tuplet-number>${event.tuplet.actual}</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>${event.tuplet.normal}</tuplet-number></tuplet-normal></tuplet>`);
+  const fermatas = "fermatas" in event ? event.fermatas ?? [] : [];
+  if (fermatas.length > 0 && !chordTone) for (const fermata of fermatas) notations.push(`<fermata type="${escapeXml(fermata.type)}"${fermata.placement === undefined ? "" : ` placement="${fermata.placement}"`}/>`);
+  const ornaments = "ornaments" in event ? event.ornaments ?? [] : [];
+  const ornamentXml: Readonly<Record<string, string>> = { trill: "trill-mark", mordent: "mordent", "inverted-mordent": "inverted-mordent", turn: "turn", "inverted-turn": "inverted-turn", "delayed-turn": "delayed-turn", "delayed-inverted-turn": "delayed-inverted-turn", "vertical-turn": "vertical-turn", shake: "shake", haydn: "haydn" };
+  if (ornaments.length > 0 && !chordTone) notations.push(`<ornaments>${ornaments.map((ornament) => `<${ornamentXml[ornament] ?? "other-ornament"}/>`).join("")}</ornaments>`);
   const articulations = "articulations" in event ? event.articulations ?? [] : [];
   const articulationPlacement = "articulationPlacement" in event ? event.articulationPlacement : undefined;
   if (articulations.length > 0 || articulationPlacement !== undefined) notations.push(`<articulations${articulationPlacement === undefined ? "" : ` placement="${articulationPlacement}"`}>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml(item)}</other-articulation>`).join("")}</articulations>`);
@@ -247,10 +252,18 @@ function directionXml(directions: readonly DirectionMark[], navigationControls: 
         diagnostics.push({ severity: "warning", code: "EXPORT_INVALID_TEMPO_DIRECTION", message: `Direction ${direction.id} has a non-numeric tempo value and was exported as words` });
         return `<direction${placement}><direction-type><words>${escapeXml(direction.value)}</words></direction-type><staff>${staff}</staff></direction>`;
       }
-      const beatUnit = measureTempo?.beatsPerMinute === bpm ? measureTempo.beatUnit : 4;
+      const beatUnit = direction.beatUnit ?? (measureTempo?.beatsPerMinute === bpm ? measureTempo.beatUnit : 4);
       const beatUnitName = ({ 1: "whole", 2: "half", 4: "quarter", 8: "eighth", 16: "16th", 32: "32nd" } as Record<number, string>)[beatUnit];
       if (beatUnitName === undefined) diagnostics.push({ severity: "warning", code: "EXPORT_UNSUPPORTED_TEMPO_UNIT", message: `Tempo beat unit ${beatUnit} is not directly supported; quarter note used` });
-      return `<direction${placement}><direction-type><metronome><beat-unit>${beatUnitName ?? "quarter"}</beat-unit><per-minute>${bpm}</per-minute></metronome></direction-type><sound tempo="${bpm}"/><staff>${staff}</staff></direction>`;
+      const beatUnitDots = direction.beatUnitDots ?? (measureTempo?.beatsPerMinute === bpm ? measureTempo.beatUnitDots ?? 0 : 0);
+      const dots = Array.from({ length: beatUnitDots }, () => "<beat-unit-dot/>").join("");
+      return `<direction${placement}><direction-type><metronome><beat-unit>${beatUnitName ?? "quarter"}</beat-unit>${dots}<per-minute>${bpm}</per-minute></metronome></direction-type><sound tempo="${bpm}"/><staff>${staff}</staff></direction>`;
+    }
+    if (direction.kind === "pedal") {
+      return `<direction${placement}><direction-type><pedal type="${escapeXml(direction.value)}" line="yes"/></direction-type><staff>${staff}</staff></direction>`;
+    }
+    if (direction.kind === "ottava") {
+      return `<direction${placement}><direction-type><octave-shift type="${direction.placement === "below" ? "down" : "up"}" size="${escapeXml(direction.value)}"/></direction-type><staff>${staff}</staff></direction>`;
     }
     if (direction.kind === "navigation") {
       if (direction.value !== "segno" && direction.value !== "coda") {

@@ -283,6 +283,66 @@ export function dynamicGlyphName(value: string): string | undefined {
   return DYNAMIC_GLYPHS[value.trim().toLowerCase()];
 }
 
+export function pedalGlyphName(value: string): string | undefined {
+  if (value === "start" || value === "continue") return "keyboardPedalPed";
+  if (value === "stop") return "keyboardPedalUp";
+  if (value === "change") return "keyboardPedalHalf";
+  return undefined;
+}
+
+export function ottavaGlyphName(size: string, placement: "above" | "below" | undefined): string | undefined {
+  if (size !== "8") return undefined;
+  return placement === "below" ? "ottavaBassa" : "ottavaAlta";
+}
+
+export function tupletDigitGlyphName(digit: number): string {
+  return `tuplet${digit}`;
+}
+
+export function metNoteGlyphName(beatUnit: number, placement: "above" | "below" | undefined): string | undefined {
+  if (beatUnit === 1) return "metNoteWhole";
+  if (beatUnit === 2) return placement === "below" ? "metNoteHalfDown" : "metNoteHalfUp";
+  if (beatUnit === 4) return placement === "below" ? "metNoteQuarterDown" : "metNoteQuarterUp";
+  if (beatUnit === 8) return placement === "below" ? "metNote8thDown" : "metNote8thUp";
+  if (beatUnit === 16) return placement === "below" ? "metNote16thDown" : "metNote16thUp";
+  if (beatUnit === 32) return placement === "below" ? "metNote32ndDown" : "metNote32ndUp";
+  return undefined;
+}
+
+const ORNAMENT_GLYPHS: Readonly<Record<string, string>> = {
+  trill: "ornamentTrill",
+  mordent: "ornamentMordent",
+  "inverted-mordent": "ornamentShortTrill",
+  turn: "ornamentTurn",
+  "inverted-turn": "ornamentTurnInverted",
+  "delayed-turn": "ornamentTurn",
+  "delayed-inverted-turn": "ornamentTurnInverted",
+  "vertical-turn": "ornamentTurnSlash",
+  shake: "ornamentShake3",
+  haydn: "ornamentHaydn",
+};
+
+export function ornamentGlyphName(value: string): string | undefined {
+  return ORNAMENT_GLYPHS[value];
+}
+
+const FERMATA_BASES: Readonly<Record<string, string>> = {
+  normal: "fermata",
+  angled: "fermataShort",
+  square: "fermataLong",
+  "double-angled": "fermataVeryShort",
+  "double-square": "fermataVeryLong",
+  "double-dot": "fermata",
+  "half-curve": "fermata",
+  curlew: "fermata",
+};
+
+export function fermataGlyphName(type: string, placement: "above" | "below" | undefined): string | undefined {
+  const base = FERMATA_BASES[type];
+  if (base === undefined) return undefined;
+  return `${base}${placement === "below" ? "Below" : "Above"}`;
+}
+
 const FLAG_COUNTS: Readonly<Record<number, string>> = { 1: "8th", 2: "16th", 3: "32nd", 4: "64th", 5: "128th" };
 
 export function flagGlyphName(count: number, direction: GlyphDirection): string {
