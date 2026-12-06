@@ -159,3 +159,148 @@ test("rests and accidentals use their own SMuFL metrics and staff anchors", () =
     assert.match(rendered.svg, new RegExp(`data-glyph-id="${glyph}"`));
   }
 });
+
+const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+test("the extended bounded notehead shapes draw their own SMuFL glyphs", () => {
+  const xml = `<score-partwise><part id="P1">
+<measure number="1">
+  <attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+  <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><notehead>slash</notehead></note>
+  <note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><notehead>circle-x</notehead></note>
+  <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><notehead>inverted triangle</notehead></note>
+  <note><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><notehead>circled</notehead></note>
+  <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><notehead>slashed</notehead></note>
+  <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><notehead>back slashed</notehead></note>
+  <note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><notehead>plus</notehead></note>
+  <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>16th</type><notehead>rectangle</notehead></note>
+  <note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><type>16th</type><notehead>none</notehead></note>
+</measure>
+<measure number="2">
+  <note><pitch><step>E</step><octave>4</octave></pitch><duration>16</duration><type>whole</type><notehead>slash</notehead></note>
+</measure>
+<measure number="3">
+  <note><pitch><step>F</step><octave>4</octave></pitch><duration>8</duration><type>half</type><notehead>slash</notehead></note>
+</measure>
+</part></score-partwise>`;
+  const parsed = parseMusicXml(xml);
+  assert.ok(parsed.document);
+  const result = engraveScore(parsed.document);
+  const heads = result.geometry.staves[0].measures.flatMap((measure) => measure.voices.flatMap((voice) => voice.noteheads));
+  assert.deepEqual(
+    heads.map((head) => noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole)),
+    [
+      "noteheadSlashHorizontalEnds",
+      "noteheadCircleX",
+      "noteheadTriangleDownBlack",
+      "noteheadCircledBlack",
+      "noteheadSlashedBlack1",
+      "noteheadSlashedBlack2",
+      "noteheadPlusBlack",
+      "noteheadSquareBlack",
+      "noteheadNull",
+      "noteheadSlashWhiteWhole",
+      "noteheadSlashWhiteHalf",
+    ],
+  );
+  for (const head of heads) {
+    if ((head.noteheadShape ?? "normal") === "none") {
+      const metrics = smuflGlyphMetrics("noteheadBlack");
+      assert.ok(Math.abs(head.bounds.width - metrics.width * head.staffSpace) < 1e-9);
+      continue;
+    }
+    const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole);
+    const metrics = smuflGlyphMetrics(glyph);
+    assert.ok(Math.abs(head.bounds.width - metrics.width * head.staffSpace) < 1e-9, `${glyph} width`);
+    assert.ok(Math.abs(head.bounds.height - metrics.height * head.staffSpace) < 1e-9, `${glyph} height`);
+  }
+  const rendered = renderScoreSvg(result.geometry, { document: parsed.document });
+  assert.deepEqual(rendered.diagnostics, []);
+  for (const glyph of ["noteheadSlashHorizontalEnds", "noteheadCircleX", "noteheadTriangleDownBlack", "noteheadCircledBlack", "noteheadSlashedBlack1", "noteheadSlashedBlack2", "noteheadPlusBlack", "noteheadSquareBlack", "noteheadSlashWhiteWhole", "noteheadSlashWhiteHalf"]) {
+    assert.match(rendered.svg, new RegExp(`data-glyph-id="${glyph}"`));
+  }
+  assert.doesNotMatch(rendered.svg, /data-glyph-id="noteheadNull"/, "a none notehead has no ink");
+});
+
+test("a file-level solid/void fill overrides the duration-derived notehead fill", () => {
+  const xml = `<score-partwise><part id="P1"><measure number="1">
+  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+  <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead filled="no">normal</notehead></note>
+  <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><type>half</type><notehead filled="yes">normal</notehead></note>
+  <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead filled="no">x</notehead></note>
+</measure></part></score-partwise>`;
+  const parsed = parseMusicXml(xml);
+  assert.ok(parsed.document);
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events.map((event) => event.noteheadFill), ["void", "solid", "void"]);
+  const heads = engraveScore(parsed.document).geometry.staves[0].measures[0].voices[0].noteheads;
+  assert.deepEqual(
+    heads.map((head) => noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole)),
+    ["noteheadHalf", "noteheadBlack", "noteheadXHalf"],
+  );
+});
+
+test("microtonal accidentals use the Stein/Zimmermann SMuFL glyphs", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "microtonal-accidentals",
+    title: "Microtonal accidentals",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "q", onset: 0, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0.5, octave: 4 } },
+        { kind: "note", id: "fq", onset: 0.25, duration: { numerator: 1, denominator: 4 }, pitch: { step: "D", alter: -0.5, octave: 4 } },
+        { kind: "note", id: "tq", onset: 0.5, duration: { numerator: 1, denominator: 4 }, pitch: { step: "E", alter: 1.5, octave: 4 } },
+        { kind: "note", id: "tf", onset: 0.75, duration: { numerator: 1, denominator: 4 }, pitch: { step: "F", alter: -1.5, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const result = engraveScore(document);
+  const accidentals = result.geometry.staves[0].measures[0].voices[0].accidentals;
+  assert.deepEqual(
+    accidentals.map((item) => accidentalGlyphName(item.alter)),
+    ["accidentalQuarterToneSharpStein", "accidentalQuarterToneFlatStein", "accidentalThreeQuarterTonesSharpStein", "accidentalThreeQuarterTonesFlatZimmermann"],
+  );
+  for (const item of accidentals) {
+    const glyph = accidentalGlyphName(item.alter);
+    assert.ok(glyph);
+    const metrics = smuflGlyphMetrics(glyph);
+    assert.ok(Math.abs(item.bounds.width - metrics.width * 10) < 1e-9, `${glyph} width`);
+    assert.ok(Math.abs(item.bounds.height - metrics.height * 10) < 1e-9, `${glyph} height`);
+  }
+  const rendered = renderScoreSvg(result.geometry, { document });
+  assert.deepEqual(rendered.diagnostics, []);
+  for (const glyph of ["accidentalQuarterToneSharpStein", "accidentalQuarterToneFlatStein", "accidentalThreeQuarterTonesSharpStein", "accidentalThreeQuarterTonesFlatZimmermann"]) {
+    assert.match(rendered.svg, new RegExp(`data-glyph-id="${glyph}"`));
+  }
+});
+
+test("a chord's accidentals are packed into non-overlapping columns", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "accidental-columns",
+    title: "Accidental columns",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [{
+        kind: "chord", id: "c", onset: 0, duration: { numerator: 1, denominator: 1 },
+        pitches: [
+          { step: "C", alter: 1, octave: 4 },
+          { step: "D", alter: 1, octave: 4 },
+          { step: "F", alter: 1, octave: 4 },
+        ],
+      }] }],
+    }] }] }],
+  };
+  const accidentals = engraveScore(document).geometry.staves[0].measures[0].voices[0].accidentals;
+  assert.equal(accidentals.length, 3);
+  assert.equal(new Set(accidentals.map((item) => item.bounds.x)).size, 3, "each overlapping accidental gets its own column");
+  for (let i = 0; i < accidentals.length; i += 1) {
+    for (let j = i + 1; j < accidentals.length; j += 1) {
+      assert.equal(overlaps(accidentals[i].bounds, accidentals[j].bounds), false, `accidentals ${i} and ${j} do not overlap`);
+    }
+  }
+  const rendered = renderScoreSvg(engraveScore(document).geometry, { document });
+  assert.deepEqual(rendered.diagnostics, []);
+  assert.equal((rendered.svg.match(/data-glyph-id="accidentalSharp"/g) ?? []).length, 3);
+});

@@ -147,7 +147,7 @@ test("engraves a measure directly with explicit origin and width", async () => {
   assert.ok(result.bounds.width > 0);
 });
 
-test("uses meter-aware exact onset placement without duration-dependent displacement", () => {
+test("uses meter-aware onset placement with a glyph-aware spacing table", () => {
   const document = {
     schemaVersion: 1,
     id: "meter-score",
@@ -156,7 +156,10 @@ test("uses meter-aware exact onset placement without duration-dependent displace
   };
   const measure = engraveScore(document, { measureWidth: 240 }).geometry.staves[0].measures[0];
   const head = measure.voices[0].noteheads[0];
-  assert.ok(Math.abs(head.center.x - (20 + (240 - 40) * (8 / 9))) < 1e-9);
+  // The spacing table reserves the black notehead's 1.18 staff spaces plus
+  // the 0.35 gap before distributing the rest of the measure width.
+  const minimum = (1.18 + 0.35) * 10;
+  assert.ok(Math.abs(head.center.x - (20 + (240 - 40 - minimum) * (8 / 9))) < 1e-9);
   const context = { originX: 0, originY: 0, width: 240, staffSpace: 10, clef: { sign: "G", line: 2 }, meter: { beats: 3, beatUnit: 8 } };
   assert.ok(Math.abs(eventX(1 / 8, { numerator: 1, denominator: 8 }, context) - (20 + (240 - 40) / 3)) < 1e-9);
   assert.ok(Math.abs(eventX(1 / 8, { numerator: 1, denominator: 2 }, context) - (20 + (240 - 40) / 3)) < 1e-9);

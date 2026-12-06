@@ -5,6 +5,7 @@ import { effectiveTimingDuration, timingPositionValue } from "../music/primitive
 import { percussionInstrumentMapping, type PercussionInstrumentMapping } from "../music/percussion.js";
 import {
   accidentalGeometry,
+  assignAccidentalColumns,
   eventAnchor,
   graceNotehead as makeGraceNotehead,
   notehead as makeNotehead,
@@ -22,6 +23,7 @@ import {
   type StaffGeometry,
   type StemGeometry,
 } from "./primitives.js";
+import { measureSpacing, measureSpacingForMeasures } from "./spacing.js";
 import {
   articulationMark,
   beamForHeads,
@@ -85,6 +87,7 @@ export interface GeometryOptions {
   readonly originX?: number;
   readonly originY?: number;
   readonly percussionInstruments?: ReadonlyMap<string, PercussionInstrumentMapping>;
+  readonly spacing?: (onset: number) => number;
 }
 
 export interface GeometryResult {
@@ -103,16 +106,32 @@ export function engraveScore(document: ScoreDocument, options: GeometryOptions =
   let staffOffsetY = resolved.originY;
 
   for (const part of document.parts) {
+    const percussionInstruments = percussionMappings(part);
+    const measureCount = part.staves.reduce((max, staff) => Math.max(max, staff.measures.length), 0);
+    const spacingByMeasure = Array.from({ length: measureCount }, (_, measureIndex) => {
+      const measures = part.staves.flatMap((staff) => {
+        const measure = staff.measures[measureIndex];
+        return measure === undefined ? [] : [measure];
+      });
+      const meter = measures[0]?.meter ?? { beats: 4, beatUnit: 4 };
+      return measureSpacingForMeasures(measures, {
+        originX: resolved.originX + measureIndex * resolved.measureWidth,
+        width: resolved.measureWidth,
+        staffSpace: resolved.staffSpace,
+        meter,
+        ...(percussionInstruments.size === 0 ? {} : { percussionInstruments }),
+      });
+    });
     for (const sourceStaff of part.staves) {
-      const percussionInstruments = percussionMappings(part);
       const sourceMeasures = sourceStaff.measures;
       const baseMeasures: MeasureGeometry[] = [];
       let measureX = resolved.originX;
       for (const [measureIndex, measure] of sourceMeasures.entries()) {
+        const spacing = spacingByMeasure[measureIndex];
         baseMeasures.push(
           engraveMeasureCore(
             measure,
-            { ...resolved, originX: measureX, originY: staffOffsetY, percussionInstruments },
+            { ...resolved, originX: measureX, originY: staffOffsetY, percussionInstruments, ...(spacing === undefined ? {} : { spacing }) },
             diagnostics,
             measureIndex === 0,
           ),
@@ -212,6 +231,9 @@ function connectCrossStaffBeams(
   diagnostics: Diagnostic[],
 ): StaffLayoutGeometry[] {
   const geometry = sourceGeometry.map((staff) => ({ ...staff, measures: [...staff.measures] }));
+  // A group's primary and secondary beams share one stem set, so every beam
+  // level must move by the same resolved shift.
+  const crossStaffBeamShifts = new Map<string, number>();
   const updateVoice = (staffIndex: number, measureIndex: number, voiceIndex: number, update: (voice: VoiceGeometry) => VoiceGeometry, extraBounds: readonly Rect[] = []): void => {
     const staff = geometry[staffIndex];
     const measure = staff?.measures[measureIndex];
@@ -340,16 +362,21 @@ function connectCrossStaffBeams(
             return overlap === undefined ? [] : [{ routed, overlap }];
           })[0];
           if (collision !== undefined) {
-            const resolved = resolveCrossStaffBeamCollision(beam, extendedStems, unrelatedGeometry, staffSpace);
+            const shiftKey = `${beamKey}:${measureIndex}`;
+            const storedShift = crossStaffBeamShifts.get(shiftKey);
+            const resolved = storedShift === undefined
+              ? resolveCrossStaffBeamCollision(beam, extendedStems, unrelatedGeometry, staffSpace)
+              : { beam: shiftBeam(beam, storedShift), stems: extendedStems.map((stem) => shiftStemEnd(stem, storedShift)) };
             if (resolved === undefined) {
               diagnostics.push({ severity: "warning", code: "GEOMETRY_CROSS_STAFF_BEAM_COLLISION", message: `Cross-staff beam or stem ${collision.routed.sourceId} overlaps ${collision.overlap.sourceId}; bounded vertical separation was unsuccessful` });
             } else {
-              renderedMembers.forEach(({ item, geometryStaffIndex }) => {
+              if (storedShift === undefined) crossStaffBeamShifts.set(shiftKey, resolved.beam.bounds.y - beam.bounds.y);
+              if (beamLevel === 1) renderedMembers.forEach(({ item, geometryStaffIndex }) => {
                 const replacement = resolved.stems.find((stem) => stem.eventId === item.event.id);
                 if (replacement === undefined) return;
                 updateVoice(geometryStaffIndex, measureIndex, item.voiceIndex, (voice) => ({
                   ...voice,
-                  stems: voice.stems.map((stem) => stem.sourceId === replacement.sourceId ? replacement : stem),
+                  stems: voice.stems.map((stem) => stem.eventId === replacement.eventId && stem.pitchIndex === replacement.pitchIndex ? replacement : stem),
                 }), [replacement.bounds]);
               });
               updateVoice(homeGeometryIndex, measureIndex, homeMember.voiceIndex, (voice) => ({
@@ -423,6 +450,13 @@ function engraveMeasureCore(
     clef: measure.clef,
     meter: measure.meter,
     ...(resolved.percussionInstruments === undefined ? {} : { percussionInstruments: resolved.percussionInstruments }),
+    spacing: resolved.spacing ?? measureSpacing(measure, {
+      originX: resolved.originX,
+      width: resolved.measureWidth,
+      staffSpace: resolved.staffSpace,
+      meter: measure.meter,
+      ...(resolved.percussionInstruments === undefined ? {} : { percussionInstruments: resolved.percussionInstruments }),
+    }),
   };
   const staff = staffGeometry(context, measure.id);
   const voicesWithGraceSpacing = resolveCrossVoiceGraceSpacing(
@@ -767,9 +801,12 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         }, firstHead);
         const stem = stemForNotehead(stemHead, direction, context.staffSpace);
         stems.push(stem);
-        const eventAccidentals = eventHeads
-          .map((head) => accidentalGeometry(head, context))
-          .filter((item): item is AccidentalGeometry => item !== undefined);
+        const eventAccidentals = assignAccidentalColumns(
+          eventHeads
+            .map((head) => accidentalGeometry(head, context))
+            .filter((item): item is AccidentalGeometry => item !== undefined),
+          context.staffSpace,
+        );
         accidentals.push(...eventAccidentals);
         const dot = dotForEvent(resolvedEvent, firstHead, context);
         if (dot !== undefined) dots.push(dot);
@@ -956,9 +993,10 @@ function groupBeamEvents(
     );
     const crossesBeat = previous !== undefined &&
       Math.floor((previous.onset + 1e-9) / beatDuration) !== Math.floor((input.onset + 1e-9) / beatDuration);
-    const explicitlyContinuesAcrossBeat = bridgesRest || (previous !== undefined && explicitlyContinuesPrimaryBeam(previous, input));
+    const explicitlyContinues = previous !== undefined && explicitlyContinuesPrimaryBeam(previous, input);
+    const explicitlyContinuesAcrossBeat = bridgesRest || explicitlyContinues;
     const changesDirection = previous !== undefined && previous.stem.direction !== input.stem.direction;
-    const tooFar = previous !== undefined && Math.abs(eventX - previousX) > context.staffSpace * 4;
+    const tooFar = previous !== undefined && !explicitlyContinues && Math.abs(eventX - previousX) > context.staffSpace * 5;
     if (crossesRest || (crossesBeat && !explicitlyContinuesAcrossBeat) || changesDirection || tooFar) flush();
     current.push(input);
     if (bridgesRest) bridgedRestInCurrent = true;

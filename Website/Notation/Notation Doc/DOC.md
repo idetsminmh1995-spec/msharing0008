@@ -4162,6 +4162,8 @@ git diff --check -> pass
 
 ### Boundary and next step
 
+These bullets record the boundary at that point; the same-day extension section below closes the shape set, fill, microtonal accidental, accidental-column and spacing items.
+
 - The bounded MusicXML notehead set is `normal`, `x`, `cross`, `diamond`, `triangle`, `square`. `slash`, `circle-x`, `inverted triangle`, `circled`, `slashed`, `rectangle`, `none` and other SMuFL noteheads are not in the bundled glyph set; they warn and keep the note.
 - `<notehead filled="...">` and MEI `head.fill` are reported but not applied; the duration still decides fill.
 - Microtonal accidentals still have no SMuFL glyph in the bundle; they warn and draw the text fallback.
@@ -4169,6 +4171,41 @@ git diff --check -> pass
 - The horizontal spacing law is still linear in onset, so a measure that packs many short rests can report `GEOMETRY_COLLISION` even though each glyph is now the right size. The diagnostic is the honest outcome; a spacing law that reserves each glyph's width is separate work.
 - Ties and slurs keep their computed geometry; only their stroke thickness comes from `engravingDefaults` (SMuFL defines no tie or slur glyph).
 
+
+## 2026-12-06 — Note-shape boundary extensions: full bounded shapes, fill, microtones, columns, spacing
+
+**Status:** Implemented and verified. This section closes the five boundaries recorded at the end of "Notehead, rest and accidental shapes read SMuFL metrics".
+
+### Completed work
+
+- **The bounded notehead set is now 14 shapes.** `NoteheadShapeName` adds `inverted-triangle`, `rectangle`, `slash`, `circle-x`, `circled`, `slashed`, `back-slashed`, `plus` and `none` to `normal`, `x`, `diamond`, `triangle` and `square`. `noteheadGlyphName()` maps each shape and fill to its own Bravura glyph: `noteheadSlashHorizontalEnds` / `noteheadSlashWhiteHalf` / `noteheadSlashWhiteWhole`, `noteheadCircleX` / `...Half` / `...Whole`, `noteheadTriangleDownBlack` / `...Half` / `...Whole`, `noteheadCircled...`, `noteheadSlashed...1` and `...2`, `noteheadPlus...`, and `noteheadSquareBlack` / `...White` for both `square` and `rectangle`. MusicXML `<notehead>` (`slash`, `circle-x`, `inverted triangle`, `circled`, `slashed`, `back slashed`, `plus`, `rectangle`, `none`) and MEI `head.shape` populate the new values; a value outside the set still emits `UNSUPPORTED_NOTEHEAD` / `UNSUPPORTED_MEI_NOTEHEAD` and keeps the note.
+- **`none` draws no ink but keeps its metric.** SMuFL's `noteheadNull` has no bbox, so it is not in the pinned data; `noteheadMetrics()` and `stemForNotehead()` borrow `noteheadBlack`'s 1.18 x 1.0 box and anchors, and `renderNotehead()` returns only the ledger lines and grace slash. The event, stem and spacing stay metrically identical to a black head.
+- **A file can override the duration-derived fill.** `NoteheadFill` (`solid` | `void`) is carried by `NoteEvent`, `ChordEvent` and `UnpitchedEvent`. MusicXML `<notehead filled="yes|no|true|false">` and MEI `head.fill="solid|void"` (also `black`/`white`) populate it; an invalid value emits `INVALID_NOTEHEAD_FILL` / `INVALID_MEI_HEAD_FILL`. `notehead()` and `unpitchedNotehead()` use the override first, then the duration. A hollow quarter draws `noteheadHalf`; a filled half draws `noteheadBlack`; a hollow x quarter draws `noteheadXHalf`.
+- **Microtonal accidentals use the Stein/Zimmermann glyphs.** `accidentalGlyphName()` maps `0.5` -> `accidentalQuarterToneSharpStein`, `-0.5` -> `accidentalQuarterToneFlatStein`, `1.5` -> `accidentalThreeQuarterTonesSharpStein`, and `-1.5` -> `accidentalThreeQuarterTonesFlatZimmermann`, beside the existing sharp/flat/natural/double glyphs. The four glyphs were added to the pinned set (94 glyphs). A fractional alter outside that set still has no glyph and keeps the text fallback.
+- **A chord's accidentals are packed into columns.** `assignAccidentalColumns()` sorts a chord's accidentals top-to-bottom, reuses a column only when the next accidental clears the column's previous bottom by 0.2 staff spaces, and packs the columns left of the leftmost notehead with a 0.18-staff-space gap. `engraveVoice()` calls it once per event, so a three-note chord with three sharps gets three non-overlapping columns instead of three accidentals on one x.
+- **Horizontal spacing reserves each onset's glyph width.** `src/geometry/spacing.ts` computes one table per part and measure: each onset reserves the widest notehead/rest at that onset plus its accidental widths and a 0.35-staff-space gap, then the remaining measure width is distributed by onset. A measure that packs five 32nd rests now spaces them by the natural `rest32nd` width instead of an even 10 px step, so the advanced-beaming fixture has no `GEOMETRY_COLLISION`. The table is shared by every staff of a part, so a cross-staff beam's treble and bass members keep the same x. An overfull measure still reports `GEOMETRY_COLLISION` / `GEOMETRY_MEASURE_OVERFLOW`; the law is not a guarantee that any content fits.
+- **Cross-staff beam levels move together.** The collision resolver used to run once per beam level and shift the same stems twice, so a shifted primary beam and its stems could separate by the secondary beam's shift. `connectCrossStaffBeams()` now records the primary beam's resolved shift per group and applies it to every level; only the primary level replaces the stems. The cross-staff fixture's stem and beam remain on one lane.
+- **Tests.** `test/notehead-shapes.test.mjs` adds the extended shape/glyph map, the `none` no-ink case, the solid/void fill override, the four microtonal accidental glyphs and the three-column chord. `test/geometry.test.mjs` states the new spacing contract (the black head's 1.18 + 0.35 gap is reserved before the proportional share), `test/phase-7-remaining.test.mjs` expects no diagnostics for the dense 32nd-rest fixture, and `test/layout-render.test.mjs` keeps the cross-staff stem lane and the unresolved-collision diagnostic.
+
+### Verification evidence
+
+```text
+npm run verify -> pass
+  format:check -> pass
+  bravura:check -> pass; 5 pinned files verified
+  tests -> 259 passed, 0 failed, 0 skipped, 0 TODO
+  release:check -> pass; 74-file private tarball preview
+  bundle -> 337,134 bytes (under the 500,000-byte budget)
+git diff --check -> pass
+```
+
+### Boundary
+
+- The shape set is bounded to the 14 names above; `cluster`, `arrow`, `harmonic` and other SMuFL heads still warn and keep the note.
+- Microtonal accidentals are bounded to the four Stein/Zimmermann glyphs at 0.5/-0.5/1.5/-1.5; other fractional alters fall back to text.
+- `rectangle` shares the square glyphs; SMuFL has no rectangle notehead in the pinned set. `back-slashed` uses the second slashed variant (`...2`), the closest bundled shape.
+- The spacing law is a minimum-width reservation plus a proportional share, not a full optical spacing engine: it does not stretch short-duration notes beyond their reserved width, and an overfull measure still diagnoses rather than overflowing silently.
+- Ties and slurs keep their computed geometry; only their stroke thickness comes from `engravingDefaults`.
 
 ## 2026-12-06 — Bounded public diagnostic summary contract
 

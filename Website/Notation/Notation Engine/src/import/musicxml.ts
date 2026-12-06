@@ -27,6 +27,7 @@ import type {
   NavigationControl,
   LyricSyllable,
   NoteEvent,
+  NoteheadFill,
   NoteheadShapeName,
   Part,
   RestEvent,
@@ -789,21 +790,38 @@ const NOTEHEAD_SHAPES: Readonly<Record<string, NoteheadShapeName>> = {
   cross: "x",
   diamond: "diamond",
   triangle: "triangle",
+  "inverted triangle": "inverted-triangle",
   square: "square",
+  rectangle: "rectangle",
+  slash: "slash",
+  "circle-x": "circle-x",
+  circled: "circled",
+  slashed: "slashed",
+  "back slashed": "back-slashed",
+  plus: "plus",
+  none: "none",
 };
 
-function parseNoteheadShape(node: XmlNode, diagnostics: Diagnostic[]): NoteheadShapeName | undefined {
+function parseNotehead(node: XmlNode, diagnostics: Diagnostic[]): { readonly shape?: NoteheadShapeName; readonly fill?: NoteheadFill } {
   const notehead = firstChild(node, "notehead");
-  if (notehead === undefined) return undefined;
-  if (Object.keys(notehead.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTEHEAD_ATTRIBUTE", "MusicXML notehead attributes are not represented; the shape text is used", notehead));
+  if (notehead === undefined) return {};
   if (notehead.children.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTEHEAD_ELEMENT", "MusicXML notehead child elements are not represented; the shape text is used", notehead));
+  let fill: NoteheadFill | undefined;
+  const filled = notehead.attributes.filled;
+  if (filled !== undefined) {
+    if (filled === "yes" || filled === "true") fill = "solid";
+    else if (filled === "no" || filled === "false") fill = "void";
+    else diagnostics.push(xmlDiagnostic("warning", "INVALID_NOTEHEAD_FILL", `MusicXML notehead filled must be yes or no, not ${filled}`, notehead));
+  }
+  const unsupportedAttributes = Object.keys(notehead.attributes).filter((name) => name !== "filled");
+  if (unsupportedAttributes.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTEHEAD_ATTRIBUTE", "MusicXML notehead attributes other than filled are not represented; the shape text is used", notehead));
   const value = notehead.text.trim().toLowerCase();
   const shape = NOTEHEAD_SHAPES[value];
   if (shape === undefined) {
     diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTEHEAD", `MusicXML notehead ${value.length === 0 ? "(empty)" : value} is outside the bounded SMuFL shape set`, notehead));
-    return undefined;
+    return { ...(fill === undefined ? {} : { fill }) };
   }
-  return shape;
+  return { shape, ...(fill === undefined ? {} : { fill }) };
 }
 
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
@@ -837,7 +855,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   }
   const typeNode = firstChild(node, "type");
   const typeDuration = typeDurationValue(typeNode?.text.trim());
-  const notehead = parseNoteheadShape(node, diagnostics);
+  const notehead = parseNotehead(node, diagnostics);
   const displayFields = [
     ...(children(node, "dot").length === 0 ? [] : ["dot"]),
     ...(firstChild(node, "accidental") === undefined ? [] : ["accidental"]),
@@ -896,7 +914,8 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     if (instrumentId !== undefined && instrumentId.trim().length === 0) diagnostics.push(xmlDiagnostic("warning", "INVALID_PERCUSSION_INSTRUMENT_ID", "Instrument id must not be empty", firstChild(node, "instrument") ?? node));
     return {
       kind: "unpitched", ...common, displayStep, displayOctave,
-      ...(notehead === undefined ? {} : { notehead }),
+      ...(notehead.shape === undefined ? {} : { notehead: notehead.shape }),
+      ...(notehead.fill === undefined ? {} : { noteheadFill: notehead.fill }),
       ...(instrumentId === undefined || instrumentId.trim().length === 0 ? {} : { instrumentId }),
       ...(articulations.length === 0 ? {} : { articulations }),
       ...(articulationData.placement === undefined ? {} : { articulationPlacement: articulationData.placement }),
@@ -913,7 +932,8 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     kind: "note",
     ...common,
     pitch,
-    ...(notehead === undefined ? {} : { notehead }),
+    ...(notehead.shape === undefined ? {} : { notehead: notehead.shape }),
+    ...(notehead.fill === undefined ? {} : { noteheadFill: notehead.fill }),
     ...(beamMarkers.length === 0 ? {} : { beamMarkers }),
     ...(tieStart ? { tieStart: true } : {}),
     ...(tieStop ? { tieStop: true } : {}),
@@ -1127,7 +1147,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
   if (previous.kind === "chord") {
     const pitchTies = [...(previous.pitchTies ?? previous.pitches.map(() => ({}))), flags(next)];
     const positions = [...(previous.tablaturePositions ?? previous.pitches.map(() => undefined)), next.tablature];
-    return { ...previous, pitches: [...previous.pitches, pitch], ...(previous.notehead === undefined && next.notehead !== undefined ? { notehead: next.notehead } : {}), ...(hasAnyTie(pitchTies) ? { pitchTies } : {}), ...(positions.some((position) => position !== undefined) ? { tablaturePositions: positions.map((position) => position ?? { string: 1, fret: 0 }) } : {}) };
+    return { ...previous, pitches: [...previous.pitches, pitch], ...(previous.notehead === undefined && next.notehead !== undefined ? { notehead: next.notehead } : {}), ...(previous.noteheadFill === undefined && next.noteheadFill !== undefined ? { noteheadFill: next.noteheadFill } : {}), ...(hasAnyTie(pitchTies) ? { pitchTies } : {}), ...(positions.some((position) => position !== undefined) ? { tablaturePositions: positions.map((position) => position ?? { string: 1, fret: 0 }) } : {}) };
   }
   if (previous.kind === "note") {
     const pitchTies = [flags(previous), flags(next)];
@@ -1139,6 +1159,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     ...(previous.onsetPosition === undefined ? {} : { onsetPosition: previous.onsetPosition }),
     pitches: [previous.pitch, pitch],
     ...(previous.notehead === undefined && next.notehead === undefined ? {} : { notehead: previous.notehead ?? next.notehead }),
+    ...(previous.noteheadFill === undefined && next.noteheadFill === undefined ? {} : { noteheadFill: previous.noteheadFill ?? next.noteheadFill }),
     ...(previous.beamMarkers === undefined ? {} : { beamMarkers: previous.beamMarkers }),
     ...(previous.crossStaffFrom === undefined ? {} : { crossStaffFrom: previous.crossStaffFrom }),
     ...(hasAnyTie(pitchTies) ? { pitchTies } : {}),
@@ -1160,6 +1181,7 @@ function sameTuplet(left: ScoreEvent["tuplet"], right: ScoreEvent["tuplet"]): bo
 }
 function chordToneMetadataDiffers(previous: ScoreEvent, next: NoteEvent): boolean {
   if (next.notehead !== undefined && previous.kind === "note" && previous.notehead !== undefined && previous.notehead !== next.notehead) return true;
+  if (next.noteheadFill !== undefined && previous.kind === "note" && previous.noteheadFill !== undefined && previous.noteheadFill !== next.noteheadFill) return true;
   if (next.stringTechniques !== undefined && next.stringTechniques.length > 0) {
     const prior = "stringTechniques" in previous ? previous.stringTechniques ?? [] : [];
     if (JSON.stringify(prior) !== JSON.stringify(next.stringTechniques)) return true;

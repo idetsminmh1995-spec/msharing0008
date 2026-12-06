@@ -1118,7 +1118,7 @@ test("retains a supported notehead while reporting accidental display loss", () 
 });
 
 test("warns on an unsupported MusicXML notehead while retaining the note", () => {
-  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notehead>slash</notehead></note></measure></part></score-partwise>`);
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notehead>cluster</notehead></note></measure></part></score-partwise>`);
   assert.ok(result.document);
   assert.ok(codes(result).includes("UNSUPPORTED_NOTEHEAD"));
   assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events[0].notehead, undefined);

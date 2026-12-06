@@ -42,18 +42,7 @@ test("advanced beaming survives owned multi-measure layout, collision resolution
   const engraving = engraveScore(parsed.document, { measureWidth: 360 });
   const repeatedEngraving = engraveScore(parsed.document, { measureWidth: 360 });
   assert.deepEqual(engraving, repeatedEngraving);
-  // The fixture packs five 32nd values into a linear-spaced measure; the
-  // natural SMuFL rest32nd glyph is wider than the 10 px 32nd step, so the
-  // engine reports the overlap instead of drawing it silently.
-  assert.deepEqual(engraving.diagnostics.filter(({ code }) => code !== "GEOMETRY_COLLISION"), []);
-  assert.deepEqual(
-    engraving.diagnostics.filter(({ code }) => code === "GEOMETRY_COLLISION").map(({ message }) => message),
-    [
-      "Geometry for part-1-measure-1-staff-1-event-2 and part-1-measure-1-staff-1-event-3 overlaps",
-      "Geometry for part-1-measure-1-staff-1-event-3 and part-1-measure-1-staff-1-event-4 overlaps",
-    ],
-    "the dense 32nd-rest overlap is diagnosed rather than hidden",
-  );
+  assert.deepEqual(engraving.diagnostics, [], "the glyph-aware spacing reserves the natural 32nd-rest widths");
 
   const measures = engraving.geometry.staves[0].measures;
   assert.equal(measures.length, 3);

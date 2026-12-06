@@ -37,7 +37,7 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly filled: boolean;
   readonly unpitched?: boolean;
   readonly instrumentId?: string;
-  readonly noteheadShape?: "normal" | "x" | "diamond" | "triangle" | "square";
+  readonly noteheadShape?: NoteheadShapeName;
   readonly stemDirection?: "up" | "down";
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
@@ -85,6 +85,7 @@ export interface GeometryMeasureContext {
   readonly clef: Clef;
   readonly meter: Meter;
   readonly percussionInstruments?: ReadonlyMap<string, PercussionInstrumentMapping>;
+  readonly spacing?: (onset: number) => number;
 }
 
 // Derived from the pinned Bravura metadata rather than engine-owned numbers: the
@@ -118,6 +119,7 @@ export function pitchY(pitch: Pitch, clef: Clef, originY: number, staffSpace: nu
 
 export function eventX(onset: number | undefined, _duration: WrittenDuration, context: GeometryMeasureContext, onsetPosition?: TimingPosition): number {
   const position = onsetPosition === undefined ? (onset ?? 0) : onsetPosition.numerator / onsetPosition.denominator;
+  if (context.spacing !== undefined) return context.spacing(position);
   const meter = context.meter ?? { beats: 4, beatUnit: 4 };
   const measureWholeNotes = meter.beats / meter.beatUnit;
   const normalized = Math.max(0, Math.min(1, position / measureWholeNotes));
@@ -141,7 +143,9 @@ export function staffGeometry(context: GeometryMeasureContext, sourceId: string)
 }
 
 function noteheadMetrics(shape: NoteheadShapeName, filled: boolean, whole: boolean): { readonly width: number; readonly height: number } {
-  const metrics = smuflGlyphMetrics(noteheadGlyphName(shape, filled, whole));
+  const glyph = noteheadGlyphName(shape, filled, whole);
+  // SMuFL's noteheadNull has no ink and no bbox; it is metrically a black head.
+  const metrics = smuflGlyphMetrics(glyph === "noteheadNull" ? "noteheadBlack" : glyph);
   return { width: metrics.width, height: metrics.height };
 }
 
@@ -151,7 +155,8 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
   const position = staffPositionForPitch(pitch, context.clef);
   const value = event.duration.numerator / event.duration.denominator;
   const whole = value >= 1;
-  const filled = !whole && value < 1 / 2;
+  const fill = event.noteheadFill;
+  const filled = fill === "void" ? false : fill === "solid" ? true : !whole && value < 1 / 2;
   const shape = event.notehead ?? "normal";
   const metrics = noteheadMetrics(shape, filled, whole);
   const width = metrics.width * context.staffSpace;
@@ -232,9 +237,10 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
 
 export function stemForNotehead(head: NoteheadGeometry, direction: "up" | "down", staffSpace: number): StemGeometry {
   const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole);
-  const anchor = smuflAnchor(glyph, direction === "up" ? "stemUpSE" : "stemDownNW");
+  const anchorGlyph = glyph === "noteheadNull" ? "noteheadBlack" : glyph;
+  const anchor = smuflAnchor(anchorGlyph, direction === "up" ? "stemUpSE" : "stemDownNW");
   // Grace noteheads draw smaller than a normal notehead; the anchor scales with it.
-  const glyphWidth = smuflGlyphMetrics(glyph).width;
+  const glyphWidth = smuflGlyphMetrics(anchorGlyph).width;
   const scale = glyphWidth > 0 ? head.bounds.width / (glyphWidth * staffSpace) : 1;
   const x = anchor === undefined
     ? (direction === "up" ? head.bounds.x + head.bounds.width - STEM_WIDTH : head.bounds.x)
@@ -292,6 +298,43 @@ export function accidentalGeometry(head: NoteheadGeometry, context: GeometryMeas
     center: { x: x + width / 2, y: head.center.y },
     bounds: { x, y: head.center.y - height / 2, width, height },
   };
+}
+
+/**
+ * Packs a chord's accidentals into columns to the left of its noteheads. A
+ * later accidental reuses a column only when its vertical range clears the
+ * column's previous bottom; otherwise it starts a new column further left.
+ */
+export function assignAccidentalColumns(accidentals: readonly AccidentalGeometry[], staffSpace: number): AccidentalGeometry[] {
+  if (accidentals.length <= 1) return [...accidentals];
+  const gap = staffSpace * 0.18;
+  const clearance = staffSpace * 0.2;
+  const sorted = [...accidentals].sort((a, b) => a.bounds.y - b.bounds.y || a.pitchIndex - b.pitchIndex);
+  const columnBottoms: number[] = [];
+  const columnWidths: number[] = [];
+  const assignments: Array<{ readonly item: AccidentalGeometry; readonly column: number }> = [];
+  for (const item of sorted) {
+    let column = columnBottoms.findIndex((bottom) => item.bounds.y >= bottom + clearance);
+    if (column === -1) {
+      column = columnBottoms.length;
+      columnBottoms.push(0);
+      columnWidths.push(0);
+    }
+    columnBottoms[column] = item.bounds.y + item.bounds.height;
+    columnWidths[column] = Math.max(columnWidths[column] ?? 0, item.bounds.width);
+    assignments.push({ item, column });
+  }
+  const noteheadSide = Math.min(...accidentals.map((item) => item.bounds.x + item.bounds.width));
+  const columnRightEdges: number[] = [];
+  let right = noteheadSide;
+  for (let column = 0; column < columnWidths.length; column += 1) {
+    columnRightEdges[column] = right;
+    right -= (columnWidths[column] ?? 0) + gap;
+  }
+  return assignments.map(({ item, column }) => {
+    const x = (columnRightEdges[column] ?? noteheadSide) - item.bounds.width;
+    return { ...item, center: { x: x + item.bounds.width / 2, y: item.center.y }, bounds: { ...item.bounds, x } };
+  });
 }
 
 export function eventAnchor(head: NoteheadGeometry | RestGeometry): EventAnchor {

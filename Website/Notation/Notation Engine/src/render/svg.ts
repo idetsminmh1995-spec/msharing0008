@@ -222,14 +222,15 @@ function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[], readingOrd
 
 function renderNotehead(item: NoteheadGeometry): string {
   const shape: NoteheadShapeName = item.noteheadShape ?? "normal";
-  const glyph = noteheadGlyphName(shape, item.filled, item.whole);
   const staffSpace = item.staffSpace;
   const ledgerLines = renderLedgerLines(item, staffSpace);
   const label = `${item.grace ? "grace note" : item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`;
-  const note = element(item, glyph, glyphPath(glyph, item.bounds), label, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
   const slash = item.graceSlash
     ? primitiveElement(`${item.sourceId}-slash`, "grace-slash", item.bounds, `<path d="M ${formatNumber(item.bounds.x)} ${formatNumber(item.bounds.y + item.bounds.height)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(item.bounds.y)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"/>`, "grace slash")
     : "";
+  if (shape === "none") return `${ledgerLines}${slash}`;
+  const glyph = noteheadGlyphName(shape, item.filled, item.whole);
+  const note = element(item, glyph, glyphPath(glyph, item.bounds), label, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
   return `${ledgerLines}${note}${slash}`;
 }
 

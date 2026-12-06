@@ -31,7 +31,22 @@ export interface LyricSyllable {
 }
 
 export type ArticulationPlacement = "above" | "below";
-export type NoteheadShapeName = "normal" | "x" | "diamond" | "triangle" | "square";
+export type NoteheadShapeName =
+  | "normal"
+  | "x"
+  | "diamond"
+  | "triangle"
+  | "inverted-triangle"
+  | "square"
+  | "rectangle"
+  | "slash"
+  | "circle-x"
+  | "circled"
+  | "slashed"
+  | "back-slashed"
+  | "plus"
+  | "none";
+export type NoteheadFill = "solid" | "void";
 export type StringTechnique = "up-bow" | "down-bow" | "natural-harmonic" | "snap-pizzicato" | "open-string";
 export type ChordSymbolDegreeType = "alter" | "add" | "subtract";
 
@@ -67,6 +82,8 @@ export interface NoteEvent {
   readonly pitch: Pitch;
   /** SMuFL notehead shape selected by the file or the mapping layer. */
   readonly notehead?: NoteheadShapeName;
+  /** A file-level solid/void override for the duration-derived notehead fill. */
+  readonly noteheadFill?: NoteheadFill;
   /** MusicXML beam level retained for explicitly grouped cross-staff beams. */
   readonly beamMarkers?: readonly BeamMarker[];
   /** MusicXML staff number that owns this voice when the notehead is routed elsewhere. */
@@ -106,6 +123,8 @@ export interface UnpitchedEvent {
   readonly displayOctave: number;
   /** SMuFL notehead shape; a file-level shape overrides the percussion mapping. */
   readonly notehead?: NoteheadShapeName;
+  /** A file-level solid/void override for the duration-derived notehead fill. */
+  readonly noteheadFill?: NoteheadFill;
   readonly instrumentId?: string;
   readonly articulations?: readonly string[];
   readonly articulationPlacement?: ArticulationPlacement;
@@ -121,6 +140,8 @@ export interface ChordEvent {
   readonly pitches: readonly Pitch[];
   /** SMuFL notehead shape selected by the file or the mapping layer. */
   readonly notehead?: NoteheadShapeName;
+  /** A file-level solid/void override for the duration-derived notehead fill. */
+  readonly noteheadFill?: NoteheadFill;
   /** MusicXML beam level retained for explicitly grouped cross-staff beams. */
   readonly beamMarkers?: readonly BeamMarker[];
   /** MusicXML staff number that owns this voice when the notehead is routed elsewhere. */

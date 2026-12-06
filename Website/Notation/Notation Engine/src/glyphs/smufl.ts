@@ -125,11 +125,23 @@ export function placeSmuflGlyphAtOrigin(name: string, originX: number, originY: 
 
 export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, whole: boolean): string {
   const suffix = whole ? "Whole" : filled ? "Black" : "Half";
-  if (shape === "x") return `noteheadX${suffix}`;
-  if (shape === "diamond") return `noteheadDiamond${suffix}`;
-  if (shape === "triangle") return `noteheadTriangleUp${suffix}`;
-  if (shape === "square") return filled ? "noteheadSquareBlack" : "noteheadSquareWhite";
-  return whole ? "noteheadWhole" : filled ? "noteheadBlack" : "noteheadHalf";
+  switch (shape) {
+    case "x": return `noteheadX${suffix}`;
+    case "diamond": return `noteheadDiamond${suffix}`;
+    case "triangle": return `noteheadTriangleUp${suffix}`;
+    case "inverted-triangle": return `noteheadTriangleDown${suffix}`;
+    case "square":
+    case "rectangle": return filled ? "noteheadSquareBlack" : "noteheadSquareWhite";
+    case "slash": return whole ? "noteheadSlashWhiteWhole" : filled ? "noteheadSlashHorizontalEnds" : "noteheadSlashWhiteHalf";
+    case "circle-x": return whole ? "noteheadCircleXWhole" : filled ? "noteheadCircleX" : "noteheadCircleXHalf";
+    case "circled": return `noteheadCircled${suffix}`;
+    case "slashed": return `noteheadSlashed${suffix}1`;
+    case "back-slashed": return `noteheadSlashed${suffix}2`;
+    case "plus": return `noteheadPlus${suffix}`;
+    case "none": return "noteheadNull";
+    case "normal":
+    default: return whole ? "noteheadWhole" : filled ? "noteheadBlack" : "noteheadHalf";
+  }
 }
 
 export function restGlyphName(durationValue: number): string {
@@ -143,13 +155,20 @@ export function restGlyphName(durationValue: number): string {
   return "rest128th";
 }
 
+const ACCIDENTAL_GLYPHS: Readonly<Record<string, string>> = {
+  "-2": "accidentalDoubleFlat",
+  "-1.5": "accidentalThreeQuarterTonesFlatZimmermann",
+  "-1": "accidentalFlat",
+  "-0.5": "accidentalQuarterToneFlatStein",
+  "0": "accidentalNatural",
+  "0.5": "accidentalQuarterToneSharpStein",
+  "1": "accidentalSharp",
+  "1.5": "accidentalThreeQuarterTonesSharpStein",
+  "2": "accidentalDoubleSharp",
+};
+
 export function accidentalGlyphName(alter: number): string | undefined {
-  if (alter === 1) return "accidentalSharp";
-  if (alter === -1) return "accidentalFlat";
-  if (alter === 0) return "accidentalNatural";
-  if (alter === 2) return "accidentalDoubleSharp";
-  if (alter === -2) return "accidentalDoubleFlat";
-  return undefined;
+  return ACCIDENTAL_GLYPHS[String(alter)];
 }
 
 export function clefGlyphName(sign: string, stringCount?: number): string | undefined {
