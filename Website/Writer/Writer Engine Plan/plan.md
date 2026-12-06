@@ -70,11 +70,11 @@ No Header Bar redesign, scan/OCR, MIDI editor/import, account or cloud persisten
 
 ## Phase 2 status — Notation Editor workspace (2026-12-06)
 
-**Implemented and verified for the first slice.** Writer workspace source is `notation-workspace.js` and `notation-workspace.css`, published as byte-identical Web-root mirrors. Standalone tests pass 4/4 plus the existing Entry Chooser test. Chromium verified workspace mounting, score rendering, basic note/rest/history controls, actual Page/Continuous Engine layout calls, local score restore/import host state, and Sound UI's no-auto-load disclosure. Detailed evidence and explicit limits are in `Website/Writer/Writer Engine Doc/DOC.md` and `Website/Web/Web Doc/DOC.md`.
+**Implemented and verified for the first slice.** Writer workspace source is `notation-workspace.js` and `notation-workspace.css`, published as byte-identical Web-root mirrors. The workspace suite passes 5/5 plus the existing Entry Chooser test. Chromium verified workspace mounting, score rendering, basic note/rest/history controls, actual Page/Continuous Engine layout calls, local score restore/import host state, and Sound UI's no-auto-load disclosure before the final flat-bundle path adaptation. The final paths passed post-rebase Node tests and parity checks but were not re-smoked in Chromium. Detailed evidence and explicit limits are in `Website/Writer/Writer Engine Doc/DOC.md` and `Website/Web/Web Doc/DOC.md`.
 
 Writer ownership remains UI/actions/state presentation only. The Web host owns routing, file/metadata handoff and local browser persistence; Notation Engine owns document/commands/render; Sound Engine owns sample loading, playback scheduling and audio backend. Multi-staff setup templates, advanced editing and cloud persistence remain out of scope.
 
 
 ### Phase 2 final verification addendum — 2026-12-06
 
-The updated workspace suite passes **5/5**, including a static contract check for the local IndexedDB file handoff and the no-upload condition. Chromium confirmed that Lab stores the selected File, Editor consumes/deletes it and renders it locally; compressed `.mxl` is rejected with an explicit diagnostic. See the Writer and Web implementation records for details.
+The updated workspace suite passes **5/5**, including static contract checks for the local IndexedDB file handoff and the no-upload condition. Chromium confirmed that Lab stores the selected File, Editor consumes/deletes it and renders it locally; compressed `.mxl` was rejected with an explicit diagnostic before the flat-bundle path adaptation. See the Writer and Web implementation records for details.

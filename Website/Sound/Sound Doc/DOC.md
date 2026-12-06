@@ -59,4 +59,4 @@ The Web host imports the public browser exports from the flat static bundle `Web
 - `npm test` ran build, `web:sync`, and all **22 tests passed**.
 - Browser bundle test confirms expected public host exports and no unresolved imports.
 - Browser worklet test confirms exact package-byte parity and manifest SHA-256.
-- Chromium verified the Editor serves the controls with model status initially unloaded and without automatic sound request. Actual SoundFont network, AudioWorklet, decoder/memory and audible playback behavior were not smoke-tested.
+- The earlier Chromium check verified controls initially unloaded without an automatic sound request, before the final flat-bundle path adaptation. After that adaptation, Node build/runtime tests and bundle/worklet parity passed, but Chromium was not rerun against the final paths. Actual SoundFont network, AudioWorklet, decoder/memory and audible playback behavior were not smoke-tested.

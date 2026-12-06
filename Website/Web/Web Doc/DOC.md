@@ -971,14 +971,15 @@ Actual end-of-score stopping/status, target-browser latency and sustained-playba
 
 ### Verification completed
 
-- `npm run verify` in Notation Engine: typecheck, format check, build, **147 passed / 0 failed / 10 existing TODOs**, release check passed; published JavaScript modules were verified identical to compiled Engine JavaScript.
-- `npm test` in Sound Engine: browser sync/build and **15 passed / 0 failed**. The browser worklet matched the pinned package bytes and manifest SHA-256; browser `index.js` contains the public host API and no unresolved imports.
-- Writer workspace tests: **4 passed / 0 failed**, including Writer-to-Web JS/CSS parity and the host's public API calls. Existing Entry Chooser test passed.
+- `npm test` in Notation Engine: build and **213 passed / 0 failed**; the published runtime was verified as a single bundle derived from the canonical Engine build.
+- `npm test` in Sound Engine after flat-bundle adaptation: browser sync/build and **22 passed / 0 failed**. The root-level Sound Engine bundle exposes the public host API without unresolved imports; the worklet matches the pinned package bytes and manifest SHA-256.
+- Writer workspace tests: **5 passed / 0 failed**, including Writer-to-Web JS/CSS parity, local IndexedDB handoff, and host public API contracts.
 - `node --check` passed for route, Lab, Writer workspace, bundle tooling and browser integration test scripts.
-- Chromium served the static Web root and rendered a new score. Page layout produced an 840 × 1100 Engine SVG; Continuous produced an 816 × 145.25 SVG for the tested one-measure score. A note and rest were inserted, Undo/Redo statuses changed as expected, and a reload restored the local draft.
+- Chromium served the static Web root and rendered a new score. Page layout produced an 840 × 1100 Engine SVG; Continuous produced an 816 × 145.25 SVG for the tested one-measure score. A note and rest were inserted, Undo/Redo statuses changed as expected, and a reload restored the local draft. These UI smoke checks preceded the rebase to the current flat Engine bundles.
 - Chromium loaded a small raw score-partwise MusicXML file through the Editor's local `File` path, showed the imported title/source, rendered SVG, and reported that no upload occurred.
 - Chromium completed the actual Notation Lab form handoff with title/composer, D major, 96 BPM, and 6/8; the Editor rendered the 6/8 signature. It clearly reported that the selected Grand Staff variation currently creates a single-staff score.
 - Sound status remained "SoundFont not loaded" until user action; the model-size disclosure was present. No model download was triggered during page entry.
+- After adapting to the flat public bundle paths, Node tests, JS syntax checks, Writer source/mirror parity, and the Sound worklet hash passed. Chromium was not rerun on those final bundle paths; real R2/audio behavior remains unverified.
 
 ### Remaining limits
 
@@ -989,7 +990,7 @@ Actual end-of-score stopping/status, target-browser latency and sustained-playba
 
 ### Phase 3G browser follow-up — local file transfer and unsupported extensions
 
-A second Chromium flow selected a local in-memory MusicXML `File` on Notation Lab, awaited its IndexedDB transaction, navigated to the Editor, consumed/deleted the stored File, and rendered the resulting score with the status “No file was uploaded.” The `.mxl` test produced the explicit “Compressed MusicXML (.mxl) is not supported” status and a visible `UNSUPPORTED_LOCAL_FILE` diagnostic. No bytes left the browser. The Writer regression test now checks the local IndexedDB put/get/delete contract and no-upload boundary; its updated total is 5/5.
+A second Chromium flow selected a local in-memory MusicXML `File` on Notation Lab, awaited its IndexedDB transaction, navigated to the Editor, consumed/deleted the stored File, and rendered the resulting score with the status “No file was uploaded.” The `.mxl` test produced the explicit “Compressed MusicXML (.mxl) is not supported” status and a visible `UNSUPPORTED_LOCAL_FILE` diagnostic. No bytes left the browser. These browser flows were before the flat-bundle path adaptation; final post-rebase verification was by tests/contracts rather than a repeat Chromium run. The Writer regression suite passes 5/5.
 
 
 The generated Sound Engine bundle/worklet are retained byte-for-byte from the build/pinned dependency for runtime/hash parity. `git diff --check` flags a small number of trailing-space lines inside those generated minified assets only; they were not manually rewritten. The remaining staged changes pass the whitespace check when the generated bundle directory is excluded.

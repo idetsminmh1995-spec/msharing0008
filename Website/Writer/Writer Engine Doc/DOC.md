@@ -95,9 +95,9 @@ Chromium verified both Drum and Piano paths, including Key visibility/required s
 
 ### Verification
 
-- Writer workspace tests pass 4/4; the existing Writer Entry Chooser test passes.
+- Writer workspace tests pass 5/5, including the supported MusicXML picker contract.
 - Source and published JS/CSS assets compare byte-for-byte.
-- Chromium confirms the public host adapter feeds actual rendered score state to the component, Note/Rest and Undo/Redo controls work, Page/Continuous selections switch Engine SVG dimensions, and the selected setup/import/draft state is visible.
+- Chromium confirmed rendered score state, Note/Rest, Undo/Redo, Page/Continuous layouts, and local setup/import/draft behavior before the final flat-bundle path adaptation. The browser was not rerun after that path update; post-rebase validation used the current build/runtime tests, syntax checks, and mirror parity checks.
 - The Sound Model UI discloses the 215,614,036-byte MuseScore General SF2 size and begins no load automatically.
 
 ### Boundary
@@ -107,4 +107,4 @@ The Writer component renders controls, not notation. Score parsing, semantics, h
 
 ### 2026-12-06 verification addendum
 
-The Writer workspace suite is now **5/5 passing**. Its added assertion covers Notation Lab's local IndexedDB `File` write, Editor-side one-time read/delete, and the no-upload boundary. Chromium also exercised that cross-route flow and verified that `.mxl` gets an explicit unsupported-format diagnostic. The existing chooser test remains passing.
+The Writer workspace suite is now **5/5 passing**. Its added assertions cover the supported MusicXML picker and Notation Lab's local IndexedDB `File` write, Editor-side one-time read/delete, and no-upload boundary. Chromium exercised the cross-route flow and `.mxl` rejection before the final flat-bundle path adaptation; that browser flow was not repeated afterward. The existing chooser test remains passing.
