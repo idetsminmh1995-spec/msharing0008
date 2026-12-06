@@ -36,6 +36,7 @@ import type {
   StringTechnique,
   Voice,
 } from "../document/model.js";
+import { percussionInstrumentMapping } from "../music/percussion.js";
 import { linkTablature } from "../music/tablature.js";
 
 interface XmlNode {
@@ -184,8 +185,8 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
   const measureNodes = children(node, "measure");
   const staffNumbers = collectStaffNumbers(measureNodes, diagnostics);
-  const declaredInstrumentIds = new Set(instrumentDeclarations.map(({ id }) => id));
-  measureNodes.forEach((measure) => diagnosePercussionInstrumentReferences(measure, declaredInstrumentIds, diagnostics));
+  const declaredInstrumentNames = new Map(instrumentDeclarations.map(({ id, name }) => [id, name] as const));
+  measureNodes.forEach((measure) => diagnosePercussionInstrumentReferences(measure, declaredInstrumentNames, diagnostics));
   const staves: Staff[] = [];
   for (const staffNumber of staffNumbers) {
     const measures: Measure[] = [];
@@ -226,7 +227,7 @@ function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<stri
   };
 }
 
-function diagnosePercussionInstrumentReferences(measure: XmlNode, declaredInstruments: ReadonlySet<string>, diagnostics: Diagnostic[]): void {
+function diagnosePercussionInstrumentReferences(measure: XmlNode, declaredInstruments: ReadonlyMap<string, string>, diagnostics: Diagnostic[]): void {
   for (const note of children(measure, "note")) {
     if (firstChild(note, "unpitched") === undefined) continue;
     const instrument = firstChild(note, "instrument");
@@ -235,8 +236,11 @@ function diagnosePercussionInstrumentReferences(measure: XmlNode, declaredInstru
       continue;
     }
     const instrumentId = attr(instrument, "id")!.trim();
-    if (instrumentId.length > 0 && !declaredInstruments.has(instrumentId)) {
+    const instrumentName = declaredInstruments.get(instrumentId);
+    if (instrumentId.length > 0 && instrumentName === undefined) {
       diagnostics.push(xmlDiagnostic("warning", "UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE", `Unpitched note references undeclared score-instrument id ${instrumentId}`, instrument));
+    } else if (instrumentId.length > 0 && percussionInstrumentMapping(instrumentId, instrumentName) === undefined) {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING", `No owned percussion mapping exists for declared instrument ${instrumentName}; display position is retained`, instrument));
     }
   }
 }

@@ -615,9 +615,9 @@ The Drum Video Preview diagnostic output confirms that the current engine can re
 
 ### Priority D — Bounded percussion completeness
 
-- Expand the owned percussion fixture beyond the current common mapping subset to cover percussion clef, declared instrument names, display-position fallback, noteheads, articulations, and unmapped instruments.
-- Keep unmapped percussion events explicit through stable diagnostics; never guess a General MIDI key from an ambiguous name or position.
-- Verify that Notation Engine remains audio-independent: these tests validate the notation/timing contract and event identity only, while Sound Engine tests validate the downstream audio mapping separately.
+- Completed 2026-12-06 for the owned subset: the Percy MusicXML acceptance covers percussion clef, declared instrument names, display-position fallback, mapped noteheads, articulations, and unmapped instruments.
+- Completed 2026-12-06: declared instruments without an owned mapping produce stable source-located `UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING` warnings; undeclared references retain the separate `UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE` warning. No General MIDI key is guessed.
+- Preserve the audio-independent boundary: these tests validate notation/timing and event identity only; Sound Engine tests validate downstream audio mapping separately.
 
 ### Priority E — Preview acceptance and release evidence
 
@@ -625,7 +625,7 @@ The Drum Video Preview diagnostic output confirms that the current engine can re
 - Confirm the same resulting `ScoreDocument` remains the only source for Sound Engine preview scheduling; Web must not add a second MusicXML parser or a key-signature workaround.
 - Record the updated diagnostic counts, `npm run verify` result, fixture names, and known limits in `Notation Doc/DOC.md` when implementation begins.
 
-This is a planning update only. It does not claim that these compatibility items are implemented, does not change the Notation Engine public contract yet, and does not reopen final video encoding/export. The Notation Engine remains independent of Sound Engine, Video Engine, Writer Engine, Web UI, browser DOM, and audio resources.
+Priority D is implemented only for the owned percussion subset documented above. The remaining Drum Preview compatibility work, including real preview-fixture acceptance, stays separately tracked; this does not add broad percussion vocabulary or change the Notation Engine's audio-independent boundary. The Notation Engine remains independent of Sound Engine, Video Engine, Writer Engine, Web UI, browser DOM, and audio resources.
 
 ## Phase 7AG — integrated advanced-beaming render acceptance
 

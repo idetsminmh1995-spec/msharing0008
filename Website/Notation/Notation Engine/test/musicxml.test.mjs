@@ -249,9 +249,24 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   const hiHatSvg = renderScoreSvg(hiHatGeometry.geometry, { document: hiHatDocument }).svg;
   assert.match(hiHatSvg, /data-glyph-id="notehead-x"/);
 
+  const unmappedSource = source.replaceAll("P1-snare", "P1-cabasa").replaceAll("<instrument-name>Snare</instrument-name>", "<instrument-name>Cabasa</instrument-name>");
+  const unmapped = parseMusicXml(unmappedSource);
+  assert.ok(unmapped.document);
+  const mappingDiagnostics = unmapped.diagnostics.filter(({ code }) => code === "UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING");
+  assert.equal(mappingDiagnostics.length, 2, "each declared-but-unmapped event has a source-located warning");
+  assert.deepEqual(mappingDiagnostics.map(({ line }) => line), [11, 12]);
+  assert.ok(mappingDiagnostics.every(({ severity, column }) => severity === "warning" && column > 0));
+  const unmappedHeads = engraveScore(unmapped.document).geometry.staves[0].measures[0].voices[0].noteheads;
+  assert.deepEqual(unmappedHeads.map(({ pitch, noteheadShape }) => ({ step: pitch.step, noteheadShape })), [
+    { step: "C", noteheadShape: undefined },
+    { step: "E", noteheadShape: undefined },
+  ]);
+  assert.equal(Math.abs(unmappedHeads[1].staffPosition - unmappedHeads[0].staffPosition), 2, "unmapped notes follow their distinct MusicXML display pitches");
+
   const unknownReference = parseMusicXml(source.replace('<instrument id="P1-snare"/>', '<instrument id="P1-unknown"/>'));
   const unknownDiagnostic = unknownReference.diagnostics.find(({ code }) => code === "UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE");
   assert.ok(unknownDiagnostic);
+  assert.equal(unknownReference.diagnostics.some(({ code }) => code === "UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING"), false, "an undeclared identity is diagnosed once as an unknown reference");
   assert.equal(unknownDiagnostic.severity, "warning");
   assert.equal(unknownDiagnostic.line, 11);
   assert.ok(unknownDiagnostic.column > 0);

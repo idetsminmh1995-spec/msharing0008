@@ -1071,6 +1071,30 @@ function diagnostic(severity, code, message) {
   return { severity, code, message };
 }
 
+// dist/music/percussion.js
+var CATALOG = [
+  { aliases: ["bass drum", "bass drum 1", "bass drum 2", "kick", "kick drum"], mapping: { staffPosition: 0, notehead: "normal", stemDirection: "up" } },
+  { aliases: ["snare", "snare drum", "side drum", "acoustic snare"], mapping: { staffPosition: 4, notehead: "normal", stemDirection: "up" } },
+  { aliases: ["closed hi-hat", "closed hihat", "hi-hat", "hihat", "pedal hi-hat"], mapping: { staffPosition: 8, notehead: "x", stemDirection: "up" } },
+  { aliases: ["open hi-hat", "open hihat"], mapping: { staffPosition: 8, notehead: "x", stemDirection: "up" } },
+  { aliases: ["ride cymbal", "ride bell", "crash cymbal", "crash"], mapping: { staffPosition: 6, notehead: "x", stemDirection: "up" } },
+  { aliases: ["high tom", "hi tom", "high floor tom"], mapping: { staffPosition: 6, notehead: "normal", stemDirection: "up" } },
+  { aliases: ["low tom", "lo tom", "low floor tom"], mapping: { staffPosition: 2, notehead: "normal", stemDirection: "down" } },
+  { aliases: ["tambourine"], mapping: { staffPosition: 6, notehead: "diamond", stemDirection: "up" } },
+  { aliases: ["cowbell"], mapping: { staffPosition: 4, notehead: "triangle", stemDirection: "up" } },
+  { aliases: ["triangle"], mapping: { staffPosition: 6, notehead: "triangle", stemDirection: "up" } }
+];
+function normalize(value) {
+  return value.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function percussionInstrumentMapping(id, name) {
+  const haystack = [id, name].filter((value) => value !== void 0).map(normalize).join(" ");
+  for (const entry of CATALOG)
+    if (entry.aliases.some((alias) => haystack.includes(alias)))
+      return entry.mapping;
+  return void 0;
+}
+
 // dist/import/musicxml.js
 var DEFAULT_PARSE_LIMITS = {
   maxInputBytes: 5 * 1024 * 1024,
@@ -1169,8 +1193,8 @@ function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclar
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
   const measureNodes = children(node, "measure");
   const staffNumbers = collectStaffNumbers(measureNodes, diagnostics);
-  const declaredInstrumentIds = new Set(instrumentDeclarations.map(({ id }) => id));
-  measureNodes.forEach((measure) => diagnosePercussionInstrumentReferences(measure, declaredInstrumentIds, diagnostics));
+  const declaredInstrumentNames = new Map(instrumentDeclarations.map(({ id, name }) => [id, name]));
+  measureNodes.forEach((measure) => diagnosePercussionInstrumentReferences(measure, declaredInstrumentNames, diagnostics));
   const staves = [];
   for (const staffNumber of staffNumbers) {
     const measures = [];
@@ -1222,8 +1246,11 @@ function diagnosePercussionInstrumentReferences(measure, declaredInstruments, di
       continue;
     }
     const instrumentId = attr(instrument, "id").trim();
-    if (instrumentId.length > 0 && !declaredInstruments.has(instrumentId)) {
+    const instrumentName = declaredInstruments.get(instrumentId);
+    if (instrumentId.length > 0 && instrumentName === void 0) {
       diagnostics.push(xmlDiagnostic("warning", "UNKNOWN_PERCUSSION_INSTRUMENT_REFERENCE", `Unpitched note references undeclared score-instrument id ${instrumentId}`, instrument));
+    } else if (instrumentId.length > 0 && percussionInstrumentMapping(instrumentId, instrumentName) === void 0) {
+      diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING", `No owned percussion mapping exists for declared instrument ${instrumentName}; display position is retained`, instrument));
     }
   }
 }
@@ -3012,30 +3039,6 @@ function findRepeatStart(measures, end) {
       return index;
   }
   return -1;
-}
-
-// dist/music/percussion.js
-var CATALOG = [
-  { aliases: ["bass drum", "bass drum 1", "bass drum 2", "kick", "kick drum"], mapping: { staffPosition: 0, notehead: "normal", stemDirection: "up" } },
-  { aliases: ["snare", "snare drum", "side drum", "acoustic snare"], mapping: { staffPosition: 4, notehead: "normal", stemDirection: "up" } },
-  { aliases: ["closed hi-hat", "closed hihat", "hi-hat", "hihat", "pedal hi-hat"], mapping: { staffPosition: 8, notehead: "x", stemDirection: "up" } },
-  { aliases: ["open hi-hat", "open hihat"], mapping: { staffPosition: 8, notehead: "x", stemDirection: "up" } },
-  { aliases: ["ride cymbal", "ride bell", "crash cymbal", "crash"], mapping: { staffPosition: 6, notehead: "x", stemDirection: "up" } },
-  { aliases: ["high tom", "hi tom", "high floor tom"], mapping: { staffPosition: 6, notehead: "normal", stemDirection: "up" } },
-  { aliases: ["low tom", "lo tom", "low floor tom"], mapping: { staffPosition: 2, notehead: "normal", stemDirection: "down" } },
-  { aliases: ["tambourine"], mapping: { staffPosition: 6, notehead: "diamond", stemDirection: "up" } },
-  { aliases: ["cowbell"], mapping: { staffPosition: 4, notehead: "triangle", stemDirection: "up" } },
-  { aliases: ["triangle"], mapping: { staffPosition: 6, notehead: "triangle", stemDirection: "up" } }
-];
-function normalize(value) {
-  return value.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-}
-function percussionInstrumentMapping(id, name) {
-  const haystack = [id, name].filter((value) => value !== void 0).map(normalize).join(" ");
-  for (const entry of CATALOG)
-    if (entry.aliases.some((alias) => haystack.includes(alias)))
-      return entry.mapping;
-  return void 0;
 }
 
 // dist/geometry/primitives.js
