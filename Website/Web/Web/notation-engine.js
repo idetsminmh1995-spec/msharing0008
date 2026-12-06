@@ -979,6 +979,11 @@ var instrumentTranspositionPolicies = {
   bbtrumpet: { chromaticSemitones: -2, diatonicSteps: -1 },
   horninf: { chromaticSemitones: -7, diatonicSteps: -4 },
   frenchhorn: { chromaticSemitones: -7, diatonicSteps: -4 },
+  englishhorn: { chromaticSemitones: -7, diatonicSteps: -4 },
+  fenglishhorn: { chromaticSemitones: -7, diatonicSteps: -4 },
+  englishhorninf: { chromaticSemitones: -7, diatonicSteps: -4 },
+  coranglais: { chromaticSemitones: -7, diatonicSteps: -4 },
+  coranglaisinf: { chromaticSemitones: -7, diatonicSteps: -4 },
   piccolo: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: 1 },
   guitar: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 },
   doublebass: { chromaticSemitones: 0, diatonicSteps: 0, octaveChange: -1 }
