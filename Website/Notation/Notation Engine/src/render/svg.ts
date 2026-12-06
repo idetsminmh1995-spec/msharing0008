@@ -229,7 +229,7 @@ function renderNotehead(item: NoteheadGeometry): string {
     ? primitiveElement(`${item.sourceId}-slash`, "grace-slash", item.bounds, `<path d="M ${formatNumber(item.bounds.x)} ${formatNumber(item.bounds.y + item.bounds.height)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(item.bounds.y)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"/>`, "grace slash")
     : "";
   if (shape === "none") return `${ledgerLines}${slash}`;
-  const glyph = noteheadGlyphName(shape, item.filled, item.whole, item.doubleWhole === true);
+  const glyph = noteheadGlyphName(shape, item.filled, item.whole, item.doubleWhole === true, item.longa === true, item.maxima === true);
   const note = element(item, glyph, glyphPath(glyph, item.bounds), label, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
   return `${ledgerLines}${note}${slash}`;
 }
@@ -263,8 +263,9 @@ function renderRest(item: RestGeometry): string {
 function renderAccidental(item: AccidentalGeometry, diagnostics: Diagnostic[]): string {
   const glyph = accidentalGlyphName(item.alter);
   if (glyph === undefined) {
+    const text = item.alter > 0 ? `+${formatNumber(item.alter)}` : formatNumber(item.alter);
     diagnostics.push({ severity: "warning", code: "SVG_MISSING_GLYPH", message: `No SMuFL accidental glyph for alter ${item.alter} on ${item.eventId}` });
-    return textElement(item, "?", `accidental alter ${item.alter}`);
+    return textElement(item, text, `accidental alter ${item.alter}`);
   }
   return element(item, glyph, glyphPath(glyph, item.bounds), `accidental ${item.alter}`, item.eventId, `${item.sourceId}-accidental-${item.pitchIndex}`);
 }

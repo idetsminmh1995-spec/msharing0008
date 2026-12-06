@@ -743,7 +743,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
       const effective = effectiveTimingDuration(event.duration, event.tuplet);
       const effectiveValue = timingPositionValue(effective);
       dots.push(...dotsForEvent(resolvedEvent, head, context));
-      if (head.whole || head.doubleWhole === true) {
+      if (head.whole || head.doubleWhole === true || head.longa === true || head.maxima === true) {
         beamInputs.push(null);
       } else {
         const direction = head.staffPosition < 4 ? "up" : "down";
@@ -807,7 +807,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         dots.push(...dotsForEvent(resolvedEvent, firstHead, context));
         const effective = effectiveTimingDuration(event.duration, event.tuplet);
         const effectiveValue = timingPositionValue(effective);
-        if (firstHead.whole || firstHead.doubleWhole === true) {
+        if (firstHead.whole || firstHead.doubleWhole === true || firstHead.longa === true || firstHead.maxima === true) {
           beamInputs.push(null);
         } else {
           const direction = event.kind === "note"

@@ -43,6 +43,8 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly graceSlash?: boolean;
   readonly whole: boolean;
   readonly doubleWhole?: boolean;
+  readonly longa?: boolean;
+  readonly maxima?: boolean;
   readonly staffSpace: number;
 }
 
@@ -143,8 +145,8 @@ export function staffGeometry(context: GeometryMeasureContext, sourceId: string)
   };
 }
 
-function noteheadMetrics(shape: NoteheadShapeName, filled: boolean, whole: boolean, doubleWhole = false): { readonly width: number; readonly height: number } {
-  const glyph = noteheadGlyphName(shape, filled, whole, doubleWhole);
+function noteheadMetrics(shape: NoteheadShapeName, filled: boolean, whole: boolean, doubleWhole = false, longa = false, maxima = false): { readonly width: number; readonly height: number } {
+  const glyph = noteheadGlyphName(shape, filled, whole, doubleWhole, longa, maxima);
   // SMuFL's noteheadNull has no ink and no bbox; it is metrically a black head.
   const metrics = smuflGlyphMetrics(glyph === "noteheadNull" ? "noteheadBlack" : glyph);
   return { width: metrics.width, height: metrics.height };
@@ -155,12 +157,14 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
   const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
   const position = staffPositionForPitch(pitch, context.clef);
   const value = event.duration.numerator / event.duration.denominator;
-  const doubleWhole = value >= 2;
-  const whole = value >= 1 && !doubleWhole;
+  const maxima = value >= 8;
+  const longa = value >= 4 && !maxima;
+  const doubleWhole = value >= 2 && !longa && !maxima;
+  const whole = value >= 1 && !doubleWhole && !longa && !maxima;
   const fill = event.noteheadFill;
   const filled = fill === "void" ? false : fill === "solid" ? true : !whole && value < 1 / 2;
   const shape = event.notehead ?? "normal";
-  const metrics = noteheadMetrics(shape, filled, whole, doubleWhole);
+  const metrics = noteheadMetrics(shape, filled, whole, doubleWhole, longa, maxima);
   const width = metrics.width * context.staffSpace;
   const height = metrics.height * context.staffSpace;
   return {
@@ -174,6 +178,8 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
     filled,
     whole,
     ...(doubleWhole ? { doubleWhole: true } : {}),
+    ...(longa ? { longa: true } : {}),
+    ...(maxima ? { maxima: true } : {}),
     noteheadShape: shape,
     staffSpace: context.staffSpace,
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
@@ -219,11 +225,13 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
   const position = mapping?.staffPosition ?? staffPositionForPitch(pitch, context.clef);
   const y = context.originY + (8 - position) * (context.staffSpace / 2);
   const value = event.duration.numerator / event.duration.denominator;
-  const doubleWhole = value >= 2;
-  const whole = value >= 1 && !doubleWhole;
+  const maxima = value >= 8;
+  const longa = value >= 4 && !maxima;
+  const doubleWhole = value >= 2 && !longa && !maxima;
+  const whole = value >= 1 && !doubleWhole && !longa && !maxima;
   const filled = value < 1 / 2;
   const shape = mapping?.notehead ?? "normal";
-  const metrics = noteheadMetrics(shape, filled, whole, doubleWhole);
+  const metrics = noteheadMetrics(shape, filled, whole, doubleWhole, longa, maxima);
   const width = metrics.width * context.staffSpace;
   const height = metrics.height * context.staffSpace;
   return {
@@ -237,6 +245,8 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
     filled,
     whole,
     ...(doubleWhole ? { doubleWhole: true } : {}),
+    ...(longa ? { longa: true } : {}),
+    ...(maxima ? { maxima: true } : {}),
     staffSpace: context.staffSpace,
     unpitched: true,
     ...(event.instrumentId === undefined ? {} : { instrumentId: event.instrumentId }),
@@ -246,7 +256,7 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
 }
 
 export function stemForNotehead(head: NoteheadGeometry, direction: "up" | "down", staffSpace: number): StemGeometry {
-  const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole, head.doubleWhole === true);
+  const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole, head.doubleWhole === true, head.longa === true, head.maxima === true);
   const anchorGlyph = glyph === "noteheadNull" ? "noteheadBlack" : glyph;
   const anchor = smuflAnchor(anchorGlyph, direction === "up" ? "stemUpSE" : "stemDownNW");
   // Grace noteheads draw smaller than a normal notehead; the anchor scales with it.

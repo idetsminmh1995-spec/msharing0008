@@ -123,7 +123,9 @@ export function placeSmuflGlyphAtOrigin(name: string, originX: number, originY: 
   };
 }
 
-export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, whole: boolean, doubleWhole = false): string {
+export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, whole: boolean, doubleWhole = false, longa = false, maxima = false): string {
+  if (maxima) return "mensuralNoteheadMaximaWhite";
+  if (longa) return "mensuralNoteheadLongaWhite";
   if (doubleWhole) {
     switch (shape) {
       case "x": return "noteheadXDoubleWhole";

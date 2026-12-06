@@ -4310,6 +4310,39 @@ git diff --check -> pass
 - The spacing law does not reserve a flag's right-side ink.
 - Ties and slurs stay computed tapered lenses.
 
+## 2026-12-06 — Note-shape boundary extensions, part 5: longa and maxima
+
+**Status:** Implemented and verified. This section continues the part-4 boundary extension.
+
+### Completed work
+
+- **Longa and maxima noteheads.** MusicXML `<type>long</type>` (4/1) and `<type>maxima</type>` (8/1) are now in `typeDurationValue()`. `NoteheadGeometry` carries `longa` (value >= 4) and `maxima` (value >= 8), with `doubleWhole` / `whole` restricted below them. `noteheadGlyphName()` maps a longa to `mensuralNoteheadLongaWhite` and a maxima to `mensuralNoteheadMaximaWhite`; the pinned set is 146 glyphs. Both draw no stem (the `engraveVoice()` skip covers them), and `dotsForEvent()` keeps one dot on a dotted longa (6/1).
+- **Rests already covered.** `restGlyphName()` maps `>= 4` to `restLonga` and `>= 8` to `restMaxima`; `dotCount()` now accepts a base up to 8/1 (log2 3), so a dotted maxima (12/1) also keeps its dot.
+- **An unsupported fractional alter keeps the note and names the alter.** `renderAccidental()` now falls back to the alter's own text (`+0.25`, `-0.25`) instead of `?`, beside the `SVG_MISSING_GLYPH` warning, so a file with an alter outside the six simple SMuFL fractions still shows what it asked for.
+- **Flag ink is verified clear of the next onset.** An isolated 16th note followed by a quarter note keeps its flag left of the next notehead under the `0.6` power-law gap; no extra flag reservation is needed in the tested short-note cases.
+- **Tests.** `test/notehead-shapes.test.mjs` adds the MusicXML long, the raw maxima, the dotted longa, the text accidental fallback and the flag gap.
+
+### Verification evidence
+
+```text
+npm run verify -> pass
+  format:check -> pass
+  bravura:check -> pass; 5 pinned files verified
+  tests -> 272 passed, 0 failed, 0 skipped, 0 TODO
+  release:check -> pass; 74-file private tarball preview
+  bundle -> 376,100 bytes (under the 500,000-byte budget)
+git diff --check -> pass
+```
+
+### Boundary
+
+- The shape set is 25 names; `other` and any unknown head warn.
+- Shape-note values use SMuFL's canonical shape-note family: do/fa/ti are triangles, so/la are square/keystone, re is a moon and mi is a diamond. This is the shape-note system's own repetition, not a missing glyph.
+- `rectangle` shares the square glyphs; `back-slashed` uses the second slashed variant; `harmonic` uses the diamond.
+- Microtonal accidentals are bounded to `0.5`, `-0.5`, `1.5`, `-1.5`, `2.5`, `-2.5`; other fractional alters keep the note and render their alter as text because SMuFL has no simple glyph for them.
+- The spacing law is a minimum-width reservation plus a `0.6` power share; the flag ink is verified clear in the tested short-note cases, and an overfull measure still diagnoses.
+- Ties and slurs stay computed tapered lenses (SMuFL defines no tie/slur glyph); only their thicknesses come from `engravingDefaults`.
+
 ## 2026-12-06 — Bounded public diagnostic summary contract
 
 **Status:** Implemented and verified as a host-facing aggregation layer for import/export results. The full diagnostics array remains authoritative and unchanged.

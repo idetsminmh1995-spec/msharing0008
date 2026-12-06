@@ -235,7 +235,7 @@ test("uses an explicit fallback diagnostic for an accidental without a SMuFL gly
   const result = renderScoreSvg(item);
   assert.deepEqual(result.diagnostics.map(({ code }) => code), ["SVG_MISSING_GLYPH"]);
   assert.match(result.svg, /data-glyph-id="text-fallback"/);
-  assert.match(result.svg, />\?<\/text>/);
+  assert.match(result.svg, />\+3<\/text>/);
 });
 
 test("diagnoses unsupported clefs and key signatures instead of dropping headers", async () => {

@@ -29,6 +29,8 @@ export const SMUFL_GLYPH_NAMES = [
   "noteheadLargeArrowUpDoubleWhole",
   "noteheadLargeArrowDownDoubleWhole",
   "noteheadSlashWhiteDoubleWhole",
+  "mensuralNoteheadLongaWhite",
+  "mensuralNoteheadMaximaWhite",
   "noteheadXBlack",
   "noteheadXHalf",
   "noteheadXWhole",

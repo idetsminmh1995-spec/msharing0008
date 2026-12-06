@@ -1101,6 +1101,8 @@ function parseStringTechniques(node: XmlNode, diagnostics: Diagnostic[]): String
 
 function typeDurationValue(value: string | undefined): { readonly numerator: number; readonly denominator: number } | undefined {
   const durations: Readonly<Record<string, { readonly numerator: number; readonly denominator: number }>> = {
+    maxima: { numerator: 8, denominator: 1 },
+    long: { numerator: 4, denominator: 1 },
     breve: { numerator: 2, denominator: 1 },
     whole: { numerator: 1, denominator: 1 },
     half: { numerator: 1, denominator: 2 },

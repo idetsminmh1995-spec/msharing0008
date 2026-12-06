@@ -546,3 +546,85 @@ test("breve rests use restDoubleWhole and a dotted breve keeps its dot", () => {
   assert.match(dottedSvg, /data-glyph-id="noteheadDoubleWhole"/);
   assert.match(dottedSvg, /data-glyph-id="augmentationDot"/);
 });
+
+test("longa and maxima use their own mensural heads and draw no stem", () => {
+  const longXml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>1</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>16</duration><type>long</type></note></measure></part></score-partwise>`;
+  const longParsed = parseMusicXml(longXml);
+  assert.ok(longParsed.document);
+  const longVoice = engraveScore(longParsed.document).geometry.staves[0].measures[0].voices[0];
+  assert.equal(longVoice.noteheads[0].longa, true);
+  assert.equal(longVoice.stems.length, 0, "a longa has no stem");
+  assert.match(renderScoreSvg(engraveScore(longParsed.document).geometry, { document: longParsed.document }).svg, /data-glyph-id="mensuralNoteheadLongaWhite"/);
+
+  const maximaDocument = {
+    schemaVersion: 1,
+    id: "maxima",
+    title: "Maxima",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 8, beatUnit: 1 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "maxima", onset: 0, duration: { numerator: 8, denominator: 1 }, pitch: { step: "C", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const maximaVoice = engraveScore(maximaDocument).geometry.staves[0].measures[0].voices[0];
+  assert.equal(maximaVoice.noteheads[0].maxima, true);
+  assert.equal(maximaVoice.stems.length, 0, "a maxima has no stem");
+  assert.match(renderScoreSvg(engraveScore(maximaDocument).geometry, { document: maximaDocument }).svg, /data-glyph-id="mensuralNoteheadMaximaWhite"/);
+
+  const dottedDocument = {
+    schemaVersion: 1,
+    id: "dotted-longa",
+    title: "Dotted longa",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 6, beatUnit: 1 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "dotted", onset: 0, duration: { numerator: 6, denominator: 1 }, pitch: { step: "C", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const dottedVoice = engraveScore(dottedDocument).geometry.staves[0].measures[0].voices[0];
+  assert.equal(dottedVoice.noteheads[0].longa, true);
+  assert.equal(dottedVoice.dots.length, 1, "a dotted longa keeps one dot");
+  const dottedSvg = renderScoreSvg(engraveScore(dottedDocument).geometry, { document: dottedDocument }).svg;
+  assert.match(dottedSvg, /data-glyph-id="mensuralNoteheadLongaWhite"/);
+  assert.match(dottedSvg, /data-glyph-id="augmentationDot"/);
+});
+
+test("an unsupported fractional alter keeps the note and renders a text accidental", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "text-accidental",
+    title: "Text accidental",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "quarter-tone", onset: 0, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0.25, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const rendered = renderScoreSvg(engraveScore(document).geometry, { document });
+  assert.ok(rendered.diagnostics.some((diagnostic) => diagnostic.code === "SVG_MISSING_GLYPH"));
+  assert.match(rendered.svg, /\+0\.25/);
+  assert.match(rendered.svg, /data-glyph-id="noteheadBlack"/);
+});
+
+test("an isolated flag stays clear of the next onset", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "flag-gap",
+    title: "Flag gap",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "sixteenth", onset: 0, duration: { numerator: 1, denominator: 16 }, pitch: { step: "C", alter: 0, octave: 4 } },
+        { kind: "note", id: "next", onset: 1 / 16, duration: { numerator: 1, denominator: 4 }, pitch: { step: "D", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  const flag = voice.flags.find((item) => item.eventId === "sixteenth");
+  const next = voice.noteheads.find((item) => item.eventId === "next");
+  assert.ok(flag && next, "the isolated sixteenth draws a flag");
+  assert.ok(flag.bounds.x + flag.bounds.width < next.bounds.x, "the flag stays clear of the next notehead");
+});

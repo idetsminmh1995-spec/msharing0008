@@ -23,11 +23,13 @@ function onsetOf(event: ScoreEvent): number {
 
 function noteheadWidth(event: NoteEvent | ChordEvent): number {
   const value = event.duration.numerator / event.duration.denominator;
-  const doubleWhole = value >= 2;
-  const whole = value >= 1 && !doubleWhole;
+  const maxima = value >= 8;
+  const longa = value >= 4 && !maxima;
+  const doubleWhole = value >= 2 && !longa && !maxima;
+  const whole = value >= 1 && !doubleWhole && !longa && !maxima;
   const fill = event.noteheadFill;
   const filled = fill === "void" ? false : fill === "solid" ? true : !whole && value < 1 / 2;
-  const glyph = noteheadGlyphName(event.notehead ?? "normal", filled, whole, doubleWhole);
+  const glyph = noteheadGlyphName(event.notehead ?? "normal", filled, whole, doubleWhole, longa, maxima);
   const head = smuflGlyphMetrics(glyph === "noteheadNull" ? "noteheadBlack" : glyph).width;
   const dot = dotCount(event) * (smuflGlyphMetrics("augmentationDot").width + 0.18);
   const pitches = event.kind === "note" ? [event.pitch] : event.pitches;
@@ -46,12 +48,14 @@ function eventWidth(event: ScoreEvent, percussionInstruments: ReadonlyMap<string
   }
   if (event.kind === "unpitched") {
     const value = event.duration.numerator / event.duration.denominator;
-    const doubleWhole = value >= 2;
-    const whole = value >= 1 && !doubleWhole;
+    const maxima = value >= 8;
+    const longa = value >= 4 && !maxima;
+    const doubleWhole = value >= 2 && !longa && !maxima;
+    const whole = value >= 1 && !doubleWhole && !longa && !maxima;
     const fill = event.noteheadFill;
     const filled = fill === "void" ? false : fill === "solid" ? true : !whole && value < 1 / 2;
     const mapping = event.instrumentId === undefined ? undefined : percussionInstruments?.get(event.instrumentId);
-    const glyph = noteheadGlyphName(event.notehead ?? mapping?.notehead ?? "normal", filled, whole, doubleWhole);
+    const glyph = noteheadGlyphName(event.notehead ?? mapping?.notehead ?? "normal", filled, whole, doubleWhole, longa, maxima);
     const dot = dotCount(event) * (smuflGlyphMetrics("augmentationDot").width + 0.18);
     return smuflGlyphMetrics(glyph === "noteheadNull" ? "noteheadBlack" : glyph).width + dot;
   }
