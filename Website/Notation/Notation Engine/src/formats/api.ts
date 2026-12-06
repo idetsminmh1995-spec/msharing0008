@@ -1,6 +1,7 @@
 import { summarizeDiagnostics, type Diagnostic } from "../diagnostics.js";
 import type { ScoreDocument } from "../document/model.js";
 import { exportMusicXml } from "../export/musicxml.js";
+import { exportMidi } from "../export/midi.js";
 import { parseMusicXml } from "../import/musicxml.js";
 import { parseMuseScore } from "../import/musescore.js";
 import { parseMidi } from "../import/midi.js";
@@ -174,6 +175,11 @@ export function exportMusic(document: ScoreDocument, formatId: FormatId, _option
   if (!capability.export || capability.adapterVersion === null) {
     const diagnostic: Diagnostic = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `Export adapter for ${formatId} is not implemented; registry status is ${capability.status}` };
     return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion ?? "0", fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic], diagnosticSummary: summarizeDiagnostics([diagnostic]), lossReport: emptyLossReport() };
+  }
+  if (formatId === "midi") {
+    const exported = exportMidi(document);
+    const report = lossReport(exported.diagnostics.map((item) => ({ code: item.code, field: item.code.replace(/^MIDI_EXPORT_/, "").toLowerCase(), action: "omitted" as const, message: item.message })));
+    return { formatId, containerId: "midi-smf", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: exported.data, diagnostics: exported.diagnostics, diagnosticSummary: summarizeDiagnostics(exported.diagnostics), lossReport: report };
   }
   if (formatId !== "musicxml") {
     const diagnostic: Diagnostic = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `No export adapter is available for ${formatId}` };

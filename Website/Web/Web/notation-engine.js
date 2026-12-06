@@ -1691,10 +1691,10 @@ function parseHarmony(node, divisions, id, cursor, staffNumber, diagnostics) {
     ...validStep(bassStep) ? { bass: { step: bassStep, alter: bassAlter } } : {}
   };
 }
-function numericAlter(text2, node, diagnostics) {
-  if (text2 === void 0)
+function numericAlter(text3, node, diagnostics) {
+  if (text3 === void 0)
     return 0;
-  const value = Number(text2);
+  const value = Number(text3);
   if (!Number.isFinite(value)) {
     diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL_ALTER", "Chord-symbol alteration must be finite", node));
     return void 0;
@@ -1922,13 +1922,13 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const lyricSyllables = parseLyricSyllables(node, diagnostics);
   const beamMarkers = parseBeamMarkers(node, diagnostics);
-  const text2 = childText(node, "text");
+  const text3 = childText(node, "text");
   const rest = firstChild(node, "rest");
   if (rest !== void 0) {
     warnUnsupportedChildren(rest, [], diagnostics, "UNSUPPORTED_REST_ELEMENT");
     if (Object.keys(rest.attributes).length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_ATTRIBUTE", "MusicXML rest attributes are not represented by the semantic rest model", rest));
-    if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== void 0 || lyrics.length > 0 || text2 !== void 0 && text2.length > 0)
+    if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== void 0 || lyrics.length > 0 || text3 !== void 0 && text3.length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, string-technique, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
@@ -1948,7 +1948,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
       diagnostics.push(xmlDiagnostic("error", "MISSING_UNPITCHED_DISPLAY_OCTAVE", "Unpitched note requires display-octave", unpitched));
       return null;
     }
-    if (lyrics.length > 0 || lyricSyllables.length > 0 || text2 !== void 0 || stringTechniques.length > 0)
+    if (lyrics.length > 0 || lyricSyllables.length > 0 || text3 !== void 0 || stringTechniques.length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_UNPITCHED_NOTE_METADATA", "Lyrics, text, and string techniques on unpitched notes are not represented", node));
     const instrumentId = attr(firstChild(node, "instrument"), "id");
     if (instrumentId !== void 0 && instrumentId.trim().length === 0)
@@ -1983,7 +1983,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     ...stringTechniques.length === 0 ? {} : { stringTechniques },
     ...lyrics.length === 0 ? {} : { lyrics },
     ...lyricSyllables.length === 0 ? {} : { lyricSyllables },
-    ...text2 === void 0 || text2.length === 0 ? {} : { text: text2 },
+    ...text3 === void 0 || text3.length === 0 ? {} : { text: text3 },
     ...tablature === void 0 ? {} : { tablature }
   };
 }
@@ -2026,8 +2026,8 @@ function parseLyricSyllables(node, diagnostics) {
     if (Object.keys(lyric.attributes).some((name) => name !== "number"))
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_ATTRIBUTE", "Unsupported MusicXML lyric attributes were ignored", lyric));
     const verse = attr(lyric, "number") ?? "1";
-    const text2 = children(lyric, "text").map((textNode) => textNode.text.trim()).join("");
-    if (text2.length === 0) {
+    const text3 = children(lyric, "text").map((textNode) => textNode.text.trim()).join("");
+    if (text3.length === 0) {
       diagnostics.push(xmlDiagnostic("warning", "EMPTY_LYRIC_TEXT", "Lyric text is empty and was not represented", lyric));
       continue;
     }
@@ -2043,7 +2043,7 @@ function parseLyricSyllables(node, diagnostics) {
       diagnostics.push(xmlDiagnostic("warning", "INVALID_LYRIC_EXTEND", `Unsupported lyric extension type ${extendValue}`, extendNode));
     if (extendNode !== void 0 && Object.keys(extendNode.attributes).some((name) => name !== "type"))
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_EXTEND_ATTRIBUTE", "Unsupported lyric extension attributes were ignored", extendNode));
-    result2.push({ verse, text: text2, ...syllabic === void 0 ? {} : { syllabic }, ...elision === void 0 ? {} : { elision }, ...extend === void 0 ? {} : { extend } });
+    result2.push({ verse, text: text3, ...syllabic === void 0 ? {} : { syllabic }, ...elision === void 0 ? {} : { elision }, ...extend === void 0 ? {} : { extend } });
   }
   return result2;
 }
@@ -2948,8 +2948,8 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
   if (articulations.length > 0 || articulationPlacement !== void 0)
     notations.push(`<articulations${articulationPlacement === void 0 ? "" : ` placement="${articulationPlacement}"`}>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml2(item)}</other-articulation>`).join("")}</articulations>`);
   const lyricSyllables = "lyricSyllables" in event ? event.lyricSyllables ?? [] : [];
-  const lyrics = lyricSyllables.length > 0 ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml2(lyric.verse)}">${lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml2(lyric.text)}</text>${lyric.elision === void 0 ? "" : `<elision>${escapeXml2(lyric.elision)}</elision>`}${lyric.extend === void 0 ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("") : "lyrics" in event ? (event.lyrics ?? []).map((text3) => `<lyric><text>${escapeXml2(text3)}</text></lyric>`).join("") : "";
-  const text2 = "text" in event && event.text ? `<text>${escapeXml2(event.text)}</text>` : "";
+  const lyrics = lyricSyllables.length > 0 ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml2(lyric.verse)}">${lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml2(lyric.text)}</text>${lyric.elision === void 0 ? "" : `<elision>${escapeXml2(lyric.elision)}</elision>`}${lyric.extend === void 0 ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("") : "lyrics" in event ? (event.lyrics ?? []).map((text4) => `<lyric><text>${escapeXml2(text4)}</text></lyric>`).join("") : "";
+  const text3 = "text" in event && event.text ? `<text>${escapeXml2(event.text)}</text>` : "";
   const tabPositions = event.kind === "note" ? event.tablature === void 0 ? [] : [event.tablature] : event.kind === "chord" ? event.tablaturePositions ?? [] : [];
   if (tabPositions.length > 0)
     for (const position of tabPositions) {
@@ -2962,7 +2962,7 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
     notations.push(`<technical>${techniques}</technical>`);
   }
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
-  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml2(voice)}</voice>${beams}${notationXml}${text2}${lyrics}<staff>${staff}</staff></note>`;
+  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml2(voice)}</voice>${beams}${notationXml}${text3}${lyrics}<staff>${staff}</staff></note>`;
 }
 function graceNoteXml(grace, voice, staff, divisions, diagnostics) {
   const pitch = grace.pitch;
@@ -3039,6 +3039,140 @@ function gcd(a, b) {
 }
 function lcm(a, b) {
   return Math.abs(a * b) / gcd(a, b);
+}
+
+// dist/export/midi.js
+var PPQ = 480;
+function exportMidi(document) {
+  const diagnostics = [];
+  const tracks = document.parts.map((part, index) => exportPart(part, index, diagnostics));
+  const header = new Uint8Array(14);
+  text(header, 0, "MThd");
+  u32(header, 4, 6);
+  u16(header, 8, tracks.length > 1 ? 1 : 0);
+  u16(header, 10, tracks.length);
+  u16(header, 12, PPQ);
+  const chunks = [header, ...tracks.map((track) => {
+    const chunk = new Uint8Array(8 + track.length);
+    text(chunk, 0, "MTrk");
+    u32(chunk, 4, track.length);
+    chunk.set(track, 8);
+    return chunk;
+  })];
+  const data = concat(chunks);
+  return { data, diagnostics };
+}
+function exportPart(part, partIndex, diagnostics) {
+  const percussion = part.instrument?.family === "percussion" || part.staves.some((staff) => staff.measures.some((measure) => measure.clef.sign === "percussion"));
+  const channel = percussion ? 9 : midiChannel(partIndex);
+  const events = [];
+  let maxTick = 0;
+  for (const [staffIndex, staff] of part.staves.entries()) {
+    if (staffIndex > 0)
+      diagnostics.push({ severity: "warning", code: "MIDI_EXPORT_STAFF_OMITTED", message: `Part ${part.id} has additional staff ${staff.id}; bounded MIDI export uses the first staff` });
+    if (staffIndex > 0)
+      continue;
+    for (const measure of staff.measures) {
+      if (measure.meter.beats !== 4 || measure.meter.beatUnit !== 4)
+        diagnostics.push({ severity: "warning", code: "MIDI_EXPORT_METER_APPROXIMATED", message: `Measure ${measure.id} meter is approximated as 4/4 for MIDI export` });
+      const measureStart = (measure.number - 1) * PPQ * 4;
+      for (const voice of measure.voices)
+        for (const event of voice.events) {
+          if (event.kind === "rest")
+            continue;
+          const onset = event.onsetPosition === void 0 ? event.onset ?? 0 : timingPositionValue(event.onsetPosition);
+          const start = Math.max(0, Math.round(measureStart + onset * PPQ * 4));
+          const length = Math.max(1, Math.round(durationWhole(event) * PPQ * 4));
+          const notes = event.kind === "note" ? [pitchMidi2(event.pitch)] : event.kind === "chord" ? event.pitches.map(pitchMidi2) : event.kind === "unpitched" ? [percussionMidi(event.instrumentId)] : [];
+          for (const note of notes) {
+            if (note === null) {
+              diagnostics.push({ severity: "warning", code: "MIDI_EXPORT_PERCUSSION_UNSUPPORTED", message: `Event ${event.id} has no bounded percussion MIDI mapping and was omitted` });
+              continue;
+            }
+            events.push({ tick: start, note, end: start + length, velocity: 96 });
+            maxTick = Math.max(maxTick, start + length);
+          }
+        }
+    }
+  }
+  const bytes = [];
+  addVlq(bytes, 0);
+  addMeta(bytes, 3, new TextEncoder().encode(part.name));
+  const tempo = firstTempo(part);
+  if (tempo !== void 0) {
+    addVlq(bytes, 0);
+    bytes.push(255, 81, 3, tempo >> 16 & 255, tempo >> 8 & 255, tempo & 255);
+  }
+  const midiEvents = events.flatMap((event) => [{ tick: event.tick, order: 1, bytes: [144 | channel, event.note, event.velocity] }, { tick: event.end, order: 0, bytes: [128 | channel, event.note, 0] }]).sort((a, b) => a.tick - b.tick || a.order - b.order || a.bytes[1] - b.bytes[1]);
+  let cursor = 0;
+  for (const event of midiEvents) {
+    addVlq(bytes, event.tick - cursor);
+    bytes.push(...event.bytes);
+    cursor = event.tick;
+  }
+  addVlq(bytes, Math.max(0, maxTick - cursor));
+  bytes.push(255, 47, 0);
+  return Uint8Array.from(bytes);
+}
+function durationWhole(event) {
+  return event.duration.numerator / event.duration.denominator;
+}
+function firstTempo(part) {
+  const tempo = part.staves[0]?.measures.find((measure) => measure.tempo)?.tempo;
+  if (tempo === void 0)
+    return void 0;
+  return Math.max(1, Math.min(16777215, Math.round(6e7 / tempo.beatsPerMinute)));
+}
+function midiChannel(index) {
+  const candidate = index % 15;
+  return candidate >= 9 ? candidate + 1 : candidate;
+}
+function pitchMidi2(pitch) {
+  const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  return Math.max(0, Math.min(127, (pitch.octave + 1) * 12 + (semitones[pitch.step] ?? 0) + pitch.alter));
+}
+function percussionMidi(id) {
+  const map = { "midi-kick": 36, "midi-snare": 38, "midi-closed-hi-hat": 42, "midi-low-tom": 45, "midi-open-hi-hat": 46, "midi-crash": 49, "midi-high-tom": 50, "midi-ride": 51, "midi-tambourine": 54, "midi-cowbell": 56, "midi-triangle": 81 };
+  return id === void 0 ? null : map[id] ?? null;
+}
+function addMeta(bytes, type, data) {
+  bytes.push(255, type);
+  addVlq(bytes, data.length);
+  bytes.push(...data);
+}
+function addVlq(bytes, value) {
+  let buffer = value & 127;
+  while ((value >>= 7) > 0)
+    buffer = buffer << 8 | (value & 127 | 128);
+  for (; ; ) {
+    bytes.push(buffer & 255);
+    if ((buffer & 128) === 0)
+      break;
+    buffer >>= 8;
+  }
+}
+function concat(chunks) {
+  const result2 = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    result2.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result2;
+}
+function text(bytes, offset, value) {
+  for (let index = 0; index < value.length; index += 1)
+    bytes[offset + index] = value.charCodeAt(index);
+}
+function u16(bytes, offset, value) {
+  bytes[offset] = value >> 8 & 255;
+  bytes[offset + 1] = value & 255;
+}
+function u32(bytes, offset, value) {
+  bytes[offset] = value >>> 24 & 255;
+  bytes[offset + 1] = value >>> 16 & 255;
+  bytes[offset + 2] = value >>> 8 & 255;
+  bytes[offset + 3] = value & 255;
 }
 
 // dist/music/navigation.js
@@ -6278,7 +6412,7 @@ function unionBounds3(rects) {
 
 // node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
-var u16 = Uint16Array;
+var u162 = Uint16Array;
 var i32 = Int32Array;
 var fleb = new u8([
   0,
@@ -6353,7 +6487,7 @@ var fdeb = new u8([
 ]);
 var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
 var freb = function(eb, start) {
-  var b = new u16(31);
+  var b = new u162(31);
   for (var i = 0; i < 31; ++i) {
     b[i] = start += 1 << eb[i - 1];
   }
@@ -6372,7 +6506,7 @@ fl[28] = 258, revfl[258] = 28;
 var _b = freb(fdeb, 0);
 var fd = _b.b;
 var revfd = _b.r;
-var rev = new u16(32768);
+var rev = new u162(32768);
 for (i = 0; i < 32768; ++i) {
   x = (i & 43690) >> 1 | (i & 21845) << 1;
   x = (x & 52428) >> 2 | (x & 13107) << 2;
@@ -6384,18 +6518,18 @@ var i;
 var hMap = function(cd, mb, r) {
   var s = cd.length;
   var i = 0;
-  var l = new u16(mb);
+  var l = new u162(mb);
   for (; i < s; ++i) {
     if (cd[i])
       ++l[cd[i] - 1];
   }
-  var le = new u16(mb);
+  var le = new u162(mb);
   for (i = 1; i < mb; ++i) {
     le[i] = le[i - 1] + l[i - 1] << 1;
   }
   var co;
   if (r) {
-    co = new u16(1 << mb);
+    co = new u162(1 << mb);
     var rvb = 15 - mb;
     for (i = 0; i < s; ++i) {
       if (cd[i]) {
@@ -6408,7 +6542,7 @@ var hMap = function(cd, mb, r) {
       }
     }
   } else {
-    co = new u16(s);
+    co = new u162(s);
     for (i = 0; i < s; ++i) {
       if (cd[i]) {
         co[i] = rev[le[cd[i] - 1]++] >> 15 - cd[i];
@@ -7012,11 +7146,11 @@ var entries = [
     mediaTypes: ["audio/midi", "audio/x-midi"],
     status: "supported-subset",
     import: true,
-    export: false,
+    export: true,
     fidelityClass: "event-timing",
     adapterVersion: "1",
     supportedFields: ["SMF format 0/1", "PPQ division", "tempo meta events", "pitched note-on/note-off durations", "MIDI channel grouping", "bounded channel-10 percussion note mapping", "track-name part/staff labels"],
-    knownLosses: ["unsupported percussion note numbers", "unsupported meta events", "controllers/programs", "arbitrary quantization", "page engraving, lyrics, voices, and editorial layout"],
+    knownLosses: ["additional staves", "unsupported percussion note numbers", "unsupported meta events", "controllers/programs", "arbitrary quantization", "page engraving, lyrics, voices, and editorial layout"],
     fixturePaths: ["test/fixtures/format-phase-f-midi.mid"],
     verificationCommand: "npm run verify"
   },
@@ -7224,12 +7358,12 @@ function detectMusicFormat(input, options = {}) {
     }
   } else {
     containerId = "plain-text";
-    const text2 = decodeTextPrefix(bytes);
-    if (text2 === null) {
+    const text3 = decodeTextPrefix(bytes);
+    if (text3 === null) {
       return result(null, containerId, [], evidence, [{ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "Text format detection supports UTF-8 input only; the byte sequence is not valid UTF-8" }]);
     }
-    const root = findXmlRoot(text2);
-    if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text2)) {
+    const root = findXmlRoot(text3);
+    if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text3)) {
       diagnostics.push({ severity: "error", code: "XML_DTD_FORBIDDEN", message: "XML DTD and entity declarations are disabled for untrusted score input" });
       return result(null, containerId, [], evidence, diagnostics);
     }
@@ -7245,11 +7379,11 @@ function detectMusicFormat(input, options = {}) {
       formatId = "mei";
       candidates = [formatId];
       evidence.push({ kind: "structure", value: "XML mei root", strength: "strong" });
-    } else if (looksLikeAbc(text2)) {
+    } else if (looksLikeAbc(text3)) {
       formatId = "abc";
       candidates = [formatId];
       evidence.push({ kind: "structure", value: "ABC reference fields and key header", strength: "strong" });
-    } else if (looksLikeLilypond(text2)) {
+    } else if (looksLikeLilypond(text3)) {
       formatId = "lilypond";
       candidates = [formatId];
       evidence.push({ kind: "structure", value: "LilyPond source directive", strength: "strong" });
@@ -7371,14 +7505,14 @@ var percussionNotes = [
 ];
 function parseMidi(input, maxEvents = 1e5) {
   const diagnostics = [];
-  if (input.byteLength < 14 || text(input, 0, 4) !== "MThd")
+  if (input.byteLength < 14 || text2(input, 0, 4) !== "MThd")
     return failure2("MIDI_HEADER_INVALID", "MIDI input must begin with an MThd header", diagnostics);
-  const headerLength = u32(input, 4);
+  const headerLength = u322(input, 4);
   if (headerLength !== 6 || input.byteLength < 14 + headerLength)
     return failure2("MIDI_HEADER_INVALID", "MIDI header length must be exactly 6 bytes", diagnostics);
-  const format2 = u162(input, 8);
-  const trackCount = u162(input, 10);
-  const division = u162(input, 12);
+  const format2 = u163(input, 8);
+  const trackCount = u163(input, 10);
+  const division = u163(input, 12);
   if (format2 > 1 || trackCount === 0 || (division & 32768) !== 0 || division === 0)
     return failure2("MIDI_HEADER_UNSUPPORTED", "Only format 0/1 MIDI with positive PPQ division is supported", diagnostics);
   let offset = 14;
@@ -7387,9 +7521,9 @@ function parseMidi(input, maxEvents = 1e5) {
   const channels = /* @__PURE__ */ new Set();
   const channelNames = /* @__PURE__ */ new Map();
   for (let track = 0; track < trackCount; track += 1) {
-    if (offset + 8 > input.byteLength || text(input, offset, 4) !== "MTrk")
+    if (offset + 8 > input.byteLength || text2(input, offset, 4) !== "MTrk")
       return failure2("MIDI_TRACK_INVALID", `MIDI track ${track + 1} header is invalid`, diagnostics);
-    const length = u32(input, offset + 4);
+    const length = u322(input, offset + 4);
     const start = offset + 8;
     const end = start + length;
     if (end > input.byteLength)
@@ -7586,13 +7720,13 @@ function readVlq(bytes, start) {
   }
   return null;
 }
-function u162(bytes, offset) {
+function u163(bytes, offset) {
   return bytes[offset] << 8 | bytes[offset + 1];
 }
-function u32(bytes, offset) {
+function u322(bytes, offset) {
   return bytes[offset] * 16777216 + (bytes[offset + 1] << 16) + (bytes[offset + 2] << 8) + bytes[offset + 3];
 }
-function text(bytes, offset, length) {
+function text2(bytes, offset, length) {
   return String.fromCharCode(...bytes.subarray(offset, offset + length));
 }
 function failure2(code, message, diagnostics) {
@@ -7775,6 +7909,11 @@ function exportMusic(document, formatId, _options = {}) {
     const diagnostic2 = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `Export adapter for ${formatId} is not implemented; registry status is ${capability.status}` };
     return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion ?? "0", fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic2], diagnosticSummary: summarizeDiagnostics([diagnostic2]), lossReport: emptyLossReport() };
   }
+  if (formatId === "midi") {
+    const exported2 = exportMidi(document);
+    const report2 = lossReport(exported2.diagnostics.map((item) => ({ code: item.code, field: item.code.replace(/^MIDI_EXPORT_/, "").toLowerCase(), action: "omitted", message: item.message })));
+    return { formatId, containerId: "midi-smf", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: exported2.data, diagnostics: exported2.diagnostics, diagnosticSummary: summarizeDiagnostics(exported2.diagnostics), lossReport: report2 };
+  }
   if (formatId !== "musicxml") {
     const diagnostic2 = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `No export adapter is available for ${formatId}` };
     return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic2], diagnosticSummary: summarizeDiagnostics([diagnostic2]), lossReport: emptyLossReport() };
@@ -7833,6 +7972,7 @@ export {
   engraveScore,
   eventAnchor,
   eventX,
+  exportMidi,
   exportMusic,
   exportMusicXml,
   flagForDuration,

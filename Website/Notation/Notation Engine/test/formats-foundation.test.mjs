@@ -134,10 +134,10 @@ test("public import/export routes the declared MusicXML subset and reports unsup
   assert.ok(codes(unsupported).includes("FORMAT_ADAPTER_NOT_IMPLEMENTED"));
   assert.equal(unsupported.diagnosticSummary.total, unsupported.diagnostics.length);
   assert.equal(unsupported.diagnosticSummary.errors, unsupported.diagnostics.filter(({ severity }) => severity === "error").length);
-  assert.equal(exportMusic(imported.document, "midi").data, null);
-  const unsupportedExport = exportMusic(imported.document, "midi");
-  assert.ok(codes(unsupportedExport).includes("FORMAT_EXPORT_NOT_IMPLEMENTED"));
-  assert.equal(unsupportedExport.diagnosticSummary.total, unsupportedExport.diagnostics.length);
+  const midiExport = exportMusic(imported.document, "midi");
+  assert.ok(midiExport.data instanceof Uint8Array);
+  assert.equal(midiExport.containerId, "midi-smf");
+  assert.equal(midiExport.lossReport.lossy, false);
   assert.equal(importMusic(musicXml, { formatId: "abc" }).document, null);
   assert.ok(codes(importMusic(musicXml, { formatId: "abc" })).includes("FORMAT_SELECTION_MISMATCH"));
   assert.ok(codes(importMusic(musicXml, { limits: { maxTextBytes: 32 } })).includes("FORMAT_TEXT_LIMIT_EXCEEDED"));
@@ -396,4 +396,59 @@ test("unknown, empty, oversized and malformed text inputs produce stable diagnos
   assert.ok(codes(detectMusicFormat("x".repeat(100), { maxInputBytes: 10 })).includes("FORMAT_INPUT_LIMIT_EXCEEDED"));
   assert.ok(codes(detectMusicFormat(new Uint8Array([0xff, 0xfe, 0x00, 0x00]))).includes("UNSUPPORTED_TEXT_ENCODING"));
   assert.ok(codes(detectMusicFormat("ordinary text")).includes("UNSUPPORTED_FILE_FORMAT"));
+});
+
+
+test("bounded MIDI export is deterministic, structurally valid, and timing-round-trips", () => {
+  const source = new Uint8Array(readFileSync(new URL("./fixtures/format-phase-f-midi.mid", import.meta.url)));
+  const imported = importMusic(source, { fileName: "fixture.mid" });
+  assert.ok(imported.document);
+  const first = exportMusic(imported.document, "midi");
+  const second = exportMusic(imported.document, "midi");
+  assert.deepEqual(first.data, second.data);
+  assert.deepEqual(Array.from(first.data?.slice(0, 4) ?? []), [0x4d, 0x54, 0x68, 0x64]);
+  assert.deepEqual(Array.from(first.data?.slice(14, 18) ?? []), [0x4d, 0x54, 0x72, 0x6b]);
+  assert.ok(first.data?.includes(0xff));
+  assert.ok(first.data?.includes(new TextEncoder().encode("MIDI channel 1")[0]));
+  const roundTrip = importMusic(first.data, { fileName: "round-trip.mid" });
+  assert.ok(roundTrip.document);
+  assert.equal(roundTrip.document.parts[0].name, "MIDI channel 1");
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].tempo, { beatsPerMinute: 120, beatUnit: 4 });
+  assert.deepEqual(roundTrip.document.parts[0].staves[0].measures[0].voices[0].events.map(({ pitch, onsetPosition, duration }) => ({ pitch, onsetPosition, duration })), imported.document.parts[0].staves[0].measures[0].voices[0].events.map(({ pitch, onsetPosition, duration }) => ({ pitch, onsetPosition, duration })));
+});
+
+test("bounded MIDI export routes supported percussion to channel 10 and reports explicit losses", () => {
+  const source = new Uint8Array(readFileSync(new URL("./fixtures/format-phase-f-midi.mid", import.meta.url)));
+  const imported = importMusic(source, { fileName: "fixture.mid" });
+  assert.ok(imported.document);
+  const basePart = imported.document.parts[0];
+  const baseMeasure = basePart.staves[0].measures[0];
+  const pitched = baseMeasure.voices[0].events[0];
+  assert.ok(pitched?.kind === "note");
+  const percussionDocument = {
+    ...imported.document,
+    parts: [{
+      ...basePart,
+      name: "Drums",
+      instrument: { name: "Drums", family: "percussion" },
+      staves: [{
+        ...basePart.staves[0],
+        measures: [{
+          ...baseMeasure,
+          clef: { sign: "percussion", line: 2 },
+          voices: [{
+            ...baseMeasure.voices[0],
+            events: [{ kind: "unpitched", id: "kick-1", duration: pitched.duration, onsetPosition: pitched.onsetPosition, displayStep: "C", displayOctave: 4, instrumentId: "midi-kick" }],
+          }],
+        }],
+      }],
+    }],
+  };
+  const exported = exportMusic(percussionDocument, "midi");
+  assert.ok(exported.data instanceof Uint8Array);
+  assert.ok(exported.data.includes(0x99));
+  assert.equal(exported.lossReport.lossy, false);
+  const lossy = exportMusic({ ...percussionDocument, parts: [{ ...percussionDocument.parts[0], staves: [...percussionDocument.parts[0].staves, percussionDocument.parts[0].staves[0]] }] }, "midi");
+  assert.ok(codes(lossy).includes("MIDI_EXPORT_STAFF_OMITTED"));
+  assert.ok(lossy.lossReport.lossy);
 });

@@ -680,6 +680,8 @@ The following phases extend the existing MusicXML work; they do not erase comple
 
 **Acceptance gates:** malformed running status, overlapping notes, missing note-offs, tempo changes, quantization boundaries, sustain/controller policy, and unsupported meta events have deterministic diagnostics. Tests must explicitly show that MIDI import does not claim exact beams, engraving, lyrics, page layout, or editorial intent.
 
+**Implementation status (2026-12-06): Complete for the bounded deterministic event export slice.** MIDI export now emits SMF format 0/1 with PPQ 480, one track per part, stable track names, measure-level tempo, pitched note/chord timing, and the owned channel-10 percussion mapping. The public format API and registry expose MIDI export with `event-timing` fidelity and explicit loss reports. Additional staves, non-4/4 meter approximation, unsupported percussion IDs, controllers/programs, arbitrary quantization, voices, lyrics, engraving, and editorial layout remain outside this bounded slice and are diagnosed or documented as lossy where applicable.
+
 ### Format Phase F — MEI and ABC adapters
 
 **Goal:** Add open text-based notation formats one at a time through independent adapters.

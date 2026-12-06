@@ -95,6 +95,7 @@ export {
 export { parseMusicXml, parseSafeXml, type MusicXmlParseOptions, type MusicXmlParseResult, type SafeXmlParseResult, type XmlNode } from "./import/musicxml.js";
 export { parseMuseScore, type MuseScoreParseResult } from "./import/musescore.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
+export { exportMidi, type MidiExportResult } from "./export/midi.js";
 export {
   buildPlaybackPlan,
   traverseScore,
