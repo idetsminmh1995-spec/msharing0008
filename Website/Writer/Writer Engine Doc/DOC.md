@@ -108,3 +108,23 @@ The Writer component renders controls, not notation. Score parsing, semantics, h
 ### 2026-12-06 verification addendum
 
 The Writer workspace suite is now **5/5 passing**. Its added assertions cover the supported MusicXML picker and Notation Lab's local IndexedDB `File` write, Editor-side one-time read/delete, and no-upload boundary. Chromium exercised the cross-route flow and `.mxl` rejection before the final flat-bundle path adaptation; that browser flow was not repeated afterward. The existing chooser test remains passing.
+
+
+## 2026-12-06 — Screenshot-led Writer Editor Header (visual-only first slice)
+
+**Status:** Implemented as the first Header drawing slice; icon meanings and actions remain unassigned.
+
+The Writer workspace now places a distinct, 42-pixel Editor Header immediately before its existing workspace topbar. The supplied toolbar reference is reproduced as a left-to-right sequence after Back, using neutral numbered control identifiers and accessible labels that explicitly leave meaning and action unconfirmed. The visible group separators and the highlighted second pictogram are represented. All pictogram controls and Back remain disabled; no new action routing was added. The site Main Header (`notation-editor.html`) was not changed. Existing score/workspace controls remain below the new Header for this slice.
+
+The Header uses a full-bleed graphite bar with a responsive horizontal scroll region. Source JS/CSS are mirrored byte-for-byte to `Website/Web/Web/writer-notation-workspace.js` and `.css`.
+
+### Verification
+
+- `node --check notation-workspace.js` passed.
+- `node --test test/notation-workspace.test.mjs` passed **6/6**, including sequence IDs, Back-first placement, disabled action-neutral controls, host integration contracts, and mirror parity.
+- Chromium visual checks at 1339×820 and 390×844 confirmed the Header below the unchanged site Main Header and horizontal overflow at mobile width.
+- `git diff --check` passed.
+
+### Remaining scope
+
+The screenshot contains no labels, so control names, semantic meanings, Back destination, and all actions remain pending user confirmation. The user also noted that further controls will be specified later. Do not enable or wire these placeholders until those details are provided. Sidebar/Bottom Bar work and the broader Editor UI/UX redesign remain separate slices.

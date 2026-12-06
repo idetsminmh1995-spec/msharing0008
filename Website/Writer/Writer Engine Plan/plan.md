@@ -82,7 +82,7 @@ The updated workspace suite passes **5/5**, including static contract checks for
 
 ## Phase 3 — Writer Engine UI/UX direction (2026-12-06)
 
-**အသုံးပြုသူ၏ UI/UX ဦးတည်ချက်; လက်ရှိအဆင့်မှာ Plan သာဖြစ်သည်။** Main Header ကို လုံးဝမပြောင်းရ။ ယခင် full-page screenshot သည် အသုံးပြုသူမလိုချင်သော လက်ရှိပုံစံကိုသာ ပြထားသည်။ နောက်ဆုံးပေးထားသော အလျားလိုက် toolbar screenshot သည် Editor Header controls အတွက် ပထမ reference ဖြစ်ပြီး၊ အသုံးပြုသူက controls ထပ်ထည့်ဦးမည်ဟု ပြောထားသောကြောင့် ဒီစာရင်းသည် မပြီးဆုံးသေးပါ။
+**အသုံးပြုသူ၏ UI/UX ဦးတည်ချက်။** Main Header ကို လုံးဝမပြောင်းရ။ ယခင် full-page screenshot သည် အသုံးပြုသူမလိုချင်သော လက်ရှိပုံစံကိုသာ ပြထားသည်။ နောက်ဆုံးပေးထားသော အလျားလိုက် toolbar screenshot သည် Editor Header အတွက် ပထမ reference ဖြစ်သည်။ အသုံးပြုသူက screenshot ထဲရှိ လက်ရှိ icon အစဉ်ကို Back နောက်တွင် ထားရန် အတည်ပြုထားပြီး၊ နောက်ထပ် controls များကို နောက်ပိုင်း ထပ်ထည့်မည်ဟု ပြောထားသောကြောင့် ဒီစာရင်းသည် မပြီးဆုံးသေးပါ။
 
 ### Page structure requested
 
@@ -95,8 +95,8 @@ The updated workspace suite passes **5/5**, including static contract checks for
 ### Editor Header direction so far
 
 - **Back** ခလုတ်ကို Editor Header ရဲ့ အရှေ့ဆုံး/ဘယ်ဘက်အစမှာထားရန်။
-- Back နောက်တွင် အသုံးပြုသူက note ရေး/ထည့်သွင်းရန် အသုံးပြုမည့်နေရာ သို့မဟုတ် control ကိုထားပြီး၊ ထို့နောက် note controls/items များကို toolbar ပုံထဲက ဘယ်မှညာ အစီအစဉ်အတိုင်း စီရန်။
-- ပုံတွင် မြင်ရသည့်အရာများကို ယာယီအုပ်စုအဖြစ် မှတ်တမ်းတင်ရန်: pencil-like tool နှင့် နောက်ထပ် marker-like tool တစ်ခု၊ note value/duration ပုံသင်္ကေတအမျိုးမျိုး၊ dotted note/rest ဆိုင်ရာသင်္ကေတများ၊ flat/natural/sharp/double-sharp နှင့်ဆင်တူသည့် accidental သင်္ကေတများ၊ beam/tie/tuplet ဆန်သည့် grouping သင်္ကေတများ၊ articulation ဆန်သည့် marks များ၊ ညာဘက်ရှိ `+` နှင့် gear/settings သင်္ကေတ။
+- Back ပြီးချင်း screenshot ထဲက လက်ရှိ icon အားလုံးကို ပုံထဲရှိ ဘယ်မှညာ အစီအစဉ်အတိုင်း ထားရန်။ Screenshot reference ထဲတွင် Back မပါပါ။
+- Screenshot ကို pictogram များ၏ မြင်ရသောပုံသဏ္ဌာန်၊ ဘယ်မှညာအစီအစဉ်၊ အုပ်စုခြားမျဉ်းများနှင့် ဒုတိယ pictogram ပေါ်ရှိ highlight ကိုသာ ပြန်ဆွဲရန် အသုံးပြုပါ။
 - Screenshot တွင် text label များမပါသည့်အတွက် သင်္ကေတတစ်ခုချင်း၏ အမည်၊ အဓိပ္ပါယ်နှင့် action ကို မခန့်မှန်းရ။ အမြင်အားဖြင့် မသေချာသော icons များကို ပုံသဏ္ဌာန်/အုပ်စုအဖြစ်သာ provisional မှတ်ထားပြီး user confirmation ကိုစောင့်ရန်။
 - အသုံးပြုသူက Editor Header controls ထပ်ထည့်ရန်ရှိကြောင်း ပြောထားသည်။ ထို့ကြောင့် လက်ရှိ screenshot သည် toolbar အပြည့်အစုံမဟုတ်သေးဘဲ final UI specification မဟုတ်ပါ။
 
@@ -106,4 +106,4 @@ This requested UI/UX is Writer Engine workspace work. Writer Engine owns the Edi
 
 ### Planning gate / acceptance notes
 
-Implementation မစမီ အသုံးပြုသူပေးမည့် ကျန် Header controls၊ တစ်ခုချင်းစီ၏ အမည်/လုပ်ဆောင်ချက်နှင့် ထပ်မံလိုအပ်သည့် UI အသေးစိတ်များကို ဒီ Plan ထဲတွင် အရင်ထည့်ရန်။ နောက်ပိုင်း implementation တွင် Main Header ကို byte-for-byte မပြောင်းဘဲ ထားရမည်၊ Editor Header/Workspace/Sidebar/Bottom Bar ကို သတ်မှတ်ထားသည့်အစီအစဉ်အတိုင်း စီရမည်၊ Sidebar မြှားက ဖျောက်/ပြန်ဖော်နိုင်ရမည်၊ user အတည်ပြုပြီးသော controls များကိုသာ အကောင်အထည်ဖော်ရမည်။ ဒီ Plan update တစ်ခုတည်းကြောင့် Editor UI code သို့မဟုတ် styling ကို ပြင်ဆင်ခွင့်မရှိပါ။
+အသုံးပြုသူက screenshot toolbar ကို အရင်ဆုံး ဆွဲရန် အတည်ပြုထားသည်။ ပထမ slice တွင် Main Header ကို byte-for-byte မပြောင်းဘဲ၊ Back ပြီးနောက် screenshot icon အစဉ်ကို visual-only, disabled placeholder များအဖြစ် ပြရန်; icon တစ်ခုချင်း၏ အမည်/action သို့မဟုတ် ထပ်မံထည့်မည့် controls များကို မခန့်မှန်းရန်။ နောက်ထပ် controls နှင့် function များကို အသုံးပြုသူပေးသည့်အခါ Plan ထဲသို့ ထည့်ပြီးမှ wire လုပ်ရန်။ Sidebar/Bottom Bar နှင့် ကျန် Workspace redesign ကို သီးခြားအဆင့်များအဖြစ် ဆက်လုပ်ရန်။

@@ -1,6 +1,7 @@
 export function createNotationWorkspaceMarkup() {
   return `
     <section class="writer-workspace" aria-label="Notation Editor workspace">
+      ${renderEditorHeader()}
       <div class="writer-workspace__topbar">
         <div class="writer-workspace__brand">
           <p class="writer-workspace__eyebrow">Writer Engine</p>
@@ -200,4 +201,83 @@ export function mountNotationWorkspace(root, handlers = {}) {
     query("[data-action=play]").disabled = !enabled;
   };
   return { setState, showPages, setSoundEnabled };
+}
+
+
+const editorSvg = (content) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${content}</svg>`;
+const editorStroke = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
+
+function editorNoteGlyph({ flags = 0, open = false, stem = true, dotted = false } = {}) {
+  const head = `<ellipse cx="8.5" cy="18" rx="3.2" ry="2.15" transform="rotate(-25 8.5 18)" fill="${open ? "none" : "currentColor"}" stroke="currentColor" stroke-width="1.5"/>`;
+  const stemPath = stem ? `<path d="M11.4 17.2V4.1" ${editorStroke}/>` : "";
+  const flagPaths = Array.from({ length: flags }, (_, index) => {
+    const y = 4.2 + index * 2.6;
+    return `<path d="M11.5 ${y}c5.2.8 6.8 3.2 4.2 6.1" ${editorStroke}/>`;
+  }).join("");
+  const dot = dotted ? '<circle cx="19.2" cy="16.3" r="1.05" fill="currentColor"/>' : "";
+  return editorSvg(`${stemPath}${flagPaths}${head}${dot}`);
+}
+
+const editorFlatGlyph = (offset = 0) => `<path d="M${8 + offset} 3.5v16c4-1 6-3 6-6s-3-4-6-1" ${editorStroke}/>`;
+const editorDoubleFlatGlyph = editorSvg(editorFlatGlyph(-2) + editorFlatGlyph(4));
+const editorSharpGlyph = editorSvg(`<path d="M9 4v16M15 3v16M5.5 9.5h13M5 14.8h13" ${editorStroke}/>`);
+const editorDoubleSharpGlyph = editorSvg(`<path d="m7 6 10 12M17 6 7 18M5.5 12h13" ${editorStroke}/>`);
+const editorNaturalGlyph = editorSvg(`<path d="M8 4v13l8-3V4M8 11l8-3v12" ${editorStroke}/>`);
+const editorBeamGlyph = editorSvg(`<g ${editorStroke}><path d="M6 17V8M12 17V5M18 17V7M6 8h12M6 11h12"/></g><ellipse cx="4.5" cy="17.8" rx="2.4" ry="1.7" transform="rotate(-25 4.5 17.8)" fill="currentColor"/><ellipse cx="10.5" cy="17.8" rx="2.4" ry="1.7" transform="rotate(-25 10.5 17.8)" fill="currentColor"/><ellipse cx="16.5" cy="17.8" rx="2.4" ry="1.7" transform="rotate(-25 16.5 17.8)" fill="currentColor"/>`);
+
+const EDITOR_HEADER_GLYPHS = {
+  pencil: editorSvg(`<path d="m4 17.8 10.9-11a2.1 2.1 0 0 1 3 3L6 21H3.5v-2.5Z" ${editorStroke}/><path d="m13.5 8.4 3 3" ${editorStroke}/>`),
+  marker: editorSvg(`<path d="M12 3.2 18.6 10l-6.6 10.8L5.4 10Z" ${editorStroke}/><path d="M5.4 10h13.2M9.1 16h5.8" ${editorStroke}/><path d="M10 3.2h4" ${editorStroke}/>`),
+  noteFourFlags: editorNoteGlyph({ flags: 4 }),
+  noteThreeFlags: editorNoteGlyph({ flags: 3 }),
+  noteTwoFlags: editorNoteGlyph({ flags: 2 }),
+  noteOneFlag: editorNoteGlyph({ flags: 1 }),
+  noteQuarter: editorNoteGlyph(),
+  noteHalf: editorNoteGlyph({ open: true }),
+  noteWhole: editorNoteGlyph({ open: true, stem: false }),
+  noteDotted: editorNoteGlyph({ dotted: true }),
+  quarterRest: editorSvg(`<path d="m13 3.8-5.4 6 5.2 2.1-5.2 5.8 5.7 2.5" ${editorStroke}/><path d="M13.2 4v15.6" ${editorStroke}/>`),
+  doubleFlat: editorDoubleFlatGlyph,
+  flat: editorSvg(editorFlatGlyph()),
+  natural: editorNaturalGlyph,
+  sharp: editorSharpGlyph,
+  doubleSharp: editorDoubleSharpGlyph,
+  tie: editorSvg(`<path d="M4 8.5c1.3 7 14.7 7 16 0" ${editorStroke}/><ellipse cx="4" cy="7" rx="2.2" ry="1.5" transform="rotate(-25 4 7)" fill="currentColor"/><ellipse cx="20" cy="7" rx="2.2" ry="1.5" transform="rotate(-25 20 7)" fill="currentColor"/>`),
+  beam: editorBeamGlyph,
+  marcato: editorSvg(`<path d="m6 7 6 10 6-10" ${editorStroke}/>`),
+  accent: editorSvg(`<path d="m6 6 12 6-12 6" ${editorStroke}/>`),
+  tenuto: editorSvg(`<path d="M5 12h14" ${editorStroke}/>`),
+  staccato: editorSvg('<circle cx="12" cy="12" r="2" fill="currentColor"/>'),
+  tuplet: editorSvg(`<text x="12" y="8" text-anchor="middle" fill="currentColor" font-size="8" font-family="Arial, sans-serif">3</text><path d="M5 11h14M7 11v6M12 11v6M17 11v6" ${editorStroke}/><ellipse cx="6" cy="18" rx="2" ry="1.4" transform="rotate(-25 6 18)" fill="currentColor"/><ellipse cx="11" cy="18" rx="2" ry="1.4" transform="rotate(-25 11 18)" fill="currentColor"/><ellipse cx="16" cy="18" rx="2" ry="1.4" transform="rotate(-25 16 18)" fill="currentColor"/>`),
+  slur: editorSvg(`<path d="M3 15c4-9 14-9 18 0" ${editorStroke}/>`),
+  noteOne: editorSvg(`${editorNoteGlyph({ flags: 1 }).replace(/^<svg[^>]*>|<\/svg>$/g, "")}<text x="19" y="8" fill="currentColor" font-size="7" font-family="Arial, sans-serif">1</text>`),
+  noteTwo: editorSvg(`${editorNoteGlyph({ flags: 1 }).replace(/^<svg[^>]*>|<\/svg>$/g, "")}<text x="19" y="8" fill="currentColor" font-size="7" font-family="Arial, sans-serif">2</text>`),
+  plus: editorSvg(`<path d="M12 5v14M5 12h14" ${editorStroke}/>`),
+  settings: editorSvg(`<path d="M12 3.5 14 4l.8 2 1.8.9 2-.7 1.3 1.8-.9 1.9.1 2.1 1.5 1.5-1 2-2.2-.1-1.5 1.4-.4 2.1h-2.4l-.8-2-1.9-.8-1.9.8-1.5-1.8.7-2-1-1.8-2-.7v-2.3l2.1-.6.9-1.9-.6-2 1.7-1.4 2 .7 1.8-.9.8-2.1Z" ${editorStroke}/><circle cx="12" cy="12" r="3" ${editorStroke}/>`),
+};
+
+const EDITOR_HEADER_CONTROL_GLYPHS = Object.values(EDITOR_HEADER_GLYPHS);
+const EDITOR_HEADER_GROUP_SIZES = [2, 9, 5, 2, 4, 4, 2];
+
+function renderEditorHeader() {
+  let controlNumber = 0;
+  const groups = EDITOR_HEADER_GROUP_SIZES.map((groupSize, groupIndex) => `
+    <span class="writer-editor-header__group" role="group" aria-label="Editor control group ${groupIndex + 1}">
+      ${Array.from({ length: groupSize }, () => {
+        controlNumber += 1;
+        const sequence = String(controlNumber).padStart(2, "0");
+        const referenceState = controlNumber === 2 ? " writer-editor-header__control--reference-highlight" : "";
+        return `<button class="writer-editor-header__control${referenceState}" type="button" data-editor-control="control-${sequence}" aria-label="Editor control ${sequence}; meaning and action not confirmed" title="Meaning and action to be confirmed" disabled>${EDITOR_HEADER_CONTROL_GLYPHS[controlNumber - 1]}</button>`;
+      }).join("")}
+    </span>`).join("");
+  return `
+    <header class="writer-editor-header" data-editor-header aria-label="Writer Editor Header">
+      <button class="writer-editor-header__back" type="button" data-editor-header-back aria-label="Back; destination not assigned" title="Back destination to be confirmed" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></svg>
+        <span>Back</span>
+      </button>
+      <div class="writer-editor-header__items" role="toolbar" aria-label="Editor pictograms; actions not assigned">
+        ${groups}
+      </div>
+    </header>`;
 }

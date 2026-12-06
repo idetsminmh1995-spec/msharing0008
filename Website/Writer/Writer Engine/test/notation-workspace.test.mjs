@@ -42,6 +42,25 @@ test("workspace markup exposes the approved score, notation and sound controls",
   assert.ok(markup.includes('accept=".xml,.musicxml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml"'));
 });
 
+test("Editor Header places Back before the confirmed screenshot icons as action-neutral placeholders", () => {
+  const markup = createNotationWorkspaceMarkup();
+  const headerStart = markup.indexOf('<header class="writer-editor-header"');
+  const headerEnd = markup.indexOf("</header>", headerStart) + "</header>".length;
+  const workspaceTopbar = markup.indexOf('<div class="writer-workspace__topbar">');
+  assert.ok(headerStart >= 0 && headerStart < workspaceTopbar, "Editor Header must lead the workspace beneath the site Main Header");
+  const header = markup.slice(headerStart, headerEnd);
+  assert.ok(header.indexOf("data-editor-header-back") < header.indexOf('data-editor-control="control-01"'), "Back must precede the first screenshot pictogram");
+  assert.deepEqual([...header.matchAll(/data-editor-control="(control-\d+)"/g)].map(([, id]) => id),
+    Array.from({ length: 28 }, (_, index) => `control-${String(index + 1).padStart(2, "0")}`));
+  const controls = [...header.matchAll(/<button class="writer-editor-header__control[^>]*>/g)].map(([tag]) => tag);
+  assert.equal(controls.length, 28);
+  assert.ok(controls.every((tag) => /\sdisabled>/.test(tag)), "pictogram controls must remain disabled until their actions are confirmed");
+  assert.doesNotMatch(header, /data-action=/, "actions must not be guessed before the user confirms them");
+  assert.doesNotMatch(header, /data-editor-icon=/, "ambiguous pictograms must use neutral identifiers");
+  assert.match(header, /Back; destination not assigned/);
+  assert.match(header, /meaning and action not confirmed/);
+});
+
 test("host adapter consumes public Notation and Sound Engine APIs and stores drafts locally", async () => {
   const source = await readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8");
   for (const contract of [
