@@ -74,7 +74,8 @@ test("engraves collision-aware deterministic hairpin geometry and accessible vec
   assert.match(firstSvg.svg, /data-kind="hairpin"[^>]+data-type="crescendo"/);
   assert.match(firstSvg.svg, /data-kind="hairpin"[^>]+data-type="diminuendo"/);
   assert.match(firstSvg.svg, /aria-label="crescendo hairpin"/);
-  assert.match(firstSvg.svg, /<path d="M [^\"]+ L [^\"]+ M [^\"]+ L [^\"]+"/);
+  assert.match(firstSvg.svg, /data-glyph-id="dynamicCrescendoHairpin"/);
+  assert.match(firstSvg.svg, /data-glyph-id="dynamicDiminuendoHairpin"/);
   assert.doesNotMatch(firstSvg.svg, /data-kind="hairpin"[^>]+data-glyph-id="text-fallback"/);
 });
 

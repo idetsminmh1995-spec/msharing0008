@@ -245,6 +245,44 @@ export function articulationGlyphName(value: string, placement: ArticulationPlac
   return `${stem}${placement === "below" ? "Below" : "Above"}`;
 }
 
+const DYNAMIC_GLYPHS: Readonly<Record<string, string>> = {
+  p: "dynamicPiano",
+  pp: "dynamicPP",
+  ppp: "dynamicPPP",
+  pppp: "dynamicPPPP",
+  ppppp: "dynamicPPPPP",
+  pppppp: "dynamicPPPPPP",
+  f: "dynamicForte",
+  ff: "dynamicFF",
+  fff: "dynamicFFF",
+  ffff: "dynamicFFFF",
+  fffff: "dynamicFFFFF",
+  ffffff: "dynamicFFFFFF",
+  m: "dynamicMezzo",
+  mp: "dynamicMP",
+  mf: "dynamicMF",
+  s: "dynamicSforzando",
+  sf: "dynamicSforzando",
+  sfp: "dynamicSforzandoPiano",
+  sfpp: "dynamicSforzandoPianissimo",
+  sfzp: "dynamicSforzandoPiano",
+  z: "dynamicZ",
+  sfz: "dynamicSforzato",
+  sffz: "dynamicSforzatoFF",
+  sfffz: "dynamicSforzatoFF",
+  fz: "dynamicForzando",
+  r: "dynamicRinforzando",
+  rf: "dynamicRinforzando",
+  rfz: "dynamicRinforzando1",
+  pf: "dynamicPF",
+  fp: "dynamicFortePiano",
+  n: "dynamicNiente",
+};
+
+export function dynamicGlyphName(value: string): string | undefined {
+  return DYNAMIC_GLYPHS[value.trim().toLowerCase()];
+}
+
 const FLAG_COUNTS: Readonly<Record<number, string>> = { 1: "8th", 2: "16th", 3: "32nd", 4: "64th", 5: "128th" };
 
 export function flagGlyphName(count: number, direction: GlyphDirection): string {

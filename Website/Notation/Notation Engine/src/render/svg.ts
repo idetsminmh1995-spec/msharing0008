@@ -17,6 +17,7 @@ import {
   accidentalGlyphName,
   articulationGlyphName,
   clefGlyphName,
+  dynamicGlyphName,
   flagGlyphName,
   noteheadGlyphName,
   placeSmuflGlyph,
@@ -225,9 +226,11 @@ function renderNotehead(item: NoteheadGeometry): string {
   const staffSpace = item.staffSpace;
   const ledgerLines = renderLedgerLines(item, staffSpace);
   const label = `${item.grace ? "grace note" : item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`;
-  const slash = item.graceSlash
-    ? primitiveElement(`${item.sourceId}-slash`, "grace-slash", item.bounds, `<path d="M ${formatNumber(item.bounds.x)} ${formatNumber(item.bounds.y + item.bounds.height)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(item.bounds.y)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"/>`, "grace slash")
-    : "";
+  const slash = item.graceSlashGlyph !== undefined && item.graceSlashBounds !== undefined
+    ? `<g id="${idFor(item.graceSlashGlyph, item.sourceId)}" data-kind="grace-slash" data-source-id="${escapeXml(item.sourceId)}" data-event-id="${escapeXml(item.eventId)}" data-glyph-id="${item.graceSlashGlyph}" aria-label="grace slash" data-bounds="${rectString(item.graceSlashBounds)}">${glyphPath(item.graceSlashGlyph, item.graceSlashBounds)}</g>`
+    : item.graceSlash
+      ? primitiveElement(`${item.sourceId}-slash`, "grace-slash", item.bounds, `<path d="M ${formatNumber(item.bounds.x)} ${formatNumber(item.bounds.y + item.bounds.height)} L ${formatNumber(item.bounds.x + item.bounds.width)} ${formatNumber(item.bounds.y)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.08, item.bounds.height * 0.12))}"/>`, "grace slash")
+      : "";
   if (shape === "none") return `${ledgerLines}${slash}`;
   const glyph = noteheadGlyphName(shape, item.filled, item.whole, item.doubleWhole === true, item.longa === true, item.maxima === true);
   const note = element(item, glyph, glyphPath(glyph, item.bounds), label, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
@@ -358,6 +361,10 @@ function renderMark(item: MarkGeometry): string {
   const verse = item.verse === undefined ? "" : ` data-verse="${escapeXml(item.verse)}"`;
   const placement = item.placement === undefined ? "" : ` data-placement="${item.placement}"`;
   if (item.kind === "direction" && (item.value === "segno" || item.value === "coda")) return navigationGlyph(item, item.value, event);
+  if (item.kind === "direction" && item.directionKind === "dynamic") {
+    const glyph = dynamicGlyphName(item.value);
+    if (glyph !== undefined) return renderDirectionGlyph(item, glyph, event, placement);
+  }
   if (item.kind === "hairpin") return renderHairpin(item, placement);
   if (item.kind === "technique" && item.value === "snap-pizzicato") return renderSnapPizzicato(item, event, placement);
   if (item.kind === "technique" && item.value === "open-string") return renderOpenString(item, event, placement);
@@ -383,17 +390,12 @@ function renderOpenString(item: MarkGeometry, event: string, placement: string):
 }
 
 function renderHairpin(item: MarkGeometry, placement: string): string {
-  const { x, width, height } = item.bounds;
-  const centerY = item.anchor.y;
-  const halfGap = height * 0.38;
-  const startClosed = item.value === "crescendo";
-  const upperStart = startClosed ? centerY : centerY - halfGap;
-  const lowerStart = startClosed ? centerY : centerY + halfGap;
-  const upperEnd = startClosed ? centerY - halfGap : centerY;
-  const lowerEnd = startClosed ? centerY + halfGap : centerY;
-  const strokeWidth = Math.max(0.7, height * 0.09);
-  const body = `<path d="M ${formatNumber(x)} ${formatNumber(upperStart)} L ${formatNumber(x + width)} ${formatNumber(upperEnd)} M ${formatNumber(x)} ${formatNumber(lowerStart)} L ${formatNumber(x + width)} ${formatNumber(lowerEnd)}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round"/>`;
-  return `<g id="${idFor("hairpin", item.sourceId)}" data-kind="hairpin" data-source-id="${escapeXml(item.sourceId)}"${placement} data-type="${escapeXml(item.value)}" aria-label="${escapeXml(item.value)} hairpin" data-bounds="${rectString(item.bounds)}">${body}</g>`;
+  const glyph = item.value === "crescendo" ? "dynamicCrescendoHairpin" : "dynamicDiminuendoHairpin";
+  return `<g id="${idFor("hairpin", item.sourceId)}" data-kind="hairpin" data-source-id="${escapeXml(item.sourceId)}"${placement} data-type="${escapeXml(item.value)}" data-glyph-id="${glyph}" aria-label="${escapeXml(item.value)} hairpin" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
+}
+
+function renderDirectionGlyph(item: MarkGeometry, glyph: string, event: string, placement: string): string {
+  return `<g id="${idFor(glyph, item.sourceId)}" data-kind="direction" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="${glyph}" aria-label="${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
 }
 
 function renderArticulation(item: MarkGeometry, glyph: string, placement: string): string {

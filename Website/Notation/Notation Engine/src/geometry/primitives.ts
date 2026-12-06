@@ -41,6 +41,8 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly stemDirection?: "up" | "down";
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
+  readonly graceSlashGlyph?: string;
+  readonly graceSlashBounds?: Rect;
   readonly whole: boolean;
   readonly doubleWhole?: boolean;
   readonly longa?: boolean;

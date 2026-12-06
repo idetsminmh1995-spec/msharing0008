@@ -469,7 +469,7 @@ test("attaches ordered grace notes, retains timing-steal semantics, and engraves
   assert.deepEqual(events.map(({ onsetPosition }) => onsetPosition), [{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 4 }]);
   const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
   assert.match(svg, /data-kind="grace note A4"/);
-  assert.match(svg, /data-primitive="grace-slash"/);
+  assert.match(svg, /data-glyph-id="graceNoteSlashStemUp"/);
 });
 
 test("moves grace-note groups clear of direction marks and their principal note", async () => {

@@ -31,6 +31,7 @@ import {
   dotsForBounds,
   dotsForEvent,
   flagForDuration,
+  graceSlashFor,
   hairpinMark,
   lyricExtenderMark,
   lyricMark,
@@ -751,6 +752,11 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         stems.push(stem);
         const flag = flagForDuration(stem, effective, context.staffSpace);
         if (flag !== undefined) flags.push(flag);
+        const graceSlash = graceSlashFor(head, flag, context.staffSpace);
+        if (graceSlash !== undefined) {
+          const index = noteheads.indexOf(head);
+          if (index >= 0) noteheads[index] = { ...head, graceSlashGlyph: graceSlash.glyph, graceSlashBounds: graceSlash.bounds };
+        }
         beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue, tupletSignature: beamTupletSignature(event) });
       }
     } else if (event.kind === "rest") {
@@ -787,6 +793,11 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
         stems.push(graceStem);
         const graceFlag = flagForDuration(graceStem, { numerator: 1, denominator: 8 }, context.staffSpace * 0.75);
         if (graceFlag !== undefined) flags.push(graceFlag);
+        const graceSlash = graceSlashFor(graceHead, graceFlag, context.staffSpace * 0.75);
+        if (graceSlash !== undefined) {
+          const index = noteheads.indexOf(graceHead);
+          if (index >= 0) noteheads[index] = { ...graceHead, graceSlashGlyph: graceSlash.glyph, graceSlashBounds: graceSlash.bounds };
+        }
       }
       const pitches = event.kind === "note" ? [event.pitch] : event.pitches;
       const eventHeads = pitches.map((pitch, pitchIndex) => makeNotehead(pitchedEvent, pitch, pitchIndex, context));
@@ -821,6 +832,11 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
           stems.push(stem);
           const flag = flagForDuration(stem, effective, context.staffSpace);
           if (flag !== undefined) flags.push(flag);
+          const graceSlash = graceSlashFor(firstHead, flag, context.staffSpace);
+          if (graceSlash !== undefined) {
+            const index = noteheads.indexOf(firstHead);
+            if (index >= 0) noteheads[index] = { ...firstHead, graceSlashGlyph: graceSlash.glyph, graceSlashBounds: graceSlash.bounds };
+          }
           beamInputs.push({ kind: "event", event, onset, heads: eventHeads, stem, representative: stemHead, effectiveValue, tupletSignature: beamTupletSignature(event) });
         }
       }

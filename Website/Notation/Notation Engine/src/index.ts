@@ -219,6 +219,7 @@ export {
   SMUFL_UNITS_PER_STAFF_SPACE,
   accidentalGlyphName,
   articulationGlyphName,
+  dynamicGlyphName,
   clefGlyphName,
   flagGlyphName,
   hasSmuflGlyph,

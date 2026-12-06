@@ -639,3 +639,13 @@ test("cross maps to the plus head and x stays diagonal", () => {
   assert.match(svg, /data-glyph-id="noteheadPlusHalf"/);
   assert.match(svg, /data-glyph-id="noteheadXHalf"/);
 });
+
+test("dynamics use their SMuFL glyphs and an unknown dynamic keeps text", () => {
+  const xml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction><direction-type><dynamics><p/></dynamics></direction-type></direction><direction><direction-type><dynamics><ff/></dynamics></direction-type></direction><direction><direction-type><dynamics><other-dynamics>custom-forte</other-dynamics></dynamics></direction-type></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
+  const parsed = parseMusicXml(xml);
+  assert.ok(parsed.document);
+  const rendered = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document });
+  assert.match(rendered.svg, /data-glyph-id="dynamicPiano"/);
+  assert.match(rendered.svg, /data-glyph-id="dynamicFF"/);
+  assert.match(rendered.svg, /custom-forte/);
+});

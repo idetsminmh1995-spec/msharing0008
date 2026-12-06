@@ -4344,6 +4344,42 @@ git diff --check -> pass
 - The spacing law is a minimum-width reservation plus a `0.6` power share; the flag ink is verified clear in the tested short-note cases, and an overfull measure still diagnoses.
 - Ties and slurs stay computed tapered lenses (SMuFL defines no tie/slur glyph); only their thicknesses come from `engravingDefaults`.
 
+## 2026-12-06 — Bravura-primary glyph audit: dynamics, hairpins and grace slash
+
+**Status:** Implemented and verified. This section re-reads the completed phases with one rule: every musical symbol the engine draws must be a pinned Bravura (SMuFL) glyph unless SMuFL defines no glyph for it.
+
+### Audit findings
+
+Three symbols were not using Bravura and are now fixed:
+
+- **Dynamics were text.** `<dynamics><p/></dynamics>` and friends rendered as a text run. `dynamicGlyphName()` now maps the MusicXML dynamic values to `dynamicPiano` … `dynamicFFFFFF`, `dynamicMezzo`, `dynamicMP`, `dynamicMF`, the sforzando/sforzato family, `dynamicRinforzando`, `dynamicPF`, `dynamicFortePiano`, `dynamicNiente` and `dynamicZ`. `MarkGeometry` now carries `directionKind`, so the renderer can tell a dynamic from a text direction; an `other-dynamics` value with no glyph still falls back to text.
+- **Hairpins were two stroked lines.** `dynamicCrescendoHairpin` / `dynamicDiminuendoHairpin` are closed filled wedges in Bravura; `renderHairpin` now places that glyph in the span's bounds. The collision-aware `hairpinMark` geometry is unchanged.
+- **The grace slash was a hand-drawn line.** `graceNoteSlashStemUp` / `graceNoteSlashStemDown` are now placed from the grace flag's `graceNoteSlashSW`/`NE` (up) or `NW`/`SE` (down) anchors, so the slash crosses the grace note exactly as the font intends. The old primitive line remains only as a fallback when the flag has no slash anchors.
+
+### Glyph coverage guard
+
+`test/glyph-coverage.test.mjs` enumerates every glyph name the mapping functions can produce — 25 notehead shapes × fill/whole/double-whole/longa/maxima, every rest, the six microtonal accidentals, the clefs, the articulations, the flags, the time-signature digits, the dynamic values, segno/coda, snap-pizzicato, the two grace slashes, the two hairpins and the augmentation dot — and fails if any name is outside the pinned Bravura table. `noteheadNull` is the single intentional exception: SMuFL gives it no bbox, and the renderer draws no ink for it.
+
+### Verification evidence
+
+```text
+npm run verify -> pass
+  format:check -> pass
+  bravura:check -> pass; 5 pinned files verified
+  tests -> 276 passed, 0 failed, 0 skipped, 0 TODO
+  release:check -> pass; 74-file private tarball preview
+  bundle -> 439,326 bytes (under the 500,000-byte budget)
+pinned glyphs -> 177
+git diff --check -> pass
+```
+
+### What is still not a glyph, and why
+
+- **Ties, slurs, beams, stems, ledger lines, staff lines and barlines** are geometric by nature; SMuFL defines no glyph for a beam or a staff line, and the engine draws them from the engraving-default thicknesses.
+- **Open-string** has no SMuFL glyph; the renderer draws the conventional circle (documented at the call site).
+- **Tempo, lyrics, chord symbols and plain words** are text, not glyphs; only the dynamic and the navigation marks have SMuFL equivalents.
+- **Fermatas, ornaments, pedals, ottava and tuplet numbers** are parsed or timed but not yet rendered; when they are added they must use `fermataAbove/Below`, the `ornament*` family, `keyboardPedal*`, `ottava*` and `tuplet0`–`tuplet9`. **Repeat barlines and repeat dots** are modelled but not yet drawn; `repeatLeft`/`repeatRight`/`repeatDot` are the glyphs to use.
+
 ## 2026-12-06 — Bounded public diagnostic summary contract
 
 **Status:** Implemented and verified as a host-facing aggregation layer for import/export results. The full diagnostics array remains authoritative and unchanged.

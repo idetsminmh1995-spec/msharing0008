@@ -2,7 +2,7 @@ import type { DirectionMark, DynamicHairpinSpan, NoteEvent, ScoreEvent } from ".
 import type { WrittenDuration } from "../music/primitives.js";
 import type { GeometryMeasureContext, NoteheadGeometry, Point, Rect, StemGeometry } from "./primitives.js";
 import { eventX, staffPositionForPitch } from "./primitives.js";
-import { SMUFL_ENGRAVING_DEFAULTS, SMUFL_UNITS_PER_STAFF_SPACE, flagGlyphName, smuflGlyph, smuflGlyphMetrics } from "../glyphs/smufl.js";
+import { SMUFL_ENGRAVING_DEFAULTS, SMUFL_UNITS_PER_STAFF_SPACE, dynamicGlyphName, flagGlyphName, smuflAnchor, smuflGlyph, smuflGlyphMetrics } from "../glyphs/smufl.js";
 
 export interface BeamGeometry {
   readonly kind: "beam";
@@ -55,6 +55,8 @@ export interface SlurGeometry {
 
 export interface MarkGeometry {
   readonly kind: "direction" | "lyric" | "lyric-hyphen" | "text" | "articulation" | "technique" | "chord-symbol" | "hairpin";
+  /** The DirectionMark kind for a direction mark; the renderer picks its SMuFL glyph. */
+  readonly directionKind?: "tempo" | "dynamic" | "text" | "navigation";
   /** Stable mark/direction identity. */
   readonly sourceId: string;
   /** Semantic note/chord that owns the mark, when applicable. */
@@ -117,6 +119,23 @@ export function flagForDuration(stem: StemGeometry, duration: WrittenDuration, s
     count,
     bounds: { x, y, width, height },
   };
+}
+
+export function graceSlashFor(head: NoteheadGeometry, flag: FlagGeometry | undefined, staffSpace: number): { readonly glyph: string; readonly bounds: Rect } | undefined {
+  if (head.graceSlash !== true || flag === undefined) return undefined;
+  const up = flag.direction === "up";
+  const glyph = up ? "graceNoteSlashStemUp" : "graceNoteSlashStemDown";
+  const data = smuflGlyph(glyph);
+  const flagGlyph = flagGlyphName(flag.count, flag.direction);
+  const flagData = smuflGlyph(flagGlyph);
+  const anchor = smuflAnchor(flagGlyph, up ? "graceNoteSlashSW" : "graceNoteSlashNW");
+  if (data === undefined || flagData === undefined || anchor === undefined) return undefined;
+  const units = SMUFL_UNITS_PER_STAFF_SPACE;
+  const anchorX = flag.bounds.x + (anchor[0] - flagData.bBoxSW[0]) / units * staffSpace;
+  const anchorY = flag.bounds.y + flag.bounds.height - (anchor[1] - flagData.bBoxSW[1]) / units * staffSpace;
+  const width = (data.bBoxNE[0] - data.bBoxSW[0]) / units * staffSpace;
+  const height = (data.bBoxNE[1] - data.bBoxSW[1]) / units * staffSpace;
+  return { glyph, bounds: { x: anchorX, y: up ? anchorY - height : anchorY, width, height } };
 }
 
 export function dotCount(event: ScoreEvent): number {
@@ -203,14 +222,19 @@ export function slurBetween(from: NoteheadGeometry, to: NoteheadGeometry, source
 }
 
 export function directionMark(direction: DirectionMark, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
-  const width = Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45);
+  const glyph = direction.kind === "dynamic" ? dynamicGlyphName(direction.value) : undefined;
+  const metrics = glyph === undefined ? undefined : smuflGlyphMetrics(glyph);
+  const width = metrics === undefined ? Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45) : metrics.width * context.staffSpace;
+  const height = metrics === undefined ? context.staffSpace * 1.1 : metrics.height * context.staffSpace;
   const y = direction.placement === "below" ? context.originY + context.staffSpace * 5.2 : context.originY - context.staffSpace * 2.2;
   return {
     kind: "direction",
+    directionKind: direction.kind,
+    ...(direction.placement === undefined ? {} : { placement: direction.placement }),
     sourceId: direction.id,
     value: direction.value,
     anchor: { x: anchorX, y },
-    bounds: { x: anchorX - width / 2, y: y - context.staffSpace * 0.55, width, height: context.staffSpace * 1.1 },
+    bounds: { x: anchorX - width / 2, y: y - height / 2, width, height },
   };
 }
 
