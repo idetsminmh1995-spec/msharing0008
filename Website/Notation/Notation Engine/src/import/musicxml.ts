@@ -787,7 +787,7 @@ function parseGracePercentage(value: string | undefined, attribute: string, node
 const NOTEHEAD_SHAPES: Readonly<Record<string, NoteheadShapeName>> = {
   normal: "normal",
   x: "x",
-  cross: "x",
+  cross: "plus",
   diamond: "diamond",
   triangle: "triangle",
   "inverted triangle": "inverted-triangle",

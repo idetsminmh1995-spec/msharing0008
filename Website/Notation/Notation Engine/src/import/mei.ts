@@ -309,7 +309,7 @@ function parseLayer(node: XmlNode, voiceIndex: number, partIndex: number, staffI
 const MEI_HEAD_SHAPES: Readonly<Record<string, NoteheadShapeName>> = {
   normal: "normal",
   x: "x",
-  cross: "x",
+  cross: "plus",
   diamond: "diamond",
   triangle: "triangle",
   "inverted-triangle": "inverted-triangle",

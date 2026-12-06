@@ -628,3 +628,14 @@ test("an isolated flag stays clear of the next onset", () => {
   assert.ok(flag && next, "the isolated sixteenth draws a flag");
   assert.ok(flag.bounds.x + flag.bounds.width < next.bounds.x, "the flag stays clear of the next notehead");
 });
+
+test("cross maps to the plus head and x stays diagonal", () => {
+  const xml = `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>half</type><notehead>cross</notehead></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><type>half</type><notehead>x</notehead></note></measure></part></score-partwise>`;
+  const parsed = parseMusicXml(xml);
+  assert.ok(parsed.document);
+  const heads = engraveScore(parsed.document).geometry.staves[0].measures[0].voices[0].noteheads;
+  assert.deepEqual(heads.map((head) => noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole)), ["noteheadPlusHalf", "noteheadXHalf"]);
+  const svg = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-glyph-id="noteheadPlusHalf"/);
+  assert.match(svg, /data-glyph-id="noteheadXHalf"/);
+});
