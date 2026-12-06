@@ -4349,8 +4349,25 @@ npm run verify -> pass
 
 ### Boundary and next step
 
-- The engine's geometry constants (`NOTEHEAD_WIDTH`/`NOTEHEAD_HEIGHT` and related) are still engine-owned numbers; Bravura outlines are scaled into those boxes rather than the boxes being re-derived from SMuFL metrics. Re-deriving notehead/stem/beam geometry from SMuFL and adopting `engravingDefaults` throughout is the remaining Phase 5R work.
+- At this point the engine's geometry constants (`NOTEHEAD_WIDTH`/`NOTEHEAD_HEIGHT` and related) were still engine-owned numbers, with Bravura outlines scaled into those boxes. The next section (2026-12-06, slice 2) re-derives them from SMuFL metrics and adopts `engravingDefaults`.
 - Time-signature digits are drawn from SMuFL `timeSig0`–`timeSig9`; multi-digit numerators/denominators are stacked per digit.
 - SMuFL defines no open-string glyph, so the open-string technique remains a drawn circle (`data-primitive="open-string"`) rather than a font glyph.
 - The Drum Studio Preview parity check and a visual regression pass over the three video aspect ratios still need to run against this output; they are not part of the Node-only `npm run verify` gate.
-- Phase 5R is not complete as a phase: Phase 7 glyph fixtures, geometry re-derivation, and Preview parity evidence remain.
+- Phase 5R is not complete as a phase: the Preview parity evidence and the remaining Phase 7 fixture checks remain; the geometry re-derivation landed in slice 2 below.
+
+## 2026-12-06 — Phase 5R slice 2: engraving geometry re-derived from SMuFL metadata
+
+The first Phase 5R slice replaced the owned glyph catalog with Bravura outlines but left the engine's geometry constants in place. This slice removes them.
+
+- **One glyph-access module outside the renderer.** The generated data and access API moved from `src/render/` to `src/glyphs/`: `bravura-data.ts` (generated) and `smufl.ts` (metrics, anchors, name mappings, placement). Geometry now reads glyph metrics without importing the renderer; the only remaining edge is the type-only `Rect` import, which is erased.
+- **The generated data now carries the rest of Bravura's metadata.** `tools/convert-bravura.mjs` emits `SMUFL_ENGRAVING_DEFAULTS` (every numeric `engravingDefaults` entry) and `SMUFL_ANCHORS` (the `glyphsWithAnchors` records for the bounded glyph set), and `tools/bravura-check.mjs` still verifies the module against a fresh conversion.
+- **Owned geometry constants are gone.** `NOTEHEAD_WIDTH` / `NOTEHEAD_HEIGHT` are `noteheadBlack`'s own bounds (1.18 × 1.0 staff spaces, replacing 1.25 × 0.85), and `STEM_WIDTH` is `engravingDefaults.stemThickness` (0.12). No `1.25` / `0.85` literal remains in `src/`.
+- **Stems attach at SMuFL anchors.** `stemForNotehead` reads `stemUpSE` / `stemDownNW` from the notehead's glyph (x and y), scales them for the 0.62 grace-notehead, and falls back to the box edge only for a glyph without an anchor (whole notes, which carry no stem). For `noteheadBlack` the up-stem now sits at x = 1.18 staff spaces (the notehead's right edge) instead of 1.18 − stem width.
+- **Engraving thicknesses come from `engravingDefaults`.** Beam thickness is `beamThickness` (0.5, replacing 0.35); staff-line and stem strokes are `staffLineThickness` / `stemThickness`; ledger lines use `legerLineThickness` and `legerLineExtension` (length 1.18 + 2 × 0.4 = 1.98 staff spaces, replacing 1.6); ties and slurs stroke at `tieEndpointThickness` / `slurEndpointThickness`; the augmentation dot is `augmentationDot`'s own 0.4-staff-space box; flags take the flag glyph's own bounds instead of a hand-built box.
+- **`NoteheadGeometry` states what the renderer needs.** It now carries `whole` and `staffSpace`. This replaces the renderer's aspect-ratio guess for a whole note (which would have failed at 1.18 / 1.0) and the `bounds.height / 0.85` staff-space recovery.
+- **Fixture change, and why.** The cross-staff unresolved-collision case moved its obstacle from G4 to F4 (onset 1/16 to 1/10). With the stem at the SMuFL anchor the routed stem clears a G4 notehead by one 0.5-staff-space lane, so the resolver now succeeds; F4 reaches high enough that no vertical shift clears it while preserving stem direction, which is the case the diagnostic exists for. The test still asserts the stable `GEOMETRY_CROSS_STAFF_BEAM_COLLISION` code and the original beam geometry.
+- **New evidence.** `test/phase-5r-smufl-geometry.test.mjs` asserts the constants against `smuflGlyphMetrics` / `SMUFL_ENGRAVING_DEFAULTS`, every stem's start against its notehead's SMuFL anchor, beam height, staff-line stroke width, ledger-line length, dot width, and tie/slur stroke widths. `npm run verify` is green: 236 tests, 67-file release, 5 pinned Bravura files.
+
+### Boundary of this slice
+
+SMuFL defines no tie or slur anchors and no open-string glyph, so tie/slur geometry stays computed (only their thickness comes from `engravingDefaults`) and the open string stays a drawn circle. Rest boxes and articulation/mark boxes remain engine placement boxes into which the glyph is scaled; the engine still draws one beam line per group rather than secondary beam lines. The Drum Studio Preview browser acceptance run (PLAN Phase 7 / 5R item 6) still has to be repeated in the Web app; this repository's engine tests cover the same rendering code, but no browser harness for that preview lives here.

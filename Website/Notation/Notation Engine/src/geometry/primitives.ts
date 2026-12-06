@@ -1,6 +1,7 @@
 import type { Clef, Meter, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
 import type { ChordEvent, GraceNote, NoteEvent, RestEvent, UnpitchedEvent } from "../document/model.js";
 import type { PercussionInstrumentMapping } from "../music/percussion.js";
+import { SMUFL_ENGRAVING_DEFAULTS, noteheadGlyphName, smuflAnchor, smuflGlyphMetrics } from "../glyphs/smufl.js";
 
 export interface Point {
   readonly x: number;
@@ -40,6 +41,8 @@ export interface NoteheadGeometry extends GeometryBase {
   readonly stemDirection?: "up" | "down";
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
+  readonly whole: boolean;
+  readonly staffSpace: number;
 }
 
 export interface StemGeometry extends GeometryBase {
@@ -84,9 +87,11 @@ export interface GeometryMeasureContext {
   readonly percussionInstruments?: ReadonlyMap<string, PercussionInstrumentMapping>;
 }
 
-export const NOTEHEAD_WIDTH = 1.25;
-export const NOTEHEAD_HEIGHT = 0.85;
-export const STEM_WIDTH = 0.12;
+// Derived from the pinned Bravura metadata rather than owned glyph metrics: the
+// black notehead's own bounds and the engravingDefaults stem thickness.
+export const NOTEHEAD_WIDTH = smuflGlyphMetrics("noteheadBlack").width;
+export const NOTEHEAD_HEIGHT = smuflGlyphMetrics("noteheadBlack").height;
+export const STEM_WIDTH = SMUFL_ENGRAVING_DEFAULTS.stemThickness;
 export const STAFF_LINE_COUNT = 5;
 
 const STEP_INDEX: Readonly<Record<Pitch["step"], number>> = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
@@ -150,6 +155,8 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
     center: { x, y },
     staffPosition: position,
     filled: event.duration.numerator / event.duration.denominator < 1 / 2,
+    whole: event.duration.numerator / event.duration.denominator >= 1,
+    staffSpace: context.staffSpace,
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }
@@ -178,6 +185,8 @@ export function graceNotehead(
     filled: true,
     grace: true,
     graceSlash: grace.slash === true,
+    whole: false,
+    staffSpace: context.staffSpace,
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
 }
@@ -199,6 +208,8 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
     center: { x, y },
     staffPosition: position,
     filled: event.duration.numerator / event.duration.denominator < 1 / 2,
+    whole: event.duration.numerator / event.duration.denominator >= 1,
+    staffSpace: context.staffSpace,
     unpitched: true,
     ...(event.instrumentId === undefined ? {} : { instrumentId: event.instrumentId }),
     ...(mapping === undefined ? {} : { noteheadShape: mapping.notehead, stemDirection: mapping.stemDirection }),
@@ -207,8 +218,16 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
 }
 
 export function stemForNotehead(head: NoteheadGeometry, direction: "up" | "down", staffSpace: number): StemGeometry {
-  const x = direction === "up" ? head.bounds.x + head.bounds.width - STEM_WIDTH : head.bounds.x;
-  const startY = direction === "up" ? head.bounds.y : head.bounds.y + head.bounds.height;
+  const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", true, false);
+  const anchor = smuflAnchor(glyph, direction === "up" ? "stemUpSE" : "stemDownNW");
+  // Grace noteheads draw smaller than a normal notehead; the anchor scales with it.
+  const scale = NOTEHEAD_WIDTH > 0 ? head.bounds.width / (NOTEHEAD_WIDTH * staffSpace) : 1;
+  const x = anchor === undefined
+    ? (direction === "up" ? head.bounds.x + head.bounds.width - STEM_WIDTH : head.bounds.x)
+    : head.center.x - head.bounds.width / 2 + anchor[0] * scale * staffSpace;
+  const startY = anchor === undefined
+    ? (direction === "up" ? head.bounds.y : head.bounds.y + head.bounds.height)
+    : head.center.y - anchor[1] * scale * staffSpace;
   const endY = direction === "up" ? startY - staffSpace * 3.5 : startY + staffSpace * 3.5;
   const minY = Math.min(startY, endY);
   return {

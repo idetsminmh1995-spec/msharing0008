@@ -121,6 +121,9 @@ export {
   type VoiceGeometry,
 } from "./geometry/engraver.js";
 export {
+  NOTEHEAD_HEIGHT,
+  NOTEHEAD_WIDTH,
+  STEM_WIDTH,
   accidentalGeometry,
   eventAnchor,
   eventX,
@@ -203,6 +206,8 @@ export {
 
 export {
   BRAVURA_VERSION,
+  SMUFL_ANCHORS,
+  SMUFL_ENGRAVING_DEFAULTS,
   SMUFL_FONT_NAME,
   SMUFL_GLYPH_DATA,
   SMUFL_UNITS_PER_EM,
@@ -216,6 +221,8 @@ export {
   placeSmuflGlyph,
   placeSmuflGlyphAtOrigin,
   restGlyphName,
+  smuflAnchor,
+  smuflAnchors,
   smuflGlyph,
   smuflGlyphMetrics,
   smuflGlyphNames,
@@ -224,9 +231,11 @@ export {
   type NoteheadShapeName,
   type PlacedSmuflGlyph,
   type PlacedSmuflGlyphAtOrigin,
+  type SmuflAnchor,
+  type SmuflEngravingDefaults,
   type SmuflGlyphData,
   type SmuflGlyphMetrics,
-} from "./render/smufl.js";
+} from "./glyphs/smufl.js";
 export {
   renderScoreSvg,
   type SvgRenderOptions,

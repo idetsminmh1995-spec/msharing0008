@@ -2,6 +2,7 @@ import type { DirectionMark, DynamicHairpinSpan, NoteEvent, ScoreEvent } from ".
 import type { WrittenDuration } from "../music/primitives.js";
 import type { GeometryMeasureContext, NoteheadGeometry, Point, Rect, StemGeometry } from "./primitives.js";
 import { eventX, staffPositionForPitch } from "./primitives.js";
+import { SMUFL_ENGRAVING_DEFAULTS, SMUFL_UNITS_PER_STAFF_SPACE, flagGlyphName, smuflGlyph, smuflGlyphMetrics } from "../glyphs/smufl.js";
 
 export interface BeamGeometry {
   readonly kind: "beam";
@@ -37,6 +38,7 @@ export interface TieGeometry {
   readonly bounds: Rect;
   readonly start: Point;
   readonly end: Point;
+  readonly staffSpace: number;
 }
 
 export interface SlurGeometry {
@@ -48,6 +50,7 @@ export interface SlurGeometry {
   readonly control: Point;
   readonly end: Point;
   readonly bounds: Rect;
+  readonly staffSpace: number;
 }
 
 export interface MarkGeometry {
@@ -73,7 +76,7 @@ export function beamForHeads(
   const firstStem = stems[0];
   const lastStem = stems[stems.length - 1];
   if (firstStem === undefined || lastStem === undefined || firstStem.direction !== lastStem.direction) return undefined;
-  const thickness = staffSpace * 0.35;
+  const thickness = staffSpace * SMUFL_ENGRAVING_DEFAULTS.beamThickness;
   const points = [
     { x: firstStem.end.x, y: firstStem.end.y },
     { x: lastStem.end.x, y: lastStem.end.y },
@@ -99,10 +102,13 @@ export function flagForDuration(stem: StemGeometry, duration: WrittenDuration, s
   const value = duration.numerator / duration.denominator;
   if (!Number.isFinite(value) || value <= 0 || value >= 1 / 4) return undefined;
   const count = Math.max(1, Math.min(4, Math.ceil(Math.log2((1 / 4) / value))));
-  const width = staffSpace * 0.85;
-  const height = staffSpace * (0.65 + count * 0.35);
+  const data = smuflGlyph(flagGlyphName(count, stem.direction));
+  if (data === undefined) return undefined;
+  const width = (data.bBoxNE[0] - data.bBoxSW[0]) / SMUFL_UNITS_PER_STAFF_SPACE * staffSpace;
+  const height = (data.bBoxNE[1] - data.bBoxSW[1]) / SMUFL_UNITS_PER_STAFF_SPACE * staffSpace;
+  const top = data.bBoxNE[1] / SMUFL_UNITS_PER_STAFF_SPACE * staffSpace;
   const x = stem.end.x;
-  const y = stem.direction === "up" ? stem.end.y : stem.end.y - height;
+  const y = stem.end.y - top;
   return {
     kind: "flag",
     sourceId: stem.sourceId,
@@ -115,7 +121,7 @@ export function flagForDuration(stem: StemGeometry, duration: WrittenDuration, s
 
 export function dotForEvent(event: ScoreEvent, head: NoteheadGeometry | undefined, context: GeometryMeasureContext): DotGeometry | undefined {
   if (head === undefined || !isDottedDuration(event)) return undefined;
-  const radius = context.staffSpace * 0.18;
+  const radius = context.staffSpace * smuflGlyphMetrics("augmentationDot").width / 2;
   const center = { x: head.bounds.x + head.bounds.width + radius * 2.2, y: head.center.y };
   return {
     kind: "dot",
@@ -138,6 +144,7 @@ export function tieBetween(from: NoteheadGeometry, to: NoteheadGeometry, sourceI
     toEventId: to.eventId,
     start,
     end,
+    staffSpace,
     bounds: { x: minX, y: minY, width: Math.abs(end.x - start.x), height: staffSpace * 0.5 },
   };
 }
@@ -161,6 +168,7 @@ export function slurBetween(from: NoteheadGeometry, to: NoteheadGeometry, source
     start,
     control,
     end,
+    staffSpace,
     bounds: { x, y, width: right - x, height: bottom - y },
   };
 }

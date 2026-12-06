@@ -14,6 +14,183 @@ export const SMUFL_FONT_NAME = "Bravura" as const;
 export const SMUFL_UNITS_PER_EM = 1000 as const;
 export const SMUFL_UNITS_PER_STAFF_SPACE = SMUFL_UNITS_PER_EM / 4;
 
+export interface SmuflEngravingDefaults {
+  readonly arrowShaftThickness: number;
+  readonly barlineSeparation: number;
+  readonly beamSpacing: number;
+  readonly beamThickness: number;
+  readonly bracketThickness: number;
+  readonly dashedBarlineDashLength: number;
+  readonly dashedBarlineGapLength: number;
+  readonly dashedBarlineThickness: number;
+  readonly hBarThickness: number;
+  readonly hairpinThickness: number;
+  readonly legerLineExtension: number;
+  readonly legerLineThickness: number;
+  readonly lyricLineThickness: number;
+  readonly octaveLineThickness: number;
+  readonly pedalLineThickness: number;
+  readonly repeatBarlineDotSeparation: number;
+  readonly repeatEndingLineThickness: number;
+  readonly slurEndpointThickness: number;
+  readonly slurMidpointThickness: number;
+  readonly staffLineThickness: number;
+  readonly stemThickness: number;
+  readonly subBracketThickness: number;
+  readonly textEnclosureThickness: number;
+  readonly thickBarlineThickness: number;
+  readonly thinBarlineThickness: number;
+  readonly thinThickBarlineSeparation: number;
+  readonly tieEndpointThickness: number;
+  readonly tieMidpointThickness: number;
+  readonly tupletBracketThickness: number;
+}
+
+export const SMUFL_ENGRAVING_DEFAULTS: SmuflEngravingDefaults = {
+  arrowShaftThickness: 0.16,
+  barlineSeparation: 0.4,
+  beamSpacing: 0.25,
+  beamThickness: 0.5,
+  bracketThickness: 0.5,
+  dashedBarlineDashLength: 0.5,
+  dashedBarlineGapLength: 0.25,
+  dashedBarlineThickness: 0.16,
+  hBarThickness: 1,
+  hairpinThickness: 0.16,
+  legerLineExtension: 0.4,
+  legerLineThickness: 0.16,
+  lyricLineThickness: 0.16,
+  octaveLineThickness: 0.16,
+  pedalLineThickness: 0.16,
+  repeatBarlineDotSeparation: 0.16,
+  repeatEndingLineThickness: 0.16,
+  slurEndpointThickness: 0.1,
+  slurMidpointThickness: 0.22,
+  staffLineThickness: 0.13,
+  stemThickness: 0.12,
+  subBracketThickness: 0.16,
+  textEnclosureThickness: 0.16,
+  thickBarlineThickness: 0.5,
+  thinBarlineThickness: 0.16,
+  thinThickBarlineSeparation: 0.4,
+  tieEndpointThickness: 0.1,
+  tieMidpointThickness: 0.22,
+  tupletBracketThickness: 0.16,
+};
+
+export type SmuflAnchor = readonly [number, number];
+
+export const SMUFL_ANCHORS: Readonly<Record<string, Readonly<Record<string, SmuflAnchor>>>> = {
+  "noteheadBlack": {
+    "cutOutNW": [0.208, 0.3],
+    "cutOutSE": [0.94, -0.296],
+    "splitStemDownNE": [0.968, -0.248],
+    "splitStemDownNW": [0.12, -0.416],
+    "splitStemUpSE": [1.092, 0.392],
+    "splitStemUpSW": [0.312, 0.356],
+    "stemDownNW": [0, -0.168],
+    "stemUpSE": [1.18, 0.168],
+  },
+  "noteheadHalf": {
+    "cutOutNW": [0.204, 0.296],
+    "cutOutSE": [0.98, -0.3],
+    "splitStemDownNE": [0.956, -0.3],
+    "splitStemDownNW": [0.128, -0.428],
+    "splitStemUpSE": [1.108, 0.372],
+    "splitStemUpSW": [0.328, 0.38],
+    "stemDownNW": [0, -0.168],
+    "stemUpSE": [1.18, 0.168],
+  },
+  "noteheadWhole": {
+    "cutOutNW": [0.172, 0.332],
+    "cutOutSE": [1.532, -0.364],
+  },
+  "noteheadXBlack": {
+    "stemDownNW": [0, -0.44],
+    "stemUpSE": [1.16, 0.444],
+  },
+  "noteheadXHalf": {
+    "stemDownNW": [0, -0.412],
+    "stemUpSE": [1.336, 0.412],
+  },
+  "noteheadDiamondBlack": {
+    "stemDownNW": [0, 0],
+    "stemUpSE": [0.978, 0],
+  },
+  "noteheadDiamondHalf": {
+    "stemDownNW": [0, 0],
+    "stemUpSE": [0.978, 0],
+  },
+  "noteheadTriangleUpBlack": {
+    "stemDownNW": [0, -0.5],
+    "stemUpSE": [1.172, -0.5],
+  },
+  "noteheadTriangleUpHalf": {
+    "stemDownNW": [0, -0.46],
+    "stemUpSE": [1.14, -0.46],
+  },
+  "noteheadSquareBlack": {
+    "stemDownNW": [0, -0.5],
+    "stemUpSE": [1.252, 0.5],
+  },
+  "noteheadSquareWhite": {
+    "stemDownNW": [0, -0.5],
+    "stemUpSE": [1.252, 0.5],
+  },
+  "accidentalSharp": {
+    "cutOutNE": [0.84, 0.896],
+    "cutOutNW": [0.144, 0.568],
+    "cutOutSE": [0.84, -0.596],
+    "cutOutSW": [0.144, -0.896],
+  },
+  "accidentalFlat": {
+    "cutOutNE": [0.252, 0.656],
+    "cutOutSE": [0.504, -0.476],
+  },
+  "accidentalNatural": {
+    "cutOutNE": [0.192, 0.776],
+    "cutOutSW": [0.476, -0.828],
+  },
+  "accidentalDoubleFlat": {
+    "cutOutNE": [0.988, 0.644],
+    "cutOutSE": [1.336, -0.396],
+  },
+  "flag8thUp": {
+    "graceNoteSlashNE": [1.284, -0.796],
+    "graceNoteSlashSW": [-0.644, -2.456],
+    "stemUpNW": [0, -0.04],
+  },
+  "flag16thUp": {
+    "stemUpNW": [0, -0.088],
+  },
+  "flag32ndUp": {
+    "stemUpNW": [0, 0.376],
+  },
+  "flag64thUp": {
+    "stemUpNW": [0, 1.172],
+  },
+  "flag128thUp": {
+    "stemUpNW": [0, 1.9],
+  },
+  "flag8thDown": {
+    "graceNoteSlashNW": [-0.596, 2.168],
+    "graceNoteSlashSE": [1.328, 0.628],
+    "stemDownSW": [0, 0.132],
+  },
+  "flag16thDown": {
+    "stemDownSW": [0, 0.128],
+  },
+  "flag32ndDown": {
+    "stemDownSW": [0, -0.448],
+  },
+  "flag64thDown": {
+    "stemDownSW": [0, -1.244],
+  },
+  "flag128thDown": {
+    "stemDownSW": [0, -2.076],
+  },
+};
+
 export const SMUFL_GLYPH_DATA: Readonly<Record<string, SmuflGlyphData>> = {
   "noteheadBlack": {
     codepoint: 0xE0A4,

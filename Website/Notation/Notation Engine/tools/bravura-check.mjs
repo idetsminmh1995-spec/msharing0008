@@ -6,7 +6,7 @@ import { generateBravuraModule } from "./convert-bravura.mjs";
 
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 const bravuraDirectory = `${packageRoot}third_party/bravura`;
-const generatedPath = `${packageRoot}src/render/bravura-glyphs.ts`;
+const generatedPath = `${packageRoot}src/glyphs/bravura-data.ts`;
 const failures = [];
 
 const sourceText = await readFile(`${bravuraDirectory}/SOURCE.md`, "utf8");

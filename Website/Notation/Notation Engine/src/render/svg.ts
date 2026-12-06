@@ -9,9 +9,11 @@ import type {
   StemGeometry,
 } from "../geometry/primitives.js";
 import type { MarkGeometry, BeamGeometry, DotGeometry, FlagGeometry, SlurGeometry, TieGeometry } from "../geometry/marks.js";
+import { NOTEHEAD_WIDTH } from "../geometry/primitives.js";
 import type { MeasureGeometry, ScoreGeometry, StaffLayoutGeometry, VoiceGeometry } from "../geometry/engraver.js";
 import {
   BRAVURA_VERSION,
+  SMUFL_ENGRAVING_DEFAULTS,
   SMUFL_FONT_NAME,
   accidentalGlyphName,
   articulationGlyphName,
@@ -23,7 +25,7 @@ import {
   restGlyphName,
   timeSignatureDigitGlyphName,
   type NoteheadShapeName,
-} from "./smufl.js";
+} from "../glyphs/smufl.js";
 
 export interface SvgRenderOptions {
   readonly padding?: number;
@@ -41,9 +43,9 @@ export interface SvgRenderResult {
 
 const DEFAULT_OPTIONS: Required<Pick<SvgRenderOptions, "padding">> = { padding: 8 };
 
-// SMuFL engravingDefaults.staffLineThickness, in staff spaces.
-const STAFF_LINE_THICKNESS = 0.13;
-const STEM_THICKNESS = 0.12;
+// SMuFL engravingDefaults, in staff spaces.
+const STAFF_LINE_THICKNESS = SMUFL_ENGRAVING_DEFAULTS.staffLineThickness;
+const STEM_THICKNESS = SMUFL_ENGRAVING_DEFAULTS.stemThickness;
 
 export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOptions = {}): SvgRenderResult {
   const resolved = { ...DEFAULT_OPTIONS, ...options };
@@ -220,9 +222,8 @@ function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[], readingOrd
 
 function renderNotehead(item: NoteheadGeometry): string {
   const shape: NoteheadShapeName = item.noteheadShape ?? "normal";
-  const whole = !item.filled && item.bounds.width > item.bounds.height * 1.4;
-  const glyph = noteheadGlyphName(shape, item.filled, whole);
-  const staffSpace = item.bounds.height / 0.85;
+  const glyph = noteheadGlyphName(shape, item.filled, item.whole);
+  const staffSpace = item.staffSpace;
   const ledgerLines = renderLedgerLines(item, staffSpace);
   const label = `${item.grace ? "grace note" : item.unpitched ? "unpitched note" : "note"} ${item.pitch.step}${item.pitch.octave}`;
   const note = element(item, glyph, glyphPath(glyph, item.bounds), label, item.eventId, `${item.sourceId}-pitch-${item.pitchIndex}`, item.instrumentId);
@@ -239,10 +240,11 @@ function renderLedgerLines(item: NoteheadGeometry, staffSpace: number): string {
   } else if (item.staffPosition > 8) {
     for (let position = 10; position <= item.staffPosition; position += 2) positions.push(position);
   }
-  const width = staffSpace * 1.6;
+  const width = staffSpace * (NOTEHEAD_WIDTH + 2 * SMUFL_ENGRAVING_DEFAULTS.legerLineExtension);
+  const thickness = staffSpace * SMUFL_ENGRAVING_DEFAULTS.legerLineThickness;
   return positions.map((position) => {
     const y = item.center.y + (item.staffPosition - position) * staffSpace / 2;
-    const bounds = { x: item.center.x - width / 2, y: y - staffSpace * 0.08, width, height: staffSpace * 0.16 };
+    const bounds = { x: item.center.x - width / 2, y: y - thickness / 2, width, height: thickness };
     return primitiveElement(`${item.sourceId}-ledger-${position}`, "ledger-line", bounds, `<line x1="${formatNumber(bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(bounds.x + bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(bounds.height)}"/>`, `ledger line ${position}`);
   }).join("");
 }
@@ -283,12 +285,14 @@ function renderTie(item: TieGeometry): string {
   const midX = (item.start.x + item.end.x) / 2;
   const lift = Math.max(0.4, item.bounds.height * 1.8);
   const path = `M ${pointString(item.start)} C ${formatNumber(midX)} ${formatNumber(item.start.y + lift)} ${formatNumber(midX)} ${formatNumber(item.end.y + lift)} ${pointString(item.end)}`;
-  return primitiveElement(`${item.fromEventId} ${item.toEventId}`, "tie", item.bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="0.8"/>`, `tie ${item.fromEventId} to ${item.toEventId}`);
+  const thickness = item.staffSpace * SMUFL_ENGRAVING_DEFAULTS.tieEndpointThickness;
+  return primitiveElement(`${item.fromEventId} ${item.toEventId}`, "tie", item.bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>`, `tie ${item.fromEventId} to ${item.toEventId}`);
 }
 
 function renderSlur(item: SlurGeometry): string {
   const path = `M ${pointString(item.start)} Q ${pointString(item.control)} ${pointString(item.end)}`;
-  return primitiveElement(`${item.fromEventId} ${item.toEventId}`, "slur", item.bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="0.8"/>`, `slur ${item.fromEventId} to ${item.toEventId}`);
+  const thickness = item.staffSpace * SMUFL_ENGRAVING_DEFAULTS.slurEndpointThickness;
+  return primitiveElement(`${item.fromEventId} ${item.toEventId}`, "slur", item.bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>`, `slur ${item.fromEventId} to ${item.toEventId}`);
 }
 
 function renderMark(item: MarkGeometry): string {

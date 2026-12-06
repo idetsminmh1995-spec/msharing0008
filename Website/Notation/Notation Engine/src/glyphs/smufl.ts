@@ -1,15 +1,27 @@
 import type { Rect } from "../geometry/primitives.js";
 import {
   BRAVURA_VERSION,
+  SMUFL_ANCHORS,
+  SMUFL_ENGRAVING_DEFAULTS,
   SMUFL_FONT_NAME,
   SMUFL_GLYPH_DATA,
   SMUFL_UNITS_PER_EM,
   SMUFL_UNITS_PER_STAFF_SPACE,
+  type SmuflAnchor,
+  type SmuflEngravingDefaults,
   type SmuflGlyphData,
-} from "./bravura-glyphs.js";
+} from "./bravura-data.js";
 
-export { BRAVURA_VERSION, SMUFL_FONT_NAME, SMUFL_GLYPH_DATA, SMUFL_UNITS_PER_EM, SMUFL_UNITS_PER_STAFF_SPACE };
-export type { SmuflGlyphData };
+export {
+  BRAVURA_VERSION,
+  SMUFL_ANCHORS,
+  SMUFL_ENGRAVING_DEFAULTS,
+  SMUFL_FONT_NAME,
+  SMUFL_GLYPH_DATA,
+  SMUFL_UNITS_PER_EM,
+  SMUFL_UNITS_PER_STAFF_SPACE,
+};
+export type { SmuflAnchor, SmuflEngravingDefaults, SmuflGlyphData };
 
 export type NoteheadShapeName = "normal" | "x" | "diamond" | "triangle" | "square";
 export type GlyphDirection = "up" | "down";
@@ -49,6 +61,15 @@ export function requireSmuflGlyph(name: string): SmuflGlyphData {
 }
 
 /** Glyph bounds and advance in staff spaces, derived from the pinned SMuFL metadata. */
+/** SMuFL anchor points for a glyph, in staff spaces relative to its origin. */
+export function smuflAnchors(name: string): Readonly<Record<string, SmuflAnchor>> | undefined {
+  return SMUFL_ANCHORS[name];
+}
+
+export function smuflAnchor(name: string, anchor: string): SmuflAnchor | undefined {
+  return SMUFL_ANCHORS[name]?.[anchor];
+}
+
 export function smuflGlyphMetrics(name: string): SmuflGlyphMetrics {
   const glyph = requireSmuflGlyph(name);
   return {

@@ -188,9 +188,9 @@ test("lays out and renders the piano cross-staff fixture with aligned treble/bas
   const stemCollisionDocument = structuredClone(parsed.document);
   const stemCollisionEvent = structuredClone(stemCollisionDocument.parts[0].staves[0].measures[0].voices[0].events[0]);
   stemCollisionEvent.id = "piano-cross-staff-stem-collision-note";
-  stemCollisionEvent.pitch = { step: "G", alter: 0, octave: 4 };
-  stemCollisionEvent.onset = 1 / 16;
-  stemCollisionEvent.onsetPosition = { numerator: 1, denominator: 16 };
+  stemCollisionEvent.pitch = { step: "F", alter: 0, octave: 4 };
+  stemCollisionEvent.onset = 1 / 10;
+  stemCollisionEvent.onsetPosition = { numerator: 1, denominator: 10 };
   delete stemCollisionEvent.beamMarkers;
   delete stemCollisionEvent.crossStaffFrom;
   stemCollisionDocument.parts[0].staves[0].measures[0].voices.push({ id: "piano-staff-1-voice-2", events: [stemCollisionEvent] });
