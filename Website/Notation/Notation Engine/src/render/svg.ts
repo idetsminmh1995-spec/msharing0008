@@ -79,13 +79,14 @@ export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOption
 }
 
 function renderStaff(staff: StaffLayoutGeometry, semanticStaff: Staff | undefined, diagnostics: Diagnostic[], readingOrder: number): string {
-  const children = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`)).join("");
+  const stringCount = semanticStaff?.tuning?.length;
+  const children = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`, stringCount)).join("");
   return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml(staff.staffId)}">${children}</g>`;
 }
 
-function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | undefined, diagnostics: Diagnostic[], readingOrder: string): string {
+function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | undefined, diagnostics: Diagnostic[], readingOrder: string, stringCount?: number): string {
   const children: string[] = [];
-  if (semanticMeasure !== undefined) children.push(renderMeasureHeader(measure, semanticMeasure, diagnostics));
+  if (semanticMeasure !== undefined) children.push(renderMeasureHeader(measure, semanticMeasure, diagnostics, stringCount));
   children.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml(measure.staff.sourceId)}">`);
   for (const [index, y] of measure.staff.lineY.entries()) {
     children.push(`<line id="${idFor("staff-line", `${measure.staff.sourceId}-${index + 1}`)}" data-primitive="staff-line" x1="${formatNumber(measure.staff.bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(measure.staff.bounds.x + measure.staff.bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(STAFF_LINE_THICKNESS)}" vector-effect="non-scaling-stroke"/>`);
@@ -98,13 +99,13 @@ function renderMeasure(measure: MeasureGeometry, semanticMeasure: Measure | unde
   return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml(measure.sourceId)}">${children.join("")}</g>`;
 }
 
-function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure, diagnostics: Diagnostic[]): string {
+function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure, diagnostics: Diagnostic[], stringCount?: number): string {
   const firstLine = measure.staff.lineY[0];
   const secondLine = measure.staff.lineY[1];
   const staffSpace = firstLine !== undefined && secondLine !== undefined ? Math.abs(secondLine - firstLine) : 10;
   const centerY = (measure.staff.top + measure.staff.bottom) / 2;
   const startX = measure.staff.bounds.x + staffSpace * 1.5;
-  const clefName = clefGlyphName(semanticMeasure.clef.sign);
+  const clefName = clefGlyphName(semanticMeasure.clef.sign, stringCount);
   const clefLine = semanticMeasure.clef.line ?? 2;
   const clefReferenceY = measure.staff.lineY[clefLine - 1] ?? centerY;
   const children: string[] = [];
@@ -193,7 +194,7 @@ function boundsIncludingClefs(geometry: ScoreGeometry, document: ScoreDocument |
     for (const measure of staffLayout.measures) {
       const semanticMeasure = semanticStaff.measures.find((candidate) => candidate.id === measure.sourceId);
       if (semanticMeasure === undefined) continue;
-      const clefName = clefGlyphName(semanticMeasure.clef.sign);
+      const clefName = clefGlyphName(semanticMeasure.clef.sign, semanticStaff.tuning?.length);
       if (clefName === undefined) continue;
       const firstLine = measure.staff.lineY[0];
       const secondLine = measure.staff.lineY[1];

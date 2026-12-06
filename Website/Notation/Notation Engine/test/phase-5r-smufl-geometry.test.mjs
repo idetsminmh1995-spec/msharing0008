@@ -6,6 +6,7 @@ import {
   NOTEHEAD_WIDTH,
   SMUFL_ENGRAVING_DEFAULTS,
   STEM_WIDTH,
+  clefGlyphName,
   engraveScore,
   noteheadGlyphName,
   renderScoreSvg,
@@ -92,4 +93,29 @@ test("draws ties and slurs with SMuFL engraving thicknesses", async () => {
   assert.ok(tie && slur);
   assert.ok(close(Number(tie[1]), 10 * SMUFL_ENGRAVING_DEFAULTS.tieEndpointThickness));
   assert.ok(close(Number(slur[1]), 10 * SMUFL_ENGRAVING_DEFAULTS.slurEndpointThickness));
+});
+
+test("anchors ties and slurs to notehead boxes and maps TAB clefs to SMuFL", async () => {
+  const document = await fixture();
+  const measure = engraveScore(document).geometry.staves[0].measures[0];
+  const heads = measure.voices.flatMap((voice) => voice.noteheads);
+  const tie = measure.ties[0];
+  const tieFrom = heads.find((head) => head.eventId === tie.fromEventId);
+  const tieTo = heads.find((head) => head.eventId === tie.toEventId);
+  assert.ok(tieFrom && tieTo);
+  assert.ok(close(tie.start.x, tieFrom.bounds.x + tieFrom.bounds.width));
+  assert.ok(close(tie.end.x, tieTo.bounds.x));
+  assert.equal(tie.staffSpace, 10);
+
+  const slur = measure.slurs[0];
+  const slurFrom = heads.find((head) => head.eventId === slur.fromEventId);
+  const slurTo = heads.find((head) => head.eventId === slur.toEventId);
+  assert.ok(slurFrom && slurTo);
+  assert.ok(close(slur.start.x, slurFrom.bounds.x + slurFrom.bounds.width));
+  assert.ok(close(slur.end.x, slurTo.bounds.x));
+  assert.equal(slur.staffSpace, 10);
+
+  assert.equal(clefGlyphName("TAB", 6), "6stringTabClef");
+  assert.equal(clefGlyphName("TAB", 4), "4stringTabClef");
+  assert.equal(clefGlyphName("TAB"), "6stringTabClef");
 });

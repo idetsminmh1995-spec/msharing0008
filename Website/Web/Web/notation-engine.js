@@ -3788,6 +3788,20 @@ var SMUFL_GLYPH_DATA = {
     bBoxNE: [382, 250],
     path: "M 160 -235 L 160 235 C 160 243 154 250 146 250 L 14 250 C 6 250 0 243 0 235 L 0 -235 C 0 -243 6 -250 14 -250 L 146 -250 C 154 -250 160 -243 160 -235 Z M 382 235 C 382 243 376 250 368 250 L 236 250 C 228 250 222 243 222 235 L 222 -235 C 222 -243 228 -250 236 -250 L 368 -250 C 376 -250 382 -243 382 -235 Z"
   },
+  "4stringTabClef": {
+    codepoint: 57454,
+    advance: 271,
+    bBoxSW: [-3, -508],
+    bBoxNE: [272, 504],
+    path: "M 258 469 L 258 504 L 11 504 L 11 469 L 115 469 L 115 189 L 155 189 L 155 469 Z M 272 -160 L 162 155 L 110 155 L -3 -160 L 40 -160 L 73 -65 L 195 -65 L 227 -160 Z M 184 -32 L 83 -32 L 135 112 Z M 252 -418 C 252 -380 235 -357 195 -342 C 223 -328 238 -305 238 -273 C 238 -227 205 -193 145 -193 L 17 -193 L 17 -508 L 159 -508 C 216 -508 252 -470 252 -418 Z M 198 -279 C 198 -311 180 -329 135 -329 L 57 -329 L 57 -228 L 135 -228 C 180 -228 198 -247 198 -279 Z M 212 -418 C 212 -449 194 -472 156 -472 L 57 -472 L 57 -364 L 156 -364 C 194 -364 212 -388 212 -418 Z"
+  },
+  "6stringTabClef": {
+    codepoint: 57453,
+    advance: 409,
+    bBoxSW: [-3, -748],
+    bBoxNE: [408, 764],
+    path: "M 387 711 L 387 764 L 18 764 L 18 711 L 173 711 L 173 293 L 233 293 L 233 711 Z M 408 -228 L 243 242 L 165 242 L -3 -228 L 61 -228 L 111 -87 L 292 -87 L 341 -228 Z M 276 -36 L 126 -36 L 203 178 Z M 378 -613 C 378 -557 352 -522 292 -499 C 335 -479 357 -444 357 -397 C 357 -328 307 -277 218 -277 L 27 -277 L 27 -748 L 239 -748 C 324 -748 378 -691 378 -613 Z M 297 -405 C 297 -453 270 -480 203 -480 L 87 -480 L 87 -330 L 203 -330 C 270 -330 297 -357 297 -405 Z M 318 -614 C 318 -659 290 -695 234 -695 L 87 -695 L 87 -533 L 234 -533 C 290 -533 318 -568 318 -614 Z"
+  },
   "segno": {
     codepoint: 57415,
     advance: 557,
@@ -4131,7 +4145,7 @@ function accidentalGlyphName(alter) {
     return "accidentalDoubleFlat";
   return void 0;
 }
-function clefGlyphName(sign) {
+function clefGlyphName(sign, stringCount) {
   if (sign === "G")
     return "gClef";
   if (sign === "F")
@@ -4140,6 +4154,8 @@ function clefGlyphName(sign) {
     return "cClef";
   if (sign === "percussion")
     return "unpitchedPercussionClef1";
+  if (sign === "TAB")
+    return stringCount === 4 ? "4stringTabClef" : "6stringTabClef";
   return void 0;
 }
 var ARTICULATION_GLYPHS = {
@@ -6403,13 +6419,14 @@ function renderScoreSvg(geometry, options = {}) {
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
 function renderStaff(staff, semanticStaff, diagnostics, readingOrder) {
-  const children3 = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`)).join("");
+  const stringCount = semanticStaff?.tuning?.length;
+  const children3 = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`, stringCount)).join("");
   return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml3(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml3(staff.staffId)}">${children3}</g>`;
 }
-function renderMeasure(measure, semanticMeasure, diagnostics, readingOrder) {
+function renderMeasure(measure, semanticMeasure, diagnostics, readingOrder, stringCount) {
   const children3 = [];
   if (semanticMeasure !== void 0)
-    children3.push(renderMeasureHeader(measure, semanticMeasure, diagnostics));
+    children3.push(renderMeasureHeader(measure, semanticMeasure, diagnostics, stringCount));
   children3.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml3(measure.staff.sourceId)}">`);
   for (const [index, y] of measure.staff.lineY.entries()) {
     children3.push(`<line id="${idFor("staff-line", `${measure.staff.sourceId}-${index + 1}`)}" data-primitive="staff-line" x1="${formatNumber2(measure.staff.bounds.x)}" y1="${formatNumber2(y)}" x2="${formatNumber2(measure.staff.bounds.x + measure.staff.bounds.width)}" y2="${formatNumber2(y)}" stroke="currentColor" stroke-width="${formatNumber2(STAFF_LINE_THICKNESS)}" vector-effect="non-scaling-stroke"/>`);
@@ -6425,13 +6442,13 @@ function renderMeasure(measure, semanticMeasure, diagnostics, readingOrder) {
     children3.push(renderMark(mark));
   return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml3(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml3(measure.sourceId)}">${children3.join("")}</g>`;
 }
-function renderMeasureHeader(measure, semanticMeasure, diagnostics) {
+function renderMeasureHeader(measure, semanticMeasure, diagnostics, stringCount) {
   const firstLine = measure.staff.lineY[0];
   const secondLine = measure.staff.lineY[1];
   const staffSpace = firstLine !== void 0 && secondLine !== void 0 ? Math.abs(secondLine - firstLine) : 10;
   const centerY = (measure.staff.top + measure.staff.bottom) / 2;
   const startX = measure.staff.bounds.x + staffSpace * 1.5;
-  const clefName = clefGlyphName(semanticMeasure.clef.sign);
+  const clefName = clefGlyphName(semanticMeasure.clef.sign, stringCount);
   const clefLine = semanticMeasure.clef.line ?? 2;
   const clefReferenceY = measure.staff.lineY[clefLine - 1] ?? centerY;
   const children3 = [];
@@ -6513,7 +6530,7 @@ function boundsIncludingClefs(geometry, document) {
       const semanticMeasure = semanticStaff.measures.find((candidate) => candidate.id === measure.sourceId);
       if (semanticMeasure === void 0)
         continue;
-      const clefName = clefGlyphName(semanticMeasure.clef.sign);
+      const clefName = clefGlyphName(semanticMeasure.clef.sign, semanticStaff.tuning?.length);
       if (clefName === void 0)
         continue;
       const firstLine = measure.staff.lineY[0];

@@ -17,6 +17,7 @@ import {
   timeSignatureDigitGlyphName,
   validateScore,
 } from "../dist/index.js";
+import { assertSvgBoundsEncloseAllMetadata } from "./svg-bounds.mjs";
 
 const fixturePath = new URL("./fixtures/phase-4-geometry.json", import.meta.url);
 
@@ -212,7 +213,7 @@ test("renders two semantic staves with independent deterministic headers", async
   assertSvgBoundsEncloseAllMetadata(result.svg);
 });
 
-test("uses an explicit fallback diagnostic for an accidental without an owned glyph", () => {
+test("uses an explicit fallback diagnostic for an accidental without a SMuFL glyph", () => {
   const item = {
     kind: "score-geometry",
     bounds: { x: 0, y: 0, width: 20, height: 20 },
@@ -245,7 +246,7 @@ test("diagnoses unsupported clefs and key signatures instead of dropping headers
       ...part,
       staves: part.staves.map((staff) => ({
         ...staff,
-        measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "TAB" }, keySignature: { fifths: 9, mode: "major" } })),
+        measures: staff.measures.map((measure) => ({ ...measure, clef: { sign: "unknown" }, keySignature: { fifths: 9, mode: "major" } })),
       })),
     })),
   };
@@ -253,16 +254,3 @@ test("diagnoses unsupported clefs and key signatures instead of dropping headers
   assert.deepEqual(result.diagnostics.map(({ code }) => code), ["SVG_MISSING_GLYPH", "SVG_KEY_SIGNATURE_LIMIT"]);
   assert.match(result.svg, /data-glyph-id="text-fallback"/);
 });
-
-function assertSvgBoundsEncloseAllMetadata(svg) {
-  const viewBoxMatch = svg.match(/viewBox="([^\"]+)"/);
-  assert.ok(viewBoxMatch);
-  const [viewX, viewY, viewWidth, viewHeight] = viewBoxMatch[1].split(" ").map(Number);
-  for (const match of svg.matchAll(/data-bounds="([^\"]+)"/g)) {
-    const [x, y, width, height] = match[1].split(",").map(Number);
-    assert.ok(x >= viewX - 1e-9);
-    assert.ok(y >= viewY - 1e-9);
-    assert.ok(x + width <= viewX + viewWidth + 1e-9);
-    assert.ok(y + height <= viewY + viewHeight + 1e-9);
-  }
-}

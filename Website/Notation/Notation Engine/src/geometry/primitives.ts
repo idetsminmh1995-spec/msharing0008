@@ -87,7 +87,7 @@ export interface GeometryMeasureContext {
   readonly percussionInstruments?: ReadonlyMap<string, PercussionInstrumentMapping>;
 }
 
-// Derived from the pinned Bravura metadata rather than owned glyph metrics: the
+// Derived from the pinned Bravura metadata rather than engine-owned numbers: the
 // black notehead's own bounds and the engravingDefaults stem thickness.
 export const NOTEHEAD_WIDTH = smuflGlyphMetrics("noteheadBlack").width;
 export const NOTEHEAD_HEIGHT = smuflGlyphMetrics("noteheadBlack").height;

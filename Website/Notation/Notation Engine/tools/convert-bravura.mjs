@@ -44,6 +44,8 @@ export const SMUFL_GLYPH_NAMES = [
   "fClef",
   "cClef",
   "unpitchedPercussionClef1",
+  "4stringTabClef",
+  "6stringTabClef",
   "segno",
   "coda",
   "articStaccatoAbove",

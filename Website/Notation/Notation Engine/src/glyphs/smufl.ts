@@ -151,11 +151,14 @@ export function accidentalGlyphName(alter: number): string | undefined {
   return undefined;
 }
 
-export function clefGlyphName(sign: string): string | undefined {
+export function clefGlyphName(sign: string, stringCount?: number): string | undefined {
   if (sign === "G") return "gClef";
   if (sign === "F") return "fClef";
   if (sign === "C") return "cClef";
   if (sign === "percussion") return "unpitchedPercussionClef1";
+  // SMuFL defines only 4- and 6-string TAB clefs; a tablature staff with any
+  // other string count takes the nearer of the two.
+  if (sign === "TAB") return stringCount === 4 ? "4stringTabClef" : "6stringTabClef";
   return undefined;
 }
 
