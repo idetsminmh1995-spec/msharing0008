@@ -83,7 +83,7 @@ const DEFINITIONS: readonly GlyphDefinition[] = [
   { id: "slur", name: "M Sharing slur", provenance: "m-sharing-original", metrics: { width: 1, height: 1.2, advance: 1, baseline: 0.5 } },
   { id: "staff-line", name: "M Sharing staff line", provenance: "m-sharing-original", metrics: { width: 1, height: 0.1, advance: 1, baseline: 0.5 } },
   { id: "ledger-line", name: "M Sharing ledger line", provenance: "m-sharing-original", metrics: { width: 1.6, height: 0.1, advance: 1.6, baseline: 0.5 } },
-  { id: "clef-g", name: "M Sharing G clef", provenance: "m-sharing-original", metrics: { width: 2.2, height: 4.2, advance: 2.5, baseline: 0.5 } },
+  { id: "clef-g", name: "M Sharing G clef", provenance: "m-sharing-original", metrics: { width: 2.2, height: 6.7, advance: 2.5, baseline: 0.5 } },
   { id: "clef-f", name: "M Sharing F clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.8, advance: 2.3, baseline: 0.5 } },
   { id: "clef-c", name: "M Sharing C clef", provenance: "m-sharing-original", metrics: { width: 2, height: 2.6, advance: 2.3, baseline: 0.5 } },
   { id: "clef-percussion", name: "M Sharing percussion clef", provenance: "m-sharing-original", metrics: { width: 1.8, height: 3.2, advance: 2, baseline: 0.5 } },

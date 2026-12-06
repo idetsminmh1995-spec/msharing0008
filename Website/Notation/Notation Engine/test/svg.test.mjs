@@ -65,6 +65,35 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assertSvgBoundsEncloseAllMetadata(first.svg);
 });
 
+test("anchors the treble-clef spiral to its declared G line and renders its full height", async () => {
+  const document = await fixture();
+  const geometry = engraveScore(document).geometry;
+  const { svg, diagnostics } = renderScoreSvg(geometry, { document });
+  assert.deepEqual(diagnostics, []);
+
+  const clef = svg.match(/<g[^>]*data-glyph-id="clef-g"[^>]*>/)?.[0];
+  assert.ok(clef);
+  const referenceY = Number(clef.match(/data-reference-y="([^"]+)"/)?.[1]);
+  const referenceLine = Number(clef.match(/data-clef-line="([^"]+)"/)?.[1]);
+  const bounds = clef.match(/data-bounds="([^"]+)"/)?.[1].split(",").map(Number);
+  assert.ok(bounds);
+  const [, clefY, , clefHeight] = bounds;
+  const staff = geometry.staves[0].measures[0].staff;
+  const staffSpace = Math.abs(staff.lineY[1] - staff.lineY[0]);
+
+  assert.equal(referenceLine, 2);
+  assert.equal(referenceY, staff.lineY[1]);
+  assert.ok(clefY < staff.lineY[0]);
+  assert.ok(clefY + clefHeight > staff.lineY[4]);
+  assert.equal(clefHeight, staffSpace * glyphDefinition("clef-g").metrics.height);
+  assertSvgBoundsEncloseAllMetadata(svg);
+  const clefMarkup = svg.match(/<g[^>]*data-glyph-id="clef-g"[^>]*>.*?<\/g>/)?.[0];
+  assert.ok(clefMarkup);
+  const path = clefMarkup.match(/<path d="([^"]+)"/)?.[1] ?? "";
+  assert.ok((path.match(/\bC\b/g) ?? []).length >= 14, "the G clef includes a turned upper loop, G-line spiral, and lower curl");
+  assert.match(clefMarkup, /stroke-linecap="round" stroke-linejoin="round"/);
+});
+
 test("exposes an accessible name and stable staff/measure/voice reading order", async () => {
   const source = await fixture();
   const originalStaff = source.parts[0].staves[0];

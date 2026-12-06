@@ -31,7 +31,7 @@ const DEFAULT_OPTIONS: Required<Pick<SvgRenderOptions, "padding">> = { padding: 
 export function renderScoreSvg(geometry: ScoreGeometry, options: SvgRenderOptions = {}): SvgRenderResult {
   const resolved = { ...DEFAULT_OPTIONS, ...options };
   const diagnostics: Diagnostic[] = [];
-  const viewBox = paddedBounds(geometry.bounds, resolved.padding);
+  const viewBox = paddedBounds(boundsIncludingTrebleClefs(geometry, options.document), resolved.padding);
   const width = options.width ?? viewBox.width;
   const height = options.height ?? viewBox.height;
   const body: string[] = [];
@@ -86,6 +86,8 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
   const centerY = (measure.staff.top + measure.staff.bottom) / 2;
   const startX = measure.staff.bounds.x + staffSpace * 1.5;
   const clefId = semanticMeasure.clef.sign === "G" ? "clef-g" : semanticMeasure.clef.sign === "F" ? "clef-f" : semanticMeasure.clef.sign === "C" ? "clef-c" : semanticMeasure.clef.sign === "percussion" ? "clef-percussion" : undefined;
+  const clefLine = semanticMeasure.clef.line ?? 2;
+  const clefReferenceY = measure.staff.lineY[clefLine - 1] ?? centerY;
   const children: string[] = [];
   let nextX = startX;
   if (clefId === undefined) {
@@ -93,7 +95,7 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
     children.push(textGlyph(`${semanticMeasure.id}-clef`, "?", "text-fallback", nextX, centerY, staffSpace * 2, `clef ${semanticMeasure.clef.sign}`));
     nextX += staffSpace * 1.2;
   } else {
-    children.push(clefGlyph(`${semanticMeasure.id}-clef`, clefId, nextX, centerY, staffSpace, semanticMeasure.clef.octaveChange));
+    children.push(clefGlyph(`${semanticMeasure.id}-clef`, clefId, nextX, centerY, staffSpace, semanticMeasure.clef.octaveChange, clefReferenceY, clefLine));
     nextX += staffSpace * 2.4;
   }
 
@@ -112,12 +114,13 @@ function renderMeasureHeader(measure: MeasureGeometry, semanticMeasure: Measure,
   return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children.join("")}</g>`;
 }
 
-function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f" | "clef-c" | "clef-percussion">, x: number, centerY: number, staffSpace: number, octaveChange?: number): string {
+function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f" | "clef-c" | "clef-percussion">, x: number, centerY: number, staffSpace: number, octaveChange?: number, referenceY = centerY, clefLine = 2): string {
   const width = staffSpace * glyphDefinition(glyph).metrics.width;
   const height = staffSpace * glyphDefinition(glyph).metrics.height;
-  const bounds = { x, y: centerY - height / 2, width, height };
+  const y = glyph === "clef-g" ? referenceY - staffSpace * 4.4 : centerY - height / 2;
+  const bounds = { x, y, width, height };
   const path = glyph === "clef-g"
-    ? `M ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y)} C ${formatNumber(x - width * 0.2)} ${formatNumber(bounds.y + height * 0.25)} ${formatNumber(x + width * 1.1)} ${formatNumber(bounds.y + height * 0.5)} ${formatNumber(x + width * 0.3)} ${formatNumber(bounds.y + height * 0.65)} C ${formatNumber(x - width * 0.15)} ${formatNumber(bounds.y + height * 0.85)} ${formatNumber(x + width * 0.9)} ${formatNumber(bounds.y + height)} ${formatNumber(x + width * 0.55)} ${formatNumber(bounds.y + height)}`
+    ? trebleClefPath(x, referenceY, width, staffSpace)
     : glyph === "clef-f"
       ? `M ${formatNumber(x)} ${formatNumber(centerY - staffSpace * 0.35)} q ${formatNumber(width * 0.6)} ${formatNumber(-staffSpace * 0.45)} ${formatNumber(width)} 0 M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY - staffSpace * 0.05)} h ${formatNumber(width * 0.65)} M ${formatNumber(x + width * 0.3)} ${formatNumber(centerY + staffSpace * 0.25)} h ${formatNumber(width * 0.65)}`
       : glyph === "clef-c"
@@ -125,7 +128,30 @@ function clefGlyph(sourceId: string, glyph: Extract<GlyphId, "clef-g" | "clef-f"
         : `M ${formatNumber(x + width * 0.35)} ${formatNumber(bounds.y)} V ${formatNumber(bounds.y + height)} M ${formatNumber(x + width * 0.65)} ${formatNumber(bounds.y)} V ${formatNumber(bounds.y + height)}`;
   const octave = octaveChange === undefined ? "" : ` data-octave-change="${octaveChange}"`;
   const label = octaveChange === undefined ? `clef ${glyph}` : `clef ${glyph} octave ${octaveChange}`;
-  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(sourceId)}" data-glyph-id="${glyph}"${octave} aria-label="${escapeXml(label)}" data-bounds="${rectString(bounds)}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, staffSpace * 0.12))}"/></g>`;
+  const reference = glyph === "clef-g" ? ` data-clef-line="${clefLine}" data-reference-y="${formatNumber(referenceY)}"` : "";
+  const strokeWidth = Math.max(0.8, staffSpace * (glyph === "clef-g" ? 0.14 : 0.12));
+  return `<g id="${idFor(glyph, sourceId)}" data-kind="${escapeXml(label)}" data-source-id="${escapeXml(sourceId)}" data-glyph-id="${glyph}"${octave}${reference} aria-label="${escapeXml(label)}" data-bounds="${rectString(bounds)}"><path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+
+function trebleClefPath(x: number, referenceY: number, width: number, staffSpace: number): string {
+  const point = (xRatio: number, yInStaffSpaces: number): string => `${formatNumber(x + width * xRatio)} ${formatNumber(referenceY + staffSpace * yInStaffSpaces)}`;
+  return [
+    `M ${point(0.54, -4.4)}`,
+    `C ${point(0.29, -4.05)} ${point(0.2, -3.52)} ${point(0.43, -3.05)}`,
+    `C ${point(0.73, -2.45)} ${point(1, -2.48)} ${point(1.05, -3.04)}`,
+    `C ${point(1.1, -3.59)} ${point(0.7, -4.08)} ${point(0.54, -4.4)}`,
+    `C ${point(0.41, -3.48)} ${point(0.5, -2.48)} ${point(0.88, -1.87)}`,
+    `C ${point(1.35, -1.15)} ${point(1.28, -0.55)} ${point(0.86, -0.12)}`,
+    `C ${point(0.18, -0.3)} ${point(0.18, 0.53)} ${point(0.78, 0.8)}`,
+    `C ${point(1.4, 1.1)} ${point(1.95, 0.5)} ${point(1.78, -0.13)}`,
+    `C ${point(1.63, -0.73)} ${point(0.9, -1.11)} ${point(0.45, -0.68)}`,
+    `C ${point(0.02, -0.27)} ${point(0.31, 0.51)} ${point(0.92, 0.55)}`,
+    `C ${point(1.35, 0.58)} ${point(1.52, 0.2)} ${point(1.27, -0.07)}`,
+    `C ${point(0.95, 0.15)} ${point(1.3, 0.78)} ${point(1.73, 1.1)}`,
+    `C ${point(2.05, 1.45)} ${point(2.05, 2.16)} ${point(1.52, 2.12)}`,
+    `C ${point(1.08, 2.1)} ${point(0.86, 1.72)} ${point(1.12, 1.49)}`,
+    `C ${point(1.31, 1.33)} ${point(1.61, 1.53)} ${point(1.56, 1.75)}`,
+  ].join(" ");
 }
 
 function accidentalGlyph(sourceId: string, glyph: Extract<GlyphId, "key-signature-sharp" | "key-signature-flat" | "key-signature-natural">, x: number, centerY: number, staffSpace: number): string {
@@ -151,6 +177,30 @@ function textGlyph(sourceId: string, value: string, glyph: GlyphId, x: number, c
 
 function findStaff(document: ScoreDocument | undefined, staffId: string): Staff | undefined {
   return document?.parts.flatMap((part) => part.staves).find((staff) => staff.id === staffId);
+}
+
+function boundsIncludingTrebleClefs(geometry: ScoreGeometry, document: ScoreDocument | undefined): Rect {
+  let top = geometry.bounds.y;
+  let bottom = geometry.bounds.y + geometry.bounds.height;
+  for (const staffLayout of geometry.staves) {
+    const semanticStaff = findStaff(document, staffLayout.staffId);
+    if (semanticStaff === undefined) continue;
+    for (const measure of staffLayout.measures) {
+      const semanticMeasure = semanticStaff.measures.find((candidate) => candidate.id === measure.sourceId);
+      if (semanticMeasure?.clef.sign !== "G") continue;
+      const firstLine = measure.staff.lineY[0];
+      const secondLine = measure.staff.lineY[1];
+      const staffSpace = firstLine !== undefined && secondLine !== undefined ? Math.abs(secondLine - firstLine) : 10;
+      const line = semanticMeasure.clef.line ?? 2;
+      const referenceY = measure.staff.lineY[line - 1] ?? (measure.staff.top + measure.staff.bottom) / 2;
+      const clefTop = referenceY - staffSpace * 4.4;
+      const clefBottom = clefTop + staffSpace * glyphDefinition("clef-g").metrics.height;
+      const halfStroke = Math.max(0.8, staffSpace * 0.14) / 2;
+      top = Math.min(top, clefTop - halfStroke);
+      bottom = Math.max(bottom, clefBottom + halfStroke);
+    }
+  }
+  return { ...geometry.bounds, y: top, height: bottom - top };
 }
 
 function renderVoice(voice: VoiceGeometry, diagnostics: Diagnostic[], readingOrder: string): string {
