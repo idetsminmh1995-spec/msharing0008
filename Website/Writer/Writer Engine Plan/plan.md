@@ -78,3 +78,31 @@ Writer ownership remains UI/actions/state presentation only. The Web host owns r
 ### Phase 2 final verification addendum — 2026-12-06
 
 The updated workspace suite passes **5/5**, including static contract checks for the local IndexedDB file handoff and the no-upload condition. Chromium confirmed that Lab stores the selected File, Editor consumes/deletes it and renders it locally; compressed `.mxl` was rejected with an explicit diagnostic before the flat-bundle path adaptation. See the Writer and Web implementation records for details.
+
+
+## Phase 3 — Writer Engine UI/UX direction (2026-12-06)
+
+**User direction; planning only. Do not implement this redesign until the user finishes describing the Editor Header reference.** The existing Main Header must remain exactly as it is. The attached screenshot is current-page context that the user said is not the desired workspace design; it does not approve keeping the screenshot's existing Editor Header controls.
+
+### Page structure requested
+
+- Keep the existing site **Main Header** unchanged.
+- Place a distinct **Editor Header** immediately below the Main Header.
+- Provide the score-editing workspace below the Editor Header.
+- Provide an **Editor Sidebar** with an arrow control that hides/shows the sidebar.
+- Place an **Editor Bottom Bar** along the bottom of the Editor workspace. Whether it is fixed, sticky, or in normal flow is not specified yet.
+
+### Editor Header direction so far
+
+- Put a **Back** button at the left.
+- Beside it, provide the area/control the user will use to write or enter notes.
+- Show the note controls/items after that area.
+- The user will provide/clarify a sample for which controls belong in the Editor Header. Exact icons, labels, order beyond the points above, actions, spacing, and responsive behavior remain undecided; do not invent them in implementation.
+
+### Ownership and boundary
+
+This requested UI/UX is Writer Engine workspace work. Writer Engine owns the Editor Header, collapsible sidebar, Editor Bottom Bar, and their UI interactions. The Web page remains the host adapter to Notation Engine and Sound Engine; their APIs and ownership do not change as a consequence of this visual redesign. The Main Header, its markup, and shared styling are explicitly outside scope.
+
+### Planning gate / acceptance notes
+
+Before implementation, incorporate the user's remaining Header reference and any further control details into this Plan. The later implementation must preserve the Main Header byte-for-byte, place the three Editor regions below it in the specified hierarchy, provide an operable sidebar arrow toggle, and implement only the Header controls the user confirms. No Editor UI code or styling changes are authorized by this planning entry alone.
