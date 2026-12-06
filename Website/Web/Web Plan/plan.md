@@ -1011,3 +1011,22 @@ Only the Notation Engine's existing MusicXML subset is available. MIDI, compress
 **Implemented for the scoped first slice and verified.** Writer Engine provides the workspace controls and the Web route is a thin host adapter to the public Notation and Sound Engine browser APIs. Tests/builds and Chromium evidence are recorded in `Website/Web/Web Doc/DOC.md`. The fixed Header Bar is unchanged. The Sound Engine bundle/worklet are mirrored under the deployed Web asset root through `npm test` / `npm run web:sync`; Notation Engine JavaScript mirror parity is verified by its release suite.
 
 Outstanding known boundaries: only the declared raw `score-partwise` MusicXML subset is imported; compressed MusicXML, MIDI, timewise XML, scan/OCR, multi-staff templates for selected setup variants, cloud save/export, advanced editing, synced playback cursor, pause/seek, and actual public SoundFont network/decode/audio smoke tests are not implemented or claimed. SoundFont load remains an explicit user gesture and no sound model auto-downloads.
+
+## 51. Phase 3G follow-up — visible Notation Editor score surface
+
+### Completed in this bounded slice
+
+- Connected the existing Editor host to the public Notation Engine `engraveScore` → `layoutScore` → `renderScoreLayoutSvg` pipeline.
+- Added an Engine-rendered SVG score surface below the unchanged fixed Editor Header, including a title, render status, page containers, and an accessible empty state.
+- Re-rendered the visible notation after setup creation, MusicXML import, note/rest edits, and Engine history undo/redo updates.
+- Kept the Writer Engine workspace source and deployed Web mirror byte-identical.
+
+### Still open
+
+- Selection overlay, caret/cursor, and click-to-select behavior are not part of this subslice.
+- This exact correction does not add a new Page/Horizontal selector; it uses the existing continuous Editor render path.
+- No broader notation editing, export, persistence, or playback behavior was changed.
+
+### Verification
+
+- Writer workspace tests, JavaScript syntax checks, Engine SVG smoke test, parity check, and `git diff --check` passed before commit.

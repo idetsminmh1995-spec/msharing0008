@@ -994,3 +994,33 @@ A second Chromium flow selected a local in-memory MusicXML `File` on Notation La
 
 
 The generated Sound Engine bundle/worklet are retained byte-for-byte from the build/pinned dependency for runtime/hash parity. `git diff --check` flags a small number of trailing-space lines inside those generated minified assets only; they were not manually rewritten. Authored source and documentation pass the whitespace check when those generated assets are excluded.
+
+## 2026-12-06 — Phase 3G follow-up: visible Editor notation surface
+
+**Status:** Implemented for the first bounded display slice and verified. The existing Editor Header and editing workflow were preserved.
+
+The Notation Editor now visibly renders its current `ScoreDocument` through the public Notation Engine path: `engraveScore`, `layoutScore`, and `renderScoreLayoutSvg`. The Web host computes the continuous layout and passes the generated SVG pages to the Writer workspace mount API. The workspace displays the score title, render status, accessible page articles, and a compact empty state when no score exists.
+
+The host calls the same render path after setup creation, local MusicXML import, note/rest and other Engine-command edits, and undo/redo updates. No parallel Web notation renderer or score model was added. The Writer Engine source and Web static mirror remain byte-identical.
+
+### Changed files
+
+- `Website/Writer/Writer Engine/notation-workspace.js`
+- `Website/Writer/Writer Engine/notation-workspace.css`
+- `Website/Writer/Writer Engine/test/notation-workspace.test.mjs`
+- `Website/Web/Web/writer-notation-workspace.js`
+- `Website/Web/Web/writer-notation-workspace.css`
+- `Website/Web/Web/notation-editor.js`
+- `Website/Web/Web Plan/plan.md`
+- `Website/Web/Web Doc/DOC.md`
+
+### Verification
+
+- Writer workspace regression tests passed, including source/Web JS and CSS parity and score-surface assertions.
+- `node --check` passed for the Editor controller and both Writer workspace copies.
+- A Node smoke test created a score, ran engraving, continuous layout, and SVG rendering, and confirmed one non-empty SVG page.
+- `git diff --check` passed for this authored slice.
+
+### Remaining limits
+
+This subslice does not add a selection overlay or cursor, click-to-select behavior, a new Page/Horizontal selector, broader notation editing, export, or playback changes. It only makes the current Engine-owned notation visibly available inside the existing Editor workflow.

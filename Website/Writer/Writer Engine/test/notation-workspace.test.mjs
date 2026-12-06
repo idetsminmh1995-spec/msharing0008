@@ -40,7 +40,7 @@ test("Editor Header renders the established 28 controls enabled in order after B
   assert.match(header, /data-editor-status role="status" aria-live="polite"/);
 });
 
-test("Editor route contains no score canvas or obsolete below-Header workspace UI", async () => {
+test("Editor route contains the Engine score surface and no obsolete below-Header UI", async () => {
   const [markup, host] = await Promise.all([
     Promise.resolve(createNotationWorkspaceMarkup()),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8"),
@@ -48,8 +48,12 @@ test("Editor route contains no score canvas or obsolete below-Header workspace U
   for (const oldSurface of ["data-score-canvas", "data-score-viewport", "writer-workspace__body", "writer-inspector", "writer-sound-disclosure", "data-diagnostic-list"]) {
     assert.ok(!markup.includes(oldSurface), `Unexpected old visible surface: ${oldSurface}`);
   }
-  assert.match(host, /function render\(\)\s*\{\s*\/\/ This route intentionally contains only the pinned Editor Header/);
-  assert.doesNotMatch(host, /collectScoreLayout|renderScoreLayoutSvg|engraveScore\(/);
+  assert.match(markup, /data-editor-score-surface/);
+  assert.match(markup, /data-editor-score-pages/);
+  assert.match(host, /engraveScore\(documentModel\)/);
+  assert.match(host, /layoutScore\(engraved\.geometry/);
+  assert.match(host, /renderScoreLayoutSvg\(engraved\.geometry/);
+  assert.match(host, /editor\.setNotation\(renderNotation\(\)\)/);
 });
 
 test("Header stays pinned under Main Header and follows shared theme variables", async () => {

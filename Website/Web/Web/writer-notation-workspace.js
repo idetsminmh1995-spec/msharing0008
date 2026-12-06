@@ -94,6 +94,17 @@ export function createNotationWorkspaceMarkup() {
           </form>
         </dialog>
       </header>
+      <section class="writer-editor-score-surface" data-editor-score-surface aria-label="Notation Engine score display">
+        <div class="writer-editor-score-heading">
+          <div>
+            <p class="writer-editor-score-kicker">Notation Engine</p>
+            <h1 data-editor-score-title>Untitled score</h1>
+          </div>
+          <span class="writer-editor-score-state" data-editor-score-state role="status" aria-live="polite">Waiting for a score</span>
+        </div>
+        <div class="writer-editor-score-pages" data-editor-score-pages></div>
+        <p class="writer-editor-score-empty" data-editor-score-empty>Start a score or open a local MusicXML file to display notation here.</p>
+      </section>
     </section>`;
 }
 
@@ -102,6 +113,8 @@ export function mountNotationWorkspace(root, handlers = {}) {
   root.innerHTML = createNotationWorkspaceMarkup();
   const query = (selector) => root.querySelector(selector);
   const settings = query("[data-editor-settings]");
+  const scorePages = query("[data-editor-score-pages]");
+  const scoreEmpty = query("[data-editor-score-empty]");
 
   root.addEventListener("click", (event) => {
     const back = event.target.closest("[data-editor-header-back]");
@@ -142,6 +155,19 @@ export function mountNotationWorkspace(root, handlers = {}) {
 
   return {
     setState,
+    setNotation: ({ title = "Untitled score", pages = [], state = "Waiting for a score" } = {}) => {
+      query("[data-editor-score-title]").textContent = title;
+      query("[data-editor-score-state]").textContent = state;
+      scorePages.replaceChildren();
+      for (const [index, page] of pages.entries()) {
+        const container = document.createElement("article");
+        container.className = "writer-editor-score-page";
+        container.setAttribute("aria-label", `Notation page ${index + 1}`);
+        container.innerHTML = page.svg;
+        scorePages.append(container);
+      }
+      scoreEmpty.hidden = pages.length > 0;
+    },
     showPages: () => {},
     setSoundEnabled: () => {},
   };

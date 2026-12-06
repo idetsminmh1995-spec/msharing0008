@@ -5,9 +5,12 @@ import {
   createHistory,
   createScore,
   duration,
+  engraveScore,
   effectiveTimingDuration,
+  layoutScore,
   parseMusicXml,
   redo,
+  renderScoreLayoutSvg,
   timingPosition,
   undo,
   validateScore,
@@ -151,8 +154,30 @@ function selectedLocations() {
 }
 
 function render() {
-  // This route intentionally contains only the pinned Editor Header; all score edits still live in Engine state.
   updateWorkspace();
+}
+
+function renderNotation() {
+  if (!documentModel) return { title: "Untitled score", pages: [], state: "Waiting for a score" };
+  const engraved = engraveScore(documentModel);
+  const measureCount = Math.max(0, ...engraved.geometry.staves.map((staff) => staff.measures.length));
+  const largestStaffWidth = Math.max(0, ...engraved.geometry.staves.map((staff) => staff.measures.reduce((width, measure) => width + measure.bounds.width, 0)));
+  const systemWidth = Math.max(720, largestStaffWidth + Math.max(0, measureCount - 1) * 8 + 1);
+  const laidOut = layoutScore(engraved.geometry, {
+    mode: "continuous",
+    systemWidth,
+    pageWidth: systemWidth + 80,
+    pageHeight: Math.max(1000, engraved.geometry.bounds.height + 80),
+    systemGap: 0,
+  });
+  const rendered = renderScoreLayoutSvg(engraved.geometry, laidOut.layout, {
+    document: documentModel,
+    title: documentModel.title,
+    description: "Notation rendered by the M Sharing Notation Engine",
+  });
+  const renderingDiagnostics = [...engraved.diagnostics, ...laidOut.diagnostics, ...rendered.diagnostics];
+  const errorCount = renderingDiagnostics.filter((item) => item.severity === "error").length;
+  return { title: documentModel.title, pages: rendered.pages, state: errorCount > 0 ? `${errorCount} rendering issue${errorCount === 1 ? "" : "s"} reported` : `${rendered.pages.length} notation view${rendered.pages.length === 1 ? "" : "s"} rendered` };
 }
 
 function updateWorkspace() {
@@ -166,6 +191,7 @@ function updateWorkspace() {
     pitchOctave,
     status,
   });
+  editor.setNotation(renderNotation());
 }
 
 function persistDraft() {
