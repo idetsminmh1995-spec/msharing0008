@@ -141,8 +141,8 @@ The Web host maps duration buttons to immediate note insertion at the current vo
 ### Verification
 
 - Writer Header suite: **7/7 passing**; the Writer entry-chooser regression suite also passed.
-- Notation Engine full package suite: **214/214 passing** (`npm test`).
+- Notation Engine full package suite: **218/218 passing** (`npm test` on the fast-forwarded live-main base).
 - `node --check`, `git diff --check`, and JS/CSS source-to-runtime parity checks passed.
 - Browser confirmed all 28 controls render with only the Header below the Main Header; note/rest insertion, measure and voice creation, tuplets, ties, slurs, beam markers, articulations, and settings were exercised against the persisted local Engine document.
 - Browser confirmed Editor Header placement at the Main Header height and matching light/dark theme changes; the site Main Header files were not modified.
-- Live `main` reconciliation and push are the remaining publication steps for this slice.
+- Reconciled four concurrent, non-overlapping commits from live `main`, then pushed this slice to `main` as `7701824`.
