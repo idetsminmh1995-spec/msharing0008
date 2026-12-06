@@ -66,7 +66,7 @@ test("the supported list contains only adapters with an implemented direction", 
   const supported = listSupportedFormats();
   assert.ok(supported.length > 0);
   assert.ok(supported.every((entry) => entry.status === "supported-subset" && (entry.import || entry.export)));
-  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container", "musescore-xml"]);
+  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container", "musescore-xml", "musescore-package"]);
   assert.ok(listFormatCapabilities().some(({ formatId, status, import: canImport }) => formatId === "guitar-pro" && status === "deferred" && !canImport));
 });
 
@@ -186,6 +186,26 @@ test("bounded MSCX import maps title, measure state, voices, notes, chords, rest
   const unsupportedRoot = importMusic("<museScore version=\"4.00\"/>", { fileName: "empty.mscx" });
   assert.equal(unsupportedRoot.document, null);
   assert.ok(codes(unsupportedRoot).includes("MISSING_MSCX_SCORE"));
+});
+
+test("bounded MSCZ import extracts one MSCX score and rejects missing or ambiguous payloads", () => {
+  const packaged = new Uint8Array(readFileSync(new URL("./fixtures/format-phase-c-mscz.mscz", import.meta.url)));
+  const plain = importMusic(readFileSync(new URL("./fixtures/format-phase-b-mscx.mscx", import.meta.url), "utf8"));
+  const imported = importMusic(packaged, { fileName: "fixture.mscz" });
+  assert.equal(imported.formatId, "musescore-package");
+  assert.equal(imported.containerId, "zip");
+  assert.equal(imported.adapterVersion, "1");
+  assert.deepEqual(imported.document, plain.document);
+  assert.equal(imported.diagnostics.filter(({ severity }) => severity === "error").length, 0);
+
+  const missing = importMusic(zip([{ name: "thumbnail.png", data: "not a score" }]), { fileName: "missing.mscz", formatId: "musescore-package" });
+  assert.equal(missing.document, null);
+  assert.ok(codes(missing).includes("MSCZ_SCORE_MISSING"));
+
+  const score = readFileSync(new URL("./fixtures/format-phase-b-mscx.mscx", import.meta.url), "utf8");
+  const ambiguous = importMusic(zip([{ name: "a.mscx", data: score }, { name: "b.mscx", data: score }]), { fileName: "ambiguous.mscz", formatId: "musescore-package" });
+  assert.equal(ambiguous.document, null);
+  assert.ok(codes(ambiguous).includes("MSCZ_SCORE_AMBIGUOUS"));
 });
 
 test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {

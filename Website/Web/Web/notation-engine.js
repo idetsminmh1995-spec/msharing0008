@@ -6968,14 +6968,14 @@ var entries = [
     displayName: "MuseScore compressed package",
     extensions: [".mscz"],
     mediaTypes: ["application/vnd.musescore.score"],
-    status: "deferred",
-    import: false,
+    status: "supported-subset",
+    import: true,
     export: false,
     fidelityClass: "bounded-semantic",
-    adapterVersion: null,
-    supportedFields: [],
-    knownLosses: ["ZIP metadata preflight exists, but payload decompression and deterministic MSCX score selection are not implemented"],
-    fixturePaths: [],
+    adapterVersion: "1",
+    supportedFields: ["bounded ZIP container", "exactly one MSCX score payload", "bounded MSCX semantic subset"],
+    knownLosses: ["package metadata, resources, and non-score members", "multiple MSCX payloads", "MuseScore fields outside the bounded MSCX subset"],
+    fixturePaths: ["test/fixtures/format-phase-c-mscz.mscz"],
     verificationCommand: "npm run verify"
   },
   {
@@ -7357,7 +7357,8 @@ function importMusic(input, options = {}) {
     diagnostics.push({ severity: "error", code: "FORMAT_SELECTION_MISMATCH", message: `Requested format ${formatId} conflicts with content identified as ${detected.formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (detected.formatId === null && !detected.candidates.includes(formatId)) {
+  const explicitMuseScorePackageValidation = formatId === "musescore-package" && detected.containerId === "zip";
+  if (detected.formatId === null && !detected.candidates.includes(formatId) && !explicitMuseScorePackageValidation) {
     diagnostics.push({ severity: "error", code: "FORMAT_SELECTION_UNVERIFIED", message: `Requested format ${formatId} is not supported by the input's detected content` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
@@ -7365,13 +7366,14 @@ function importMusic(input, options = {}) {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml") {
+  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml" && formatId !== "musescore-package") {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  const source = formatId === "musicxml-container" ? extractMusicXmlFromContainer(input, options.limits, diagnostics) : textSource(input);
+  const source = formatId === "musicxml-container" ? extractMusicXmlFromContainer(input, options.limits, diagnostics) : formatId === "musescore-package" ? extractMuseScoreFromPackage(input, options.limits, diagnostics) : textSource(input);
   if (source === null) {
-    diagnostics.push({ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "MusicXML byte input must be valid UTF-8" });
+    if (formatId !== "musicxml-container" && formatId !== "musescore-package")
+      diagnostics.push({ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "MusicXML byte input must be valid UTF-8" });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
   if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(source)) {
@@ -7389,7 +7391,7 @@ function importMusic(input, options = {}) {
     diagnostics.push({ severity: "error", code: "FORMAT_TEXT_LIMIT_EXCEEDED", message: `Text input exceeds ${textLimit} UTF-8 bytes` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId === "musescore-xml") {
+  if (formatId === "musescore-xml" || formatId === "musescore-package") {
     const parsed2 = parseMuseScore(source, {
       ...options.limits?.maxInputBytes === void 0 ? {} : { maxInputBytes: options.limits.maxInputBytes },
       ...options.limits?.maxNestingDepth === void 0 ? {} : { maxXmlDepth: options.limits.maxNestingDepth }
@@ -7462,6 +7464,27 @@ function extractMusicXmlFromContainer(input, limits, diagnostics) {
   if (scoreSource === null)
     diagnostics.push({ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "MXL rootfile must be valid UTF-8 MusicXML" });
   return scoreSource;
+}
+function extractMuseScoreFromPackage(input, limits, diagnostics) {
+  const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(input);
+  const extracted = extractZipContainer(bytes, limits);
+  diagnostics.push(...extracted.diagnostics);
+  if (!extracted.ok)
+    return null;
+  const scorePaths = [...extracted.entries.keys()].filter((path) => path.toLowerCase().endsWith(".mscx"));
+  if (scorePaths.length === 0) {
+    diagnostics.push({ severity: "error", code: "MSCZ_SCORE_MISSING", message: "MuseScore package must contain exactly one .mscx score member" });
+    return null;
+  }
+  if (scorePaths.length !== 1) {
+    diagnostics.push({ severity: "error", code: "MSCZ_SCORE_AMBIGUOUS", message: "MuseScore package contains multiple .mscx score members" });
+    return null;
+  }
+  const scoreBytes = extracted.entries.get(scorePaths[0] ?? "");
+  const source = scoreBytes === void 0 ? null : textSource(scoreBytes);
+  if (source === null)
+    diagnostics.push({ severity: "error", code: "MSCZ_SCORE_ENCODING_INVALID", message: "MuseScore .mscx score member must be valid UTF-8" });
+  return source;
 }
 function attributeValue(attributes, name) {
   const match = new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, "i").exec(attributes);
