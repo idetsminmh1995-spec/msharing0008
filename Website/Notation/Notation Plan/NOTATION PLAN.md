@@ -4,15 +4,15 @@
 **Owner:** M Sharing
 **Target package:** `Website/Notation/Notation Engine/`
 **Scope date:** 2026-12-02
-**Last restructured:** 2026-12-06 (reorganization, status reconciliation, and glyph-strategy change; no implementation was performed by this revision)
+**Last restructured:** 2026-12-06 (status reconciliation: Phase 5R implemented for the engine/package scope; Bravura-primary rule recorded; remaining glyph coverage listed in Section 9.1. This revision changes the Plan only; the code evidence is in DOC.md.)
 
 **Authorization state**
 
 - Core implementation remains paused under the re-baselined scope, except for the exceptions below.
 - Authorized exception 1: the bounded Phase 7 closeout (2026-12-06), recorded complete in Section 5 (Phase 7) and Section 6.
 - Authorized exception 2: the narrow Drum Studio Preview integration support (2026-12-05), described in Section 3.1.
+- Authorized exception 3: the Phase 5R SMuFL + Bravura glyph migration (2026-12-06), implemented and verified for the engine/package scope; see Section 4.6, Phase 5R, and DOC.md.
 - Approved direction: the broad format roadmap in Section 8; bounded slices already implemented are recorded there.
-- Planned, **not yet authorized for implementation**: the glyph strategy change in Section 4.6 (SMuFL + Bravura replaces the M Sharing-owned glyph catalog). Implementation starts only after explicit approval.
 - Planned, **not yet authorized for implementation**: Phase 9, the consumer-facing timing, notation-area fit, drum-map, and query APIs in Sections 4.7–4.10.
 
 **How to read this plan:** Sections 0–4 are the contract. Section 5 holds the dependency-ordered phases 0–9 (including Phases 5R and 9). Section 6 is the Phase 7 sub-slice register. Section 7 is the Drum Preview compatibility work. Section 8 is the broad format roadmap. Section 9 lists all remaining work in one place. Sections 10–13 cover testing, workflow, definition of done, and history. Section 14 is the decision log and the open questions.
@@ -27,12 +27,12 @@
 | Phase 1 — semantic model and timing | Complete for declared subset | Phases 1A–1L in DOC.md |
 | Phase 2 — commands, transactions, history | Complete for declared scope | DOC.md Phase 2 gate |
 | Phase 3 — MusicXML interchange | Complete for declared subset | Not full MusicXML 4.0 |
-| Phase 4 — engraving geometry | Complete for tested subset | 104 tests passed at gate |
-| Phase 5 — glyphs and SVG (earlier owned-glyph version) | Complete historically, **superseded** | Replaced by Phase 5R |
-| Phase 5R — SMuFL + Bravura glyphs and SVG | **Planned, not started** | Section 4.6; needs approval |
+| Phase 4 — engraving geometry | Complete for tested subset | 104 tests at gate; glyph metrics, anchors and engraving thicknesses now come from Bravura/SMuFL (Phase 5R) |
+| Phase 5 — glyphs and SVG (earlier owned-glyph version) | Complete historically, **superseded** | Owned catalog removed; replaced by Phase 5R |
+| Phase 5R — SMuFL + Bravura glyphs and SVG | **Complete for engine/package scope (2026-12-06)** | 177 pinned glyphs; 276 tests; mirror parity; 439,326-byte mirror; Web Preview browser acceptance remains a Section 3.1 consumer item |
 | Phase 6 — layout and page composition | Complete for declared contract | |
-| Phase 7 — advanced notation and instruments | Complete for bounded closeout subset (2026-12-06) | Per-family status in DOC.md; slices in Section 6 |
-| Phase 8 — quality and release | Complete for private v0.1 subset (2026-12-03) | Not a production-ready claim |
+| Phase 7 — advanced notation and instruments | Complete for bounded closeout subset (2026-12-06) | Per-family status in DOC.md; slices in Section 6; dynamics/hairpins/grace slash now SMuFL glyphs |
+| Phase 8 — quality and release | Complete for private v0.1 subset (2026-12-03) | Re-verified after Phase 5R: 276 tests, 439,326-byte mirror; not a production-ready claim |
 | Format Phase A — registry and safe intake | Complete | |
 | Format Phase B — `.mscx` import | Complete for bounded structural/voice slice | Export and broader coverage deferred |
 | Format Phase C — `.mscz` package import | No implementation recorded | |
@@ -44,13 +44,14 @@
 | Drum Preview Priority C (real-world fixtures, tempo) | Open | |
 | Drum Preview Priority D (percussion, owned subset) | Complete (2026-12-06) | |
 | Drum Preview Priority E (acceptance evidence) | Open | |
-| Pre-Phase-5R decisions (Section 4.6) | Open | Font version, text font, mirror size budget |
+| Pre-Phase-5R decisions (Section 4.6) | Resolved 2026-12-06 | Bravura 1.482; `opentype.js` dev tool; `M Sharing Text`; 500,000-byte budget (439,326 measured); bounded 177-glyph subset |
+| Glyph coverage beyond current fixtures | Partial — Section 9.1 | Fermatas, ornaments, pedals, ottava, tuplets, repeat barlines, common/cut time, metronome beat-unit notes |
 | Phase 9 — playback timeline and cursor-position API (Section 4.7) | Planned, not authorized | |
 | Phase 9 — notation-area fit rendering (Section 4.8) | Planned, not authorized | |
 | Phase 9 — drum notation map (Section 4.9) | Planned, not authorized | |
 | Phase 9 — Writer-facing queries and incremental layout (Section 4.10) | Planned, not authorized | |
 
-"Complete" always means complete for the declared, tested subset named in the phase, never universal support or parity with another application.
+"Complete" always means complete for the declared, tested subset named in the phase, never universal support or parity with another application. Phase 5R's declared subset is the engine/package scope; the Web Preview browser acceptance is a Section 3.1 consumer item.
 
 ---
 
@@ -197,7 +198,7 @@ The engine package is the source of truth. The Web host consumes a browser ESM m
 - The mirror is generated from the package build. It is never edited by hand and contains no code path that the Node-tested package does not have.
 - A parity check compares the mirror with the package build output. It must pass before any change that alters engine output is accepted.
 - The mirror carries the engine version. Breaking public API changes follow the versioning policy in Section 2.3.
-- The mirror has a maximum size budget that is measured and recorded. The number is set when Phase 5R is planned, because embedding glyph path data makes the mirror larger (Section 4.6).
+- The mirror has a maximum size budget of **500,000 bytes**, measured and recorded. Measured on 2026-12-06: **439,326 bytes** for the minified browser bundle (the Phase 5R completion pass measured 312,769 bytes; the dynamic, hairpin and grace-slash glyphs raised it). `test/phase-5r-offline.test.mjs` enforces the budget.
 - DOC.md records how the mirror is produced and published, the parity-check command, and its latest result.
 
 ---
@@ -207,7 +208,7 @@ The engine package is the source of truth. The Web host consumes a browser ESM m
 This plan governs the Notation Engine package and its own future implementation work. This planning revision changes only:
 
 ```text
-Website/Notation/Notation Plan/PLAN.md
+Website/Notation/Notation Plan/NOTATION PLAN.md
 ```
 
 Engine implementation phases may change only the files necessary within `Website/Notation/Notation Engine/` and its tests/fixtures, unless a later explicitly approved task expands scope. The following are not included in this plan's implementation scope:
@@ -224,9 +225,9 @@ Create directories and modules only when a phase needs them. Do not create empty
 
 On 2026-12-05, the user separately authorized the Web Plan's Phase 4A consumer integration: display supported MusicXML notes from Drum Studio inside its existing Preview Video stage, with selectable Horizontal and Page layouts. The Web host owns file controls, selector behavior, and the preview overlay. The Engine may receive only the minimal public layout-aware SVG composition bridge and focused tests needed because `renderScoreSvg` currently accepts geometry but does not consume `ScoreLayout`; the browser ESM mirror is published and parity-checked under the Web asset root. This is a narrow integration exception to the general pause and does not accept the re-baselined Engine Plan as a whole, reopen unrelated Engine phases, promote Phase 7 notation families, or authorize video rendering, playback, or other consumer integrations.
 
-### 3.2 Planned (not yet authorized) glyph strategy change
+### 3.2 Implemented glyph strategy change — SMuFL + Bravura (2026-12-06)
 
-Section 4.6 and Phase 5R describe replacing the M Sharing-owned glyph catalog with SMuFL and Bravura. When approved, that work may change only the Notation Engine package, its tests/fixtures, and the third-party asset folder `third_party/bravura/` inside the package (Section 4.6). The browser ESM mirror and Drum Studio Preview consume engine output, so any change that alters their output must keep the existing parity check passing and must not be mixed into unrelated work.
+Section 4.6 and Phase 5R replaced the M Sharing-owned glyph catalog with SMuFL and Bravura. The work is implemented for the engine/package scope; the changed files are the Notation Engine package, its tests/fixtures, and `third_party/bravura/` inside the package (Section 4.6). The browser ESM mirror and Drum Studio Preview consume engine output; the mirror parity test passes, and the Web Preview browser acceptance remains a Section 3.1 consumer item. No unrelated work was mixed in.
 
 ---
 ## 4. Product capabilities and measurable requirements
@@ -258,7 +259,7 @@ Instrument-specific input interfaces are excluded, but the semantic model, impor
 | Repeats, endings, segno, coda | Semantic fixtures for repeat start/end, first/second endings, segno, and coda; validate navigation/structure relationships and MusicXML round-trip or report each unsupported/lost field. |
 | Chord symbols | Semantic chord-symbol fixture set covering root, quality, and supported alterations/bass note; parser/exporter and layout tests must preserve supported meaning and diagnose unsupported syntax. |
 | Lyrics | Multiple lyric verses and syllable/separator behavior fixtures; verify alignment and explicit diagnostics for unmodeled lyric attributes. |
-| Dynamics and articulations | Fixtures for representative dynamic levels, dynamic/text directions, supported articulations, and paired same-measure crescendo/diminuendo wedges; test exact offset retention, placement/collision behavior, SVG rendering, and export loss diagnostics. A later Phase 7 slice covers bounded cross-measure/system hairpin continuation (recorded in DOC.md); broader dynamic engraving remains limited to the documented fixture subset. |
+| Dynamics and articulations | Fixtures for representative dynamic levels, dynamic/text directions, supported articulations, and paired same-measure crescendo/diminuendo wedges; test exact offset retention, placement/collision behavior, SVG rendering, and export loss diagnostics. Dynamics render with SMuFL `dynamic*` glyphs, hairpins with `dynamicCrescendoHairpin`/`dynamicDiminuendoHairpin`, and the grace-note slash with `graceNoteSlashStemUp`/`Down`. A later Phase 7 slice covers bounded cross-measure/system hairpin continuation (recorded in DOC.md); broader dynamic engraving remains limited to the documented fixture subset. |
 
 “Supported” means the tested subset above is satisfied and documented. It does not mean every notation dialect, instrument, or edge case is supported.
 
@@ -355,34 +356,39 @@ The phased implementation roadmap is defined once, in Section 8 (Format Phases A
 | 7. Reference media boundary | Format Phase H |
 | 8. Release matrix | Format Phase I |
 
-### 4.6 Glyph and font strategy — SMuFL + Bravura (decided 2026-12-06; implementation not yet authorized)
+### 4.6 Glyph and font strategy — SMuFL + Bravura (implemented and verified 2026-12-06)
 
-**Decision.** M Sharing stops building its own notation glyph catalog and metrics. The engine uses the SMuFL (Standard Music Font Layout) glyph naming and metadata standard with the Bravura font as the notation glyph source. Reason: building original glyphs and engraving metrics in-house was too complex and expensive, while SMuFL/Bravura is an established, openly licensed standard that already provides glyph outlines, bounding boxes, anchors, and engraving defaults. The M Sharing-owned glyph catalog is removed completely when the migration finishes; no owned-glyph fallback is kept.
+**Decision.** M Sharing stops building its own notation glyph catalog and metrics. The engine uses the SMuFL (Standard Music Font Layout) glyph naming and metadata standard with the Bravura font as the notation glyph source. Reason: building original glyphs and engraving metrics in-house was too complex and expensive, while SMuFL/Bravura is an established, openly licensed standard that already provides glyph outlines, bounding boxes, anchors, and engraving defaults. The M Sharing-owned glyph catalog is removed; `src/render/glyphs.ts` no longer exists, and no owned-glyph fallback is kept.
+
+**Status (2026-12-06).** Phase 5R is complete for the engine/package scope: Bravura 1.482 and its SMuFL metadata are pinned, 177 glyphs are converted, `npm run verify` is green with 276 tests, the published mirror is byte-identical and 439,326 bytes, and the coverage guard is in place. The Web Preview browser acceptance remains a Section 3.1 consumer item.
 
 **Principles.**
 
 - SMuFL glyph names are the engine's canonical glyph identifiers.
 - Bravura outlines and SMuFL metadata are converted at build time into deterministic SVG path data and a metadata module that ships inside the engine. The core never loads or parses a font file at runtime and never depends on browser font loading, DOM, or network access (Section 1.2 and Section 2.1 remain true).
 - Glyph access goes through one internal module keyed by SMuFL glyph names, so a different SMuFL-compliant font could be substituted later without touching geometry or layout code.
-- Engraving geometry takes glyph bounds, stem/beam/flag/tie anchors, and engraving defaults from the SMuFL metadata instead of M Sharing-owned constants.
+- Engraving geometry takes glyph bounds, stem/beam/flag anchors, and engraving defaults from the SMuFL metadata instead of M Sharing-owned constants. SMuFL defines no tie or slur anchors, so tie/slur geometry stays computed and only their thickness comes from `engravingDefaults`.
 - Lyrics, chord-symbol text, titles, and other text are not SMuFL music glyphs; they keep the text/font-fallback policy already used by the SVG renderer.
 - A glyph that is requested but missing from the pinned font/metadata produces a stable diagnostic rather than silent omission.
+- **Bravura-primary rule (2026-12-06).** Every musical symbol the engine draws is a pinned SMuFL glyph, except (a) geometry-only marks for which SMuFL defines no glyph (staff lines, ledger lines, stems, beams, ties, slurs, barlines, the open-string circle) and (b) text (tempo numbers, lyrics, chord symbols, titles, plain words). Dynamics, hairpins and the grace-note slash are glyphs: `dynamicPiano`…`dynamicFFFFFF` and the sforzando family, `dynamicCrescendoHairpin`/`dynamicDiminuendoHairpin`, and `graceNoteSlashStemUp`/`graceNoteSlashStemDown`.
+- **Coverage guard.** `test/glyph-coverage.test.mjs` enumerates every glyph name the engine-to-SMuFL mappings can produce and fails if one is not in the pinned Bravura table. A new mapping must be added to the pinned set and the guard. `noteheadNull` is the single intentional no-ink exception: Bravura gives it no bbox, and the renderer draws no ink for it.
+- **Unknown dynamic text.** A `<dynamics>` value with no SMuFL equivalent (`other-dynamics`) stays text; the text fallback remains for lyrics, tempo numbers and chord symbols.
 
 **License and provenance.**
 
-- Bravura is distributed under the SIL Open Font License 1.1. The exact version, source URL, checksum, license text, and copyright/Reserved Font Name notice must be recorded in the repository and in `Notation Doc/DOC.md` at download time; verify them against the official source then rather than relying on this plan.
+- Bravura is distributed under the SIL Open Font License 1.1. The exact version, source URL, checksum, license text, and copyright/Reserved Font Name notice are recorded in `third_party/bravura/SOURCE.md` (2026-12-06) and in `Notation Doc/DOC.md`; the pinned files and checksums are verified by `npm run bravura:check`.
 - Outlines are used unmodified. Any modification or subsetting must be checked against the license terms (including Reserved Font Name rules) before it is done and recorded.
 - This is an explicit, documented exception to the “no copied fonts or assets” rule in Section 10; it does not permit copying glyph artwork, fonts, or fixtures from notation applications.
 - The pinned font/metadata version is part of the engine version for determinism purposes; upgrading it is a versioned change with updated fixtures.
 
-**Impact that the migration must handle.**
+**Impact that the migration must handle (status 2026-12-06).**
 
-- Geometry constants derived from the old owned metrics (Phase 4/5) must be re-derived from SMuFL metadata, and geometry/SVG tests and golden structures updated deliberately.
-- Fixtures and tests from the Phase 7 slices that assert owned glyph shapes (navigation glyphs, string-technique glyphs, articulation glyphs) must be remapped to SMuFL glyph names.
-- Output consumed by the Drum Studio Preview and the browser ESM mirror changes; parity checks must pass after the change and the Preview must not regress.
-- Documentation, the supported-feature matrix, and the Definition of Done wording refer to SMuFL/Bravura instead of owned glyphs.
+- Geometry constants derived from the old owned metrics (Phase 4/5) are re-derived from SMuFL metadata; `test/phase-5r-smufl-geometry.test.mjs` asserts the bounds, anchors and engraving thicknesses.
+- Fixtures and tests from the Phase 7 slices that asserted owned glyph shapes (navigation glyphs, string-technique glyphs, articulation glyphs) are remapped to SMuFL glyph names; the Phase 7 closeout remains complete for its bounded subset.
+- Output consumed by the Drum Studio Preview and the browser ESM mirror changes; `test/phase-5r-mirror-parity.test.mjs` and `test/web-runtime.test.mjs` verify the published mirror is byte-identical. The Web Preview browser acceptance remains a Section 3.1 consumer item.
+- Documentation, the supported-feature matrix, and the Definition of Done wording refer to SMuFL/Bravura; this revision updates the Plan, and DOC.md records the code evidence.
 
-**Delivery.** The work is Phase 5R in Section 5. Interim states exist only inside that phase; the phase is not complete until the owned glyph catalog and all references to it are gone and the gates in Phase 5R pass.
+**Delivery (status 2026-12-06).** Phase 5R is complete for the engine/package scope. The owned glyph catalog and all references to it are gone; the gates in Phase 5R pass. The Web Preview browser acceptance remains a Section 3.1 consumer item.
 **Acquisition and storage rules (decided 2026-12-06).** These rules make sure the engine uses Bravura and SMuFL as files it owns, never as something it calls from outside.
 
 - **One-time download.** A maintainer downloads the pinned Bravura release and its SMuFL metadata once, from the official source, during Phase 5R. The download is a manual or one-off step. It is not part of the engine's build, tests, or `npm run verify`.
@@ -392,13 +398,13 @@ The phased implementation roadmap is defined once, in Section 8 (Format Phases A
 - **No external font dependency.** The shipped engine imports no font package. Any tool used for the conversion is a development-time dependency only; its license is recorded and it is not part of the shipped engine.
 - **Upgrades** are a deliberate, versioned change that updates the pinned files, the `SOURCE` record, the generated modules, and the affected fixtures together.
 
-**Decisions required before Phase 5R starts.** These are open. Each must be decided and recorded in DOC.md before implementation, not guessed during it.
+**Decisions (resolved 2026-12-06; evidence in DOC.md).**
 
-1. The exact Bravura and SMuFL metadata version to pin. (The storage location is decided in the rules above.)
-2. The build tool that converts outlines and metadata into engine data modules, and how it is run and verified.
-3. The text font policy for lyrics, titles, and chord-symbol text. SMuFL covers music symbols only; text must look consistent across the Preview and the final video.
-4. The size budget for the browser ESM mirror (Section 2.5).
-5. Whether the build keeps all Bravura glyphs or only the ones the engine uses. Subsetting is a modification and must be checked against the license first.
+1. **Pinned version:** Bravura 1.482 (`redist/otf/Bravura.otf`, `redist/Bravura.json`) and the SMuFL `glyphnames.json` metadata; every SHA-256 is recorded in `third_party/bravura/SOURCE.md` and re-checked by `npm run bravura:check`.
+2. **Build tool:** `opentype.js@1.3.4` (MIT), a development-time dependency only; `tools/convert-bravura.mjs` writes `src/glyphs/bravura-data.ts`, and `tools/bravura-check.mjs` re-runs the conversion during `npm run verify`. The shipped engine imports no font package.
+3. **Text font policy:** lyrics, titles, chord-symbol text and other prose keep the SVG renderer's text fallback (`M Sharing Text, sans-serif`); no bundled text font is added in this scope.
+4. **Mirror size budget:** 500,000 bytes; measured 439,326 bytes on 2026-12-06 (the Phase 5R completion pass measured 312,769 bytes; the dynamic, hairpin and grace-slash glyphs raised it).
+5. **Subsetting:** the conversion stores only the glyph outlines the engine draws (177 at the 2026-12-06 audit), not the whole font. The outlines are unmodified; the OFL 1.1 text and Reserved Font Name notice are committed with the pinned files, and the engine ships SVG path data rather than a font.
 
 ### 4.7 Playback timeline and cursor positions
 
@@ -445,7 +451,7 @@ Requirements:
 **Deliverable.** An owned, documented table covering every supported percussion instrument. For each one it records the instrument identity, the staff position (line or space), the notehead type, the stem-direction convention, and the supported articulations.
 
 - The initial instrument list is kick, snare, hi-hat (closed, open, pedal), toms, crash, and ride. The final list is set against the drum asset set used by Drum Studio; the plan does not assume it.
-- After Phase 5R, noteheads use SMuFL percussion glyphs.
+- Phase 5R uses SMuFL percussion glyphs (`noteheadXBlack`, `noteheadDiamondBlack`, `unpitchedPercussionClef1`, and the other mapped shapes); the drum map itself remains planned.
 - The engine carries a stable instrument identity. Mapping that identity to audio, MIDI numbers, or Drum Studio photos belongs to Sound Engine and Video Engine. The engine guesses no General MIDI key (Priority D rule). Whether a MIDI number declared inside the file is retained as plain data is decided in Phase 9.
 - A declared instrument without a mapping keeps the existing `UNSUPPORTED_PERCUSSION_INSTRUMENT_MAPPING` warning.
 
@@ -468,6 +474,19 @@ Requirements:
 ## 5. Implementation phases
 
 The phases below are dependency-ordered. **A phase is not complete merely because a related function or checkpoint exists.** Complete a phase only when all acceptance criteria pass and the DOC.md records actual files, commands, results, limitations, and next step. Phase 7 sub-slices are collected in Section 6; they are not separate phases.
+
+### Status reconciliation 2026-12-06
+
+The completed phases were re-checked against the code on 2026-12-06. `npm run verify` passes with 276 tests, 0 failed; `format:check`, `bravura:check`, and `release:check` pass; the browser mirror is 439,326 bytes. No completion claim was invalidated.
+
+- **Phase 5R** was recorded as “planned, not started”; it is implemented and verified for the engine/package scope. The pre-Phase-5R decisions are resolved. The owned glyph catalog and `src/render/glyphs.ts` are gone.
+- **Phase 4** is unchanged as a contract; its glyph metrics, anchors and engraving thicknesses now come from Bravura/SMuFL.
+- **Phase 7** remains complete for its bounded closeout subset. The glyph audit corrected three symbols that were not Bravura glyphs: dynamics, hairpins and the grace-note slash. Each now uses the named SMuFL glyph.
+- **Phase 8** was re-verified against the SMuFL output: 276 tests and the 439,326-byte mirror.
+- **Phases 1, 2, 3 and 6** have no glyph-system claim that the audit changes; their declared-subset statuses stand.
+- **Remaining glyph coverage** (fermatas, ornaments, pedals, ottava, tuplet numbers, repeat barlines, common/cut time, metronome beat-unit notes) is feature work, not a completed-phase violation. Section 9.1 lists the SMuFL glyphs each must use.
+
+This reconciliation is a Plan-only record; DOC.md holds the command output and the code evidence.
 
 ### Phase 0 — Product scope and architecture contract
 
@@ -537,7 +556,9 @@ The phases below are dependency-ordered. **A phase is not complete merely becaus
 - Tests check geometry bounds, collision diagnostics, and relationships/anchoring to source IDs.
 - No clipping/overlap claim is made beyond the tested fixture set; unresolved cases are surfaced and documented.
 
-**Status:** Complete for the implemented and fixture-tested renderer-neutral geometry subset. Phase 4A–4E provide clef-aware coordinates, notehead/stem/rest/accidental geometry, chord-aware beams/flags/dots, exact-pitch ties across adjacent measures, paired semantic slurs, event-anchored directions/dynamics/articulations/lyrics, multi-voice and treble/bass grand-staff composition, enclosing bounds, and collision/overflow/unmatched-span diagnostics. Verification: 104 tests passed, 0 failed. This does not claim collision resolution, advanced engraving quality, MusicXML slur import, SVG rendering, or commercial notation parity; see DOC.md for the declared limits.
+**Status:** Complete for the implemented and fixture-tested renderer-neutral geometry subset. Phase 4A–4E provide clef-aware coordinates, notehead/stem/rest/accidental geometry, chord-aware beams/flags/dots, exact-pitch ties across adjacent measures, paired semantic slurs, event-anchored directions/dynamics/articulations/lyrics, multi-voice and treble/bass grand-staff composition, enclosing bounds, and collision/overflow/unmatched-span diagnostics. Verification: 104 tests passed, 0 failed at the Phase 4 gate; the current suite is 276 tests after Phase 5R. This does not claim collision resolution, advanced engraving quality, MusicXML slur import, SVG rendering, or commercial notation parity; see DOC.md for the declared limits.
+
+**SMuFL note (2026-12-06):** The geometry contract is unchanged, but its glyph metrics, stem/flag anchors and engraving thicknesses now come from Bravura/SMuFL (Phase 5R); `test/phase-5r-smufl-geometry.test.mjs` asserts the re-derivation.
 
 ### Phase 5 — Glyph catalog and SVG renderer (historical; superseded by Phase 5R)
 
@@ -555,7 +576,9 @@ This phase was originally defined as rendering approved geometry with original M
 
 **Historical status:** Completed for the implemented and fixture-tested M Sharing-owned glyph/SVG subset. The completion gate covered owned provenance/metrics, deterministic structurally valid SVG, semantic source metadata, ledger lines, clef/key/time headers, two-staff output, bounds/clipping checks, and explicit unsupported-glyph diagnostics. It did not claim publication-ready engraving, complete instrument glyph coverage, page layout, or SVG/PDF production parity; see DOC.md for the declared limits. The SVG structure, source references, semantic labels, and deterministic-output requirements remain valid and carry into Phase 5R; only the owned-glyph catalog is superseded.
 
-### Phase 5R — SMuFL + Bravura glyphs and SVG renderer (planned; not yet authorized)
+**Post-migration note (2026-12-06):** The owned glyph catalog and `src/render/glyphs.ts` have been removed; Phase 5R replaced them with pinned Bravura outlines and SMuFL names. This section is retained only as history.
+
+### Phase 5R — SMuFL + Bravura glyphs and SVG renderer (complete for the engine/package scope, 2026-12-06)
 
 **Goal:** Render approved geometry with SMuFL-standard glyph identifiers, pinned Bravura outlines and metadata, and deterministic SVG, and remove the M Sharing-owned glyph catalog completely.
 
@@ -569,18 +592,18 @@ This phase was originally defined as rendering approved geometry with original M
 - Keep the Phase 5 SVG requirements: structure, IDs/source references, text/font fallback, semantic labels, score/page SVG rendering.
 
 **Acceptance criteria:**
-- Every glyph used by an accepted fixture resolves to a SMuFL name present in the pinned Bravura metadata; missing glyphs produce a stable diagnostic.
+- Every glyph used by an accepted fixture resolves to a SMuFL name present in the pinned Bravura metadata; missing glyphs produce a stable diagnostic. `noteheadNull` is the single intentional no-ink exception: Bravura gives it no bbox, the renderer draws no ink for it, and `test/glyph-coverage.test.mjs` names the exception explicitly.
 - Provenance and license files for Bravura/SMuFL are in the repository and recorded in DOC.md; the pinned version and checksum are verified by a test or script.
 - The build conversion is deterministic: repeated runs produce byte-identical output, and `npm run verify` confirms that the committed generated modules match a fresh conversion and that the pinned files match their recorded checksums.
 - Build, tests, and `npm run verify` need no network access. No CDN, web-font, or remote reference to Bravura or SMuFL exists in the engine, the browser ESM mirror, or the Web host's notation rendering.
 - The core contains no runtime font loading, DOM, or network dependency; the existing Node-only test run still passes.
 - Same geometry/options/version produce deterministic, structurally valid SVG; stable source references and semantic labels are retained.
-- Tests verify glyph bounds from SMuFL metadata, stem/beam/tie anchor use, and no unexpected clipping for the fixture set; collision and overflow diagnostics still pass.
+- Tests verify glyph bounds from SMuFL metadata, stem/beam/flag anchor use, and no unexpected clipping for the fixture set; tie/slur geometry is checked against the notehead endpoints with SMuFL thickness; collision and overflow diagnostics still pass.
 - No owned glyph definitions, owned glyph metrics, or references to them remain in source, tests, fixtures, or documentation (except historical records).
-- The browser ESM mirror and Drum Studio Preview parity check passes and the Preview shows complete notation; the change set contains no unrelated work.
+- The browser ESM mirror and Drum Studio Preview parity check passes and the Preview shows complete notation; the change set contains no unrelated work. (Engine-side evidence: `test/phase-5r-mirror-parity.test.mjs` and `test/web-runtime.test.mjs` pass; the browser Preview acceptance is a Section 3.1 consumer item because no browser harness lives in this repository.)
 - `npm run verify` passes; test counts, commands, results, limitations, and next step are recorded in DOC.md.
 
-**Status:** Planned. Not started. Requires explicit approval before implementation (Section 3.2) and the pre-phase decisions listed in Section 4.6.
+**Status:** Complete for the engine/package scope (2026-12-06). Evidence: pinned Bravura 1.482 and SMuFL metadata; `src/glyphs/bravura-data.ts` (177 glyphs at the 2026-12-06 audit) and `src/glyphs/smufl.ts`; `tools/convert-bravura.mjs` and `tools/bravura-check.mjs`; `test/phase-5r-*`, `test/glyph-coverage.test.mjs`, `test/web-runtime.test.mjs`; `npm run verify` green with 276 tests; the published mirror is byte-identical (`test/phase-5r-mirror-parity.test.mjs`) and 439,326 bytes. The Web Preview browser acceptance run remains a Section 3.1 consumer item because no browser harness lives in this repository; the engine-side mirror parity is the available evidence. The owned glyph catalog is removed; `src/render/glyphs.ts` no longer exists.
 
 ### Phase 6 — Score layout and page composition
 
@@ -612,6 +635,8 @@ This phase was originally defined as rendering approved geometry with original M
 
 Individual slices are recorded in Section 6. Where a slice written before the closeout says that grace-note support or Phase 7 is “partial/in progress”, that refers to the per-capability classification in DOC.md (for example, grace notes remain classified partial); the closeout status above is the phase-level status.
 
+**Glyph note (2026-12-06):** Dynamics, hairpins and the grace-note slash now render as SMuFL glyphs (`dynamic*`, `dynamicCrescendoHairpin`/`dynamicDiminuendoHairpin`, `graceNoteSlashStemUp`/`Down`); the Phase 7 closeout status is unchanged. Remaining glyph coverage for Phase 7 breadth (fermatas, ornaments, pedals, ottava, tuplet numbers, repeat barlines, common/cut time, metronome beat-unit notes) is listed in Section 9.1.
+
 ### Phase 8 — Quality, accessibility, performance, and production readiness
 
 **Goal:** Demonstrate that the declared, limited engine capability set is safe, reproducible, accessible, and fit for its stated release use.
@@ -628,13 +653,15 @@ Individual slices are recorded in Section 6. Where a slice written before the cl
 
 **Status:** Complete for the explicitly declared private v0.1 quality/release subset (2026-12-03); evidence, performance budgets, output contract, and exclusions are recorded in DOC.md. This does not complete Phase 7 feature coverage or declare the engine production-ready; expanding the supported feature matrix requires new owned fixtures and release-gate evidence. After Phase 5R, the release subset must be re-verified against the SMuFL-based output.
 
+**Post-Phase-5R re-verification (2026-12-06):** `npm run verify` is green with 276 tests; the browser mirror is 439,326 bytes (budget 500,000); the release check passes. This satisfies the earlier "after Phase 5R" re-verification note for the declared subset.
+
 ### Phase 9 — Consumer-facing timing, fit, and query APIs (planned; not yet authorized)
 
 **Goal:** Give Sound Engine, Video Engine, and Writer Engine the public, deterministic API surfaces they need so that none of them has to rebuild timing, layout, or hit-testing logic.
 
 **Scope:** the playback timeline and cursor-position keyframes (Section 4.7); notation-area fit rendering (Section 4.8); the drum notation map (Section 4.9); hit-testing, incremental layout, and change summaries (Section 4.10).
 
-**Dependencies:** Phases 1, 4, 6, and 7 (including `traverseScore()`). Timeline events do not depend on glyph metrics. Cursor positions, fit rendering, and hit-testing depend on geometry and layout, which change under Phase 5R, so Phase 9 is recommended after Phase 5R, or its geometry-dependent parts must be re-verified after it.
+**Dependencies:** Phases 1, 4, 6, and 7 (including `traverseScore()`). Timeline events do not depend on glyph metrics. Cursor positions, fit rendering, and hit-testing depend on geometry and layout; Phase 5R is complete for the engine/package scope, so the SMuFL-based geometry/layout dependency is settled for the declared subset.
 
 **Acceptance criteria:**
 - Each section's own acceptance block (4.7–4.10) passes with owned fixtures, and results are deterministic for the same inputs, options, and engine version.
@@ -941,13 +968,13 @@ The broad-format target therefore means: **one canonical Notation Engine, many c
 ---
 ## 9. Remaining work
 
-Everything below is still open. Nothing here is authorized for implementation unless Section 3 or Section 3.2 says so. Order is a suggestion; every item needs its own phase gate and DOC.md evidence.
+The table records remaining work and the items that closed during the 2026-12-06 reconciliation. Nothing here is authorized for implementation unless Section 3 or Section 3.2 says so. Order is a suggestion; every open item needs its own phase gate and DOC.md evidence.
 
 | # | Item | Where defined | Notes |
 |---|---|---|---|
-| 1 | Glyph strategy migration (Phase 5R) | Section 4.6, Section 5 | Decided; implementation not yet authorized. Touches geometry, SVG, Phase 7 glyph fixtures, Drum Preview parity |
+| 1 | Glyph strategy migration (Phase 5R) | Section 4.6, Section 5 | **Done for the engine/package scope 2026-12-06.** Web Preview browser acceptance remains a Section 3.1 item |
 | 2 | Drum Preview Priority C — real-world MusicXML fixtures, tempo-attribute hardening | Section 7 | Open |
-| 3 | Drum Preview Priority E — Preview acceptance and release evidence | Section 7 | Open; repeat after Phase 5R |
+| 3 | Drum Preview Priority E — Preview acceptance and release evidence | Section 7 | Open; engine-side mirror parity is covered by `test/phase-5r-mirror-parity.test.mjs`; browser acceptance remains open |
 | 4 | Format Phase C — `.mscz` package import | Section 8 | No implementation recorded |
 | 5 | Format Phase B extensions — export, multi-voice edge cases, tuplets, ties, lyrics, dynamics, repeats, percussion, tablature, wider MuseScore version compatibility | Section 8 | Deferred |
 | 6 | Format Phase D remainder — export, package resources/metadata, real-world exporter fixtures | Section 8 | Deferred |
@@ -956,15 +983,35 @@ Everything below is still open. Nothing here is authorized for implementation un
 | 9 | Format Phase G — third-party notation adapters (Guitar Pro, Capella, LilyPond) | Section 8 | Each a separate decision |
 | 10 | Format Phase H — OMR / audio-transcription / video-extraction boundaries | Section 8 | Planned; excluded from core verification |
 | 11 | Format Phase I — conformance and release matrix | Section 8 | Planned |
-| 12 | Phase 7 breadth still partial or deferred — unrestricted grace-note behavior, full harmony syntax/layout, broader orchestral conventions and transposition catalogs, automatic/unbounded beaming, global spacing optimization, cross-system lyric extender and hairpin continuation items noted in Section 6 | Section 5 (Phase 7), Section 6 | Per-family status in DOC.md |
-| 13 | Phase 8 re-verification after Phase 5R, and any expansion of the supported feature matrix | Section 5 (Phase 8) | Needs new fixtures and gate evidence |
+| 12 | Phase 7 breadth still partial or deferred — unrestricted grace-note behavior, full harmony syntax/layout, broader orchestral conventions and transposition catalogs, automatic/unbounded beaming, global spacing optimization, cross-system lyric extender and hairpin continuation items noted in Section 6 | Section 5 (Phase 7), Section 6 | Per-family status in DOC.md; glyph coverage follow-ups in Section 9.1 |
+| 13 | Phase 8 re-verification after Phase 5R, and any expansion of the supported feature matrix | Section 5 (Phase 8) | Re-verification done 2026-12-06 (276 tests, 439,326-byte mirror); feature-matrix expansion still needs new fixtures and gate evidence |
 | 14 | PDF/print output contract and font embedding policy | Section 4.3 | Later capability |
 | 15 | Phase 9 — playback timeline and cursor-position API | Section 4.7, Section 5 | Planned; not authorized |
 | 16 | Phase 9 — notation-area fit rendering | Section 4.8, Section 5 | Planned; not authorized |
 | 17 | Phase 9 — drum notation map | Section 4.9, Section 5 | Planned; final instrument list still to be set |
 | 18 | Phase 9 — Writer-facing queries and incremental layout | Section 4.10, Section 5 | Planned; not authorized |
-| 19 | Pre-Phase-5R decisions (font version, build tool, text font, mirror size budget, subsetting) | Section 4.6 | Open |
-| 20 | Open questions | Section 14 | Open |
+| 19 | Pre-Phase-5R decisions (font version, build tool, text font, mirror size budget, subsetting) | Section 4.6 | Resolved 2026-12-06; see DOC Phase 5R |
+| 20 | Questions (open and resolved) | Section 14 | Partially resolved 2026-12-06; remaining questions listed there |
+
+### 9.1 Glyph coverage follow-ups (Bravura-primary)
+
+These are feature gaps, not violations of a completed phase: the engine does not yet parse or draw these marks. When each is implemented, it must use the named SMuFL glyph(s), add them to the pinned set, and extend `test/glyph-coverage.test.mjs`.
+
+| Mark | Current state | SMuFL glyph(s) to use |
+|---|---|---|
+| Fermatas | Not parsed or rendered | `fermataAbove`, `fermataBelow`, and the short/long/very-short/very-long variants |
+| Ornaments | Not parsed or rendered | `ornament*` family (`ornamentTrill`, `ornamentMordent`, `ornamentTurn`, …) |
+| Pedals | Not parsed or rendered | `keyboardPedalPed`, `keyboardPedalP`, `keyboardPedalUp`, `keyboardPedalS`, `keyboardPedalSost`, `keyboardPedal*` |
+| Ottava | Not parsed or rendered | `ottava`, `ottavaAlta`, `ottavaBassa` |
+| Tuplet numbers/brackets | Timing only; no drawn number or bracket | `tuplet0`–`tuplet9`, `tupletColon`, `tupletBracketLeft*`, `tupletBracketRight*` |
+| Repeat barlines/dots | Modelled in `barline.repeat`; barlines are not drawn | `repeatLeft`, `repeatRight`, `repeatRightLeft`, `repeatDot`, `repeatDots`, `repeatBarUpperDot`, `repeatBarLowerDot` |
+| Common/cut time | `<time symbol>` is not modelled; parsed as 4/4 or 2/2 | `timeSigCommon`, `timeSigCutCommon` |
+| Metronome beat unit | Tempo direction carries only the number | `metNote*` (`metNoteQuarterUp`, …) plus text for the number |
+| Open string | Drawn circle | No SMuFL glyph; documented exception |
+| Ties, slurs, beams, stems, staff/ledger lines, barlines | Geometry | No SMuFL glyph; documented exception |
+| Tempo numbers, lyrics, chord symbols, titles, plain words | Text | No SMuFL glyph; documented text exception |
+
+The rule for new work: a musical mark with a SMuFL glyph must use it; a mark with no SMuFL glyph is recorded here as a geometry or text exception, not silently drawn as a primitive.
 
 ---
 
@@ -977,6 +1024,8 @@ Everything below is still open. Nothing here is authorized for implementation un
 - Property tests cover deterministic serialization/layout, rational arithmetic, command atomicity/reversibility, bounded parser recovery, and no-mutation contracts where appropriate.
 - Golden tests should assert canonical semantic structure, geometry, diagnostics, and stable SVG structure; exact full-string snapshots are used only when the output contract requires them.
 - Every unsupported/lossy path exercised by a fixture must assert its diagnostic code and retention/recovery behavior.
+- `test/glyph-coverage.test.mjs` enumerates every glyph name the engine-to-SMuFL mappings can produce and fails if one is outside the pinned Bravura table; `test/phase-5r-fixtures.test.mjs` asserts every accepted fixture's drawn glyph is pinned; `test/phase-5r-offline.test.mjs` enforces no remote font/CDN and the 500,000-byte mirror budget; `test/phase-5r-mirror-parity.test.mjs` compares the published mirror to the canonical build.
+- A new musical mark must use a SMuFL glyph when one exists; a mark with no SMuFL glyph is recorded in Section 9.1 as a geometry or text exception.
 - Verification results and limitations are recorded in `Website/Notation/Notation Doc/DOC.md` at the phase gate. This Plan-only revision does not edit that evidence file.
 
 ---
@@ -1004,7 +1053,7 @@ Notation Engine may be called production-ready only for a clearly declared relea
 - It has a stable semantic score model, deterministic validation/diagnostics, exact timing for the declared feature subset, and tested programmatic commands/transactions/history.
 - Its declared MusicXML subset has reproducible import/export and semantic round-trip evidence; unsupported/lossy data is reported.
 - The supported notation features have owned semantic and rendering/layout fixtures, including at least one verified multi-system and multi-page score before page-output claims.
-- Rendering uses SMuFL glyph identifiers with pinned Bravura outlines and metadata, validated for the declared fixture set, with license and provenance documented (Section 4.6); output has the documented accessibility and print properties claimed for that release.
+- Rendering uses SMuFL glyph identifiers with pinned Bravura outlines and metadata, validated for the declared fixture set, with license and provenance documented (Section 4.6); output has the documented accessibility and print properties claimed for that release. Every drawn musical symbol is a pinned SMuFL glyph except the geometry-only marks and text listed in Section 9.1; `test/glyph-coverage.test.mjs` enforces the mapping coverage, and `npm run bravura:check` verifies the pinned data.
 - Clean-install typecheck, build, tests, integration/regression checks, and release verification pass.
 - Malformed/untrusted input is bounded and does not crash; known limitations, supported feature matrix, performance budgets/results, and provenance are documented.
 - No dependency excluded by Section 1.2 is needed for core operation or tests.
@@ -1072,16 +1121,21 @@ The following records preserve the progress documented in `Website/Notation/Nota
 | 2026-12-06 | M Sharing-owned glyph catalog is dropped completely; SMuFL + Bravura is used; no fallback | Section 4.6, Phase 5R |
 | 2026-12-06 | Plan reorganized; Phase 5 superseded by Phase 5R | Sections 5 and 6 |
 | 2026-12-06 | Bravura and SMuFL are downloaded once, committed under `third_party/bravura/`, and never fetched at runtime or build time | Section 4.6 |
+| 2026-12-06 | Phase 5R implemented and verified for the engine/package scope: Bravura 1.482/SMuFL pinned, 177 glyphs, 276 tests, 439,326-byte mirror, mirror parity | Section 4.6, Phase 5R, DOC.md |
+| 2026-12-06 | Bravura-primary rule: every drawn musical symbol is a pinned SMuFL glyph except geometry-only marks and text; dynamics, hairpins and the grace-note slash are glyphs | Section 4.6, Section 12 |
+| 2026-12-06 | `noteheadNull` is the single no-ink exception; `test/glyph-coverage.test.mjs` guards the engine-to-SMuFL mappings | Section 4.6 |
 | Earlier (date not recorded in this plan) | The Notation Editor does not hand scores to Create Video; each calls the engine itself | Section 0.1 |
 
-### 14.2 Open questions
+### 14.2 Questions (open and resolved)
+
+Items 2, 4, 5 and 6 were resolved on 2026-12-06 and remain here for traceability; the rest are open.
 
 1. **MuseScore code.** Section 10 says no source, assets, or fixtures are copied from another notation application. If any MuseScore source code is meant to be used, that must be decided explicitly: MuseScore Studio is licensed under GPL-3.0, so copying its code brings license obligations that affect how the M Sharing platform may be distributed and sold. Until decided, this plan reads the `.mscx`/`.mscz` formats only and uses no MuseScore code.
-2. **Plan file location.** This plan names `Website/Notation/Notation Plan/PLAN.md`. If all plan files are to live in one Plan folder (for example `Website/Plan`), the path in Section 3 must change.
+2. **Plan file location — resolved 2026-12-06.** The Plan is `Website/Notation/Notation Plan/NOTATION PLAN.md`; Section 3 now names that path.
 3. **Missing slice entries.** Phases 7T, 7X, and 7AC have no entry in this plan file; the DOC.md entries need to be confirmed (Section 6).
-4. **Hairpin wording.** The sentence in Section 4.2 about bounded cross-measure/system hairpin continuation was reworded because the original referred to an unclear “item 2”. Confirm it is accurate.
-5. **Bravura and SMuFL details.** Version, license text, Reserved Font Name notice, and subsetting (Section 4.6).
-6. **Text font.** The font for lyrics, titles, and chord symbols (Section 4.6).
+4. **Hairpin wording — resolved 2026-12-06.** Confirmed: same-measure paired crescendo/diminuendo wedges are supported and draw `dynamicCrescendoHairpin`/`dynamicDiminuendoHairpin`; bounded cross-measure/system continuation remains partial and is recorded in DOC.md.
+5. **Bravura and SMuFL details — resolved 2026-12-06.** Bravura 1.482, SMuFL `glyphnames.json`, SHA-256 checksums, OFL 1.1 text and Reserved Font Name notice in `third_party/bravura/SOURCE.md`; the conversion stores a bounded 177-glyph subset with unmodified outlines.
+6. **Text font — resolved 2026-12-06.** `M Sharing Text, sans-serif` fallback; no bundled text font in this scope.
 7. **Horizontal scroll windows.** Whether scroll windows snap to measure boundaries; decide together with the Video Engine plan (Section 4.8).
 8. **Drum instrument list.** The final instrument list, and whether a MIDI number declared in a file is retained as data (Section 4.9).
 9. **Performance budgets.** Numbers for timeline generation, hit-testing, incremental layout, and mirror size are set when the work is planned in detail.

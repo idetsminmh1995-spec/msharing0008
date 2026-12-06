@@ -1919,6 +1919,10 @@ This is only visual-symbol retention: there is no navigation target/relationship
 - `Website/Notation/Notation Plan/PLAN.md`
 - `Website/Notation/Notation Doc/DOC.md`
 
+### Plan alignment
+
+`Website/Notation/Notation Plan/NOTATION PLAN.md` now records Phase 5R as complete for the engine/package scope, the Bravura-primary rule, and the remaining glyph coverage in Section 9.1. This DOC section is the code evidence for that Plan status.
+
 ### Verification evidence
 
 ```text
@@ -4697,3 +4701,5 @@ SMuFL defines no tie or slur anchors and no open-string glyph, so tie/slur geome
 - **Owned-glyph wording.** The last test name and source comment that mentioned an "owned glyph" were reworded; historical DOC sections keep the term as history.
 - **Verify.** `npm run verify` is green with the new tests; the release check includes the new test files.
 - **Boundary.** SMuFL has no tie/slur anchors or open-string glyph, so tie/slur geometry stays computed and the open string stays a drawn circle. Rest and mark boxes remain engine placement boxes; secondary beam levels remain Phase 7 breadth; the standard SVG renderer keeps its five-line staff geometry while the dedicated tablature renderer owns the six-string display. The Drum Studio Preview browser acceptance run still has no harness in this repository; the mirror parity test is the available evidence that the published engine output matches the canonical build.
+
+**Phase status (2026-12-06):** Phase 5R is complete for the engine/package scope. The earlier "not complete as a phase" note referred to the Preview parity and the remaining Phase 7 fixture checks; this completion pass added `test/phase-5r-fixtures.test.mjs` (all accepted fixtures resolve), `test/phase-5r-mirror-parity.test.mjs` (the published mirror is byte-identical), and `test/web-runtime.test.mjs` (the canonical bundle and the Web copy are byte-identical). The Web Preview browser acceptance remains a Section 3.1 consumer item because no browser harness lives in this repository. The owned glyph catalog and `src/render/glyphs.ts` are gone.
