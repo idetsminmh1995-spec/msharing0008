@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import test from "node:test";
 import * as engine from "../dist/index.js";
 
-const mirror = new URL("../../../Web/Web/notation-engine.js", import.meta.url);
+const mirror = new URL("../dist/notation-engine.js", import.meta.url);
 const fixtures = new URL("./fixtures/", import.meta.url);
 
 test("the published ESM mirror renders byte-identical output to the canonical build", async () => {

@@ -4,7 +4,8 @@ import test from "node:test";
 
 const sourceRoot = new URL("../src/", import.meta.url);
 const webRoot = new URL("../../../Web/Web/", import.meta.url);
-const mirror = new URL("notation-engine.js", webRoot);
+const mirror = new URL("../dist/notation-engine.js", import.meta.url);
+const published = new URL("notation-engine.js", webRoot);
 const MIRROR_BUDGET = 500_000;
 
 async function sourceFiles(directory) {
@@ -52,6 +53,8 @@ test("the engine source imports no runtime font parser or Node built-in", async 
 
 test("the published ESM mirror stays inside its recorded size budget and embeds the glyph data", async () => {
   const text = await readFile(mirror, "utf8");
+  const publishedText = await readFile(published, "utf8");
+  assert.equal(publishedText, text, "the published Web copy must be byte-identical to the canonical Engine bundle");
   const bytes = Buffer.byteLength(text);
   assert.ok(bytes <= MIRROR_BUDGET, `mirror is ${bytes} bytes, budget ${MIRROR_BUDGET}`);
   assert.doesNotMatch(text, /opentype/i);
