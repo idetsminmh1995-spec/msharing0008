@@ -260,6 +260,45 @@ test("bounded MIDI import maps PPQ note timing and tempo into event-timing score
   assert.equal(malformed.diagnosticSummary.byCategory.invalid, 1);
 });
 
+test("bounded MIDI import preserves tempo changes at measure boundaries", () => {
+  const track = [
+    0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,
+    0x00, 0x90, 0x3c, 0x64,
+    0x83, 0x60, 0x80, 0x3c, 0x00,
+    0x8b, 0x20, 0xff, 0x51, 0x03, 0x03, 0xd0, 0x90,
+    0x00, 0x90, 0x40, 0x64,
+    0x83, 0x60, 0x80, 0x40, 0x00,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const bytes = new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, track.length, ...track,
+  ]);
+  const imported = importMusic(bytes, { fileName: "tempo-boundary.mid" });
+  assert.ok(imported.document);
+  assert.deepEqual(imported.diagnostics, []);
+  const measures = imported.document.parts[0].staves[0].measures;
+  assert.deepEqual(measures.map(({ tempo }) => tempo), [
+    { beatsPerMinute: 120, beatUnit: 4 },
+    { beatsPerMinute: 240, beatUnit: 4 },
+  ]);
+  assert.deepEqual(measures[1].voices[0].events[0].onsetPosition, { numerator: 0, denominator: 1 });
+
+  const midMeasureTrack = [
+    0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,
+    0x00, 0x90, 0x3c, 0x64,
+    0x81, 0x70, 0xff, 0x51, 0x03, 0x03, 0xd0, 0x90,
+    0x81, 0x70, 0x80, 0x3c, 0x00,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const midMeasure = new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, midMeasureTrack.length, ...midMeasureTrack,
+  ]);
+  const midMeasureImport = importMusic(midMeasure, { fileName: "tempo-mid-measure.mid" });
+  assert.ok(midMeasureImport.diagnostics.some(({ code }) => code === "MIDI_TEMPO_CHANGE_MID_MEASURE"));
+});
+
 test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {
   assert.ok(codes(detectMusicFormat(new Uint8Array())).includes("EMPTY_FORMAT_INPUT"));
   assert.ok(codes(detectMusicFormat("x".repeat(100), { maxInputBytes: 10 })).includes("FORMAT_INPUT_LIMIT_EXCEEDED"));

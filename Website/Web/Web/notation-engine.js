@@ -7390,6 +7390,12 @@ function parseMidi(input, maxEvents = 1e5) {
   const maxTick = Math.max(...notes.map(({ end }) => end));
   const measureTicks = 4 * division;
   const measureCount = Math.max(1, Math.ceil(maxTick / measureTicks));
+  const sortedTempos = [...tempos.entries()].sort(([left], [right]) => left - right);
+  for (const [tick] of sortedTempos) {
+    if (tick % measureTicks !== 0) {
+      diagnostics.push({ severity: "warning", code: "MIDI_TEMPO_CHANGE_MID_MEASURE", message: `MIDI tempo change at tick ${tick} is not representable by the measure-level tempo model` });
+    }
+  }
   const parts = [];
   for (const channel of [...channels].sort((a, b) => a - b)) {
     if (channel === 9) {
@@ -7397,16 +7403,18 @@ function parseMidi(input, maxEvents = 1e5) {
       continue;
     }
     const channelNotes = notes.filter((note) => note.channel === channel);
-    const firstTempo = tempos.size > 0 ? tempos.get(Math.min(...tempos.keys())) : void 0;
-    const measures = Array.from({ length: measureCount }, (_, index) => ({
-      id: `midi-part-${channel + 1}-measure-${index + 1}`,
-      number: index + 1,
-      meter: { beats: 4, beatUnit: 4 },
-      clef: { sign: "G", line: 2 },
-      keySignature: { fifths: 0, mode: "major" },
-      ...index === 0 && firstTempo !== void 0 ? { tempo: firstTempo } : {},
-      voices: [{ id: `midi-channel-${channel + 1}-voice`, events: [] }]
-    }));
+    const measures = Array.from({ length: measureCount }, (_, index) => {
+      const tempo = tempoAtTick(sortedTempos, index * measureTicks);
+      const measure = {
+        id: `midi-part-${channel + 1}-measure-${index + 1}`,
+        number: index + 1,
+        meter: { beats: 4, beatUnit: 4 },
+        clef: { sign: "G", line: 2 },
+        keySignature: { fifths: 0, mode: "major" },
+        voices: [{ id: `midi-channel-${channel + 1}-measure-${index + 1}-voice`, events: [] }]
+      };
+      return tempo === void 0 ? measure : { ...measure, tempo };
+    });
     for (const note of channelNotes) {
       const measureIndex = Math.floor(note.start / measureTicks);
       const measure = measures[measureIndex];
@@ -7504,6 +7512,15 @@ function parseTrack(bytes, track, notes, tempos, channels, diagnostics, maxEvent
   }
   for (const open of active.values())
     diagnostics.push({ severity: "warning", code: "MIDI_UNCLOSED_NOTE", message: `MIDI note ${open.note} on channel ${open.channel + 1} has no note-off and was omitted` });
+}
+function tempoAtTick(entries2, tick) {
+  let selected;
+  for (const [tempoTick, tempo] of entries2) {
+    if (tempoTick > tick)
+      break;
+    selected = tempo;
+  }
+  return selected;
 }
 function midiPitch(value) {
   const names = [["C", 0], ["C", 1], ["D", 0], ["D", 1], ["E", 0], ["F", 0], ["F", 1], ["G", 0], ["G", 1], ["A", 0], ["A", 1], ["B", 0]];
