@@ -642,7 +642,7 @@ The following phases extend the existing MusicXML work; they do not erase comple
 
 **Acceptance gates:** content sniffing works even when extensions are wrong; XML, ZIP, MIDI, and text signatures are distinguished; ambiguous or unsupported files return stable diagnostics; input bytes are not mutated; ZIP path traversal, decompression size, nesting depth, entry count, and resource-size limits are tested; no browser/DOM/network dependency is introduced.
 
-**Implementation status (2026-12-06): Complete for the Phase A intake contract.** `npm run verify` passes with the public registry/detection/import/export APIs and Phase A tests. Only the existing MusicXML score-partwise subset has import/export adapters. ZIP handling is bounded metadata inspection only—no decompression/extraction, ZIP64, nested packages, `.mscx`/`.mscz`/`.mxl` import, MIDI/MEI/ABC/LilyPond parsing, or reference-media reconstruction is claimed. Evidence and the exact verification result are recorded in `Notation Doc/DOC.md` under “Format Phase A — canonical registry and safe intake.”
+**Implementation status (2026-12-06): Complete for the Phase A intake contract.** `npm run verify` passes with the public registry/detection/import/export APIs and Phase A tests. Plain MusicXML and the bounded `.mxl` import subset are now implemented; ZIP64, nested packages, `.mscx`/`.mscz` import, MIDI/MEI/ABC/LilyPond parsing, and reference-media reconstruction remain unclaimed. Evidence and the exact verification result are recorded in `Notation Doc/DOC.md` under “Format Phase A — canonical registry and safe intake” and the Format Phase D entry.
 
 ### Format Phase B — MuseScore native `.mscx` importer
 
@@ -665,6 +665,8 @@ The following phases extend the existing MusicXML work; they do not erase comple
 **Goal:** Finish the existing XML subset and add compressed MusicXML without creating a second semantic pipeline.
 
 **Acceptance gates:** `.xml`, `.musicxml`, and `.mxl` route through the same canonical MusicXML adapter; `container.xml` and root score selection are bounded and deterministic; the Drum no-key policy, diagnostic severity policy, and real-world exporter fixtures pass; equivalent compressed/uncompressed inputs retain event onset, duration, measure traversal, percussion identity, and supported tempo.
+
+**Implementation status (2026-12-06): Complete for the bounded `.mxl` import slice.** `.mxl` ZIP members are structurally preflighted, synchronously decompressed with declared-size revalidation, and routed through the existing MusicXML parser. Exactly one UTF-8 `META-INF/container.xml` member and one eligible MusicXML rootfile are required; missing, ambiguous, unsafe, malformed, encrypted, oversized, or decompression-failing packages return deterministic diagnostics. Export, package resources/metadata, and the remaining real-world compatibility fixtures are still deferred.
 
 ### Format Phase E — MIDI event interchange
 

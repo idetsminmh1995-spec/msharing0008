@@ -3,6 +3,7 @@ import type { ScoreDocument } from "../document/model.js";
 import { exportMusicXml } from "../export/musicxml.js";
 import { parseMusicXml } from "../import/musicxml.js";
 import { detectMusicFormat } from "./detect.js";
+import { extractZipContainer } from "./zip.js";
 import { emptyLossReport, lossReport, type FormatId, type ImportRequest, type MusicExportResult, type MusicImportResult } from "./contracts.js";
 import { getFormatCapability } from "./registry.js";
 
@@ -33,11 +34,11 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId !== "musicxml") {
+  if (formatId !== "musicxml" && formatId !== "musicxml-container") {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  const source = textSource(input);
+  const source = formatId === "musicxml-container" ? extractMusicXmlFromContainer(input, options.limits, diagnostics) : textSource(input);
   if (source === null) {
     diagnostics.push({ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "MusicXML byte input must be valid UTF-8" });
     return failedImport(formatId, detected.containerId, diagnostics);
@@ -76,6 +77,54 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
     diagnostics: allDiagnostics,
     lossReport: report,
   };
+}
+
+function extractMusicXmlFromContainer(input: ImportRequest["input"], limits: ImportRequest["limits"], diagnostics: Diagnostic[]): string | null {
+  const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(input);
+  const extracted = extractZipContainer(bytes, limits);
+  diagnostics.push(...extracted.diagnostics);
+  if (!extracted.ok) return null;
+  const containerPaths = [...extracted.entries.keys()].filter((path) => path.toLowerCase() === "meta-inf/container.xml");
+  if (containerPaths.length !== 1) {
+    diagnostics.push({ severity: "error", code: "MXL_CONTAINER_XML_MISSING", message: "MXL package must contain exactly one META-INF/container.xml member" });
+    return null;
+  }
+  const containerBytes = extracted.entries.get(containerPaths[0] ?? "");
+  const containerSource = containerBytes === undefined ? null : textSource(containerBytes);
+  if (containerSource === null) {
+    diagnostics.push({ severity: "error", code: "MXL_CONTAINER_ENCODING_INVALID", message: "MXL container.xml must be valid UTF-8" });
+    return null;
+  }
+  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(containerSource)) {
+    diagnostics.push({ severity: "error", code: "XML_DTD_FORBIDDEN", message: "XML DTD and entity declarations are disabled for untrusted score input" });
+    return null;
+  }
+  const rootfileMatches = [...containerSource.matchAll(/<rootfile\b([^>]*)>/gi)];
+  const candidates = rootfileMatches.map((match) => {
+    const attributes = match[1] ?? "";
+    const path = attributeValue(attributes, "full-path");
+    const mediaType = attributeValue(attributes, "media-type");
+    return { path, mediaType };
+  }).filter(({ path, mediaType }) => path !== undefined && (mediaType === undefined || mediaType === "application/vnd.recordare.musicxml+xml" || /\.(?:xml|musicxml)$/i.test(path)));
+  if (candidates.length !== 1) {
+    diagnostics.push({ severity: "error", code: candidates.length === 0 ? "MXL_ROOTFILE_MISSING" : "MXL_ROOTFILE_AMBIGUOUS", message: candidates.length === 0 ? "MXL container.xml does not identify a MusicXML rootfile" : "MXL container.xml identifies multiple eligible MusicXML rootfiles" });
+    return null;
+  }
+  const rootPath = candidates[0]?.path;
+  if (rootPath === undefined) return null;
+  const scoreBytes = extracted.entries.get(rootPath);
+  if (scoreBytes === undefined) {
+    diagnostics.push({ severity: "error", code: "MXL_ROOTFILE_NOT_FOUND", message: `MXL rootfile ${rootPath} is not present in the package` });
+    return null;
+  }
+  const scoreSource = textSource(scoreBytes);
+  if (scoreSource === null) diagnostics.push({ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "MXL rootfile must be valid UTF-8 MusicXML" });
+  return scoreSource;
+}
+
+function attributeValue(attributes: string, name: string): string | undefined {
+  const match = new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, "i").exec(attributes);
+  return match?.[2];
 }
 
 export function exportMusic(document: ScoreDocument, formatId: FormatId, _options: Readonly<Record<string, never>> = {}): MusicExportResult {

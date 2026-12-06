@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import test from "node:test";
 import {
@@ -65,7 +66,7 @@ test("the supported list contains only adapters with an implemented direction", 
   const supported = listSupportedFormats();
   assert.ok(supported.length > 0);
   assert.ok(supported.every((entry) => entry.status === "supported-subset" && (entry.import || entry.export)));
-  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml"]);
+  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container"]);
   assert.ok(listFormatCapabilities().some(({ formatId, status, import: canImport }) => formatId === "guitar-pro" && status === "deferred" && !canImport));
 });
 
@@ -139,6 +140,29 @@ test("public import/export routes the declared MusicXML subset and reports unsup
   assert.equal(detectMusicFormat(withExternalEntity).formatId, null);
   assert.ok(codes(detectMusicFormat(withExternalEntity)).includes("XML_DTD_FORBIDDEN"));
   assert.ok(codes(importMusic(withExternalEntity)).includes("XML_DTD_FORBIDDEN"));
+});
+
+test("MXL imports select one container rootfile and retain canonical MusicXML semantics", () => {
+  const compressed = new Uint8Array(readFileSync(new URL("./fixtures/format-phase-d-mxl.mxl", import.meta.url)));
+  const plain = importMusic(musicXml);
+  const imported = importMusic(compressed, { fileName: "score.mxl" });
+  assert.equal(imported.formatId, "musicxml-container");
+  assert.equal(imported.containerId, "zip");
+  assert.equal(imported.adapterVersion, "1");
+  assert.deepEqual(imported.document, plain.document);
+  assert.deepEqual(imported.lossReport, plain.lossReport);
+
+  const missingRoot = importMusic(zip([{ name: "META-INF/container.xml", data: "<container><rootfiles/></container>" }]), { fileName: "score.mxl" });
+  assert.equal(missingRoot.document, null);
+  assert.ok(codes(missingRoot).includes("MXL_ROOTFILE_MISSING"));
+
+  const ambiguous = importMusic(zip([
+    { name: "META-INF/container.xml", data: '<container><rootfiles><rootfile full-path="a.xml"/><rootfile full-path="b.xml"/></rootfiles></container>' },
+    { name: "a.xml", data: musicXml },
+    { name: "b.xml", data: musicXml },
+  ]), { fileName: "score.mxl" });
+  assert.equal(ambiguous.document, null);
+  assert.ok(codes(ambiguous).includes("MXL_ROOTFILE_AMBIGUOUS"));
 });
 
 test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {

@@ -3441,9 +3441,9 @@ The follow-up changes the cross-staff engraving source, its owned integration re
 
 The package boundary now exports `detectMusicFormat`, `listSupportedFormats`, `listFormatCapabilities`, `inspectZipContainer`, `importMusic`, and `exportMusic`, with shared format, container, fidelity, diagnostic, and loss-report contracts. Detection uses content signatures/structure first and treats filename extensions and declared media types only as weak hints. It recognizes MusicXML, MuseScore XML, MEI, ABC, LilyPond source, Standard MIDI File headers, and ZIP package markers; a ZIP with a single `.mscx` entry is identified as a MuseScore package candidate, while multiple or conflicting markers remain ambiguous. XML carrying DTD/entity declarations is rejected for safe intake. Caller-owned bytes are not mutated.
 
-`importMusic` and `exportMusic` dispatch only the already-implemented MusicXML score-partwise semantic subset (adapter version `1`, bounded-semantic fidelity). The supported-format list contains only this real adapter. All other entries are explicitly `deferred` or `reference-only`, and unsupported directions return stable diagnostics and no document/data. Detection is not equivalent to parser support.
+`importMusic` and `exportMusic` dispatch the MusicXML score-partwise semantic subset (adapter version `1`, bounded-semantic fidelity), and `importMusic` additionally dispatches the bounded `musicxml-container` `.mxl` importer through that same parser. The supported-format list contains only these two implemented directions. All other entries are explicitly `deferred` or `reference-only`, and unsupported directions return stable diagnostics and no document/data. Detection is not equivalent to parser support.
 
-ZIP inspection is deliberately metadata-only and does not decompress or extract members. The preflight checks central/local headers, archive bounds, duplicate/colliding normalized names, traversal/absolute/drive paths, symbolic links, encrypted entries, unsupported compression methods, inconsistent local metadata, overlapping payload ranges, ZIP64/multi-disk archive limits, compressed/expanded sizes, per-entry size, compression ratio, entry count, and container depth. Defaults are 16 MiB input, 64 MiB total declared expanded bytes, 16 MiB per entry, 256 entries, compression ratio 100, and depth 1, with stricter hard caps. These checks do not validate compressed payload integrity or make ZIP/XML contents trusted; ZIP64, decompression, member extraction, `.mscz` import, and `.mxl` root-score selection are not implemented.
+ZIP inspection remains the first safety boundary for all packages; the bounded MXL adapter additionally extracts approved members with post-decompression size checks. The preflight checks central/local headers, archive bounds, duplicate/colliding normalized names, traversal/absolute/drive paths, symbolic links, encrypted entries, unsupported compression methods, inconsistent local metadata, overlapping payload ranges, ZIP64/multi-disk archive limits, compressed/expanded sizes, per-entry size, compression ratio, entry count, and container depth. Defaults are 16 MiB input, 64 MiB total declared expanded bytes, 16 MiB per entry, 256 entries, compression ratio 100, and depth 1, with stricter hard caps. Compressed payload integrity is checked by the extraction library and decoded sizes are revalidated; ZIP64, nested packages, `.mscz` import, and `.mxl` export remain unimplemented.
 
 | Verified capability | Evidence | Boundary / not claimed |
 |---|---|---|
@@ -3453,7 +3453,7 @@ ZIP inspection is deliberately metadata-only and does not decompress or extract 
 | MusicXML public import/export and explicit unsupported-format diagnostics | `test/formats-foundation.test.mjs` and existing MusicXML round-trip suite | Existing MusicXML subset only; no new semantic fields are implied |
 | No DTD/entity processing and no mutation of input bytes | `test/formats-foundation.test.mjs` | Parser hardening still does not substitute for application-level sandboxing |
 
-**Known format status after Phase A:** MusicXML score-partwise subset is the only supported import/export adapter. MuseScore XML/package, compressed MusicXML package, MIDI, MEI, ABC, LilyPond, Guitar Pro, Capella, PDF, score images, audio, and video remain deferred or reference-only. Recognition of a signature or archive marker does not mean the engine can parse, export, reconstruct, or preserve that format.
+**Known format status after Phase A/D:** MusicXML score-partwise subset and bounded compressed MusicXML import are the supported directions. MuseScore XML/package, MIDI, MEI, ABC, LilyPond, Guitar Pro, Capella, PDF, score images, audio, and video remain deferred or reference-only. Recognition of a signature or archive marker does not mean the engine can parse, export, reconstruct, or preserve that format.
 
 **Verification evidence:** `npm run verify` passed after the final detection and public-surface changes: typecheck, format check, build, 203 tests (0 failed, 0 skipped), Web runtime verification, and release check (private tarball preview) all passed. The focused Phase A suite comprises 7 tests. `git diff --check` also passed. Clean installation reported one moderate advisory in the existing pinned development dependency `esbuild@0.24.2`; no dependency upgrade was made as part of this format phase.
 
@@ -3878,3 +3878,41 @@ git diff --check -> pass
 ### Boundary and remaining work
 
 The remaining instrument-transposition catalog is not exhaustive. Explicit aliases for B-flat cornet and B-flat flugelhorn could reuse the existing B-flat trumpet interval; clef-dependent bass-clarinet conventions remain excluded until the written convention is explicit. These are separate follow-up choices, not part of this policy slice.
+
+## 2026-12-06 — Format Phase D bounded `.mxl` MusicXML container import
+
+**Status:** Implemented and verified for the bounded compressed MusicXML import subset. This does not claim complete MusicXML container compatibility or `.mxl` export.
+
+### Completed work
+
+- Added a browser-compatible synchronous ZIP extraction path backed by structural preflight, declared-size checks, and deterministic decompression diagnostics. Unsafe paths, duplicate names, symlinks, encrypted entries, unsupported methods, ZIP64/multi-disk archives, size/ratio limits, malformed payloads, and decompression failures remain rejected before semantic parsing.
+- Enabled the `musicxml-container` registry entry as an import-only `supported-subset` adapter version `1` and retained the existing MusicXML score-partwise parser as the only semantic pipeline.
+- Implemented bounded `META-INF/container.xml` handling: exactly one UTF-8 container member and exactly one eligible MusicXML rootfile are required. Missing, ambiguous, absent, or non-UTF-8 rootfiles produce stable diagnostics; package resources and application metadata are not loaded or executed.
+- Added the owned deflated fixture `test/fixtures/format-phase-d-mxl.mxl`. Tests compare compressed import against the matching plain MusicXML semantic document and cover missing and ambiguous rootfile diagnostics.
+
+### Changed files
+
+- `Website/Notation/Notation Engine/package.json`
+- `Website/Notation/Notation Engine/package-lock.json`
+- `Website/Notation/Notation Engine/src/formats/zip.ts`
+- `Website/Notation/Notation Engine/src/formats/api.ts`
+- `Website/Notation/Notation Engine/src/formats/registry.ts`
+- `Website/Notation/Notation Engine/test/formats-foundation.test.mjs`
+- `Website/Notation/Notation Engine/test/fixtures/format-phase-d-mxl.mxl`
+- `Website/Notation/Notation Engine/README.md`
+- `Website/Notation/Notation Plan/PLAN.md`
+- `Website/Notation/Notation Doc/DOC.md`
+- `Website/Web/Web/notation-engine.js` (generated by the engine build)
+
+### Verification evidence
+
+```text
+node --test test/formats-foundation.test.mjs -> pass; 8 passed, 0 failed, 0 TODO
+npm run verify -> pass; 219 tests passed, 0 failed, 0 skipped, 0 TODO
+npm run release:check -> pass; 55-file private tarball preview
+git diff --check -> pass
+```
+
+### Boundary and remaining work
+
+The adapter supports import only, one bounded MusicXML rootfile, and the existing score-partwise semantic subset. It does not export `.mxl`, preserve package-only metadata/resources, select among multiple eligible rootfiles, process nested/ZIP64 packages, or broaden MusicXML semantics. Format Phases B/C and the remaining Phase D real-world compatibility fixtures stay deferred.

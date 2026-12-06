@@ -1,5 +1,6 @@
 import type { FormatLimits } from "./contracts.js";
 import type { Diagnostic } from "../diagnostics.js";
+import { unzipSync } from "fflate";
 
 export interface ZipEntrySummary {
   readonly path: string;
@@ -11,6 +12,12 @@ export interface ZipEntrySummary {
 export interface ZipInspectionResult {
   readonly ok: boolean;
   readonly entries: readonly ZipEntrySummary[];
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface ZipExtractionResult {
+  readonly ok: boolean;
+  readonly entries: ReadonlyMap<string, Uint8Array>;
   readonly diagnostics: readonly Diagnostic[];
 }
 
@@ -139,6 +146,29 @@ export function inspectZipContainer(input: Uint8Array, requested: FormatLimits =
   function failure(code: string, message: string): ZipInspectionResult {
     diagnostics.push({ severity: "error", code, message });
     return { ok: false, entries: [], diagnostics };
+  }
+}
+
+/** Extract an already-inspected ZIP while rechecking every decoded size. */
+export function extractZipContainer(input: Uint8Array, requested: FormatLimits = {}): ZipExtractionResult {
+  const inspection = inspectZipContainer(input, requested);
+  if (!inspection.ok) return { ok: false, entries: new Map(), diagnostics: inspection.diagnostics };
+  try {
+    const decoded = unzipSync(input);
+    const entries = new Map<string, Uint8Array>();
+    for (const summary of inspection.entries) {
+      const bytes = decoded[summary.path];
+      if (bytes === undefined) return extractionFailure("ZIP_MEMBER_MISSING", `ZIP member ${summary.path} was not decoded`);
+      if (bytes.byteLength !== summary.expandedBytes) return extractionFailure("ZIP_MEMBER_SIZE_MISMATCH", `ZIP member ${summary.path} expanded to an unexpected size`);
+      entries.set(summary.path, bytes);
+    }
+    return { ok: true, entries, diagnostics: [] };
+  } catch (error) {
+    return extractionFailure("ZIP_DECOMPRESSION_FAILED", error instanceof Error ? error.message : "ZIP member decompression failed");
+  }
+
+  function extractionFailure(code: string, message: string): ZipExtractionResult {
+    return { ok: false, entries: new Map(), diagnostics: [{ severity: "error", code, message }] };
   }
 }
 

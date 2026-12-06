@@ -8,7 +8,7 @@ Web သည် engine ကို သီးခြား source copy အဖြစ်
 
 Core v1 တွင် MusicXML parser foundation၊ instrument-neutral score model၊ geometry/layout၊ SVG renderer၊ public API နှင့် reproducible verification ကို အဆင့်လိုက် တည်ဆောက်မည်။
 
-Format Phase A တွင် canonical format registry၊ content-based detection၊ bounded ZIP metadata preflight နှင့် public `detectMusicFormat` / `importMusic` / `exportMusic` API များကို ထည့်သွင်းထားသည်။ ယခုအချိန်တွင် import/export adapter အမှန်တကယ်ရှိသည်မှာ လက်ရှိ MusicXML semantic subset တစ်ခုတည်းဖြစ်သည်။ `.mscx`, `.mscz`, `.mxl`, MIDI, MEI, ABC, LilyPond, Guitar Pro, Capella နှင့် PDF/image/audio/video များကို adapter support ဟု မဆိုလိုပါ။ ZIP inspection သည် metadata preflight သာဖြစ်ပြီး payload များကို extract/decompress မလုပ်ပါ။ အသေးစိတ်နှင့် ကန့်သတ်ချက်များကို [Notation Doc](../Notation%20Doc/DOC.md) နှင့် [Notation Plan](../Notation%20Plan/PLAN.md) တွင် ဖော်ပြထားသည်။
+Format Phase A/D တွင် canonical format registry၊ content-based detection၊ bounded ZIP safety preflight နှင့် public `detectMusicFormat` / `importMusic` / `exportMusic` API များကို ထည့်သွင်းထားသည်။ Import adapter အမှန်တကယ်ရှိသည်မှာ plain MusicXML score-partwise subset နှင့် `META-INF/container.xml` rootfile တစ်ခုတည်းကို ရွေးချယ်သည့် bounded `.mxl` import subset ဖြစ်သည်။ `.mscx`, `.mscz`, MIDI, MEI, ABC, LilyPond, Guitar Pro, Capella နှင့် PDF/image/audio/video များကို adapter support ဟု မဆိုလိုပါ။ `.mxl` export၊ package metadata/resources နှင့် multiple eligible rootfiles များသည် မထောက်ပံ့ပါ။ အသေးစိတ်နှင့် ကန့်သတ်ချက်များကို [Notation Doc](../Notation%20Doc/DOC.md) နှင့် [Notation Plan](../Notation%20Plan/PLAN.md) တွင် ဖော်ပြထားသည်။
 
 ## လုပ်ဆောင်ချက် စစ်ဆေးခြင်း
 
