@@ -1,6 +1,6 @@
 {
   "name": "@m-sharing/notation-engine",
-  "version": "0.0.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "M Sharing Notation Engine (new plan, Phase 0 baseline)",
@@ -18,11 +18,16 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --test test/*.test.mjs",
+    "build:browser": "node scripts/build-browser.mjs",
+    "test": "npm run build:browser && node --test test/*.test.mjs",
     "verify": "npm run typecheck && npm run build && npm run test"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
+    "esbuild": "0.28.2",
     "typescript": "5.7.2"
+  },
+  "dependencies": {
+    "fflate": "0.8.3"
   }
 }

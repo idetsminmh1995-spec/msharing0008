@@ -139,3 +139,67 @@ The owned fixture covers a piano grand staff, a Bb clarinet (`<transpose>` writt
 ### Next step
 
 Phase 3 (public API) starts only after the owner says it is ready, per Section 11 of the plan.
+
+## Phase 3 — Public API (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `src/index.ts` — the single public entry point and `PUBLIC_API_VERSION` /
+  `SCORE_SCHEMA_VERSION` constants.
+- `scripts/build-browser.mjs` — esbuild IIFE browser bundle.
+- `Website/Notation/Notation Doc/API.md` — the public contract, versioning
+  rules, and dependency/license record.
+- `test/public-api.test.mjs` and `test/browser-build.test.mjs`.
+
+### Public contract
+
+- The package `exports` map contains only `"."`; tests and helpers import only
+  `dist/index.js`.
+- The documented root exports cover reading, the score model and builders,
+  validation, serialization, and the read-result types.
+- Public results are plain data. There is no permission, login, or caller
+  check anywhere in the API.
+- `PUBLIC_API_VERSION` is `0.3.0` and matches the package version;
+  `SCORE_SCHEMA_VERSION` and `SCHEMA_VERSION` are `1`; `READER_VERSION` is
+  `0.1.0`.
+- `serializeScore` writes `schemaVersion: 1`; `deserializeScore` rejects any
+  other version with `UNSUPPORTED_SCHEMA_VERSION`.
+- `npm run build:browser` produces `dist/browser/notation-engine.js`, an IIFE
+  bundle assigning `MSharingNotationEngine`. The browser test runs it in a VM
+  with no `document` or `window`, reads plain MusicXML and `.mxl`, validates,
+  serializes, and round-trips.
+
+### Dependencies and licenses
+
+- `fflate` `0.8.3` — MIT; runtime raw-DEFLATE decoder for `.mxl`.
+- `esbuild` `0.28.2` — MIT; development-only browser bundler.
+
+The core still has no DOM, window, network, audio, or UI dependency.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  test -> 48 passed, 0 failed
+```
+
+The suite now includes the Phase 1 model tests, Phase 2 reader tests, the
+public-entry/import-contract tests, and the browser-bundle test. The browser
+bundle is generated during `npm run test` and is not committed.
+
+### Limitations recorded for this phase
+
+- The playback timeline and rendering APIs are Phase 4/6/7 work; Phase 3
+  exposes only the reading, model, validation, and serialization surface.
+- The public API is versioned as `0.3.0`; it is not a production-stability
+  claim for formats or engraving.
+- The browser bundle is an IIFE global, not a package-manager browser build.
+
+### Next step
+
+Phase 4 (playback timeline and Sound Engine contract) starts only after the
+owner says it is ready, per Section 11 of the plan.

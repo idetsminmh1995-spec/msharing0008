@@ -1,4 +1,4 @@
-import { inflateRawSync } from "node:zlib";
+import { inflateSync } from "fflate";
 import type { Diagnostic } from "../model.js";
 import { diagnostic, loss, type LossReport } from "./types.js";
 
@@ -120,7 +120,7 @@ export function readZip(bytes: Uint8Array, limits: ZipLimits): ZipReadResult {
       if (method === 0) {
         data = bytes.slice(dataStart, dataEnd);
       } else if (method === 8) {
-        data = new Uint8Array(inflateRawSync(bytes.subarray(dataStart, dataEnd)));
+        data = inflateSync(bytes.subarray(dataStart, dataEnd));
       } else {
         diagnostics.push(diagnostic("UNSUPPORTED_ZIP_METHOD", `ZIP compression method ${method} is not supported`, name));
         continue;

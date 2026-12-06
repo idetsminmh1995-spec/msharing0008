@@ -1,3 +1,11 @@
+import { SCHEMA_VERSION } from "./model.js";
+
+/** Semantic version of the public API contract. */
+export const PUBLIC_API_VERSION = "0.3.0";
+
+/** Version written into every serialized score. */
+export const SCORE_SCHEMA_VERSION = SCHEMA_VERSION;
+
 /**
  * Public entry point for the M Sharing Notation Engine.
  *

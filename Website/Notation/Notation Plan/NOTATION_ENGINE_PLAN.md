@@ -217,7 +217,7 @@ Phases are in dependency order. A phase is complete only when all its acceptance
 | 0 | Folders and baseline | Complete (2026-12-07) |
 | 1 | Music model, timing, validation | Complete (2026-12-07) |
 | 2 | File-reading framework and MusicXML | Complete (2026-12-07) |
-| 3 | Public API | Not started |
+| 3 | Public API | Complete (2026-12-07) |
 | 4 | Playback timeline (Sound Engine contract) | Not started |
 | 5 | MIDI reading | Not started |
 | 6 | Notation geometry with SMuFL and Bravura | Not started |
@@ -431,6 +431,7 @@ Passing this list does not mean parity with any other notation application. It m
 | 2026-12-07 | The earlier Notation Engine files are deleted |
 | 2026-12-07 | Phase 1 implements the proposed Section 4 subset; later subset changes need their own fixtures and gate |
 | 2026-12-07 | Phase 2 supports plain and compressed MusicXML for the declared subset; unsupported elements are loss-reported |
+| 2026-12-07 | Phase 3 exposes one root API with version constants and a browser IIFE bundle; fflate is the only runtime dependency |
 
 ### Open questions
 
