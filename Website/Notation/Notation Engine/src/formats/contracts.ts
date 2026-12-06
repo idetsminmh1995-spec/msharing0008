@@ -1,4 +1,4 @@
-import type { Diagnostic } from "../diagnostics.js";
+import type { Diagnostic, DiagnosticSummary } from "../diagnostics.js";
 import type { ScoreDocument } from "../document/model.js";
 
 export type FormatId =
@@ -95,6 +95,7 @@ export interface MusicImportResult {
   readonly fidelityClass: FidelityClass | null;
   readonly document: ScoreDocument | null;
   readonly diagnostics: readonly Diagnostic[];
+  readonly diagnosticSummary: DiagnosticSummary;
   readonly lossReport: LossReport;
 }
 
@@ -110,6 +111,7 @@ export interface MusicExportResult {
   readonly fidelityClass: FidelityClass;
   readonly data: string | Uint8Array | null;
   readonly diagnostics: readonly Diagnostic[];
+  readonly diagnosticSummary: DiagnosticSummary;
   readonly lossReport: LossReport;
 }
 

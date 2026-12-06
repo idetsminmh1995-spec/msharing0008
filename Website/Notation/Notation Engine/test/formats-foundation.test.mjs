@@ -120,9 +120,11 @@ test("public import/export routes the declared MusicXML subset and reports unsup
   assert.ok(imported.document);
   assert.equal(imported.formatId, "musicxml");
   assert.equal(imported.adapterVersion, "1");
+  assert.deepEqual(imported.diagnosticSummary, { total: imported.diagnostics.length, errors: 0, warnings: 0, sourceLocated: 0, truncated: false, byCode: {}, byCategory: { unsupported: 0, invalid: 0, limit: 0, geometry: 0, other: 0 } });
   assert.equal(imported.lossReport.lossy, false);
   const exported = exportMusic(imported.document, "musicxml");
   assert.equal(typeof exported.data, "string");
+  assert.deepEqual(exported.diagnosticSummary, { total: exported.diagnostics.length, errors: 0, warnings: 0, sourceLocated: 0, truncated: false, byCode: {}, byCategory: { unsupported: 0, invalid: 0, limit: 0, geometry: 0, other: 0 } });
   assert.equal(exported.lossReport.lossy, false);
   const again = importMusic(exported.data);
   assert.deepEqual(again.document, imported.document);
@@ -130,8 +132,12 @@ test("public import/export routes the declared MusicXML subset and reports unsup
   const unsupported = importMusic('<mei xmlns="http://www.music-encoding.org/ns/mei"><music/></mei>');
   assert.equal(unsupported.document, null);
   assert.ok(codes(unsupported).includes("FORMAT_ADAPTER_NOT_IMPLEMENTED"));
+  assert.equal(unsupported.diagnosticSummary.total, unsupported.diagnostics.length);
+  assert.equal(unsupported.diagnosticSummary.errors, unsupported.diagnostics.filter(({ severity }) => severity === "error").length);
   assert.equal(exportMusic(imported.document, "midi").data, null);
-  assert.ok(codes(exportMusic(imported.document, "midi")).includes("FORMAT_EXPORT_NOT_IMPLEMENTED"));
+  const unsupportedExport = exportMusic(imported.document, "midi");
+  assert.ok(codes(unsupportedExport).includes("FORMAT_EXPORT_NOT_IMPLEMENTED"));
+  assert.equal(unsupportedExport.diagnosticSummary.total, unsupportedExport.diagnostics.length);
   assert.equal(importMusic(musicXml, { formatId: "abc" }).document, null);
   assert.ok(codes(importMusic(musicXml, { formatId: "abc" })).includes("FORMAT_SELECTION_MISMATCH"));
   assert.ok(codes(importMusic(musicXml, { limits: { maxTextBytes: 32 } })).includes("FORMAT_TEXT_LIMIT_EXCEEDED"));
@@ -244,10 +250,14 @@ test("bounded MIDI import maps PPQ note timing and tempo into event-timing score
     { pitch: { step: "E", alter: 0, octave: 4 }, duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 1, denominator: 4 } },
   ]);
   assert.deepEqual(imported.lossReport, { lossy: false, entries: [] });
+  assert.equal(imported.diagnosticSummary.total, imported.diagnostics.length);
+  assert.equal(imported.diagnosticSummary.errors, 0);
 
   const malformed = importMusic(new Uint8Array([0x4d, 0x54, 0x68, 0x64]), { fileName: "broken.mid" });
   assert.equal(malformed.document, null);
   assert.ok(codes(malformed).includes("MIDI_HEADER_INVALID"));
+  assert.equal(malformed.diagnosticSummary.byCode.MIDI_HEADER_INVALID, 1);
+  assert.equal(malformed.diagnosticSummary.byCategory.invalid, 1);
 });
 
 test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {

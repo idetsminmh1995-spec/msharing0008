@@ -1,4 +1,4 @@
-import type { Diagnostic } from "../diagnostics.js";
+import { summarizeDiagnostics, type Diagnostic } from "../diagnostics.js";
 import type { ScoreDocument } from "../document/model.js";
 import { exportMusicXml } from "../export/musicxml.js";
 import { parseMusicXml } from "../import/musicxml.js";
@@ -45,7 +45,7 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
     const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(input);
     const parsed = parseMidi(bytes, options.limits?.maxEvents ?? 100_000);
     const allDiagnostics = [...diagnostics, ...parsed.diagnostics];
-    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed.document, diagnostics: allDiagnostics, lossReport: lossReport(parsed.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported" as const, message: item.message }))) };
+    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed.document, diagnostics: allDiagnostics, diagnosticSummary: summarizeDiagnostics(allDiagnostics), lossReport: lossReport(parsed.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported" as const, message: item.message }))) };
   }
   const source = formatId === "musicxml-container"
     ? extractMusicXmlFromContainer(input, options.limits, diagnostics)
@@ -76,7 +76,7 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
       ...(options.limits?.maxNestingDepth === undefined ? {} : { maxXmlDepth: options.limits.maxNestingDepth }),
     });
     const allDiagnostics = [...diagnostics, ...parsed.diagnostics];
-    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed.document, diagnostics: allDiagnostics, lossReport: lossReport(parsed.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported" as const, message: item.message }))) };
+    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed.document, diagnostics: allDiagnostics, diagnosticSummary: summarizeDiagnostics(allDiagnostics), lossReport: lossReport(parsed.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported" as const, message: item.message }))) };
   }
   const parsed = parseMusicXml(source, {
     ...(options.limits?.maxInputBytes === undefined ? {} : { maxInputBytes: options.limits.maxInputBytes }),
@@ -96,6 +96,7 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
     fidelityClass: capability.fidelityClass,
     document: parsed.document,
     diagnostics: allDiagnostics,
+    diagnosticSummary: summarizeDiagnostics(allDiagnostics),
     lossReport: report,
   };
 }
@@ -172,11 +173,11 @@ export function exportMusic(document: ScoreDocument, formatId: FormatId, _option
   const capability = getFormatCapability(formatId);
   if (!capability.export || capability.adapterVersion === null) {
     const diagnostic: Diagnostic = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `Export adapter for ${formatId} is not implemented; registry status is ${capability.status}` };
-    return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion ?? "0", fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic], lossReport: emptyLossReport() };
+    return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion ?? "0", fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic], diagnosticSummary: summarizeDiagnostics([diagnostic]), lossReport: emptyLossReport() };
   }
   if (formatId !== "musicxml") {
     const diagnostic: Diagnostic = { severity: "error", code: "FORMAT_EXPORT_NOT_IMPLEMENTED", message: `No export adapter is available for ${formatId}` };
-    return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic], lossReport: emptyLossReport() };
+    return { formatId, containerId: "unknown", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: null, diagnostics: [diagnostic], diagnosticSummary: summarizeDiagnostics([diagnostic]), lossReport: emptyLossReport() };
   }
   const exported = exportMusicXml(document);
   const report = lossReport(exported.diagnostics.map((item) => ({
@@ -185,7 +186,7 @@ export function exportMusic(document: ScoreDocument, formatId: FormatId, _option
     action: item.code.includes("NOT_PRESERVED") || item.code.includes("NOT_REPRESENTED") ? "omitted" as const : "transformed" as const,
     message: item.message,
   })));
-  return { formatId, containerId: "plain-text", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: exported.source, diagnostics: exported.diagnostics, lossReport: report };
+  return { formatId, containerId: "plain-text", adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, data: exported.source, diagnostics: exported.diagnostics, diagnosticSummary: summarizeDiagnostics(exported.diagnostics), lossReport: report };
 }
 
 function textSource(input: ImportRequest["input"]): string | null {
@@ -198,5 +199,5 @@ function textSource(input: ImportRequest["input"]): string | null {
 }
 
 function failedImport(formatId: FormatId | null, containerId: MusicImportResult["containerId"], diagnostics: readonly Diagnostic[]): MusicImportResult {
-  return { formatId, containerId, adapterVersion: null, fidelityClass: null, document: null, diagnostics, lossReport: emptyLossReport() };
+  return { formatId, containerId, adapterVersion: null, fidelityClass: null, document: null, diagnostics, diagnosticSummary: summarizeDiagnostics(diagnostics), lossReport: emptyLossReport() };
 }

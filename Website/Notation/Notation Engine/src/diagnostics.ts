@@ -22,6 +22,7 @@ export function diagnosticCategory(code: string): DiagnosticCategory {
   if (code.startsWith("UNSUPPORTED_") || code.startsWith("EXPORT_UNSUPPORTED_")) return "unsupported";
   if (code.includes("LIMIT") || code.includes("TRUNCATED")) return "limit";
   if (code.startsWith("GEOMETRY_")) return "geometry";
+  if (code.startsWith("MIDI_")) return "invalid";
   if (code.startsWith("INVALID_") || code.startsWith("MALFORMED_") || code.startsWith("MISSING_") || code.startsWith("EMPTY_") || code.startsWith("DUPLICATE_")) return "invalid";
   return "other";
 }
