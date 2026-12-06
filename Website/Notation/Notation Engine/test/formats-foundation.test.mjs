@@ -260,6 +260,24 @@ test("bounded MIDI import maps PPQ note timing and tempo into event-timing score
   assert.equal(malformed.diagnosticSummary.byCategory.invalid, 1);
 });
 
+test("bounded MIDI import preserves track names as channel part and staff names", () => {
+  const track = [
+    0x00, 0xff, 0x03, 0x04, 0x4c, 0x65, 0x61, 0x64,
+    0x00, 0x90, 0x3c, 0x64,
+    0x83, 0x60, 0x80, 0x3c, 0x00,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const bytes = new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, track.length, ...track,
+  ]);
+  const imported = importMusic(bytes, { fileName: "named-track.mid" });
+  assert.ok(imported.document);
+  assert.deepEqual(imported.diagnostics, []);
+  assert.equal(imported.document.parts[0].name, "Lead");
+  assert.equal(imported.document.parts[0].staves[0].name, "Lead");
+});
+
 test("bounded MIDI import preserves tempo changes at measure boundaries", () => {
   const track = [
     0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,

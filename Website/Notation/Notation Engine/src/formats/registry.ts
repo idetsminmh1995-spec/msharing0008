@@ -71,7 +71,7 @@ const entries: readonly FormatCapability[] = [
     export: false,
     fidelityClass: "event-timing",
     adapterVersion: "1",
-    supportedFields: ["SMF format 0/1", "PPQ division", "tempo meta events", "pitched note-on/note-off durations", "MIDI channel grouping", "bounded channel-10 percussion note mapping"],
+    supportedFields: ["SMF format 0/1", "PPQ division", "tempo meta events", "pitched note-on/note-off durations", "MIDI channel grouping", "bounded channel-10 percussion note mapping", "track-name part/staff labels"],
     knownLosses: ["unsupported percussion note numbers", "controllers/programs", "arbitrary quantization", "page engraving, lyrics, voices, and editorial layout"],
     fixturePaths: ["test/fixtures/format-phase-f-midi.mid"],
     verificationCommand: "npm run verify",

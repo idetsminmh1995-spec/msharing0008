@@ -7015,7 +7015,7 @@ var entries = [
     export: false,
     fidelityClass: "event-timing",
     adapterVersion: "1",
-    supportedFields: ["SMF format 0/1", "PPQ division", "tempo meta events", "pitched note-on/note-off durations", "MIDI channel grouping", "bounded channel-10 percussion note mapping"],
+    supportedFields: ["SMF format 0/1", "PPQ division", "tempo meta events", "pitched note-on/note-off durations", "MIDI channel grouping", "bounded channel-10 percussion note mapping", "track-name part/staff labels"],
     knownLosses: ["unsupported percussion note numbers", "controllers/programs", "arbitrary quantization", "page engraving, lyrics, voices, and editorial layout"],
     fixturePaths: ["test/fixtures/format-phase-f-midi.mid"],
     verificationCommand: "npm run verify"
@@ -7385,6 +7385,7 @@ function parseMidi(input, maxEvents = 1e5) {
   const notes = [];
   const tempos = /* @__PURE__ */ new Map();
   const channels = /* @__PURE__ */ new Set();
+  const channelNames = /* @__PURE__ */ new Map();
   for (let track = 0; track < trackCount; track += 1) {
     if (offset + 8 > input.byteLength || text(input, offset, 4) !== "MTrk")
       return failure2("MIDI_TRACK_INVALID", `MIDI track ${track + 1} header is invalid`, diagnostics);
@@ -7393,7 +7394,7 @@ function parseMidi(input, maxEvents = 1e5) {
     const end = start + length;
     if (end > input.byteLength)
       return failure2("MIDI_TRACK_TRUNCATED", `MIDI track ${track + 1} exceeds the input bounds`, diagnostics);
-    parseTrack(input.subarray(start, end), track, notes, tempos, channels, diagnostics, maxEvents);
+    parseTrack(input.subarray(start, end), track, notes, tempos, channels, channelNames, diagnostics, maxEvents);
     if (diagnostics.some(({ severity }) => severity === "error"))
       return { document: null, diagnostics };
     offset = end;
@@ -7413,6 +7414,7 @@ function parseMidi(input, maxEvents = 1e5) {
   for (const channel of [...channels].sort((a, b) => a - b)) {
     const channelNotes = notes.filter((note) => note.channel === channel);
     const percussion = channel === 9;
+    const partName2 = channelNames.get(channel) ?? (percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`);
     const supportedPercussion = new Map(percussionNotes.map((entry) => [entry.note, entry]));
     const measures = Array.from({ length: measureCount }, (_, index) => {
       const tempo = tempoAtTick(sortedTempos, index * measureTicks);
@@ -7442,7 +7444,7 @@ function parseMidi(input, maxEvents = 1e5) {
       measure.voices[0].events.push(event);
     }
     const instrumentDeclarations = percussion ? percussionNotes.map(({ id, name }) => ({ id, name })) : void 0;
-    parts.push({ id: `midi-part-${channel + 1}`, name: percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`, staves: [{ id: `midi-part-${channel + 1}-staff-1`, name: percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`, measures }], ...instrumentDeclarations === void 0 ? {} : { instrumentDeclarations } });
+    parts.push({ id: `midi-part-${channel + 1}`, name: partName2, staves: [{ id: `midi-part-${channel + 1}-staff-1`, name: partName2, measures }], ...instrumentDeclarations === void 0 ? {} : { instrumentDeclarations } });
   }
   if (parts.length === 0)
     return failure2("MIDI_NO_SUPPORTED_CHANNELS", "MIDI input contains no supported pitched channels", diagnostics);
@@ -7450,10 +7452,12 @@ function parseMidi(input, maxEvents = 1e5) {
   diagnostics.push(...validateScore(document));
   return { document: diagnostics.some(({ severity }) => severity === "error") ? null : document, diagnostics };
 }
-function parseTrack(bytes, track, notes, tempos, channels, diagnostics, maxEvents) {
+function parseTrack(bytes, track, notes, tempos, channels, channelNames, diagnostics, maxEvents) {
   let offset = 0;
   let tick = 0;
   let running = 0;
+  let trackName;
+  const trackChannels = /* @__PURE__ */ new Set();
   const active = /* @__PURE__ */ new Map();
   let eventCount = 0;
   while (offset < bytes.length) {
@@ -7489,6 +7493,15 @@ function parseTrack(bytes, track, notes, tempos, channels, diagnostics, maxEvent
         diagnostics.push({ severity: "error", code: "MIDI_META_TRUNCATED", message: `MIDI track ${track + 1} meta event is truncated` });
         return;
       }
+      if (type === 3 && size.value > 0) {
+        try {
+          const value = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(size.next, size.next + size.value)).trim();
+          if (value.length > 0)
+            trackName = value;
+        } catch {
+          diagnostics.push({ severity: "warning", code: "MIDI_TRACK_NAME_INVALID", message: `MIDI track ${track + 1} name is not valid UTF-8 and was ignored` });
+        }
+      }
       if (type === 81 && size.value === 3) {
         const us = bytes[size.next] << 16 | bytes[size.next + 1] << 8 | bytes[size.next + 2];
         tempos.set(tick, { beatsPerMinute: 6e7 / us, beatUnit: 4 });
@@ -7517,6 +7530,7 @@ function parseTrack(bytes, track, notes, tempos, channels, diagnostics, maxEvent
     if (kind === 144 && second > 0) {
       active.set(`${channel}:${first}`, { channel, note: first, start: tick });
       channels.add(channel);
+      trackChannels.add(channel);
     } else if (kind === 128 || kind === 144 && second === 0) {
       const key = `${channel}:${first}`;
       const open = active.get(key);
@@ -7524,11 +7538,17 @@ function parseTrack(bytes, track, notes, tempos, channels, diagnostics, maxEvent
         notes.push({ ...open, end: tick });
         active.delete(key);
         channels.add(channel);
+        trackChannels.add(channel);
       }
     }
   }
   for (const open of active.values())
     diagnostics.push({ severity: "warning", code: "MIDI_UNCLOSED_NOTE", message: `MIDI note ${open.note} on channel ${open.channel + 1} has no note-off and was omitted` });
+  if (trackName !== void 0) {
+    for (const channel of trackChannels)
+      if (!channelNames.has(channel))
+        channelNames.set(channel, trackName);
+  }
 }
 function tempoAtTick(entries2, tick) {
   let selected;

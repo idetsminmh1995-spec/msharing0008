@@ -38,13 +38,14 @@ export function parseMidi(input: Uint8Array, maxEvents = 100_000): MidiParseResu
   const notes: MidiNote[] = [];
   const tempos = new Map<number, Tempo>();
   const channels = new Set<number>();
+  const channelNames = new Map<number, string>();
   for (let track = 0; track < trackCount; track += 1) {
     if (offset + 8 > input.byteLength || text(input, offset, 4) !== "MTrk") return failure("MIDI_TRACK_INVALID", `MIDI track ${track + 1} header is invalid`, diagnostics);
     const length = u32(input, offset + 4);
     const start = offset + 8;
     const end = start + length;
     if (end > input.byteLength) return failure("MIDI_TRACK_TRUNCATED", `MIDI track ${track + 1} exceeds the input bounds`, diagnostics);
-    parseTrack(input.subarray(start, end), track, notes, tempos, channels, diagnostics, maxEvents);
+    parseTrack(input.subarray(start, end), track, notes, tempos, channels, channelNames, diagnostics, maxEvents);
     if (diagnostics.some(({ severity }) => severity === "error")) return { document: null, diagnostics };
     offset = end;
   }
@@ -62,6 +63,7 @@ export function parseMidi(input: Uint8Array, maxEvents = 100_000): MidiParseResu
   for (const channel of [...channels].sort((a, b) => a - b)) {
     const channelNotes = notes.filter((note) => note.channel === channel);
     const percussion = channel === 9;
+    const partName = channelNames.get(channel) ?? (percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`);
     const supportedPercussion = new Map(percussionNotes.map((entry) => [entry.note, entry] as const));
     const measures = Array.from({ length: measureCount }, (_, index) => {
       const tempo = tempoAtTick(sortedTempos, index * measureTicks);
@@ -93,7 +95,7 @@ export function parseMidi(input: Uint8Array, maxEvents = 100_000): MidiParseResu
       measure.voices[0]!.events.push(event);
     }
     const instrumentDeclarations = percussion ? percussionNotes.map(({ id, name }) => ({ id, name })) : undefined;
-    parts.push({ id: `midi-part-${channel + 1}`, name: percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`, staves: [{ id: `midi-part-${channel + 1}-staff-1`, name: percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`, measures }], ...(instrumentDeclarations === undefined ? {} : { instrumentDeclarations }) });
+    parts.push({ id: `midi-part-${channel + 1}`, name: partName, staves: [{ id: `midi-part-${channel + 1}-staff-1`, name: partName, measures }], ...(instrumentDeclarations === undefined ? {} : { instrumentDeclarations }) });
   }
   if (parts.length === 0) return failure("MIDI_NO_SUPPORTED_CHANNELS", "MIDI input contains no supported pitched channels", diagnostics);
   const document: ScoreDocument = { schemaVersion: 1, id: "midi-score", title: "MIDI Import", parts };
@@ -101,22 +103,23 @@ export function parseMidi(input: Uint8Array, maxEvents = 100_000): MidiParseResu
   return { document: diagnostics.some(({ severity }) => severity === "error") ? null : document, diagnostics };
 }
 
-function parseTrack(bytes: Uint8Array, track: number, notes: MidiNote[], tempos: Map<number, Tempo>, channels: Set<number>, diagnostics: Diagnostic[], maxEvents: number): void {
-  let offset = 0; let tick = 0; let running = 0; const active = new Map<string, { channel: number; note: number; start: number }>(); let eventCount = 0;
+function parseTrack(bytes: Uint8Array, track: number, notes: MidiNote[], tempos: Map<number, Tempo>, channels: Set<number>, channelNames: Map<number, string>, diagnostics: Diagnostic[], maxEvents: number): void {
+  let offset = 0; let tick = 0; let running = 0; let trackName: string | undefined; const trackChannels = new Set<number>(); const active = new Map<string, { channel: number; note: number; start: number }>(); let eventCount = 0;
   while (offset < bytes.length) {
     const delta = readVlq(bytes, offset); if (delta === null) { diagnostics.push({ severity: "error", code: "MIDI_DELTA_INVALID", message: `MIDI track ${track + 1} contains an invalid delta-time` }); return; }
     tick += delta.value; offset = delta.next; if (offset >= bytes.length) break;
     let status = bytes[offset]!; if (status < 0x80) { if (running === 0) { diagnostics.push({ severity: "error", code: "MIDI_RUNNING_STATUS_INVALID", message: `MIDI track ${track + 1} uses running status before a channel event` }); return; } status = running; } else offset += 1;
     eventCount += 1; if (eventCount > maxEvents) { diagnostics.push({ severity: "error", code: "MIDI_EVENT_LIMIT_EXCEEDED", message: `MIDI track ${track + 1} exceeds the event limit` }); return; }
-    if (status === 0xff) { if (offset >= bytes.length) return; const type = bytes[offset++]!; const size = readVlq(bytes, offset); if (size === null || size.next + size.value > bytes.length) { diagnostics.push({ severity: "error", code: "MIDI_META_TRUNCATED", message: `MIDI track ${track + 1} meta event is truncated` }); return; } if (type === 0x51 && size.value === 3) { const us = (bytes[size.next]! << 16) | (bytes[size.next + 1]! << 8) | bytes[size.next + 2]!; tempos.set(tick, { beatsPerMinute: 60_000_000 / us, beatUnit: 4 }); } offset = size.next + size.value; continue; }
+    if (status === 0xff) { if (offset >= bytes.length) return; const type = bytes[offset++]!; const size = readVlq(bytes, offset); if (size === null || size.next + size.value > bytes.length) { diagnostics.push({ severity: "error", code: "MIDI_META_TRUNCATED", message: `MIDI track ${track + 1} meta event is truncated` }); return; } if (type === 0x03 && size.value > 0) { try { const value = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(size.next, size.next + size.value)).trim(); if (value.length > 0) trackName = value; } catch { diagnostics.push({ severity: "warning", code: "MIDI_TRACK_NAME_INVALID", message: `MIDI track ${track + 1} name is not valid UTF-8 and was ignored` }); } } if (type === 0x51 && size.value === 3) { const us = (bytes[size.next]! << 16) | (bytes[size.next + 1]! << 8) | bytes[size.next + 2]!; tempos.set(tick, { beatsPerMinute: 60_000_000 / us, beatUnit: 4 }); } offset = size.next + size.value; continue; }
     if (status === 0xf0 || status === 0xf7) { const size = readVlq(bytes, offset); if (size === null || size.next + size.value > bytes.length) return; offset = size.next + size.value; continue; }
     const kind = status & 0xf0; const channel = status & 0x0f; const dataLength = kind === 0xc0 || kind === 0xd0 ? 1 : 2;
     if (offset + dataLength > bytes.length) { diagnostics.push({ severity: "error", code: "MIDI_EVENT_TRUNCATED", message: `MIDI track ${track + 1} channel event is truncated` }); return; }
     const first = bytes[offset++]!; const second = dataLength === 2 ? bytes[offset++]! : 0; if (kind >= 0x80 && kind <= 0xe0) running = status;
-    if (kind === 0x90 && second > 0) { active.set(`${channel}:${first}`, { channel, note: first, start: tick }); channels.add(channel); }
-    else if (kind === 0x80 || (kind === 0x90 && second === 0)) { const key = `${channel}:${first}`; const open = active.get(key); if (open !== undefined) { notes.push({ ...open, end: tick }); active.delete(key); channels.add(channel); } }
+    if (kind === 0x90 && second > 0) { active.set(`${channel}:${first}`, { channel, note: first, start: tick }); channels.add(channel); trackChannels.add(channel); }
+    else if (kind === 0x80 || (kind === 0x90 && second === 0)) { const key = `${channel}:${first}`; const open = active.get(key); if (open !== undefined) { notes.push({ ...open, end: tick }); active.delete(key); channels.add(channel); trackChannels.add(channel); } }
   }
   for (const open of active.values()) diagnostics.push({ severity: "warning", code: "MIDI_UNCLOSED_NOTE", message: `MIDI note ${open.note} on channel ${open.channel + 1} has no note-off and was omitted` });
+  if (trackName !== undefined) for (const channel of trackChannels) if (!channelNames.has(channel)) channelNames.set(channel, trackName);
 }
 
 function tempoAtTick(entries: readonly (readonly [number, Tempo])[], tick: number): Tempo | undefined {
