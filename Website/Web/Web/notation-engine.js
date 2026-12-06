@@ -7528,7 +7528,15 @@ function parseTrack(bytes, track, notes, tempos, channels, channelNames, diagnos
     if (kind >= 128 && kind <= 224)
       running = status;
     if (kind === 144 && second > 0) {
-      active.set(`${channel}:${first}`, { channel, note: first, start: tick });
+      const key = `${channel}:${first}`;
+      const open = active.get(key);
+      if (open !== void 0) {
+        diagnostics.push({ severity: "warning", code: "MIDI_OVERLAPPING_NOTE", message: `MIDI note ${first} on channel ${channel + 1} overlaps its previous open note` });
+        if (tick > open.start)
+          notes.push({ ...open, end: tick });
+        active.delete(key);
+      }
+      active.set(key, { channel, note: first, start: tick });
       channels.add(channel);
       trackChannels.add(channel);
     } else if (kind === 128 || kind === 144 && second === 0) {

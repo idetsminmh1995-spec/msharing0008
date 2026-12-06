@@ -115,7 +115,7 @@ function parseTrack(bytes: Uint8Array, track: number, notes: MidiNote[], tempos:
     const kind = status & 0xf0; const channel = status & 0x0f; const dataLength = kind === 0xc0 || kind === 0xd0 ? 1 : 2;
     if (offset + dataLength > bytes.length) { diagnostics.push({ severity: "error", code: "MIDI_EVENT_TRUNCATED", message: `MIDI track ${track + 1} channel event is truncated` }); return; }
     const first = bytes[offset++]!; const second = dataLength === 2 ? bytes[offset++]! : 0; if (kind >= 0x80 && kind <= 0xe0) running = status;
-    if (kind === 0x90 && second > 0) { active.set(`${channel}:${first}`, { channel, note: first, start: tick }); channels.add(channel); trackChannels.add(channel); }
+    if (kind === 0x90 && second > 0) { const key = `${channel}:${first}`; const open = active.get(key); if (open !== undefined) { diagnostics.push({ severity: "warning", code: "MIDI_OVERLAPPING_NOTE", message: `MIDI note ${first} on channel ${channel + 1} overlaps its previous open note` }); if (tick > open.start) notes.push({ ...open, end: tick }); active.delete(key); } active.set(key, { channel, note: first, start: tick }); channels.add(channel); trackChannels.add(channel); }
     else if (kind === 0x80 || (kind === 0x90 && second === 0)) { const key = `${channel}:${first}`; const open = active.get(key); if (open !== undefined) { notes.push({ ...open, end: tick }); active.delete(key); channels.add(channel); trackChannels.add(channel); } }
   }
   for (const open of active.values()) diagnostics.push({ severity: "warning", code: "MIDI_UNCLOSED_NOTE", message: `MIDI note ${open.note} on channel ${open.channel + 1} has no note-off and was omitted` });

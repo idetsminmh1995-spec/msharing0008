@@ -278,6 +278,26 @@ test("bounded MIDI import preserves track names as channel part and staff names"
   assert.equal(imported.document.parts[0].staves[0].name, "Lead");
 });
 
+test("bounded MIDI import diagnoses overlapping same-pitch notes deterministically", () => {
+  const track = [
+    0x00, 0x90, 0x3c, 0x64,
+    0x81, 0x70, 0x90, 0x3c, 0x64,
+    0x81, 0x70, 0x80, 0x3c, 0x00,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const bytes = new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, track.length, ...track,
+  ]);
+  const imported = importMusic(bytes, { fileName: "overlap.mid" });
+  assert.ok(imported.document);
+  assert.equal(imported.diagnostics.filter(({ code }) => code === "MIDI_OVERLAPPING_NOTE").length, 1);
+  assert.deepEqual(imported.document.parts[0].staves[0].measures[0].voices[0].events.map(({ duration, onsetPosition }) => ({ duration, onsetPosition })), [
+    { duration: { numerator: 1, denominator: 8 }, onsetPosition: { numerator: 0, denominator: 1 } },
+    { duration: { numerator: 1, denominator: 8 }, onsetPosition: { numerator: 1, denominator: 8 } },
+  ]);
+});
+
 test("bounded MIDI import preserves tempo changes at measure boundaries", () => {
   const track = [
     0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,
