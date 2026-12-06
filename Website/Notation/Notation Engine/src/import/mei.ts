@@ -8,6 +8,7 @@ import type {
   LyricSyllable,
   Measure,
   NoteEvent,
+  NoteheadShapeName,
   Part,
   RestEvent,
   ScoreDocument,
@@ -304,11 +305,33 @@ function parseLayer(node: XmlNode, voiceIndex: number, partIndex: number, staffI
   return { id: `part-${partIndex + 1}-staff-${staffIndex + 1}-measure-${measureIndex + 1}-voice-${voiceIndex + 1}`, events };
 }
 
+const MEI_HEAD_SHAPES: Readonly<Record<string, NoteheadShapeName>> = {
+  normal: "normal",
+  x: "x",
+  cross: "x",
+  diamond: "diamond",
+  triangle: "triangle",
+  square: "square",
+};
+
+function parseMeiNotehead(node: XmlNode, diagnostics: Diagnostic[]): NoteheadShapeName | undefined {
+  if (node.attributes["head.fill"] !== undefined) diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MEI_HEAD_FILL", message: "MEI head.fill is not represented; the note duration determines the fill", ...location(node) });
+  const value = node.attributes["head.shape"];
+  if (value === undefined) return undefined;
+  const shape = MEI_HEAD_SHAPES[value];
+  if (shape === undefined) {
+    diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MEI_NOTEHEAD", message: `MEI head shape ${value} is outside the bounded SMuFL shape set`, ...location(node) });
+    return undefined;
+  }
+  return shape;
+}
+
 function parseNote(node: XmlNode, id: string, onset: TimingPosition, graces: readonly GraceNote[], tuplet: TupletRatio | undefined, diagnostics: Diagnostic[]): NoteEvent | null {
   const pitch = parsePitch(node, diagnostics);
   if (pitch === null) return null;
   const written = parseDuration(node, diagnostics);
   if (written === null) return null;
+  const notehead = parseMeiNotehead(node, diagnostics);
   const articulations = parseArticulations(node, diagnostics);
   const lyrics = parseLyrics(node);
   const tie = (node.attributes.tie ?? "").split(/\s+/).filter(Boolean);
@@ -319,6 +342,7 @@ function parseNote(node: XmlNode, id: string, onset: TimingPosition, graces: rea
     duration: written,
     onsetPosition: onset,
     pitch,
+    ...(notehead === undefined ? {} : { notehead }),
     ...(tuplet === undefined ? {} : { tuplet }),
     ...(graces.length === 0 ? {} : { graceNotes: graces }),
     ...(tie.some((value) => value.startsWith("i")) ? { tieStart: true } : {}),
@@ -347,6 +371,7 @@ function parseChord(node: XmlNode, id: string, onset: TimingPosition, graces: re
   }
   const written = parseDuration(node, diagnostics) ?? parseDuration(notes[0]!, diagnostics);
   if (written === null) return null;
+  const notehead = parseMeiNotehead(node, diagnostics) ?? (notes[0] === undefined ? undefined : parseMeiNotehead(notes[0], diagnostics));
   const articulations = parseArticulations(node, diagnostics);
   const lyrics = parseLyrics(node);
   const slur = (node.attributes.slur ?? "").split(/\s+/).filter(Boolean);
@@ -356,6 +381,7 @@ function parseChord(node: XmlNode, id: string, onset: TimingPosition, graces: re
     duration: written,
     onsetPosition: onset,
     pitches,
+    ...(notehead === undefined ? {} : { notehead }),
     ...(tuplet === undefined ? {} : { tuplet }),
     ...(graces.length === 0 ? {} : { graceNotes: graces }),
     ...(pitchTies.some((ties) => ties.tieStart || ties.tieStop) ? { pitchTies } : {}),

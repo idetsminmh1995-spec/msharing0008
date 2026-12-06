@@ -1103,17 +1103,25 @@ test("diagnoses conflicting note type metadata while retaining numeric duration"
   assert.equal(Number.isInteger(diagnostic.column), true);
 });
 
-test("reports accidental and notehead display loss without dropping the note", () => {
+test("retains a supported notehead while reporting accidental display loss", () => {
   const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><accidental>sharp</accidental><notehead>diamond</notehead></note></measure></part></score-partwise>`);
   assert.ok(result.document);
   const diagnostic = result.diagnostics.find(({ code }) => code === "UNSUPPORTED_NOTE_DISPLAY");
   assert.ok(diagnostic);
   assert.match(diagnostic.message, /accidental/);
-  assert.match(diagnostic.message, /notehead/);
+  assert.doesNotMatch(diagnostic.message, /notehead/);
   assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
   assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events[0].kind, "note");
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events[0].notehead, "diamond");
   assert.equal(Number.isInteger(diagnostic.line), true);
   assert.equal(Number.isInteger(diagnostic.column), true);
+});
+
+test("warns on an unsupported MusicXML notehead while retaining the note", () => {
+  const result = parseMusicXml(`<score-partwise><part id="P1"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notehead>slash</notehead></note></measure></part></score-partwise>`);
+  assert.ok(result.document);
+  assert.ok(codes(result).includes("UNSUPPORTED_NOTEHEAD"));
+  assert.equal(result.document.parts[0].staves[0].measures[0].voices[0].events[0].notehead, undefined);
 });
 
 test("warns when a rest has articulation, lyric, or text metadata that cannot be retained", () => {

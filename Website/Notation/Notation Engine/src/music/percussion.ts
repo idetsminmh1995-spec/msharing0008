@@ -1,4 +1,5 @@
-export type PercussionNoteheadShape = "normal" | "x" | "diamond" | "triangle" | "square";
+import type { NoteheadShapeName } from "../document/model.js";
+export type PercussionNoteheadShape = NoteheadShapeName;
 
 export interface PercussionInstrumentMapping {
   readonly staffPosition: number;

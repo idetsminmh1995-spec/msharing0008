@@ -27,6 +27,7 @@ import type {
   NavigationControl,
   LyricSyllable,
   NoteEvent,
+  NoteheadShapeName,
   Part,
   RestEvent,
   UnpitchedEvent,
@@ -782,6 +783,29 @@ function parseGracePercentage(value: string | undefined, attribute: string, node
   return parsed;
 }
 
+const NOTEHEAD_SHAPES: Readonly<Record<string, NoteheadShapeName>> = {
+  normal: "normal",
+  x: "x",
+  cross: "x",
+  diamond: "diamond",
+  triangle: "triangle",
+  square: "square",
+};
+
+function parseNoteheadShape(node: XmlNode, diagnostics: Diagnostic[]): NoteheadShapeName | undefined {
+  const notehead = firstChild(node, "notehead");
+  if (notehead === undefined) return undefined;
+  if (Object.keys(notehead.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTEHEAD_ATTRIBUTE", "MusicXML notehead attributes are not represented; the shape text is used", notehead));
+  if (notehead.children.length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTEHEAD_ELEMENT", "MusicXML notehead child elements are not represented; the shape text is used", notehead));
+  const value = notehead.text.trim().toLowerCase();
+  const shape = NOTEHEAD_SHAPES[value];
+  if (shape === undefined) {
+    diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTEHEAD", `MusicXML notehead ${value.length === 0 ? "(empty)" : value} is outside the bounded SMuFL shape set`, notehead));
+    return undefined;
+  }
+  return shape;
+}
+
 function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: TimingPosition, diagnostics: Diagnostic[]): ScoreEvent | null {
   if (Object.keys(node.attributes).length > 0) diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_NOTE_ATTRIBUTE", "MusicXML note attributes are not represented by the semantic event model", node));
   warnUnsupportedChildren(node, ["chord", "pitch", "unpitched", "instrument", "rest", "duration", "voice", "staff", "tie", "beam", "notations", "lyric", "text", "type", "dot"], diagnostics, "UNSUPPORTED_NOTE_ELEMENT");
@@ -813,10 +837,10 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
   }
   const typeNode = firstChild(node, "type");
   const typeDuration = typeDurationValue(typeNode?.text.trim());
+  const notehead = parseNoteheadShape(node, diagnostics);
   const displayFields = [
     ...(children(node, "dot").length === 0 ? [] : ["dot"]),
     ...(firstChild(node, "accidental") === undefined ? [] : ["accidental"]),
-    ...(firstChild(node, "notehead") === undefined ? [] : ["notehead"]),
     ...(typeNode !== undefined && (typeDuration === undefined || typeDuration.numerator !== writtenDuration.numerator || typeDuration.denominator !== writtenDuration.denominator) ? ["type"] : []),
   ];
   if (displayFields.length > 0) {
@@ -872,6 +896,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     if (instrumentId !== undefined && instrumentId.trim().length === 0) diagnostics.push(xmlDiagnostic("warning", "INVALID_PERCUSSION_INSTRUMENT_ID", "Instrument id must not be empty", firstChild(node, "instrument") ?? node));
     return {
       kind: "unpitched", ...common, displayStep, displayOctave,
+      ...(notehead === undefined ? {} : { notehead }),
       ...(instrumentId === undefined || instrumentId.trim().length === 0 ? {} : { instrumentId }),
       ...(articulations.length === 0 ? {} : { articulations }),
       ...(articulationData.placement === undefined ? {} : { articulationPlacement: articulationData.placement }),
@@ -888,6 +913,7 @@ function parseNote(node: XmlNode, divisions: number, id: string, onsetPosition: 
     kind: "note",
     ...common,
     pitch,
+    ...(notehead === undefined ? {} : { notehead }),
     ...(beamMarkers.length === 0 ? {} : { beamMarkers }),
     ...(tieStart ? { tieStart: true } : {}),
     ...(tieStop ? { tieStop: true } : {}),
@@ -1101,7 +1127,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
   if (previous.kind === "chord") {
     const pitchTies = [...(previous.pitchTies ?? previous.pitches.map(() => ({}))), flags(next)];
     const positions = [...(previous.tablaturePositions ?? previous.pitches.map(() => undefined)), next.tablature];
-    return { ...previous, pitches: [...previous.pitches, pitch], ...(hasAnyTie(pitchTies) ? { pitchTies } : {}), ...(positions.some((position) => position !== undefined) ? { tablaturePositions: positions.map((position) => position ?? { string: 1, fret: 0 }) } : {}) };
+    return { ...previous, pitches: [...previous.pitches, pitch], ...(previous.notehead === undefined && next.notehead !== undefined ? { notehead: next.notehead } : {}), ...(hasAnyTie(pitchTies) ? { pitchTies } : {}), ...(positions.some((position) => position !== undefined) ? { tablaturePositions: positions.map((position) => position ?? { string: 1, fret: 0 }) } : {}) };
   }
   if (previous.kind === "note") {
     const pitchTies = [flags(previous), flags(next)];
@@ -1112,6 +1138,7 @@ function mergeChord(previous: ScoreEvent, next: ScoreEvent): ChordEvent | null {
     ...(previous.onset === undefined ? {} : { onset: previous.onset }),
     ...(previous.onsetPosition === undefined ? {} : { onsetPosition: previous.onsetPosition }),
     pitches: [previous.pitch, pitch],
+    ...(previous.notehead === undefined && next.notehead === undefined ? {} : { notehead: previous.notehead ?? next.notehead }),
     ...(previous.beamMarkers === undefined ? {} : { beamMarkers: previous.beamMarkers }),
     ...(previous.crossStaffFrom === undefined ? {} : { crossStaffFrom: previous.crossStaffFrom }),
     ...(hasAnyTie(pitchTies) ? { pitchTies } : {}),
@@ -1132,6 +1159,7 @@ function sameTuplet(left: ScoreEvent["tuplet"], right: ScoreEvent["tuplet"]): bo
   return left?.actual === right?.actual && left?.normal === right?.normal;
 }
 function chordToneMetadataDiffers(previous: ScoreEvent, next: NoteEvent): boolean {
+  if (next.notehead !== undefined && previous.kind === "note" && previous.notehead !== undefined && previous.notehead !== next.notehead) return true;
   if (next.stringTechniques !== undefined && next.stringTechniques.length > 0) {
     const prior = "stringTechniques" in previous ? previous.stringTechniques ?? [] : [];
     if (JSON.stringify(prior) !== JSON.stringify(next.stringTechniques)) return true;

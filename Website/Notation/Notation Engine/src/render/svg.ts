@@ -9,7 +9,6 @@ import type {
   StemGeometry,
 } from "../geometry/primitives.js";
 import type { MarkGeometry, BeamGeometry, DotGeometry, FlagGeometry, SlurGeometry, TieGeometry } from "../geometry/marks.js";
-import { NOTEHEAD_WIDTH } from "../geometry/primitives.js";
 import type { MeasureGeometry, ScoreGeometry, StaffLayoutGeometry, VoiceGeometry } from "../geometry/engraver.js";
 import {
   BRAVURA_VERSION,
@@ -241,7 +240,7 @@ function renderLedgerLines(item: NoteheadGeometry, staffSpace: number): string {
   } else if (item.staffPosition > 8) {
     for (let position = 10; position <= item.staffPosition; position += 2) positions.push(position);
   }
-  const width = staffSpace * (NOTEHEAD_WIDTH + 2 * SMUFL_ENGRAVING_DEFAULTS.legerLineExtension);
+  const width = item.bounds.width + 2 * staffSpace * SMUFL_ENGRAVING_DEFAULTS.legerLineExtension;
   const thickness = staffSpace * SMUFL_ENGRAVING_DEFAULTS.legerLineThickness;
   return positions.map((position) => {
     const y = item.center.y + (item.staffPosition - position) * staffSpace / 2;

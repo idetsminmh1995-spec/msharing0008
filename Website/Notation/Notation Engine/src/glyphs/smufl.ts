@@ -1,4 +1,5 @@
 import type { Rect } from "../geometry/primitives.js";
+import type { NoteheadShapeName } from "../document/model.js";
 import {
   BRAVURA_VERSION,
   SMUFL_ANCHORS,
@@ -23,7 +24,7 @@ export {
 };
 export type { SmuflAnchor, SmuflEngravingDefaults, SmuflGlyphData };
 
-export type NoteheadShapeName = "normal" | "x" | "diamond" | "triangle" | "square";
+export type { NoteheadShapeName };
 export type GlyphDirection = "up" | "down";
 export type ArticulationPlacement = "above" | "below" | undefined;
 

@@ -1,5 +1,5 @@
 import type { Diagnostic } from "../diagnostics.js";
-import type { Part, ScoreDocument, ScoreEvent, Staff, Measure, Voice } from "../document/model.js";
+import type { NoteheadShapeName, Part, ScoreDocument, ScoreEvent, Staff, Measure, Voice } from "../document/model.js";
 import { validateScore } from "../document/model.js";
 import { addTimingPositions, duration, effectiveTimingDuration, timingPosition, type Clef, type KeySignature, type Meter, type Pitch, type TimingPosition, type TupletRatio } from "../music/primitives.js";
 import { parseSafeXml, type MusicXmlParseOptions, type XmlNode } from "./musicxml.js";
@@ -79,6 +79,25 @@ function parseMeasure(node: XmlNode, partIndex: number, staffIndex: number, meas
   };
 }
 
+const HEAD_TYPES: Readonly<Record<string, NoteheadShapeName>> = {
+  "0": "normal",
+  "1": "x",
+  "2": "diamond",
+  "3": "triangle",
+  "6": "square",
+};
+
+function parseHeadType(node: XmlNode, diagnostics: Diagnostic[]): NoteheadShapeName | undefined {
+  const value = childText(node, "headType");
+  if (value === undefined) return undefined;
+  const shape = HEAD_TYPES[value];
+  if (shape === undefined) {
+    diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MSCX_NOTEHEAD", message: `MSCX headType ${value} is outside the bounded SMuFL shape set`, ...location(node) });
+    return undefined;
+  }
+  return shape;
+}
+
 function parseVoice(node: XmlNode, measureIndex: number, voiceIndex: number, diagnostics: Diagnostic[]): Voice {
   const eventNodes: readonly { readonly node: XmlNode; readonly tuplet?: TupletRatio }[] = node.children.flatMap((candidate) => {
     if (candidate.name === "Chord" || candidate.name === "Rest") return [{ node: candidate }];
@@ -103,9 +122,10 @@ function parseVoice(node: XmlNode, measureIndex: number, voiceIndex: number, dia
     } else {
       const notes = children(eventNode, "Note");
       const pitches = notes.map((note) => parsePitch(childText(note, "pitch"), note, diagnostics)).filter((pitch): pitch is Pitch => pitch !== null);
+      const notehead = notes[0] === undefined ? undefined : parseHeadType(notes[0], diagnostics);
       if (pitches.length === 0) diagnostics.push({ severity: "error", code: "MISSING_MSCX_PITCH", message: "MSCX Chord has no supported pitched Note", ...location(eventNode) });
-      else if (pitches.length === 1) events.push({ kind: "note", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitch: pitches[0]! });
-      else events.push({ kind: "chord", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitches });
+      else if (pitches.length === 1) events.push({ kind: "note", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitch: pitches[0]!, ...(notehead === undefined ? {} : { notehead }) });
+      else events.push({ kind: "chord", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitches, ...(notehead === undefined ? {} : { notehead }) });
     }
     const effective = effectiveTimingDuration(eventDuration, tuplet);
     onset = addTimingPositions(onset, effective);

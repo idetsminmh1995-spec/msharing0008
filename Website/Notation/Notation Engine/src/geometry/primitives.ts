@@ -1,7 +1,7 @@
 import type { Clef, Meter, Pitch, TimingPosition, WrittenDuration } from "../music/primitives.js";
 import type { ChordEvent, GraceNote, NoteEvent, RestEvent, UnpitchedEvent } from "../document/model.js";
 import type { PercussionInstrumentMapping } from "../music/percussion.js";
-import { SMUFL_ENGRAVING_DEFAULTS, noteheadGlyphName, smuflAnchor, smuflGlyphMetrics } from "../glyphs/smufl.js";
+import { SMUFL_ENGRAVING_DEFAULTS, accidentalGlyphName, noteheadGlyphName, restGlyphName, smuflAnchor, smuflGlyphMetrics, type NoteheadShapeName } from "../glyphs/smufl.js";
 
 export interface Point {
   readonly x: number;
@@ -140,12 +140,22 @@ export function staffGeometry(context: GeometryMeasureContext, sourceId: string)
   };
 }
 
+function noteheadMetrics(shape: NoteheadShapeName, filled: boolean, whole: boolean): { readonly width: number; readonly height: number } {
+  const metrics = smuflGlyphMetrics(noteheadGlyphName(shape, filled, whole));
+  return { width: metrics.width, height: metrics.height };
+}
+
 export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex: number, context: GeometryMeasureContext): NoteheadGeometry {
   const x = eventX(event.onset, event.duration, context, event.onsetPosition);
   const y = pitchY(pitch, context.clef, context.originY, context.staffSpace);
   const position = staffPositionForPitch(pitch, context.clef);
-  const width = NOTEHEAD_WIDTH * context.staffSpace;
-  const height = NOTEHEAD_HEIGHT * context.staffSpace;
+  const value = event.duration.numerator / event.duration.denominator;
+  const whole = value >= 1;
+  const filled = !whole && value < 1 / 2;
+  const shape = event.notehead ?? "normal";
+  const metrics = noteheadMetrics(shape, filled, whole);
+  const width = metrics.width * context.staffSpace;
+  const height = metrics.height * context.staffSpace;
   return {
     kind: "notehead",
     sourceId: event.id,
@@ -154,8 +164,9 @@ export function notehead(event: NoteEvent | ChordEvent, pitch: Pitch, pitchIndex
     pitch,
     center: { x, y },
     staffPosition: position,
-    filled: event.duration.numerator / event.duration.denominator < 1 / 2,
-    whole: event.duration.numerator / event.duration.denominator >= 1,
+    filled,
+    whole,
+    noteheadShape: shape,
     staffSpace: context.staffSpace,
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
   };
@@ -172,8 +183,9 @@ export function graceNotehead(
   const x = eventX(event.onset, event.duration, context, event.onsetPosition) - (count - index) * context.staffSpace * 0.8 - horizontalShift;
   const y = pitchY(grace.pitch, context.clef, context.originY, context.staffSpace);
   const position = staffPositionForPitch(grace.pitch, context.clef);
-  const width = NOTEHEAD_WIDTH * context.staffSpace * 0.62;
-  const height = NOTEHEAD_HEIGHT * context.staffSpace * 0.62;
+  const metrics = noteheadMetrics("normal", true, false);
+  const width = metrics.width * context.staffSpace * 0.62;
+  const height = metrics.height * context.staffSpace * 0.62;
   return {
     kind: "notehead",
     sourceId: `${event.id}-grace-${index + 1}`,
@@ -185,6 +197,7 @@ export function graceNotehead(
     filled: true,
     grace: true,
     graceSlash: grace.slash === true,
+    noteheadShape: "normal",
     whole: false,
     staffSpace: context.staffSpace,
     bounds: { x: x - width / 2, y: y - height / 2, width, height },
@@ -218,10 +231,11 @@ export function unpitchedNotehead(event: UnpitchedEvent, context: GeometryMeasur
 }
 
 export function stemForNotehead(head: NoteheadGeometry, direction: "up" | "down", staffSpace: number): StemGeometry {
-  const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", true, false);
+  const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole);
   const anchor = smuflAnchor(glyph, direction === "up" ? "stemUpSE" : "stemDownNW");
   // Grace noteheads draw smaller than a normal notehead; the anchor scales with it.
-  const scale = NOTEHEAD_WIDTH > 0 ? head.bounds.width / (NOTEHEAD_WIDTH * staffSpace) : 1;
+  const glyphWidth = smuflGlyphMetrics(glyph).width;
+  const scale = glyphWidth > 0 ? head.bounds.width / (glyphWidth * staffSpace) : 1;
   const x = anchor === undefined
     ? (direction === "up" ? head.bounds.x + head.bounds.width - STEM_WIDTH : head.bounds.x)
     : head.center.x - head.bounds.width / 2 + anchor[0] * scale * staffSpace;
@@ -245,30 +259,38 @@ export function stemForNotehead(head: NoteheadGeometry, direction: "up" | "down"
 export function restGeometry(event: RestEvent, context: GeometryMeasureContext): RestGeometry {
   const x = eventX(event.onset, event.duration, context, event.onsetPosition);
   const value = event.duration.numerator / event.duration.denominator;
-  const y = value >= 1 ? context.originY + context.staffSpace * 2 : value >= 0.5 ? context.originY + context.staffSpace * 1.5 : context.originY + context.staffSpace * 2;
-  const width = context.staffSpace * (value >= 1 ? 1.2 : 0.9);
-  const height = context.staffSpace * (value >= 1 ? 0.55 : 0.75);
+  const metrics = smuflGlyphMetrics(restGlyphName(value));
+  const width = metrics.width * context.staffSpace;
+  const height = metrics.height * context.staffSpace;
+  const middleLine = context.originY + context.staffSpace * 2;
+  const fourthLine = context.originY + context.staffSpace;
+  const top = value >= 1 ? fourthLine : value >= 0.5 ? middleLine - height : middleLine - height / 2;
+  const bounds = { x: x - width / 2, y: top, width, height };
   return {
     kind: "rest",
     sourceId: event.id,
     eventId: event.id,
-    center: { x, y },
+    center: { x, y: top + height / 2 },
     duration: event.duration,
-    bounds: { x: x - width / 2, y: y - height / 2, width, height },
+    bounds,
   };
 }
 
 export function accidentalGeometry(head: NoteheadGeometry, context: GeometryMeasureContext): AccidentalGeometry | undefined {
   if (head.pitch.alter === 0) return undefined;
-  const width = context.staffSpace * 0.65;
+  const glyph = accidentalGlyphName(head.pitch.alter) ?? "accidentalSharp";
+  const metrics = smuflGlyphMetrics(glyph);
+  const width = metrics.width * context.staffSpace;
+  const height = metrics.height * context.staffSpace;
+  const x = head.bounds.x - context.staffSpace * 0.18 - width;
   return {
     kind: "accidental",
     sourceId: head.sourceId,
     eventId: head.eventId,
     pitchIndex: head.pitchIndex,
     alter: head.pitch.alter,
-    center: { x: head.bounds.x - width * 0.65, y: head.center.y },
-    bounds: { x: head.bounds.x - width * 1.3, y: head.center.y - context.staffSpace * 0.55, width, height: context.staffSpace * 1.1 },
+    center: { x: x + width / 2, y: head.center.y },
+    bounds: { x, y: head.center.y - height / 2, width, height },
   };
 }
 
