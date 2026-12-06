@@ -966,3 +966,48 @@ Start the Drum Video workflow with both visible notation and audible playback. T
 - Final notation-plus-audio video encoding and Download video output.
 - End-of-score stopping/status, browser/device audio latency measurements, and full percussion catalog coverage.
 - `.mxl`/`score-timewise` support and broader unsupported MusicXML constructs.
+
+
+## 50. Phase 3G — Notation Editor Writer workspace and Engine integration
+
+### Approved direction
+
+Continue `notation-editor.html` beneath the existing fixed Header Bar. The Header Bar itself is immutable for this slice: do not alter its markup, labels, order, spacing, colors, height, behavior, or shared CSS. The new route content is a MuseScore-workspace-inspired but M Sharing-branded writing surface, not a clone: compact score actions and entry controls around an Engine-rendered score stage, with a restrained inspector/transport area sized for the existing Web design system.
+
+### Ownership and integration boundaries
+
+- Writer Engine owns the workspace UI/component and its user interactions. The browser copy under the Web static root must match Writer Engine source exactly and have a focused parity test.
+- The Web host owns route mounting, local file selection, score setup handoff, and a small adapter that calls only public engine entry points.
+- Notation Engine owns score creation/import, semantics, commands/history, engraving, Page/Horizontal layout, SVG rendering, and diagnostics. Basic pitch/duration note entry and rest insertion must apply public Engine commands; Undo/Redo must use Engine history.
+- Sound Engine owns the declared SoundFont model loader, playback event mapping, browser synthesizer backend, and playback diagnostics. The Web host initializes it only on an explicit user gesture and uses the existing public R2 URL/model registry; no credentials or SoundFont bytes are added to the repository.
+
+### First-slice behavior
+
+- Create a blank score from the existing Notation Lab setup, or open a local raw `.xml` / `.musicxml` score; no upload is introduced.
+- Render supported `score-partwise` MusicXML through Notation Engine; `.mxl`, MIDI, `score-timewise`, malformed or unsupported content must be reported and never silently presented as rendered.
+- Provide basic pitch/duration note and rest entry, selectable target measure/voice where supported by the document, and Undo/Redo through Notation Engine public commands/history.
+- Provide Page and Horizontal/continuous view choices backed by actual Engine layout/render calls, not CSS-only switching.
+- Provide Sound Model selection, explicit SoundFont load, Play, and Stop through Sound Engine; loading status, backend failure, and unsupported playback diagnostics remain visible. Do not download any SoundFont automatically; MuseScore General SF2 is over 215 MB.
+- Preserve the Header Bar and omit a new Bottom Bar/footer on the focused Editor workspace.
+
+### Acceptance criteria
+
+- The current Header Bar DOM remains unchanged, and the new workspace begins immediately below it.
+- Writer Engine supplies the responsive workspace UI; published browser assets are byte-identical to their Writer Engine source.
+- A blank score is created using the Notation Engine public API from setup metadata; a supported raw MusicXML score can be opened locally and rendered through Engine output.
+- Note/rest edits alter the semantic document through Notation Engine commands; Undo/Redo restores the expected states.
+- Page and Horizontal/continuous choices invoke the actual corresponding Engine layout/render behavior.
+- Sound loading is user-initiated; sound playback calls Sound Engine and communicates asset/backend/unsupported-feature diagnostics without secrets or silent fallbacks.
+- Existing Notation Lab, Drum Studio, and shared Header Bar behavior remain intact.
+- Changed files, verified behavior, remaining limits, and the no-export/no-persistence boundary are recorded in Web Doc.
+
+### Known limits
+
+Only the Notation Engine's existing MusicXML subset is available. MIDI, compressed MusicXML, scan/OCR, cloud saving, PDF/video output, advanced score editing, and synchronized playback cursor are out of scope. Final exported media is not implied by the editor's local playback controls.
+
+
+### Phase 3G implementation status — 2026-12-06
+
+**Implemented for the scoped first slice and verified.** Writer Engine provides the workspace controls and the Web route is a thin host adapter to the public Notation and Sound Engine browser APIs. Tests/builds and Chromium evidence are recorded in `Website/Web/Web Doc/DOC.md`. The fixed Header Bar is unchanged. The Sound Engine bundle/worklet are mirrored under the deployed Web asset root through `npm test` / `npm run web:sync`; Notation Engine JavaScript mirror parity is verified by its release suite.
+
+Outstanding known boundaries: only the declared raw `score-partwise` MusicXML subset is imported; compressed MusicXML, MIDI, timewise XML, scan/OCR, multi-staff templates for selected setup variants, cloud save/export, advanced editing, synced playback cursor, pause/seek, and actual public SoundFont network/decode/audio smoke tests are not implemented or claimed. SoundFont load remains an explicit user gesture and no sound model auto-downloads.

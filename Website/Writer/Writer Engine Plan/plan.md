@@ -49,3 +49,32 @@ Also run `node --check` on the Engine and host scripts, compare source and publi
 - Score document model or editing commands.
 - MusicXML/MIDI parsing, persistence, camera input, or notation recognition.
 - Editor canvas or tools; the initial Editor route intentionally remains Header-only.
+
+
+## Phase 2 — Notation Editor workspace and Engine consumer wiring
+
+**Approved by user:** 2026-12-05. The `/notation-editor` page now proceeds beyond its prior Header-only scaffold. The existing Header Bar markup and appearance are fixed and must not be changed; all new content starts beneath it.
+
+### Ownership and behavior
+
+- Writer Engine owns the editor workspace UI and interaction surface: compact workspace toolbar, notation-stage shell, note/rest entry controls, score location controls, undo/redo, view selection, and transport controls. Its component remains independent of Notation/Sound internals and accepts host-supplied actions/state.
+- The Web page is the thin host adapter: it restores the score setup, reads a user-selected raw MusicXML file locally, calls the public Notation Engine API to create/parse, engrave, lay out, and render the score, applies Writer edits through public Notation Engine commands/history, and calls the public Sound Engine API for SoundFont loading/play/stop.
+- The user may create a blank score using the existing Notation Lab setup or open raw `.xml` / `.musicxml`. The supported import limit is the Notation Engine's declared `score-partwise` subset; `.mxl`, MIDI, and unsupported XML roots must be reported rather than silently accepted.
+- The workspace provides basic pitch/duration note entry and rest insertion, with edits applied through Notation Engine commands and Undo/Redo through Engine history. It offers actual Engine-rendered Page and Horizontal/continuous layouts.
+- SoundFont loading is user-initiated, uses the Sound Engine's configured R2 loader and browser backend, and exposes loading/error state. No large SoundFont is fetched automatically on page entry.
+
+### First-slice exclusions
+
+No Header Bar redesign, scan/OCR, MIDI editor/import, account or cloud persistence, collaboration, PDF/video export, advanced notation tools, or transport-to-notation cursor synchronization is included. Unsupported or unavailable Sound Engine/browser asset behavior must be stated in the UI rather than faked.
+
+
+## Phase 2 status — Notation Editor workspace (2026-12-06)
+
+**Implemented and verified for the first slice.** Writer workspace source is `notation-workspace.js` and `notation-workspace.css`, published as byte-identical Web-root mirrors. Standalone tests pass 4/4 plus the existing Entry Chooser test. Chromium verified workspace mounting, score rendering, basic note/rest/history controls, actual Page/Continuous Engine layout calls, local score restore/import host state, and Sound UI's no-auto-load disclosure. Detailed evidence and explicit limits are in `Website/Writer/Writer Engine Doc/DOC.md` and `Website/Web/Web Doc/DOC.md`.
+
+Writer ownership remains UI/actions/state presentation only. The Web host owns routing, file/metadata handoff and local browser persistence; Notation Engine owns document/commands/render; Sound Engine owns sample loading, playback scheduling and audio backend. Multi-staff setup templates, advanced editing and cloud persistence remain out of scope.
+
+
+### Phase 2 final verification addendum — 2026-12-06
+
+The updated workspace suite passes **5/5**, including a static contract check for the local IndexedDB file handoff and the no-upload condition. Chromium confirmed that Lab stores the selected File, Editor consumes/deletes it and renders it locally; compressed `.mxl` is rejected with an explicit diagnostic. See the Writer and Web implementation records for details.

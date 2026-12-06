@@ -26,14 +26,45 @@
     clarinet: [['single-staff', 'Single staff']],
   };
   const chooseFile = () => fileInput.click();
+  const pendingSetupKey = 'msharing.notationEditor.pendingSetup.v1';
+  const handoffDbName = 'msharing-notation-editor-local';
+
+  const saveLocalFileHandoff = (file) => new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('IndexedDB is not available'));
+    const request = indexedDB.open(handoffDbName, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('handoff');
+    request.onerror = () => reject(request.error || new Error('Could not open local handoff storage'));
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('handoff', 'readwrite');
+      transaction.objectStore('handoff').put(file, 'pending-file');
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onerror = () => { database.close(); reject(transaction.error || new Error('Could not save the local file handoff')); };
+      transaction.onabort = () => { database.close(); reject(transaction.error || new Error('Local file handoff was cancelled')); };
+    };
+  });
 
   openCard.addEventListener('click', chooseFile);
   scanCard.addEventListener('click', () => {
     scanStatus.hidden = false;
   });
-  fileInput.addEventListener('change', () => {
+  fileInput.addEventListener('change', async () => {
     const [file] = fileInput.files;
-    if (file && !supportedExtensions.test(file.name)) fileInput.value = '';
+    if (!file) return;
+    if (!supportedExtensions.test(file.name)) {
+      scanStatus.hidden = false;
+      scanStatus.textContent = 'Choose a raw .xml or .musicxml file, compressed MusicXML (.mxl), or MIDI file. Unsupported formats will be identified in the Editor.';
+      fileInput.value = '';
+      return;
+    }
+    try {
+      await saveLocalFileHandoff(file);
+      window.location.assign('notation-editor.html');
+    } catch (error) {
+      scanStatus.hidden = false;
+      scanStatus.textContent = `This local file could not be handed to the Editor in this browser: ${error instanceof Error ? error.message : String(error)}. No file was uploaded.`;
+      fileInput.value = '';
+    }
   });
 
   const steps = [...createPanel.querySelectorAll('[data-create-step]')];
@@ -105,6 +136,14 @@
   createForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!createForm.reportValidity()) return;
+    const setup = Object.fromEntries(new FormData(createForm).entries());
+    try {
+      sessionStorage.setItem(pendingSetupKey, JSON.stringify(setup));
+    } catch {
+      scanStatus.hidden = false;
+      scanStatus.textContent = 'The score setup could not be passed to the Editor in this browser. Please try again after allowing session storage.';
+      return;
+    }
     activeCreateDialog?.close();
     window.location.assign('notation-editor.html');
   });

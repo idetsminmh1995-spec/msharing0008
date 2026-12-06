@@ -226,3 +226,21 @@ After fetching and inspecting `origin/main` at `fd754bc9`, the Sound Engine back
 The Drum Video Preview now calls the Sound Engine from the Web host using the same `ScoreDocument` produced by the Notation Engine preview adapter. The host lazily creates an `AudioContext`, loads the selected R2 SoundFont through `R2SoundFontLoader`, registers `spessasynth_processor.min.js`, and invokes the Sound Engine lifecycle from the existing Preview Play/Pause/timeline controls. The browser bundle and worklet are served from `Website/Web/Web/`, while Sound Engine remains the owner of audio scheduling and SoundFont adaptation.
 
 Unpitched percussion events are translated to General MIDI drum keys so standard Drum MusicXML can be heard on channel 10. The default UI Sound Model labels map to MuseScore General, FluidR3 GM, and MS Basic respectively. This is a Preview audio slice: final encoded video composition/download, end-of-score UI behavior, browser performance measurements, and full percussion catalog coverage remain open.
+
+
+## 16. Authorized browser host integration — Notation Editor
+
+**Authorization:** The user requested on 2026-12-05 that the Notation Editor workspace be built as Writer Engine UI and connected to Notation Engine and Sound Engine. This authorizes a narrow browser-consumer/runtime delivery slice; it does not authorize changing the audio-independent Notation Engine boundary or adding R2 credentials/assets to Git.
+
+- The Web host must instantiate Sound Engine through its public API and pass a Notation Engine `ScoreDocument`; Sound Engine remains responsible for loading the selected model, mapping playback events, and delegating to its browser backend.
+- The compiled browser module graph and `spessasynth_processor.min.js` must be shipped under `Website/Web/Web/` through a repeatable build/synchronization command and checked against the package source/build output.
+- No SoundFont download starts automatically. Loading occurs only after the user activates the Editor's Load Sound action and the page exposes model/load/backend/error state. MuseScore General SF2 is 215,614,036 bytes; do not hide that network/data cost.
+- Play/Stop are within this host integration. Pause/resume, seek, notation-cursor synchronization, recording/export, and broad instrument/preset compatibility remain outside the first slice.
+- The R2 model registry and public URL remain Sound Engine-owned. No R2 keys, SF2/SF3 data, or SoundFont redistribution are added to the repository.
+
+
+### Notation Editor browser host implementation status — 2026-12-06
+
+**Implemented and verified for static bundle/runtime contracts.** `web:sync` builds the public Sound Engine browser bundle at `Website/Web/Web/sound-engine.js`, copies the exact pinned SpessaSynth processor worklet to the flat Web asset root, and writes `sound-engine-manifest.json` with a SHA-256. `npm test` passes all 22 Engine/browser tests, including no-unresolved-import and worklet hash parity assertions. The Web host uses the public model registry/loader/backend/Engine exports and only initiates loading after the user selects **Load Sound**. See `Website/Sound/Sound Doc/DOC.md` and `Website/Web/Web Doc/DOC.md`.
+
+Actual R2 model fetch/decode, browser AudioWorklet startup, device-specific latency/memory/polyphony, and audible Play/Stop testing remain opt-in smoke work because loading the public SoundFont has a significant user-visible data cost (up to 215,614,036 bytes for the default model). No SoundFont or secret is in the repository.

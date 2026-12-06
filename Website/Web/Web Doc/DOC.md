@@ -942,3 +942,54 @@ Supported unpitched percussion events are mapped to General MIDI drum keys in So
 ### Remaining scope
 
 Actual end-of-score stopping/status, target-browser latency and sustained-playback measurements, complete percussion key coverage, final notation-plus-audio video encoding, and Download video output remain open. The Preview connection is not yet a final video renderer.
+
+
+## 2026-12-06 — Phase 3G Writer workspace and public Engine integration
+
+**Status:** Implemented and verified for the scoped local Editor workspace, public Notation Engine integration, and Sound Engine host wiring. Header Bar files were not edited. SoundFont download/decode and audible browser playback were not exercised because those require explicit user action and may fetch a large public model.
+
+### Completed work
+
+- Added a Writer Engine-owned workspace component and stylesheet, mirrored byte-for-byte into the Web static root and loaded beneath the existing Header Bar on `notation-editor.html`.
+- Added a Web host adapter that creates blank scores from the existing Notation Lab values, opens local `.xml`/`.musicxml`, calls public Notation Engine parse/validate, engrave, Page/Continuous layout, SVG render, `applyHistoryCommand`, undo, and redo APIs, and retains valid drafts only in browser `localStorage`.
+- The Notation Lab setup now passes its selected values in same-origin `sessionStorage`. Its local file route handoff stores the browser `File` object in same-origin IndexedDB instead of converting large files into session-storage text. Direct Editor file opening reads and parses locally; no file upload was added.
+- Connected the Sound Engine public model registry, `R2SoundFontLoader`, `SpessaSynthBrowserBackend`, and `SoundEngine` Play/Stop methods. Loading happens only after the user activates **Load Sound**. The UI identifies MuseScore General SF2 as 215,614,036 bytes (about 215 MB) before any load.
+- Unsupported compressed MusicXML, MIDI, and MusicXML outside the supported `score-partwise` subset have explicit diagnostic/status paths. The chosen setup's grand-staff/tablature/drum-staff variations are not modeled as multi-staff layouts by this first single-staff Editor and are identified rather than implied to have been built.
+
+### Changed files
+
+- `Website/Writer/Writer Engine/notation-workspace.js`
+- `Website/Writer/Writer Engine/notation-workspace.css`
+- `Website/Writer/Writer Engine/test/notation-workspace.test.mjs`
+- `Website/Web/Web/writer-notation-workspace.js`
+- `Website/Web/Web/writer-notation-workspace.css`
+- `Website/Web/Web/notation-editor.html`
+- `Website/Web/Web/notation-editor.js`
+- `Website/Web/Web/notation-lab.js`
+- `Website/Sound/Sound Engine/package.json`, lockfile, `tools/web-sync.mjs`, web-runtime test and generated Web bundle/worklet assets
+- `Website/Web/Web Plan/plan.md`, `Website/Writer/Writer Engine Plan/plan.md`, `Website/Writer/Writer Engine Doc/DOC.md`, `Website/Sound/Sound Plan/PLAN.md`, and `Website/Sound/Sound Doc/DOC.md`
+
+### Verification completed
+
+- `npm run verify` in Notation Engine: typecheck, format check, build, **147 passed / 0 failed / 10 existing TODOs**, release check passed; published JavaScript modules were verified identical to compiled Engine JavaScript.
+- `npm test` in Sound Engine: browser sync/build and **15 passed / 0 failed**. The browser worklet matched the pinned package bytes and manifest SHA-256; browser `index.js` contains the public host API and no unresolved imports.
+- Writer workspace tests: **4 passed / 0 failed**, including Writer-to-Web JS/CSS parity and the host's public API calls. Existing Entry Chooser test passed.
+- `node --check` passed for route, Lab, Writer workspace, bundle tooling and browser integration test scripts.
+- Chromium served the static Web root and rendered a new score. Page layout produced an 840 × 1100 Engine SVG; Continuous produced an 816 × 145.25 SVG for the tested one-measure score. A note and rest were inserted, Undo/Redo statuses changed as expected, and a reload restored the local draft.
+- Chromium loaded a small raw score-partwise MusicXML file through the Editor's local `File` path, showed the imported title/source, rendered SVG, and reported that no upload occurred.
+- Chromium completed the actual Notation Lab form handoff with title/composer, D major, 96 BPM, and 6/8; the Editor rendered the 6/8 signature. It clearly reported that the selected Grand Staff variation currently creates a single-staff score.
+- Sound status remained "SoundFont not loaded" until user action; the model-size disclosure was present. No model download was triggered during page entry.
+
+### Remaining limits
+
+- Import is limited to raw `score-partwise` MusicXML supported by Notation Engine; `.mxl`, MIDI and `score-timewise` are unsupported. Scan/OCR, cloud persistence, export, broad advanced notation editing, staff templates, synchronized playback cursor, pause/seek, and multi-part workflows beyond existing imported semantics are not claimed.
+- The Editor's local audio UI is wired but a real R2 fetch, AudioWorklet initialization, model decode, and audible Play/Stop smoke test remain unverified; they are explicitly user-triggered due model size/device variance.
+- No Header Bar code/style changes were made; final byte-level diff audit is recorded with the delivery commit.
+
+
+### Phase 3G browser follow-up — local file transfer and unsupported extensions
+
+A second Chromium flow selected a local in-memory MusicXML `File` on Notation Lab, awaited its IndexedDB transaction, navigated to the Editor, consumed/deleted the stored File, and rendered the resulting score with the status “No file was uploaded.” The `.mxl` test produced the explicit “Compressed MusicXML (.mxl) is not supported” status and a visible `UNSUPPORTED_LOCAL_FILE` diagnostic. No bytes left the browser. The Writer regression test now checks the local IndexedDB put/get/delete contract and no-upload boundary; its updated total is 5/5.
+
+
+The generated Sound Engine bundle/worklet are retained byte-for-byte from the build/pinned dependency for runtime/hash parity. `git diff --check` flags a small number of trailing-space lines inside those generated minified assets only; they were not manually rewritten. The remaining staged changes pass the whitespace check when the generated bundle directory is excluded.

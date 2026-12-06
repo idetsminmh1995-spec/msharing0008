@@ -85,3 +85,26 @@ The Editor route intentionally contains no editor tools or score content yet. Sc
 The Web-hosted setup now presents a required Key selector when the selected instrument is pitched. Its default is `C major`; the selector offers conventional major key signatures. When Drum is selected, Key is hidden and disabled, so the Drum details step and validation remain unchanged. Writer Engine continues to own only the modal container; the Web host owns this field and its conditional behavior.
 
 Chromium verified both Drum and Piano paths, including Key visibility/required state, the default value, BPM/Time availability, and successful navigation to the Header-only Editor. The Engine standalone test and `git diff --check` passed.
+
+
+## 2026-12-06 — Notation Editor workspace component
+
+**Status:** Implemented and verified as a Writer-owned, host-neutral workspace surface for the Notation Editor route.
+
+`notation-workspace.js` owns toolbar, view, measure/voice selection, pitch/duration inputs, undo/redo, local MusicXML file-picker trigger, and SoundFont/Play/Stop controls. It receives handlers and view state from the Web host; it does not import Notation or Sound Engine internals. `notation-workspace.css` scopes styles to the workspace. Cloudflare Pages serves byte-identical mirrors at `Website/Web/Web/writer-notation-workspace.js` and `.css`; the parity and host contract checks are in `test/notation-workspace.test.mjs`.
+
+### Verification
+
+- Writer workspace tests pass 4/4; the existing Writer Entry Chooser test passes.
+- Source and published JS/CSS assets compare byte-for-byte.
+- Chromium confirms the public host adapter feeds actual rendered score state to the component, Note/Rest and Undo/Redo controls work, Page/Continuous selections switch Engine SVG dimensions, and the selected setup/import/draft state is visible.
+- The Sound Model UI discloses the 215,614,036-byte MuseScore General SF2 size and begins no load automatically.
+
+### Boundary
+
+The Writer component renders controls, not notation. Score parsing, semantics, history, diagnostics, geometry, layout, and SVG belong to Notation Engine; model loading, timing map, synthesis backend and playback diagnostics belong to Sound Engine; local route setup/file/draft integration belongs to the Web host.
+
+
+### 2026-12-06 verification addendum
+
+The Writer workspace suite is now **5/5 passing**. Its added assertion covers Notation Lab's local IndexedDB `File` write, Editor-side one-time read/delete, and the no-upload boundary. Chromium also exercised that cross-route flow and verified that `.mxl` gets an explicit unsupported-format diagnostic. The existing chooser test remains passing.

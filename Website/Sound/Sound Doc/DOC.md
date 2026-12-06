@@ -46,3 +46,17 @@ The Sound Engine now maps supported unpitched events to General MIDI drum keys u
 - Web asset-root checks returned HTTP 200 for `sound-engine.js`, `spessasynth_processor.min.js`, `drum-studio.js`, `notation-preview.js`, and `notation-engine.js`.
 - The MS Basic R2 object returned HTTP 200 with the expected 51,278,610-byte content length and permissive CORS headers.
 - Final encoded video generation/download and target-browser audio latency/end-of-timeline measurements remain open.
+
+
+## 2026-12-06 — Public Web browser runtime for Writer Editor
+
+**Status:** Browser bundle and worklet mirror are built, served from the static Web root and covered by tests. Actual SoundFont fetch/decode and audible browser playback remain opt-in and were not executed during this verification.
+
+The Web host imports the public browser exports from the flat static bundle `Website/Web/Web/sound-engine.js`: the registered models, `R2SoundFontLoader`, `SpessaSynthBrowserBackend`, and `SoundEngine`. The verified `web:sync` command bundles the public Engine entry with esbuild, copies the pinned `spessasynth_processor.min.js` worklet, and writes `sound-engine-manifest.json` containing its SHA-256. No credentials or SoundFont bytes are checked in. The host initializes the backend/model loader only from its explicit **Load Sound** action; the Editor discloses that MuseScore General SF2 is 215,614,036 bytes.
+
+### Verification
+
+- `npm test` ran build, `web:sync`, and all **22 tests passed**.
+- Browser bundle test confirms expected public host exports and no unresolved imports.
+- Browser worklet test confirms exact package-byte parity and manifest SHA-256.
+- Chromium verified the Editor serves the controls with model status initially unloaded and without automatic sound request. Actual SoundFont network, AudioWorklet, decoder/memory and audible playback behavior were not smoke-tested.

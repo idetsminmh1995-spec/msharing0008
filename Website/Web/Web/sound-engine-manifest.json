@@ -1,0 +1,5 @@
+{
+  "entry": "sound-engine.js",
+  "worklet": "spessasynth_processor.min.js",
+  "workletSha256": "bb6d3306b32d5815c28262a29c983645c2fa8b52a6861ecc0c150bea66e84e2c"
+}
