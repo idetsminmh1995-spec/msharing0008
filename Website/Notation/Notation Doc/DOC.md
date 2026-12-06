@@ -4207,6 +4207,41 @@ git diff --check -> pass
 - The spacing law is a minimum-width reservation plus a proportional share, not a full optical spacing engine: it does not stretch short-duration notes beyond their reserved width, and an overfull measure still diagnoses rather than overflowing silently.
 - Ties and slurs keep their computed geometry; only their stroke thickness comes from `engravingDefaults`.
 
+## 2026-12-06 — Note-shape boundary extensions, part 2: clusters, arrows, five-quarter tones, multi-dots, tapered ties/slurs
+
+**Status:** Implemented and verified. This section continues the boundary extension above.
+
+### Completed work
+
+- **Cluster and arrow heads.** `NoteheadShapeName` adds `cluster`, `arrow-up` and `arrow-down` (17 bounded shapes). `noteheadGlyphName()` maps them to `noteheadClusterQuarter2nd` / `...Half2nd` / `...Whole2nd` and `noteheadLargeArrowUp/Down` `Black` / `Half` / `Whole`. MusicXML `<notehead>cluster</notehead>`, `<notehead>arrow up</notehead>`, `<notehead>arrow down</notehead>` and MEI `head.shape` populate them. MusicXML `<notehead>harmonic</notehead>` maps to the diamond head, which is the SMuFL shape the file means.
+- **Five-quarter-tone accidentals.** `accidentalGlyphName()` adds `2.5` -> `accidentalFiveQuarterTonesSharpArrowUp` and `-2.5` -> `accidentalFiveQuarterTonesFlatArrowDown` beside the quarter/three-quarter Stein/Zimmermann set. The pinned glyph set is now 105 glyphs.
+- **Every dotted duration draws its dots.** `dotCount()` replaces the old three-value `isDottedDuration()` check (which only recognised `3/8`, `3/16` and `3/32`). It finds the power-of-two base and the dot count from the duration, so a dotted quarter (`3/4`), a dotted half (`3/2`) and a double- or triple-dotted value now draw the right number of dots.
+- **Multiple augmentation dots.** `dotsForEvent()` returns one dot per dot count, spaced by `radius * 2.2` to the right of the notehead. `engraveVoice()` pushes every dot; the public `dotForEvent()` keeps its one-dot return for compatibility, and `dotCount()` / `dotsForEvent()` are exported for hosts that need the full set.
+- **Dot-aware spacing.** `eventWidth()` adds `dotCount(event) * (augmentationDot width + 0.18)` to the reserved width of a note, rest or unpitched head, so the next onset starts after the last dot instead of on top of it.
+- **Ties and slurs are tapered lenses.** `renderTaperedLens()` draws a filled outer and inner quadratic curve. The endpoint and midpoint thicknesses come from `tieEndpointThickness` / `tieMidpointThickness` and `slurEndpointThickness` / `slurMidpointThickness`; the normal is oriented toward the control point so an above-staff slur and a below-staff tie both taper correctly. SMuFL has no tie or slur glyph, so the geometry stays computed, but its thickness now follows the font's midpoint values instead of a constant stroke.
+- **Tests.** `test/notehead-shapes.test.mjs` adds the cluster/arrow/harmonic glyph map, the five-quarter-tone accidentals, the dotted-quarter spacing reservation and the double/triple-dot counts. `test/phase-5r-smufl-geometry.test.mjs` now asserts the filled two-curve lens and both thickness attributes.
+
+### Verification evidence
+
+```text
+npm run verify -> pass
+  format:check -> pass
+  bravura:check -> pass; 5 pinned files verified
+  tests -> 263 passed, 0 failed, 0 skipped, 0 TODO
+  release:check -> pass; 74-file private tarball preview
+  bundle -> 344,467 bytes (under the 500,000-byte budget)
+git diff --check -> pass
+```
+
+### Boundary
+
+- The shape set is bounded to 17 names; MusicXML shape-note values (`do`, `re`, `mi`, `fa`, `fa up`, `so`, `la`, `ti`) and any other SMuFL head still warn and keep the note.
+- `harmonic` is drawn with the diamond head; SMuFL has no dedicated harmonic notehead in the pinned set. `rectangle` shares the square glyphs and `back-slashed` uses the second slashed variant.
+- Microtonal accidentals are bounded to `0.5`, `-0.5`, `1.5`, `-1.5`, `2.5` and `-2.5`; other fractional alters fall back to text.
+- `dotCount()` supports one to three dots over a power-of-two base; a duration outside that grid draws no dot.
+- The spacing law reserves notehead/rest, dots and accidental widths plus a 0.35-staff-space gap; it is not a full optical spacing engine, and an overfull measure still diagnoses.
+- Ties and slurs stay computed lenses (SMuFL defines no tie/slur glyph); only their thicknesses come from `engravingDefaults`.
+
 ## 2026-12-06 — Bounded public diagnostic summary contract
 
 **Status:** Implemented and verified as a host-facing aggregation layer for import/export results. The full diagnostics array remains authoritative and unchanged.

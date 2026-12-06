@@ -152,6 +152,8 @@ export {
   articulationMark,
   directionMark,
   dotForEvent,
+  dotCount,
+  dotsForEvent,
   flagForDuration,
   flagForStem,
   lyricMark,

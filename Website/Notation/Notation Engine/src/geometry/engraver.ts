@@ -28,7 +28,7 @@ import {
   articulationMark,
   beamForHeads,
   directionMark,
-  dotForEvent,
+  dotsForEvent,
   flagForDuration,
   hairpinMark,
   lyricExtenderMark,
@@ -744,8 +744,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
       stems.push(stem);
       const effective = effectiveTimingDuration(event.duration, event.tuplet);
       const effectiveValue = timingPositionValue(effective);
-      const dot = dotForEvent(resolvedEvent, head, context);
-      if (dot !== undefined) dots.push(dot);
+      dots.push(...dotsForEvent(resolvedEvent, head, context));
       const flag = flagForDuration(stem, effective, context.staffSpace);
       if (flag !== undefined) flags.push(flag);
       beamInputs.push({ kind: "event", event, onset, heads: [head], stem, representative: head, effectiveValue, tupletSignature: beamTupletSignature(event) });
@@ -808,8 +807,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
           context.staffSpace,
         );
         accidentals.push(...eventAccidentals);
-        const dot = dotForEvent(resolvedEvent, firstHead, context);
-        if (dot !== undefined) dots.push(dot);
+        dots.push(...dotsForEvent(resolvedEvent, firstHead, context));
         const effective = effectiveTimingDuration(event.duration, event.tuplet);
         const effectiveValue = timingPositionValue(effective);
         const flag = flagForDuration(stem, effective, context.staffSpace);

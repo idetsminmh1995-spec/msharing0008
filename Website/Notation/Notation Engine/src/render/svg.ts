@@ -282,18 +282,74 @@ function renderBeam(item: BeamGeometry): string {
   return primitiveElement(item.sourceId, "beam", item.bounds, `<polygon points="${item.polygon.map(pointString).join(" ")}" fill="currentColor"/>`, `beam ${item.direction}`);
 }
 
+function renderTaperedLens(
+  item: { readonly bounds: Rect; readonly staffSpace: number },
+  start: Point,
+  control: Point,
+  end: Point,
+  endpointThickness: number,
+  midpointThickness: number,
+  sourceId: string,
+  primitive: string,
+  label: string,
+): string {
+  const mid = {
+    x: 0.25 * start.x + 0.5 * control.x + 0.25 * end.x,
+    y: 0.25 * start.y + 0.5 * control.y + 0.25 * end.y,
+  };
+  const tangent = { x: end.x - start.x, y: end.y - start.y };
+  const length = Math.hypot(tangent.x, tangent.y) || 1;
+  let normal = { x: -tangent.y / length, y: tangent.x / length };
+  const towardControl = { x: control.x - mid.x, y: control.y - mid.y };
+  if (normal.x * towardControl.x + normal.y * towardControl.y < 0) normal = { x: -normal.x, y: -normal.y };
+  const endpointHalf = (item.staffSpace * endpointThickness) / 2;
+  const midpointHalf = (item.staffSpace * midpointThickness) / 2;
+  const offset = (point: Point, distance: number): Point => ({ x: point.x + normal.x * distance, y: point.y + normal.y * distance });
+  const outerStart = offset(start, endpointHalf);
+  const outerEnd = offset(end, endpointHalf);
+  const outerControl = offset(control, midpointHalf * 2);
+  const innerStart = offset(start, -endpointHalf);
+  const innerEnd = offset(end, -endpointHalf);
+  const innerControl = offset(control, -midpointHalf * 2);
+  const path = `M ${pointString(outerStart)} Q ${pointString(outerControl)} ${pointString(outerEnd)} L ${pointString(innerEnd)} Q ${pointString(innerControl)} ${pointString(innerStart)} Z`;
+  return primitiveElement(
+    sourceId,
+    primitive,
+    item.bounds,
+    `<path d="${path}" fill="currentColor" data-endpoint-thickness="${formatNumber(item.staffSpace * endpointThickness)}" data-midpoint-thickness="${formatNumber(item.staffSpace * midpointThickness)}"/>`,
+    label,
+  );
+}
+
 function renderTie(item: TieGeometry): string {
   const midX = (item.start.x + item.end.x) / 2;
   const lift = Math.max(0.4, item.bounds.height * 1.8);
-  const path = `M ${pointString(item.start)} C ${formatNumber(midX)} ${formatNumber(item.start.y + lift)} ${formatNumber(midX)} ${formatNumber(item.end.y + lift)} ${pointString(item.end)}`;
-  const thickness = item.staffSpace * SMUFL_ENGRAVING_DEFAULTS.tieEndpointThickness;
-  return primitiveElement(`${item.fromEventId} ${item.toEventId}`, "tie", item.bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>`, `tie ${item.fromEventId} to ${item.toEventId}`);
+  const control = { x: midX, y: (item.start.y + item.end.y) / 2 + lift * 1.5 };
+  return renderTaperedLens(
+    item,
+    item.start,
+    control,
+    item.end,
+    SMUFL_ENGRAVING_DEFAULTS.tieEndpointThickness,
+    SMUFL_ENGRAVING_DEFAULTS.tieMidpointThickness,
+    `${item.fromEventId} ${item.toEventId}`,
+    "tie",
+    `tie ${item.fromEventId} to ${item.toEventId}`,
+  );
 }
 
 function renderSlur(item: SlurGeometry): string {
-  const path = `M ${pointString(item.start)} Q ${pointString(item.control)} ${pointString(item.end)}`;
-  const thickness = item.staffSpace * SMUFL_ENGRAVING_DEFAULTS.slurEndpointThickness;
-  return primitiveElement(`${item.fromEventId} ${item.toEventId}`, "slur", item.bounds, `<path d="${path}" fill="none" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>`, `slur ${item.fromEventId} to ${item.toEventId}`);
+  return renderTaperedLens(
+    item,
+    item.start,
+    item.control,
+    item.end,
+    SMUFL_ENGRAVING_DEFAULTS.slurEndpointThickness,
+    SMUFL_ENGRAVING_DEFAULTS.slurMidpointThickness,
+    `${item.fromEventId} ${item.toEventId}`,
+    "slur",
+    `slur ${item.fromEventId} to ${item.toEventId}`,
+  );
 }
 
 function renderMark(item: MarkGeometry): string {

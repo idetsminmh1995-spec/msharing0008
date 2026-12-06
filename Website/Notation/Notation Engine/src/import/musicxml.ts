@@ -799,6 +799,10 @@ const NOTEHEAD_SHAPES: Readonly<Record<string, NoteheadShapeName>> = {
   slashed: "slashed",
   "back slashed": "back-slashed",
   plus: "plus",
+  cluster: "cluster",
+  "arrow up": "arrow-up",
+  "arrow down": "arrow-down",
+  harmonic: "diamond",
   none: "none",
 };
 

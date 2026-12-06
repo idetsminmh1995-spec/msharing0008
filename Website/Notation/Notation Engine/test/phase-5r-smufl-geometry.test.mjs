@@ -88,11 +88,21 @@ test("draws ties and slurs with SMuFL engraving thicknesses", async () => {
   const geometry = engraveScore(document).geometry;
   const rendered = renderScoreSvg(geometry, { document });
   assert.deepEqual(rendered.diagnostics, []);
-  const tie = rendered.svg.match(/data-primitive="tie"[\s\S]*?stroke-width="([^"]+)"/);
-  const slur = rendered.svg.match(/data-primitive="slur"[\s\S]*?stroke-width="([^"]+)"/);
+  const tie = rendered.svg.match(/data-primitive="tie"[\s\S]*?data-endpoint-thickness="([^"]+)"/);
+  const slur = rendered.svg.match(/data-primitive="slur"[\s\S]*?data-endpoint-thickness="([^"]+)"/);
   assert.ok(tie && slur);
   assert.ok(close(Number(tie[1]), 10 * SMUFL_ENGRAVING_DEFAULTS.tieEndpointThickness));
   assert.ok(close(Number(slur[1]), 10 * SMUFL_ENGRAVING_DEFAULTS.slurEndpointThickness));
+  const tieMid = rendered.svg.match(/data-primitive="tie"[\s\S]*?data-midpoint-thickness="([^"]+)"/);
+  const slurMid = rendered.svg.match(/data-primitive="slur"[\s\S]*?data-midpoint-thickness="([^"]+)"/);
+  assert.ok(tieMid && slurMid);
+  assert.ok(close(Number(tieMid[1]), 10 * SMUFL_ENGRAVING_DEFAULTS.tieMidpointThickness));
+  assert.ok(close(Number(slurMid[1]), 10 * SMUFL_ENGRAVING_DEFAULTS.slurMidpointThickness));
+  const tiePath = rendered.svg.match(/data-primitive="tie"[\s\S]*?<path d="([^"]+)" fill="currentColor"/);
+  const slurPath = rendered.svg.match(/data-primitive="slur"[\s\S]*?<path d="([^"]+)" fill="currentColor"/);
+  assert.ok(tiePath && slurPath);
+  assert.equal((tiePath[1].match(/Q/g) ?? []).length, 2, "a tie is an outer and an inner curve");
+  assert.equal((slurPath[1].match(/Q/g) ?? []).length, 2, "a slur is an outer and an inner curve");
 });
 
 test("anchors ties and slurs to notehead boxes and maps TAB clefs to SMuFL", async () => {

@@ -304,3 +304,115 @@ test("a chord's accidentals are packed into non-overlapping columns", () => {
   assert.deepEqual(rendered.diagnostics, []);
   assert.equal((rendered.svg.match(/data-glyph-id="accidentalSharp"/g) ?? []).length, 3);
 });
+
+test("cluster, arrow and harmonic noteheads map to their bundled SMuFL glyphs", () => {
+  const xml = `<score-partwise><part id="P1"><measure number="1">
+  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+  <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead>cluster</notehead></note>
+  <note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead>arrow up</notehead></note>
+  <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead>arrow down</notehead></note>
+  <note><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead>harmonic</notehead></note>
+</measure></part></score-partwise>`;
+  const parsed = parseMusicXml(xml);
+  assert.ok(parsed.document);
+  const heads = engraveScore(parsed.document).geometry.staves[0].measures[0].voices[0].noteheads;
+  assert.deepEqual(
+    heads.map((head) => noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole)),
+    ["noteheadClusterQuarter2nd", "noteheadLargeArrowUpBlack", "noteheadLargeArrowDownBlack", "noteheadDiamondBlack"],
+  );
+  for (const head of heads) {
+    const glyph = noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole);
+    const metrics = smuflGlyphMetrics(glyph);
+    assert.ok(Math.abs(head.bounds.width - metrics.width * head.staffSpace) < 1e-9, `${glyph} width`);
+    assert.ok(Math.abs(head.bounds.height - metrics.height * head.staffSpace) < 1e-9, `${glyph} height`);
+  }
+  const rendered = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document });
+  assert.deepEqual(rendered.diagnostics, []);
+  for (const glyph of ["noteheadClusterQuarter2nd", "noteheadLargeArrowUpBlack", "noteheadLargeArrowDownBlack", "noteheadDiamondBlack"]) {
+    assert.match(rendered.svg, new RegExp(`data-glyph-id="${glyph}"`));
+  }
+});
+
+test("five-quarter-tone accidentals use the arrow SMuFL glyphs", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "five-quarter-tones",
+    title: "Five quarter tones",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "up", onset: 0, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 2.5, octave: 4 } },
+        { kind: "note", id: "down", onset: 0.25, duration: { numerator: 1, denominator: 4 }, pitch: { step: "D", alter: -2.5, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  assert.equal(accidentalGlyphName(2.5), "accidentalFiveQuarterTonesSharpArrowUp");
+  assert.equal(accidentalGlyphName(-2.5), "accidentalFiveQuarterTonesFlatArrowDown");
+  const accidentals = engraveScore(document).geometry.staves[0].measures[0].voices[0].accidentals;
+  assert.deepEqual(accidentals.map((item) => accidentalGlyphName(item.alter)), ["accidentalFiveQuarterTonesSharpArrowUp", "accidentalFiveQuarterTonesFlatArrowDown"]);
+  for (const item of accidentals) {
+    const glyph = accidentalGlyphName(item.alter);
+    assert.ok(glyph);
+    const metrics = smuflGlyphMetrics(glyph);
+    assert.ok(Math.abs(item.bounds.width - metrics.width * 10) < 1e-9, `${glyph} width`);
+    assert.ok(Math.abs(item.bounds.height - metrics.height * 10) < 1e-9, `${glyph} height`);
+  }
+  const rendered = renderScoreSvg(engraveScore(document).geometry, { document });
+  assert.deepEqual(rendered.diagnostics, []);
+  assert.match(rendered.svg, /data-glyph-id="accidentalFiveQuarterTonesSharpArrowUp"/);
+  assert.match(rendered.svg, /data-glyph-id="accidentalFiveQuarterTonesFlatArrowDown"/);
+});
+
+test("a dotted note reserves its augmentation dot before the next onset", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "dotted-spacing",
+    title: "Dotted spacing",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "dotted", onset: 0, duration: { numerator: 3, denominator: 4 }, pitch: { step: "C", alter: 0, octave: 4 } },
+        { kind: "note", id: "next", onset: 3 / 4, duration: { numerator: 1, denominator: 16 }, pitch: { step: "D", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  const dot = voice.dots.find((item) => item.eventId === "dotted");
+  const next = voice.noteheads.find((item) => item.eventId === "next");
+  assert.ok(dot, "a dotted quarter draws an augmentation dot");
+  assert.ok(next);
+  assert.ok(dot.bounds.x + dot.bounds.width < next.bounds.x, "the dot is reserved before the next onset");
+  const rendered = renderScoreSvg(engraveScore(document).geometry, { document });
+  assert.deepEqual(rendered.diagnostics, []);
+  assert.match(rendered.svg, /data-glyph-id="augmentationDot"/);
+});
+
+test("double and triple dots draw and space every augmentation dot", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "multiple-dots",
+    title: "Multiple dots",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "double", onset: 0, duration: { numerator: 7, denominator: 16 }, pitch: { step: "C", alter: 0, octave: 4 } },
+        { kind: "note", id: "triple", onset: 7 / 16, duration: { numerator: 15, denominator: 32 }, pitch: { step: "D", alter: 0, octave: 4 } },
+        { kind: "note", id: "next", onset: 29 / 32, duration: { numerator: 1, denominator: 32 }, pitch: { step: "E", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  const doubleDots = voice.dots.filter((dot) => dot.eventId === "double");
+  const tripleDots = voice.dots.filter((dot) => dot.eventId === "triple");
+  assert.equal(doubleDots.length, 2);
+  assert.equal(tripleDots.length, 3);
+  assert.ok(doubleDots[0].bounds.x + doubleDots[0].bounds.width <= doubleDots[1].bounds.x);
+  assert.ok(tripleDots[0].bounds.x + tripleDots[0].bounds.width <= tripleDots[1].bounds.x);
+  assert.ok(tripleDots[1].bounds.x + tripleDots[1].bounds.width <= tripleDots[2].bounds.x);
+  const next = voice.noteheads.find((head) => head.eventId === "next");
+  assert.ok(next);
+  assert.ok(tripleDots[2].bounds.x + tripleDots[2].bounds.width < next.bounds.x, "the next onset clears every dot");
+  const rendered = renderScoreSvg(engraveScore(document).geometry, { document });
+  assert.deepEqual(rendered.diagnostics, []);
+  assert.equal((rendered.svg.match(/data-glyph-id="augmentationDot"/g) ?? []).length, 5);
+});

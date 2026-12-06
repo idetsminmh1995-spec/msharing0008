@@ -45,6 +45,9 @@ export type NoteheadShapeName =
   | "slashed"
   | "back-slashed"
   | "plus"
+  | "cluster"
+  | "arrow-up"
+  | "arrow-down"
   | "none";
 export type NoteheadFill = "solid" | "void";
 export type StringTechnique = "up-bow" | "down-bow" | "natural-harmonic" | "snap-pizzicato" | "open-string";

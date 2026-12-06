@@ -1,5 +1,6 @@
 import type { ChordEvent, Measure, NoteEvent, ScoreEvent } from "../document/model.js";
 import { accidentalGlyphName, noteheadGlyphName, restGlyphName, smuflGlyphMetrics } from "../glyphs/smufl.js";
+import { dotCount } from "./marks.js";
 import type { Meter } from "../music/primitives.js";
 import type { PercussionInstrumentMapping } from "../music/percussion.js";
 
@@ -26,17 +27,21 @@ function noteheadWidth(event: NoteEvent | ChordEvent): number {
   const filled = fill === "void" ? false : fill === "solid" ? true : !whole && value < 1 / 2;
   const glyph = noteheadGlyphName(event.notehead ?? "normal", filled, whole);
   const head = smuflGlyphMetrics(glyph === "noteheadNull" ? "noteheadBlack" : glyph).width;
+  const dot = dotCount(event) * (smuflGlyphMetrics("augmentationDot").width + 0.18);
   const pitches = event.kind === "note" ? [event.pitch] : event.pitches;
   const accidentals = pitches.reduce((sum, pitch) => {
     if (pitch.alter === 0) return sum;
     const accidental = accidentalGlyphName(pitch.alter);
     return sum + (accidental === undefined ? 0 : smuflGlyphMetrics(accidental).width + 0.18);
   }, 0);
-  return head + accidentals;
+  return head + dot + accidentals;
 }
 
 function eventWidth(event: ScoreEvent, percussionInstruments: ReadonlyMap<string, PercussionInstrumentMapping> | undefined): number {
-  if (event.kind === "rest") return smuflGlyphMetrics(restGlyphName(event.duration.numerator / event.duration.denominator)).width;
+  if (event.kind === "rest") {
+    const dot = dotCount(event) * (smuflGlyphMetrics("augmentationDot").width + 0.18);
+    return smuflGlyphMetrics(restGlyphName(event.duration.numerator / event.duration.denominator)).width + dot;
+  }
   if (event.kind === "unpitched") {
     const value = event.duration.numerator / event.duration.denominator;
     const whole = value >= 1;
@@ -44,7 +49,8 @@ function eventWidth(event: ScoreEvent, percussionInstruments: ReadonlyMap<string
     const filled = fill === "void" ? false : fill === "solid" ? true : !whole && value < 1 / 2;
     const mapping = event.instrumentId === undefined ? undefined : percussionInstruments?.get(event.instrumentId);
     const glyph = noteheadGlyphName(event.notehead ?? mapping?.notehead ?? "normal", filled, whole);
-    return smuflGlyphMetrics(glyph === "noteheadNull" ? "noteheadBlack" : glyph).width;
+    const dot = dotCount(event) * (smuflGlyphMetrics("augmentationDot").width + 0.18);
+    return smuflGlyphMetrics(glyph === "noteheadNull" ? "noteheadBlack" : glyph).width + dot;
   }
   return noteheadWidth(event);
 }

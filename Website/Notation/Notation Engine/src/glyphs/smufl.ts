@@ -138,6 +138,9 @@ export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, who
     case "slashed": return `noteheadSlashed${suffix}1`;
     case "back-slashed": return `noteheadSlashed${suffix}2`;
     case "plus": return `noteheadPlus${suffix}`;
+    case "cluster": return `noteheadCluster${whole ? "Whole" : filled ? "Quarter" : "Half"}2nd`;
+    case "arrow-up": return `noteheadLargeArrowUp${suffix}`;
+    case "arrow-down": return `noteheadLargeArrowDown${suffix}`;
     case "none": return "noteheadNull";
     case "normal":
     default: return whole ? "noteheadWhole" : filled ? "noteheadBlack" : "noteheadHalf";
@@ -165,6 +168,8 @@ const ACCIDENTAL_GLYPHS: Readonly<Record<string, string>> = {
   "1": "accidentalSharp",
   "1.5": "accidentalThreeQuarterTonesSharpStein",
   "2": "accidentalDoubleSharp",
+  "2.5": "accidentalFiveQuarterTonesSharpArrowUp",
+  "-2.5": "accidentalFiveQuarterTonesFlatArrowDown",
 };
 
 export function accidentalGlyphName(alter: number): string | undefined {
