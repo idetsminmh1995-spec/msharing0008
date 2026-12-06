@@ -7016,7 +7016,7 @@ var entries = [
     fidelityClass: "event-timing",
     adapterVersion: "1",
     supportedFields: ["SMF format 0/1", "PPQ division", "tempo meta events", "pitched note-on/note-off durations", "MIDI channel grouping", "bounded channel-10 percussion note mapping", "track-name part/staff labels"],
-    knownLosses: ["unsupported percussion note numbers", "controllers/programs", "arbitrary quantization", "page engraving, lyrics, voices, and editorial layout"],
+    knownLosses: ["unsupported percussion note numbers", "unsupported meta events", "controllers/programs", "arbitrary quantization", "page engraving, lyrics, voices, and editorial layout"],
     fixturePaths: ["test/fixtures/format-phase-f-midi.mid"],
     verificationCommand: "npm run verify"
   },
@@ -7501,10 +7501,11 @@ function parseTrack(bytes, track, notes, tempos, channels, channelNames, diagnos
         } catch {
           diagnostics.push({ severity: "warning", code: "MIDI_TRACK_NAME_INVALID", message: `MIDI track ${track + 1} name is not valid UTF-8 and was ignored` });
         }
-      }
-      if (type === 81 && size.value === 3) {
+      } else if (type === 81 && size.value === 3) {
         const us = bytes[size.next] << 16 | bytes[size.next + 1] << 8 | bytes[size.next + 2];
         tempos.set(tick, { beatsPerMinute: 6e7 / us, beatUnit: 4 });
+      } else if (type !== 47) {
+        diagnostics.push({ severity: "warning", code: "MIDI_META_UNSUPPORTED", message: `MIDI meta event 0x${type.toString(16).padStart(2, "0")} on track ${track + 1} was ignored` });
       }
       offset = size.next + size.value;
       continue;

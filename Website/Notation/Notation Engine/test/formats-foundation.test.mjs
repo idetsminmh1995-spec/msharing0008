@@ -298,6 +298,23 @@ test("bounded MIDI import diagnoses overlapping same-pitch notes deterministical
   ]);
 });
 
+test("bounded MIDI import diagnoses unsupported meta events while retaining notes", () => {
+  const track = [
+    0x00, 0xff, 0x01, 0x03, 0x61, 0x62, 0x63,
+    0x00, 0x90, 0x3c, 0x64,
+    0x83, 0x60, 0x80, 0x3c, 0x00,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const bytes = new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, track.length, ...track,
+  ]);
+  const imported = importMusic(bytes, { fileName: "unsupported-meta.mid" });
+  assert.ok(imported.document);
+  assert.deepEqual(imported.diagnostics, [{ severity: "warning", code: "MIDI_META_UNSUPPORTED", message: "MIDI meta event 0x01 on track 1 was ignored" }]);
+  assert.equal(imported.document.parts[0].staves[0].measures[0].voices[0].events.length, 1);
+});
+
 test("bounded MIDI import preserves tempo changes at measure boundaries", () => {
   const track = [
     0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,

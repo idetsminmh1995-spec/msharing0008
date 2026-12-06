@@ -110,7 +110,23 @@ function parseTrack(bytes: Uint8Array, track: number, notes: MidiNote[], tempos:
     tick += delta.value; offset = delta.next; if (offset >= bytes.length) break;
     let status = bytes[offset]!; if (status < 0x80) { if (running === 0) { diagnostics.push({ severity: "error", code: "MIDI_RUNNING_STATUS_INVALID", message: `MIDI track ${track + 1} uses running status before a channel event` }); return; } status = running; } else offset += 1;
     eventCount += 1; if (eventCount > maxEvents) { diagnostics.push({ severity: "error", code: "MIDI_EVENT_LIMIT_EXCEEDED", message: `MIDI track ${track + 1} exceeds the event limit` }); return; }
-    if (status === 0xff) { if (offset >= bytes.length) return; const type = bytes[offset++]!; const size = readVlq(bytes, offset); if (size === null || size.next + size.value > bytes.length) { diagnostics.push({ severity: "error", code: "MIDI_META_TRUNCATED", message: `MIDI track ${track + 1} meta event is truncated` }); return; } if (type === 0x03 && size.value > 0) { try { const value = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(size.next, size.next + size.value)).trim(); if (value.length > 0) trackName = value; } catch { diagnostics.push({ severity: "warning", code: "MIDI_TRACK_NAME_INVALID", message: `MIDI track ${track + 1} name is not valid UTF-8 and was ignored` }); } } if (type === 0x51 && size.value === 3) { const us = (bytes[size.next]! << 16) | (bytes[size.next + 1]! << 8) | bytes[size.next + 2]!; tempos.set(tick, { beatsPerMinute: 60_000_000 / us, beatUnit: 4 }); } offset = size.next + size.value; continue; }
+    if (status === 0xff) {
+      if (offset >= bytes.length) return;
+      const type = bytes[offset++]!;
+      const size = readVlq(bytes, offset);
+      if (size === null || size.next + size.value > bytes.length) { diagnostics.push({ severity: "error", code: "MIDI_META_TRUNCATED", message: `MIDI track ${track + 1} meta event is truncated` }); return; }
+      if (type === 0x03 && size.value > 0) {
+        try { const value = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(size.next, size.next + size.value)).trim(); if (value.length > 0) trackName = value; }
+        catch { diagnostics.push({ severity: "warning", code: "MIDI_TRACK_NAME_INVALID", message: `MIDI track ${track + 1} name is not valid UTF-8 and was ignored` }); }
+      } else if (type === 0x51 && size.value === 3) {
+        const us = (bytes[size.next]! << 16) | (bytes[size.next + 1]! << 8) | bytes[size.next + 2]!;
+        tempos.set(tick, { beatsPerMinute: 60_000_000 / us, beatUnit: 4 });
+      } else if (type !== 0x2f) {
+        diagnostics.push({ severity: "warning", code: "MIDI_META_UNSUPPORTED", message: `MIDI meta event 0x${type.toString(16).padStart(2, "0")} on track ${track + 1} was ignored` });
+      }
+      offset = size.next + size.value;
+      continue;
+    }
     if (status === 0xf0 || status === 0xf7) { const size = readVlq(bytes, offset); if (size === null || size.next + size.value > bytes.length) return; offset = size.next + size.value; continue; }
     const kind = status & 0xf0; const channel = status & 0x0f; const dataLength = kind === 0xc0 || kind === 0xd0 ? 1 : 2;
     if (offset + dataLength > bytes.length) { diagnostics.push({ severity: "error", code: "MIDI_EVENT_TRUNCATED", message: `MIDI track ${track + 1} channel event is truncated` }); return; }
