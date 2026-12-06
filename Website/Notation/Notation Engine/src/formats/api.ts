@@ -3,6 +3,7 @@ import type { ScoreDocument } from "../document/model.js";
 import { exportMusicXml } from "../export/musicxml.js";
 import { parseMusicXml } from "../import/musicxml.js";
 import { parseMuseScore } from "../import/musescore.js";
+import { parseMidi } from "../import/midi.js";
 import { detectMusicFormat } from "./detect.js";
 import { extractZipContainer } from "./zip.js";
 import { emptyLossReport, lossReport, type FormatId, type ImportRequest, type MusicExportResult, type MusicImportResult } from "./contracts.js";
@@ -36,9 +37,15 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml" && formatId !== "musescore-package") {
+  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml" && formatId !== "musescore-package" && formatId !== "midi") {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (formatId === "midi") {
+    const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(input);
+    const parsed = parseMidi(bytes, options.limits?.maxEvents ?? 100_000);
+    const allDiagnostics = [...diagnostics, ...parsed.diagnostics];
+    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed.document, diagnostics: allDiagnostics, lossReport: lossReport(parsed.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported" as const, message: item.message }))) };
   }
   const source = formatId === "musicxml-container"
     ? extractMusicXmlFromContainer(input, options.limits, diagnostics)

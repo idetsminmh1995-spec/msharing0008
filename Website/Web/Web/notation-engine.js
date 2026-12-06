@@ -1689,10 +1689,10 @@ function parseHarmony(node, divisions, id, cursor, staffNumber, diagnostics) {
     ...validStep(bassStep) ? { bass: { step: bassStep, alter: bassAlter } } : {}
   };
 }
-function numericAlter(text, node, diagnostics) {
-  if (text === void 0)
+function numericAlter(text2, node, diagnostics) {
+  if (text2 === void 0)
     return 0;
-  const value = Number(text);
+  const value = Number(text2);
   if (!Number.isFinite(value)) {
     diagnostics.push(xmlDiagnostic("warning", "INVALID_CHORD_SYMBOL_ALTER", "Chord-symbol alteration must be finite", node));
     return void 0;
@@ -1920,13 +1920,13 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
   const lyrics = children(node, "lyric").flatMap((lyric) => children(lyric, "text").map((textNode) => textNode.text.trim())).filter((value) => value.length > 0);
   const lyricSyllables = parseLyricSyllables(node, diagnostics);
   const beamMarkers = parseBeamMarkers(node, diagnostics);
-  const text = childText(node, "text");
+  const text2 = childText(node, "text");
   const rest = firstChild(node, "rest");
   if (rest !== void 0) {
     warnUnsupportedChildren(rest, [], diagnostics, "UNSUPPORTED_REST_ELEMENT");
     if (Object.keys(rest.attributes).length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_ATTRIBUTE", "MusicXML rest attributes are not represented by the semantic rest model", rest));
-    if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== void 0 || lyrics.length > 0 || text !== void 0 && text.length > 0)
+    if (articulations.length > 0 || stringTechniques.length > 0 || articulationData.placement !== void 0 || lyrics.length > 0 || text2 !== void 0 && text2.length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_METADATA", "Articulation, string-technique, lyric, or text metadata on rests is not represented by the semantic rest model", node));
     if (tieStart || tieStop)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_REST_TIE", "Tie markers on a rest are unsupported and were ignored", node));
@@ -1946,7 +1946,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
       diagnostics.push(xmlDiagnostic("error", "MISSING_UNPITCHED_DISPLAY_OCTAVE", "Unpitched note requires display-octave", unpitched));
       return null;
     }
-    if (lyrics.length > 0 || lyricSyllables.length > 0 || text !== void 0 || stringTechniques.length > 0)
+    if (lyrics.length > 0 || lyricSyllables.length > 0 || text2 !== void 0 || stringTechniques.length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_UNPITCHED_NOTE_METADATA", "Lyrics, text, and string techniques on unpitched notes are not represented", node));
     const instrumentId = attr(firstChild(node, "instrument"), "id");
     if (instrumentId !== void 0 && instrumentId.trim().length === 0)
@@ -1981,7 +1981,7 @@ function parseNote(node, divisions, id, onsetPosition, diagnostics) {
     ...stringTechniques.length === 0 ? {} : { stringTechniques },
     ...lyrics.length === 0 ? {} : { lyrics },
     ...lyricSyllables.length === 0 ? {} : { lyricSyllables },
-    ...text === void 0 || text.length === 0 ? {} : { text },
+    ...text2 === void 0 || text2.length === 0 ? {} : { text: text2 },
     ...tablature === void 0 ? {} : { tablature }
   };
 }
@@ -2024,8 +2024,8 @@ function parseLyricSyllables(node, diagnostics) {
     if (Object.keys(lyric.attributes).some((name) => name !== "number"))
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_ATTRIBUTE", "Unsupported MusicXML lyric attributes were ignored", lyric));
     const verse = attr(lyric, "number") ?? "1";
-    const text = children(lyric, "text").map((textNode) => textNode.text.trim()).join("");
-    if (text.length === 0) {
+    const text2 = children(lyric, "text").map((textNode) => textNode.text.trim()).join("");
+    if (text2.length === 0) {
       diagnostics.push(xmlDiagnostic("warning", "EMPTY_LYRIC_TEXT", "Lyric text is empty and was not represented", lyric));
       continue;
     }
@@ -2041,7 +2041,7 @@ function parseLyricSyllables(node, diagnostics) {
       diagnostics.push(xmlDiagnostic("warning", "INVALID_LYRIC_EXTEND", `Unsupported lyric extension type ${extendValue}`, extendNode));
     if (extendNode !== void 0 && Object.keys(extendNode.attributes).some((name) => name !== "type"))
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_LYRIC_EXTEND_ATTRIBUTE", "Unsupported lyric extension attributes were ignored", extendNode));
-    result2.push({ verse, text, ...syllabic === void 0 ? {} : { syllabic }, ...elision === void 0 ? {} : { elision }, ...extend === void 0 ? {} : { extend } });
+    result2.push({ verse, text: text2, ...syllabic === void 0 ? {} : { syllabic }, ...elision === void 0 ? {} : { elision }, ...extend === void 0 ? {} : { extend } });
   }
   return result2;
 }
@@ -2946,8 +2946,8 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
   if (articulations.length > 0 || articulationPlacement !== void 0)
     notations.push(`<articulations${articulationPlacement === void 0 ? "" : ` placement="${articulationPlacement}"`}>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml2(item)}</other-articulation>`).join("")}</articulations>`);
   const lyricSyllables = "lyricSyllables" in event ? event.lyricSyllables ?? [] : [];
-  const lyrics = lyricSyllables.length > 0 ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml2(lyric.verse)}">${lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml2(lyric.text)}</text>${lyric.elision === void 0 ? "" : `<elision>${escapeXml2(lyric.elision)}</elision>`}${lyric.extend === void 0 ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("") : "lyrics" in event ? (event.lyrics ?? []).map((text2) => `<lyric><text>${escapeXml2(text2)}</text></lyric>`).join("") : "";
-  const text = "text" in event && event.text ? `<text>${escapeXml2(event.text)}</text>` : "";
+  const lyrics = lyricSyllables.length > 0 ? lyricSyllables.map((lyric) => `<lyric number="${escapeXml2(lyric.verse)}">${lyric.syllabic === void 0 ? "" : `<syllabic>${lyric.syllabic}</syllabic>`}<text>${escapeXml2(lyric.text)}</text>${lyric.elision === void 0 ? "" : `<elision>${escapeXml2(lyric.elision)}</elision>`}${lyric.extend === void 0 ? "" : `<extend type="${lyric.extend}"/>`}</lyric>`).join("") : "lyrics" in event ? (event.lyrics ?? []).map((text3) => `<lyric><text>${escapeXml2(text3)}</text></lyric>`).join("") : "";
+  const text2 = "text" in event && event.text ? `<text>${escapeXml2(event.text)}</text>` : "";
   const tabPositions = event.kind === "note" ? event.tablature === void 0 ? [] : [event.tablature] : event.kind === "chord" ? event.tablaturePositions ?? [] : [];
   if (tabPositions.length > 0)
     for (const position of tabPositions) {
@@ -2960,7 +2960,7 @@ function noteXml(event, pitch, ticks, voice, staff, chordTone, chordTie) {
     notations.push(`<technical>${techniques}</technical>`);
   }
   const notationXml = notations.length > 0 ? `<notations>${notations.join("")}</notations>` : "";
-  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml2(voice)}</voice>${beams}${notationXml}${text}${lyrics}<staff>${staff}</staff></note>`;
+  return `<note>${chordXml}${pitchXml}<duration>${ticks}</duration>${ties}${tieStop}<voice>${escapeXml2(voice)}</voice>${beams}${notationXml}${text2}${lyrics}<staff>${staff}</staff></note>`;
 }
 function graceNoteXml(grace, voice, staff, divisions, diagnostics) {
   const pitch = grace.pitch;
@@ -6757,15 +6757,15 @@ function inspectZipContainer(input, requested = {}) {
   const diagnostics = [];
   const limits = resolveZipLimits(requested);
   if (limits === null)
-    return failure2("INVALID_FORMAT_LIMIT", "ZIP limits must be positive safe integers within the hard safety caps");
+    return failure3("INVALID_FORMAT_LIMIT", "ZIP limits must be positive safe integers within the hard safety caps");
   if (input.byteLength > limits.maxInputBytes)
-    return failure2("ZIP_INPUT_LIMIT_EXCEEDED", `ZIP input exceeds ${limits.maxInputBytes} bytes`);
+    return failure3("ZIP_INPUT_LIMIT_EXCEEDED", `ZIP input exceeds ${limits.maxInputBytes} bytes`);
   if (input.byteLength < 22)
-    return failure2("MALFORMED_ZIP", "ZIP input is too short to contain an end-of-central-directory record");
+    return failure3("MALFORMED_ZIP", "ZIP input is too short to contain an end-of-central-directory record");
   const view = new DataView(input.buffer, input.byteOffset, input.byteLength);
   const eocd = findEndOfCentralDirectory(view);
   if (eocd < 0)
-    return failure2("MALFORMED_ZIP", "ZIP end-of-central-directory record was not found");
+    return failure3("MALFORMED_ZIP", "ZIP end-of-central-directory record was not found");
   const disk = view.getUint16(eocd + 4, true);
   const centralDisk = view.getUint16(eocd + 6, true);
   const diskEntries = view.getUint16(eocd + 8, true);
@@ -6774,15 +6774,15 @@ function inspectZipContainer(input, requested = {}) {
   const centralOffset = view.getUint32(eocd + 16, true);
   const commentLength = view.getUint16(eocd + 20, true);
   if (disk !== 0 || centralDisk !== 0 || diskEntries !== entryCount)
-    return failure2("UNSUPPORTED_MULTIDISK_ZIP", "Multi-disk ZIP archives are not supported");
+    return failure3("UNSUPPORTED_MULTIDISK_ZIP", "Multi-disk ZIP archives are not supported");
   if (entryCount === 65535 || centralSize === 4294967295 || centralOffset === 4294967295)
-    return failure2("UNSUPPORTED_ZIP64", "ZIP64 archives are not supported by the bounded intake adapter");
+    return failure3("UNSUPPORTED_ZIP64", "ZIP64 archives are not supported by the bounded intake adapter");
   if (entryCount > limits.maxEntries)
-    return failure2("ZIP_ENTRY_COUNT_LIMIT_EXCEEDED", `ZIP archive contains more than ${limits.maxEntries} entries`);
+    return failure3("ZIP_ENTRY_COUNT_LIMIT_EXCEEDED", `ZIP archive contains more than ${limits.maxEntries} entries`);
   if (eocd + 22 + commentLength !== input.byteLength)
-    return failure2("MALFORMED_ZIP", "ZIP end record has an inconsistent comment length or trailing data");
+    return failure3("MALFORMED_ZIP", "ZIP end record has an inconsistent comment length or trailing data");
   if (centralOffset + centralSize > eocd || centralOffset + centralSize > input.byteLength)
-    return failure2("MALFORMED_ZIP", "ZIP central directory lies outside the archive bounds");
+    return failure3("MALFORMED_ZIP", "ZIP central directory lies outside the archive bounds");
   let cursor = centralOffset;
   let totalExpanded = 0;
   const entries2 = [];
@@ -6790,7 +6790,7 @@ function inspectZipContainer(input, requested = {}) {
   const localRanges = [];
   for (let index = 0; index < entryCount; index += 1) {
     if (cursor + 46 > centralOffset + centralSize || view.getUint32(cursor, true) !== CENTRAL_SIGNATURE)
-      return failure2("MALFORMED_ZIP", `ZIP central-directory entry ${index + 1} is malformed`);
+      return failure3("MALFORMED_ZIP", `ZIP central-directory entry ${index + 1} is malformed`);
     const madeBy = view.getUint16(cursor + 4, true);
     const flags = view.getUint16(cursor + 8, true);
     const method = view.getUint16(cursor + 10, true);
@@ -6804,70 +6804,70 @@ function inspectZipContainer(input, requested = {}) {
     const localOffset = view.getUint32(cursor + 42, true);
     const recordEnd = cursor + 46 + nameLength + extraLength + entryCommentLength;
     if (recordEnd > centralOffset + centralSize)
-      return failure2("MALFORMED_ZIP", `ZIP central-directory entry ${index + 1} exceeds the declared directory bounds`);
+      return failure3("MALFORMED_ZIP", `ZIP central-directory entry ${index + 1} exceeds the declared directory bounds`);
     if (startDisk !== 0 || compressedBytes === 4294967295 || expandedBytes === 4294967295 || localOffset === 4294967295)
-      return failure2("UNSUPPORTED_ZIP64", "ZIP64 member metadata is not supported");
+      return failure3("UNSUPPORTED_ZIP64", "ZIP64 member metadata is not supported");
     if ((flags & 1) !== 0)
-      return failure2("ZIP_ENCRYPTED_ENTRY_UNSUPPORTED", "Encrypted ZIP entries are not supported");
+      return failure3("ZIP_ENCRYPTED_ENTRY_UNSUPPORTED", "Encrypted ZIP entries are not supported");
     if ((flags & 64) !== 0)
-      return failure2("ZIP_STRONG_ENCRYPTION_UNSUPPORTED", "Strongly encrypted ZIP entries are not supported");
+      return failure3("ZIP_STRONG_ENCRYPTION_UNSUPPORTED", "Strongly encrypted ZIP entries are not supported");
     if (method !== 0 && method !== 8)
-      return failure2("ZIP_COMPRESSION_UNSUPPORTED", `ZIP compression method ${method} is not supported`);
+      return failure3("ZIP_COMPRESSION_UNSUPPORTED", `ZIP compression method ${method} is not supported`);
     if (expandedBytes > limits.maxEntryBytes)
-      return failure2("ZIP_ENTRY_SIZE_LIMIT_EXCEEDED", `ZIP entry ${index + 1} exceeds ${limits.maxEntryBytes} expanded bytes`);
+      return failure3("ZIP_ENTRY_SIZE_LIMIT_EXCEEDED", `ZIP entry ${index + 1} exceeds ${limits.maxEntryBytes} expanded bytes`);
     totalExpanded += expandedBytes;
     if (!Number.isSafeInteger(totalExpanded) || totalExpanded > limits.maxExpandedBytes)
-      return failure2("ZIP_EXPANDED_SIZE_LIMIT_EXCEEDED", `ZIP archive exceeds ${limits.maxExpandedBytes} expanded bytes`);
+      return failure3("ZIP_EXPANDED_SIZE_LIMIT_EXCEEDED", `ZIP archive exceeds ${limits.maxExpandedBytes} expanded bytes`);
     if (expandedBytes > 0 && (compressedBytes === 0 || expandedBytes / compressedBytes > limits.maxCompressionRatio))
-      return failure2("ZIP_COMPRESSION_RATIO_LIMIT_EXCEEDED", `ZIP entry ${index + 1} exceeds the configured compression-ratio limit`);
+      return failure3("ZIP_COMPRESSION_RATIO_LIMIT_EXCEEDED", `ZIP entry ${index + 1} exceeds the configured compression-ratio limit`);
     const nameBytes = input.subarray(cursor + 46, cursor + 46 + nameLength);
     const decodedName = decodeEntryName(nameBytes, (flags & 2048) !== 0);
     if (decodedName === null)
-      return failure2("ZIP_ENTRY_NAME_ENCODING_UNSUPPORTED", `ZIP entry ${index + 1} has an invalid or unsupported name encoding`);
+      return failure3("ZIP_ENTRY_NAME_ENCODING_UNSUPPORTED", `ZIP entry ${index + 1} has an invalid or unsupported name encoding`);
     const normalized = validateEntryPath(decodedName);
     if (normalized === null)
-      return failure2("ZIP_UNSAFE_ENTRY_PATH", `ZIP entry path is unsafe: ${decodedName}`);
+      return failure3("ZIP_UNSAFE_ENTRY_PATH", `ZIP entry path is unsafe: ${decodedName}`);
     const collisionKey = normalized.toLowerCase();
     if (names.has(collisionKey))
-      return failure2("ZIP_DUPLICATE_ENTRY_PATH", `ZIP archive contains duplicate or colliding normalized path ${normalized}`);
+      return failure3("ZIP_DUPLICATE_ENTRY_PATH", `ZIP archive contains duplicate or colliding normalized path ${normalized}`);
     names.add(collisionKey);
     const platform = madeBy >>> 8;
     const unixMode = externalAttributes >>> 16;
     if (platform === 3 && (unixMode & 61440) === 40960)
-      return failure2("ZIP_SYMLINK_ENTRY_UNSUPPORTED", `ZIP symbolic-link entry is not supported: ${normalized}`);
+      return failure3("ZIP_SYMLINK_ENTRY_UNSUPPORTED", `ZIP symbolic-link entry is not supported: ${normalized}`);
     if (localOffset + 30 > centralOffset || view.getUint32(localOffset, true) !== LOCAL_SIGNATURE)
-      return failure2("MALFORMED_ZIP", `ZIP local header for ${normalized} is missing or invalid`);
+      return failure3("MALFORMED_ZIP", `ZIP local header for ${normalized} is missing or invalid`);
     const localFlags = view.getUint16(localOffset + 6, true);
     const localMethod = view.getUint16(localOffset + 8, true);
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
     if (localMethod !== method || (localFlags & 2057) !== (flags & 2057))
-      return failure2("MALFORMED_ZIP", `ZIP local and central metadata disagree for ${normalized}`);
+      return failure3("MALFORMED_ZIP", `ZIP local and central metadata disagree for ${normalized}`);
     const localNameEnd = localOffset + 30 + localNameLength;
     const dataStart = localNameEnd + localExtraLength;
     const dataEnd = dataStart + compressedBytes;
     if (localNameEnd > centralOffset || dataStart > centralOffset || dataEnd > centralOffset || dataEnd > input.byteLength)
-      return failure2("MALFORMED_ZIP", `ZIP payload bounds are invalid for ${normalized}`);
+      return failure3("MALFORMED_ZIP", `ZIP payload bounds are invalid for ${normalized}`);
     const localName = decodeEntryName(input.subarray(localOffset + 30, localNameEnd), (localFlags & 2048) !== 0);
     if (localName !== decodedName)
-      return failure2("MALFORMED_ZIP", `ZIP local and central names disagree for ${normalized}`);
+      return failure3("MALFORMED_ZIP", `ZIP local and central names disagree for ${normalized}`);
     if (method === 0 && compressedBytes !== expandedBytes)
-      return failure2("MALFORMED_ZIP", `Stored ZIP entry has inconsistent sizes: ${normalized}`);
+      return failure3("MALFORMED_ZIP", `Stored ZIP entry has inconsistent sizes: ${normalized}`);
     entries2.push({ path: normalized, compressedBytes, expandedBytes, compressionMethod: method });
     localRanges.push({ start: localOffset, end: dataEnd, path: normalized });
     cursor = recordEnd;
   }
   if (cursor !== centralOffset + centralSize)
-    return failure2("MALFORMED_ZIP", "ZIP central-directory size does not match its entries");
+    return failure3("MALFORMED_ZIP", "ZIP central-directory size does not match its entries");
   localRanges.sort((left, right) => left.start - right.start);
   for (let index = 1; index < localRanges.length; index += 1) {
     const previous = localRanges[index - 1];
     const current = localRanges[index];
     if (previous !== void 0 && current !== void 0 && current.start < previous.end)
-      return failure2("MALFORMED_ZIP", `ZIP payloads overlap: ${previous.path} and ${current.path}`);
+      return failure3("MALFORMED_ZIP", `ZIP payloads overlap: ${previous.path} and ${current.path}`);
   }
   return { ok: true, entries: entries2, diagnostics };
-  function failure2(code, message) {
+  function failure3(code, message) {
     diagnostics.push({ severity: "error", code, message });
     return { ok: false, entries: [], diagnostics };
   }
@@ -7008,14 +7008,14 @@ var entries = [
     displayName: "Standard MIDI File",
     extensions: [".mid", ".midi"],
     mediaTypes: ["audio/midi", "audio/x-midi"],
-    status: "deferred",
-    import: false,
+    status: "supported-subset",
+    import: true,
     export: false,
     fidelityClass: "event-timing",
-    adapterVersion: null,
-    supportedFields: [],
-    knownLosses: ["notation reconstruction and event interchange are not implemented"],
-    fixturePaths: [],
+    adapterVersion: "1",
+    supportedFields: ["SMF format 0/1", "PPQ division", "tempo meta events", "pitched note-on/note-off durations", "MIDI channel grouping"],
+    knownLosses: ["percussion channel", "controllers/programs", "arbitrary quantization", "page engraving, lyrics, voices, and editorial layout"],
+    fixturePaths: ["test/fixtures/format-phase-f-midi.mid"],
     verificationCommand: "npm run verify"
   },
   {
@@ -7222,12 +7222,12 @@ function detectMusicFormat(input, options = {}) {
     }
   } else {
     containerId = "plain-text";
-    const text = decodeTextPrefix(bytes);
-    if (text === null) {
+    const text2 = decodeTextPrefix(bytes);
+    if (text2 === null) {
       return result(null, containerId, [], evidence, [{ severity: "error", code: "UNSUPPORTED_TEXT_ENCODING", message: "Text format detection supports UTF-8 input only; the byte sequence is not valid UTF-8" }]);
     }
-    const root = findXmlRoot(text);
-    if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text)) {
+    const root = findXmlRoot(text2);
+    if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text2)) {
       diagnostics.push({ severity: "error", code: "XML_DTD_FORBIDDEN", message: "XML DTD and entity declarations are disabled for untrusted score input" });
       return result(null, containerId, [], evidence, diagnostics);
     }
@@ -7243,11 +7243,11 @@ function detectMusicFormat(input, options = {}) {
       formatId = "mei";
       candidates = [formatId];
       evidence.push({ kind: "structure", value: "XML mei root", strength: "strong" });
-    } else if (looksLikeAbc(text)) {
+    } else if (looksLikeAbc(text2)) {
       formatId = "abc";
       candidates = [formatId];
       evidence.push({ kind: "structure", value: "ABC reference fields and key header", strength: "strong" });
-    } else if (looksLikeLilypond(text)) {
+    } else if (looksLikeLilypond(text2)) {
       formatId = "lilypond";
       candidates = [formatId];
       evidence.push({ kind: "structure", value: "LilyPond source directive", strength: "strong" });
@@ -7353,6 +7353,188 @@ function result(formatId, containerId, candidates, evidence, diagnostics) {
   return { formatId, containerId, candidates, evidence, diagnostics };
 }
 
+// dist/import/midi.js
+function parseMidi(input, maxEvents = 1e5) {
+  const diagnostics = [];
+  if (input.byteLength < 14 || text(input, 0, 4) !== "MThd")
+    return failure2("MIDI_HEADER_INVALID", "MIDI input must begin with an MThd header", diagnostics);
+  const headerLength = u32(input, 4);
+  if (headerLength !== 6 || input.byteLength < 14 + headerLength)
+    return failure2("MIDI_HEADER_INVALID", "MIDI header length must be exactly 6 bytes", diagnostics);
+  const format2 = u162(input, 8);
+  const trackCount = u162(input, 10);
+  const division = u162(input, 12);
+  if (format2 > 1 || trackCount === 0 || (division & 32768) !== 0 || division === 0)
+    return failure2("MIDI_HEADER_UNSUPPORTED", "Only format 0/1 MIDI with positive PPQ division is supported", diagnostics);
+  let offset = 14;
+  const notes = [];
+  const tempos = /* @__PURE__ */ new Map();
+  const channels = /* @__PURE__ */ new Set();
+  for (let track = 0; track < trackCount; track += 1) {
+    if (offset + 8 > input.byteLength || text(input, offset, 4) !== "MTrk")
+      return failure2("MIDI_TRACK_INVALID", `MIDI track ${track + 1} header is invalid`, diagnostics);
+    const length = u32(input, offset + 4);
+    const start = offset + 8;
+    const end = start + length;
+    if (end > input.byteLength)
+      return failure2("MIDI_TRACK_TRUNCATED", `MIDI track ${track + 1} exceeds the input bounds`, diagnostics);
+    parseTrack(input.subarray(start, end), track, notes, tempos, channels, diagnostics, maxEvents);
+    if (diagnostics.some(({ severity }) => severity === "error"))
+      return { document: null, diagnostics };
+    offset = end;
+  }
+  if (notes.length === 0)
+    return failure2("MIDI_NO_PITCHED_NOTES", "MIDI input contains no closed pitched note events", diagnostics);
+  const maxTick = Math.max(...notes.map(({ end }) => end));
+  const measureTicks = 4 * division;
+  const measureCount = Math.max(1, Math.ceil(maxTick / measureTicks));
+  const parts = [];
+  for (const channel of [...channels].sort((a, b) => a - b)) {
+    if (channel === 9) {
+      diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MIDI_PERCUSSION_CHANNEL", message: "MIDI percussion channel 10 is outside this pitched-note import subset" });
+      continue;
+    }
+    const channelNotes = notes.filter((note) => note.channel === channel);
+    const firstTempo = tempos.size > 0 ? tempos.get(Math.min(...tempos.keys())) : void 0;
+    const measures = Array.from({ length: measureCount }, (_, index) => ({
+      id: `midi-part-${channel + 1}-measure-${index + 1}`,
+      number: index + 1,
+      meter: { beats: 4, beatUnit: 4 },
+      clef: { sign: "G", line: 2 },
+      keySignature: { fifths: 0, mode: "major" },
+      ...index === 0 && firstTempo !== void 0 ? { tempo: firstTempo } : {},
+      voices: [{ id: `midi-channel-${channel + 1}-voice`, events: [] }]
+    }));
+    for (const note of channelNotes) {
+      const measureIndex = Math.floor(note.start / measureTicks);
+      const measure = measures[measureIndex];
+      if (measure === void 0 || note.end > (measureIndex + 1) * measureTicks) {
+        diagnostics.push({ severity: "warning", code: "MIDI_NOTE_CROSSES_MEASURE", message: `MIDI note ${note.note} crosses the bounded 4/4 measure boundary and was omitted` });
+        continue;
+      }
+      const event = { kind: "note", id: `midi-ch${channel + 1}-note-${note.start}-${note.note}`, onsetPosition: timingPosition(note.start % measureTicks, measureTicks), duration: duration(note.end - note.start, 4 * division), pitch: midiPitch(note.note) };
+      measure.voices[0].events.push(event);
+    }
+    parts.push({ id: `midi-part-${channel + 1}`, name: `MIDI channel ${channel + 1}`, staves: [{ id: `midi-part-${channel + 1}-staff-1`, name: `MIDI channel ${channel + 1}`, measures }] });
+  }
+  if (parts.length === 0)
+    return failure2("MIDI_NO_SUPPORTED_CHANNELS", "MIDI input contains no supported pitched channels", diagnostics);
+  const document = { schemaVersion: 1, id: "midi-score", title: "MIDI Import", parts };
+  diagnostics.push(...validateScore(document));
+  return { document: diagnostics.some(({ severity }) => severity === "error") ? null : document, diagnostics };
+}
+function parseTrack(bytes, track, notes, tempos, channels, diagnostics, maxEvents) {
+  let offset = 0;
+  let tick = 0;
+  let running = 0;
+  const active = /* @__PURE__ */ new Map();
+  let eventCount = 0;
+  while (offset < bytes.length) {
+    const delta = readVlq(bytes, offset);
+    if (delta === null) {
+      diagnostics.push({ severity: "error", code: "MIDI_DELTA_INVALID", message: `MIDI track ${track + 1} contains an invalid delta-time` });
+      return;
+    }
+    tick += delta.value;
+    offset = delta.next;
+    if (offset >= bytes.length)
+      break;
+    let status = bytes[offset];
+    if (status < 128) {
+      if (running === 0) {
+        diagnostics.push({ severity: "error", code: "MIDI_RUNNING_STATUS_INVALID", message: `MIDI track ${track + 1} uses running status before a channel event` });
+        return;
+      }
+      status = running;
+    } else
+      offset += 1;
+    eventCount += 1;
+    if (eventCount > maxEvents) {
+      diagnostics.push({ severity: "error", code: "MIDI_EVENT_LIMIT_EXCEEDED", message: `MIDI track ${track + 1} exceeds the event limit` });
+      return;
+    }
+    if (status === 255) {
+      if (offset >= bytes.length)
+        return;
+      const type = bytes[offset++];
+      const size = readVlq(bytes, offset);
+      if (size === null || size.next + size.value > bytes.length) {
+        diagnostics.push({ severity: "error", code: "MIDI_META_TRUNCATED", message: `MIDI track ${track + 1} meta event is truncated` });
+        return;
+      }
+      if (type === 81 && size.value === 3) {
+        const us = bytes[size.next] << 16 | bytes[size.next + 1] << 8 | bytes[size.next + 2];
+        tempos.set(tick, { beatsPerMinute: 6e7 / us, beatUnit: 4 });
+      }
+      offset = size.next + size.value;
+      continue;
+    }
+    if (status === 240 || status === 247) {
+      const size = readVlq(bytes, offset);
+      if (size === null || size.next + size.value > bytes.length)
+        return;
+      offset = size.next + size.value;
+      continue;
+    }
+    const kind = status & 240;
+    const channel = status & 15;
+    const dataLength = kind === 192 || kind === 208 ? 1 : 2;
+    if (offset + dataLength > bytes.length) {
+      diagnostics.push({ severity: "error", code: "MIDI_EVENT_TRUNCATED", message: `MIDI track ${track + 1} channel event is truncated` });
+      return;
+    }
+    const first = bytes[offset++];
+    const second = dataLength === 2 ? bytes[offset++] : 0;
+    if (kind >= 128 && kind <= 224)
+      running = status;
+    if (kind === 144 && second > 0) {
+      active.set(`${channel}:${first}`, { channel, note: first, start: tick });
+      channels.add(channel);
+    } else if (kind === 128 || kind === 144 && second === 0) {
+      const key = `${channel}:${first}`;
+      const open = active.get(key);
+      if (open !== void 0) {
+        notes.push({ ...open, end: tick });
+        active.delete(key);
+        channels.add(channel);
+      }
+    }
+  }
+  for (const open of active.values())
+    diagnostics.push({ severity: "warning", code: "MIDI_UNCLOSED_NOTE", message: `MIDI note ${open.note} on channel ${open.channel + 1} has no note-off and was omitted` });
+}
+function midiPitch(value) {
+  const names = [["C", 0], ["C", 1], ["D", 0], ["D", 1], ["E", 0], ["F", 0], ["F", 1], ["G", 0], ["G", 1], ["A", 0], ["A", 1], ["B", 0]];
+  const [step, alter] = names[value % 12];
+  return { step, alter, octave: Math.floor(value / 12) - 1 };
+}
+function readVlq(bytes, start) {
+  let value = 0;
+  let offset = start;
+  for (let count = 0; count < 4; count += 1) {
+    if (offset >= bytes.length)
+      return null;
+    const byte = bytes[offset++];
+    value = value * 128 + (byte & 127);
+    if ((byte & 128) === 0)
+      return { value, next: offset };
+  }
+  return null;
+}
+function u162(bytes, offset) {
+  return bytes[offset] << 8 | bytes[offset + 1];
+}
+function u32(bytes, offset) {
+  return bytes[offset] * 16777216 + (bytes[offset + 1] << 16) + (bytes[offset + 2] << 8) + bytes[offset + 3];
+}
+function text(bytes, offset, length) {
+  return String.fromCharCode(...bytes.subarray(offset, offset + length));
+}
+function failure2(code, message, diagnostics) {
+  diagnostics.push({ severity: "error", code, message });
+  return { document: null, diagnostics };
+}
+
 // dist/formats/contracts.js
 function emptyLossReport() {
   return { lossy: false, entries: [] };
@@ -7391,9 +7573,15 @@ function importMusic(input, options = {}) {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml" && formatId !== "musescore-package") {
+  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml" && formatId !== "musescore-package" && formatId !== "midi") {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (formatId === "midi") {
+    const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(input);
+    const parsed2 = parseMidi(bytes, options.limits?.maxEvents ?? 1e5);
+    const allDiagnostics2 = [...diagnostics, ...parsed2.diagnostics];
+    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed2.document, diagnostics: allDiagnostics2, lossReport: lossReport(parsed2.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported", message: item.message }))) };
   }
   const source = formatId === "musicxml-container" ? extractMusicXmlFromContainer(input, options.limits, diagnostics) : formatId === "musescore-package" ? extractMuseScoreFromPackage(input, options.limits, diagnostics) : textSource(input);
   if (source === null) {

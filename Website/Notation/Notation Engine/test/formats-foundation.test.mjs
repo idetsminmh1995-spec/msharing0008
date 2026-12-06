@@ -66,7 +66,7 @@ test("the supported list contains only adapters with an implemented direction", 
   const supported = listSupportedFormats();
   assert.ok(supported.length > 0);
   assert.ok(supported.every((entry) => entry.status === "supported-subset" && (entry.import || entry.export)));
-  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container", "musescore-xml", "musescore-package"]);
+  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container", "musescore-xml", "musescore-package", "midi"]);
   assert.ok(listFormatCapabilities().some(({ formatId, status, import: canImport }) => formatId === "guitar-pro" && status === "deferred" && !canImport));
 });
 
@@ -228,6 +228,26 @@ test("bounded MSCZ import extracts one MSCX score and rejects missing or ambiguo
   const ambiguous = importMusic(zip([{ name: "a.mscx", data: score }, { name: "b.mscx", data: score }]), { fileName: "ambiguous.mscz", formatId: "musescore-package" });
   assert.equal(ambiguous.document, null);
   assert.ok(codes(ambiguous).includes("MSCZ_SCORE_AMBIGUOUS"));
+});
+
+test("bounded MIDI import maps PPQ note timing and tempo into event-timing score semantics", () => {
+  const source = new Uint8Array(readFileSync(new URL("./fixtures/format-phase-f-midi.mid", import.meta.url)));
+  const imported = importMusic(source, { fileName: "fixture.mid" });
+  assert.equal(imported.formatId, "midi");
+  assert.equal(imported.containerId, "midi-smf");
+  assert.equal(imported.adapterVersion, "1");
+  assert.ok(imported.document);
+  const measure = imported.document.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.tempo, { beatsPerMinute: 120, beatUnit: 4 });
+  assert.deepEqual(measure.voices[0].events.map(({ pitch, duration, onsetPosition }) => ({ pitch, duration, onsetPosition })), [
+    { pitch: { step: "C", alter: 0, octave: 4 }, duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 0, denominator: 1 } },
+    { pitch: { step: "E", alter: 0, octave: 4 }, duration: { numerator: 1, denominator: 4 }, onsetPosition: { numerator: 1, denominator: 4 } },
+  ]);
+  assert.deepEqual(imported.lossReport, { lossy: false, entries: [] });
+
+  const malformed = importMusic(new Uint8Array([0x4d, 0x54, 0x68, 0x64]), { fileName: "broken.mid" });
+  assert.equal(malformed.document, null);
+  assert.ok(codes(malformed).includes("MIDI_HEADER_INVALID"));
 });
 
 test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {
