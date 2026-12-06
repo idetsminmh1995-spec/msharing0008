@@ -37,3 +37,55 @@ npm run verify
 ### Next step
 
 Phase 1 (music model, timing, validation) starts only after the owner says it is ready, per Section 11 of the plan.
+
+## Phase 1 — Music model, timing, and validation (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `src/fraction.ts` — exact reduced fractions and arithmetic.
+- `src/pitch.ts` — written/sounding pitch and deterministic transposition.
+- `src/duration.ts` — written duration, dots, tuplets, and whole-note conversion.
+- `src/model.ts` — `ScoreDocument`, parts, instruments, staves, measures, voices, events, marks, and diagnostics.
+- `src/build.ts` — hand-authored fixture builders that compute durations and sounding pitches.
+- `src/validate.ts` — stable diagnostics, exact timing checks, tie/ending/repeat/navigation checks.
+- `src/serialize.ts` — deterministic, versioned JSON serialization and parsing.
+- `src/index.ts` — the Phase 1 public surface (the formal public API contract is Phase 3).
+- `test/fraction.test.mjs`, `test/timing.test.mjs`, `test/transposition.test.mjs`, `test/validation.test.mjs`, `test/serialization.test.mjs`, `test/helpers/fixture.mjs`.
+
+### Implemented subset
+
+- Score, parts, instruments, staves, measures, voices.
+- Notes, rests, chords, and unpitched percussion events with stable IDs.
+- Written pitch, sounding pitch, and transposing instruments.
+- Exact whole-note fractions; dots; tuplets; written and effective duration.
+- Ties, grace notes, dynamics, articulations, lyrics, chord symbols.
+- Clefs, key signatures, time signatures, tempo.
+- Repeats, endings, segno/coda, D.C./D.S./Fine.
+- Validation for duplicate/missing IDs, broken instrument and navigation references, bad or mismatched durations, measure overflow, voice overlap, invalid pitch/time/key/clef/tempo/tuplet/transposition/grace, unmatched ties, and ending/repeat relationships.
+- Versioned JSON (`schemaVersion: 1`) with deterministic key order and a round-trip test.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  test -> 29 passed, 0 failed
+```
+
+The valid fixture covers a piano grand staff, a Bb clarinet (written C4 -> sounding Bb3), a percussion part, a tie, a quarter-note triplet, a chord, dynamics, lyrics, a chord symbol, a forward/backward repeat, and a D.S. navigation target. Validation returns no diagnostics for it. The same score serializes deterministically and round-trips.
+
+### Limitations recorded for this phase
+
+- File readers, the playback timeline, and rendering are not part of Phase 1.
+- Grace notes are validated but excluded from measure overflow; their playback duration policy belongs to Phase 4.
+- Ties are matched per staff and voice number across measures; chord-tone ties are matched by pitch.
+- Time signatures are inherited per staff; a missing time signature uses 4/4 with a `MISSING_TIME_SIGNATURE` warning.
+- Ending and repeat validation is structural; traversal order is Phase 4.
+- `deserializeScore` catches top-level shape errors; typed semantic errors are reported by `validateScore`.
+
+### Next step
+
+Phase 2 (file-reading framework and MusicXML) starts only after the owner says it is ready, per Section 11 of the plan.

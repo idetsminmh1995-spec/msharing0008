@@ -1,6 +1,14 @@
 /**
  * Public entry point for the M Sharing Notation Engine.
  *
- * Phase 0 is an empty baseline. The public API is added in Phase 3.
+ * Phase 1 exposes the score model, exact timing helpers, builders,
+ * validation, and versioned JSON serialization. File readers, the
+ * playback timeline, and rendering arrive in later phases.
  */
-export {};
+export * from "./fraction.js";
+export * from "./pitch.js";
+export * from "./duration.js";
+export * from "./model.js";
+export * from "./build.js";
+export * from "./validate.js";
+export * from "./serialize.js";
