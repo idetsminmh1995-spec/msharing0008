@@ -9,6 +9,21 @@ export interface MidiParseResult {
 }
 
 interface MidiNote { readonly channel: number; readonly note: number; readonly start: number; readonly end: number; }
+interface MidiPercussion { readonly note: number; readonly id: string; readonly name: string; readonly displayStep: Pitch["step"]; readonly displayOctave: number; }
+
+const percussionNotes: readonly MidiPercussion[] = [
+  { note: 36, id: "midi-kick", name: "Bass Drum 1", displayStep: "C", displayOctave: 4 },
+  { note: 38, id: "midi-snare", name: "Snare", displayStep: "E", displayOctave: 5 },
+  { note: 42, id: "midi-closed-hi-hat", name: "Closed Hi-Hat", displayStep: "G", displayOctave: 5 },
+  { note: 45, id: "midi-low-tom", name: "Low Tom", displayStep: "D", displayOctave: 5 },
+  { note: 46, id: "midi-open-hi-hat", name: "Open Hi-Hat", displayStep: "A", displayOctave: 5 },
+  { note: 49, id: "midi-crash", name: "Crash Cymbal", displayStep: "C", displayOctave: 6 },
+  { note: 50, id: "midi-high-tom", name: "High Tom", displayStep: "F", displayOctave: 5 },
+  { note: 51, id: "midi-ride", name: "Ride Cymbal", displayStep: "D", displayOctave: 6 },
+  { note: 54, id: "midi-tambourine", name: "Tambourine", displayStep: "F", displayOctave: 6 },
+  { note: 56, id: "midi-cowbell", name: "Cowbell", displayStep: "E", displayOctave: 6 },
+  { note: 81, id: "midi-triangle", name: "Triangle", displayStep: "A", displayOctave: 6 },
+];
 
 export function parseMidi(input: Uint8Array, maxEvents = 100_000): MidiParseResult {
   const diagnostics: Diagnostic[] = [];
@@ -45,19 +60,17 @@ export function parseMidi(input: Uint8Array, maxEvents = 100_000): MidiParseResu
   }
   const parts: Part[] = [];
   for (const channel of [...channels].sort((a, b) => a - b)) {
-    if (channel === 9) {
-      diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MIDI_PERCUSSION_CHANNEL", message: "MIDI percussion channel 10 is outside this pitched-note import subset" });
-      continue;
-    }
     const channelNotes = notes.filter((note) => note.channel === channel);
+    const percussion = channel === 9;
+    const supportedPercussion = new Map(percussionNotes.map((entry) => [entry.note, entry] as const));
     const measures = Array.from({ length: measureCount }, (_, index) => {
       const tempo = tempoAtTick(sortedTempos, index * measureTicks);
       const measure = {
         id: `midi-part-${channel + 1}-measure-${index + 1}`,
         number: index + 1,
         meter: { beats: 4, beatUnit: 4 } as const,
-        clef: { sign: "G", line: 2 } as const,
-        keySignature: { fifths: 0, mode: "major" } as const,
+        clef: percussion ? ({ sign: "percussion", line: 2 } as const) : ({ sign: "G", line: 2 } as const),
+        keySignature: percussion ? ({ fifths: 0, mode: "none" } as const) : ({ fifths: 0, mode: "major" } as const),
         voices: [{ id: `midi-channel-${channel + 1}-measure-${index + 1}-voice`, events: [] as ScoreEvent[] }],
       };
       return tempo === undefined ? measure : { ...measure, tempo };
@@ -69,10 +82,18 @@ export function parseMidi(input: Uint8Array, maxEvents = 100_000): MidiParseResu
         diagnostics.push({ severity: "warning", code: "MIDI_NOTE_CROSSES_MEASURE", message: `MIDI note ${note.note} crosses the bounded 4/4 measure boundary and was omitted` });
         continue;
       }
-      const event = { kind: "note" as const, id: `midi-ch${channel + 1}-note-${note.start}-${note.note}`, onsetPosition: timingPosition(note.start % measureTicks, measureTicks), duration: duration(note.end - note.start, 4 * division), pitch: midiPitch(note.note) };
+      const percussionNote = percussion ? supportedPercussion.get(note.note) : undefined;
+      if (percussion && percussionNote === undefined) {
+        diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MIDI_PERCUSSION_NOTE", message: `MIDI percussion note ${note.note} has no bounded canonical mapping and was omitted` });
+        continue;
+      }
+      const event: ScoreEvent = percussion
+        ? { kind: "unpitched", id: `midi-ch${channel + 1}-note-${note.start}-${note.note}`, onsetPosition: timingPosition(note.start % measureTicks, measureTicks), duration: duration(note.end - note.start, 4 * division), displayStep: percussionNote!.displayStep, displayOctave: percussionNote!.displayOctave, instrumentId: percussionNote!.id }
+        : { kind: "note", id: `midi-ch${channel + 1}-note-${note.start}-${note.note}`, onsetPosition: timingPosition(note.start % measureTicks, measureTicks), duration: duration(note.end - note.start, 4 * division), pitch: midiPitch(note.note) };
       measure.voices[0]!.events.push(event);
     }
-    parts.push({ id: `midi-part-${channel + 1}`, name: `MIDI channel ${channel + 1}`, staves: [{ id: `midi-part-${channel + 1}-staff-1`, name: `MIDI channel ${channel + 1}`, measures }] });
+    const instrumentDeclarations = percussion ? percussionNotes.map(({ id, name }) => ({ id, name })) : undefined;
+    parts.push({ id: `midi-part-${channel + 1}`, name: percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`, staves: [{ id: `midi-part-${channel + 1}-staff-1`, name: percussion ? "MIDI Percussion" : `MIDI channel ${channel + 1}`, measures }], ...(instrumentDeclarations === undefined ? {} : { instrumentDeclarations }) });
   }
   if (parts.length === 0) return failure("MIDI_NO_SUPPORTED_CHANNELS", "MIDI input contains no supported pitched channels", diagnostics);
   const document: ScoreDocument = { schemaVersion: 1, id: "midi-score", title: "MIDI Import", parts };

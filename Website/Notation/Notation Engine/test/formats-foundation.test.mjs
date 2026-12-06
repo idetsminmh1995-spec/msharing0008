@@ -299,6 +299,43 @@ test("bounded MIDI import preserves tempo changes at measure boundaries", () => 
   assert.ok(midMeasureImport.diagnostics.some(({ code }) => code === "MIDI_TEMPO_CHANGE_MID_MEASURE"));
 });
 
+test("bounded MIDI channel 10 import maps owned drum notes to unpitched events", () => {
+  const track = [
+    0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,
+    0x00, 0x99, 0x24, 0x64,
+    0x00, 0x99, 0x26, 0x64,
+    0x83, 0x60, 0x89, 0x24, 0x00,
+    0x00, 0x89, 0x26, 0x00,
+    0x00, 0x99, 0x2e, 0x64,
+    0x81, 0x70, 0x89, 0x2e, 0x00,
+    0x00, 0x99, 0x3e, 0x64,
+    0x81, 0x70, 0x89, 0x3e, 0x00,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  const bytes = new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, track.length, ...track,
+  ]);
+  const imported = importMusic(bytes, { fileName: "percussion.mid" });
+  assert.ok(imported.document);
+  assert.ok(imported.diagnostics.some(({ code }) => code === "UNSUPPORTED_MIDI_PERCUSSION_NOTE"));
+  const part = imported.document.parts[0];
+  assert.equal(part.name, "MIDI Percussion");
+  assert.deepEqual(part.instrumentDeclarations?.slice(0, 3), [
+    { id: "midi-kick", name: "Bass Drum 1" },
+    { id: "midi-snare", name: "Snare" },
+    { id: "midi-closed-hi-hat", name: "Closed Hi-Hat" },
+  ]);
+  const measure = part.staves[0].measures[0];
+  assert.deepEqual(measure.clef, { sign: "percussion", line: 2 });
+  assert.deepEqual(measure.keySignature, { fifths: 0, mode: "none" });
+  assert.deepEqual(measure.voices[0].events.map(({ kind, instrumentId, displayStep, displayOctave }) => ({ kind, instrumentId, displayStep, displayOctave })), [
+    { kind: "unpitched", instrumentId: "midi-kick", displayStep: "C", displayOctave: 4 },
+    { kind: "unpitched", instrumentId: "midi-snare", displayStep: "E", displayOctave: 5 },
+    { kind: "unpitched", instrumentId: "midi-open-hi-hat", displayStep: "A", displayOctave: 5 },
+  ]);
+});
+
 test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {
   assert.ok(codes(detectMusicFormat(new Uint8Array())).includes("EMPTY_FORMAT_INPUT"));
   assert.ok(codes(detectMusicFormat("x".repeat(100), { maxInputBytes: 10 })).includes("FORMAT_INPUT_LIMIT_EXCEEDED"));
