@@ -2607,31 +2607,56 @@ function parseMeasure2(node, partIndex, staffIndex, measureIndex, diagnostics) {
   };
 }
 function parseVoice(node, measureIndex, voiceIndex, diagnostics) {
-  const eventNodes = node.children.filter((candidate) => candidate.name === "Chord" || candidate.name === "Rest");
+  const eventNodes = node.children.flatMap((candidate) => {
+    if (candidate.name === "Chord" || candidate.name === "Rest")
+      return [{ node: candidate }];
+    if (candidate.name !== "Tuplet")
+      return [];
+    const ratio = parseTuplet2(candidate, diagnostics);
+    const members = candidate.children.filter((childNode) => childNode.name === "Chord" || childNode.name === "Rest");
+    if (members.length === 0)
+      diagnostics.push({ severity: "error", code: "EMPTY_MSCX_TUPLET", message: "MSCX Tuplet must contain at least one Chord or Rest", ...location(candidate) });
+    return ratio === null ? [] : members.map((member) => ({ node: member, tuplet: ratio }));
+  });
   let onset = timingPosition(0, 1);
   const events = [];
   for (let eventIndex = 0; eventIndex < eventNodes.length; eventIndex += 1) {
-    const eventNode = eventNodes[eventIndex];
-    if (eventNode === void 0)
+    const entry = eventNodes[eventIndex];
+    if (entry === void 0)
       continue;
+    const eventNode = entry.node;
     const eventDuration = parseDuration(eventNode, diagnostics);
     if (eventDuration === null)
       continue;
+    const tuplet = entry.tuplet;
+    const common = { duration: eventDuration, onsetPosition: onset, ...tuplet === void 0 ? {} : { tuplet } };
     if (eventNode.name === "Rest") {
-      events.push({ kind: "rest", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset });
+      events.push({ kind: "rest", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common });
     } else {
       const notes = children2(eventNode, "Note");
       const pitches = notes.map((note) => parsePitch2(childText2(note, "pitch"), note, diagnostics)).filter((pitch) => pitch !== null);
       if (pitches.length === 0)
         diagnostics.push({ severity: "error", code: "MISSING_MSCX_PITCH", message: "MSCX Chord has no supported pitched Note", ...location(eventNode) });
       else if (pitches.length === 1)
-        events.push({ kind: "note", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset, pitch: pitches[0] });
+        events.push({ kind: "note", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitch: pitches[0] });
       else
-        events.push({ kind: "chord", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset, pitches });
+        events.push({ kind: "chord", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitches });
     }
-    onset = addTimingPositions(onset, timingPosition(eventDuration.numerator, eventDuration.denominator));
+    const effective = effectiveTimingDuration(eventDuration, tuplet);
+    onset = addTimingPositions(onset, effective);
   }
   return { id: `voice-${voiceIndex + 1}`, events };
+}
+function parseTuplet2(node, diagnostics) {
+  const ratioText = childText2(node, "ratio");
+  const ratioParts = ratioText?.split("/").map((value) => Number(value.trim()));
+  const actual = numberText(node, "actualNotes") ?? ratioParts?.[0];
+  const normal = numberText(node, "normalNotes") ?? ratioParts?.[1];
+  if (actual === void 0 || normal === void 0 || actual <= 0 || normal <= 0) {
+    diagnostics.push({ severity: "error", code: "INVALID_MSCX_TUPLET", message: "MSCX Tuplet requires positive actualNotes and normalNotes values", ...location(node) });
+    return null;
+  }
+  return { actual, normal };
 }
 function parseDuration(node, diagnostics) {
   const type = childText2(node, "durationType");
@@ -6958,9 +6983,9 @@ var entries = [
     export: false,
     fidelityClass: "bounded-semantic",
     adapterVersion: "1",
-    supportedFields: ["score title", "parts", "single-staff measures", "voices", "notes", "rests", "chords", "MIDI pitch", "durationType", "dots", "clef", "key signature", "time signature"],
-    knownLosses: ["MuseScore playback/layout metadata", "lyrics, dynamics, repeats, tuplets, and techniques", "MuseScore version-specific fields outside the bounded subset"],
-    fixturePaths: ["test/fixtures/format-phase-b-mscx.mscx"],
+    supportedFields: ["score title", "parts", "single-staff measures", "voices", "notes", "rests", "chords", "MIDI pitch", "durationType", "dots", "bounded tuplets", "clef", "key signature", "time signature"],
+    knownLosses: ["MuseScore playback/layout metadata", "lyrics, dynamics, repeats, and techniques", "MuseScore version-specific fields outside the bounded subset"],
+    fixturePaths: ["test/fixtures/format-phase-b-mscx.mscx", "test/fixtures/format-phase-e-mscx-tuplet.mscx"],
     verificationCommand: "npm run verify"
   },
   {

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.00">
+  <Score>
+    <metaTag name="workTitle">Bounded MSCX Tuplet Fixture</metaTag>
+    <Part>
+      <trackName>Tuplet Lead</trackName>
+      <Staff id="1">
+        <Measure no="1">
+          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <voice>
+            <Tuplet>
+              <normalNotes>2</normalNotes>
+              <actualNotes>3</actualNotes>
+              <Chord><durationType>eighth</durationType><Note><pitch>60</pitch></Note></Chord>
+              <Chord><durationType>eighth</durationType><Note><pitch>62</pitch></Note></Chord>
+              <Rest><durationType>eighth</durationType></Rest>
+            </Tuplet>
+            <Chord><durationType>quarter</durationType><Note><pitch>64</pitch></Note></Chord>
+          </voice>
+        </Measure>
+      </Staff>
+    </Part>
+  </Score>
+</museScore>

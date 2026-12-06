@@ -188,6 +188,28 @@ test("bounded MSCX import maps title, measure state, voices, notes, chords, rest
   assert.ok(codes(unsupportedRoot).includes("MISSING_MSCX_SCORE"));
 });
 
+test("bounded MSCX import preserves tuplet ratios and exact effective onset positions", () => {
+  const source = readFileSync(new URL("./fixtures/format-phase-e-mscx-tuplet.mscx", import.meta.url), "utf8");
+  const imported = importMusic(source, { fileName: "tuplet.mscx" });
+  assert.ok(imported.document);
+  const events = imported.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events.slice(0, 3).map(({ tuplet, duration, onsetPosition }) => ({ tuplet, duration, onsetPosition })), [
+    { tuplet: { actual: 3, normal: 2 }, duration: { numerator: 1, denominator: 8 }, onsetPosition: { numerator: 0, denominator: 1 } },
+    { tuplet: { actual: 3, normal: 2 }, duration: { numerator: 1, denominator: 8 }, onsetPosition: { numerator: 1, denominator: 12 } },
+    { tuplet: { actual: 3, normal: 2 }, duration: { numerator: 1, denominator: 8 }, onsetPosition: { numerator: 1, denominator: 6 } },
+  ]);
+  assert.deepEqual(events[3]?.onsetPosition, { numerator: 1, denominator: 4 });
+  assert.equal(imported.diagnostics.filter(({ severity }) => severity === "error").length, 0);
+
+  const invalid = importMusic('<museScore version="4.00"><Score><Part><Staff><Measure><voice><Tuplet><actualNotes>0</actualNotes><normalNotes>2</normalNotes><Chord><durationType>eighth</durationType><Note><pitch>60</pitch></Note></Chord></Tuplet></voice></Measure></Staff></Part></Score></museScore>', { fileName: "invalid-tuplet.mscx" });
+  assert.equal(invalid.document, null);
+  assert.ok(codes(invalid).includes("INVALID_MSCX_TUPLET"));
+
+  const empty = importMusic('<museScore version="4.00"><Score><Part><Staff><Measure><voice><Tuplet><actualNotes>3</actualNotes><normalNotes>2</normalNotes></Tuplet></voice></Measure></Staff></Part></Score></museScore>', { fileName: "empty-tuplet.mscx" });
+  assert.equal(empty.document, null);
+  assert.ok(codes(empty).includes("EMPTY_MSCX_TUPLET"));
+});
+
 test("bounded MSCZ import extracts one MSCX score and rejects missing or ambiguous payloads", () => {
   const packaged = new Uint8Array(readFileSync(new URL("./fixtures/format-phase-c-mscz.mscz", import.meta.url)));
   const plain = importMusic(readFileSync(new URL("./fixtures/format-phase-b-mscx.mscx", import.meta.url), "utf8"));

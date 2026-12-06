@@ -1,7 +1,7 @@
 import type { Diagnostic } from "../diagnostics.js";
 import type { Part, ScoreDocument, ScoreEvent, Staff, Measure, Voice } from "../document/model.js";
 import { validateScore } from "../document/model.js";
-import { addTimingPositions, duration, timingPosition, type Clef, type KeySignature, type Meter, type Pitch, type TimingPosition } from "../music/primitives.js";
+import { addTimingPositions, duration, effectiveTimingDuration, timingPosition, type Clef, type KeySignature, type Meter, type Pitch, type TimingPosition, type TupletRatio } from "../music/primitives.js";
 import { parseSafeXml, type MusicXmlParseOptions, type XmlNode } from "./musicxml.js";
 
 export interface MuseScoreParseResult {
@@ -80,26 +80,49 @@ function parseMeasure(node: XmlNode, partIndex: number, staffIndex: number, meas
 }
 
 function parseVoice(node: XmlNode, measureIndex: number, voiceIndex: number, diagnostics: Diagnostic[]): Voice {
-  const eventNodes = node.children.filter((candidate) => candidate.name === "Chord" || candidate.name === "Rest");
+  const eventNodes: readonly { readonly node: XmlNode; readonly tuplet?: TupletRatio }[] = node.children.flatMap((candidate) => {
+    if (candidate.name === "Chord" || candidate.name === "Rest") return [{ node: candidate }];
+    if (candidate.name !== "Tuplet") return [];
+    const ratio = parseTuplet(candidate, diagnostics);
+    const members = candidate.children.filter((childNode) => childNode.name === "Chord" || childNode.name === "Rest");
+    if (members.length === 0) diagnostics.push({ severity: "error", code: "EMPTY_MSCX_TUPLET", message: "MSCX Tuplet must contain at least one Chord or Rest", ...location(candidate) });
+    return ratio === null ? [] : members.map((member) => ({ node: member, tuplet: ratio }));
+  });
   let onset: TimingPosition = timingPosition(0, 1);
   const events: ScoreEvent[] = [];
   for (let eventIndex = 0; eventIndex < eventNodes.length; eventIndex += 1) {
-    const eventNode = eventNodes[eventIndex];
-    if (eventNode === undefined) continue;
+    const entry = eventNodes[eventIndex];
+    if (entry === undefined) continue;
+    const eventNode = entry.node;
     const eventDuration = parseDuration(eventNode, diagnostics);
     if (eventDuration === null) continue;
+    const tuplet = entry.tuplet;
+    const common = { duration: eventDuration, onsetPosition: onset, ...(tuplet === undefined ? {} : { tuplet }) };
     if (eventNode.name === "Rest") {
-      events.push({ kind: "rest", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset });
+      events.push({ kind: "rest", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common });
     } else {
       const notes = children(eventNode, "Note");
       const pitches = notes.map((note) => parsePitch(childText(note, "pitch"), note, diagnostics)).filter((pitch): pitch is Pitch => pitch !== null);
       if (pitches.length === 0) diagnostics.push({ severity: "error", code: "MISSING_MSCX_PITCH", message: "MSCX Chord has no supported pitched Note", ...location(eventNode) });
-      else if (pitches.length === 1) events.push({ kind: "note", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset, pitch: pitches[0]! });
-      else events.push({ kind: "chord", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset, pitches });
+      else if (pitches.length === 1) events.push({ kind: "note", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitch: pitches[0]! });
+      else events.push({ kind: "chord", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, ...common, pitches });
     }
-    onset = addTimingPositions(onset, timingPosition(eventDuration.numerator, eventDuration.denominator));
+    const effective = effectiveTimingDuration(eventDuration, tuplet);
+    onset = addTimingPositions(onset, effective);
   }
   return { id: `voice-${voiceIndex + 1}`, events };
+}
+
+function parseTuplet(node: XmlNode, diagnostics: Diagnostic[]): TupletRatio | null {
+  const ratioText = childText(node, "ratio");
+  const ratioParts = ratioText?.split("/").map((value) => Number(value.trim()));
+  const actual = numberText(node, "actualNotes") ?? ratioParts?.[0];
+  const normal = numberText(node, "normalNotes") ?? ratioParts?.[1];
+  if (actual === undefined || normal === undefined || actual <= 0 || normal <= 0) {
+    diagnostics.push({ severity: "error", code: "INVALID_MSCX_TUPLET", message: "MSCX Tuplet requires positive actualNotes and normalNotes values", ...location(node) });
+    return null;
+  }
+  return { actual, normal };
 }
 
 function parseDuration(node: XmlNode, diagnostics: Diagnostic[]): ReturnType<typeof duration> | null {

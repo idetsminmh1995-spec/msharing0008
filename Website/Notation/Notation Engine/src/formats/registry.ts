@@ -41,9 +41,9 @@ const entries: readonly FormatCapability[] = [
     export: false,
     fidelityClass: "bounded-semantic",
     adapterVersion: "1",
-    supportedFields: ["score title", "parts", "single-staff measures", "voices", "notes", "rests", "chords", "MIDI pitch", "durationType", "dots", "clef", "key signature", "time signature"],
-    knownLosses: ["MuseScore playback/layout metadata", "lyrics, dynamics, repeats, tuplets, and techniques", "MuseScore version-specific fields outside the bounded subset"],
-    fixturePaths: ["test/fixtures/format-phase-b-mscx.mscx"],
+    supportedFields: ["score title", "parts", "single-staff measures", "voices", "notes", "rests", "chords", "MIDI pitch", "durationType", "dots", "bounded tuplets", "clef", "key signature", "time signature"],
+    knownLosses: ["MuseScore playback/layout metadata", "lyrics, dynamics, repeats, and techniques", "MuseScore version-specific fields outside the bounded subset"],
+    fixturePaths: ["test/fixtures/format-phase-b-mscx.mscx", "test/fixtures/format-phase-e-mscx-tuplet.mscx"],
     verificationCommand: "npm run verify",
   },
   {
