@@ -4378,6 +4378,7 @@ git diff --check -> pass
 - **Ties, slurs, beams, stems, ledger lines, staff lines and barlines** are geometric by nature; SMuFL defines no glyph for a beam or a staff line, and the engine draws them from the engraving-default thicknesses.
 - **Open-string** has no SMuFL glyph; the renderer draws the conventional circle (documented at the call site).
 - **Tempo, lyrics, chord symbols and plain words** are text, not glyphs; only the dynamic and the navigation marks have SMuFL equivalents.
+- **Common/cut time and metronome beat-unit notes** are not modelled yet: `<time symbol="common">` is parsed as 4/4 and a tempo direction carries only its number, so the renderer has no symbol to draw. `timeSigCommon`/`timeSigCutCommon` and the `metNote*` family are the glyphs to use once the model carries those values.
 - **Fermatas, ornaments, pedals, ottava and tuplet numbers** are parsed or timed but not yet rendered; when they are added they must use `fermataAbove/Below`, the `ornament*` family, `keyboardPedal*`, `ottava*` and `tuplet0`–`tuplet9`. **Repeat barlines and repeat dots** are modelled but not yet drawn; `repeatLeft`/`repeatRight`/`repeatDot` are the glyphs to use.
 
 ## 2026-12-06 — Bounded public diagnostic summary contract
