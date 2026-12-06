@@ -26,10 +26,9 @@ test("MusicXML snap-pizzicato is validated, engraved, rendered, and round-trippe
   const repeated = renderScoreSvg(geometry.geometry, { document: parsed.document });
   assert.deepEqual(rendered, repeated);
   assert.deepEqual(rendered.diagnostics, []);
-  assert.match(rendered.svg, /data-glyph-catalog="phase-7-v4"/);
-  assert.match(rendered.svg, /data-kind="technique"[^>]*data-glyph-id="snap-pizzicato"[^>]*aria-label="snap-pizzicato"/);
-  assert.match(rendered.svg, /<circle cx="[^"]+" cy="[^"]+" r="[^"]+" fill="none"/);
-  assert.match(rendered.svg, /<path d="M [^"]+ V [^"]+"/);
+  assert.match(rendered.svg, /data-glyph-font="Bravura"/);
+  assert.match(rendered.svg, /data-kind="technique"[^>]*data-glyph-id="pluckedSnapPizzicato(Above|Below)"[^>]*aria-label="snap-pizzicato"/);
+  assert.match(rendered.svg, /data-glyph-id="pluckedSnapPizzicato(Above|Below)"[^>]*><path d="[^"]+" transform="[^"]+" fill="currentColor"\/>/);
 
   const exported = exportMusicXml(parsed.document);
   assert.match(exported.source, /<technical><snap-pizzicato\/><\/technical>/);

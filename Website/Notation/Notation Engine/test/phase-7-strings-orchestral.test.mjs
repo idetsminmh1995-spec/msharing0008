@@ -23,9 +23,9 @@ test("owned violin, viola, cello, and orchestral string conventions round-trip w
   assert.deepEqual(geometry.diagnostics, []);
   assert.deepEqual(parsed.document.parts.map(({ staves }) => staves[0].measures[0].clef.sign), ["G", "C", "F", "G"]);
   const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
-  assert.match(svg, /data-glyph-id="clef-g"/);
-  assert.match(svg, /data-glyph-id="clef-c"/);
-  assert.match(svg, /data-glyph-id="clef-f"/);
+  assert.match(svg, /data-glyph-id="gClef"/);
+  assert.match(svg, /data-glyph-id="cClef"/);
+  assert.match(svg, /data-glyph-id="fClef"/);
   assert.equal((svg.match(/data-kind="technique"/g) ?? []).length, 3);
   assert.match(svg, /aria-label="up-bow"/);
   const exported = exportMusicXml(parsed.document);

@@ -25,7 +25,9 @@ for (const declaration of ["MusicXmlParseOptions", "ScoreDocument", "LayoutOptio
 
 const pack = spawnSync("npm", ["pack", "--dry-run", "--json"], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" });
 assert.equal(pack.status, 0, pack.stderr || "npm pack --dry-run failed");
-const result = JSON.parse(pack.stdout)[0];
+const packReport = JSON.parse(pack.stdout);
+// npm <=10 reports an array of pack results; npm >=12 reports an object keyed by package name.
+const result = Array.isArray(packReport) ? packReport[0] : Object.values(packReport)[0];
 assert.ok(result && Array.isArray(result.files), "npm pack did not return a file manifest");
 const packed = new Set(result.files.map(({ path }) => path));
 for (const path of ["package.json", "README.md", "ARCHITECTURE.md", "dist/index.js", "dist/index.d.ts"]) {

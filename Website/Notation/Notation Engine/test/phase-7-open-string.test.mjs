@@ -26,8 +26,8 @@ test("MusicXML open-string is validated, engraved, rendered, and round-tripped f
   const repeated = renderScoreSvg(geometry.geometry, { document: parsed.document });
   assert.deepEqual(rendered, repeated);
   assert.deepEqual(rendered.diagnostics, []);
-  assert.match(rendered.svg, /data-glyph-catalog="phase-7-v4"/);
-  const openStringGlyph = rendered.svg.match(/<g[^>]*data-glyph-id="open-string"[^>]*>[\s\S]*?<\/g>/)?.[0];
+  assert.match(rendered.svg, /data-glyph-font="Bravura"/);
+  const openStringGlyph = rendered.svg.match(/<g[^>]*data-primitive="open-string"[^>]*>[\s\S]*?<\/g>/)?.[0];
   assert.ok(openStringGlyph);
   assert.match(openStringGlyph, /aria-label="open-string"/);
   assert.match(openStringGlyph, /<circle cx="[^"]+" cy="[^"]+" r="[^"]+" fill="none"/);

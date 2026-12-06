@@ -229,7 +229,7 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
   assert.match(svg, /data-instrument-id="P1-snare"/);
   assert.match(svg, /data-kind="unpitched note C5"/);
-  assert.match(svg, /data-glyph-id="clef-percussion"/);
+  assert.match(svg, /data-glyph-id="unpitchedPercussionClef1"/);
   assert.doesNotMatch(svg, /SVG_MISSING_GLYPH/);
 
   const hiHatDocument = structuredClone(parsed.document);
@@ -247,7 +247,7 @@ test("retains an owned unpitched percussion subset through MusicXML round-trip w
   assert.notEqual(hiHatVoice.noteheads[0].center.y, hiHatVoice.noteheads[1].center.y);
   assert.equal(hiHatGeometry.diagnostics.some(({ code }) => code === "GEOMETRY_COLLISION"), false);
   const hiHatSvg = renderScoreSvg(hiHatGeometry.geometry, { document: hiHatDocument }).svg;
-  assert.match(hiHatSvg, /data-glyph-id="notehead-x"/);
+  assert.match(hiHatSvg, /data-glyph-id="noteheadXBlack"/);
 
   const unmappedSource = source.replaceAll("P1-snare", "P1-cabasa").replaceAll("<instrument-name>Snare</instrument-name>", "<instrument-name>Cabasa</instrument-name>");
   const unmapped = parseMusicXml(unmappedSource);
@@ -469,7 +469,7 @@ test("attaches ordered grace notes, retains timing-steal semantics, and engraves
   assert.deepEqual(events.map(({ onsetPosition }) => onsetPosition), [{ numerator: 0, denominator: 1 }, { numerator: 1, denominator: 4 }]);
   const svg = renderScoreSvg(geometry.geometry, { document: parsed.document }).svg;
   assert.match(svg, /data-kind="grace note A4"/);
-  assert.match(svg, /data-glyph-id="grace-slash"/);
+  assert.match(svg, /data-primitive="grace-slash"/);
 });
 
 test("moves grace-note groups clear of direction marks and their principal note", async () => {

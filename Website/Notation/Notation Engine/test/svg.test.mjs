@@ -2,11 +2,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  GLYPH_CATALOG_VERSION,
+  BRAVURA_VERSION,
+  SMUFL_FONT_NAME,
+  accidentalGlyphName,
+  articulationGlyphName,
+  clefGlyphName,
   engraveScore,
-  glyphCatalog,
-  glyphDefinition,
+  flagGlyphName,
+  hasSmuflGlyph,
+  noteheadGlyphName,
   renderScoreSvg,
+  restGlyphName,
+  smuflGlyphMetrics,
+  timeSignatureDigitGlyphName,
   validateScore,
 } from "../dist/index.js";
 
@@ -16,24 +24,44 @@ async function fixture() {
   return JSON.parse(await readFile(fixturePath, "utf8"));
 }
 
-test("catalogs every Phase 5 fixture glyph with owned provenance and positive metrics", () => {
-  assert.equal(GLYPH_CATALOG_VERSION, "phase-7-v4");
-  const catalog = glyphCatalog();
+test("resolves every drawn glyph to a pinned SMuFL name and positive Bravura metrics", () => {
+  assert.equal(SMUFL_FONT_NAME, "Bravura");
+  assert.equal(BRAVURA_VERSION, 1.482);
   const expected = [
-    "notehead-filled", "notehead-open", "notehead-whole", "notehead-x", "notehead-diamond", "notehead-triangle", "notehead-square", "grace-slash", "rest-quarter",
-    "accidental-sharp", "dot", "flag", "beam", "stem", "tie", "slur",
-    "staff-line", "ledger-line", "clef-g", "clef-f", "clef-c", "clef-percussion",
-    "key-signature-sharp", "key-signature-flat", "key-signature-natural",
-    "time-signature", "segno", "coda", "articulation-staccato", "articulation-staccatissimo", "articulation-accent", "articulation-marcato", "articulation-tenuto", "snap-pizzicato", "open-string", "text-fallback",
+    "noteheadBlack", "noteheadHalf", "noteheadWhole", "noteheadXBlack", "noteheadDiamondBlack", "noteheadTriangleUpBlack", "noteheadSquareBlack",
+    "graceNoteSlashStemUp", "restWhole", "restHalf", "restQuarter", "rest8th",
+    "accidentalSharp", "accidentalFlat", "accidentalNatural", "accidentalDoubleSharp", "accidentalDoubleFlat", "augmentationDot",
+    "gClef", "fClef", "cClef", "unpitchedPercussionClef1", "segno", "coda",
+    "articStaccatoAbove", "articStaccatissimoAbove", "articAccentAbove", "articMarcatoAbove", "articTenutoAbove",
+    "pluckedSnapPizzicatoAbove", "timeSig0", "timeSig4", "timeSig6", "timeSig8",
   ];
-  for (const id of expected) {
-    const glyph = glyphDefinition(id);
-    assert.equal(glyph.provenance, "m-sharing-original");
-    assert.ok(glyph.metrics.width > 0);
-    assert.ok(glyph.metrics.height > 0);
-    assert.ok(glyph.metrics.advance > 0);
-    assert.ok(catalog.some((item) => item.id === id));
+  for (const name of expected) {
+    assert.ok(hasSmuflGlyph(name), `missing pinned SMuFL glyph: ${name}`);
+    const metrics = smuflGlyphMetrics(name);
+    assert.ok(metrics.width > 0);
+    assert.ok(metrics.height > 0);
+    assert.ok(metrics.advance > 0);
   }
+});
+
+test("every name produced by the engine glyph mappings exists in the pinned font", () => {
+  const names = new Set();
+  for (const shape of ["normal", "x", "diamond", "triangle", "square"]) {
+    for (const filled of [true, false]) {
+      for (const whole of [true, false]) names.add(noteheadGlyphName(shape, filled, whole));
+    }
+  }
+  for (const value of [1, 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0078125]) names.add(restGlyphName(value));
+  for (const alter of [-2, -1, 0, 1, 2]) names.add(accidentalGlyphName(alter));
+  for (const sign of ["G", "F", "C", "percussion"]) names.add(clefGlyphName(sign));
+  for (const value of ["staccato", "staccatissimo", "accent", "strong-accent", "marcato", "tenuto"]) {
+    for (const placement of ["above", "below", undefined]) names.add(articulationGlyphName(value, placement));
+  }
+  for (let count = 1; count <= 6; count += 1) {
+    for (const direction of ["up", "down"]) names.add(flagGlyphName(count, direction));
+  }
+  for (let digit = 0; digit <= 9; digit += 1) names.add(timeSignatureDigitGlyphName(digit));
+  for (const name of names) assert.ok(hasSmuflGlyph(name), `mapping produced a missing glyph: ${name}`);
 });
 
 test("renders the owned geometry fixture as deterministic, source-linked SVG", async () => {
@@ -48,18 +76,18 @@ test("renders the owned geometry fixture as deterministic, source-linked SVG", a
   assert.deepEqual(first.diagnostics, []);
   assert.match(first.svg, /^<svg /);
   assert.match(first.svg, /data-renderer="m-sharing-notation-svg"/);
-  assert.match(first.svg, /data-glyph-catalog="phase-7-v4"/);
-  assert.match(first.svg, /id="msharing-notehead-filled-note-1-pitch-0"/);
+  assert.match(first.svg, /data-glyph-font="Bravura"/);
+  assert.match(first.svg, /id="msharing-noteheadBlack-note-1-pitch-0"/);
   assert.match(first.svg, /data-source-id="note-1"/);
   assert.match(first.svg, /data-event-id="note-1"/);
   assert.match(first.svg, /data-kind="direction"/);
   assert.match(first.svg, /data-kind="lyric"/);
   assert.match(first.svg, /data-kind="articulation"[^>]+aria-label="staccato"/);
-  assert.match(first.svg, /data-glyph-id="tie"/);
-  assert.match(first.svg, /data-glyph-id="clef-f"/);
+  assert.match(first.svg, /data-primitive="tie"/);
+  assert.match(first.svg, /data-glyph-id="fClef"/);
   assert.match(first.svg, /data-octave-change="-1"/);
-  assert.match(first.svg, /data-glyph-id="key-signature-flat"/);
-  assert.match(first.svg, /data-glyph-id="time-signature"/);
+  assert.match(first.svg, /data-glyph-id="accidentalFlat"/);
+  assert.match(first.svg, /data-kind="time-signature"/);
   assert.match(first.svg, /aria-label="Measure measure-1"/);
   assert.doesNotMatch(first.svg, /undefined|null/);
   assertSvgBoundsEncloseAllMetadata(first.svg);
@@ -71,7 +99,7 @@ test("anchors the treble-clef spiral to its declared G line and renders its full
   const { svg, diagnostics } = renderScoreSvg(geometry, { document });
   assert.deepEqual(diagnostics, []);
 
-  const clef = svg.match(/<g[^>]*data-glyph-id="clef-g"[^>]*>/)?.[0];
+  const clef = svg.match(/<g[^>]*data-glyph-id="gClef"[^>]*>/)?.[0];
   assert.ok(clef);
   const referenceY = Number(clef.match(/data-reference-y="([^"]+)"/)?.[1]);
   const referenceLine = Number(clef.match(/data-clef-line="([^"]+)"/)?.[1]);
@@ -85,13 +113,13 @@ test("anchors the treble-clef spiral to its declared G line and renders its full
   assert.equal(referenceY, staff.lineY[1]);
   assert.ok(clefY < staff.lineY[0]);
   assert.ok(clefY + clefHeight > staff.lineY[4]);
-  assert.equal(clefHeight, staffSpace * glyphDefinition("clef-g").metrics.height);
+  assert.equal(clefHeight, staffSpace * smuflGlyphMetrics("gClef").height);
   assertSvgBoundsEncloseAllMetadata(svg);
-  const clefMarkup = svg.match(/<g[^>]*data-glyph-id="clef-g"[^>]*>.*?<\/g>/)?.[0];
+  const clefMarkup = svg.match(/<g[^>]*data-glyph-id="gClef"[^>]*>.*?<\/g>/)?.[0];
   assert.ok(clefMarkup);
   const path = clefMarkup.match(/<path d="([^"]+)"/)?.[1] ?? "";
   assert.ok((path.match(/\bC\b/g) ?? []).length >= 14, "the G clef includes a turned upper loop, G-line spiral, and lower curl");
-  assert.match(clefMarkup, /stroke-linecap="round" stroke-linejoin="round"/);
+  assert.match(clefMarkup, /fill="currentColor"/);
 });
 
 test("exposes an accessible name and stable staff/measure/voice reading order", async () => {
@@ -156,7 +184,7 @@ test("renders owned ledger lines for out-of-staff notes", async () => {
   const geometry = engraveScore(ledgerDocument).geometry;
   const result = renderScoreSvg(geometry, { document: ledgerDocument });
   assert.deepEqual(result.diagnostics, []);
-  assert.match(result.svg, /data-glyph-id="ledger-line"/);
+  assert.match(result.svg, /data-primitive="ledger-line"/);
   assertSvgBoundsEncloseAllMetadata(result.svg);
 });
 

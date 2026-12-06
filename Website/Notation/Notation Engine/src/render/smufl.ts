@@ -1,0 +1,170 @@
+import type { Rect } from "../geometry/primitives.js";
+import {
+  BRAVURA_VERSION,
+  SMUFL_FONT_NAME,
+  SMUFL_GLYPH_DATA,
+  SMUFL_UNITS_PER_EM,
+  SMUFL_UNITS_PER_STAFF_SPACE,
+  type SmuflGlyphData,
+} from "./bravura-glyphs.js";
+
+export { BRAVURA_VERSION, SMUFL_FONT_NAME, SMUFL_GLYPH_DATA, SMUFL_UNITS_PER_EM, SMUFL_UNITS_PER_STAFF_SPACE };
+export type { SmuflGlyphData };
+
+export type NoteheadShapeName = "normal" | "x" | "diamond" | "triangle" | "square";
+export type GlyphDirection = "up" | "down";
+export type ArticulationPlacement = "above" | "below" | undefined;
+
+export interface SmuflGlyphMetrics {
+  readonly width: number;
+  readonly height: number;
+  readonly advance: number;
+}
+
+export interface PlacedSmuflGlyph {
+  readonly d: string;
+  readonly transform: string;
+}
+
+export interface PlacedSmuflGlyphAtOrigin extends PlacedSmuflGlyph {
+  readonly bounds: Rect;
+}
+
+export function smuflGlyphNames(): readonly string[] {
+  return Object.keys(SMUFL_GLYPH_DATA);
+}
+
+export function hasSmuflGlyph(name: string): boolean {
+  return Object.prototype.hasOwnProperty.call(SMUFL_GLYPH_DATA, name);
+}
+
+export function smuflGlyph(name: string): SmuflGlyphData | undefined {
+  return hasSmuflGlyph(name) ? SMUFL_GLYPH_DATA[name] : undefined;
+}
+
+export function requireSmuflGlyph(name: string): SmuflGlyphData {
+  const glyph = smuflGlyph(name);
+  if (glyph === undefined) throw new Error(`Unknown SMuFL glyph: ${name}`);
+  return glyph;
+}
+
+/** Glyph bounds and advance in staff spaces, derived from the pinned SMuFL metadata. */
+export function smuflGlyphMetrics(name: string): SmuflGlyphMetrics {
+  const glyph = requireSmuflGlyph(name);
+  return {
+    width: (glyph.bBoxNE[0] - glyph.bBoxSW[0]) / SMUFL_UNITS_PER_STAFF_SPACE,
+    height: (glyph.bBoxNE[1] - glyph.bBoxSW[1]) / SMUFL_UNITS_PER_STAFF_SPACE,
+    advance: glyph.advance / SMUFL_UNITS_PER_STAFF_SPACE,
+  };
+}
+
+/**
+ * Maps a SMuFL outline onto an SVG rectangle. The stored outline is y-up in
+ * font units; the returned transform flips y into SVG space and scales the
+ * glyph bounding box onto `rect`, so layout geometry keeps its own numbers.
+ */
+export function placeSmuflGlyph(name: string, rect: Rect): PlacedSmuflGlyph {
+  const glyph = requireSmuflGlyph(name);
+  const [southWestX, southWestY] = glyph.bBoxSW;
+  const [northEastX, northEastY] = glyph.bBoxNE;
+  const glyphWidth = northEastX - southWestX;
+  const glyphHeight = northEastY - southWestY;
+  const scaleX = glyphWidth === 0 ? 1 : rect.width / glyphWidth;
+  const scaleY = glyphHeight === 0 ? 1 : rect.height / glyphHeight;
+  const translateX = rect.x - southWestX * scaleX;
+  const translateY = rect.y + northEastY * scaleY;
+  return {
+    d: glyph.path,
+    transform: `translate(${formatNumber(translateX)} ${formatNumber(translateY)}) scale(${formatNumber(scaleX)} ${formatNumber(-scaleY)})`,
+  };
+}
+
+/**
+ * Places a SMuFL glyph at its own origin (the glyph reference point) at the
+ * natural SMuFL size for `staffSpace`. Clefs and other anchored glyphs use
+ * this so the reference line, not the bounding box, is what stays fixed.
+ */
+export function placeSmuflGlyphAtOrigin(name: string, originX: number, originY: number, staffSpace: number): PlacedSmuflGlyphAtOrigin {
+  const glyph = requireSmuflGlyph(name);
+  const scale = staffSpace / SMUFL_UNITS_PER_STAFF_SPACE;
+  const [southWestX, southWestY] = glyph.bBoxSW;
+  const [northEastX, northEastY] = glyph.bBoxNE;
+  return {
+    d: glyph.path,
+    transform: `translate(${formatNumber(originX)} ${formatNumber(originY)}) scale(${formatNumber(scale)} ${formatNumber(-scale)})`,
+    bounds: {
+      x: originX + southWestX * scale,
+      y: originY - northEastY * scale,
+      width: (northEastX - southWestX) * scale,
+      height: (northEastY - southWestY) * scale,
+    },
+  };
+}
+
+export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, whole: boolean): string {
+  const suffix = whole ? "Whole" : filled ? "Black" : "Half";
+  if (shape === "x") return `noteheadX${suffix}`;
+  if (shape === "diamond") return `noteheadDiamond${suffix}`;
+  if (shape === "triangle") return `noteheadTriangleUp${suffix}`;
+  if (shape === "square") return filled ? "noteheadSquareBlack" : "noteheadSquareWhite";
+  return whole ? "noteheadWhole" : filled ? "noteheadBlack" : "noteheadHalf";
+}
+
+export function restGlyphName(durationValue: number): string {
+  if (durationValue >= 1) return "restWhole";
+  if (durationValue >= 0.5) return "restHalf";
+  if (durationValue >= 0.25) return "restQuarter";
+  if (durationValue >= 0.125) return "rest8th";
+  if (durationValue >= 0.0625) return "rest16th";
+  if (durationValue >= 0.03125) return "rest32nd";
+  if (durationValue >= 0.015625) return "rest64th";
+  return "rest128th";
+}
+
+export function accidentalGlyphName(alter: number): string | undefined {
+  if (alter === 1) return "accidentalSharp";
+  if (alter === -1) return "accidentalFlat";
+  if (alter === 0) return "accidentalNatural";
+  if (alter === 2) return "accidentalDoubleSharp";
+  if (alter === -2) return "accidentalDoubleFlat";
+  return undefined;
+}
+
+export function clefGlyphName(sign: string): string | undefined {
+  if (sign === "G") return "gClef";
+  if (sign === "F") return "fClef";
+  if (sign === "C") return "cClef";
+  if (sign === "percussion") return "unpitchedPercussionClef1";
+  return undefined;
+}
+
+const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
+  staccato: "articStaccato",
+  staccatissimo: "articStaccatissimo",
+  accent: "articAccent",
+  "strong-accent": "articMarcato",
+  marcato: "articMarcato",
+  tenuto: "articTenuto",
+};
+
+export function articulationGlyphName(value: string, placement: ArticulationPlacement): string | undefined {
+  const stem = ARTICULATION_GLYPHS[value];
+  if (stem === undefined) return undefined;
+  return `${stem}${placement === "below" ? "Below" : "Above"}`;
+}
+
+const FLAG_COUNTS: Readonly<Record<number, string>> = { 1: "8th", 2: "16th", 3: "32nd", 4: "64th", 5: "128th" };
+
+export function flagGlyphName(count: number, direction: GlyphDirection): string {
+  const name = FLAG_COUNTS[Math.min(5, Math.max(1, count))];
+  return `flag${name}${direction === "down" ? "Down" : "Up"}`;
+}
+
+export function timeSignatureDigitGlyphName(digit: number): string {
+  if (!Number.isInteger(digit) || digit < 0 || digit > 9) throw new Error(`Not a time-signature digit: ${digit}`);
+  return `timeSig${digit}`;
+}
+
+function formatNumber(value: number): string {
+  return Number(value.toFixed(6)).toString();
+}

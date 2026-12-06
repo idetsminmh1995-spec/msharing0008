@@ -78,7 +78,7 @@ test("places close chord symbols and articulations deterministically and renders
   const firstSvg = renderScoreSvg(first.geometry, { document });
   const secondSvg = renderScoreSvg(first.geometry, { document });
   assert.deepEqual(firstSvg, secondSvg);
-  for (const glyph of ["articulation-staccato", "articulation-accent", "articulation-tenuto", "articulation-marcato", "articulation-staccatissimo"]) assert.match(firstSvg.svg, new RegExp(`data-glyph-id="${glyph}"`));
+  for (const glyph of ["articStaccato", "articAccent", "articTenuto", "articMarcato", "articStaccatissimo"]) assert.match(firstSvg.svg, new RegExp(`data-glyph-id="${glyph}(Above|Below)"`));
   assert.match(firstSvg.svg, /data-glyph-id="text-fallback"[^>]+aria-label="breath like"/);
   assert.match(firstSvg.svg, /data-source-id="part-1-measure-1-harmony-1"/);
   assert.match(firstSvg.svg, /data-placement="below"/);

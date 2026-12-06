@@ -104,7 +104,7 @@ test("advanced beaming survives owned multi-measure layout, collision resolution
   assert.equal((pageSvg.match(/data-kind="beam up"/g) ?? []).length, 3);
   const renderedMeasureIds = [...pageSvg.matchAll(/data-kind="measure" data-source-id="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(renderedMeasureIds, measures.map(({ sourceId }) => sourceId));
-  assert.match(pageSvg, /data-glyph-id="beam"/);
+  assert.match(pageSvg, /data-primitive="beam"/);
 
   const exported = exportMusicXml(parsed.document);
   assert.deepEqual(exported.diagnostics, []);

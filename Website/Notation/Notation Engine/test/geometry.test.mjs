@@ -108,7 +108,7 @@ test("resolves bounded same-staff beam/notehead collisions deterministically", (
   const firstSvg = renderScoreSvg(first.geometry, { title: document.title, description: "bounded beam collision" });
   const secondSvg = renderScoreSvg(second.geometry, { title: document.title, description: "bounded beam collision" });
   assert.deepEqual(firstSvg, secondSvg);
-  assert.match(firstSvg.svg, /data-glyph-id="beam"/);
+  assert.match(firstSvg.svg, /data-primitive="beam"/);
 });
 
 test("reports voice collisions and unmatched ties without throwing", () => {
