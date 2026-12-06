@@ -468,6 +468,9 @@ export const SMUFL_ANCHORS: Readonly<Record<string, Readonly<Record<string, Smuf
   "dynamicZ": {
     "opticalCenter": [0.5, 0],
   },
+  "wiggleTrill": {
+    "repeatOffset": [0.948, 0],
+  },
   "flag8thUp": {
     "graceNoteSlashNE": [1.284, -0.796],
     "graceNoteSlashSW": [-0.644, -2.456],
@@ -1904,6 +1907,48 @@ export const SMUFL_GLYPH_DATA: Readonly<Record<string, SmuflGlyphData>> = {
     bBoxSW: [0, 0],
     bBoxNE: [750, 532],
     path: "M 750 0 L 750 32 L 512 32 L 391 520 C 389 527 383 532 375 532 C 365 532 359 527 357 520 L 237 32 L 0 32 L 0 0 L 249 0 C 256 0 263 5 265 12 L 374 455 L 484 12 C 485 5 492 0 499 0 Z",
+  },
+  "tremolo1": {
+    codepoint: 0xE220,
+    advance: 150,
+    bBoxSW: [-150, -93],
+    bBoxNE: [150, 94],
+    path: "M 150 -31 L 150 94 L -150 32 L -150 -93 Z",
+  },
+  "tremolo2": {
+    codepoint: 0xE221,
+    advance: 149,
+    bBoxSW: [-151, -187],
+    bBoxNE: [149, 187],
+    path: "M 149 62 L 149 187 L -151 125 L -151 0 Z M 149 1 L -151 -62 L -151 -187 L 149 -124 Z",
+  },
+  "tremolo3": {
+    codepoint: 0xE222,
+    advance: 150,
+    bBoxSW: [-150, -280],
+    bBoxNE: [150, 278],
+    path: "M 150 153 L 150 278 L -150 215 L -150 90 Z M 150 91 L -150 29 L -150 -96 L 150 -34 Z M 150 -93 L -150 -155 L -150 -280 L 150 -218 Z",
+  },
+  "tremolo4": {
+    codepoint: 0xE223,
+    advance: 149,
+    bBoxSW: [-150, -370],
+    bBoxNE: [150, 374],
+    path: "M 150 249 L 150 374 L -150 312 L -150 187 Z M 150 63 L 150 188 L -150 125 L -150 0 Z M 150 1 L -150 -61 L -150 -186 L 150 -124 Z M 150 -183 L -150 -245 L -150 -370 L 150 -308 Z",
+  },
+  "tremolo5": {
+    codepoint: 0xE224,
+    advance: 149,
+    bBoxSW: [-151, -460],
+    bBoxNE: [150, 470],
+    path: "M 149 345 L 149 470 L -151 408 L -151 283 Z M 149 284 L -151 221 L -151 96 L 149 159 Z M 150 -27 L 150 98 L -150 35 L -150 -90 Z M 150 -89 L -150 -151 L -150 -276 L 150 -214 Z M 150 -273 L -150 -335 L -150 -460 L 150 -398 Z",
+  },
+  "wiggleTrill": {
+    codepoint: 0xEAA4,
+    advance: 237,
+    bBoxSW: [-36, 98],
+    bBoxNE: [270, 209],
+    path: "M -30 121 C -14 121 3 135 13 145 C 17 148 25 151 31 151 C 83 151 84 98 155 98 C 176 98 212 108 250 142 C 262 154 270 166 270 173 C 270 175 269 177 267 178 C 266 179 265 179 263 179 C 255 179 242 173 228 162 C 224 160 215 156 207 156 C 155 156 154 209 84 209 C 62 209 28 194 -3 169 L -23 151 C -32 141 -36 133 -36 127 C -36 123 -34 121 -30 121 Z",
   },
   "ottavaAlta": {
     codepoint: 0xE511,

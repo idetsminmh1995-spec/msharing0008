@@ -11,6 +11,7 @@ import {
   ornamentGlyphName,
   ottavaGlyphName,
   pedalGlyphName,
+  tremoloGlyphName,
   tupletDigitGlyphName,
   hasSmuflGlyph,
   noteheadGlyphName,
@@ -84,6 +85,10 @@ test("every glyph the engine can ask for is pinned in Bravura", () => {
     }
   }
   for (let digit = 0; digit <= 9; digit += 1) names.add(tupletDigitGlyphName(digit));
+  for (let marks = 1; marks <= 5; marks += 1) {
+    const glyph = tremoloGlyphName(marks);
+    if (glyph !== undefined) names.add(glyph);
+  }
   for (const value of ["start", "continue", "stop", "change"]) {
     const glyph = pedalGlyphName(value);
     if (glyph !== undefined) names.add(glyph);
@@ -92,7 +97,7 @@ test("every glyph the engine can ask for is pinned in Bravura", () => {
     const glyph = ottavaGlyphName("8", placement);
     if (glyph !== undefined) names.add(glyph);
   }
-  for (const glyph of ["segno", "coda", "pluckedSnapPizzicatoAbove", "pluckedSnapPizzicatoBelow", "graceNoteSlashStemUp", "graceNoteSlashStemDown", "dynamicCrescendoHairpin", "dynamicDiminuendoHairpin", "timeSigCommon", "timeSigCutCommon", "augmentationDot", "repeatDot"]) names.add(glyph);
+  for (const glyph of ["segno", "coda", "pluckedSnapPizzicatoAbove", "pluckedSnapPizzicatoBelow", "graceNoteSlashStemUp", "graceNoteSlashStemDown", "dynamicCrescendoHairpin", "dynamicDiminuendoHairpin", "timeSigCommon", "timeSigCutCommon", "augmentationDot", "repeatDot", "wiggleTrill"]) names.add(glyph);
 
   const missing = [...names].filter((name) => name !== "noteheadNull" && !hasSmuflGlyph(name));
   assert.deepEqual(missing, []);

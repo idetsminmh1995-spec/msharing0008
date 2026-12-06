@@ -84,6 +84,11 @@ export interface BeamMarker {
   readonly value: "begin" | "continue" | "end" | "forward hook" | "backward hook";
 }
 
+export interface TremoloMark {
+  readonly marks: 1 | 2 | 3 | 4 | 5;
+  readonly type: "single" | "start" | "stop";
+}
+
 export type OrnamentName = "trill" | "mordent" | "inverted-mordent" | "turn" | "inverted-turn" | "delayed-turn" | "delayed-inverted-turn" | "vertical-turn" | "shake" | "haydn";
 
 export type FermataType = "normal" | "angled" | "square" | "double-angled" | "double-square" | "double-dot" | "half-curve" | "curlew";
@@ -112,6 +117,8 @@ export interface NoteEvent {
   readonly tuplet?: TupletRatio;
   readonly fermatas?: readonly FermataMark[];
   readonly ornaments?: readonly OrnamentName[];
+  readonly tremolo?: TremoloMark;
+  readonly wavyLine?: "start" | "stop" | "continue";
   readonly tieStart?: boolean;
   readonly tieStop?: boolean;
   readonly slurStart?: boolean;
@@ -154,6 +161,8 @@ export interface UnpitchedEvent {
   readonly tuplet?: TupletRatio;
   readonly fermatas?: readonly FermataMark[];
   readonly ornaments?: readonly OrnamentName[];
+  readonly tremolo?: TremoloMark;
+  readonly wavyLine?: "start" | "stop" | "continue";
 }
 
 export interface ChordEvent {
@@ -199,6 +208,8 @@ export interface DirectionMark {
   readonly beatUnitDots?: number;
   /** Optional MusicXML navigation target label for segno/coda marks. */
   readonly targetId?: string;
+  /** MusicXML direction onset within the measure. */
+  readonly onsetPosition?: TimingPosition;
 }
 
 export interface NavigationControl {

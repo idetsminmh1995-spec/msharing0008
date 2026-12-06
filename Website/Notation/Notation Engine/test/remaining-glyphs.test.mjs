@@ -90,6 +90,70 @@ test("the editor layout path renders the new marks", () => {
   assert.match(rendered.pages.map((page) => page.svg).join(""), /data-glyph-id="fermataShortBelow"/);
 });
 
+test("time-modification supplies the tuplet ratio and bracket", () => {
+  const tm = '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
+  const note = (step) => `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${tm}</note>`;
+  const parsed = documentFrom(score({ notes: note("C") + note("D") + note("E"), divisions: "4" }));
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events.map((event) => event.tuplet), [{ actual: 3, normal: 2 }, { actual: 3, normal: 2 }, { actual: 3, normal: 2 }]);
+  const svg = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-kind="tuplet"/);
+  assert.match(svg, /data-glyph-id="tuplet3"/);
+});
+
+test("15ma and 22ma ottava use the documented text fallback", () => {
+  const parsed = documentFrom(score({ direction: '<direction><direction-type><octave-shift type="down" size="15"/></direction-type></direction>' }));
+  assert.equal(parsed.document.parts[0].staves[0].measures[0].directions[0].kind, "ottava");
+  const svg = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-direction-kind="ottava"/);
+  assert.match(svg, />15mb</);
+  assert.match(exportMusicXml(parsed.document).source, /<octave-shift type="down" size="15"\/>/);
+});
+
+test("tremolo uses the tremolo1-tremolo5 glyph family", () => {
+  const parsed = documentFrom(score({ notes: '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type><notations><tremolo type="single">3</tremolo></notations></note>' }));
+  const event = parsed.document.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.tremolo, { marks: 3, type: "single" });
+  const svg = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-glyph-id="tremolo3"/);
+  assert.match(exportMusicXml(parsed.document).source, /<tremolo type="single">3<\/tremolo>/);
+});
+
+test("wavy-line trill extensions use wiggleTrill", () => {
+  const start = '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notations><ornaments><wavy-line type="start"/></ornaments></notations></note>';
+  const stop = '<note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notations><ornaments><wavy-line type="stop"/></ornaments></notations></note>';
+  const parsed = documentFrom(score({ notes: start + stop, divisions: "4" }));
+  const events = parsed.document.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].wavyLine, "start");
+  assert.equal(events[1].wavyLine, "stop");
+  const svg = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-kind="wavy-line"/);
+  assert.match(svg, /data-glyph-id="wiggleTrill"/);
+  assert.match(exportMusicXml(parsed.document).source, /<wavy-line type="start"\/>/);
+});
+
+test("pedal offsets place the marks and draw a same-measure span", () => {
+  const directions = '<direction><direction-type><pedal type="start"/></direction-type><offset>0</offset></direction><direction><direction-type><pedal type="stop"/></direction-type><offset>2</offset></direction>';
+  const parsed = documentFrom(score({ direction: directions, divisions: "4" }));
+  const dirs = parsed.document.parts[0].staves[0].measures[0].directions;
+  assert.deepEqual(dirs[0].onsetPosition, { numerator: 0, denominator: 1 });
+  assert.deepEqual(dirs[1].onsetPosition, { numerator: 1, denominator: 8 });
+  const svg = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-primitive="pedal-line"/);
+  assert.match(svg, /data-glyph-id="keyboardPedalPed"/);
+  assert.match(svg, /data-glyph-id="keyboardPedalUp"/);
+});
+
+test("repeat endings and navigation controls are drawn", () => {
+  const xml = `<score-partwise><part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list><part id="P1"><measure number="1"><barline location="right"><ending number="1" type="start"/></barline><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure><measure number="2"><barline location="left"><ending number="1" type="stop"/></barline><direction><sound dacapo="yes"/></direction><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
+  const parsed = documentFrom(xml);
+  const svg = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document }).svg;
+  assert.match(svg, /data-kind="ending"/);
+  assert.match(svg, /data-ending-type="start"/);
+  assert.match(svg, />1\.</);
+  assert.match(svg, />D\.C\.</);
+});
+
 test("common and cut time use their SMuFL glyphs", () => {
   const common = documentFrom(score({ time: '<time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>' }));
   assert.deepEqual(common.document.parts[0].staves[0].measures[0].meter, { beats: 4, beatUnit: 4, symbol: "common" });

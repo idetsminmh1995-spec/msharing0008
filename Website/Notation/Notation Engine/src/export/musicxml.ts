@@ -201,7 +201,14 @@ function noteXml(event: ScoreEvent, pitch: { readonly step: string; readonly alt
   if (fermatas.length > 0 && !chordTone) for (const fermata of fermatas) notations.push(`<fermata type="${escapeXml(fermata.type)}"${fermata.placement === undefined ? "" : ` placement="${fermata.placement}"`}/>`);
   const ornaments = "ornaments" in event ? event.ornaments ?? [] : [];
   const ornamentXml: Readonly<Record<string, string>> = { trill: "trill-mark", mordent: "mordent", "inverted-mordent": "inverted-mordent", turn: "turn", "inverted-turn": "inverted-turn", "delayed-turn": "delayed-turn", "delayed-inverted-turn": "delayed-inverted-turn", "vertical-turn": "vertical-turn", shake: "shake", haydn: "haydn" };
-  if (ornaments.length > 0 && !chordTone) notations.push(`<ornaments>${ornaments.map((ornament) => `<${ornamentXml[ornament] ?? "other-ornament"}/>`).join("")}</ornaments>`);
+  const wavyLine = "wavyLine" in event ? event.wavyLine : undefined;
+  const ornamentChildren = [
+    ...ornaments.map((ornament) => `<${ornamentXml[ornament] ?? "other-ornament"}/>`),
+    ...(wavyLine === undefined ? [] : [`<wavy-line type="${wavyLine}"/>`]),
+  ];
+  if (ornamentChildren.length > 0 && !chordTone) notations.push(`<ornaments>${ornamentChildren.join("")}</ornaments>`);
+  const tremolo = "tremolo" in event ? event.tremolo : undefined;
+  if (tremolo !== undefined && !chordTone) notations.push(`<tremolo type="${tremolo.type}">${tremolo.marks}</tremolo>`);
   const articulations = "articulations" in event ? event.articulations ?? [] : [];
   const articulationPlacement = "articulationPlacement" in event ? event.articulationPlacement : undefined;
   if (articulations.length > 0 || articulationPlacement !== undefined) notations.push(`<articulations${articulationPlacement === undefined ? "" : ` placement="${articulationPlacement}"`}>${articulations.map((item) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(item) ? `<${item}/>` : `<other-articulation>${escapeXml(item)}</other-articulation>`).join("")}</articulations>`);

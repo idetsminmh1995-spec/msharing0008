@@ -32,8 +32,12 @@ import {
   dotsForEvent,
   fermataMark,
   flagForDuration,
+  endingMark,
   ornamentMark,
+  pedalLineMark,
+  tremoloMark,
   tupletMark,
+  wavyLineMark,
   graceSlashFor,
   hairpinMark,
   lyricExtenderMark,
@@ -1321,12 +1325,36 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
     for (const lyric of event.lyricSyllables ?? []) lyricAnchors.push({ verse: lyric.verse, x });
   }
   lyricAnchors.sort((left, right) => left.x - right.x || left.verse.localeCompare(right.verse, undefined, { numeric: true }));
-  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0), direction.placement === "below" ? lyricLaneContext : context));
   const measureDuration = Math.max(1e-9, context.meter.beats / context.meter.beatUnit);
   const xForPosition = (position: { readonly numerator: number; readonly denominator: number }): number => {
     const ratio = Math.max(0, Math.min(1, timingPositionValue(position) / measureDuration));
     return context.originX + context.staffSpace * 2 + ratio * (context.width - context.staffSpace * 4);
   };
+  const marks = (measure.directions ?? []).map((direction, index) => directionMark(direction, direction.kind === "navigation" || direction.onsetPosition === undefined ? firstX + (direction.kind === "navigation" ? index * context.staffSpace * 3.5 : 0) : xForPosition(direction.onsetPosition), direction.placement === "below" ? lyricLaneContext : context));
+  let pedalStart: number | undefined;
+  for (const direction of measure.directions ?? []) {
+    if (direction.kind !== "pedal") continue;
+    const x = direction.onsetPosition === undefined ? firstX : xForPosition(direction.onsetPosition);
+    if (direction.value === "start") pedalStart = x;
+    else if (direction.value === "stop" && pedalStart !== undefined) {
+      marks.push(pedalLineMark(`${direction.id}-line`, pedalStart, x, context));
+      pedalStart = undefined;
+    }
+  }
+  for (const [index, barline] of (measure.barlines ?? []).entries()) {
+    if (barline.ending === undefined) continue;
+    marks.push(endingMark(`${measure.id}-ending-${index + 1}`, barline.ending.number, barline.ending.type, context));
+  }
+  if (measure.voices.some((voice) => voice.events.length > 0)) for (const [index, control] of (measure.navigationControls ?? []).entries()) {
+    const label = control.kind === "da-capo"
+      ? "D.C."
+      : control.kind === "dal-segno"
+        ? `D.S.${control.targetId === undefined ? "" : ` al ${control.targetId}`}`
+        : control.kind === "to-coda"
+          ? `To Coda${control.targetId === undefined ? "" : ` ${control.targetId}`}`
+          : "Fine";
+    marks.push({ ...textMark(`${measure.id}-navigation-${index + 1}`, label, firstX + index * context.staffSpace * 3.5, context, false), kind: "direction", directionKind: "text" });
+  }
   for (const hairpin of (measure.hairpins ?? []).filter((candidate) => candidate.startMeasureId === undefined)) {
     const hairpinContext = hairpin.placement === "above" ? context : lyricLaneContext;
     marks.push(hairpinMark(hairpin, xForPosition(hairpin.startPosition), xForPosition(hairpin.endPosition), hairpinContext));
@@ -1405,6 +1433,28 @@ function collectMarks(measure: Measure, voices: readonly VoiceGeometry[], contex
       tupletGroup.push({ event, x });
     }
     flushTuplet();
+  }
+  for (const voice of measure.voices) {
+    let wavyStart: { readonly event: ScoreEvent; readonly x: number } | undefined;
+    const closeWavy = (endX: number): void => {
+      if (wavyStart !== undefined) marks.push(wavyLineMark(`${wavyStart.event.id}-wavy-line`, wavyStart.event.id, wavyStart.x - context.staffSpace * 0.2, endX + context.staffSpace * 0.4, context));
+      wavyStart = undefined;
+    };
+    for (const event of voice.events) {
+      if (!("wavyLine" in event) || event.wavyLine === undefined) continue;
+      const x = anchorByEvent.get(event.id)?.x ?? firstX;
+      if (event.wavyLine === "start") {
+        closeWavy(x);
+        wavyStart = { event, x };
+      } else if (event.wavyLine === "stop") {
+        closeWavy(x);
+      }
+    }
+    if (wavyStart !== undefined) closeWavy(wavyStart.x + context.staffSpace * 3);
+  }
+  for (const voice of measure.voices) for (const event of voice.events) {
+    if (!("tremolo" in event) || event.tremolo === undefined) continue;
+    marks.push(tremoloMark(`${event.id}-tremolo`, event.id, event.tremolo.marks, anchorByEvent.get(event.id)?.x ?? firstX, context));
   }
   for (const voice of measure.voices) for (const event of voice.events) {
     if (!("ornaments" in event) || event.ornaments === undefined) continue;

@@ -227,6 +227,7 @@ export {
   ornamentGlyphName,
   ottavaGlyphName,
   pedalGlyphName,
+  tremoloGlyphName,
   tupletDigitGlyphName,
   hasSmuflGlyph,
   noteheadGlyphName,

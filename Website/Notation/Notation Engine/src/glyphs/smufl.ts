@@ -283,6 +283,11 @@ export function dynamicGlyphName(value: string): string | undefined {
   return DYNAMIC_GLYPHS[value.trim().toLowerCase()];
 }
 
+export function tremoloGlyphName(marks: number): string | undefined {
+  if (marks < 1 || marks > 5 || !Number.isInteger(marks)) return undefined;
+  return `tremolo${marks}`;
+}
+
 export function pedalGlyphName(value: string): string | undefined {
   if (value === "start" || value === "continue") return "keyboardPedalPed";
   if (value === "stop") return "keyboardPedalUp";

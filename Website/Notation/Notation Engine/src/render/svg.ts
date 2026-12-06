@@ -24,6 +24,7 @@ import {
   ornamentGlyphName,
   ottavaGlyphName,
   pedalGlyphName,
+  tremoloGlyphName,
   tupletDigitGlyphName,
   noteheadGlyphName,
   placeSmuflGlyph,
@@ -413,6 +414,7 @@ function renderMark(item: MarkGeometry): string {
   if (item.kind === "direction" && item.directionKind === "ottava") {
     const glyph = ottavaGlyphName(item.value, item.placement);
     if (glyph !== undefined) return renderDirectionGlyph(item, glyph, event, placement);
+    return renderOttavaText(item, event, placement);
   }
   if (item.kind === "fermata") {
     const glyph = fermataGlyphName(item.value, item.placement);
@@ -421,6 +423,13 @@ function renderMark(item: MarkGeometry): string {
   if (item.kind === "ornament") {
     const glyph = ornamentGlyphName(item.value);
     if (glyph !== undefined) return renderOrnament(item, glyph, event);
+  }
+  if (item.kind === "ending") return renderEnding(item);
+  if (item.kind === "pedal-line") return renderPedalLine(item);
+  if (item.kind === "wavy-line") return renderWavyLine(item, event);
+  if (item.kind === "tremolo") {
+    const glyph = tremoloGlyphName(Number(item.value));
+    if (glyph !== undefined) return renderTremolo(item, glyph, event);
   }
   if (item.kind === "tuplet") return renderTuplet(item, event);
   if (item.kind === "hairpin") return renderHairpin(item, placement);
@@ -456,6 +465,37 @@ function renderDirectionGlyph(item: MarkGeometry, glyph: string, event: string, 
   return `<g id="${idFor(glyph, item.sourceId)}" data-kind="direction" data-direction-kind="${item.directionKind ?? "text"}" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="${glyph}" aria-label="${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
 }
 
+function renderEnding(item: MarkGeometry): string {
+  const y = item.bounds.y + item.bounds.height * 0.75;
+  const thickness = Math.max(0.8, item.bounds.height * 0.06);
+  const tick = item.bounds.height * 0.5;
+  const left = item.bounds.x;
+  const right = item.bounds.x + item.bounds.width;
+  const ticks = `${item.endingType === "start" ? `<line data-primitive="ending-start" x1="${formatNumber(left)}" y1="${formatNumber(y)}" x2="${formatNumber(left)}" y2="${formatNumber(y - tick)}" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>` : ""}${item.endingType === "stop" || item.endingType === "discontinue" ? `<line data-primitive="ending-stop" x1="${formatNumber(right)}" y1="${formatNumber(y)}" x2="${formatNumber(right)}" y2="${formatNumber(y - tick)}" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>` : ""}`;
+  const label = item.endingType === "start" ? `<text x="${formatNumber(left + item.bounds.height * 0.25)}" y="${formatNumber(y - tick * 0.8)}" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(item.bounds.height * 0.75)}" fill="currentColor">${escapeXml(item.value)}.</text>` : "";
+  return `<g id="${idFor("ending", item.sourceId)}" data-kind="ending" data-ending-type="${item.endingType ?? "start"}" data-value="${escapeXml(item.value)}" data-source-id="${escapeXml(item.sourceId)}" data-bounds="${rectString(item.bounds)}"><line data-primitive="ending-line" x1="${formatNumber(left)}" y1="${formatNumber(y)}" x2="${formatNumber(right)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(thickness)}"/>${ticks}${label}</g>`;
+}
+
+function renderPedalLine(item: MarkGeometry): string {
+  const y = item.bounds.y + item.bounds.height / 2;
+  return `<line id="${idFor("pedal-line", item.sourceId)}" data-kind="pedal-line" data-source-id="${escapeXml(item.sourceId)}" data-primitive="pedal-line" x1="${formatNumber(item.bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(item.bounds.x + item.bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(Math.max(0.8, item.bounds.height * 0.18))}" stroke-dasharray="2 2"/>`;
+}
+
+function renderWavyLine(item: MarkGeometry, event: string): string {
+  const unit = Math.max(item.bounds.height * 1.2, 1);
+  const count = Math.max(1, Math.round(item.bounds.width / unit));
+  const width = item.bounds.width / count;
+  const waves = Array.from({ length: count }, (_, index) => {
+    const bounds = { x: item.bounds.x + index * width, y: item.bounds.y, width, height: item.bounds.height };
+    return glyphPath("wiggleTrill", bounds);
+  }).join("");
+  return `<g id="${idFor("wavy-line", item.sourceId)}" data-kind="wavy-line" data-source-id="${escapeXml(item.sourceId)}"${event} data-glyph-id="wiggleTrill" aria-label="trill extension" data-bounds="${rectString(item.bounds)}">${waves}</g>`;
+}
+
+function renderTremolo(item: MarkGeometry, glyph: string, event: string): string {
+  return `<g id="${idFor("tremolo", item.sourceId)}" data-kind="tremolo" data-source-id="${escapeXml(item.sourceId)}"${event} data-glyph-id="${glyph}" aria-label="tremolo ${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${glyphPath(glyph, item.bounds)}</g>`;
+}
+
 function renderTuplet(item: MarkGeometry, event: string): string {
   const lineY = item.bounds.y + item.bounds.height * 0.8;
   const thickness = Math.max(0.8, item.bounds.height * 0.05);
@@ -472,6 +512,12 @@ function renderTuplet(item: MarkGeometry, event: string): string {
     return `<path data-glyph-id="${glyph}" d="${placed.d}" transform="${placed.transform}" fill="currentColor"/>`;
   }).join("");
   return `<g id="${idFor("tuplet", item.sourceId)}" data-kind="tuplet" data-source-id="${escapeXml(item.sourceId)}"${event} data-value="${escapeXml(item.value)}" aria-label="tuplet ${escapeXml(item.value)}" data-bounds="${rectString(item.bounds)}">${bracket}${number}</g>`;
+}
+
+function renderOttavaText(item: MarkGeometry, event: string, placement: string): string {
+  const suffix = item.placement === "below" ? "mb" : "ma";
+  const label = `${item.value}${suffix}`;
+  return `<text id="${idFor("direction", item.sourceId)}" data-kind="direction" data-direction-kind="ottava" data-source-id="${escapeXml(item.sourceId)}"${event}${placement} data-glyph-id="text-fallback" x="${formatNumber(item.anchor.x)}" y="${formatNumber(item.anchor.y)}" text-anchor="middle" dominant-baseline="middle" font-family="M Sharing Text, sans-serif" font-size="${formatNumber(Math.max(6, item.bounds.height * 0.9))}" fill="currentColor" aria-label="ottava ${label}">${escapeXml(label)}</text>`;
 }
 
 function renderMetronome(item: MarkGeometry, glyph: string, event: string, placement: string): string {

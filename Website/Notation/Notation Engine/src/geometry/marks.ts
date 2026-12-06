@@ -54,11 +54,12 @@ export interface SlurGeometry {
 }
 
 export interface MarkGeometry {
-  readonly kind: "direction" | "lyric" | "lyric-hyphen" | "text" | "articulation" | "technique" | "chord-symbol" | "hairpin" | "fermata" | "ornament" | "tuplet";
+  readonly kind: "direction" | "lyric" | "lyric-hyphen" | "text" | "articulation" | "technique" | "chord-symbol" | "hairpin" | "fermata" | "ornament" | "tremolo" | "wavy-line" | "tuplet" | "pedal-line" | "ending";
   /** The DirectionMark kind for a direction mark; the renderer picks its SMuFL glyph. */
   readonly directionKind?: "tempo" | "dynamic" | "text" | "navigation" | "pedal" | "ottava";
   readonly beatUnit?: number;
   readonly beatUnitDots?: number;
+  readonly endingType?: "start" | "stop" | "discontinue";
   /** Stable mark/direction identity. */
   readonly sourceId: string;
   /** Semantic note/chord that owns the mark, when applicable. */
@@ -233,9 +234,11 @@ export function directionMark(direction: DirectionMark, anchorX: number, context
         : undefined;
   const metrics = glyph === undefined ? undefined : smuflGlyphMetrics(glyph);
   const tempoMark = direction.kind === "tempo" && direction.beatUnit !== undefined;
+  const ottavaText = direction.kind === "ottava" && direction.value !== "8";
   const width = tempoMark
     ? context.staffSpace * (3.0 + direction.value.length * 0.5)
-    : metrics === undefined ? Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45) : metrics.width * context.staffSpace;
+    : ottavaText ? context.staffSpace * 2.6
+      : metrics === undefined ? Math.max(context.staffSpace, direction.value.length * context.staffSpace * 0.45) : metrics.width * context.staffSpace;
   const height = tempoMark ? context.staffSpace * 1.6 : metrics === undefined ? context.staffSpace * 1.1 : metrics.height * context.staffSpace;
   const y = direction.placement === "below" ? context.originY + context.staffSpace * 5.2 : context.originY - context.staffSpace * 2.2;
   return {
@@ -346,6 +349,63 @@ export function fermataMark(sourceId: string, eventId: string, type: string, pla
     eventId,
     ...(placement === undefined ? {} : { placement }),
     value: type,
+    anchor: { x: anchorX, y },
+    bounds: { x: anchorX - width / 2, y: y - height / 2, width, height },
+  };
+}
+
+export function endingMark(sourceId: string, number: string, type: "start" | "stop" | "discontinue", context: GeometryMeasureContext): MarkGeometry {
+  const startX = context.originX + context.staffSpace * 0.5;
+  const endX = context.originX + context.width - context.staffSpace * 0.5;
+  const width = Math.max(context.staffSpace * 1.2, endX - startX);
+  const height = context.staffSpace * 1.2;
+  const y = context.originY - context.staffSpace * 4.2;
+  return {
+    kind: "ending",
+    sourceId,
+    value: number,
+    endingType: type,
+    anchor: { x: startX + width / 2, y },
+    bounds: { x: startX, y: y - height / 2, width, height },
+  };
+}
+
+export function pedalLineMark(sourceId: string, startX: number, endX: number, context: GeometryMeasureContext): MarkGeometry {
+  const width = Math.max(context.staffSpace * 0.5, endX - startX);
+  const height = context.staffSpace * 0.5;
+  const y = context.originY + context.staffSpace * 5.2;
+  return {
+    kind: "pedal-line",
+    sourceId,
+    value: "pedal",
+    anchor: { x: startX + width / 2, y },
+    bounds: { x: startX, y: y - height / 2, width, height },
+  };
+}
+
+export function wavyLineMark(sourceId: string, eventId: string, startX: number, endX: number, context: GeometryMeasureContext): MarkGeometry {
+  const width = Math.max(context.staffSpace * 1.2, endX - startX);
+  const height = context.staffSpace * 1.2;
+  const y = context.originY - context.staffSpace * 2.2;
+  return {
+    kind: "wavy-line",
+    sourceId,
+    eventId,
+    value: "trill",
+    anchor: { x: startX + width / 2, y },
+    bounds: { x: startX, y: y - height / 2, width, height },
+  };
+}
+
+export function tremoloMark(sourceId: string, eventId: string, marks: number, anchorX: number, context: GeometryMeasureContext): MarkGeometry {
+  const width = context.staffSpace * 1.2;
+  const height = context.staffSpace * 1.2;
+  const y = context.originY - context.staffSpace * 2.2;
+  return {
+    kind: "tremolo",
+    sourceId,
+    eventId,
+    value: String(marks),
     anchor: { x: anchorX, y },
     bounds: { x: anchorX - width / 2, y: y - height / 2, width, height },
   };

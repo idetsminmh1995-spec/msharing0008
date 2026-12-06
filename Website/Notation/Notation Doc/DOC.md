@@ -4731,4 +4731,36 @@ bundle -> 488,354 bytes (under the 500,000-byte budget)
 
 ### Boundary
 
-The following remain partial or unsupported and are recorded in PLAN.md Section 9.1: wavy-line and tremolo ornaments, 15/22 ottava, pedal span lines and onset placement, `<time-modification>` tuplet propagation for events without `<notations><tuplet>`, and repeat endings/navigation relationships. Geometry-only marks (ties, slurs, beams, stems, staff/ledger lines, barlines) and text (tempo numbers, lyrics, chord symbols, titles, plain words) stay documented exceptions.
+The items this section listed as remaining were implemented in the boundary follow-up section below. The current partials are listed there and in PLAN.md Section 9.1. Geometry-only marks (ties, slurs, beams, stems, staff/ledger lines, barlines) and text (tempo numbers, lyrics, chord symbols, titles, plain words) stay documented exceptions.
+
+## 2026-12-06 — Boundary follow-ups: wavy-line, tremolo, 15/22 ottava, pedal offsets/spans, endings/navigation, time-modification
+
+**Status:** Implemented for the bounded subset below; the remaining partials are listed at the end.
+
+### What changed
+
+- **Time-modification.** `<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>` now supplies the tuplet ratio when `<notations><tuplet>` is absent. Every note in the group carries the ratio, so the tuplet bracket and number group correctly.
+- **Tremolo.** `<tremolo type="single|start|stop">1..5</tremolo>` is parsed into a `tremolo` field and drawn with `tremolo1`–`tremolo5`. The writer round-trips the element.
+- **Wavy-line.** `<wavy-line type="start|stop|continue">` is parsed into `wavyLine`; the renderer tiles `wiggleTrill` from the start event to the stop event (or a short span when no stop is present). The writer emits the child inside `<ornaments>`.
+- **15/22 ottava.** Sizes 15 and 22 are accepted and drawn with the documented text fallback (`15ma`/`15mb`, `22ma`/`22mb`) because SMuFL has no 15/22 glyph; the writer keeps the `size` attribute.
+- **Pedal offsets and spans.** `<direction><offset>N</offset>` is parsed into `DirectionMark.onsetPosition`; every direction is placed at its onset instead of the measure start. Pedal start/stop pairs in one measure get a dashed `pedal-line` span. The writer still emits the pedal glyph elements.
+- **Repeat endings and navigation.** A barline ending start/stop gets a bracket and the ending number; `D.C.`, `D.S.`, `Fine` and `To Coda` controls are drawn as text marks. The existing `navigation.test.mjs` traversal and round-trip tests remain green.
+- **Editor.** The browser bundle was rebuilt and published; `notation-editor.js` and `notation-editor.html` use `?v=2026-12-06b` so a browser that cached the previous bundle fetches the new one.
+
+### Verification
+
+```text
+npm run verify -> pass
+node --test test/*.test.mjs -> 290 passed, 0 failed
+pinned glyphs -> 230
+bundle -> 497,854 bytes (under the 500,000-byte budget; 2,146 bytes remain)
+```
+
+### Boundary
+
+- Pedal spans are paired within one measure; a start in one measure and a stop in another draw the glyphs but no connecting line.
+- Wavy-line spans are paired within one voice and one measure; a span that crosses a barline is not carried.
+- Tremolo `start`/`stop` pairs are drawn as individual marks, not as one multi-note span.
+- Ending brackets are drawn per measure and are contiguous across adjacent measures; there is no single multi-measure ending-span object.
+- Navigation control text is drawn only when the measure has at least one event, so an empty measure cannot overflow its allocated width.
+- 15/22 ottava stays a text fallback by design because SMuFL has no 15/22 glyph.
