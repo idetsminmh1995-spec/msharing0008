@@ -122,7 +122,7 @@ export function flagForDuration(stem: StemGeometry, duration: WrittenDuration, s
 export function dotCount(event: ScoreEvent): number {
   const value = event.duration.numerator / event.duration.denominator;
   if (!Number.isFinite(value) || value <= 0) return 0;
-  for (let dots = 3; dots >= 1; dots -= 1) {
+  for (let dots = 4; dots >= 1; dots -= 1) {
     const base = value / (2 - 1 / 2 ** dots);
     const log2 = Math.log2(base);
     if (Number.isInteger(log2) && log2 <= 0 && log2 >= -8) return dots;
@@ -134,13 +134,14 @@ export function isDottedDuration(event: ScoreEvent): boolean {
   return dotCount(event) > 0;
 }
 
-export function dotsForEvent(event: ScoreEvent, head: NoteheadGeometry | undefined, context: GeometryMeasureContext): DotGeometry[] {
+export function dotsForBounds(event: ScoreEvent, bounds: Rect, context: GeometryMeasureContext): DotGeometry[] {
   const count = dotCount(event);
-  if (head === undefined || count === 0) return [];
+  if (count === 0) return [];
   const radius = context.staffSpace * smuflGlyphMetrics("augmentationDot").width / 2;
+  const centerY = bounds.y + bounds.height / 2;
   const dots: DotGeometry[] = [];
   for (let index = 0; index < count; index += 1) {
-    const center = { x: head.bounds.x + head.bounds.width + radius * 2.2 * (index + 1), y: head.center.y };
+    const center = { x: bounds.x + bounds.width + radius * 2.2 * (index + 1), y: centerY };
     dots.push({
       kind: "dot",
       sourceId: event.id,
@@ -150,6 +151,10 @@ export function dotsForEvent(event: ScoreEvent, head: NoteheadGeometry | undefin
     });
   }
   return dots;
+}
+
+export function dotsForEvent(event: ScoreEvent, head: NoteheadGeometry | undefined, context: GeometryMeasureContext): DotGeometry[] {
+  return head === undefined ? [] : dotsForBounds(event, head.bounds, context);
 }
 
 export function dotForEvent(event: ScoreEvent, head: NoteheadGeometry | undefined, context: GeometryMeasureContext): DotGeometry | undefined {

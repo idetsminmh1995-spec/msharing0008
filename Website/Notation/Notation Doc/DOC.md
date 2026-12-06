@@ -4242,6 +4242,41 @@ git diff --check -> pass
 - The spacing law reserves notehead/rest, dots and accidental widths plus a 0.35-staff-space gap; it is not a full optical spacing engine, and an overfull measure still diagnoses.
 - Ties and slurs stay computed lenses (SMuFL defines no tie/slur glyph); only their thicknesses come from `engravingDefaults`.
 
+## 2026-12-06 — Note-shape boundary extensions, part 3: shape notes, dotted rests, four dots, power-law spacing
+
+**Status:** Implemented and verified. This section continues the part-2 boundary extension.
+
+### Completed work
+
+- **Shape-note values draw the bundled `noteShape...` glyphs.** `NoteheadShapeName` adds `shape-do`, `shape-re`, `shape-mi`, `shape-fa`, `shape-fa-up`, `shape-so`, `shape-la` and `shape-ti` (25 bounded shapes). MusicXML `<notehead>do|re|mi|fa|fa up|so|la|ti</notehead>` and MEI `head.shape` populate them. The mapping uses SMuFL's shape-note family: do -> `noteShapeIsoscelesTriangle`, re -> `noteShapeMoon`, mi -> `noteShapeDiamond`, fa -> `noteShapeTriangleRight`, fa up/ti -> `noteShapeTriangleUp`, so -> `noteShapeSquare`, la -> `noteShapeKeystone`. Filled heads use `...Black`; half/whole heads use `...White`.
+- **Dotted rests draw dots.** The rest branch of `engraveVoice()` now calls `dotsForBounds()`, so a dotted quarter/half/whole rest gets the same augmentation dot as a note. `dotsForBounds()` is the shared builder; `dotsForEvent()` wraps it for a notehead, and both are exported.
+- **Four dots.** `dotCount()` now recognises one to four dots over a power-of-two base (`31/64` is a quadruple-dotted quarter). `dotsForEvent()` / `dotsForBounds()` draw every dot.
+- **Power-law horizontal spacing.** The proportional share is now `(onset / measureWholeNotes) ** 0.6` instead of the linear fraction, so a short onset at the start of a measure receives a super-linear share of the remaining width. The minimum-width reservation (notehead/rest + dots + accidentals + 0.35 gap) is unchanged, and the table is still shared across a part's staves. The beam distance bound widened from 5 to 8 staff spaces so the wider short-note gaps still beam.
+- **Tests.** `test/notehead-shapes.test.mjs` adds the eight shape-note glyphs, the dotted-rest dot, and the quadruple-dot count. `test/geometry.test.mjs` pins the power-law x and asserts it is wider than a linear share; the meter-aware test now expects the `0.6` power.
+- **Pinned glyphs.** The bounded set is 119 glyphs.
+
+### Verification evidence
+
+```text
+npm run verify -> pass
+  format:check -> pass
+  bravura:check -> pass; 5 pinned files verified
+  tests -> 267 passed, 0 failed, 0 skipped, 0 TODO
+  release:check -> pass; 74-file private tarball preview
+  bundle -> 349,237 bytes (under the 500,000-byte budget)
+git diff --check -> pass
+```
+
+### Boundary
+
+- Shape-note values use SMuFL's closest shape-note glyph; SMuFL has no exact `so`/`la` pair beyond square/keystone, and `ti` shares the up-triangle. A value outside the 25 names still warns.
+- `rectangle` shares the square glyphs; `back-slashed` uses the second slashed variant; `harmonic` uses the diamond.
+- Microtonal accidentals are bounded to `0.5`, `-0.5`, `1.5`, `-1.5`, `2.5` and `-2.5`; other fractional alters fall back to text.
+- `dotCount()` supports one to four dots over a power-of-two base; a duration outside that grid draws no dot.
+- The spacing law is a minimum-width reservation plus a `0.6` power share; it does not reserve a flag's right-side ink, and an overfull measure still diagnoses.
+- Ties and slurs stay computed tapered lenses (SMuFL defines no tie/slur glyph); only their thicknesses come from `engravingDefaults`.
+- A double-whole (breve) note still uses the whole-note head; the model has no breve duration yet.
+
 ## 2026-12-06 — Bounded public diagnostic summary contract
 
 **Status:** Implemented and verified as a host-facing aggregation layer for import/export results. The full diagnostics array remains authoritative and unchanged.

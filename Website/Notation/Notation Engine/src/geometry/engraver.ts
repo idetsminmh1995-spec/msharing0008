@@ -28,6 +28,7 @@ import {
   articulationMark,
   beamForHeads,
   directionMark,
+  dotsForBounds,
   dotsForEvent,
   flagForDuration,
   hairpinMark,
@@ -752,6 +753,7 @@ function engraveVoice(voice: Voice, context: GeometryMeasureContext, diagnostics
       const rest = restGeometry(resolvedEvent as typeof event, context);
       rests.push(rest);
       anchors.push(eventAnchor(rest));
+      dots.push(...dotsForBounds(resolvedEvent, rest.bounds, context));
       restRanges.push({
         left: rest.bounds.x - context.staffSpace * 0.5,
         right: rest.bounds.x + rest.bounds.width + context.staffSpace * 0.5,
@@ -994,7 +996,7 @@ function groupBeamEvents(
     const explicitlyContinues = previous !== undefined && explicitlyContinuesPrimaryBeam(previous, input);
     const explicitlyContinuesAcrossBeat = bridgesRest || explicitlyContinues;
     const changesDirection = previous !== undefined && previous.stem.direction !== input.stem.direction;
-    const tooFar = previous !== undefined && !explicitlyContinues && Math.abs(eventX - previousX) > context.staffSpace * 5;
+    const tooFar = previous !== undefined && !explicitlyContinues && Math.abs(eventX - previousX) > context.staffSpace * 8;
     if (crossesRest || (crossesBeat && !explicitlyContinuesAcrossBeat) || changesDirection || tooFar) flush();
     current.push(input);
     if (bridgesRest) bridgedRestInCurrent = true;

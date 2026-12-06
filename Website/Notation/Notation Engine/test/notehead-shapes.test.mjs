@@ -416,3 +416,86 @@ test("double and triple dots draw and space every augmentation dot", () => {
   assert.deepEqual(rendered.diagnostics, []);
   assert.equal((rendered.svg.match(/data-glyph-id="augmentationDot"/g) ?? []).length, 5);
 });
+
+test("shape-note values map to the bundled noteShape glyphs", () => {
+  const xml = `<score-partwise><part id="P1"><measure number="1">
+  <attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+  <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><notehead>do</notehead></note>
+  <note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><notehead>re</notehead></note>
+  <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><notehead>mi</notehead></note>
+  <note><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><notehead>fa</notehead></note>
+  <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><notehead>fa up</notehead></note>
+  <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><notehead>so</notehead></note>
+  <note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><notehead>la</notehead></note>
+  <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><notehead>ti</notehead></note>
+</measure></part></score-partwise>`;
+  const parsed = parseMusicXml(xml);
+  assert.ok(parsed.document);
+  const heads = engraveScore(parsed.document).geometry.staves[0].measures[0].voices[0].noteheads;
+  assert.deepEqual(
+    heads.map((head) => noteheadGlyphName(head.noteheadShape ?? "normal", head.filled, head.whole)),
+    [
+      "noteShapeIsoscelesTriangleBlack",
+      "noteShapeMoonBlack",
+      "noteShapeDiamondBlack",
+      "noteShapeTriangleRightBlack",
+      "noteShapeTriangleUpBlack",
+      "noteShapeSquareBlack",
+      "noteShapeKeystoneBlack",
+      "noteShapeTriangleUpBlack",
+    ],
+  );
+  const rendered = renderScoreSvg(engraveScore(parsed.document).geometry, { document: parsed.document });
+  assert.deepEqual(rendered.diagnostics, []);
+  for (const glyph of ["noteShapeIsoscelesTriangleBlack", "noteShapeMoonBlack", "noteShapeDiamondBlack", "noteShapeTriangleRightBlack", "noteShapeTriangleUpBlack", "noteShapeSquareBlack", "noteShapeKeystoneBlack"]) {
+    assert.match(rendered.svg, new RegExp(`data-glyph-id="${glyph}"`));
+  }
+});
+
+test("a dotted rest draws its dots and spaces the next onset after them", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "dotted-rest",
+    title: "Dotted rest",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "rest", id: "rest", onset: 0, duration: { numerator: 3, denominator: 8 } },
+        { kind: "note", id: "next", onset: 3 / 8, duration: { numerator: 1, denominator: 16 }, pitch: { step: "D", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  const rest = voice.rests.find((item) => item.eventId === "rest");
+  const dot = voice.dots.find((item) => item.eventId === "rest");
+  const next = voice.noteheads.find((item) => item.eventId === "next");
+  assert.ok(rest && dot && next, "a dotted quarter rest draws a dot");
+  assert.ok(dot.bounds.x >= rest.bounds.x + rest.bounds.width);
+  assert.ok(dot.bounds.x + dot.bounds.width < next.bounds.x, "the next onset clears the rest dot");
+  const rendered = renderScoreSvg(engraveScore(document).geometry, { document });
+  assert.deepEqual(rendered.diagnostics, []);
+  assert.match(rendered.svg, /data-glyph-id="augmentationDot"/);
+});
+
+test("a quadruple-dotted duration draws four dots", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "quadruple-dot",
+    title: "Quadruple dot",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "quad", onset: 0, duration: { numerator: 31, denominator: 64 }, pitch: { step: "C", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const voice = engraveScore(document).geometry.staves[0].measures[0].voices[0];
+  const dots = voice.dots.filter((dot) => dot.eventId === "quad");
+  assert.equal(dots.length, 4);
+  for (let index = 1; index < dots.length; index += 1) {
+    assert.ok(dots[index - 1].bounds.x + dots[index - 1].bounds.width <= dots[index].bounds.x);
+  }
+  const rendered = renderScoreSvg(engraveScore(document).geometry, { document });
+  assert.deepEqual(rendered.diagnostics, []);
+  assert.equal((rendered.svg.match(/data-glyph-id="augmentationDot"/g) ?? []).length, 4);
+});

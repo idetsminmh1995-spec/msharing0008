@@ -141,6 +141,14 @@ export function noteheadGlyphName(shape: NoteheadShapeName, filled: boolean, who
     case "cluster": return `noteheadCluster${whole ? "Whole" : filled ? "Quarter" : "Half"}2nd`;
     case "arrow-up": return `noteheadLargeArrowUp${suffix}`;
     case "arrow-down": return `noteheadLargeArrowDown${suffix}`;
+    case "shape-do": return filled ? "noteShapeIsoscelesTriangleBlack" : "noteShapeIsoscelesTriangleWhite";
+    case "shape-re": return filled ? "noteShapeMoonBlack" : "noteShapeMoonWhite";
+    case "shape-mi": return filled ? "noteShapeDiamondBlack" : "noteShapeDiamondWhite";
+    case "shape-fa": return filled ? "noteShapeTriangleRightBlack" : "noteShapeTriangleRightWhite";
+    case "shape-fa-up": return filled ? "noteShapeTriangleUpBlack" : "noteShapeTriangleUpWhite";
+    case "shape-so": return filled ? "noteShapeSquareBlack" : "noteShapeSquareWhite";
+    case "shape-la": return filled ? "noteShapeKeystoneBlack" : "noteShapeKeystoneWhite";
+    case "shape-ti": return filled ? "noteShapeTriangleUpBlack" : "noteShapeTriangleUpWhite";
     case "none": return "noteheadNull";
     case "normal":
     default: return whole ? "noteheadWhole" : filled ? "noteheadBlack" : "noteheadHalf";

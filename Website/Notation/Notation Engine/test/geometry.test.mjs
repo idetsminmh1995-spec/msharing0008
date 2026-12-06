@@ -159,7 +159,7 @@ test("uses meter-aware onset placement with a glyph-aware spacing table", () => 
   // The spacing table reserves the black notehead's 1.18 staff spaces plus
   // the 0.35 gap before distributing the rest of the measure width.
   const minimum = (1.18 + 0.35) * 10;
-  assert.ok(Math.abs(head.center.x - (20 + (240 - 40 - minimum) * (8 / 9))) < 1e-9);
+  assert.ok(Math.abs(head.center.x - (20 + (240 - 40 - minimum) * (8 / 9) ** 0.6)) < 1e-9);
   const context = { originX: 0, originY: 0, width: 240, staffSpace: 10, clef: { sign: "G", line: 2 }, meter: { beats: 3, beatUnit: 8 } };
   assert.ok(Math.abs(eventX(1 / 8, { numerator: 1, denominator: 8 }, context) - (20 + (240 - 40) / 3)) < 1e-9);
   assert.ok(Math.abs(eventX(1 / 8, { numerator: 1, denominator: 2 }, context) - (20 + (240 - 40) / 3)) < 1e-9);
@@ -375,4 +375,25 @@ test("classifies filled noteheads for quarter-or-shorter values including dotted
   ];
   for (const duration of filled) assert.equal(notehead({ kind: "note", id: `filled-${duration.numerator}-${duration.denominator}`, duration, pitch }, pitch, 0, context).filled, true);
   for (const duration of open) assert.equal(notehead({ kind: "note", id: `open-${duration.numerator}-${duration.denominator}`, duration, pitch }, pitch, 0, context).filled, false);
+});
+
+test("the spacing law gives a short onset a super-linear share", () => {
+  const document = {
+    schemaVersion: 1,
+    id: "spacing-power",
+    title: "Spacing power",
+    parts: [{ id: "p", name: "P", staves: [{ id: "s", name: "S", measures: [{
+      id: "m", number: 1, meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" },
+      voices: [{ id: "v", events: [
+        { kind: "note", id: "a", onset: 0, duration: { numerator: 1, denominator: 32 }, pitch: { step: "C", alter: 0, octave: 4 } },
+        { kind: "note", id: "b", onset: 1 / 32, duration: { numerator: 1, denominator: 32 }, pitch: { step: "D", alter: 0, octave: 4 } },
+      ] }],
+    }] }] }],
+  };
+  const heads = engraveScore(document, { measureWidth: 360 }).geometry.staves[0].measures[0].voices[0].noteheads;
+  const minimum = (1.18 + 0.35) * 10;
+  const remaining = 360 - 40 - minimum * 2;
+  const expected = 20 + minimum + remaining * (1 / 32) ** 0.6;
+  assert.ok(Math.abs(heads[1].center.x - expected) < 1e-9);
+  assert.ok(heads[1].center.x > 20 + minimum + remaining / 32, "the power law is wider than a linear share");
 });

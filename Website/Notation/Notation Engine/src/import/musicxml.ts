@@ -803,6 +803,14 @@ const NOTEHEAD_SHAPES: Readonly<Record<string, NoteheadShapeName>> = {
   "arrow up": "arrow-up",
   "arrow down": "arrow-down",
   harmonic: "diamond",
+  do: "shape-do",
+  re: "shape-re",
+  mi: "shape-mi",
+  fa: "shape-fa",
+  "fa up": "shape-fa-up",
+  so: "shape-so",
+  la: "shape-la",
+  ti: "shape-ti",
   none: "none",
 };
 

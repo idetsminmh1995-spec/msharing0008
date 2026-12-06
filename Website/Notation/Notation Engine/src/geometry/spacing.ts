@@ -13,6 +13,7 @@ export interface MeasureSpacingOptions {
 }
 
 const MINIMUM_GAP = 0.35;
+const SPACING_POWER = 0.6;
 
 function onsetOf(event: ScoreEvent): number {
   return event.onsetPosition === undefined
@@ -86,7 +87,7 @@ export function measureSpacingForMeasures(measures: readonly Measure[], options:
     return item;
   });
   return (onset) => {
-    const normalized = Math.max(0, Math.min(1, onset / measureWholeNotes));
+    const normalized = Math.max(0, Math.min(1, onset / measureWholeNotes)) ** SPACING_POWER;
     let before = 0;
     for (const item of cumulativeBefore) {
       if (item.onset <= onset + 1e-9) before = item.before;

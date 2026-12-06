@@ -153,6 +153,7 @@ export {
   directionMark,
   dotForEvent,
   dotCount,
+  dotsForBounds,
   dotsForEvent,
   flagForDuration,
   flagForStem,

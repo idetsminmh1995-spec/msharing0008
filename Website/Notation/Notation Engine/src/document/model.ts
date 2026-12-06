@@ -48,6 +48,14 @@ export type NoteheadShapeName =
   | "cluster"
   | "arrow-up"
   | "arrow-down"
+  | "shape-do"
+  | "shape-re"
+  | "shape-mi"
+  | "shape-fa"
+  | "shape-fa-up"
+  | "shape-so"
+  | "shape-la"
+  | "shape-ti"
   | "none";
 export type NoteheadFill = "solid" | "void";
 export type StringTechnique = "up-bow" | "down-bow" | "natural-harmonic" | "snap-pizzicato" | "open-string";
