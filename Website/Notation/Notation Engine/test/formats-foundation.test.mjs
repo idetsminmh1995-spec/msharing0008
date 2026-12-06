@@ -66,7 +66,7 @@ test("the supported list contains only adapters with an implemented direction", 
   const supported = listSupportedFormats();
   assert.ok(supported.length > 0);
   assert.ok(supported.every((entry) => entry.status === "supported-subset" && (entry.import || entry.export)));
-  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container"]);
+  assert.deepEqual(supported.map(({ formatId }) => formatId), ["musicxml", "musicxml-container", "musescore-xml"]);
   assert.ok(listFormatCapabilities().some(({ formatId, status, import: canImport }) => formatId === "guitar-pro" && status === "deferred" && !canImport));
 });
 
@@ -127,7 +127,7 @@ test("public import/export routes the declared MusicXML subset and reports unsup
   const again = importMusic(exported.data);
   assert.deepEqual(again.document, imported.document);
 
-  const unsupported = importMusic('<museScore version="4.00"/>');
+  const unsupported = importMusic('<mei xmlns="http://www.music-encoding.org/ns/mei"><music/></mei>');
   assert.equal(unsupported.document, null);
   assert.ok(codes(unsupported).includes("FORMAT_ADAPTER_NOT_IMPLEMENTED"));
   assert.equal(exportMusic(imported.document, "midi").data, null);
@@ -163,6 +163,29 @@ test("MXL imports select one container rootfile and retain canonical MusicXML se
   ]), { fileName: "score.mxl" });
   assert.equal(ambiguous.document, null);
   assert.ok(codes(ambiguous).includes("MXL_ROOTFILE_AMBIGUOUS"));
+});
+
+test("bounded MSCX import maps title, measure state, voices, notes, chords, rests, and dotted duration", () => {
+  const source = readFileSync(new URL("./fixtures/format-phase-b-mscx.mscx", import.meta.url), "utf8");
+  const imported = importMusic(source, { fileName: "fixture.mscx" });
+  assert.equal(imported.formatId, "musescore-xml");
+  assert.equal(imported.adapterVersion, "1");
+  assert.equal(imported.document?.title, "Bounded MSCX Fixture");
+  const measure = imported.document?.parts[0]?.staves[0]?.measures[0];
+  assert.deepEqual(measure?.meter, { beats: 4, beatUnit: 4 });
+  assert.deepEqual(measure?.clef, { sign: "G", line: 2 });
+  assert.deepEqual(measure?.keySignature, { fifths: 1, mode: "major" });
+  const events = measure?.voices[0]?.events ?? [];
+  assert.equal(events.length, 4);
+  assert.equal(events[0]?.kind, "note");
+  assert.equal(events[1]?.kind, "chord");
+  assert.equal(events[2]?.kind, "rest");
+  assert.deepEqual(events[3]?.duration, { numerator: 3, denominator: 8 });
+  assert.equal(imported.diagnostics.filter(({ severity }) => severity === "error").length, 0);
+
+  const unsupportedRoot = importMusic("<museScore version=\"4.00\"/>", { fileName: "empty.mscx" });
+  assert.equal(unsupportedRoot.document, null);
+  assert.ok(codes(unsupportedRoot).includes("MISSING_MSCX_SCORE"));
 });
 
 test("unknown, empty, oversized and malformed text inputs produce stable diagnostics", () => {

@@ -39,7 +39,7 @@ import type {
 import { percussionInstrumentMapping } from "../music/percussion.js";
 import { linkTablature } from "../music/tablature.js";
 
-interface XmlNode {
+export interface XmlNode {
   readonly name: string;
   readonly attributes: Readonly<Record<string, string>>;
   readonly children: readonly XmlNode[];
@@ -50,6 +50,11 @@ interface XmlNode {
 
 export interface MusicXmlParseResult {
   readonly document: ScoreDocument | null;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface SafeXmlParseResult {
+  readonly root: XmlNode | null;
   readonly diagnostics: readonly Diagnostic[];
 }
 
@@ -178,6 +183,21 @@ export function parseMusicXml(source: string, options: MusicXmlParseOptions = {}
   const linked = linkTablature(document);
   diagnostics.push(...linked.diagnostics);
   return { document: linked.document, diagnostics };
+}
+
+/** Shared bounded XML tree intake for format adapters that have their own semantics. */
+export function parseSafeXml(source: string, options: MusicXmlParseOptions = {}): SafeXmlParseResult {
+  const requestedDiagnostics = options.maxDiagnostics ?? DEFAULT_PARSE_LIMITS.maxDiagnostics;
+  const diagnostics = createBoundedDiagnostics(Number.isSafeInteger(requestedDiagnostics) && requestedDiagnostics >= 2 && requestedDiagnostics <= HARD_PARSE_LIMITS.maxDiagnostics
+    ? requestedDiagnostics
+    : DEFAULT_PARSE_LIMITS.maxDiagnostics);
+  const limits = resolveParseLimits(options, diagnostics);
+  if (limits === null) return { root: null, diagnostics };
+  if (utf8ByteLengthExceeds(source, limits.maxInputBytes)) {
+    diagnostics.push({ severity: "error", code: "XML_INPUT_LIMIT_EXCEEDED", message: `XML input exceeds the ${limits.maxInputBytes}-byte limit` });
+    return { root: null, diagnostics };
+  }
+  return { root: parseXml(source, diagnostics, limits), diagnostics };
 }
 
 function parsePart(node: XmlNode, partIndex: number, partNames: ReadonlyMap<string, string>, instrumentNames: ReadonlyMap<string, string>, instrumentDeclarations: NonNullable<Part["instrumentDeclarations"]>, diagnostics: Diagnostic[]): Part {

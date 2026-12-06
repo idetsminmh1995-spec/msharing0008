@@ -1213,6 +1213,18 @@ function parseMusicXml(source, options = {}) {
   diagnostics.push(...linked.diagnostics);
   return { document: linked.document, diagnostics };
 }
+function parseSafeXml(source, options = {}) {
+  const requestedDiagnostics = options.maxDiagnostics ?? DEFAULT_PARSE_LIMITS.maxDiagnostics;
+  const diagnostics = createBoundedDiagnostics(Number.isSafeInteger(requestedDiagnostics) && requestedDiagnostics >= 2 && requestedDiagnostics <= HARD_PARSE_LIMITS.maxDiagnostics ? requestedDiagnostics : DEFAULT_PARSE_LIMITS.maxDiagnostics);
+  const limits = resolveParseLimits(options, diagnostics);
+  if (limits === null)
+    return { root: null, diagnostics };
+  if (utf8ByteLengthExceeds(source, limits.maxInputBytes)) {
+    diagnostics.push({ severity: "error", code: "XML_INPUT_LIMIT_EXCEEDED", message: `XML input exceeds the ${limits.maxInputBytes}-byte limit` });
+    return { root: null, diagnostics };
+  }
+  return { root: parseXml(source, diagnostics, limits), diagnostics };
+}
 function parsePart(node, partIndex, partNames, instrumentNames, instrumentDeclarations, diagnostics) {
   warnUnsupportedChildren(node, ["measure"], diagnostics, "UNSUPPORTED_PART_ELEMENT");
   const partId = attr(node, "id") || `part-${partIndex + 1}`;
@@ -1375,20 +1387,20 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
   let currentTempo = state.tempo;
   let cursor = timingPosition(0, 1);
   const measureEnd = timingPosition(state.meter.beats, state.meter.beatUnit);
-  for (const child of node.children) {
-    if (child.name === "direction") {
+  for (const child2 of node.children) {
+    if (child2.name === "direction") {
       if (staffNumber === 1) {
-        warnUnsupportedChildren(child, ["direction-type", "sound", "staff", "voice", "offset"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
-        if (Object.keys(child.attributes).some((name) => name !== "placement"))
-          diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child));
-        if (firstChild(child, "voice") !== void 0)
-          diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_VOICE", "Direction voice placement is not represented by the measure-owned direction model", firstChild(child, "voice") ?? child));
+        warnUnsupportedChildren(child2, ["direction-type", "sound", "staff", "voice", "offset"], diagnostics, "UNSUPPORTED_DIRECTION_ELEMENT");
+        if (Object.keys(child2.attributes).some((name) => name !== "placement"))
+          diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_ATTRIBUTE", "Unsupported <direction> attributes were ignored", child2));
+        if (firstChild(child2, "voice") !== void 0)
+          diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_DIRECTION_VOICE", "Direction voice placement is not represented by the measure-owned direction model", firstChild(child2, "voice") ?? child2));
       }
-      const directionStaff = parseStaffNumber(child, diagnostics);
+      const directionStaff = parseStaffNumber(child2, diagnostics);
       if (directionStaff !== staffNumber)
         continue;
       if (staffNumber === 1)
-        for (const sound of children(child, "sound")) {
+        for (const sound of children(child2, "sound")) {
           const allowed = /* @__PURE__ */ new Set(["tempo", "dacapo", "dalsegno", "tocoda", "fine", "segno", "coda"]);
           if (Object.keys(sound.attributes).some((name) => !allowed.has(name)))
             diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_SOUND_ATTRIBUTE", "Unsupported <sound> attributes were ignored", sound));
@@ -1415,11 +1427,11 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
           parseTargetControl("tocoda", "to-coda");
           yesNo("fine", "fine");
         }
-      const tempo = parseTempo(child, diagnostics);
+      const tempo = parseTempo(child2, diagnostics);
       if (tempo !== void 0)
         currentTempo = tempo;
-      const marks = parseDirectionMarks(child, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
-      const sounds = children(child, "sound");
+      const marks = parseDirectionMarks(child2, `${measureId}-direction-${directionIndex + 1}`, tempo, diagnostics);
+      const sounds = children(child2, "sound");
       const targetLabels = { segno: sounds.map((sound) => attr(sound, "segno")).find((value) => value !== void 0), coda: sounds.map((sound) => attr(sound, "coda")).find((value) => value !== void 0) };
       for (let markIndex = 0; markIndex < marks.length; markIndex += 1) {
         const mark = marks[markIndex];
@@ -1430,10 +1442,10 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
         }
       }
       directions.push(...marks);
-      const wedgeNodes = children(child, "direction-type").flatMap((directionType) => children(directionType, "wedge"));
+      const wedgeNodes = children(child2, "direction-type").flatMap((directionType) => children(directionType, "wedge"));
       if (wedgeNodes.length > 0) {
         let wedgePosition = cursor;
-        const offsetNode = firstChild(child, "offset");
+        const offsetNode = firstChild(child2, "offset");
         if (offsetNode !== void 0) {
           if (Object.keys(offsetNode.attributes).some((name) => name !== "sound"))
             diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_OFFSET_ATTRIBUTE", "Unsupported MusicXML wedge offset attributes were ignored", offsetNode));
@@ -1464,13 +1476,13 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
             if (Object.keys(wedge.attributes).some((name) => name !== "type" && name !== "number"))
               diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_WEDGE_ATTRIBUTE", "MusicXML wedge formatting attributes are not represented by the hairpin model", wedge));
             const type = attr(wedge, "type");
-            const numberText = attr(wedge, "number");
-            const number = numberText === void 0 ? 1 : Number(numberText);
+            const numberText2 = attr(wedge, "number");
+            const number = numberText2 === void 0 ? 1 : Number(numberText2);
             if (!Number.isSafeInteger(number) || number < 1) {
               diagnostics.push(xmlDiagnostic("warning", "INVALID_WEDGE_NUMBER", "MusicXML wedge number must be a positive integer; wedge ignored", wedge));
               continue;
             }
-            const placementValue = attr(child, "placement");
+            const placementValue = attr(child2, "placement");
             const placement = placementValue === "above" || placementValue === "below" ? placementValue : void 0;
             if (type === "crescendo" || type === "diminuendo") {
               if (openHairpins.has(number)) {
@@ -1501,54 +1513,54 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
       directionIndex += 1;
       continue;
     }
-    if (child.name === "barline") {
-      barlines.push(...parseBarline(child, diagnostics));
+    if (child2.name === "barline") {
+      barlines.push(...parseBarline(child2, diagnostics));
       continue;
     }
-    if (child.name === "harmony") {
-      const harmonyStaff = parseStaffNumber(child, diagnostics);
+    if (child2.name === "harmony") {
+      const harmonyStaff = parseStaffNumber(child2, diagnostics);
       if (harmonyStaff === staffNumber) {
-        const symbol = parseHarmony(child, state.divisions, `${measureId}-harmony-${chordSymbols.length + 1}`, cursor, staffNumber, diagnostics);
+        const symbol = parseHarmony(child2, state.divisions, `${measureId}-harmony-${chordSymbols.length + 1}`, cursor, staffNumber, diagnostics);
         if (symbol !== void 0)
           chordSymbols.push(symbol);
       }
       continue;
     }
-    if (child.name !== "note") {
-      if (child.name === "backup" || child.name === "forward") {
-        const shift = parseShiftDuration(child, state.divisions, staffNumber === 1 ? diagnostics : []);
+    if (child2.name !== "note") {
+      if (child2.name === "backup" || child2.name === "forward") {
+        const shift = parseShiftDuration(child2, state.divisions, staffNumber === 1 ? diagnostics : []);
         if (shift !== void 0) {
-          const nextCursor = child.name === "backup" ? subtractTimingPositions(cursor, shift) : addTimingPositions(cursor, shift);
+          const nextCursor = child2.name === "backup" ? subtractTimingPositions(cursor, shift) : addTimingPositions(cursor, shift);
           if (nextCursor === null) {
             if (staffNumber === 1)
-              diagnostics.push(xmlDiagnostic("warning", "NEGATIVE_TIME_CURSOR", `<${child.name}> moves the staff cursor before measure start`, child));
+              diagnostics.push(xmlDiagnostic("warning", "NEGATIVE_TIME_CURSOR", `<${child2.name}> moves the staff cursor before measure start`, child2));
             cursor = timingPosition(0, 1);
-          } else if (child.name === "forward" && compareTimingPositions(nextCursor, measureEnd) > 0) {
+          } else if (child2.name === "forward" && compareTimingPositions(nextCursor, measureEnd) > 0) {
             if (staffNumber === 1)
-              diagnostics.push(xmlDiagnostic("warning", "TIME_CURSOR_EXCEEDS_MEASURE", "<forward> moves the staff cursor beyond the measure boundary; cursor clamped", child));
+              diagnostics.push(xmlDiagnostic("warning", "TIME_CURSOR_EXCEEDS_MEASURE", "<forward> moves the staff cursor beyond the measure boundary; cursor clamped", child2));
             cursor = measureEnd;
           } else
             cursor = nextCursor;
         }
-      } else if (child.name !== "attributes") {
-        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MEASURE_ELEMENT", `Unsupported measure element <${child.name}>`, child));
+      } else if (child2.name !== "attributes") {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_MEASURE_ELEMENT", `Unsupported measure element <${child2.name}>`, child2));
       }
       continue;
     }
-    const noteStaff = parseStaffNumber(child, diagnostics);
+    const noteStaff = parseStaffNumber(child2, diagnostics);
     const isTargetStaff = noteStaff === staffNumber;
-    const voiceId = childText(child, "voice") || "1";
-    if (hasChild(child, "grace")) {
+    const voiceId = childText(child2, "voice") || "1";
+    if (hasChild(child2, "grace")) {
       if (isTargetStaff) {
-        const graceNote = parseGraceNote(child, state.divisions, diagnostics);
+        const graceNote = parseGraceNote(child2, state.divisions, diagnostics);
         if (graceNote !== void 0)
           pendingGraceNotes.set(voiceId, [...pendingGraceNotes.get(voiceId) ?? [], graceNote]);
       }
       continue;
     }
-    const parsedEvent = parseNote(child, state.divisions, `${measureId}-staff-${staffNumber}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
+    const parsedEvent = parseNote(child2, state.divisions, `${measureId}-staff-${staffNumber}-event-${eventIndex + 1}`, cursor, isTargetStaff ? diagnostics : []);
     if (!isTargetStaff) {
-      if (parsedEvent !== null && !hasChild(child, "chord"))
+      if (parsedEvent !== null && !hasChild(child2, "chord"))
         cursor = addTimingPositions(cursor, effectiveTimingDuration(parsedEvent.duration, parsedEvent.tuplet));
       continue;
     }
@@ -1564,28 +1576,28 @@ function parseMeasure(node, partIndex, measureIndex, previousState, diagnostics,
     if (attachedGraceNotes.length > 0) {
       pendingGraceNotes.delete(voiceId);
       if (event.kind === "rest")
-        diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PITCHED_PRINCIPAL", "Grace notes before a rest cannot be attached and were omitted", child));
+        diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PITCHED_PRINCIPAL", "Grace notes before a rest cannot be attached and were omitted", child2));
       else if (event.kind === "note" || event.kind === "chord")
         event = { ...event, graceNotes: [...attachedGraceNotes, ...event.graceNotes ?? []] };
       else
-        diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PITCHED_PRINCIPAL", "Grace notes before an unpitched percussion event cannot be attached and were omitted", child));
+        diagnostics.push(xmlDiagnostic("warning", "GRACE_NOTE_WITHOUT_PITCHED_PRINCIPAL", "Grace notes before an unpitched percussion event cannot be attached and were omitted", child2));
     }
     const events = voices.get(voiceId) ?? [];
-    if (hasChild(child, "chord") && events.length > 0) {
+    if (hasChild(child2, "chord") && events.length > 0) {
       const previous = events[events.length - 1];
       if (previous !== void 0 && event.kind === "note" && chordToneMetadataDiffers(previous, event))
-        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_TONE_METADATA", "Chord-tone-specific articulation, lyric, or text metadata cannot be represented independently", child));
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_CHORD_TONE_METADATA", "Chord-tone-specific articulation, lyric, or text metadata cannot be represented independently", child2));
       const merged = previous === void 0 ? null : mergeChord(previous, event);
       if (merged !== null)
         events[events.length - 1] = merged;
       else {
-        diagnostics.push(xmlDiagnostic("warning", "CHORD_DURATION_MISMATCH", "Chord note does not match the preceding event's duration or tuplet; retained as a separate note", child));
+        diagnostics.push(xmlDiagnostic("warning", "CHORD_DURATION_MISMATCH", "Chord note does not match the preceding event's duration or tuplet; retained as a separate note", child2));
         events.push(event);
       }
     } else {
       events.push(event);
     }
-    if (!hasChild(child, "chord")) {
+    if (!hasChild(child2, "chord")) {
       cursor = addTimingPositions(cursor, effectiveTimingDuration(event.duration, event.tuplet));
     }
     voices.set(voiceId, events);
@@ -1692,8 +1704,8 @@ function parseBarline(node, diagnostics) {
   if (Object.keys(node.attributes).some((name) => name !== "location"))
     diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_BARLINE_ATTRIBUTE", "Unsupported barline attributes were ignored", node));
   const locationValue = attr(node, "location") ?? "right";
-  const location = locationValue === "left" || locationValue === "middle" || locationValue === "right" ? locationValue : "right";
-  if (location !== locationValue)
+  const location2 = locationValue === "left" || locationValue === "middle" || locationValue === "right" ? locationValue : "right";
+  if (location2 !== locationValue)
     diagnostics.push(xmlDiagnostic("warning", "INVALID_BARLINE_LOCATION", "Barline location must be left, middle, or right; right used", node));
   const marks = [];
   for (const repeat of children(node, "repeat")) {
@@ -1706,7 +1718,7 @@ function parseBarline(node, diagnostics) {
     }
     const timesText = attr(repeat, "times");
     const times = timesText === void 0 ? void 0 : parsePositiveInteger(timesText, "INVALID_REPEAT_TIMES", "Repeat times must be a positive integer", repeat, diagnostics);
-    marks.push({ location, repeat: { direction, ...times === void 0 ? {} : { times } } });
+    marks.push({ location: location2, repeat: { direction, ...times === void 0 ? {} : { times } } });
   }
   for (const ending of children(node, "ending")) {
     if (Object.keys(ending.attributes).some((name) => name !== "number" && name !== "type"))
@@ -1717,7 +1729,7 @@ function parseBarline(node, diagnostics) {
       diagnostics.push(xmlDiagnostic("warning", "INVALID_ENDING_MARK", "Ending requires a number and start, stop, or discontinue type", ending));
       continue;
     }
-    marks.push({ location, ending: { number, type } });
+    marks.push({ location: location2, ending: { number, type } });
   }
   return marks;
 }
@@ -1995,8 +2007,8 @@ function parseBeamMarkers(node, diagnostics) {
   return children(node, "beam").flatMap((beam) => {
     if (Object.keys(beam.attributes).some((name) => name !== "number"))
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_BEAM_ATTRIBUTE", "Unsupported MusicXML beam attributes were ignored", beam));
-    const numberText = attr(beam, "number") ?? "1";
-    const number = Number(numberText);
+    const numberText2 = attr(beam, "number") ?? "1";
+    const number = Number(numberText2);
     const value = beam.text.trim();
     if (!Number.isInteger(number) || number <= 0 || !["begin", "continue", "end", "forward hook", "backward hook"].includes(value)) {
       diagnostics.push(xmlDiagnostic("warning", "INVALID_BEAM_MARKER", "MusicXML beam requires a positive number and a supported beam value", beam));
@@ -2077,7 +2089,7 @@ function parseDirectionMarks(node, idPrefix, tempo, diagnostics) {
 }
 function parseArticulations(node, diagnostics) {
   const containers = children(node, "notations").flatMap((notations) => children(notations, "articulations"));
-  const values = containers.flatMap((container) => container.children.map((child) => child.name === "other-articulation" ? child.text.trim() : child.name).filter((value) => value.length > 0));
+  const values = containers.flatMap((container) => container.children.map((child2) => child2.name === "other-articulation" ? child2.text.trim() : child2.name).filter((value) => value.length > 0));
   const placements = [];
   for (const container of containers) {
     const unsupportedAttributes = Object.keys(container.attributes).filter((name) => name !== "placement");
@@ -2105,20 +2117,20 @@ function parseStringTechniques(node, diagnostics) {
   for (const technical of children(node, "notations").flatMap((notations) => children(notations, "technical"))) {
     if (Object.keys(technical.attributes).length > 0)
       diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technical attributes are not represented by the bounded convention model", technical));
-    for (const child of technical.children) {
-      if ((child.name === "up-bow" || child.name === "down-bow" || child.name === "snap-pizzicato" || child.name === "open-string" || child.name === "harmonic") && Object.keys(child.attributes).length > 0) {
-        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technique element attributes are not represented by the bounded convention model", child));
+    for (const child2 of technical.children) {
+      if ((child2.name === "up-bow" || child2.name === "down-bow" || child2.name === "snap-pizzicato" || child2.name === "open-string" || child2.name === "harmonic") && Object.keys(child2.attributes).length > 0) {
+        diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_TECHNIQUE_ATTRIBUTE", "String technique element attributes are not represented by the bounded convention model", child2));
       }
-      if (child.name === "up-bow" || child.name === "down-bow")
-        result2.push(child.name);
-      else if (child.name === "snap-pizzicato")
+      if (child2.name === "up-bow" || child2.name === "down-bow")
+        result2.push(child2.name);
+      else if (child2.name === "snap-pizzicato")
         result2.push("snap-pizzicato");
-      else if (child.name === "open-string")
+      else if (child2.name === "open-string")
         result2.push("open-string");
-      else if (child.name === "harmonic") {
-        const natural = firstChild(child, "natural");
-        if (natural === void 0 || child.children.some((item) => item.name !== "natural")) {
-          diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_HARMONIC_TYPE", "Only natural string harmonics are represented; artificial or untyped harmonics were not retained", child));
+      else if (child2.name === "harmonic") {
+        const natural = firstChild(child2, "natural");
+        if (natural === void 0 || child2.children.some((item) => item.name !== "natural")) {
+          diagnostics.push(xmlDiagnostic("warning", "UNSUPPORTED_STRING_HARMONIC_TYPE", "Only natural string harmonics are represented; artificial or untyped harmonics were not retained", child2));
         } else
           result2.push("natural-harmonic");
       }
@@ -2458,20 +2470,20 @@ function parseXml(source, diagnostics, limits) {
   return roots[0] ?? null;
 }
 function warnUnsupportedChildren(node, supported, diagnostics, code) {
-  for (const child of node.children) {
-    if (!supported.includes(child.name))
-      diagnostics.push(xmlDiagnostic("warning", code, `Unsupported <${child.name}> was ignored`, child));
+  for (const child2 of node.children) {
+    if (!supported.includes(child2.name))
+      diagnostics.push(xmlDiagnostic("warning", code, `Unsupported <${child2.name}> was ignored`, child2));
   }
 }
 function children(node, name) {
-  return node === void 0 ? [] : node.children.filter((child) => child.name === name);
+  return node === void 0 ? [] : node.children.filter((child2) => child2.name === name);
 }
 function firstChild(node, name) {
   return children(node, name)[0];
 }
 function childText(node, name) {
-  const child = firstChild(node, name);
-  return child?.text.trim();
+  const child2 = firstChild(node, name);
+  return child2?.text.trim();
 }
 function hasChild(node, name) {
   return firstChild(node, name) !== void 0;
@@ -2523,6 +2535,177 @@ function locationForOffset(source, offset) {
     return {};
   const prefix = source.slice(0, offset);
   return { line: prefix.split("\n").length, column: offset - prefix.lastIndexOf("\n") };
+}
+
+// dist/import/musescore.js
+var DEFAULT_METER = { beats: 4, beatUnit: 4 };
+var DEFAULT_CLEF = { sign: "G", line: 2 };
+var DEFAULT_KEY = { fifths: 0, mode: "major" };
+function parseMuseScore(source, options = {}) {
+  const parsed = parseSafeXml(source, options);
+  const diagnostics = [...parsed.diagnostics];
+  const root = parsed.root;
+  if (root === null)
+    return { document: null, diagnostics };
+  if (root.name !== "museScore") {
+    diagnostics.push({ severity: "error", code: "UNSUPPORTED_MSCX_ROOT", message: "Only museScore XML is supported by the bounded MSCX adapter", ...location(root) });
+    return { document: null, diagnostics };
+  }
+  const score = child(root, "Score");
+  if (score === void 0) {
+    diagnostics.push({ severity: "error", code: "MISSING_MSCX_SCORE", message: "MuseScore XML must contain a Score element", ...location(root) });
+    return { document: null, diagnostics };
+  }
+  const parts = children2(score, "Part");
+  if (parts.length === 0) {
+    diagnostics.push({ severity: "error", code: "MISSING_MSCX_PART", message: "MuseScore XML must contain at least one Part", ...location(score) });
+    return { document: null, diagnostics };
+  }
+  const document = {
+    schemaVersion: 1,
+    id: "musescore-score",
+    title: metaTitle(score) ?? "Untitled score",
+    parts: parts.map((part, partIndex) => parsePart2(part, partIndex, diagnostics))
+  };
+  diagnostics.push(...validateScore(document));
+  if (diagnostics.some(({ severity }) => severity === "error"))
+    return { document: null, diagnostics };
+  return { document, diagnostics };
+}
+function parsePart2(node, partIndex, diagnostics) {
+  const partId = `part-${partIndex + 1}`;
+  const name = childText2(node, "trackName") ?? childText2(child(node, "Instrument"), "longName") ?? `Part ${partIndex + 1}`;
+  const staffNodes = children2(node, "Staff");
+  const effectiveStaffNodes = staffNodes.length === 0 ? [node] : staffNodes;
+  const staves = effectiveStaffNodes.map((staffNode, staffIndex) => parseStaff(staffNode, partIndex, staffIndex, diagnostics));
+  return { id: partId, name, staves };
+}
+function parseStaff(node, partIndex, staffIndex, diagnostics) {
+  const measures = children2(node, "Measure");
+  if (measures.length === 0)
+    diagnostics.push({ severity: "error", code: "MISSING_MSCX_MEASURE", message: `MSCX staff ${staffIndex + 1} has no measures`, ...location(node) });
+  return {
+    id: `part-${partIndex + 1}-staff-${staffIndex + 1}`,
+    name: `Staff ${staffIndex + 1}`,
+    measures: measures.map((measure, measureIndex) => parseMeasure2(measure, partIndex, staffIndex, measureIndex, diagnostics))
+  };
+}
+function parseMeasure2(node, partIndex, staffIndex, measureIndex, diagnostics) {
+  const meterNode = child(node, "TimeSig");
+  const meter = meterNode === void 0 ? DEFAULT_METER : positiveMeter(numberText(meterNode, "sigN"), numberText(meterNode, "sigD"), meterNode, diagnostics);
+  const clef = parseClef(child(node, "Clef"), diagnostics);
+  const keySignature = parseKey(child(node, "KeySig"), diagnostics);
+  const voiceNodes = children2(node, "voice");
+  const effectiveVoices = voiceNodes.length === 0 ? [node] : voiceNodes;
+  return {
+    id: `part-${partIndex + 1}-staff-${staffIndex + 1}-measure-${measureIndex + 1}`,
+    number: numberText(node, "no") ?? measureIndex + 1,
+    meter,
+    clef,
+    keySignature,
+    voices: effectiveVoices.map((voice, voiceIndex) => parseVoice(voice, measureIndex, voiceIndex, diagnostics))
+  };
+}
+function parseVoice(node, measureIndex, voiceIndex, diagnostics) {
+  const eventNodes = node.children.filter((candidate) => candidate.name === "Chord" || candidate.name === "Rest");
+  let onset = timingPosition(0, 1);
+  const events = [];
+  for (let eventIndex = 0; eventIndex < eventNodes.length; eventIndex += 1) {
+    const eventNode = eventNodes[eventIndex];
+    if (eventNode === void 0)
+      continue;
+    const eventDuration = parseDuration(eventNode, diagnostics);
+    if (eventDuration === null)
+      continue;
+    if (eventNode.name === "Rest") {
+      events.push({ kind: "rest", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset });
+    } else {
+      const notes = children2(eventNode, "Note");
+      const pitches = notes.map((note) => parsePitch2(childText2(note, "pitch"), note, diagnostics)).filter((pitch) => pitch !== null);
+      if (pitches.length === 0)
+        diagnostics.push({ severity: "error", code: "MISSING_MSCX_PITCH", message: "MSCX Chord has no supported pitched Note", ...location(eventNode) });
+      else if (pitches.length === 1)
+        events.push({ kind: "note", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset, pitch: pitches[0] });
+      else
+        events.push({ kind: "chord", id: `measure-${measureIndex + 1}-voice-${voiceIndex + 1}-event-${eventIndex + 1}`, duration: eventDuration, onsetPosition: onset, pitches });
+    }
+    onset = addTimingPositions(onset, timingPosition(eventDuration.numerator, eventDuration.denominator));
+  }
+  return { id: `voice-${voiceIndex + 1}`, events };
+}
+function parseDuration(node, diagnostics) {
+  const type = childText2(node, "durationType");
+  const values = { longa: [4, 1], breve: [2, 1], whole: [1, 1], half: [1, 2], quarter: [1, 4], eighth: [1, 8], "16th": [1, 16], "32nd": [1, 32], "64th": [1, 64], "128th": [1, 128], "256th": [1, 256] };
+  const base = type === void 0 ? void 0 : values[type];
+  if (base === void 0) {
+    diagnostics.push({ severity: "error", code: "UNSUPPORTED_MSCX_DURATION", message: `MSCX duration type ${type ?? "missing"} is outside the bounded adapter`, ...location(node) });
+    return null;
+  }
+  const dotNode = child(node, "dots");
+  const dots = dotNode === void 0 ? 0 : Math.max(0, Math.min(3, Number(dotNode.text.trim()) || children2(dotNode, "dot").length || 1));
+  let numerator = base[0];
+  let denominator = base[1];
+  for (let index = 0; index < dots; index += 1) {
+    numerator = numerator * 2 + base[0];
+    denominator *= 2;
+  }
+  return duration(numerator, denominator);
+}
+function parsePitch2(value, node, diagnostics) {
+  const midi = value === void 0 ? NaN : Number(value);
+  if (!Number.isInteger(midi) || midi < 0 || midi > 127) {
+    diagnostics.push({ severity: "error", code: "INVALID_MSCX_PITCH", message: `MSCX pitch ${value ?? "missing"} is not a MIDI pitch from 0 through 127`, ...location(node) });
+    return null;
+  }
+  const names = [["C", 0], ["C", 1], ["D", 0], ["D", 1], ["E", 0], ["F", 0], ["F", 1], ["G", 0], ["G", 1], ["A", 0], ["A", 1], ["B", 0]];
+  const [step, alter] = names[midi % 12];
+  return { step, alter, octave: Math.floor(midi / 12) - 1 };
+}
+function parseClef(node, diagnostics) {
+  const value = childText2(node, "concertClef") ?? childText2(node, "subtype") ?? "G";
+  if (value === "G" || value === "F" || value === "C" || value === "TAB" || value === "percussion")
+    return { sign: value, ...value === "G" ? { line: 2 } : value === "F" ? { line: 4 } : value === "C" ? { line: 3 } : {} };
+  if (node !== void 0)
+    diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MSCX_CLEF", message: `MSCX clef ${value} falls back to treble`, ...location(node) });
+  return DEFAULT_CLEF;
+}
+function parseKey(node, diagnostics) {
+  if (node === void 0)
+    return DEFAULT_KEY;
+  const fifths = Number(childText2(node, "accidental"));
+  if (Number.isInteger(fifths) && fifths >= -7 && fifths <= 7)
+    return { fifths, mode: "major" };
+  diagnostics.push({ severity: "warning", code: "UNSUPPORTED_MSCX_KEY", message: "MSCX key signature is outside the bounded -7..7 accidental range; C major is used", ...location(node) });
+  return DEFAULT_KEY;
+}
+function positiveMeter(beats, beatUnit, node, diagnostics) {
+  if (beats !== void 0 && beatUnit !== void 0 && beats > 0 && beatUnit > 0)
+    return { beats, beatUnit };
+  diagnostics.push({ severity: "warning", code: "INVALID_MSCX_METER", message: "MSCX time signature is invalid; 4/4 is used", ...location(node) });
+  return DEFAULT_METER;
+}
+function metaTitle(score) {
+  return children2(score, "metaTag").find((node) => node.attributes.name === "workTitle")?.text.trim() || children2(score, "metaTag").find((node) => node.attributes.name === "movementTitle")?.text.trim();
+}
+function child(node, name) {
+  return node?.children.find((candidate) => candidate.name === name);
+}
+function children2(node, name) {
+  return node?.children.filter((candidate) => candidate.name === name) ?? [];
+}
+function childText2(node, name) {
+  return child(node, name)?.text.trim() || void 0;
+}
+function numberText(node, name) {
+  const value = childText2(node, name);
+  const number = value === void 0 ? NaN : Number(value);
+  return Number.isInteger(number) ? number : void 0;
+}
+function location(node) {
+  const prefix = node.source.slice(0, node.offset);
+  const line = prefix.split("\n").length;
+  const lastBreak = prefix.lastIndexOf("\n");
+  return { line, column: node.offset - lastBreak };
 }
 
 // dist/export/musicxml.js
@@ -5365,28 +5548,28 @@ function renderScoreSvg(geometry, options = {}) {
   return { svg: `<svg ${attributes.join(" ")}>${body.join("")}</svg>`, diagnostics };
 }
 function renderStaff(staff, semanticStaff, diagnostics, readingOrder) {
-  const children2 = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`)).join("");
-  return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml3(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml3(staff.staffId)}">${children2}</g>`;
+  const children3 = staff.measures.map((measure, index) => renderMeasure(measure, semanticStaff?.measures.find((candidate) => candidate.id === measure.sourceId), diagnostics, `${readingOrder}.${index + 1}`)).join("");
+  return `<g id="${idFor("staff", staff.staffId)}" data-kind="staff" data-source-id="${escapeXml3(staff.staffId)}" data-reading-order="${readingOrder}" aria-label="Staff ${escapeXml3(staff.staffId)}">${children3}</g>`;
 }
 function renderMeasure(measure, semanticMeasure, diagnostics, readingOrder) {
-  const children2 = [];
+  const children3 = [];
   if (semanticMeasure !== void 0)
-    children2.push(renderMeasureHeader(measure, semanticMeasure, diagnostics));
-  children2.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml3(measure.staff.sourceId)}">`);
+    children3.push(renderMeasureHeader(measure, semanticMeasure, diagnostics));
+  children3.push(`<g id="${idFor("staff-geometry", measure.staff.sourceId)}" data-kind="staff-lines" data-source-id="${escapeXml3(measure.staff.sourceId)}">`);
   for (const [index, y] of measure.staff.lineY.entries()) {
     const glyph = glyphDefinition("staff-line");
-    children2.push(`<line id="${idFor("staff-line", `${measure.staff.sourceId}-${index + 1}`)}" data-glyph-id="${glyph.id}" x1="${formatNumber(measure.staff.bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(measure.staff.bounds.x + measure.staff.bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(glyph.metrics.height)}" vector-effect="non-scaling-stroke"/>`);
+    children3.push(`<line id="${idFor("staff-line", `${measure.staff.sourceId}-${index + 1}`)}" data-glyph-id="${glyph.id}" x1="${formatNumber(measure.staff.bounds.x)}" y1="${formatNumber(y)}" x2="${formatNumber(measure.staff.bounds.x + measure.staff.bounds.width)}" y2="${formatNumber(y)}" stroke="currentColor" stroke-width="${formatNumber(glyph.metrics.height)}" vector-effect="non-scaling-stroke"/>`);
   }
-  children2.push("</g>");
+  children3.push("</g>");
   for (const [voiceIndex, voice] of measure.voices.entries())
-    children2.push(renderVoice(voice, diagnostics, `${readingOrder}.${voiceIndex + 1}`));
+    children3.push(renderVoice(voice, diagnostics, `${readingOrder}.${voiceIndex + 1}`));
   for (const tie of measure.ties)
-    children2.push(renderTie(tie));
+    children3.push(renderTie(tie));
   for (const slur of measure.slurs)
-    children2.push(renderSlur(slur));
+    children3.push(renderSlur(slur));
   for (const mark of measure.marks)
-    children2.push(renderMark(mark));
-  return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml3(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml3(measure.sourceId)}">${children2.join("")}</g>`;
+    children3.push(renderMark(mark));
+  return `<g id="${idFor("measure", measure.sourceId)}" data-kind="measure" data-source-id="${escapeXml3(measure.sourceId)}" data-reading-order="${readingOrder}" aria-label="Measure ${escapeXml3(measure.sourceId)}">${children3.join("")}</g>`;
 }
 function renderMeasureHeader(measure, semanticMeasure, diagnostics) {
   const firstLine = measure.staff.lineY[0];
@@ -5395,14 +5578,14 @@ function renderMeasureHeader(measure, semanticMeasure, diagnostics) {
   const centerY = (measure.staff.top + measure.staff.bottom) / 2;
   const startX = measure.staff.bounds.x + staffSpace * 1.5;
   const clefId = semanticMeasure.clef.sign === "G" ? "clef-g" : semanticMeasure.clef.sign === "F" ? "clef-f" : semanticMeasure.clef.sign === "C" ? "clef-c" : semanticMeasure.clef.sign === "percussion" ? "clef-percussion" : void 0;
-  const children2 = [];
+  const children3 = [];
   let nextX = startX;
   if (clefId === void 0) {
     diagnostics.push({ severity: "warning", code: "SVG_MISSING_GLYPH", message: `No owned clef glyph for ${semanticMeasure.clef.sign} in ${semanticMeasure.id}` });
-    children2.push(textGlyph(`${semanticMeasure.id}-clef`, "?", "text-fallback", nextX, centerY, staffSpace * 2, `clef ${semanticMeasure.clef.sign}`));
+    children3.push(textGlyph(`${semanticMeasure.id}-clef`, "?", "text-fallback", nextX, centerY, staffSpace * 2, `clef ${semanticMeasure.clef.sign}`));
     nextX += staffSpace * 1.2;
   } else {
-    children2.push(clefGlyph(`${semanticMeasure.id}-clef`, clefId, nextX, centerY, staffSpace, semanticMeasure.clef.octaveChange));
+    children3.push(clefGlyph(`${semanticMeasure.id}-clef`, clefId, nextX, centerY, staffSpace, semanticMeasure.clef.octaveChange));
     nextX += staffSpace * 2.4;
   }
   const fifths = semanticMeasure.keySignature.fifths;
@@ -5413,11 +5596,11 @@ function renderMeasureHeader(measure, semanticMeasure, diagnostics) {
   const keyCount = Math.min(7, Math.abs(fifths));
   for (let index = 0; index < keyCount; index += 1) {
     const y = centerY + (index % 4 - 1.5) * staffSpace;
-    children2.push(accidentalGlyph(`${semanticMeasure.id}-key-${index + 1}`, keyGlyph, nextX + index * staffSpace * 0.7, y, staffSpace));
+    children3.push(accidentalGlyph(`${semanticMeasure.id}-key-${index + 1}`, keyGlyph, nextX + index * staffSpace * 0.7, y, staffSpace));
   }
   nextX += keyCount * staffSpace * 0.7 + (keyCount > 0 ? staffSpace * 0.4 : 0);
-  children2.push(timeGlyph(`${semanticMeasure.id}-time`, semanticMeasure.meter.beats, semanticMeasure.meter.beatUnit, nextX, centerY, staffSpace));
-  return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml3(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children2.join("")}</g>`;
+  children3.push(timeGlyph(`${semanticMeasure.id}-time`, semanticMeasure.meter.beats, semanticMeasure.meter.beatUnit, nextX, centerY, staffSpace));
+  return `<g id="${idFor("measure-header", semanticMeasure.id)}" data-kind="measure-header" data-source-id="${escapeXml3(semanticMeasure.id)}" aria-label="Clef, key signature, and time signature">${children3.join("")}</g>`;
 }
 function clefGlyph(sourceId, glyph, x, centerY, staffSpace, octaveChange) {
   const width = staffSpace * glyphDefinition(glyph).metrics.width;
@@ -5449,22 +5632,22 @@ function findStaff2(document, staffId) {
   return document?.parts.flatMap((part) => part.staves).find((staff) => staff.id === staffId);
 }
 function renderVoice(voice, diagnostics, readingOrder) {
-  const children2 = [];
+  const children3 = [];
   for (const notehead2 of voice.noteheads)
-    children2.push(renderNotehead(notehead2));
+    children3.push(renderNotehead(notehead2));
   for (const stem of voice.stems)
-    children2.push(renderStem(stem));
+    children3.push(renderStem(stem));
   for (const rest of voice.rests)
-    children2.push(renderRest(rest));
+    children3.push(renderRest(rest));
   for (const accidental of voice.accidentals)
-    children2.push(renderAccidental(accidental, diagnostics));
+    children3.push(renderAccidental(accidental, diagnostics));
   for (const dot of voice.dots)
-    children2.push(renderDot(dot));
+    children3.push(renderDot(dot));
   for (const flag of voice.flags)
-    children2.push(renderFlag(flag));
+    children3.push(renderFlag(flag));
   for (const beam of voice.beams)
-    children2.push(renderBeam(beam));
-  return `<g id="${idFor("voice", voice.voiceId)}" data-kind="voice" data-source-id="${escapeXml3(voice.voiceId)}" data-reading-order="${readingOrder}" aria-label="Voice ${escapeXml3(voice.voiceId)}">${children2.join("")}</g>`;
+    children3.push(renderBeam(beam));
+  return `<g id="${idFor("voice", voice.voiceId)}" data-kind="voice" data-source-id="${escapeXml3(voice.voiceId)}" data-reading-order="${readingOrder}" aria-label="Voice ${escapeXml3(voice.voiceId)}">${children3.join("")}</g>`;
 }
 function renderNotehead(item) {
   const glyph = item.noteheadShape === "x" ? "notehead-x" : item.noteheadShape === "diamond" ? "notehead-diamond" : item.noteheadShape === "triangle" ? "notehead-triangle" : item.noteheadShape === "square" ? "notehead-square" : item.filled ? "notehead-filled" : item.bounds.width > item.bounds.height * 1.4 ? "notehead-whole" : "notehead-open";
@@ -5834,13 +6017,13 @@ function translateCoordinates(value, dx, dy, parentKey = "") {
     return value;
   }
   const result2 = {};
-  for (const [key, child] of Object.entries(value)) {
-    if (key === "x" && typeof child === "number")
-      result2[key] = child + dx;
-    else if ((key === "y" || key === "top" || key === "bottom") && typeof child === "number")
-      result2[key] = child + dy;
+  for (const [key, child2] of Object.entries(value)) {
+    if (key === "x" && typeof child2 === "number")
+      result2[key] = child2 + dx;
+    else if ((key === "y" || key === "top" || key === "bottom") && typeof child2 === "number")
+      result2[key] = child2 + dy;
     else
-      result2[key] = translateCoordinates(child, dx, dy, key);
+      result2[key] = translateCoordinates(child2, dx, dy, key);
   }
   return result2;
 }
@@ -6770,14 +6953,14 @@ var entries = [
     displayName: "MuseScore native XML",
     extensions: [".mscx"],
     mediaTypes: ["application/vnd.musescore.score"],
-    status: "deferred",
-    import: false,
+    status: "supported-subset",
+    import: true,
     export: false,
     fidelityClass: "bounded-semantic",
-    adapterVersion: null,
-    supportedFields: [],
-    knownLosses: ["versioned native semantic import is not implemented"],
-    fixturePaths: [],
+    adapterVersion: "1",
+    supportedFields: ["score title", "parts", "single-staff measures", "voices", "notes", "rests", "chords", "MIDI pitch", "durationType", "dots", "clef", "key signature", "time signature"],
+    knownLosses: ["MuseScore playback/layout metadata", "lyrics, dynamics, repeats, tuplets, and techniques", "MuseScore version-specific fields outside the bounded subset"],
+    fixturePaths: ["test/fixtures/format-phase-b-mscx.mscx"],
     verificationCommand: "npm run verify"
   },
   {
@@ -7182,7 +7365,7 @@ function importMusic(input, options = {}) {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId !== "musicxml" && formatId !== "musicxml-container") {
+  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml") {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
@@ -7205,6 +7388,14 @@ function importMusic(input, options = {}) {
   if (textBytes > textLimit) {
     diagnostics.push({ severity: "error", code: "FORMAT_TEXT_LIMIT_EXCEEDED", message: `Text input exceeds ${textLimit} UTF-8 bytes` });
     return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (formatId === "musescore-xml") {
+    const parsed2 = parseMuseScore(source, {
+      ...options.limits?.maxInputBytes === void 0 ? {} : { maxInputBytes: options.limits.maxInputBytes },
+      ...options.limits?.maxNestingDepth === void 0 ? {} : { maxXmlDepth: options.limits.maxNestingDepth }
+    });
+    const allDiagnostics2 = [...diagnostics, ...parsed2.diagnostics];
+    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed2.document, diagnostics: allDiagnostics2, lossReport: lossReport(parsed2.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported", message: item.message }))) };
   }
   const parsed = parseMusicXml(source, {
     ...options.limits?.maxInputBytes === void 0 ? {} : { maxInputBytes: options.limits.maxInputBytes },
@@ -7360,7 +7551,9 @@ export {
   lyricMark,
   notehead,
   parseCommand,
+  parseMuseScore,
   parseMusicXml,
+  parseSafeXml,
   parseScore,
   pitchY,
   redo,

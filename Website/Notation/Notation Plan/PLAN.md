@@ -652,6 +652,8 @@ The following phases extend the existing MusicXML work; they do not erase comple
 
 **Acceptance gates:** sanitized `.mscx` fixtures for piano, multi-voice, drum, lyrics, dynamics, repeats, and string/tab cases; deterministic model output; source-located unsupported-field diagnostics; no application-specific playback/plugin/script execution; semantic comparison against equivalent MusicXML fixtures where both formats express the same subset.
 
+**Implementation status (2026-12-06): Complete for the bounded MSCX structural/voice foundation slice.** The adapter imports sanitized `museScore` XML with score title, parts, single-staff measures, voices, notes, chords, rests, MIDI pitches, duration types, dots, clef, key, and meter into the canonical `ScoreDocument`. Shared bounded XML intake and source-located diagnostics are used; export, `.mscz`, multi-voice edge cases, tuplets, ties, lyrics, dynamics, repeats, percussion, tablature, and broader MuseScore version compatibility remain deferred.
+
 ### Format Phase C — MuseScore native `.mscz` package importer
 
 **Goal:** Load the packaged form without treating ZIP extraction as trusted application code.

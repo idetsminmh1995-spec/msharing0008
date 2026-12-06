@@ -92,7 +92,8 @@ export {
   type ChordQualityResolution,
   type MusicXmlChordQuality,
 } from "./music/chords.js";
-export { parseMusicXml, type MusicXmlParseOptions, type MusicXmlParseResult } from "./import/musicxml.js";
+export { parseMusicXml, parseSafeXml, type MusicXmlParseOptions, type MusicXmlParseResult, type SafeXmlParseResult, type XmlNode } from "./import/musicxml.js";
+export { parseMuseScore, type MuseScoreParseResult } from "./import/musescore.js";
 export { exportMusicXml, type MusicXmlExportResult } from "./export/musicxml.js";
 export {
   buildPlaybackPlan,

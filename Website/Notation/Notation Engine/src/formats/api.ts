@@ -2,6 +2,7 @@ import type { Diagnostic } from "../diagnostics.js";
 import type { ScoreDocument } from "../document/model.js";
 import { exportMusicXml } from "../export/musicxml.js";
 import { parseMusicXml } from "../import/musicxml.js";
+import { parseMuseScore } from "../import/musescore.js";
 import { detectMusicFormat } from "./detect.js";
 import { extractZipContainer } from "./zip.js";
 import { emptyLossReport, lossReport, type FormatId, type ImportRequest, type MusicExportResult, type MusicImportResult } from "./contracts.js";
@@ -34,7 +35,7 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `Import adapter for ${formatId} is not implemented; registry status is ${capability.status}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
-  if (formatId !== "musicxml" && formatId !== "musicxml-container") {
+  if (formatId !== "musicxml" && formatId !== "musicxml-container" && formatId !== "musescore-xml") {
     diagnostics.push({ severity: "error", code: "FORMAT_ADAPTER_NOT_IMPLEMENTED", message: `No import adapter is available for ${formatId}` });
     return failedImport(formatId, detected.containerId, diagnostics);
   }
@@ -56,6 +57,14 @@ export function importMusic(input: ImportRequest["input"], options: Omit<ImportR
   if (textBytes > textLimit) {
     diagnostics.push({ severity: "error", code: "FORMAT_TEXT_LIMIT_EXCEEDED", message: `Text input exceeds ${textLimit} UTF-8 bytes` });
     return failedImport(formatId, detected.containerId, diagnostics);
+  }
+  if (formatId === "musescore-xml") {
+    const parsed = parseMuseScore(source, {
+      ...(options.limits?.maxInputBytes === undefined ? {} : { maxInputBytes: options.limits.maxInputBytes }),
+      ...(options.limits?.maxNestingDepth === undefined ? {} : { maxXmlDepth: options.limits.maxNestingDepth }),
+    });
+    const allDiagnostics = [...diagnostics, ...parsed.diagnostics];
+    return { formatId, containerId: detected.containerId, adapterVersion: capability.adapterVersion, fidelityClass: capability.fidelityClass, document: parsed.document, diagnostics: allDiagnostics, lossReport: lossReport(parsed.diagnostics.filter(({ severity }) => severity === "warning").map((item) => ({ code: item.code, field: item.code.replace(/^UNSUPPORTED_/, "").toLowerCase(), action: "unsupported" as const, message: item.message }))) };
   }
   const parsed = parseMusicXml(source, {
     ...(options.limits?.maxInputBytes === undefined ? {} : { maxInputBytes: options.limits.maxInputBytes }),
