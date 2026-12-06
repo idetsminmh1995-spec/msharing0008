@@ -34,6 +34,7 @@ test("plain MusicXML reads into the canonical score", () => {
   assert.equal(piano.staves[0].measures[0].voices[0].events[2].pitch.step, "D");
   assert.equal(piano.staves[0].measures[0].voices[0].events[3].kind, "note");
   assert.deepEqual(piano.staves[0].measures[0].voices[0].events[3].articulations, ["staccato"]);
+  assert.deepEqual(piano.staves[0].measures[0].voices[0].events[3].ornaments, ["trill-mark"]);
   assert.equal(piano.staves[0].measures[0].voices[0].events[3].lyrics[0].text, "Hel");
   assert.equal(piano.staves[0].measures[0].voices[0].events[3].stem, "up");
   assert.equal(piano.staves[0].measures[0].voices[0].events[3].notehead, "normal");
@@ -42,7 +43,7 @@ test("plain MusicXML reads into the canonical score", () => {
   assert.equal(piano.staves[0].measures[0].voices[0].events[4].tones.length, 2);
   assert.equal(piano.staves[0].measures[0].chordSymbols[0].value, "Cmajor-seventh");
   assert.ok(piano.staves[0].measures[0].barlines.some((barline) => barline.ending?.type === "start"));
-  assert.ok(piano.staves[0].measures[1].barlines.some((barline) => barline.ending?.type === "stop"));
+  assert.ok(piano.staves[0].measures[0].barlines.some((barline) => barline.ending?.type === "stop"));
   assert.deepEqual(piano.staves[0].measures[1].voices[0].events.slice(0, 3).map((event) => event.duration), [
     { numerator: 1, denominator: 6 },
     { numerator: 1, denominator: 6 },

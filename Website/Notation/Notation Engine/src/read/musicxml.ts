@@ -518,6 +518,7 @@ class Reader {
     }
     const ties = this.parseTies(node);
     const articulations = this.parseArticulations(node);
+    const ornaments = this.parseOrnaments(node);
     const lyrics = this.parseLyrics(node);
     const stemText = textOf(child(node, "stem"));
     const stem = stemText === "up" || stemText === "down" || stemText === "auto" ? stemText : undefined;
@@ -558,6 +559,7 @@ class Reader {
             tone,
           ],
           ...(first.articulations === undefined ? {} : { articulations: first.articulations }),
+          ...(first.ornaments === undefined ? {} : { ornaments: first.ornaments }),
           ...(first.dynamics === undefined ? {} : { dynamics: first.dynamics }),
           ...(first.lyrics === undefined ? {} : { lyrics: first.lyrics }),
           ...(first.stem === undefined ? {} : { stem: first.stem }),
@@ -598,6 +600,7 @@ class Reader {
         instrumentId,
         ...(ties === undefined ? {} : { tie: ties }),
         ...(articulations === undefined ? {} : { articulations }),
+        ...(ornaments === undefined ? {} : { ornaments }),
         ...(lyrics === undefined ? {} : { lyrics }),
         ...(stem === undefined ? {} : { stem }),
         ...(notehead === undefined ? {} : { notehead }),
@@ -621,6 +624,7 @@ class Reader {
         ...(ties === undefined ? {} : { tie: ties }),
         ...(grace === undefined ? {} : { grace }),
         ...(articulations === undefined ? {} : { articulations }),
+        ...(ornaments === undefined ? {} : { ornaments }),
         ...(lyrics === undefined ? {} : { lyrics }),
         ...(stem === undefined ? {} : { stem }),
         ...(notehead === undefined ? {} : { notehead }),
@@ -664,6 +668,13 @@ class Reader {
 
   private parseArticulations(node: XmlNode): readonly string[] | undefined {
     const container = child(child(node, "notations"), "articulations");
+    if (container === undefined) return undefined;
+    const names = container.children.map((childNode) => childNode.name);
+    return names.length === 0 ? undefined : names;
+  }
+
+  private parseOrnaments(node: XmlNode): readonly string[] | undefined {
+    const container = child(child(node, "notations"), "ornaments");
     if (container === undefined) return undefined;
     const names = container.children.map((childNode) => childNode.name);
     return names.length === 0 ? undefined : names;

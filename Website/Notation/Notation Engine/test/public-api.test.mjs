@@ -17,11 +17,12 @@ function filesIn(directory) {
 
 test("the package exposes one root entry point and one API version", () => {
   assert.deepEqual(Object.keys(packageJson.exports), ["."]);
-  assert.equal(packageJson.version, "0.3.0");
+  assert.equal(packageJson.version, "0.4.0");
   assert.equal(engine.PUBLIC_API_VERSION, packageJson.version);
   assert.equal(engine.SCORE_SCHEMA_VERSION, 1);
   assert.equal(engine.SCHEMA_VERSION, 1);
   assert.equal(engine.READER_VERSION, "0.1.0");
+  assert.equal(engine.TIMELINE_VERSION, "0.1.0");
 });
 
 test("the documented public functions are callable from the root", () => {
@@ -38,6 +39,7 @@ test("the documented public functions are callable from the root", () => {
     "fraction",
     "writtenDurationToFraction",
     "transposePitch",
+    "buildPlaybackTimeline",
   ]) {
     assert.equal(typeof engine[name], "function", `${name} must be a function`);
   }

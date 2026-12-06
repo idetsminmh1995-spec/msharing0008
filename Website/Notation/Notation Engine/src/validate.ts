@@ -211,6 +211,12 @@ class Validator {
     }
   }
 
+  checkOrnaments(value: unknown, path: string): void {
+    if (!Array.isArray(value) || value.some((entry) => !isNonEmptyString(entry))) {
+      this.add("INVALID_ORNAMENT", "Ornaments must be an array of non-empty strings", path);
+    }
+  }
+
   checkLyrics(value: unknown, path: string): void {
     if (!Array.isArray(value)) {
       this.add("INVALID_LYRIC", "Lyrics must be an array", path);
@@ -371,6 +377,7 @@ class Validator {
       if (note.grace !== undefined) this.checkGrace(note.grace, `${path}.grace`);
       if (note.dynamics !== undefined) this.checkDynamics(note.dynamics, `${path}.dynamics`);
       if (note.articulations !== undefined) this.checkArticulations(note.articulations, `${path}.articulations`);
+      if (note.ornaments !== undefined) this.checkOrnaments(note.ornaments, `${path}.ornaments`);
       if (note.lyrics !== undefined) this.checkLyrics(note.lyrics, `${path}.lyrics`);
       this.recordTie(note.tie, `pitch:${isValidPitch(note.pitch) ? pitchName(note.pitch) : "unknown"}`, `${path}.tie`, ties);
     } else if (value.kind === "rest") {
@@ -395,6 +402,7 @@ class Validator {
       }
       if (chord.dynamics !== undefined) this.checkDynamics(chord.dynamics, `${path}.dynamics`);
       if (chord.articulations !== undefined) this.checkArticulations(chord.articulations, `${path}.articulations`);
+      if (chord.ornaments !== undefined) this.checkOrnaments(chord.ornaments, `${path}.ornaments`);
       if (chord.lyrics !== undefined) this.checkLyrics(chord.lyrics, `${path}.lyrics`);
     } else {
       const unpitched = value as unknown as UnpitchedEvent;
@@ -404,6 +412,7 @@ class Validator {
       this.recordTie(unpitched.tie, `instrument:${unpitched.instrumentId}`, `${path}.tie`, ties);
       if (unpitched.dynamics !== undefined) this.checkDynamics(unpitched.dynamics, `${path}.dynamics`);
       if (unpitched.articulations !== undefined) this.checkArticulations(unpitched.articulations, `${path}.articulations`);
+      if (unpitched.ornaments !== undefined) this.checkOrnaments(unpitched.ornaments, `${path}.ornaments`);
       if (unpitched.lyrics !== undefined) this.checkLyrics(unpitched.lyrics, `${path}.lyrics`);
     }
     return true;

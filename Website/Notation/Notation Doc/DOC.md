@@ -60,7 +60,7 @@ Phase 1 (music model, timing, validation) starts only after the owner says it is
 - Notes, rests, chords, and unpitched percussion events with stable IDs.
 - Written pitch, sounding pitch, and transposing instruments.
 - Exact whole-note fractions; dots; tuplets; written and effective duration.
-- Ties, grace notes, dynamics, articulations, lyrics, chord symbols.
+- Ties, grace notes, dynamics, articulations, ornaments, lyrics, chord symbols.
 - Clefs, key signatures, time signatures, tempo.
 - Repeats, endings, segno/coda, D.C./D.S./Fine.
 - Validation for duplicate/missing IDs, broken instrument and navigation references, bad or mismatched durations, measure overflow, voice overlap, invalid pitch/time/key/clef/tempo/tuplet/transposition/grace, unmatched ties, and ending/repeat relationships.
@@ -110,7 +110,7 @@ Phase 2 (file-reading framework and MusicXML) starts only after the owner says i
 - Safe intake: input size, XML depth/nodes/text, ZIP entry count/uncompressed size/compression ratio, unsafe archive paths, ZIP64 and unsupported methods.
 - `score-partwise`; work/movement title; composer; part-list, part names, score instruments.
 - Measures, divisions, key, time, clef per staff, `staves`, `transpose`, tempo.
-- Notes, rests, chords, unpitched percussion; pitch; duration/type/dots; `time-modification`; ties; grace notes; stem, notehead, beam; lyrics; articulations; unpitched instrument identity.
+- Notes, rests, chords, unpitched percussion; pitch; duration/type/dots; `time-modification`; ties; grace notes; stem, notehead, beam; lyrics; articulations; ornaments; unpitched instrument identity.
 - Directions: dynamics, words, metronome, segno/coda, pedal, octave-shift, wedge, rehearsal; `sound` tempo, da-capo, dal-segno, to-coda, fine; harmony.
 - Barlines: style, repeat, ending.
 - Multi-voice measures with `backup`/`forward`; grand staff with per-staff clefs and measures.
@@ -129,7 +129,7 @@ The owned fixture covers a piano grand staff, a Bb clarinet (`<transpose>` writt
 ### Limitations recorded for this phase
 
 - `score-timewise` is detected but not read; it returns `UNSUPPORTED_MUSICXML_ROOT`.
-- `<print>`, layout, measure-style, figured-bass, slurs, ornaments, fermatas, part groups, and display-only details are loss-reported, not represented.
+- `<print>`, layout, measure-style, figured-bass, slurs, fermatas, part groups, and display-only details are loss-reported, not represented.
 - A mid-part `<transpose>` change uses the first transposition and is loss-reported; a later `staves` increase is loss-reported.
 - Attributes after notes are applied to the whole measure and loss-reported.
 - ZIP64 and encrypted archives are not supported.
@@ -203,3 +203,74 @@ bundle is generated during `npm run test` and is not committed.
 
 Phase 4 (playback timeline and Sound Engine contract) starts only after the
 owner says it is ready, per Section 11 of the plan.
+
+## Phase 4 — Playback timeline (Sound Engine contract) (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `src/timeline/types.ts` — `PlaybackTimeline`, `TimelineEvent`,
+  `TempoMapPoint`, `BuildTimelineOptions`, `TIMELINE_VERSION`.
+- `src/timeline/build.ts` — traversal, tie merging, tempo map, and diagnostics.
+- `src/timeline/index.ts` — timeline exports.
+- `test/timeline.test.mjs` and `test/helpers/timeline.mjs`.
+- `Website/Notation/Notation Doc/SOUND_ENGINE_CONTRACT.md`.
+
+### Implemented
+
+- Ordered `TimelineEvent`s with `sourceId`/`sourceIds`, `eventId`,
+  `measureIndex`/`measureNumber`, exact `offset`/`scorePosition`, rounded
+  `time`/`duration`, written and sounding pitch, part/staff/voice, iteration,
+  marks, and `percussionIdentity`.
+- Chords emit one event per tone; rests consume time but emit no event.
+- Exact fractions for score positions and written durations; seconds rounded to
+  9 decimal places.
+- Tempo map from measure attributes and tempo directions; default 120
+  quarter-note BPM with `DEFAULT_TEMPO` when no tempo is written.
+- Tie chains merge into one event with summed sounding seconds and `sourceIds`.
+- Repeats, first/second endings, D.C., D.S., To Coda, and Fine traversal from
+  the first part's first staff, with hard visit and jump limits.
+- Grace-note duration policy (`makeTime`/`stealTime*`, else 1/16 whole note).
+- Transposing instruments keep written and sounding pitch; unpitched events
+  keep a stable instrument identity and no guessed MIDI key.
+- Dynamics, articulations, and ornaments are passed as data. The model and
+  MusicXML reader gained optional `ornaments` arrays for this.
+- No Sound Engine, WebAudio, audio, DOM, or network import exists in the
+  timeline module.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  test -> 62 passed, 0 failed
+```
+
+Owned fixtures cover a tied note, a transposing instrument, a tuplet, a grace
+note, a tempo change, a rest, a percussion part, a chord, repeats with
+first/second endings, D.S./To Coda/Fine, a missing navigation target, an
+unbounded traversal, default tempo, and determinism/input immutability. The
+timeline is checked to be plain data and the timeline source is checked to have
+no audio or Sound Engine import.
+
+### Limitations recorded for this phase
+
+- Navigation is read from the first part's first staff; all parts follow the
+  same measure sequence by index.
+- The supported repeat/ending shape is a repeat with a first ending that
+  contains the backward repeat and a later ending after it. Nested repeats are
+  loss-reported.
+- A tie open at a repeat or navigation jump is cleared and reported as
+  `TIE_ACROSS_NAVIGATION`.
+- A note that spans a tempo change uses the tempo at its start; tie segments add
+  their own sounding seconds.
+- A score with validation errors returns an empty timeline.
+- The timeline is data only; the Sound Engine owns synthesis, samples,
+  articulation choice, velocity, humanization, effects, and audio scheduling.
+
+### Next step
+
+Phase 5 (MIDI reading) starts only after the owner says it is ready, per Section
+11 of the plan.

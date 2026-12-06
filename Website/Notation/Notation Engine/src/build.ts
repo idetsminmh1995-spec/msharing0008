@@ -97,6 +97,7 @@ export interface NoteInput {
   readonly tie?: Tie;
   readonly grace?: GraceNote;
   readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
   readonly dynamics?: readonly DynamicMark[];
   readonly lyrics?: readonly Lyric[];
   readonly stem?: NoteEvent["stem"];
@@ -117,6 +118,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.tie === undefined ? {} : { tie: input.tie }),
     ...(input.grace === undefined ? {} : { grace: input.grace }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
+    ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
@@ -143,6 +145,7 @@ export interface ChordInput {
   readonly transposition?: Transposition;
   readonly toneTies?: readonly (Tie | undefined)[];
   readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
   readonly dynamics?: readonly DynamicMark[];
   readonly lyrics?: readonly Lyric[];
   readonly stem?: ChordEvent["stem"];
@@ -166,6 +169,7 @@ export function makeChord(input: ChordInput): ChordEvent {
       };
     }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
+    ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
@@ -180,6 +184,7 @@ export interface UnpitchedInput {
   readonly instrumentId: string;
   readonly tie?: Tie;
   readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
   readonly dynamics?: readonly DynamicMark[];
   readonly lyrics?: readonly Lyric[];
   readonly stem?: UnpitchedEvent["stem"];
@@ -196,6 +201,7 @@ export function makeUnpitched(input: UnpitchedInput): UnpitchedEvent {
     instrumentId: input.instrumentId,
     ...(input.tie === undefined ? {} : { tie: input.tie }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
+    ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),

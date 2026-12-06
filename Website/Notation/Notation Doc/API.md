@@ -1,8 +1,9 @@
 # M Sharing Notation Engine — Public API
 
-**API version:** `0.3.0`
+**API version:** `0.4.0`
 **Score schema version:** `1`
 **Reader version:** `0.1.0`
+**Timeline version:** `0.1.0`
 
 ## One entry point
 
@@ -95,6 +96,32 @@ deserializeScore(text: string): DeserializeResult
 - `deserializeScore` returns `{ score?, diagnostics }`; it reports invalid
   JSON, an unsupported schema version, or an invalid shape without throwing.
 
+
+## Playback timeline
+
+```ts
+buildPlaybackTimeline(score: ScoreDocument, options?: BuildTimelineOptions): PlaybackTimeline
+```
+
+The timeline is plain data: ordered `TimelineEvent`s, a `tempoMap`, a
+`totalDuration`, and diagnostics. It carries written and sounding pitch, exact
+score positions, absolute seconds, tie-merged durations, performance iteration,
+marks, and percussion identity. Rests produce no event but still consume time.
+The full field-by-field contract and the Sound Engine's responsibilities are in
+`SOUND_ENGINE_CONTRACT.md`.
+
+Timing policy: score positions are exact fractions; seconds are rounded to 9
+decimal places. A tempo is beats per minute for its beat unit. A note uses the
+tempo at its start, while a tie adds the sounding seconds of each merged
+segment. A score with no tempo uses 120 quarter-note BPM and reports
+`DEFAULT_TEMPO`. Grace notes use `makeTime`/`stealTime*` or 1/16 whole note and
+do not advance the measure.
+
+Navigation uses the first part's first staff: repeats, first/second endings,
+D.C./D.S./To Coda/Fine, with hard visit and jump limits. `iteration` identifies
+the performance pass. Ties that remain open across a navigation jump are cleared
+and reported as `TIE_ACROSS_NAVIGATION`.
+
 ## Versioning rules
 
 - **Public API** uses semantic versioning in `PUBLIC_API_VERSION` and the
@@ -106,6 +133,8 @@ deserializeScore(text: string): DeserializeResult
   any other version with `UNSUPPORTED_SCHEMA_VERSION`.
 - **Reader behavior** has its own `READER_VERSION`. A reader improvement that
   does not break the public API or schema increments it.
+- **Timeline behavior** has its own `TIMELINE_VERSION`; the current value is
+  `0.1.0`.
 - `SCHEMA_VERSION` is the model's exported alias for the same serialized
   schema number.
 

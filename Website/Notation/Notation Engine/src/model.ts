@@ -56,6 +56,7 @@ export interface NoteEvent {
   readonly tie?: Tie;
   readonly grace?: GraceNote;
   readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
   readonly dynamics?: readonly DynamicMark[];
   readonly lyrics?: readonly Lyric[];
   readonly stem?: "up" | "down" | "auto";
@@ -87,6 +88,7 @@ export interface ChordEvent {
   readonly writtenDuration: WrittenDuration;
   readonly tones: readonly ChordTone[];
   readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
   readonly dynamics?: readonly DynamicMark[];
   readonly lyrics?: readonly Lyric[];
   readonly stem?: "up" | "down" | "auto";
@@ -102,6 +104,7 @@ export interface UnpitchedEvent {
   readonly instrumentId: string;
   readonly tie?: Tie;
   readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
   readonly dynamics?: readonly DynamicMark[];
   readonly lyrics?: readonly Lyric[];
   readonly stem?: "up" | "down" | "auto";
