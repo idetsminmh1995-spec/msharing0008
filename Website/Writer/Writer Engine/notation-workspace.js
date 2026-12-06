@@ -10,7 +10,7 @@ export function createNotationWorkspaceMarkup() {
         <div class="writer-workspace__actions" role="toolbar" aria-label="Score actions">
           <button class="writer-action writer-action--primary" type="button" data-action="new">New score</button>
           <button class="writer-action" type="button" data-action="open">Open MusicXML</button>
-          <input class="writer-visually-hidden" type="file" accept=".xml,.musicxml,.mxl,.mid,.midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" data-file-input aria-label="Choose a local score file" />
+          <input class="writer-visually-hidden" type="file" accept=".xml,.musicxml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" data-file-input aria-label="Choose a local score file" />
           <span class="writer-action-divider" aria-hidden="true"></span>
           <button class="writer-action writer-action--icon" type="button" data-action="undo" aria-label="Undo" title="Undo" disabled>↶</button>
           <button class="writer-action writer-action--icon" type="button" data-action="redo" aria-label="Redo" title="Redo" disabled>↷</button>

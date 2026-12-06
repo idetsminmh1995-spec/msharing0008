@@ -39,6 +39,7 @@ test("workspace markup exposes the approved score, notation and sound controls",
     'data-score-canvas',
     'data-diagnostic-list',
   ]) assert.ok(markup.includes(contract), `Missing workspace contract: ${contract}`);
+  assert.ok(markup.includes('accept=".xml,.musicxml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml"'));
 });
 
 test("host adapter consumes public Notation and Sound Engine APIs and stores drafts locally", async () => {
