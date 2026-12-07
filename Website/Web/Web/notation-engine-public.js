@@ -17475,12 +17475,12 @@ var MSharingNotationEngine = (() => {
               const direction = event.stem ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
               const headMetrics = metrics(headGlyph);
               const stemX = direction === "up" ? x2 + headMetrics.bBox.bBoxNE[0] * lineSpacing : x2 + headMetrics.bBox.bBoxSW[0] * lineSpacing;
-              const stemLength = 3.5 * lineSpacing;
-              const stem = direction === "up" ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing };
+              const stemLength = 3.5 * lineSpacing * cueScale;
+              const stem = direction === "up" ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale } : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
               const flags = [];
               if (event.beam === void 0 || entry.percussion) {
                 const flagName = flagGlyph(base, direction);
-                if (flagName !== void 0) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2 });
+                if (flagName !== void 0) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2, ...cueScale === 1 ? {} : { scale: cueScale } });
               }
               const dots = [];
               for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
@@ -17988,7 +17988,7 @@ var MSharingNotationEngine = (() => {
         body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
       }
       if (event.tablature !== true) {
-        for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
+        for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
         for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
         for (const accidental of event.accidentals ?? (event.accidental === void 0 ? [] : [event.accidental])) {
           body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));

@@ -176,7 +176,7 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
     }
     if (event.tablature !== true) {
-      for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
+      for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
       for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
       for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
         body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));

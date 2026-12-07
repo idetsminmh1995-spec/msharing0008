@@ -260,6 +260,7 @@ test("a grace note sits before its main note at reduced size", () => {
   assert.ok(grace.x < main.x);
   assert.equal(grace.noteheads[0].scale, 0.7);
   assert.equal(grace.graceSlash, true);
+  assert.equal(grace.flags[0].scale, 0.7);
   assert.equal(result.beams.length, 0);
 });
 

@@ -1219,3 +1219,8 @@ inside the staff. Five-line staves keep their old height. Engine tests are
 
 A slashed MusicXML grace note now draws its slash across the reduced head.
 Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2026-12-07ar`.
+
+## 2026-12-07 — Reduced stems and flags
+
+Cue and grace notes now scale their stems and flags with the reduced head.
+Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2026-12-07as`.

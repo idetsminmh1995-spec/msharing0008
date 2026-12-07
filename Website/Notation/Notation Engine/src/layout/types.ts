@@ -88,6 +88,7 @@ export interface FlagLayout {
   readonly glyphName: string;
   readonly x: number;
   readonly y: number;
+  readonly scale?: number;
 }
 
 export interface DotLayout {

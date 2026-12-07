@@ -501,14 +501,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const direction: "up" | "down" = event.stem ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
             const headMetrics = metrics(headGlyph);
             const stemX = direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
-            const stemLength = 3.5 * lineSpacing;
+            const stemLength = 3.5 * lineSpacing * cueScale;
             const stem: StemLayout = direction === "up"
-              ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing }
-              : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing };
+              ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale }
+              : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
             const flags: FlagLayout[] = [];
             if (event.beam === undefined || entry.percussion) {
               const flagName = flagGlyph(base, direction);
-              if (flagName !== undefined) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2 });
+              if (flagName !== undefined) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2, ...(cueScale === 1 ? {} : { scale: cueScale }) });
             }
             const dots: DotLayout[] = [];
             for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {

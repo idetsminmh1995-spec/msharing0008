@@ -539,3 +539,11 @@ the SVG draws a diagonal slash across the reduced grace head. Grace notes
 remain skipped by playback.
 
 Verification: `npm test` passes **91/91** tests.
+
+## 2026-12-07 — Reduced stems and flags
+
+A cue or grace note now scales its stem length, stem thickness and flag glyph
+with its reduced notehead, so it reads as one smaller note. Grace playback is
+still skipped.
+
+Verification: `npm test` passes **91/91** tests.
