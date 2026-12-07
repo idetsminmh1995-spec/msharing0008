@@ -638,3 +638,10 @@ Verification: `npm test` passes **100/100** tests.
 glyphs, so these levels draw as symbols instead of text fallback.
 
 Verification: `npm test` passes **101/101** tests.
+
+## 2026-12-07 — Slashed turn ornament
+
+`<turn slash="yes"/>` is parsed as `turn-slash` and drawn with Bravura's
+`ornamentTurnSlash` instead of a plain turn.
+
+Verification: `npm test` passes **102/102** tests.

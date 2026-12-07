@@ -506,6 +506,12 @@ format-matrix checks are in the suite.
   `sfp`, `sfpp`, `sff` and `fz` to their Bravura glyphs, so these levels draw
   as symbols instead of text fallback. Unmapped names still fall back to text.
 
+## 5ac. 2026-12-07 slashed turn ornament
+
+- **`<turn slash="yes"/>` is its own ornament.** The MusicXML parser records
+  it as `turn-slash`, and `ORNAMENT_GLYPHS` maps it to Bravura's
+  `ornamentTurnSlash`, so the slash is drawn instead of a plain turn.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -513,7 +519,7 @@ format-matrix checks are in the suite.
   Cue and grace notes use reduced heads, stems and flags.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped set now includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
-  `fz`) as Bravura glyphs.
+  `fz`) and a slashed turn (`turn-slash`) as Bravura glyphs.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure

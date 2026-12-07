@@ -1279,3 +1279,8 @@ Engine tests are **100/100**. Production pages load `notation-engine-public.js?v
 
 `sfp`, `sfpp`, `sff` and `fz` now draw with Bravura glyphs. Engine tests are
 **101/101**. Production pages load `notation-engine-public.js?v=2026-12-07bd`.
+
+## 2026-12-07 — Slashed turn ornament
+
+A MusicXML slashed turn now draws with its slashed glyph. Engine tests are
+**102/102**. Production pages load `notation-engine-public.js?v=2026-12-07be`.

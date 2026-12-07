@@ -17029,6 +17029,7 @@ var MSharingNotationEngine = (() => {
   var ORNAMENT_GLYPHS = {
     trill: "ornamentTrill",
     turn: "ornamentTurn",
+    "turn-slash": "ornamentTurnSlash",
     "inverted-turn": "ornamentTurnInverted",
     "delayed-turn": "ornamentTurn",
     mordent: "ornamentMordent",
@@ -19978,7 +19979,11 @@ var MSharingNotationEngine = (() => {
     return children(child(note, "notations"), "articulations").flatMap((articulations) => articulations.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
   }
   function parseOrnaments(note) {
-    return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
+    return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => {
+      if (typeof node === "string") return [];
+      const name = localName(node.name);
+      return [name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name];
+    }));
   }
   function parseTechnical(note) {
     const technical = child(child(note, "notations"), "technical");

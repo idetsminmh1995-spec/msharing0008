@@ -244,7 +244,11 @@ function parseArticulations(note: XmlElement): readonly string[] {
 }
 
 function parseOrnaments(note: XmlElement): readonly string[] {
-  return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
+  return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => {
+    if (typeof node === "string") return [];
+    const name = localName(node.name);
+    return [name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name];
+  }));
 }
 
 function parseTechnical(note: XmlElement): { string?: number; fret?: number } {

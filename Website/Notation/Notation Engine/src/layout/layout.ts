@@ -35,6 +35,7 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
 const ORNAMENT_GLYPHS: Readonly<Record<string, string>> = {
   trill: "ornamentTrill",
   turn: "ornamentTurn",
+  "turn-slash": "ornamentTurnSlash",
   "inverted-turn": "ornamentTurnInverted",
   "delayed-turn": "ornamentTurn",
   mordent: "ornamentMordent",
