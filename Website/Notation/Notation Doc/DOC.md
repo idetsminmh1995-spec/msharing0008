@@ -631,3 +631,10 @@ message no longer stops the file from loading; the kit maps themselves are
 still not applied.
 
 Verification: `npm test` passes **100/100** tests.
+
+## 2026-12-07 — More dynamic glyphs
+
+`DYNAMIC_GLYPHS` now also maps `sfp`, `sfpp`, `sff` and `fz` to their Bravura
+glyphs, so these levels draw as symbols instead of text fallback.
+
+Verification: `npm test` passes **101/101** tests.

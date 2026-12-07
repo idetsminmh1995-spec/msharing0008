@@ -500,13 +500,20 @@ format-matrix checks are in the suite.
   to the next event. A GM2/XG/GS reset or device message therefore no longer
   stops the file from loading; the kit maps themselves are still not applied.
 
+## 5ab. 2026-12-07 more dynamic glyphs
+
+- **The common sforzando family is mapped.** `DYNAMIC_GLYPHS` now also maps
+  `sfp`, `sfpp`, `sff` and `fz` to their Bravura glyphs, so these levels draw
+  as symbols instead of text fallback. Unmapped names still fall back to text.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
   note, a grace slash is drawn, and playback gives them a short lead-in.
   Cue and grace notes use reduced heads, stems and flags.
 - Ornaments and dynamics outside the mapped names fall back to text; the
-  mapped common set is Bravura glyphs.
+  mapped set now includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
+  `fz`) as Bravura glyphs.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure

@@ -1274,3 +1274,8 @@ noteheads. Engine tests are **99/99**. Production pages load `notation-engine-pu
 
 MIDI SysEx messages are now skipped safely instead of stopping the reader.
 Engine tests are **100/100**. Production pages load `notation-engine-public.js?v=2026-12-07bc`.
+
+## 2026-12-07 — More dynamic glyphs
+
+`sfp`, `sfpp`, `sff` and `fz` now draw with Bravura glyphs. Engine tests are
+**101/101**. Production pages load `notation-engine-public.js?v=2026-12-07bd`.

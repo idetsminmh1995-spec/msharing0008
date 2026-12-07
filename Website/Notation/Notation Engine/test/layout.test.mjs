@@ -325,6 +325,19 @@ test("5/8 eighths beam in a 2+3 pattern", () => {
   assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [2, 3]);
 });
 
+test("extra dynamic levels use their Bravura glyphs", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), dynamics: [{ value: "sfp" }, { value: "sfpp" }, { value: "sff" }, { value: "fz" }] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.deepEqual(result.marks.filter((mark) => mark.kind === "dynamic").map((mark) => mark.glyphName), [
+    "dynamicSforzandoPiano", "dynamicSforzandoPianissimo", "dynamicSforzato", "dynamicForzando",
+  ]);
+});
+
 test("3/8 eighth notes beam as one group across the bar", () => {
   const time38 = makeTime(3, 8);
   const measure = makeMeasure({
