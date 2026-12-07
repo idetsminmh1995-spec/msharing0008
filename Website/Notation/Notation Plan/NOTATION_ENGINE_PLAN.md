@@ -357,15 +357,25 @@ format-matrix checks are in the suite.
   XG, and GS drum extensions and per-note program splits remain outside the
   bounded reader.
 
+## 5j. 2026-12-07 part-group brackets
+
+- **MusicXML part groups are kept.** `<part-group>` start/stop is parsed into
+  `ScoreDocument.partGroups`, with its `group-symbol`, `barline`, name, and
+  ordered part IDs. A group without a stop is still kept and reports
+  `UNCLOSED_PART_GROUP`.
+- **A part group draws once per system.** `LayoutResult.partGroups` spans the
+  staves of its parts in each system, and the SVG draws a bracket at the
+  system's left edge. `brace` and `line` use the same vertical stroke.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace and cue notes are diagnosed/skipped or not represented.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped common set is Bravura glyphs.
-- Part-group brackets and percussion/TAB staff notation remain outside the
-  current renderer. Score title/composer and metronome tempo marks are now
-  drawn; single-part part names are suppressed and measure numbers appear at
-  system starts after measure 1.
+- Part-group brackets now draw, but TAB string/fret mapping and dedicated TAB
+  staff notation remain outside the renderer. Score title/composer and
+  metronome tempo marks are drawn; single-part part names are suppressed and
+  measure numbers appear at system starts after measure 1.
 - MIDI notation is a generated preview: it does not recover original
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.

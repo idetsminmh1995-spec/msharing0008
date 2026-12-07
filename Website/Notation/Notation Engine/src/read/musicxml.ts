@@ -2,7 +2,7 @@ import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
   Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, KeySignature, Lyric, Measure, Part,
-  ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice,
+  PartGroup, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice,
 } from "../model.js";
 import {
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch,
@@ -576,13 +576,46 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
   }
   const partList = child(root, "part-list");
   const partInfo = new Map<string, PartInfo>();
-  for (const scorePart of children(partList, "score-part")) {
-    const id = attribute(scorePart, "id") ?? `P${partInfo.size + 1}`;
-    const name = textAt(scorePart, "part-name") ?? id;
-    const staves = Math.max(1, integer(textAt(scorePart, "staves"), 1));
+  const partGroups: PartGroup[] = [];
+  const openGroups = new Map<string, { id: string; symbol?: PartGroup["symbol"]; barline?: boolean; name?: string; partIds: string[] }>();
+  let groupSequence = 0;
+  for (const node of partList?.children ?? []) {
+    if (typeof node === "string") continue;
+    const nodeName = localName(node.name);
+    if (nodeName === "part-group") {
+      const number = attribute(node, "number") ?? "1";
+      const type = attribute(node, "type");
+      if (type === "start") {
+        groupSequence += 1;
+        const symbolText = textAt(node, "group-symbol");
+        const symbol = symbolText === "brace" || symbolText === "line" || symbolText === "bracket"
+          ? symbolText
+          : symbolText === "square" ? "bracket" : undefined;
+        const barlineText = textAt(node, "barline");
+        openGroups.set(number, {
+          id: `part-group-${groupSequence}`,
+          ...(symbol === undefined ? {} : { symbol }),
+          ...(barlineText === undefined ? {} : { barline: barlineText === "yes" }),
+          ...(textAt(node, "group-name") === undefined ? {} : { name: textAt(node, "group-name")! }),
+          partIds: [],
+        });
+      } else if (type === "stop") {
+        const group = openGroups.get(number);
+        if (group === undefined) diagnostics.push({ code: "PART_GROUP_WITHOUT_START", severity: "warning", message: `MusicXML part-group ${number} stops without a start` });
+        else {
+          partGroups.push({ id: group.id, partIds: [...group.partIds], ...(group.symbol === undefined ? {} : { symbol: group.symbol }), ...(group.barline === undefined ? {} : { barline: group.barline }), ...(group.name === undefined ? {} : { name: group.name }) });
+          openGroups.delete(number);
+        }
+      }
+      continue;
+    }
+    if (nodeName !== "score-part") continue;
+    const id = attribute(node, "id") ?? `P${partInfo.size + 1}`;
+    const name = textAt(node, "part-name") ?? id;
+    const staves = Math.max(1, integer(textAt(node, "staves"), 1));
     const midiUnpitched = new Map<string, number>();
     let midiProgram: number | undefined;
-    for (const midi of children(scorePart, "midi-instrument")) {
+    for (const midi of children(node, "midi-instrument")) {
       const instrumentId = attribute(midi, "id");
       const value = textAt(midi, "midi-unpitched");
       if (instrumentId !== undefined && value !== undefined) midiUnpitched.set(instrumentId, integer(value, 0));
@@ -591,10 +624,15 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     }
     partInfo.set(id, {
       id, name, staves,
-      ...(partLooksPercussion(scorePart, name) ? { percussion: true } : {}),
+      ...(partLooksPercussion(node, name) ? { percussion: true } : {}),
       ...(midiProgram === undefined ? {} : { midiProgram }),
       ...(midiUnpitched.size === 0 ? {} : { midiUnpitched }),
     });
+    for (const group of openGroups.values()) group.partIds.push(id);
+  }
+  for (const [number, group] of openGroups) {
+    diagnostics.push({ code: "UNCLOSED_PART_GROUP", severity: "warning", message: `MusicXML part-group ${number} has no stop` });
+    partGroups.push({ id: group.id, partIds: [...group.partIds], ...(group.symbol === undefined ? {} : { symbol: group.symbol }), ...(group.barline === undefined ? {} : { barline: group.barline }), ...(group.name === undefined ? {} : { name: group.name }) });
   }
   const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
   const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
@@ -611,6 +649,7 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     ...(composer === undefined ? {} : { composer: textOf(composer) }),
     instruments: parts.map((part) => makeInstrument({ id: `instrument-${part.id}`, name: part.name })),
     parts,
+    ...(partGroups.length === 0 ? {} : { partGroups }),
   });
   diagnostics.push(...validateScore(score));
   return { format: "musicxml", score, diagnostics };

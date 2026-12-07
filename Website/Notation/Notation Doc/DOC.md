@@ -476,3 +476,13 @@ GM2/XG/GS drum extensions and per-note program splits are still outside the
 bounded reader.
 
 Verification: `npm test` passes **80/80** tests.
+
+## 2026-12-07 — Part-group brackets
+
+MusicXML `<part-group>` start/stop now becomes `ScoreDocument.partGroups`
+with the symbol, barline flag, name, and ordered part IDs. Layout produces one
+`LayoutResult.partGroups` entry per system, spanning the group's staves, and
+the SVG draws a bracket (or a line) at the system's left edge. An unclosed
+group is kept and reports `UNCLOSED_PART_GROUP`.
+
+Verification: `npm test` passes **83/83** tests.

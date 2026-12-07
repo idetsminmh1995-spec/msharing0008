@@ -8,7 +8,7 @@ import {
 import type {
   AccidentalLayout, BeamLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, LayoutOptions, LayoutResult,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
-  StemLayout, SymbolLayout, SystemLayout, TupletLayout,
+  PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
 
 const DEFAULT_OPTIONS = {
@@ -240,6 +240,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const beams: BeamLayout[] = [];
   const spans: SpanLayout[] = [];
   const tuplets: TupletLayout[] = [];
+  const partGroups: PartGroupLayout[] = [];
   const marks: MarkLayout[] = [];
   const lyrics: LyricLayout[] = [];
   const eventLayouts = new Map<string, EventLayout>();
@@ -735,6 +736,23 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     });
   }
 
+  for (const group of score.partGroups ?? []) {
+    for (const system of systems) {
+      const groupStaves = staves.filter((staff) => staff.systemIndex === system.index && group.partIds.includes(staff.partId));
+      if (groupStaves.length === 0) continue;
+      partGroups.push({
+        id: group.id,
+        symbol: group.symbol ?? "bracket",
+        pageIndex: system.pageIndex,
+        systemIndex: system.index,
+        x: Math.min(...groupStaves.map((staff) => staff.x)) - 0.8,
+        top: Math.min(...groupStaves.map((staff) => staff.y)),
+        bottom: Math.max(...groupStaves.map((staff) => staff.y + staff.height)),
+        ...(group.name === undefined ? {} : { name: group.name }),
+      });
+    }
+  }
+
   const splitSpans: SpanLayout[] = [];
   for (const span of spans) {
     const fromSystem = span.fromSystemIndex === undefined ? undefined : systems[span.fromSystemIndex];
@@ -814,7 +832,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
-  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, tuplets, marks, lyrics, diagnostics };
+  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
 function samePitch(left: { step: string; alter: number; octave: number }, right: { step: string; alter: number; octave: number }): boolean {

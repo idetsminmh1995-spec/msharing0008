@@ -16579,7 +16579,8 @@ var MSharingNotationEngine = (() => {
       ...input.title === void 0 ? {} : { title: input.title },
       ...input.composer === void 0 ? {} : { composer: input.composer },
       instruments: input.instruments ?? [],
-      parts: input.parts
+      parts: input.parts,
+      ...input.partGroups === void 0 ? {} : { partGroups: input.partGroups }
     };
   }
 
@@ -17193,6 +17194,7 @@ var MSharingNotationEngine = (() => {
     const beams = [];
     const spans = [];
     const tuplets = [];
+    const partGroups = [];
     const marks = [];
     const lyrics = [];
     const eventLayouts = /* @__PURE__ */ new Map();
@@ -17704,6 +17706,22 @@ var MSharingNotationEngine = (() => {
         ...beamCount > 1 ? { direction } : {}
       });
     }
+    for (const group2 of score.partGroups ?? []) {
+      for (const system of systems) {
+        const groupStaves = staves.filter((staff) => staff.systemIndex === system.index && group2.partIds.includes(staff.partId));
+        if (groupStaves.length === 0) continue;
+        partGroups.push({
+          id: group2.id,
+          symbol: group2.symbol ?? "bracket",
+          pageIndex: system.pageIndex,
+          systemIndex: system.index,
+          x: Math.min(...groupStaves.map((staff) => staff.x)) - 0.8,
+          top: Math.min(...groupStaves.map((staff) => staff.y)),
+          bottom: Math.max(...groupStaves.map((staff) => staff.y + staff.height)),
+          ...group2.name === void 0 ? {} : { name: group2.name }
+        });
+      }
+    }
     const splitSpans = [];
     for (const span of spans) {
       const fromSystem = span.fromSystemIndex === void 0 ? void 0 : systems[span.fromSystemIndex];
@@ -17783,7 +17801,7 @@ var MSharingNotationEngine = (() => {
         pages[page.index] = { ...page, height: bottom + settings.margin };
       }
     }
-    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, tuplets, marks, lyrics, diagnostics };
+    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {
     return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
@@ -17863,6 +17881,21 @@ var MSharingNotationEngine = (() => {
         parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
         parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
       }
+    }
+    return parts.join("");
+  }
+  function partGroupSvg(layout, pageIndex, ink) {
+    const parts = [];
+    for (const group of layout.partGroups) {
+      if (group.pageIndex !== pageIndex) continue;
+      parts.push(`<g data-part-group="${escapeXml(group.symbol)}" data-part-group-id="${escapeXml(group.id)}">`);
+      parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+      if (group.symbol === "bracket") {
+        parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x + 0.7)}" y2="${number(group.top)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+        parts.push(`<line x1="${number(group.x)}" y1="${number(group.bottom)}" x2="${number(group.x + 0.7)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+      }
+      if (group.name !== void 0) parts.push(`<text x="${number(group.x - 0.25)}" y="${number((group.top + group.bottom) / 2)}" font-size="1.1" text-anchor="end" fill="${escapeXml(ink)}">${escapeXml(group.name)}</text>`);
+      parts.push("</g>");
     }
     return parts.join("");
   }
@@ -18009,6 +18042,7 @@ var MSharingNotationEngine = (() => {
     return {
       svg: [
         staffLines(layout, pageIndex, ink),
+        partGroupSvg(layout, pageIndex, ink),
         braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
         symbolSvg(layout, pageIndex, provider, ink),
@@ -20154,13 +20188,44 @@ var MSharingNotationEngine = (() => {
     }
     const partList = child(root, "part-list");
     const partInfo = /* @__PURE__ */ new Map();
-    for (const scorePart of children(partList, "score-part")) {
-      const id = attribute(scorePart, "id") ?? `P${partInfo.size + 1}`;
-      const name = textAt(scorePart, "part-name") ?? id;
-      const staves = Math.max(1, integer(textAt(scorePart, "staves"), 1));
+    const partGroups = [];
+    const openGroups = /* @__PURE__ */ new Map();
+    let groupSequence = 0;
+    for (const node of partList?.children ?? []) {
+      if (typeof node === "string") continue;
+      const nodeName = localName(node.name);
+      if (nodeName === "part-group") {
+        const number2 = attribute(node, "number") ?? "1";
+        const type = attribute(node, "type");
+        if (type === "start") {
+          groupSequence += 1;
+          const symbolText = textAt(node, "group-symbol");
+          const symbol = symbolText === "brace" || symbolText === "line" || symbolText === "bracket" ? symbolText : symbolText === "square" ? "bracket" : void 0;
+          const barlineText = textAt(node, "barline");
+          openGroups.set(number2, {
+            id: `part-group-${groupSequence}`,
+            ...symbol === void 0 ? {} : { symbol },
+            ...barlineText === void 0 ? {} : { barline: barlineText === "yes" },
+            ...textAt(node, "group-name") === void 0 ? {} : { name: textAt(node, "group-name") },
+            partIds: []
+          });
+        } else if (type === "stop") {
+          const group = openGroups.get(number2);
+          if (group === void 0) diagnostics.push({ code: "PART_GROUP_WITHOUT_START", severity: "warning", message: `MusicXML part-group ${number2} stops without a start` });
+          else {
+            partGroups.push({ id: group.id, partIds: [...group.partIds], ...group.symbol === void 0 ? {} : { symbol: group.symbol }, ...group.barline === void 0 ? {} : { barline: group.barline }, ...group.name === void 0 ? {} : { name: group.name } });
+            openGroups.delete(number2);
+          }
+        }
+        continue;
+      }
+      if (nodeName !== "score-part") continue;
+      const id = attribute(node, "id") ?? `P${partInfo.size + 1}`;
+      const name = textAt(node, "part-name") ?? id;
+      const staves = Math.max(1, integer(textAt(node, "staves"), 1));
       const midiUnpitched = /* @__PURE__ */ new Map();
       let midiProgram;
-      for (const midi of children(scorePart, "midi-instrument")) {
+      for (const midi of children(node, "midi-instrument")) {
         const instrumentId = attribute(midi, "id");
         const value = textAt(midi, "midi-unpitched");
         if (instrumentId !== void 0 && value !== void 0) midiUnpitched.set(instrumentId, integer(value, 0));
@@ -20171,10 +20236,15 @@ var MSharingNotationEngine = (() => {
         id,
         name,
         staves,
-        ...partLooksPercussion(scorePart, name) ? { percussion: true } : {},
+        ...partLooksPercussion(node, name) ? { percussion: true } : {},
         ...midiProgram === void 0 ? {} : { midiProgram },
         ...midiUnpitched.size === 0 ? {} : { midiUnpitched }
       });
+      for (const group of openGroups.values()) group.partIds.push(id);
+    }
+    for (const [number2, group] of openGroups) {
+      diagnostics.push({ code: "UNCLOSED_PART_GROUP", severity: "warning", message: `MusicXML part-group ${number2} has no stop` });
+      partGroups.push({ id: group.id, partIds: [...group.partIds], ...group.symbol === void 0 ? {} : { symbol: group.symbol }, ...group.barline === void 0 ? {} : { barline: group.barline }, ...group.name === void 0 ? {} : { name: group.name } });
     }
     const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
     const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
@@ -20190,7 +20260,8 @@ var MSharingNotationEngine = (() => {
       title,
       ...composer === void 0 ? {} : { composer: textOf(composer) },
       instruments: parts.map((part) => makeInstrument({ id: `instrument-${part.id}`, name: part.name })),
-      parts
+      parts,
+      ...partGroups.length === 0 ? {} : { partGroups }
     });
     diagnostics.push(...validateScore(score));
     return { format: "musicxml", score, diagnostics };

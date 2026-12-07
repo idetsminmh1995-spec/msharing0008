@@ -178,6 +178,14 @@ export interface Part {
   readonly staves: readonly Staff[];
 }
 
+export interface PartGroup {
+  readonly id: string;
+  readonly symbol?: "bracket" | "brace" | "line";
+  readonly barline?: boolean;
+  readonly name?: string;
+  readonly partIds: readonly string[];
+}
+
 export interface ScoreDocument {
   readonly schemaVersion: typeof SCHEMA_VERSION;
   readonly id: string;
@@ -185,4 +193,5 @@ export interface ScoreDocument {
   readonly composer?: string;
   readonly instruments: readonly Instrument[];
   readonly parts: readonly Part[];
+  readonly partGroups?: readonly PartGroup[];
 }

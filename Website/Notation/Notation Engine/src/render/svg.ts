@@ -104,6 +104,22 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
   return parts.join("");
 }
 
+function partGroupSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const group of layout.partGroups) {
+    if (group.pageIndex !== pageIndex) continue;
+    parts.push(`<g data-part-group="${escapeXml(group.symbol)}" data-part-group-id="${escapeXml(group.id)}">`);
+    parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+    if (group.symbol === "bracket") {
+      parts.push(`<line x1="${number(group.x)}" y1="${number(group.top)}" x2="${number(group.x + 0.7)}" y2="${number(group.top)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+      parts.push(`<line x1="${number(group.x)}" y1="${number(group.bottom)}" x2="${number(group.x + 0.7)}" y2="${number(group.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+    }
+    if (group.name !== undefined) parts.push(`<text x="${number(group.x - 0.25)}" y="${number((group.top + group.bottom) / 2)}" font-size="1.1" text-anchor="end" fill="${escapeXml(ink)}">${escapeXml(group.name)}</text>`);
+    parts.push("</g>");
+  }
+  return parts.join("");
+}
+
 function braceSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
   const groups = new Map<string, { top: number; bottom: number; x: number }>();
   for (const staff of layout.staves) {
@@ -252,6 +268,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
   return {
     svg: [
       staffLines(layout, pageIndex, ink),
+      partGroupSvg(layout, pageIndex, ink),
       braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
       symbolSvg(layout, pageIndex, provider, ink),

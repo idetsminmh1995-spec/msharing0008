@@ -210,6 +210,24 @@ test("ornaments and dynamics carry Bravura glyph names", () => {
   assert.equal(result.marks.find((mark) => mark.value === "sfz").glyphName, "dynamicSforzando1");
 });
 
+test("a part group spans its parts once per system", () => {
+  const first = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })] });
+  const second = makeMeasure({ id: "m2", number: "1", attributes, voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const score = makeScore({
+    id: "group-score",
+    parts: [
+      makePart({ id: "p1", name: "Violin", staves: [staff("s1", 1, [first])] }),
+      makePart({ id: "p2", name: "Viola", staves: [staff("s2", 1, [second])] }),
+    ],
+    partGroups: [{ id: "g1", symbol: "bracket", partIds: ["p1", "p2"] }],
+  });
+  const result = layoutScore(score);
+  assert.equal(result.partGroups.length, 1);
+  assert.equal(result.partGroups[0].id, "g1");
+  assert.equal(result.partGroups[0].symbol, "bracket");
+  assert.ok(result.partGroups[0].bottom > result.partGroups[0].top);
+});
+
 test("chord accidentals get one collision-free column per tone", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

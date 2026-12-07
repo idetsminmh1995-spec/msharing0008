@@ -1181,3 +1181,9 @@ the text fallback kept for unmapped names. Engine tests are **79/79**. Productio
 The MIDI reader records controller events and attaches the selected bank to a
 later program change. GM2/XG/GS extensions remain outside the reader. Engine
 tests are **80/80**. Production pages load `notation-engine-public.js?v=2026-12-07ak`.
+
+## 2026-12-07 — Part-group brackets
+
+MusicXML part groups now become a score-level `partGroups` list and draw one
+bracket per system across the group's staves. TAB string/fret mapping remains
+outside the renderer. Engine tests are **83/83**. Production pages load `notation-engine-public.js?v=2026-12-07al`.

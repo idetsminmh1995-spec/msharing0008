@@ -202,6 +202,17 @@ export interface LyricLayout {
   readonly y: number;
 }
 
+export interface PartGroupLayout {
+  readonly id: string;
+  readonly symbol: "bracket" | "brace" | "line";
+  readonly pageIndex: number;
+  readonly systemIndex: number;
+  readonly x: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly name?: string;
+}
+
 export interface LayoutResult {
   readonly version: "0.1.0";
   readonly pages: readonly PageLayout[];
@@ -213,6 +224,7 @@ export interface LayoutResult {
   readonly beams: readonly BeamLayout[];
   readonly spans: readonly SpanLayout[];
   readonly tuplets: readonly TupletLayout[];
+  readonly partGroups: readonly PartGroupLayout[];
   readonly marks: readonly MarkLayout[];
   readonly lyrics: readonly LyricLayout[];
   readonly diagnostics: readonly Diagnostic[];

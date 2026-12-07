@@ -180,6 +180,7 @@ export function makeScore(input: {
   readonly composer?: string;
   readonly instruments?: readonly Instrument[];
   readonly parts: readonly Part[];
+  readonly partGroups?: readonly import("./model.js").PartGroup[];
 }): ScoreDocument {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -188,6 +189,7 @@ export function makeScore(input: {
     ...(input.composer === undefined ? {} : { composer: input.composer }),
     instruments: input.instruments ?? [],
     parts: input.parts,
+    ...(input.partGroups === undefined ? {} : { partGroups: input.partGroups }),
   };
 }
 
