@@ -1048,3 +1048,9 @@ Imported scores are display-only in this slice; blank-score creation and edit/hi
 ## 2026-12-07 — Standalone Engine integration removed
 
 **Status:** The standalone Engine bundle and its Notation Lab Open integration were removed at the owner's direction after the prior integration record. The Editor controller has returned to the legacy Web-side renderer; `notation-engine-public.js` is no longer present. The prior integration and verification entries above are historical. The existing Editor import limits apply again: MIDI is rejected as notation input, and only the legacy-supported raw MusicXML path can render through the host bundle. No Header Bar changes were made.
+
+## 2026-12-07 — Notation Editor display uses standalone Engine renderScore
+
+The Editor host now loads `notation-engine-public.js` and `Bravura.otf` from the Web asset root, converts the Writer document with `writer-score-adapter.js`, and renders the score with `MSharingNotationEngine.renderScore()`. The returned `sourceMap` is passed to the Writer score surface and event groups expose `data-source-id` for selection. The legacy `notation-engine.js` renderer is no longer used for display; it remains only for the existing editing-command adapter.
+
+Verification: Writer workspace tests 14/14; Notation Engine verify 31/31 with browser bundle generation; `node --check` and `git diff --check` pass.

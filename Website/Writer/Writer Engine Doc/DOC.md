@@ -207,3 +207,17 @@ Imported files are display-only in this bounded slice. Blank-score creation and 
 ## 2026-12-07 — Standalone Engine Open integration removed
 
 **Status:** The standalone Notation Engine Open/display integration was removed at the owner's direction. The Writer workspace UI and callback boundary remain, while the Web host returned to its legacy notation-rendering adapter. Earlier standalone-integration results in this document are historical and do not describe the current runtime.
+
+## 2026-12-07 — Phase 7 Writer integration: Bravura toolbar, renderScore display, source map
+
+**Status:** Implemented for the Writer Editor route. The Web host now renders the score through the standalone Notation Engine's `renderScore()` and receives its `sourceMap`.
+
+- Writer toolbar notation controls name Bravura glyphs through `data-glyph`; durations, rests, accidentals, tie, beam, articulations, tuplet, slur, and voices no longer use hand-drawn notation paths.
+- `tools/build-toolbar-glyphs.mjs` generates the published `writer-notation-glyphs.js` from the same Bravura font and glyph library used by the score renderer.
+- `score-adapter.js` converts the existing Writer document shape into the canonical `ScoreDocument`; `notation-editor.js` converts, calls `renderScore()`, and passes the returned SVG and `sourceMap` into the Writer score surface.
+- The score surface reports `data-source-id` selection through `onSourceSelect`, and retains the source map on `[data-editor-score-pages]`.
+- `notation-engine-public.js` and `Bravura.otf` are published to the Web asset root by the Notation Engine browser build.
+
+Verification: Notation Engine `npm run verify` passes 31/31 including the browser build; Writer workspace tests pass 14/14, including the legacy-to-canonical adapter, Bravura toolbar names, source-map selection, and published mirror parity. `node --check` and `git diff --check` pass.
+
+Known limit: the legacy `notation-engine.js` bundle remains the Writer editing-command adapter; its renderer is no longer called by the Editor host. Removing that bundle requires the separate full editing-model migration.

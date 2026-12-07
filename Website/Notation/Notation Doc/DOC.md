@@ -156,4 +156,22 @@ Known limit: `notation-editor.js` still renders through the legacy Web bundle.
 Phase 7b must move that host display to `renderScore()` and retire the legacy
 notation renderer.
 
-**Next:** Phase 7b — Web host score display migration.
+## Phase 7b — Web host renderScore migration (2026-12-07)
+
+**Status:** Complete for the Editor display path.
+
+Implemented:
+
+- published `notation-engine-public.js` browser bundle and `Bravura.otf`
+- `writer-score-adapter.js` converts the existing Writer document to a
+  canonical `ScoreDocument`
+- `notation-editor.js` calls `renderScore()` and passes `sourceMap` to the
+  Writer score surface
+- legacy `renderScoreLayoutSvg`/`engraveScore` no longer drive Editor display
+- Writer tests now cover adapter conversion and source-ID rendering
+
+Verification: 31 Notation Engine tests and 14 Writer workspace tests pass.
+The legacy bundle remains the editing-command adapter only; its renderer is
+not called by the host.
+
+**Next:** Phase 8 — Video integration.

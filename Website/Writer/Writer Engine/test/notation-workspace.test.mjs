@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createNotationWorkspaceMarkup } from "../notation-workspace.js";
+import { toCanonicalScore } from "../score-adapter.js";
+import * as legacyEngine from "../../../Web/Web/notation-engine.js";
+import * as notationEngine from "../../../Notation/Notation Engine/dist/index.js";
 
 const writerRoot = new URL("../", import.meta.url);
 const webRoot = new URL("../../../Web/Web/", import.meta.url);
@@ -10,6 +13,7 @@ const webRoot = new URL("../../../Web/Web/", import.meta.url);
 for (const [sourceName, publishedName] of [
   ["notation-workspace.js", "writer-notation-workspace.js"],
   ["notation-workspace.css", "writer-notation-workspace.css"],
+  ["score-adapter.js", "writer-score-adapter.js"],
 ]) {
   test(`${publishedName} is byte-identical to Writer Engine source`, async () => {
     const [source, published] = await Promise.all([
@@ -50,10 +54,11 @@ test("Editor route contains the Engine score surface and no obsolete below-Heade
   }
   assert.match(markup, /data-editor-score-surface/);
   assert.match(markup, /data-editor-score-pages/);
-  assert.match(host, /engraveScore\(documentModel\)/);
-  assert.match(host, /layoutScore\(engraved\.geometry/);
-  assert.match(host, /renderScoreLayoutSvg\(engraved\.geometry/);
+  assert.match(host, /toCanonicalScore\(documentModel/);
+  assert.match(host, /renderScore\(canonical/);
+  assert.match(host, /sourceMap: rendered\.sourceMap/);
   assert.match(host, /editor\.setNotation\(renderNotation\(\)\)/);
+  assert.doesNotMatch(host, /engraveScore\(|renderScoreLayoutSvg\(/);
 });
 
 test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async () => {
@@ -125,20 +130,37 @@ test("Notation Lab still hands off local files without uploading them", async ()
   assert.ok(!lab.includes("fetch(file"), "The selected file must not be uploaded");
 });
 
-test("Editor Open uses the legacy Web renderer; the standalone Engine bundle is absent", async () => {
-  const [host, legacyBundle] = await Promise.all([
+test("Editor Open renders through the standalone Engine renderScore and source map", async () => {
+  const [host, html, bundle] = await Promise.all([
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8"),
-    readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine.js", import.meta.url)), "utf8"),
+    readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.html", import.meta.url)), "utf8"),
+    readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url)), "utf8"),
   ]);
-  assert.match(host, /from "\.\/notation-engine\.js\?v=2026-12-06b"/);
-  assert.match(host, /parseMusicXml\(source\)/);
-  assert.match(host, /renderScoreLayoutSvg\(engraved\.geometry/);
-  assert.match(legacyBundle, /renderScoreLayoutSvg/);
-  assert.doesNotMatch(host, /MSharingNotationEngine|notation-engine-public\.js|readMusicFile\(/);
-  await assert.rejects(
-    readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url))),
-    { code: "ENOENT" },
-  );
+  assert.match(host, /import \{ toCanonicalScore \} from "\.\/writer-score-adapter\.js"/);
+  assert.match(host, /globalThis\.MSharingNotationEngine/);
+  assert.match(host, /renderScore\(canonical/);
+  assert.match(host, /sourceMap: rendered\.sourceMap/);
+  assert.doesNotMatch(host, /renderScoreLayoutSvg|engraveScore\(/);
+  assert.match(html, /notation-engine-public\.js/);
+  assert.match(bundle, /MSharingNotationEngine/);
+});
+
+test("legacy Writer documents convert to canonical scores and render with source IDs", async () => {
+  let score = legacyEngine.createScore({ id: "adapter-score", title: "Adapter", partName: "Piano", meter: { beats: 4, beatUnit: 4 }, clef: { sign: "G", line: 2 }, keySignature: { fifths: 0, mode: "major" } });
+  let history = legacyEngine.createHistory(score);
+  const measure = score.parts[0].staves[0].measures[0];
+  const inserted = legacyEngine.applyHistoryCommand(history, {
+    type: "insert-event", partId: score.parts[0].id, staffId: score.parts[0].staves[0].id, measureId: measure.id, voiceId: measure.voices[0].id,
+    event: { kind: "note", id: "source-note", onsetPosition: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 }, pitch: { step: "C", alter: 0, octave: 4 } },
+  });
+  assert.equal(inserted.applied, true);
+  const canonical = toCanonicalScore(inserted.history.present, notationEngine);
+  const font = await readFile(new URL("../../../Notation/Notation Engine/third_party/bravura/Bravura.otf", import.meta.url));
+  const glyphs = notationEngine.createGlyphLibrary(font);
+  const rendered = notationEngine.renderScore(canonical, { glyphs });
+  assert.equal(rendered.sourceMap.length, 1);
+  assert.equal(rendered.sourceMap[0].sourceId, "source-note");
+  assert.match(rendered.svg, /data-source-id="source-note"/);
 });
 
 test("Notation Lab picker is restored to its prior extension set", async () => {

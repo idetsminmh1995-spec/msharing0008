@@ -1,0 +1,153 @@
+const BASE_DURATIONS = [1, 2, 4, 8, 16, 32, 64, 128];
+
+function fractionOf(value, engine, fallback = { numerator: 0, denominator: 1 }) {
+  if (value && Number.isInteger(value.numerator) && Number.isInteger(value.denominator) && value.denominator > 0) {
+    return engine.fraction(value.numerator, value.denominator);
+  }
+  return engine.fraction(fallback.numerator, fallback.denominator);
+}
+
+function sameFraction(left, right) {
+  return left.numerator * right.denominator === right.numerator * left.denominator;
+}
+
+function writtenDurationOf(value, engine, tuplet) {
+  for (const base of BASE_DURATIONS) {
+    for (let dots = 0; dots <= 3; dots += 1) {
+      const candidate = engine.makeWrittenDuration(base, { ...(dots === 0 ? {} : { dots }), ...(tuplet === undefined ? {} : { tuplet }) });
+      if (sameFraction(engine.writtenDurationToFraction(candidate), value)) return candidate;
+    }
+  }
+  return engine.makeWrittenDuration(4);
+}
+
+function pitchOf(value, engine, fallback = "C4") {
+  if (value && typeof value.step === "string") {
+    try {
+      return engine.makePitch(value.step, Number(value.alter) || 0, Number(value.octave));
+    } catch {
+      // Fall through to the bounded fallback.
+    }
+  }
+  const match = /^([A-G])([#b]?)(-?\d)$/.exec(fallback);
+  return engine.makePitch(match?.[1] ?? "C", match?.[2] === "#" ? 1 : match?.[2] === "b" ? -1 : 0, Number(match?.[3] ?? 4));
+}
+
+function lyricsOf(value) {
+  if (!Array.isArray(value)) return undefined;
+  const lyrics = value.flatMap((lyric, index) => {
+    if (typeof lyric === "string") return [{ verse: String(index + 1), text: lyric }];
+    if (lyric && typeof lyric.text === "string") return [{ verse: String(lyric.verse ?? index + 1), text: lyric.text }];
+    return [];
+  });
+  return lyrics.length === 0 ? undefined : lyrics;
+}
+
+function tieOf(event) {
+  const start = event.tieStart === true || event.tie?.start === true;
+  const stop = event.tieStop === true || event.tie?.stop === true;
+  return start || stop ? { ...(start ? { start: true } : {}), ...(stop ? { stop: true } : {}) } : undefined;
+}
+
+function slurOf(event) {
+  const start = event.slurStart === true || event.slur?.start === true;
+  const stop = event.slurStop === true || event.slur?.stop === true;
+  return start || stop ? { ...(start ? { start: true } : {}), ...(stop ? { stop: true } : {}) } : undefined;
+}
+
+function beamOf(event) {
+  if (typeof event.beam === "string") return event.beam;
+  const marker = Array.isArray(event.beamMarkers) ? event.beamMarkers[0] : undefined;
+  return marker === undefined ? undefined : `${marker.number ?? 1}:${marker.value ?? "begin"}`;
+}
+
+function eventOf(event, engine) {
+  const position = fractionOf(event.onsetPosition, engine, { numerator: 0, denominator: 1 });
+  const duration = fractionOf(event.duration, engine, { numerator: 1, denominator: 4 });
+  const writtenDuration = writtenDurationOf(duration, engine, event.tuplet);
+  const id = String(event.id ?? "event");
+  const tie = tieOf(event);
+  const slur = slurOf(event);
+  const lyrics = lyricsOf(event.lyrics);
+  const beam = beamOf(event);
+  const common = {
+    id,
+    position,
+    writtenDuration,
+    ...(tie === undefined ? {} : { tie }),
+    ...(slur === undefined ? {} : { slur }),
+    ...(lyrics === undefined ? {} : { lyrics }),
+    ...(Array.isArray(event.articulations) && event.articulations.length > 0 ? { articulations: event.articulations } : {}),
+    ...(Array.isArray(event.ornaments) && event.ornaments.length > 0 ? { ornaments: event.ornaments } : {}),
+    ...(Array.isArray(event.dynamics) && event.dynamics.length > 0 ? { dynamics: event.dynamics.map((value) => typeof value === "string" ? { value } : value) } : {}),
+    ...(event.stem === "up" || event.stem === "down" ? { stem: event.stem } : {}),
+    ...(typeof event.notehead === "string" ? { notehead: event.notehead } : {}),
+    ...(beam === undefined ? {} : { beam }),
+  };
+  if (event.kind === "rest") return engine.makeRest(common);
+  if (event.kind === "chord" && Array.isArray(event.pitches) && event.pitches.length > 0) {
+    const pitches = event.pitches.map((value) => pitchOf(value, engine));
+    if (pitches.length === 1) return engine.makeNote({ ...common, pitch: pitches[0] });
+    return engine.makeChord({
+      ...common,
+      pitches,
+      ...(Array.isArray(event.pitchTies) ? { toneTies: event.pitchTies.map((value) => value ? { start: value === "start", stop: value === "stop" } : undefined) } : {}),
+    });
+  }
+  if (event.kind === "unpitched") {
+    return engine.makeNote({ ...common, pitch: pitchOf({ step: event.displayStep, octave: event.displayOctave }, engine) });
+  }
+  return engine.makeNote({ ...common, pitch: pitchOf(event.pitch, engine) });
+}
+
+function measureOf(measure, engine) {
+  const meter = measure.meter ?? measure.attributes?.time ?? { beats: 4, beatUnit: 4 };
+  const clef = measure.clef ?? measure.attributes?.clef ?? { sign: "G", line: 2 };
+  const key = measure.keySignature ?? measure.attributes?.key ?? { fifths: 0 };
+  const tempo = measure.tempo ?? measure.attributes?.tempo;
+  const attributes = engine.makeAttributes({
+    clef: engine.makeClef(clef.sign, clef.line, clef.octaveChange),
+    key: engine.makeKey(Number(key.fifths) || 0, key.mode),
+    time: engine.makeTime(Number(meter.beats) || 4, Number(meter.beatUnit) || 4, meter.symbol),
+    ...(tempo === undefined ? {} : { tempo: engine.makeTempo(Number(tempo.beatsPerMinute) || 120, Number(tempo.beatUnit) || 4, tempo.dots) }),
+  });
+  const voices = (measure.voices ?? []).map((voice, index) => engine.makeVoice({
+    id: String(voice.id ?? `voice-${index + 1}`),
+    number: Number(voice.number) || index + 1,
+    events: (voice.events ?? []).map((event) => eventOf(event, engine)),
+  }));
+  return engine.makeMeasure({
+    id: String(measure.id ?? "measure"),
+    number: String(measure.number ?? "1"),
+    ...(measure.implicit === true ? { implicit: true } : {}),
+    length: engine.fraction(Number(meter.beats) || 4, Number(meter.beatUnit) || 4),
+    attributes,
+    voices: voices.length === 0 ? [engine.makeVoice({ id: `${measure.id ?? "measure"}-v1`, number: 1, events: [] })] : voices,
+  });
+}
+
+export function toCanonicalScore(document, engine, options = {}) {
+  const instruments = [];
+  const parts = (document.parts ?? []).map((part, partIndex) => {
+    const instrumentId = `instrument-${part.id ?? partIndex + 1}`;
+    const percussion = part.instrument?.family === "percussion" || part.staves?.some((staff) => staff.measures?.some((measure) => measure.clef?.sign === "percussion")) === true;
+    instruments.push(engine.makeInstrument({ id: instrumentId, name: part.name ?? `Part ${partIndex + 1}`, ...(percussion ? { percussion: true } : {}) }));
+    return engine.makePart({
+      id: String(part.id ?? `part-${partIndex + 1}`),
+      name: part.name ?? `Part ${partIndex + 1}`,
+      instrumentId,
+      staves: (part.staves ?? []).map((staff, staffIndex) => engine.makeStaff({
+        id: String(staff.id ?? `staff-${staffIndex + 1}`),
+        number: Number(staff.number) || staffIndex + 1,
+        measures: (staff.measures ?? []).map((measure) => measureOf(measure, engine)),
+      })),
+    });
+  });
+  return engine.makeScore({
+    id: String(document.id ?? "writer-score"),
+    title: document.title ?? "Untitled score",
+    ...(options.composer === undefined || options.composer === "" ? {} : { composer: options.composer }),
+    instruments,
+    parts,
+  });
+}

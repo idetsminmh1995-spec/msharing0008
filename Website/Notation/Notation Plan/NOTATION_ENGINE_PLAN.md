@@ -3,7 +3,7 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phases 0-6 complete; Phase 7a Writer toolbar/source map complete. Phase 7b host display migration next.
+**Status:** Phases 0-7 complete. Phase 8 Video integration next.
 
 ## 1. Decisions
 
@@ -127,10 +127,10 @@ identity, and deterministic ordering are tested.
 Writer toolbar uses `glyphSvg()`; score display uses `renderScore()`;
 `sourceMap` drives selection. Remove all custom SVG note/accidental icons.
 
-**7a complete:** Writer notation toolbar controls use generated Bravura glyph
-paths; `renderScore()` returns a source map and event SVG groups.
-**7b next:** move the Web host score display from the legacy bundle to
-`renderScore()` and retire the legacy renderer.
+**7a and 7b complete:** Writer notation toolbar controls use generated Bravura
+glyph paths; the Web host renders with `renderScore()` and consumes its
+`sourceMap`. The legacy editing-command bundle remains, but its renderer is no
+longer called by the Editor display.
 
 ### Phase 8 — Video integration
 

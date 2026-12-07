@@ -5,12 +5,9 @@ import {
   createHistory,
   createScore,
   duration,
-  engraveScore,
   effectiveTimingDuration,
-  layoutScore,
   parseMusicXml,
   redo,
-  renderScoreLayoutSvg,
   timingPosition,
   undo,
   validateScore,
@@ -22,6 +19,7 @@ import {
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js";
+import { toCanonicalScore } from "./writer-score-adapter.js";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
 const HANDOFF_DB_NAME = "msharing-notation-editor-local";
@@ -53,6 +51,18 @@ let editorMode = "note-entry";
 let pitchStep = "G";
 let pitchOctave = 4;
 
+const notationEngine = globalThis.MSharingNotationEngine;
+let glyphLibrary = null;
+let glyphError = "";
+try {
+  if (!notationEngine) throw new Error("Notation Engine browser bundle is missing");
+  const response = await fetch("Bravura.otf?v=2026-12-07c");
+  if (!response.ok) throw new Error(`Bravura.otf returned ${response.status}`);
+  glyphLibrary = notationEngine.createGlyphLibrary(await response.arrayBuffer());
+} catch (error) {
+  glyphError = error instanceof Error ? error.message : String(error);
+}
+
 const instrumentSetup = {
   piano: { name: "Piano", family: "keyboard", clef: { sign: "G", line: 2 } },
   guitar: { name: "Guitar", family: "plucked", clef: { sign: "G", line: 2 } },
@@ -75,6 +85,10 @@ editor = mountNotationWorkspace(workspaceRoot, {
     updateWorkspace();
   },
   onEditorControl: (id) => handleEditorControl(id),
+  onSourceSelect: (sourceId) => {
+    status = sourceId ? `Selected score event ${sourceId}.` : status;
+    updateWorkspace();
+  },
 });
 
 function createId(prefix) {
@@ -158,26 +172,23 @@ function render() {
 }
 
 function renderNotation() {
-  if (!documentModel) return { title: "Untitled score", pages: [], state: "Waiting for a score" };
-  const engraved = engraveScore(documentModel);
-  const measureCount = Math.max(0, ...engraved.geometry.staves.map((staff) => staff.measures.length));
-  const largestStaffWidth = Math.max(0, ...engraved.geometry.staves.map((staff) => staff.measures.reduce((width, measure) => width + measure.bounds.width, 0)));
-  const systemWidth = Math.max(720, largestStaffWidth + Math.max(0, measureCount - 1) * 8 + 1);
-  const laidOut = layoutScore(engraved.geometry, {
-    mode: "continuous",
-    systemWidth,
-    pageWidth: systemWidth + 80,
-    pageHeight: Math.max(1000, engraved.geometry.bounds.height + 80),
-    systemGap: 0,
-  });
-  const rendered = renderScoreLayoutSvg(engraved.geometry, laidOut.layout, {
-    document: documentModel,
-    title: documentModel.title,
-    description: "Notation rendered by the M Sharing Notation Engine",
-  });
-  const renderingDiagnostics = [...engraved.diagnostics, ...laidOut.diagnostics, ...rendered.diagnostics];
-  const errorCount = renderingDiagnostics.filter((item) => item.severity === "error").length;
-  return { title: documentModel.title, pages: rendered.pages, state: errorCount > 0 ? `${errorCount} rendering issue${errorCount === 1 ? "" : "s"} reported` : `${rendered.pages.length} notation view${rendered.pages.length === 1 ? "" : "s"} rendered` };
+  if (!documentModel) return { title: "Untitled score", pages: [], sourceMap: [], state: "Waiting for a score" };
+  if (glyphLibrary === null || notationEngine === null) {
+    return { title: documentModel.title, pages: [], sourceMap: [], state: glyphError || "Bravura font is not available." };
+  }
+  try {
+    const canonical = toCanonicalScore(documentModel, notationEngine, { composer });
+    const rendered = notationEngine.renderScore(canonical, { glyphs: glyphLibrary, title: documentModel.title });
+    const eventCount = rendered.sourceMap.length;
+    return {
+      title: documentModel.title,
+      pages: [{ label: "Notation rendered by the M Sharing Notation Engine", svg: rendered.svg }],
+      sourceMap: rendered.sourceMap,
+      state: `${eventCount} note${eventCount === 1 ? "" : "s"} rendered`,
+    };
+  } catch (error) {
+    return { title: documentModel.title, pages: [], sourceMap: [], state: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 function updateWorkspace() {
