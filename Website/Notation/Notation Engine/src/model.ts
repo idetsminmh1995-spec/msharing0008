@@ -75,6 +75,7 @@ export interface BaseEvent {
   readonly duration: Fraction;
   readonly writtenDuration: WrittenDuration;
   readonly grace?: boolean;
+  readonly graceSlash?: boolean;
 }
 
 export interface NoteEvent extends BaseEvent {

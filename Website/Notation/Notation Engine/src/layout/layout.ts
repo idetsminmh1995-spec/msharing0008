@@ -555,6 +555,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               lyrics: eventLyrics,
               ...(tablature ? { tablature: true } : {}),
               ...(fretTexts.length === 0 ? {} : { fretTexts }),
+              ...(event.graceSlash === true ? { graceSlash: true } : {}),
             };
             events.push(eventLayout);
             eventLayouts.set(event.id, eventLayout);

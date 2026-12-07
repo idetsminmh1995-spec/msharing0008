@@ -140,6 +140,7 @@ export interface EventLayout {
   readonly lyrics: readonly LyricLayout[];
   readonly tablature?: boolean;
   readonly fretTexts?: readonly FretTextLayout[];
+  readonly graceSlash?: boolean;
 }
 
 export interface SymbolLayout {

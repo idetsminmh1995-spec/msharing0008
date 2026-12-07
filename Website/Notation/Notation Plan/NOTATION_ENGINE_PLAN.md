@@ -410,11 +410,17 @@ format-matrix checks are in the suite.
   below it. A five-line staff keeps the old height, so existing snapshots do
   not move.
 
+## 5p. 2026-12-07 grace slash
+
+- **A slashed grace note draws a slash.** `<grace slash="yes"/>` sets
+  `BaseEvent.graceSlash`; layout carries it and the SVG draws a diagonal line
+  across the reduced grace head. Grace-note playback remains skipped.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
-  note; a grace slash and grace-note playback are not modeled. Cue notes use
-  a reduced notehead; their stems and flags are not yet reduced.
+  note, and a grace slash is drawn. Grace-note playback is not modeled. Cue
+  notes use a reduced notehead; their stems and flags are not yet reduced.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped common set is Bravura glyphs.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,

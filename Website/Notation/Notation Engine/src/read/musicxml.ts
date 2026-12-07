@@ -283,7 +283,9 @@ function noteToEvent(
   midiUnpitchedByInstrument?: ReadonlyMap<string, number>,
 ): ScoreEvent | undefined {
   const isRest = child(note, "rest") !== undefined;
-  const grace = child(note, "grace") !== undefined;
+  const graceElement = child(note, "grace");
+  const grace = graceElement !== undefined;
+  const graceSlash = attribute(graceElement, "slash") === "yes";
   const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
   const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
   if (isRest) return makeRest({ id, position, writtenDuration });
@@ -339,6 +341,7 @@ function noteToEvent(
     ...(beam === undefined ? {} : { beam }),
     ...(cue ? { cue: true } : {}),
     ...(grace ? { grace: true } : {}),
+    ...(graceSlash ? { graceSlash: true } : {}),
     ...(technical.string === undefined ? {} : { string: technical.string }),
     ...(technical.fret === undefined ? {} : { fret: technical.fret }),
   });
@@ -363,6 +366,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
       ...(existing.grace || next.grace ? { grace: true } : {}),
+      ...(existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}),
     });
   }
   if (existing.kind === "chord") {
@@ -382,6 +386,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
       ...(existing.grace || next.grace ? { grace: true } : {}),
+      ...(existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}),
     });
   }
   diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });

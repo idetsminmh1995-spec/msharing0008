@@ -16507,6 +16507,7 @@ var MSharingNotationEngine = (() => {
       duration: input.grace === true ? fraction(0, 1) : writtenDurationToFraction(input.writtenDuration),
       writtenDuration: input.writtenDuration,
       ...input.grace === true ? { grace: true } : {},
+      ...input.graceSlash === true ? { graceSlash: true } : {},
       pitch: input.pitch,
       soundingPitch: input.soundingPitch ?? input.pitch,
       ...input.tie === void 0 ? {} : { tie: input.tie },
@@ -16540,6 +16541,7 @@ var MSharingNotationEngine = (() => {
       duration: input.grace === true ? fraction(0, 1) : writtenDurationToFraction(input.writtenDuration),
       writtenDuration: input.writtenDuration,
       ...input.grace === true ? { grace: true } : {},
+      ...input.graceSlash === true ? { graceSlash: true } : {},
       tones: input.pitches.map((tonePitch, index) => ({
         id: `${input.id}-${index + 1}`,
         pitch: tonePitch,
@@ -17539,7 +17541,8 @@ var MSharingNotationEngine = (() => {
                 dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
                 lyrics: eventLyrics,
                 ...tablature ? { tablature: true } : {},
-                ...fretTexts.length === 0 ? {} : { fretTexts }
+                ...fretTexts.length === 0 ? {} : { fretTexts },
+                ...event.graceSlash === true ? { graceSlash: true } : {}
               };
               events.push(eventLayout);
               eventLayouts.set(event.id, eventLayout);
@@ -17975,6 +17978,10 @@ var MSharingNotationEngine = (() => {
       }
       for (const fret of event.fretTexts ?? []) {
         body.push(`<text x="${number(fret.x)}" y="${number(fret.y)}" font-size="1.15" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(fret.text)}</text>`);
+      }
+      if (event.graceSlash === true && event.noteheads[0] !== void 0) {
+        const head = event.noteheads[0];
+        body.push(`<line x1="${number(head.x - 0.35)}" y1="${number(head.y + 0.5)}" x2="${number(head.x + 0.75)}" y2="${number(head.y - 0.5)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
       }
       if (event.restGlyph !== void 0) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
       if (event.tablature !== true && event.stem !== void 0) {
@@ -19952,7 +19959,9 @@ var MSharingNotationEngine = (() => {
   }
   function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics, transpose, midiUnpitchedByInstrument) {
     const isRest = child(note, "rest") !== void 0;
-    const grace = child(note, "grace") !== void 0;
+    const graceElement = child(note, "grace");
+    const grace = graceElement !== void 0;
+    const graceSlash = attribute(graceElement, "slash") === "yes";
     const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
     const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
     if (isRest) return makeRest({ id, position, writtenDuration });
@@ -20005,6 +20014,7 @@ var MSharingNotationEngine = (() => {
       ...beam === void 0 ? {} : { beam },
       ...cue ? { cue: true } : {},
       ...grace ? { grace: true } : {},
+      ...graceSlash ? { graceSlash: true } : {},
       ...technical.string === void 0 ? {} : { string: technical.string },
       ...technical.fret === void 0 ? {} : { fret: technical.fret }
     });
@@ -20029,7 +20039,8 @@ var MSharingNotationEngine = (() => {
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
         ...existing.cue || next.cue ? { cue: true } : {},
-        ...existing.grace || next.grace ? { grace: true } : {}
+        ...existing.grace || next.grace ? { grace: true } : {},
+        ...existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}
       });
     }
     if (existing.kind === "chord") {
@@ -20050,7 +20061,8 @@ var MSharingNotationEngine = (() => {
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
         ...existing.cue || next.cue ? { cue: true } : {},
-        ...existing.grace || next.grace ? { grace: true } : {}
+        ...existing.grace || next.grace ? { grace: true } : {},
+        ...existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}
       });
     }
     diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });

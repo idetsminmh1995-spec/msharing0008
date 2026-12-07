@@ -167,6 +167,10 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     for (const fret of event.fretTexts ?? []) {
       body.push(`<text x="${number(fret.x)}" y="${number(fret.y)}" font-size="1.15" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(fret.text)}</text>`);
     }
+    if (event.graceSlash === true && event.noteheads[0] !== undefined) {
+      const head = event.noteheads[0];
+      body.push(`<line x1="${number(head.x - 0.35)}" y1="${number(head.y + 0.5)}" x2="${number(head.x + 0.75)}" y2="${number(head.y - 0.5)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+    }
     if (event.restGlyph !== undefined) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
     if (event.tablature !== true && event.stem !== undefined) {
       body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);

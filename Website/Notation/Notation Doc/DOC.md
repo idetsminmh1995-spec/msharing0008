@@ -531,3 +531,11 @@ staff is five spaces tall, so its lowest string stays inside the staff. A
 five-line staff keeps its old height, so existing snapshots are unchanged.
 
 Verification: `npm test` passes **90/90** tests.
+
+## 2026-12-07 — Grace slash
+
+MusicXML `<grace slash="yes"/>` now sets `graceSlash`; layout carries it and
+the SVG draws a diagonal slash across the reduced grace head. Grace notes
+remain skipped by playback.
+
+Verification: `npm test` passes **91/91** tests.

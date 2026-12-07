@@ -250,7 +250,7 @@ test("a grace note sits before its main note at reduced size", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,
     voices: [makeVoice({ id: "v1", number: 1, events: [
-      makeNote({ id: "g1", position: fraction(0, 4), writtenDuration: eighth, pitch: makePitch("B", 0, 4), grace: true }),
+      makeNote({ id: "g1", position: fraction(0, 4), writtenDuration: eighth, pitch: makePitch("B", 0, 4), grace: true, graceSlash: true }),
       makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) }),
     ] })],
   });
@@ -259,6 +259,7 @@ test("a grace note sits before its main note at reduced size", () => {
   const main = result.events.find((event) => event.eventId === "n1");
   assert.ok(grace.x < main.x);
   assert.equal(grace.noteheads[0].scale, 0.7);
+  assert.equal(grace.graceSlash, true);
   assert.equal(result.beams.length, 0);
 });
 

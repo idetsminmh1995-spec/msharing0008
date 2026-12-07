@@ -1214,3 +1214,8 @@ from its display pitch. Engine tests are **90/90**. Production pages load `notat
 A six-line TAB staff is now five spaces tall and its lowest string stays
 inside the staff. Five-line staves keep their old height. Engine tests are
 **90/90**. Production pages load `notation-engine-public.js?v=2026-12-07aq`.
+
+## 2026-12-07 — Grace slash
+
+A slashed MusicXML grace note now draws its slash across the reduced head.
+Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2026-12-07ar`.
