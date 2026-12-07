@@ -16503,8 +16503,9 @@ var MSharingNotationEngine = (() => {
       kind: "note",
       id: input.id,
       position: input.position,
-      duration: writtenDurationToFraction(input.writtenDuration),
+      duration: input.grace === true ? fraction(0, 1) : writtenDurationToFraction(input.writtenDuration),
       writtenDuration: input.writtenDuration,
+      ...input.grace === true ? { grace: true } : {},
       pitch: input.pitch,
       soundingPitch: input.soundingPitch ?? input.pitch,
       ...input.tie === void 0 ? {} : { tie: input.tie },
@@ -16533,8 +16534,9 @@ var MSharingNotationEngine = (() => {
       kind: "chord",
       id: input.id,
       position: input.position,
-      duration: writtenDurationToFraction(input.writtenDuration),
+      duration: input.grace === true ? fraction(0, 1) : writtenDurationToFraction(input.writtenDuration),
       writtenDuration: input.writtenDuration,
+      ...input.grace === true ? { grace: true } : {},
       tones: input.pitches.map((tonePitch, index) => ({
         id: `${input.id}-${index + 1}`,
         pitch: tonePitch,
@@ -16640,7 +16642,7 @@ var MSharingNotationEngine = (() => {
       this.fraction(event.duration, `${path}.duration`);
       if (!isValidWrittenDuration(event.writtenDuration)) {
         this.add("INVALID_WRITTEN_DURATION", "Written duration must have a supported base, 0-3 dots and a positive tuplet ratio", `${path}.writtenDuration`);
-      } else if (isValidFraction(event.duration)) {
+      } else if (isValidFraction(event.duration) && event.grace !== true) {
         const expected = writtenDurationToFraction(event.writtenDuration);
         if (!fractionEquals(event.duration, expected)) this.add("DURATION_MISMATCH", "Duration does not match the written duration", `${path}.duration`);
       }
@@ -17395,8 +17397,12 @@ var MSharingNotationEngine = (() => {
           const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
           for (const voice of measure.voices) {
             const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+            let graceOffset = 0;
             for (const event of sorted) {
-              const x2 = eventLeft + fractionToNumber(event.position) * contentWidth;
+              const baseX = eventLeft + fractionToNumber(event.position) * contentWidth;
+              if (event.grace === true) graceOffset += 1;
+              else graceOffset = 0;
+              const x2 = baseX - (event.grace === true ? graceOffset * 1.1 : 0);
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
               eventModels.set(eventId2, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
@@ -17429,7 +17435,7 @@ var MSharingNotationEngine = (() => {
               }
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
               const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
-              const cueScale = event.cue === true ? 0.7 : 1;
+              const cueScale = event.grace === true || event.cue === true ? 0.7 : 1;
               const noteheads = pitches.map((pitchValue, index) => ({
                 sourceId: event.kind === "note" ? event.id : event.tones[index].id,
                 pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -17598,7 +17604,7 @@ var MSharingNotationEngine = (() => {
       };
       for (const record of records) {
         const event = record.event;
-        if (event.kind === "rest") {
+        if (event.kind === "rest" || event.grace === true) {
           flush();
           continue;
         }
@@ -19895,10 +19901,7 @@ var MSharingNotationEngine = (() => {
   }
   function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics, transpose, midiUnpitchedByInstrument) {
     const isRest = child(note, "rest") !== void 0;
-    if (child(note, "grace") !== void 0) {
-      diagnostics.push({ code: "UNSUPPORTED_GRACE_NOTE", severity: "warning", message: "Grace notes are not represented in the bounded score model yet" });
-      return void 0;
-    }
+    const grace = child(note, "grace") !== void 0;
     const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
     const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
     if (isRest) return makeRest({ id, position, writtenDuration });
@@ -19945,7 +19948,8 @@ var MSharingNotationEngine = (() => {
       ...stem === "up" || stem === "down" ? { stem } : {},
       ...notehead === void 0 ? {} : { notehead },
       ...beam === void 0 ? {} : { beam },
-      ...cue ? { cue: true } : {}
+      ...cue ? { cue: true } : {},
+      ...grace ? { grace: true } : {}
     });
   }
   function addChordTone(existing, next, diagnostics) {
@@ -19965,7 +19969,8 @@ var MSharingNotationEngine = (() => {
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
-        ...existing.cue || next.cue ? { cue: true } : {}
+        ...existing.cue || next.cue ? { cue: true } : {},
+        ...existing.grace || next.grace ? { grace: true } : {}
       });
     }
     if (existing.kind === "chord") {
@@ -19983,7 +19988,8 @@ var MSharingNotationEngine = (() => {
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
-        ...existing.cue || next.cue ? { cue: true } : {}
+        ...existing.cue || next.cue ? { cue: true } : {},
+        ...existing.grace || next.grace ? { grace: true } : {}
       });
     }
     diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
@@ -20117,7 +20123,7 @@ var MSharingNotationEngine = (() => {
           if (next !== void 0) {
             list.push(next);
             eventCount += 1;
-            cursor = addFractions(cursor, fraction(durationValue, current.divisions * 4));
+            if (child(node, "grace") === void 0) cursor = addFractions(cursor, fraction(durationValue, current.divisions * 4));
           }
         }
         voices.set(voiceKey, list);
@@ -20740,7 +20746,7 @@ var MSharingNotationEngine = (() => {
             for (const event of events) {
               const startTick = occurrence.startTick + ticks(event.position, tpq, diagnostics, `${event.id}.position`);
               const durationTicks2 = ticks(event.duration, tpq, diagnostics, `${event.id}.duration`);
-              if (event.kind === "rest") continue;
+              if (event.kind === "rest" || event.grace === true) continue;
               if (event.kind === "note") {
                 addNote(notes, openTies, {
                   sourceId: event.id,

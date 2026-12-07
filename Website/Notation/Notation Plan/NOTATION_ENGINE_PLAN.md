@@ -375,10 +375,20 @@ format-matrix checks are in the suite.
   SVG applies that scale to the glyph. Grace notes remain diagnosed/skipped;
   cue stems and flags keep their normal size.
 
+## 5l. 2026-12-07 grace notes
+
+- **A grace note is a zero-duration event before its main note.** MusicXML
+  `<grace/>` now sets `BaseEvent.grace`; the event keeps its written duration
+  for the glyph but stores `duration = 0`, so the cursor does not advance.
+  Layout offsets a grace run to the left of the main note and scales its head
+  to 0.7; playback skips it. A grace slash and grace-note playback are not
+  modeled.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
-- Grace notes are diagnosed/skipped. Cue notes are represented by a reduced
-  notehead; their stems and flags are not yet reduced.
+- Grace notes are represented as zero-duration reduced heads before the main
+  note; a grace slash and grace-note playback are not modeled. Cue notes use
+  a reduced notehead; their stems and flags are not yet reduced.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped common set is Bravura glyphs.
 - Part-group brackets now draw, but TAB string/fret mapping and dedicated TAB

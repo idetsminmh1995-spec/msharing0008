@@ -65,7 +65,7 @@ class Validator {
     this.fraction(event.duration, `${path}.duration`);
     if (!isValidWrittenDuration(event.writtenDuration)) {
       this.add("INVALID_WRITTEN_DURATION", "Written duration must have a supported base, 0-3 dots and a positive tuplet ratio", `${path}.writtenDuration`);
-    } else if (isValidFraction(event.duration)) {
+    } else if (isValidFraction(event.duration) && event.grace !== true) {
       const expected = writtenDurationToFraction(event.writtenDuration);
       if (!fractionEquals(event.duration, expected)) this.add("DURATION_MISMATCH", "Duration does not match the written duration", `${path}.duration`);
     }

@@ -266,10 +266,7 @@ function noteToEvent(
   midiUnpitchedByInstrument?: ReadonlyMap<string, number>,
 ): ScoreEvent | undefined {
   const isRest = child(note, "rest") !== undefined;
-  if (child(note, "grace") !== undefined) {
-    diagnostics.push({ code: "UNSUPPORTED_GRACE_NOTE", severity: "warning", message: "Grace notes are not represented in the bounded score model yet" });
-    return undefined;
-  }
+  const grace = child(note, "grace") !== undefined;
   const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
   const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
   if (isRest) return makeRest({ id, position, writtenDuration });
@@ -320,6 +317,7 @@ function noteToEvent(
     ...(notehead === undefined ? {} : { notehead }),
     ...(beam === undefined ? {} : { beam }),
     ...(cue ? { cue: true } : {}),
+    ...(grace ? { grace: true } : {}),
   });
 }
 
@@ -339,6 +337,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
+      ...(existing.grace || next.grace ? { grace: true } : {}),
     });
   }
   if (existing.kind === "chord") {
@@ -355,6 +354,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
+      ...(existing.grace || next.grace ? { grace: true } : {}),
     });
   }
   diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
@@ -494,7 +494,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         if (next !== undefined) {
           list.push(next);
           eventCount += 1;
-          cursor = addFractions(cursor, fraction(durationValue, current.divisions * 4));
+          if (child(node, "grace") === undefined) cursor = addFractions(cursor, fraction(durationValue, current.divisions * 4));
         }
       }
       voices.set(voiceKey, list);

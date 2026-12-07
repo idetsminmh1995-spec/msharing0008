@@ -65,6 +65,7 @@ export interface NoteInput {
   readonly notehead?: string;
   readonly beam?: string;
   readonly cue?: boolean;
+  readonly grace?: boolean;
 }
 
 export function makeNote(input: NoteInput): NoteEvent {
@@ -72,8 +73,9 @@ export function makeNote(input: NoteInput): NoteEvent {
     kind: "note",
     id: input.id,
     position: input.position,
-    duration: writtenDurationToFraction(input.writtenDuration),
+    duration: input.grace === true ? fraction(0, 1) : writtenDurationToFraction(input.writtenDuration),
     writtenDuration: input.writtenDuration,
+    ...(input.grace === true ? { grace: true } : {}),
     pitch: input.pitch,
     soundingPitch: input.soundingPitch ?? input.pitch,
     ...(input.tie === undefined ? {} : { tie: input.tie }),
@@ -114,6 +116,7 @@ export interface ChordInput {
   readonly stem?: ChordEvent["stem"];
   readonly beam?: string;
   readonly cue?: boolean;
+  readonly grace?: boolean;
 }
 
 export function makeChord(input: ChordInput): ChordEvent {
@@ -121,8 +124,9 @@ export function makeChord(input: ChordInput): ChordEvent {
     kind: "chord",
     id: input.id,
     position: input.position,
-    duration: writtenDurationToFraction(input.writtenDuration),
+    duration: input.grace === true ? fraction(0, 1) : writtenDurationToFraction(input.writtenDuration),
     writtenDuration: input.writtenDuration,
+    ...(input.grace === true ? { grace: true } : {}),
     tones: input.pitches.map((tonePitch, index) => ({
       id: `${input.id}-${index + 1}`,
       pitch: tonePitch,

@@ -188,7 +188,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
           for (const event of events) {
             const startTick = occurrence.startTick + ticks(event.position, tpq, diagnostics, `${event.id}.position`);
             const durationTicks = ticks(event.duration, tpq, diagnostics, `${event.id}.duration`);
-            if (event.kind === "rest") continue;
+            if (event.kind === "rest" || event.grace === true) continue;
             if (event.kind === "note") {
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,

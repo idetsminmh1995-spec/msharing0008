@@ -228,6 +228,22 @@ test("a part group spans its parts once per system", () => {
   assert.ok(result.partGroups[0].bottom > result.partGroups[0].top);
 });
 
+test("a grace note sits before its main note at reduced size", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "g1", position: fraction(0, 4), writtenDuration: eighth, pitch: makePitch("B", 0, 4), grace: true }),
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const grace = result.events.find((event) => event.eventId === "g1");
+  const main = result.events.find((event) => event.eventId === "n1");
+  assert.ok(grace.x < main.x);
+  assert.equal(grace.noteheads[0].scale, 0.7);
+  assert.equal(result.beams.length, 0);
+});
+
 test("a cue note gets a reduced notehead", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

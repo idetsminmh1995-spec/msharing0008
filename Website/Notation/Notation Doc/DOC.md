@@ -494,3 +494,12 @@ notehead `scale = 0.7`, and the SVG applies that scale to the glyph. Cue stems
 and flags keep their normal size. Grace notes are still diagnosed and skipped.
 
 Verification: `npm test` passes **85/85** tests.
+
+## 2026-12-07 — Grace notes
+
+MusicXML `<grace/>` now produces a zero-duration event before the main note.
+It keeps its written duration for the glyph, is offset to the left of the main
+note, and draws at 0.7 scale. Playback skips grace notes. The grace slash and
+grace-note playback are not modeled.
+
+Verification: `npm test` passes **87/87** tests.

@@ -439,8 +439,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
         for (const voice of measure.voices) {
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+          let graceOffset = 0;
           for (const event of sorted) {
-            const x = eventLeft + fractionToNumber(event.position) * contentWidth;
+            const baseX = eventLeft + fractionToNumber(event.position) * contentWidth;
+            if (event.grace === true) graceOffset += 1;
+            else graceOffset = 0;
+            const x = baseX - (event.grace === true ? graceOffset * 1.1 : 0);
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
@@ -457,7 +461,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
-            const cueScale = event.cue === true ? 0.7 : 1;
+            const cueScale = event.grace === true || event.cue === true ? 0.7 : 1;
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => ({
               sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
               pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -623,7 +627,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     };
     for (const record of records) {
       const event = record.event;
-      if (event.kind === "rest") {
+      if (event.kind === "rest" || event.grace === true) {
         flush();
         continue;
       }
