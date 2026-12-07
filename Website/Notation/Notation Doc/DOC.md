@@ -279,9 +279,9 @@ source alone.
 - **Drum voices share a stem and a beam.** On a percussion staff, simultaneous
   events from different voices now share one combined stem, so a kick is
   attached to the hi-hat at the same onset. Automatic percussion beaming uses
-  half-measure groups in simple meters (4/4 -> four eighth notes per beam),
-  includes quarter-note kick events that coincide with a beamed eighth, and
-  keeps the hi-hat/kick stem fixed across the group.
+  beat groups in simple meters (4/4 -> two eighth notes per beam), includes
+  quarter-note kick events that coincide with a beamed eighth, and keeps the
+  hi-hat/kick stem fixed across the group.
 - **Contract gap.** `RenderResult` now returns `svg`, `layout`, `sourceMap`,
   `diagnostics`, and `version`. `readScore()` is the text-or-bytes reader entry
   point.
@@ -336,9 +336,9 @@ text.
 
 Drum layout now treats a percussion staff as one rhythmic surface. Events that
 start at the same tick share a combined stem, which attaches the kick to the
-hi-hat above it. Automatic percussion beams use half-measure groups in simple
-meters (4/4 -> four eighth notes), and a quarter-note kick at a beamed eighth
-onset joins that beam instead of ending it. Single-part scores no longer print
+hi-hat above it. Automatic percussion beams use beat groups in simple meters
+(4/4 -> two eighth notes), and a quarter-note kick at a beamed eighth onset
+joins that beam instead of ending it. Single-part scores no longer print
 a redundant part name; measure numbers are printed at system starts after
 measure 1, matching the reference sheet.
 

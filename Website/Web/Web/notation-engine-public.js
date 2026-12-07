@@ -17060,10 +17060,9 @@ var MSharingNotationEngine = (() => {
   function fractionKey(value) {
     return `${value.numerator}/${value.denominator}`;
   }
-  function autoBeamUnit(time, percussion = false) {
+  function autoBeamUnit(time) {
     const beats = time?.beats ?? 4;
     const beatUnit = time?.beatUnit ?? 4;
-    if (percussion && beatUnit === 4 && beats % 2 === 0) return fraction(2, beatUnit);
     const group = beatUnit >= 8 && beats > 3 && beats % 3 === 0 ? 3 : 1;
     return fraction(group, beatUnit);
   }
@@ -17536,7 +17535,7 @@ var MSharingNotationEngine = (() => {
             continue;
           }
         }
-        const unit = autoBeamUnit(record.time, record.percussion);
+        const unit = autoBeamUnit(record.time);
         const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
         const key = `${beat}`;
         if (key !== currentKey) flush();

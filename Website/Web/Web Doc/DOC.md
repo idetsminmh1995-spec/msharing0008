@@ -1067,9 +1067,10 @@ playback path expects; it is no longer the notation renderer.
 
 The video preview is sized to the preview stage instead of its old intrinsic
 width. The horizontal page wrapper is now 100% of the stage, and every SVG is
-limited by `max-width: 100%` / `max-height: 100%`. The Editor deliberately uses a smaller cap: `max-width: min(100%, 680px)`
-and `max-height: min(calc(100vh - 210px), 760px)`, so Editor notation stays a
-little smaller than the video preview instead of matching it.
+limited by `max-width: 100%` / `max-height: 100%`. The Editor no longer shrinks
+the whole page to fit the viewport: its SVG uses the available width up to
+760px and its height follows the page, so the Editor's notes stay at a
+readable canvas size and the page scrolls instead of shrinking.
 
 `Generate Video` now rasterizes the canonical Engine SVG into a 1920×1080
 canvas, draws the title, metadata, and notation with the preview's foreground
@@ -1080,10 +1081,11 @@ full Video Engine composition, animation timeline, or Sound Engine audio.
 ### Verification
 
 - `simple.musicxml`, Horizontal: SVG `80×60`, displayed at `428×321` inside a
-  `699×393` preview stage (no horizontal overflow); the same score in the
-  Editor displayed at `206×283`.
+  `699×393` preview stage (no horizontal overflow); the Editor displays its
+  page at up to `760px` wide with a scrolling page height.
 - `44 30.musicxml`, Horizontal: SVG `584×60`, displayed at `683×70`.
-- `44 30.musicxml`, Page: two Engine pages; first page displayed at `227×313`.
+- `44 30.musicxml`, Page: two Engine pages; the Editor page displays at
+  `703×1933` inside a `729px` page card at the test viewport.
 - `Generate Video`: status “Video ready. Download video is enabled.”; exported
   WebM metadata reports `1920×1080`.
 - `node --check` passes for `drum-studio.js` and `notation-preview.js`.
@@ -1097,8 +1099,8 @@ both because it uses the Engine's default header. `notation-preview.js` passes
 repeated inside the video; the video's own title band is separate.
 
 Drum parts are laid out as one rhythmic surface: simultaneous kick and hi-hat
-events share a stem, and automatic beams group four eighth notes per half
-measure in 4/4. Single-part scores no longer print a redundant part name, and
+events share a stem, and automatic beams group two eighth notes per beat in
+4/4. Single-part scores no longer print a redundant part name, and
 measure numbers appear only at system starts after measure 1.
 
 ### Verification

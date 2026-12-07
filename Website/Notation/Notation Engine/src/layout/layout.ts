@@ -115,10 +115,9 @@ interface EventRecord {
   readonly time?: TimeSignature;
 }
 
-function autoBeamUnit(time: TimeSignature | undefined, percussion = false): Fraction {
+function autoBeamUnit(time: TimeSignature | undefined): Fraction {
   const beats = time?.beats ?? 4;
   const beatUnit = time?.beatUnit ?? 4;
-  if (percussion && beatUnit === 4 && beats % 2 === 0) return fraction(2, beatUnit);
   const group = beatUnit >= 8 && beats > 3 && beats % 3 === 0 ? 3 : 1;
   return fraction(group, beatUnit);
 }
@@ -571,7 +570,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           continue;
         }
       }
-      const unit = autoBeamUnit(record.time, record.percussion);
+      const unit = autoBeamUnit(record.time);
       const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
       const key = `${beat}`;
       if (key !== currentKey) flush();
