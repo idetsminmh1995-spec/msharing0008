@@ -274,3 +274,64 @@ no audio or Sound Engine import.
 
 Phase 5 (MIDI reading) starts only after the owner says it is ready, per Section
 11 of the plan.
+
+## Phase 5 — MIDI reading (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `src/midi/types.ts` — `MidiFile`, tracks, notes, tempo/time/key events,
+  controllers, program changes, markers.
+- `src/midi/read.ts` — Standard MIDI File reader, tempo map, note pairing, and
+  bounded diagnostics.
+- `src/midi/index.ts` — MIDI exports.
+- `test/midi.test.mjs` and `test/helpers/midi.mjs`.
+- `Website/Notation/Notation Doc/MIDI_SCOPE.md`.
+
+### Implemented
+
+- Standard MIDI File formats 0 and 1; ticks-per-quarter division; track chunks.
+- Variable-length delta times and running status.
+- Tempo, time-signature, key-signature, track-name, and marker meta events.
+- Note on/off pairing with FIFO handling of overlapping notes; note-on velocity
+  0 as note off.
+- Program changes, bank select (CC 0/32), controller data, and all-notes-off.
+- Notes with stable IDs, ticks, absolute start/end times, duration,
+  program/bank identity, velocity, and release velocity.
+- Tempo map with absolute seconds; tempo changes integrated across note spans.
+- Bounded input/track/event/tick limits and stable diagnostics/loss reports.
+- `readMidiFile`, `readMusicFile` content detection, and `ReadResult.midi`.
+- MIDI never becomes a `Score`; the result has no score and the reader imports
+  nothing from the Sound Engine, WebAudio, audio, DOM, or network.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  test -> 72 passed, 0 failed
+```
+
+Owned fixtures cover format 0, format 1, tempo/time/key changes, running status,
+program changes, bank select, controller changes, overlapping notes, unmatched
+note offs, unterminated notes, malformed/truncated input, format 2, SMPTE
+division, reader limits, SysEx, pitch bend, aftertouch, determinism, and input
+immutability.
+
+### Limitations recorded for this phase
+
+- MIDI format 2 and SMPTE division are rejected.
+- SysEx content, pitch bend, aftertouch, and text/lyric/instrument-name meta
+  events are reported as losses, not represented.
+- Sustain (CC 64) is recorded but not applied to note lengths.
+- Note pairing is FIFO for overlapping notes on the same track/channel/pitch.
+- MIDI is never converted to notation; spelling, voices, clefs, beaming, and
+  quantization remain host decisions.
+- Controllers are data; the host decides how they affect playback.
+
+### Next step
+
+Phase 6 (notation geometry with SMuFL and Bravura) starts only after the owner
+says it is ready, per Section 11 of the plan.

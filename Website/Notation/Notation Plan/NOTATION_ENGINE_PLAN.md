@@ -219,7 +219,7 @@ Phases are in dependency order. A phase is complete only when all its acceptance
 | 2 | File-reading framework and MusicXML | Complete (2026-12-07) |
 | 3 | Public API | Complete (2026-12-07) |
 | 4 | Playback timeline (Sound Engine contract) | Complete (2026-12-07) |
-| 5 | MIDI reading | Not started |
+| 5 | MIDI reading | Complete (2026-12-07) |
 | 6 | Notation geometry with SMuFL and Bravura | Not started |
 | 7 | Layout, SVG, and display-sound consistency | Not started |
 | 8 | More formats: MuseScore, ABC, MEI | Not started |
@@ -433,6 +433,7 @@ Passing this list does not mean parity with any other notation application. It m
 | 2026-12-07 | Phase 2 supports plain and compressed MusicXML for the declared subset; unsupported elements are loss-reported |
 | 2026-12-07 | Phase 3 exposes one root API with version constants and a browser IIFE bundle; fflate is the only runtime dependency |
 | 2026-12-07 | Phase 4 builds the playback timeline from the first part/staff, with exact fractions, tempo map, tie merging, navigation, and a documented Sound Engine contract |
+| 2026-12-07 | Phase 5 reads MIDI format 0/1 as event/timing data, never as a Score; MIDI-to-notation policy stays with the host |
 
 ### Open questions
 

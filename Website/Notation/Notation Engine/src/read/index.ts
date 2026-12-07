@@ -4,6 +4,7 @@ import { parseXml, child, children, type XmlNode } from "./xml.js";
 import { readZip } from "./zip.js";
 import { detectMusicFormat } from "./detect.js";
 import { parseMusicXmlRoot } from "./musicxml.js";
+import { readMidiFile } from "../midi/read.js";
 
 function toBytes(input: Uint8Array | string): Uint8Array {
   return typeof input === "string" ? new TextEncoder().encode(input) : input;
@@ -87,6 +88,7 @@ export function readMusicFile(input: Uint8Array | string, options?: ReadOptions)
   if (bytes.length > limits.maxInputBytes) return unknownResult("unknown", [diagnostic("INPUT_TOO_LARGE", `Input is larger than ${limits.maxInputBytes} bytes`)]);
   const detection = detectMusicFormat(bytes, options);
   if (detection.format === "unknown") return unknownResult(detection.container, detection.diagnostics);
+  if (detection.format === "midi") return readMidiFile(bytes, options);
   if (detection.container === "xml") {
     const text = decode(bytes);
     if (text === undefined) return unknownResult("xml", [diagnostic("INVALID_ENCODING", "Input is not valid UTF-8")]);
@@ -96,6 +98,7 @@ export function readMusicFile(input: Uint8Array | string, options?: ReadOptions)
 }
 
 export { detectMusicFormat } from "./detect.js";
+export { readMidiFile, isMidiFileBytes } from "../midi/read.js";
 export type { DetectionResult } from "./detect.js";
 export type { ReadResult, ReadOptions, LossReport, ReadFormat, ReadContainer, Fidelity } from "./types.js";
 export { READER_VERSION, DEFAULT_LIMITS } from "./types.js";

@@ -112,6 +112,9 @@ class Reader {
       maxZipUncompressedBytes: options?.maxZipUncompressedBytes ?? DEFAULT_LIMITS.maxZipUncompressedBytes,
       maxMeasures: options?.maxMeasures ?? DEFAULT_LIMITS.maxMeasures,
       maxEvents: options?.maxEvents ?? DEFAULT_LIMITS.maxEvents,
+      maxMidiTracks: options?.maxMidiTracks ?? DEFAULT_LIMITS.maxMidiTracks,
+      maxMidiEvents: options?.maxMidiEvents ?? DEFAULT_LIMITS.maxMidiEvents,
+      maxMidiTicks: options?.maxMidiTicks ?? DEFAULT_LIMITS.maxMidiTicks,
     };
   }
 

@@ -3,8 +3,8 @@ import { diagnostic, resolveOptions, type ReadOptions } from "./types.js";
 import { readZip } from "./zip.js";
 
 export interface DetectionResult {
-  readonly format: "musicxml" | "unknown";
-  readonly container: "xml" | "zip" | "unknown";
+  readonly format: "musicxml" | "midi" | "unknown";
+  readonly container: "xml" | "zip" | "binary" | "unknown";
   readonly diagnostics: readonly Diagnostic[];
 }
 
@@ -64,6 +64,7 @@ export function detectMusicFormat(input: Uint8Array | string, options?: ReadOpti
     return { format: "unknown", container: "unknown", diagnostics: [diagnostic("INPUT_TOO_LARGE", `Input is larger than ${limits.maxInputBytes} bytes`)] };
   }
   if (bytes.length === 0) return { format: "unknown", container: "unknown", diagnostics: [diagnostic("EMPTY_INPUT", "Input is empty")] };
+  if (bytes.length >= 4 && bytes[0] === 0x4d && bytes[1] === 0x54 && bytes[2] === 0x68 && bytes[3] === 0x64) return { format: "midi", container: "binary", diagnostics: [] };
   if (isZip(bytes)) {
     const zip = readZip(bytes, { maxEntries: limits.maxZipEntries, maxUncompressedBytes: limits.maxZipUncompressedBytes });
     const errors = zip.diagnostics.filter((entry) => entry.severity === "error");

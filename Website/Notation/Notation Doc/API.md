@@ -1,9 +1,10 @@
 # M Sharing Notation Engine — Public API
 
-**API version:** `0.4.0`
+**API version:** `0.5.0`
 **Score schema version:** `1`
 **Reader version:** `0.1.0`
 **Timeline version:** `0.1.0`
+**MIDI reader version:** `0.1.0`
 
 ## One entry point
 
@@ -30,6 +31,7 @@ that can import the package may call it.
 readMusicFile(input: Uint8Array | string, options?: ReadOptions): ReadResult
 readMusicXml(text: string, options?: ReadOptions): ReadResult
 readMxl(bytes: Uint8Array, options?: ReadOptions): ReadResult
+readMidiFile(bytes: Uint8Array, options?: ReadOptions): ReadResult
 detectMusicFormat(input: Uint8Array | string, options?: ReadOptions): DetectionResult
 ```
 
@@ -42,6 +44,7 @@ interface ReadResult {
   readerVersion: string;
   fidelity: "semantic" | "event-timing" | "lossy";
   score?: ScoreDocument;
+  midi?: MidiFile;
   diagnostics: readonly Diagnostic[];
   losses: readonly LossReport[];
 }
@@ -97,6 +100,25 @@ deserializeScore(text: string): DeserializeResult
   JSON, an unsupported schema version, or an invalid shape without throwing.
 
 
+
+## MIDI
+
+```ts
+readMidiFile(bytes: Uint8Array, options?: ReadOptions): ReadResult
+```
+
+`readMidiFile` reads Standard MIDI File format 0/1 into `MidiFile`: tracks,
+notes, tempo/time/key timelines, controllers, program changes, and markers.
+Notes carry ticks and absolute seconds, program/bank identity, and stable IDs.
+A MIDI result has `format: "midi"`, `container: "binary"`,
+`fidelity: "event-timing"`, `midi`, and no `score`.
+
+`readMusicFile` detects `MThd` by content, so a wrong extension does not hide a
+MIDI file. MIDI is event/timing data, not notation: the engine does not infer
+spelling, voices, clefs, beaming, or engraving, and never converts MIDI to a
+`Score`. The supported/reported/rejected details and the host boundary are in
+`MIDI_SCOPE.md`.
+
 ## Playback timeline
 
 ```ts
@@ -134,6 +156,8 @@ and reported as `TIE_ACROSS_NAVIGATION`.
 - **Reader behavior** has its own `READER_VERSION`. A reader improvement that
   does not break the public API or schema increments it.
 - **Timeline behavior** has its own `TIMELINE_VERSION`; the current value is
+  `0.1.0`.
+- **MIDI behavior** has its own `MIDI_READER_VERSION`; the current value is
   `0.1.0`.
 - `SCHEMA_VERSION` is the model's exported alias for the same serialized
   schema number.

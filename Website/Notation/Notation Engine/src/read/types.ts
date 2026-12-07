@@ -1,9 +1,10 @@
 import type { Diagnostic, ScoreDocument } from "../model.js";
+import type { MidiFile } from "../midi/types.js";
 
 export const READER_VERSION = "0.1.0";
 
-export type ReadFormat = "musicxml" | "unknown";
-export type ReadContainer = "xml" | "zip" | "unknown";
+export type ReadFormat = "musicxml" | "midi" | "unknown";
+export type ReadContainer = "xml" | "zip" | "binary" | "unknown";
 export type Fidelity = "semantic" | "event-timing" | "lossy";
 
 export interface LossReport {
@@ -18,6 +19,7 @@ export interface ReadResult {
   readonly readerVersion: string;
   readonly fidelity: Fidelity;
   readonly score?: ScoreDocument;
+  readonly midi?: MidiFile;
   readonly diagnostics: readonly Diagnostic[];
   readonly losses: readonly LossReport[];
 }
@@ -32,6 +34,9 @@ export interface ReadOptions {
   readonly maxZipUncompressedBytes?: number;
   readonly maxMeasures?: number;
   readonly maxEvents?: number;
+  readonly maxMidiTracks?: number;
+  readonly maxMidiEvents?: number;
+  readonly maxMidiTicks?: number;
 }
 
 export const DEFAULT_LIMITS = {
@@ -43,6 +48,9 @@ export const DEFAULT_LIMITS = {
   maxZipUncompressedBytes: 64 * 1024 * 1024,
   maxMeasures: 10_000,
   maxEvents: 500_000,
+  maxMidiTracks: 128,
+  maxMidiEvents: 1_000_000,
+  maxMidiTicks: 2_000_000_000,
 } as const;
 
 export function resolveOptions(options: ReadOptions | undefined): Required<Omit<ReadOptions, "filename">> & { readonly filename?: string } {
@@ -56,6 +64,9 @@ export function resolveOptions(options: ReadOptions | undefined): Required<Omit<
     maxZipUncompressedBytes: options?.maxZipUncompressedBytes ?? DEFAULT_LIMITS.maxZipUncompressedBytes,
     maxMeasures: options?.maxMeasures ?? DEFAULT_LIMITS.maxMeasures,
     maxEvents: options?.maxEvents ?? DEFAULT_LIMITS.maxEvents,
+    maxMidiTracks: options?.maxMidiTracks ?? DEFAULT_LIMITS.maxMidiTracks,
+    maxMidiEvents: options?.maxMidiEvents ?? DEFAULT_LIMITS.maxMidiEvents,
+    maxMidiTicks: options?.maxMidiTicks ?? DEFAULT_LIMITS.maxMidiTicks,
   };
 }
 
