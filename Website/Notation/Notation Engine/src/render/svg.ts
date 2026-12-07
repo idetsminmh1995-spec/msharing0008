@@ -152,7 +152,9 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     }
     for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
     for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
-    if (event.accidental !== undefined) body.push(glyphAt(provider, event.accidental.glyphName, event.accidental.x, event.accidental.y, ink));
+    for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
+      body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+    }
     const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
     parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
     sourceMap.push({ sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y });
@@ -184,6 +186,21 @@ function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
       const y = beam.y1 + (beam.direction === "up" ? index * offset : -index * offset);
       parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
     }
+  }
+  return parts.join("");
+}
+
+function tupletSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const tuplet of layout.tuplets) {
+    if (tuplet.pageIndex !== undefined && tuplet.pageIndex !== pageIndex) continue;
+    const hook = 0.7;
+    const end = tuplet.direction === "up" ? tuplet.y + hook : tuplet.y - hook;
+    parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    const textY = tuplet.direction === "up" ? tuplet.y - 0.35 : tuplet.y + 1.15;
+    parts.push(`<text x="${number((tuplet.x1 + tuplet.x2) / 2)}" y="${number(textY)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(String(tuplet.actual))}</text>`);
   }
   return parts.join("");
 }
@@ -224,6 +241,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       measureLines(layout, pageIndex, ink),
       symbolSvg(layout, pageIndex, provider, ink),
       beamSvg(layout, pageIndex, ink),
+      tupletSvg(layout, pageIndex, ink),
       spanSvg(layout, pageIndex, ink),
       events.svg,
       markSvg(layout, pageIndex, provider, ink),

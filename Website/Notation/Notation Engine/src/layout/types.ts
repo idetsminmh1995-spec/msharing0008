@@ -99,6 +99,7 @@ export interface AccidentalLayout {
   readonly glyphName: string;
   readonly x: number;
   readonly y: number;
+  readonly sourceId?: string;
 }
 
 export interface LedgerLineLayout {
@@ -125,6 +126,7 @@ export interface EventLayout {
   readonly flags: readonly FlagLayout[];
   readonly dots: readonly DotLayout[];
   readonly accidental?: AccidentalLayout;
+  readonly accidentals?: readonly AccidentalLayout[];
   readonly ledgerLines: readonly LedgerLineLayout[];
   readonly articulations: readonly string[];
   readonly dynamics: readonly string[];
@@ -157,6 +159,17 @@ export interface BeamLayout {
   readonly direction?: "up" | "down";
 }
 
+export interface TupletLayout {
+  readonly eventIds: readonly string[];
+  readonly pageIndex?: number;
+  readonly x1: number;
+  readonly x2: number;
+  readonly y: number;
+  readonly direction: "up" | "down";
+  readonly actual: number;
+  readonly normal: number;
+}
+
 export interface SpanLayout {
   readonly kind: "tie" | "slur";
   readonly pageIndex?: number;
@@ -167,6 +180,8 @@ export interface SpanLayout {
   readonly x2: number;
   readonly y2: number;
   readonly height: number;
+  readonly fromSystemIndex?: number;
+  readonly toSystemIndex?: number;
 }
 
 export interface MarkLayout {
@@ -196,6 +211,7 @@ export interface LayoutResult {
   readonly symbols: readonly SymbolLayout[];
   readonly beams: readonly BeamLayout[];
   readonly spans: readonly SpanLayout[];
+  readonly tuplets: readonly TupletLayout[];
   readonly marks: readonly MarkLayout[];
   readonly lyrics: readonly LyricLayout[];
   readonly diagnostics: readonly Diagnostic[];

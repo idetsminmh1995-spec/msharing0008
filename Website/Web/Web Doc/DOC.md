@@ -1146,3 +1146,10 @@ eighth no longer draws as a triple-dotted sixteenth.
 Verification: Engine `npm test` passes **71/71**; `npm run release:check`
 passes engine, Writer, and Video verification. Production pages load
 `notation-engine-public.js?v=2026-12-07ae`.
+
+## 2026-12-07 — Chord accidentals, tuplet brackets, and split spans
+
+The Notation Engine now places one accidental per chord tone in separate
+columns, draws a tuplet bracket with its actual number, splits ties and slurs
+at system/page breaks, and infers a MusicXML percussion notehead from
+`<midi-unpitched>` when `<notehead>` is absent. Engine tests are **76/76**. Production pages load `notation-engine-public.js?v=2026-12-07af`.

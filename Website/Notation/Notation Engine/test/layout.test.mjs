@@ -196,6 +196,59 @@ test("x noteheads beam in half-measure groups even on a treble staff", () => {
   assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [4, 4]);
 });
 
+test("chord accidentals get one collision-free column per tone", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeChord({ id: "c1", position: fraction(0, 4), writtenDuration: quarter, pitches: [makePitch("C", 1, 5), makePitch("E", -1, 5)] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const chord = result.events.find((event) => event.sourceId === "c1");
+  assert.equal(chord.accidentals.length, 2);
+  assert.deepEqual(chord.accidentals.map((accidental) => accidental.glyphName), ["accidentalFlat", "accidentalSharp"]);
+  assert.notEqual(chord.accidentals[0].x, chord.accidentals[1].x);
+  assert.equal(chord.accidental, chord.accidentals[0]);
+});
+
+test("a tuplet run gets one bracket and its actual number", () => {
+  const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2 } });
+  const notes = [0, 1, 2].map((index) => makeNote({
+    id: `t${index + 1}`, position: fraction(index, 12), writtenDuration: triplet,
+    pitch: makePitch("C", 0, 5),
+  }));
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: notes })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.tuplets.length, 1);
+  assert.deepEqual(result.tuplets[0].eventIds, ["t1", "t2", "t3"]);
+  assert.equal(result.tuplets[0].actual, 3);
+  assert.equal(result.tuplets[0].normal, 2);
+  assert.ok(result.tuplets[0].x2 > result.tuplets[0].x1);
+});
+
+test("a tie crossing a system break becomes one span per system", () => {
+  const first = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), tie: { start: true } }),
+    ] })],
+  });
+  const second = makeMeasure({
+    id: "m2", number: "2", attributes,
+    voices: [makeVoice({ id: "v2", number: 1, events: [
+      makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), tie: { stop: true } }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [first, second])] })]), { maxMeasuresPerSystem: 1 });
+  const ties = result.spans.filter((span) => span.kind === "tie");
+  assert.equal(ties.length, 2);
+  assert.equal(ties[0].x2, result.systems[0].x + result.systems[0].width);
+  assert.equal(ties[1].x1, result.systems[1].x);
+});
+
 test("chord ties and slurs produce spans", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

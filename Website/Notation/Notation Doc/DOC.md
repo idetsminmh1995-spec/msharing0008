@@ -410,3 +410,21 @@ checks the tempo height, that beam endpoints equal the first and last stem
 positions, and that x-notehead eighths form two four-note beams on a treble
 staff. `test/mapping.test.mjs` checks that a 225-tick MIDI eighth becomes a
 plain eighth. `npm run release:check` remains green.
+
+## 2026-12-07 — Chord accidental columns, tuplet brackets, split spans
+
+- Chord accidentals are now placed per tone. Tones closer than two staff
+  spaces use separate columns; `EventLayout.accidentals` exposes the full list
+  and `accidental` keeps the first entry for existing callers.
+- A run of events sharing `writtenDuration.tuplet` becomes one
+  `LayoutResult.tuplets` entry. The SVG draws the bracket and the actual
+  number (`3` for a triplet).
+- A tie or slur whose endpoints land on different systems is split into one
+  span ending at the first system's right edge and one starting at the next
+  system's left edge.
+- An `<unpitched>` MusicXML note with `<midi-unpitched>` but no `<notehead>`
+  takes its notehead and stem from the GM drum display table.
+
+Verification: `npm test` passes **76/76** tests. New coverage checks chord
+accidental columns, a 3:2 tuplet run and its SVG number, a tie split across
+two systems, and a MusicXML hi-hat without an explicit notehead.

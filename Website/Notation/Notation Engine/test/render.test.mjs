@@ -74,6 +74,20 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.match(mapped.svg, /data-event-kind="rest"/);
 });
 
+test("a tuplet bracket and its number reach the SVG", () => {
+  const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2 } });
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [0, 1, 2].map((index) => makeNote({
+      id: `t${index + 1}`, position: fraction(index, 12), writtenDuration: triplet, pitch: makePitch("C", 0, 5),
+    })) })],
+  });
+  const result = renderScore(makeScoreWith([measure]), { glyphs });
+  assert.equal(result.layout.tuplets.length, 1);
+  assert.match(result.svg, /<text[^>]*>3<\/text>/);
+  assert.match(result.svg, /stroke-width="0.08"/);
+});
+
 test("renderPageSvg renders one page with its own viewBox", () => {
   const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
   const layout = layoutScore(makeScoreWith([measure]));

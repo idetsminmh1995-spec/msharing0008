@@ -297,16 +297,30 @@ format-matrix checks are in the suite.
   A staccato eighth stays an eighth instead of becoming a triple-dotted
   sixteenth, removing the spurious dot runs.
 
+## 5d. 2026-12-07 engraving-gap pass
+
+- **Chord accidentals are placed per tone.** Each altered chord tone gets its
+  own accidental, and tones within two staff spaces are pushed into separate
+  columns instead of sharing one glyph. `EventLayout.accidentals` carries the
+  list; `accidental` remains the first entry for compatibility.
+- **Tuplets get a bracket and a number.** Consecutive events with the same
+  `writtenDuration.tuplet` ratio are grouped, and `LayoutResult.tuplets` carries
+  the run, direction, and actual/normal ratio. The SVG draws the bracket and
+  the actual number.
+- **Ties and slurs split at system/page breaks.** A span whose endpoints sit
+  on different systems becomes one span ending at the first system's right
+  edge and one starting at the next system's left edge, so no curve crosses
+  the page.
+- **MusicXML percussion noteheads are inferred from the GM key.** When an
+  `<unpitched>` note has `<midi-unpitched>` but no `<notehead>`, the drum
+  display mapping supplies the notehead and stem (for example GM 42 draws the
+  hi-hat x).
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
-- Chord accidental columns: one accidental is placed per event, not one column
-  per chord tone.
-- Tuplets are parsed into `writtenDuration.tuplet` but no bracket/number is
-  drawn.
 - Grace and cue notes are diagnosed/skipped or not represented.
 - Ornaments and dynamics without a glyph fall back to text; they are not yet
   Bravura glyph runs.
-- Ties/slurs that cross a system or page are not split at the break.
 - Part-group brackets and percussion/TAB staff notation remain outside the
   current renderer. Score title/composer and metronome tempo marks are now
   drawn; single-part part names are suppressed and measure numbers appear at
@@ -318,12 +332,13 @@ format-matrix checks are in the suite.
   read; a track/channel uses the program in force at its first note, not a
   per-note program split.
 - MusicXML percussion without `<midi-unpitched>` keeps its display pitch for
-  playback; a drum notehead is not inferred when `<notehead>` is absent.
+  playback; notehead inference needs the GM key, so a file that omits both
+  `<midi-unpitched>` and `<notehead>` still falls back to the normal head.
 - TAB string/fret mapping and part-group bracket mapping remain outside the
   current renderer.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters; cross-beat and tuplet-aware beaming
-  is not modeled.
+  is not modeled. Tuplet numbers are text, not Bravura glyph runs.
 
 ## 7. Working rules
 

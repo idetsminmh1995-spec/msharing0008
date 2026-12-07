@@ -17152,6 +17152,7 @@ var MSharingNotationEngine = (() => {
     const symbols = [];
     const beams = [];
     const spans = [];
+    const tuplets = [];
     const marks = [];
     const lyrics = [];
     const eventLayouts = /* @__PURE__ */ new Map();
@@ -17409,13 +17410,19 @@ var MSharingNotationEngine = (() => {
               for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
                 dots.push({ glyphName: "augmentationDot", x: x2 + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0].y });
               }
-              let accidental;
-              if (event.kind === "note") {
-                const keyAlter = key?.fifths === void 0 ? 0 : keyAlterForStep(event.pitch.step, key.fifths);
-                if (event.pitch.alter !== keyAlter) {
-                  const glyphName = accidentalGlyph(event.pitch.alter);
-                  if (glyphName !== void 0) accidental = { glyphName, x: x2 - 1.3 * lineSpacing, y: noteheads[0].y };
-                }
+              const accidentalTones = event.kind === "note" ? [{ pitch: event.pitch, sourceId: event.id }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id })) : [];
+              const accidentals = [];
+              const accidentalColumns = [];
+              const keyAlter = (tone) => key?.fifths === void 0 ? 0 : keyAlterForStep(tone.step, key.fifths);
+              for (const tone of [...accidentalTones].sort((left, right) => staffY(left.pitch, clef, staffTop, settings.staffHeight) - staffY(right.pitch, clef, staffTop, settings.staffHeight))) {
+                if (tone.pitch.alter === keyAlter(tone.pitch)) continue;
+                const glyphName = accidentalGlyph(tone.pitch.alter);
+                if (glyphName === void 0) continue;
+                const toneY = staffY(tone.pitch, clef, staffTop, settings.staffHeight);
+                let column = 0;
+                while (accidentalColumns[column] !== void 0 && Math.abs(accidentalColumns[column] - toneY) < 2 * lineSpacing) column += 1;
+                accidentalColumns[column] = toneY;
+                accidentals.push({ glyphName, x: x2 - (1.3 + column * 1.1) * lineSpacing, y: toneY, sourceId: tone.sourceId });
               }
               const ledgerLines = [];
               for (const notehead of noteheads) {
@@ -17452,7 +17459,7 @@ var MSharingNotationEngine = (() => {
                 stem,
                 flags,
                 dots,
-                ...accidental === void 0 ? {} : { accidental },
+                ...accidentals.length === 0 ? {} : { accidental: accidentals[0], accidentals },
                 ledgerLines,
                 articulations: event.articulations ?? [],
                 dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
@@ -17591,7 +17598,7 @@ var MSharingNotationEngine = (() => {
         const target = eventLayouts.get(next.event.id);
         const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
         if (target !== void 0 && targetHead !== void 0) {
-          spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8 });
+          spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
       if (model.slur?.start === true) {
@@ -17602,7 +17609,7 @@ var MSharingNotationEngine = (() => {
           if (target !== void 0) {
             const top = Math.min(...layout.noteheads.map((head) => head.y));
             const targetTop = Math.min(...target.noteheads.map((head) => head.y));
-            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5 });
+            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
           }
         }
       }
@@ -17650,6 +17657,59 @@ var MSharingNotationEngine = (() => {
         ...beamCount > 1 ? { direction } : {}
       });
     }
+    const splitSpans = [];
+    for (const span of spans) {
+      const fromSystem = span.fromSystemIndex === void 0 ? void 0 : systems[span.fromSystemIndex];
+      const toSystem = span.toSystemIndex === void 0 ? void 0 : systems[span.toSystemIndex];
+      if (span.fromSystemIndex === span.toSystemIndex || fromSystem === void 0 || toSystem === void 0) {
+        splitSpans.push(span);
+        continue;
+      }
+      splitSpans.push({ ...span, x2: fromSystem.x + fromSystem.width, y2: span.y1, pageIndex: fromSystem.pageIndex });
+      splitSpans.push({ ...span, x1: toSystem.x, y1: span.y2, pageIndex: toSystem.pageIndex });
+    }
+    spans.splice(0, spans.length, ...splitSpans);
+    const tupletGroups = /* @__PURE__ */ new Map();
+    for (const record of eventModels.values()) {
+      const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
+      const list = tupletGroups.get(key) ?? [];
+      list.push(record);
+      tupletGroups.set(key, list);
+    }
+    for (const records of tupletGroups.values()) {
+      records.sort((left, right) => compareFractions(left.event.position, right.event.position));
+      let run = [];
+      const flush = () => {
+        if (run.length >= 2) {
+          const layouts = run.map((record) => eventLayouts.get(record.event.id)).filter((value) => value !== void 0);
+          const first = layouts[0];
+          const last = layouts[layouts.length - 1];
+          const ratio = run[0]?.event.writtenDuration.tuplet;
+          if (first !== void 0 && last !== void 0 && ratio !== void 0) {
+            const direction = layouts.find((layout) => layout.stem !== void 0)?.stem?.direction ?? "up";
+            const ys = layouts.flatMap((layout) => layout.noteheads.length === 0 ? [layout.y] : layout.noteheads.map((head) => head.y));
+            const y = direction === "up" ? Math.min(...ys) - 2.5 * lineSpacing : Math.max(...ys) + 2.5 * lineSpacing;
+            tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal });
+          }
+        }
+        run = [];
+      };
+      for (const record of records) {
+        const ratio = record.event.writtenDuration.tuplet;
+        if (ratio === void 0) {
+          flush();
+          continue;
+        }
+        const previous = run[run.length - 1];
+        if (previous !== void 0) {
+          const previousRatio = previous.event.writtenDuration.tuplet;
+          const contiguous = compareFractions(addFractions(previous.event.position, previous.event.duration), record.event.position) === 0;
+          if (previousRatio?.actual !== ratio.actual || previousRatio.normal !== ratio.normal || !contiguous) flush();
+        }
+        run.push(record);
+      }
+      flush();
+    }
     const pageBottoms = /* @__PURE__ */ new Map();
     const growPage = (pageIndex2, bottom) => {
       if (pageIndex2 === void 0) return;
@@ -17667,13 +17727,14 @@ var MSharingNotationEngine = (() => {
     for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
     for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
     for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
+    for (const tuplet of tuplets) growPage(tuplet.pageIndex, tuplet.y + 1.5);
     for (const page of pages) {
       const bottom = pageBottoms.get(page.index);
       if (bottom !== void 0 && bottom + settings.margin > page.height) {
         pages[page.index] = { ...page, height: bottom + settings.margin };
       }
     }
-    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, marks, lyrics, diagnostics };
+    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, tuplets, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {
     return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
@@ -17800,7 +17861,9 @@ var MSharingNotationEngine = (() => {
       }
       for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
       for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
-      if (event.accidental !== void 0) body.push(glyphAt(provider, event.accidental.glyphName, event.accidental.x, event.accidental.y, ink));
+      for (const accidental of event.accidentals ?? (event.accidental === void 0 ? [] : [event.accidental])) {
+        body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+      }
       const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
       parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
       sourceMap.push({ sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y });
@@ -17831,6 +17894,20 @@ var MSharingNotationEngine = (() => {
         const y = beam.y1 + (beam.direction === "up" ? index * offset : -index * offset);
         parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
       }
+    }
+    return parts.join("");
+  }
+  function tupletSvg(layout, pageIndex, ink) {
+    const parts = [];
+    for (const tuplet of layout.tuplets) {
+      if (tuplet.pageIndex !== void 0 && tuplet.pageIndex !== pageIndex) continue;
+      const hook = 0.7;
+      const end = tuplet.direction === "up" ? tuplet.y + hook : tuplet.y - hook;
+      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      const textY = tuplet.direction === "up" ? tuplet.y - 0.35 : tuplet.y + 1.15;
+      parts.push(`<text x="${number((tuplet.x1 + tuplet.x2) / 2)}" y="${number(textY)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(String(tuplet.actual))}</text>`);
     }
     return parts.join("");
   }
@@ -17868,6 +17945,7 @@ var MSharingNotationEngine = (() => {
         measureLines(layout, pageIndex, ink),
         symbolSvg(layout, pageIndex, provider, ink),
         beamSvg(layout, pageIndex, ink),
+        tupletSvg(layout, pageIndex, ink),
         spanSvg(layout, pageIndex, ink),
         events.svg,
         markSvg(layout, pageIndex, provider, ink)
@@ -19720,8 +19798,11 @@ var MSharingNotationEngine = (() => {
     const dynamics = parseDynamicMarks(note);
     const articulations = parseArticulations2(note);
     const ornaments = parseOrnaments(note);
-    const stem = textAt(note, "stem");
-    const notehead = textAt(note, "notehead");
+    const explicitStem = textAt(note, "stem");
+    const explicitNotehead = textAt(note, "notehead");
+    const drumDisplay = child(note, "unpitched") === void 0 || midiUnpitched === void 0 ? void 0 : drumDisplayFor(midiUnpitched - 1);
+    const stem = explicitStem ?? drumDisplay?.stem;
+    const notehead = explicitNotehead ?? drumDisplay?.notehead;
     const beam = parseBeam(note);
     return makeNote({
       id,
