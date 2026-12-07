@@ -18,7 +18,7 @@ import {
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js";
-import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=2026-12-07h";
+import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=2026-12-07i";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
 const HANDOFF_DB_NAME = "msharing-notation-editor-local";

@@ -51,7 +51,8 @@ function positive(value: string | undefined, fallback: number): number {
 }
 
 function textAt(element: XmlElement | undefined, name: string): string | undefined {
-  return textOf(child(element, name));
+  const value = textOf(child(element, name));
+  return value.length === 0 ? undefined : value;
 }
 
 function parseClef(element: XmlElement): Clef | undefined {

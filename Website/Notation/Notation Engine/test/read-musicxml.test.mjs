@@ -74,6 +74,14 @@ test("MusicXML unpitched drums keep display pitch and explicit x noteheads", () 
   const layout = layoutScore(result.score);
   assert.ok(layout.events.some((event) => event.noteheads.some((notehead) => notehead.glyphName === "noteheadXBlack")));
   assert.ok(layout.events.some((event) => event.noteheads.some((notehead) => notehead.glyphName === "noteheadBlack")));
+  const firstMeasure = layout.events.filter((event) => event.measureIndex === 0);
+  const hats = firstMeasure.filter((event) => event.voiceNumber === 1);
+  const kicks = firstMeasure.filter((event) => event.voiceNumber === 2);
+  const staff = layout.staves[0];
+  assert.ok(hats.length > 0 && kicks.length > 0);
+  assert.ok(hats.every((event) => event.y < staff.y));
+  assert.ok(kicks.every((event) => event.y > staff.y && event.y < staff.y + staff.height));
+  assert.equal(hats[0].x, kicks[0].x);
 });
 
 test("MXL is read through its container rootfile", () => {

@@ -140,7 +140,7 @@ test("chord ties and slurs produce spans", () => {
   assert.equal(result.spans.filter((span) => span.kind === "slur").length, 1);
 });
 
-test("voice offsets and custom staff lines are carried into layout", () => {
+test("voices at the same onset share one x and custom staff lines are carried into layout", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,
     voices: [
@@ -152,7 +152,7 @@ test("voice offsets and custom staff lines are carried into layout", () => {
   assert.equal(result.staves[0].lines, 4);
   const first = result.events.find((event) => event.sourceId === "n1");
   const second = result.events.find((event) => event.sourceId === "n2");
-  assert.ok(first && second && second.x > first.x);
+  assert.ok(first && second && second.x === first.x);
 });
 
 test("notehead and stem overrides win over automatic engraving", () => {

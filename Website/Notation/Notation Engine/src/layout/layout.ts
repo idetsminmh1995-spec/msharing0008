@@ -324,9 +324,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
         for (const voice of measure.voices) {
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
-          const voiceOffset = voice.number > 1 ? (voice.number - 1) * 0.9 * lineSpacing : 0;
           for (const event of sorted) {
-            const x = eventLeft + fractionToNumber(event.position) * contentWidth + voiceOffset;
+            const x = eventLeft + fractionToNumber(event.position) * contentWidth;
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex });

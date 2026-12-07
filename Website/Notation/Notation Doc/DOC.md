@@ -230,6 +230,13 @@ source alone.
   `parsePitch()` now falls back on empty text. The 44/30 drum fixture imports
   156 notes, keeps its display pitches, and its `<notehead>x</notehead>` maps
   to `noteheadXBlack` (hi-hat X) while ordinary heads stay `noteheadBlack`.
+- **Percussion clef positions were shifted.** A missing `<line>` became `0`,
+  so the clef reference moved two diatonic steps; hi-hat G5 drew in the second
+  space and kick F4 below the staff. Empty XML text now reads as `undefined`
+  and line `0` takes the per-sign default. G5 is above the staff, F4 in the
+  bottom space, C5 in the third space. Simultaneous voices also share one x
+  again; the old horizontal voice offset separated drum hits that belong on
+  the same beat.
   Page heights also grow when a stem, flag, ledger line, lyric, mark or span
   reaches below the nominal page bottom, keeping low drum voices on their page.
 - **Grand-staff reader duplication.** MusicXML voices were stored by voice

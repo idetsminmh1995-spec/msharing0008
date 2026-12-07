@@ -16853,7 +16853,8 @@ var MSharingNotationEngine = (() => {
   }
   function clefBottomDiatonic(clef) {
     const sign = clef?.sign ?? "G";
-    const line2 = clef?.line ?? (sign === "F" ? 4 : sign === "C" ? 3 : 2);
+    const statedLine = clef?.line;
+    const line2 = statedLine !== void 0 && statedLine > 0 ? statedLine : sign === "F" ? 4 : sign === "C" ? 3 : 2;
     const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
     return reference - 2 * (line2 - 1);
   }
@@ -17254,9 +17255,8 @@ var MSharingNotationEngine = (() => {
           const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
           for (const voice of measure.voices) {
             const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
-            const voiceOffset = voice.number > 1 ? (voice.number - 1) * 0.9 * lineSpacing : 0;
             for (const event of sorted) {
-              const x2 = eventLeft + fractionToNumber(event.position) * contentWidth + voiceOffset;
+              const x2 = eventLeft + fractionToNumber(event.position) * contentWidth;
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
               eventModels.set(eventId2, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex });
@@ -19011,7 +19011,8 @@ var MSharingNotationEngine = (() => {
     return parsed > 0 ? parsed : fallback;
   }
   function textAt(element, name) {
-    return textOf(child(element, name));
+    const value = textOf(child(element, name));
+    return value.length === 0 ? void 0 : value;
   }
   function parseClef3(element) {
     const sign = textAt(element, "sign");

@@ -11,7 +11,8 @@ export function diatonicIndex(value: Pitch): number {
 
 function clefBottomDiatonic(clef: Clef | undefined): number {
   const sign = clef?.sign ?? "G";
-  const line = clef?.line ?? (sign === "F" ? 4 : sign === "C" ? 3 : 2);
+  const statedLine = clef?.line;
+  const line = statedLine !== undefined && statedLine > 0 ? statedLine : (sign === "F" ? 4 : sign === "C" ? 3 : 2);
   const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
   return reference - 2 * (line - 1);
 }

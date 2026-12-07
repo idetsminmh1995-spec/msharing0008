@@ -193,6 +193,13 @@ format-matrix checks are in the suite.
   Every `<unpitched>` note became `INVALID_PITCH` and was dropped. The parser
   now uses a non-empty fallback; the drum fixture keeps its G5/F4/C5 positions
   and its explicit `<notehead>x</notehead>` reaches `noteheadXBlack`.
+- **Percussion clefs had an implicit line 0.** Missing `<line>` became `0`, so
+  `clefBottomDiatonic()` shifted the reference two steps. Hi-hat G5 landed in
+  the second space and kick F4 below the staff. `textAt()` now returns
+  `undefined` for empty text, and a clef line of `0` takes the per-sign
+  default; G5/F4/C5 sit above the staff, in the bottom space, and in the third
+  space. Voices also share one onset x again -- the old 0.9-space voice offset
+  split simultaneous drum hits apart.
 - **Page height follows below-staff ink.** A page now grows when a stem, flag,
   ledger line, lyric, mark or span reaches past its nominal bottom, so
   low drum voices cannot draw into the next page.
