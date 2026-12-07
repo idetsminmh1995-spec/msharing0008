@@ -510,7 +510,7 @@ async function openLocalFile(file) {
     history = createHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;
-    composer = "";
+    composer = parsed.score.composer ?? "";
     sourceLabel = file.name;
     status = `${parsed.format} was read locally by the Notation Engine reader. No file was uploaded.`;
     persistDraft();

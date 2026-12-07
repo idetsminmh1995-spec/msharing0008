@@ -38,14 +38,16 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
   }
 
   const measureCount = Math.max(1, ...read.score.parts.map((part) => Math.max(0, ...part.staves.map((staff) => staff.measures.length))));
+  const includeHeader = options.includeHeader !== false;
   const layoutOptions = view === "page"
-    ? { pageWidth: 80, pageHeight: 110, margin: 4, maxMeasuresPerSystem: 4 }
+    ? { pageWidth: 80, pageHeight: 110, margin: 4, maxMeasuresPerSystem: 4, includeHeader }
     : {
         pageWidth: Math.max(80, measureCount * 24 + 8),
         pageHeight: 60,
         margin: 4,
         maxMeasuresPerSystem: measureCount,
         systemGap: 0,
+        includeHeader,
       };
   const layout = engine.layoutScore(read.score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
   const pages = layout.pages.map((page) => ({

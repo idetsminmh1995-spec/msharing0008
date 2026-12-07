@@ -204,7 +204,9 @@ format-matrix checks are in the suite.
   now falls back to beat-based beam groups for eighth and shorter notes
   (6/8 groups three eighths, 4/4 groups one quarter), suppresses individual
   flags, and draws secondary beams for sixteenth and shorter groups. An
-  explicit `<beam>` still wins; rests and longer notes break a group.
+  explicit `<beam>` still wins; rests and longer notes break a group. A
+  percussion staff now groups by half measure in simple meters and shares one
+  stem across simultaneous voices, so a kick joins the hi-hat beam.
 - **Drum parts could inherit a treble clef.** A part named like a drum kit,
   carrying MIDI channel 10 or `<midi-unpitched>`, or containing an
   `<unpitched>` note now starts on the percussion clef; an explicit G/F/C
@@ -254,15 +256,17 @@ format-matrix checks are in the suite.
 - Ornaments and dynamics without a glyph fall back to text; they are not yet
   Bravura glyph runs.
 - Ties/slurs that cross a system or page are not split at the break.
-- Part-group brackets, score title/composer on the sheet, and percussion/TAB
-  staff notation remain outside the current renderer. Part names and measure
-  numbers are now drawn.
+- Part-group brackets and percussion/TAB staff notation remain outside the
+  current renderer. Score title/composer and metronome tempo marks are now
+  drawn; single-part part names are suppressed and measure numbers appear at
+  system starts after measure 1.
 - MusicXML `<transpose>` is diagnosed but not applied to sounding pitch.
 - MIDI notation is a generated preview: it does not recover original
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.
-- Automatic beams are limited to one beat group; cross-beat and tuplet-aware
-  beaming is not modeled.
+- Automatic beams use one beat group for pitched staves and a half-measure
+  group for percussion in simple meters; cross-beat and tuplet-aware beaming
+  is not modeled.
 
 ## 7. Working rules
 

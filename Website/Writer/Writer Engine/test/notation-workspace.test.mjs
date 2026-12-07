@@ -224,5 +224,8 @@ test("canonical reader output round-trips through the Writer document and keeps 
   const canonical = toCanonicalScore(writer, notationEngine);
   const rendered = notationEngine.layoutScore(canonical);
   assert.ok(rendered.spans.some((span) => span.kind === "slur"));
-  assert.ok(rendered.symbols.some((symbol) => symbol.kind === "tempo" && symbol.text === "120 BPM"));
+  const tempo = rendered.symbols.find((symbol) => symbol.kind === "tempo");
+  assert.equal(tempo?.text, "= 120");
+  assert.equal(tempo?.glyphName, "metNoteQuarterUp");
+  assert.ok(rendered.symbols.some((symbol) => symbol.kind === "title" && symbol.text === "Test & Tune"));
 });

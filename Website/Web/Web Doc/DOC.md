@@ -1087,3 +1087,24 @@ full Video Engine composition, animation timeline, or Sound Engine audio.
 - `Generate Video`: status “Video ready. Download video is enabled.”; exported
   WebM metadata reports `1920×1080`.
 - `node --check` passes for `drum-studio.js` and `notation-preview.js`.
+
+## 2026-12-07 — Score header, tempo mark, and drum beam attachment
+
+The Engine now draws the file's title and composer on the sheet, plus a
+metronome mark (`♩ = 30`) instead of a bare `BPM` label. The Editor displays
+both because it uses the Engine's default header. `notation-preview.js` passes
+`includeHeader: false` for Create Video, so the sheet title/composer is not
+repeated inside the video; the video's own title band is separate.
+
+Drum parts are laid out as one rhythmic surface: simultaneous kick and hi-hat
+events share a stem, and automatic beams group four eighth notes per half
+measure in 4/4. Single-part scores no longer print a redundant part name, and
+measure numbers appear only at system starts after measure 1.
+
+### Verification
+
+- `44 30.musicxml` in the Editor: title `Untitled score`, composer
+  `Composer / arranger`, tempo `♩ = 30`, and shared kick/hi-hat stems.
+- `44 30.musicxml` in Create Video: notation SVG `584×60`, displayed at
+  `691×71`; no sheet title/composer text inside the notation.
+- Engine `npm run verify`: 55/55 tests pass; release check passes.

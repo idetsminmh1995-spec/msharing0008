@@ -33,6 +33,10 @@ one-system page; Page view uses the Engine's normal page layout and returns one
 SVG per page. The Engine ink color follows the preview foreground, so notation
 is visible on both black and white video backgrounds.
 
+The preview passes `includeHeader: false` to `layoutScore()`, so the sheet's
+title and composer do not appear inside the video; the video's own title band
+remains separate. Tempo and the drum notation itself stay in the preview.
+
 `Website/Web/Web/drum-studio.js` draws the first Engine page into a
 ratio-sized canvas (1920×1080, 1080×1920, or 1080×1080), records a 2.5-second
 WebM with `MediaRecorder`, and enables `Download video`. The pure

@@ -18,6 +18,7 @@ export interface LayoutOptions {
   readonly systemGap?: number;
   readonly minMeasureWidth?: number;
   readonly maxMeasuresPerSystem?: number;
+  readonly includeHeader?: boolean;
   readonly glyphs?: GlyphMetricsSource;
 }
 
@@ -131,7 +132,7 @@ export interface EventLayout {
 }
 
 export interface SymbolLayout {
-  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline" | "brace" | "part" | "measureNumber";
+  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline" | "brace" | "part" | "measureNumber" | "title" | "composer";
   readonly partId: string;
   readonly staffNumber: number;
   readonly measureIndex: number;
@@ -141,6 +142,7 @@ export interface SymbolLayout {
   readonly y: number;
   readonly glyphName?: string;
   readonly text?: string;
+  readonly textX?: number;
 }
 
 export interface BeamLayout {

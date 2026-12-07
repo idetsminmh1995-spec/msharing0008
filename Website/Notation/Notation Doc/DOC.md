@@ -269,13 +269,26 @@ source alone.
   render; voice 2+ is offset; custom staff lines are carried;
   `notehead`/`stem` overrides win; chord tone ties and chord slurs produce
   spans.
+- **Score header and metronome mark.** `layoutScore()` now draws a centred
+  title and right-aligned composer on page 1, reserving 12 staff spaces so the
+  first system clears them. A tempo becomes a Bravura metronome note plus
+  `= value` instead of a bare `BPM` string. `includeHeader: false` omits the
+  title/composer block; the video preview passes it, so the video does not
+  repeat the sheet header. Single-part scores hide the redundant part name,
+  and measure numbers appear only at system starts after measure 1.
+- **Drum voices share a stem and a beam.** On a percussion staff, simultaneous
+  events from different voices now share one combined stem, so a kick is
+  attached to the hi-hat at the same onset. Automatic percussion beaming uses
+  half-measure groups in simple meters (4/4 -> four eighth notes per beam),
+  includes quarter-note kick events that coincide with a beamed eighth, and
+  keeps the hi-hat/kick stem fixed across the group.
 - **Contract gap.** `RenderResult` now returns `svg`, `layout`, `sourceMap`,
   `diagnostics`, and `version`. `readScore()` is the text-or-bytes reader entry
   point.
 
 ### Verification
 
-- `npm run verify` in `Website/Notation/Notation Engine/`: 53 tests pass,
+- `npm run verify` in `Website/Notation/Notation Engine/`: 55 tests pass,
   typecheck/build/browser bundle pass.
 - Writer workspace tests: 16 pass, including the canonical → Writer →
   canonical round-trip and the new format picker contract.
@@ -290,8 +303,8 @@ source alone.
 
 Chord accidental columns, tuplet brackets/numbers, grace/cue notes, ornament and
 dynamic glyph runs, system-spanning tie/slur splits, part-group brackets,
-score title/composer on the sheet, percussion/TAB notation, MusicXML transpose
-application, and timewise MusicXML.
+percussion/TAB notation, MusicXML transpose application, and timewise
+MusicXML.
 
 ## 2026-12-07 — Video consumer integration
 
@@ -306,3 +319,29 @@ not disappear.
 No Engine source, glyph, or reader behavior changed for this integration. The
 existing legacy Web parser remains in the video page only to supply the score
 shape expected by the Sound Engine playback path.
+
+
+## 2026-12-07 — Score header, metronome tempo, and drum beam attachment
+
+The notation sheet now carries the file's own title and composer on page 1,
+drawn as a centred title and a right-aligned composer line. The header reserves
+vertical space, so the first system starts below it. `includeHeader: false`
+keeps the same score model but omits the header; the Create Video preview uses
+that option because the video has its own title treatment.
+
+Tempo is a metronome mark: the engine draws the Bravura note glyph for the
+tempo's beat unit, then `= value` beside it. A dotted tempo adds an
+augmentation dot. Text tempo directions that are not numeric still render as
+text.
+
+Drum layout now treats a percussion staff as one rhythmic surface. Events that
+start at the same tick share a combined stem, which attaches the kick to the
+hi-hat above it. Automatic percussion beams use half-measure groups in simple
+meters (4/4 -> four eighth notes), and a quarter-note kick at a beamed eighth
+onset joins that beam instead of ending it. Single-part scores no longer print
+a redundant part name; measure numbers are printed at system starts after
+measure 1, matching the reference sheet.
+
+Verification: 55 engine tests pass; browser bundle rebuilt; local Editor and
+Create Video both render the drum fixture with the title, composer, `♩ = 30`,
+and shared kick/hi-hat stems. Video preview has no sheet title/composer.

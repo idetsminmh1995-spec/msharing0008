@@ -1,4 +1,4 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07v";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07w";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js";
 
 (() => {
@@ -204,7 +204,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     preview.notation.dataset.layout = view;
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
-      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink });
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink, includeHeader: false });
       setNotationDiagnostics(result.diagnostics);
       preview.notation.replaceChildren();
       if (!result.document) {

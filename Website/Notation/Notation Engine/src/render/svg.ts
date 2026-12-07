@@ -164,8 +164,11 @@ function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   for (const symbol of layout.symbols) {
     if (symbol.pageIndex !== pageIndex) continue;
     if (symbol.glyphName !== undefined) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink));
-    else if (symbol.text !== undefined) {
-      parts.push(`<text x="${number(symbol.x)}" y="${number(symbol.y)}" font-size="1.5" fill="${escapeXml(ink)}">${escapeXml(symbol.text)}</text>`);
+    if (symbol.text !== undefined) {
+      const size = symbol.kind === "title" ? 2.2 : symbol.kind === "composer" ? 1.15 : 1.5;
+      const anchor = symbol.kind === "title" ? "middle" : symbol.kind === "composer" ? "end" : "start";
+      const weight = symbol.kind === "title" ? ' font-weight="700"' : "";
+      parts.push(`<text x="${number(symbol.textX ?? symbol.x)}" y="${number(symbol.y)}" font-size="${number(size)}" text-anchor="${anchor}"${weight} fill="${escapeXml(ink)}">${escapeXml(symbol.text)}</text>`);
     }
   }
   return parts.join("");

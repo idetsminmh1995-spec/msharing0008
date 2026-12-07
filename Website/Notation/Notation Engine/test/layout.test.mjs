@@ -121,10 +121,58 @@ test("tempo and text directions become score symbols", () => {
     voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
   });
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
-  assert.ok(result.symbols.some((symbol) => symbol.kind === "tempo" && symbol.text === "96 BPM"));
+  const tempo = result.symbols.find((symbol) => symbol.kind === "tempo");
+  assert.equal(tempo?.text, "= 96");
+  assert.equal(tempo?.glyphName, "metNoteQuarterUp");
+  assert.ok(tempo?.textX > tempo?.x);
   assert.ok(result.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "dolce"));
-  assert.ok(result.symbols.some((symbol) => symbol.kind === "part" && symbol.text === "Piano"));
-  assert.ok(result.symbols.some((symbol) => symbol.kind === "measureNumber" && symbol.text === "1"));
+  assert.equal(result.symbols.some((symbol) => symbol.kind === "part"), false);
+  assert.equal(result.symbols.some((symbol) => symbol.kind === "measureNumber"), false);
+});
+
+test("score title and composer form a header and can be omitted", () => {
+  const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const score = makeScore({
+    id: "header-score", title: "Untitled score", composer: "Composer / arranger",
+    parts: [makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })],
+  });
+  const withHeader = layoutScore(score);
+  assert.ok(withHeader.symbols.some((symbol) => symbol.kind === "title" && symbol.text === "Untitled score"));
+  assert.ok(withHeader.symbols.some((symbol) => symbol.kind === "composer" && symbol.text === "Composer / arranger"));
+  const withoutHeader = layoutScore(score, { includeHeader: false });
+  assert.equal(withoutHeader.symbols.some((symbol) => symbol.kind === "title" || symbol.kind === "composer"), false);
+  assert.ok(withoutHeader.systems[0].y < withHeader.systems[0].y);
+});
+
+test("drum voices share one stem and kick joins the hi-hat beam", () => {
+  const percussionAttributes = makeAttributes({ clef: makeClef("percussion"), key: makeKey(0), time: makeTime(4, 4), tempo: makeTempo(80, 4) });
+  const hiHats = Array.from({ length: 8 }, (_, index) => makeNote({
+    id: `hh${index + 1}`, position: fraction(index, 8), writtenDuration: eighth,
+    pitch: makePitch("G", 0, 5), notehead: "x", stem: "up", beam: "1:begin",
+  }));
+  const kicks = Array.from({ length: 4 }, (_, index) => makeNote({
+    id: `kick${index + 1}`, position: fraction(index, 4), writtenDuration: quarter,
+    pitch: makePitch("F", 0, 4), stem: "down",
+  }));
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: percussionAttributes,
+    voices: [
+      makeVoice({ id: "hh", number: 1, events: hiHats }),
+      makeVoice({ id: "kick", number: 2, events: kicks }),
+    ],
+  });
+  const result = layoutScore(makeScore({ id: "drum", parts: [makePart({ id: "p1", name: "Drum Kit", staves: [staff("s1", 1, [measure], makeClef("percussion"))] })] }));
+  assert.equal(result.beams.length, 2);
+  assert.ok(result.beams[0].eventIds.includes("kick1"));
+  assert.ok(result.beams[0].eventIds.includes("kick2"));
+  assert.ok(result.beams[0].eventIds.includes("hh1"));
+  assert.ok(result.beams[0].eventIds.includes("hh4"));
+  const kick = result.events.find((event) => event.sourceId === "kick1");
+  const hiHat = result.events.find((event) => event.sourceId === "hh1");
+  assert.equal(kick.stem.x, hiHat.stem.x);
+  assert.equal(kick.stem.y1, hiHat.stem.y1);
+  assert.equal(kick.stem.y2, hiHat.stem.y2);
+  assert.equal(result.events.filter((event) => event.flags.length > 0).length, 0);
 });
 
 test("chord ties and slurs produce spans", () => {
