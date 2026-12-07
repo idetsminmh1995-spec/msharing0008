@@ -1208,3 +1208,9 @@ Engine tests are **90/90**. Production pages load `notation-engine-public.js?v=2
 
 A MusicXML unpitched note without a GM key now also gets a GM sounding key
 from its display pitch. Engine tests are **90/90**. Production pages load `notation-engine-public.js?v=2026-12-07ap`.
+
+## 2026-12-07 — Staff height follows its line count
+
+A six-line TAB staff is now five spaces tall and its lowest string stays
+inside the staff. Five-line staves keep their old height. Engine tests are
+**90/90**. Production pages load `notation-engine-public.js?v=2026-12-07aq`.

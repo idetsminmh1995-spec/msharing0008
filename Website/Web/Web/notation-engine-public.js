@@ -17249,8 +17249,18 @@ var MSharingNotationEngine = (() => {
         symbols.push({ kind: "composer", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth - settings.margin, y: settings.margin + 8.4, text: composer ?? "" });
       }
     }
+    const entryHeight = (entry) => Math.max(4, (entry.lines ?? 5) - 1) * lineSpacing;
+    const entryHeights = staffEntries.map(entryHeight);
+    const entryTops = [];
+    let nextEntryTop = 0;
+    for (const height of entryHeights) {
+      entryTops.push(nextEntryTop);
+      nextEntryTop += height + settings.staffGap;
+    }
+    const entryHeightByKey = /* @__PURE__ */ new Map();
+    for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryHeights[index]);
     for (const measureIndexes of groups) {
-      const systemHeight = staffEntries.length * settings.staffHeight + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
+      const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
       if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
         pageIndex += 1;
         cursorY = settings.margin;
@@ -17274,7 +17284,7 @@ var MSharingNotationEngine = (() => {
       pages[pageIndex] = { ...page, systemIndexes: [...page.systemIndexes, systemIndex], height: Math.max(page.height, cursorY + systemHeight + settings.margin) };
       const systemStaffTops = /* @__PURE__ */ new Map();
       for (const [entryIndex, entry] of staffEntries.entries()) {
-        const top = cursorY + 2 + entryIndex * (settings.staffHeight + settings.staffGap);
+        const top = cursorY + 2 + entryTops[entryIndex];
         systemStaffTops.set(`${entry.partId}:${entry.staffNumber}`, top);
         staves.push({
           partId: entry.partId,
@@ -17284,7 +17294,7 @@ var MSharingNotationEngine = (() => {
           x: settings.margin,
           y: top,
           width: systemWidth,
-          height: settings.staffHeight,
+          height: entryHeights[entryIndex],
           lineSpacing,
           lines: entry.lines
         });
@@ -17296,6 +17306,7 @@ var MSharingNotationEngine = (() => {
           const measure = entry.measures[measureIndex];
           if (measure === void 0) continue;
           const staffTop = systemStaffTops.get(`${entry.partId}:${entry.staffNumber}`) ?? cursorY + 2;
+          const staffHeight = entryHeightByKey.get(`${entry.partId}:${entry.staffNumber}`) ?? settings.staffHeight;
           const previousIndex = measureIndexes[positionInSystem - 1];
           const firstInSystem = positionInSystem === 0;
           const clef = entry.clefs[measureIndex];
@@ -17317,7 +17328,7 @@ var MSharingNotationEngine = (() => {
             x: measureX,
             y: staffTop,
             width,
-            height: settings.staffHeight,
+            height: staffHeight,
             barlines: measure.barlines ?? []
           };
           measures.push(measureLayout);
@@ -17444,7 +17455,7 @@ var MSharingNotationEngine = (() => {
               const tablature = clef?.sign === "TAB";
               const noteheads = pitches.map((pitchValue, index) => {
                 const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
-                const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, clef, staffTop, settings.staffHeight);
+                const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, clef, staffTop, staffHeight);
                 return {
                   sourceId: event.kind === "note" ? event.id : event.tones[index].id,
                   pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -17477,11 +17488,11 @@ var MSharingNotationEngine = (() => {
               const accidentals = [];
               const accidentalColumns = [];
               const keyAlter = (tone) => key?.fifths === void 0 ? 0 : keyAlterForStep(tone.step, key.fifths);
-              for (const tone of [...accidentalTones].sort((left, right) => staffY(left.pitch, clef, staffTop, settings.staffHeight) - staffY(right.pitch, clef, staffTop, settings.staffHeight))) {
+              for (const tone of [...accidentalTones].sort((left, right) => staffY(left.pitch, clef, staffTop, staffHeight) - staffY(right.pitch, clef, staffTop, staffHeight))) {
                 if (tone.pitch.alter === keyAlter(tone.pitch)) continue;
                 const glyphName = accidentalGlyph(tone.pitch.alter);
                 if (glyphName === void 0) continue;
-                const toneY = staffY(tone.pitch, clef, staffTop, settings.staffHeight);
+                const toneY = staffY(tone.pitch, clef, staffTop, staffHeight);
                 let column = 0;
                 while (accidentalColumns[column] !== void 0 && Math.abs(accidentalColumns[column] - toneY) < 2 * lineSpacing) column += 1;
                 accidentalColumns[column] = toneY;
@@ -17493,8 +17504,8 @@ var MSharingNotationEngine = (() => {
                   for (let lineY = staffTop - 2 * lineSpacing; lineY >= notehead.y - 0.01; lineY -= 2 * lineSpacing) {
                     ledgerLines.push({ x1: x2 - 0.8 * lineSpacing, x2: x2 + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
                   }
-                } else if (notehead.y > staffTop + 4 * lineSpacing + 0.01) {
-                  for (let lineY = staffTop + 6 * lineSpacing; lineY <= notehead.y + 0.01; lineY += 2 * lineSpacing) {
+                } else if (notehead.y > staffTop + ((entry.lines ?? 5) - 1) * lineSpacing + 0.01) {
+                  for (let lineY = staffTop + ((entry.lines ?? 5) + 1) * lineSpacing; lineY <= notehead.y + 0.01; lineY += 2 * lineSpacing) {
                     ledgerLines.push({ x1: x2 - 0.8 * lineSpacing, x2: x2 + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
                   }
                 }

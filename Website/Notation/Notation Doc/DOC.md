@@ -522,3 +522,12 @@ for `soundingPitch`. The note sounds the drum its notation implies. An
 ambiguous display pitch picks the first head-bearing GM entry.
 
 Verification: `npm test` passes **90/90** tests.
+
+## 2026-12-07 — Staff height follows its line count
+
+`entryHeight` is `(lines - 1) * lineSpacing` with the standard four-space
+floor, and systems stack those heights plus the staff gap. A six-line TAB
+staff is five spaces tall, so its lowest string stays inside the staff. A
+five-line staff keeps its old height, so existing snapshots are unchanged.
+
+Verification: `npm test` passes **90/90** tests.

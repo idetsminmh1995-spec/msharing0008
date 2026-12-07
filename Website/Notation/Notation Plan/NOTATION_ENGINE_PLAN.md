@@ -401,6 +401,15 @@ format-matrix checks are in the suite.
   `soundingPitch`. The note therefore sounds the same drum its notation
   implies instead of staying silent.
 
+## 5o. 2026-12-07 staff height follows its line count
+
+- **A staff is as tall as its lines need.** `entryHeight` is
+  `(lines - 1) * lineSpacing` (at least the standard four spaces), and systems
+  stack those heights plus the staff gap. A six-line TAB staff is five spaces
+  tall, so its lowest string line stays inside the staff rather than spilling
+  below it. A five-line staff keeps the old height, so existing snapshots do
+  not move.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -408,11 +417,10 @@ format-matrix checks are in the suite.
   a reduced notehead; their stems and flags are not yet reduced.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped common set is Bravura glyphs.
-- Part-group brackets draw. TAB string/fret mapping and fret numbers draw, but
-  the staff height stays the standard five-line model, so a six-string staff
-  can extend past it. Score title/composer and metronome tempo marks are
-  drawn; single-part part names are suppressed and measure numbers appear at
-  system starts after measure 1.
+- Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
+  and a staff is sized from its line count. Score title/composer and metronome
+  tempo marks are drawn; single-part part names are suppressed and measure
+  numbers appear at system starts after measure 1.
 - MIDI notation is a generated preview: it does not recover original
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.

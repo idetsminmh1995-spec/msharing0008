@@ -241,6 +241,8 @@ test("a TAB note sits on its string and draws its fret number", () => {
   const event = result.events[0];
   assert.equal(event.tablature, true);
   assert.equal(event.fretTexts[0].text, "3");
+  assert.equal(result.staves[0].lines, 6);
+  assert.equal(result.staves[0].height, 5);
   assert.ok(Math.abs(event.noteheads[0].y - result.staves[0].y) < 0.001);
 });
 
