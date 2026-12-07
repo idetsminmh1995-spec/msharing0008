@@ -151,6 +151,8 @@ export interface BeamLayout {
   readonly x2: number;
   readonly y2: number;
   readonly thickness: number;
+  readonly beamCount?: number;
+  readonly direction?: "up" | "down";
 }
 
 export interface SpanLayout {

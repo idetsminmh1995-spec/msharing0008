@@ -175,7 +175,12 @@ function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const beam of layout.beams) {
     if (beam.pageIndex !== undefined && beam.pageIndex !== pageIndex) continue;
-    parts.push(`<line x1="${number(beam.x1)}" y1="${number(beam.y1)}" x2="${number(beam.x2)}" y2="${number(beam.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+    const count = beam.beamCount ?? 1;
+    const offset = beam.thickness * 1.8;
+    for (let index = 0; index < count; index += 1) {
+      const y = beam.y1 + (beam.direction === "up" ? index * offset : -index * offset);
+      parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+    }
   }
   return parts.join("");
 }

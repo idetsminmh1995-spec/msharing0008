@@ -92,6 +92,14 @@ interface EventRecord {
   readonly staffNumber: number;
   readonly voiceNumber: number;
   readonly measureIndex: number;
+  readonly time?: TimeSignature;
+}
+
+function autoBeamUnit(time: TimeSignature | undefined): Fraction {
+  const beats = time?.beats ?? 4;
+  const beatUnit = time?.beatUnit ?? 4;
+  const group = beatUnit >= 8 && beats > 3 && beats % 3 === 0 ? 3 : 1;
+  return fraction(group, beatUnit);
 }
 
 function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
@@ -328,7 +336,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const x = eventLeft + fractionToNumber(event.position) * contentWidth;
             const base = event.writtenDuration.base;
             const eventId = event.id;
-            eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex });
+            eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, ...(time === undefined ? {} : { time }) });
             if (event.kind === "rest") {
               const glyphName = restGlyph(base);
               const eventLayout: EventLayout = {
@@ -423,6 +431,50 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     cursorY += systemHeight + settings.systemGap;
   }
 
+  const autoBeamGroups: string[][] = [];
+  const byVoice = new Map<string, EventRecord[]>();
+  for (const record of eventModels.values()) {
+    const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
+    const list = byVoice.get(key) ?? [];
+    list.push(record);
+    byVoice.set(key, list);
+  }
+  for (const records of byVoice.values()) {
+    records.sort((left, right) => compareFractions(left.event.position, right.event.position));
+    let currentKey: string | undefined;
+    let current: string[] = [];
+    const flush = (): void => {
+      if (current.length >= 2) autoBeamGroups.push(current);
+      current = [];
+      currentKey = undefined;
+    };
+    for (const record of records) {
+      const event = record.event;
+      if (event.kind === "rest" || event.beam !== undefined || event.writtenDuration.base < 8) {
+        flush();
+        continue;
+      }
+      const unit = autoBeamUnit(record.time);
+      const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
+      const key = `${beat}`;
+      if (key !== currentKey) flush();
+      currentKey = key;
+      current.push(event.id);
+    }
+    flush();
+  }
+  for (const [index, ids] of autoBeamGroups.entries()) {
+    beamBuckets.set(`auto:${index}`, ids);
+    for (const id of ids) {
+      const layout = eventLayouts.get(id);
+      if (layout === undefined) continue;
+      const updated = { ...layout, flags: [] };
+      eventLayouts.set(id, updated);
+      const eventIndex = events.findIndex((candidate) => candidate.eventId === id);
+      if (eventIndex >= 0) events[eventIndex] = updated;
+    }
+  }
+
   for (const event of eventModels.values()) {
     const model = event.event;
     if (model.kind === "rest") continue;
@@ -470,7 +522,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const last = layouts[layouts.length - 1]!;
     const stemYs = layouts.map((value) => value.stem?.direction === "up" ? value.stem.y1 : value.stem?.y2 ?? value.y);
     const y = stemYs.reduce((sum, value) => sum + value, 0) / stemYs.length;
-    beams.push({ eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5 });
+    const beamCount = Math.max(1, ...layouts.map((value) => {
+      const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
+      return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
+    }));
+    const direction = layouts[0]?.stem?.direction;
+    beams.push({
+      eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5,
+      ...(beamCount > 1 ? { beamCount } : {}),
+      ...(beamCount > 1 && direction !== undefined ? { direction } : {}),
+    });
   }
 
   const pageBottoms = new Map<number, number>();

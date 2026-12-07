@@ -17035,6 +17035,12 @@ var MSharingNotationEngine = (() => {
   function sameTempo(left, right) {
     return left?.beatsPerMinute === right?.beatsPerMinute && left?.beatUnit === right?.beatUnit && left?.dots === right?.dots;
   }
+  function autoBeamUnit(time) {
+    const beats = time?.beats ?? 4;
+    const beatUnit = time?.beatUnit ?? 4;
+    const group = beatUnit >= 8 && beats > 3 && beats % 3 === 0 ? 3 : 1;
+    return fraction(group, beatUnit);
+  }
   function collectStaffEntries(score) {
     const entries = [];
     for (const part of score.parts) {
@@ -17260,7 +17266,7 @@ var MSharingNotationEngine = (() => {
               const x2 = eventLeft + fractionToNumber(event.position) * contentWidth;
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
-              eventModels.set(eventId2, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex });
+              eventModels.set(eventId2, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, ...time === void 0 ? {} : { time } });
               if (event.kind === "rest") {
                 const glyphName = restGlyph(base);
                 const eventLayout2 = {
@@ -17387,6 +17393,49 @@ var MSharingNotationEngine = (() => {
       }
       cursorY += systemHeight + settings.systemGap;
     }
+    const autoBeamGroups = [];
+    const byVoice = /* @__PURE__ */ new Map();
+    for (const record of eventModels.values()) {
+      const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
+      const list = byVoice.get(key) ?? [];
+      list.push(record);
+      byVoice.set(key, list);
+    }
+    for (const records of byVoice.values()) {
+      records.sort((left, right) => compareFractions(left.event.position, right.event.position));
+      let currentKey;
+      let current = [];
+      const flush = () => {
+        if (current.length >= 2) autoBeamGroups.push(current);
+        current = [];
+        currentKey = void 0;
+      };
+      for (const record of records) {
+        const event = record.event;
+        if (event.kind === "rest" || event.beam !== void 0 || event.writtenDuration.base < 8) {
+          flush();
+          continue;
+        }
+        const unit = autoBeamUnit(record.time);
+        const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
+        const key = `${beat}`;
+        if (key !== currentKey) flush();
+        currentKey = key;
+        current.push(event.id);
+      }
+      flush();
+    }
+    for (const [index, ids] of autoBeamGroups.entries()) {
+      beamBuckets.set(`auto:${index}`, ids);
+      for (const id of ids) {
+        const layout = eventLayouts.get(id);
+        if (layout === void 0) continue;
+        const updated = { ...layout, flags: [] };
+        eventLayouts.set(id, updated);
+        const eventIndex = events.findIndex((candidate) => candidate.eventId === id);
+        if (eventIndex >= 0) events[eventIndex] = updated;
+      }
+    }
     for (const event of eventModels.values()) {
       const model = event.event;
       if (model.kind === "rest") continue;
@@ -17431,7 +17480,22 @@ var MSharingNotationEngine = (() => {
       const last = layouts[layouts.length - 1];
       const stemYs = layouts.map((value) => value.stem?.direction === "up" ? value.stem.y1 : value.stem?.y2 ?? value.y);
       const y = stemYs.reduce((sum, value) => sum + value, 0) / stemYs.length;
-      beams.push({ eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5 });
+      const beamCount = Math.max(1, ...layouts.map((value) => {
+        const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
+        return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
+      }));
+      const direction = layouts[0]?.stem?.direction;
+      beams.push({
+        eventIds: ids,
+        pageIndex: first.pageIndex,
+        x1: first.x,
+        y1: y,
+        x2: last.x,
+        y2: y,
+        thickness: 0.5,
+        ...beamCount > 1 ? { beamCount } : {},
+        ...beamCount > 1 && direction !== void 0 ? { direction } : {}
+      });
     }
     const pageBottoms = /* @__PURE__ */ new Map();
     const growPage = (pageIndex2, bottom) => {
@@ -17605,7 +17669,12 @@ var MSharingNotationEngine = (() => {
     const parts = [];
     for (const beam of layout.beams) {
       if (beam.pageIndex !== void 0 && beam.pageIndex !== pageIndex) continue;
-      parts.push(`<line x1="${number(beam.x1)}" y1="${number(beam.y1)}" x2="${number(beam.x2)}" y2="${number(beam.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+      const count = beam.beamCount ?? 1;
+      const offset = beam.thickness * 1.8;
+      for (let index = 0; index < count; index += 1) {
+        const y = beam.y1 + (beam.direction === "up" ? index * offset : -index * offset);
+        parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+      }
     }
     return parts.join("");
   }
@@ -19002,6 +19071,14 @@ var MSharingNotationEngine = (() => {
     "64th": 64,
     "128th": 128
   };
+  function partLooksPercussion(scorePart, name) {
+    if (/\b(drum|drums|kit|cymbal|cymbals|snare|hi.?hat|tom-tom|bass drum)\b/i.test(name)) return true;
+    for (const midi of children(scorePart, "midi-instrument")) {
+      if (textAt(midi, "midi-channel") === "10") return true;
+      if (child(midi, "midi-unpitched") !== void 0) return true;
+    }
+    return false;
+  }
   function integer(value, fallback) {
     if (value === void 0) return fallback;
     const parsed = Number.parseInt(value, 10);
@@ -19039,7 +19116,7 @@ var MSharingNotationEngine = (() => {
     const symbol = attribute(element, "symbol");
     return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : void 0);
   }
-  function applyAttributes(element, current, diagnostics) {
+  function applyAttributes(element, current, diagnostics, percussion = false) {
     const divisions = textAt(element, "divisions");
     if (divisions !== void 0) current.divisions = positive(divisions, current.divisions);
     const staves = textAt(element, "staves");
@@ -19060,7 +19137,7 @@ var MSharingNotationEngine = (() => {
       const parsed = parseClef3(clef);
       if (parsed === void 0) continue;
       const number2 = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
-      current.clefs.set(number2, parsed);
+      current.clefs.set(number2, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
     }
     const transpose = child(element, "transpose");
     if (transpose !== void 0) {
@@ -19283,10 +19360,11 @@ var MSharingNotationEngine = (() => {
   function parsePart(partElement, info, diagnostics) {
     const measureElements = children(partElement, "measure");
     const staffCount = detectStaves(measureElements, info.staves);
+    const percussion = info.percussion === true || measureElements.some((measure) => children(measure, "note").some((note) => child(note, "unpitched") !== void 0));
     const current = {
       divisions: 1,
       staves: staffCount,
-      clefs: new Map([[1, makeClef("G", 2)], ...staffCount >= 2 ? [[2, makeClef("F", 4)]] : []]),
+      clefs: new Map([[1, percussion ? makeClef("percussion") : makeClef("G", 2)], ...staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)]] : []]),
       keys: /* @__PURE__ */ new Map([[1, makeKey(0)]]),
       times: /* @__PURE__ */ new Map([[1, makeTime(4, 4)]])
     };
@@ -19304,7 +19382,7 @@ var MSharingNotationEngine = (() => {
         if (typeof node === "string") continue;
         const name = localName(node.name);
         if (name === "attributes") {
-          applyAttributes(node, current, diagnostics);
+          applyAttributes(node, current, diagnostics, percussion);
           continue;
         }
         if (name === "backup" || name === "forward") {
@@ -19434,7 +19512,7 @@ var MSharingNotationEngine = (() => {
       const id = attribute(scorePart, "id") ?? `P${partInfo.size + 1}`;
       const name = textAt(scorePart, "part-name") ?? id;
       const staves = Math.max(1, integer(textAt(scorePart, "staves"), 1));
-      partInfo.set(id, { id, name, staves });
+      partInfo.set(id, { id, name, staves, ...partLooksPercussion(scorePart, name) ? { percussion: true } : {} });
     }
     const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
     const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");

@@ -196,6 +196,17 @@ format-matrix checks are in the suite.
   Every `<unpitched>` note became `INVALID_PITCH` and was dropped. The parser
   now uses a non-empty fallback; the drum fixture keeps its G5/F4/C5 positions
   and its explicit `<notehead>x</notehead>` reaches `noteheadXBlack`.
+- **Beam groups had to be explicit in the file.** Notes without a `<beam>`
+  drew one flag each, so drum and MIDI previews looked ungrouped. The layout
+  now falls back to beat-based beam groups for eighth and shorter notes
+  (6/8 groups three eighths, 4/4 groups one quarter), suppresses individual
+  flags, and draws secondary beams for sixteenth and shorter groups. An
+  explicit `<beam>` still wins; rests and longer notes break a group.
+- **Drum parts could inherit a treble clef.** A part named like a drum kit,
+  carrying MIDI channel 10 or `<midi-unpitched>`, or containing an
+  `<unpitched>` note now starts on the percussion clef; an explicit G/F/C
+  clef in such a part is replaced. Drum notation therefore never shows a
+  treble clef by default.
 - **MIDI had no notation path.** The Notation Lab accepted `.mid/.midi`, but
   the Editor rejected them with an "event timeline, not a notation document"
   message, so the user saw no notes. `midiToScore()` now maps note timing and
@@ -245,7 +256,10 @@ format-matrix checks are in the suite.
   numbers are now drawn.
 - MusicXML `<transpose>` is diagnosed but not applied to sounding pitch.
 - MIDI notation is a generated preview: it does not recover original
-  spelling, voices, beaming, rests, ties or score structure.
+  spelling, voices, beaming, rests, ties or score structure. Automatic beams
+  are beat groups, not the source file's original grouping.
+- Automatic beams are limited to one beat group; cross-beat and tuplet-aware
+  beaming is not modeled.
 
 ## 7. Working rules
 

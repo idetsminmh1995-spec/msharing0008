@@ -37,6 +37,16 @@ interface PartInfo {
   readonly id: string;
   readonly name: string;
   readonly staves: number;
+  readonly percussion?: boolean;
+}
+
+function partLooksPercussion(scorePart: XmlElement, name: string): boolean {
+  if (/\b(drum|drums|kit|cymbal|cymbals|snare|hi.?hat|tom-tom|bass drum)\b/i.test(name)) return true;
+  for (const midi of children(scorePart, "midi-instrument")) {
+    if (textAt(midi, "midi-channel") === "10") return true;
+    if (child(midi, "midi-unpitched") !== undefined) return true;
+  }
+  return false;
 }
 
 function integer(value: string | undefined, fallback: number): number {
@@ -82,7 +92,7 @@ function parseTime(element: XmlElement): TimeSignature | undefined {
   return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : undefined);
 }
 
-function applyAttributes(element: XmlElement, current: CurrentAttributes, diagnostics: Diagnostic[]): void {
+function applyAttributes(element: XmlElement, current: CurrentAttributes, diagnostics: Diagnostic[], percussion = false): void {
   const divisions = textAt(element, "divisions");
   if (divisions !== undefined) current.divisions = positive(divisions, current.divisions);
   const staves = textAt(element, "staves");
@@ -103,7 +113,7 @@ function applyAttributes(element: XmlElement, current: CurrentAttributes, diagno
     const parsed = parseClef(clef);
     if (parsed === undefined) continue;
     const number = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
-    current.clefs.set(number, parsed);
+    current.clefs.set(number, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
   }
   const transpose = child(element, "transpose");
   if (transpose !== undefined) {
@@ -347,9 +357,11 @@ function detectStaves(measureElements: readonly XmlElement[], fallback: number):
 function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnostic[]): Part {
   const measureElements = children(partElement, "measure");
   const staffCount = detectStaves(measureElements, info.staves);
+  const percussion = info.percussion === true
+    || measureElements.some((measure) => children(measure, "note").some((note) => child(note, "unpitched") !== undefined));
   const current: CurrentAttributes = {
     divisions: 1, staves: staffCount,
-    clefs: new Map([[1, makeClef("G", 2)], ...(staffCount >= 2 ? [[2, makeClef("F", 4)] as [number, Clef]] : [])]),
+    clefs: new Map([[1, percussion ? makeClef("percussion") : makeClef("G", 2)], ...(staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)] as [number, Clef]] : [])]),
     keys: new Map([[1, makeKey(0)]]), times: new Map([[1, makeTime(4, 4)]]),
   };
   const staffMeasures = new Map<number, Measure[]>();
@@ -368,7 +380,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
       if (typeof node === "string") continue;
       const name = localName(node.name);
       if (name === "attributes") {
-        applyAttributes(node, current, diagnostics);
+        applyAttributes(node, current, diagnostics, percussion);
         continue;
       }
       if (name === "backup" || name === "forward") {
@@ -505,7 +517,7 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     const id = attribute(scorePart, "id") ?? `P${partInfo.size + 1}`;
     const name = textAt(scorePart, "part-name") ?? id;
     const staves = Math.max(1, integer(textAt(scorePart, "staves"), 1));
-    partInfo.set(id, { id, name, staves });
+    partInfo.set(id, { id, name, staves, ...(partLooksPercussion(scorePart, name) ? { percussion: true } : {}) });
   }
   const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
   const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");

@@ -121,6 +121,36 @@ test("MIDI percussion uses the drum staff, GM positions, and x noteheads", () =>
   assert.equal(hat.x, kick.x);
 });
 
+test("a drum part without a clef gets the percussion clef, never treble", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><voice>1</voice><type>quarter</type><notehead>x</notehead></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.deepEqual(parsed.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  assert.equal(parsed.score.parts[0].staves[0].measures[0].attributes.clef.sign, "percussion");
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.symbols.find((symbol) => symbol.kind === "clef").glyphName, "unpitchedPercussionClef1");
+});
+
+test("eighth notes without explicit beams are grouped by beat", () => {
+  const notes = Array.from({ length: 8 }, (_, index) => ({
+    track: 0, channel: 0, note: 60 + index, velocity: 100, startTick: index * 240, endTick: index * 240 + 240,
+  }));
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480, tracks: [{ index: 0, name: "Piano", eventCount: 16 }],
+    notes, tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
+  });
+  const layout = layoutScore(score);
+  assert.equal(layout.beams.length, 4);
+  assert.deepEqual(layout.events.map((event) => event.flags.length), [0, 0, 0, 0, 0, 0, 0, 0]);
+  const sixteenths = midiToScore({
+    format: 0, ticksPerQuarter: 480, tracks: [{ index: 0, name: "Piano", eventCount: 8 }],
+    notes: Array.from({ length: 4 }, (_, index) => ({
+      track: 0, channel: 0, note: 60 + index, velocity: 100, startTick: index * 120, endTick: index * 120 + 120,
+    })),
+    tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
+  });
+  assert.equal(layoutScore(sixteenths).beams[0].beamCount, 2);
+});
+
 test("timewise MusicXML is converted to the same partwise score model", () => {
   const source = readFileSync(fileURLToPath(new URL("./fixtures/simple-timewise.musicxml", import.meta.url)), "utf8");
   const parsed = readMusicFile(new TextEncoder().encode(source), { filename: "simple-timewise.musicxml" });

@@ -240,6 +240,17 @@ source alone.
   the same beat.
   Page heights also grow when a stem, flag, ledger line, lyric, mark or span
   reaches below the nominal page bottom, keeping low drum voices on their page.
+- **Notes without explicit beams are grouped by beat.** The layout pass now
+  builds fallback beam groups for eighth and shorter notes that carry no
+  `<beam>`, using the measure's own beat unit (6/8 groups three eighths, 4/4
+  groups one quarter). A group of two or more suppresses individual flags;
+  sixteenth and shorter groups draw their secondary beams. Explicit
+  `<beam>` values still win, and rests, quarters, and beam breaks end a group.
+- **Drum parts never default to a treble clef.** A part named like a drum kit,
+  carrying `midi-channel` 10 or `midi-unpitched`, or containing an
+  `<unpitched>` note starts on the percussion clef. An explicit G/F/C clef
+  in such a part is replaced by the percussion clef, so a drum staff cannot
+  silently show a treble clef.
 - **Grand-staff reader duplication.** MusicXML voices were stored by voice
   number only, so every staff received every event and event IDs collided.
   Voices are now keyed by `staff:voice`, event IDs include the staff
@@ -264,7 +275,7 @@ source alone.
 
 ### Verification
 
-- `npm run verify` in `Website/Notation/Notation Engine/`: 51 tests pass,
+- `npm run verify` in `Website/Notation/Notation Engine/`: 53 tests pass,
   typecheck/build/browser bundle pass.
 - Writer workspace tests: 16 pass, including the canonical → Writer →
   canonical round-trip and the new format picker contract.
