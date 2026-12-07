@@ -138,4 +138,22 @@ Implemented:
 
 Verification: `npm run verify` passes typecheck, build, and 31 unit tests.
 
-**Next:** Phase 7 — Writer integration.
+## Phase 7a — Writer toolbar and render source map (2026-12-07)
+
+**Status:** Writer toolbar integration complete; the Web host's legacy score
+renderer migration remains Phase 7b.
+
+Implemented:
+
+- `renderScore()` returns `{ svg, sourceMap }`
+- rendered events carry `data-source-id`, `id`, and `data-event-kind`
+- Writer toolbar notation controls name Bravura glyphs through `data-glyph`
+- generated `writer-notation-glyphs.js` from Bravura glyph paths
+- Writer `setNotation()` accepts `sourceMap` and `onSourceSelect`
+- 12 Writer workspace tests; 31 Notation Engine tests
+
+Known limit: `notation-editor.js` still renders through the legacy Web bundle.
+Phase 7b must move that host display to `renderScore()` and retire the legacy
+notation renderer.
+
+**Next:** Phase 7b — Web host score display migration.

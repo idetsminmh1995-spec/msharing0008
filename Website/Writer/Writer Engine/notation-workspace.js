@@ -1,35 +1,36 @@
 const editorSvg = (content) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${content}</svg>`;
 const editorStroke = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 
-const editorGlyph = (name) => globalThis.MSharingNotationEngine?.glyphSvg?.(name) ?? "";
+const editorGlyph = (name) => globalThis.MSharingNotationEngine?.glyphSvg?.(name) ?? globalThis.WriterNotationGlyphs?.[name] ?? "";
+const bravuraGlyph = (name) => ({ glyph: editorGlyph(name), glyphName: name });
 
 const HEADER_CONTROLS = [
   { id: "mode-note-entry", label: "Note entry mode", glyph: editorSvg(`<path d="m4 17.8 10.9-11a2.1 2.1 0 0 1 3 3L6 21H3.5v-2.5Z" ${editorStroke}/><path d="m13.5 8.4 3 3" ${editorStroke}/>`), mode: "note-entry" },
   { id: "mode-select", label: "Select mode", glyph: editorSvg(`<path d="M12 3.2 18.6 10l-6.6 10.8L5.4 10Z" ${editorStroke}/><path d="M5.4 10h13.2M9.1 16h5.8M10 3.2h4" ${editorStroke}/>`), mode: "select" },
-  { id: "note-64th", label: "Insert 64th note", glyph: editorGlyph("note64thUp"), duration: "1/64" },
-  { id: "note-32nd", label: "Insert 32nd note", glyph: editorGlyph("note32ndUp"), duration: "1/32" },
-  { id: "note-16th", label: "Insert 16th note", glyph: editorGlyph("note16thUp"), duration: "1/16" },
-  { id: "note-eighth", label: "Insert eighth note", glyph: editorGlyph("note8thUp"), duration: "1/8" },
-  { id: "note-quarter", label: "Insert quarter note", glyph: editorGlyph("note4thUp"), duration: "1/4" },
-  { id: "note-half", label: "Insert half note", glyph: editorGlyph("note2ndUp"), duration: "1/2" },
-  { id: "note-whole", label: "Insert whole note", glyph: editorGlyph("noteWhole"), duration: "1/1" },
-  { id: "note-dotted-quarter", label: "Insert dotted quarter note", glyph: editorGlyph("note4thUp"), duration: "3/8" },
-  { id: "rest", label: "Insert rest using selected duration", glyph: editorSvg(`<path d="m13 3.8-5.4 6 5.2 2.1-5.2 5.8 5.7 2.5" ${editorStroke}/><path d="M13.2 4v15.6" ${editorStroke}/>`), action: "rest" },
-  { id: "accidental-double-flat", label: "Set double-flat accidental", glyph: editorGlyph("accidentalDoubleFlat"), alter: -2 },
-  { id: "accidental-flat", label: "Set flat accidental", glyph: editorGlyph("accidentalFlat"), alter: -1 },
-  { id: "accidental-natural", label: "Set natural accidental", glyph: editorGlyph("accidentalNatural"), alter: 0 },
-  { id: "accidental-sharp", label: "Set sharp accidental", glyph: editorGlyph("accidentalSharp"), alter: 1 },
-  { id: "accidental-double-sharp", label: "Set double-sharp accidental", glyph: editorGlyph("accidentalDoubleSharp"), alter: 2 },
-  { id: "tie", label: "Tie the latest matching notes", glyph: editorSvg(`<path d="M4 8.5c1.3 7 14.7 7 16 0" ${editorStroke}/><ellipse cx="4" cy="7" rx="2.2" ry="1.5" transform="rotate(-25 4 7)" fill="currentColor"/><ellipse cx="20" cy="7" rx="2.2" ry="1.5" transform="rotate(-25 20 7)" fill="currentColor"/>`), action: "tie" },
-  { id: "beam", label: "Beam the latest eligible notes", glyph: editorGlyph("note8thUp"), action: "beam" },
-  { id: "marcato", label: "Apply marcato articulation", glyph: editorSvg(`<path d="m6 7 6 10 6-10" ${editorStroke}/>`), articulation: "marcato" },
-  { id: "accent", label: "Apply accent articulation", glyph: editorSvg(`<path d="m6 6 12 6-12 6" ${editorStroke}/>`), articulation: "accent" },
-  { id: "tenuto", label: "Apply tenuto articulation", glyph: editorSvg(`<path d="M5 12h14" ${editorStroke}/>`), articulation: "tenuto" },
-  { id: "staccato", label: "Apply staccato articulation", glyph: editorSvg('<circle cx="12" cy="12" r="2" fill="currentColor"/>'), articulation: "staccato" },
-  { id: "tuplet-3-2", label: "Apply 3:2 tuplet to the latest three notes", glyph: editorSvg(`<text x="12" y="8" text-anchor="middle" fill="currentColor" font-size="8" font-family="Arial, sans-serif">3</text><path d="M5 11h14M7 11v6M12 11v6M17 11v6" ${editorStroke}/><ellipse cx="6" cy="18" rx="2" ry="1.4" transform="rotate(-25 6 18)" fill="currentColor"/><ellipse cx="11" cy="18" rx="2" ry="1.4" transform="rotate(-25 11 18)" fill="currentColor"/><ellipse cx="16" cy="18" rx="2" ry="1.4" transform="rotate(-25 16 18)" fill="currentColor"`), action: "tuplet" },
-  { id: "slur", label: "Slur the latest two notes", glyph: editorSvg(`<path d="M3 15c4-9 14-9 18 0" ${editorStroke}/>`), action: "slur" },
-  { id: "voice-1", label: "Select voice 1", glyph: editorGlyph("note8thUp"), voice: 1 },
-  { id: "voice-2", label: "Select voice 2", glyph: editorGlyph("note8thUp"), voice: 2 },
+  { id: "note-64th", label: "Insert 64th note", glyph: editorGlyph("note64thUp"), glyphName: "note64thUp", duration: "1/64" },
+  { id: "note-32nd", label: "Insert 32nd note", glyph: editorGlyph("note32ndUp"), glyphName: "note32ndUp", duration: "1/32" },
+  { id: "note-16th", label: "Insert 16th note", glyph: editorGlyph("note16thUp"), glyphName: "note16thUp", duration: "1/16" },
+  { id: "note-eighth", label: "Insert eighth note", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", duration: "1/8" },
+  { id: "note-quarter", label: "Insert quarter note", glyph: editorGlyph("noteQuarterUp"), glyphName: "noteQuarterUp", duration: "1/4" },
+  { id: "note-half", label: "Insert half note", glyph: editorGlyph("noteHalfUp"), glyphName: "noteHalfUp", duration: "1/2" },
+  { id: "note-whole", label: "Insert whole note", glyph: editorGlyph("noteWhole"), glyphName: "noteWhole", duration: "1/1" },
+  { id: "note-dotted-quarter", label: "Insert dotted quarter note", glyph: editorGlyph("noteQuarterUp"), glyphName: "noteQuarterUp", duration: "3/8" },
+  { id: "rest", label: "Insert rest using selected duration", ...bravuraGlyph("restQuarter"), action: "rest" },
+  { id: "accidental-double-flat", label: "Set double-flat accidental", glyph: editorGlyph("accidentalDoubleFlat"), glyphName: "accidentalDoubleFlat", alter: -2 },
+  { id: "accidental-flat", label: "Set flat accidental", glyph: editorGlyph("accidentalFlat"), glyphName: "accidentalFlat", alter: -1 },
+  { id: "accidental-natural", label: "Set natural accidental", glyph: editorGlyph("accidentalNatural"), glyphName: "accidentalNatural", alter: 0 },
+  { id: "accidental-sharp", label: "Set sharp accidental", glyph: editorGlyph("accidentalSharp"), glyphName: "accidentalSharp", alter: 1 },
+  { id: "accidental-double-sharp", label: "Set double-sharp accidental", glyph: editorGlyph("accidentalDoubleSharp"), glyphName: "accidentalDoubleSharp", alter: 2 },
+  { id: "tie", label: "Tie the latest matching notes", ...bravuraGlyph("textTie"), action: "tie" },
+  { id: "beam", label: "Beam the latest eligible notes", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", action: "beam" },
+  { id: "marcato", label: "Apply marcato articulation", ...bravuraGlyph("articMarcatoAbove"), articulation: "marcato" },
+  { id: "accent", label: "Apply accent articulation", ...bravuraGlyph("articAccentAbove"), articulation: "accent" },
+  { id: "tenuto", label: "Apply tenuto articulation", ...bravuraGlyph("articTenutoAbove"), articulation: "tenuto" },
+  { id: "staccato", label: "Apply staccato articulation", ...bravuraGlyph("articStaccatoAbove"), articulation: "staccato" },
+  { id: "tuplet-3-2", label: "Apply 3:2 tuplet to the latest three notes", ...bravuraGlyph("tuplet3"), action: "tuplet" },
+  { id: "slur", label: "Slur the latest two notes", ...bravuraGlyph("textTie"), action: "slur" },
+  { id: "voice-1", label: "Select voice 1", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", voice: 1 },
+  { id: "voice-2", label: "Select voice 2", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", voice: 2 },
   { id: "add-measure", label: "Add measure", glyph: editorSvg(`<path d="M12 5v14M5 12h14" ${editorStroke}/>`), action: "add-measure" },
   { id: "settings", label: "Editor settings", glyph: editorSvg(`<path d="M12 3.5 14 4l.8 2 1.8.9 2-.7 1.3 1.8-.9 1.9.1 2.1 1.5 1.5-1 2-2.2-.1-1.5 1.4-.4 2.1h-2.4l-.8-2-1.9-.8-1.9.8-1.5-1.8.7-2-1-1.8-2-.7v-2.3l2.1-.6.9-1.9-.6-2 1.7-1.4 2 .7 1.8-.9.8-2.1Z" ${editorStroke}/><circle cx="12" cy="12" r="3" ${editorStroke}/>`), action: "settings" },
 ];
@@ -47,7 +48,8 @@ export function createNotationWorkspaceMarkup() {
         const alterAttribute = Number.isInteger(control.alter) ? ` data-editor-alter="${control.alter}"` : "";
         const modeAttribute = control.mode ? ` data-editor-mode="${control.mode}"` : "";
         const voiceAttribute = control.voice ? ` data-editor-voice="${control.voice}"` : "";
-        return `<button class="writer-editor-header__control${referenceHighlight}" type="button" data-editor-control="${control.id}"${durationAttribute}${alterAttribute}${modeAttribute}${voiceAttribute} aria-label="${control.label}" title="${control.label}" aria-pressed="false">${control.glyph}</button>`;
+        const glyphAttribute = control.glyphName ? ` data-glyph="${control.glyphName}"` : "";
+        return `<button class="writer-editor-header__control${referenceHighlight}" type="button" data-editor-control="${control.id}"${durationAttribute}${alterAttribute}${modeAttribute}${voiceAttribute}${glyphAttribute} aria-label="${control.label}" title="${control.label}" aria-pressed="false">${control.glyph}</button>`;
       }).join("")}
     </span>`).join("");
   return `
@@ -105,6 +107,10 @@ export function mountNotationWorkspace(root, handlers = {}) {
     if (button.dataset.editorControl === "settings") settings.showModal();
     handlers.onEditorControl?.(button.dataset.editorControl);
   });
+  root.addEventListener("click", (event) => {
+    const source = event.target.closest("[data-source-id]");
+    if (source && scorePages.contains(source)) handlers.onSourceSelect?.(source.getAttribute("data-source-id"));
+  });
   root.addEventListener("change", (event) => {
     if (event.target.matches("[data-editor-pitch], [data-editor-octave]")) {
       handlers.onPitchChange?.({ step: query("[data-editor-pitch]").value, octave: Number(query("[data-editor-octave]").value) });
@@ -133,8 +139,9 @@ export function mountNotationWorkspace(root, handlers = {}) {
 
   return {
     setState,
-    setNotation: ({ title = "Untitled score", pages = [], state = "Waiting for a score" } = {}) => {
+    setNotation: ({ title = "Untitled score", pages = [], sourceMap = [], state = "Waiting for a score" } = {}) => {
       scorePages.replaceChildren();
+      scorePages.dataset.sourceMap = JSON.stringify(sourceMap);
       for (const [index, page] of pages.entries()) {
         const container = document.createElement("article");
         container.className = "writer-editor-score-page";

@@ -145,3 +145,15 @@ measures, per-part/staff tracks, tied notes, percussion identity, and
 diagnostics. `PlaybackNote.sourceId` points back to the score event;
 `PlaybackNote.id` is unique per repeated occurrence. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
+
+## Score rendering and source map (Phase 7)
+
+```ts
+renderScore(score, options): { svg: string; sourceMap: RenderSourceEntry[] }
+renderLayoutDocument(layout, options): { svg: string; sourceMap: RenderSourceEntry[] }
+```
+
+`renderScore()` is the Writer score-display entry point. Every rendered
+note/chord/rest is wrapped in a `data-source-id` group and the returned
+`sourceMap` names its stable score event, SVG element id, kind, page, and
+anchor. `renderSvg()` remains the string-only convenience API.

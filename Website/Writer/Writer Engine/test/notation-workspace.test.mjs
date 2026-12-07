@@ -155,3 +155,37 @@ test("Notation Lab picker is restored to its prior extension set", async () => {
     assert.ok(!lab.includes(extension.slice(1)), `Local handoff should not advertise ${extension}`);
   }
 });
+
+
+test("notation toolbar controls name Bravura glyphs and the published glyph asset matches", async () => {
+  const markup = createNotationWorkspaceMarkup();
+  const expected = {
+    "note-64th": "note64thUp", "note-32nd": "note32ndUp", "note-16th": "note16thUp", "note-eighth": "note8thUp",
+    "note-quarter": "noteQuarterUp", "note-half": "noteHalfUp", "note-whole": "noteWhole", "note-dotted-quarter": "noteQuarterUp",
+    rest: "restQuarter",
+    "accidental-double-flat": "accidentalDoubleFlat", "accidental-flat": "accidentalFlat", "accidental-natural": "accidentalNatural",
+    "accidental-sharp": "accidentalSharp", "accidental-double-sharp": "accidentalDoubleSharp",
+    tie: "textTie", beam: "note8thUp", marcato: "articMarcatoAbove", accent: "articAccentAbove",
+    tenuto: "articTenutoAbove", staccato: "articStaccatoAbove", "tuplet-3-2": "tuplet3", slur: "textTie",
+    "voice-1": "note8thUp", "voice-2": "note8thUp",
+  };
+  for (const [id, glyph] of Object.entries(expected)) {
+    const button = markup.match(new RegExp(`data-editor-control="${id}"[^>]*>`))?.[0] || "";
+    assert.match(button, new RegExp(`data-glyph="${glyph}"`), `${id} should name Bravura glyph ${glyph}`);
+  }
+  const source = await readFile(new URL("notation-workspace.js", writerRoot), "utf8");
+  for (const id of ["rest", "tie", "marcato", "accent", "tenuto", "staccato", "tuplet-3-2", "slur"]) {
+    assert.doesNotMatch(source, new RegExp(`id: "${id}"[^\\n]*editorSvg`), `${id} must not use a hand-drawn glyph`);
+  }
+  const asset = await readFile(new URL("writer-notation-glyphs.js", webRoot), "utf8");
+  for (const glyph of new Set(Object.values(expected))) {
+    assert.match(asset, new RegExp(`"${glyph}":"<svg`), `Published glyph asset should contain ${glyph}`);
+  }
+});
+
+test("Writer score surface exposes source-map selection to the host", async () => {
+  const source = await readFile(new URL("notation-workspace.js", writerRoot), "utf8");
+  for (const contract of ["onSourceSelect", "data-source-id", "scorePages.dataset.sourceMap = JSON.stringify(sourceMap)", "sourceMap = []"]) {
+    assert.ok(source.includes(contract), `Missing source-map contract: ${contract}`);
+  }
+});

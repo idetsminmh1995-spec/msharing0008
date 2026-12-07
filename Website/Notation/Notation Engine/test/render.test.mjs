@@ -22,6 +22,7 @@ import {
   makeWrittenDuration,
   renderLayoutSvg,
   renderPageSvg,
+  renderScore,
   renderSvg,
 } from "../dist/index.js";
 
@@ -57,6 +58,13 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.match(first, /<path d="/);
   assert.doesNotMatch(first, /NaN|undefined/);
   assert.match(first, /stroke-width="0.08"/);
+  const mapped = renderScore(score, { glyphs, title: "Render test" });
+  assert.equal(mapped.svg, first);
+  assert.equal(mapped.sourceMap.length, 2);
+  assert.deepEqual(mapped.sourceMap.map((entry) => entry.sourceId), ["n1", "r1"]);
+  assert.match(mapped.svg, /data-source-id="n1"/);
+  assert.match(mapped.svg, /id="event-n1"/);
+  assert.match(mapped.svg, /data-event-kind="rest"/);
 });
 
 test("renderPageSvg renders one page with its own viewBox", () => {

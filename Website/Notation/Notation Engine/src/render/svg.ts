@@ -16,6 +16,20 @@ export interface SvgOptions {
   readonly layout?: LayoutOptions;
 }
 
+export interface RenderSourceEntry {
+  readonly sourceId: string;
+  readonly elementId: string;
+  readonly kind: "note" | "chord" | "rest";
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface RenderResult {
+  readonly svg: string;
+  readonly sourceMap: readonly RenderSourceEntry[];
+}
+
 const DEFAULT_SCALE = 10;
 const STAFF_SPACES_PER_EM = 4;
 
@@ -62,27 +76,31 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
   return parts.join("");
 }
 
-function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
+function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): { svg: string; sourceMap: RenderSourceEntry[] } {
   const parts: string[] = [];
+  const sourceMap: RenderSourceEntry[] = [];
   for (const event of layout.events) {
     if (event.pageIndex !== pageIndex) continue;
+    const body: string[] = [];
     for (const line of event.ledgerLines) {
-      parts.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      body.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
     }
     for (const notehead of event.noteheads) {
-      parts.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink));
+      body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink));
     }
-    if (event.restGlyph !== undefined) parts.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
+    if (event.restGlyph !== undefined) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
     if (event.stem !== undefined) {
-      parts.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
+      body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
     }
-    for (const flag of event.flags) parts.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
-    for (const dot of event.dots) parts.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
-    if (event.accidental !== undefined) parts.push(glyphAt(provider, event.accidental.glyphName, event.accidental.x, event.accidental.y, ink));
+    for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
+    for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
+    if (event.accidental !== undefined) body.push(glyphAt(provider, event.accidental.glyphName, event.accidental.x, event.accidental.y, ink));
+    const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
+    parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
+    sourceMap.push({ sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y });
   }
-  return parts.join("");
+  return { svg: parts.join(""), sourceMap };
 }
-
 function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
   const parts: string[] = [];
   for (const symbol of layout.symbols) {
@@ -129,18 +147,22 @@ function markSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvide
   return parts.join("");
 }
 
-function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pick<SvgOptions, "glyphs" | "ink">> & SvgOptions): string {
+function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pick<SvgOptions, "glyphs" | "ink">> & SvgOptions): { svg: string; sourceMap: RenderSourceEntry[] } {
   const ink = options.ink;
   const provider = options.glyphs;
-  return [
-    staffLines(layout, pageIndex, ink),
-    measureLines(layout, pageIndex, ink),
-    symbolSvg(layout, pageIndex, provider, ink),
-    beamSvg(layout, pageIndex, ink),
-    spanSvg(layout, pageIndex, ink),
-    eventSvg(layout, pageIndex, provider, ink),
-    markSvg(layout, pageIndex, provider, ink),
-  ].join("");
+  const events = eventSvg(layout, pageIndex, provider, ink);
+  return {
+    svg: [
+      staffLines(layout, pageIndex, ink),
+      measureLines(layout, pageIndex, ink),
+      symbolSvg(layout, pageIndex, provider, ink),
+      beamSvg(layout, pageIndex, ink),
+      spanSvg(layout, pageIndex, ink),
+      events.svg,
+      markSvg(layout, pageIndex, provider, ink),
+    ].join(""),
+    sourceMap: events.sourceMap,
+  };
 }
 
 function pageOf(layout: LayoutResult, pageIndex: number): PageLayout {
@@ -158,29 +180,40 @@ export function renderPageSvg(layout: LayoutResult, pageIndex: number, options: 
   const page = pageOf(layout, pageIndex);
   const ink = options.ink ?? "#000";
   const background = options.background === undefined ? "" : `<rect x="0" y="0" width="${number(page.width)}" height="${number(page.height)}" fill="${escapeXml(options.background)}"/>`;
-  const content = `${background}${pageBody(layout, pageIndex, { ...options, glyphs: options.glyphs, ink })}`;
-  return svgRoot(page.width, page.height, options.scale ?? DEFAULT_SCALE, content, options.title, ` data-page="${pageIndex}"`);
+  const body = pageBody(layout, pageIndex, { ...options, glyphs: options.glyphs, ink });
+  return svgRoot(page.width, page.height, options.scale ?? DEFAULT_SCALE, `${background}${body.svg}`, options.title, ` data-page="${pageIndex}"`);
 }
 
-export function renderLayoutSvg(layout: LayoutResult, options: SvgOptions): string {
+export function renderLayoutDocument(layout: LayoutResult, options: SvgOptions): RenderResult {
   const ink = options.ink ?? "#000";
   let offset = 0;
   const parts: string[] = [];
+  const sourceMap: RenderSourceEntry[] = [];
   for (const page of layout.pages) {
     const background = options.background === undefined ? "" : `<rect x="0" y="0" width="${number(page.width)}" height="${number(page.height)}" fill="${escapeXml(options.background)}"/>`;
-    parts.push(`<g data-page="${page.index}" transform="translate(0 ${number(offset)})">${background}${pageBody(layout, page.index, { ...options, glyphs: options.glyphs, ink })}</g>`);
+    const body = pageBody(layout, page.index, { ...options, glyphs: options.glyphs, ink });
+    parts.push(`<g data-page="${page.index}" transform="translate(0 ${number(offset)})">${background}${body.svg}</g>`);
+    sourceMap.push(...body.sourceMap);
     offset += page.height;
   }
-  return svgRoot(layout.pages[0]?.width ?? 0, offset, options.scale ?? DEFAULT_SCALE, parts.join(""), options.title, "");
+  return { svg: svgRoot(layout.pages[0]?.width ?? 0, offset, options.scale ?? DEFAULT_SCALE, parts.join(""), options.title, ""), sourceMap };
 }
 
-export function renderSvg(score: ScoreDocument, options: SvgOptions): string {
+export function renderLayoutSvg(layout: LayoutResult, options: SvgOptions): string {
+  return renderLayoutDocument(layout, options).svg;
+}
+
+export function renderScore(score: ScoreDocument, options: SvgOptions): RenderResult {
   const glyphMetrics = (name: string) => {
     const value = options.glyphs.glyph(name);
     return { bBox: value.bBox, advanceWidth: value.advanceWidth, anchors: value.anchors };
   };
   const layout = layoutScore(score, { ...options.layout, glyphs: glyphMetrics });
-  return renderLayoutSvg(layout, options);
+  return renderLayoutDocument(layout, options);
+}
+
+export function renderSvg(score: ScoreDocument, options: SvgOptions): string {
+  return renderScore(score, options).svg;
 }
 
 export function renderScoreSvg(score: ScoreDocument, options: SvgOptions): string {
