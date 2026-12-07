@@ -1,15 +1,15 @@
 # Reader format support
 
-**Phase:** 5a — MusicXML and MXL only. Other readers are not claimed yet.
+**Phase:** 5b — MusicXML/MXL, MuseScore MSCX/MSCZ, ABC, MEI, and MIDI event reading.
 
 | Format | Status | Declared subset | Known losses |
 |---|---|---|---|
-| MusicXML `.musicxml` / `.xml` | Supported | partwise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments, lyrics, dynamics, directions, tempo, chord symbols, barlines | grace notes are diagnosed and skipped; transpose is diagnosed but not applied to sounding pitch; timewise and non-4/4 divisions are bounded by the same model |
+| MusicXML `.musicxml` / `.xml` | Supported | partwise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments, lyrics, dynamics, directions, tempo, chord symbols, barlines | grace notes are diagnosed and skipped; transpose is diagnosed but not applied to sounding pitch; timewise is not read |
 | MXL `.mxl` | Supported | ZIP container, `META-INF/container.xml`, first rootfile, otherwise first `.musicxml`/`.xml` | compressed score must be a partwise MusicXML file |
-| MuseScore `.mscx` / `.mscz` | Not yet | — | — |
-| ABC | Not yet | — | — |
-| MEI | Not yet | — | — |
-| MIDI | Not yet | — | — |
+| MuseScore `.mscx` / `.mscz` | Supported | `museScore/Score`, staves, measures, voices, chords, rests, duration types, dots, tpc spelling, lyrics, articulations, beams, simple slurs/ties, key/time/clef changes | tuplets, spanners, grace notes, and most score metadata are not read; one part wraps all staves |
+| ABC | Supported | headers `X/T/C/M/L/Q/K`, notes, rests, octave marks, accidentals, note-length multipliers, bar lines, simple ties | chords, voices, tuplets, broken rhythm, repeats, and MIDI directives are not fully represented |
+| MEI | Supported | `mei/score`, `scoreDef`, `staffDef`, measures, staves, layers, notes, rests, mRest, chords, duration/dots, clef/key/time | tuplets, slurs/spanners, beams, lyrics, and most control events are not read |
+| MIDI | Supported | MThd/MTrk, format, ticks-per-quarter, tempo, time signature, key signature, note on/off, running status | returns a MIDI event timeline, not a `ScoreDocument`; no MIDI-to-notation policy is imposed |
 
 ## Safe intake
 
@@ -17,6 +17,7 @@
 - XML character limit: 5,000,000
 - XML element limit: 50,000
 - XML depth limit: 200
+- MIDI variable-length quantities are bounded to four bytes
 
 Malformed input returns diagnostics and never throws. A reader result carries
-`format`, an optional `score`, and diagnostics.
+`format`, an optional `score`, an optional `midi` timeline, and diagnostics.

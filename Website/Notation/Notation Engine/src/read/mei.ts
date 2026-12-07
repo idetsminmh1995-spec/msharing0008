@@ -1,0 +1,170 @@
+import { addFractions, fraction } from "../fraction.js";
+import type { Clef, Diagnostic, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
+import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
+import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
+import type { Pitch, PitchStep } from "../pitch.js";
+import { validateScore } from "../validate.js";
+import { attribute, child, children, descendants, localName, parseXml, textOf, type XmlElement } from "./xml.js";
+import type { ReadOptions, ReadResult } from "./types.js";
+
+const DURATION: Readonly<Record<string, DurationBase>> = {
+  "1": 1, "2": 2, "4": 4, "8": 8, "16": 16, "32": 32, "64": 64, "128": 128,
+};
+const ACCIDENTAL: Readonly<Record<string, number>> = { s: 1, sharp: 1, f: -1, flat: -1, ss: 2, x: 2, ff: -2, n: 0, natural: 0 };
+
+function parseKey(value: string | undefined, mode: string | undefined): KeySignature {
+  if (value === undefined || value === "0") return makeKey(0, mode === "minor" ? "minor" : "major");
+  const match = /^([0-7])([sf])$/.exec(value);
+  if (match === null) return makeKey(0, mode === "minor" ? "minor" : "major");
+  return makeKey(Number(match[1]) * (match[2] === "s" ? 1 : -1), mode === "minor" ? "minor" : "major");
+}
+
+function parseClef(shape: string | undefined, line: string | undefined): Clef | undefined {
+  if (shape === undefined) return undefined;
+  const mapped = shape === "G" || shape === "F" || shape === "C" || shape === "perc" || shape === "TAB" ? shape : undefined;
+  if (mapped === undefined) return undefined;
+  return makeClef(mapped === "perc" ? "percussion" : mapped, line === undefined ? undefined : Number(line));
+}
+
+function parseDuration(element: XmlElement): WrittenDuration | undefined {
+  const dur = attribute(element, "dur");
+  if (dur === undefined) return undefined;
+  const base = DURATION[dur];
+  if (base === undefined) return undefined;
+  const dots = attribute(element, "dots");
+  return makeWrittenDuration(base, dots === undefined ? {} : { dots: Math.max(0, Math.min(3, Number(dots))) });
+}
+
+function parsePitch(element: XmlElement): Pitch | undefined {
+  const pname = attribute(element, "pname");
+  const oct = attribute(element, "oct");
+  if (pname === undefined || oct === undefined) return undefined;
+  const step = pname.toUpperCase() as PitchStep;
+  if (!"ABCDEFG".includes(step)) return undefined;
+  return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
+}
+
+function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, key: KeySignature, clefs: Map<number, Clef>, staffCount: number, diagnostics: Diagnostic[]): Measure[] {
+  const result: Measure[] = [];
+  const staffElements = children(measure, "staff");
+  for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
+    const staffElement = staffElements.find((staff) => Number(attribute(staff, "n") ?? 1) === staffNumber);
+    const voices: Voice[] = [];
+    const layers = children(staffElement, "layer");
+    for (const [layerIndex, layer] of layers.entries()) {
+      const events: ScoreEvent[] = [];
+      let cursor = fraction(0, 1);
+      let eventIndex = 0;
+      const visit = (container: XmlElement): void => {
+        for (const node of container.children) {
+          if (typeof node === "string") continue;
+          const name = localName(node.name);
+          if (name === "beam") { visit(node); continue; }
+          if (name === "tuplet") {
+            diagnostics.push({ code: "UNSUPPORTED_MEI_TUPLET", severity: "info", message: "MEI tuplets are read as ordinary notes" });
+            visit(node);
+            continue;
+          }
+          if (name === "chord") {
+            const duration = parseDuration(node);
+            const pitches = children(node, "note").map(parsePitch).filter((value): value is Pitch => value !== undefined);
+            if (duration !== undefined && pitches.length > 0) {
+              events.push(makeChord({ id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitches }));
+              cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
+            }
+            continue;
+          }
+          if (name === "note") {
+            const duration = parseDuration(node);
+            const pitch = parsePitch(node);
+            if (duration !== undefined && pitch !== undefined) {
+              const tie = attribute(node, "tie")?.includes("i") === true;
+              const slur = attribute(node, "slur")?.includes("i") === true;
+              events.push(makeNote({ id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitch, ...(tie ? { tie: { start: true } } : {}), ...(slur ? { slur: { start: true } } : {}) }));
+              cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
+            } else if (duration === undefined) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
+            continue;
+          }
+          if (name === "rest" || name === "mRest" || name === "space") {
+            const duration = name === "mRest" ? makeWrittenDuration(1) : parseDuration(node);
+            if (duration !== undefined) {
+              const restDuration = name === "mRest" ? fraction(meter.beats, meter.beatUnit) : writtenDurationToFractionSafe(duration);
+              events.push({ kind: "rest", id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, duration: restDuration, writtenDuration: duration });
+              cursor = addFractions(cursor, restDuration);
+            }
+            continue;
+          }
+        }
+      };
+      visit(layer);
+      if (events.length > 0) voices.push(makeVoice({ id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}`, number: layerIndex + 1, events }));
+    }
+    if (voices.length === 0) voices.push(makeVoice({ id: `mei-m${index + 1}-s${staffNumber}-v1`, number: 1, events: [] }));
+    result.push(makeMeasure({
+      id: `mei-m${index + 1}-s${staffNumber}`, number: attribute(measure, "n") ?? String(index + 1),
+      length: fraction(meter.beats, meter.beatUnit),
+      attributes: makeAttributes({ clef: clefs.get(staffNumber) ?? makeClef("G", 2), key, time: meter }),
+      voices,
+    }));
+  }
+  return result;
+}
+
+function writtenDurationToFractionSafe(duration: WrittenDuration) {
+  return writtenDurationToFraction(duration);
+}
+
+export function readMei(source: string, options: ReadOptions = {}): ReadResult {
+  const parsed = parseXml(source, {
+    ...(options.maxElements === undefined ? {} : { maxElements: options.maxElements }),
+    ...(options.maxDepth === undefined ? {} : { maxDepth: options.maxDepth }),
+  });
+  const diagnostics: Diagnostic[] = [...parsed.diagnostics];
+  if (parsed.root === undefined) return { format: "mei", diagnostics };
+  const root = parsed.root;
+  if (localName(root.name) !== "mei") {
+    diagnostics.push({ code: "UNSUPPORTED_MEI_ROOT", severity: "error", message: `MEI root ${root.name} is outside the bounded reader` });
+    return { format: "mei", diagnostics };
+  }
+  const score = descendants(root, "score")[0];
+  if (score === undefined) {
+    diagnostics.push({ code: "MISSING_MEI_SCORE", severity: "error", message: "MEI has no score element" });
+    return { format: "mei", diagnostics };
+  }
+  const scoreDef = child(score, "scoreDef");
+  const meterCount = scoreDef === undefined ? "4" : attribute(scoreDef, "meter.count") ?? "4";
+  const meterUnit = scoreDef === undefined ? "4" : attribute(scoreDef, "meter.unit") ?? "4";
+  const meter = makeTime(meterCount.split("+").reduce((sum, value) => sum + Number(value), 0), Number(meterUnit));
+  const key = parseKey(scoreDef === undefined ? undefined : attribute(scoreDef, "key.sig"), scoreDef === undefined ? undefined : attribute(scoreDef, "key.mode"));
+  const clefs = new Map<number, Clef>();
+  const staffDefs = scoreDef === undefined ? [] : children(scoreDef, "staffDef");
+  for (const staffDef of staffDefs) {
+    const number = Number(attribute(staffDef, "n") ?? 1);
+    const clef = parseClef(attribute(staffDef, "clef.shape"), attribute(staffDef, "clef.line"));
+    if (clef !== undefined) clefs.set(number, clef);
+  }
+  const staffCount = Math.max(1, ...staffDefs.map((staffDef) => Number(attribute(staffDef, "n") ?? 1)));
+  const measureElements = descendants(score, "measure");
+  const staffMeasures = new Map<number, Measure[]>();
+  for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
+  for (const [index, measure] of measureElements.entries()) {
+    const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics);
+    for (const parsedMeasure of parsedMeasures) {
+      const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
+      staffMeasures.get(staffNumber)!.push(parsedMeasure);
+    }
+  }
+  const title = descendants(root, "title")[0];
+  const composer = descendants(root, "persName").find((person) => attribute(person, "role") === "composer");
+  const part = makePart({
+    id: "mei-part", name: "MEI part", instrumentId: "instrument-mei",
+    staves: [...staffMeasures.entries()].sort(([left], [right]) => left - right).map(([number, measures]) => makeStaff({ id: `mei-staff-${number}`, number, measures })),
+  });
+  const scoreDocument: ScoreDocument = makeScore({
+    id: "mei-score", title: title === undefined ? "Untitled MEI" : textOf(title),
+    ...(composer === undefined ? {} : { composer: textOf(composer) }),
+    instruments: [makeInstrument({ id: "instrument-mei", name: "MEI part" })], parts: [part],
+  });
+  diagnostics.push(...validateScore(scoreDocument));
+  return { format: "mei", score: scoreDocument, diagnostics };
+}

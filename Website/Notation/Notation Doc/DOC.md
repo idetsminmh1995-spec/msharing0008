@@ -106,4 +106,19 @@ Implemented:
 
 Verification: `npm run verify` passes typecheck, build, and 21 unit tests.
 
-**Next:** Phase 5b — MuseScore, ABC, MEI, and MIDI readers.
+## Phase 5b — MuseScore, ABC, MEI, and MIDI readers (2026-12-07)
+
+**Status:** Complete for the declared subsets.
+
+Implemented:
+
+- MuseScore `.mscx` reader and `.mscz` ZIP reader
+- ABC header/body reader
+- MEI score/staff/layer reader
+- MIDI event reader (tempo, time, key, note on/off)
+- `readMusicFile` dispatch by signature and extension
+- 5 format tests; 26 total engine tests
+
+Verification: `npm run verify` passes typecheck, build, and 26 unit tests.
+
+**Next:** Phase 6 — playback timeline and Sound contract.

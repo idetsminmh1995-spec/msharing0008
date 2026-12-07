@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei">
+  <meiHead><fileDesc><titleStmt><title>MEI Tune</title><respStmt><persName role="composer">MEI Composer</persName></respStmt></titleStmt></fileDesc></meiHead>
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4" key.sig="1s" key.mode="major">
+      <staffDef n="1" clef.shape="G" clef.line="2"/>
+    </scoreDef>
+    <section>
+      <measure n="1"><staff n="1"><layer n="1">
+        <note pname="c" oct="4" dur="4"/>
+        <note pname="d" oct="4" dur="4"/>
+        <rest dur="2"/>
+      </layer></staff></measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>

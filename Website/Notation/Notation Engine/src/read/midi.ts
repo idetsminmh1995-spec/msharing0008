@@ -1,0 +1,173 @@
+import type { Diagnostic } from "../model.js";
+import type { ReadOptions, ReadResult } from "./types.js";
+
+export interface MidiNote {
+  readonly track: number;
+  readonly channel: number;
+  readonly note: number;
+  readonly velocity: number;
+  readonly startTick: number;
+  readonly endTick: number;
+}
+
+export interface MidiTempo {
+  readonly tick: number;
+  readonly microsecondsPerQuarter: number;
+}
+
+export interface MidiTimeSignature {
+  readonly tick: number;
+  readonly numerator: number;
+  readonly denominator: number;
+}
+
+export interface MidiKeySignature {
+  readonly tick: number;
+  readonly fifths: number;
+  readonly mode: "major" | "minor";
+}
+
+export interface MidiTrack {
+  readonly index: number;
+  readonly name?: string;
+  readonly eventCount: number;
+}
+
+export interface MidiFile {
+  readonly format: number;
+  readonly ticksPerQuarter: number;
+  readonly tracks: readonly MidiTrack[];
+  readonly notes: readonly MidiNote[];
+  readonly tempos: readonly MidiTempo[];
+  readonly timeSignatures: readonly MidiTimeSignature[];
+  readonly keySignatures: readonly MidiKeySignature[];
+}
+
+class Reader {
+  readonly bytes: Uint8Array;
+  offset = 0;
+
+  constructor(bytes: Uint8Array) { this.bytes = bytes; }
+
+  byte(): number {
+    if (this.offset >= this.bytes.length) throw new RangeError("Unexpected end of MIDI data");
+    return this.bytes[this.offset++]!;
+  }
+
+  peek(): number {
+    if (this.offset >= this.bytes.length) throw new RangeError("Unexpected end of MIDI data");
+    return this.bytes[this.offset]!;
+  }
+
+  u16(): number { return (this.byte() << 8) | this.byte(); }
+  u32(): number { return ((this.byte() << 24) | (this.byte() << 16) | (this.byte() << 8) | this.byte()) >>> 0; }
+
+  varlen(): number {
+    let value = 0;
+    for (let count = 0; count < 4; count += 1) {
+      const byte = this.byte();
+      value = (value << 7) | (byte & 0x7f);
+      if ((byte & 0x80) === 0) return value;
+    }
+    throw new RangeError("MIDI variable-length quantity is too long");
+  }
+
+  skip(count: number): void {
+    if (this.offset + count > this.bytes.length) throw new RangeError("Unexpected end of MIDI data");
+    this.offset += count;
+  }
+}
+
+function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], diagnostics: Diagnostic[]): MidiTrack {
+  let tick = 0;
+  let runningStatus = 0;
+  let name: string | undefined;
+  let eventCount = 0;
+  const open = new Map<string, { startTick: number; velocity: number }>();
+  while (reader.offset < trackEnd) {
+    tick += reader.varlen();
+    let status = reader.peek();
+    if (status < 0x80) status = runningStatus;
+    else reader.byte();
+    if (status === 0) throw new RangeError("MIDI running status has no previous status");
+    runningStatus = status;
+    eventCount += 1;
+    if (status === 0xff) {
+      const type = reader.byte();
+      const length = reader.varlen();
+      const start = reader.offset;
+      if (type === 0x2f) { reader.skip(length); break; }
+      if (type === 0x03) name = new TextDecoder("utf-8", { fatal: false }).decode(reader.bytes.slice(start, start + length)).replace(/\0/g, "").trim();
+      if (type === 0x51 && length === 3) {
+        const value = (reader.bytes[start]! << 16) | (reader.bytes[start + 1]! << 8) | reader.bytes[start + 2]!;
+        if (value > 0) tempos.push({ tick, microsecondsPerQuarter: value });
+      }
+      if (type === 0x58 && length >= 2) timeSignatures.push({ tick, numerator: reader.bytes[start]!, denominator: 2 ** reader.bytes[start + 1]! });
+      if (type === 0x59 && length >= 2) {
+        const signed = reader.bytes[start]! > 127 ? reader.bytes[start]! - 256 : reader.bytes[start]!;
+        keySignatures.push({ tick, fifths: signed, mode: reader.bytes[start + 1] === 1 ? "minor" : "major" });
+      }
+      reader.skip(length);
+      continue;
+    }
+    const kind = status & 0xf0;
+    const channel = status & 0x0f;
+    if (kind === 0x80 || kind === 0x90) {
+      const note = reader.byte();
+      const velocity = reader.byte();
+      const key = `${channel}:${note}`;
+      if (kind === 0x90 && velocity > 0) open.set(key, { startTick: tick, velocity });
+      else {
+        const started = open.get(key);
+        if (started !== undefined) {
+          notes.push({ track: trackIndex, channel, note, velocity: started.velocity, startTick: started.startTick, endTick: tick });
+          open.delete(key);
+        }
+      }
+      continue;
+    }
+    if (kind === 0xa0 || kind === 0xb0 || kind === 0xe0) { reader.skip(2); continue; }
+    if (kind === 0xc0 || kind === 0xd0) { reader.skip(1); continue; }
+    throw new RangeError(`Unsupported MIDI status 0x${status.toString(16)}`);
+  }
+  for (const [key, started] of open) {
+    const [channelText, noteText] = key.split(":");
+    diagnostics.push({ code: "MIDI_NOTE_WITHOUT_END", severity: "warning", message: `Track ${trackIndex} note ${noteText} has no note-off; it closes at the track end` });
+    notes.push({ track: trackIndex, channel: Number(channelText), note: Number(noteText), velocity: started.velocity, startTick: started.startTick, endTick: tick });
+  }
+  return { index: trackIndex, ...(name === undefined ? {} : { name }), eventCount };
+}
+
+export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): ReadResult {
+  const diagnostics: Diagnostic[] = [];
+  try {
+    const reader = new Reader(bytes);
+    if (reader.u32() !== 0x4d546864) throw new RangeError("Missing MIDI MThd header");
+    const headerLength = reader.u32();
+    if (headerLength < 6) throw new RangeError("MIDI header is too short");
+    const format = reader.u16();
+    const trackCount = reader.u16();
+    const division = reader.u16();
+    reader.skip(headerLength - 6);
+    if ((division & 0x8000) !== 0) return { format: "midi", diagnostics: [{ code: "UNSUPPORTED_MIDI_SMPTE", severity: "error", message: "SMPTE MIDI timing is outside the bounded reader" }] };
+    const notes: MidiNote[] = [];
+    const tempos: MidiTempo[] = [];
+    const timeSignatures: MidiTimeSignature[] = [];
+    const keySignatures: MidiKeySignature[] = [];
+    const tracks: MidiTrack[] = [];
+    for (let index = 0; index < trackCount; index += 1) {
+      if (reader.offset + 8 > bytes.length) throw new RangeError("MIDI track chunk is truncated");
+      const id = reader.u32();
+      const length = reader.u32();
+      if (id !== 0x4d54726b) throw new RangeError("Expected a MIDI MTrk chunk");
+      const end = reader.offset + length;
+      if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
+      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, diagnostics));
+      reader.offset = end;
+    }
+    return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures }, diagnostics };
+  } catch (error) {
+    diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
+    return { format: "midi", diagnostics };
+  }
+}

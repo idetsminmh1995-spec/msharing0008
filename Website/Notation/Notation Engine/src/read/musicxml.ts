@@ -13,18 +13,12 @@ import { pitch, type Pitch } from "../pitch.js";
 import { validateScore } from "../validate.js";
 import { attribute, child, children, localName, parseXml, textOf, type XmlElement } from "./xml.js";
 
-export interface ReadOptions {
-  readonly filename?: string;
-  readonly maxBytes?: number;
-  readonly maxElements?: number;
-  readonly maxDepth?: number;
-}
-
-export interface ReadResult {
-  readonly format: "musicxml" | "mxl" | "unknown";
-  readonly score?: ScoreDocument;
-  readonly diagnostics: readonly Diagnostic[];
-}
+import type { ReadOptions, ReadResult } from "./types.js";
+import { readAbc } from "./abc.js";
+import { readMei } from "./mei.js";
+import { readMscz, readMuseScore } from "./musescore.js";
+import { readMidiFile } from "./midi.js";
+export type { ReadOptions, ReadResult } from "./types.js";
 
 const DEFAULT_MAX_BYTES = 20_000_000;
 const TYPE_BASE: Readonly<Record<string, DurationBase>> = {
@@ -531,10 +525,19 @@ function readMxl(bytes: Uint8Array, options: ReadOptions): ReadResult {
 export function readMusicFile(bytes: Uint8Array | ArrayBuffer, options: ReadOptions = {}): ReadResult {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const filename = options.filename?.toLowerCase() ?? "";
   if (data.byteLength > maxBytes) return { format: "unknown", diagnostics: [{ code: "FILE_TOO_LARGE", severity: "error", message: `File exceeds ${maxBytes} bytes` }] };
-  if (data[0] === 0x50 && data[1] === 0x4b) return readMxl(data, options);
-  if (options.filename?.toLowerCase().endsWith(".mxl") === true) return readMxl(data, options);
+  if (data[0] === 0x4d && data[1] === 0x54 && data[2] === 0x68 && data[3] === 0x64) return readMidiFile(data, options);
+  if (data[0] === 0x50 && data[1] === 0x4b) {
+    if (filename.endsWith(".mscz")) return readMscz(data, options);
+    return readMxl(data, options);
+  }
+  if (filename.endsWith(".mscz")) return readMscz(data, options);
+  if (filename.endsWith(".mxl")) return readMxl(data, options);
   const text = decodeText(data).replace(/^\uFEFF/, "").trimStart();
-  if (!text.startsWith("<")) return { format: "unknown", diagnostics: [{ code: "UNSUPPORTED_FORMAT", severity: "error", message: "Only MusicXML and MXL are read in this phase" }] };
-  return readMusicXml(text, options);
+  if (filename.endsWith(".abc") || (!text.startsWith("<") && /(^|\n)X:/.test(text))) return readAbc(text, options);
+  if (filename.endsWith(".mei") || /<([A-Za-z0-9_]+:)?mei[\s>]/.test(text)) return readMei(text, options);
+  if (filename.endsWith(".mscx") || /<([A-Za-z0-9_]+:)?museScore[\s>]/.test(text)) return readMuseScore(text, options);
+  if (text.startsWith("<")) return readMusicXml(text, options);
+  return { format: "unknown", diagnostics: [{ code: "UNSUPPORTED_FORMAT", severity: "error", message: "The file format is not in the supported reader set" }] };
 }

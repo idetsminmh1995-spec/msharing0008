@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { strToU8, zipSync } from "fflate";
+import { readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile } from "../dist/index.js";
+
+const abc = readFileSync(fileURLToPath(new URL("./fixtures/simple.abc", import.meta.url)), "utf8");
+const mei = readFileSync(fileURLToPath(new URL("./fixtures/simple.mei", import.meta.url)), "utf8");
+const mscx = readFileSync(fileURLToPath(new URL("./fixtures/simple.mscx", import.meta.url)), "utf8");
+
+function midiBytes() {
+  const bytes = [];
+  const u16 = (value) => { bytes.push((value >> 8) & 255, value & 255); };
+  const u32 = (value) => { bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255); };
+  const track = [
+    0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,
+    0x00, 0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08,
+    0x00, 0xff, 0x59, 0x02, 0x01, 0x00,
+    0x00, 0x90, 0x3c, 0x64,
+    0x60, 0x80, 0x3c, 0x40,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  bytes.push(0x4d, 0x54, 0x68, 0x64); u32(6); u16(0); u16(1); u16(96);
+  bytes.push(0x4d, 0x54, 0x72, 0x6b); u32(track.length); bytes.push(...track);
+  return new Uint8Array(bytes);
+}
+
+test("ABC reads headers, notes, octaves, and durations", () => {
+  const result = readAbc(abc);
+  assert.equal(result.format, "abc");
+  assert.equal(result.score.title, "ABC Tune");
+  assert.equal(result.score.composer, "ABC Composer");
+  const measures = result.score.parts[0].staves[0].measures;
+  assert.equal(measures.length, 2);
+  assert.equal(measures[0].attributes.key.fifths, 1);
+  assert.equal(measures[0].attributes.time.beats, 4);
+  assert.equal(measures[0].attributes.tempo.beatsPerMinute, 120);
+  assert.equal(measures[0].voices[0].events.length, 8);
+  assert.equal(measures[0].voices[0].events[0].writtenDuration.base, 8);
+  assert.equal(measures[0].voices[0].events[0].pitch.octave, 4);
+  assert.equal(measures[1].voices[0].events[0].pitch.octave, 5);
+  assert.deepEqual(result.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+});
+
+test("MEI reads scoreDef, staffDef, notes, and rests", () => {
+  const result = readMei(mei);
+  assert.equal(result.format, "mei");
+  assert.equal(result.score.title, "MEI Tune");
+  assert.equal(result.score.composer, "MEI Composer");
+  const measure = result.score.parts[0].staves[0].measures[0];
+  assert.equal(measure.attributes.key.fifths, 1);
+  assert.equal(measure.attributes.time.beats, 4);
+  assert.equal(measure.attributes.clef.sign, "G");
+  assert.equal(measure.voices[0].events.length, 3);
+  assert.equal(measure.voices[0].events[2].kind, "rest");
+  assert.deepEqual(result.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+});
+
+test("MuseScore MSCX/MSCZ reads chords, rests, lyrics, and tpc spelling", () => {
+  const result = readMuseScore(mscx);
+  assert.equal(result.format, "mscx");
+  assert.equal(result.score.title, "MuseScore Tune");
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 3);
+  assert.equal(events[0].kind, "note");
+  assert.equal(events[0].lyrics[0].text, "la");
+  assert.equal(events[2].kind, "chord");
+  assert.deepEqual(events[2].tones.map((tone) => tone.pitch.step), ["D", "E"]);
+  const zip = zipSync({ "score.mscx": strToU8(mscx) });
+  const zipped = readMscz(zip);
+  assert.equal(zipped.format, "mscz");
+  assert.equal(zipped.score.title, "MuseScore Tune");
+});
+
+test("MIDI reads tempo, time, key, and note on/off pairs", () => {
+  const result = readMidiFile(midiBytes());
+  assert.equal(result.format, "midi");
+  assert.equal(result.midi.format, 0);
+  assert.equal(result.midi.ticksPerQuarter, 96);
+  assert.equal(result.midi.notes.length, 1);
+  assert.equal(result.midi.notes[0].note, 60);
+  assert.equal(result.midi.notes[0].startTick, 0);
+  assert.equal(result.midi.notes[0].endTick, 96);
+  assert.equal(result.midi.tempos[0].microsecondsPerQuarter, 500000);
+  assert.deepEqual(result.midi.timeSignatures[0], { tick: 0, numerator: 4, denominator: 4 });
+  assert.deepEqual(result.midi.keySignatures[0], { tick: 0, fifths: 1, mode: "major" });
+});
+
+test("readMusicFile dispatches ABC, MEI, MSCX, MSCZ, and MIDI", () => {
+  assert.equal(readMusicFile(new TextEncoder().encode(abc), { filename: "tune.abc" }).format, "abc");
+  assert.equal(readMusicFile(new TextEncoder().encode(mei), { filename: "tune.mei" }).format, "mei");
+  assert.equal(readMusicFile(new TextEncoder().encode(mscx), { filename: "tune.mscx" }).format, "mscx");
+  assert.equal(readMusicFile(zipSync({ "score.mscx": strToU8(mscx) }), { filename: "tune.mscz" }).format, "mscz");
+  assert.equal(readMusicFile(midiBytes(), { filename: "tune.mid" }).format, "midi");
+});

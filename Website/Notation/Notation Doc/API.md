@@ -114,3 +114,21 @@ readMusicXml(source, options?): ReadResult
 canonical `ScoreDocument`, and diagnostics. The MusicXML reader is bounded to
 partwise scores; MXL reads the container rootfile or the first MusicXML/XML
 file in the ZIP. See `FORMAT_SUPPORT.md` for the declared subset and losses.
+
+## Readers (Phase 5b)
+
+```ts
+readMusicFile(bytes, options?): ReadResult
+readMusicXml(source, options?): ReadResult
+readAbc(source, options?): ReadResult
+readMei(source, options?): ReadResult
+readMuseScore(source, options?): ReadResult
+readMscz(bytes, options?): ReadResult
+readMidiFile(bytes, options?): ReadResult
+```
+
+`readMusicFile` dispatches by signature and extension. `ReadResult.format` is
+one of `musicxml`, `mxl`, `abc`, `mei`, `mscx`, `mscz`, `midi`, or `unknown`.
+Score readers return `score`; the MIDI reader returns a `MidiFile` timeline in
+`midi` (tempo, time signature, key signature, and note on/off pairs). See
+`FORMAT_SUPPORT.md` for each format's declared subset and losses.
