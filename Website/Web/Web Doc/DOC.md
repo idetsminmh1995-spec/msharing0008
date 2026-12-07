@@ -1224,3 +1224,8 @@ Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2
 
 Cue and grace notes now scale their stems and flags with the reduced head.
 Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2026-12-07as`.
+
+## 2026-12-07 — Grace playback
+
+Grace notes now sound briefly before their main note instead of being
+skipped. Engine tests are **92/92**. Production pages load `notation-engine-public.js?v=2026-12-07at`.

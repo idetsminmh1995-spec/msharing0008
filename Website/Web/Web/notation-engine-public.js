@@ -20652,6 +20652,7 @@ var MSharingNotationEngine = (() => {
   // src/playback/timeline.ts
   var TICKS_PER_QUARTER = 960;
   var DEFAULT_TEMPO = { beatsPerMinute: 120, beatUnit: 4 };
+  var GRACE_PLAYBACK_TICKS = 60;
   var DEFAULT_VELOCITY = 80;
   function ticks(value, tpq, diagnostics, path) {
     const numerator = value.numerator * 4 * tpq;
@@ -20821,7 +20822,10 @@ var MSharingNotationEngine = (() => {
             for (const event of events) {
               const startTick = occurrence.startTick + ticks(event.position, tpq, diagnostics, `${event.id}.position`);
               const durationTicks2 = ticks(event.duration, tpq, diagnostics, `${event.id}.duration`);
-              if (event.kind === "rest" || event.grace === true) continue;
+              const graceTicks = event.grace === true ? Math.min(GRACE_PLAYBACK_TICKS, startTick - occurrence.startTick) : 0;
+              if (event.kind === "rest" || event.grace === true && graceTicks <= 0) continue;
+              const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
+              const playbackDuration = event.grace === true ? graceTicks : durationTicks2;
               if (event.kind === "note") {
                 addNote(notes, openTies, {
                   sourceId: event.id,
@@ -20833,8 +20837,8 @@ var MSharingNotationEngine = (() => {
                   occurrence: occurrence.occurrence,
                   pitch: event.pitch,
                   soundingPitch: event.soundingPitch,
-                  startTick,
-                  durationTicks: durationTicks2,
+                  startTick: playbackStart,
+                  durationTicks: playbackDuration,
                   velocity,
                   percussion,
                   tieStart: event.tie?.start === true,
@@ -20853,8 +20857,8 @@ var MSharingNotationEngine = (() => {
                   occurrence: occurrence.occurrence,
                   pitch: tone.pitch,
                   soundingPitch: tone.soundingPitch,
-                  startTick,
-                  durationTicks: durationTicks2,
+                  startTick: playbackStart,
+                  durationTicks: playbackDuration,
                   velocity,
                   percussion,
                   tieStart: tone.tie?.start === true,

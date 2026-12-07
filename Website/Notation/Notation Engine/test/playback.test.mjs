@@ -114,3 +114,21 @@ test("playback expansion is bounded and reports the limit", () => {
   assert.equal(timeline.measures.length, 1);
   assert.ok(timeline.diagnostics.some((diagnostic) => diagnostic.code === "PLAYBACK_LIMIT_REACHED"));
 });
+
+test("a grace note sounds briefly before its main note", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(120),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeRest({ id: "r1", position: fraction(0, 4), writtenDuration: quarter }),
+      makeNote({ id: "g1", position: fraction(1, 4), writtenDuration: makeWrittenDuration(8), pitch: makePitch("B", 0, 4), grace: true }),
+      makeNote({ id: "n1", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) }),
+    ] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([measure]));
+  const grace = timeline.notes.find((note) => note.sourceId === "g1");
+  const main = timeline.notes.find((note) => note.sourceId === "n1");
+  assert.ok(grace !== undefined);
+  assert.equal(grace.startTick, 900);
+  assert.equal(grace.durationTicks, 60);
+  assert.equal(main.startTick, 960);
+});

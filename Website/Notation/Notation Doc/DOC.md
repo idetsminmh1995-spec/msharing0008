@@ -547,3 +547,11 @@ with its reduced notehead, so it reads as one smaller note. Grace playback is
 still skipped.
 
 Verification: `npm test` passes **91/91** tests.
+
+## 2026-12-07 — Grace playback
+
+A grace event now sounds for `min(60 ticks, room before the main note)` and
+ends at the main note's start. A grace note at a measure start has no room and
+is skipped; it does not steal time from the main note.
+
+Verification: `npm test` passes **92/92** tests.

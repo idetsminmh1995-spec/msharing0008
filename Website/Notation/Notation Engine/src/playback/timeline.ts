@@ -7,6 +7,7 @@ import type {
 
 export const TICKS_PER_QUARTER = 960;
 const DEFAULT_TEMPO: Tempo = { beatsPerMinute: 120, beatUnit: 4 };
+const GRACE_PLAYBACK_TICKS = 60;
 const DEFAULT_VELOCITY = 80;
 
 interface Occurrence {
@@ -188,12 +189,15 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
           for (const event of events) {
             const startTick = occurrence.startTick + ticks(event.position, tpq, diagnostics, `${event.id}.position`);
             const durationTicks = ticks(event.duration, tpq, diagnostics, `${event.id}.duration`);
-            if (event.kind === "rest" || event.grace === true) continue;
+            const graceTicks = event.grace === true ? Math.min(GRACE_PLAYBACK_TICKS, startTick - occurrence.startTick) : 0;
+            if (event.kind === "rest" || (event.grace === true && graceTicks <= 0)) continue;
+            const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
+            const playbackDuration = event.grace === true ? graceTicks : durationTicks;
             if (event.kind === "note") {
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: event.soundingPitch, startTick, durationTicks, velocity, percussion,
+                pitch: event.pitch, soundingPitch: event.soundingPitch, startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               continue;
@@ -202,7 +206,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: tone.soundingPitch, startTick, durationTicks, velocity, percussion,
+                pitch: tone.pitch, soundingPitch: tone.soundingPitch, startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
             }

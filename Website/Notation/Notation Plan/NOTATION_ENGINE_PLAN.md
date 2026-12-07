@@ -423,11 +423,19 @@ format-matrix checks are in the suite.
   well as the notehead, so a cue or grace note reads as one smaller note
   instead of a small head on a full-size stem.
 
+## 5r. 2026-12-07 grace playback
+
+- **A grace note sounds just before its main note.** Playback gives a grace
+  event `min(60 ticks, room before the main note)` ending at the main note's
+  start, so it is heard as a quick lead-in rather than skipped. A grace note
+  at a measure start has no room and is skipped; it does not steal time from
+  the main note.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
-  note, and a grace slash is drawn. Grace-note playback is not modeled. Cue
-  and grace notes use reduced heads, stems and flags.
+  note, a grace slash is drawn, and playback gives them a short lead-in.
+  Cue and grace notes use reduced heads, stems and flags.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped common set is Bravura glyphs.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
