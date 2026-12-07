@@ -1164,3 +1164,9 @@ the GM key. Engine tests are **77/77**. Production pages load `notation-engine-p
 
 Tuplet numbers are now Bravura `tuplet0`-`tuplet9` glyphs, one per digit, with
 the bracket unchanged. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=2026-12-07ah`.
+
+## 2026-12-07 — Tuplet-aware automatic beams
+
+A tuplet run now stays in one automatic beam even when it crosses a beat
+boundary. Ordinary notes keep the existing beat grouping. Engine tests are
+**78/78**. Production pages load `notation-engine-public.js?v=2026-12-07ai`.

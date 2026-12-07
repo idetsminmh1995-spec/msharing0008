@@ -332,6 +332,14 @@ format-matrix checks are in the suite.
   advanced by each glyph's own width. The text form remains the fallback only
   when the metrics for a digit are unavailable.
 
+## 5g. 2026-12-07 tuplet-aware automatic beams
+
+- **A tuplet run is one automatic beam group.** The beat bucket still groups
+  ordinary eighths and shorter notes, but an event carrying
+  `writtenDuration.tuplet` uses the ratio as its grouping key. A triplet that
+  crosses a beat boundary therefore stays in one beam instead of splitting
+  into two.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace and cue notes are diagnosed/skipped or not represented.
@@ -353,8 +361,8 @@ format-matrix checks are in the suite.
 - TAB string/fret mapping and part-group bracket mapping remain outside the
   current renderer.
 - Automatic beams use one beat group for pitched staves and a half-measure
-  group for percussion in simple meters; cross-beat and tuplet-aware beaming
-  is not modeled.
+  group for percussion in simple meters. Tuplets now stay in one group, but
+  ordinary notes are not re-grouped across beats by a rhythmic pattern.
 
 ## 7. Working rules
 

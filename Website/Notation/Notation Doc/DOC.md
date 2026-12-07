@@ -447,3 +447,12 @@ advances each by its own width. The bracket still comes from the tuplet
 geometry. Text remains a fallback only when a digit has no metrics.
 
 Verification: `npm test` passes **77/77** tests.
+
+## 2026-12-07 — Tuplet-aware automatic beams
+
+Automatic beaming now uses the tuplet ratio as the grouping key for events
+that carry `writtenDuration.tuplet`. A triplet that starts before a beat and
+finishes after it remains one beam instead of splitting at the beat boundary.
+Ordinary notes still use the existing beat/half-measure rule.
+
+Verification: `npm test` passes **78/78** tests.

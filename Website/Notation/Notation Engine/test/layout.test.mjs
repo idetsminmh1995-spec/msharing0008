@@ -230,6 +230,23 @@ test("a tuplet run gets one bracket and its actual number", () => {
   assert.ok(result.tuplets[0].x2 > result.tuplets[0].x1);
 });
 
+test("a tuplet that crosses a beat stays in one automatic beam", () => {
+  const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2 } });
+  const notes = [
+    makeNote({ id: "c1", position: fraction(3, 8), writtenDuration: triplet, pitch: makePitch("C", 0, 5) }),
+    makeNote({ id: "c2", position: fraction(11, 24), writtenDuration: triplet, pitch: makePitch("C", 0, 5) }),
+    makeNote({ id: "c3", position: fraction(13, 24), writtenDuration: triplet, pitch: makePitch("C", 0, 5) }),
+  ];
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: notes })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const beam = result.beams.find((candidate) => candidate.eventIds.length === 3);
+  assert.ok(beam);
+  assert.deepEqual(beam.eventIds, ["c1", "c2", "c3"]);
+});
+
 test("a tie crossing a system break becomes one span per system", () => {
   const first = makeMeasure({
     id: "m1", number: "1", attributes,

@@ -590,7 +590,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
       const unit = autoBeamUnit(record.time, drumLike(record));
       const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
-      const key = `${beat}`;
+      const tuplet = event.writtenDuration.tuplet;
+      const key = tuplet === undefined ? `${beat}` : `tuplet:${tuplet.actual}:${tuplet.normal}`;
       if (key !== currentKey) flush();
       currentKey = key;
       current.push(event.id);
