@@ -503,3 +503,13 @@ note, and draws at 0.7 scale. Playback skips grace notes. The grace slash and
 grace-note playback are not modeled.
 
 Verification: `npm test` passes **87/87** tests.
+
+## 2026-12-07 — TAB string and fret
+
+MusicXML `<technical><string>` and `<fret>` now become `string`/`fret` on a
+note or chord tone, and `<staff-details><staff-lines>` sets `Staff.lines`. On
+a TAB staff, layout places the note on its string line, records `fretTexts`,
+and the SVG draws the fret number instead of a notehead, stem, flag, dot or
+accidental. Staff height still uses the standard model.
+
+Verification: `npm test` passes **90/90** tests.

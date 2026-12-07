@@ -16517,7 +16517,9 @@ var MSharingNotationEngine = (() => {
       ...input.stem === void 0 ? {} : { stem: input.stem },
       ...input.notehead === void 0 ? {} : { notehead: input.notehead },
       ...input.beam === void 0 ? {} : { beam: input.beam },
-      ...input.cue === void 0 ? {} : { cue: input.cue }
+      ...input.cue === void 0 ? {} : { cue: input.cue },
+      ...input.string === void 0 ? {} : { string: input.string },
+      ...input.fret === void 0 ? {} : { fret: input.fret }
     };
   }
   function makeRest(input) {
@@ -16541,7 +16543,9 @@ var MSharingNotationEngine = (() => {
         id: `${input.id}-${index + 1}`,
         pitch: tonePitch,
         soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
-        ...input.toneTies?.[index] === void 0 ? {} : { tie: input.toneTies[index] }
+        ...input.toneTies?.[index] === void 0 ? {} : { tie: input.toneTies[index] },
+        ...input.toneStrings?.[index] === void 0 ? {} : { string: input.toneStrings[index] },
+        ...input.toneFrets?.[index] === void 0 ? {} : { fret: input.toneFrets[index] }
       })),
       ...input.lyrics === void 0 ? {} : { lyrics: input.lyrics },
       ...input.articulations === void 0 ? {} : { articulations: input.articulations },
@@ -17436,15 +17440,21 @@ var MSharingNotationEngine = (() => {
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
               const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
               const cueScale = event.grace === true || event.cue === true ? 0.7 : 1;
-              const noteheads = pitches.map((pitchValue, index) => ({
-                sourceId: event.kind === "note" ? event.id : event.tones[index].id,
-                pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
-                glyphName: headGlyph,
-                x: x2,
-                y: staffY(pitchValue, clef, staffTop, settings.staffHeight),
-                bBox: metrics(headGlyph).bBox,
-                ...cueScale === 1 ? {} : { scale: cueScale }
-              }));
+              const tablature = clef?.sign === "TAB";
+              const noteheads = pitches.map((pitchValue, index) => {
+                const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
+                const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, clef, staffTop, settings.staffHeight);
+                return {
+                  sourceId: event.kind === "note" ? event.id : event.tones[index].id,
+                  pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
+                  glyphName: headGlyph,
+                  x: x2,
+                  y,
+                  bBox: metrics(headGlyph).bBox,
+                  ...cueScale === 1 ? {} : { scale: cueScale }
+                };
+              });
+              const fretTexts = tablature ? event.kind === "note" ? event.fret === void 0 ? [] : [{ text: String(event.fret), x: x2, y: noteheads[0].y }] : event.tones.flatMap((tone, index) => tone.fret === void 0 ? [] : [{ text: String(tone.fret), x: x2, y: noteheads[index].y }]) : [];
               const topY = Math.min(...noteheads.map((notehead) => notehead.y));
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
               const middle = staffTop + 2 * lineSpacing;
@@ -17515,7 +17525,9 @@ var MSharingNotationEngine = (() => {
                 ledgerLines,
                 articulations: event.articulations ?? [],
                 dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
-                lyrics: eventLyrics
+                lyrics: eventLyrics,
+                ...tablature ? { tablature: true } : {},
+                ...fretTexts.length === 0 ? {} : { fretTexts }
               };
               events.push(eventLayout);
               eventLayouts.set(event.id, eventLayout);
@@ -17604,7 +17616,7 @@ var MSharingNotationEngine = (() => {
       };
       for (const record of records) {
         const event = record.event;
-        if (event.kind === "rest" || event.grace === true) {
+        if (event.kind === "rest" || event.grace === true || event.string !== void 0) {
           flush();
           continue;
         }
@@ -17944,17 +17956,24 @@ var MSharingNotationEngine = (() => {
       for (const line2 of event.ledgerLines) {
         body.push(`<line x1="${number(line2.x1)}" y1="${number(line2.y)}" x2="${number(line2.x2)}" y2="${number(line2.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
       }
-      for (const notehead of event.noteheads) {
-        body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+      if (event.tablature !== true) {
+        for (const notehead of event.noteheads) {
+          body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+        }
+      }
+      for (const fret of event.fretTexts ?? []) {
+        body.push(`<text x="${number(fret.x)}" y="${number(fret.y)}" font-size="1.15" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(fret.text)}</text>`);
       }
       if (event.restGlyph !== void 0) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
-      if (event.stem !== void 0) {
+      if (event.tablature !== true && event.stem !== void 0) {
         body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
       }
-      for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
-      for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
-      for (const accidental of event.accidentals ?? (event.accidental === void 0 ? [] : [event.accidental])) {
-        body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+      if (event.tablature !== true) {
+        for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
+        for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
+        for (const accidental of event.accidentals ?? (event.accidental === void 0 ? [] : [event.accidental])) {
+          body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+        }
       }
       const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
       parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
@@ -19807,6 +19826,12 @@ var MSharingNotationEngine = (() => {
       const number2 = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
       current.clefs.set(number2, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
     }
+    for (const details of children(element, "staff-details")) {
+      const lines = textAt(details, "staff-lines");
+      if (lines === void 0) continue;
+      const number2 = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
+      current.staffLines.set(number2, Math.max(1, Math.min(12, positive(lines, 5))));
+    }
     const transpose = child(element, "transpose");
     if (transpose !== void 0) {
       const number2 = Math.max(1, Math.min(current.staves, integer(attribute(transpose, "number"), 1)));
@@ -19889,6 +19914,15 @@ var MSharingNotationEngine = (() => {
   function parseOrnaments(note) {
     return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
   }
+  function parseTechnical(note) {
+    const technical = child(child(note, "notations"), "technical");
+    const string = textAt(technical, "string");
+    const fret = textAt(technical, "fret");
+    return {
+      ...string === void 0 ? {} : { string: positive(string, 1) },
+      ...fret === void 0 ? {} : { fret: Math.max(0, integer(fret, 0)) }
+    };
+  }
   function parseBeam(note) {
     const beam = children(note, "beam")[0];
     if (beam === void 0) return void 0;
@@ -19933,6 +19967,7 @@ var MSharingNotationEngine = (() => {
     const notehead = explicitNotehead ?? drumDisplay?.notehead;
     const beam = parseBeam(note);
     const cue = child(note, "cue") !== void 0;
+    const technical = parseTechnical(note);
     return makeNote({
       id,
       position,
@@ -19949,7 +19984,9 @@ var MSharingNotationEngine = (() => {
       ...notehead === void 0 ? {} : { notehead },
       ...beam === void 0 ? {} : { beam },
       ...cue ? { cue: true } : {},
-      ...grace ? { grace: true } : {}
+      ...grace ? { grace: true } : {},
+      ...technical.string === void 0 ? {} : { string: technical.string },
+      ...technical.fret === void 0 ? {} : { fret: technical.fret }
     });
   }
   function addChordTone(existing, next, diagnostics) {
@@ -19962,6 +19999,8 @@ var MSharingNotationEngine = (() => {
         pitches: [existing.pitch, next.pitch],
         soundingPitches: [existing.soundingPitch, next.soundingPitch],
         toneTies: [existing.tie, next.tie],
+        toneStrings: [existing.string, next.string],
+        toneFrets: [existing.fret, next.fret],
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...existing.articulations === void 0 ? {} : { articulations: existing.articulations },
         ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
@@ -19981,6 +20020,8 @@ var MSharingNotationEngine = (() => {
         pitches: [...existing.tones.map((tone) => tone.pitch), next.pitch],
         soundingPitches: [...existing.tones.map((tone) => tone.soundingPitch), next.soundingPitch],
         toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
+        toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
+        toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...existing.articulations === void 0 ? {} : { articulations: existing.articulations },
         ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
@@ -20060,7 +20101,8 @@ var MSharingNotationEngine = (() => {
       clefs: new Map([[1, percussion ? makeClef("percussion") : defaultClef], ...staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)]] : []]),
       keys: /* @__PURE__ */ new Map([[1, makeKey(0)]]),
       times: /* @__PURE__ */ new Map([[1, makeTime(4, 4)]]),
-      transposes: /* @__PURE__ */ new Map()
+      transposes: /* @__PURE__ */ new Map(),
+      staffLines: /* @__PURE__ */ new Map()
     };
     const staffMeasures = /* @__PURE__ */ new Map();
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) staffMeasures.set(staffNumber, []);
@@ -20160,7 +20202,8 @@ var MSharingNotationEngine = (() => {
     }
     const staves = [];
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
-      staves.push(makeStaff({ id: `${info.id}-s${staffNumber}`, number: staffNumber, measures: staffMeasures.get(staffNumber) ?? [] }));
+      const lines = current.staffLines.get(staffNumber);
+      staves.push(makeStaff({ id: `${info.id}-s${staffNumber}`, number: staffNumber, ...lines === void 0 ? {} : { lines }, measures: staffMeasures.get(staffNumber) ?? [] }));
     }
     return makePart({ id: info.id, name: info.name, instrumentId: `instrument-${info.id}`, staves });
   }

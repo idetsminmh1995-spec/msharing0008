@@ -1197,3 +1197,9 @@ skipped. Engine tests are **85/85**. Production pages load `notation-engine-publ
 
 MusicXML grace notes now draw as reduced, zero-duration heads before their
 main note and are skipped by playback. Engine tests are **87/87**. Production pages load `notation-engine-public.js?v=2026-12-07an`.
+
+## 2026-12-07 — TAB string and fret
+
+MusicXML TAB string/fret data now draws fret numbers on the correct string
+line instead of normal noteheads and stems. Staff height remains standard.
+Engine tests are **90/90**. Production pages load `notation-engine-public.js?v=2026-12-07ao`.

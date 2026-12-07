@@ -8,7 +8,7 @@ import {
 import type {
   AccidentalLayout, BeamLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, LayoutOptions, LayoutResult,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
-  PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
+  FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
 
 const DEFAULT_OPTIONS = {
@@ -462,15 +462,27 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
             const cueScale = event.grace === true || event.cue === true ? 0.7 : 1;
-            const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => ({
-              sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
-              pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
-              glyphName: headGlyph,
-              x,
-              y: staffY(pitchValue, clef, staffTop, settings.staffHeight),
-              bBox: metrics(headGlyph).bBox,
-              ...(cueScale === 1 ? {} : { scale: cueScale }),
-            }));
+            const tablature = clef?.sign === "TAB";
+            const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => {
+              const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
+              const y = tablature && stringNumber !== undefined
+                ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing
+                : staffY(pitchValue, clef, staffTop, settings.staffHeight);
+              return {
+                sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
+                pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
+                glyphName: headGlyph,
+                x,
+                y,
+                bBox: metrics(headGlyph).bBox,
+                ...(cueScale === 1 ? {} : { scale: cueScale }),
+              };
+            });
+            const fretTexts: FretTextLayout[] = tablature
+              ? event.kind === "note"
+                ? event.fret === undefined ? [] : [{ text: String(event.fret), x, y: noteheads[0]!.y }]
+                : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{ text: String(tone.fret), x, y: noteheads[index]!.y }])
+              : [];
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
             const middle = staffTop + 2 * lineSpacing;
@@ -529,6 +541,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               ...(accidentals.length === 0 ? {} : { accidental: accidentals[0]!, accidentals }), ledgerLines,
               articulations: event.articulations ?? [], dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
               lyrics: eventLyrics,
+              ...(tablature ? { tablature: true } : {}),
+              ...(fretTexts.length === 0 ? {} : { fretTexts }),
             };
             events.push(eventLayout);
             eventLayouts.set(event.id, eventLayout);
@@ -627,7 +641,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     };
     for (const record of records) {
       const event = record.event;
-      if (event.kind === "rest" || event.grace === true) {
+      if (event.kind === "rest" || event.grace === true || event.string !== undefined) {
         flush();
         continue;
       }

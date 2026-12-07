@@ -66,6 +66,8 @@ export interface NoteInput {
   readonly beam?: string;
   readonly cue?: boolean;
   readonly grace?: boolean;
+  readonly string?: number;
+  readonly fret?: number;
 }
 
 export function makeNote(input: NoteInput): NoteEvent {
@@ -88,6 +90,8 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.notehead === undefined ? {} : { notehead: input.notehead }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
     ...(input.cue === undefined ? {} : { cue: input.cue }),
+    ...(input.string === undefined ? {} : { string: input.string }),
+    ...(input.fret === undefined ? {} : { fret: input.fret }),
   };
 }
 
@@ -117,6 +121,8 @@ export interface ChordInput {
   readonly beam?: string;
   readonly cue?: boolean;
   readonly grace?: boolean;
+  readonly toneStrings?: readonly (number | undefined)[];
+  readonly toneFrets?: readonly (number | undefined)[];
 }
 
 export function makeChord(input: ChordInput): ChordEvent {
@@ -132,6 +138,8 @@ export function makeChord(input: ChordInput): ChordEvent {
       pitch: tonePitch,
       soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
       ...(input.toneTies?.[index] === undefined ? {} : { tie: input.toneTies[index] }),
+      ...(input.toneStrings?.[index] === undefined ? {} : { string: input.toneStrings[index] }),
+      ...(input.toneFrets?.[index] === undefined ? {} : { fret: input.toneFrets[index] }),
     })),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),

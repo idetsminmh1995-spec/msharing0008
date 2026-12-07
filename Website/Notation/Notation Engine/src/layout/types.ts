@@ -96,6 +96,12 @@ export interface DotLayout {
   readonly y: number;
 }
 
+export interface FretTextLayout {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface AccidentalLayout {
   readonly glyphName: string;
   readonly x: number;
@@ -132,6 +138,8 @@ export interface EventLayout {
   readonly articulations: readonly string[];
   readonly dynamics: readonly string[];
   readonly lyrics: readonly LyricLayout[];
+  readonly tablature?: boolean;
+  readonly fretTexts?: readonly FretTextLayout[];
 }
 
 export interface SymbolLayout {

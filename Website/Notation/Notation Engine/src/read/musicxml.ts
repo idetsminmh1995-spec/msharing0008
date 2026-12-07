@@ -39,6 +39,7 @@ interface CurrentAttributes {
   keys: Map<number, KeySignature>;
   times: Map<number, TimeSignature>;
   transposes: Map<number, Transpose>;
+  staffLines: Map<number, number>;
 }
 
 interface PartInfo {
@@ -147,6 +148,12 @@ function applyAttributes(element: XmlElement, current: CurrentAttributes, diagno
     const number = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
     current.clefs.set(number, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
   }
+  for (const details of children(element, "staff-details")) {
+    const lines = textAt(details, "staff-lines");
+    if (lines === undefined) continue;
+    const number = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
+    current.staffLines.set(number, Math.max(1, Math.min(12, positive(lines, 5))));
+  }
   const transpose = child(element, "transpose");
   if (transpose !== undefined) {
     const number = Math.max(1, Math.min(current.staves, integer(attribute(transpose, "number"), 1)));
@@ -240,6 +247,16 @@ function parseOrnaments(note: XmlElement): readonly string[] {
   return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
 }
 
+function parseTechnical(note: XmlElement): { string?: number; fret?: number } {
+  const technical = child(child(note, "notations"), "technical");
+  const string = textAt(technical, "string");
+  const fret = textAt(technical, "fret");
+  return {
+    ...(string === undefined ? {} : { string: positive(string, 1) }),
+    ...(fret === undefined ? {} : { fret: Math.max(0, integer(fret, 0)) }),
+  };
+}
+
 function parseBeam(note: XmlElement): string | undefined {
   const beam = children(note, "beam")[0];
   if (beam === undefined) return undefined;
@@ -304,6 +321,7 @@ function noteToEvent(
   const notehead = explicitNotehead ?? drumDisplay?.notehead;
   const beam = parseBeam(note);
   const cue = child(note, "cue") !== undefined;
+  const technical = parseTechnical(note);
   return makeNote({
     id, position, writtenDuration, pitch: parsedPitch,
     ...(soundingPitch === undefined ? {} : { soundingPitch }),
@@ -318,6 +336,8 @@ function noteToEvent(
     ...(beam === undefined ? {} : { beam }),
     ...(cue ? { cue: true } : {}),
     ...(grace ? { grace: true } : {}),
+    ...(technical.string === undefined ? {} : { string: technical.string }),
+    ...(technical.fret === undefined ? {} : { fret: technical.fret }),
   });
 }
 
@@ -329,6 +349,8 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       pitches: [existing.pitch, next.pitch],
       soundingPitches: [existing.soundingPitch, next.soundingPitch],
       toneTies: [existing.tie, next.tie],
+      toneStrings: [existing.string, next.string],
+      toneFrets: [existing.fret, next.fret],
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
@@ -346,6 +368,8 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       pitches: [...existing.tones.map((tone) => tone.pitch), next.pitch],
       soundingPitches: [...existing.tones.map((tone) => tone.soundingPitch), next.soundingPitch],
       toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
+      toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
+      toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
@@ -429,7 +453,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
   const current: CurrentAttributes = {
     divisions: 1, staves: staffCount,
     clefs: new Map([[1, percussion ? makeClef("percussion") : defaultClef], ...(staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)] as [number, Clef]] : [])]),
-    keys: new Map([[1, makeKey(0)]]), times: new Map([[1, makeTime(4, 4)]]), transposes: new Map(),
+    keys: new Map([[1, makeKey(0)]]), times: new Map([[1, makeTime(4, 4)]]), transposes: new Map(), staffLines: new Map(),
   };
   const staffMeasures = new Map<number, Measure[]>();
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) staffMeasures.set(staffNumber, []);
@@ -536,7 +560,8 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
 
   const staves: Staff[] = [];
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
-    staves.push(makeStaff({ id: `${info.id}-s${staffNumber}`, number: staffNumber, measures: staffMeasures.get(staffNumber) ?? [] }));
+    const lines = current.staffLines.get(staffNumber);
+    staves.push(makeStaff({ id: `${info.id}-s${staffNumber}`, number: staffNumber, ...(lines === undefined ? {} : { lines }), measures: staffMeasures.get(staffNumber) ?? [] }));
   }
   return makePart({ id: info.id, name: info.name, instrumentId: `instrument-${info.id}`, staves });
 }

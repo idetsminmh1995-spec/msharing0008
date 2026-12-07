@@ -159,17 +159,24 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     for (const line of event.ledgerLines) {
       body.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
     }
-    for (const notehead of event.noteheads) {
-      body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+    if (event.tablature !== true) {
+      for (const notehead of event.noteheads) {
+        body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
+      }
+    }
+    for (const fret of event.fretTexts ?? []) {
+      body.push(`<text x="${number(fret.x)}" y="${number(fret.y)}" font-size="1.15" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(fret.text)}</text>`);
     }
     if (event.restGlyph !== undefined) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
-    if (event.stem !== undefined) {
+    if (event.tablature !== true && event.stem !== undefined) {
       body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
     }
-    for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
-    for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
-    for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
-      body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+    if (event.tablature !== true) {
+      for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
+      for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
+      for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
+        body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+      }
     }
     const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
     parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);

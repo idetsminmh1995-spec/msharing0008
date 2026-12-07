@@ -384,6 +384,15 @@ format-matrix checks are in the suite.
   to 0.7; playback skips it. A grace slash and grace-note playback are not
   modeled.
 
+## 5m. 2026-12-07 TAB string and fret
+
+- **String and fret are kept.** `<technical><string>` and `<fret>` are parsed
+  onto notes and chord tones; `<staff-details><staff-lines>` sets
+  `Staff.lines`. On a TAB staff the notehead is placed on its string line, the
+  fret number is drawn at that position, and noteheads, stems, flags, dots and
+  accidentals are suppressed. Staff height still uses the standard model, so a
+  six-string staff can extend past the standard height.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -391,10 +400,11 @@ format-matrix checks are in the suite.
   a reduced notehead; their stems and flags are not yet reduced.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped common set is Bravura glyphs.
-- Part-group brackets now draw, but TAB string/fret mapping and dedicated TAB
-  staff notation remain outside the renderer. Score title/composer and
-  metronome tempo marks are drawn; single-part part names are suppressed and
-  measure numbers appear at system starts after measure 1.
+- Part-group brackets draw. TAB string/fret mapping and fret numbers draw, but
+  the staff height stays the standard five-line model, so a six-string staff
+  can extend past it. Score title/composer and metronome tempo marks are
+  drawn; single-part part names are suppressed and measure numbers appear at
+  system starts after measure 1.
 - MIDI notation is a generated preview: it does not recover original
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.
@@ -404,8 +414,6 @@ format-matrix checks are in the suite.
 - MusicXML percussion without `<midi-unpitched>` keeps its display pitch for
   playback; its notehead can be inferred from the display pitch, but playback
   still has no GM key to sound.
-- TAB string/fret mapping and part-group bracket mapping remain outside the
-  current renderer.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters. Tuplets now stay in one group, but
   ordinary notes are not re-grouped across beats by a rhythmic pattern.

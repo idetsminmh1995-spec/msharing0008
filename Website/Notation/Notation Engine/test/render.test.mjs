@@ -74,6 +74,15 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.match(mapped.svg, /data-event-kind="rest"/);
 });
 
+test("a TAB fret number reaches the SVG without a notehead or stem", () => {
+  const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: tabAttributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 3 })] })] });
+  const score = makeScore({ id: "tab-render", parts: [makePart({ id: "p1", name: "Guitar", staves: [makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] })] })] });
+  const result = renderScore(score, { glyphs });
+  assert.match(result.svg, /<text[^>]*>3<\/text>/);
+  assert.equal(result.layout.events[0].tablature, true);
+});
+
 test("a part-group bracket reaches the SVG", () => {
   const measure = (id) => makeMeasure({ id, number: "1", attributes, voices: [makeVoice({ id: `${id}-v`, number: 1, events: [makeNote({ id: `${id}-n`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })] });
   const score = makeScore({

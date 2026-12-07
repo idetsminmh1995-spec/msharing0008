@@ -228,6 +228,22 @@ test("a part group spans its parts once per system", () => {
   assert.ok(result.partGroups[0].bottom > result.partGroups[0].top);
 });
 
+test("a TAB note sits on its string and draws its fret number", () => {
+  const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: tabAttributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 3 }),
+    ] })],
+  });
+  const tabStaff = makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] });
+  const result = layoutScore(makeScore({ id: "tab", parts: [makePart({ id: "p1", name: "Guitar", staves: [tabStaff] })] }));
+  const event = result.events[0];
+  assert.equal(event.tablature, true);
+  assert.equal(event.fretTexts[0].text, "3");
+  assert.ok(Math.abs(event.noteheads[0].y - result.staves[0].y) < 0.001);
+});
+
 test("a grace note sits before its main note at reduced size", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

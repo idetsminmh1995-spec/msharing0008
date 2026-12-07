@@ -118,6 +118,15 @@ test("MusicXML part groups keep their parts and bracket symbol", () => {
   assert.deepEqual(parsed.score.partGroups, [{ id: "part-group-1", symbol: "bracket", name: "Strings", partIds: ["P1", "P2"] }]);
 });
 
+test("MusicXML TAB string and fret are kept with the staff line count", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><staff-details number="1"><staff-lines>6</staff-lines></staff-details><clef><sign>TAB</sign><line>5</line></clef></attributes><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>3</fret></technical></notations></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.equal(parsed.score.parts[0].staves[0].lines, 6);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.string, 1);
+  assert.equal(event.fret, 3);
+});
+
 test("a MusicXML grace note is kept before the main note and does not advance time", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><grace/><pitch><step>B</step><octave>4</octave></pitch><voice>1</voice><type>eighth</type></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);

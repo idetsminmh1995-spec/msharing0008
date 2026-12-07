@@ -91,6 +91,8 @@ export interface NoteEvent extends BaseEvent {
   readonly notehead?: string;
   readonly beam?: string;
   readonly cue?: boolean;
+  readonly string?: number;
+  readonly fret?: number;
 }
 
 export interface ChordTone {
@@ -98,6 +100,8 @@ export interface ChordTone {
   readonly pitch: Pitch;
   readonly soundingPitch: Pitch;
   readonly tie?: Tie;
+  readonly string?: number;
+  readonly fret?: number;
 }
 
 export interface ChordEvent extends BaseEvent {
@@ -111,6 +115,8 @@ export interface ChordEvent extends BaseEvent {
   readonly stem?: "up" | "down";
   readonly beam?: string;
   readonly cue?: boolean;
+  readonly string?: number;
+  readonly fret?: number;
 }
 
 export interface RestEvent extends BaseEvent {
