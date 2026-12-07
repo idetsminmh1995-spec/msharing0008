@@ -19,7 +19,7 @@ import { readMei } from "./mei.js";
 import { readMscz, readMuseScore } from "./musescore.js";
 import { readMidiFile } from "./midi.js";
 import { profileForInstrumentName, profileForMidiProgram } from "../mapping/instruments.js";
-import { drumDisplayFor } from "../mapping/drums.js";
+import { drumDisplayFor, drumDisplayForPitch } from "../mapping/drums.js";
 export type { ReadOptions, ReadResult } from "./types.js";
 
 const DEFAULT_MAX_BYTES = 20_000_000;
@@ -298,9 +298,11 @@ function noteToEvent(
   const ornaments = parseOrnaments(note);
   const explicitStem = textAt(note, "stem");
   const explicitNotehead = textAt(note, "notehead");
-  const drumDisplay = child(note, "unpitched") === undefined || midiUnpitched === undefined
+  const drumDisplay = child(note, "unpitched") === undefined
     ? undefined
-    : drumDisplayFor(midiUnpitched - 1);
+    : midiUnpitched === undefined
+      ? drumDisplayForPitch(parsedPitch)
+      : drumDisplayFor(midiUnpitched - 1);
   const stem = explicitStem ?? drumDisplay?.stem;
   const notehead = explicitNotehead ?? drumDisplay?.notehead;
   const beam = parseBeam(note);

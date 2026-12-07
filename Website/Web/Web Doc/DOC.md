@@ -1153,3 +1153,9 @@ The Notation Engine now places one accidental per chord tone in separate
 columns, draws a tuplet bracket with its actual number, splits ties and slurs
 at system/page breaks, and infers a MusicXML percussion notehead from
 `<midi-unpitched>` when `<notehead>` is absent. Engine tests are **76/76**. Production pages load `notation-engine-public.js?v=2026-12-07af`.
+
+## 2026-12-07 — Percussion heads from display pitch
+
+A MusicXML percussion note without `<midi-unpitched>` now gets its notehead
+and stem from its display pitch, so G5 draws a hi-hat x. Playback still needs
+the GM key. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=2026-12-07ag`.

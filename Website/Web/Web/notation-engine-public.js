@@ -16269,6 +16269,7 @@ var MSharingNotationEngine = (() => {
     diatonicIndex: () => diatonicIndex,
     divideFractions: () => divideFractions,
     drumDisplayFor: () => drumDisplayFor,
+    drumDisplayForPitch: () => drumDisplayForPitch,
     drumDisplayKey: () => drumDisplayKey,
     flagGlyph: () => flagGlyph,
     fraction: () => fraction,
@@ -18271,6 +18272,10 @@ var MSharingNotationEngine = (() => {
   function drumDisplayFor(note) {
     return DRUM_DISPLAY[note];
   }
+  function drumDisplayForPitch(pitch2) {
+    const values = Object.values(DRUM_DISPLAY);
+    return values.find((value) => value.step === pitch2.step && value.octave === pitch2.octave && value.notehead !== void 0) ?? values.find((value) => value.step === pitch2.step && value.octave === pitch2.octave);
+  }
   function drumDisplayKey(note) {
     const value = DRUM_DISPLAY[note];
     return value === void 0 ? void 0 : `${value.step}${value.octave}:${value.notehead ?? ""}`;
@@ -19800,7 +19805,7 @@ var MSharingNotationEngine = (() => {
     const ornaments = parseOrnaments(note);
     const explicitStem = textAt(note, "stem");
     const explicitNotehead = textAt(note, "notehead");
-    const drumDisplay = child(note, "unpitched") === void 0 || midiUnpitched === void 0 ? void 0 : drumDisplayFor(midiUnpitched - 1);
+    const drumDisplay = child(note, "unpitched") === void 0 ? void 0 : midiUnpitched === void 0 ? drumDisplayForPitch(parsedPitch) : drumDisplayFor(midiUnpitched - 1);
     const stem = explicitStem ?? drumDisplay?.stem;
     const notehead = explicitNotehead ?? drumDisplay?.notehead;
     const beam = parseBeam(note);

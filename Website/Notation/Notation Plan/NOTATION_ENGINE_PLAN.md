@@ -316,6 +316,14 @@ format-matrix checks are in the suite.
   display mapping supplies the notehead and stem (for example GM 42 draws the
   hi-hat x).
 
+## 5e. 2026-12-07 percussion-head fallback
+
+- **A display pitch can supply the drum head when the GM key is absent.**
+  `drumDisplayForPitch()` finds the drum table entry for the written
+  `<display-step>`/`<display-octave>`, preferring one with a notehead. A
+  `<unpitched>` note without `<midi-unpitched>` therefore still draws the
+  hi-hat x for G5 instead of falling back to the normal head.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace and cue notes are diagnosed/skipped or not represented.
@@ -332,8 +340,8 @@ format-matrix checks are in the suite.
   read; a track/channel uses the program in force at its first note, not a
   per-note program split.
 - MusicXML percussion without `<midi-unpitched>` keeps its display pitch for
-  playback; notehead inference needs the GM key, so a file that omits both
-  `<midi-unpitched>` and `<notehead>` still falls back to the normal head.
+  playback; its notehead can be inferred from the display pitch, but playback
+  still has no GM key to sound.
 - TAB string/fret mapping and part-group bracket mapping remain outside the
   current renderer.
 - Automatic beams use one beat group for pitched staves and a half-measure

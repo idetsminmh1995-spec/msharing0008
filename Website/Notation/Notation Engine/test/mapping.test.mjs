@@ -105,6 +105,14 @@ test("a MusicXML unpitched note without a notehead infers it from the GM key", (
   assert.equal(event.stem, "up");
 });
 
+test("a MusicXML unpitched note without a GM key infers its head from the display pitch", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.notehead, "x");
+  assert.equal(event.stem, "up");
+});
+
 test("a staccato MIDI eighth is written as an eighth, not a triple-dotted value", () => {
   const score = midiToScore(midiFile({
     notes: [{ track: 0, channel: 0, note: 60, velocity: 100, startTick: 0, endTick: 225 }],

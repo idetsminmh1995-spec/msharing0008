@@ -428,3 +428,13 @@ plain eighth. `npm run release:check` remains green.
 Verification: `npm test` passes **76/76** tests. New coverage checks chord
 accidental columns, a 3:2 tuplet run and its SVG number, a tie split across
 two systems, and a MusicXML hi-hat without an explicit notehead.
+
+## 2026-12-07 — Percussion heads from display pitch
+
+A MusicXML `<unpitched>` note without `<midi-unpitched>` now takes its
+notehead and stem from the written `<display-step>`/`<display-octave>` through
+`drumDisplayForPitch()`, preferring a drum entry that has a notehead. G5 draws
+the hi-hat x instead of a normal notehead. Playback still needs a GM key, so
+such a note remains silent until `<midi-unpitched>` is supplied.
+
+Verification: `npm test` passes **77/77** tests.
