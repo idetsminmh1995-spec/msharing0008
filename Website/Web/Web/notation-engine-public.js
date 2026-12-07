@@ -20073,28 +20073,43 @@ var MSharingNotationEngine = (() => {
 
   // src/read/midi-to-score.ts
   var DURATION_BASES2 = [1, 2, 4, 8, 16, 32, 64, 128];
-  function midiPitch(note) {
+  var SHARP_SPELLINGS = [
+    ["C", 0],
+    ["C", 1],
+    ["D", 0],
+    ["D", 1],
+    ["E", 0],
+    ["F", 0],
+    ["F", 1],
+    ["G", 0],
+    ["G", 1],
+    ["A", 0],
+    ["A", 1],
+    ["B", 0]
+  ];
+  var FLAT_SPELLINGS = [
+    ["C", 0],
+    ["D", -1],
+    ["D", 0],
+    ["E", -1],
+    ["E", 0],
+    ["F", 0],
+    ["G", -1],
+    ["G", 0],
+    ["A", -1],
+    ["A", 0],
+    ["B", -1],
+    ["B", 0]
+  ];
+  function midiPitch(note, fifths = 0) {
     const octave = Math.floor(note / 12) - 1;
     const pitchClass = (note % 12 + 12) % 12;
-    const spellings = [
-      ["C", 0],
-      ["C", 1],
-      ["D", 0],
-      ["E", -1],
-      ["E", 0],
-      ["F", 0],
-      ["F", 1],
-      ["G", 0],
-      ["A", -1],
-      ["A", 0],
-      ["B", -1],
-      ["B", 0]
-    ];
+    const spellings = fifths < 0 ? FLAT_SPELLINGS : SHARP_SPELLINGS;
     const [step, alter] = spellings[pitchClass];
     return pitch(step, alter, octave);
   }
-  function writtenPitchForMidi(note, profile) {
-    const sounding = midiPitch(note.note);
+  function writtenPitchForMidi(note, profile, fifths = 0) {
+    const sounding = midiPitch(note.note, fifths);
     if (profile.transposeChromatic === 0 && profile.transposeDiatonic === 0) return sounding;
     return transposePitch(sounding, -profile.transposeChromatic, -profile.transposeDiatonic);
   }
@@ -20155,7 +20170,7 @@ var MSharingNotationEngine = (() => {
     }
     return groups;
   }
-  function pitchedVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, profile) {
+  function pitchedVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, profile, fifths) {
     const byStart = /* @__PURE__ */ new Map();
     for (const note of notes) {
       if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
@@ -20179,16 +20194,16 @@ var MSharingNotationEngine = (() => {
           id,
           position,
           writtenDuration: duration,
-          pitch: writtenPitchForMidi(note, profile),
-          soundingPitch: midiPitch(note.note)
+          pitch: writtenPitchForMidi(note, profile, fifths),
+          soundingPitch: midiPitch(note.note, fifths)
         }));
       } else {
         events.push(makeChord({
           id,
           position,
           writtenDuration: duration,
-          pitches: group.map((note) => writtenPitchForMidi(note, profile)),
-          soundingPitches: group.map((note) => midiPitch(note.note))
+          pitches: group.map((note) => writtenPitchForMidi(note, profile, fifths)),
+          soundingPitches: group.map((note) => midiPitch(note.note, fifths))
         }));
       }
     }
@@ -20242,6 +20257,7 @@ var MSharingNotationEngine = (() => {
       ...tempo === void 0 ? {} : { tempo: makeTempo(Math.round(6e7 / tempo.microsecondsPerQuarter), beatUnit) },
       ...key === void 0 ? {} : { key: makeKey(key.fifths, key.mode) }
     };
+    const fifths = key?.fifths ?? 0;
     const groups = groupsOf(midi);
     const parts = groups.map((group, partIndex) => {
       const clef = group.percussion ? makeClef("percussion") : group.profile.clef;
@@ -20270,7 +20286,7 @@ var MSharingNotationEngine = (() => {
             voiceIndex + 1
           ));
         } else {
-          voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`, group.profile)];
+          voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`, group.profile, fifths)];
         }
         if (voices.length === 0) voices = [makeVoice({ id: `midi-p${partIndex}-m${measureIndex + 1}-v1`, number: 1, events: [] })];
         return makeMeasure({

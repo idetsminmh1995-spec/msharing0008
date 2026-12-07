@@ -97,6 +97,15 @@ test("MusicXML unpitched instruments keep the GM key as their sounding pitch", (
   assert.equal(timeline.notes[0].midiNote, 42);
 });
 
+test("MIDI spelling follows the key signature instead of always using flats", () => {
+  const score = midiToScore(midiFile({
+    notes: [{ track: 0, channel: 0, note: 61, velocity: 100, startTick: 0, endTick: 480 }],
+    keySignatures: [{ tick: 0, fifths: -3, mode: "major" }],
+  }));
+  const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.pitch, { step: "D", alter: -1, octave: 4 });
+});
+
 test("MusicXML transpose changes sounding pitch without moving the written note", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Clarinet</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><transpose><chromatic>-2</chromatic><diatonic>-1</diatonic></transpose></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);

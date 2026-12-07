@@ -26,19 +26,25 @@ interface NoteGroup {
 
 const DURATION_BASES: readonly DurationBase[] = [1, 2, 4, 8, 16, 32, 64, 128];
 
-function midiPitch(note: number): Pitch {
+const SHARP_SPELLINGS: readonly [Pitch["step"], number][] = [
+  ["C", 0], ["C", 1], ["D", 0], ["D", 1], ["E", 0], ["F", 0],
+  ["F", 1], ["G", 0], ["G", 1], ["A", 0], ["A", 1], ["B", 0],
+];
+const FLAT_SPELLINGS: readonly [Pitch["step"], number][] = [
+  ["C", 0], ["D", -1], ["D", 0], ["E", -1], ["E", 0], ["F", 0],
+  ["G", -1], ["G", 0], ["A", -1], ["A", 0], ["B", -1], ["B", 0],
+];
+
+function midiPitch(note: number, fifths = 0): Pitch {
   const octave = Math.floor(note / 12) - 1;
   const pitchClass = ((note % 12) + 12) % 12;
-  const spellings: readonly [Pitch["step"], number][] = [
-    ["C", 0], ["C", 1], ["D", 0], ["E", -1], ["E", 0], ["F", 0],
-    ["F", 1], ["G", 0], ["A", -1], ["A", 0], ["B", -1], ["B", 0],
-  ];
+  const spellings = fifths < 0 ? FLAT_SPELLINGS : SHARP_SPELLINGS;
   const [step, alter] = spellings[pitchClass]!;
   return pitch(step, alter, octave);
 }
 
-export function writtenPitchForMidi(note: MidiNote, profile: InstrumentProfile): Pitch {
-  const sounding = midiPitch(note.note);
+export function writtenPitchForMidi(note: MidiNote, profile: InstrumentProfile, fifths = 0): Pitch {
+  const sounding = midiPitch(note.note, fifths);
   if (profile.transposeChromatic === 0 && profile.transposeDiatonic === 0) return sounding;
   return transposePitch(sounding, -profile.transposeChromatic, -profile.transposeDiatonic);
 }
@@ -109,7 +115,7 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
   return groups;
 }
 
-function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string, profile: InstrumentProfile): Voice {
+function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string, profile: InstrumentProfile, fifths: number): Voice {
   const byStart = new Map<number, MidiNote[]>();
   for (const note of notes) {
     if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
@@ -131,14 +137,14 @@ function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureE
       const note = group[0]!;
       events.push(makeNote({
         id, position, writtenDuration: duration,
-        pitch: writtenPitchForMidi(note, profile),
-        soundingPitch: midiPitch(note.note),
+        pitch: writtenPitchForMidi(note, profile, fifths),
+        soundingPitch: midiPitch(note.note, fifths),
       }));
     } else {
       events.push(makeChord({
         id, position, writtenDuration: duration,
-        pitches: group.map((note) => writtenPitchForMidi(note, profile)),
-        soundingPitches: group.map((note) => midiPitch(note.note)),
+        pitches: group.map((note) => writtenPitchForMidi(note, profile, fifths)),
+        soundingPitches: group.map((note) => midiPitch(note.note, fifths)),
       }));
     }
   }
@@ -199,6 +205,7 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
     ...(tempo === undefined ? {} : { tempo: makeTempo(Math.round(60_000_000 / tempo.microsecondsPerQuarter), beatUnit) }),
     ...(key === undefined ? {} : { key: makeKey(key.fifths, key.mode) }),
   };
+  const fifths = key?.fifths ?? 0;
   const groups = groupsOf(midi);
   const parts = groups.map((group, partIndex) => {
     const clef = group.percussion ? makeClef("percussion") : group.profile.clef;
@@ -225,7 +232,7 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
             `midi-p${partIndex}-m${measureIndex + 1}-v${voiceIndex + 1}`, voiceIndex + 1,
           ));
       } else {
-        voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`, group.profile)];
+        voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`, group.profile, fifths)];
       }
       if (voices.length === 0) voices = [makeVoice({ id: `midi-p${partIndex}-m${measureIndex + 1}-v1`, number: 1, events: [] })];
       return makeMeasure({

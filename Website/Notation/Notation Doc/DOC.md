@@ -379,11 +379,11 @@ The Notation Engine now has one mapping layer under `src/mapping/`:
 - MusicXML notehead names now cover `normal`, `x`, `cross`, `diamond`,
   `triangle`, `inverted triangle`, `slash`, `square`, `circle-x`, and `none`.
 
-Verification: `npm test` passes **68/68** tests. The new `mapping.test.mjs`
+Verification: `npm test` passes **69/69** tests. The new `mapping.test.mjs`
 checks GM names and clefs, program-change parsing, guitar written octave,
-drum keys 35/42/49/60/81, drum playback keys, MusicXML transpose on a note and
-on a chord, `<midi-unpitched>` playback, instrument-name and MIDI-program
-default clefs, and notehead mapping.
+drum keys 35/42/49/60/81, drum playback keys, key-aware MIDI spelling,
+MusicXML transpose on a note and on a chord, `<midi-unpitched>` playback,
+instrument-name and MIDI-program default clefs, and notehead mapping.
 
 Still outside this pass: MIDI bank-select controllers and GM2/XG/GS drum
 extensions, per-note program splits inside one track/channel, percussion

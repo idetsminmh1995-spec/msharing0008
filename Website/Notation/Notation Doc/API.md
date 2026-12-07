@@ -172,7 +172,8 @@ note of each track/channel, keeps a real track name when one exists, and uses
 the program name for a generic `Track N` name. Channel 10 and drum-like track
 names always use the percussion profile.
 
-`DRUM_DISPLAY` covers General MIDI percussion keys 35-81. Each entry gives the
+MIDI pitch spelling follows the first key signature: sharps for a sharp key,
+flats for a flat key. `DRUM_DISPLAY` covers General MIDI percussion keys 35-81. Each entry gives the
 staff step/octave, optional `x` notehead, and stem direction. The map is used
 for MIDI drum notation and is the public table a host can inspect. A MIDI
 drum event keeps the display pitch for engraving and the original GM key as

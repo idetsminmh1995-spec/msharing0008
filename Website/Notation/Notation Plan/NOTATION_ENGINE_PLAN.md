@@ -277,6 +277,10 @@ format-matrix checks are in the suite.
   default from its instrument name, or from `<midi-program>` when the name is
   generic, before falling back to treble. This keeps a Cello part on bass clef
   and a Viola part on alto clef.
+- **MIDI spelling follows the key.** `midiToScore()` spells black keys with
+  sharps in a sharp key and flats in a flat key, rather than always using the
+  flat spelling. `writtenPitchForMidi()` carries the same key choice through a
+  transposing profile.
 - **MusicXML notehead names are wider.** `normal`, `x`, `cross`, `diamond`,
   `triangle`, `inverted triangle`, `slash`, `square`, `circle-x`, and `none`
   map to the matching SMuFL notehead.
