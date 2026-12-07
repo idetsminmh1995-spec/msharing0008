@@ -324,6 +324,14 @@ format-matrix checks are in the suite.
   `<unpitched>` note without `<midi-unpitched>` therefore still draws the
   hi-hat x for G5 instead of falling back to the normal head.
 
+## 5f. 2026-12-07 tuplet glyph numbers
+
+- **Tuplet numbers use Bravura glyphs.** A tuplet run now carries `glyphNames`
+  (`tuplet3` for a triplet, one glyph per digit for larger numbers), and the
+  renderer draws those glyphs at the bracket midpoint. A multi-digit number is
+  advanced by each glyph's own width. The text form remains the fallback only
+  when the metrics for a digit are unavailable.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace and cue notes are diagnosed/skipped or not represented.
@@ -346,7 +354,7 @@ format-matrix checks are in the suite.
   current renderer.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters; cross-beat and tuplet-aware beaming
-  is not modeled. Tuplet numbers are text, not Bravura glyph runs.
+  is not modeled.
 
 ## 7. Working rules
 

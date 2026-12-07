@@ -438,3 +438,12 @@ the hi-hat x instead of a normal notehead. Playback still needs a GM key, so
 such a note remains silent until `<midi-unpitched>` is supplied.
 
 Verification: `npm test` passes **77/77** tests.
+
+## 2026-12-07 — Tuplet numbers as Bravura glyphs
+
+`TupletLayout.glyphNames` now names the `tuplet0`-`tuplet9` glyphs for the
+actual number; a multi-digit number carries one glyph per digit and the SVG
+advances each by its own width. The bracket still comes from the tuplet
+geometry. Text remains a fallback only when a digit has no metrics.
+
+Verification: `npm test` passes **77/77** tests.

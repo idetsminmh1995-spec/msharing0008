@@ -1159,3 +1159,8 @@ at system/page breaks, and infers a MusicXML percussion notehead from
 A MusicXML percussion note without `<midi-unpitched>` now gets its notehead
 and stem from its display pitch, so G5 draws a hi-hat x. Playback still needs
 the GM key. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=2026-12-07ag`.
+
+## 2026-12-07 — Tuplet numbers as Bravura glyphs
+
+Tuplet numbers are now Bravura `tuplet0`-`tuplet9` glyphs, one per digit, with
+the bracket unchanged. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=2026-12-07ah`.

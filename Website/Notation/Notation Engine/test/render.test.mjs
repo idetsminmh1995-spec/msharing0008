@@ -84,7 +84,7 @@ test("a tuplet bracket and its number reach the SVG", () => {
   });
   const result = renderScore(makeScoreWith([measure]), { glyphs });
   assert.equal(result.layout.tuplets.length, 1);
-  assert.match(result.svg, /<text[^>]*>3<\/text>/);
+  assert.match(result.svg, /<g data-tuplet="3">/);
   assert.match(result.svg, /stroke-width="0.08"/);
 });
 

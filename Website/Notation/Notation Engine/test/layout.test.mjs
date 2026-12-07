@@ -226,6 +226,7 @@ test("a tuplet run gets one bracket and its actual number", () => {
   assert.deepEqual(result.tuplets[0].eventIds, ["t1", "t2", "t3"]);
   assert.equal(result.tuplets[0].actual, 3);
   assert.equal(result.tuplets[0].normal, 2);
+  assert.deepEqual(result.tuplets[0].glyphNames, ["tuplet3"]);
   assert.ok(result.tuplets[0].x2 > result.tuplets[0].x1);
 });
 

@@ -720,7 +720,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const direction = layouts.find((layout) => layout.stem !== undefined)?.stem?.direction ?? "up";
           const ys = layouts.flatMap((layout) => layout.noteheads.length === 0 ? [layout.y] : layout.noteheads.map((head) => head.y));
           const y = direction === "up" ? Math.min(...ys) - 2.5 * lineSpacing : Math.max(...ys) + 2.5 * lineSpacing;
-          tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal });
+          const digitNames = String(ratio.actual).split("").map((digit) => `tuplet${digit}`);
+          const glyphNames = digitNames.every((name) => glyphSource(name) !== undefined) ? digitNames : undefined;
+          tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal, ...(glyphNames === undefined ? {} : { glyphNames }) });
         }
       }
       run = [];

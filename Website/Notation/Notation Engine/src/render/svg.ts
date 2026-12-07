@@ -190,7 +190,7 @@ function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   return parts.join("");
 }
 
-function tupletSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+function tupletSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
   const parts: string[] = [];
   for (const tuplet of layout.tuplets) {
     if (tuplet.pageIndex !== undefined && tuplet.pageIndex !== pageIndex) continue;
@@ -199,8 +199,23 @@ function tupletSvg(layout: LayoutResult, pageIndex: number, ink: string): string
     parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
     parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
     parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-    const textY = tuplet.direction === "up" ? tuplet.y - 0.35 : tuplet.y + 1.15;
-    parts.push(`<text x="${number((tuplet.x1 + tuplet.x2) / 2)}" y="${number(textY)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(String(tuplet.actual))}</text>`);
+    const glyphNames = tuplet.glyphNames ?? [];
+    const glyphY = tuplet.direction === "up" ? tuplet.y - 0.2 : tuplet.y + 1.3;
+    const widths = glyphNames.map((name) => {
+      try { return provider.glyph(name).advanceWidth; } catch { return 0; }
+    });
+    if (glyphNames.length > 0 && widths.every((width) => width > 0)) {
+      let x = (tuplet.x1 + tuplet.x2) / 2 - widths.reduce((total, width) => total + width, 0) / 2;
+      const body = glyphNames.map((name, index) => {
+        const glyph = glyphAt(provider, name, x, glyphY, ink);
+        x += widths[index]!;
+        return glyph;
+      }).join("");
+      parts.push(`<g data-tuplet="${escapeXml(String(tuplet.actual))}">${body}</g>`);
+    } else {
+      const textY = tuplet.direction === "up" ? tuplet.y - 0.35 : tuplet.y + 1.15;
+      parts.push(`<text x="${number((tuplet.x1 + tuplet.x2) / 2)}" y="${number(textY)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(String(tuplet.actual))}</text>`);
+    }
   }
   return parts.join("");
 }
@@ -241,7 +256,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       measureLines(layout, pageIndex, ink),
       symbolSvg(layout, pageIndex, provider, ink),
       beamSvg(layout, pageIndex, ink),
-      tupletSvg(layout, pageIndex, ink),
+      tupletSvg(layout, pageIndex, provider, ink),
       spanSvg(layout, pageIndex, ink),
       events.svg,
       markSvg(layout, pageIndex, provider, ink),

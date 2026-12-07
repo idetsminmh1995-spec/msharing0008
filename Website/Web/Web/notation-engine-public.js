@@ -17690,7 +17690,9 @@ var MSharingNotationEngine = (() => {
             const direction = layouts.find((layout) => layout.stem !== void 0)?.stem?.direction ?? "up";
             const ys = layouts.flatMap((layout) => layout.noteheads.length === 0 ? [layout.y] : layout.noteheads.map((head) => head.y));
             const y = direction === "up" ? Math.min(...ys) - 2.5 * lineSpacing : Math.max(...ys) + 2.5 * lineSpacing;
-            tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal });
+            const digitNames = String(ratio.actual).split("").map((digit) => `tuplet${digit}`);
+            const glyphNames2 = digitNames.every((name) => glyphSource(name) !== void 0) ? digitNames : void 0;
+            tuplets.push({ eventIds: run.map((record) => record.event.id), pageIndex: first.pageIndex, x1: first.x, x2: last.x, y, direction, actual: ratio.actual, normal: ratio.normal, ...glyphNames2 === void 0 ? {} : { glyphNames: glyphNames2 } });
           }
         }
         run = [];
@@ -17898,7 +17900,7 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
-  function tupletSvg(layout, pageIndex, ink) {
+  function tupletSvg(layout, pageIndex, provider, ink) {
     const parts = [];
     for (const tuplet of layout.tuplets) {
       if (tuplet.pageIndex !== void 0 && tuplet.pageIndex !== pageIndex) continue;
@@ -17907,8 +17909,27 @@ var MSharingNotationEngine = (() => {
       parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(tuplet.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
       parts.push(`<line x1="${number(tuplet.x1)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x1)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
       parts.push(`<line x1="${number(tuplet.x2)}" y1="${number(tuplet.y)}" x2="${number(tuplet.x2)}" y2="${number(end)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
-      const textY = tuplet.direction === "up" ? tuplet.y - 0.35 : tuplet.y + 1.15;
-      parts.push(`<text x="${number((tuplet.x1 + tuplet.x2) / 2)}" y="${number(textY)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(String(tuplet.actual))}</text>`);
+      const glyphNames2 = tuplet.glyphNames ?? [];
+      const glyphY = tuplet.direction === "up" ? tuplet.y - 0.2 : tuplet.y + 1.3;
+      const widths = glyphNames2.map((name) => {
+        try {
+          return provider.glyph(name).advanceWidth;
+        } catch {
+          return 0;
+        }
+      });
+      if (glyphNames2.length > 0 && widths.every((width) => width > 0)) {
+        let x2 = (tuplet.x1 + tuplet.x2) / 2 - widths.reduce((total, width) => total + width, 0) / 2;
+        const body = glyphNames2.map((name, index) => {
+          const glyph2 = glyphAt(provider, name, x2, glyphY, ink);
+          x2 += widths[index];
+          return glyph2;
+        }).join("");
+        parts.push(`<g data-tuplet="${escapeXml(String(tuplet.actual))}">${body}</g>`);
+      } else {
+        const textY = tuplet.direction === "up" ? tuplet.y - 0.35 : tuplet.y + 1.15;
+        parts.push(`<text x="${number((tuplet.x1 + tuplet.x2) / 2)}" y="${number(textY)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(String(tuplet.actual))}</text>`);
+      }
     }
     return parts.join("");
   }
@@ -17946,7 +17967,7 @@ var MSharingNotationEngine = (() => {
         measureLines(layout, pageIndex, ink),
         symbolSvg(layout, pageIndex, provider, ink),
         beamSvg(layout, pageIndex, ink),
-        tupletSvg(layout, pageIndex, ink),
+        tupletSvg(layout, pageIndex, provider, ink),
         spanSvg(layout, pageIndex, ink),
         events.svg,
         markSvg(layout, pageIndex, provider, ink)

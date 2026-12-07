@@ -168,6 +168,7 @@ export interface TupletLayout {
   readonly direction: "up" | "down";
   readonly actual: number;
   readonly normal: number;
+  readonly glyphNames?: readonly string[];
 }
 
 export interface SpanLayout {
