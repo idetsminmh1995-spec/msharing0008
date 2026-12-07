@@ -462,6 +462,30 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
   return makePart({ id: info.id, name: info.name, instrumentId: `instrument-${info.id}`, staves });
 }
 
+function partwisePartElements(root: XmlElement): XmlElement[] {
+  if (localName(root.name) === "score-partwise") return children(root, "part");
+  const byPart = new Map<string, XmlElement[]>();
+  for (const measure of children(root, "measure")) {
+    for (const part of children(measure, "part")) {
+      const id = attribute(part, "id") ?? "P1";
+      const list = byPart.get(id) ?? [];
+      list.push({
+        name: "measure",
+        attributes: measure.attributes,
+        children: part.children,
+        text: part.text,
+      });
+      byPart.set(id, list);
+    }
+  }
+  return [...byPart.entries()].map(([id, measures]) => ({
+    name: "part",
+    attributes: { id },
+    children: measures,
+    text: "",
+  }));
+}
+
 export function readMusicXml(source: string, options: ReadOptions = {}): ReadResult {
   const parsed = parseXml(source, {
     ...(options.maxElements === undefined ? {} : { maxElements: options.maxElements }),
@@ -470,8 +494,9 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
   const diagnostics: Diagnostic[] = [...parsed.diagnostics];
   if (parsed.root === undefined) return { format: "musicxml", diagnostics };
   const root = parsed.root;
-  if (localName(root.name) !== "score-partwise") {
-    diagnostics.push({ code: "UNSUPPORTED_MUSICXML_ROOT", severity: "error", message: `MusicXML root ${root.name} is outside the bounded partwise reader` });
+  const rootName = localName(root.name);
+  if (rootName !== "score-partwise" && rootName !== "score-timewise") {
+    diagnostics.push({ code: "UNSUPPORTED_MUSICXML_ROOT", severity: "error", message: `MusicXML root ${root.name} is outside the bounded partwise/timewise reader` });
     return { format: "musicxml", diagnostics };
   }
   const partList = child(root, "part-list");
@@ -485,7 +510,7 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
   const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
   const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
   const parts: Part[] = [];
-  for (const partElement of children(root, "part")) {
+  for (const partElement of partwisePartElements(root)) {
     const id = attribute(partElement, "id") ?? `P${parts.length + 1}`;
     const info = partInfo.get(id) ?? { id, name: id, staves: 1 };
     parts.push(parsePart(partElement, info, diagnostics));

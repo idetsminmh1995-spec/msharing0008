@@ -172,7 +172,7 @@ test("Notation Lab advertises every format the Engine reader can open", async ()
     assert.ok(html.includes(extension), `File picker should advertise ${extension}`);
     assert.ok(lab.includes(extension.slice(1)), `Local handoff should accept ${extension}`);
   }
-  assert.ok(lab.includes("MIDI is an event timeline"), "MIDI must be described as a non-notation format");
+  assert.ok(lab.includes("generated notation preview"), "MIDI must be described as a generated notation preview");
 });
 
 

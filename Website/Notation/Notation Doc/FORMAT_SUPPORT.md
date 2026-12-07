@@ -6,12 +6,12 @@ tested.
 
 | Format | Status | Declared subset | Known losses |
 |---|---|---|---|
-| MusicXML `.musicxml` / `.xml` | Supported | partwise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments, lyrics, dynamics, directions, tempo, chord symbols, barlines | grace notes are diagnosed and skipped; transpose is diagnosed but not applied to sounding pitch; timewise is not read |
+| MusicXML `.musicxml` / `.xml` | Supported | partwise and timewise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments, lyrics, dynamics, directions, tempo, chord symbols, barlines | grace notes are diagnosed and skipped; transpose is diagnosed but not applied to sounding pitch |
 | MXL `.mxl` | Supported | ZIP container, `META-INF/container.xml`, first rootfile, otherwise first `.musicxml`/`.xml` | compressed score must be a partwise MusicXML file |
 | MuseScore `.mscx` / `.mscz` | Supported | `museScore/Score`, staves, measures, voices, chords, rests, duration types, dots, tpc spelling, lyrics, articulations, beams, simple slurs/ties, key/time/clef changes | tuplets, spanners, grace notes, and most score metadata are not read; one part wraps all staves |
 | ABC | Supported | headers `X/T/C/M/L/Q/K`, notes, rests, octave marks, accidentals, note-length multipliers, bar lines, simple ties | chords, voices, tuplets, broken rhythm, repeats, and MIDI directives are not fully represented |
 | MEI | Supported | `mei/score`, `scoreDef`, `staffDef`, measures, staves, layers, notes, rests, mRest, chords, duration/dots, clef/key/time | tuplets, slurs/spanners, beams, lyrics, and most control events are not read |
-| MIDI | Supported | MThd/MTrk, format, ticks-per-quarter, tempo, time signature, key signature, note on/off, running status | returns a MIDI event timeline, not a `ScoreDocument`; no MIDI-to-notation policy is imposed |
+| MIDI | Supported | MThd/MTrk, format, ticks-per-quarter, tempo, time signature, key signature, note on/off, running status; `midiToScore()` builds a bounded notation preview from the timeline | MIDI has no written notation: spelling, voices, beams, rests and ties are generated, and the preview is not a reconstruction of the original score |
 
 ## Safe intake
 
@@ -24,5 +24,7 @@ tested.
 Malformed input returns diagnostics and never throws. A reader result carries
 `format`, an optional `score`, an optional `midi` timeline, and diagnostics.
 `readScore(input, options)` accepts text or bytes and dispatches through the
-same reader. MusicXML event IDs include the staff number and voices are grouped
+same reader. `midiToScore(midi, options)` turns a parsed `MidiFile` into a
+bounded `ScoreDocument` preview; the host must state that the result is
+generated, not original notation. MusicXML event IDs include the staff number and voices are grouped
 per staff, so grand-staff scores keep one event per staff.

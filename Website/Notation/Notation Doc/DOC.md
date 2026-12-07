@@ -115,7 +115,8 @@ Implemented:
 - MuseScore `.mscx` reader and `.mscz` ZIP reader
 - ABC header/body reader
 - MEI score/staff/layer reader
-- MIDI event reader (tempo, time, key, note on/off)
+- MIDI event reader (tempo, time, key, note on/off) and a bounded
+  `midiToScore()` preview adapter
 - `readMusicFile` dispatch by signature and extension
 - 5 format tests; 26 total engine tests
 
@@ -248,8 +249,9 @@ source alone.
 - **Editor did not use the new reader.** `openLocalFile()` called the legacy
   `parseMusicXml`. It now calls `MSharingNotationEngine.readMusicFile()`,
   converts with `toWriterDocument()`, and accepts MusicXML, MXL, MuseScore
-  `.mscx/.mscz`, ABC, and MEI. MIDI is rejected with an explicit non-notation
-  message.
+  `.mscx/.mscz`, ABC, and MEI. MIDI is parsed as a timeline and converted to
+  a generated notation preview with `midiToScore()`; the Editor reports that
+  the preview is generated because MIDI has no written notation.
 - **Layout gaps visible on screen.** Systems now justify to the page width;
   grand staves draw one brace; part names and measure numbers are labelled;
   tempo/text directions become symbols; left/right repeat and final barlines

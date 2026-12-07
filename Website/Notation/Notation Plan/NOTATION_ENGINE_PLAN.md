@@ -125,13 +125,15 @@ barlines are rendered without changing event source IDs.
 
 **5a and 5b complete:** MusicXML/MXL, MuseScore `.mscx/.mscz`, ABC, MEI, and
 MIDI event reading, each with a declared subset, fixtures, losses, and
-safe-intake limits. MIDI returns an event timeline, not a `ScoreDocument`.
-`readScore(input, options)` is the text-or-bytes entry point and dispatches
-through the same reader.
+safe-intake limits. MIDI returns an event timeline; `midiToScore()` converts
+that timeline into a bounded, generated `ScoreDocument` preview when a host
+asks for notation. `readScore(input, options)` is the text-or-bytes entry
+point and dispatches through the same reader.
 
 **2026-12-07 hardening:** MusicXML event IDs now include the staff number and
 voices are grouped per staff, so a grand-staff note is assigned to its own
-staff instead of being copied to both.
+staff instead of being copied to both. Timewise MusicXML is converted to the
+same partwise part model before parsing.
 
 **Gate:** equivalent content in different formats gives the same canonical
 score for shared fields; malformed input is bounded and never crashes.
@@ -157,8 +159,9 @@ longer called by the Editor display.
 **2026-12-07 hardening:** the Editor now opens files through
 `MSharingNotationEngine.readMusicFile()` and converts the canonical score to
 the Writer editing document with `toWriterDocument()`. MusicXML, MXL, MuseScore
-`.mscx/.mscz`, ABC, and MEI are accepted; MIDI is rejected with an explicit
-"event timeline, not a notation document" message. Toolbar glyph SVGs now use
+`.mscx/.mscz`, ABC, and MEI are accepted. MIDI is accepted as a timeline and
+converted with `midiToScore()` into a generated notation preview; the Editor
+labels it as generated rather than original notation. Toolbar glyph SVGs now use
 staff-space units, so the Bravura outlines are visible at icon size.
 
 ### Phase 8 — Video integration
@@ -193,6 +196,15 @@ format-matrix checks are in the suite.
   Every `<unpitched>` note became `INVALID_PITCH` and was dropped. The parser
   now uses a non-empty fallback; the drum fixture keeps its G5/F4/C5 positions
   and its explicit `<notehead>x</notehead>` reaches `noteheadXBlack`.
+- **MIDI had no notation path.** The Notation Lab accepted `.mid/.midi`, but
+  the Editor rejected them with an "event timeline, not a notation document"
+  message, so the user saw no notes. `midiToScore()` now maps note timing and
+  pitch to a bounded score: one part per track/channel, one measure grid from
+  the first time signature, chords at shared onsets, and GM drum positions and
+  x noteheads for channel 10. The preview is explicitly labeled as generated.
+- **Timewise MusicXML was outside the reader.** `<score-timewise>` measures
+  group `<part>` elements by measure; they are now folded into the same
+  partwise part model before `parsePart()`.
 - **Percussion clefs had an implicit line 0.** Missing `<line>` became `0`, so
   `clefBottomDiatonic()` shifted the reference two steps. Hi-hat G5 landed in
   the second space and kick F4 below the staff. `textAt()` now returns
@@ -231,8 +243,9 @@ format-matrix checks are in the suite.
 - Part-group brackets, score title/composer on the sheet, and percussion/TAB
   staff notation remain outside the current renderer. Part names and measure
   numbers are now drawn.
-- MusicXML `<transpose>` is diagnosed but not applied to sounding pitch;
-  timewise MusicXML is not read.
+- MusicXML `<transpose>` is diagnosed but not applied to sounding pitch.
+- MIDI notation is a generated preview: it does not recover original
+  spelling, voices, beaming, rests, ties or score structure.
 
 ## 7. Working rules
 

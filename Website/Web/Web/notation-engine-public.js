@@ -16298,6 +16298,7 @@ var MSharingNotationEngine = (() => {
     makeTime: () => makeTime,
     makeVoice: () => makeVoice,
     makeWrittenDuration: () => makeWrittenDuration,
+    midiToScore: () => midiToScore,
     multiplyFractions: () => multiplyFractions,
     noteheadGlyph: () => noteheadGlyph,
     noteheadGlyphFor: () => noteheadGlyphFor,
@@ -19391,6 +19392,29 @@ var MSharingNotationEngine = (() => {
     }
     return makePart({ id: info.id, name: info.name, instrumentId: `instrument-${info.id}`, staves });
   }
+  function partwisePartElements(root) {
+    if (localName(root.name) === "score-partwise") return children(root, "part");
+    const byPart = /* @__PURE__ */ new Map();
+    for (const measure of children(root, "measure")) {
+      for (const part of children(measure, "part")) {
+        const id = attribute(part, "id") ?? "P1";
+        const list = byPart.get(id) ?? [];
+        list.push({
+          name: "measure",
+          attributes: measure.attributes,
+          children: part.children,
+          text: part.text
+        });
+        byPart.set(id, list);
+      }
+    }
+    return [...byPart.entries()].map(([id, measures]) => ({
+      name: "part",
+      attributes: { id },
+      children: measures,
+      text: ""
+    }));
+  }
   function readMusicXml(source, options = {}) {
     const parsed = parseXml(source, {
       ...options.maxElements === void 0 ? {} : { maxElements: options.maxElements },
@@ -19399,8 +19423,9 @@ var MSharingNotationEngine = (() => {
     const diagnostics = [...parsed.diagnostics];
     if (parsed.root === void 0) return { format: "musicxml", diagnostics };
     const root = parsed.root;
-    if (localName(root.name) !== "score-partwise") {
-      diagnostics.push({ code: "UNSUPPORTED_MUSICXML_ROOT", severity: "error", message: `MusicXML root ${root.name} is outside the bounded partwise reader` });
+    const rootName = localName(root.name);
+    if (rootName !== "score-partwise" && rootName !== "score-timewise") {
+      diagnostics.push({ code: "UNSUPPORTED_MUSICXML_ROOT", severity: "error", message: `MusicXML root ${root.name} is outside the bounded partwise/timewise reader` });
       return { format: "musicxml", diagnostics };
     }
     const partList = child(root, "part-list");
@@ -19414,7 +19439,7 @@ var MSharingNotationEngine = (() => {
     const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
     const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
     const parts = [];
-    for (const partElement of children(root, "part")) {
+    for (const partElement of partwisePartElements(root)) {
       const id = attribute(partElement, "id") ?? `P${parts.length + 1}`;
       const info = partInfo.get(id) ?? { id, name: id, staves: 1 };
       parts.push(parsePart(partElement, info, diagnostics));
@@ -19478,6 +19503,213 @@ var MSharingNotationEngine = (() => {
   function readScore(input, options = {}) {
     const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
     return readMusicFile(bytes, options);
+  }
+
+  // src/read/midi-to-score.ts
+  var DURATION_BASES2 = [1, 2, 4, 8, 16, 32, 64, 128];
+  var DRUM_DISPLAY = {
+    35: { step: "F", octave: 4, stem: "down" },
+    36: { step: "F", octave: 4, stem: "down" },
+    37: { step: "C", octave: 5, stem: "up" },
+    38: { step: "C", octave: 5, stem: "up" },
+    39: { step: "C", octave: 5, stem: "up" },
+    40: { step: "C", octave: 5, stem: "up" },
+    41: { step: "A", octave: 4, stem: "down" },
+    42: { step: "G", octave: 5, notehead: "x", stem: "up" },
+    43: { step: "A", octave: 4, stem: "down" },
+    44: { step: "G", octave: 5, notehead: "x", stem: "up" },
+    45: { step: "B", octave: 4, stem: "down" },
+    46: { step: "G", octave: 5, notehead: "x", stem: "up" },
+    47: { step: "B", octave: 4, stem: "down" },
+    48: { step: "D", octave: 5, stem: "down" },
+    49: { step: "A", octave: 5, notehead: "x", stem: "up" },
+    50: { step: "D", octave: 5, stem: "down" },
+    51: { step: "F", octave: 5, notehead: "x", stem: "up" },
+    52: { step: "A", octave: 5, notehead: "x", stem: "up" },
+    53: { step: "F", octave: 5, notehead: "x", stem: "up" },
+    54: { step: "B", octave: 5, notehead: "x", stem: "up" },
+    55: { step: "A", octave: 5, notehead: "x", stem: "up" },
+    56: { step: "B", octave: 5, notehead: "x", stem: "up" },
+    57: { step: "A", octave: 5, notehead: "x", stem: "up" },
+    58: { step: "B", octave: 5, stem: "up" },
+    59: { step: "F", octave: 5, notehead: "x", stem: "up" }
+  };
+  function midiPitch(note) {
+    const octave = Math.floor(note / 12) - 1;
+    const pitchClass = (note % 12 + 12) % 12;
+    const spellings = [
+      ["C", 0],
+      ["C", 1],
+      ["D", 0],
+      ["E", -1],
+      ["E", 0],
+      ["F", 0],
+      ["F", 1],
+      ["G", 0],
+      ["A", -1],
+      ["A", 0],
+      ["B", -1],
+      ["B", 0]
+    ];
+    const [step, alter] = spellings[pitchClass];
+    return pitch(step, alter, octave);
+  }
+  function durationForTicks(ticks2, ticksPerQuarter) {
+    const target = fraction(ticks2, ticksPerQuarter * 4);
+    let best;
+    for (const base of DURATION_BASES2) {
+      for (let dots = 0; dots <= 3; dots += 1) {
+        const duration = makeWrittenDuration(base, dots === 0 ? {} : { dots });
+        const value = writtenDurationToFraction(duration);
+        if (compareFractions(value, target) > 0) continue;
+        if (best === void 0 || compareFractions(value, best.value) > 0) best = { duration, value };
+      }
+    }
+    return best?.duration;
+  }
+  function groupsOf(midi) {
+    const byTrack = /* @__PURE__ */ new Map();
+    for (const note of midi.notes) {
+      const list = byTrack.get(note.track) ?? [];
+      list.push(note);
+      byTrack.set(note.track, list);
+    }
+    const groups = [];
+    for (const [trackIndex, notes] of [...byTrack.entries()].sort((left, right) => left[0] - right[0])) {
+      const trackName = midi.tracks[trackIndex]?.name;
+      const byChannel = /* @__PURE__ */ new Map();
+      for (const note of notes) {
+        const list = byChannel.get(note.channel) ?? [];
+        list.push(note);
+        byChannel.set(note.channel, list);
+      }
+      for (const [channel, channelNotes] of [...byChannel.entries()].sort((left, right) => left[0] - right[0])) {
+        const percussion = channel === 9;
+        const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
+        groups.push({
+          track: trackIndex,
+          channel,
+          name: percussion ? "Drums" : `${trackName || `Track ${trackIndex + 1}`}${suffix}`,
+          percussion,
+          notes: channelNotes
+        });
+      }
+    }
+    return groups;
+  }
+  function pitchedVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId) {
+    const byStart = /* @__PURE__ */ new Map();
+    for (const note of notes) {
+      if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
+      const list = byStart.get(note.startTick) ?? [];
+      list.push(note);
+      byStart.set(note.startTick, list);
+    }
+    const starts = [...byStart.keys()].sort((left, right) => left - right);
+    const events = [];
+    for (const [index, start] of starts.entries()) {
+      const group = byStart.get(start);
+      const next = starts[index + 1] ?? measureEnd;
+      const end = Math.min(next, measureEnd, ...group.map((note) => note.endTick));
+      const duration = durationForTicks(end - start, ticksPerQuarter);
+      if (duration === void 0 || end <= start) continue;
+      const position = fraction(start - measureStart, ticksPerQuarter * 4);
+      const id = `${voiceId}-e${index + 1}`;
+      if (group.length === 1) {
+        const note = group[0];
+        events.push(makeNote({ id, position, writtenDuration: duration, pitch: midiPitch(note.note) }));
+      } else {
+        events.push(makeChord({ id, position, writtenDuration: duration, pitches: group.map((note) => midiPitch(note.note)) }));
+      }
+    }
+    return makeVoice({ id: voiceId, number: 1, events });
+  }
+  function percussionVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, voiceNumber) {
+    const sorted = notes.filter((note) => note.startTick >= measureStart && note.startTick < measureEnd).sort((left, right) => left.startTick - right.startTick);
+    const events = [];
+    for (const [index, note] of sorted.entries()) {
+      const next = sorted[index + 1]?.startTick ?? measureEnd;
+      const end = Math.min(next, measureEnd, note.endTick);
+      const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
+      if (duration === void 0 || end <= note.startTick) continue;
+      const display = DRUM_DISPLAY[note.note];
+      events.push(makeNote({
+        id: `${voiceId}-e${index + 1}`,
+        position: fraction(note.startTick - measureStart, ticksPerQuarter * 4),
+        writtenDuration: duration,
+        pitch: display === void 0 ? midiPitch(note.note) : pitch(display.step, 0, display.octave),
+        ...display?.notehead === void 0 ? {} : { notehead: display.notehead },
+        ...display?.stem === void 0 ? {} : { stem: display.stem }
+      }));
+    }
+    return makeVoice({ id: voiceId, number: voiceNumber, events });
+  }
+  function midiToScore(midi, options = {}) {
+    const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
+    const time = midi.timeSignatures[0] ?? { numerator: 4, denominator: 4 };
+    const beats = Math.max(1, time.numerator);
+    const beatUnit = Math.max(1, time.denominator);
+    const measureTicks = Math.max(1, Math.round(ticksPerQuarter * beats * 4 / beatUnit));
+    const maxEnd = midi.notes.reduce((maximum, note) => Math.max(maximum, note.endTick), 0);
+    const measureCount = Math.min(options.maxMeasures ?? 2048, Math.max(1, Math.ceil(maxEnd / measureTicks)));
+    const tempo = midi.tempos[0];
+    const key = midi.keySignatures[0];
+    const attributes = {
+      time: makeTime(beats, beatUnit),
+      ...tempo === void 0 ? {} : { tempo: makeTempo(Math.round(6e7 / tempo.microsecondsPerQuarter), beatUnit) },
+      ...key === void 0 ? {} : { key: makeKey(key.fifths, key.mode) }
+    };
+    const groups = groupsOf(midi);
+    const parts = groups.map((group, partIndex) => {
+      const clef = group.percussion ? makeClef("percussion") : group.notes.reduce((sum, note) => sum + note.note, 0) / Math.max(1, group.notes.length) < 60 ? makeClef("F", 4) : makeClef("G", 2);
+      const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
+        const measureStart = measureIndex * measureTicks;
+        const measureEnd = measureStart + measureTicks;
+        let voices;
+        if (group.percussion) {
+          const byDrum = /* @__PURE__ */ new Map();
+          for (const note of group.notes) {
+            if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
+            const list = byDrum.get(note.note) ?? [];
+            list.push(note);
+            byDrum.set(note.note, list);
+          }
+          voices = [...byDrum.entries()].sort((left, right) => left[0] - right[0]).map(([drum, notes], voiceIndex) => percussionVoice(
+            notes,
+            measureStart,
+            measureEnd,
+            ticksPerQuarter,
+            `midi-p${partIndex}-m${measureIndex + 1}-v${voiceIndex + 1}`,
+            voiceIndex + 1
+          ));
+        } else {
+          voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`)];
+        }
+        if (voices.length === 0) voices = [makeVoice({ id: `midi-p${partIndex}-m${measureIndex + 1}-v1`, number: 1, events: [] })];
+        return makeMeasure({
+          id: `midi-p${partIndex}-m${measureIndex + 1}`,
+          number: String(measureIndex + 1),
+          ...measureIndex === 0 ? { attributes: { ...attributes, clef } } : {},
+          voices
+        });
+      });
+      return makePart({
+        id: `midi-p${partIndex}`,
+        name: group.name,
+        instrumentId: `midi-instrument-${partIndex}`,
+        staves: [makeStaff({ id: `midi-p${partIndex}-s1`, number: 1, measures })]
+      });
+    });
+    return makeScore({
+      id: "midi-score",
+      title: options.title ?? "MIDI preview",
+      instruments: parts.map((part, index) => makeInstrument({
+        id: `midi-instrument-${index}`,
+        name: part.name,
+        percussion: groups[index]?.percussion ?? false
+      })),
+      parts
+    });
   }
 
   // src/playback/timeline.ts

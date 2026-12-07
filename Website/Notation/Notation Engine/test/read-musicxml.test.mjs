@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { layoutScore, readMusicFile, readMusicXml, readScore } from "../dist/index.js";
+import { layoutScore, midiToScore, readMusicFile, readMusicXml, readScore, validateScore } from "../dist/index.js";
 
 const simple = readFileSync(fileURLToPath(new URL("./fixtures/simple.musicxml", import.meta.url)), "utf8");
 const grand = readFileSync(fileURLToPath(new URL("./fixtures/grand.musicxml", import.meta.url)), "utf8");
 const drum = readFileSync(fileURLToPath(new URL("./fixtures/drum-44-30.musicxml", import.meta.url)), "utf8");
+const midi = readFileSync(fileURLToPath(new URL("./fixtures/simple.mid", import.meta.url)));
 
 test("MusicXML partwise reads title, composer, attributes, notes, chord, rest, and voices", () => {
   const result = readMusicXml(simple);
@@ -82,6 +83,52 @@ test("MusicXML unpitched drums keep display pitch and explicit x noteheads", () 
   assert.ok(hats.every((event) => event.y < staff.y));
   assert.ok(kicks.every((event) => event.y > staff.y && event.y < staff.y + staff.height));
   assert.equal(hats[0].x, kicks[0].x);
+});
+
+test("MIDI is read as a timeline and converted to a bounded notation preview", () => {
+  const parsed = readMusicFile(new Uint8Array(midi), { filename: "simple.mid" });
+  assert.equal(parsed.format, "midi");
+  assert.equal(parsed.midi.notes.length, 2);
+  assert.deepEqual(parsed.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  const score = midiToScore(parsed.midi, { title: "simple.mid" });
+  assert.deepEqual(validateScore(score).filter((diagnostic) => diagnostic.severity === "error"), []);
+  assert.equal(score.parts[0].staves[0].measures.length, 1);
+  assert.equal(layoutScore(score).events.length, 2);
+});
+
+test("MIDI percussion uses the drum staff, GM positions, and x noteheads", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: 4 }],
+    notes: [
+      { track: 0, channel: 9, note: 42, velocity: 100, startTick: 0, endTick: 240 },
+      { track: 0, channel: 9, note: 36, velocity: 100, startTick: 0, endTick: 240 },
+      { track: 0, channel: 9, note: 38, velocity: 100, startTick: 480, endTick: 720 },
+    ],
+    tempos: [{ tick: 0, microsecondsPerQuarter: 500000 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    keySignatures: [],
+  });
+  assert.deepEqual(validateScore(score).filter((diagnostic) => diagnostic.severity === "error"), []);
+  const measure = score.parts[0].staves[0].measures[0];
+  assert.equal(measure.attributes.clef.sign, "percussion");
+  const layout = layoutScore(score);
+  const hat = layout.events.find((event) => event.noteheads[0]?.glyphName === "noteheadXBlack");
+  const kick = layout.events.find((event) => event.noteheads[0]?.glyphName === "noteheadBlack");
+  assert.equal(hat.noteheads[0].glyphName, "noteheadXBlack");
+  assert.equal(kick.noteheads[0].glyphName, "noteheadBlack");
+  assert.ok(hat.y < kick.y);
+  assert.equal(hat.x, kick.x);
+});
+
+test("timewise MusicXML is converted to the same partwise score model", () => {
+  const source = readFileSync(fileURLToPath(new URL("./fixtures/simple-timewise.musicxml", import.meta.url)), "utf8");
+  const parsed = readMusicFile(new TextEncoder().encode(source), { filename: "simple-timewise.musicxml" });
+  assert.deepEqual(parsed.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  assert.equal(parsed.score.parts.length, 1);
+  assert.equal(parsed.score.parts[0].staves[0].measures.length, 2);
+  assert.equal(parsed.score.parts[0].staves[0].measures[0].voices[0].events.length, 3);
+  assert.equal(layoutScore(parsed.score).events.length, 5);
 });
 
 test("MXL is read through its container rootfile", () => {

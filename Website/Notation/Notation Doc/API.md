@@ -116,14 +116,18 @@ same layout and options.
 readScore(input, options?): ReadResult
 readMusicFile(bytes, options?): ReadResult
 readMusicXml(source, options?): ReadResult
+midiToScore(midi, options?): ScoreDocument
 ```
 
 `readScore()` accepts text or bytes and dispatches through `readMusicFile()`.
 `ReadResult` carries `format` (`musicxml`, `mxl`, `abc`, `mei`, `mscx`,
 `mscz`, `midi`, or `unknown`), an optional canonical `ScoreDocument`, an
 optional MIDI timeline, and diagnostics. The MusicXML reader is bounded to
-partwise scores; MXL reads the container rootfile or the first MusicXML/XML
-file in the ZIP. See `FORMAT_SUPPORT.md` for the declared subset and losses.
+partwise and timewise scores; MXL reads the container rootfile or the first
+MusicXML/XML file in the ZIP. `midiToScore()` converts a parsed `MidiFile`
+timeline into a generated notation preview; it does not recover original
+spelling, voices, beams, rests or ties. See `FORMAT_SUPPORT.md` for the
+declared subset and losses.
 
 ## Readers (Phase 5b)
 
@@ -140,8 +144,9 @@ readMidiFile(bytes, options?): ReadResult
 `readMusicFile` dispatches by signature and extension. `ReadResult.format` is
 one of `musicxml`, `mxl`, `abc`, `mei`, `mscx`, `mscz`, `midi`, or `unknown`.
 Score readers return `score`; the MIDI reader returns a `MidiFile` timeline in
-`midi` (tempo, time signature, key signature, and note on/off pairs). See
-`FORMAT_SUPPORT.md` for each format's declared subset and losses.
+`midi` (tempo, time signature, key signature, and note on/off pairs), and
+`midiToScore(midi)` turns that timeline into a generated `ScoreDocument`
+preview. See `FORMAT_SUPPORT.md` for each format's declared subset and losses.
 
 ## Playback timeline (Phase 6)
 

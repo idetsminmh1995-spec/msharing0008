@@ -53,7 +53,7 @@
     if (!file) return;
     if (!supportedExtensions.test(file.name)) {
       scanStatus.hidden = false;
-      scanStatus.textContent = 'Choose MusicXML, compressed MusicXML (.mxl), MuseScore (.mscx/.mscz), ABC, or MEI. MIDI is an event timeline, not a notation document.';
+      scanStatus.textContent = 'Choose MusicXML, compressed MusicXML (.mxl), MuseScore (.mscx/.mscz), ABC, MEI, or MIDI (.mid/.midi). MIDI is shown as a generated notation preview because it has no written notation.';
       fileInput.value = '';
       return;
     }
