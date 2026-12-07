@@ -3,7 +3,7 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phases 0-8 complete. Phase 9 release hardening next.
+**Status:** Phases 0-9 complete.
 
 ## 1. Decisions
 
@@ -147,8 +147,10 @@ marks are reported as `TEXT_NOT_RASTERIZED`.
 Unit, integration, property, golden, fuzz, resource-limit, accessibility, and
 performance tests; format support matrix; dependency provenance; release check.
 
-**Gate:** documented verification commands pass reproducibly and measured
-performance budgets are published.
+**9 complete:** `RELEASE.md` documents `npm run verify` and
+`npm run release:check`; `test/performance.test.mjs` asserts the published
+budgets; golden, property, fuzz, resource, accessibility, provenance, and
+format-matrix checks are in the suite.
 
 ## 5. Working rules
 

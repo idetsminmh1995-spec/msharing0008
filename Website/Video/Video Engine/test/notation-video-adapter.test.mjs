@@ -56,6 +56,7 @@ test("malformed video input is bounded", () => {
   const source = createNotationVideoSource({});
   assert.equal(source.diagnostics[0].code, "MISSING_RENDER_SOURCE");
   assert.throws(() => rasterizeSvg("not svg"), /requires an SVG string/);
+  assert.throws(() => rasterizeSvg('<svg viewBox="0 0 10 10"></svg>', { width: 5000, height: 5000, maxPixels: 1000 }), /exceeds 1000 pixels/);
   const malformedLayout = createNotationVideoSource({ layout: "{" });
   assert.equal(malformedLayout.diagnostics[0].code, "INVALID_LAYOUT_JSON");
 });

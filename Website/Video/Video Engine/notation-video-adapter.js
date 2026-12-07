@@ -188,6 +188,8 @@ export function rasterizeSvg(svg, options = {}) {
   const viewBox = viewBoxOf(rootAttributes.viewBox) ?? [0, 0, numeric(rootAttributes.width, DEFAULT_WIDTH), numeric(rootAttributes.height, DEFAULT_HEIGHT)];
   const width = Math.max(1, Math.round(options.width ?? numeric(rootAttributes.width, DEFAULT_WIDTH)));
   const height = Math.max(1, Math.round(options.height ?? numeric(rootAttributes.height, DEFAULT_HEIGHT)));
+  const maxPixels = options.maxPixels ?? 16_000_000;
+  if (width * height > maxPixels) throw new RangeError(`Raster target exceeds ${maxPixels} pixels`);
   const diagnostics = [];
   if (/<text\b/i.test(svg)) diagnostics.push({ code: "TEXT_NOT_RASTERIZED", severity: "warning", message: "Text marks are preserved in the SVG but are not rasterized by the bounded adapter" });
   const rgba = new Uint8ClampedArray(width * height * 4);

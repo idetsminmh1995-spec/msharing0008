@@ -21,7 +21,8 @@
     "test": "node --test test/*.test.mjs",
     "verify": "npm run typecheck && npm run build && npm run build:browser && npm run test",
     "bravura:metadata": "node scripts/generate-bravura-metadata.mjs",
-    "build:browser": "node scripts/build-browser.mjs"
+    "build:browser": "node scripts/build-browser.mjs",
+    "release:check": "node scripts/release-check.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",

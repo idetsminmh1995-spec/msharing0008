@@ -17497,7 +17497,8 @@ var MSharingNotationEngine = (() => {
   }
   function svgRoot(width, height, scale, content, title, extra) {
     const titleElement = title === void 0 ? "" : `<title>${escapeXml(title)}</title>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}"${extra}>${titleElement}${content}</svg>`;
+    const label = escapeXml(title ?? "Music notation");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}" role="img" aria-label="${label}" focusable="false"${extra}>${titleElement}${content}</svg>`;
   }
   function renderPageSvg(layout, pageIndex, options) {
     const page = pageOf(layout, pageIndex);

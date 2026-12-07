@@ -173,7 +173,8 @@ function pageOf(layout: LayoutResult, pageIndex: number): PageLayout {
 
 function svgRoot(width: number, height: number, scale: number, content: string, title: string | undefined, extra: string): string {
   const titleElement = title === undefined ? "" : `<title>${escapeXml(title)}</title>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}"${extra}>${titleElement}${content}</svg>`;
+  const label = escapeXml(title ?? "Music notation");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}" role="img" aria-label="${label}" focusable="false"${extra}>${titleElement}${content}</svg>`;
 }
 
 export function renderPageSvg(layout: LayoutResult, pageIndex: number, options: SvgOptions): string {

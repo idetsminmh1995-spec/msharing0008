@@ -54,6 +54,9 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.equal(first, second);
   assert.match(first, /^<svg /);
   assert.match(first, /<title>Render test<\/title>/);
+  assert.match(first, /role="img"/);
+  assert.match(first, /aria-label="Render test"/);
+  assert.match(first, /focusable="false"/);
   assert.equal((first.match(/<line /g) ?? []).length >= 5, true);
   assert.match(first, /<path d="/);
   assert.doesNotMatch(first, /NaN|undefined/);

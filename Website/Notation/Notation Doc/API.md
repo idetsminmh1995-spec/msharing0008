@@ -157,3 +157,10 @@ renderLayoutDocument(layout, options): { svg: string; sourceMap: RenderSourceEnt
 note/chord/rest is wrapped in a `data-source-id` group and the returned
 `sourceMap` names its stable score event, SVG element id, kind, page, and
 anchor. `renderSvg()` remains the string-only convenience API.
+
+
+## Accessibility
+
+Every rendered SVG root carries `role="img"`, `aria-label` (the score title or
+`Music notation`), `focusable="false"`, and a `<title>` when a title is
+supplied. The source map remains the machine-readable selection surface.

@@ -191,4 +191,22 @@ Verification: 31 Notation Engine tests, 14 Writer tests, and 5 Video adapter
 tests pass. The Web Create Video preview/export still needs to consume this
 adapter in a later workflow slice.
 
-**Next:** Phase 9 — Release hardening.
+## Phase 9 — Release hardening (2026-12-07)
+
+**Status:** Complete.
+
+Implemented:
+
+- accessible SVG roots: `role="img"`, `aria-label`, `focusable="false"`,
+  and a `<title>` for the document title
+- golden layout/SVG hashes, seeded property checks, deterministic MusicXML
+  mutation fuzzing, XML/file/playback resource-limit tests
+- measured performance budgets in `test/performance.test.mjs`
+- dependency and provenance checks, release documentation, and
+  `npm run release:check` across the engine, Writer, and Video suites
+- `RELEASE.md` publishes the verification commands, budgets, provenance,
+  and known limits
+- Video raster target has a 16,000,000-pixel cap
+
+Verification: 40 Notation Engine tests, 14 Writer tests, and 5 Video tests
+pass. `npm run release:check` completes successfully.

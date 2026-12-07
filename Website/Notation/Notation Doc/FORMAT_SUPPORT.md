@@ -1,6 +1,6 @@
 # Reader format support
 
-**Phase:** 5b — MusicXML/MXL, MuseScore MSCX/MSCZ, ABC, MEI, and MIDI event reading.
+**Phase:** 9 release hardening — readers unchanged since Phase 5b; limits and release verification are now tested.
 
 | Format | Status | Declared subset | Known losses |
 |---|---|---|---|
