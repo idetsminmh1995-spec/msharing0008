@@ -125,6 +125,8 @@ test("tempo and text directions become score symbols", () => {
   assert.equal(tempo?.text, "= 96");
   assert.equal(tempo?.glyphName, "metNoteQuarterUp");
   assert.ok(tempo?.textX > tempo?.x);
+  const layoutStaff = result.staves[0];
+  assert.equal(tempo?.y, layoutStaff.y - 8 * (layoutStaff.height / 4));
   assert.ok(result.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "dolce"));
   assert.equal(result.symbols.some((symbol) => symbol.kind === "part"), false);
   assert.equal(result.symbols.some((symbol) => symbol.kind === "measureNumber"), false);
@@ -173,6 +175,25 @@ test("drum voices share one stem and kick joins the hi-hat beam", () => {
   assert.equal(kick.stem.y1, hiHat.stem.y1);
   assert.equal(kick.stem.y2, hiHat.stem.y2);
   assert.equal(result.events.filter((event) => event.flags.length > 0).length, 0);
+  const beam = result.beams[0];
+  const first = result.events.find((event) => event.sourceId === beam.eventIds[0]);
+  const last = result.events.find((event) => event.sourceId === beam.eventIds[beam.eventIds.length - 1]);
+  assert.equal(beam.x1, first?.stem?.x);
+  assert.equal(beam.x2, last?.stem?.x);
+});
+
+test("x noteheads beam in half-measure groups even on a treble staff", () => {
+  const notes = Array.from({ length: 8 }, (_, index) => makeNote({
+    id: `x${index + 1}`, position: fraction(index, 8), writtenDuration: eighth,
+    pitch: makePitch("G", 0, 5), notehead: "x", beam: "1:begin",
+  }));
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: notes })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Percussion", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.beams.length, 2);
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [4, 4]);
 });
 
 test("chord ties and slurs produce spans", () => {

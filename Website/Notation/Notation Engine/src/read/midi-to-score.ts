@@ -1,4 +1,4 @@
-import { fraction, compareFractions } from "../fraction.js";
+import { fraction, fractionToNumber } from "../fraction.js";
 import { pitch, transposePitch, type Pitch } from "../pitch.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import {
@@ -50,14 +50,14 @@ export function writtenPitchForMidi(note: MidiNote, profile: InstrumentProfile, 
 }
 
 function durationForTicks(ticks: number, ticksPerQuarter: number): WrittenDuration | undefined {
-  const target = fraction(ticks, ticksPerQuarter * 4);
-  let best: { duration: WrittenDuration; value: ReturnType<typeof writtenDurationToFraction> } | undefined;
+  const target = fractionToNumber(fraction(ticks, ticksPerQuarter * 4));
+  let best: { duration: WrittenDuration; score: number } | undefined;
   for (const base of DURATION_BASES) {
     for (let dots = 0; dots <= 3; dots += 1) {
       const duration = makeWrittenDuration(base, dots === 0 ? {} : { dots });
-      const value = writtenDurationToFraction(duration);
-      if (compareFractions(value, target) > 0) continue;
-      if (best === undefined || compareFractions(value, best.value) > 0) best = { duration, value };
+      const distance = Math.abs(fractionToNumber(writtenDurationToFraction(duration)) - target);
+      const score = distance + dots * 0.01;
+      if (best === undefined || score < best.score) best = { duration, score };
     }
   }
   return best?.duration;

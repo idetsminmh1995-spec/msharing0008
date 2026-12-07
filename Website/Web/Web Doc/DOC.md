@@ -1133,3 +1133,16 @@ metronome mark the reference asks for. Engine verification: 57 tests pass,
 release check 5/5, and the production editor loads
 `notation-engine-public.js?v=2026-12-07ab` with
 `writer-notation-workspace.css?v=2026-12-07u`.
+
+## 2026-12-07 — Tempo lift, connected beams, and clean MIDI durations
+
+The Editor and Create Video now use the Notation Engine's corrected layout:
+the tempo mark sits four staff spaces higher, beams start and end at the outer
+stems instead of the notehead centres, and x-notehead eighths beam in
+half-measure groups even when the staff carries a treble clef. MIDI durations
+are rounded to the nearest written value with a dot penalty, so a staccato
+eighth no longer draws as a triple-dotted sixteenth.
+
+Verification: Engine `npm test` passes **71/71**; `npm run release:check`
+passes engine, Writer, and Video verification. Production pages load
+`notation-engine-public.js?v=2026-12-07ae`.

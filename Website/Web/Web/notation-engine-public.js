@@ -17074,6 +17074,9 @@ var MSharingNotationEngine = (() => {
   function fractionKey(value) {
     return `${value.numerator}/${value.denominator}`;
   }
+  function drumLike(record) {
+    return record.percussion || record.event.kind === "note" && record.event.notehead === "x";
+  }
   function autoBeamUnit(time, percussion = false) {
     const beats = time?.beats ?? 4;
     const beatUnit = time?.beatUnit ?? 4;
@@ -17301,7 +17304,7 @@ var MSharingNotationEngine = (() => {
           const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
           const pushTempo = (value, beatUnit, dots = 0) => {
             const x2 = Math.max(measureX + 4, symbolX + 0.4);
-            const y = staffTop - 4 * lineSpacing;
+            const y = staffTop - 8 * lineSpacing;
             const glyphName = metronomeGlyph(beatUnit);
             const advance = glyphName === void 0 ? 0 : metrics(glyphName).advanceWidth;
             symbols.push({
@@ -17325,7 +17328,7 @@ var MSharingNotationEngine = (() => {
           if (entry.staffNumber === 1 && tempoDirection !== void 0) {
             const value = Number(tempoDirection.value);
             if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0);
-            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 4 * lineSpacing, text: tempoDirection.value });
+            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 8 * lineSpacing, text: tempoDirection.value });
           } else if (entry.staffNumber === 1 && tempo !== void 0 && (firstInSystem || !sameTempo(tempo, previousTempo))) {
             pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
           }
@@ -17464,7 +17467,8 @@ var MSharingNotationEngine = (() => {
               for (const ornament of event.ornaments ?? []) marks.push({ kind: "ornament", pageIndex, value: ornament, x: x2, y: topY - 2 * lineSpacing });
               for (const dynamic of event.dynamics ?? []) marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x: x2, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing });
               lyrics.push(...eventLyrics);
-              if (event.beam !== void 0 && !entry.percussion) {
+              const eventDrumLike = entry.percussion || event.kind === "note" && event.notehead === "x";
+              if (event.beam !== void 0 && !eventDrumLike) {
                 const beamNumber = event.beam.split(":")[0] ?? "1";
                 const beamKey = `${entry.partId}:${entry.staffNumber}:${voice.number}:${measureIndex}:${beamNumber}`;
                 const bucket = beamBuckets.get(beamKey) ?? [];
@@ -17539,18 +17543,18 @@ var MSharingNotationEngine = (() => {
           flush();
           continue;
         }
-        if (!record.percussion && event.beam !== void 0) {
+        if (!drumLike(record) && event.beam !== void 0) {
           flush();
           continue;
         }
         if (event.writtenDuration.base < 8) {
           const staffKey = `${record.partId}:${record.staffNumber}:${record.measureIndex}`;
-          if (!record.percussion || shortPositions.get(staffKey)?.has(fractionKey(event.position)) !== true) {
+          if (!drumLike(record) || shortPositions.get(staffKey)?.has(fractionKey(event.position)) !== true) {
             flush();
             continue;
           }
         }
-        const unit = autoBeamUnit(record.time, record.percussion);
+        const unit = autoBeamUnit(record.time, drumLike(record));
         const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
         const key = `${beat}`;
         if (key !== currentKey) flush();
@@ -17632,12 +17636,14 @@ var MSharingNotationEngine = (() => {
         const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
         return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
       }));
+      const firstStemX = first.x + (stemOffsets.get(first.x) ?? 0) * lineSpacing;
+      const lastStemX = last.x + (stemOffsets.get(last.x) ?? 0) * lineSpacing;
       beams.push({
         eventIds: ids,
         pageIndex: first.pageIndex,
-        x1: first.x,
+        x1: firstStemX,
         y1: beamY,
-        x2: last.x,
+        x2: lastStemX,
         y2: beamY,
         thickness: 0.5,
         ...beamCount > 1 ? { beamCount } : {},
@@ -20114,14 +20120,14 @@ var MSharingNotationEngine = (() => {
     return transposePitch(sounding, -profile.transposeChromatic, -profile.transposeDiatonic);
   }
   function durationForTicks(ticks2, ticksPerQuarter) {
-    const target = fraction(ticks2, ticksPerQuarter * 4);
+    const target = fractionToNumber(fraction(ticks2, ticksPerQuarter * 4));
     let best;
     for (const base of DURATION_BASES2) {
       for (let dots = 0; dots <= 3; dots += 1) {
         const duration = makeWrittenDuration(base, dots === 0 ? {} : { dots });
-        const value = writtenDurationToFraction(duration);
-        if (compareFractions(value, target) > 0) continue;
-        if (best === void 0 || compareFractions(value, best.value) > 0) best = { duration, value };
+        const distance = Math.abs(fractionToNumber(writtenDurationToFraction(duration)) - target);
+        const score = distance + dots * 0.01;
+        if (best === void 0 || score < best.score) best = { duration, score };
       }
     }
     return best?.duration;

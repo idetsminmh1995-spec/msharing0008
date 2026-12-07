@@ -285,6 +285,18 @@ format-matrix checks are in the suite.
   `triangle`, `inverted triangle`, `slash`, `square`, `circle-x`, and `none`
   map to the matching SMuFL notehead.
 
+## 5c. 2026-12-07 tempo, beam-link, and duration pass
+
+- The tempo mark is four staff spaces higher than before (eight spaces above
+  the top line), so it clears a first-note up-stem.
+- Beam x1/x2 are the first and last stem positions, not the notehead centres.
+  A beam now visibly reaches both end stems.
+- An `x` notehead is treated as percussion for automatic beaming even on a
+  treble staff, so its eighths group by half measure instead of by beat.
+- MIDI durations are rounded to the nearest written value with a dot penalty.
+  A staccato eighth stays an eighth instead of becoming a triple-dotted
+  sixteenth, removing the spurious dot runs.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Chord accidental columns: one accidental is placed per event, not one column

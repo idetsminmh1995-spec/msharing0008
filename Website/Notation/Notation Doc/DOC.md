@@ -379,7 +379,7 @@ The Notation Engine now has one mapping layer under `src/mapping/`:
 - MusicXML notehead names now cover `normal`, `x`, `cross`, `diamond`,
   `triangle`, `inverted triangle`, `slash`, `square`, `circle-x`, and `none`.
 
-Verification: `npm test` passes **69/69** tests. The new `mapping.test.mjs`
+Verification: `npm test` passes **71/71** tests. The new `mapping.test.mjs`
 checks GM names and clefs, program-change parsing, guitar written octave,
 drum keys 35/42/49/60/81, drum playback keys, key-aware MIDI spelling,
 MusicXML transpose on a note and on a chord, `<midi-unpitched>` playback,
@@ -388,3 +388,25 @@ instrument-name and MIDI-program default clefs, and notehead mapping.
 Still outside this pass: MIDI bank-select controllers and GM2/XG/GS drum
 extensions, per-note program splits inside one track/channel, percussion
 notehead inference when `<notehead>` is absent, and TAB string/fret mapping.
+
+## 2026-12-07 — Tempo lift, beam links, and MIDI duration cleanup
+
+- The tempo mark now sits **eight staff spaces above the top staff line**,
+  four spaces higher than the previous placement. This clears the first
+  note's up-stem instead of overlapping it.
+- A beam now starts at the first stem and ends at the last stem, not at the
+  notehead centres. The beam therefore reaches the right edge of an up-stem
+  and the left edge of a down-stem at both ends.
+- Notes with an `x` notehead use the percussion beam rule even when the staff
+  carries a treble clef: eighth notes beam in half-measure groups in 4/4, so
+  two adjacent two-note beams become one four-note beam.
+- MIDI note durations are rounded to the nearest written duration with a small
+  penalty for each augmentation dot. A staccato eighth is written as an
+  eighth, not as a triple-dotted sixteenth, so the extra dots after each note
+  disappear.
+
+Verification: `npm test` passes **71/71** tests. `test/layout.test.mjs` now
+checks the tempo height, that beam endpoints equal the first and last stem
+positions, and that x-notehead eighths form two four-note beams on a treble
+staff. `test/mapping.test.mjs` checks that a 225-tick MIDI eighth becomes a
+plain eighth. `npm run release:check` remains green.

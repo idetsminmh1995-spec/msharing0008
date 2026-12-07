@@ -97,6 +97,15 @@ test("MusicXML unpitched instruments keep the GM key as their sounding pitch", (
   assert.equal(timeline.notes[0].midiNote, 42);
 });
 
+test("a staccato MIDI eighth is written as an eighth, not a triple-dotted value", () => {
+  const score = midiToScore(midiFile({
+    notes: [{ track: 0, channel: 0, note: 60, velocity: 100, startTick: 0, endTick: 225 }],
+  }));
+  const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.writtenDuration.base, 8);
+  assert.equal(event.writtenDuration.dots ?? 0, 0);
+});
+
 test("MIDI spelling follows the key signature instead of always using flats", () => {
   const score = midiToScore(midiFile({
     notes: [{ track: 0, channel: 0, note: 61, velocity: 100, startTick: 0, endTick: 480 }],
