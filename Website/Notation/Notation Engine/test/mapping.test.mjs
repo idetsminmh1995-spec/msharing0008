@@ -58,6 +58,19 @@ test("MIDI bank-select controllers are read and attached to the program change",
   assert.deepEqual(parsed.midi.programChanges, [{ track: 0, channel: 0, tick: 0, program: 42, bank: 130 }]);
 });
 
+test("overlapping MIDI notes are split into separate voices", () => {
+  const score = midiToScore(midiFile({
+    notes: [
+      { track: 0, channel: 0, note: 60, velocity: 100, startTick: 0, endTick: 1920 },
+      { track: 0, channel: 0, note: 64, velocity: 100, startTick: 480, endTick: 960 },
+    ],
+  }));
+  const voices = score.parts[0].staves[0].measures[0].voices;
+  assert.equal(voices.length, 2);
+  assert.equal(voices[0].events[0].writtenDuration.base, 1);
+  assert.deepEqual(voices[1].events[0].position, { numerator: 1, denominator: 4 });
+});
+
 test("MIDI time, key and tempo changes reach the generated measures", () => {
   const score = midiToScore(midiFile({
     notes: [

@@ -470,6 +470,14 @@ format-matrix checks are in the suite.
   falls inside a bar starts a new measure at that tick rather than being
   applied backward.
 
+## 5x. 2026-12-07 MIDI overlapping voices
+
+- **Overlapping notes get separate voices.** `pitchedVoices()` assigns each
+  onset group to a voice whose previous note has ended, creating a new voice
+  when the previous one is still sounding. Simultaneous notes at one onset
+  remain a chord, but a sustained note is no longer cut short when a moving
+  line starts above it.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -482,10 +490,10 @@ format-matrix checks are in the suite.
   tempo marks are drawn; single-part part names are suppressed and measure
   numbers appear at system starts after measure 1.
 - MIDI notation is a generated preview: it inserts rests for gaps, ties notes
-  across barlines, and carries time/key/tempo changes into the measure they
-  start, but does not recover original spelling, voices, beaming or full score
-  structure. Automatic beams are beat groups, not the source file's original
-  grouping.
+  across barlines, carries time/key/tempo changes into the measure they start,
+  and splits overlapping notes into voices, but does not recover the original
+  spelling, voice numbering, beaming or full score structure. Automatic beams
+  are beat groups, not the source file's original grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
   GM2/XG/GS drum extensions are not read.

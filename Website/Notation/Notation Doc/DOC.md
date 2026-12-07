@@ -597,3 +597,12 @@ the active time, key and tempo, and its notes use that key for spelling. A
 change inside a bar starts a new measure at that tick.
 
 Verification: `npm test` passes **97/97** tests.
+
+## 2026-12-07 — MIDI overlapping voices
+
+`pitchedVoices()` assigns each onset group to a voice whose previous note has
+ended, creating a new voice when the previous one is still sounding.
+Simultaneous notes remain a chord, but a sustained note is no longer cut short
+when a moving line starts above it.
+
+Verification: `npm test` passes **98/98** tests.

@@ -1254,3 +1254,8 @@ Engine tests are **95/95**. Production pages load `notation-engine-public.js?v=2
 
 Generated MIDI measures now follow time, key and tempo changes. Engine tests
 are **97/97**. Production pages load `notation-engine-public.js?v=2026-12-07ay`.
+
+## 2026-12-07 — MIDI overlapping voices
+
+Overlapping generated MIDI notes now go into separate voices instead of
+cutting each other short. Engine tests are **98/98**. Production pages load `notation-engine-public.js?v=2026-12-07az`.

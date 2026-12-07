@@ -20514,7 +20514,7 @@ var MSharingNotationEngine = (() => {
     }
     return groups;
   }
-  function pitchedVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, profile, fifths) {
+  function pitchedVoices(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, profile, fifths) {
     const byStart = /* @__PURE__ */ new Map();
     for (const note of notes) {
       if (note.startTick >= measureEnd || note.endTick <= measureStart) continue;
@@ -20524,55 +20524,68 @@ var MSharingNotationEngine = (() => {
       byStart.set(start, list);
     }
     const starts = [...byStart.keys()].sort((left, right) => left - right);
-    const events = [];
-    for (const [index, start] of starts.entries()) {
+    const lanes = [];
+    for (const start of starts) {
       const group = byStart.get(start);
-      const next = starts[index + 1] ?? measureEnd;
-      const end = Math.min(next, measureEnd, ...group.map((note) => note.endTick));
-      const duration = durationForTicks(end - start, ticksPerQuarter);
-      if (duration === void 0 || end <= start) continue;
-      const position = fraction(start - measureStart, ticksPerQuarter * 4);
-      const id = `${voiceId}-e${index + 1}`;
-      const tieFor = (note) => {
-        const tie = {
-          ...note.startTick < measureStart ? { stop: true } : {},
-          ...note.endTick > measureEnd ? { start: true } : {}
-        };
-        return Object.keys(tie).length === 0 ? void 0 : tie;
-      };
-      if (group.length === 1) {
-        const note = group[0];
-        const tie = tieFor(note);
-        events.push(makeNote({
-          id,
-          position,
-          writtenDuration: duration,
-          pitch: writtenPitchForMidi(note, profile, fifths),
-          soundingPitch: midiPitch(note.note, fifths),
-          ...tie === void 0 ? {} : { tie }
-        }));
-      } else {
-        events.push(makeChord({
-          id,
-          position,
-          writtenDuration: duration,
-          pitches: group.map((note) => writtenPitchForMidi(note, profile, fifths)),
-          soundingPitches: group.map((note) => midiPitch(note.note, fifths)),
-          toneTies: group.map((note) => tieFor(note))
-        }));
+      const end = Math.min(measureEnd, ...group.map((note) => note.endTick));
+      if (end <= start) continue;
+      let lane = lanes.find((candidate) => candidate.end <= start);
+      if (lane === void 0) {
+        lane = { end: 0, groups: [] };
+        lanes.push(lane);
       }
-      if (index < starts.length - 1 && end < next) {
-        const restDuration = durationForTicks(next - end, ticksPerQuarter);
-        if (restDuration !== void 0) {
-          events.push(makeRest({
-            id: `${voiceId}-r${index + 1}`,
-            position: fraction(end - measureStart, ticksPerQuarter * 4),
-            writtenDuration: restDuration
+      lane.groups.push({ start, end, notes: group });
+      lane.end = Math.max(lane.end, end);
+    }
+    return lanes.map((lane, laneIndex) => {
+      const events = [];
+      for (const [index, item] of lane.groups.entries()) {
+        const duration = durationForTicks(item.end - item.start, ticksPerQuarter);
+        if (duration === void 0) continue;
+        const position = fraction(item.start - measureStart, ticksPerQuarter * 4);
+        const id = `${voiceId}-v${laneIndex + 1}-e${index + 1}`;
+        const tieFor = (note) => {
+          const tie = {
+            ...note.startTick < measureStart ? { stop: true } : {},
+            ...note.endTick > measureEnd ? { start: true } : {}
+          };
+          return Object.keys(tie).length === 0 ? void 0 : tie;
+        };
+        if (item.notes.length === 1) {
+          const note = item.notes[0];
+          const tie = tieFor(note);
+          events.push(makeNote({
+            id,
+            position,
+            writtenDuration: duration,
+            pitch: writtenPitchForMidi(note, profile, fifths),
+            soundingPitch: midiPitch(note.note, fifths),
+            ...tie === void 0 ? {} : { tie }
+          }));
+        } else {
+          events.push(makeChord({
+            id,
+            position,
+            writtenDuration: duration,
+            pitches: item.notes.map((note) => writtenPitchForMidi(note, profile, fifths)),
+            soundingPitches: item.notes.map((note) => midiPitch(note.note, fifths)),
+            toneTies: item.notes.map((note) => tieFor(note))
           }));
         }
+        const next = lane.groups[index + 1];
+        if (next !== void 0 && item.end < next.start) {
+          const restDuration = durationForTicks(next.start - item.end, ticksPerQuarter);
+          if (restDuration !== void 0) {
+            events.push(makeRest({
+              id: `${voiceId}-v${laneIndex + 1}-r${index + 1}`,
+              position: fraction(item.end - measureStart, ticksPerQuarter * 4),
+              writtenDuration: restDuration
+            }));
+          }
+        }
       }
-    }
-    return makeVoice({ id: voiceId, number: 1, events });
+      return makeVoice({ id: `${voiceId}-v${laneIndex + 1}`, number: laneIndex + 1, events });
+    });
   }
   function percussionDisplayKey(note) {
     const display2 = drumDisplayKey(note.note);
@@ -20679,7 +20692,7 @@ var MSharingNotationEngine = (() => {
             voiceIndex + 1
           ));
         } else {
-          voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`, group.profile, fifths)];
+          voices = pitchedVoices(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}`, group.profile, fifths);
         }
         if (voices.length === 0) voices = [makeVoice({ id: `midi-p${partIndex}-m${measureIndex + 1}-v1`, number: 1, events: [] })];
         return makeMeasure({
