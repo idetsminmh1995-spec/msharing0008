@@ -1067,9 +1067,9 @@ playback path expects; it is no longer the notation renderer.
 
 The video preview is sized to the preview stage instead of its old intrinsic
 width. The horizontal page wrapper is now 100% of the stage, and every SVG is
-limited by `max-width: 100%` / `max-height: 100%`. The Editor uses the same
-rule with `max-height: min(calc(100vh - 190px), 900px)`, so a page no longer
-stretches to the full viewport width.
+limited by `max-width: 100%` / `max-height: 100%`. The Editor deliberately uses a smaller cap: `max-width: min(100%, 680px)`
+and `max-height: min(calc(100vh - 210px), 760px)`, so Editor notation stays a
+little smaller than the video preview instead of matching it.
 
 `Generate Video` now rasterizes the canonical Engine SVG into a 1920×1080
 canvas, draws the title, metadata, and notation with the preview's foreground
@@ -1079,8 +1079,9 @@ full Video Engine composition, animation timeline, or Sound Engine audio.
 
 ### Verification
 
-- `simple.musicxml`, Horizontal: SVG `80×60`, displayed at `417×313` inside a
-  `699×393` preview stage (no horizontal overflow).
+- `simple.musicxml`, Horizontal: SVG `80×60`, displayed at `428×321` inside a
+  `699×393` preview stage (no horizontal overflow); the same score in the
+  Editor displayed at `206×283`.
 - `44 30.musicxml`, Horizontal: SVG `584×60`, displayed at `683×70`.
 - `44 30.musicxml`, Page: two Engine pages; first page displayed at `227×313`.
 - `Generate Video`: status “Video ready. Download video is enabled.”; exported

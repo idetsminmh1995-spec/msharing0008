@@ -1,4 +1,4 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07u";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07v";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js";
 
 (() => {
