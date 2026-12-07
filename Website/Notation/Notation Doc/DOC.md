@@ -564,3 +564,11 @@ parts. A single-program track still produces one part, and percussion stays
 one part.
 
 Verification: `npm test` passes **93/93** tests.
+
+## 2026-12-07 — MIDI gaps become rests
+
+`pitchedVoice()` inserts a rest when a note ends before the next note starts,
+so a generated MIDI preview shows silence instead of a hole. Trailing silence
+is left unfilled.
+
+Verification: `npm test` passes **94/94** tests.

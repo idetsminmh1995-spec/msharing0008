@@ -1234,3 +1234,8 @@ skipped. Engine tests are **92/92**. Production pages load `notation-engine-publ
 
 A MIDI track that changes program now becomes one generated part per program
 instead of one part named by its first note. Engine tests are **93/93**. Production pages load `notation-engine-public.js?v=2026-12-07au`.
+
+## 2026-12-07 — MIDI gaps become rests
+
+Gaps between generated MIDI notes now become rests in the preview. Engine
+tests are **94/94**. Production pages load `notation-engine-public.js?v=2026-12-07av`.

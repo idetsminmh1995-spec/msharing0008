@@ -439,6 +439,13 @@ format-matrix checks are in the suite.
   part named by its first note. A track with one program still produces one
   part, and percussion stays one part.
 
+## 5t. 2026-12-07 MIDI gaps become rests
+
+- **A gap between two generated notes is filled with a rest.** `pitchedVoice()`
+  now inserts a rest when one note's end is earlier than the next note's start,
+  so a MIDI preview shows silence instead of a hole. Trailing silence is left
+  unfilled, and the rest is chosen from the same bounded duration table.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -450,9 +457,10 @@ format-matrix checks are in the suite.
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure
   numbers appear at system starts after measure 1.
-- MIDI notation is a generated preview: it does not recover original
-  spelling, voices, beaming, rests, ties or score structure. Automatic beams
-  are beat groups, not the source file's original grouping.
+- MIDI notation is a generated preview: it inserts rests for gaps between
+  notes but does not recover original spelling, voices, beaming, ties or score
+  structure. Automatic beams are beat groups, not the source file's original
+  grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
   GM2/XG/GS drum extensions are not read.

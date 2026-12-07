@@ -20550,6 +20550,16 @@ var MSharingNotationEngine = (() => {
           soundingPitches: group.map((note) => midiPitch(note.note, fifths))
         }));
       }
+      if (index < starts.length - 1 && end < next) {
+        const restDuration = durationForTicks(next - end, ticksPerQuarter);
+        if (restDuration !== void 0) {
+          events.push(makeRest({
+            id: `${voiceId}-r${index + 1}`,
+            position: fraction(end - measureStart, ticksPerQuarter * 4),
+            writtenDuration: restDuration
+          }));
+        }
+      }
     }
     return makeVoice({ id: voiceId, number: 1, events });
   }

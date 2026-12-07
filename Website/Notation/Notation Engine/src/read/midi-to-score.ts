@@ -2,7 +2,7 @@ import { fraction, fractionToNumber } from "../fraction.js";
 import { pitch, transposePitch, type Pitch } from "../pitch.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import {
-  makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makeScore,
+  makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makeRest, makeScore,
   makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration,
 } from "../build.js";
 import type { MeasureAttributes, ScoreDocument, ScoreEvent, Voice } from "../model.js";
@@ -156,6 +156,16 @@ function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureE
         pitches: group.map((note) => writtenPitchForMidi(note, profile, fifths)),
         soundingPitches: group.map((note) => midiPitch(note.note, fifths)),
       }));
+    }
+    if (index < starts.length - 1 && end < next) {
+      const restDuration = durationForTicks(next - end, ticksPerQuarter);
+      if (restDuration !== undefined) {
+        events.push(makeRest({
+          id: `${voiceId}-r${index + 1}`,
+          position: fraction(end - measureStart, ticksPerQuarter * 4),
+          writtenDuration: restDuration,
+        }));
+      }
     }
   }
   return makeVoice({ id: voiceId, number: 1, events });

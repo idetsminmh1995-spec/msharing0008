@@ -58,6 +58,19 @@ test("MIDI bank-select controllers are read and attached to the program change",
   assert.deepEqual(parsed.midi.programChanges, [{ track: 0, channel: 0, tick: 0, program: 42, bank: 130 }]);
 });
 
+test("a MIDI gap between notes becomes a rest in the generated preview", () => {
+  const score = midiToScore(midiFile({
+    notes: [
+      { track: 0, channel: 0, note: 60, velocity: 100, startTick: 0, endTick: 480 },
+      { track: 0, channel: 0, note: 62, velocity: 100, startTick: 960, endTick: 1440 },
+    ],
+  }));
+  const events = score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 3);
+  assert.equal(events[1].kind, "rest");
+  assert.deepEqual(events[1].position, { numerator: 1, denominator: 4 });
+});
+
 test("a MIDI track with two programs becomes two generated parts", () => {
   const score = midiToScore(midiFile({
     notes: [
