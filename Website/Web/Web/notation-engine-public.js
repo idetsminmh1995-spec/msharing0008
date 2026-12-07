@@ -20517,10 +20517,11 @@ var MSharingNotationEngine = (() => {
   function pitchedVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, profile, fifths) {
     const byStart = /* @__PURE__ */ new Map();
     for (const note of notes) {
-      if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
-      const list = byStart.get(note.startTick) ?? [];
+      if (note.startTick >= measureEnd || note.endTick <= measureStart) continue;
+      const start = Math.max(note.startTick, measureStart);
+      const list = byStart.get(start) ?? [];
       list.push(note);
-      byStart.set(note.startTick, list);
+      byStart.set(start, list);
     }
     const starts = [...byStart.keys()].sort((left, right) => left - right);
     const events = [];
@@ -20532,14 +20533,23 @@ var MSharingNotationEngine = (() => {
       if (duration === void 0 || end <= start) continue;
       const position = fraction(start - measureStart, ticksPerQuarter * 4);
       const id = `${voiceId}-e${index + 1}`;
+      const tieFor = (note) => {
+        const tie = {
+          ...note.startTick < measureStart ? { stop: true } : {},
+          ...note.endTick > measureEnd ? { start: true } : {}
+        };
+        return Object.keys(tie).length === 0 ? void 0 : tie;
+      };
       if (group.length === 1) {
         const note = group[0];
+        const tie = tieFor(note);
         events.push(makeNote({
           id,
           position,
           writtenDuration: duration,
           pitch: writtenPitchForMidi(note, profile, fifths),
-          soundingPitch: midiPitch(note.note, fifths)
+          soundingPitch: midiPitch(note.note, fifths),
+          ...tie === void 0 ? {} : { tie }
         }));
       } else {
         events.push(makeChord({
@@ -20547,7 +20557,8 @@ var MSharingNotationEngine = (() => {
           position,
           writtenDuration: duration,
           pitches: group.map((note) => writtenPitchForMidi(note, profile, fifths)),
-          soundingPitches: group.map((note) => midiPitch(note.note, fifths))
+          soundingPitches: group.map((note) => midiPitch(note.note, fifths)),
+          toneTies: group.map((note) => tieFor(note))
         }));
       }
       if (index < starts.length - 1 && end < next) {

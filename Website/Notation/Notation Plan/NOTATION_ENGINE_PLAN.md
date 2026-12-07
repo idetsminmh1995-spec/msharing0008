@@ -446,6 +446,14 @@ format-matrix checks are in the suite.
   so a MIDI preview shows silence instead of a hole. Trailing silence is left
   unfilled, and the rest is chosen from the same bounded duration table.
 
+## 5u. 2026-12-07 MIDI ties across barlines
+
+- **A generated note that crosses a barline is tied.** `pitchedVoice()` now
+  includes notes that overlap the measure, starts them at the measure edge,
+  clips their duration to the measure, and marks `tie.start` on the first
+  segment and `tie.stop` on the next. Chord tones carry the same per-tone tie
+  flags.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -457,10 +465,10 @@ format-matrix checks are in the suite.
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure
   numbers appear at system starts after measure 1.
-- MIDI notation is a generated preview: it inserts rests for gaps between
-  notes but does not recover original spelling, voices, beaming, ties or score
-  structure. Automatic beams are beat groups, not the source file's original
-  grouping.
+- MIDI notation is a generated preview: it inserts rests for gaps and ties
+  notes that cross barlines, but does not recover original spelling, voices,
+  beaming or score structure. Automatic beams are beat groups, not the source
+  file's original grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
   GM2/XG/GS drum extensions are not read.

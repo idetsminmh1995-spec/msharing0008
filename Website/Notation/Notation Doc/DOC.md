@@ -572,3 +572,11 @@ so a generated MIDI preview shows silence instead of a hole. Trailing silence
 is left unfilled.
 
 Verification: `npm test` passes **94/94** tests.
+
+## 2026-12-07 — MIDI ties across barlines
+
+`pitchedVoice()` includes notes that overlap a measure, clips them to the
+measure edge, and marks `tie.start` on the first segment and `tie.stop` on the
+next. Chord tones carry per-tone tie flags.
+
+Verification: `npm test` passes **95/95** tests.

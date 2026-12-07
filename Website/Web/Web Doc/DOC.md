@@ -1239,3 +1239,8 @@ instead of one part named by its first note. Engine tests are **93/93**. Product
 
 Gaps between generated MIDI notes now become rests in the preview. Engine
 tests are **94/94**. Production pages load `notation-engine-public.js?v=2026-12-07av`.
+
+## 2026-12-07 — MIDI ties across barlines
+
+A generated MIDI note that crosses a barline now gets a tie across the break.
+Engine tests are **95/95**. Production pages load `notation-engine-public.js?v=2026-12-07aw`.

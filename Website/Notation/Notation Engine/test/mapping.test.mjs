@@ -58,6 +58,16 @@ test("MIDI bank-select controllers are read and attached to the program change",
   assert.deepEqual(parsed.midi.programChanges, [{ track: 0, channel: 0, tick: 0, program: 42, bank: 130 }]);
 });
 
+test("a MIDI note crossing a barline gets tie start and stop", () => {
+  const score = midiToScore(midiFile({
+    notes: [{ track: 0, channel: 0, note: 60, velocity: 100, startTick: 1440, endTick: 2400 }],
+  }));
+  const first = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  const second = score.parts[0].staves[0].measures[1].voices[0].events[0];
+  assert.equal(first.tie?.start, true);
+  assert.equal(second.tie?.stop, true);
+});
+
 test("a MIDI gap between notes becomes a rest in the generated preview", () => {
   const score = midiToScore(midiFile({
     notes: [
