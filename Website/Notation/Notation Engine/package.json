@@ -1,0 +1,33 @@
+{
+  "name": "@m-sharing/notation-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "M Sharing Notation Engine \u2014 rebuilt from the new plan",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "node --test test/*.test.mjs",
+    "verify": "npm run typecheck && npm run build && npm run test"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "esbuild": "0.28.2",
+    "opentype.js": "2.0.0",
+    "typescript": "5.7.2"
+  },
+  "dependencies": {
+    "fflate": "0.8.3"
+  }
+}

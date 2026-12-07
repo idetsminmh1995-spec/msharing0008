@@ -1,0 +1,15 @@
+import { SCHEMA_VERSION } from "./model.js";
+
+/** Semantic version of the public API contract. */
+export const PUBLIC_API_VERSION = "0.1.0";
+
+/** Version written into every serialized score. */
+export const SCORE_SCHEMA_VERSION = SCHEMA_VERSION;
+
+export * from "./fraction.js";
+export * from "./pitch.js";
+export * from "./duration.js";
+export * from "./model.js";
+export * from "./build.js";
+export * from "./validate.js";
+export * from "./serialize.js";

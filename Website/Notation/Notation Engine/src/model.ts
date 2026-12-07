@@ -1,0 +1,174 @@
+import type { Fraction } from "./fraction.js";
+import type { Pitch } from "./pitch.js";
+import type { WrittenDuration } from "./duration.js";
+
+export const SCHEMA_VERSION = 1 as const;
+
+export type DiagnosticSeverity = "error" | "warning" | "info";
+
+export interface Diagnostic {
+  readonly code: string;
+  readonly severity: DiagnosticSeverity;
+  readonly message: string;
+  readonly path?: string;
+}
+
+export interface Instrument {
+  readonly id: string;
+  readonly name: string;
+  readonly percussion?: boolean;
+}
+
+export interface Clef {
+  readonly sign: "G" | "F" | "C" | "percussion" | "TAB" | "none";
+  readonly line?: number;
+  readonly octaveChange?: number;
+}
+
+export interface KeySignature {
+  readonly fifths: number;
+  readonly mode?: "major" | "minor";
+}
+
+export interface TimeSignature {
+  readonly beats: number;
+  readonly beatUnit: number;
+  readonly symbol?: "common" | "cut";
+}
+
+export interface Tempo {
+  readonly beatsPerMinute: number;
+  readonly beatUnit: number;
+  readonly dots?: number;
+}
+
+export interface MeasureAttributes {
+  readonly clef?: Clef;
+  readonly key?: KeySignature;
+  readonly time?: TimeSignature;
+  readonly tempo?: Tempo;
+}
+
+export interface Tie {
+  readonly start?: boolean;
+  readonly stop?: boolean;
+}
+
+export interface Lyric {
+  readonly verse: string;
+  readonly text: string;
+}
+
+export interface DynamicMark {
+  readonly value: string;
+}
+
+export interface BaseEvent {
+  readonly id: string;
+  readonly position: Fraction;
+  readonly duration: Fraction;
+  readonly writtenDuration: WrittenDuration;
+}
+
+export interface NoteEvent extends BaseEvent {
+  readonly kind: "note";
+  readonly pitch: Pitch;
+  readonly soundingPitch: Pitch;
+  readonly tie?: Tie;
+  readonly lyrics?: readonly Lyric[];
+  readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
+  readonly dynamics?: readonly DynamicMark[];
+  readonly stem?: "up" | "down";
+  readonly notehead?: string;
+  readonly beam?: string;
+}
+
+export interface ChordTone {
+  readonly id: string;
+  readonly pitch: Pitch;
+  readonly soundingPitch: Pitch;
+  readonly tie?: Tie;
+}
+
+export interface ChordEvent extends BaseEvent {
+  readonly kind: "chord";
+  readonly tones: readonly ChordTone[];
+  readonly lyrics?: readonly Lyric[];
+  readonly articulations?: readonly string[];
+  readonly ornaments?: readonly string[];
+  readonly dynamics?: readonly DynamicMark[];
+  readonly stem?: "up" | "down";
+  readonly beam?: string;
+}
+
+export interface RestEvent extends BaseEvent {
+  readonly kind: "rest";
+}
+
+export type ScoreEvent = NoteEvent | ChordEvent | RestEvent;
+
+export interface Voice {
+  readonly id: string;
+  readonly number: number;
+  readonly events: readonly ScoreEvent[];
+}
+
+export interface Barline {
+  readonly location: "left" | "right";
+  readonly style?: string;
+}
+
+export interface Direction {
+  readonly id: string;
+  readonly position: Fraction;
+  readonly kind: "tempo" | "dynamic" | "text" | "rehearsal";
+  readonly value: string;
+}
+
+export interface ChordSymbol {
+  readonly id: string;
+  readonly position: Fraction;
+  readonly value: string;
+}
+
+export interface NavigationControl {
+  readonly kind: "da-capo" | "dal-segno" | "to-coda" | "fine";
+  readonly targetId?: string;
+}
+
+export interface Measure {
+  readonly id: string;
+  readonly number: string;
+  readonly implicit?: boolean;
+  readonly length?: Fraction;
+  readonly attributes?: MeasureAttributes;
+  readonly voices: readonly Voice[];
+  readonly barlines?: readonly Barline[];
+  readonly directions?: readonly Direction[];
+  readonly chordSymbols?: readonly ChordSymbol[];
+  readonly navigation?: readonly NavigationControl[];
+}
+
+export interface Staff {
+  readonly id: string;
+  readonly number: number;
+  readonly lines?: number;
+  readonly measures: readonly Measure[];
+}
+
+export interface Part {
+  readonly id: string;
+  readonly name: string;
+  readonly instrumentId?: string;
+  readonly staves: readonly Staff[];
+}
+
+export interface ScoreDocument {
+  readonly schemaVersion: typeof SCHEMA_VERSION;
+  readonly id: string;
+  readonly title?: string;
+  readonly composer?: string;
+  readonly instruments: readonly Instrument[];
+  readonly parts: readonly Part[];
+}
