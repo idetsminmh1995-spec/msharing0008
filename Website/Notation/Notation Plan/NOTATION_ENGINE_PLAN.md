@@ -454,6 +454,13 @@ format-matrix checks are in the suite.
   segment and `tie.stop` on the next. Chord tones carry the same per-tone tie
   flags.
 
+## 5v. 2026-12-07 3/8 automatic beaming
+
+- **A 3/8 bar beams its three eighths as one group.** `autoBeamUnit()` now
+  treats every compound eighth-note meter with a multiple of three beats
+  (including 3/8) as a three-eighth group, so 3/8 is beamed across its beats
+  instead of one eighth at a time. 6/8, 9/8 and 12/8 keep the same rule.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -476,8 +483,9 @@ format-matrix checks are in the suite.
   its GM sounding key from the display pitch; an ambiguous display pitch picks
   the first head-bearing GM entry.
 - Automatic beams use one beat group for pitched staves and a half-measure
-  group for percussion in simple meters. Tuplets now stay in one group, but
-  ordinary notes are not re-grouped across beats by a rhythmic pattern.
+  group for percussion in simple meters. Tuplets stay in one group, and 3/8
+  groups its three eighths; other ordinary cross-beat rhythmic patterns are
+  not re-grouped.
 
 ## 7. Working rules
 

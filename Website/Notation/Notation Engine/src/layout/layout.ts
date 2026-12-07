@@ -165,7 +165,7 @@ function autoBeamUnit(time: TimeSignature | undefined, percussion = false): Frac
   const beats = time?.beats ?? 4;
   const beatUnit = time?.beatUnit ?? 4;
   if (percussion && beatUnit === 4 && beats % 2 === 0) return fraction(2, beatUnit);
-  const group = beatUnit >= 8 && beats > 3 && beats % 3 === 0 ? 3 : 1;
+  const group = beatUnit >= 8 && beats >= 3 && beats % 3 === 0 ? 3 : 1;
   return fraction(group, beatUnit);
 }
 

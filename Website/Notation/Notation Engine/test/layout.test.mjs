@@ -309,6 +309,21 @@ test("a tuplet run gets one bracket and its actual number", () => {
   assert.ok(result.tuplets[0].x2 > result.tuplets[0].x1);
 });
 
+test("3/8 eighth notes beam as one group across the bar", () => {
+  const time38 = makeTime(3, 8);
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: time38 }),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "e1", position: fraction(0, 8), writtenDuration: eighth, pitch: makePitch("C", 0, 5) }),
+      makeNote({ id: "e2", position: fraction(1, 8), writtenDuration: eighth, pitch: makePitch("D", 0, 5) }),
+      makeNote({ id: "e3", position: fraction(2, 8), writtenDuration: eighth, pitch: makePitch("E", 0, 5) }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.beams.length, 1);
+  assert.deepEqual(result.beams[0].eventIds, ["e1", "e2", "e3"]);
+});
+
 test("a tuplet that crosses a beat stays in one automatic beam", () => {
   const triplet = makeWrittenDuration(8, { tuplet: { actual: 3, normal: 2 } });
   const notes = [

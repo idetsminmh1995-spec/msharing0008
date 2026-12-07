@@ -580,3 +580,11 @@ measure edge, and marks `tie.start` on the first segment and `tie.stop` on the
 next. Chord tones carry per-tone tie flags.
 
 Verification: `npm test` passes **95/95** tests.
+
+## 2026-12-07 — 3/8 automatic beaming
+
+`autoBeamUnit()` now treats 3/8 as a three-eighth group, so its three eighths
+beam across the bar instead of one at a time. 6/8, 9/8 and 12/8 keep the same
+rule.
+
+Verification: `npm test` passes **96/96** tests.

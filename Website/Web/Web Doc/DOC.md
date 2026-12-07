@@ -1244,3 +1244,8 @@ tests are **94/94**. Production pages load `notation-engine-public.js?v=2026-12-
 
 A generated MIDI note that crosses a barline now gets a tie across the break.
 Engine tests are **95/95**. Production pages load `notation-engine-public.js?v=2026-12-07aw`.
+
+## 2026-12-07 — 3/8 automatic beaming
+
+3/8 eighth notes now beam as one group across the bar. Engine tests are
+**96/96**. Production pages load `notation-engine-public.js?v=2026-12-07ax`.
