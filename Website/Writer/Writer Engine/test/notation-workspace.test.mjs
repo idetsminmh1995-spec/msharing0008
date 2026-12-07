@@ -56,6 +56,26 @@ test("Editor route contains the Engine score surface and no obsolete below-Heade
   assert.match(host, /editor\.setNotation\(renderNotation\(\)\)/);
 });
 
+test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async () => {
+  const [markup, css] = await Promise.all([
+    Promise.resolve(createNotationWorkspaceMarkup()),
+    readFile(new URL("notation-workspace.css", writerRoot), "utf8"),
+  ]);
+  const barStart = markup.indexOf('<footer class="writer-editor-bottom-bar"');
+  const barEnd = markup.indexOf("</footer>", barStart) + "</footer>".length;
+  assert.ok(barStart > markup.indexOf("data-editor-score-pages"), "Bottom Bar should follow the score surface");
+  const bar = markup.slice(barStart, barEnd);
+  assert.match(bar, /data-editor-bottom-bar/);
+  assert.match(bar, /Notation Editor/);
+  assert.doesNotMatch(bar, /<button\b/, "No unspecified controls should be invented");
+  const rule = css.match(/\.writer-editor-bottom-bar\s*\{([^}]+)\}/)?.[1] || "";
+  assert.match(rule, /position:\s*fixed/);
+  assert.match(rule, /bottom:\s*0/);
+  assert.match(rule, /height:\s*calc\(32px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(rule, /z-index:\s*8/);
+  assert.match(css, /padding:\s*22px 18px calc\(44px \+ env\(safe-area-inset-bottom\)\)/);
+});
+
 test("Header stays pinned under Main Header and follows shared theme variables", async () => {
   const css = await readFile(new URL("notation-workspace.css", writerRoot), "utf8");
   assert.match(css, /position:\s*fixed/);

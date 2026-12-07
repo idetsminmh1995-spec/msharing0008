@@ -97,6 +97,9 @@ export function createNotationWorkspaceMarkup() {
       <section class="writer-editor-score-surface" data-editor-score-surface aria-label="Notation Engine score display">
         <div class="writer-editor-score-pages" data-editor-score-pages></div>
       </section>
+      <footer class="writer-editor-bottom-bar" data-editor-bottom-bar aria-label="Notation Editor bottom bar">
+        <span class="writer-editor-bottom-bar__label">Notation Editor</span>
+      </footer>
     </section>`;
 }
 

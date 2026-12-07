@@ -97,7 +97,7 @@ The 28 toolbar icons use the conventional Notation Engine-backed mapping selecte
 - Place a distinct **Editor Header** immediately below the Main Header.
 - Provide the score-editing workspace below the Editor Header.
 - Provide an **Editor Sidebar** with an arrow control that hides/shows the sidebar.
-- Place an **Editor Bottom Bar** along the bottom of the Editor workspace. Whether it is fixed, sticky, or in normal flow is not specified yet.
+- Place a compact **Editor Bottom Bar** at the viewport bottom using fixed positioning so it does not move when the page or score content scrolls. Its controls and operational content remain unspecified until the user provides them.
 
 ### Editor Header direction so far
 

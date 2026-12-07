@@ -182,3 +182,17 @@ No upload transport was introduced. Raw MusicXML remains the supported current i
 After tracing `notation-lab.js` into `notation-editor.html`, the extra Editor-local **Open local music file** control was removed. Notation Lab already owns the existing local-file picker and IndexedDB handoff; Writer Editor should not duplicate that entry action.
 
 The workspace body now reserves the red-marked lower region for the Notation Engine score canvas. The prior score title/empty-placeholder block was removed from the visible workspace surface. Writer still owns only the UI shell; the Web host and Notation Engine continue to own import and notation rendering.
+
+
+## 2026-12-07 — Compact fixed Notation Editor Bottom Bar
+
+**Status:** Implemented in the Writer Engine source and synchronized Web-root runtime mirror.
+
+The `/notation-editor` workspace now includes a compact Bottom Bar fixed to the viewport's lower edge. Its 32-pixel base height remains stationary while the page or score content scrolls; safe-area padding is included for mobile devices, and the score surface keeps additional bottom clearance. The bar uses shared theme tokens and currently shows only a small “Notation Editor” label. No controls or actions were inferred because their contents were not specified.
+
+### Verification
+
+- Writer workspace suite passed **8/8**, including fixed-position, compact-height, markup placement, and no-unspecified-controls assertions.
+- `node --check` passed for the Writer workspace and Editor host scripts; `git diff --check` passed.
+- Writer JS/CSS sources match their deployed Web-root mirrors byte-for-byte.
+- Chromium smoke checks at **1280×800** and **390×844** confirmed the Bottom Bar appears at the viewport bottom and remains compact; the existing Main Header and Editor Header were unchanged.
