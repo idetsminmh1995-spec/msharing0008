@@ -121,4 +121,21 @@ Implemented:
 
 Verification: `npm run verify` passes typecheck, build, and 26 unit tests.
 
-**Next:** Phase 6 — playback timeline and Sound contract.
+## Phase 6 — Playback timeline and Sound contract (2026-12-07)
+
+**Status:** Complete for the declared contract.
+
+Implemented:
+
+- `buildPlaybackTimeline()` with a 960 ticks-per-quarter grid
+- exact note start/duration ticks, tie merging, and deterministic ordering
+- tempo, time-signature, and key-signature events
+- repeat expansion and bounded `fine` / `da-capo` / `dal-segno` / `to-coda`
+- percussion identity, channel 9, and MIDI note conversion
+- occurrence-unique note IDs with stable score `sourceId`
+- `SOUND_ENGINE_CONTRACT.md`
+- 5 playback tests; 31 total engine tests
+
+Verification: `npm run verify` passes typecheck, build, and 31 unit tests.
+
+**Next:** Phase 7 — Writer integration.

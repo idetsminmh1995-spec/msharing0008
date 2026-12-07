@@ -21,3 +21,5 @@ export * from "./layout/index.js";
 export * from "./render/index.js";
 
 export * from "./read/index.js";
+
+export * from "./playback/index.js";

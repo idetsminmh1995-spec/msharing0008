@@ -122,9 +122,15 @@ export interface Voice {
   readonly events: readonly ScoreEvent[];
 }
 
+export interface Repeat {
+  readonly direction: "forward" | "backward";
+  readonly times?: number;
+}
+
 export interface Barline {
   readonly location: "left" | "right";
   readonly style?: string;
+  readonly repeat?: Repeat;
 }
 
 export interface Direction {

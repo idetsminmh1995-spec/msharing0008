@@ -132,3 +132,16 @@ one of `musicxml`, `mxl`, `abc`, `mei`, `mscx`, `mscz`, `midi`, or `unknown`.
 Score readers return `score`; the MIDI reader returns a `MidiFile` timeline in
 `midi` (tempo, time signature, key signature, and note on/off pairs). See
 `FORMAT_SUPPORT.md` for each format's declared subset and losses.
+
+## Playback timeline (Phase 6)
+
+```ts
+buildPlaybackTimeline(score, options?): PlaybackTimeline
+TICKS_PER_QUARTER // 960
+```
+
+`PlaybackTimeline` contains exact tick timing, tempo/time/key events, expanded
+measures, per-part/staff tracks, tied notes, percussion identity, and
+diagnostics. `PlaybackNote.sourceId` points back to the score event;
+`PlaybackNote.id` is unique per repeated occurrence. See
+`SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.

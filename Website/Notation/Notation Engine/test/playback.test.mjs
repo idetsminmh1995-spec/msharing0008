@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildPlaybackTimeline,
+  fraction,
+  makeAttributes,
+  makeBarline,
+  makeClef,
+  makeInstrument,
+  makeKey,
+  makeMeasure,
+  makeNote,
+  makePart,
+  makePitch,
+  makeRest,
+  makeScore,
+  makeStaff,
+  makeTempo,
+  makeTime,
+  makeVoice,
+  makeWrittenDuration,
+} from "../dist/index.js";
+
+const quarter = makeWrittenDuration(4);
+const half = makeWrittenDuration(2);
+
+function attrs(tempo = 120) {
+  return makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: makeTime(4, 4), tempo: makeTempo(tempo, 4) });
+}
+
+function scoreWith(measures, options = {}) {
+  return makeScore({
+    id: "playback-score",
+    title: "Playback",
+    instruments: [makeInstrument({ id: options.instrumentId ?? "instrument-p", name: options.instrumentName ?? "Piano", ...(options.percussion === undefined ? {} : { percussion: options.percussion }) })],
+    parts: [makePart({ id: "p1", name: "Piano", instrumentId: options.instrumentId ?? "instrument-p", staves: [makeStaff({ id: "s1", number: 1, measures })] })],
+  });
+}
+
+test("exact ticks, tempo changes, tie merging, and deterministic ordering", () => {
+  const measure1 = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(120),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(3, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), tie: { start: true } }),
+      makeNote({ id: "n2", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) }),
+    ] })],
+  });
+  const measure2 = makeMeasure({
+    id: "m2", number: "2", attributes: attrs(60),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), tie: { stop: true } }),
+      makeRest({ id: "r1", position: fraction(1, 4), writtenDuration: half }),
+    ] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([measure1, measure2]));
+  assert.equal(timeline.ticksPerQuarter, 960);
+  assert.equal(timeline.durationTicks, 7680);
+  assert.deepEqual(timeline.tempoEvents.map((event) => [event.tick, event.beatsPerMinute]), [[0, 120], [3840, 60]]);
+  assert.equal(timeline.timeSignatureEvents.length, 1);
+  assert.equal(timeline.keySignatureEvents.length, 1);
+  assert.equal(timeline.notes.length, 2);
+  const tied = timeline.notes.find((note) => note.sourceId === "n1");
+  assert.equal(tied.startTick, 2880);
+  assert.equal(tied.durationTicks, 1920);
+  assert.equal(tied.endTick, 4800);
+  assert.equal(tied.midiNote, 60);
+  assert.equal(tied.tieGroup !== undefined, true);
+  const d = timeline.notes.find((note) => note.sourceId === "n2");
+  assert.equal(d.startTick, 960);
+  assert.deepEqual(buildPlaybackTimeline(scoreWith([measure1, measure2])), timeline);
+});
+
+test("repeats expand measures with stable occurrence IDs", () => {
+  const repeated = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(),
+    barlines: [makeBarline({ location: "left", repeat: { direction: "forward" } }), makeBarline({ location: "right", repeat: { direction: "backward", times: 2 } })],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const final = makeMeasure({
+    id: "m2", number: "2", attributes: attrs(),
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([repeated, final]));
+  assert.equal(timeline.measures.length, 3);
+  assert.deepEqual(timeline.measures.map((measure) => measure.index), [0, 0, 1]);
+  assert.deepEqual(timeline.measures.map((measure) => measure.startTick), [0, 3840, 7680]);
+  assert.equal(timeline.durationTicks, 11520);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "n1").length, 2);
+  assert.equal(new Set(timeline.notes.map((note) => note.id)).size, timeline.notes.length);
+});
+
+test("fine and navigation controls stop or jump deterministically", () => {
+  const first = makeMeasure({ id: "m1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const fine = makeMeasure({ id: "m2", number: "2", attributes: attrs(), navigation: [{ kind: "fine" }], voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })] });
+  const after = makeMeasure({ id: "m3", number: "3", attributes: attrs(), voices: [makeVoice({ id: "v3", number: 1, events: [makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) })] })] });
+  const timeline = buildPlaybackTimeline(scoreWith([first, fine, after]));
+  assert.deepEqual(timeline.measures.map((measure) => measure.index), [0, 1]);
+  assert.equal(timeline.durationTicks, 7680);
+  assert.equal(timeline.notes.length, 2);
+});
+
+test("percussion identity uses channel 9 and the sounding pitch", () => {
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) })] })] });
+  const timeline = buildPlaybackTimeline(scoreWith([measure], { instrumentId: "instrument-drums", instrumentName: "Drums", percussion: true }));
+  assert.equal(timeline.notes[0].percussion, true);
+  assert.equal(timeline.notes[0].channel, 9);
+  assert.equal(timeline.notes[0].midiNote, 48);
+  assert.equal(timeline.tracks[0].percussion, true);
+});
+
+test("playback expansion is bounded and reports the limit", () => {
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const timeline = buildPlaybackTimeline(scoreWith([measure]), { maxMeasures: 1 });
+  assert.equal(timeline.measures.length, 1);
+  assert.ok(timeline.diagnostics.some((diagnostic) => diagnostic.code === "PLAYBACK_LIMIT_REACHED"));
+});

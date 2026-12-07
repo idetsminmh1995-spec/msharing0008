@@ -1,0 +1,236 @@
+import { compareFractions, fraction, type Fraction } from "../fraction.js";
+import type { Diagnostic, Measure, Part, ScoreDocument, Tempo } from "../model.js";
+import type {
+  KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackTimeline, PlaybackTrack, TempoEvent,
+  TimeSignatureEvent,
+} from "./types.js";
+
+export const TICKS_PER_QUARTER = 960;
+const DEFAULT_TEMPO: Tempo = { beatsPerMinute: 120, beatUnit: 4 };
+const DEFAULT_VELOCITY = 80;
+
+interface Occurrence {
+  readonly measureIndex: number;
+  readonly occurrence: number;
+  readonly startTick: number;
+  readonly durationTicks: number;
+}
+
+function ticks(value: Fraction, tpq: number, diagnostics: Diagnostic[], path: string): number {
+  const numerator = value.numerator * 4 * tpq;
+  if (numerator % value.denominator !== 0) {
+    diagnostics.push({ code: "NON_INTEGER_TICK", severity: "warning", message: `Duration ${value.numerator}/${value.denominator} does not land on the ${tpq} tick grid`, path });
+  }
+  return Math.round(numerator / value.denominator);
+}
+
+function measureDuration(measure: Measure): Fraction {
+  if (measure.length !== undefined) return measure.length;
+  const time = measure.attributes?.time;
+  if (time !== undefined && time.beats > 0 && time.beatUnit > 0) return fraction(time.beats, time.beatUnit);
+  let end = fraction(0, 1);
+  for (const voice of measure.voices) {
+    for (const event of voice.events) {
+      const value = fraction(event.position.numerator * event.duration.denominator + event.duration.numerator * event.position.denominator, event.position.denominator * event.duration.denominator);
+      if (compareFractions(value, end) > 0) end = value;
+    }
+  }
+  return end.numerator === 0 ? fraction(4, 4) : end;
+}
+
+function microsecondsPerQuarter(tempo: Tempo): number {
+  return Math.round((60_000_000 * tempo.beatUnit) / (tempo.beatsPerMinute * 4));
+}
+
+function measureSequence(measures: readonly Measure[], measureTicks: readonly number[], maxMeasures: number, diagnostics: Diagnostic[]): Occurrence[] {
+  const result: Occurrence[] = [];
+  let cursor = 0;
+  let index = 0;
+  let repeatStart = 0;
+  let steps = 0;
+  const repeatCounts = new Map<number, number>();
+  while (index >= 0 && index < measures.length && steps < maxMeasures) {
+    const measure = measures[index]!;
+    const durationTicks = measureTicks[index] ?? 0;
+    const bars = measure.barlines ?? [];
+    const forward = bars.find((barline) => barline.location === "left" && barline.repeat?.direction === "forward");
+    if (forward !== undefined) repeatStart = index;
+    result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
+    cursor += durationTicks;
+    let next = index + 1;
+    let repeatJump = false;
+    const backward = bars.find((barline) => barline.location === "right" && barline.repeat?.direction === "backward");
+    if (backward !== undefined) {
+      const times = Math.max(2, backward.repeat?.times ?? 2);
+      const count = (repeatCounts.get(index) ?? 0) + 1;
+      repeatCounts.set(index, count);
+      if (count < times) {
+        next = repeatStart;
+        repeatJump = true;
+      } else {
+        repeatCounts.delete(index);
+        repeatStart = index + 1;
+      }
+    }
+    const navigation = measure.navigation?.[0];
+    if (navigation !== undefined) {
+      if (navigation.kind === "fine") break;
+      if (navigation.kind === "da-capo") next = 0;
+      if (navigation.kind === "dal-segno" || navigation.kind === "to-coda") {
+        if (navigation.targetId !== undefined) {
+          const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
+          if (target === -1) diagnostics.push({ code: "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: `Navigation target ${navigation.targetId} does not name a measure` });
+          else next = target;
+        } else {
+          diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
+        }
+      }
+    }
+    if (!repeatJump && next === index) {
+      diagnostics.push({ code: "PLAYBACK_NAVIGATION_LOOP", severity: "warning", message: `Measure ${measure.id} navigates to itself; playback stops` });
+      break;
+    }
+    index = next;
+    steps += 1;
+  }
+  if (steps >= maxMeasures) diagnostics.push({ code: "PLAYBACK_LIMIT_REACHED", severity: "warning", message: `Playback expansion stopped after ${maxMeasures} measures` });
+  return result;
+}
+
+function midiNoteOf(pitch: { step: string; alter: number; octave: number }): number {
+  const semitones: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  return (pitch.octave + 1) * 12 + (semitones[pitch.step] ?? 0) + pitch.alter;
+}
+
+function partIsPercussion(score: ScoreDocument, part: Part): boolean {
+  return score.instruments.find((instrument) => instrument.id === part.instrumentId)?.percussion === true;
+}
+
+function addNote(
+  notes: PlaybackNote[],
+  openTies: Map<string, PlaybackNote>,
+  input: {
+    sourceId: string; partId: string; staffNumber: number; voiceNumber: number; measureIndex: number; measureNumber: string;
+    occurrence: number; pitch: PlaybackNote["pitch"]; soundingPitch: PlaybackNote["soundingPitch"]; startTick: number; durationTicks: number;
+    velocity: number; percussion: boolean; tieStart: boolean; tieStop: boolean;
+  },
+  diagnostics: Diagnostic[],
+): void {
+  const key = `${input.partId}:${input.staffNumber}:${input.voiceNumber}:${input.pitch.step}:${input.pitch.alter}:${input.pitch.octave}`;
+  const existing = openTies.get(key);
+  if (input.tieStop && existing !== undefined) {
+    const endTick = input.startTick + input.durationTicks;
+    const merged: PlaybackNote = { ...existing, durationTicks: Math.max(0, endTick - existing.startTick), endTick: Math.max(existing.endTick, endTick) };
+    const position = notes.findIndex((note) => note.id === existing.id);
+    if (position >= 0) notes[position] = merged;
+    if (input.tieStart) openTies.set(key, merged);
+    else openTies.delete(key);
+    return;
+  }
+  if (input.tieStop) diagnostics.push({ code: "UNMATCHED_TIE_STOP", severity: "warning", message: `Tie stop at ${input.sourceId} has no matching start` });
+  const note: PlaybackNote = {
+    id: `${input.sourceId}@${input.occurrence}`, sourceId: input.sourceId, partId: input.partId, staffNumber: input.staffNumber,
+    voiceNumber: input.voiceNumber, measureIndex: input.measureIndex, measureNumber: input.measureNumber, occurrence: input.occurrence,
+    pitch: input.pitch, soundingPitch: input.soundingPitch, startTick: input.startTick, durationTicks: input.durationTicks,
+    endTick: input.startTick + input.durationTicks, velocity: input.velocity, channel: input.percussion ? 9 : 0,
+    percussion: input.percussion, midiNote: midiNoteOf(input.soundingPitch),
+    ...(input.tieStart ? { tieGroup: key } : {}),
+  };
+  notes.push(note);
+  if (input.tieStart) openTies.set(key, note);
+}
+
+export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOptions = {}): PlaybackTimeline {
+  const tpq = options.ticksPerQuarter ?? TICKS_PER_QUARTER;
+  const maxMeasures = options.maxMeasures ?? 10_000;
+  const velocity = options.defaultVelocity ?? DEFAULT_VELOCITY;
+  const diagnostics: Diagnostic[] = [];
+  const firstStaff = score.parts[0]?.staves[0];
+  const measures = firstStaff?.measures ?? [];
+  const measureTicks = measures.map((measure) => ticks(measureDuration(measure), tpq, diagnostics, `measures[${measure.id}]`));
+  const occurrences = measureSequence(measures, measureTicks, maxMeasures, diagnostics);
+  const notes: PlaybackNote[] = [];
+  const tempoEvents: TempoEvent[] = [];
+  const timeSignatureEvents: TimeSignatureEvent[] = [];
+  const keySignatureEvents: KeySignatureEvent[] = [];
+  const openTies = new Map<string, PlaybackNote>();
+  let lastTempo = "";
+  let lastTime = "";
+  let lastKey = "";
+  for (const occurrence of occurrences) {
+    const measure = measures[occurrence.measureIndex];
+    if (measure === undefined) continue;
+    const tempo = measure.attributes?.tempo ?? options.defaultTempo ?? DEFAULT_TEMPO;
+    const tempoKey = `${tempo.beatsPerMinute}:${tempo.beatUnit}`;
+    if (tempoKey !== lastTempo) {
+      tempoEvents.push({ tick: occurrence.startTick, microsecondsPerQuarter: microsecondsPerQuarter(tempo), beatsPerMinute: tempo.beatsPerMinute, beatUnit: tempo.beatUnit });
+      lastTempo = tempoKey;
+    }
+    const time = measure.attributes?.time ?? { beats: 4, beatUnit: 4 };
+    const timeKey = `${time.beats}:${time.beatUnit}`;
+    if (timeKey !== lastTime) {
+      timeSignatureEvents.push({ tick: occurrence.startTick, time });
+      lastTime = timeKey;
+    }
+    const key = measure.attributes?.key ?? { fifths: 0 };
+    const keyKey = `${key.fifths}:${key.mode ?? "major"}`;
+    if (keyKey !== lastKey) {
+      keySignatureEvents.push({ tick: occurrence.startTick, key });
+      lastKey = keyKey;
+    }
+    for (const part of score.parts) {
+      const percussion = partIsPercussion(score, part);
+      for (const staff of part.staves) {
+        const staffMeasure = staff.measures[occurrence.measureIndex];
+        if (staffMeasure === undefined) continue;
+        for (const voice of staffMeasure.voices) {
+          const events = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+          for (const event of events) {
+            const startTick = occurrence.startTick + ticks(event.position, tpq, diagnostics, `${event.id}.position`);
+            const durationTicks = ticks(event.duration, tpq, diagnostics, `${event.id}.duration`);
+            if (event.kind === "rest") continue;
+            if (event.kind === "note") {
+              addNote(notes, openTies, {
+                sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
+                measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
+                pitch: event.pitch, soundingPitch: event.soundingPitch, startTick, durationTicks, velocity, percussion,
+                tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
+              }, diagnostics);
+              continue;
+            }
+            for (const [toneIndex, tone] of event.tones.entries()) {
+              addNote(notes, openTies, {
+                sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
+                measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
+                pitch: tone.pitch, soundingPitch: tone.soundingPitch, startTick, durationTicks, velocity, percussion,
+                tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
+              }, diagnostics);
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const [key, note] of openTies) {
+    diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie start ${note.sourceId} has no matching stop` });
+    void key;
+  }
+  notes.sort((left, right) => left.startTick - right.startTick || left.partId.localeCompare(right.partId) || left.staffNumber - right.staffNumber || left.voiceNumber - right.voiceNumber || left.sourceId.localeCompare(right.sourceId));
+  const tracks: PlaybackTrack[] = [];
+  for (const part of score.parts) {
+    for (const staff of part.staves) {
+      tracks.push({
+        partId: part.id, name: part.name, staffNumber: staff.number,
+        ...(part.instrumentId === undefined ? {} : { instrumentId: part.instrumentId }),
+        percussion: partIsPercussion(score, part),
+        notes: notes.filter((note) => note.partId === part.id && note.staffNumber === staff.number),
+      });
+    }
+  }
+  const playbackMeasures: PlaybackMeasure[] = occurrences.map((occurrence) => {
+    const measure = measures[occurrence.measureIndex];
+    return { index: occurrence.measureIndex, number: measure?.number ?? String(occurrence.measureIndex + 1), occurrence: occurrence.occurrence, startTick: occurrence.startTick, durationTicks: occurrence.durationTicks };
+  });
+  const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
+  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, tracks, notes, diagnostics };
+}

@@ -36,6 +36,10 @@ export function makeTempo(beatsPerMinute: number, beatUnit: number, dots?: numbe
   return { beatsPerMinute, beatUnit, ...(dots === undefined ? {} : { dots }) };
 }
 
+export function makeBarline(input: { readonly location: Barline["location"]; readonly style?: string; readonly repeat?: Barline["repeat"] }): Barline {
+  return { location: input.location, ...(input.style === undefined ? {} : { style: input.style }), ...(input.repeat === undefined ? {} : { repeat: input.repeat }) };
+}
+
 export function makeAttributes(input: { readonly clef?: Clef; readonly key?: KeySignature; readonly time?: TimeSignature; readonly tempo?: Tempo }): MeasureAttributes {
   return {
     ...(input.clef === undefined ? {} : { clef: input.clef }),

@@ -1,0 +1,77 @@
+import type { Diagnostic, KeySignature, TimeSignature, Tempo } from "../model.js";
+import type { Pitch } from "../pitch.js";
+
+export interface PlaybackOptions {
+  readonly ticksPerQuarter?: number;
+  readonly defaultTempo?: Tempo;
+  readonly defaultVelocity?: number;
+  readonly maxMeasures?: number;
+}
+
+export interface PlaybackNote {
+  readonly id: string;
+  readonly sourceId: string;
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly voiceNumber: number;
+  readonly measureIndex: number;
+  readonly measureNumber: string;
+  readonly occurrence: number;
+  readonly pitch: Pitch;
+  readonly soundingPitch: Pitch;
+  readonly startTick: number;
+  readonly durationTicks: number;
+  readonly endTick: number;
+  readonly velocity: number;
+  readonly channel: number;
+  readonly percussion: boolean;
+  readonly midiNote: number;
+  readonly tieGroup?: string;
+}
+
+export interface PlaybackTrack {
+  readonly partId: string;
+  readonly name: string;
+  readonly staffNumber: number;
+  readonly instrumentId?: string;
+  readonly percussion: boolean;
+  readonly notes: readonly PlaybackNote[];
+}
+
+export interface TempoEvent {
+  readonly tick: number;
+  readonly microsecondsPerQuarter: number;
+  readonly beatsPerMinute: number;
+  readonly beatUnit: number;
+}
+
+export interface TimeSignatureEvent {
+  readonly tick: number;
+  readonly time: TimeSignature;
+}
+
+export interface KeySignatureEvent {
+  readonly tick: number;
+  readonly key: KeySignature;
+}
+
+export interface PlaybackMeasure {
+  readonly index: number;
+  readonly number: string;
+  readonly occurrence: number;
+  readonly startTick: number;
+  readonly durationTicks: number;
+}
+
+export interface PlaybackTimeline {
+  readonly version: "0.1.0";
+  readonly ticksPerQuarter: number;
+  readonly durationTicks: number;
+  readonly tempoEvents: readonly TempoEvent[];
+  readonly timeSignatureEvents: readonly TimeSignatureEvent[];
+  readonly keySignatureEvents: readonly KeySignatureEvent[];
+  readonly measures: readonly PlaybackMeasure[];
+  readonly tracks: readonly PlaybackTrack[];
+  readonly notes: readonly PlaybackNote[];
+  readonly diagnostics: readonly Diagnostic[];
+}
