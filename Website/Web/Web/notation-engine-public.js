@@ -18387,6 +18387,14 @@ var MSharingNotationEngine = (() => {
     return { step, octave, ...notehead === void 0 ? {} : { notehead }, ...stem === void 0 ? {} : { stem } };
   }
   var DRUM_DISPLAY = {
+    27: display("C", 6, "x", "up"),
+    28: display("D", 6, "x", "up"),
+    29: display("E", 6, "x", "up"),
+    30: display("F", 6, "x", "up"),
+    31: display("G", 6, "x", "up"),
+    32: display("A", 6, "x", "up"),
+    33: display("B", 6, "x", "up"),
+    34: display("C", 7, "x", "up"),
     35: display("F", 4, void 0, "down"),
     36: display("F", 4, void 0, "down"),
     37: display("C", 5, "x", "up"),
@@ -18433,7 +18441,13 @@ var MSharingNotationEngine = (() => {
     78: display("B", 5, "x", "up"),
     79: display("B", 5, "x", "up"),
     80: display("B", 5, "x", "up"),
-    81: display("B", 5, "x", "up")
+    81: display("B", 5, "x", "up"),
+    82: display("D", 6, "x", "up"),
+    83: display("E", 6, "x", "up"),
+    84: display("F", 6, "x", "up"),
+    85: display("G", 6, "x", "up"),
+    86: display("F", 4, void 0, "down"),
+    87: display("F", 4, void 0, "down")
   };
   function drumDisplayFor(note) {
     return DRUM_DISPLAY[note];

@@ -614,3 +614,11 @@ so a run of eighths is beamed across the beat groups instead of one eighth at
 a time.
 
 Verification: `npm test` passes **99/99** tests.
+
+## 2026-12-07 — GM2 percussion keys
+
+`DRUM_DISPLAY` now covers GM1 35-81 and the GM2 range 27-34 and 82-87 (high Q
+through metronome bell, shaker through open surdo), with high percussion on
+ledger positions and the two surdos on the low F line.
+
+Verification: `npm test` passes **99/99** tests.

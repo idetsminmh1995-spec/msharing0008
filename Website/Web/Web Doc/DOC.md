@@ -1264,3 +1264,8 @@ cutting each other short. Engine tests are **98/98**. Production pages load `not
 
 5/8, 7/8 and 8/8 now use 2+3, 2+2+3 and 3+3+2 automatic beam groups. Engine
 tests are **99/99**. Production pages load `notation-engine-public.js?v=2026-12-07ba`.
+
+## 2026-12-07 — GM2 percussion keys
+
+GM2's added percussion keys 27-34 and 82-87 now have staff positions and
+noteheads. Engine tests are **99/99**. Production pages load `notation-engine-public.js?v=2026-12-07bb`.

@@ -485,6 +485,14 @@ format-matrix checks are in the suite.
   those boundaries, so a run of eighths is beamed across the beat groups
   instead of one eighth at a time.
 
+## 5z. 2026-12-07 GM2 percussion keys
+
+- **GM2's added percussion keys are mapped.** `DRUM_DISPLAY` now covers GM1
+  35-81 and the GM2 range 27-34 and 82-87 (high Q through metronome bell,
+  shaker through open surdo), with high percussion on ledger positions and the
+  two surdos on the low F line. A GM2 drum note gets a notehead and a staff
+  position instead of an unpositioned fallback.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -503,7 +511,8 @@ format-matrix checks are in the suite.
   are beat groups, not the source file's original grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
-  GM2/XG/GS drum extensions are not read.
+  GM2 percussion keys are mapped; XG/GS drum-bank extensions and their SysEx
+  kit maps are not read.
 - MusicXML percussion without `<midi-unpitched>` infers both its notehead and
   its GM sounding key from the display pitch; an ambiguous display pitch picks
   the first head-bearing GM entry.

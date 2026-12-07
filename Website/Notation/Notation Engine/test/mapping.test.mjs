@@ -147,11 +147,13 @@ test("a guitar profile writes an octave above the sounding MIDI pitch", () => {
   assert.equal(timeline.notes[0].midiNote, 48);
 });
 
-test("the GM drum map covers every key from 35 through 81", () => {
-  assert.equal(Object.keys(DRUM_DISPLAY).length, 47);
+test("the GM drum map covers GM1 35-81 and GM2 27-34, 82-87", () => {
+  assert.equal(Object.keys(DRUM_DISPLAY).length, 61);
   assert.deepEqual(drumDisplayFor(42), { step: "G", octave: 5, notehead: "x", stem: "up" });
   assert.deepEqual(drumDisplayFor(60), { step: "C", octave: 5, stem: "up" });
   assert.deepEqual(drumDisplayFor(81), { step: "B", octave: 5, notehead: "x", stem: "up" });
+  assert.deepEqual(drumDisplayFor(27), { step: "C", octave: 6, notehead: "x", stem: "up" });
+  assert.deepEqual(drumDisplayFor(87), { step: "F", octave: 4, stem: "down" });
 });
 
 test("MIDI drum notes keep their display pitch and their sounding GM key", () => {

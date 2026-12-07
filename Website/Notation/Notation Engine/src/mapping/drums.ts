@@ -11,8 +11,16 @@ function display(step: Pitch["step"], octave: number, notehead?: string, stem?: 
   return { step, octave, ...(notehead === undefined ? {} : { notehead }), ...(stem === undefined ? {} : { stem }) };
 }
 
-/** General MIDI percussion keys 35-81 and their staff notation. */
+/** General MIDI percussion keys (GM1 35-81 and GM2 27-34, 82-87) and their staff notation. */
 export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
+  27: display("C", 6, "x", "up"),
+  28: display("D", 6, "x", "up"),
+  29: display("E", 6, "x", "up"),
+  30: display("F", 6, "x", "up"),
+  31: display("G", 6, "x", "up"),
+  32: display("A", 6, "x", "up"),
+  33: display("B", 6, "x", "up"),
+  34: display("C", 7, "x", "up"),
   35: display("F", 4, undefined, "down"),
   36: display("F", 4, undefined, "down"),
   37: display("C", 5, "x", "up"),
@@ -60,6 +68,12 @@ export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
   79: display("B", 5, "x", "up"),
   80: display("B", 5, "x", "up"),
   81: display("B", 5, "x", "up"),
+  82: display("D", 6, "x", "up"),
+  83: display("E", 6, "x", "up"),
+  84: display("F", 6, "x", "up"),
+  85: display("G", 6, "x", "up"),
+  86: display("F", 4, undefined, "down"),
+  87: display("F", 4, undefined, "down"),
 };
 
 export function drumDisplayFor(note: number): DrumDisplay | undefined {
