@@ -351,3 +351,40 @@ measure 1, matching the reference sheet.
 Verification: 55 engine tests pass; browser bundle rebuilt; local Editor and
 Create Video both render the drum fixture with the title, composer, `♩ = 30`,
 and shared kick/hi-hat stems. Video preview has no sheet title/composer.
+
+## 2026-12-07 — Instrument, drum, and transpose mapping
+
+The Notation Engine now has one mapping layer under `src/mapping/`:
+
+- `profileForMidiProgram()` maps all 128 General MIDI programs to a name,
+  family, default clef, and written-to-sounding transposition. Violin, viola,
+  cello, contrabass, timpani, trombone, tuba, and bassoon override the generic
+  family clef. `profileForInstrumentName()` handles names such as Cello, Drum
+  Kit, Guitar, and Bass when a MIDI track has no program change.
+- `readMidiFile()` records program changes in `MidiFile.programChanges`.
+  `midiToScore()` chooses the program in force at the first note of each
+  track/channel. A generic `Track N` name becomes the GM program name; a real
+  track name is kept. Channel 10 and drum-like names still use the percussion
+  profile.
+- `DRUM_DISPLAY` covers General MIDI percussion keys 35-81 with staff step,
+  octave, notehead, and stem. MIDI drum events draw the display pitch but keep
+  the original GM key as `soundingPitch`; playback therefore sounds MIDI 42
+  for a closed hi-hat instead of the G5 staff position.
+- MusicXML `<transpose>` now becomes `soundingPitch` (written pitch is
+  unchanged), including chord tones, `octave-change`, and `double`.
+- MusicXML unpitched notes linked to `<midi-instrument><midi-unpitched>` keep
+  that 1-based GM key as their sounding pitch. A part without a clef takes its
+  default from the instrument name or `<midi-program>`, then falls back to
+  treble.
+- MusicXML notehead names now cover `normal`, `x`, `cross`, `diamond`,
+  `triangle`, `inverted triangle`, `slash`, `square`, `circle-x`, and `none`.
+
+Verification: `npm test` passes **68/68** tests. The new `mapping.test.mjs`
+checks GM names and clefs, program-change parsing, guitar written octave,
+drum keys 35/42/49/60/81, drum playback keys, MusicXML transpose on a note and
+on a chord, `<midi-unpitched>` playback, instrument-name and MIDI-program
+default clefs, and notehead mapping.
+
+Still outside this pass: MIDI bank-select controllers and GM2/XG/GS drum
+extensions, per-note program splits inside one track/channel, percussion
+notehead inference when `<notehead>` is absent, and TAB string/fret mapping.

@@ -246,6 +246,41 @@ format-matrix checks are in the suite.
   glyph form is `createGlyphLibrary(bytes).glyphSvg(name, options)`; the
   low-level `glyphSvg(font, name, options)` is an engine-internal/test form.
 
+## 5a. 2026-12-07 mapping pass
+
+- **A General MIDI instrument profile is now the mapping authority.** The new
+  `src/mapping/` layer owns GM program names, family, default clef, and
+  written-to-sounding transposition. `profileForMidiProgram()` covers 0-127;
+  violin, viola, cello, contrabass, timpani, trombone, tuba, and bassoon carry
+  their own clef overrides rather than inheriting a generic string or brass
+  clef. A generic `Track N` name becomes the program name; a real track name is
+  kept.
+- **MIDI program changes are read.** `MidiFile.programChanges` records track,
+  channel, tick, and program. `midiToScore()` selects the program in force at
+  the first note of each track/channel, and channel 10 or a drum-like track
+  name still wins over the program.
+- **The drum map is complete for GM keys 35-81.** `src/mapping/drums.ts`
+  carries staff position, notehead, and stem for every General MIDI percussion
+  key. A drum event keeps its display pitch for engraving and the original GM
+  key as `soundingPitch`, so playback sounds the drum rather than the staff
+  position.
+- **MusicXML transpose is applied to sounding pitch.** `<transpose>` (including
+  `octave-change` and `double`) becomes `soundingPitch`; the written `pitch`
+  stays what the file says. Chord tones carry their own sounding pitches. A
+  transposing part therefore draws written notation while playback uses the
+  sounding pitch.
+- **MusicXML unpitched instruments keep their GM key.** A note linked by
+  `<instrument id>` to a `<midi-instrument><midi-unpitched>` takes that
+  1-based GM key as `soundingPitch`. The drum fixture now plays closed hi-hat
+  as MIDI 42 while still drawing G5.
+- **Default clefs follow the instrument.** A part with no clef takes the
+  default from its instrument name, or from `<midi-program>` when the name is
+  generic, before falling back to treble. This keeps a Cello part on bass clef
+  and a Viola part on alto clef.
+- **MusicXML notehead names are wider.** `normal`, `x`, `cross`, `diamond`,
+  `triangle`, `inverted triangle`, `slash`, `square`, `circle-x`, and `none`
+  map to the matching SMuFL notehead.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Chord accidental columns: one accidental is placed per event, not one column
@@ -260,10 +295,16 @@ format-matrix checks are in the suite.
   current renderer. Score title/composer and metronome tempo marks are now
   drawn; single-part part names are suppressed and measure numbers appear at
   system starts after measure 1.
-- MusicXML `<transpose>` is diagnosed but not applied to sounding pitch.
 - MIDI notation is a generated preview: it does not recover original
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.
+- MIDI bank-select controllers (CC 0/32) and GM2/XG/GS drum extensions are not
+  read; a track/channel uses the program in force at its first note, not a
+  per-note program split.
+- MusicXML percussion without `<midi-unpitched>` keeps its display pitch for
+  playback; a drum notehead is not inferred when `<notehead>` is absent.
+- TAB string/fret mapping and part-group bracket mapping remain outside the
+  current renderer.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters; cross-beat and tuplet-aware beaming
   is not modeled.

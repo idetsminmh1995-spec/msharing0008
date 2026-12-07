@@ -23,6 +23,7 @@ Writer -> Notation public API -> { SVG/layout, PlaybackTimeline } -> Video/Sound
 | `engraving` | Note/rest/beam/accidental/mark geometry |
 | `layout` | Measure/system/page composition and layout JSON |
 | `render` | Deterministic SVG |
+| `mapping` | General MIDI instrument profiles, default clefs, written/sounding transposition, and the GM drum table |
 | `read` | Format readers; `readScore()` text-or-bytes dispatch |
 | `timeline` | Playback timeline |
 | `api` | Public entry points and version |

@@ -79,11 +79,14 @@ export function noteheadGlyphFor(base: number, notehead: string | undefined): st
   const name = notehead?.trim().toLowerCase();
   const half = base === 1 || base === 2;
   switch (name) {
+    case "normal": return noteheadGlyph(base);
     case "x": return half ? "noteheadXHalf" : "noteheadXBlack";
+    case "cross": return half ? "noteheadPlusHalf" : "noteheadPlusBlack";
     case "diamond": return half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
     case "triangle": return "noteheadTriangleUpBlack";
     case "inverted triangle": return "noteheadTriangleDownBlack";
     case "slash": return "noteheadSlashHorizontalEnds";
+    case "square": return half ? "noteheadSquareWhite" : "noteheadSquareBlack";
     case "none": return "noteheadNull";
     case "circle-x": return "noteheadCircleX";
     default: return noteheadGlyph(base);

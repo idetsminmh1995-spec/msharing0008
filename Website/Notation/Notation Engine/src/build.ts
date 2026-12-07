@@ -102,6 +102,7 @@ export interface ChordInput {
   readonly position: Fraction;
   readonly writtenDuration: WrittenDuration;
   readonly pitches: readonly Pitch[];
+  readonly soundingPitches?: readonly Pitch[];
   readonly toneTies?: readonly (Tie | undefined)[];
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
@@ -122,7 +123,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     tones: input.pitches.map((tonePitch, index) => ({
       id: `${input.id}-${index + 1}`,
       pitch: tonePitch,
-      soundingPitch: tonePitch,
+      soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
       ...(input.toneTies?.[index] === undefined ? {} : { tie: input.toneTies[index] }),
     })),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),

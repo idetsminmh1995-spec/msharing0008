@@ -27,6 +27,13 @@ export interface MidiKeySignature {
   readonly mode: "major" | "minor";
 }
 
+export interface MidiProgramChange {
+  readonly track: number;
+  readonly channel: number;
+  readonly tick: number;
+  readonly program: number;
+}
+
 export interface MidiTrack {
   readonly index: number;
   readonly name?: string;
@@ -41,6 +48,7 @@ export interface MidiFile {
   readonly tempos: readonly MidiTempo[];
   readonly timeSignatures: readonly MidiTimeSignature[];
   readonly keySignatures: readonly MidiKeySignature[];
+  readonly programChanges?: readonly MidiProgramChange[];
 }
 
 class Reader {
@@ -78,7 +86,7 @@ class Reader {
   }
 }
 
-function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], diagnostics: Diagnostic[]): MidiTrack {
+function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], diagnostics: Diagnostic[]): MidiTrack {
   let tick = 0;
   let runningStatus = 0;
   let name: string | undefined;
@@ -126,8 +134,12 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
       }
       continue;
     }
+    if (kind === 0xc0) {
+      programChanges.push({ track: trackIndex, channel, tick, program: reader.byte() });
+      continue;
+    }
     if (kind === 0xa0 || kind === 0xb0 || kind === 0xe0) { reader.skip(2); continue; }
-    if (kind === 0xc0 || kind === 0xd0) { reader.skip(1); continue; }
+    if (kind === 0xd0) { reader.skip(1); continue; }
     throw new RangeError(`Unsupported MIDI status 0x${status.toString(16)}`);
   }
   for (const [key, started] of open) {
@@ -154,6 +166,7 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
     const tempos: MidiTempo[] = [];
     const timeSignatures: MidiTimeSignature[] = [];
     const keySignatures: MidiKeySignature[] = [];
+    const programChanges: MidiProgramChange[] = [];
     const tracks: MidiTrack[] = [];
     for (let index = 0; index < trackCount; index += 1) {
       if (reader.offset + 8 > bytes.length) throw new RangeError("MIDI track chunk is truncated");
@@ -162,10 +175,10 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
       if (id !== 0x4d54726b) throw new RangeError("Expected a MIDI MTrk chunk");
       const end = reader.offset + length;
       if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, diagnostics));
+      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, diagnostics));
       reader.offset = end;
     }
-    return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures }, diagnostics };
+    return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges }, diagnostics };
   } catch (error) {
     diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
     return { format: "midi", diagnostics };

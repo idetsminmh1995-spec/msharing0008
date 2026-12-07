@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  DRUM_DISPLAY, GM_PROGRAM_NAMES, buildPlaybackTimeline, drumDisplayFor, layoutScore,
+  midiToScore, noteheadGlyphFor, profileForInstrumentName, profileForMidiProgram, readMidiFile, readMusicXml,
+} from "../dist/index.js";
+
+function midiFile(overrides = {}) {
+  return {
+    format: 0,
+    ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Track 1", eventCount: 2 }],
+    notes: [{ track: 0, channel: 0, note: 48, velocity: 100, startTick: 0, endTick: 480 }],
+    tempos: [{ tick: 0, microsecondsPerQuarter: 500000 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    keySignatures: [],
+    ...overrides,
+  };
+}
+
+test("GM program profiles choose names, clefs, and written transposition", () => {
+  assert.equal(GM_PROGRAM_NAMES.length, 128);
+  assert.equal(profileForMidiProgram(0).name, "Acoustic Grand Piano");
+  assert.deepEqual(profileForMidiProgram(40).clef, { sign: "G", line: 2 });
+  assert.deepEqual(profileForMidiProgram(41).clef, { sign: "C", line: 3 });
+  assert.deepEqual(profileForMidiProgram(42).clef, { sign: "F", line: 4 });
+  assert.equal(profileForMidiProgram(24).transposeChromatic, -12);
+  assert.equal(profileForInstrumentName("Drum Kit")?.percussion, true);
+  assert.equal(profileForInstrumentName("Cello")?.clef.sign, "F");
+});
+
+test("MIDI program changes are read and drive the generated part", () => {
+  const bytes = [];
+  const u16 = (value) => bytes.push((value >> 8) & 255, value & 255);
+  const u32 = (value) => bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255);
+  const track = [0x00, 0xc0, 0x2a, 0x00, 0x90, 0x30, 0x64, 0x83, 0x60, 0x80, 0x30, 0x40, 0x00, 0xff, 0x2f, 0x00];
+  bytes.push(0x4d, 0x54, 0x68, 0x64); u32(6); u16(0); u16(1); u16(480);
+  bytes.push(0x4d, 0x54, 0x72, 0x6b); u32(track.length); bytes.push(...track);
+  const parsed = readMidiFile(new Uint8Array(bytes));
+  assert.deepEqual(parsed.midi.programChanges, [{ track: 0, channel: 0, tick: 0, program: 42 }]);
+  const score = midiToScore(parsed.midi);
+  assert.equal(score.parts[0].name, "Cello");
+  assert.deepEqual(score.parts[0].staves[0].measures[0].attributes.clef, { sign: "F", line: 4 });
+});
+
+test("a guitar profile writes an octave above the sounding MIDI pitch", () => {
+  const score = midiToScore(midiFile({ programChanges: [{ track: 0, channel: 0, tick: 0, program: 24 }] }));
+  const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.pitch.octave, 4);
+  assert.equal(event.soundingPitch.octave, 3);
+  const timeline = buildPlaybackTimeline(score);
+  assert.equal(timeline.notes[0].midiNote, 48);
+});
+
+test("the GM drum map covers every key from 35 through 81", () => {
+  assert.equal(Object.keys(DRUM_DISPLAY).length, 47);
+  assert.deepEqual(drumDisplayFor(42), { step: "G", octave: 5, notehead: "x", stem: "up" });
+  assert.deepEqual(drumDisplayFor(60), { step: "C", octave: 5, stem: "up" });
+  assert.deepEqual(drumDisplayFor(81), { step: "B", octave: 5, notehead: "x", stem: "up" });
+});
+
+test("MIDI drum notes keep their display pitch and their sounding GM key", () => {
+  const notes = [35, 42, 49, 60, 81].map((note, index) => ({
+    track: 0, channel: 9, note, velocity: 100, startTick: index * 120, endTick: index * 120 + 120,
+  }));
+  const score = midiToScore(midiFile({
+    tracks: [{ index: 0, name: "Drums", eventCount: notes.length }],
+    notes,
+  }));
+  const events = score.parts[0].staves[0].measures[0].voices.flatMap((voice) => voice.events);
+  assert.deepEqual(events.map((event) => event.soundingPitch.step), ["B", "F", "C", "C", "A"]);
+  const timeline = buildPlaybackTimeline(score);
+  assert.deepEqual(timeline.notes.map((note) => note.midiNote), [35, 42, 49, 60, 81]);
+  const layout = layoutScore(score);
+  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXBlack").length, 3);
+});
+
+test("a named MusicXML instrument supplies its default clef when the file omits one", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Cello</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].attributes.clef, { sign: "F", line: 4 });
+});
+
+test("a MusicXML midi-program supplies a default clef for a generic part name", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Part 1</part-name><midi-instrument id="P1-I1"><midi-program>43</midi-program></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].attributes.clef, { sign: "F", line: 4 });
+});
+
+test("MusicXML unpitched instruments keep the GM key as their sounding pitch", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name><score-instrument id="P1-I43"><instrument-name>Closed Hi-Hat</instrument-name></score-instrument><midi-instrument id="P1-I43"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>43</midi-unpitched></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="P1-I43"/><voice>1</voice><type>quarter</type><notehead>x</notehead></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.pitch, { step: "G", alter: 0, octave: 5 });
+  assert.deepEqual(event.soundingPitch, { step: "F", alter: 1, octave: 2 });
+  const timeline = buildPlaybackTimeline(parsed.score);
+  assert.equal(timeline.notes[0].midiNote, 42);
+});
+
+test("MusicXML transpose changes sounding pitch without moving the written note", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Clarinet</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><transpose><chromatic>-2</chromatic><diatonic>-1</diatonic></transpose></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.deepEqual(parsed.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.pitch, { step: "C", alter: 0, octave: 5 });
+  assert.deepEqual(event.soundingPitch, { step: "B", alter: -1, octave: 4 });
+  const timeline = buildPlaybackTimeline(parsed.score);
+  assert.equal(timeline.notes[0].midiNote, 70);
+});
+
+test("MusicXML transpose applies to every chord tone", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Clarinet</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><transpose><chromatic>-2</chromatic><diatonic>-1</diatonic></transpose></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const chord = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(chord.kind, "chord");
+  assert.deepEqual(chord.tones.map((tone) => tone.soundingPitch), [
+    { step: "B", alter: -1, octave: 4 },
+    { step: "D", alter: 0, octave: 5 },
+  ]);
+});
+
+test("MusicXML notehead names map to the matching SMuFL notehead", () => {
+  assert.equal(noteheadGlyphFor(4, "cross"), "noteheadPlusBlack");
+  assert.equal(noteheadGlyphFor(4, "square"), "noteheadSquareBlack");
+  assert.equal(noteheadGlyphFor(2, "square"), "noteheadSquareWhite");
+  assert.equal(noteheadGlyphFor(4, "normal"), "noteheadBlack");
+});

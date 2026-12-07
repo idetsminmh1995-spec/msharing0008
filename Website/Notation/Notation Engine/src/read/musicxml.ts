@@ -9,7 +9,7 @@ import {
   makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration,
 } from "../build.js";
 import type { DurationBase, TupletRatio, WrittenDuration } from "../duration.js";
-import { pitch, type Pitch } from "../pitch.js";
+import { pitch, transposePitch, type Pitch } from "../pitch.js";
 import { validateScore } from "../validate.js";
 import { attribute, child, children, localName, parseXml, textOf, type XmlElement } from "./xml.js";
 
@@ -18,6 +18,7 @@ import { readAbc } from "./abc.js";
 import { readMei } from "./mei.js";
 import { readMscz, readMuseScore } from "./musescore.js";
 import { readMidiFile } from "./midi.js";
+import { profileForInstrumentName, profileForMidiProgram } from "../mapping/instruments.js";
 export type { ReadOptions, ReadResult } from "./types.js";
 
 const DEFAULT_MAX_BYTES = 20_000_000;
@@ -25,12 +26,18 @@ const TYPE_BASE: Readonly<Record<string, DurationBase>> = {
   whole: 1, half: 2, quarter: 4, eighth: 8, "16th": 16, "32nd": 32, "64th": 64, "128th": 128,
 };
 
+interface Transpose {
+  readonly chromatic: number;
+  readonly diatonic: number;
+}
+
 interface CurrentAttributes {
   divisions: number;
   staves: number;
   clefs: Map<number, Clef>;
   keys: Map<number, KeySignature>;
   times: Map<number, TimeSignature>;
+  transposes: Map<number, Transpose>;
 }
 
 interface PartInfo {
@@ -38,6 +45,8 @@ interface PartInfo {
   readonly name: string;
   readonly staves: number;
   readonly percussion?: boolean;
+  readonly midiProgram?: number;
+  readonly midiUnpitched?: ReadonlyMap<string, number>;
 }
 
 function partLooksPercussion(scorePart: XmlElement, name: string): boolean {
@@ -47,6 +56,17 @@ function partLooksPercussion(scorePart: XmlElement, name: string): boolean {
     if (child(midi, "midi-unpitched") !== undefined) return true;
   }
   return false;
+}
+
+function midiPitchFromNumber(note: number): Pitch {
+  const octave = Math.floor(note / 12) - 1;
+  const pitchClass = ((note % 12) + 12) % 12;
+  const spellings: readonly [Pitch["step"], number][] = [
+    ["C", 0], ["C", 1], ["D", 0], ["E", -1], ["E", 0], ["F", 0],
+    ["F", 1], ["G", 0], ["A", -1], ["A", 0], ["B", -1], ["B", 0],
+  ];
+  const [step, alter] = spellings[pitchClass]!;
+  return pitch(step, alter, octave);
 }
 
 function integer(value: string | undefined, fallback: number): number {
@@ -73,6 +93,17 @@ function parseClef(element: XmlElement): Clef | undefined {
   const line = textAt(element, "line");
   const octave = textAt(element, "clef-octave-change");
   return makeClef(mapped, line === undefined ? undefined : integer(line, 0), octave === undefined ? undefined : integer(octave, 0));
+}
+
+function parseTranspose(element: XmlElement): Transpose | undefined {
+  const chromatic = integer(textAt(element, "chromatic"), 0);
+  const diatonic = integer(textAt(element, "diatonic"), 0);
+  const octaveChange = integer(textAt(element, "octave-change"), 0);
+  const double = textAt(element, "double") === "yes";
+  const semitones = chromatic + octaveChange * 12 + (double ? 12 : 0);
+  const steps = diatonic + octaveChange * 7 + (double ? 7 : 0);
+  if (semitones === 0 && steps === 0) return undefined;
+  return { chromatic: semitones, diatonic: steps };
 }
 
 function parseKey(element: XmlElement): KeySignature | undefined {
@@ -117,10 +148,10 @@ function applyAttributes(element: XmlElement, current: CurrentAttributes, diagno
   }
   const transpose = child(element, "transpose");
   if (transpose !== undefined) {
-    const chromatic = textAt(transpose, "chromatic");
-    if (chromatic !== undefined && integer(chromatic, 0) !== 0) {
-      diagnostics.push({ code: "UNSUPPORTED_TRANSPOSE", severity: "warning", message: "MusicXML transpose is not applied to sounding pitch yet" });
-    }
+    const number = Math.max(1, Math.min(current.staves, integer(attribute(transpose, "number"), 1)));
+    const parsed = parseTranspose(transpose);
+    if (parsed === undefined) current.transposes.delete(number);
+    else current.transposes.set(number, parsed);
   }
 }
 
@@ -230,6 +261,8 @@ function noteToEvent(
   position: Fraction,
   divisions: number,
   diagnostics: Diagnostic[],
+  transpose?: Transpose,
+  midiUnpitchedByInstrument?: ReadonlyMap<string, number>,
 ): ScoreEvent | undefined {
   const isRest = child(note, "rest") !== undefined;
   if (child(note, "grace") !== undefined) {
@@ -241,6 +274,21 @@ function noteToEvent(
   if (isRest) return makeRest({ id, position, writtenDuration });
   const parsedPitch = parsePitch(note, diagnostics);
   if (parsedPitch === undefined) return undefined;
+  const instrumentId = attribute(child(note, "instrument"), "id");
+  const midiUnpitched = child(note, "unpitched") === undefined || instrumentId === undefined
+    ? undefined
+    : midiUnpitchedByInstrument?.get(instrumentId);
+  let soundingPitch: Pitch | undefined;
+  if (midiUnpitched !== undefined) {
+    if (midiUnpitched >= 1 && midiUnpitched <= 128) soundingPitch = midiPitchFromNumber(midiUnpitched - 1);
+    else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
+  } else if (transpose !== undefined && child(note, "unpitched") === undefined) {
+    try {
+      soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);
+    } catch {
+      diagnostics.push({ code: "INVALID_TRANSPOSE", severity: "warning", message: "MusicXML transpose is outside the supported pitch range" });
+    }
+  }
   const tie = parseTie(note);
   const slur = parseSlur(note);
   const lyrics = parseLyrics(note);
@@ -252,6 +300,7 @@ function noteToEvent(
   const beam = parseBeam(note);
   return makeNote({
     id, position, writtenDuration, pitch: parsedPitch,
+    ...(soundingPitch === undefined ? {} : { soundingPitch }),
     ...(tie === undefined ? {} : { tie }),
     ...(slur === undefined ? {} : { slur }),
     ...(lyrics.length === 0 ? {} : { lyrics }),
@@ -269,7 +318,9 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
   if (existing.kind === "note") {
     return makeChord({
       id: existing.id, position: existing.position, writtenDuration: existing.writtenDuration,
-      pitches: [existing.pitch, next.pitch], toneTies: [existing.tie, next.tie],
+      pitches: [existing.pitch, next.pitch],
+      soundingPitches: [existing.soundingPitch, next.soundingPitch],
+      toneTies: [existing.tie, next.tie],
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
@@ -283,6 +334,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
     return makeChord({
       id: existing.id, position: existing.position, writtenDuration: existing.writtenDuration,
       pitches: [...existing.tones.map((tone) => tone.pitch), next.pitch],
+      soundingPitches: [...existing.tones.map((tone) => tone.soundingPitch), next.soundingPitch],
       toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
@@ -359,10 +411,13 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
   const staffCount = detectStaves(measureElements, info.staves);
   const percussion = info.percussion === true
     || measureElements.some((measure) => children(measure, "note").some((note) => child(note, "unpitched") !== undefined));
+  const namedProfile = profileForInstrumentName(info.name)
+    ?? (info.midiProgram === undefined ? undefined : profileForMidiProgram(info.midiProgram - 1));
+  const defaultClef = namedProfile?.clef ?? makeClef("G", 2);
   const current: CurrentAttributes = {
     divisions: 1, staves: staffCount,
-    clefs: new Map([[1, percussion ? makeClef("percussion") : makeClef("G", 2)], ...(staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)] as [number, Clef]] : [])]),
-    keys: new Map([[1, makeKey(0)]]), times: new Map([[1, makeTime(4, 4)]]),
+    clefs: new Map([[1, percussion ? makeClef("percussion") : defaultClef], ...(staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)] as [number, Clef]] : [])]),
+    keys: new Map([[1, makeKey(0)]]), times: new Map([[1, makeTime(4, 4)]]), transposes: new Map(),
   };
   const staffMeasures = new Map<number, Measure[]>();
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) staffMeasures.set(staffNumber, []);
@@ -417,13 +472,13 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
       if (isChord) {
         const previous = list[list.length - 1];
         if (previous !== undefined) {
-          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber) ?? current.transposes.get(1), info.midiUnpitched);
           if (next !== undefined) list[list.length - 1] = addChordTone(previous, next, diagnostics);
         } else {
           diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
         }
       } else {
-        const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+        const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber) ?? current.transposes.get(1), info.midiUnpitched);
         if (next !== undefined) {
           list.push(next);
           eventCount += 1;
@@ -517,7 +572,21 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     const id = attribute(scorePart, "id") ?? `P${partInfo.size + 1}`;
     const name = textAt(scorePart, "part-name") ?? id;
     const staves = Math.max(1, integer(textAt(scorePart, "staves"), 1));
-    partInfo.set(id, { id, name, staves, ...(partLooksPercussion(scorePart, name) ? { percussion: true } : {}) });
+    const midiUnpitched = new Map<string, number>();
+    let midiProgram: number | undefined;
+    for (const midi of children(scorePart, "midi-instrument")) {
+      const instrumentId = attribute(midi, "id");
+      const value = textAt(midi, "midi-unpitched");
+      if (instrumentId !== undefined && value !== undefined) midiUnpitched.set(instrumentId, integer(value, 0));
+      const program = textAt(midi, "midi-program");
+      if (midiProgram === undefined && program !== undefined) midiProgram = integer(program, 0);
+    }
+    partInfo.set(id, {
+      id, name, staves,
+      ...(partLooksPercussion(scorePart, name) ? { percussion: true } : {}),
+      ...(midiProgram === undefined ? {} : { midiProgram }),
+      ...(midiUnpitched.size === 0 ? {} : { midiUnpitched }),
+    });
   }
   const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
   const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");

@@ -1,0 +1,72 @@
+import type { Pitch } from "../pitch.js";
+
+export interface DrumDisplay {
+  readonly step: Pitch["step"];
+  readonly octave: number;
+  readonly notehead?: string;
+  readonly stem?: "up" | "down";
+}
+
+function display(step: Pitch["step"], octave: number, notehead?: string, stem?: "up" | "down"): DrumDisplay {
+  return { step, octave, ...(notehead === undefined ? {} : { notehead }), ...(stem === undefined ? {} : { stem }) };
+}
+
+/** General MIDI percussion keys 35-81 and their staff notation. */
+export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
+  35: display("F", 4, undefined, "down"),
+  36: display("F", 4, undefined, "down"),
+  37: display("C", 5, "x", "up"),
+  38: display("C", 5, undefined, "up"),
+  39: display("C", 5, "x", "up"),
+  40: display("C", 5, undefined, "up"),
+  41: display("A", 4, undefined, "down"),
+  42: display("G", 5, "x", "up"),
+  43: display("A", 4, undefined, "down"),
+  44: display("G", 5, "x", "up"),
+  45: display("B", 4, undefined, "down"),
+  46: display("G", 5, "x", "up"),
+  47: display("B", 4, undefined, "down"),
+  48: display("D", 5, undefined, "down"),
+  49: display("A", 5, "x", "up"),
+  50: display("D", 5, undefined, "down"),
+  51: display("F", 5, "x", "up"),
+  52: display("A", 5, "x", "up"),
+  53: display("F", 5, "x", "up"),
+  54: display("B", 5, "x", "up"),
+  55: display("A", 5, "x", "up"),
+  56: display("B", 5, "x", "up"),
+  57: display("A", 5, "x", "up"),
+  58: display("B", 5, "x", "up"),
+  59: display("F", 5, "x", "up"),
+  60: display("C", 5, undefined, "up"),
+  61: display("A", 4, undefined, "down"),
+  62: display("D", 5, undefined, "up"),
+  63: display("B", 4, undefined, "down"),
+  64: display("G", 4, undefined, "down"),
+  65: display("A", 4, undefined, "down"),
+  66: display("F", 4, undefined, "down"),
+  67: display("C", 5, "x", "up"),
+  68: display("A", 4, "x", "down"),
+  69: display("B", 5, "x", "up"),
+  70: display("B", 5, "x", "up"),
+  71: display("B", 5, "x", "up"),
+  72: display("B", 5, "x", "up"),
+  73: display("B", 5, "x", "up"),
+  74: display("B", 5, "x", "up"),
+  75: display("B", 5, "x", "up"),
+  76: display("B", 5, "x", "up"),
+  77: display("A", 5, "x", "up"),
+  78: display("B", 5, "x", "up"),
+  79: display("B", 5, "x", "up"),
+  80: display("B", 5, "x", "up"),
+  81: display("B", 5, "x", "up"),
+};
+
+export function drumDisplayFor(note: number): DrumDisplay | undefined {
+  return DRUM_DISPLAY[note];
+}
+
+export function drumDisplayKey(note: number): string | undefined {
+  const value = DRUM_DISPLAY[note];
+  return value === undefined ? undefined : `${value.step}${value.octave}:${value.notehead ?? ""}`;
+}

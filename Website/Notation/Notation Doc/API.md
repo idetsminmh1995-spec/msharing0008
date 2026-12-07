@@ -145,9 +145,45 @@ midiToScore(midi, options?): ScoreDocument
 `readMusicFile` dispatches by signature and extension. `ReadResult.format` is
 one of `musicxml`, `mxl`, `abc`, `mei`, `mscx`, `mscz`, `midi`, or `unknown`.
 Score readers return `score`; the MIDI reader returns a `MidiFile` timeline in
-`midi` (tempo, time signature, key signature, and note on/off pairs), and
-`midiToScore(midi)` turns that timeline into a generated `ScoreDocument`
+`midi` (tempo, time signature, key signature, note on/off pairs, and program
+changes), and `midiToScore(midi)` turns that timeline into a generated
+`ScoreDocument`
 preview. See `FORMAT_SUPPORT.md` for each format's declared subset and losses.
+
+## Instrument and percussion mapping
+
+```ts
+profileForMidiProgram(program): InstrumentProfile
+profileForInstrumentName(name): InstrumentProfile | undefined
+DRUM_PROFILE
+GM_PROGRAM_NAMES
+DRUM_DISPLAY
+drumDisplayFor(note): DrumDisplay | undefined
+drumDisplayKey(note): string | undefined
+writtenPitchForMidi(note, profile): Pitch
+```
+
+`InstrumentProfile` names the General MIDI program, its family, its default
+clef, and its written-to-sounding transposition. `profileForMidiProgram(42)`
+is the Cello profile with bass clef; `profileForInstrumentName("Drum Kit")`
+returns the percussion profile. MIDI program changes are read into
+`MidiFile.programChanges`; `midiToScore()` chooses the profile at the first
+note of each track/channel, keeps a real track name when one exists, and uses
+the program name for a generic `Track N` name. Channel 10 and drum-like track
+names always use the percussion profile.
+
+`DRUM_DISPLAY` covers General MIDI percussion keys 35-81. Each entry gives the
+staff step/octave, optional `x` notehead, and stem direction. The map is used
+for MIDI drum notation and is the public table a host can inspect. A MIDI
+drum event keeps the display pitch for engraving and the original GM key as
+`soundingPitch`, so playback uses the drum sound rather than the staff
+position.
+
+MusicXML `<transpose>` is applied to `soundingPitch` only; the drawn `pitch`
+stays written. This also applies to every chord tone. An unpitched MusicXML
+note linked to `<midi-instrument><midi-unpitched>` takes that 1-based GM key as
+its sounding pitch. A part with no clef takes the default clef from its
+instrument name or `<midi-program>`, falling back to treble.
 
 ## Playback timeline (Phase 6)
 

@@ -1,5 +1,5 @@
 import { fraction, compareFractions } from "../fraction.js";
-import { pitch, type Pitch } from "../pitch.js";
+import { pitch, transposePitch, type Pitch } from "../pitch.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import {
   makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makeScore,
@@ -7,6 +7,8 @@ import {
 } from "../build.js";
 import type { MeasureAttributes, ScoreDocument, ScoreEvent, Voice } from "../model.js";
 import type { MidiFile, MidiNote } from "./midi.js";
+import { DRUM_PROFILE, profileForInstrumentName, profileForMidiProgram, type InstrumentProfile } from "../mapping/instruments.js";
+import { drumDisplayFor, drumDisplayKey } from "../mapping/drums.js";
 
 export interface MidiScoreOptions {
   readonly title?: string;
@@ -18,38 +20,11 @@ interface NoteGroup {
   readonly channel: number;
   readonly name: string;
   readonly percussion: boolean;
+  readonly profile: InstrumentProfile;
   readonly notes: readonly MidiNote[];
 }
 
 const DURATION_BASES: readonly DurationBase[] = [1, 2, 4, 8, 16, 32, 64, 128];
-
-const DRUM_DISPLAY: Readonly<Record<number, { readonly step: Pitch["step"]; readonly octave: number; readonly notehead?: string; readonly stem?: "up" | "down" }>> = {
-  35: { step: "F", octave: 4, stem: "down" },
-  36: { step: "F", octave: 4, stem: "down" },
-  37: { step: "C", octave: 5, stem: "up" },
-  38: { step: "C", octave: 5, stem: "up" },
-  39: { step: "C", octave: 5, stem: "up" },
-  40: { step: "C", octave: 5, stem: "up" },
-  41: { step: "A", octave: 4, stem: "down" },
-  42: { step: "G", octave: 5, notehead: "x", stem: "up" },
-  43: { step: "A", octave: 4, stem: "down" },
-  44: { step: "G", octave: 5, notehead: "x", stem: "up" },
-  45: { step: "B", octave: 4, stem: "down" },
-  46: { step: "G", octave: 5, notehead: "x", stem: "up" },
-  47: { step: "B", octave: 4, stem: "down" },
-  48: { step: "D", octave: 5, stem: "down" },
-  49: { step: "A", octave: 5, notehead: "x", stem: "up" },
-  50: { step: "D", octave: 5, stem: "down" },
-  51: { step: "F", octave: 5, notehead: "x", stem: "up" },
-  52: { step: "A", octave: 5, notehead: "x", stem: "up" },
-  53: { step: "F", octave: 5, notehead: "x", stem: "up" },
-  54: { step: "B", octave: 5, notehead: "x", stem: "up" },
-  55: { step: "A", octave: 5, notehead: "x", stem: "up" },
-  56: { step: "B", octave: 5, notehead: "x", stem: "up" },
-  57: { step: "A", octave: 5, notehead: "x", stem: "up" },
-  58: { step: "B", octave: 5, stem: "up" },
-  59: { step: "F", octave: 5, notehead: "x", stem: "up" },
-};
 
 function midiPitch(note: number): Pitch {
   const octave = Math.floor(note / 12) - 1;
@@ -60,6 +35,12 @@ function midiPitch(note: number): Pitch {
   ];
   const [step, alter] = spellings[pitchClass]!;
   return pitch(step, alter, octave);
+}
+
+export function writtenPitchForMidi(note: MidiNote, profile: InstrumentProfile): Pitch {
+  const sounding = midiPitch(note.note);
+  if (profile.transposeChromatic === 0 && profile.transposeDiatonic === 0) return sounding;
+  return transposePitch(sounding, -profile.transposeChromatic, -profile.transposeDiatonic);
 }
 
 function durationForTicks(ticks: number, ticksPerQuarter: number): WrittenDuration | undefined {
@@ -74,6 +55,18 @@ function durationForTicks(ticks: number, ticksPerQuarter: number): WrittenDurati
     }
   }
   return best?.duration;
+}
+
+function programAt(midi: MidiFile, track: number, channel: number, tick: number): number | undefined {
+  const changes = (midi.programChanges ?? [])
+    .filter((change) => change.track === track && change.channel === channel)
+    .sort((left, right) => left.tick - right.tick);
+  let program: number | undefined;
+  for (const change of changes) {
+    if (change.tick <= tick) program = change.program;
+    else break;
+  }
+  return program ?? changes[0]?.program;
 }
 
 function groupsOf(midi: MidiFile): NoteGroup[] {
@@ -94,12 +87,21 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
     }
     for (const [channel, channelNotes] of [...byChannel.entries()].sort((left, right) => left[0] - right[0])) {
       const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
+      const firstTick = channelNotes.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
+      const program = programAt(midi, trackIndex, channel, firstTick);
+      const profile = percussion
+        ? DRUM_PROFILE
+        : program === undefined
+          ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0)
+          : profileForMidiProgram(program);
+      const genericName = trackName === undefined || /^Track \d+$/i.test(trackName);
       const suffix = byChannel.size > 1 ? ` · Ch ${channel + 1}` : "";
       groups.push({
         track: trackIndex,
         channel,
-        name: percussion ? "Drums" : `${trackName || `Track ${trackIndex + 1}`}${suffix}`,
+        name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}`,
         percussion,
+        profile,
         notes: channelNotes,
       });
     }
@@ -107,7 +109,7 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
   return groups;
 }
 
-function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string): Voice {
+function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string, profile: InstrumentProfile): Voice {
   const byStart = new Map<number, MidiNote[]>();
   for (const note of notes) {
     if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
@@ -127,19 +129,27 @@ function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureE
     const id = `${voiceId}-e${index + 1}`;
     if (group.length === 1) {
       const note = group[0]!;
-      events.push(makeNote({ id, position, writtenDuration: duration, pitch: midiPitch(note.note) }));
+      events.push(makeNote({
+        id, position, writtenDuration: duration,
+        pitch: writtenPitchForMidi(note, profile),
+        soundingPitch: midiPitch(note.note),
+      }));
     } else {
-      events.push(makeChord({ id, position, writtenDuration: duration, pitches: group.map((note) => midiPitch(note.note)) }));
+      events.push(makeChord({
+        id, position, writtenDuration: duration,
+        pitches: group.map((note) => writtenPitchForMidi(note, profile)),
+        soundingPitches: group.map((note) => midiPitch(note.note)),
+      }));
     }
   }
   return makeVoice({ id: voiceId, number: 1, events });
 }
 
 function percussionDisplayKey(note: MidiNote): string {
-  const display = DRUM_DISPLAY[note.note];
-  if (display !== undefined) return `${display.step}${display.octave}:${display.notehead ?? ""}`;
-  const pitch = midiPitch(note.note);
-  return `${pitch.step}${pitch.alter}${pitch.octave}:`;
+  const display = drumDisplayKey(note.note);
+  if (display !== undefined) return display;
+  const value = midiPitch(note.note);
+  return `${value.step}${value.alter}${value.octave}:`;
 }
 
 function percussionVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string, voiceNumber: number): Voice {
@@ -159,12 +169,13 @@ function percussionVoice(notes: readonly MidiNote[], measureStart: number, measu
     const end = Math.min(next, measureEnd, note.endTick);
     const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
     if (duration === undefined || end <= note.startTick) continue;
-    const display = DRUM_DISPLAY[note.note];
+    const display = drumDisplayFor(note.note);
     events.push(makeNote({
       id: `${voiceId}-e${index + 1}`,
       position: fraction(note.startTick - measureStart, ticksPerQuarter * 4),
       writtenDuration: duration,
       pitch: display === undefined ? midiPitch(note.note) : pitch(display.step, 0, display.octave),
+      soundingPitch: midiPitch(note.note),
       ...(display?.notehead === undefined ? {} : { notehead: display.notehead }),
       ...(display?.stem === undefined ? {} : { stem: display.stem }),
     }));
@@ -190,11 +201,7 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
   };
   const groups = groupsOf(midi);
   const parts = groups.map((group, partIndex) => {
-    const clef = group.percussion
-      ? makeClef("percussion")
-      : group.notes.reduce((sum, note) => sum + note.note, 0) / Math.max(1, group.notes.length) < 60
-        ? makeClef("F", 4)
-        : makeClef("G", 2);
+    const clef = group.percussion ? makeClef("percussion") : group.profile.clef;
     const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
       const measureStart = measureIndex * measureTicks;
       const measureEnd = measureStart + measureTicks;
@@ -218,7 +225,7 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
             `midi-p${partIndex}-m${measureIndex + 1}-v${voiceIndex + 1}`, voiceIndex + 1,
           ));
       } else {
-        voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`)];
+        voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`, group.profile)];
       }
       if (voices.length === 0) voices = [makeVoice({ id: `midi-p${partIndex}-m${measureIndex + 1}-v1`, number: 1, events: [] })];
       return makeMeasure({

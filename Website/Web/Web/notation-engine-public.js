@@ -16243,7 +16243,10 @@ var MSharingNotationEngine = (() => {
   __export(index_exports, {
     BEAT_UNITS: () => BEAT_UNITS,
     BRAVURA_METADATA: () => BRAVURA_METADATA,
+    DRUM_DISPLAY: () => DRUM_DISPLAY,
+    DRUM_PROFILE: () => DRUM_PROFILE,
     DURATION_BASES: () => DURATION_BASES,
+    GM_PROGRAM_NAMES: () => GM_PROGRAM_NAMES,
     MissingGlyphError: () => MissingGlyphError,
     PUBLIC_API_VERSION: () => PUBLIC_API_VERSION,
     SCHEMA_VERSION: () => SCHEMA_VERSION,
@@ -16265,6 +16268,8 @@ var MSharingNotationEngine = (() => {
     deserializeScore: () => deserializeScore,
     diatonicIndex: () => diatonicIndex,
     divideFractions: () => divideFractions,
+    drumDisplayFor: () => drumDisplayFor,
+    drumDisplayKey: () => drumDisplayKey,
     flagGlyph: () => flagGlyph,
     fraction: () => fraction,
     fractionEquals: () => fractionEquals,
@@ -16305,6 +16310,8 @@ var MSharingNotationEngine = (() => {
     parseXml: () => parseXml,
     pitch: () => pitch,
     pitchName: () => pitchName,
+    profileForInstrumentName: () => profileForInstrumentName,
+    profileForMidiProgram: () => profileForMidiProgram,
     readAbc: () => readAbc,
     readMei: () => readMei,
     readMidiFile: () => readMidiFile,
@@ -16327,7 +16334,8 @@ var MSharingNotationEngine = (() => {
     textOf: () => textOf,
     transposePitch: () => transposePitch,
     validateScore: () => validateScore,
-    writtenDurationToFraction: () => writtenDurationToFraction
+    writtenDurationToFraction: () => writtenDurationToFraction,
+    writtenPitchForMidi: () => writtenPitchForMidi
   });
 
   // src/model.ts
@@ -16528,7 +16536,7 @@ var MSharingNotationEngine = (() => {
       tones: input.pitches.map((tonePitch, index) => ({
         id: `${input.id}-${index + 1}`,
         pitch: tonePitch,
-        soundingPitch: tonePitch,
+        soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
         ...input.toneTies?.[index] === void 0 ? {} : { tie: input.toneTies[index] }
       })),
       ...input.lyrics === void 0 ? {} : { lyrics: input.lyrics },
@@ -16920,8 +16928,12 @@ var MSharingNotationEngine = (() => {
     const name = notehead?.trim().toLowerCase();
     const half = base === 1 || base === 2;
     switch (name) {
+      case "normal":
+        return noteheadGlyph(base);
       case "x":
         return half ? "noteheadXHalf" : "noteheadXBlack";
+      case "cross":
+        return half ? "noteheadPlusHalf" : "noteheadPlusBlack";
       case "diamond":
         return half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
       case "triangle":
@@ -16930,6 +16942,8 @@ var MSharingNotationEngine = (() => {
         return "noteheadTriangleDownBlack";
       case "slash":
         return "noteheadSlashHorizontalEnds";
+      case "square":
+        return half ? "noteheadSquareWhite" : "noteheadSquareBlack";
       case "none":
         return "noteheadNull";
       case "circle-x":
@@ -17908,6 +17922,274 @@ var MSharingNotationEngine = (() => {
   }
   function renderScoreSvg(score, options) {
     return renderSvg(score, options);
+  }
+
+  // src/mapping/instruments.ts
+  var treble = { sign: "G", line: 2 };
+  var alto = { sign: "C", line: 3 };
+  var bass = { sign: "F", line: 4 };
+  var percussionClef = { sign: "percussion" };
+  var DRUM_PROFILE = {
+    id: "percussion.drum-kit",
+    name: "Drum Kit",
+    family: "percussion",
+    clef: percussionClef,
+    transposeChromatic: 0,
+    transposeDiatonic: 0,
+    percussion: true
+  };
+  var FAMILIES = [
+    { id: "piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [0, 7] },
+    { id: "chromatic-percussion", family: "percussion", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [8, 15] },
+    { id: "organ", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [16, 23] },
+    { id: "guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7, programs: [24, 31] },
+    { id: "bass", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0, programs: [32, 39] },
+    { id: "strings", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [40, 47] },
+    { id: "ensemble", family: "ensemble", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [48, 55] },
+    { id: "brass", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [56, 63] },
+    { id: "reed", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [64, 71] },
+    { id: "pipe", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [72, 79] },
+    { id: "synth-lead", family: "synth", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [80, 87] },
+    { id: "synth-pad", family: "synth", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [88, 95] },
+    { id: "synth-effect", family: "synth", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [96, 103] },
+    { id: "ethnic", family: "world", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [104, 111] },
+    { id: "percussive", family: "percussion", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [112, 119] },
+    { id: "sound-effect", family: "effect", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [120, 127] }
+  ];
+  var GM_PROGRAM_NAMES = [
+    "Acoustic Grand Piano",
+    "Bright Acoustic Piano",
+    "Electric Grand Piano",
+    "Honky-tonk Piano",
+    "Electric Piano 1",
+    "Electric Piano 2",
+    "Harpsichord",
+    "Clavinet",
+    "Celesta",
+    "Glockenspiel",
+    "Music Box",
+    "Vibraphone",
+    "Marimba",
+    "Xylophone",
+    "Tubular Bells",
+    "Dulcimer",
+    "Drawbar Organ",
+    "Percussive Organ",
+    "Rock Organ",
+    "Church Organ",
+    "Reed Organ",
+    "Accordion",
+    "Harmonica",
+    "Tango Accordion",
+    "Acoustic Guitar (nylon)",
+    "Acoustic Guitar (steel)",
+    "Electric Guitar (jazz)",
+    "Electric Guitar (clean)",
+    "Electric Guitar (muted)",
+    "Overdriven Guitar",
+    "Distortion Guitar",
+    "Guitar Harmonics",
+    "Acoustic Bass",
+    "Electric Bass (finger)",
+    "Electric Bass (pick)",
+    "Fretless Bass",
+    "Slap Bass 1",
+    "Slap Bass 2",
+    "Synth Bass 1",
+    "Synth Bass 2",
+    "Violin",
+    "Viola",
+    "Cello",
+    "Contrabass",
+    "Tremolo Strings",
+    "Pizzicato Strings",
+    "Orchestral Harp",
+    "Timpani",
+    "String Ensemble 1",
+    "String Ensemble 2",
+    "Synth Strings 1",
+    "Synth Strings 2",
+    "Choir Aahs",
+    "Voice Oohs",
+    "Synth Voice",
+    "Orchestra Hit",
+    "Trumpet",
+    "Trombone",
+    "Tuba",
+    "Muted Trumpet",
+    "French Horn",
+    "Brass Section",
+    "Synth Brass 1",
+    "Synth Brass 2",
+    "Soprano Sax",
+    "Alto Sax",
+    "Tenor Sax",
+    "Baritone Sax",
+    "Oboe",
+    "English Horn",
+    "Bassoon",
+    "Clarinet",
+    "Piccolo",
+    "Flute",
+    "Recorder",
+    "Pan Flute",
+    "Blown Bottle",
+    "Shakuhachi",
+    "Whistle",
+    "Ocarina",
+    "Lead 1 (square)",
+    "Lead 2 (sawtooth)",
+    "Lead 3 (calliope)",
+    "Lead 4 (chiff)",
+    "Lead 5 (charang)",
+    "Lead 6 (voice)",
+    "Lead 7 (fifths)",
+    "Lead 8 (bass + lead)",
+    "Pad 1 (new age)",
+    "Pad 2 (warm)",
+    "Pad 3 (polysynth)",
+    "Pad 4 (choir)",
+    "Pad 5 (bowed)",
+    "Pad 6 (metallic)",
+    "Pad 7 (halo)",
+    "Pad 8 (sweep)",
+    "FX 1 (rain)",
+    "FX 2 (soundtrack)",
+    "FX 3 (crystal)",
+    "FX 4 (atmosphere)",
+    "FX 5 (brightness)",
+    "FX 6 (goblins)",
+    "FX 7 (echoes)",
+    "FX 8 (sci-fi)",
+    "Sitar",
+    "Banjo",
+    "Shamisen",
+    "Koto",
+    "Kalimba",
+    "Bag pipe",
+    "Fiddle",
+    "Shanai",
+    "Tinkle Bell",
+    "Agogo",
+    "Steel Drums",
+    "Woodblock",
+    "Taiko Drum",
+    "Melodic Tom",
+    "Synth Drum",
+    "Reverse Cymbal",
+    "Guitar Fret Noise",
+    "Breath Noise",
+    "Seashore",
+    "Bird Tweet",
+    "Telephone Ring",
+    "Helicopter",
+    "Applause",
+    "Gunshot"
+  ];
+  var NAMED_PROFILES = [
+    { pattern: /\b(violin|fiddle)\b/i, profile: { id: "strings.violin", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(viola)\b/i, profile: { id: "strings.viola", family: "string", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(cello|violoncello)\b/i, profile: { id: "strings.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(contrabass|double bass|upright bass)\b/i, profile: { id: "strings.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
+    { pattern: /\b(bass guitar|electric bass|acoustic bass|bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7 } },
+    { pattern: /\b(piano|keyboard|harpsichord|clavinet)\b/i, profile: { id: "keyboard.piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(flute|piccolo|recorder|ocarina)\b/i, profile: { id: "woodwind.flute", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(clarinet|oboe|bassoon|saxophone|sax)\b/i, profile: { id: "woodwind.reed", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(trumpet|horn|trombone|tuba|brass)\b/i, profile: { id: "brass.ensemble", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(drum|drums|kit|percussion|cymbal|snare|hi.?hat|tom)\b/i, profile: { id: DRUM_PROFILE.id, family: DRUM_PROFILE.family, clef: percussionClef, transposeChromatic: 0, transposeDiatonic: 0, percussion: true } }
+  ];
+  function withName(profile, name) {
+    return { ...profile, name };
+  }
+  var PROGRAM_OVERRIDES = {
+    40: { id: "gm.violin", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 },
+    41: { id: "gm.viola", family: "string", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 },
+    42: { id: "gm.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
+    43: { id: "gm.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 },
+    47: { id: "gm.timpani", family: "percussion", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
+    57: { id: "gm.trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
+    58: { id: "gm.tuba", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
+    70: { id: "gm.bassoon", family: "woodwind", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 }
+  };
+  function profileForMidiProgram(program) {
+    const value = Number.isInteger(program) ? Math.max(0, Math.min(127, program)) : 0;
+    const family = FAMILIES.find((candidate) => value >= candidate.programs[0] && value <= candidate.programs[1]) ?? FAMILIES[0];
+    const base = PROGRAM_OVERRIDES[value] ?? {
+      id: `gm.${family.id}`,
+      family: family.family,
+      clef: family.clef,
+      transposeChromatic: family.transposeChromatic,
+      transposeDiatonic: family.transposeDiatonic
+    };
+    return withName(base, GM_PROGRAM_NAMES[value] ?? `Program ${value + 1}`);
+  }
+  function profileForInstrumentName(name) {
+    if (name === void 0 || name.trim().length === 0) return void 0;
+    const named = NAMED_PROFILES.find((candidate) => candidate.pattern.test(name));
+    if (named === void 0) return void 0;
+    return withName(named.profile, name.trim());
+  }
+
+  // src/mapping/drums.ts
+  function display(step, octave, notehead, stem) {
+    return { step, octave, ...notehead === void 0 ? {} : { notehead }, ...stem === void 0 ? {} : { stem } };
+  }
+  var DRUM_DISPLAY = {
+    35: display("F", 4, void 0, "down"),
+    36: display("F", 4, void 0, "down"),
+    37: display("C", 5, "x", "up"),
+    38: display("C", 5, void 0, "up"),
+    39: display("C", 5, "x", "up"),
+    40: display("C", 5, void 0, "up"),
+    41: display("A", 4, void 0, "down"),
+    42: display("G", 5, "x", "up"),
+    43: display("A", 4, void 0, "down"),
+    44: display("G", 5, "x", "up"),
+    45: display("B", 4, void 0, "down"),
+    46: display("G", 5, "x", "up"),
+    47: display("B", 4, void 0, "down"),
+    48: display("D", 5, void 0, "down"),
+    49: display("A", 5, "x", "up"),
+    50: display("D", 5, void 0, "down"),
+    51: display("F", 5, "x", "up"),
+    52: display("A", 5, "x", "up"),
+    53: display("F", 5, "x", "up"),
+    54: display("B", 5, "x", "up"),
+    55: display("A", 5, "x", "up"),
+    56: display("B", 5, "x", "up"),
+    57: display("A", 5, "x", "up"),
+    58: display("B", 5, "x", "up"),
+    59: display("F", 5, "x", "up"),
+    60: display("C", 5, void 0, "up"),
+    61: display("A", 4, void 0, "down"),
+    62: display("D", 5, void 0, "up"),
+    63: display("B", 4, void 0, "down"),
+    64: display("G", 4, void 0, "down"),
+    65: display("A", 4, void 0, "down"),
+    66: display("F", 4, void 0, "down"),
+    67: display("C", 5, "x", "up"),
+    68: display("A", 4, "x", "down"),
+    69: display("B", 5, "x", "up"),
+    70: display("B", 5, "x", "up"),
+    71: display("B", 5, "x", "up"),
+    72: display("B", 5, "x", "up"),
+    73: display("B", 5, "x", "up"),
+    74: display("B", 5, "x", "up"),
+    75: display("B", 5, "x", "up"),
+    76: display("B", 5, "x", "up"),
+    77: display("A", 5, "x", "up"),
+    78: display("B", 5, "x", "up"),
+    79: display("B", 5, "x", "up"),
+    80: display("B", 5, "x", "up"),
+    81: display("B", 5, "x", "up")
+  };
+  function drumDisplayFor(note) {
+    return DRUM_DISPLAY[note];
+  }
+  function drumDisplayKey(note) {
+    const value = DRUM_DISPLAY[note];
+    return value === void 0 ? void 0 : `${value.step}${value.octave}:${value.notehead ?? ""}`;
   }
 
   // node_modules/fflate/esm/browser.js
@@ -19093,7 +19375,7 @@ var MSharingNotationEngine = (() => {
       this.offset += count;
     }
   };
-  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, diagnostics) {
+  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, diagnostics) {
     let tick = 0;
     let runningStatus = 0;
     let name;
@@ -19144,11 +19426,15 @@ var MSharingNotationEngine = (() => {
         }
         continue;
       }
+      if (kind === 192) {
+        programChanges.push({ track: trackIndex, channel, tick, program: reader.byte() });
+        continue;
+      }
       if (kind === 160 || kind === 176 || kind === 224) {
         reader.skip(2);
         continue;
       }
-      if (kind === 192 || kind === 208) {
+      if (kind === 208) {
         reader.skip(1);
         continue;
       }
@@ -19177,6 +19463,7 @@ var MSharingNotationEngine = (() => {
       const tempos = [];
       const timeSignatures = [];
       const keySignatures = [];
+      const programChanges = [];
       const tracks = [];
       for (let index = 0; index < trackCount; index += 1) {
         if (reader.offset + 8 > bytes.length) throw new RangeError("MIDI track chunk is truncated");
@@ -19185,10 +19472,10 @@ var MSharingNotationEngine = (() => {
         if (id !== 1297379947) throw new RangeError("Expected a MIDI MTrk chunk");
         const end = reader.offset + length;
         if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, diagnostics));
+        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, diagnostics));
         reader.offset = end;
       }
-      return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures }, diagnostics };
+      return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges }, diagnostics };
     } catch (error) {
       diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
       return { format: "midi", diagnostics };
@@ -19215,6 +19502,26 @@ var MSharingNotationEngine = (() => {
     }
     return false;
   }
+  function midiPitchFromNumber(note) {
+    const octave = Math.floor(note / 12) - 1;
+    const pitchClass = (note % 12 + 12) % 12;
+    const spellings = [
+      ["C", 0],
+      ["C", 1],
+      ["D", 0],
+      ["E", -1],
+      ["E", 0],
+      ["F", 0],
+      ["F", 1],
+      ["G", 0],
+      ["A", -1],
+      ["A", 0],
+      ["B", -1],
+      ["B", 0]
+    ];
+    const [step, alter] = spellings[pitchClass];
+    return pitch(step, alter, octave);
+  }
   function integer(value, fallback) {
     if (value === void 0) return fallback;
     const parsed = Number.parseInt(value, 10);
@@ -19236,6 +19543,16 @@ var MSharingNotationEngine = (() => {
     const line2 = textAt(element, "line");
     const octave = textAt(element, "clef-octave-change");
     return makeClef(mapped, line2 === void 0 ? void 0 : integer(line2, 0), octave === void 0 ? void 0 : integer(octave, 0));
+  }
+  function parseTranspose(element) {
+    const chromatic = integer(textAt(element, "chromatic"), 0);
+    const diatonic = integer(textAt(element, "diatonic"), 0);
+    const octaveChange = integer(textAt(element, "octave-change"), 0);
+    const double = textAt(element, "double") === "yes";
+    const semitones = chromatic + octaveChange * 12 + (double ? 12 : 0);
+    const steps = diatonic + octaveChange * 7 + (double ? 7 : 0);
+    if (semitones === 0 && steps === 0) return void 0;
+    return { chromatic: semitones, diatonic: steps };
   }
   function parseKey4(element) {
     const fifths = textAt(element, "fifths");
@@ -19277,10 +19594,10 @@ var MSharingNotationEngine = (() => {
     }
     const transpose = child(element, "transpose");
     if (transpose !== void 0) {
-      const chromatic = textAt(transpose, "chromatic");
-      if (chromatic !== void 0 && integer(chromatic, 0) !== 0) {
-        diagnostics.push({ code: "UNSUPPORTED_TRANSPOSE", severity: "warning", message: "MusicXML transpose is not applied to sounding pitch yet" });
-      }
+      const number2 = Math.max(1, Math.min(current.staves, integer(attribute(transpose, "number"), 1)));
+      const parsed = parseTranspose(transpose);
+      if (parsed === void 0) current.transposes.delete(number2);
+      else current.transposes.set(number2, parsed);
     }
   }
   function parseWrittenDuration(note, divisions, durationText, diagnostics) {
@@ -19367,7 +19684,7 @@ var MSharingNotationEngine = (() => {
   function eventId(partId, staffNumber, measureIndex, voice, eventIndex) {
     return `${partId}-s${staffNumber}-m${measureIndex + 1}-v${voice}-e${eventIndex + 1}`;
   }
-  function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics) {
+  function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics, transpose, midiUnpitchedByInstrument) {
     const isRest = child(note, "rest") !== void 0;
     if (child(note, "grace") !== void 0) {
       diagnostics.push({ code: "UNSUPPORTED_GRACE_NOTE", severity: "warning", message: "Grace notes are not represented in the bounded score model yet" });
@@ -19378,6 +19695,19 @@ var MSharingNotationEngine = (() => {
     if (isRest) return makeRest({ id, position, writtenDuration });
     const parsedPitch = parsePitch2(note, diagnostics);
     if (parsedPitch === void 0) return void 0;
+    const instrumentId = attribute(child(note, "instrument"), "id");
+    const midiUnpitched = child(note, "unpitched") === void 0 || instrumentId === void 0 ? void 0 : midiUnpitchedByInstrument?.get(instrumentId);
+    let soundingPitch;
+    if (midiUnpitched !== void 0) {
+      if (midiUnpitched >= 1 && midiUnpitched <= 128) soundingPitch = midiPitchFromNumber(midiUnpitched - 1);
+      else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
+    } else if (transpose !== void 0 && child(note, "unpitched") === void 0) {
+      try {
+        soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);
+      } catch {
+        diagnostics.push({ code: "INVALID_TRANSPOSE", severity: "warning", message: "MusicXML transpose is outside the supported pitch range" });
+      }
+    }
     const tie = parseTie(note);
     const slur = parseSlur(note);
     const lyrics = parseLyrics2(note);
@@ -19392,6 +19722,7 @@ var MSharingNotationEngine = (() => {
       position,
       writtenDuration,
       pitch: parsedPitch,
+      ...soundingPitch === void 0 ? {} : { soundingPitch },
       ...tie === void 0 ? {} : { tie },
       ...slur === void 0 ? {} : { slur },
       ...lyrics.length === 0 ? {} : { lyrics },
@@ -19411,6 +19742,7 @@ var MSharingNotationEngine = (() => {
         position: existing.position,
         writtenDuration: existing.writtenDuration,
         pitches: [existing.pitch, next.pitch],
+        soundingPitches: [existing.soundingPitch, next.soundingPitch],
         toneTies: [existing.tie, next.tie],
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...existing.articulations === void 0 ? {} : { articulations: existing.articulations },
@@ -19427,6 +19759,7 @@ var MSharingNotationEngine = (() => {
         position: existing.position,
         writtenDuration: existing.writtenDuration,
         pitches: [...existing.tones.map((tone) => tone.pitch), next.pitch],
+        soundingPitches: [...existing.tones.map((tone) => tone.soundingPitch), next.soundingPitch],
         toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...existing.articulations === void 0 ? {} : { articulations: existing.articulations },
@@ -19497,12 +19830,15 @@ var MSharingNotationEngine = (() => {
     const measureElements = children(partElement, "measure");
     const staffCount = detectStaves(measureElements, info.staves);
     const percussion = info.percussion === true || measureElements.some((measure) => children(measure, "note").some((note) => child(note, "unpitched") !== void 0));
+    const namedProfile = profileForInstrumentName(info.name) ?? (info.midiProgram === void 0 ? void 0 : profileForMidiProgram(info.midiProgram - 1));
+    const defaultClef = namedProfile?.clef ?? makeClef("G", 2);
     const current = {
       divisions: 1,
       staves: staffCount,
-      clefs: new Map([[1, percussion ? makeClef("percussion") : makeClef("G", 2)], ...staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)]] : []]),
+      clefs: new Map([[1, percussion ? makeClef("percussion") : defaultClef], ...staffCount >= 2 ? [[2, percussion ? makeClef("percussion") : makeClef("F", 4)]] : []]),
       keys: /* @__PURE__ */ new Map([[1, makeKey(0)]]),
-      times: /* @__PURE__ */ new Map([[1, makeTime(4, 4)]])
+      times: /* @__PURE__ */ new Map([[1, makeTime(4, 4)]]),
+      transposes: /* @__PURE__ */ new Map()
     };
     const staffMeasures = /* @__PURE__ */ new Map();
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) staffMeasures.set(staffNumber, []);
@@ -19555,13 +19891,13 @@ var MSharingNotationEngine = (() => {
         if (isChord) {
           const previous = list[list.length - 1];
           if (previous !== void 0) {
-            const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+            const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber) ?? current.transposes.get(1), info.midiUnpitched);
             if (next !== void 0) list[list.length - 1] = addChordTone(previous, next, diagnostics);
           } else {
             diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
           }
         } else {
-          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics, current.transposes.get(staffNumber) ?? current.transposes.get(1), info.midiUnpitched);
           if (next !== void 0) {
             list.push(next);
             eventCount += 1;
@@ -19648,7 +19984,23 @@ var MSharingNotationEngine = (() => {
       const id = attribute(scorePart, "id") ?? `P${partInfo.size + 1}`;
       const name = textAt(scorePart, "part-name") ?? id;
       const staves = Math.max(1, integer(textAt(scorePart, "staves"), 1));
-      partInfo.set(id, { id, name, staves, ...partLooksPercussion(scorePart, name) ? { percussion: true } : {} });
+      const midiUnpitched = /* @__PURE__ */ new Map();
+      let midiProgram;
+      for (const midi of children(scorePart, "midi-instrument")) {
+        const instrumentId = attribute(midi, "id");
+        const value = textAt(midi, "midi-unpitched");
+        if (instrumentId !== void 0 && value !== void 0) midiUnpitched.set(instrumentId, integer(value, 0));
+        const program = textAt(midi, "midi-program");
+        if (midiProgram === void 0 && program !== void 0) midiProgram = integer(program, 0);
+      }
+      partInfo.set(id, {
+        id,
+        name,
+        staves,
+        ...partLooksPercussion(scorePart, name) ? { percussion: true } : {},
+        ...midiProgram === void 0 ? {} : { midiProgram },
+        ...midiUnpitched.size === 0 ? {} : { midiUnpitched }
+      });
     }
     const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
     const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
@@ -19721,33 +20073,6 @@ var MSharingNotationEngine = (() => {
 
   // src/read/midi-to-score.ts
   var DURATION_BASES2 = [1, 2, 4, 8, 16, 32, 64, 128];
-  var DRUM_DISPLAY = {
-    35: { step: "F", octave: 4, stem: "down" },
-    36: { step: "F", octave: 4, stem: "down" },
-    37: { step: "C", octave: 5, stem: "up" },
-    38: { step: "C", octave: 5, stem: "up" },
-    39: { step: "C", octave: 5, stem: "up" },
-    40: { step: "C", octave: 5, stem: "up" },
-    41: { step: "A", octave: 4, stem: "down" },
-    42: { step: "G", octave: 5, notehead: "x", stem: "up" },
-    43: { step: "A", octave: 4, stem: "down" },
-    44: { step: "G", octave: 5, notehead: "x", stem: "up" },
-    45: { step: "B", octave: 4, stem: "down" },
-    46: { step: "G", octave: 5, notehead: "x", stem: "up" },
-    47: { step: "B", octave: 4, stem: "down" },
-    48: { step: "D", octave: 5, stem: "down" },
-    49: { step: "A", octave: 5, notehead: "x", stem: "up" },
-    50: { step: "D", octave: 5, stem: "down" },
-    51: { step: "F", octave: 5, notehead: "x", stem: "up" },
-    52: { step: "A", octave: 5, notehead: "x", stem: "up" },
-    53: { step: "F", octave: 5, notehead: "x", stem: "up" },
-    54: { step: "B", octave: 5, notehead: "x", stem: "up" },
-    55: { step: "A", octave: 5, notehead: "x", stem: "up" },
-    56: { step: "B", octave: 5, notehead: "x", stem: "up" },
-    57: { step: "A", octave: 5, notehead: "x", stem: "up" },
-    58: { step: "B", octave: 5, stem: "up" },
-    59: { step: "F", octave: 5, notehead: "x", stem: "up" }
-  };
   function midiPitch(note) {
     const octave = Math.floor(note / 12) - 1;
     const pitchClass = (note % 12 + 12) % 12;
@@ -19768,6 +20093,11 @@ var MSharingNotationEngine = (() => {
     const [step, alter] = spellings[pitchClass];
     return pitch(step, alter, octave);
   }
+  function writtenPitchForMidi(note, profile) {
+    const sounding = midiPitch(note.note);
+    if (profile.transposeChromatic === 0 && profile.transposeDiatonic === 0) return sounding;
+    return transposePitch(sounding, -profile.transposeChromatic, -profile.transposeDiatonic);
+  }
   function durationForTicks(ticks2, ticksPerQuarter) {
     const target = fraction(ticks2, ticksPerQuarter * 4);
     let best;
@@ -19780,6 +20110,15 @@ var MSharingNotationEngine = (() => {
       }
     }
     return best?.duration;
+  }
+  function programAt(midi, track, channel, tick) {
+    const changes = (midi.programChanges ?? []).filter((change) => change.track === track && change.channel === channel).sort((left, right) => left.tick - right.tick);
+    let program;
+    for (const change of changes) {
+      if (change.tick <= tick) program = change.program;
+      else break;
+    }
+    return program ?? changes[0]?.program;
   }
   function groupsOf(midi) {
     const byTrack = /* @__PURE__ */ new Map();
@@ -19799,19 +20138,24 @@ var MSharingNotationEngine = (() => {
       }
       for (const [channel, channelNotes] of [...byChannel.entries()].sort((left, right) => left[0] - right[0])) {
         const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
+        const firstTick = channelNotes.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
+        const program = programAt(midi, trackIndex, channel, firstTick);
+        const profile = percussion ? DRUM_PROFILE : program === void 0 ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0) : profileForMidiProgram(program);
+        const genericName = trackName === void 0 || /^Track \d+$/i.test(trackName);
         const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
         groups.push({
           track: trackIndex,
           channel,
-          name: percussion ? "Drums" : `${trackName || `Track ${trackIndex + 1}`}${suffix}`,
+          name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}`,
           percussion,
+          profile,
           notes: channelNotes
         });
       }
     }
     return groups;
   }
-  function pitchedVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId) {
+  function pitchedVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, profile) {
     const byStart = /* @__PURE__ */ new Map();
     for (const note of notes) {
       if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
@@ -19831,18 +20175,30 @@ var MSharingNotationEngine = (() => {
       const id = `${voiceId}-e${index + 1}`;
       if (group.length === 1) {
         const note = group[0];
-        events.push(makeNote({ id, position, writtenDuration: duration, pitch: midiPitch(note.note) }));
+        events.push(makeNote({
+          id,
+          position,
+          writtenDuration: duration,
+          pitch: writtenPitchForMidi(note, profile),
+          soundingPitch: midiPitch(note.note)
+        }));
       } else {
-        events.push(makeChord({ id, position, writtenDuration: duration, pitches: group.map((note) => midiPitch(note.note)) }));
+        events.push(makeChord({
+          id,
+          position,
+          writtenDuration: duration,
+          pitches: group.map((note) => writtenPitchForMidi(note, profile)),
+          soundingPitches: group.map((note) => midiPitch(note.note))
+        }));
       }
     }
     return makeVoice({ id: voiceId, number: 1, events });
   }
   function percussionDisplayKey(note) {
-    const display = DRUM_DISPLAY[note.note];
-    if (display !== void 0) return `${display.step}${display.octave}:${display.notehead ?? ""}`;
-    const pitch2 = midiPitch(note.note);
-    return `${pitch2.step}${pitch2.alter}${pitch2.octave}:`;
+    const display2 = drumDisplayKey(note.note);
+    if (display2 !== void 0) return display2;
+    const value = midiPitch(note.note);
+    return `${value.step}${value.alter}${value.octave}:`;
   }
   function percussionVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, voiceNumber) {
     const seen = /* @__PURE__ */ new Set();
@@ -19858,14 +20214,15 @@ var MSharingNotationEngine = (() => {
       const end = Math.min(next, measureEnd, note.endTick);
       const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
       if (duration === void 0 || end <= note.startTick) continue;
-      const display = DRUM_DISPLAY[note.note];
+      const display2 = drumDisplayFor(note.note);
       events.push(makeNote({
         id: `${voiceId}-e${index + 1}`,
         position: fraction(note.startTick - measureStart, ticksPerQuarter * 4),
         writtenDuration: duration,
-        pitch: display === void 0 ? midiPitch(note.note) : pitch(display.step, 0, display.octave),
-        ...display?.notehead === void 0 ? {} : { notehead: display.notehead },
-        ...display?.stem === void 0 ? {} : { stem: display.stem }
+        pitch: display2 === void 0 ? midiPitch(note.note) : pitch(display2.step, 0, display2.octave),
+        soundingPitch: midiPitch(note.note),
+        ...display2?.notehead === void 0 ? {} : { notehead: display2.notehead },
+        ...display2?.stem === void 0 ? {} : { stem: display2.stem }
       }));
     }
     return makeVoice({ id: voiceId, number: voiceNumber, events });
@@ -19887,7 +20244,7 @@ var MSharingNotationEngine = (() => {
     };
     const groups = groupsOf(midi);
     const parts = groups.map((group, partIndex) => {
-      const clef = group.percussion ? makeClef("percussion") : group.notes.reduce((sum, note) => sum + note.note, 0) / Math.max(1, group.notes.length) < 60 ? makeClef("F", 4) : makeClef("G", 2);
+      const clef = group.percussion ? makeClef("percussion") : group.profile.clef;
       const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
         const measureStart = measureIndex * measureTicks;
         const measureEnd = measureStart + measureTicks;
@@ -19913,7 +20270,7 @@ var MSharingNotationEngine = (() => {
             voiceIndex + 1
           ));
         } else {
-          voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`)];
+          voices = [pitchedVoice(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}-v1`, group.profile)];
         }
         if (voices.length === 0) voices = [makeVoice({ id: `midi-p${partIndex}-m${measureIndex + 1}-v1`, number: 1, events: [] })];
         return makeMeasure({

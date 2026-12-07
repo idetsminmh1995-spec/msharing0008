@@ -6,12 +6,12 @@ tested.
 
 | Format | Status | Declared subset | Known losses |
 |---|---|---|---|
-| MusicXML `.musicxml` / `.xml` | Supported | partwise and timewise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments, lyrics, dynamics, directions, tempo, chord symbols, barlines | grace notes are diagnosed and skipped; transpose is diagnosed but not applied to sounding pitch |
+| MusicXML `.musicxml` / `.xml` | Supported | partwise and timewise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments, lyrics, dynamics, directions, tempo, chord symbols, barlines, `<transpose>` to sounding pitch, `<midi-unpitched>` to drum sounding key | grace notes are diagnosed and skipped; a drum note without `<midi-unpitched>` falls back to its display pitch |
 | MXL `.mxl` | Supported | ZIP container, `META-INF/container.xml`, first rootfile, otherwise first `.musicxml`/`.xml` | compressed score must be a partwise MusicXML file |
 | MuseScore `.mscx` / `.mscz` | Supported | `museScore/Score`, staves, measures, voices, chords, rests, duration types, dots, tpc spelling, lyrics, articulations, beams, simple slurs/ties, key/time/clef changes | tuplets, spanners, grace notes, and most score metadata are not read; one part wraps all staves |
 | ABC | Supported | headers `X/T/C/M/L/Q/K`, notes, rests, octave marks, accidentals, note-length multipliers, bar lines, simple ties | chords, voices, tuplets, broken rhythm, repeats, and MIDI directives are not fully represented |
 | MEI | Supported | `mei/score`, `scoreDef`, `staffDef`, measures, staves, layers, notes, rests, mRest, chords, duration/dots, clef/key/time | tuplets, slurs/spanners, beams, lyrics, and most control events are not read |
-| MIDI | Supported | MThd/MTrk, format, ticks-per-quarter, tempo, time signature, key signature, note on/off, running status; `midiToScore()` builds a bounded notation preview from the timeline | MIDI has no written notation: spelling, voices, beams, rests and ties are generated, and the preview is not a reconstruction of the original score |
+| MIDI | Supported | MThd/MTrk, format, ticks-per-quarter, tempo, time signature, key signature, note on/off, running status, program change; GM program profiles, default clefs, written/sounding transposition, GM drum map 35-81; `midiToScore()` builds a bounded notation preview from the timeline | MIDI has no written notation: spelling, voices, beams, rests and ties are generated, and the preview is not a reconstruction of the original score; bank select and GM2/XG/GS drum extensions are not read |
 
 ## Safe intake
 
@@ -19,7 +19,8 @@ tested.
 - XML character limit: 5,000,000
 - XML element limit: 50,000
 - XML depth limit: 200
-- MIDI variable-length quantities are bounded to four bytes
+- MIDI variable-length quantities are bounded to four bytes; program changes are
+read, while bank-select controllers are ignored
 
 Malformed input returns diagnostics and never throws. A reader result carries
 `format`, an optional `score`, an optional `midi` timeline, and diagnostics.
