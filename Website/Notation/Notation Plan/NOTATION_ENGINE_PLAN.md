@@ -3,7 +3,7 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phases 0-4 complete. Phase 5 MusicXML reader next.
+**Status:** Phases 0-4 and 5a complete. Phase 5b other readers next.
 
 ## 1. Decisions
 
@@ -107,8 +107,10 @@ back to score events.
 
 ### Phase 5 — Readers
 
-MusicXML/MXL, MuseScore `.mscx/.mscz`, ABC, MEI, and MIDI event reading. Each
-format has a declared subset, fixtures, losses, and safe-intake limits.
+**5a complete:** MusicXML/MXL with a declared subset, fixtures, losses, and
+safe-intake limits.
+
+**5b next:** MuseScore `.mscx/.mscz`, ABC, MEI, and MIDI event reading.
 
 **Gate:** equivalent content in different formats gives the same canonical
 score for shared fields; malformed input is bounded and never crashes.

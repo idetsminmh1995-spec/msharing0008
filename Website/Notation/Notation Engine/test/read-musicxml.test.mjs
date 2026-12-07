@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { strToU8, zipSync } from "fflate";
+import { readMusicFile, readMusicXml } from "../dist/index.js";
+
+const simple = readFileSync(fileURLToPath(new URL("./fixtures/simple.musicxml", import.meta.url)), "utf8");
+const grand = readFileSync(fileURLToPath(new URL("./fixtures/grand.musicxml", import.meta.url)), "utf8");
+
+test("MusicXML partwise reads title, composer, attributes, notes, chord, rest, and voices", () => {
+  const result = readMusicXml(simple);
+  assert.equal(result.format, "musicxml");
+  assert.equal(result.score.title, "Test & Tune");
+  assert.equal(result.score.composer, "A. Composer");
+  assert.equal(result.score.parts.length, 1);
+  const part = result.score.parts[0];
+  assert.equal(part.name, "Piano");
+  assert.equal(part.staves.length, 1);
+  assert.equal(part.staves[0].measures.length, 2);
+  const first = part.staves[0].measures[0];
+  assert.equal(first.attributes.clef.sign, "G");
+  assert.equal(first.attributes.key.fifths, 1);
+  assert.equal(first.attributes.time.beats, 4);
+  assert.equal(first.attributes.tempo.beatsPerMinute, 120);
+  assert.equal(first.voices[0].events.length, 3);
+  const chord = first.voices[0].events[0];
+  assert.equal(chord.kind, "chord");
+  assert.deepEqual(chord.tones.map((tone) => tone.pitch.step), ["C", "E"]);
+  assert.equal(chord.tones[0].tie.start, true);
+  assert.equal(chord.lyrics[0].text, "la");
+  assert.equal(chord.articulations[0], "staccato");
+  assert.equal(chord.slur.start, true);
+  assert.equal(chord.position.numerator, 0);
+  assert.equal(chord.duration.numerator, 1);
+  assert.equal(chord.duration.denominator, 4);
+  const second = first.voices[0].events[1];
+  assert.equal(second.kind, "note");
+  assert.equal(second.tie.stop, true);
+  assert.equal(second.slur.stop, true);
+  assert.equal(first.voices[0].events[2].kind, "rest");
+  const secondMeasure = part.staves[0].measures[1];
+  assert.equal(secondMeasure.voices.length, 2);
+  assert.equal(secondMeasure.voices[0].events[0].position.numerator, 0);
+  assert.equal(secondMeasure.voices[1].events[0].position.numerator, 0);
+  assert.deepEqual(result.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+});
+
+test("MusicXML grand staff assigns notes to both staves", () => {
+  const result = readMusicXml(grand);
+  assert.equal(result.score.parts[0].staves.length, 2);
+  assert.equal(result.score.parts[0].staves[0].measures.length, 1);
+  assert.equal(result.score.parts[0].staves[1].measures.length, 1);
+  assert.equal(result.score.parts[0].staves[0].measures[0].attributes.clef.sign, "G");
+  assert.equal(result.score.parts[0].staves[1].measures[0].attributes.clef.sign, "F");
+  assert.equal(result.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "C");
+  assert.equal(result.score.parts[0].staves[1].measures[0].voices[0].events[0].pitch.step, "C");
+});
+
+test("MXL is read through its container rootfile", () => {
+  const zip = zipSync({
+    "META-INF/container.xml": strToU8('<?xml version="1.0"?><container><rootfiles><rootfile full-path="score.musicxml"/></rootfiles></container>'),
+    "score.musicxml": strToU8(simple),
+  });
+  const result = readMusicFile(zip, { filename: "score.mxl" });
+  assert.equal(result.format, "mxl");
+  assert.deepEqual(result.score, readMusicXml(simple).score);
+});
+
+test("malformed and unsupported input is bounded and never throws", () => {
+  const malformed = readMusicXml("<score-partwise><part>");
+  assert.ok(malformed.diagnostics.some((diagnostic) => diagnostic.code === "XML_UNCLOSED_ELEMENT" || diagnostic.code === "XML_MISMATCHED_CLOSE"));
+  const unsupported = readMusicFile(new TextEncoder().encode("not music"), { filename: "song.mid" });
+  assert.equal(unsupported.format, "unknown");
+  assert.equal(unsupported.diagnostics[0].code, "UNSUPPORTED_FORMAT");
+  const tooLarge = readMusicFile(new Uint8Array(4), { maxBytes: 1 });
+  assert.equal(tooLarge.diagnostics[0].code, "FILE_TOO_LARGE");
+});

@@ -87,4 +87,23 @@ Implemented:
 
 Verification: `npm run verify` passes typecheck, build, and 17 unit tests.
 
-**Next:** Phase 5 — MusicXML reader.
+## Phase 5a — MusicXML and MXL reader (2026-12-07)
+
+**Status:** Complete for the declared subset. Other Phase 5 readers are not
+claimed yet.
+
+Implemented:
+
+- bounded XML parser with character, element, and depth limits
+- MusicXML partwise reader: parts, staves, measures, divisions, key, time,
+  clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets,
+  ties, slurs, beams, articulations, ornaments, lyrics, dynamics, directions,
+  tempo, chord symbols, and barlines
+- MXL ZIP container reader using `META-INF/container.xml` or the first
+  MusicXML/XML entry
+- malformed input returns diagnostics and never throws
+- 4 reader tests; 21 total engine tests
+
+Verification: `npm run verify` passes typecheck, build, and 21 unit tests.
+
+**Next:** Phase 5b — MuseScore, ABC, MEI, and MIDI readers.

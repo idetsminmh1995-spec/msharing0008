@@ -102,3 +102,15 @@ All coordinates are staff spaces. The default scale is 10 px per staff space;
 returns one SVG containing every page stacked vertically; `renderPageSvg`
 returns one page with its own viewBox. The output is deterministic for the
 same layout and options.
+
+## Readers
+
+```ts
+readMusicFile(bytes, options?): ReadResult
+readMusicXml(source, options?): ReadResult
+```
+
+`ReadResult` carries `format` (`musicxml`, `mxl`, or `unknown`), an optional
+canonical `ScoreDocument`, and diagnostics. The MusicXML reader is bounded to
+partwise scores; MXL reads the container rootfile or the first MusicXML/XML
+file in the ZIP. See `FORMAT_SUPPORT.md` for the declared subset and losses.

@@ -19,3 +19,5 @@ export * from "./smufl/index.js";
 export * from "./layout/index.js";
 
 export * from "./render/index.js";
+
+export * from "./read/index.js";

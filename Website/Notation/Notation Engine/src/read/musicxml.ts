@@ -1,0 +1,540 @@
+import { unzipSync } from "fflate";
+import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
+import type {
+  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, KeySignature, Lyric, Measure, Part,
+  ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice,
+} from "../model.js";
+import {
+  makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch,
+  makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration,
+} from "../build.js";
+import type { DurationBase, TupletRatio, WrittenDuration } from "../duration.js";
+import { pitch, type Pitch } from "../pitch.js";
+import { validateScore } from "../validate.js";
+import { attribute, child, children, localName, parseXml, textOf, type XmlElement } from "./xml.js";
+
+export interface ReadOptions {
+  readonly filename?: string;
+  readonly maxBytes?: number;
+  readonly maxElements?: number;
+  readonly maxDepth?: number;
+}
+
+export interface ReadResult {
+  readonly format: "musicxml" | "mxl" | "unknown";
+  readonly score?: ScoreDocument;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+const DEFAULT_MAX_BYTES = 20_000_000;
+const TYPE_BASE: Readonly<Record<string, DurationBase>> = {
+  whole: 1, half: 2, quarter: 4, eighth: 8, "16th": 16, "32nd": 32, "64th": 64, "128th": 128,
+};
+
+interface CurrentAttributes {
+  divisions: number;
+  staves: number;
+  clefs: Map<number, Clef>;
+  keys: Map<number, KeySignature>;
+  times: Map<number, TimeSignature>;
+}
+
+interface PartInfo {
+  readonly id: string;
+  readonly name: string;
+  readonly staves: number;
+}
+
+function integer(value: string | undefined, fallback: number): number {
+  if (value === undefined) return fallback;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isInteger(parsed) ? parsed : fallback;
+}
+
+function positive(value: string | undefined, fallback: number): number {
+  const parsed = integer(value, fallback);
+  return parsed > 0 ? parsed : fallback;
+}
+
+function textAt(element: XmlElement | undefined, name: string): string | undefined {
+  return textOf(child(element, name));
+}
+
+function parseClef(element: XmlElement): Clef | undefined {
+  const sign = textAt(element, "sign");
+  if (sign === undefined) return undefined;
+  const mapped = sign === "percussion" || sign === "TAB" || sign === "none" ? sign : sign === "G" || sign === "F" || sign === "C" ? sign : undefined;
+  if (mapped === undefined) return undefined;
+  const line = textAt(element, "line");
+  const octave = textAt(element, "clef-octave-change");
+  return makeClef(mapped, line === undefined ? undefined : integer(line, 0), octave === undefined ? undefined : integer(octave, 0));
+}
+
+function parseKey(element: XmlElement): KeySignature | undefined {
+  const fifths = textAt(element, "fifths");
+  if (fifths === undefined) return undefined;
+  const mode = textAt(element, "mode");
+  return makeKey(integer(fifths, 0), mode === "minor" ? "minor" : mode === "major" ? "major" : undefined);
+}
+
+function parseTime(element: XmlElement): TimeSignature | undefined {
+  const beatsText = textAt(element, "beats");
+  const beatUnit = textAt(element, "beat-type");
+  if (beatsText === undefined || beatUnit === undefined) return undefined;
+  const beats = beatsText.split("+").reduce((sum, value) => sum + integer(value, 0), 0);
+  if (beats <= 0) return undefined;
+  const symbol = attribute(element, "symbol");
+  return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : undefined);
+}
+
+function applyAttributes(element: XmlElement, current: CurrentAttributes, diagnostics: Diagnostic[]): void {
+  const divisions = textAt(element, "divisions");
+  if (divisions !== undefined) current.divisions = positive(divisions, current.divisions);
+  const staves = textAt(element, "staves");
+  if (staves !== undefined) current.staves = Math.min(8, positive(staves, current.staves));
+  for (const key of children(element, "key")) {
+    const parsed = parseKey(key);
+    if (parsed === undefined) continue;
+    const number = Math.max(1, Math.min(current.staves, integer(attribute(key, "number"), 1)));
+    current.keys.set(number, parsed);
+  }
+  for (const time of children(element, "time")) {
+    const parsed = parseTime(time);
+    if (parsed === undefined) continue;
+    const number = Math.max(1, Math.min(current.staves, integer(attribute(time, "number"), 1)));
+    current.times.set(number, parsed);
+  }
+  for (const clef of children(element, "clef")) {
+    const parsed = parseClef(clef);
+    if (parsed === undefined) continue;
+    const number = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
+    current.clefs.set(number, parsed);
+  }
+  const transpose = child(element, "transpose");
+  if (transpose !== undefined) {
+    const chromatic = textAt(transpose, "chromatic");
+    if (chromatic !== undefined && integer(chromatic, 0) !== 0) {
+      diagnostics.push({ code: "UNSUPPORTED_TRANSPOSE", severity: "warning", message: "MusicXML transpose is not applied to sounding pitch yet" });
+    }
+  }
+}
+
+function parseWrittenDuration(note: XmlElement, divisions: number, durationText: string | undefined, diagnostics: Diagnostic[]): WrittenDuration {
+  const type = textAt(note, "type");
+  const dots = children(note, "dot").length;
+  const modification = child(note, "time-modification");
+  const actual = modification === undefined ? undefined : textAt(modification, "actual-notes");
+  const normal = modification === undefined ? undefined : textAt(modification, "normal-notes");
+  const tuplet: TupletRatio | undefined = actual !== undefined && normal !== undefined
+    ? { actual: positive(actual, 1), normal: positive(normal, 1) }
+    : undefined;
+  const mapped = type === undefined ? undefined : TYPE_BASE[type];
+  if (mapped !== undefined) return makeWrittenDuration(mapped, { ...(dots === 0 ? {} : { dots }), ...(tuplet === undefined ? {} : { tuplet }) });
+  if (type !== undefined) diagnostics.push({ code: "UNSUPPORTED_DURATION_TYPE", severity: "warning", message: `MusicXML duration type ${type} is outside the bounded set` });
+  const duration = durationText === undefined ? 1 : Math.max(1, integer(durationText, 1));
+  const candidates: readonly DurationBase[] = [1, 2, 4, 8, 16, 32, 64, 128];
+  const base = candidates.find((candidate) => duration * candidate === divisions * 4) ?? 4;
+  return makeWrittenDuration(base, { ...(dots === 0 ? {} : { dots }), ...(tuplet === undefined ? {} : { tuplet }) });
+}
+
+function parsePitch(note: XmlElement, diagnostics: Diagnostic[]): Pitch | undefined {
+  const pitchElement = child(note, "pitch");
+  const unpitched = child(note, "unpitched");
+  const source = pitchElement ?? unpitched;
+  if (source === undefined) return undefined;
+  const step = textAt(source, "step") ?? textAt(source, "display-step");
+  const octave = textAt(source, "octave") ?? textAt(source, "display-octave");
+  const alter = textAt(source, "alter") ?? "0";
+  if (step === undefined || octave === undefined) {
+    diagnostics.push({ code: "MISSING_PITCH", severity: "warning", message: "A pitched MusicXML note has no step or octave" });
+    return undefined;
+  }
+  try {
+    return pitch(step as Pitch["step"], integer(alter, 0), integer(octave, 4));
+  } catch {
+    diagnostics.push({ code: "INVALID_PITCH", severity: "warning", message: `MusicXML pitch ${step}${alter}${octave} is outside the supported range` });
+    return undefined;
+  }
+}
+
+function parseTie(note: XmlElement): Tie | undefined {
+  const types = new Set(children(note, "tie").map((tie) => attribute(tie, "type")).filter((value): value is string => value !== undefined));
+  for (const tied of children(child(note, "notations"), "tied")) {
+    const type = attribute(tied, "type");
+    if (type !== undefined) types.add(type);
+  }
+  if (types.size === 0) return undefined;
+  return { ...(types.has("start") ? { start: true } : {}), ...(types.has("stop") ? { stop: true } : {}) };
+}
+
+function parseSlur(note: XmlElement): Slur | undefined {
+  const slurs = children(child(note, "notations"), "slur");
+  if (slurs.length === 0) return undefined;
+  let start = false;
+  let stop = false;
+  let number: number | undefined;
+  for (const slur of slurs) {
+    const type = attribute(slur, "type");
+    if (type === "start") start = true;
+    if (type === "stop") stop = true;
+    const value = attribute(slur, "number");
+    if (value !== undefined) number = integer(value, 1);
+  }
+  return { ...(start ? { start: true } : {}), ...(stop ? { stop: true } : {}), ...(number === undefined ? {} : { number }) };
+}
+
+function parseLyrics(note: XmlElement): readonly Lyric[] {
+  return children(note, "lyric").flatMap((lyric) => {
+    const text = textAt(lyric, "text");
+    if (text === undefined || text.length === 0) return [];
+    return [{ verse: attribute(lyric, "number") ?? "1", text }];
+  });
+}
+
+function parseDynamicMarks(note: XmlElement): readonly DynamicMark[] {
+  return children(child(note, "notations"), "dynamics").flatMap((dynamics) => dynamics.children.flatMap((node) => typeof node === "string" ? [] : [{ value: localName(node.name) }]));
+}
+
+function parseArticulations(note: XmlElement): readonly string[] {
+  return children(child(note, "notations"), "articulations").flatMap((articulations) => articulations.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
+}
+
+function parseOrnaments(note: XmlElement): readonly string[] {
+  return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
+}
+
+function parseBeam(note: XmlElement): string | undefined {
+  const beam = children(note, "beam")[0];
+  if (beam === undefined) return undefined;
+  const state = textOf(beam);
+  if (state.length === 0) return undefined;
+  return `${attribute(beam, "number") ?? "1"}:${state}`;
+}
+
+function eventId(partId: string, measureIndex: number, voice: number, eventIndex: number): string {
+  return `${partId}-m${measureIndex + 1}-v${voice}-e${eventIndex + 1}`;
+}
+
+function noteToEvent(
+  note: XmlElement,
+  partId: string,
+  measureIndex: number,
+  voiceNumber: number,
+  eventIndex: number,
+  position: Fraction,
+  divisions: number,
+  diagnostics: Diagnostic[],
+): ScoreEvent | undefined {
+  const isRest = child(note, "rest") !== undefined;
+  if (child(note, "grace") !== undefined) {
+    diagnostics.push({ code: "UNSUPPORTED_GRACE_NOTE", severity: "warning", message: "Grace notes are not represented in the bounded score model yet" });
+    return undefined;
+  }
+  const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
+  const id = eventId(partId, measureIndex, voiceNumber, eventIndex);
+  if (isRest) return makeRest({ id, position, writtenDuration });
+  const parsedPitch = parsePitch(note, diagnostics);
+  if (parsedPitch === undefined) return undefined;
+  const tie = parseTie(note);
+  const slur = parseSlur(note);
+  const lyrics = parseLyrics(note);
+  const dynamics = parseDynamicMarks(note);
+  const articulations = parseArticulations(note);
+  const ornaments = parseOrnaments(note);
+  const stem = textAt(note, "stem");
+  const notehead = textAt(note, "notehead");
+  const beam = parseBeam(note);
+  return makeNote({
+    id, position, writtenDuration, pitch: parsedPitch,
+    ...(tie === undefined ? {} : { tie }),
+    ...(slur === undefined ? {} : { slur }),
+    ...(lyrics.length === 0 ? {} : { lyrics }),
+    ...(dynamics.length === 0 ? {} : { dynamics }),
+    ...(articulations.length === 0 ? {} : { articulations }),
+    ...(ornaments.length === 0 ? {} : { ornaments }),
+    ...(stem === "up" || stem === "down" ? { stem } : {}),
+    ...(notehead === undefined ? {} : { notehead }),
+    ...(beam === undefined ? {} : { beam }),
+  });
+}
+
+function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagnostic[]): ScoreEvent {
+  if (next.kind !== "note") return existing;
+  if (existing.kind === "note") {
+    return makeChord({
+      id: existing.id, position: existing.position, writtenDuration: existing.writtenDuration,
+      pitches: [existing.pitch, next.pitch], toneTies: [existing.tie, next.tie],
+      ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
+      ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
+      ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
+      ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(existing.slur === undefined ? {} : { slur: existing.slur }),
+      ...(existing.stem === undefined ? {} : { stem: existing.stem }),
+      ...(existing.beam === undefined ? {} : { beam: existing.beam }),
+    });
+  }
+  if (existing.kind === "chord") {
+    return makeChord({
+      id: existing.id, position: existing.position, writtenDuration: existing.writtenDuration,
+      pitches: [...existing.tones.map((tone) => tone.pitch), next.pitch],
+      toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
+      ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
+      ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
+      ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
+      ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(existing.slur === undefined ? {} : { slur: existing.slur }),
+      ...(existing.stem === undefined ? {} : { stem: existing.stem }),
+      ...(existing.beam === undefined ? {} : { beam: existing.beam }),
+    });
+  }
+  diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
+  return existing;
+}
+
+function parseDirection(direction: XmlElement, measureIndex: number, position: Fraction, diagnostics: Diagnostic[]): { direction?: Direction; tempo?: Tempo } {
+  const type = child(direction, "direction-type");
+  const sound = child(direction, "sound");
+  const soundTempo = sound === undefined ? undefined : attribute(sound, "tempo");
+  if (soundTempo !== undefined) {
+    const value = Number(soundTempo);
+    if (Number.isFinite(value) && value > 0) return { tempo: makeTempo(value, 4) };
+  }
+  const metronome = child(type, "metronome");
+  if (metronome !== undefined) {
+    const perMinute = textAt(metronome, "per-minute");
+    const beatUnit = textAt(metronome, "beat-unit");
+    if (perMinute !== undefined && beatUnit !== undefined) {
+      const value = Number(perMinute);
+      if (Number.isFinite(value) && value > 0) return { tempo: makeTempo(value, positive(beatUnit, 4)) };
+    }
+  }
+  const dynamics = child(type, "dynamics");
+  if (dynamics !== undefined) {
+    const value = dynamics.children.find((node): node is XmlElement => typeof node !== "string");
+    if (value !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "dynamic", value: localName(value.name) } };
+  }
+  const words = child(type, "words");
+  if (words !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "text", value: textOf(words) } };
+  const rehearsal = child(type, "rehearsal");
+  if (rehearsal !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "rehearsal", value: textOf(rehearsal) } };
+  diagnostics.push({ code: "UNSUPPORTED_DIRECTION", severity: "info", message: "A MusicXML direction type is outside the bounded set" });
+  return {};
+}
+
+function parseHarmony(harmony: XmlElement, measureIndex: number, position: Fraction): ChordSymbol | undefined {
+  const root = child(harmony, "root");
+  const step = textAt(root, "root-step");
+  if (step === undefined) return undefined;
+  const alter = integer(textAt(root, "root-alter"), 0);
+  const kind = textAt(harmony, "kind") ?? "";
+  return { id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: `${step}${alter === 1 ? "#" : alter === -1 ? "b" : ""}${kind}` };
+}
+
+function parseBarline(barline: XmlElement): Barline | undefined {
+  const location = attribute(barline, "location");
+  if (location !== "left" && location !== "right") return undefined;
+  const style = textAt(barline, "bar-style");
+  return { location, ...(style === undefined ? {} : { style }) };
+}
+
+function detectStaves(measureElements: readonly XmlElement[], fallback: number): number {
+  let staves = fallback;
+  for (const measure of measureElements) {
+    for (const attributes of children(measure, "attributes")) {
+      const value = textAt(attributes, "staves");
+      if (value !== undefined) staves = Math.max(staves, Math.min(8, positive(value, 1)));
+    }
+  }
+  return staves;
+}
+
+function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnostic[]): Part {
+  const measureElements = children(partElement, "measure");
+  const staffCount = detectStaves(measureElements, info.staves);
+  const current: CurrentAttributes = {
+    divisions: 1, staves: staffCount,
+    clefs: new Map([[1, makeClef("G", 2)], ...(staffCount >= 2 ? [[2, makeClef("F", 4)] as [number, Clef]] : [])]),
+    keys: new Map([[1, makeKey(0)]]), times: new Map([[1, makeTime(4, 4)]]),
+  };
+  const staffMeasures = new Map<number, Measure[]>();
+  for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) staffMeasures.set(staffNumber, []);
+
+  for (const [measureIndex, measureElement] of measureElements.entries()) {
+    const voices = new Map<number, ScoreEvent[]>();
+    const directions: Direction[] = [];
+    const chordSymbols: ChordSymbol[] = [];
+    const barlines: Barline[] = [];
+    let cursor = fraction(0, 1);
+    let measureTempo: Tempo | undefined;
+    let eventCount = 0;
+
+    for (const node of measureElement.children) {
+      if (typeof node === "string") continue;
+      const name = localName(node.name);
+      if (name === "attributes") {
+        applyAttributes(node, current, diagnostics);
+        continue;
+      }
+      if (name === "backup" || name === "forward") {
+        const duration = Math.max(0, integer(textAt(node, "duration"), 0));
+        const delta = fraction(duration, current.divisions * 4);
+        cursor = name === "backup" ? subtractFractions(cursor, delta) : addFractions(cursor, delta);
+        if (cursor.numerator < 0) cursor = fraction(0, 1);
+        continue;
+      }
+      if (name === "direction") {
+        const parsed = parseDirection(node, measureIndex, cursor, diagnostics);
+        if (parsed.direction !== undefined) directions.push(parsed.direction);
+        if (parsed.tempo !== undefined) measureTempo = parsed.tempo;
+        continue;
+      }
+      if (name === "harmony") {
+        const parsed = parseHarmony(node, measureIndex, cursor);
+        if (parsed !== undefined) chordSymbols.push(parsed);
+        continue;
+      }
+      if (name === "barline") {
+        const parsed = parseBarline(node);
+        if (parsed !== undefined) barlines.push(parsed);
+        continue;
+      }
+      if (name !== "note") continue;
+      const voiceNumber = positive(textAt(node, "voice"), 1);
+      const staffNumber = Math.max(1, Math.min(staffCount, positive(textAt(node, "staff"), 1)));
+      const isChord = child(node, "chord") !== undefined;
+      const durationValue = Math.max(0, integer(textAt(node, "duration"), 0));
+      const position = cursor;
+      const list = voices.get(voiceNumber) ?? [];
+      if (isChord) {
+        const previous = list[list.length - 1];
+        if (previous !== undefined) {
+          const next = noteToEvent(node, info.id, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+          if (next !== undefined) list[list.length - 1] = addChordTone(previous, next, diagnostics);
+        } else {
+          diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
+        }
+      } else {
+        const next = noteToEvent(node, info.id, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+        if (next !== undefined) {
+          list.push(next);
+          eventCount += 1;
+          cursor = addFractions(cursor, fraction(durationValue, current.divisions * 4));
+        }
+      }
+      voices.set(voiceNumber, list);
+    }
+
+    const time = current.times.get(1);
+    const length = time === undefined ? undefined : fraction(time.beats, time.beatUnit);
+    for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
+      const staffVoices: Voice[] = [];
+      const voiceNumbers = [...voices.keys()].sort((left, right) => left - right);
+      for (const voiceNumber of voiceNumbers) {
+        const events = voices.get(voiceNumber) ?? [];
+        if (events.length === 0) continue;
+        const sorted = [...events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+        staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}`, number: voiceNumber, events: sorted }));
+      }
+      if (staffVoices.length === 0) staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));
+      const clef = current.clefs.get(staffNumber) ?? current.clefs.get(1) ?? makeClef("G", 2);
+      const key = current.keys.get(staffNumber) ?? current.keys.get(1) ?? makeKey(0);
+      const staffTime = current.times.get(staffNumber) ?? current.times.get(1) ?? makeTime(4, 4);
+      const attributes = makeAttributes({ clef, key, time: staffTime, ...(measureTempo === undefined ? {} : { tempo: measureTempo }) });
+      const measure = makeMeasure({
+        id: `${info.id}-s${staffNumber}-m${measureIndex + 1}`,
+        number: attribute(measureElement, "number") ?? String(measureIndex + 1),
+        ...(attribute(measureElement, "implicit") === "yes" ? { implicit: true } : {}),
+        ...(length === undefined ? {} : { length }),
+        attributes,
+        voices: staffVoices,
+        ...(directions.length === 0 ? {} : { directions }),
+        ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
+        ...(barlines.length === 0 ? {} : { barlines }),
+      });
+      staffMeasures.get(staffNumber)!.push(measure);
+    }
+  }
+
+  const staves: Staff[] = [];
+  for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
+    staves.push(makeStaff({ id: `${info.id}-s${staffNumber}`, number: staffNumber, measures: staffMeasures.get(staffNumber) ?? [] }));
+  }
+  return makePart({ id: info.id, name: info.name, instrumentId: `instrument-${info.id}`, staves });
+}
+
+export function readMusicXml(source: string, options: ReadOptions = {}): ReadResult {
+  const parsed = parseXml(source, {
+    ...(options.maxElements === undefined ? {} : { maxElements: options.maxElements }),
+    ...(options.maxDepth === undefined ? {} : { maxDepth: options.maxDepth }),
+  });
+  const diagnostics: Diagnostic[] = [...parsed.diagnostics];
+  if (parsed.root === undefined) return { format: "musicxml", diagnostics };
+  const root = parsed.root;
+  if (localName(root.name) !== "score-partwise") {
+    diagnostics.push({ code: "UNSUPPORTED_MUSICXML_ROOT", severity: "error", message: `MusicXML root ${root.name} is outside the bounded partwise reader` });
+    return { format: "musicxml", diagnostics };
+  }
+  const partList = child(root, "part-list");
+  const partInfo = new Map<string, PartInfo>();
+  for (const scorePart of children(partList, "score-part")) {
+    const id = attribute(scorePart, "id") ?? `P${partInfo.size + 1}`;
+    const name = textAt(scorePart, "part-name") ?? id;
+    const staves = Math.max(1, integer(textAt(scorePart, "staves"), 1));
+    partInfo.set(id, { id, name, staves });
+  }
+  const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
+  const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
+  const parts: Part[] = [];
+  for (const partElement of children(root, "part")) {
+    const id = attribute(partElement, "id") ?? `P${parts.length + 1}`;
+    const info = partInfo.get(id) ?? { id, name: id, staves: 1 };
+    parts.push(parsePart(partElement, info, diagnostics));
+  }
+  if (parts.length === 0) diagnostics.push({ code: "MUSICXML_NO_PARTS", severity: "error", message: "MusicXML has no part elements" });
+  const score = makeScore({
+    id: "musicxml-score",
+    title,
+    ...(composer === undefined ? {} : { composer: textOf(composer) }),
+    instruments: parts.map((part) => makeInstrument({ id: `instrument-${part.id}`, name: part.name })),
+    parts,
+  });
+  diagnostics.push(...validateScore(score));
+  return { format: "musicxml", score, diagnostics };
+}
+
+function decodeText(bytes: Uint8Array): string {
+  return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+}
+
+function readMxl(bytes: Uint8Array, options: ReadOptions): ReadResult {
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(bytes);
+  } catch {
+    return { format: "mxl", diagnostics: [{ code: "INVALID_MXL_ZIP", severity: "error", message: "The MXL file is not a readable ZIP archive" }] };
+  }
+  const containerBytes = files["META-INF/container.xml"];
+  let rootPath: string | undefined;
+  if (containerBytes !== undefined) {
+    const container = parseXml(decodeText(containerBytes));
+    const rootFiles = container.root === undefined ? undefined : child(container.root, "rootfiles");
+    const rootFile = children(rootFiles, "rootfile")[0];
+    rootPath = rootFile === undefined ? undefined : attribute(rootFile, "full-path");
+  }
+  rootPath ??= Object.keys(files).find((name) => /\.(musicxml|xml)$/i.test(name) && !name.startsWith("META-INF/"));
+  if (rootPath === undefined || files[rootPath] === undefined) {
+    return { format: "mxl", diagnostics: [{ code: "MXL_WITHOUT_SCORE", severity: "error", message: "The MXL archive has no MusicXML score file" }] };
+  }
+  return { ...readMusicXml(decodeText(files[rootPath]!), options), format: "mxl" };
+}
+
+export function readMusicFile(bytes: Uint8Array | ArrayBuffer, options: ReadOptions = {}): ReadResult {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  if (data.byteLength > maxBytes) return { format: "unknown", diagnostics: [{ code: "FILE_TOO_LARGE", severity: "error", message: `File exceeds ${maxBytes} bytes` }] };
+  if (data[0] === 0x50 && data[1] === 0x4b) return readMxl(data, options);
+  if (options.filename?.toLowerCase().endsWith(".mxl") === true) return readMxl(data, options);
+  const text = decodeText(data).replace(/^\uFEFF/, "").trimStart();
+  if (!text.startsWith("<")) return { format: "unknown", diagnostics: [{ code: "UNSUPPORTED_FORMAT", severity: "error", message: "Only MusicXML and MXL are read in this phase" }] };
+  return readMusicXml(text, options);
+}
