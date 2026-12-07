@@ -1,10 +1,10 @@
 import type { Diagnostic, ScoreDocument } from "../model.js";
 import type { MidiFile } from "../midi/types.js";
 
-export const READER_VERSION = "0.1.0";
+export const READER_VERSION = "0.2.0";
 
-export type ReadFormat = "musicxml" | "midi" | "unknown";
-export type ReadContainer = "xml" | "zip" | "binary" | "unknown";
+export type ReadFormat = "musicxml" | "midi" | "musescore" | "abc" | "mei" | "unknown";
+export type ReadContainer = "xml" | "zip" | "binary" | "text" | "unknown";
 export type Fidelity = "semantic" | "event-timing" | "lossy";
 
 export interface LossReport {
@@ -37,6 +37,8 @@ export interface ReadOptions {
   readonly maxMidiTracks?: number;
   readonly maxMidiEvents?: number;
   readonly maxMidiTicks?: number;
+  readonly maxAbcLines?: number;
+  readonly maxAbcLineLength?: number;
 }
 
 export const DEFAULT_LIMITS = {
@@ -51,6 +53,8 @@ export const DEFAULT_LIMITS = {
   maxMidiTracks: 128,
   maxMidiEvents: 1_000_000,
   maxMidiTicks: 2_000_000_000,
+  maxAbcLines: 10_000,
+  maxAbcLineLength: 10_000,
 } as const;
 
 export function resolveOptions(options: ReadOptions | undefined): Required<Omit<ReadOptions, "filename">> & { readonly filename?: string } {
@@ -67,6 +71,8 @@ export function resolveOptions(options: ReadOptions | undefined): Required<Omit<
     maxMidiTracks: options?.maxMidiTracks ?? DEFAULT_LIMITS.maxMidiTracks,
     maxMidiEvents: options?.maxMidiEvents ?? DEFAULT_LIMITS.maxMidiEvents,
     maxMidiTicks: options?.maxMidiTicks ?? DEFAULT_LIMITS.maxMidiTicks,
+    maxAbcLines: options?.maxAbcLines ?? DEFAULT_LIMITS.maxAbcLines,
+    maxAbcLineLength: options?.maxAbcLineLength ?? DEFAULT_LIMITS.maxAbcLineLength,
   };
 }
 

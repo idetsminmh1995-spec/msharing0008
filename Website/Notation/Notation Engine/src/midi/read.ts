@@ -110,6 +110,8 @@ class MidiReader {
       maxMidiTracks: options?.maxMidiTracks ?? 128,
       maxMidiEvents: options?.maxMidiEvents ?? 1_000_000,
       maxMidiTicks: options?.maxMidiTicks ?? 2_000_000_000,
+      maxAbcLines: options?.maxAbcLines ?? 10_000,
+      maxAbcLineLength: options?.maxAbcLineLength ?? 10_000,
     };
   }
 

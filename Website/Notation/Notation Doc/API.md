@@ -1,8 +1,8 @@
 # M Sharing Notation Engine — Public API
 
-**API version:** `0.7.0`
+**API version:** `0.8.0`
 **Score schema version:** `1`
-**Reader version:** `0.1.0`
+**Reader version:** `0.2.0`
 **Timeline version:** `0.1.0`
 **MIDI reader version:** `0.1.0`
 **Bravura version:** `1.482`
@@ -33,6 +33,10 @@ readMusicFile(input: Uint8Array | string, options?: ReadOptions): ReadResult
 readMusicXml(text: string, options?: ReadOptions): ReadResult
 readMxl(bytes: Uint8Array, options?: ReadOptions): ReadResult
 readMidiFile(bytes: Uint8Array, options?: ReadOptions): ReadResult
+readMuseScoreText(text: string, options?: ReadOptions): ReadResult
+readMuseScoreArchive(bytes: Uint8Array, options?: ReadOptions): ReadResult
+readAbc(text: string, options?: ReadOptions): ReadResult
+readMei(text: string, options?: ReadOptions): ReadResult
 detectMusicFormat(input: Uint8Array | string, options?: ReadOptions): DetectionResult
 ```
 
@@ -40,8 +44,8 @@ detectMusicFormat(input: Uint8Array | string, options?: ReadOptions): DetectionR
 
 ```ts
 interface ReadResult {
-  format: "musicxml" | "unknown";
-  container: "xml" | "zip" | "unknown";
+  format: "musicxml" | "midi" | "musescore" | "abc" | "mei" | "unknown";
+  container: "xml" | "zip" | "binary" | "text" | "unknown";
   readerVersion: string;
   fidelity: "semantic" | "event-timing" | "lossy";
   score?: ScoreDocument;
@@ -58,8 +62,25 @@ interface ReadResult {
 
 `ReadOptions` sets optional limits (`maxInputBytes`, `maxXmlDepth`,
 `maxXmlNodes`, `maxXmlTextBytes`, `maxZipEntries`,
-`maxZipUncompressedBytes`, `maxMeasures`, `maxEvents`) and an optional
-`filename`. Detection uses content, not the extension.
+`maxZipUncompressedBytes`, `maxMeasures`, `maxEvents`, `maxAbcLines`,
+`maxAbcLineLength`) and an optional `filename`. Detection uses content, not
+the extension.
+
+### Reader coverage
+
+| Format | Input | Fidelity | Bounded subset |
+|---|---|---|---|
+| MusicXML | `.xml`, `.musicxml`, `.mxl` | semantic | As declared in the MusicXML section |
+| MIDI | `.mid`, `.midi` | event-timing | Notes, tempo, time/key, channels, percussion |
+| MuseScore | `.mscx`, `.mscz` | semantic | One part, one staff, one voice; chord/rest, duration type and dots, MIDI pitch, key/time/clef/tempo, lyrics, articulations |
+| ABC | text | semantic | Headers `X/T/C/M/L/Q/K`; notes, rests, chords, accidentals, octaves, durations; one voice |
+| MEI | `.mei` XML | semantic | One score/section/staff/layer; note/rest/mRest/space/chord, pitch/accidental/duration/dots/tie/articulation, score-def key/meter/clef/tempo |
+
+`.mscz` selects a single `.mscx` entry by sorted name, so archive entry order
+does not change the result. A `.mscz` and its extracted `.mscx` produce the same
+score and diagnostics for the supported subset. Each new reader reports
+unsupported content in `losses` rather than silently guessing, and each has its
+own parser module; none calls the MusicXML reader.
 
 ## Score model
 

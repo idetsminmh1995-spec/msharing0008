@@ -5,6 +5,9 @@ import { readZip } from "./zip.js";
 import { detectMusicFormat } from "./detect.js";
 import { parseMusicXmlRoot } from "./musicxml.js";
 import { readMidiFile } from "../midi/read.js";
+import { readMuseScoreArchive, readMuseScoreText } from "./musescore.js";
+import { readAbc } from "./abc.js";
+import { readMei } from "./mei.js";
 
 function toBytes(input: Uint8Array | string): Uint8Array {
   return typeof input === "string" ? new TextEncoder().encode(input) : input;
@@ -33,6 +36,7 @@ function musicXmlResult(container: "xml" | "zip", diagnostics: readonly Diagnost
     losses,
   };
 }
+
 
 function parseXmlText(text: string, options: ReadOptions | undefined): { readonly root?: XmlNode; readonly diagnostics: readonly Diagnostic[] } {
   const limits = resolveOptions(options);
@@ -89,6 +93,22 @@ export function readMusicFile(input: Uint8Array | string, options?: ReadOptions)
   const detection = detectMusicFormat(bytes, options);
   if (detection.format === "unknown") return unknownResult(detection.container, detection.diagnostics);
   if (detection.format === "midi") return readMidiFile(bytes, options);
+  if (detection.format === "musescore") {
+    if (detection.container === "zip") return readMuseScoreArchive(bytes, options);
+    const text = decode(bytes);
+    if (text === undefined) return unknownResult("xml", [diagnostic("INVALID_ENCODING", "Input is not valid UTF-8")]);
+    return readMuseScoreText(text, options);
+  }
+  if (detection.format === "abc") {
+    const text = decode(bytes);
+    if (text === undefined) return unknownResult("text", [diagnostic("INVALID_ENCODING", "Input is not valid UTF-8")]);
+    return readAbc(text, options);
+  }
+  if (detection.format === "mei") {
+    const text = decode(bytes);
+    if (text === undefined) return unknownResult("xml", [diagnostic("INVALID_ENCODING", "Input is not valid UTF-8")]);
+    return readMei(text, options);
+  }
   if (detection.container === "xml") {
     const text = decode(bytes);
     if (text === undefined) return unknownResult("xml", [diagnostic("INVALID_ENCODING", "Input is not valid UTF-8")]);
@@ -99,6 +119,9 @@ export function readMusicFile(input: Uint8Array | string, options?: ReadOptions)
 
 export { detectMusicFormat } from "./detect.js";
 export { readMidiFile, isMidiFileBytes } from "../midi/read.js";
+export { readMuseScoreText, readMuseScoreArchive } from "./musescore.js";
+export { readAbc } from "./abc.js";
+export { readMei } from "./mei.js";
 export type { DetectionResult } from "./detect.js";
 export type { ReadResult, ReadOptions, LossReport, ReadFormat, ReadContainer, Fidelity } from "./types.js";
 export { READER_VERSION, DEFAULT_LIMITS } from "./types.js";

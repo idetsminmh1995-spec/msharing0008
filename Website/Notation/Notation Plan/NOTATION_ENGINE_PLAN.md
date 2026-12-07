@@ -222,7 +222,7 @@ Phases are in dependency order. A phase is complete only when all its acceptance
 | 5 | MIDI reading | Complete (2026-12-07) |
 | 6 | Notation geometry with SMuFL and Bravura | Complete (2026-12-07) |
 | 7 | Layout, SVG, and display-sound consistency | Complete (2026-12-07) |
-| 8 | More formats: MuseScore, ABC, MEI | Not started |
+| 8 | More formats: MuseScore, ABC, MEI | Complete (2026-12-07) |
 | 9 | Quality hardening and release | Not started |
 
 **Milestone A (after Phase 5):** the engine understands music, reads MusicXML and MIDI, is callable through its public API, and gives the Sound Engine an exact timeline.
@@ -436,6 +436,7 @@ Passing this list does not mean parity with any other notation application. It m
 | 2026-12-07 | Phase 5 reads MIDI format 0/1 as event/timing data, never as a Score; MIDI-to-notation policy stays with the host |
 | 2026-12-07 | Phase 6 pins Bravura 1.482 and SMuFL glyphnames, converts a bounded outline subset to committed SVG paths, and builds inspectable staff-space geometry with stable missing-glyph diagnostics |
 | 2026-12-07 | Phase 7 lays out deterministic pages and systems with justification and overflow diagnostics, renders source-referenced SVG with text fallback, and proves display-sound consistency by written source ID |
+| 2026-12-07 | Phase 8 adds bounded, format-specific MuseScore (.mscx/.mscz), ABC, and MEI readers with content detection, safe-intake limits, declared subsets, loss reports, and equivalent-content fixtures |
 
 ### Open questions
 

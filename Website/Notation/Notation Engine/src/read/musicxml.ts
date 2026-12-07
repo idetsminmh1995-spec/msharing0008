@@ -115,6 +115,8 @@ class Reader {
       maxMidiTracks: options?.maxMidiTracks ?? DEFAULT_LIMITS.maxMidiTracks,
       maxMidiEvents: options?.maxMidiEvents ?? DEFAULT_LIMITS.maxMidiEvents,
       maxMidiTicks: options?.maxMidiTicks ?? DEFAULT_LIMITS.maxMidiTicks,
+      maxAbcLines: options?.maxAbcLines ?? DEFAULT_LIMITS.maxAbcLines,
+      maxAbcLineLength: options?.maxAbcLineLength ?? DEFAULT_LIMITS.maxAbcLineLength,
     };
   }
 

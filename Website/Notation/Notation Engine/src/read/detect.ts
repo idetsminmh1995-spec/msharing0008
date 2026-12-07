@@ -3,8 +3,8 @@ import { diagnostic, resolveOptions, type ReadOptions } from "./types.js";
 import { readZip } from "./zip.js";
 
 export interface DetectionResult {
-  readonly format: "musicxml" | "midi" | "unknown";
-  readonly container: "xml" | "zip" | "binary" | "unknown";
+  readonly format: "musicxml" | "midi" | "musescore" | "abc" | "mei" | "unknown";
+  readonly container: "xml" | "zip" | "binary" | "text" | "unknown";
   readonly diagnostics: readonly Diagnostic[];
 }
 
@@ -57,6 +57,16 @@ function zipCandidates(entries: ReadonlyMap<string, unknown>): string[] {
   return [...entries.keys()].filter((name) => !name.startsWith("META-INF/") && /\.(xml|musicxml)$/i.test(name));
 }
 
+function abcCandidate(text: string): boolean {
+  let position = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  for (const line of text.slice(position).split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("%")) continue;
+    return /^X:\s*\S/.test(trimmed);
+  }
+  return false;
+}
+
 export function detectMusicFormat(input: Uint8Array | string, options?: ReadOptions): DetectionResult {
   const bytes = toBytes(input);
   const limits = resolveOptions(options);
@@ -69,19 +79,25 @@ export function detectMusicFormat(input: Uint8Array | string, options?: ReadOpti
     const zip = readZip(bytes, { maxEntries: limits.maxZipEntries, maxUncompressedBytes: limits.maxZipUncompressedBytes });
     const errors = zip.diagnostics.filter((entry) => entry.severity === "error");
     if (errors.length > 0) return { format: "unknown", container: "zip", diagnostics: zip.diagnostics };
+    const mscx = [...zip.entries.keys()].filter((name) => !name.startsWith("META-INF/") && /\.mscx$/i.test(name)).sort();
+    if (mscx.length === 1) return { format: "musescore", container: "zip", diagnostics: [] };
+    if (mscx.length > 1) return { format: "unknown", container: "zip", diagnostics: [diagnostic("FORMAT_DETECTION_AMBIGUOUS", "The ZIP contains multiple .mscx scores")] };
     if (zip.entries.has("META-INF/container.xml")) return { format: "musicxml", container: "zip", diagnostics: [] };
     const candidates = zipCandidates(zip.entries);
     if (candidates.length === 1) return { format: "musicxml", container: "zip", diagnostics: [] };
     if (candidates.length > 1) return { format: "unknown", container: "zip", diagnostics: [diagnostic("FORMAT_DETECTION_AMBIGUOUS", "The ZIP contains multiple possible MusicXML roots")] };
-    return { format: "unknown", container: "zip", diagnostics: [diagnostic("UNSUPPORTED_FORMAT", "The ZIP contains no MusicXML root")] };
+    return { format: "unknown", container: "zip", diagnostics: [diagnostic("UNSUPPORTED_FORMAT", "The ZIP contains no MusicXML or MuseScore root")] };
   }
   const text = decode(bytes);
   if (text === undefined) return { format: "unknown", container: "unknown", diagnostics: [diagnostic("INVALID_ENCODING", "Input is not valid UTF-8")] };
+  if (abcCandidate(text)) return { format: "abc", container: "text", diagnostics: [] };
   const root = firstElementName(text);
   if (root === undefined) {
     if (text.trimStart().startsWith("<")) return { format: "unknown", container: "xml", diagnostics: [diagnostic("MALFORMED_XML", "XML root element could not be read")] };
-    return { format: "unknown", container: "unknown", diagnostics: [diagnostic("UNSUPPORTED_FORMAT", "Input is not MusicXML or a MusicXML archive")] };
+    return { format: "unknown", container: "unknown", diagnostics: [diagnostic("UNSUPPORTED_FORMAT", "Input is not MusicXML, MuseScore, ABC, or MEI")] };
   }
   if (root === "score-partwise" || root === "score-timewise") return { format: "musicxml", container: "xml", diagnostics: [] };
-  return { format: "unknown", container: "xml", diagnostics: [diagnostic("UNSUPPORTED_FORMAT", `XML root ${root} is not MusicXML`)] };
+  if (root === "museScore") return { format: "musescore", container: "xml", diagnostics: [] };
+  if (root === "mei") return { format: "mei", container: "xml", diagnostics: [] };
+  return { format: "unknown", container: "xml", diagnostics: [diagnostic("UNSUPPORTED_FORMAT", `XML root ${root} is not a supported music format`)] };
 }

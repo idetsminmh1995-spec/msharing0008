@@ -506,3 +506,73 @@ display-sound consistency check with a tie and a rest.
 
 Phase 8 (MuseScore, ABC, and MEI readers) starts only after the owner says it is
 ready, per Section 11 of the plan.
+
+## Phase 8 — More formats: MuseScore, ABC, and MEI (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `src/read/reader-score.ts` — shared canonical-score construction for the
+  bounded reader subsets. It builds model objects; it is not a format parser.
+- `src/read/musescore.ts` — `.mscx` XML and `.mscz` archive reader.
+- `src/read/abc.ts` — ABC text reader.
+- `src/read/mei.ts` — MEI XML reader.
+- `src/read/detect.ts`, `src/read/index.ts`, `src/read/types.ts` — content
+  detection, dispatch, format/container types, and ABC intake limits.
+- `test/fixtures/phase8/shared.{mscx,abc,mei}`.
+- `test/read-phase8.test.mjs`.
+
+### Supported subsets
+
+- **MuseScore:** one part, one staff, one voice; `Chord`/`Rest`,
+  `durationType` and `dots`, MIDI `<pitch>`, `KeySig`, `TimeSig`, `Clef`,
+  `Tempo`, lyrics, and articulations. Multi-part, multi-staff, multi-voice, and
+  unsupported elements are reported as losses. `.mscz` reads one `.mscx` entry
+  selected by sorted name.
+- **ABC:** `X/T/C/M/L/Q/K` headers; notes, rests, chords, accidentals, octave
+  marks, and common duration suffixes. Voices, lyrics, repeats, decorations,
+  and unsupported durations are reported as losses. One voice is read.
+- **MEI:** one score/section/staff/layer; `note`, `rest`, `mRest`, `space`, and
+  `chord`; `pname`, `oct`, `accid`, `dur`, `dots`, `tie`, and articulation;
+  `scoreDef` key/meter/clef/tempo. Multi-staff and grouping constructs are
+  reported as losses.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  glyphs:check -> pass
+  test -> 97 passed, 0 failed
+```
+
+The Phase 8 fixtures use the same musical content in all three formats. Their
+scores compare equal for the shared fields: title, instrument/part/staff,
+clef/key/time/tempo, measures, notes, rests, chords, written durations, and
+positions. The `.mscz` fixture and its extracted `.mscx` produce the same score,
+diagnostics, and losses; changing archive entry order does not change the
+result. Detection is by content, including when the filename extension is wrong.
+Malformed input, XML depth/node limits, input size, ABC line limits, and reader
+measure/event limits are covered.
+
+### Limitations recorded for this phase
+
+- These are bounded subsets, not full-format support. Unsupported constructs
+  are reported in `losses`; they are not silently converted.
+- MuseScore/MEI multi-part, multi-staff, and multi-voice content is reduced to
+  the first supported part/staff/voice with a loss.
+- ABC reads one voice; lyrics, repeats, decorations, and tuplets are losses.
+- MuseScore pitch spelling comes from MIDI pitch, so enharmonic spelling is
+  approximate for accidentals.
+- `.mscz` style files and other archive entries are ignored.
+- No MuseScore source code, tests, or fixtures were copied. The reader parses
+  the file format directly.
+- Transposition, grace notes, tuplets, and full notation semantics remain
+  outside these readers until their own reviewed scope.
+
+### Next step
+
+Phase 9 (quality hardening and release) starts only after the owner says it is
+ready, per Section 11 of the plan.
