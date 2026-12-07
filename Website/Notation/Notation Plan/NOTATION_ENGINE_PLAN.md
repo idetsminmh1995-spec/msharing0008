@@ -393,6 +393,14 @@ format-matrix checks are in the suite.
   accidentals are suppressed. Staff height still uses the standard model, so a
   six-string staff can extend past the standard height.
 
+## 5n. 2026-12-07 percussion sounding key from display pitch
+
+- **A display pitch also supplies a GM key for playback.** `drumKeyForPitch()`
+  returns the matching GM percussion key (preferring a head-bearing entry),
+  and a MusicXML `<unpitched>` note without `<midi-unpitched>` uses it to set
+  `soundingPitch`. The note therefore sounds the same drum its notation
+  implies instead of staying silent.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -411,9 +419,9 @@ format-matrix checks are in the suite.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change; GM2/XG/GS drum extensions are not read, and a track/channel
   still uses the program in force at its first note, not a per-note split.
-- MusicXML percussion without `<midi-unpitched>` keeps its display pitch for
-  playback; its notehead can be inferred from the display pitch, but playback
-  still has no GM key to sound.
+- MusicXML percussion without `<midi-unpitched>` infers both its notehead and
+  its GM sounding key from the display pitch; an ambiguous display pitch picks
+  the first head-bearing GM entry.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters. Tuplets now stay in one group, but
   ordinary notes are not re-grouped across beats by a rhythmic pattern.

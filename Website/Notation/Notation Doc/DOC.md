@@ -513,3 +513,12 @@ and the SVG draws the fret number instead of a notehead, stem, flag, dot or
 accidental. Staff height still uses the standard model.
 
 Verification: `npm test` passes **90/90** tests.
+
+## 2026-12-07 — Percussion sounding key from display pitch
+
+`drumKeyForPitch()` now supplies the GM percussion key for a written staff
+position, and a MusicXML `<unpitched>` note without `<midi-unpitched>` uses it
+for `soundingPitch`. The note sounds the drum its notation implies. An
+ambiguous display pitch picks the first head-bearing GM entry.
+
+Verification: `npm test` passes **90/90** tests.

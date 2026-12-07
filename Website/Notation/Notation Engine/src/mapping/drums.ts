@@ -68,9 +68,16 @@ export function drumDisplayFor(note: number): DrumDisplay | undefined {
 
 /** Finds a drum display by its written staff position when the file has no GM key. */
 export function drumDisplayForPitch(pitch: Pick<Pitch, "step" | "octave">): DrumDisplay | undefined {
-  const values = Object.values(DRUM_DISPLAY);
-  return values.find((value) => value.step === pitch.step && value.octave === pitch.octave && value.notehead !== undefined)
-    ?? values.find((value) => value.step === pitch.step && value.octave === pitch.octave);
+  const key = drumKeyForPitch(pitch);
+  return key === undefined ? undefined : DRUM_DISPLAY[key];
+}
+
+/** Finds the GM percussion key for a written staff position, preferring a head-bearing entry. */
+export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">): number | undefined {
+  const entries = Object.entries(DRUM_DISPLAY);
+  const match = entries.find(([, value]) => value.step === pitch.step && value.octave === pitch.octave && value.notehead !== undefined)
+    ?? entries.find(([, value]) => value.step === pitch.step && value.octave === pitch.octave);
+  return match === undefined ? undefined : Number(match[0]);
 }
 
 export function drumDisplayKey(note: number): string | undefined {

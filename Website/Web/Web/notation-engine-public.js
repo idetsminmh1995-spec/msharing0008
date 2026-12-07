@@ -16271,6 +16271,7 @@ var MSharingNotationEngine = (() => {
     drumDisplayFor: () => drumDisplayFor,
     drumDisplayForPitch: () => drumDisplayForPitch,
     drumDisplayKey: () => drumDisplayKey,
+    drumKeyForPitch: () => drumKeyForPitch,
     flagGlyph: () => flagGlyph,
     fraction: () => fraction,
     fractionEquals: () => fractionEquals,
@@ -18403,8 +18404,13 @@ var MSharingNotationEngine = (() => {
     return DRUM_DISPLAY[note];
   }
   function drumDisplayForPitch(pitch2) {
-    const values = Object.values(DRUM_DISPLAY);
-    return values.find((value) => value.step === pitch2.step && value.octave === pitch2.octave && value.notehead !== void 0) ?? values.find((value) => value.step === pitch2.step && value.octave === pitch2.octave);
+    const key = drumKeyForPitch(pitch2);
+    return key === void 0 ? void 0 : DRUM_DISPLAY[key];
+  }
+  function drumKeyForPitch(pitch2) {
+    const entries = Object.entries(DRUM_DISPLAY);
+    const match = entries.find(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave && value.notehead !== void 0) ?? entries.find(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave);
+    return match === void 0 ? void 0 : Number(match[0]);
   }
   function drumDisplayKey(note) {
     const value = DRUM_DISPLAY[note];
@@ -19947,7 +19953,10 @@ var MSharingNotationEngine = (() => {
     if (midiUnpitched !== void 0) {
       if (midiUnpitched >= 1 && midiUnpitched <= 128) soundingPitch = midiPitchFromNumber(midiUnpitched - 1);
       else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
-    } else if (transpose !== void 0 && child(note, "unpitched") === void 0) {
+    } else if (child(note, "unpitched") !== void 0) {
+      const inferred = drumKeyForPitch(parsedPitch);
+      if (inferred !== void 0) soundingPitch = midiPitchFromNumber(inferred - 1);
+    } else if (transpose !== void 0) {
       try {
         soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);
       } catch {

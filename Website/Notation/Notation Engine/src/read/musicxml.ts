@@ -19,7 +19,7 @@ import { readMei } from "./mei.js";
 import { readMscz, readMuseScore } from "./musescore.js";
 import { readMidiFile } from "./midi.js";
 import { profileForInstrumentName, profileForMidiProgram } from "../mapping/instruments.js";
-import { drumDisplayFor, drumDisplayForPitch } from "../mapping/drums.js";
+import { drumDisplayFor, drumDisplayForPitch, drumKeyForPitch } from "../mapping/drums.js";
 export type { ReadOptions, ReadResult } from "./types.js";
 
 const DEFAULT_MAX_BYTES = 20_000_000;
@@ -297,7 +297,10 @@ function noteToEvent(
   if (midiUnpitched !== undefined) {
     if (midiUnpitched >= 1 && midiUnpitched <= 128) soundingPitch = midiPitchFromNumber(midiUnpitched - 1);
     else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
-  } else if (transpose !== undefined && child(note, "unpitched") === undefined) {
+  } else if (child(note, "unpitched") !== undefined) {
+    const inferred = drumKeyForPitch(parsedPitch);
+    if (inferred !== undefined) soundingPitch = midiPitchFromNumber(inferred - 1);
+  } else if (transpose !== undefined) {
     try {
       soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);
     } catch {

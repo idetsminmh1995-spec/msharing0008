@@ -158,6 +158,7 @@ test("a MusicXML unpitched note without a GM key infers its head from the displa
   const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
   assert.equal(event.notehead, "x");
   assert.equal(event.stem, "up");
+  assert.equal(buildPlaybackTimeline(parsed.score).notes[0].midiNote, 41);
 });
 
 test("a staccato MIDI eighth is written as an eighth, not a triple-dotted value", () => {
