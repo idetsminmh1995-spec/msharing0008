@@ -335,3 +335,18 @@ immutability.
 
 Phase 6 (notation geometry with SMuFL and Bravura) starts only after the owner
 says it is ready, per Section 11 of the plan.
+
+## 2026-12-07 — Existing Editor import connection (connection-only slice)
+
+**Status:** Implemented without adding a new notation parser or renderer.
+
+The deployed Writer Notation Editor now exposes an **Open local music file** control. It routes the selected browser `File` to the existing Web host `openLocalFile()` flow, which already calls the existing host-side Notation Engine `parseMusicXml()` function and the existing engraving/layout/SVG path. Files remain local to the browser; no upload request was added.
+
+Raw `.xml` and `.musicxml` are accepted by the existing Editor importer. The standalone engine now also has a completed Phase 5 MIDI reader on current `main`, but MIDI is intentionally a data-only reader result and is not converted to a Score or notation by the existing Editor; no new conversion or rendering implementation was added in this slice. `.mxl` and `.mid`/`.midi` therefore continue to receive the existing Editor diagnostics until an existing host connection for those formats is available.
+
+### Verification
+
+- Current remote-main Notation Engine evidence: `npm run verify` **72 passed, 0 failed**.
+- `node --check` passed for the changed Editor and Writer workspace modules.
+- The Writer workspace source and Web-root mirror were synchronized for the new picker connection.
+- The standalone rendering replacement remains intentionally pending; this record does not claim that the standalone Phase 6/7 renderer is now used by the Editor.

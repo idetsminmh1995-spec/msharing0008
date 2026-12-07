@@ -146,3 +146,33 @@ The Web host maps duration buttons to immediate note insertion at the current vo
 - Browser confirmed all 28 controls render with only the Header below the Main Header; note/rest insertion, measure and voice creation, tuplets, ties, slurs, beam markers, articulations, and settings were exercised against the persisted local Engine document.
 - Browser confirmed Editor Header placement at the Main Header height and matching light/dark theme changes; the site Main Header files were not modified.
 - Reconciled four concurrent, non-overlapping commits from live `main`, then pushed this slice to `main` as `7701824`.
+
+
+## 2026-12-07 — Standalone Notation Engine integration audit
+
+**Status:** Pending standalone rendering integration.
+
+The Notation Editor currently renders through the host-side `Website/Web/Web/notation-engine.js` bundle. The standalone package at `Website/Notation/Notation Engine/` is verified through Phase 4, but its public API does not yet expose the Phase 6/7 geometry, layout, and SVG functions required by this Editor. The Editor must not switch to a partial or duplicated implementation.
+
+The required next integration slice is:
+
+1. Add and verify the standalone geometry/layout/SVG public contract.
+2. Deliver its generated browser bundle through the Web host without maintaining a second handwritten notation engine.
+3. Change the Editor to call the standalone public API for score creation/import, editing-compatible score operations, validation, rendering, and timeline data.
+4. Add an integration test that checks rendered source IDs and display-to-playback consistency.
+5. Retire the host-side duplicate bundle after the standalone path is green.
+
+Until that gate passes, the current Editor rendering path is retained deliberately and the standalone connection is not claimed complete.
+
+## 2026-12-07 — Existing Notation Editor local-file connection
+
+**Status:** Implemented as a narrow Writer UI connection.
+
+The existing workspace now includes an **Open local music file** button and hidden browser file input. The Writer Engine only owns the control and callback routing; it does not parse files or render notation. The Web host receives the selected `File` and continues to use its existing local `openLocalFile()` / `parseMusicXml()` / engraving flow. The source workspace and Web-root mirror were synchronized.
+
+No upload transport was introduced. Raw MusicXML remains the supported current import path; `.mxl` and MIDI selections continue to receive the existing unsupported-format diagnostics because no canonical reader for them exists in the current implementation. The standalone Notation Engine rendering integration remains pending as documented in the Notation Engine record.
+
+### Verification
+
+- `npm run verify`: 62/62 Notation Engine tests passed.
+- `node --check` passed for the changed workspace and Editor modules.

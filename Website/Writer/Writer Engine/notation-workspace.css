@@ -23,6 +23,8 @@
 .writer-editor-score-heading { display: flex; width: min(100%, 1180px); align-items: end; justify-content: space-between; gap: 16px; margin: 0 auto 14px; }
 .writer-editor-score-kicker { margin: 0 0 4px; color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .writer-editor-score-heading h1 { margin: 0; color: var(--ink); font-size: 18px; letter-spacing: -.02em; }
+.writer-editor-score-open { display: block; margin: 0 0 6px auto; padding: 5px 9px; border: 1px solid var(--header-border); border-radius: 6px; color: var(--ink); background: var(--surface); font: inherit; font-size: 10px; cursor: pointer; }
+.writer-editor-score-open:hover { border-color: var(--accent); color: var(--accent); }
 .writer-editor-score-state { max-width: 45%; overflow: hidden; color: var(--muted-ink); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .writer-editor-score-pages { display: grid; gap: 14px; width: min(100%, 1180px); margin-inline: auto; }
 .writer-editor-score-page { min-width: 0; overflow: auto; padding: 12px; border: 1px solid var(--header-border); border-radius: 10px; background: var(--surface); box-shadow: 0 5px 18px rgb(32 42 39 / 5%); }

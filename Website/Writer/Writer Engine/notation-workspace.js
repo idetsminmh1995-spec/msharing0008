@@ -100,7 +100,11 @@ export function createNotationWorkspaceMarkup() {
             <p class="writer-editor-score-kicker">Notation Engine</p>
             <h1 data-editor-score-title>Untitled score</h1>
           </div>
-          <span class="writer-editor-score-state" data-editor-score-state role="status" aria-live="polite">Waiting for a score</span>
+          <div>
+            <button type="button" class="writer-editor-score-open" data-editor-open-file>Open local music file</button>
+            <input type="file" data-editor-file-input accept=".xml,.musicxml,.mxl,.mid,.midi,.json,audio/midi,application/xml,text/xml" hidden />
+            <span class="writer-editor-score-state" data-editor-score-state role="status" aria-live="polite">Waiting for a score</span>
+          </div>
         </div>
         <div class="writer-editor-score-pages" data-editor-score-pages></div>
         <p class="writer-editor-score-empty" data-editor-score-empty>Start a score or open a local MusicXML file to display notation here.</p>
@@ -115,11 +119,17 @@ export function mountNotationWorkspace(root, handlers = {}) {
   const settings = query("[data-editor-settings]");
   const scorePages = query("[data-editor-score-pages]");
   const scoreEmpty = query("[data-editor-score-empty]");
+  const fileInput = query("[data-editor-file-input]");
 
   root.addEventListener("click", (event) => {
     const back = event.target.closest("[data-editor-header-back]");
     if (back && root.contains(back)) {
       handlers.onBack?.();
+      return;
+    }
+    const openFile = event.target.closest("[data-editor-open-file]");
+    if (openFile && root.contains(openFile)) {
+      fileInput.click();
       return;
     }
     const button = event.target.closest("[data-editor-control]");
@@ -128,6 +138,12 @@ export function mountNotationWorkspace(root, handlers = {}) {
     handlers.onEditorControl?.(button.dataset.editorControl);
   });
   root.addEventListener("change", (event) => {
+    if (event.target.matches("[data-editor-file-input]")) {
+      const file = event.target.files?.[0];
+      if (file) handlers.onOpenFile?.(file);
+      event.target.value = "";
+      return;
+    }
     if (event.target.matches("[data-editor-pitch], [data-editor-octave]")) {
       handlers.onPitchChange?.({ step: query("[data-editor-pitch]").value, octave: Number(query("[data-editor-octave]").value) });
     }

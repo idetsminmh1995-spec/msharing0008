@@ -74,6 +74,7 @@ editor = mountNotationWorkspace(workspaceRoot, {
     status = `Default note pitch set to ${pitchStep}${pitchOctave}.`;
     updateWorkspace();
   },
+  onOpenFile: (file) => openLocalFile(file),
   onEditorControl: (id) => handleEditorControl(id),
 });
 
