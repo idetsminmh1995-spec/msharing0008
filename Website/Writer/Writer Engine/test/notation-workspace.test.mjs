@@ -211,3 +211,10 @@ test("Writer score surface exposes source-map selection to the host", async () =
     assert.ok(source.includes(contract), `Missing source-map contract: ${contract}`);
   }
 });
+
+
+test("Writer toolbar uses the published glyph map, not the low-level font signature", async () => {
+  const source = await readFile(new URL("notation-workspace.js", writerRoot), "utf8");
+  assert.match(source, /globalThis\.WriterNotationGlyphs\?\.\[name\]/);
+  assert.doesNotMatch(source, /MSharingNotationEngine\?\.glyphSvg/);
+});

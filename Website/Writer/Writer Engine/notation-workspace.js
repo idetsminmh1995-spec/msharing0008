@@ -1,7 +1,7 @@
 const editorSvg = (content) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${content}</svg>`;
 const editorStroke = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 
-const editorGlyph = (name) => globalThis.MSharingNotationEngine?.glyphSvg?.(name) ?? globalThis.WriterNotationGlyphs?.[name] ?? "";
+const editorGlyph = (name) => globalThis.WriterNotationGlyphs?.[name] ?? "";
 const bravuraGlyph = (name) => ({ glyph: editorGlyph(name), glyphName: name });
 
 const HEADER_CONTROLS = [
