@@ -349,7 +349,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               }
             }
             const eventLyrics: LyricLayout[] = (event.lyrics ?? []).map((lyric, verseIndex) => ({
-              text: lyric.text, verse: lyric.verse, x, y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+              pageIndex, text: lyric.text, verse: lyric.verse, x, y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
             }));
             const eventLayout: EventLayout = {
               sourceId: event.id, eventId, kind: event.kind, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number,
@@ -362,10 +362,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             eventLayouts.set(event.id, eventLayout);
             for (const articulation of event.articulations ?? []) {
               const glyphName = ARTICULATION_GLYPHS[articulation];
-              marks.push({ kind: "articulation", value: articulation, x, y: topY - 1.5 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
+              marks.push({ kind: "articulation", pageIndex, value: articulation, x, y: topY - 1.5 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
             }
-            for (const ornament of event.ornaments ?? []) marks.push({ kind: "ornament", value: ornament, x, y: topY - 2 * lineSpacing });
-            for (const dynamic of event.dynamics ?? []) marks.push({ kind: "dynamic", value: dynamic.value, x, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing });
+            for (const ornament of event.ornaments ?? []) marks.push({ kind: "ornament", pageIndex, value: ornament, x, y: topY - 2 * lineSpacing });
+            for (const dynamic of event.dynamics ?? []) marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing });
             lyrics.push(...eventLyrics);
             if (event.beam !== undefined) {
               const beamNumber = event.beam.split(":")[0] ?? "1";
@@ -392,7 +392,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       if (next === undefined) diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${model.id} has no matching stop` });
       else {
         const target = eventLayouts.get(next.event.id);
-        if (target !== undefined) spans.push({ kind: "tie", fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x + 0.4, y1: layout.y, x2: target.x - 0.4, y2: target.y, height: 0.8 });
+        if (target !== undefined) spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x + 0.4, y1: layout.y, x2: target.x - 0.4, y2: target.y, height: 0.8 });
       }
     }
     if (model.slur?.start === true) {
@@ -413,7 +413,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const last = layouts[layouts.length - 1]!;
     const stemYs = layouts.map((value) => value.stem?.direction === "up" ? value.stem.y1 : value.stem?.y2 ?? value.y);
     const y = stemYs.reduce((sum, value) => sum + value, 0) / stemYs.length;
-    beams.push({ eventIds: ids, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5 });
+    beams.push({ eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5 });
   }
 
   return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, marks, lyrics, diagnostics };

@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import {
+  createGlyphLibrary,
+  fraction,
+  layoutScore,
+  makeAttributes,
+  makeClef,
+  makeKey,
+  makeMeasure,
+  makeNote,
+  makePart,
+  makePitch,
+  makeRest,
+  makeScore,
+  makeStaff,
+  makeTempo,
+  makeTime,
+  makeVoice,
+  makeWrittenDuration,
+  renderLayoutSvg,
+  renderPageSvg,
+  renderSvg,
+} from "../dist/index.js";
+
+const fontBytes = readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url)));
+const glyphs = createGlyphLibrary(fontBytes);
+const quarter = makeWrittenDuration(4);
+
+function makeScoreWith(measures, title = "Render test") {
+  return makeScore({
+    id: "render-score",
+    title,
+    parts: [makePart({ id: "p1", name: "Piano", staves: [makeStaff({ id: "s1", number: 1, measures })] })],
+  });
+}
+
+const attributes = makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: makeTime(4, 4), tempo: makeTempo(120, 4) });
+
+test("renderSvg emits deterministic staff, glyph, stem, and barline output", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+      makeRest({ id: "r1", position: fraction(1, 4), writtenDuration: quarter }),
+    ] })],
+  });
+  const score = makeScoreWith([measure]);
+  const first = renderSvg(score, { glyphs, title: "Render test" });
+  const second = renderSvg(score, { glyphs, title: "Render test" });
+  assert.equal(first, second);
+  assert.match(first, /^<svg /);
+  assert.match(first, /<title>Render test<\/title>/);
+  assert.equal((first.match(/<line /g) ?? []).length >= 5, true);
+  assert.match(first, /<path d="/);
+  assert.doesNotMatch(first, /NaN|undefined/);
+  assert.match(first, /stroke-width="0.08"/);
+});
+
+test("renderPageSvg renders one page with its own viewBox", () => {
+  const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const layout = layoutScore(makeScoreWith([measure]));
+  const svg = renderPageSvg(layout, 0, { glyphs, scale: 20 });
+  assert.match(svg, /data-page="0"/);
+  assert.match(svg, /width="1600"/);
+  assert.match(svg, /height="2200"/);
+});
+
+test("multi-page layouts render every page and escape text", () => {
+  const measures = Array.from({ length: 12 }, (_, index) => makeMeasure({
+    id: `m${index + 1}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index + 1}`, number: 1, events: [
+      makeNote({ id: `n${index + 1}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), lyrics: [{ verse: "1", text: index === 0 ? "A&B" : "la" }] }),
+    ] })],
+  }));
+  const score = makeScoreWith(measures, "A < B & C");
+  const layout = layoutScore(score, { pageHeight: 30 });
+  assert.ok(layout.pages.length > 1);
+  const svg = renderLayoutSvg(layout, { glyphs, title: "A < B & C" });
+  assert.match(svg, /data-page="0"/);
+  assert.match(svg, /data-page="1"/);
+  assert.match(svg, /<title>A &lt; B &amp; C<\/title>/);
+  assert.equal((svg.match(/A&amp;B/g) ?? []).length, 1);
+  assert.doesNotMatch(svg, /<title>A < B/);
+});

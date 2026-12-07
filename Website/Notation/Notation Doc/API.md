@@ -82,3 +82,23 @@ layoutScore(score, options?): LayoutResult
 `options.glyphs` accepts a `GlyphMetricsSource`; without it the pinned Bravura
 metadata supplies bounding boxes, anchors, and advances. The default layout is
 80×110 staff-space pages with 4-space staves and four measures per system.
+
+## SVG renderer
+
+```ts
+renderSvg(score, options): string
+renderScoreSvg(score, options): string
+renderLayoutSvg(layout, options): string
+renderPageSvg(layout, pageIndex, options): string
+```
+
+`options.glyphs` is a `GlyphProvider` (a `GlyphLibrary` qualifies). The
+renderer draws staff lines, barlines, clefs, keys, time signatures, noteheads,
+rests, stems, flags, dots, accidentals, ledger lines, beams, ties, slurs,
+articulations, dynamics, and lyrics as SVG.
+
+All coordinates are staff spaces. The default scale is 10 px per staff space;
+`scale`, `ink`, `background`, and `title` are optional. `renderLayoutSvg`
+returns one SVG containing every page stacked vertically; `renderPageSvg`
+returns one page with its own viewBox. The output is deterministic for the
+same layout and options.

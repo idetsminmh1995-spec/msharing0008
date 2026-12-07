@@ -3,7 +3,7 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phases 0-3 complete. Phase 4 SVG renderer next.
+**Status:** Phases 0-4 complete. Phase 5 MusicXML reader next.
 
 ## 1. Decisions
 

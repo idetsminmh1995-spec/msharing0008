@@ -1,0 +1,190 @@
+import type { Glyph, GlyphBBox } from "../smufl/types.js";
+import type { LayoutOptions, LayoutResult, PageLayout } from "../layout/types.js";
+import { layoutScore } from "../layout/layout.js";
+import type { ScoreDocument } from "../model.js";
+
+export interface GlyphProvider {
+  glyph(name: string): Glyph;
+}
+
+export interface SvgOptions {
+  readonly glyphs: GlyphProvider;
+  readonly scale?: number;
+  readonly background?: string;
+  readonly ink?: string;
+  readonly title?: string;
+  readonly layout?: LayoutOptions;
+}
+
+const DEFAULT_SCALE = 10;
+const STAFF_SPACES_PER_EM = 4;
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function number(value: number): string {
+  return String(Number(value.toFixed(4)));
+}
+
+function bBoxPath(glyph: Glyph, x: number, y: number, ink: string): string {
+  const scale = STAFF_SPACES_PER_EM / glyph.unitsPerEm;
+  return `<path d="${glyph.path}" transform="translate(${number(x)} ${number(y)}) scale(${number(scale)} ${number(-scale)})" fill="${escapeXml(ink)}"/>`;
+}
+
+function glyphAt(provider: GlyphProvider, name: string, x: number, y: number, ink: string): string {
+  try {
+    return bBoxPath(provider.glyph(name), x, y, ink);
+  } catch {
+    return "";
+  }
+}
+
+function staffLines(page: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const staff of page.staves) {
+    if (staff.pageIndex !== pageIndex) continue;
+    for (let line = 0; line < staff.lines; line += 1) {
+      const y = staff.y + line * staff.lineSpacing;
+      parts.push(`<line x1="${number(staff.x)}" y1="${number(y)}" x2="${number(staff.x + staff.width)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    }
+  }
+  return parts.join("");
+}
+
+function measureLines(page: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const measure of page.measures) {
+    if (measure.pageIndex !== pageIndex) continue;
+    const x = measure.x + measure.width;
+    parts.push(`<line x1="${number(x)}" y1="${number(measure.y)}" x2="${number(x)}" y2="${number(measure.y + measure.height)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+  }
+  return parts.join("");
+}
+
+function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
+  const parts: string[] = [];
+  for (const event of layout.events) {
+    if (event.pageIndex !== pageIndex) continue;
+    for (const line of event.ledgerLines) {
+      parts.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+    }
+    for (const notehead of event.noteheads) {
+      parts.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink));
+    }
+    if (event.restGlyph !== undefined) parts.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
+    if (event.stem !== undefined) {
+      parts.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
+    }
+    for (const flag of event.flags) parts.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink));
+    for (const dot of event.dots) parts.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
+    if (event.accidental !== undefined) parts.push(glyphAt(provider, event.accidental.glyphName, event.accidental.x, event.accidental.y, ink));
+  }
+  return parts.join("");
+}
+
+function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
+  const parts: string[] = [];
+  for (const symbol of layout.symbols) {
+    if (symbol.pageIndex !== pageIndex) continue;
+    if (symbol.glyphName !== undefined) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink));
+    else if (symbol.text !== undefined) {
+      parts.push(`<text x="${number(symbol.x)}" y="${number(symbol.y)}" font-size="1.5" fill="${escapeXml(ink)}">${escapeXml(symbol.text)}</text>`);
+    }
+  }
+  return parts.join("");
+}
+
+function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const beam of layout.beams) {
+    if (beam.pageIndex !== undefined && beam.pageIndex !== pageIndex) continue;
+    parts.push(`<line x1="${number(beam.x1)}" y1="${number(beam.y1)}" x2="${number(beam.x2)}" y2="${number(beam.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+  }
+  return parts.join("");
+}
+
+function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const span of layout.spans) {
+    if (span.pageIndex !== undefined && span.pageIndex !== pageIndex) continue;
+    const mid = (span.x1 + span.x2) / 2;
+    const controlY = Math.min(span.y1, span.y2) - span.height;
+    parts.push(`<path d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(controlY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+  }
+  return parts.join("");
+}
+
+function markSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
+  const parts: string[] = [];
+  for (const mark of layout.marks) {
+    if (mark.pageIndex !== undefined && mark.pageIndex !== pageIndex) continue;
+    if (mark.glyphName !== undefined) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink));
+    else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="1.3" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+  }
+  for (const lyric of layout.lyrics) {
+    if (lyric.pageIndex !== undefined && lyric.pageIndex !== pageIndex) continue;
+    parts.push(`<text x="${number(lyric.x)}" y="${number(lyric.y)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(lyric.text)}</text>`);
+  }
+  return parts.join("");
+}
+
+function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pick<SvgOptions, "glyphs" | "ink">> & SvgOptions): string {
+  const ink = options.ink;
+  const provider = options.glyphs;
+  return [
+    staffLines(layout, pageIndex, ink),
+    measureLines(layout, pageIndex, ink),
+    symbolSvg(layout, pageIndex, provider, ink),
+    beamSvg(layout, pageIndex, ink),
+    spanSvg(layout, pageIndex, ink),
+    eventSvg(layout, pageIndex, provider, ink),
+    markSvg(layout, pageIndex, provider, ink),
+  ].join("");
+}
+
+function pageOf(layout: LayoutResult, pageIndex: number): PageLayout {
+  const page = layout.pages[pageIndex];
+  if (page === undefined) throw new RangeError(`No layout page ${pageIndex}`);
+  return page;
+}
+
+function svgRoot(width: number, height: number, scale: number, content: string, title: string | undefined, extra: string): string {
+  const titleElement = title === undefined ? "" : `<title>${escapeXml(title)}</title>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}"${extra}>${titleElement}${content}</svg>`;
+}
+
+export function renderPageSvg(layout: LayoutResult, pageIndex: number, options: SvgOptions): string {
+  const page = pageOf(layout, pageIndex);
+  const ink = options.ink ?? "#000";
+  const background = options.background === undefined ? "" : `<rect x="0" y="0" width="${number(page.width)}" height="${number(page.height)}" fill="${escapeXml(options.background)}"/>`;
+  const content = `${background}${pageBody(layout, pageIndex, { ...options, glyphs: options.glyphs, ink })}`;
+  return svgRoot(page.width, page.height, options.scale ?? DEFAULT_SCALE, content, options.title, ` data-page="${pageIndex}"`);
+}
+
+export function renderLayoutSvg(layout: LayoutResult, options: SvgOptions): string {
+  const ink = options.ink ?? "#000";
+  let offset = 0;
+  const parts: string[] = [];
+  for (const page of layout.pages) {
+    const background = options.background === undefined ? "" : `<rect x="0" y="0" width="${number(page.width)}" height="${number(page.height)}" fill="${escapeXml(options.background)}"/>`;
+    parts.push(`<g data-page="${page.index}" transform="translate(0 ${number(offset)})">${background}${pageBody(layout, page.index, { ...options, glyphs: options.glyphs, ink })}</g>`);
+    offset += page.height;
+  }
+  return svgRoot(layout.pages[0]?.width ?? 0, offset, options.scale ?? DEFAULT_SCALE, parts.join(""), options.title, "");
+}
+
+export function renderSvg(score: ScoreDocument, options: SvgOptions): string {
+  const glyphMetrics = (name: string) => {
+    const value = options.glyphs.glyph(name);
+    return { bBox: value.bBox, advanceWidth: value.advanceWidth, anchors: value.anchors };
+  };
+  const layout = layoutScore(score, { ...options.layout, glyphs: glyphMetrics });
+  return renderLayoutSvg(layout, options);
+}
+
+export function renderScoreSvg(score: ScoreDocument, options: SvgOptions): string {
+  return renderSvg(score, options);
+}
+
+export type { GlyphBBox };

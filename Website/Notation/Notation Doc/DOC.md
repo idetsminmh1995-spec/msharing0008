@@ -69,4 +69,22 @@ Implemented:
 
 Verification: `npm run verify` passes typecheck, build, and 14 unit tests.
 
-**Next:** Phase 4 — deterministic SVG renderer.
+## Phase 4 — Deterministic SVG renderer (2026-12-07)
+
+**Status:** Complete for the declared subset.
+
+Implemented:
+
+- `renderSvg` / `renderScoreSvg` from a score through layout
+- `renderLayoutSvg` for all pages stacked and `renderPageSvg` for one page
+- staff lines, barlines, clefs, key/time signatures, noteheads, rests, stems,
+  flags, dots, accidentals, ledger lines, beams, ties, slurs, articulations,
+  dynamics, and lyrics
+- Bravura outlines placed at staff-space coordinates with a y-up to SVG flip
+- XML escaping for titles, text marks, and lyrics
+- page filtering for beams, spans, marks, and lyrics
+- deterministic output and 3 renderer tests; 17 total engine tests
+
+Verification: `npm run verify` passes typecheck, build, and 17 unit tests.
+
+**Next:** Phase 5 — MusicXML reader.

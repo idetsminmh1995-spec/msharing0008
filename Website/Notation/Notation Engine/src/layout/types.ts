@@ -144,6 +144,7 @@ export interface SymbolLayout {
 
 export interface BeamLayout {
   readonly eventIds: readonly string[];
+  readonly pageIndex?: number;
   readonly x1: number;
   readonly y1: number;
   readonly x2: number;
@@ -153,6 +154,7 @@ export interface BeamLayout {
 
 export interface SpanLayout {
   readonly kind: "tie" | "slur";
+  readonly pageIndex?: number;
   readonly fromSourceId: string;
   readonly toSourceId: string;
   readonly x1: number;
@@ -164,6 +166,7 @@ export interface SpanLayout {
 
 export interface MarkLayout {
   readonly kind: "articulation" | "ornament" | "dynamic";
+  readonly pageIndex?: number;
   readonly value: string;
   readonly x: number;
   readonly y: number;
@@ -171,6 +174,7 @@ export interface MarkLayout {
 }
 
 export interface LyricLayout {
+  readonly pageIndex?: number;
   readonly text: string;
   readonly verse: string;
   readonly x: number;
