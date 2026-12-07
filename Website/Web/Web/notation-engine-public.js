@@ -17060,9 +17060,10 @@ var MSharingNotationEngine = (() => {
   function fractionKey(value) {
     return `${value.numerator}/${value.denominator}`;
   }
-  function autoBeamUnit(time) {
+  function autoBeamUnit(time, percussion = false) {
     const beats = time?.beats ?? 4;
     const beatUnit = time?.beatUnit ?? 4;
+    if (percussion && beatUnit === 4 && beats % 2 === 0) return fraction(2, beatUnit);
     const group = beatUnit >= 8 && beats > 3 && beats % 3 === 0 ? 3 : 1;
     return fraction(group, beatUnit);
   }
@@ -17286,7 +17287,7 @@ var MSharingNotationEngine = (() => {
           const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
           const pushTempo = (value, beatUnit, dots = 0) => {
             const x2 = Math.max(measureX + 4, symbolX + 0.4);
-            const y = staffTop - 3 * lineSpacing;
+            const y = staffTop - 4 * lineSpacing;
             const glyphName = metronomeGlyph(beatUnit);
             const advance = glyphName === void 0 ? 0 : metrics(glyphName).advanceWidth;
             symbols.push({
@@ -17310,7 +17311,7 @@ var MSharingNotationEngine = (() => {
           if (entry.staffNumber === 1 && tempoDirection !== void 0) {
             const value = Number(tempoDirection.value);
             if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0);
-            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 3 * lineSpacing, text: tempoDirection.value });
+            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 4 * lineSpacing, text: tempoDirection.value });
           } else if (entry.staffNumber === 1 && tempo !== void 0 && (firstInSystem || !sameTempo(tempo, previousTempo))) {
             pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
           }
@@ -17535,7 +17536,7 @@ var MSharingNotationEngine = (() => {
             continue;
           }
         }
-        const unit = autoBeamUnit(record.time);
+        const unit = autoBeamUnit(record.time, record.percussion);
         const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
         const key = `${beat}`;
         if (key !== currentKey) flush();
@@ -17594,23 +17595,34 @@ var MSharingNotationEngine = (() => {
       if (layouts.length < 2) continue;
       const first = layouts[0];
       const last = layouts[layouts.length - 1];
-      const stemYs = layouts.map((value) => value.stem?.direction === "up" ? value.stem.y1 : value.stem?.y2 ?? value.y);
-      const y = stemYs.reduce((sum, value) => sum + value, 0) / stemYs.length;
+      const percussion = layouts.some((value) => eventModels.get(value.eventId)?.percussion === true);
+      const direction = percussion ? "up" : layouts.find((value) => value.stem !== void 0)?.stem?.direction ?? "up";
+      const topY = Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+      const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+      const stemLength = 3.5 * lineSpacing;
+      const beamY = direction === "up" ? topY - stemLength : bottomY + stemLength;
+      for (const layout of layouts) {
+        const head = layout.noteheads[0];
+        const stemX = layout.stem?.x ?? (direction === "up" ? layout.x + (head?.bBox.bBoxNE[0] ?? 0) * lineSpacing : layout.x + (head?.bBox.bBoxSW[0] ?? 0) * lineSpacing);
+        replaceEvent(layout.eventId, {
+          ...layout,
+          stem: direction === "up" ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
+        });
+      }
       const beamCount = Math.max(1, ...layouts.map((value) => {
         const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
         return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
       }));
-      const direction = layouts[0]?.stem?.direction;
       beams.push({
         eventIds: ids,
         pageIndex: first.pageIndex,
         x1: first.x,
-        y1: y,
+        y1: beamY,
         x2: last.x,
-        y2: y,
+        y2: beamY,
         thickness: 0.5,
         ...beamCount > 1 ? { beamCount } : {},
-        ...beamCount > 1 && direction !== void 0 ? { direction } : {}
+        ...beamCount > 1 ? { direction } : {}
       });
     }
     const pageBottoms = /* @__PURE__ */ new Map();
@@ -17776,7 +17788,7 @@ var MSharingNotationEngine = (() => {
       if (symbol.pageIndex !== pageIndex) continue;
       if (symbol.glyphName !== void 0) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink));
       if (symbol.text !== void 0) {
-        const size = symbol.kind === "title" ? 2.2 : symbol.kind === "composer" ? 1.15 : 1.5;
+        const size = symbol.kind === "title" ? 2.2 : symbol.kind === "composer" ? 1.15 : symbol.kind === "tempo" ? 1.9 : 1.5;
         const anchor = symbol.kind === "title" ? "middle" : symbol.kind === "composer" ? "end" : "start";
         const weight = symbol.kind === "title" ? ' font-weight="700"' : "";
         parts.push(`<text x="${number(symbol.textX ?? symbol.x)}" y="${number(symbol.y)}" font-size="${number(size)}" text-anchor="${anchor}"${weight} fill="${escapeXml(ink)}">${escapeXml(symbol.text)}</text>`);
@@ -19781,7 +19793,7 @@ var MSharingNotationEngine = (() => {
         byChannel.set(note.channel, list);
       }
       for (const [channel, channelNotes] of [...byChannel.entries()].sort((left, right) => left[0] - right[0])) {
-        const percussion = channel === 9;
+        const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
         const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
         groups.push({
           track: trackIndex,
@@ -19821,8 +19833,20 @@ var MSharingNotationEngine = (() => {
     }
     return makeVoice({ id: voiceId, number: 1, events });
   }
+  function percussionDisplayKey(note) {
+    const display = DRUM_DISPLAY[note.note];
+    if (display !== void 0) return `${display.step}${display.octave}:${display.notehead ?? ""}`;
+    const pitch2 = midiPitch(note.note);
+    return `${pitch2.step}${pitch2.alter}${pitch2.octave}:`;
+  }
   function percussionVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, voiceNumber) {
-    const sorted = notes.filter((note) => note.startTick >= measureStart && note.startTick < measureEnd).sort((left, right) => left.startTick - right.startTick);
+    const seen = /* @__PURE__ */ new Set();
+    const sorted = notes.filter((note) => note.startTick >= measureStart && note.startTick < measureEnd).sort((left, right) => left.startTick - right.startTick).filter((note) => {
+      const key = `${note.startTick}:${percussionDisplayKey(note)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const events = [];
     for (const [index, note] of sorted.entries()) {
       const next = sorted[index + 1]?.startTick ?? measureEnd;
@@ -19865,8 +19889,12 @@ var MSharingNotationEngine = (() => {
         let voices;
         if (group.percussion) {
           const byDrum = /* @__PURE__ */ new Map();
+          const seen = /* @__PURE__ */ new Set();
           for (const note of group.notes) {
             if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
+            const key2 = `${note.startTick}:${percussionDisplayKey(note)}`;
+            if (seen.has(key2)) continue;
+            seen.add(key2);
             const list = byDrum.get(note.note) ?? [];
             list.push(note);
             byDrum.set(note.note, list);

@@ -115,9 +115,10 @@ interface EventRecord {
   readonly time?: TimeSignature;
 }
 
-function autoBeamUnit(time: TimeSignature | undefined): Fraction {
+function autoBeamUnit(time: TimeSignature | undefined, percussion = false): Fraction {
   const beats = time?.beats ?? 4;
   const beatUnit = time?.beatUnit ?? 4;
+  if (percussion && beatUnit === 4 && beats % 2 === 0) return fraction(2, beatUnit);
   const group = beatUnit >= 8 && beats > 3 && beats % 3 === 0 ? 3 : 1;
   return fraction(group, beatUnit);
 }
@@ -350,7 +351,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
         const pushTempo = (value: number, beatUnit: number, dots = 0): void => {
           const x = Math.max(measureX + 4, symbolX + 0.4);
-          const y = staffTop - 3 * lineSpacing;
+          const y = staffTop - 4 * lineSpacing;
           const glyphName = metronomeGlyph(beatUnit);
           const advance = glyphName === undefined ? 0 : metrics(glyphName).advanceWidth;
           symbols.push({
@@ -367,7 +368,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         if (entry.staffNumber === 1 && tempoDirection !== undefined) {
           const value = Number(tempoDirection.value);
           if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0);
-          else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 3 * lineSpacing, text: tempoDirection.value });
+          else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 4 * lineSpacing, text: tempoDirection.value });
         } else if (entry.staffNumber === 1 && tempo !== undefined && (firstInSystem || !sameTempo(tempo, previousTempo))) {
           pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
         }
@@ -570,7 +571,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           continue;
         }
       }
-      const unit = autoBeamUnit(record.time);
+      const unit = autoBeamUnit(record.time, record.percussion);
       const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
       const key = `${beat}`;
       if (key !== currentKey) flush();
@@ -633,17 +634,32 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     if (layouts.length < 2) continue;
     const first = layouts[0]!;
     const last = layouts[layouts.length - 1]!;
-    const stemYs = layouts.map((value) => value.stem?.direction === "up" ? value.stem.y1 : value.stem?.y2 ?? value.y);
-    const y = stemYs.reduce((sum, value) => sum + value, 0) / stemYs.length;
+    const percussion = layouts.some((value) => eventModels.get(value.eventId)?.percussion === true);
+    const direction = percussion ? "up" : (layouts.find((value) => value.stem !== undefined)?.stem?.direction ?? "up");
+    const topY = Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+    const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+    const stemLength = 3.5 * lineSpacing;
+    const beamY = direction === "up" ? topY - stemLength : bottomY + stemLength;
+    for (const layout of layouts) {
+      const head = layout.noteheads[0];
+      const stemX = layout.stem?.x ?? (direction === "up"
+        ? layout.x + (head?.bBox.bBoxNE[0] ?? 0) * lineSpacing
+        : layout.x + (head?.bBox.bBoxSW[0] ?? 0) * lineSpacing);
+      replaceEvent(layout.eventId, {
+        ...layout,
+        stem: direction === "up"
+          ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing }
+          : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing },
+      });
+    }
     const beamCount = Math.max(1, ...layouts.map((value) => {
       const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
       return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
     }));
-    const direction = layouts[0]?.stem?.direction;
     beams.push({
-      eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5,
+      eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: beamY, x2: last.x, y2: beamY, thickness: 0.5,
       ...(beamCount > 1 ? { beamCount } : {}),
-      ...(beamCount > 1 && direction !== undefined ? { direction } : {}),
+      ...(beamCount > 1 ? { direction } : {}),
     });
   }
 

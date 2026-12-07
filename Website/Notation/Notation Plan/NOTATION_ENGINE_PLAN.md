@@ -205,8 +205,8 @@ format-matrix checks are in the suite.
   (6/8 groups three eighths, 4/4 groups one quarter), suppresses individual
   flags, and draws secondary beams for sixteenth and shorter groups. An
   explicit `<beam>` still wins; rests and longer notes break a group. A
-  percussion staff now groups by beat in simple meters and shares one stem
-  across simultaneous voices, so a kick joins the hi-hat beam.
+  percussion staff now groups by half measure in simple meters and shares one
+  stem across simultaneous voices, so a kick joins the hi-hat beam.
 - **Drum parts could inherit a treble clef.** A part named like a drum kit,
   carrying MIDI channel 10 or `<midi-unpitched>`, or containing an
   `<unpitched>` note now starts on the percussion clef; an explicit G/F/C
@@ -264,8 +264,9 @@ format-matrix checks are in the suite.
 - MIDI notation is a generated preview: it does not recover original
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.
-- Automatic beams use one beat group for pitched and percussion staves;
-  cross-beat and tuplet-aware beaming is not modeled.
+- Automatic beams use one beat group for pitched staves and a half-measure
+  group for percussion in simple meters; cross-beat and tuplet-aware beaming
+  is not modeled.
 
 ## 7. Working rules
 

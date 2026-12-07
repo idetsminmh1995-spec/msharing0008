@@ -93,7 +93,7 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
       byChannel.set(note.channel, list);
     }
     for (const [channel, channelNotes] of [...byChannel.entries()].sort((left, right) => left[0] - right[0])) {
-      const percussion = channel === 9;
+      const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
       const suffix = byChannel.size > 1 ? ` · Ch ${channel + 1}` : "";
       groups.push({
         track: trackIndex,
@@ -135,10 +135,24 @@ function pitchedVoice(notes: readonly MidiNote[], measureStart: number, measureE
   return makeVoice({ id: voiceId, number: 1, events });
 }
 
+function percussionDisplayKey(note: MidiNote): string {
+  const display = DRUM_DISPLAY[note.note];
+  if (display !== undefined) return `${display.step}${display.octave}:${display.notehead ?? ""}`;
+  const pitch = midiPitch(note.note);
+  return `${pitch.step}${pitch.alter}${pitch.octave}:`;
+}
+
 function percussionVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string, voiceNumber: number): Voice {
+  const seen = new Set<string>();
   const sorted = notes
     .filter((note) => note.startTick >= measureStart && note.startTick < measureEnd)
-    .sort((left, right) => left.startTick - right.startTick);
+    .sort((left, right) => left.startTick - right.startTick)
+    .filter((note) => {
+      const key = `${note.startTick}:${percussionDisplayKey(note)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   const events: ScoreEvent[] = [];
   for (const [index, note] of sorted.entries()) {
     const next = sorted[index + 1]?.startTick ?? measureEnd;
@@ -187,8 +201,12 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
       let voices: Voice[];
       if (group.percussion) {
         const byDrum = new Map<number, MidiNote[]>();
+        const seen = new Set<string>();
         for (const note of group.notes) {
           if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
+          const key = `${note.startTick}:${percussionDisplayKey(note)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
           const list = byDrum.get(note.note) ?? [];
           list.push(note);
           byDrum.set(note.note, list);

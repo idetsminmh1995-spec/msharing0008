@@ -1069,7 +1069,7 @@ The video preview is sized to the preview stage instead of its old intrinsic
 width. The horizontal page wrapper is now 100% of the stage, and every SVG is
 limited by `max-width: 100%` / `max-height: 100%`. The Editor no longer shrinks
 the whole page to fit the viewport: its SVG uses the available width up to
-760px and its height follows the page, so the Editor's notes stay at a
+880px and its height follows the page, so the Editor's notes stay at a
 readable canvas size and the page scrolls instead of shrinking.
 
 `Generate Video` now rasterizes the canonical Engine SVG into a 1920×1080
@@ -1082,10 +1082,11 @@ full Video Engine composition, animation timeline, or Sound Engine audio.
 
 - `simple.musicxml`, Horizontal: SVG `80×60`, displayed at `428×321` inside a
   `699×393` preview stage (no horizontal overflow); the Editor displays its
-  page at up to `760px` wide with a scrolling page height.
+  page at up to `880px` wide with a scrolling page height.
 - `44 30.musicxml`, Horizontal: SVG `584×60`, displayed at `683×70`.
 - `44 30.musicxml`, Page: two Engine pages; the Editor page displays at
-  `703×1933` inside a `729px` page card at the test viewport.
+  `703×1933` inside a `729px` page card at the narrow test viewport, and grows
+  to `880px` wide on a desktop viewport.
 - `Generate Video`: status “Video ready. Download video is enabled.”; exported
   WebM metadata reports `1920×1080`.
 - `node --check` passes for `drum-studio.js` and `notation-preview.js`.
@@ -1093,14 +1094,16 @@ full Video Engine composition, animation timeline, or Sound Engine audio.
 ## 2026-12-07 — Score header, tempo mark, and drum beam attachment
 
 The Engine now draws the file's title and composer on the sheet, plus a
-metronome mark (`♩ = 30`) instead of a bare `BPM` label. The Editor displays
+larger metronome mark (`♩ = 30`) above the staff instead of a bare `BPM`
+label. MIDI drum tracks use the percussion clef, duplicate hits on one onset
+collapse to one notehead, and drum eighths beam in half-measure groups. The Editor displays
 both because it uses the Engine's default header. `notation-preview.js` passes
 `includeHeader: false` for Create Video, so the sheet title/composer is not
 repeated inside the video; the video's own title band is separate.
 
 Drum parts are laid out as one rhythmic surface: simultaneous kick and hi-hat
-events share a stem, and automatic beams group two eighth notes per beat in
-4/4. Single-part scores no longer print a redundant part name, and
+events share a stem, and automatic beams group four eighth notes per half
+measure in 4/4. Single-part scores no longer print a redundant part name, and
 measure numbers appear only at system starts after measure 1.
 
 ### Verification

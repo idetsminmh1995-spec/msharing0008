@@ -162,10 +162,11 @@ test("drum voices share one stem and kick joins the hi-hat beam", () => {
     ],
   });
   const result = layoutScore(makeScore({ id: "drum", parts: [makePart({ id: "p1", name: "Drum Kit", staves: [staff("s1", 1, [measure], makeClef("percussion"))] })] }));
-  assert.equal(result.beams.length, 4);
+  assert.equal(result.beams.length, 2);
   assert.ok(result.beams[0].eventIds.includes("kick1"));
+  assert.ok(result.beams[0].eventIds.includes("kick2"));
   assert.ok(result.beams[0].eventIds.includes("hh1"));
-  assert.ok(result.beams[0].eventIds.includes("hh2"));
+  assert.ok(result.beams[0].eventIds.includes("hh4"));
   const kick = result.events.find((event) => event.sourceId === "kick1");
   const hiHat = result.events.find((event) => event.sourceId === "hh1");
   assert.equal(kick.stem.x, hiHat.stem.x);

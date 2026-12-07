@@ -121,6 +121,32 @@ test("MIDI percussion uses the drum staff, GM positions, and x noteheads", () =>
   assert.equal(hat.x, kick.x);
 });
 
+test("duplicate MIDI drum hits on one onset share one notehead", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: 4 }],
+    notes: [
+      { track: 0, channel: 9, note: 42, velocity: 100, startTick: 0, endTick: 240 },
+      { track: 0, channel: 9, note: 46, velocity: 90, startTick: 0, endTick: 240 },
+      { track: 0, channel: 9, note: 36, velocity: 100, startTick: 0, endTick: 240 },
+    ],
+    tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
+  });
+  const layout = layoutScore(score);
+  assert.equal(layout.events.length, 2);
+  assert.equal(layout.events.filter((event) => event.noteheads[0]?.glyphName === "noteheadXBlack").length, 1);
+});
+
+test("a MIDI track named Drums uses the percussion clef even off channel 10", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drum Kit", eventCount: 2 }],
+    notes: [{ track: 0, channel: 0, note: 42, velocity: 100, startTick: 0, endTick: 240 }],
+    tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
+  });
+  assert.equal(score.parts[0].staves[0].measures[0].attributes.clef.sign, "percussion");
+});
+
 test("a drum part without a clef gets the percussion clef, never treble", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><voice>1</voice><type>quarter</type><notehead>x</notehead></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);

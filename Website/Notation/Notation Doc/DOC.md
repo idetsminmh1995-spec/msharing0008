@@ -279,16 +279,20 @@ source alone.
 - **Drum voices share a stem and a beam.** On a percussion staff, simultaneous
   events from different voices now share one combined stem, so a kick is
   attached to the hi-hat at the same onset. Automatic percussion beaming uses
-  beat groups in simple meters (4/4 -> two eighth notes per beam), includes
-  quarter-note kick events that coincide with a beamed eighth, and keeps the
-  hi-hat/kick stem fixed across the group.
+  half-measure groups in simple meters (4/4 -> four eighth notes per beam),
+  includes quarter-note kick events that coincide with a beamed eighth, and
+  keeps the hi-hat/kick stem fixed across the group. A MIDI track named
+  `Drums`, `Drum Kit`, or `Percussion` is treated as a drum staff even when its
+  channel is not 10, and duplicate drum hits at one onset that map to the same
+  display position collapse to one notehead. The tempo mark is drawn larger
+  and one staff space higher so it reads as a metronome mark above the staff.
 - **Contract gap.** `RenderResult` now returns `svg`, `layout`, `sourceMap`,
   `diagnostics`, and `version`. `readScore()` is the text-or-bytes reader entry
   point.
 
 ### Verification
 
-- `npm run verify` in `Website/Notation/Notation Engine/`: 55 tests pass,
+- `npm run verify` in `Website/Notation/Notation Engine/`: 57 tests pass,
   typecheck/build/browser bundle pass.
 - Writer workspace tests: 16 pass, including the canonical → Writer →
   canonical round-trip and the new format picker contract.
@@ -336,9 +340,10 @@ text.
 
 Drum layout now treats a percussion staff as one rhythmic surface. Events that
 start at the same tick share a combined stem, which attaches the kick to the
-hi-hat above it. Automatic percussion beams use beat groups in simple meters
-(4/4 -> two eighth notes), and a quarter-note kick at a beamed eighth onset
-joins that beam instead of ending it. Single-part scores no longer print
+hi-hat above it. Automatic percussion beams use half-measure groups in simple
+meters (4/4 -> four eighth notes), and a quarter-note kick at a beamed eighth
+onset joins that beam instead of ending it. Duplicate MIDI drum hits that land
+on one onset and map to the same display position collapse to one notehead. Single-part scores no longer print
 a redundant part name; measure numbers are printed at system starts after
 measure 1, matching the reference sheet.
 
