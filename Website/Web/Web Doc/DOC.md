@@ -1175,3 +1175,9 @@ boundary. Ordinary notes keep the existing beat grouping. Engine tests are
 
 Common ornaments and dynamics now use Bravura glyphs instead of text, with
 the text fallback kept for unmapped names. Engine tests are **79/79**. Production pages load `notation-engine-public.js?v=2026-12-07aj`.
+
+## 2026-12-07 — MIDI bank select
+
+The MIDI reader records controller events and attaches the selected bank to a
+later program change. GM2/XG/GS extensions remain outside the reader. Engine
+tests are **80/80**. Production pages load `notation-engine-public.js?v=2026-12-07ak`.

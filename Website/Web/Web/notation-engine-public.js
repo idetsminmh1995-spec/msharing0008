@@ -19531,12 +19531,13 @@ var MSharingNotationEngine = (() => {
       this.offset += count;
     }
   };
-  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, diagnostics) {
+  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics) {
     let tick = 0;
     let runningStatus = 0;
     let name;
     let eventCount = 0;
     const open = /* @__PURE__ */ new Map();
+    const bankSelect = /* @__PURE__ */ new Map();
     while (reader.offset < trackEnd) {
       tick += reader.varlen();
       let status = reader.peek();
@@ -19583,10 +19584,23 @@ var MSharingNotationEngine = (() => {
         continue;
       }
       if (kind === 192) {
-        programChanges.push({ track: trackIndex, channel, tick, program: reader.byte() });
+        const bank = bankSelect.get(`${channel}`);
+        programChanges.push({ track: trackIndex, channel, tick, program: reader.byte(), ...bank === void 0 ? {} : { bank: bank.msb << 7 | bank.lsb } });
         continue;
       }
-      if (kind === 160 || kind === 176 || kind === 224) {
+      if (kind === 176) {
+        const controller = reader.byte();
+        const value = reader.byte();
+        controllerChanges.push({ track: trackIndex, channel, tick, controller, value });
+        if (controller === 0 || controller === 32) {
+          const bank = bankSelect.get(`${channel}`) ?? { msb: 0, lsb: 0 };
+          if (controller === 0) bank.msb = value;
+          else bank.lsb = value;
+          bankSelect.set(`${channel}`, bank);
+        }
+        continue;
+      }
+      if (kind === 160 || kind === 224) {
         reader.skip(2);
         continue;
       }
@@ -19620,6 +19634,7 @@ var MSharingNotationEngine = (() => {
       const timeSignatures = [];
       const keySignatures = [];
       const programChanges = [];
+      const controllerChanges = [];
       const tracks = [];
       for (let index = 0; index < trackCount; index += 1) {
         if (reader.offset + 8 > bytes.length) throw new RangeError("MIDI track chunk is truncated");
@@ -19628,10 +19643,10 @@ var MSharingNotationEngine = (() => {
         if (id !== 1297379947) throw new RangeError("Expected a MIDI MTrk chunk");
         const end = reader.offset + length;
         if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, diagnostics));
+        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics));
         reader.offset = end;
       }
-      return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges }, diagnostics };
+      return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
     } catch (error) {
       diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
       return { format: "midi", diagnostics };

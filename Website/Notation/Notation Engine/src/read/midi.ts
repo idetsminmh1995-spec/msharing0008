@@ -32,6 +32,15 @@ export interface MidiProgramChange {
   readonly channel: number;
   readonly tick: number;
   readonly program: number;
+  readonly bank?: number;
+}
+
+export interface MidiControllerChange {
+  readonly track: number;
+  readonly channel: number;
+  readonly tick: number;
+  readonly controller: number;
+  readonly value: number;
 }
 
 export interface MidiTrack {
@@ -49,6 +58,7 @@ export interface MidiFile {
   readonly timeSignatures: readonly MidiTimeSignature[];
   readonly keySignatures: readonly MidiKeySignature[];
   readonly programChanges?: readonly MidiProgramChange[];
+  readonly controllerChanges?: readonly MidiControllerChange[];
 }
 
 class Reader {
@@ -86,12 +96,13 @@ class Reader {
   }
 }
 
-function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], diagnostics: Diagnostic[]): MidiTrack {
+function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], controllerChanges: MidiControllerChange[], diagnostics: Diagnostic[]): MidiTrack {
   let tick = 0;
   let runningStatus = 0;
   let name: string | undefined;
   let eventCount = 0;
   const open = new Map<string, { startTick: number; velocity: number }>();
+  const bankSelect = new Map<string, { msb: number; lsb: number }>();
   while (reader.offset < trackEnd) {
     tick += reader.varlen();
     let status = reader.peek();
@@ -135,10 +146,23 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
       continue;
     }
     if (kind === 0xc0) {
-      programChanges.push({ track: trackIndex, channel, tick, program: reader.byte() });
+      const bank = bankSelect.get(`${channel}`);
+      programChanges.push({ track: trackIndex, channel, tick, program: reader.byte(), ...(bank === undefined ? {} : { bank: (bank.msb << 7) | bank.lsb }) });
       continue;
     }
-    if (kind === 0xa0 || kind === 0xb0 || kind === 0xe0) { reader.skip(2); continue; }
+    if (kind === 0xb0) {
+      const controller = reader.byte();
+      const value = reader.byte();
+      controllerChanges.push({ track: trackIndex, channel, tick, controller, value });
+      if (controller === 0 || controller === 32) {
+        const bank = bankSelect.get(`${channel}`) ?? { msb: 0, lsb: 0 };
+        if (controller === 0) bank.msb = value;
+        else bank.lsb = value;
+        bankSelect.set(`${channel}`, bank);
+      }
+      continue;
+    }
+    if (kind === 0xa0 || kind === 0xe0) { reader.skip(2); continue; }
     if (kind === 0xd0) { reader.skip(1); continue; }
     throw new RangeError(`Unsupported MIDI status 0x${status.toString(16)}`);
   }
@@ -167,6 +191,7 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
     const timeSignatures: MidiTimeSignature[] = [];
     const keySignatures: MidiKeySignature[] = [];
     const programChanges: MidiProgramChange[] = [];
+    const controllerChanges: MidiControllerChange[] = [];
     const tracks: MidiTrack[] = [];
     for (let index = 0; index < trackCount; index += 1) {
       if (reader.offset + 8 > bytes.length) throw new RangeError("MIDI track chunk is truncated");
@@ -175,10 +200,10 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
       if (id !== 0x4d54726b) throw new RangeError("Expected a MIDI MTrk chunk");
       const end = reader.offset + length;
       if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, diagnostics));
+      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics));
       reader.offset = end;
     }
-    return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges }, diagnostics };
+    return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
   } catch (error) {
     diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
     return { format: "midi", diagnostics };

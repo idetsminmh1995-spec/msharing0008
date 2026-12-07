@@ -43,6 +43,21 @@ test("MIDI program changes are read and drive the generated part", () => {
   assert.deepEqual(score.parts[0].staves[0].measures[0].attributes.clef, { sign: "F", line: 4 });
 });
 
+test("MIDI bank-select controllers are read and attached to the program change", () => {
+  const bytes = [];
+  const u16 = (value) => bytes.push((value >> 8) & 255, value & 255);
+  const u32 = (value) => bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255);
+  const track = [0x00, 0xb0, 0x00, 0x01, 0x00, 0xb0, 0x20, 0x02, 0x00, 0xc0, 0x2a, 0x00, 0xff, 0x2f, 0x00];
+  bytes.push(0x4d, 0x54, 0x68, 0x64); u32(6); u16(0); u16(1); u16(480);
+  bytes.push(0x4d, 0x54, 0x72, 0x6b); u32(track.length); bytes.push(...track);
+  const parsed = readMidiFile(new Uint8Array(bytes));
+  assert.deepEqual(parsed.midi.controllerChanges, [
+    { track: 0, channel: 0, tick: 0, controller: 0, value: 1 },
+    { track: 0, channel: 0, tick: 0, controller: 32, value: 2 },
+  ]);
+  assert.deepEqual(parsed.midi.programChanges, [{ track: 0, channel: 0, tick: 0, program: 42, bank: 130 }]);
+});
+
 test("a guitar profile writes an octave above the sounding MIDI pitch", () => {
   const score = midiToScore(midiFile({ programChanges: [{ track: 0, channel: 0, tick: 0, program: 24 }] }));
   const event = score.parts[0].staves[0].measures[0].voices[0].events[0];

@@ -466,3 +466,13 @@ now carry Bravura glyph names in layout marks. The renderer draws the glyph;
 an unmapped name keeps the text fallback and its value.
 
 Verification: `npm test` passes **79/79** tests.
+
+## 2026-12-07 — MIDI bank select
+
+The MIDI reader now records every controller event in
+`MidiFile.controllerChanges` and tracks CC 0 (bank MSB) and CC 32 (bank LSB)
+per channel. A later program change carries `bank` as `(MSB << 7) | LSB`.
+GM2/XG/GS drum extensions and per-note program splits are still outside the
+bounded reader.
+
+Verification: `npm test` passes **80/80** tests.

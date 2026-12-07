@@ -349,6 +349,14 @@ format-matrix checks are in the suite.
   `rfz`, `n`, and `z`. Unmapped names still fall back to text with the mark's
   value, so no information is dropped.
 
+## 5i. 2026-12-07 MIDI bank select
+
+- **CC 0/32 are read.** `MidiFile.controllerChanges` records every controller
+  event. The reader tracks the current bank per channel, and a program change
+  carries `bank` as `(MSB << 7) | LSB` when a bank was selected before it. GM2,
+  XG, and GS drum extensions and per-note program splits remain outside the
+  bounded reader.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace and cue notes are diagnosed/skipped or not represented.
@@ -361,9 +369,9 @@ format-matrix checks are in the suite.
 - MIDI notation is a generated preview: it does not recover original
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.
-- MIDI bank-select controllers (CC 0/32) and GM2/XG/GS drum extensions are not
-  read; a track/channel uses the program in force at its first note, not a
-  per-note program split.
+- MIDI bank-select controllers (CC 0/32) are read and attached to the next
+  program change; GM2/XG/GS drum extensions are not read, and a track/channel
+  still uses the program in force at its first note, not a per-note split.
 - MusicXML percussion without `<midi-unpitched>` keeps its display pitch for
   playback; its notehead can be inferred from the display pitch, but playback
   still has no GM key to sound.
