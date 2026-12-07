@@ -3,7 +3,7 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phase 0 complete. Phase 1 score core in progress.
+**Status:** Phases 0-2 complete. Phase 3 engraving/layout next.
 
 ## 1. Decisions
 

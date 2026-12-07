@@ -17,7 +17,7 @@
 
 ## Phase 1 — Score core (2026-12-07)
 
-**Status:** In progress.
+**Status:** Complete.
 
 Implemented:
 
@@ -33,4 +33,22 @@ Implemented:
 Verification: `npm run verify` in `Website/Notation/Notation Engine/` passes
 typecheck, build, and 5 unit tests.
 
-**Next:** Phase 2 — SMuFL/Bravura glyph layer.
+## Phase 2 — SMuFL/Bravura glyph layer (2026-12-07)
+
+**Status:** Complete.
+
+Implemented:
+
+- pinned Bravura metadata generated from `Bravura.json` and `glyphnames.json`
+  (2940 glyph names, 3434 bounding boxes, anchors, advances, engraving defaults)
+- `createBravuraFont()` and `createGlyphLibrary()`
+- `glyph()` returns codepoint, description, Bravura outline, bbox, anchors,
+  advance width, and units-per-em
+- `glyphSvg()` flips the y-up outline into SVG space and supports size, fill,
+  class, and accessible label
+- `MissingGlyphError` with stable `MISSING_GLYPH` code
+- 5 new Bravura tests; 10 total engine tests
+
+Verification: `npm run verify` passes typecheck, build, and 10 unit tests.
+
+**Next:** Phase 3 — engraving and layout.

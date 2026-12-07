@@ -19,15 +19,16 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "test": "node --test test/*.test.mjs",
-    "verify": "npm run typecheck && npm run build && npm run test"
+    "verify": "npm run typecheck && npm run build && npm run test",
+    "bravura:metadata": "node scripts/generate-bravura-metadata.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
     "esbuild": "0.28.2",
-    "opentype.js": "2.0.0",
     "typescript": "5.7.2"
   },
   "dependencies": {
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "opentype.js": "2.0.0"
   }
 }
