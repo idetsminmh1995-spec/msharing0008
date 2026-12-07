@@ -606,3 +606,11 @@ Simultaneous notes remain a chord, but a sustained note is no longer cut short
 when a moving line starts above it.
 
 Verification: `npm test` passes **98/98** tests.
+
+## 2026-12-07 — Irregular-meter beam patterns
+
+`irregularBeamPattern()` groups 5/8 as 2+3, 7/8 as 2+2+3 and 8/8 as 3+3+2,
+so a run of eighths is beamed across the beat groups instead of one eighth at
+a time.
+
+Verification: `npm test` passes **99/99** tests.

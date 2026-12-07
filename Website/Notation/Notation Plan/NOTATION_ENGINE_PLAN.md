@@ -478,6 +478,13 @@ format-matrix checks are in the suite.
   remain a chord, but a sustained note is no longer cut short when a moving
   line starts above it.
 
+## 5y. 2026-12-07 irregular-meter beam patterns
+
+- **5/8, 7/8 and 8/8 use their conventional beat groups.** `irregularBeamPattern()`
+  groups 5/8 as 2+3, 7/8 as 2+2+3 and 8/8 as 3+3+2. `autoBeamGroupKey()` uses
+  those boundaries, so a run of eighths is beamed across the beat groups
+  instead of one eighth at a time.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -501,9 +508,9 @@ format-matrix checks are in the suite.
   its GM sounding key from the display pitch; an ambiguous display pitch picks
   the first head-bearing GM entry.
 - Automatic beams use one beat group for pitched staves and a half-measure
-  group for percussion in simple meters. Tuplets stay in one group, and 3/8
-  groups its three eighths; other ordinary cross-beat rhythmic patterns are
-  not re-grouped.
+  group for percussion in simple meters. Tuplets stay in one group, 3/8 groups
+  its three eighths, and 5/8, 7/8 and 8/8 use 2+3, 2+2+3 and 3+3+2; other
+  ordinary cross-beat rhythmic patterns are not re-grouped.
 
 ## 7. Working rules
 

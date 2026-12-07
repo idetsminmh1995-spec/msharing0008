@@ -17136,6 +17136,25 @@ var MSharingNotationEngine = (() => {
     const group = beatUnit >= 8 && beats >= 3 && beats % 3 === 0 ? 3 : 1;
     return fraction(group, beatUnit);
   }
+  function irregularBeamPattern(time) {
+    if (time?.beatUnit !== 8) return void 0;
+    if (time.beats === 5) return [2, 3];
+    if (time.beats === 7) return [2, 2, 3];
+    if (time.beats === 8) return [3, 3, 2];
+    return void 0;
+  }
+  function autoBeamGroupKey(time, position, percussion = false) {
+    const pattern = irregularBeamPattern(time);
+    if (pattern !== void 0) {
+      let boundary = 0;
+      for (const [index, beats] of pattern.entries()) {
+        boundary += beats;
+        if (position.numerator * 8 < boundary * position.denominator) return `irregular:${index}`;
+      }
+    }
+    const unit = autoBeamUnit(time, percussion);
+    return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
+  }
   function collectStaffEntries(score) {
     const entries = [];
     const instrumentById = new Map(score.instruments.map((instrument) => [instrument.id, instrument]));
@@ -17646,10 +17665,8 @@ var MSharingNotationEngine = (() => {
             continue;
           }
         }
-        const unit = autoBeamUnit(record.time, drumLike(record));
-        const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
         const tuplet = event.writtenDuration.tuplet;
-        const key = tuplet === void 0 ? `${beat}` : `tuplet:${tuplet.actual}:${tuplet.normal}`;
+        const key = tuplet === void 0 ? autoBeamGroupKey(record.time, event.position, drumLike(record)) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
         if (key !== currentKey) flush();
         currentKey = key;
         current.push(event.id);

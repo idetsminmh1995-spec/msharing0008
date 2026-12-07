@@ -169,6 +169,27 @@ function autoBeamUnit(time: TimeSignature | undefined, percussion = false): Frac
   return fraction(group, beatUnit);
 }
 
+function irregularBeamPattern(time: TimeSignature | undefined): readonly number[] | undefined {
+  if (time?.beatUnit !== 8) return undefined;
+  if (time.beats === 5) return [2, 3];
+  if (time.beats === 7) return [2, 2, 3];
+  if (time.beats === 8) return [3, 3, 2];
+  return undefined;
+}
+
+function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction, percussion = false): string {
+  const pattern = irregularBeamPattern(time);
+  if (pattern !== undefined) {
+    let boundary = 0;
+    for (const [index, beats] of pattern.entries()) {
+      boundary += beats;
+      if (position.numerator * 8 < boundary * position.denominator) return `irregular:${index}`;
+    }
+  }
+  const unit = autoBeamUnit(time, percussion);
+  return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
+}
+
 function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
   const entries: StaffEntry[] = [];
   const instrumentById = new Map(score.instruments.map((instrument) => [instrument.id, instrument]));
@@ -669,10 +690,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           continue;
         }
       }
-      const unit = autoBeamUnit(record.time, drumLike(record));
-      const beat = Math.floor(fractionToNumber(event.position) / fractionToNumber(unit) + 1e-9);
       const tuplet = event.writtenDuration.tuplet;
-      const key = tuplet === undefined ? `${beat}` : `tuplet:${tuplet.actual}:${tuplet.normal}`;
+      const key = tuplet === undefined ? autoBeamGroupKey(record.time, event.position, drumLike(record)) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
       if (key !== currentKey) flush();
       currentKey = key;
       current.push(event.id);
