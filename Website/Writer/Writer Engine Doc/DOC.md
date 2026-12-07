@@ -176,3 +176,9 @@ No upload transport was introduced. Raw MusicXML remains the supported current i
 
 - `npm run verify`: 62/62 Notation Engine tests passed.
 - `node --check` passed for the changed workspace and Editor modules.
+
+## 2026-12-07 — Editor canvas ownership correction
+
+After tracing `notation-lab.js` into `notation-editor.html`, the extra Editor-local **Open local music file** control was removed. Notation Lab already owns the existing local-file picker and IndexedDB handoff; Writer Editor should not duplicate that entry action.
+
+The workspace body now reserves the red-marked lower region for the Notation Engine score canvas. The prior score title/empty-placeholder block was removed from the visible workspace surface. Writer still owns only the UI shell; the Web host and Notation Engine continue to own import and notation rendering.

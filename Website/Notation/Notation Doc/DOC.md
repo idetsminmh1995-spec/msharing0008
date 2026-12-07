@@ -437,3 +437,9 @@ determinism, and the no-DOM/no-network/no-Sound-Engine boundary.
 
 Phase 7 (layout, SVG, and display-sound consistency) starts only after the owner
 says it is ready, per Section 11 of the plan.
+
+## 2026-12-07 — Canvas ownership correction
+
+The Editor-local picker added in the previous connection slice was removed after tracing the existing flow. `notation-lab.js` already accepts MusicXML/MXL/MIDI extensions, stores the selected local `File` in the existing IndexedDB handoff, and navigates to `notation-editor.html`; the Editor consumes and deletes that handoff. A second picker inside the Editor was duplicate UI and was not part of the Notation Engine boundary.
+
+The Editor workspace now leaves the score-page region as the notation canvas. The title/empty-placeholder panel and duplicate file action are not used as canvas content. This is a UI ownership correction only; no new parser, renderer, or file transport was added.
