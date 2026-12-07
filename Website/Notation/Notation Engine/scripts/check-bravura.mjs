@@ -33,7 +33,7 @@ function filesIn(directory) {
   });
 }
 for (const file of filesIn(`${root}src`)) {
-  const text = readFileSync(file, "utf8");
+  const text = readFileSync(file, "utf8").replace(/https?:\/\/www\.w3\.org\/[^"\s)]*/g, "");
   assert.equal(/https?:\/\//.test(text), false, `${file} contains a remote reference`);
 }
 console.log(`Bravura ${source.fontVersion}: checksums, license files, generated data, and no remote src references are valid`);

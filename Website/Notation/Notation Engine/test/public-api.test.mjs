@@ -17,7 +17,7 @@ function filesIn(directory) {
 
 test("the package exposes one root entry point and one API version", () => {
   assert.deepEqual(Object.keys(packageJson.exports), ["."]);
-  assert.equal(packageJson.version, "0.6.0");
+  assert.equal(packageJson.version, "0.7.0");
   assert.equal(engine.PUBLIC_API_VERSION, packageJson.version);
   assert.equal(engine.SCORE_SCHEMA_VERSION, 1);
   assert.equal(engine.SCHEMA_VERSION, 1);
@@ -58,6 +58,9 @@ test("the documented public functions are callable from the root", () => {
     "articulationGeometry",
     "dynamicGeometry",
     "lyricPlacement",
+    "layoutScore",
+    "renderSvg",
+    "checkDisplaySoundConsistency",
   ]) {
     assert.equal(typeof engine[name], "function", `${name} must be a function`);
   }

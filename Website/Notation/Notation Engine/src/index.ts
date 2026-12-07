@@ -1,7 +1,7 @@
 import { SCHEMA_VERSION } from "./model.js";
 
 /** Semantic version of the public API contract. */
-export const PUBLIC_API_VERSION = "0.6.0";
+export const PUBLIC_API_VERSION = "0.7.0";
 
 /** Version written into every serialized score. */
 export const SCORE_SCHEMA_VERSION = SCHEMA_VERSION;
@@ -28,3 +28,9 @@ export * from "./timeline/index.js";
 export * from "./midi/index.js";
 
 export * from "./geometry/index.js";
+
+export * from "./layout/index.js";
+
+export * from "./svg/index.js";
+
+export * from "./consistency.js";

@@ -1,6 +1,6 @@
 # M Sharing Notation Engine — Public API
 
-**API version:** `0.6.0`
+**API version:** `0.7.0`
 **Score schema version:** `1`
 **Reader version:** `0.1.0`
 **Timeline version:** `0.1.0`
@@ -103,6 +103,36 @@ deserializeScore(text: string): DeserializeResult
 
 
 
+
+## Layout, SVG, and consistency
+
+```ts
+layoutScore(score: ScoreDocument, options?: LayoutOptions): LaidOutScore
+renderSvg(score: ScoreDocument, options?: RenderOptions): SvgResult
+checkDisplaySoundConsistency(score: ScoreDocument): ConsistencyResult
+```
+
+`layoutScore` computes deterministic measure widths, system breaks, page breaks,
+margins, staff groups, and justified or non-justified horizontal placement. A
+`LaidOutScore` contains pages, systems, and measure coordinates. Overflow is
+reported as `MEASURE_OVERFLOW`, `SYSTEM_OVERFLOW`, or `PAGE_OVERFLOW`; content
+is never clipped silently. `MEASURE_COUNT_MISMATCH` and `EMPTY_SCORE` cover
+incomplete input.
+
+`renderSvg` returns one deterministic SVG document with page frames, systems,
+staff lines, glyph paths, stems, beams, curves, marks, and text-fallback lyrics.
+Notes and rests carry `data-source-id`, glyphs carry `data-glyph`, and each page
+and system carries a stable `data-page` / `data-system` label. Lyrics use
+`data-text-fallback="true"` and a host-selectable text family (default
+`serif`). The same score, options, and version produce identical SVG.
+
+`checkDisplaySoundConsistency` compares the drawn note source IDs with the
+playback timeline. A tie is one timeline event carrying both source IDs; rests
+have no timeline event. It reports `DISPLAY_SOUND_MISMATCH` when either side has
+an unmatched source and `DISPLAY_SOUND_SCORE_INVALID` when validation errors
+prevent a proof. Repeated performances reuse the written source ID, so the check
+compares the written source set.
+
 ## Notation geometry
 
 ```ts
@@ -190,6 +220,8 @@ and reported as `TIE_ACROSS_NAVIGATION`.
   `0.1.0`.
 - **Bravura glyph data** is pinned to `BRAVURA_VERSION` `1.482`; a font upgrade
   updates the pinned files, checksums, generated data, and fixtures together.
+- **Layout and SVG behavior** is deterministic for a given score, options, and
+  public version; the current layout defaults are part of the documented API.
 - `SCHEMA_VERSION` is the model's exported alias for the same serialized
   schema number.
 

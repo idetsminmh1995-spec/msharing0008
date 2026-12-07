@@ -33,6 +33,10 @@ import { requireGlyph } from "./glyphs.js";
 
 export interface GeometryOptions {
   readonly measureWidth?: number;
+  readonly measureWidths?: readonly number[];
+  readonly measureOffsets?: readonly number[];
+  readonly measureIndexes?: readonly number[];
+  readonly staffOffset?: (partId: string, staffNumber: number, measureIndex: number) => number;
 }
 
 export interface NoteGeometry {
@@ -93,6 +97,7 @@ function addMarksAndLyrics(
   event: ScoreEvent,
   notehead: NoteheadGeometry,
   x: number,
+  staffOffset: number,
   marks: MarkGeometry[],
   lyrics: LyricPlacement[],
   diagnostics: Diagnostic[],
@@ -109,12 +114,12 @@ function addMarksAndLyrics(
     if (result.ornament !== undefined) marks.push(result.ornament);
   }
   for (const dynamic of event.dynamics ?? []) {
-    const result = dynamicGeometry(dynamic.value, x, -4);
+    const result = dynamicGeometry(dynamic.value, x, staffOffset - 4);
     diagnostics.push(...result.diagnostics);
     if (result.dynamic !== undefined) marks.push(result.dynamic);
   }
   for (const lyric of event.lyrics ?? []) {
-    lyrics.push(lyricPlacement({ text: lyric.text, x, staffBottomY: -2, verse: Number(lyric.verse) || 1 }));
+    lyrics.push(lyricPlacement({ text: lyric.text, x, staffBottomY: staffOffset - 2, verse: Number(lyric.verse) || 1 }));
   }
 }
 
@@ -136,9 +141,12 @@ export function buildNotationGeometry(score: ScoreDocument, options?: GeometryOp
       const lines = staff.lines ?? 5;
       let clef: Clef = instrument?.percussion === true ? { sign: "percussion" } : { sign: "G", line: 2 };
       for (let measureIndex = 0; measureIndex < staff.measures.length; measureIndex += 1) {
+        if (options?.measureIndexes !== undefined && !options.measureIndexes.includes(measureIndex)) continue;
         const measure = staff.measures[measureIndex]!;
         if (measure.attributes?.clef !== undefined) clef = measure.attributes.clef;
-        const xBase = measureIndex * measureWidth;
+        const width = options?.measureWidths?.[measureIndex] ?? measureWidth;
+        const xBase = options?.measureOffsets?.[measureIndex] ?? measureIndex * width;
+        const staffOffset = options?.staffOffset?.(part.id, staff.number, measureIndex) ?? 0;
         if (measureIndex === 0 || measure.attributes?.clef !== undefined) {
           const placement = clefPlacement(clef);
           const clefGlyph = requireGlyph(placement.glyphName);
@@ -147,7 +155,7 @@ export function buildNotationGeometry(score: ScoreDocument, options?: GeometryOp
             clefs.push({
               glyphName: placement.glyphName,
               x: xBase - 2,
-              y: placement.y,
+              y: placement.y + staffOffset,
               path: clefGlyph.glyph.path,
               advanceWidth: clefGlyph.glyph.advanceWidth,
               bBox: clefGlyph.glyph.bBox,
@@ -161,21 +169,21 @@ export function buildNotationGeometry(score: ScoreDocument, options?: GeometryOp
           const pendingTies = new Map<string, NoteGeometry>();
           const beamGroups = new Map<string, { readonly stems: BeamStem[]; readonly direction: "up" | "down" }>();
           for (const event of voice.events) {
-            const x = measureIndex * measureWidth + fractionToNumber(event.position) * measureWidth;
+            const x = xBase + fractionToNumber(event.position) * width;
             if (event.kind === "rest") {
-              const result = restGeometry({ x, y: 0, writtenDuration: event.writtenDuration });
+              const result = restGeometry({ x, y: staffOffset, writtenDuration: event.writtenDuration });
               diagnostics.push(...result.diagnostics);
               if (result.rest !== undefined) rests.push({ ...result.rest, sourceId: event.id, eventId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number, measureIndex });
               continue;
             }
             const toneList = event.kind === "chord" ? event.tones : [{ id: event.id, pitch: event.kind === "note" ? event.pitch : undefined, tie: event.kind === "note" ? event.tie : undefined, notehead: event.kind === "note" ? event.notehead : undefined }];
-            const firstY = event.kind === "unpitched" ? staffPositionForUnpitched() : staffPositionForPitch(toneList[0]!.pitch!, clef);
+            const firstY = (event.kind === "unpitched" ? staffPositionForUnpitched() : staffPositionForPitch(toneList[0]!.pitch!, clef)) + staffOffset;
             const direction = stemDirection(event, firstY);
             const hasStem = event.writtenDuration.base !== 1;
             let sharedStem: StemGeometry | undefined;
             for (let toneIndex = 0; toneIndex < toneList.length; toneIndex += 1) {
               const tone = toneList[toneIndex]!;
-              const y = tone.pitch === undefined ? staffPositionForUnpitched() : staffPositionForPitch(tone.pitch, clef);
+              const y = (tone.pitch === undefined ? staffPositionForUnpitched() : staffPositionForPitch(tone.pitch, clef)) + staffOffset;
               if (Math.abs(y) > 8) diagnostics.push({ code: "LEDGER_LINE_OVERFLOW", severity: "warning", message: `Pitch is ${Math.abs(y)} staff spaces from the middle line`, path: tone.id });
               const noteheadResult = noteheadGeometry({ centerX: x, staffPosition: y, writtenDuration: event.writtenDuration, ...(tone.notehead === undefined ? {} : { notehead: tone.notehead }) });
               diagnostics.push(...noteheadResult.diagnostics);
@@ -226,7 +234,7 @@ export function buildNotationGeometry(score: ScoreDocument, options?: GeometryOp
                 group.stems.push({ x: sharedStem.x, y: sharedStem.y2 });
                 beamGroups.set(key, group);
               }
-              if (toneIndex === 0) addMarksAndLyrics(event, notehead, x, marks, lyrics, diagnostics);
+              if (toneIndex === 0) addMarksAndLyrics(event, notehead, x, staffOffset, marks, lyrics, diagnostics);
             }
           }
           for (const [key, group] of beamGroups) {
@@ -239,8 +247,8 @@ export function buildNotationGeometry(score: ScoreDocument, options?: GeometryOp
         }
         for (const direction of measure.directions ?? []) {
           if (direction.kind !== "dynamic") continue;
-          const x = measureIndex * measureWidth + fractionToNumber(direction.position) * measureWidth;
-          const y = direction.placement === "above" ? staffTopLineY(lines) + 2 : staffBottomLineY(lines) - 2;
+          const x = xBase + fractionToNumber(direction.position) * width;
+          const y = (direction.placement === "above" ? staffTopLineY(lines) + 2 : staffBottomLineY(lines) - 2) + staffOffset;
           const result = dynamicGeometry(direction.value, x, y);
           diagnostics.push(...result.diagnostics);
           if (result.dynamic !== undefined) marks.push(result.dynamic);

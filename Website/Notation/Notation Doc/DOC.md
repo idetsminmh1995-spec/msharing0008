@@ -443,3 +443,66 @@ says it is ready, per Section 11 of the plan.
 The Editor-local picker added in the previous connection slice was removed after tracing the existing flow. `notation-lab.js` already accepts MusicXML/MXL/MIDI extensions, stores the selected local `File` in the existing IndexedDB handoff, and navigates to `notation-editor.html`; the Editor consumes and deletes that handoff. A second picker inside the Editor was duplicate UI and was not part of the Notation Engine boundary.
 
 The Editor workspace now leaves the score-page region as the notation canvas. The title/empty-placeholder panel and duplicate file action are not used as canvas content. This is a UI ownership correction only; no new parser, renderer, or file transport was added.
+
+## Phase 7 — Layout, SVG, and display-sound consistency (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `src/layout/types.ts`, `src/layout/layout.ts`, `src/layout/index.ts` —
+  `LayoutOptions`, pages, systems, staff placements, measure coordinates, and
+  justified/non-justified layout.
+- `src/svg/render.ts`, `src/svg/index.ts` — deterministic SVG with page frames,
+  staff lines, glyphs, source references, semantic labels, and text fallback.
+- `src/consistency.ts` — display-sound consistency check.
+- `test/layout-svg.test.mjs`.
+
+### Implemented
+
+- Deterministic measure widths from event duration and marks.
+- System breaking, page breaking, page margins, staff groups (including grand
+  staff), and multi-part systems.
+- Justified and non-justified horizontal placement.
+- Overflow diagnostics: `MEASURE_OVERFLOW`, `SYSTEM_OVERFLOW`,
+  `PAGE_OVERFLOW`, plus `MEASURE_COUNT_MISMATCH` and `EMPTY_SCORE`.
+- SVG output with `data-page`, `data-system`, `data-source-id`, `data-glyph`,
+  semantic `<title>` labels, and `data-text-fallback` lyrics.
+- `checkDisplaySoundConsistency` by written source ID; a tie is one timeline
+  event with both source IDs, and rests produce no timeline event.
+- A fixture with 12 measures, a piano grand staff, a second violin part, two or
+  more systems, and two or more pages; each measure appears once and in order.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  glyphs:check -> pass
+  test -> 87 passed, 0 failed
+```
+
+Owned tests cover multi-system/multi-page layout, measure order, page bounds and
+margins, staff groups, justified and non-justified placement, overflow
+diagnostics, deterministic SVG, source references, text fallback, and the
+display-sound consistency check with a tie and a rest.
+
+### Limitations recorded for this phase
+
+- Page size is fixed by the options; an oversized system is reported rather
+  than growing the page.
+- Measure widths use a deterministic duration/mark heuristic, not a full
+  engraving collision solver.
+- The SVG text fallback is a plain text family (`serif` by default); the final
+  text-font policy remains a host decision.
+- The score model still has no slur element, so slurs are not emitted by the
+  score renderer; `slurGeometry` remains available for a future model extension.
+- Display-sound consistency compares written source IDs; repeated performances
+  reuse the same written source ID.
+- No broader collision or clipping claim is made beyond the tested fixtures.
+
+### Next step
+
+Phase 8 (MuseScore, ABC, and MEI readers) starts only after the owner says it is
+ready, per Section 11 of the plan.
