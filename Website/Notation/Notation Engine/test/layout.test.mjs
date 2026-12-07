@@ -196,6 +196,20 @@ test("x noteheads beam in half-measure groups even on a treble staff", () => {
   assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [4, 4]);
 });
 
+test("ornaments and dynamics carry Bravura glyph names", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), ornaments: ["trill", "inverted-mordent"], dynamics: [{ value: "p" }, { value: "sfz" }] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.marks.find((mark) => mark.value === "trill").glyphName, "ornamentTrill");
+  assert.equal(result.marks.find((mark) => mark.value === "inverted-mordent").glyphName, "ornamentShortTrill");
+  assert.equal(result.marks.find((mark) => mark.value === "p").glyphName, "dynamicPiano");
+  assert.equal(result.marks.find((mark) => mark.value === "sfz").glyphName, "dynamicSforzando1");
+});
+
 test("chord accidentals get one collision-free column per tone", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

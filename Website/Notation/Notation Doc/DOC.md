@@ -456,3 +456,13 @@ finishes after it remains one beam instead of splitting at the beat boundary.
 Ordinary notes still use the existing beat/half-measure rule.
 
 Verification: `npm test` passes **78/78** tests.
+
+## 2026-12-07 — Ornament and dynamic glyphs
+
+Common MusicXML ornaments (trill, turn, inverted turn, mordent, inverted
+mordent, schleifer, tremblement, Haydn, shake) and dynamics (`p` through
+`ffffff`, `mp`, `mf`, `fp`, `pf`, `sf`, `sfz`, `sffz`, `rf`, `rfz`, `n`, `z`)
+now carry Bravura glyph names in layout marks. The renderer draws the glyph;
+an unmapped name keeps the text fallback and its value.
+
+Verification: `npm test` passes **79/79** tests.

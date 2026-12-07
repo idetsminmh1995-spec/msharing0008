@@ -17014,6 +17014,45 @@ var MSharingNotationEngine = (() => {
     "strong-accent": "articMarcatoAbove",
     fermata: "fermataAbove"
   };
+  var ORNAMENT_GLYPHS = {
+    trill: "ornamentTrill",
+    turn: "ornamentTurn",
+    "inverted-turn": "ornamentTurnInverted",
+    "delayed-turn": "ornamentTurn",
+    mordent: "ornamentMordent",
+    "inverted-mordent": "ornamentShortTrill",
+    "upper-mordent": "ornamentShortTrill",
+    "lower-mordent": "ornamentMordent",
+    schleifer: "ornamentSchleifer",
+    tremblement: "ornamentTremblement",
+    haydn: "ornamentHaydn",
+    shake: "ornamentShake3"
+  };
+  var DYNAMIC_GLYPHS = {
+    p: "dynamicPiano",
+    pp: "dynamicPP",
+    ppp: "dynamicPPP",
+    pppp: "dynamicPPPP",
+    ppppp: "dynamicPPPPP",
+    pppppp: "dynamicPPPPPP",
+    f: "dynamicForte",
+    ff: "dynamicFF",
+    fff: "dynamicFFF",
+    ffff: "dynamicFFFF",
+    fffff: "dynamicFFFFF",
+    ffffff: "dynamicFFFFFF",
+    mp: "dynamicMP",
+    mf: "dynamicMF",
+    fp: "dynamicFortePiano",
+    pf: "dynamicPF",
+    sf: "dynamicSforzando",
+    sfz: "dynamicSforzando1",
+    sffz: "dynamicSforzatoFF",
+    rf: "dynamicRinforzando",
+    rfz: "dynamicRinforzando1",
+    n: "dynamicNiente",
+    z: "dynamicZ"
+  };
   function fallbackMetrics() {
     return { bBox: { bBoxNE: [1, 1], bBoxSW: [0, -1] }, advanceWidth: 1, anchors: {} };
   }
@@ -17472,8 +17511,14 @@ var MSharingNotationEngine = (() => {
                 const glyphName = ARTICULATION_GLYPHS[articulation];
                 marks.push({ kind: "articulation", pageIndex, value: articulation, x: x2, y: topY - 1.5 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
               }
-              for (const ornament of event.ornaments ?? []) marks.push({ kind: "ornament", pageIndex, value: ornament, x: x2, y: topY - 2 * lineSpacing });
-              for (const dynamic of event.dynamics ?? []) marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x: x2, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing });
+              for (const ornament of event.ornaments ?? []) {
+                const glyphName = ORNAMENT_GLYPHS[ornament];
+                marks.push({ kind: "ornament", pageIndex, value: ornament, x: x2, y: topY - 2 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
+              }
+              for (const dynamic of event.dynamics ?? []) {
+                const glyphName = DYNAMIC_GLYPHS[dynamic.value];
+                marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x: x2, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
+              }
               lyrics.push(...eventLyrics);
               const eventDrumLike = entry.percussion || event.kind === "note" && event.notehead === "x";
               if (event.beam !== void 0 && !eventDrumLike) {

@@ -340,11 +340,20 @@ format-matrix checks are in the suite.
   crosses a beat boundary therefore stays in one beam instead of splitting
   into two.
 
+## 5h. 2026-12-07 ornament and dynamic glyphs
+
+- **Common ornaments and dynamics are Bravura glyphs.** `ORNAMENT_GLYPHS`
+  maps trill, turn, inverted turn, mordent, inverted mordent, schleifer,
+  tremblement, Haydn, and shake to their SMuFL names. `DYNAMIC_GLYPHS` maps
+  `p` through `ffffff`, `mp`, `mf`, `fp`, `pf`, `sf`, `sfz`, `sffz`, `rf`,
+  `rfz`, `n`, and `z`. Unmapped names still fall back to text with the mark's
+  value, so no information is dropped.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace and cue notes are diagnosed/skipped or not represented.
-- Ornaments and dynamics without a glyph fall back to text; they are not yet
-  Bravura glyph runs.
+- Ornaments and dynamics outside the mapped names fall back to text; the
+  mapped common set is Bravura glyphs.
 - Part-group brackets and percussion/TAB staff notation remain outside the
   current renderer. Score title/composer and metronome tempo marks are now
   drawn; single-part part names are suppressed and measure numbers appear at
