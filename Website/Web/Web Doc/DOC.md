@@ -1113,3 +1113,21 @@ measure numbers appear only at system starts after measure 1.
 - `44 30.musicxml` in Create Video: notation SVG `584×60`, displayed at
   `691×71`; no sheet title/composer text inside the notation.
 - Engine `npm run verify`: 55/55 tests pass; release check passes.
+
+## 2026-12-07 — MIDI drum cleanup and larger editor notes
+
+A MIDI drum track named `Drums`, `Drum Kit`, or `Percussion` now gets the
+percussion clef even when it is not on channel 10. Duplicate drum hits on one
+onset that map to the same display position collapse to one notehead, so
+overlapping hi-hat variants do not draw two x's. Percussion eighths beam in
+half-measure groups, and every beam group gets one stem direction and one beam
+height; before this, a kick stem down plus a hi-hat stem up averaged the beam
+to y=21.3 inside the staff, and now the same group puts the beam at y=14 above
+the staff.
+
+The Editor SVG grows to 880px wide on a desktop viewport, and the tempo mark
+uses a 1.9-space label one staff space higher, so `♩ = 90` reads as the
+metronome mark the reference asks for. Engine verification: 57 tests pass,
+release check 5/5, and the production editor loads
+`notation-engine-public.js?v=2026-12-07aa` with
+`writer-notation-workspace.css?v=2026-12-07u`.
