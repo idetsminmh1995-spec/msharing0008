@@ -15,3 +15,5 @@ export * from "./validate.js";
 export * from "./serialize.js";
 
 export * from "./smufl/index.js";
+
+export * from "./layout/index.js";

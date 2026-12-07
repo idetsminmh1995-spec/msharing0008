@@ -1,0 +1,193 @@
+import type { Diagnostic } from "../model.js";
+import type { GlyphAnchors, GlyphBBox } from "../smufl/types.js";
+
+export interface GlyphMetrics {
+  readonly bBox: GlyphBBox;
+  readonly advanceWidth: number;
+  readonly anchors: GlyphAnchors;
+}
+
+export type GlyphMetricsSource = (name: string) => GlyphMetrics | undefined;
+
+export interface LayoutOptions {
+  readonly pageWidth?: number;
+  readonly pageHeight?: number;
+  readonly margin?: number;
+  readonly staffHeight?: number;
+  readonly staffGap?: number;
+  readonly systemGap?: number;
+  readonly minMeasureWidth?: number;
+  readonly maxMeasuresPerSystem?: number;
+  readonly glyphs?: GlyphMetricsSource;
+}
+
+export interface PageLayout {
+  readonly index: number;
+  readonly width: number;
+  readonly height: number;
+  readonly systemIndexes: readonly number[];
+}
+
+export interface SystemLayout {
+  readonly index: number;
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly measureIndexes: readonly number[];
+}
+
+export interface StaffLayout {
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly systemIndex: number;
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly lineSpacing: number;
+  readonly lines: number;
+}
+
+export interface MeasureLayout {
+  readonly index: number;
+  readonly number: string;
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly systemIndex: number;
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface NoteheadLayout {
+  readonly sourceId: string;
+  readonly pitch: string;
+  readonly glyphName: string;
+  readonly x: number;
+  readonly y: number;
+  readonly bBox: GlyphBBox;
+}
+
+export interface StemLayout {
+  readonly direction: "up" | "down";
+  readonly x: number;
+  readonly y1: number;
+  readonly y2: number;
+  readonly thickness: number;
+}
+
+export interface FlagLayout {
+  readonly glyphName: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface DotLayout {
+  readonly glyphName: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface AccidentalLayout {
+  readonly glyphName: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface LedgerLineLayout {
+  readonly x1: number;
+  readonly x2: number;
+  readonly y: number;
+}
+
+export interface EventLayout {
+  readonly sourceId: string;
+  readonly eventId: string;
+  readonly kind: "note" | "chord" | "rest";
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly voiceNumber: number;
+  readonly measureIndex: number;
+  readonly systemIndex: number;
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly noteheads: readonly NoteheadLayout[];
+  readonly restGlyph?: string;
+  readonly stem?: StemLayout;
+  readonly flags: readonly FlagLayout[];
+  readonly dots: readonly DotLayout[];
+  readonly accidental?: AccidentalLayout;
+  readonly ledgerLines: readonly LedgerLineLayout[];
+  readonly articulations: readonly string[];
+  readonly dynamics: readonly string[];
+  readonly lyrics: readonly LyricLayout[];
+}
+
+export interface SymbolLayout {
+  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline";
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly measureIndex: number;
+  readonly systemIndex: number;
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly glyphName?: string;
+  readonly text?: string;
+}
+
+export interface BeamLayout {
+  readonly eventIds: readonly string[];
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly thickness: number;
+}
+
+export interface SpanLayout {
+  readonly kind: "tie" | "slur";
+  readonly fromSourceId: string;
+  readonly toSourceId: string;
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly height: number;
+}
+
+export interface MarkLayout {
+  readonly kind: "articulation" | "ornament" | "dynamic";
+  readonly value: string;
+  readonly x: number;
+  readonly y: number;
+  readonly glyphName?: string;
+}
+
+export interface LyricLayout {
+  readonly text: string;
+  readonly verse: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface LayoutResult {
+  readonly version: "0.1.0";
+  readonly pages: readonly PageLayout[];
+  readonly systems: readonly SystemLayout[];
+  readonly staves: readonly StaffLayout[];
+  readonly measures: readonly MeasureLayout[];
+  readonly events: readonly EventLayout[];
+  readonly symbols: readonly SymbolLayout[];
+  readonly beams: readonly BeamLayout[];
+  readonly spans: readonly SpanLayout[];
+  readonly marks: readonly MarkLayout[];
+  readonly lyrics: readonly LyricLayout[];
+  readonly diagnostics: readonly Diagnostic[];
+}

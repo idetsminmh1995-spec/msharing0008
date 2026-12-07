@@ -51,4 +51,22 @@ Implemented:
 
 Verification: `npm run verify` passes typecheck, build, and 10 unit tests.
 
-**Next:** Phase 3 — engraving and layout.
+## Phase 3 — Engraving and layout (2026-12-07)
+
+**Status:** Complete for the declared subset.
+
+Implemented:
+
+- page/system/measure/staff layout with real page heights and system breaks
+- Bravura-driven clef, key signature, time signature, notehead, rest, flag,
+  accidental, augmentation-dot, beam, tie, slur, articulation, dynamic, and
+  lyric placement
+- exact pitch-to-staff positioning for G, F, C, percussion, and TAB clefs
+- grand-staff/multi-staff alignment and system staff stacking
+- JSON-serializable `LayoutResult` with stable `sourceId` values
+- missing-glyph diagnostics instead of silent fallback
+- 4 layout tests; 14 total engine tests
+
+Verification: `npm run verify` passes typecheck, build, and 14 unit tests.
+
+**Next:** Phase 4 — deterministic SVG renderer.

@@ -60,3 +60,25 @@ const library = createGlyphLibrary(readFileSync("third_party/bravura/Bravura.otf
 
 The pinned metadata is generated from `third_party/bravura/Bravura.json` and
 `glyphnames.json` by `npm run bravura:metadata`.
+
+## Layout
+
+```ts
+layoutScore(score, options?): LayoutResult
+```
+
+`LayoutResult` is JSON serializable and contains:
+
+- `pages` — page index, width, height, system indexes
+- `systems` — page, x/y, width/height, measure indexes
+- `staves` — part/staff, system, page, top line y, line spacing
+- `measures` — part/staff, system, x/y, width/height
+- `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
+  ledger lines, articulations, dynamics, lyrics
+- `symbols` — clef, key signature, time signature, tempo/text
+- `beams`, `spans` (ties/slurs), `marks`, `lyrics`
+- `diagnostics`
+
+`options.glyphs` accepts a `GlyphMetricsSource`; without it the pinned Bravura
+metadata supplies bounding boxes, anchors, and advances. The default layout is
+80×110 staff-space pages with 4-space staves and four measures per system.

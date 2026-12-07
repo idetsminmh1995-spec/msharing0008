@@ -4,7 +4,7 @@ import { writtenDurationToFraction, type DurationBase, type TupletRatio, type Wr
 import type {
   Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
-  Staff, Tempo, Tie, TimeSignature, Voice,
+  Slur, Staff, Tempo, Tie, TimeSignature, Voice,
 } from "./model.js";
 import { SCHEMA_VERSION } from "./model.js";
 
@@ -52,6 +52,7 @@ export interface NoteInput {
   readonly pitch: Pitch;
   readonly soundingPitch?: Pitch;
   readonly tie?: Tie;
+  readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
@@ -71,6 +72,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     pitch: input.pitch,
     soundingPitch: input.soundingPitch ?? input.pitch,
     ...(input.tie === undefined ? {} : { tie: input.tie }),
+    ...(input.slur === undefined ? {} : { slur: input.slur }),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
@@ -101,6 +103,7 @@ export interface ChordInput {
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
   readonly dynamics?: readonly DynamicMark[];
+  readonly slur?: Slur;
   readonly stem?: ChordEvent["stem"];
   readonly beam?: string;
 }
@@ -122,6 +125,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
+    ...(input.slur === undefined ? {} : { slur: input.slur }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
   };

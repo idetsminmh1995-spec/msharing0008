@@ -1,0 +1,436 @@
+import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
+import type { Clef, Diagnostic, KeySignature, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, TimeSignature } from "../model.js";
+import { BRAVURA_METADATA } from "../smufl/bravura.js";
+import {
+  accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyph, restGlyph, staffStep, staffY,
+} from "./pitch.js";
+import type {
+  BeamLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, LayoutOptions, LayoutResult,
+  LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
+  StemLayout, SymbolLayout, SystemLayout,
+} from "./types.js";
+
+const DEFAULT_OPTIONS = {
+  pageWidth: 80,
+  pageHeight: 110,
+  margin: 4,
+  staffHeight: 4,
+  staffGap: 4,
+  systemGap: 6,
+  minMeasureWidth: 14,
+  maxMeasuresPerSystem: 4,
+} as const;
+
+const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
+  staccato: "articStaccatoAbove",
+  staccatissimo: "articStaccatissimoAbove",
+  accent: "articAccentAbove",
+  marcato: "articMarcatoAbove",
+  tenuto: "articTenutoAbove",
+  "strong-accent": "articMarcatoAbove",
+  fermata: "fermataAbove",
+};
+
+function fallbackMetrics(): GlyphMetrics {
+  return { bBox: { bBoxNE: [1, 1], bBoxSW: [0, -1] }, advanceWidth: 1, anchors: {} };
+}
+
+function defaultGlyphSource(name: string): GlyphMetrics | undefined {
+  const bBox = BRAVURA_METADATA.glyphBBoxes[name];
+  const advanceWidth = BRAVURA_METADATA.glyphAdvanceWidths[name];
+  if (bBox === undefined || advanceWidth === undefined) return undefined;
+  return { bBox, advanceWidth, anchors: BRAVURA_METADATA.glyphsWithAnchors[name] ?? {} };
+}
+
+function measureDuration(measure: Measure, attributes: MeasureAttributes | undefined): Fraction {
+  if (measure.length !== undefined) return measure.length;
+  const time = attributes?.time;
+  if (time !== undefined && Number.isInteger(time.beats) && Number.isInteger(time.beatUnit) && time.beats > 0 && time.beatUnit > 0) {
+    return fraction(time.beats, time.beatUnit);
+  }
+  let end = fraction(0, 1);
+  for (const voice of measure.voices) {
+    for (const event of voice.events) {
+      const eventEnd = addFractions(event.position, event.duration);
+      if (compareFractions(eventEnd, end) > 0) end = eventEnd;
+    }
+  }
+  return end;
+}
+
+function sameClef(left: Clef | undefined, right: Clef | undefined): boolean {
+  return left?.sign === right?.sign && left?.line === right?.line && left?.octaveChange === right?.octaveChange;
+}
+
+function sameKey(left: KeySignature | undefined, right: KeySignature | undefined): boolean {
+  return left?.fifths === right?.fifths && left?.mode === right?.mode;
+}
+
+function sameTime(left: TimeSignature | undefined, right: TimeSignature | undefined): boolean {
+  return left?.beats === right?.beats && left?.beatUnit === right?.beatUnit && left?.symbol === right?.symbol;
+}
+
+interface StaffEntry {
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly measures: readonly Measure[];
+  readonly attributes: readonly MeasureAttributes[];
+  readonly clefs: readonly (Clef | undefined)[];
+  readonly keys: readonly (KeySignature | undefined)[];
+  readonly times: readonly (TimeSignature | undefined)[];
+}
+
+interface EventRecord {
+  readonly event: ScoreEvent;
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly voiceNumber: number;
+  readonly measureIndex: number;
+}
+
+function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
+  const entries: StaffEntry[] = [];
+  for (const part of score.parts) {
+    for (const staff of part.staves) {
+      let clef: Clef | undefined;
+      let key: KeySignature | undefined;
+      let time: TimeSignature | undefined;
+      const clefs: (Clef | undefined)[] = [];
+      const keys: (KeySignature | undefined)[] = [];
+      const times: (TimeSignature | undefined)[] = [];
+      const attributes: MeasureAttributes[] = [];
+      for (const measure of staff.measures) {
+        if (measure.attributes?.clef !== undefined) clef = measure.attributes.clef;
+        if (measure.attributes?.key !== undefined) key = measure.attributes.key;
+        if (measure.attributes?.time !== undefined) time = measure.attributes.time;
+        clefs.push(clef);
+        keys.push(key);
+        times.push(time);
+        attributes.push({
+          ...(clef === undefined ? {} : { clef }),
+          ...(key === undefined ? {} : { key }),
+          ...(time === undefined ? {} : { time }),
+          ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
+        });
+      }
+      entries.push({ partId: part.id, staffNumber: staff.number, measures: staff.measures, attributes, clefs, keys, times });
+    }
+  }
+  return entries;
+}
+
+export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): LayoutResult {
+  const settings = { ...DEFAULT_OPTIONS, ...options };
+  const diagnostics: Diagnostic[] = [];
+  const glyphSource: GlyphMetricsSource = options.glyphs ?? defaultGlyphSource;
+  const metrics = (name: string): GlyphMetrics => {
+    const value = glyphSource(name);
+    if (value === undefined) {
+      diagnostics.push({ code: "MISSING_GLYPH", severity: "warning", message: `No Bravura metrics for ${name}` });
+      return fallbackMetrics();
+    }
+    return value;
+  };
+  const staffEntries = collectStaffEntries(score);
+  const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
+  const lineSpacing = settings.staffHeight / 4;
+  const measureWidths = Array.from({ length: measureCount }, (_, index) => {
+    let duration = fraction(0, 1);
+    for (const entry of staffEntries) {
+      const measure = entry.measures[index];
+      if (measure !== undefined) {
+        const current = measureDuration(measure, entry.attributes[index]);
+        if (compareFractions(current, duration) > 0) duration = current;
+      }
+    }
+    return settings.minMeasureWidth + fractionToNumber(duration) * 8;
+  });
+
+  const pages: PageLayout[] = [];
+  const systems: SystemLayout[] = [];
+  const staves: StaffLayout[] = [];
+  const measures: MeasureLayout[] = [];
+  const events: EventLayout[] = [];
+  const symbols: SymbolLayout[] = [];
+  const beams: BeamLayout[] = [];
+  const spans: SpanLayout[] = [];
+  const marks: MarkLayout[] = [];
+  const lyrics: LyricLayout[] = [];
+  const eventLayouts = new Map<string, EventLayout>();
+  const eventModels = new Map<string, EventRecord>();
+  const beamBuckets = new Map<string, string[]>();
+
+  const pageWidth = settings.pageWidth;
+  const availableWidth = pageWidth - settings.margin * 2;
+  const groups: number[][] = [];
+  let group: number[] = [];
+  let groupWidth = 0;
+  for (let index = 0; index < measureCount; index += 1) {
+    const width = measureWidths[index] ?? settings.minMeasureWidth;
+    if (group.length > 0 && (group.length >= settings.maxMeasuresPerSystem || groupWidth + width > availableWidth)) {
+      groups.push(group);
+      group = [];
+      groupWidth = 0;
+    }
+    group.push(index);
+    groupWidth += width;
+  }
+  if (group.length > 0) groups.push(group);
+
+  let pageIndex = 0;
+  let cursorY = settings.margin;
+  const currentPage = (): PageLayout => {
+    const existing = pages[pageIndex];
+    if (existing !== undefined) return existing;
+    const created: PageLayout = { index: pageIndex, width: pageWidth, height: settings.pageHeight, systemIndexes: [] };
+    pages[pageIndex] = created;
+    return created;
+  };
+
+  for (const measureIndexes of groups) {
+    const systemHeight = staffEntries.length * settings.staffHeight + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
+    if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
+      pageIndex += 1;
+      cursorY = settings.margin;
+    }
+    const systemIndex = systems.length;
+    const systemWidth = measureIndexes.reduce((sum, index) => sum + (measureWidths[index] ?? settings.minMeasureWidth), 0);
+    const system: SystemLayout = {
+      index: systemIndex,
+      pageIndex,
+      x: settings.margin,
+      y: cursorY,
+      width: systemWidth,
+      height: systemHeight,
+      measureIndexes,
+    };
+    systems.push(system);
+    const page = currentPage();
+    pages[pageIndex] = { ...page, systemIndexes: [...page.systemIndexes, systemIndex], height: Math.max(page.height, cursorY + systemHeight + settings.margin) };
+
+    const systemStaffTops = new Map<string, number>();
+    for (const [entryIndex, entry] of staffEntries.entries()) {
+      const top = cursorY + 2 + entryIndex * (settings.staffHeight + settings.staffGap);
+      systemStaffTops.set(`${entry.partId}:${entry.staffNumber}`, top);
+      staves.push({
+        partId: entry.partId,
+        staffNumber: entry.staffNumber,
+        systemIndex,
+        pageIndex,
+        x: settings.margin,
+        y: top,
+        width: systemWidth,
+        height: settings.staffHeight,
+        lineSpacing,
+        lines: 5,
+      });
+    }
+
+    let measureX = settings.margin;
+    for (const [positionInSystem, measureIndex] of measureIndexes.entries()) {
+      const width = measureWidths[measureIndex] ?? settings.minMeasureWidth;
+      for (const entry of staffEntries) {
+        const measure = entry.measures[measureIndex];
+        if (measure === undefined) continue;
+        const staffTop = systemStaffTops.get(`${entry.partId}:${entry.staffNumber}`) ?? cursorY + 2;
+        const previousIndex = measureIndexes[positionInSystem - 1];
+        const firstInSystem = positionInSystem === 0;
+        const clef = entry.clefs[measureIndex];
+        const key = entry.keys[measureIndex];
+        const time = entry.times[measureIndex];
+        const previousClef = previousIndex === undefined ? undefined : entry.clefs[previousIndex];
+        const previousKey = previousIndex === undefined ? undefined : entry.keys[previousIndex];
+        const previousTime = previousIndex === undefined ? undefined : entry.times[previousIndex];
+        const clefChanged = firstInSystem || !sameClef(clef, previousClef);
+        const keyChanged = firstInSystem || !sameKey(key, previousKey);
+        const timeChanged = firstInSystem || !sameTime(time, previousTime);
+        const measureLayout: MeasureLayout = {
+          index: measureIndex,
+          number: measure.number,
+          partId: entry.partId,
+          staffNumber: entry.staffNumber,
+          systemIndex,
+          pageIndex,
+          x: measureX,
+          y: staffTop,
+          width,
+          height: settings.staffHeight,
+        };
+        measures.push(measureLayout);
+
+        let symbolX = measureX + 1;
+        if (clefChanged) {
+          const glyphName = clefGlyph(clef);
+          symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 2 * lineSpacing, glyphName });
+          symbolX += metrics(glyphName).advanceWidth + 0.5;
+        }
+        if (keyChanged && key !== undefined && key.fifths !== 0) {
+          for (const signature of keySignatureGlyphs(key.fifths, clef)) {
+            const y = staffTop + 4 * lineSpacing - signature.staffStep * lineSpacing;
+            symbols.push({ kind: "key", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y, glyphName: signature.glyphName });
+            symbolX += metrics(signature.glyphName).advanceWidth + 0.15;
+          }
+          symbolX += 0.4;
+        }
+        if (timeChanged && time !== undefined) {
+          const numerator = `timeSig${time.beats}`;
+          const denominator = `timeSig${time.beatUnit}`;
+          symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + lineSpacing, glyphName: numerator });
+          symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 3 * lineSpacing, glyphName: denominator });
+          symbolX += Math.max(metrics(numerator).advanceWidth, metrics(denominator).advanceWidth) + 0.5;
+        }
+        const eventLeft = symbolX + 0.5;
+        const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
+
+        for (const voice of measure.voices) {
+          const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+          for (const event of sorted) {
+            const x = eventLeft + fractionToNumber(event.position) * contentWidth;
+            const base = event.writtenDuration.base;
+            const eventId = event.id;
+            eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex });
+            if (event.kind === "rest") {
+              const glyphName = restGlyph(base);
+              const eventLayout: EventLayout = {
+                sourceId: event.id, eventId, kind: "rest", partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number,
+                measureIndex, systemIndex, pageIndex, x, y: staffTop + 2 * lineSpacing, noteheads: [], restGlyph: glyphName,
+                flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
+              };
+              events.push(eventLayout);
+              eventLayouts.set(event.id, eventLayout);
+              continue;
+            }
+            const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
+            const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => ({
+              sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
+              pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
+              glyphName: noteheadGlyph(base),
+              x,
+              y: staffY(pitchValue, clef, staffTop, settings.staffHeight),
+              bBox: metrics(noteheadGlyph(base)).bBox,
+            }));
+            const topY = Math.min(...noteheads.map((notehead) => notehead.y));
+            const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
+            const middle = staffTop + 2 * lineSpacing;
+            const direction: "up" | "down" = (topY + bottomY) / 2 >= middle ? "up" : "down";
+            const headMetrics = metrics(noteheadGlyph(base));
+            const stemX = direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
+            const stemLength = 3.5 * lineSpacing;
+            const stem: StemLayout = direction === "up"
+              ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing }
+              : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing };
+            const flags: FlagLayout[] = [];
+            if (event.beam === undefined) {
+              const flagName = flagGlyph(base, direction);
+              if (flagName !== undefined) flags.push({ glyphName: flagName, x: stemX, y: direction === "up" ? stem.y1 : stem.y2 });
+            }
+            const dots: DotLayout[] = [];
+            for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
+              dots.push({ glyphName: "augmentationDot", x: x + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0]!.y });
+            }
+            let accidental: EventLayout["accidental"];
+            if (event.kind === "note") {
+              const keyAlter = key?.fifths === undefined ? 0 : keyAlterForStep(event.pitch.step, key.fifths);
+              if (event.pitch.alter !== keyAlter) {
+                const glyphName = accidentalGlyph(event.pitch.alter);
+                if (glyphName !== undefined) accidental = { glyphName, x: x - 1.3 * lineSpacing, y: noteheads[0]!.y };
+              }
+            }
+            const ledgerLines: LedgerLineLayout[] = [];
+            for (const notehead of noteheads) {
+              if (notehead.y < staffTop - 0.01) {
+                for (let lineY = staffTop - 2 * lineSpacing; lineY >= notehead.y - 0.01; lineY -= 2 * lineSpacing) {
+                  ledgerLines.push({ x1: x - 0.8 * lineSpacing, x2: x + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
+                }
+              } else if (notehead.y > staffTop + 4 * lineSpacing + 0.01) {
+                for (let lineY = staffTop + 6 * lineSpacing; lineY <= notehead.y + 0.01; lineY += 2 * lineSpacing) {
+                  ledgerLines.push({ x1: x - 0.8 * lineSpacing, x2: x + headMetrics.advanceWidth * lineSpacing + 0.5, y: lineY });
+                }
+              }
+            }
+            const eventLyrics: LyricLayout[] = (event.lyrics ?? []).map((lyric, verseIndex) => ({
+              text: lyric.text, verse: lyric.verse, x, y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+            }));
+            const eventLayout: EventLayout = {
+              sourceId: event.id, eventId, kind: event.kind, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number,
+              measureIndex, systemIndex, pageIndex, x, y: noteheads[0]!.y, noteheads, stem, flags, dots,
+              ...(accidental === undefined ? {} : { accidental }), ledgerLines,
+              articulations: event.articulations ?? [], dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
+              lyrics: eventLyrics,
+            };
+            events.push(eventLayout);
+            eventLayouts.set(event.id, eventLayout);
+            for (const articulation of event.articulations ?? []) {
+              const glyphName = ARTICULATION_GLYPHS[articulation];
+              marks.push({ kind: "articulation", value: articulation, x, y: topY - 1.5 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
+            }
+            for (const ornament of event.ornaments ?? []) marks.push({ kind: "ornament", value: ornament, x, y: topY - 2 * lineSpacing });
+            for (const dynamic of event.dynamics ?? []) marks.push({ kind: "dynamic", value: dynamic.value, x, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing });
+            lyrics.push(...eventLyrics);
+            if (event.beam !== undefined) {
+              const beamNumber = event.beam.split(":")[0] ?? "1";
+              const beamKey = `${entry.partId}:${entry.staffNumber}:${voice.number}:${measureIndex}:${beamNumber}`;
+              const bucket = beamBuckets.get(beamKey) ?? [];
+              bucket.push(event.id);
+              beamBuckets.set(beamKey, bucket);
+            }
+          }
+        }
+      }
+      measureX += width;
+    }
+    cursorY += systemHeight + settings.systemGap;
+  }
+
+  for (const event of eventModels.values()) {
+    const model = event.event;
+    if (model.kind === "rest") continue;
+    const layout = eventLayouts.get(model.id);
+    if (layout === undefined) continue;
+    if (model.kind === "note" && model.tie?.start === true) {
+      const next = findFollowing(eventModels, event, (candidate) => candidate.kind === "note" && candidate.tie?.stop === true && candidate.pitch.step === model.pitch.step && candidate.pitch.alter === model.pitch.alter && candidate.pitch.octave === model.pitch.octave);
+      if (next === undefined) diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${model.id} has no matching stop` });
+      else {
+        const target = eventLayouts.get(next.event.id);
+        if (target !== undefined) spans.push({ kind: "tie", fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x + 0.4, y1: layout.y, x2: target.x - 0.4, y2: target.y, height: 0.8 });
+      }
+    }
+    if (model.slur?.start === true) {
+      const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.slur?.stop === true);
+      if (next === undefined) diagnostics.push({ code: "UNMATCHED_SLUR_START", severity: "warning", message: `Slur starting at ${model.id} has no matching stop` });
+      else {
+        const target = eventLayouts.get(next.event.id);
+        if (target !== undefined) spans.push({ kind: "slur", fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: layout.y - 1.5, x2: target.x, y2: target.y - 1.5, height: 1.5 });
+      }
+    }
+  }
+
+  for (const ids of beamBuckets.values()) {
+    if (ids.length < 2) continue;
+    const layouts = ids.map((id) => eventLayouts.get(id)).filter((value): value is EventLayout => value !== undefined);
+    if (layouts.length < 2) continue;
+    const first = layouts[0]!;
+    const last = layouts[layouts.length - 1]!;
+    const stemYs = layouts.map((value) => value.stem?.direction === "up" ? value.stem.y1 : value.stem?.y2 ?? value.y);
+    const y = stemYs.reduce((sum, value) => sum + value, 0) / stemYs.length;
+    beams.push({ eventIds: ids, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5 });
+  }
+
+  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, marks, lyrics, diagnostics };
+}
+
+function findFollowing(
+  entries: Map<string, EventRecord>,
+  start: EventRecord,
+  predicate: (event: ScoreEvent) => boolean,
+): EventRecord | undefined {
+  const ordered = [...entries.values()]
+    .filter((entry) => entry.partId === start.partId && entry.staffNumber === start.staffNumber && entry.voiceNumber === start.voiceNumber)
+    .sort((left, right) => left.measureIndex - right.measureIndex || compareFractions(left.event.position, right.event.position));
+  const index = ordered.findIndex((entry) => entry.event.id === start.event.id);
+  for (let cursor = index + 1; cursor < ordered.length; cursor += 1) {
+    const candidate = ordered[cursor]!;
+    if (predicate(candidate.event)) return candidate;
+  }
+  return undefined;
+}

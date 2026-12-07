@@ -3,7 +3,7 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phases 0-2 complete. Phase 3 engraving/layout next.
+**Status:** Phases 0-3 complete. Phase 4 SVG renderer next.
 
 ## 1. Decisions
 

@@ -54,6 +54,12 @@ export interface Tie {
   readonly stop?: boolean;
 }
 
+export interface Slur {
+  readonly start?: boolean;
+  readonly stop?: boolean;
+  readonly number?: number;
+}
+
 export interface Lyric {
   readonly verse: string;
   readonly text: string;
@@ -75,6 +81,7 @@ export interface NoteEvent extends BaseEvent {
   readonly pitch: Pitch;
   readonly soundingPitch: Pitch;
   readonly tie?: Tie;
+  readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
@@ -94,6 +101,7 @@ export interface ChordTone {
 export interface ChordEvent extends BaseEvent {
   readonly kind: "chord";
   readonly tones: readonly ChordTone[];
+  readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];

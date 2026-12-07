@@ -1,0 +1,102 @@
+import type { Clef } from "../model.js";
+import type { Pitch, PitchStep } from "../pitch.js";
+
+const STEP_INDEX: Readonly<Record<PitchStep, number>> = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+const SHARP_ORDER: readonly PitchStep[] = ["F", "C", "G", "D", "A", "E", "B"];
+const FLAT_ORDER: readonly PitchStep[] = ["B", "E", "A", "D", "G", "C", "F"];
+
+export function diatonicIndex(value: Pitch): number {
+  return value.octave * 7 + STEP_INDEX[value.step];
+}
+
+function clefBottomDiatonic(clef: Clef | undefined): number {
+  const sign = clef?.sign ?? "G";
+  const line = clef?.line ?? (sign === "F" ? 4 : sign === "C" ? 3 : 2);
+  const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
+  return reference - 2 * (line - 1);
+}
+
+/** Vertical staff position in staff spaces above the bottom line. */
+export function staffStep(value: Pitch, clef: Clef | undefined): number {
+  return (diatonicIndex(value) - clefBottomDiatonic(clef)) * 0.5;
+}
+
+export function staffY(value: Pitch, clef: Clef | undefined, staffTop: number, staffHeight: number): number {
+  const lineSpacing = staffHeight / 4;
+  return staffTop + 4 * lineSpacing - staffStep(value, clef) * lineSpacing;
+}
+
+export function clefGlyph(clef: Clef | undefined): string {
+  switch (clef?.sign) {
+    case "F": return "fClef";
+    case "C": return "cClef";
+    case "percussion": return "unpitchedPercussionClef1";
+    case "TAB": return "6stringTabClef";
+    case "none": return "none";
+    default: return "gClef";
+  }
+}
+
+export function keyAlterForStep(step: PitchStep, fifths: number): number {
+  if (fifths > 0 && SHARP_ORDER.slice(0, Math.min(7, fifths)).includes(step)) return 1;
+  if (fifths < 0 && FLAT_ORDER.slice(0, Math.min(7, -fifths)).includes(step)) return -1;
+  return 0;
+}
+
+export interface KeySignatureGlyph {
+  readonly glyphName: "accidentalSharp" | "accidentalFlat";
+  readonly staffStep: number;
+}
+
+export function keySignatureGlyphs(fifths: number, clef: Clef | undefined): readonly KeySignatureGlyph[] {
+  const count = Math.min(7, Math.abs(fifths));
+  const order = fifths >= 0 ? SHARP_ORDER : FLAT_ORDER;
+  const glyphName = fifths >= 0 ? "accidentalSharp" : "accidentalFlat";
+  const sign = clef?.sign ?? "G";
+  const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
+  return order.slice(0, count).map((step) => ({ glyphName, staffStep: staffStep({ step, alter: 0, octave }, clef) }));
+}
+
+export function accidentalGlyph(alter: number): string | undefined {
+  switch (alter) {
+    case 2: return "accidentalDoubleSharp";
+    case 1: return "accidentalSharp";
+    case 0: return "accidentalNatural";
+    case -1: return "accidentalFlat";
+    case -2: return "accidentalDoubleFlat";
+    default: return undefined;
+  }
+}
+
+export function noteheadGlyph(base: number): string {
+  if (base === 1) return "noteheadWhole";
+  if (base === 2) return "noteheadHalf";
+  return "noteheadBlack";
+}
+
+export function flagGlyph(base: number, direction: "up" | "down"): string | undefined {
+  if (base < 8) return undefined;
+  const suffix = direction === "up" ? "Up" : "Down";
+  switch (base) {
+    case 8: return `flag8th${suffix}`;
+    case 16: return `flag16th${suffix}`;
+    case 32: return `flag32nd${suffix}`;
+    case 64: return `flag64th${suffix}`;
+    case 128: return `flag128th${suffix}`;
+    default: return undefined;
+  }
+}
+
+export function restGlyph(base: number): string {
+  switch (base) {
+    case 1: return "restWhole";
+    case 2: return "restHalf";
+    case 4: return "restQuarter";
+    case 8: return "rest8th";
+    case 16: return "rest16th";
+    case 32: return "rest32nd";
+    case 64: return "rest64th";
+    case 128: return "rest128th";
+    default: return "restQuarter";
+  }
+}
