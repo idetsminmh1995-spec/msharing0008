@@ -136,9 +136,9 @@ function parsePitch(note: XmlElement, diagnostics: Diagnostic[]): Pitch | undefi
   const unpitched = child(note, "unpitched");
   const source = pitchElement ?? unpitched;
   if (source === undefined) return undefined;
-  const step = textAt(source, "step") ?? textAt(source, "display-step");
-  const octave = textAt(source, "octave") ?? textAt(source, "display-octave");
-  const alter = textAt(source, "alter") ?? "0";
+  const step = textAt(source, "step") || textAt(source, "display-step");
+  const octave = textAt(source, "octave") || textAt(source, "display-octave");
+  const alter = textAt(source, "alter") || "0";
   if (step === undefined || octave === undefined) {
     diagnostics.push({ code: "MISSING_PITCH", severity: "warning", message: "A pitched MusicXML note has no step or octave" });
     return undefined;

@@ -188,6 +188,11 @@ format-matrix checks are in the suite.
   The path was drawn outside the viewBox and the Editor toolbar looked blank.
   The fix uses `unitsPerEm / 4`; the toolbar asset is regenerated from the
   corrected API.
+- **Unpitched drums lost their display pitch.** `textAt()` returns `""` for a
+  missing child, so `??` never reached `<display-step>`/`<display-octave>`.
+  Every `<unpitched>` note became `INVALID_PITCH` and was dropped. The parser
+  now uses a non-empty fallback; the drum fixture keeps its G5/F4/C5 positions
+  and its explicit `<notehead>x</notehead>` reaches `noteheadXBlack`.
 - **Reader IDs must include the staff.** A grand-staff score produced duplicate
   `sourceId`s and validation errors. Event IDs are now
   `part-staff-measure-voice-event`, and voices are grouped by staff before

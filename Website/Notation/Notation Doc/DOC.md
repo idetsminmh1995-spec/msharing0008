@@ -224,6 +224,12 @@ source alone.
   outline outside it. It now uses `unitsPerEm / 4`; the Writer toolbar asset
   was regenerated. The quarter-note icon viewBox is now `0 0 332 1016` instead
   of a 4× box that hid the note.
+- **Unpitched drum notes were dropped.** The XML helper returns an empty
+  string for a missing child; `??` therefore never fell back from `<step>` to
+  `<display-step>`, and every `<unpitched>` note became `INVALID_PITCH`.
+  `parsePitch()` now falls back on empty text. The 44/30 drum fixture imports
+  156 notes, keeps its display pitches, and its `<notehead>x</notehead>` maps
+  to `noteheadXBlack` (hi-hat X) while ordinary heads stay `noteheadBlack`.
 - **Grand-staff reader duplication.** MusicXML voices were stored by voice
   number only, so every staff received every event and event IDs collided.
   Voices are now keyed by `staff:voice`, event IDs include the staff
@@ -247,7 +253,7 @@ source alone.
 
 ### Verification
 
-- `npm run verify` in `Website/Notation/Notation Engine/`: 47 tests pass,
+- `npm run verify` in `Website/Notation/Notation Engine/`: 48 tests pass,
   typecheck/build/browser bundle pass.
 - Writer workspace tests: 16 pass, including the canonical → Writer →
   canonical round-trip and the new format picker contract.

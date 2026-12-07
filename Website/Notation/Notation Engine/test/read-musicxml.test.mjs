@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { readMusicFile, readMusicXml, readScore } from "../dist/index.js";
+import { layoutScore, readMusicFile, readMusicXml, readScore } from "../dist/index.js";
 
 const simple = readFileSync(fileURLToPath(new URL("./fixtures/simple.musicxml", import.meta.url)), "utf8");
 const grand = readFileSync(fileURLToPath(new URL("./fixtures/grand.musicxml", import.meta.url)), "utf8");
+const drum = readFileSync(fileURLToPath(new URL("./fixtures/drum-44-30.musicxml", import.meta.url)), "utf8");
 
 test("MusicXML partwise reads title, composer, attributes, notes, chord, rest, and voices", () => {
   const result = readMusicXml(simple);
@@ -58,6 +59,21 @@ test("MusicXML grand staff assigns notes to both staves", () => {
   assert.equal(result.score.parts[0].staves[0].measures[0].voices.length, 1);
   assert.equal(result.score.parts[0].staves[1].measures[0].voices.length, 1);
   assert.notEqual(result.score.parts[0].staves[0].measures[0].voices[0].events[0].id, result.score.parts[0].staves[1].measures[0].voices[0].events[0].id);
+});
+
+test("MusicXML unpitched drums keep display pitch and explicit x noteheads", () => {
+  const result = readMusicXml(drum);
+  assert.equal(result.format, "musicxml");
+  assert.deepEqual(result.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "INVALID_PITCH"), false);
+  const notes = result.score.parts[0].staves[0].measures.flatMap((measure) => measure.voices.flatMap((voice) => voice.events));
+  assert.ok(notes.length > 0);
+  assert.equal(notes[0].notehead, "x");
+  assert.equal(notes[0].pitch.step, "G");
+  assert.equal(notes[0].pitch.octave, 5);
+  const layout = layoutScore(result.score);
+  assert.ok(layout.events.some((event) => event.noteheads.some((notehead) => notehead.glyphName === "noteheadXBlack")));
+  assert.ok(layout.events.some((event) => event.noteheads.some((notehead) => notehead.glyphName === "noteheadBlack")));
 });
 
 test("MXL is read through its container rootfile", () => {

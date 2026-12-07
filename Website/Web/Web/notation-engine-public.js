@@ -19065,9 +19065,9 @@ var MSharingNotationEngine = (() => {
     const unpitched = child(note, "unpitched");
     const source = pitchElement ?? unpitched;
     if (source === void 0) return void 0;
-    const step = textAt(source, "step") ?? textAt(source, "display-step");
-    const octave = textAt(source, "octave") ?? textAt(source, "display-octave");
-    const alter = textAt(source, "alter") ?? "0";
+    const step = textAt(source, "step") || textAt(source, "display-step");
+    const octave = textAt(source, "octave") || textAt(source, "display-octave");
+    const alter = textAt(source, "alter") || "0";
     if (step === void 0 || octave === void 0) {
       diagnostics.push({ code: "MISSING_PITCH", severity: "warning", message: "A pitched MusicXML note has no step or octave" });
       return void 0;
