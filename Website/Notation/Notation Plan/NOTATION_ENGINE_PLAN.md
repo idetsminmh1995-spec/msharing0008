@@ -3,7 +3,7 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phases 0-7 complete. Phase 8 Video integration next.
+**Status:** Phases 0-8 complete. Phase 9 release hardening next.
 
 ## 1. Decisions
 
@@ -137,8 +137,10 @@ longer called by the Editor display.
 Video consumes `RenderResult.svg` or `LayoutResult` JSON. No video code enters
 Notation.
 
-**Gate:** a video adapter can rasterize a rendered page without DOM or network
-dependencies in the engine.
+**8 complete:** `Website/Video/Video Engine/notation-video-adapter.js`
+consumes `RenderResult` SVG/source map or `LayoutResult` JSON and rasterizes
+the engine's line/rect/path output without DOM or network dependencies. Text
+marks are reported as `TEXT_NOT_RASTERIZED`.
 
 ### Phase 9 — Release hardening
 

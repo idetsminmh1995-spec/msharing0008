@@ -174,4 +174,21 @@ Verification: 31 Notation Engine tests and 14 Writer workspace tests pass.
 The legacy bundle remains the editing-command adapter only; its renderer is
 not called by the host.
 
-**Next:** Phase 8 — Video integration.
+## Phase 8 — Video integration (2026-12-07)
+
+**Status:** Complete for the declared adapter gate.
+
+Implemented outside Notation Engine:
+
+- `Website/Video/Video Engine/notation-video-adapter.js`
+- accepts `RenderResult` SVG + source map or `LayoutResult` JSON
+- bounded pure SVG rasterizer for lines, rects, and Bravura paths
+- no DOM, network, audio, or second notation model
+- `TEXT_NOT_RASTERIZED` diagnostic instead of silent text loss
+- 5 Video adapter tests
+
+Verification: 31 Notation Engine tests, 14 Writer tests, and 5 Video adapter
+tests pass. The Web Create Video preview/export still needs to consume this
+adapter in a later workflow slice.
+
+**Next:** Phase 9 — Release hardening.

@@ -34,3 +34,10 @@ The final Drum Video workflow must read the selected MusicXML through Notation E
 - Sound Engine user-facing Play/Pause/Stop controls.
 - Moving Writer Engine editor behavior into Video Engine.
 - Claiming final video rendering/export until an actual composition and encoding path is implemented and verified.
+
+
+## Phase 8 status — Notation video adapter (2026-12-07)
+
+**Implemented.** The Video Engine now has a downstream `notation-video-adapter.js` that accepts the Notation Engine `RenderResult` SVG/source map or `LayoutResult` JSON and a bounded pure SVG rasterizer for the engine's line/rect/path output. It has no DOM or network dependency and does not own a second notation model. Text marks are preserved in SVG and reported as `TEXT_NOT_RASTERIZED` when rasterized.
+
+The Web Create Video preview/export is still the transitional scaffold; wiring this adapter into that workflow is the next Video integration slice.

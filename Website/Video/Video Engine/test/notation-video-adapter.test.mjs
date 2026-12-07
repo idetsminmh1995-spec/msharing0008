@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import * as engine from "../../../Notation/Notation Engine/dist/index.js";
+import { createNotationVideoSource, rasterizeSvg } from "../notation-video-adapter.js";
+
+const font = readFileSync(fileURLToPath(new URL("../../../Notation/Notation Engine/third_party/bravura/Bravura.otf", import.meta.url)));
+const glyphs = engine.createGlyphLibrary(font);
+const quarter = engine.makeWrittenDuration(4);
+const attributes = engine.makeAttributes({ clef: engine.makeClef("G", 2), key: engine.makeKey(0), time: engine.makeTime(4, 4), tempo: engine.makeTempo(120, 4) });
+const measure = engine.makeMeasure({
+  id: "m1", number: "1", attributes,
+  voices: [engine.makeVoice({ id: "v1", number: 1, events: [
+    engine.makeNote({ id: "n1", position: engine.fraction(0, 4), writtenDuration: quarter, pitch: engine.makePitch("C", 0, 4) }),
+    engine.makeRest({ id: "r1", position: engine.fraction(1, 4), writtenDuration: quarter }),
+  ] })],
+});
+const score = engine.makeScore({ id: "video-score", title: "Video", parts: [engine.makePart({ id: "p1", name: "Piano", staves: [engine.makeStaff({ id: "s1", number: 1, measures: [measure] })] })] });
+const render = engine.renderScore(score, { glyphs });
+
+test("Video adapter accepts RenderResult and keeps source IDs", () => {
+  const source = createNotationVideoSource({ render });
+  assert.equal(source.kind, "render");
+  assert.deepEqual(source.sourceIds, ["n1", "r1"]);
+  assert.equal(source.width, 80);
+  assert.equal(source.height, 110);
+  assert.deepEqual(source.diagnostics, []);
+});
+
+test("Video adapter rasterizes a rendered page without DOM or network", () => {
+  const source = createNotationVideoSource({ render });
+  const first = source.rasterize({ width: 320, height: 440, background: "#ffffff" });
+  const second = source.rasterize({ width: 320, height: 440, background: "#ffffff" });
+  assert.equal(first.width, 320);
+  assert.equal(first.height, 440);
+  assert.equal(first.data.length, 320 * 440 * 4);
+  assert.deepEqual(first.data, second.data);
+  let ink = 0;
+  for (let index = 0; index < first.data.length; index += 4) {
+    if (first.data[index] < 128 && first.data[index + 3] > 0) ink += 1;
+  }
+  assert.ok(ink > 100, `expected visible notation ink, got ${ink} pixels`);
+});
+
+test("layout JSON is a composition source but cannot be rasterized alone", () => {
+  const layout = engine.layoutScore(score);
+  const source = createNotationVideoSource({ layout: JSON.stringify(layout) });
+  assert.equal(source.kind, "layout");
+  assert.equal(source.sourceIds.length, 2);
+  assert.equal(source.diagnostics[0].code, "LAYOUT_RASTER_NEEDS_SVG");
+  assert.throws(() => source.rasterize(), /Rasterization requires render\.svg/);
+});
+
+test("malformed video input is bounded", () => {
+  const source = createNotationVideoSource({});
+  assert.equal(source.diagnostics[0].code, "MISSING_RENDER_SOURCE");
+  assert.throws(() => rasterizeSvg("not svg"), /requires an SVG string/);
+  const malformedLayout = createNotationVideoSource({ layout: "{" });
+  assert.equal(malformedLayout.diagnostics[0].code, "INVALID_LAYOUT_JSON");
+});
+
+test("rasterizer draws lines, rects, and paths", () => {
+  const svg = '<svg viewBox="0 0 10 10"><rect x="1" y="1" width="3" height="3" fill="#000"/><line x1="0" y1="8" x2="10" y2="8" stroke="#000" stroke-width="1"/><path d="M6 1 L9 1 L9 4 Z" fill="#000"/></svg>';
+  const bitmap = rasterizeSvg(svg, { width: 100, height: 100, background: "#fff" });
+  let ink = 0;
+  for (let index = 0; index < bitmap.data.length; index += 4) if (bitmap.data[index] < 128) ink += 1;
+  assert.ok(ink > 50);
+});
