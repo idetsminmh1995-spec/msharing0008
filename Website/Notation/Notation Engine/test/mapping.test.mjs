@@ -118,6 +118,13 @@ test("MusicXML part groups keep their parts and bracket symbol", () => {
   assert.deepEqual(parsed.score.partGroups, [{ id: "part-group-1", symbol: "bracket", name: "Strings", partIds: ["P1", "P2"] }]);
 });
 
+test("a MusicXML cue note keeps its cue flag", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><cue/><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.cue, true);
+});
+
 test("a MusicXML unpitched note without a notehead infers it from the GM key", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name><score-instrument id="P1-I43"><instrument-name>Closed Hi-Hat</instrument-name></score-instrument><midi-instrument id="P1-I43"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>43</midi-unpitched></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><instrument id="P1-I43"/><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);

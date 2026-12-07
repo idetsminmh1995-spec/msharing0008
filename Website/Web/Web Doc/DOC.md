@@ -1187,3 +1187,8 @@ tests are **80/80**. Production pages load `notation-engine-public.js?v=2026-12-
 MusicXML part groups now become a score-level `partGroups` list and draw one
 bracket per system across the group's staves. TAB string/fret mapping remains
 outside the renderer. Engine tests are **83/83**. Production pages load `notation-engine-public.js?v=2026-12-07al`.
+
+## 2026-12-07 — Cue notes
+
+MusicXML cue notes now draw with a reduced notehead. Grace notes are still
+skipped. Engine tests are **85/85**. Production pages load `notation-engine-public.js?v=2026-12-07am`.

@@ -486,3 +486,11 @@ the SVG draws a bracket (or a line) at the system's left edge. An unclosed
 group is kept and reports `UNCLOSED_PART_GROUP`.
 
 Verification: `npm test` passes **83/83** tests.
+
+## 2026-12-07 — Cue notes
+
+MusicXML `<cue/>` now sets `cue` on a note or chord. Layout gives each cue
+notehead `scale = 0.7`, and the SVG applies that scale to the glyph. Cue stems
+and flags keep their normal size. Grace notes are still diagnosed and skipped.
+
+Verification: `npm test` passes **85/85** tests.

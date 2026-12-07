@@ -306,6 +306,7 @@ function noteToEvent(
   const stem = explicitStem ?? drumDisplay?.stem;
   const notehead = explicitNotehead ?? drumDisplay?.notehead;
   const beam = parseBeam(note);
+  const cue = child(note, "cue") !== undefined;
   return makeNote({
     id, position, writtenDuration, pitch: parsedPitch,
     ...(soundingPitch === undefined ? {} : { soundingPitch }),
@@ -318,6 +319,7 @@ function noteToEvent(
     ...(stem === "up" || stem === "down" ? { stem } : {}),
     ...(notehead === undefined ? {} : { notehead }),
     ...(beam === undefined ? {} : { beam }),
+    ...(cue ? { cue: true } : {}),
   });
 }
 
@@ -336,6 +338,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
+      ...(existing.cue || next.cue ? { cue: true } : {}),
     });
   }
   if (existing.kind === "chord") {
@@ -351,6 +354,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
+      ...(existing.cue || next.cue ? { cue: true } : {}),
     });
   }
   diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });

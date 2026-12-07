@@ -73,6 +73,7 @@ export interface NoteheadLayout {
   readonly x: number;
   readonly y: number;
   readonly bBox: GlyphBBox;
+  readonly scale?: number;
 }
 
 export interface StemLayout {

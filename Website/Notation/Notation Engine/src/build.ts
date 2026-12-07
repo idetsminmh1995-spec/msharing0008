@@ -64,6 +64,7 @@ export interface NoteInput {
   readonly stem?: NoteEvent["stem"];
   readonly notehead?: string;
   readonly beam?: string;
+  readonly cue?: boolean;
 }
 
 export function makeNote(input: NoteInput): NoteEvent {
@@ -84,6 +85,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.notehead === undefined ? {} : { notehead: input.notehead }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
+    ...(input.cue === undefined ? {} : { cue: input.cue }),
   };
 }
 
@@ -111,6 +113,7 @@ export interface ChordInput {
   readonly slur?: Slur;
   readonly stem?: ChordEvent["stem"];
   readonly beam?: string;
+  readonly cue?: boolean;
 }
 
 export function makeChord(input: ChordInput): ChordEvent {
@@ -133,6 +136,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.slur === undefined ? {} : { slur: input.slur }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
+    ...(input.cue === undefined ? {} : { cue: input.cue }),
   };
 }
 

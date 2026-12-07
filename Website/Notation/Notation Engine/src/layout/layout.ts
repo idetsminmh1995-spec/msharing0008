@@ -457,6 +457,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
+            const cueScale = event.cue === true ? 0.7 : 1;
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => ({
               sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
               pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
@@ -464,6 +465,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               x,
               y: staffY(pitchValue, clef, staffTop, settings.staffHeight),
               bBox: metrics(headGlyph).bBox,
+              ...(cueScale === 1 ? {} : { scale: cueScale }),
             }));
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));

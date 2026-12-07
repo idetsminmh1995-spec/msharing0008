@@ -367,9 +367,18 @@ format-matrix checks are in the suite.
   staves of its parts in each system, and the SVG draws a bracket at the
   system's left edge. `brace` and `line` use the same vertical stroke.
 
+## 5k. 2026-12-07 cue notes
+
+- **Cue notes keep their flag and draw a smaller head.** MusicXML `<cue/>` is
+  parsed onto `NoteEvent.cue` / `ChordEvent.cue`; a chord is cue if any tone
+  is. Layout carries `NoteheadLayout.scale = 0.7` for a cue notehead and the
+  SVG applies that scale to the glyph. Grace notes remain diagnosed/skipped;
+  cue stems and flags keep their normal size.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
-- Grace and cue notes are diagnosed/skipped or not represented.
+- Grace notes are diagnosed/skipped. Cue notes are represented by a reduced
+  notehead; their stems and flags are not yet reduced.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped common set is Bravura glyphs.
 - Part-group brackets now draw, but TAB string/fret mapping and dedicated TAB

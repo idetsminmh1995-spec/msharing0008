@@ -89,6 +89,7 @@ export interface NoteEvent extends BaseEvent {
   readonly stem?: "up" | "down";
   readonly notehead?: string;
   readonly beam?: string;
+  readonly cue?: boolean;
 }
 
 export interface ChordTone {
@@ -108,6 +109,7 @@ export interface ChordEvent extends BaseEvent {
   readonly dynamics?: readonly DynamicMark[];
   readonly stem?: "up" | "down";
   readonly beam?: string;
+  readonly cue?: boolean;
 }
 
 export interface RestEvent extends BaseEvent {

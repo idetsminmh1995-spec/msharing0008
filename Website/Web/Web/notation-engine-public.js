@@ -16515,7 +16515,8 @@ var MSharingNotationEngine = (() => {
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
       ...input.stem === void 0 ? {} : { stem: input.stem },
       ...input.notehead === void 0 ? {} : { notehead: input.notehead },
-      ...input.beam === void 0 ? {} : { beam: input.beam }
+      ...input.beam === void 0 ? {} : { beam: input.beam },
+      ...input.cue === void 0 ? {} : { cue: input.cue }
     };
   }
   function makeRest(input) {
@@ -16546,7 +16547,8 @@ var MSharingNotationEngine = (() => {
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
       ...input.slur === void 0 ? {} : { slur: input.slur },
       ...input.stem === void 0 ? {} : { stem: input.stem },
-      ...input.beam === void 0 ? {} : { beam: input.beam }
+      ...input.beam === void 0 ? {} : { beam: input.beam },
+      ...input.cue === void 0 ? {} : { cue: input.cue }
     };
   }
   function makeVoice(input) {
@@ -17427,13 +17429,15 @@ var MSharingNotationEngine = (() => {
               }
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
               const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
+              const cueScale = event.cue === true ? 0.7 : 1;
               const noteheads = pitches.map((pitchValue, index) => ({
                 sourceId: event.kind === "note" ? event.id : event.tones[index].id,
                 pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
                 glyphName: headGlyph,
                 x: x2,
                 y: staffY(pitchValue, clef, staffTop, settings.staffHeight),
-                bBox: metrics(headGlyph).bBox
+                bBox: metrics(headGlyph).bBox,
+                ...cueScale === 1 ? {} : { scale: cueScale }
               }));
               const topY = Math.min(...noteheads.map((notehead) => notehead.y));
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
@@ -17829,13 +17833,13 @@ var MSharingNotationEngine = (() => {
   function number(value) {
     return String(Number(value.toFixed(4)));
   }
-  function bBoxPath(glyph2, x2, y, ink) {
-    const scale = STAFF_SPACES_PER_EM / glyph2.unitsPerEm;
-    return `<path d="${glyph2.path}" transform="translate(${number(x2)} ${number(y)}) scale(${number(scale)} ${number(-scale)})" fill="${escapeXml(ink)}"/>`;
+  function bBoxPath(glyph2, x2, y, ink, scale = 1) {
+    const glyphScale = STAFF_SPACES_PER_EM / glyph2.unitsPerEm * scale;
+    return `<path d="${glyph2.path}" transform="translate(${number(x2)} ${number(y)}) scale(${number(glyphScale)} ${number(-glyphScale)})" fill="${escapeXml(ink)}"/>`;
   }
-  function glyphAt(provider, name, x2, y, ink) {
+  function glyphAt(provider, name, x2, y, ink, scale = 1) {
     try {
-      return bBoxPath(provider.glyph(name), x2, y, ink);
+      return bBoxPath(provider.glyph(name), x2, y, ink, scale);
     } catch {
       return "";
     }
@@ -17935,7 +17939,7 @@ var MSharingNotationEngine = (() => {
         body.push(`<line x1="${number(line2.x1)}" y1="${number(line2.y)}" x2="${number(line2.x2)}" y2="${number(line2.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
       }
       for (const notehead of event.noteheads) {
-        body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink));
+        body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
       }
       if (event.restGlyph !== void 0) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
       if (event.stem !== void 0) {
@@ -19925,6 +19929,7 @@ var MSharingNotationEngine = (() => {
     const stem = explicitStem ?? drumDisplay?.stem;
     const notehead = explicitNotehead ?? drumDisplay?.notehead;
     const beam = parseBeam(note);
+    const cue = child(note, "cue") !== void 0;
     return makeNote({
       id,
       position,
@@ -19939,7 +19944,8 @@ var MSharingNotationEngine = (() => {
       ...ornaments.length === 0 ? {} : { ornaments },
       ...stem === "up" || stem === "down" ? { stem } : {},
       ...notehead === void 0 ? {} : { notehead },
-      ...beam === void 0 ? {} : { beam }
+      ...beam === void 0 ? {} : { beam },
+      ...cue ? { cue: true } : {}
     });
   }
   function addChordTone(existing, next, diagnostics) {
@@ -19958,7 +19964,8 @@ var MSharingNotationEngine = (() => {
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
-        ...existing.beam === void 0 ? {} : { beam: existing.beam }
+        ...existing.beam === void 0 ? {} : { beam: existing.beam },
+        ...existing.cue || next.cue ? { cue: true } : {}
       });
     }
     if (existing.kind === "chord") {
@@ -19975,7 +19982,8 @@ var MSharingNotationEngine = (() => {
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
-        ...existing.beam === void 0 ? {} : { beam: existing.beam }
+        ...existing.beam === void 0 ? {} : { beam: existing.beam },
+        ...existing.cue || next.cue ? { cue: true } : {}
       });
     }
     diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });

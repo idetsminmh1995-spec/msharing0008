@@ -44,14 +44,14 @@ function number(value: number): string {
   return String(Number(value.toFixed(4)));
 }
 
-function bBoxPath(glyph: Glyph, x: number, y: number, ink: string): string {
-  const scale = STAFF_SPACES_PER_EM / glyph.unitsPerEm;
-  return `<path d="${glyph.path}" transform="translate(${number(x)} ${number(y)}) scale(${number(scale)} ${number(-scale)})" fill="${escapeXml(ink)}"/>`;
+function bBoxPath(glyph: Glyph, x: number, y: number, ink: string, scale = 1): string {
+  const glyphScale = (STAFF_SPACES_PER_EM / glyph.unitsPerEm) * scale;
+  return `<path d="${glyph.path}" transform="translate(${number(x)} ${number(y)}) scale(${number(glyphScale)} ${number(-glyphScale)})" fill="${escapeXml(ink)}"/>`;
 }
 
-function glyphAt(provider: GlyphProvider, name: string, x: number, y: number, ink: string): string {
+function glyphAt(provider: GlyphProvider, name: string, x: number, y: number, ink: string, scale = 1): string {
   try {
-    return bBoxPath(provider.glyph(name), x, y, ink);
+    return bBoxPath(provider.glyph(name), x, y, ink, scale);
   } catch {
     return "";
   }
@@ -160,7 +160,7 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       body.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
     }
     for (const notehead of event.noteheads) {
-      body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink));
+      body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
     }
     if (event.restGlyph !== undefined) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
     if (event.stem !== undefined) {
