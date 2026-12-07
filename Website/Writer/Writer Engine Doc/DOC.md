@@ -202,3 +202,8 @@ Imported files are display-only in this bounded slice. Blank-score creation and 
 - Writer Engine regression suite: **10 passed / 0 failed**.
 - `node --input-type=module --check` for `notation-editor.js` and `git diff --check` passed.
 - Headless Chromium selected MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz` fixtures via Notation Lab Open, followed and consumed the IndexedDB handoff, loaded Engine API 1.0.0, and displayed source-addressed notes with accessible filename labels. The status confirmed local-only handling; no upload request, page exception, or non-favicon HTTP failure occurred.
+
+
+## 2026-12-07 — Standalone Engine Open integration removed
+
+**Status:** The standalone Notation Engine Open/display integration was removed at the owner's direction. The Writer workspace UI and callback boundary remain, while the Web host returned to its legacy notation-rendering adapter. Earlier standalone-integration results in this document are historical and do not describe the current runtime.

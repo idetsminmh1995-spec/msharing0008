@@ -652,3 +652,10 @@ The browser-build regression proves that a MusicXML file can be read and rendere
 
 - `npm run verify`: **105 passed / 0 failed**, including Phase 9 quality, accessibility, property, fuzz, release checks, browser build and Web-root parity.
 - Chromium confirmed MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz` local files reach the Editor Canvas through the 1.0.0 standalone bundle; the IndexedDB handoff is consumed, accessible source-addressed notation renders, and no file is uploaded.
+
+
+## 2026-12-07 — Standalone Engine source removed at owner's request
+
+**Status:** The standalone package is removed; only the Bravura/SMuFL source assets and their notices remain in `Notation Engine/third_party/bravura/`.
+
+At the owner's direction, the Engine source, package metadata, build scripts, tests, fixtures, generated TypeScript glyph data, and standalone Web bundle were removed. The original Bravura font, SMuFL metadata, OFL license, notice, font log, and provenance record were retained. The earlier Phase 0–9 and browser-integration entries are historical records of code that has since been removed; the package cannot currently be built or verified. The Web Editor has returned to its separate legacy host-side renderer. The previously reported blank-canvas case remains an import rejection when MIDI is selected, not a failure to draw an accepted score.

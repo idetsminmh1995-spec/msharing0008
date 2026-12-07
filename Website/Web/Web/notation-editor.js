@@ -8,6 +8,7 @@ import {
   engraveScore,
   effectiveTimingDuration,
   layoutScore,
+  parseMusicXml,
   redo,
   renderScoreLayoutSvg,
   timingPosition,
@@ -20,7 +21,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=2026-12-07a";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
 const HANDOFF_DB_NAME = "msharing-notation-editor-local";
@@ -31,8 +32,6 @@ if (!workspaceRoot) throw new Error("Notation Editor workspace root is missing")
 let editor = null;
 let history = null;
 let documentModel = null;
-let standaloneNotation = null;
-let standaloneEnginePromise = null;
 let composer = "";
 let sourceLabel = "New score";
 let view = "continuous";
@@ -66,28 +65,6 @@ const instrumentSetup = {
   clarinet: { name: "Clarinet", family: "woodwind", clef: { sign: "G", line: 2 } },
 };
 const keyFifths = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7 };
-
-function loadStandaloneNotationEngine() {
-  if (globalThis.MSharingNotationEngine) return Promise.resolve(globalThis.MSharingNotationEngine);
-  if (!standaloneEnginePromise) {
-    const script = document.createElement("script");
-    script.src = new URL("./notation-engine-public.js?v=1.0.0", import.meta.url).href;
-    script.async = true;
-    standaloneEnginePromise = new Promise((resolve, reject) => {
-      script.addEventListener("load", () => {
-        const engine = globalThis.MSharingNotationEngine;
-        if (engine) resolve(engine);
-        else reject(new Error("Standalone Notation Engine bundle loaded without its public API."));
-      }, { once: true });
-      script.addEventListener("error", () => reject(new Error("Standalone Notation Engine browser bundle could not be loaded.")), { once: true });
-      document.head.append(script);
-    }).catch((error) => {
-      standaloneEnginePromise = null;
-      throw error;
-    });
-  }
-  return standaloneEnginePromise;
-}
 
 editor = mountNotationWorkspace(workspaceRoot, {
   onBack: () => window.location.assign("notation-lab.html"),
@@ -138,7 +115,6 @@ function setupToScore(setup = {}) {
 function setScoreFromSetup(setup) {
   const score = setupToScore(setup);
   documentModel = score.document;
-  standaloneNotation = null;
   composer = score.composer;
   history = createHistory(documentModel);
   diagnostics = [];
@@ -182,13 +158,6 @@ function render() {
 }
 
 function renderNotation() {
-  if (standaloneNotation) {
-    return {
-      title: standaloneNotation.title,
-      pages: [{ svg: standaloneNotation.svg, label: `Imported score: ${sourceLabel}` }],
-      state: standaloneNotation.state,
-    };
-  }
   if (!documentModel) return { title: "Untitled score", pages: [], state: "Waiting for a score" };
   const engraved = engraveScore(documentModel);
   const measureCount = Math.max(0, ...engraved.geometry.staves.map((staff) => staff.measures.length));
@@ -431,11 +400,6 @@ function editLatestEvents(action) {
 }
 
 function handleEditorControl(id) {
-  if (standaloneNotation) {
-    status = "This imported score is display-only in this flow; Editor edit commands are not connected to the standalone Engine yet.";
-    updateWorkspace();
-    return;
-  }
   const durationByControl = {
     "note-64th": "1/64", "note-32nd": "1/32", "note-16th": "1/16", "note-eighth": "1/8",
     "note-quarter": "1/4", "note-half": "1/2", "note-whole": "1/1", "note-dotted-quarter": "3/8",
@@ -485,59 +449,42 @@ function handleEditorControl(id) {
 }
 
 async function openLocalFile(file) {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (extension === "mxl") return showFileFailure("Compressed MusicXML (.mxl) is not supported. Choose a raw .xml or .musicxml file.");
+  if (["mid", "midi"].includes(extension)) return showFileFailure("MIDI is not a notation import format here. Choose raw .xml or .musicxml MusicXML.");
+  if (!new Set(["xml", "musicxml"]).has(extension)) return showFileFailure("Choose a raw .xml or .musicxml MusicXML file.");
   try {
-    const engine = await loadStandaloneNotationEngine();
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const parsed = engine.readMusicFile(bytes, { filename: file.name });
-    const readDiagnostics = Array.isArray(parsed.diagnostics) ? parsed.diagnostics : [];
-    if (parsed.format === "midi") {
-      return showFileFailure("MIDI carries performance events, not a notation score. Open MusicXML (.xml, .musicxml, .mxl), MuseScore (.mscx, .mscz), ABC (.abc), or MEI (.mei) instead.", readDiagnostics);
+    const source = await file.text();
+    const parsed = parseMusicXml(source);
+    diagnostics = [...parsed.diagnostics];
+    if (!parsed.document || parsed.diagnostics.some((item) => item.severity === "error")) {
+      documentModel = null;
+      history = null;
+      sourceLabel = file.name;
+      status = "This file was not opened: only valid score-partwise MusicXML in the Engine's supported subset is accepted.";
+      render();
+      return;
     }
-    if (!parsed.score) {
-      const detail = readDiagnostics.find((item) => item.severity === "error")?.message;
-      return showFileFailure(detail || "The current Notation Engine could not read this file as a supported notation format.", readDiagnostics);
-    }
-    const validationDiagnostics = engine.validateScore(parsed.score);
-    const invalidScore = [...readDiagnostics, ...validationDiagnostics].find((item) => item.severity === "error");
-    if (invalidScore) return showFileFailure(invalidScore.message, [...readDiagnostics, ...validationDiagnostics]);
-    const rendered = engine.renderSvg(parsed.score, { pageWidth: 80, pageHeight: 110 });
-    if (!rendered.svg) {
-      return showFileFailure("The current Notation Engine read this score but did not produce an SVG for the Editor Canvas.", [...readDiagnostics, ...validationDiagnostics, ...(rendered.diagnostics || [])]);
-    }
-    const consistency = engine.checkDisplaySoundConsistency(parsed.score);
-    diagnostics = [
-      ...readDiagnostics,
-      ...validationDiagnostics,
-      ...(rendered.diagnostics || []),
-      ...(consistency.diagnostics || []),
-    ];
-    standaloneNotation = {
-      title: parsed.score.title || file.name,
-      svg: rendered.svg,
-      state: consistency.ok ? "Rendered by the standalone Notation Engine" : "Rendered with a display/sound consistency diagnostic",
-    };
-    documentModel = null;
-    history = null;
+    documentModel = parsed.document;
+    history = createHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;
     composer = "";
     sourceLabel = file.name;
-    status = consistency.ok
-      ? `${file.name} was read and rendered by the current Notation Engine. The file stayed in this browser.`
-      : `${file.name} was rendered by the current Notation Engine, which reported a display/sound consistency issue.`;
+    status = "MusicXML was read locally and rendered through the Notation Engine. No file was uploaded.";
+    persistDraft();
     render();
   } catch (error) {
     showFileFailure(`Could not read this local file: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
-function showFileFailure(message, details = []) {
+function showFileFailure(message) {
   documentModel = null;
-  standaloneNotation = null;
   history = null;
   sourceLabel = "Import not completed";
   status = message;
-  diagnostics = details.length ? details : [{ severity: "error", code: "UNSUPPORTED_LOCAL_FILE", message }];
+  diagnostics = [{ severity: "error", code: "UNSUPPORTED_LOCAL_FILE", message }];
   render();
 }
 
@@ -661,7 +608,6 @@ function restoreDraft() {
     const saved = JSON.parse(raw);
     if (saved.version !== 1 || !saved.document || validateScore(saved.document).some((item) => item.severity === "error")) return false;
     documentModel = saved.document;
-    standaloneNotation = null;
     history = createHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;

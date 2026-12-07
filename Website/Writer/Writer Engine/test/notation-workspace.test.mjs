@@ -119,39 +119,39 @@ test("Notation Lab still hands off local files without uploading them", async ()
   for (const contract of ["indexedDB.open(handoffDbName, 1)", "put(file, 'pending-file')", "await saveLocalFileHandoff(file)", "window.location.assign('notation-editor.html')"]) {
     assert.ok(lab.includes(contract), `Missing local-file handoff contract: ${contract}`);
   }
-  for (const contract of ["indexedDB.open(HANDOFF_DB_NAME, 1)", 'store.get("pending-file")', 'store.delete("pending-file")', "await openLocalFile(pendingFile)"]) {
+  for (const contract of ['indexedDB.open(HANDOFF_DB_NAME, 1)', 'store.get("pending-file")', 'store.delete("pending-file")', "await openLocalFile(pendingFile)"]) {
     assert.ok(host.includes(contract), `Missing Editor file-consumption contract: ${contract}`);
   }
   assert.ok(!lab.includes("fetch(file"), "The selected file must not be uploaded");
 });
 
-test("Editor Open reads and renders the handoff with the standalone Notation Engine", async () => {
-  const [host, workspace] = await Promise.all([
+test("Editor Open uses the legacy Web renderer; the standalone Engine bundle is absent", async () => {
+  const [host, legacyBundle] = await Promise.all([
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8"),
-    readFile(new URL("../notation-workspace.js", import.meta.url), "utf8"),
+    readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine.js", import.meta.url)), "utf8"),
   ]);
-  for (const contract of [
-    'new URL("./notation-engine-public.js?v=1.0.0", import.meta.url)',
-    "new Uint8Array(await file.arrayBuffer())",
-    "engine.readMusicFile(bytes, { filename: file.name })",
-    "engine.validateScore(parsed.score)",
-    "engine.renderSvg(parsed.score",
-    "engine.checkDisplaySoundConsistency(parsed.score)",
-    'store.delete("pending-file")',
-    "await openLocalFile(pendingFile)",
-    "display-only in this flow",
-  ]) assert.ok(host.includes(contract), `Missing standalone import contract: ${contract}`);
-  assert.doesNotMatch(host, /parseMusicXml\(/, "The Open-file path must not call the legacy Web parser");
-  assert.ok(workspace.includes("page.label || `Notation page ${index + 1}`"), "Imported Engine output should have an accessible canvas label");
+  assert.match(host, /from "\.\/notation-engine\.js\?v=2026-12-06b"/);
+  assert.match(host, /parseMusicXml\(source\)/);
+  assert.match(host, /renderScoreLayoutSvg\(engraved\.geometry/);
+  assert.match(legacyBundle, /renderScoreLayoutSvg/);
+  assert.doesNotMatch(host, /MSharingNotationEngine|notation-engine-public\.js|readMusicFile\(/);
+  await assert.rejects(
+    readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url))),
+    { code: "ENOENT" },
+  );
 });
 
-test("Notation Lab accepts the current standalone Engine reader formats", async () => {
+test("Notation Lab picker is restored to its prior extension set", async () => {
   const [html, lab] = await Promise.all([
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-lab.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-lab.js", import.meta.url)), "utf8"),
   ]);
-  for (const extension of [".musicxml", ".xml", ".mxl", ".abc", ".mei", ".mscx", ".mscz", ".mid", ".midi"]) {
-    assert.ok(html.includes(extension), `File picker should accept ${extension}`);
-    assert.ok(lab.includes(extension.slice(1)), `Local handoff should allow ${extension}`);
+  for (const extension of [".musicxml", ".xml", ".mxl", ".mid", ".midi"]) {
+    assert.ok(html.includes(extension), `File picker should retain ${extension}`);
+    assert.ok(lab.includes(extension.slice(1)), `Local handoff should retain ${extension}`);
+  }
+  for (const extension of [".abc", ".mei", ".mscx", ".mscz"]) {
+    assert.ok(!html.includes(extension), `File picker should not advertise ${extension}`);
+    assert.ok(!lab.includes(extension.slice(1)), `Local handoff should not advertise ${extension}`);
   }
 });

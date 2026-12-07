@@ -1043,3 +1043,8 @@ The standalone IIFE is generated from the canonical Notation Engine browser buil
 ### Remaining limits and release status
 
 Imported scores are display-only in this slice; blank-score creation and edit/history actions still use the prior Web adapter. Full migration and legacy bundle retirement, broader MusicXML coverage, MIDI notation import, scan/OCR, cloud save, and export are not claimed. The public workers.dev route has not been redeployed or verified after this change; repository push alone is not evidence of live deployment.
+
+
+## 2026-12-07 — Standalone Engine integration removed
+
+**Status:** The standalone Engine bundle and its Notation Lab Open integration were removed at the owner's direction after the prior integration record. The Editor controller has returned to the legacy Web-side renderer; `notation-engine-public.js` is no longer present. The prior integration and verification entries above are historical. The existing Editor import limits apply again: MIDI is rejected as notation input, and only the legacy-supported raw MusicXML path can render through the host bundle. No Header Bar changes were made.
