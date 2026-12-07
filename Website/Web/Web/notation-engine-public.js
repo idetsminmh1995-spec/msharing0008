@@ -17432,6 +17432,29 @@ var MSharingNotationEngine = (() => {
       const y = stemYs.reduce((sum, value) => sum + value, 0) / stemYs.length;
       beams.push({ eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5 });
     }
+    const pageBottoms = /* @__PURE__ */ new Map();
+    const growPage = (pageIndex2, bottom) => {
+      if (pageIndex2 === void 0) return;
+      pageBottoms.set(pageIndex2, Math.max(pageBottoms.get(pageIndex2) ?? 0, bottom));
+    };
+    for (const event of events) {
+      growPage(event.pageIndex, event.y + 2);
+      for (const notehead of event.noteheads) growPage(event.pageIndex, notehead.y + 1.5);
+      if (event.stem !== void 0) growPage(event.pageIndex, Math.max(event.stem.y1, event.stem.y2));
+      for (const flag of event.flags) growPage(event.pageIndex, flag.y + 2);
+      for (const dot of event.dots) growPage(event.pageIndex, dot.y + 1);
+      for (const ledger of event.ledgerLines) growPage(event.pageIndex, ledger.y);
+      for (const lyric of event.lyrics) growPage(event.pageIndex, lyric.y + 1.5);
+    }
+    for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
+    for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
+    for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
+    for (const page of pages) {
+      const bottom = pageBottoms.get(page.index);
+      if (bottom !== void 0 && bottom + settings.margin > page.height) {
+        pages[page.index] = { ...page, height: bottom + settings.margin };
+      }
+    }
     return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {

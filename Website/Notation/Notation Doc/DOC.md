@@ -230,6 +230,8 @@ source alone.
   `parsePitch()` now falls back on empty text. The 44/30 drum fixture imports
   156 notes, keeps its display pitches, and its `<notehead>x</notehead>` maps
   to `noteheadXBlack` (hi-hat X) while ordinary heads stay `noteheadBlack`.
+  Page heights also grow when a stem, flag, ledger line, lyric, mark or span
+  reaches below the nominal page bottom, keeping low drum voices on their page.
 - **Grand-staff reader duplication.** MusicXML voices were stored by voice
   number only, so every staff received every event and event IDs collided.
   Voices are now keyed by `staff:voice`, event IDs include the staff

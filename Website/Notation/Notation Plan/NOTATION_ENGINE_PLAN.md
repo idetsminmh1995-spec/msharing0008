@@ -193,6 +193,9 @@ format-matrix checks are in the suite.
   Every `<unpitched>` note became `INVALID_PITCH` and was dropped. The parser
   now uses a non-empty fallback; the drum fixture keeps its G5/F4/C5 positions
   and its explicit `<notehead>x</notehead>` reaches `noteheadXBlack`.
+- **Page height follows below-staff ink.** A page now grows when a stem, flag,
+  ledger line, lyric, mark or span reaches past its nominal bottom, so
+  low drum voices cannot draw into the next page.
 - **Reader IDs must include the staff.** A grand-staff score produced duplicate
   `sourceId`s and validation errors. Event IDs are now
   `part-staff-measure-voice-event`, and voices are grouped by staff before
