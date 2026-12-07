@@ -1229,3 +1229,8 @@ Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2
 
 Grace notes now sound briefly before their main note instead of being
 skipped. Engine tests are **92/92**. Production pages load `notation-engine-public.js?v=2026-12-07at`.
+
+## 2026-12-07 — MIDI program changes split a part
+
+A MIDI track that changes program now becomes one generated part per program
+instead of one part named by its first note. Engine tests are **93/93**. Production pages load `notation-engine-public.js?v=2026-12-07au`.

@@ -555,3 +555,12 @@ ends at the main note's start. A grace note at a measure start has no room and
 is skipped; it does not steal time from the main note.
 
 Verification: `npm test` passes **92/92** tests.
+
+## 2026-12-07 — MIDI program changes split a part
+
+`groupsOf()` groups a track/channel's notes by the program in force at each
+note, so a track that switches from piano to cello becomes two generated
+parts. A single-program track still produces one part, and percussion stays
+one part.
+
+Verification: `npm test` passes **93/93** tests.

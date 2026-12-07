@@ -93,23 +93,33 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
     }
     for (const [channel, channelNotes] of [...byChannel.entries()].sort((left, right) => left[0] - right[0])) {
       const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
-      const firstTick = channelNotes.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
-      const program = programAt(midi, trackIndex, channel, firstTick);
-      const profile = percussion
-        ? DRUM_PROFILE
-        : program === undefined
-          ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0)
-          : profileForMidiProgram(program);
-      const genericName = trackName === undefined || /^Track \d+$/i.test(trackName);
-      const suffix = byChannel.size > 1 ? ` · Ch ${channel + 1}` : "";
-      groups.push({
-        track: trackIndex,
-        channel,
-        name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}`,
-        percussion,
-        profile,
-        notes: channelNotes,
-      });
+      const programGroups = new Map<number | undefined, MidiNote[]>();
+      for (const note of channelNotes) {
+        const program = percussion ? undefined : programAt(midi, trackIndex, channel, note.startTick);
+        const list = programGroups.get(program) ?? [];
+        list.push(note);
+        programGroups.set(program, list);
+      }
+      for (const [program, notes] of [...programGroups.entries()].sort((left, right) => (left[0] ?? -1) - (right[0] ?? -1))) {
+        const firstTick = notes.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
+        const effectiveProgram = program ?? programAt(midi, trackIndex, channel, firstTick);
+        const profile = percussion
+          ? DRUM_PROFILE
+          : effectiveProgram === undefined
+            ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0)
+            : profileForMidiProgram(effectiveProgram);
+        const genericName = trackName === undefined || /^Track \d+$/i.test(trackName);
+        const suffix = byChannel.size > 1 ? ` · Ch ${channel + 1}` : "";
+        const programSuffix = programGroups.size > 1 ? ` · Prog ${(program ?? 0) + 1}` : "";
+        groups.push({
+          track: trackIndex,
+          channel,
+          name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`,
+          percussion,
+          profile,
+          notes,
+        });
+      }
     }
   }
   return groups;

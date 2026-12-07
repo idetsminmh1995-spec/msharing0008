@@ -58,6 +58,24 @@ test("MIDI bank-select controllers are read and attached to the program change",
   assert.deepEqual(parsed.midi.programChanges, [{ track: 0, channel: 0, tick: 0, program: 42, bank: 130 }]);
 });
 
+test("a MIDI track with two programs becomes two generated parts", () => {
+  const score = midiToScore(midiFile({
+    notes: [
+      { track: 0, channel: 0, note: 48, velocity: 100, startTick: 0, endTick: 480 },
+      { track: 0, channel: 0, note: 60, velocity: 100, startTick: 480, endTick: 960 },
+    ],
+    programChanges: [
+      { track: 0, channel: 0, tick: 0, program: 0 },
+      { track: 0, channel: 0, tick: 480, program: 42 },
+    ],
+  }));
+  assert.equal(score.parts.length, 2);
+  assert.match(score.parts[0].name, /Piano/);
+  assert.match(score.parts[1].name, /Cello/);
+  assert.equal(score.parts[0].staves[0].measures[0].voices[0].events.length, 1);
+  assert.equal(score.parts[1].staves[0].measures[0].voices[0].events.length, 1);
+});
+
 test("a guitar profile writes an octave above the sounding MIDI pitch", () => {
   const score = midiToScore(midiFile({ programChanges: [{ track: 0, channel: 0, tick: 0, program: 24 }] }));
   const event = score.parts[0].staves[0].measures[0].voices[0].events[0];

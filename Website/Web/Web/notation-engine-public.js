@@ -20487,19 +20487,29 @@ var MSharingNotationEngine = (() => {
       }
       for (const [channel, channelNotes] of [...byChannel.entries()].sort((left, right) => left[0] - right[0])) {
         const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
-        const firstTick = channelNotes.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
-        const program = programAt(midi, trackIndex, channel, firstTick);
-        const profile = percussion ? DRUM_PROFILE : program === void 0 ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0) : profileForMidiProgram(program);
-        const genericName = trackName === void 0 || /^Track \d+$/i.test(trackName);
-        const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
-        groups.push({
-          track: trackIndex,
-          channel,
-          name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}`,
-          percussion,
-          profile,
-          notes: channelNotes
-        });
+        const programGroups = /* @__PURE__ */ new Map();
+        for (const note of channelNotes) {
+          const program = percussion ? void 0 : programAt(midi, trackIndex, channel, note.startTick);
+          const list = programGroups.get(program) ?? [];
+          list.push(note);
+          programGroups.set(program, list);
+        }
+        for (const [program, notes2] of [...programGroups.entries()].sort((left, right) => (left[0] ?? -1) - (right[0] ?? -1))) {
+          const firstTick = notes2.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
+          const effectiveProgram = program ?? programAt(midi, trackIndex, channel, firstTick);
+          const profile = percussion ? DRUM_PROFILE : effectiveProgram === void 0 ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0) : profileForMidiProgram(effectiveProgram);
+          const genericName = trackName === void 0 || /^Track \d+$/i.test(trackName);
+          const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
+          const programSuffix = programGroups.size > 1 ? ` \xB7 Prog ${(program ?? 0) + 1}` : "";
+          groups.push({
+            track: trackIndex,
+            channel,
+            name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`,
+            percussion,
+            profile,
+            notes: notes2
+          });
+        }
       }
     }
     return groups;

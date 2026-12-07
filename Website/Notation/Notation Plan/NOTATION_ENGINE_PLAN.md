@@ -431,6 +431,14 @@ format-matrix checks are in the suite.
   at a measure start has no room and is skipped; it does not steal time from
   the main note.
 
+## 5s. 2026-12-07 MIDI program changes split a part
+
+- **A program change mid-track starts a new generated part.** `groupsOf()`
+  now groups a track/channel's notes by the program in force at each note, so
+  a track that switches from piano to cello becomes two parts instead of one
+  part named by its first note. A track with one program still produces one
+  part, and percussion stays one part.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -446,8 +454,8 @@ format-matrix checks are in the suite.
   spelling, voices, beaming, rests, ties or score structure. Automatic beams
   are beat groups, not the source file's original grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
-  program change; GM2/XG/GS drum extensions are not read, and a track/channel
-  still uses the program in force at its first note, not a per-note split.
+  program change, and a program change mid-track splits the generated part.
+  GM2/XG/GS drum extensions are not read.
 - MusicXML percussion without `<midi-unpitched>` infers both its notehead and
   its GM sounding key from the display pitch; an ambiguous display pitch picks
   the first head-bearing GM entry.
