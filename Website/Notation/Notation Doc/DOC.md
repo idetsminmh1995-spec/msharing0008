@@ -292,3 +292,17 @@ Chord accidental columns, tuplet brackets/numbers, grace/cue notes, ornament and
 dynamic glyph runs, system-spanning tie/slur splits, part-group brackets,
 score title/composer on the sheet, percussion/TAB notation, MusicXML transpose
 application, and timewise MusicXML.
+
+## 2026-12-07 — Video consumer integration
+
+The Web Create Video preview and bounded export now consume the canonical
+Notation Engine browser bundle directly. `notation-preview.js` calls
+`readMusicFile()`, `layoutScore()`, and `renderPageSvg()`; the Engine's SVG is
+scaled inside the video stage instead of overflowing it. Horizontal layout uses
+one wide system, while Page layout returns the Engine's own pages. The Engine
+ink is passed as the preview foreground color so black-on-black notation does
+not disappear.
+
+No Engine source, glyph, or reader behavior changed for this integration. The
+existing legacy Web parser remains in the video page only to supply the score
+shape expected by the Sound Engine playback path.

@@ -172,7 +172,10 @@ Notation.
 **8 complete:** `Website/Video/Video Engine/notation-video-adapter.js`
 consumes `RenderResult` SVG/source map or `LayoutResult` JSON and rasterizes
 the engine's line/rect/path output without DOM or network dependencies. Text
-marks are reported as `TEXT_NOT_RASTERIZED`.
+marks are reported as `TEXT_NOT_RASTERIZED`. The Web Create Video preview now
+calls `readMusicFile()`, `layoutScore()`, and `renderPageSvg()` directly and
+scales the Engine SVG inside the video stage; `Generate Video` records a
+bounded 1920×1080 WebM preview from that Engine output.
 
 ### Phase 9 — Release hardening
 

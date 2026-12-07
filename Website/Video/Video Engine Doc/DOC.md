@@ -11,7 +11,7 @@ MusicXML → Notation Engine → notation in Video Area
 
 Video Engine owns composition, frame timing, preview/export, encoding, and download. Web owns the user-facing Create Video controls and orchestration. Writer Engine owns authoring UI in Notation Lab. No downstream component should implement a parallel MusicXML parser, score model, notation renderer, or conflicting timing policy.
 
-The current Web Drum Studio metadata parser and visual preview scaffold are transitional. They do not yet implement the final Notation Engine-driven notation overlay, Sound Engine-driven audio, or generated video export. Those remain the next integration work.
+The Web Create Video preview now renders MusicXML through the canonical Notation Engine (`readMusicFile` → `layoutScore` → `renderPageSvg`) and displays the resulting Engine SVG inside the reserved Video Area. The legacy Web parser remains only for the document shape used by the existing Sound Engine playback path. Generated export is currently a bounded 1920×1080 WebM preview recorded from a canvas; the full Video Engine composition, animation timeline, and Sound Engine audio track remain follow-up work.
 
 ## 2026-12-07 — Phase 8 Notation video adapter and pure rasterizer
 
@@ -21,4 +21,21 @@ The current Web Drum Studio metadata parser and visual preview scaffold are tran
 
 `rasterizeSvg()` is a bounded pure rasterizer for the engine's SVG subset: staff lines, barlines, stems, rects, and Bravura paths, with nested translate/scale transforms. It uses no DOM, network, audio, or another notation engine. Text marks remain in the SVG and are reported as `TEXT_NOT_RASTERIZED` rather than silently disappearing.
 
-Verification: 5 Video adapter tests pass; `node --check` and `git diff --check` pass. The adapter is not yet wired into the Web Create Video preview/export scaffold.
+Verification: 5 Video adapter tests pass; `node --check` and `git diff --check` pass. The adapter remains the pure composition/rasterization contract; the Web preview now obtains its SVG from the canonical Notation Engine directly.
+
+
+## 2026-12-07 — Web Create Video preview and bounded export connected
+
+`Website/Web/Web/notation-preview.js` now reads MusicXML with
+`MSharingNotationEngine.readMusicFile()`, lays it out with `layoutScore()`, and
+renders each page with `renderPageSvg()`. Horizontal view uses a wide
+one-system page; Page view uses the Engine's normal page layout and returns one
+SVG per page. The Engine ink color follows the preview foreground, so notation
+is visible on both black and white video backgrounds.
+
+`Website/Web/Web/drum-studio.js` draws the first Engine page into a
+ratio-sized canvas (1920×1080, 1080×1920, or 1080×1080), records a 2.5-second
+WebM with `MediaRecorder`, and enables `Download video`. The pure
+`notation-video-adapter.js` remains the downstream composition/rasterization
+contract; the Web export is a bounded preview until the full Video Engine
+timeline is wired.

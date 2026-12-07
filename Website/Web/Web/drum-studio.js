@@ -1,4 +1,4 @@
-import { renderMusicXmlPreview } from "./notation-preview.js";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07u";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js";
 
 (() => {
@@ -63,6 +63,8 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
   let currentBpm = null;
   let currentMusicXmlSource = null;
   let currentNotationDocument = null;
+  let currentNotationSvg = null;
+  let generatedVideoUrl = null;
   let musicXmlRequest = 0;
   let soundAudioContext = null;
   let soundEngine = null;
@@ -186,12 +188,13 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
 
   const clearNotationPreview = () => {
     currentNotationDocument = null;
+    currentNotationSvg = null;
     preview.notation?.replaceChildren();
     if (preview.notation) preview.notation.hidden = true;
     setNotationDiagnostics();
   };
 
-  const renderCurrentNotation = () => {
+  const renderCurrentNotation = async () => {
     if (!preview.notation || !currentMusicXmlSource) {
       clearNotationPreview();
       return;
@@ -200,7 +203,8 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
     preview.notation.dataset.layout = view;
     try {
-      const result = renderMusicXmlPreview(currentMusicXmlSource, view);
+      const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink });
       setNotationDiagnostics(result.diagnostics);
       preview.notation.replaceChildren();
       if (!result.document) {
@@ -216,6 +220,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       }
 
       currentNotationDocument = result.document;
+      currentNotationSvg = result.pages[0]?.svg ?? null;
 
       const fragment = document.createDocumentFragment();
       for (const pageResult of result.pages) {
@@ -269,6 +274,87 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     }
   };
 
+  const videoBackground = () => (fields.color?.value === "white" ? "#FFFFFF" : "#000000");
+  const videoInk = () => (fields.color?.value === "white" ? "#202020" : "#FFFFFF");
+
+  const loadSvgImage = (svg) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("The notation SVG could not be loaded for video export.")); };
+    image.src = url;
+  });
+
+  const drawVideoFrame = (context, width, height, notationImage) => {
+    context.fillStyle = videoBackground();
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = videoInk();
+    const pad = width * 0.045;
+    context.textAlign = "left";
+    context.textBaseline = "top";
+    context.font = `700 ${Math.round(height * 0.065)}px system-ui, sans-serif`;
+    context.fillText(fields.titleOne?.value || "Drum Performance", pad, pad);
+    context.font = `600 ${Math.round(height * 0.03)}px system-ui, sans-serif`;
+    context.fillText(fields.titleTwo?.value || "M Sharing", pad, pad + height * 0.085);
+    context.textAlign = "right";
+    context.font = `600 ${Math.round(height * 0.028)}px system-ui, sans-serif`;
+    const metadata = [currentMeter?.display, currentBpm ? `${currentBpm} BPM` : ""].filter(Boolean).join("  ·  ");
+    context.fillText(metadata || "—", width - pad, pad);
+    if (notationImage) {
+      const box = { x: pad, y: height * 0.27, width: width - pad * 2, height: height * 0.56 };
+      const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
+      const drawWidth = notationImage.width * scale;
+      const drawHeight = notationImage.height * scale;
+      context.drawImage(notationImage, box.x + (box.width - drawWidth) / 2, box.y + (box.height - drawHeight) / 2, drawWidth, drawHeight);
+    }
+  };
+
+  const generateVideo = async () => {
+    if (!currentNotationSvg) {
+      if (status) status.textContent = "Choose a MusicXML file before generating a video.";
+      return;
+    }
+    if (typeof MediaRecorder === "undefined") {
+      if (status) status.textContent = "This browser cannot record video. Use a browser with MediaRecorder support.";
+      return;
+    }
+    const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
+    if (status) status.textContent = "Rendering the video preview...";
+    const generate = page.querySelector("[data-generate-video]");
+    if (generate) generate.disabled = true;
+    try {
+      const image = await loadSvgImage(currentNotationSvg);
+      const canvas = document.createElement("canvas");
+      canvas.width = ratio.width;
+      canvas.height = ratio.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("A 2D canvas is unavailable.");
+      drawVideoFrame(context, canvas.width, canvas.height, image);
+      const stream = canvas.captureStream(30);
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+      const chunks = [];
+      recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
+      const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+      recorder.start(250);
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      recorder.stop();
+      await stopped;
+      if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
+      generatedVideoUrl = URL.createObjectURL(new Blob(chunks, { type: mimeType }));
+      if (download) {
+        download.disabled = false;
+        download.dataset.videoUrl = generatedVideoUrl;
+        download.dataset.videoName = `msharing-drum-${(fields.ratio?.value || "16:9").replace(":", "x")}.webm`;
+      }
+      if (status) status.textContent = "Video ready. Download video is enabled.";
+    } catch (error) {
+      if (status) status.textContent = `Video export failed: ${error?.message || "unknown error"}`;
+    } finally {
+      if (generate) generate.disabled = false;
+    }
+  };
+
   const soundModelIds = {
     "Studio Natural": "muse-score-general",
     "Live Room": "fluid-r3-gm",
@@ -309,7 +395,8 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
   };
 
   page.querySelectorAll("[data-live-field]:not([type='range'])").forEach((field) => field.addEventListener("input", syncPreview));
-  fields.notationView?.addEventListener("change", renderCurrentNotation);
+  fields.notationView?.addEventListener("change", () => { void renderCurrentNotation(); });
+  fields.color?.addEventListener("change", () => { void renderCurrentNotation(); });
   fields.titleOneSizeRange?.addEventListener("input", () => { if (fields.titleOneSize) fields.titleOneSize.value = fields.titleOneSizeRange.value; syncPreview(); });
   fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
   fields.countVoiceVolumeRange?.addEventListener("input", () => { if (fields.countVoiceVolume) fields.countVoiceVolume.value = fields.countVoiceVolumeRange.value; syncPreview(); });
@@ -342,7 +429,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       currentMusicXmlSource = source;
       updateCountOptions(currentMeter?.beatCount || 4);
       syncPreview();
-      renderCurrentNotation();
+      await renderCurrentNotation();
     } catch (error) {
       if (request !== musicXmlRequest) return;
       currentMusicXmlSource = null;
@@ -388,6 +475,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
 
   window.addEventListener("beforeunload", () => {
     if (currentLogoUrl) URL.revokeObjectURL(currentLogoUrl);
+    if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
     soundEngine?.unload();
     soundAudioContext?.close();
   });
@@ -498,12 +586,18 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     showRoute();
   });
 
-  page.querySelector("[data-generate-video]")?.addEventListener("click", () => {
-    if (status) status.textContent = "The preview is ready, but final video rendering is not connected yet.";
-  });
+  page.querySelector("[data-generate-video]")?.addEventListener("click", () => { void generateVideo(); });
 
   download?.addEventListener("click", () => {
-    if (status) status.textContent = "Download will be enabled when the video renderer is connected.";
+    const url = download.dataset.videoUrl;
+    if (!url) {
+      if (status) status.textContent = "Generate a video first.";
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = download.dataset.videoName || "msharing-drum.webm";
+    link.click();
   });
 
   showRoute();

@@ -1054,3 +1054,35 @@ Imported scores are display-only in this slice; blank-score creation and edit/hi
 The Editor host now loads `notation-engine-public.js` and `Bravura.otf` from the Web asset root, converts the Writer document with `writer-score-adapter.js`, and renders the score with `MSharingNotationEngine.renderScore()`. The returned `sourceMap` is passed to the Writer score surface and event groups expose `data-source-id` for selection. The legacy `notation-engine.js` renderer is no longer used for display; it remains only for the existing editing-command adapter.
 
 Verification: Writer workspace tests 14/14; Notation Engine verify 31/31 with browser bundle generation; `node --check` and `git diff --check` pass.
+
+## 2026-12-07 — Create Video preview/export consumes the Notation Engine
+
+**Status:** Implemented and verified in local Chromium.
+
+The Create Video page now loads the canonical `notation-engine-public.js` bundle
+and renders MusicXML through `MSharingNotationEngine.readMusicFile()`,
+`layoutScore()`, and `renderPageSvg()`. `notation-preview.js` keeps the legacy
+`parseMusicXml()` result only as the document shape the existing Sound Engine
+playback path expects; it is no longer the notation renderer.
+
+The video preview is sized to the preview stage instead of its old intrinsic
+width. The horizontal page wrapper is now 100% of the stage, and every SVG is
+limited by `max-width: 100%` / `max-height: 100%`. The Editor uses the same
+rule with `max-height: min(calc(100vh - 190px), 900px)`, so a page no longer
+stretches to the full viewport width.
+
+`Generate Video` now rasterizes the canonical Engine SVG into a 1920×1080
+canvas, draws the title, metadata, and notation with the preview's foreground
+color, records a 2.5-second WebM with `MediaRecorder`, and enables
+`Download video`. This is a bounded preview export; it does not yet add the
+full Video Engine composition, animation timeline, or Sound Engine audio.
+
+### Verification
+
+- `simple.musicxml`, Horizontal: SVG `80×60`, displayed at `417×313` inside a
+  `699×393` preview stage (no horizontal overflow).
+- `44 30.musicxml`, Horizontal: SVG `584×60`, displayed at `683×70`.
+- `44 30.musicxml`, Page: two Engine pages; first page displayed at `227×313`.
+- `Generate Video`: status “Video ready. Download video is enabled.”; exported
+  WebM metadata reports `1920×1080`.
+- `node --check` passes for `drum-studio.js` and `notation-preview.js`.

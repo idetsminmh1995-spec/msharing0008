@@ -1,39 +1,64 @@
-import { engraveScore, layoutScore, parseMusicXml, renderScoreLayoutSvg } from "./notation-engine.js";
+import { parseMusicXml } from "./notation-engine.js";
 
-export function renderMusicXmlPreview(source, selectedView = "horizontal") {
+let glyphPromise;
+
+function loadGlyphs() {
+  glyphPromise ??= (async () => {
+    const engine = globalThis.MSharingNotationEngine;
+    if (!engine) throw new Error("Notation Engine browser bundle is missing");
+    const response = await fetch(new URL("Bravura.otf?v=2026-12-07l", import.meta.url));
+    if (!response.ok) throw new Error(`Bravura.otf returned ${response.status}`);
+    return engine.createGlyphLibrary(await response.arrayBuffer());
+  })();
+  return glyphPromise;
+}
+
+function glyphMetrics(glyphs) {
+  return (name) => {
+    const glyph = glyphs.glyph(name);
+    return { bBox: glyph.bBox, advanceWidth: glyph.advanceWidth, anchors: glyph.anchors };
+  };
+}
+
+export async function renderMusicXmlPreview(source, selectedView = "horizontal", options = {}) {
   const view = selectedView === "page" ? "page" : "horizontal";
-  const parsed = parseMusicXml(source);
-  if (!parsed.document) {
-    return { view, document: null, pages: [], diagnostics: [...parsed.diagnostics] };
+  const legacy = parseMusicXml(source);
+  const engine = globalThis.MSharingNotationEngine;
+  if (!engine) {
+    return {
+      view, document: legacy.document, pages: [],
+      diagnostics: [...legacy.diagnostics, { code: "NOTATION_ENGINE_MISSING", severity: "error", message: "The Notation Engine browser bundle is not loaded." }],
+    };
   }
 
-  const engraved = engraveScore(parsed.document);
-  const measureCount = Math.max(0, ...engraved.geometry.staves.map((staff) => staff.measures.length));
-  const largestStaffWidth = Math.max(
-    0,
-    ...engraved.geometry.staves.map((staff) => staff.measures.reduce((width, measure) => width + measure.bounds.width, 0)),
-  );
-  const horizontalSystemWidth = Math.max(720, largestStaffWidth + Math.max(0, measureCount - 1) * 8 + 1);
+  const glyphs = await loadGlyphs();
+  const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: "studio.musicxml" });
+  if (!read.score) {
+    return { view, document: legacy.document, pages: [], diagnostics: [...legacy.diagnostics, ...read.diagnostics] };
+  }
+
+  const measureCount = Math.max(1, ...read.score.parts.map((part) => Math.max(0, ...part.staves.map((staff) => staff.measures.length))));
   const layoutOptions = view === "page"
-    ? { mode: "page", systemWidth: 720, pageWidth: 800, pageHeight: 1000 }
+    ? { pageWidth: 80, pageHeight: 110, margin: 4, maxMeasuresPerSystem: 4 }
     : {
-        mode: "continuous",
-        systemWidth: horizontalSystemWidth,
-        pageWidth: horizontalSystemWidth + 80,
-        pageHeight: Math.max(1000, engraved.geometry.bounds.height + 80),
+        pageWidth: Math.max(80, measureCount * 24 + 8),
+        pageHeight: 60,
+        margin: 4,
+        maxMeasuresPerSystem: measureCount,
         systemGap: 0,
       };
-  const laidOut = layoutScore(engraved.geometry, layoutOptions);
-  const rendered = renderScoreLayoutSvg(engraved.geometry, laidOut.layout, {
-    document: parsed.document,
-    title: "Drum Studio notation",
-    description: `MusicXML score rendered in ${view} layout`,
-  });
+  const layout = engine.layoutScore(read.score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
+  const pages = layout.pages.map((page) => ({
+    pageIndex: page.index,
+    svg: engine.renderPageSvg(layout, page.index, { glyphs, title: "Drum Studio notation", ...(options.ink === undefined ? {} : { ink: options.ink }) }),
+  }));
 
   return {
     view,
-    document: parsed.document,
-    pages: rendered.pages,
-    diagnostics: [...parsed.diagnostics, ...engraved.diagnostics, ...laidOut.diagnostics, ...rendered.diagnostics],
+    document: legacy.document,
+    canonical: read.score,
+    layout,
+    pages,
+    diagnostics: [...read.diagnostics, ...layout.diagnostics],
   };
 }
