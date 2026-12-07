@@ -139,6 +139,7 @@ readMei(source, options?): ReadResult
 readMuseScore(source, options?): ReadResult
 readMscz(bytes, options?): ReadResult
 readMidiFile(bytes, options?): ReadResult
+midiToScore(midi, options?): ScoreDocument
 ```
 
 `readMusicFile` dispatches by signature and extension. `ReadResult.format` is

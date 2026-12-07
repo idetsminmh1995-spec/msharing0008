@@ -264,7 +264,7 @@ source alone.
 
 ### Verification
 
-- `npm run verify` in `Website/Notation/Notation Engine/`: 48 tests pass,
+- `npm run verify` in `Website/Notation/Notation Engine/`: 51 tests pass,
   typecheck/build/browser bundle pass.
 - Writer workspace tests: 16 pass, including the canonical → Writer →
   canonical round-trip and the new format picker contract.
