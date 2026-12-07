@@ -20607,28 +20607,56 @@ var MSharingNotationEngine = (() => {
     }
     return makeVoice({ id: voiceId, number: voiceNumber, events });
   }
-  function midiToScore(midi, options = {}) {
-    const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
-    const time = midi.timeSignatures[0] ?? { numerator: 4, denominator: 4 };
+  function ticksForTime(time, ticksPerQuarter) {
     const beats = Math.max(1, time.numerator);
     const beatUnit = Math.max(1, time.denominator);
-    const measureTicks = Math.max(1, Math.round(ticksPerQuarter * beats * 4 / beatUnit));
+    return Math.max(1, Math.round(ticksPerQuarter * beats * 4 / beatUnit));
+  }
+  function latestAt(events, tick) {
+    let latest;
+    for (const event of events) {
+      if (event.tick <= tick) latest = event;
+    }
+    return latest;
+  }
+  function midiToScore(midi, options = {}) {
+    const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
+    const defaultTime = { numerator: 4, denominator: 4 };
+    const timeChanges = [...midi.timeSignatures].sort((left, right) => left.tick - right.tick);
     const maxEnd = midi.notes.reduce((maximum, note) => Math.max(maximum, note.endTick), 0);
-    const measureCount = Math.min(options.maxMeasures ?? 2048, Math.max(1, Math.ceil(maxEnd / measureTicks)));
-    const tempo = midi.tempos[0];
-    const key = midi.keySignatures[0];
-    const attributes = {
-      time: makeTime(beats, beatUnit),
-      ...tempo === void 0 ? {} : { tempo: makeTempo(Math.round(6e7 / tempo.microsecondsPerQuarter), beatUnit) },
-      ...key === void 0 ? {} : { key: makeKey(key.fifths, key.mode) }
-    };
-    const fifths = key?.fifths ?? 0;
+    const maxMeasures = options.maxMeasures ?? 2048;
+    const measureBounds = [0];
+    let cursor = 0;
+    let timeIndex = 0;
+    let activeTime = timeChanges[0] ?? defaultTime;
+    while (measureBounds.length - 1 < maxMeasures && cursor < maxEnd) {
+      while (timeIndex < timeChanges.length && timeChanges[timeIndex].tick <= cursor) {
+        activeTime = timeChanges[timeIndex];
+        timeIndex += 1;
+      }
+      let end = cursor + ticksForTime(activeTime, ticksPerQuarter);
+      const nextChange = timeChanges[timeIndex];
+      if (nextChange !== void 0 && nextChange.tick > cursor && nextChange.tick < end) end = nextChange.tick;
+      measureBounds.push(end);
+      cursor = end;
+    }
+    if (measureBounds.length === 1) measureBounds.push(ticksForTime(activeTime, ticksPerQuarter));
+    const measureCount = measureBounds.length - 1;
     const groups = groupsOf(midi);
     const parts = groups.map((group, partIndex) => {
       const clef = group.percussion ? makeClef("percussion") : group.profile.clef;
       const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
-        const measureStart = measureIndex * measureTicks;
-        const measureEnd = measureStart + measureTicks;
+        const measureStart = measureBounds[measureIndex];
+        const measureEnd = measureBounds[measureIndex + 1];
+        const time = latestAt(timeChanges, measureStart) ?? defaultTime;
+        const key = latestAt(midi.keySignatures, measureStart);
+        const tempo = latestAt(midi.tempos, measureStart);
+        const fifths = key?.fifths ?? 0;
+        const attributes = {
+          time: makeTime(time.numerator, time.denominator),
+          ...tempo === void 0 ? {} : { tempo: makeTempo(Math.round(6e7 / tempo.microsecondsPerQuarter), time.denominator) },
+          ...key === void 0 ? {} : { key: makeKey(key.fifths, key.mode) }
+        };
         let voices;
         if (group.percussion) {
           const byDrum = /* @__PURE__ */ new Map();
@@ -20657,7 +20685,7 @@ var MSharingNotationEngine = (() => {
         return makeMeasure({
           id: `midi-p${partIndex}-m${measureIndex + 1}`,
           number: String(measureIndex + 1),
-          ...measureIndex === 0 ? { attributes: { ...attributes, clef } } : {},
+          attributes: { ...attributes, clef },
           voices
         });
       });

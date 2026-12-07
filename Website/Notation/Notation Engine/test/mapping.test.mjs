@@ -58,6 +58,32 @@ test("MIDI bank-select controllers are read and attached to the program change",
   assert.deepEqual(parsed.midi.programChanges, [{ track: 0, channel: 0, tick: 0, program: 42, bank: 130 }]);
 });
 
+test("MIDI time, key and tempo changes reach the generated measures", () => {
+  const score = midiToScore(midiFile({
+    notes: [
+      { track: 0, channel: 0, note: 60, velocity: 100, startTick: 0, endTick: 480 },
+      { track: 0, channel: 0, note: 62, velocity: 100, startTick: 1920, endTick: 2400 },
+    ],
+    timeSignatures: [
+      { tick: 0, numerator: 4, denominator: 4 },
+      { tick: 1920, numerator: 3, denominator: 4 },
+    ],
+    keySignatures: [
+      { tick: 0, fifths: 0, mode: "major" },
+      { tick: 1920, fifths: 2, mode: "major" },
+    ],
+    tempos: [
+      { tick: 0, microsecondsPerQuarter: 500000 },
+      { tick: 1920, microsecondsPerQuarter: 1000000 },
+    ],
+  }));
+  const measures = score.parts[0].staves[0].measures;
+  assert.equal(measures.length, 2);
+  assert.deepEqual(measures[1].attributes.time, { beats: 3, beatUnit: 4 });
+  assert.equal(measures[1].attributes.key.fifths, 2);
+  assert.equal(measures[1].attributes.tempo.beatsPerMinute, 60);
+});
+
 test("a MIDI note crossing a barline gets tie start and stop", () => {
   const score = midiToScore(midiFile({
     notes: [{ track: 0, channel: 0, note: 60, velocity: 100, startTick: 1440, endTick: 2400 }],

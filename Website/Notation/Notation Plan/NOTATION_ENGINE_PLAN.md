@@ -353,9 +353,9 @@ format-matrix checks are in the suite.
 
 - **CC 0/32 are read.** `MidiFile.controllerChanges` records every controller
   event. The reader tracks the current bank per channel, and a program change
-  carries `bank` as `(MSB << 7) | LSB` when a bank was selected before it. GM2,
-  XG, and GS drum extensions and per-note program splits remain outside the
-  bounded reader.
+  carries `bank` as `(MSB << 7) | LSB` when a bank was selected before it. A
+  program change mid-track splits the generated part (5s); GM2, XG, and GS
+  drum extensions remain outside the bounded reader.
 
 ## 5j. 2026-12-07 part-group brackets
 
@@ -461,6 +461,15 @@ format-matrix checks are in the suite.
   (including 3/8) as a three-eighth group, so 3/8 is beamed across its beats
   instead of one eighth at a time. 6/8, 9/8 and 12/8 keep the same rule.
 
+## 5w. 2026-12-07 MIDI time, key and tempo changes
+
+- **A MIDI change is carried into the measure it starts.** `midiToScore()`
+  builds measure bounds from the time-signature timeline, so a 4/4 bar
+  followed by a 3/4 bar has the right length. Each measure carries the active
+  time, key and tempo, and its notes use that key for spelling. A change that
+  falls inside a bar starts a new measure at that tick rather than being
+  applied backward.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -472,10 +481,11 @@ format-matrix checks are in the suite.
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure
   numbers appear at system starts after measure 1.
-- MIDI notation is a generated preview: it inserts rests for gaps and ties
-  notes that cross barlines, but does not recover original spelling, voices,
-  beaming or score structure. Automatic beams are beat groups, not the source
-  file's original grouping.
+- MIDI notation is a generated preview: it inserts rests for gaps, ties notes
+  across barlines, and carries time/key/tempo changes into the measure they
+  start, but does not recover original spelling, voices, beaming or full score
+  structure. Automatic beams are beat groups, not the source file's original
+  grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
   GM2/XG/GS drum extensions are not read.

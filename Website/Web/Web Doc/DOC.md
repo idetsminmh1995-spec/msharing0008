@@ -1249,3 +1249,8 @@ Engine tests are **95/95**. Production pages load `notation-engine-public.js?v=2
 
 3/8 eighth notes now beam as one group across the bar. Engine tests are
 **96/96**. Production pages load `notation-engine-public.js?v=2026-12-07ax`.
+
+## 2026-12-07 — MIDI time, key and tempo changes
+
+Generated MIDI measures now follow time, key and tempo changes. Engine tests
+are **97/97**. Production pages load `notation-engine-public.js?v=2026-12-07ay`.

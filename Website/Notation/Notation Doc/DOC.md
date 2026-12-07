@@ -588,3 +588,12 @@ beam across the bar instead of one at a time. 6/8, 9/8 and 12/8 keep the same
 rule.
 
 Verification: `npm test` passes **96/96** tests.
+
+## 2026-12-07 — MIDI time, key and tempo changes
+
+`midiToScore()` now builds measure bounds from the time-signature timeline,
+so a 4/4 bar followed by a 3/4 bar has the right length. Each measure carries
+the active time, key and tempo, and its notes use that key for spelling. A
+change inside a bar starts a new measure at that tick.
+
+Verification: `npm test` passes **97/97** tests.
