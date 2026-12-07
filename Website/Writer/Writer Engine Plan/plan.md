@@ -58,8 +58,8 @@ Also run `node --check` on the Engine and host scripts, compare source and publi
 ### Ownership and behavior
 
 - Writer Engine owns the editor workspace UI and interaction surface: compact workspace toolbar, notation-stage shell, note/rest entry controls, score location controls, undo/redo, view selection, and transport controls. Its component remains independent of Notation/Sound internals and accepts host-supplied actions/state.
-- The Web page is the thin host adapter: it restores the score setup, reads a user-selected raw MusicXML file locally, calls the public Notation Engine API to create/parse, engrave, lay out, and render the score, applies Writer edits through public Notation Engine commands/history, and calls the public Sound Engine API for SoundFont loading/play/stop.
-- The user may create a blank score using the existing Notation Lab setup or open raw `.xml` / `.musicxml`. The supported import limit is the Notation Engine's declared `score-partwise` subset; `.mxl`, MIDI, and unsupported XML roots must be reported rather than silently accepted.
+- The Web page is the thin host adapter: it restores the score setup, reads a user-selected local file without upload, calls the public Notation Engine API to create/import, engrave, lay out, and render the score, applies Writer edits through public Notation Engine commands/history, and calls the public Sound Engine API for SoundFont loading/play/stop. The Notation Lab Open → Editor display path now uses the standalone browser API.
+- The user may create a blank score using the existing Notation Lab setup or open `.xml`, `.musicxml`, or `.mxl` MusicXML through the current Engine reader. The declared `score-partwise` subset remains the notation limit; MIDI is a performance-event format, not notation input, and unsupported XML roots must be reported rather than silently accepted.
 - The workspace provides basic pitch/duration note entry and rest insertion, with edits applied through Notation Engine commands and Undo/Redo through Engine history. It offers actual Engine-rendered Page and Horizontal/continuous layouts.
 - SoundFont loading is user-initiated, uses the Sound Engine's configured R2 loader and browser backend, and exposes loading/error state. No large SoundFont is fetched automatically on page entry.
 
@@ -114,3 +114,14 @@ This requested UI/UX is Writer Engine workspace work. Writer Engine owns the Edi
 ### Planning gate / acceptance notes
 
 အသုံးပြုသူက screenshot toolbar ကို အရင်ဆုံး ဆွဲရန် အတည်ပြုထားသည်။ ပထမ slice တွင် Main Header ကို byte-for-byte မပြောင်းဘဲ၊ Back ပြီးနောက် screenshot icon အစဉ်ကို visual-only, disabled placeholder များအဖြစ် ပြရန်; icon တစ်ခုချင်း၏ အမည်/action သို့မဟုတ် ထပ်မံထည့်မည့် controls များကို မခန့်မှန်းရန်။ နောက်ထပ် controls နှင့် function များကို အသုံးပြုသူပေးသည့်အခါ Plan ထဲသို့ ထည့်ပြီးမှ wire လုပ်ရန်။ Sidebar/Bottom Bar နှင့် ကျန် Workspace redesign ကို သီးခြားအဆင့်များအဖြစ် ဆက်လုပ်ရန်။
+
+
+## Phase 2 follow-up — Notation Lab Open → standalone Engine → Editor Canvas (2026-12-07)
+
+**Status:** Implemented for local file display. The existing Notation Lab IndexedDB handoff remains unchanged and still stores the selected `File` locally without uploading it. The Editor now reads the handed-off bytes with `MSharingNotationEngine.readMusicFile`, validates the `ScoreDocument`, renders SVG through `renderSvg`, checks display/sound source-ID consistency, and passes the SVG to the Writer-owned score canvas with an accessible imported-score label.
+
+The standalone Engine browser bundle is generated and copied into the Cloudflare asset root by `npm run web:sync`; a parity test requires the published `Website/Web/Web/notation-engine-public.js` to match the canonical `dist/browser/notation-engine.js` byte-for-byte. The current reader supports its declared MusicXML (`.xml`, `.musicxml`, `.mxl`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), and MEI (`.mei`) subsets. MIDI files are identified and rejected as performance data rather than notation.
+
+This is deliberately an Open/display integration only. Imported scores are display-only in this slice; blank-score creation and Writer edit/history commands still use the existing Web adapter. Full migration of those operations and retirement of the legacy Web notation bundle remain separate work.
+
+Verification: Engine `npm run verify` passed **105/105**; Writer Engine tests passed **10/10**. Chromium completed local Open → IndexedDB handoff → Editor Canvas for MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz`; all rendered source-addressed notes with accessible imported-file labels, consumed the pending handoff, and made no upload requests. There were no page exceptions or non-favicon HTTP failures.

@@ -983,7 +983,7 @@ Actual end-of-score stopping/status, target-browser latency and sustained-playba
 
 ### Remaining limits
 
-- Import is limited to raw `score-partwise` MusicXML supported by Notation Engine; `.mxl`, MIDI and `score-timewise` are unsupported. Scan/OCR, cloud persistence, export, broad advanced notation editing, staff templates, synchronized playback cursor, pause/seek, and multi-part workflows beyond existing imported semantics are not claimed.
+- Notation Lab Open → Editor imports raw or compressed `score-partwise` MusicXML (`.xml`, `.musicxml`, `.mxl`) through the standalone Engine; MIDI and `score-timewise` remain unsupported as notation input. Scan/OCR, cloud persistence, export, broad advanced notation editing, staff templates, synchronized playback cursor, pause/seek, and multi-part workflows beyond existing imported semantics are not claimed.
 - The Editor's local audio UI is wired but a real R2 fetch, AudioWorklet initialization, model decode, and audible Play/Stop smoke test remain unverified; they are explicitly user-triggered due model size/device variance.
 - No Header Bar code/style changes were made; final byte-level diff audit is recorded with the delivery commit.
 
@@ -1024,3 +1024,22 @@ The host calls the same render path after setup creation, local MusicXML import,
 ### Remaining limits
 
 This subslice does not add a selection overlay or cursor, click-to-select behavior, a new Page/Horizontal selector, broader notation editing, export, or playback changes. It only makes the current Engine-owned notation visibly available inside the existing Editor workflow.
+
+
+## 2026-12-07 — Notation Lab Open → standalone Notation Engine → Editor Canvas
+
+**Status:** Implemented and verified locally for the requested file-display flow. This supersedes the earlier Phase 3G `.mxl` rejection only for Notation Lab Open → Editor.
+
+The existing Notation Lab flow still places the selected browser `File` in IndexedDB as `pending-file`, then navigates to `notation-editor.html`; the Editor consumes and deletes the handoff. The Editor now loads `MSharingNotationEngine` from the Web-root `notation-engine-public.js` bundle, reads `File.arrayBuffer()` bytes locally, and calls `readMusicFile`, `validateScore`, `renderSvg`, and `checkDisplaySoundConsistency`. The resulting Engine SVG—with stable `data-source-id` note references—is passed to the Writer score canvas. The browser reports that the file stayed local; no upload was introduced. The standalone Engine supports its declared MusicXML (`.xml`, `.musicxml`, `.mxl`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), and MEI (`.mei`) subsets. MIDI is recognized but rejected as performance data rather than notation.
+
+The standalone IIFE is generated from the canonical Notation Engine browser build via `npm run web:sync`. The Engine test suite compares the published Web-root bundle byte-for-byte with `dist/browser/notation-engine.js`. The Editor HTML/module URLs were versioned for this change to avoid reusing the previous cached host module.
+
+### Verification
+
+- Notation Engine `npm run verify`: **105 passed / 0 failed**, including Phase 9 quality/accessibility checks, Phase 8 readers, browser API, rendered note source IDs, consistency on a valid fixture, and bundle parity.
+- Writer Engine Node regression suite: **10 passed / 0 failed**; Editor/Lab module syntax and `git diff --check` passed.
+- Chromium exercised Open → IndexedDB handoff → Editor Canvas with MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz` fixtures: source-addressed notes rendered with accessible filename labels, Engine API 1.0.0 loaded, and the consumed IndexedDB handoff was absent afterward. No upload request, page exception, or non-favicon HTTP failure occurred.
+
+### Remaining limits and release status
+
+Imported scores are display-only in this slice; blank-score creation and edit/history actions still use the prior Web adapter. Full migration and legacy bundle retirement, broader MusicXML coverage, MIDI notation import, scan/OCR, cloud save, and export are not claimed. The public workers.dev route has not been redeployed or verified after this change; repository push alone is not evidence of live deployment.

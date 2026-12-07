@@ -641,3 +641,14 @@ in the Phase 8 record.
 
 Release review and owner acceptance. Further formats or programmatic score
 changes require a new scoped phase and gate.
+
+## 2026-12-07 — Standalone browser bundle published for the Editor Open flow
+
+**Status:** Implemented and verified. The canonical browser build now has an explicit Web-root sync step: `npm run web:sync` runs `build:browser` and copies `dist/browser/notation-engine.js` to `Website/Web/Web/notation-engine-public.js`. The IIFE exposes `MSharingNotationEngine`; the Editor uses its file reader, validator, SVG renderer, and display/sound consistency check for local file imports. `test/web-bundle-parity.test.mjs` fails if the Web-root runtime differs byte-for-byte from the canonical generated bundle.
+
+The browser-build regression proves that a MusicXML file can be read and rendered with stable note `data-source-id` references and that a known-valid MusicXML fixture passes display/sound consistency through the browser API. A complex legacy fixture with repeat/navigation jumps is intentionally not used to assert consistency success because the timeline correctly reports its traversal-limit diagnostic; production Open still renders the notation and presents consistency diagnostics rather than silently claiming agreement.
+
+### Verification
+
+- `npm run verify`: **105 passed / 0 failed**, including Phase 9 quality, accessibility, property, fuzz, release checks, browser build and Web-root parity.
+- Chromium confirmed MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz` local files reach the Editor Canvas through the 1.0.0 standalone bundle; the IndexedDB handoff is consumed, accessible source-addressed notation renders, and no file is uploaded.

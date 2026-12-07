@@ -150,27 +150,17 @@ The Web host maps duration buttons to immediate note insertion at the current vo
 
 ## 2026-12-07 — Standalone Notation Engine integration audit
 
-**Status:** Pending standalone rendering integration.
+**Status:** Superseded for the Notation Lab Open → Editor Canvas display path by the follow-up below; broader Editor migration remains pending.
 
-The Notation Editor currently renders through the host-side `Website/Web/Web/notation-engine.js` bundle. The standalone package at `Website/Notation/Notation Engine/` is verified through Phase 4, but its public API does not yet expose the Phase 6/7 geometry, layout, and SVG functions required by this Editor. The Editor must not switch to a partial or duplicated implementation.
-
-The required next integration slice is:
-
-1. Add and verify the standalone geometry/layout/SVG public contract.
-2. Deliver its generated browser bundle through the Web host without maintaining a second handwritten notation engine.
-3. Change the Editor to call the standalone public API for score creation/import, editing-compatible score operations, validation, rendering, and timeline data.
-4. Add an integration test that checks rendered source IDs and display-to-playback consistency.
-5. Retire the host-side duplicate bundle after the standalone path is green.
-
-Until that gate passes, the current Editor rendering path is retained deliberately and the standalone connection is not claimed complete.
+At the time of the initial audit, the Editor still rendered through the host-side `Website/Web/Web/notation-engine.js` bundle, while the standalone Engine's Phase 6/7 geometry, layout, and SVG API was not connected to the Open route. The requested Open-file display path now uses the standalone reader, validator, renderer, and consistency API. The earlier full-migration scope is not being claimed complete: blank-score creation and Editor command/history operations still use the host-side adapter, and retiring that legacy bundle remains a separate migration gate.
 
 ## 2026-12-07 — Existing Notation Editor local-file connection
 
 **Status:** Implemented as a narrow Writer UI connection.
 
-The existing workspace now includes an **Open local music file** button and hidden browser file input. The Writer Engine only owns the control and callback routing; it does not parse files or render notation. The Web host receives the selected `File` and continues to use its existing local `openLocalFile()` / `parseMusicXml()` / engraving flow. The source workspace and Web-root mirror were synchronized.
+The existing workspace added a local-file control and callback boundary; at that time the Web host still used its legacy `openLocalFile()` / `parseMusicXml()` / engraving path. That historical state is superseded for Notation Lab's Open route by the standalone Engine connection documented below.
 
-No upload transport was introduced. Raw MusicXML remains the supported current import path; `.mxl` and MIDI selections continue to receive the existing unsupported-format diagnostics because no canonical reader for them exists in the current implementation. The standalone Notation Engine rendering integration remains pending as documented in the Notation Engine record.
+No upload transport was introduced. The standalone reader now also supports compressed MusicXML (`.mxl`); MIDI remains a performance-event format and is rejected as notation input. The Open-display integration is complete, while the broader Editor migration described above remains open.
 
 ### Verification
 
@@ -196,3 +186,19 @@ The `/notation-editor` workspace now includes a compact Bottom Bar fixed to the 
 - `node --check` passed for the Writer workspace and Editor host scripts; `git diff --check` passed.
 - Writer JS/CSS sources match their deployed Web-root mirrors byte-for-byte.
 - Chromium smoke checks at **1280×800** and **390×844** confirmed the Bottom Bar appears at the viewport bottom and remains compact; the existing Main Header and Editor Header were unchanged.
+
+
+## 2026-12-07 — Notation Lab Open → standalone Engine → Editor Canvas
+
+**Status:** Implemented and locally browser-verified for the requested Open/display path. No upload or second file handoff was added.
+
+Notation Lab continues to store the selected browser `File` under IndexedDB key `pending-file`; the Editor consumes and deletes it as before. The Editor now loads the standalone `MSharingNotationEngine` IIFE from the Web asset root, reads `File.arrayBuffer()` as `Uint8Array`, calls `readMusicFile` and `validateScore`, renders with `renderSvg`, and records `checkDisplaySoundConsistency` diagnostics. The resulting Engine SVG is handed to the Writer-owned score canvas with an accessible label derived from the imported source filename. The current Engine reader supports its declared MusicXML (`.xml`, `.musicxml`, `.mxl`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), and MEI (`.mei`) subsets; MIDI is explicitly rejected as performance data, not notation.
+
+Imported files are display-only in this bounded slice. Blank-score creation and Writer edit/history operations continue through the existing Web-side adapter; the broader migration and retirement of the legacy Web notation bundle are not claimed complete.
+
+### Verification
+
+- Notation Engine `npm run verify`: **105 passed / 0 failed**, including Phase 9 quality/accessibility checks, Phase 8 readers, standalone browser bundle API, rendered note source IDs, display/sound consistency on a valid fixture, and byte parity with the Web-root bundle.
+- Writer Engine regression suite: **10 passed / 0 failed**.
+- `node --input-type=module --check` for `notation-editor.js` and `git diff --check` passed.
+- Headless Chromium selected MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz` fixtures via Notation Lab Open, followed and consumed the IndexedDB handoff, loaded Engine API 1.0.0, and displayed source-addressed notes with accessible filename labels. The status confirmed local-only handling; no upload request, page exception, or non-favicon HTTP failure occurred.

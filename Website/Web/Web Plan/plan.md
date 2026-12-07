@@ -983,8 +983,8 @@ Continue `notation-editor.html` beneath the existing fixed Header Bar. The Heade
 
 ### First-slice behavior
 
-- Create a blank score from the existing Notation Lab setup, or open a local raw `.xml` / `.musicxml` score; no upload is introduced.
-- Render supported `score-partwise` MusicXML through Notation Engine; `.mxl`, MIDI, `score-timewise`, malformed or unsupported content must be reported and never silently presented as rendered.
+- Create a blank score from the existing Notation Lab setup, or open a local `.xml`, `.musicxml`, or `.mxl` MusicXML score through the standalone Notation Engine; no upload is introduced.
+- Render supported `score-partwise` MusicXML through Notation Engine; MIDI (performance events), `score-timewise`, malformed, or unsupported content must be reported and never silently presented as rendered.
 - Provide basic pitch/duration note and rest entry, selectable target measure/voice where supported by the document, and Undo/Redo through Notation Engine public commands/history.
 - Provide Page and Horizontal/continuous view choices backed by actual Engine layout/render calls, not CSS-only switching.
 - Provide Sound Model selection, explicit SoundFont load, Play, and Stop through Sound Engine; loading status, backend failure, and unsupported playback diagnostics remain visible. Do not download any SoundFont automatically; MuseScore General SF2 is over 215 MB.
@@ -1003,14 +1003,14 @@ Continue `notation-editor.html` beneath the existing fixed Header Bar. The Heade
 
 ### Known limits
 
-Only the Notation Engine's existing MusicXML subset is available. MIDI, compressed MusicXML, scan/OCR, cloud saving, PDF/video output, advanced score editing, and synchronized playback cursor are out of scope. Final exported media is not implied by the editor's local playback controls.
+Only the Notation Engine's declared `score-partwise` MusicXML subset is available through `.xml`, `.musicxml`, and `.mxl`; MIDI notation import, scan/OCR, cloud saving, PDF/video output, advanced score editing, and synchronized playback cursor are out of scope. Final exported media is not implied by the editor's local playback controls.
 
 
 ### Phase 3G implementation status — 2026-12-06
 
 **Implemented for the scoped first slice and verified.** Writer Engine provides the workspace controls and the Web route is a thin host adapter to the public Notation and Sound Engine browser APIs. Tests/builds and Chromium evidence are recorded in `Website/Web/Web Doc/DOC.md`. The fixed Header Bar is unchanged. The Sound Engine bundle/worklet are mirrored under the deployed Web asset root through `npm test` / `npm run web:sync`; Notation Engine JavaScript mirror parity is verified by its release suite.
 
-Outstanding known boundaries: only the declared raw `score-partwise` MusicXML subset is imported; compressed MusicXML, MIDI, timewise XML, scan/OCR, multi-staff templates for selected setup variants, cloud save/export, advanced editing, synced playback cursor, pause/seek, and actual public SoundFont network/decode/audio smoke tests are not implemented or claimed. SoundFont load remains an explicit user gesture and no sound model auto-downloads.
+Outstanding known boundaries: only the declared `score-partwise` MusicXML subset is imported; MIDI, timewise XML, scan/OCR, multi-staff templates for selected setup variants, cloud save/export, advanced editing, synced playback cursor, pause/seek, and actual public SoundFont network/decode/audio smoke tests are not implemented or claimed. SoundFont load remains an explicit user gesture and no sound model auto-downloads.
 
 ## 51. Phase 3G follow-up — visible Notation Editor score surface
 
@@ -1030,3 +1030,21 @@ Outstanding known boundaries: only the declared raw `score-partwise` MusicXML su
 ### Verification
 
 - Writer workspace tests, JavaScript syntax checks, Engine SVG smoke test, parity check, and `git diff --check` passed before commit.
+
+
+## 52. Phase 3G follow-up — standalone Engine Open flow to Editor Canvas (2026-12-07)
+
+### Completed
+
+- Preserved Notation Lab's local IndexedDB `pending-file` handoff and consumed/deleted that entry in the Editor; the file is never uploaded.
+- Added a canonical standalone Engine browser bundle at `Website/Web/Web/notation-engine-public.js`, generated from the package browser build and copied by `npm run web:sync`. Engine tests enforce byte-for-byte parity with `dist/browser/notation-engine.js`.
+- Switched the Open-file display path to `readMusicFile(Uint8Array, { filename })` → `validateScore` → `renderSvg`, and run `checkDisplaySoundConsistency` for diagnostics before passing the SVG to the Writer score canvas.
+- Support MusicXML (`.xml`, `.musicxml`, `.mxl`), MuseScore (`.mscx`, `.mscz`), ABC (`.abc`), and MEI (`.mei`) within the standalone Engine's declared subsets. MIDI is explicitly identified as performance data and not treated as a notation score.
+
+### Scope and remaining boundary
+
+This completes only the requested Open/display connection. Imported files are display-only in this slice; blank-score creation and Writer edit/history commands still use the existing Web adapter, so full host-bundle retirement is not claimed. `score-timewise`, unsupported/malformed content, scan/OCR, cloud persistence, and export remain outside this integration.
+
+### Verification and deployment boundary
+
+Notation Engine `npm run verify` passed **105/105**; Writer Engine tests passed **10/10**. Local Chromium completed Open → IndexedDB → Editor Canvas with MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz` fixtures; each rendered source-addressed notes with an accessible filename label, Engine API 1.0.0 loaded, the pending handoff was consumed, and no upload request, page exception, or non-favicon HTTP failure occurred. This local result does not assert deployment: the public workers.dev route has not been redeployed or verified by this code change.

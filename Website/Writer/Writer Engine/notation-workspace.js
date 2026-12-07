@@ -154,7 +154,7 @@ export function mountNotationWorkspace(root, handlers = {}) {
       for (const [index, page] of pages.entries()) {
         const container = document.createElement("article");
         container.className = "writer-editor-score-page";
-        container.setAttribute("aria-label", `Notation page ${index + 1}`);
+        container.setAttribute("aria-label", page.label || `Notation page ${index + 1}`);
         container.innerHTML = page.svg;
         scorePages.append(container);
       }

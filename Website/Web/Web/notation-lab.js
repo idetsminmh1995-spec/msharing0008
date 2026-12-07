@@ -13,7 +13,7 @@
 
   if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !instrumentSelect || !sheetSelect || !keyField || !keySelect) return;
 
-  const supportedExtensions = /\.(musicxml|xml|mxl|mid|midi)$/i;
+  const supportedExtensions = /\.(musicxml|xml|mxl|mscx|mscz|abc|mei|mid|midi)$/i;
   const sheetChoices = {
     piano: [['grand-staff', 'Grand staff'], ['single-staff', 'Single staff']],
     guitar: [['tablature', 'Tablature'], ['single-staff', 'Standard staff']],
@@ -53,7 +53,7 @@
     if (!file) return;
     if (!supportedExtensions.test(file.name)) {
       scanStatus.hidden = false;
-      scanStatus.textContent = 'Choose a raw .xml or .musicxml file, compressed MusicXML (.mxl), or MIDI file. Unsupported formats will be identified in the Editor.';
+      scanStatus.textContent = 'Choose MusicXML (.xml, .musicxml, .mxl), MuseScore (.mscx, .mscz), ABC (.abc), MEI (.mei), or MIDI (.mid, .midi). Unsupported content will be identified in the Editor.';
       fileInput.value = '';
       return;
     }

@@ -6,6 +6,7 @@ import { musicXmlMxl } from "./helpers/zip.mjs";
 
 const browserPath = new URL("../dist/browser/notation-engine.js", import.meta.url);
 const fixturePath = new URL("./fixtures/phase2.musicxml", import.meta.url);
+const consistencyFixturePath = new URL("./fixtures/browser-consistency.musicxml", import.meta.url);
 
 test("the browser bundle loads without DOM, window, or network and reads MusicXML", () => {
   if (!existsSync(browserPath)) {
@@ -33,4 +34,13 @@ test("the browser bundle loads without DOM, window, or network and reads MusicXM
   assert.equal(archived.format, "musicxml");
   assert.equal(archived.container, "zip");
   assert.equal(JSON.stringify(archived.score), JSON.stringify(result.score));
+  const rendered = context.MSharingNotationEngine.renderSvg(result.score, { pageWidth: 80, pageHeight: 110 });
+  assert.ok(rendered.layout.pages.length > 0);
+  const renderedSourceIds = new Set([...rendered.svg.matchAll(/data-source-id="([^"]+)"/g)].map(([, id]) => id));
+  assert.ok(renderedSourceIds.size > 0, "the standalone SVG should expose rendered note source IDs");
+  const consistencyXml = readFileSync(consistencyFixturePath, "utf8");
+  const consistencyScore = context.MSharingNotationEngine.readMusicFile(consistencyXml).score;
+  assert.ok(consistencyScore);
+  const consistency = context.MSharingNotationEngine.checkDisplaySoundConsistency(consistencyScore);
+  assert.equal(consistency.ok, true, JSON.stringify(consistency.diagnostics));
 });
