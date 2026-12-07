@@ -350,3 +350,90 @@ Raw `.xml` and `.musicxml` are accepted by the existing Editor importer. The sta
 - `node --check` passed for the changed Editor and Writer workspace modules.
 - The Writer workspace source and Web-root mirror were synchronized for the new picker connection.
 - The standalone rendering replacement remains intentionally pending; this record does not claim that the standalone Phase 6/7 renderer is now used by the Editor.
+
+## Phase 6 — Notation geometry with SMuFL and Bravura (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `third_party/bravura/` — pinned Bravura 1.482 OTF, SMuFL metadata, license,
+  font log, notice, and `SOURCE.json` with SHA-256 checksums.
+- `scripts/convert-bravura.mjs` — deterministic local conversion of selected
+  outlines to SVG path data.
+- `scripts/check-bravura.mjs` — checksum, license-file, conversion, and
+  no-remote-reference verification.
+- `src/geometry/bravura-data.ts` — generated glyph data (committed).
+- `src/geometry/glyphs.ts`, `staff.ts`, `note.ts`, `beam.ts`, `curve.ts`,
+  `marks.ts`, `lyrics.ts`, `build.ts`, `index.ts`.
+- `test/geometry.test.mjs`.
+- `Website/Notation/Notation Doc/BRAVURA_LICENSE.md` and the exact
+  `BRAVURA-OFL-1.1.txt` / `BRAVURA-FONTLOG.txt` copies.
+
+### Acquisition and verification
+
+- Bravura 1.482 was downloaded once from the official release, and the SMuFL
+  `glyphnames.json` from commit `7704220a5ff4c06d9a487994a552ddb5acfbf145`.
+- The original files, license text, copyright and Reserved Font Name notice, and
+  SHA-256 checksums are committed.
+- `npm run glyphs:check` verifies checksums, required license files, the
+  committed generated data against a fresh conversion, and that `src/` has no
+  remote reference.
+- `npm run verify` includes `glyphs:check`; build, tests, and verification need
+  no network.
+
+### Implemented
+
+- SMuFL-name glyph access with codepoint lookup, advances, bounding boxes,
+  anchors, engraving defaults, and SVG paths in staff spaces.
+- Staff coordinate conventions: y-up, one staff space per unit, five lines from
+  y=2 to y=-2; clef placement and pitch-to-staff-position for G, F, C,
+  percussion, and TAB clefs.
+- Noteheads, stems (SMuFL anchors), flags, augmentation dots, accidentals,
+  rests, and ledger lines.
+- Beam segments, tie/slur curve geometry, articulation/dynamic/ornament/fermata
+  glyphs, and lyric placement.
+- `buildNotationGeometry` for single staff, grand staff, multiple voices,
+  beams, rests, accidentals, ties, dynamics, articulations, and lyrics.
+- Bounded diagnostics: `MISSING_GLYPH`, `MISSING_STEM_ANCHOR`,
+  `UNSUPPORTED_NOTEHEAD`, `UNSUPPORTED_ACCIDENTAL`, `UNSUPPORTED_FLAG`,
+  `UNSUPPORTED_REST`, `UNSUPPORTED_ARTICULATION`, `UNSUPPORTED_DYNAMIC`,
+  `UNSUPPORTED_ORNAMENT`, `BEAM_INSUFFICIENT_STEMS`, `BEAM_ZERO_WIDTH`,
+  `CURVE_ZERO_WIDTH`, `ACCIDENTAL_COLLISION`, and `LEDGER_LINE_OVERFLOW`.
+
+### Evidence
+
+```text
+npm run verify
+  typecheck -> pass
+  build -> pass
+  glyphs:check -> pass
+  test -> 82 passed, 0 failed
+```
+
+Owned tests cover glyph data and anchors, staff placement, noteheads, stems,
+flags, dots, accidentals, rests, ledgers, beams, ties, slurs, articulations,
+dynamics, ornaments, fermatas, lyrics, a single staff, a grand staff with two
+voices, accidental collisions, ledger overflow, unsupported symbols,
+determinism, and the no-DOM/no-network/no-Sound-Engine boundary.
+
+### Limitations recorded for this phase
+
+- The glyph set is a bounded Phase 6 subset, not the full Bravura font. A
+  requested glyph outside it gives `MISSING_GLYPH`.
+- Horizontal positions in `buildNotationGeometry` are inspection placeholders;
+  measure and system spacing is Phase 7.
+- The score model has no slur element, so the builder returns no slurs;
+  `slurGeometry` is implemented and tested for Phase 7.
+- Time and key signature glyphs are available in the data, but the Phase 6
+  builder does not yet compose key/time signature blocks.
+- Collision and overflow checks cover the tested accidental and ledger cases
+  only; no broader collision or clipping claim is made.
+- Lyrics use a text placement; the text font policy remains open.
+- The original Bravura font is retained; generated paths are attributed to
+  Bravura 1.482 under the recorded SIL OFL 1.1 provenance.
+
+### Next step
+
+Phase 7 (layout, SVG, and display-sound consistency) starts only after the owner
+says it is ready, per Section 11 of the plan.

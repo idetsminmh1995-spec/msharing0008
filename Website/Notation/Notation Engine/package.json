@@ -1,6 +1,6 @@
 {
   "name": "@m-sharing/notation-engine",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "M Sharing Notation Engine (new plan, Phase 0 baseline)",
@@ -20,11 +20,14 @@
     "build": "tsc",
     "build:browser": "node scripts/build-browser.mjs",
     "test": "npm run build:browser && node --test test/*.test.mjs",
-    "verify": "npm run typecheck && npm run build && npm run test"
+    "verify": "npm run typecheck && npm run build && npm run glyphs:check && npm run test",
+    "glyphs:convert": "node scripts/convert-bravura.mjs",
+    "glyphs:check": "node scripts/check-bravura.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
     "esbuild": "0.28.2",
+    "opentype.js": "2.0.0",
     "typescript": "5.7.2"
   },
   "dependencies": {

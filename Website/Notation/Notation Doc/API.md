@@ -1,10 +1,11 @@
 # M Sharing Notation Engine — Public API
 
-**API version:** `0.5.0`
+**API version:** `0.6.0`
 **Score schema version:** `1`
 **Reader version:** `0.1.0`
 **Timeline version:** `0.1.0`
 **MIDI reader version:** `0.1.0`
+**Bravura version:** `1.482`
 
 ## One entry point
 
@@ -101,6 +102,34 @@ deserializeScore(text: string): DeserializeResult
 
 
 
+
+## Notation geometry
+
+```ts
+buildNotationGeometry(score: ScoreDocument, options?: GeometryOptions): NotationGeometry
+```
+
+Geometry uses staff spaces: y is up, one staff space is one unit, and a
+five-line staff runs from y=2 (top) to y=-2 (bottom). `staffPositionForPitch`
+places a written pitch for G, F, C, percussion, and TAB clefs. The result
+contains clefs, notes (notehead, stem, flag, dots, accidental, ledger lines),
+rests, beams, ties, slurs, marks (articulations, dynamics, ornaments), lyrics,
+and diagnostics. Horizontal positions are an inspection placeholder in Phase 6;
+Phase 7 owns measure and system layout.
+
+Glyphs are addressed by SMuFL name through `BRAVURA_GLYPHS` and `requireGlyph`.
+The data is generated from the pinned Bravura 1.482 font and SMuFL metadata:
+`BRAVURA_VERSION`, advances, bounding boxes, anchors, and SVG paths are
+committed. A missing glyph returns `MISSING_GLYPH`; unsupported noteheads,
+accidentals, flags, rests, articulations, dynamics, and ornaments return stable
+diagnostics rather than silently drawing a different symbol.
+
+`slurGeometry` is available as geometry; the current score model has no slur
+element, so `buildNotationGeometry` returns an empty `slurs` array. Lyrics use a
+text placement, not a music glyph; the text font policy remains a host decision.
+
+Bravura provenance, checksums, license text, and notices are recorded in
+`BRAVURA_LICENSE.md` and `third_party/bravura/SOURCE.json`.
 ## MIDI
 
 ```ts
@@ -159,6 +188,8 @@ and reported as `TIE_ACROSS_NAVIGATION`.
   `0.1.0`.
 - **MIDI behavior** has its own `MIDI_READER_VERSION`; the current value is
   `0.1.0`.
+- **Bravura glyph data** is pinned to `BRAVURA_VERSION` `1.482`; a font upgrade
+  updates the pinned files, checksums, generated data, and fixtures together.
 - `SCHEMA_VERSION` is the model's exported alias for the same serialized
   schema number.
 

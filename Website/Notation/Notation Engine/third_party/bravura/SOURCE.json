@@ -1,0 +1,31 @@
+{
+  "font": "Bravura",
+  "fontVersion": "1.482",
+  "source": "https://github.com/steinbergmedia/bravura/releases/tag/bravura-1.482",
+  "downloaded": "2026-12-07",
+  "license": "SIL Open Font License 1.1",
+  "reservedFontName": "Bravura",
+  "files": {
+    "Bravura.otf": "cdf0f893ee1fdb64b7f6713d71ee0dcfc349c0ac01429a8e451b01a9e79f5f3b",
+    "Bravura.json": "489fb4d734fc0b72a3cc601b50ebdf0bf8c57802ab9893e52ce030b86bf2ce11",
+    "glyphnames.json": "ce00a47327423eabe9e6219a63667989fda54ec0d9da33165c96d54538640061",
+    "OFL.txt": "c24929be7028026a65ee8894da1e3c36d2a4ccce0548d9ba8ba64509f46319ee",
+    "FONTLOG.txt": "ead28a670d1429aebc3350c52bc13a479b5912726cd42bd1e9edd367076ccd22",
+    "OFL-FAQ.txt": "8acd621722e71dc89de0087a264497b8964d240eedc53677f6344ab20ce36fd7"
+  },
+  "smufl": {
+    "name": "SMuFL glyphnames metadata",
+    "source": "https://github.com/w3c/smufl",
+    "commit": "7704220a5ff4c06d9a487994a552ddb5acfbf145",
+    "downloaded": "2026-12-07",
+    "file": "glyphnames.json",
+    "sha256": "ce00a47327423eabe9e6219a63667989fda54ec0d9da33165c96d54538640061"
+  },
+  "conversion": {
+    "tool": "opentype.js",
+    "toolVersion": "2.0.0",
+    "output": "src/geometry/bravura-data.ts",
+    "unitsPerEm": 1000,
+    "staffSpaceUnits": 250
+  }
+}

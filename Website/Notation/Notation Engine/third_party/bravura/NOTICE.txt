@@ -1,0 +1,11 @@
+Bravura 1.482
+Copyright © 2015, Steinberg Media Technologies GmbH (http://www.steinberg.net/),
+with Reserved Font Name "Bravura".
+
+This repository includes the original Bravura.otf, Bravura.json, and the SIL
+Open Font License 1.1 files under third_party/bravura/. The engine also
+contains a generated, bounded SVG-path extraction of selected outlines for
+rendering. The outlines are used unmodified except for the coordinate transform
+and SVG path serialization described in SOURCE.json and
+Website/Notation/Notation Doc/BRAVURA_LICENSE.md. The original font is retained
+and no modified font is distributed under the Reserved Font Name.
