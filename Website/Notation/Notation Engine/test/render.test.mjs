@@ -15,6 +15,7 @@ import {
   makePitch,
   makeRest,
   makeScore,
+  makeChord,
   makeStaff,
   makeTempo,
   makeTime,
@@ -65,6 +66,9 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.equal(mapped.svg, first);
   assert.equal(mapped.sourceMap.length, 2);
   assert.deepEqual(mapped.sourceMap.map((entry) => entry.sourceId), ["n1", "r1"]);
+  assert.ok(mapped.layout.events.length > 0);
+  assert.equal(mapped.version, "0.1.0");
+  assert.deepEqual(mapped.diagnostics, []);
   assert.match(mapped.svg, /data-source-id="n1"/);
   assert.match(mapped.svg, /id="event-n1"/);
   assert.match(mapped.svg, /data-event-kind="rest"/);
@@ -95,4 +99,16 @@ test("multi-page layouts render every page and escape text", () => {
   assert.match(svg, /<title>A &lt; B &amp; C<\/title>/);
   assert.equal((svg.match(/A&amp;B/g) ?? []).length, 1);
   assert.doesNotMatch(svg, /<title>A < B/);
+});
+
+test("a grand staff draws one brace and repeat barlines", () => {
+  const treble = makeMeasure({ id: "tm", number: "1", attributes, voices: [makeVoice({ id: "tv", number: 1, events: [makeNote({ id: "tn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })] });
+  const bass = makeMeasure({ id: "bm", number: "1", attributes: makeAttributes({ clef: makeClef("F", 4), key: makeKey(0), time: makeTime(4, 4) }), barlines: [{ location: "right", repeat: { direction: "backward", times: 2 } }], voices: [makeVoice({ id: "bv", number: 1, events: [makeNote({ id: "bn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) })] })] });
+  const score = makeScore({ id: "brace-score", title: "Brace", parts: [makePart({ id: "p1", name: "Piano", staves: [
+    makeStaff({ id: "s1", number: 1, measures: [treble] }),
+    makeStaff({ id: "s2", number: 2, measures: [bass] }),
+  ] })] });
+  const svg = renderSvg(score, { glyphs });
+  assert.equal((svg.match(/data-system-brace="true"/g) ?? []).length, 1);
+  assert.match(svg, /<circle /);
 });

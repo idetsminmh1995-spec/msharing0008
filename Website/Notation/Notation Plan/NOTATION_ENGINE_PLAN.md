@@ -3,7 +3,9 @@
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
 **Plan date:** 2026-12-07
-**Status:** Phases 0-9 complete.
+**Status:** Phases 0-9 baseline complete; 2026-12-07 hardening pass closed the
+reader, contract, and engraving gaps found by visual Editor verification. The
+remaining bounded gaps are listed in section 6.
 
 ## 1. Decisions
 
@@ -53,13 +55,16 @@ validateScore(score): Diagnostic[]
 layoutScore(score, options): LayoutResult
 renderScore(score, options): RenderResult
 buildPlaybackTimeline(score, options): PlaybackTimeline
-glyph(name): Glyph
-glyphSvg(name, options): string
+createGlyphLibrary(bytes): GlyphLibrary
+library.glyph(name): Glyph
+library.glyphSvg(name, options): string
 ```
 
 `RenderResult` contains `svg`, `layout`, `sourceMap`, `diagnostics`, and
 `version`. `LayoutResult` is JSON serializable and contains pages, systems,
-measures, staves, and events with stable `sourceId` values.
+measures, staves, events, symbols, beams, spans, marks, lyrics, and
+diagnostics with stable `sourceId` values. `glyphSvg(font, name, options)`
+remains the low-level form used inside the engine; hosts use the library form.
 
 ## 4. Phases
 
@@ -97,6 +102,13 @@ layout JSON.
 **Gate:** deterministic geometry/layout on single staff, grand staff, multiple
 voices, and multi-part fixtures; page/system bounds are reported.
 
+**2026-12-07 hardening:** systems now justify to the page width; grand staves
+draw one system brace; tempo and text directions become symbols; left/right
+repeat and final barlines render; voice 2+ is offset; custom staff line counts
+are carried; `notehead` and `stem` overrides win over automatic engraving;
+chord tone ties and chord slurs produce spans; part names and measure numbers
+are labelled. Tests cover each point.
+
 ### Phase 4 — SVG renderer
 
 Deterministic SVG with `data-source-id`, semantic labels, reading order, text
@@ -105,11 +117,21 @@ fallback, and no DOM dependency.
 **Gate:** same score/options/version gives byte-identical SVG; source IDs map
 back to score events.
 
+**2026-12-07 hardening:** `RenderResult` now returns `layout`, `diagnostics`,
+and `version` as well as `svg` and `sourceMap`. Grand-staff braces and styled
+barlines are rendered without changing event source IDs.
+
 ### Phase 5 — Readers
 
 **5a and 5b complete:** MusicXML/MXL, MuseScore `.mscx/.mscz`, ABC, MEI, and
 MIDI event reading, each with a declared subset, fixtures, losses, and
 safe-intake limits. MIDI returns an event timeline, not a `ScoreDocument`.
+`readScore(input, options)` is the text-or-bytes entry point and dispatches
+through the same reader.
+
+**2026-12-07 hardening:** MusicXML event IDs now include the staff number and
+voices are grouped per staff, so a grand-staff note is assigned to its own
+staff instead of being copied to both.
 
 **Gate:** equivalent content in different formats gives the same canonical
 score for shared fields; malformed input is bounded and never crashes.
@@ -132,6 +154,13 @@ glyph paths; the Web host renders with `renderScore()` and consumes its
 `sourceMap`. The legacy editing-command bundle remains, but its renderer is no
 longer called by the Editor display.
 
+**2026-12-07 hardening:** the Editor now opens files through
+`MSharingNotationEngine.readMusicFile()` and converts the canonical score to
+the Writer editing document with `toWriterDocument()`. MusicXML, MXL, MuseScore
+`.mscx/.mscz`, ABC, and MEI are accepted; MIDI is rejected with an explicit
+"event timeline, not a notation document" message. Toolbar glyph SVGs now use
+staff-space units, so the Bravura outlines are visible at icon size.
+
 ### Phase 8 — Video integration
 
 Video consumes `RenderResult.svg` or `LayoutResult` JSON. No video code enters
@@ -152,7 +181,45 @@ performance tests; format support matrix; dependency provenance; release check.
 budgets; golden, property, fuzz, resource, accessibility, provenance, and
 format-matrix checks are in the suite.
 
-## 5. Working rules
+## 5. 2026-12-07 hardening decision log
+
+- **Glyph SVG units were four times too large.** `glyphSvg()` multiplied SMuFL
+  staff-space bounding boxes by units-per-em instead of units-per-staff-space.
+  The path was drawn outside the viewBox and the Editor toolbar looked blank.
+  The fix uses `unitsPerEm / 4`; the toolbar asset is regenerated from the
+  corrected API.
+- **Reader IDs must include the staff.** A grand-staff score produced duplicate
+  `sourceId`s and validation errors. Event IDs are now
+  `part-staff-measure-voice-event`, and voices are grouped by staff before
+  measure assembly.
+- **One canonical import path.** The Editor previously called the legacy
+  `parseMusicXml`; it now calls the new `readMusicFile` and converts with
+  `toWriterDocument`. The legacy engine remains only for edit commands.
+- **Layout reads the model, not a parallel copy.** Staff line count, barlines,
+  directions, notehead/stem overrides, chord tone ties, and chord slurs are read
+  from the canonical model. A future layout change should extend these reads,
+  not add another table.
+- **The Plan's API target was corrected to the shipped surface.** The host-facing
+  glyph form is `createGlyphLibrary(bytes).glyphSvg(name, options)`; the
+  low-level `glyphSvg(font, name, options)` is an engine-internal/test form.
+
+## 6. Known remaining gaps (bounded, not claimed complete)
+
+- Chord accidental columns: one accidental is placed per event, not one column
+  per chord tone.
+- Tuplets are parsed into `writtenDuration.tuplet` but no bracket/number is
+  drawn.
+- Grace and cue notes are diagnosed/skipped or not represented.
+- Ornaments and dynamics without a glyph fall back to text; they are not yet
+  Bravura glyph runs.
+- Ties/slurs that cross a system or page are not split at the break.
+- Part-group brackets, score title/composer on the sheet, and percussion/TAB
+  staff notation remain outside the current renderer. Part names and measure
+  numbers are now drawn.
+- MusicXML `<transpose>` is diagnosed but not applied to sounding pitch;
+  timewise MusicXML is not read.
+
+## 7. Working rules
 
 - One canonical score model.
 - Deterministic output.

@@ -100,3 +100,70 @@ test("layout JSON is deterministic and serializable", () => {
   assert.deepEqual(first, second);
   assert.deepEqual(JSON.parse(JSON.stringify(first)), first);
 });
+
+test("systems justify to the page width and keep measure alignment", () => {
+  const measures = [0, 1].map((index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]));
+  assert.equal(result.systems[0].width, 72);
+  assert.equal(result.staves[0].width, 72);
+  assert.equal(result.measures[0].x, 4);
+  assert.equal(result.measures[1].x, 40);
+  assert.equal(result.measures[0].width + result.measures[1].width, 72);
+});
+
+test("tempo and text directions become score symbols", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [{ id: "d1", position: fraction(0, 4), kind: "tempo", value: "96" }, { id: "d2", position: fraction(0, 4), kind: "text", value: "dolce" }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.ok(result.symbols.some((symbol) => symbol.kind === "tempo" && symbol.text === "96 BPM"));
+  assert.ok(result.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "dolce"));
+  assert.ok(result.symbols.some((symbol) => symbol.kind === "part" && symbol.text === "Piano"));
+  assert.ok(result.symbols.some((symbol) => symbol.kind === "measureNumber" && symbol.text === "1"));
+});
+
+test("chord ties and slurs produce spans", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeChord({ id: "c1", position: fraction(0, 4), writtenDuration: quarter, pitches: [makePitch("C", 0, 4), makePitch("E", 0, 4)], toneTies: [{ start: true }, undefined], slur: { start: true } }),
+      makeChord({ id: "c2", position: fraction(1, 4), writtenDuration: quarter, pitches: [makePitch("C", 0, 4), makePitch("E", 0, 4)], toneTies: [{ stop: true }, undefined], slur: { stop: true } }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.spans.filter((span) => span.kind === "tie").length, 1);
+  assert.equal(result.spans.filter((span) => span.kind === "slur").length, 1);
+});
+
+test("voice offsets and custom staff lines are carried into layout", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [
+      makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] }),
+      makeVoice({ id: "v2", number: 2, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] }),
+    ],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [makeStaff({ id: "s1", number: 1, lines: 4, measures: [measure] })] })]));
+  assert.equal(result.staves[0].lines, 4);
+  const first = result.events.find((event) => event.sourceId === "n1");
+  const second = result.events.find((event) => event.sourceId === "n2");
+  assert.ok(first && second && second.x > first.x);
+});
+
+test("notehead and stem overrides win over automatic engraving", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), notehead: "x", stem: "down" }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const event = result.events.find((candidate) => candidate.sourceId === "n1");
+  assert.equal(event?.noteheads[0]?.glyphName, "noteheadXBlack");
+  assert.equal(event?.stem?.direction, "down");
+});

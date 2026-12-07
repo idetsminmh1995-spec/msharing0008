@@ -23,7 +23,7 @@ Writer -> Notation public API -> { SVG/layout, PlaybackTimeline } -> Video/Sound
 | `engraving` | Note/rest/beam/accidental/mark geometry |
 | `layout` | Measure/system/page composition and layout JSON |
 | `render` | Deterministic SVG |
-| `read` | Format readers |
+| `read` | Format readers; `readScore()` text-or-bytes dispatch |
 | `timeline` | Playback timeline |
 | `api` | Public entry points and version |
 
@@ -37,6 +37,11 @@ Writer -> Notation public API -> { SVG/layout, PlaybackTimeline } -> Video/Sound
 
 ## Output contracts
 
-`LayoutResult` is JSON serializable. `RenderResult` adds SVG and a
-`sourceMap` from `sourceId` to the rendered event. Video may consume either.
-Sound consumes `PlaybackTimeline` only.
+`LayoutResult` is JSON serializable. `RenderResult` adds SVG, a `sourceMap`
+from `sourceId` to the rendered event, the layout, diagnostics, and the public
+version. Video may consume either. Sound consumes `PlaybackTimeline` only.
+
+The Writer Editor imports the public reader (`readMusicFile`) and converts the
+canonical score to its editing document with `toWriterDocument()`. The legacy
+Writer engine remains for edit commands and history; its renderer is not used
+for the score display.

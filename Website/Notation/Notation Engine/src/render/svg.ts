@@ -27,7 +27,10 @@ export interface RenderSourceEntry {
 
 export interface RenderResult {
   readonly svg: string;
+  readonly layout: LayoutResult;
   readonly sourceMap: readonly RenderSourceEntry[];
+  readonly diagnostics: LayoutResult["diagnostics"];
+  readonly version: LayoutResult["version"];
 }
 
 const DEFAULT_SCALE = 10;
@@ -66,12 +69,67 @@ function staffLines(page: LayoutResult, pageIndex: number, ink: string): string 
   return parts.join("");
 }
 
+function line(x1: number, y1: number, x2: number, y2: number, ink: string, width: number): string {
+  return `<line x1="${number(x1)}" y1="${number(y1)}" x2="${number(x2)}" y2="${number(y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(width)}"/>`;
+}
+
 function measureLines(page: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const measure of page.measures) {
     if (measure.pageIndex !== pageIndex) continue;
+    const right = measure.barlines.find((barline) => barline.location === "right");
+    const left = measure.barlines.find((barline) => barline.location === "left");
+    const rightRepeat = right?.repeat?.direction === "backward";
+    const final = right?.style === "light-heavy" || right?.style === "final";
     const x = measure.x + measure.width;
-    parts.push(`<line x1="${number(x)}" y1="${number(measure.y)}" x2="${number(x)}" y2="${number(measure.y + measure.height)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+    const top = measure.y;
+    const bottom = measure.y + measure.height;
+    if (rightRepeat || final) {
+      parts.push(line(x - 0.3, top, x - 0.3, bottom, ink, 0.08));
+      parts.push(line(x, top, x, bottom, ink, final ? 0.4 : 0.3));
+      if (rightRepeat) {
+        parts.push(`<circle cx="${number(x - 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+        parts.push(`<circle cx="${number(x - 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+      }
+    } else {
+      parts.push(line(x, top, x, bottom, ink, 0.1));
+    }
+    if (left?.repeat?.direction === "forward") {
+      parts.push(line(measure.x, top, measure.x, bottom, ink, 0.3));
+      parts.push(line(measure.x + 0.3, top, measure.x + 0.3, bottom, ink, 0.08));
+      parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+      parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+    }
+  }
+  return parts.join("");
+}
+
+function braceSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
+  const groups = new Map<string, { top: number; bottom: number; x: number }>();
+  for (const staff of layout.staves) {
+    if (staff.pageIndex !== pageIndex) continue;
+    const key = `${staff.partId}:${staff.systemIndex}`;
+    const current = groups.get(key);
+    const top = staff.y;
+    const bottom = staff.y + staff.height;
+    groups.set(key, current === undefined
+      ? { top, bottom, x: staff.x }
+      : { top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom), x: Math.min(current.x, staff.x) });
+  }
+  const parts: string[] = [];
+  for (const group of groups.values()) {
+    const height = group.bottom - group.top;
+    if (height <= 4.1) continue;
+    try {
+      const glyph = provider.glyph("brace");
+      const width = (glyph.bBox.bBoxNE[0] - glyph.bBox.bBoxSW[0]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
+      const glyphHeight = (glyph.bBox.bBoxNE[1] - glyph.bBox.bBoxSW[1]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
+      const sx = 0.35 / width;
+      const sy = height / glyphHeight;
+      parts.push(`<path data-system-brace="true" d="${glyph.path}" transform="translate(${number(group.x - 0.55)} ${number(group.bottom)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`);
+    } catch {
+      // A missing brace must not take the whole score down.
+    }
   }
   return parts.join("");
 }
@@ -154,6 +212,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
   return {
     svg: [
       staffLines(layout, pageIndex, ink),
+      braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
       symbolSvg(layout, pageIndex, provider, ink),
       beamSvg(layout, pageIndex, ink),
@@ -197,7 +256,13 @@ export function renderLayoutDocument(layout: LayoutResult, options: SvgOptions):
     sourceMap.push(...body.sourceMap);
     offset += page.height;
   }
-  return { svg: svgRoot(layout.pages[0]?.width ?? 0, offset, options.scale ?? DEFAULT_SCALE, parts.join(""), options.title, ""), sourceMap };
+  return {
+    svg: svgRoot(layout.pages[0]?.width ?? 0, offset, options.scale ?? DEFAULT_SCALE, parts.join(""), options.title, ""),
+    layout,
+    sourceMap,
+    diagnostics: layout.diagnostics,
+    version: layout.version,
+  };
 }
 
 export function renderLayoutSvg(layout: LayoutResult, options: SvgOptions): string {

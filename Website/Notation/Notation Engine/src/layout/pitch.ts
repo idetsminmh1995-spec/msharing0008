@@ -74,6 +74,21 @@ export function noteheadGlyph(base: number): string {
   return "noteheadBlack";
 }
 
+export function noteheadGlyphFor(base: number, notehead: string | undefined): string {
+  const name = notehead?.trim().toLowerCase();
+  const half = base === 1 || base === 2;
+  switch (name) {
+    case "x": return half ? "noteheadXHalf" : "noteheadXBlack";
+    case "diamond": return half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
+    case "triangle": return "noteheadTriangleUpBlack";
+    case "inverted triangle": return "noteheadTriangleDownBlack";
+    case "slash": return "noteheadSlashHorizontalEnds";
+    case "none": return "noteheadNull";
+    case "circle-x": return "noteheadCircleX";
+    default: return noteheadGlyph(base);
+  }
+}
+
 export function flagGlyph(base: number, direction: "up" | "down"): string | undefined {
   if (base < 8) return undefined;
   const suffix = direction === "up" ? "Up" : "Down";

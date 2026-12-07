@@ -1,6 +1,8 @@
 # Reader format support
 
-**Phase:** 9 release hardening — readers unchanged since Phase 5b; limits and release verification are now tested.
+**Phase:** 9 release hardening — readers updated 2026-12-07 for staff-unique
+MusicXML IDs and per-staff voice grouping; limits and release verification are
+tested.
 
 | Format | Status | Declared subset | Known losses |
 |---|---|---|---|
@@ -21,3 +23,6 @@
 
 Malformed input returns diagnostics and never throws. A reader result carries
 `format`, an optional `score`, an optional `midi` timeline, and diagnostics.
+`readScore(input, options)` accepts text or bytes and dispatches through the
+same reader. MusicXML event IDs include the staff number and voices are grouped
+per staff, so grand-staff scores keep one event per staff.

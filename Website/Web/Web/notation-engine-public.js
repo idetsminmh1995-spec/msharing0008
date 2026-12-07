@@ -5516,13 +5516,13 @@ var MSharingNotationEngine = (() => {
             addGlyphNamesAll(font);
           }
         }
-        function line(ctx, x1, y1, x2, y2) {
+        function line2(ctx, x1, y1, x2, y2) {
           ctx.beginPath();
           ctx.moveTo(x1, y1);
           ctx.lineTo(x2, y2);
           ctx.stroke();
         }
-        var draw_default = { line };
+        var draw_default = { line: line2 };
         function parseCpalTable(data, start) {
           const p = new Parser(data, start);
           const version = p.parseShort();
@@ -16300,6 +16300,7 @@ var MSharingNotationEngine = (() => {
     makeWrittenDuration: () => makeWrittenDuration,
     multiplyFractions: () => multiplyFractions,
     noteheadGlyph: () => noteheadGlyph,
+    noteheadGlyphFor: () => noteheadGlyphFor,
     parseXml: () => parseXml,
     pitch: () => pitch,
     pitchName: () => pitchName,
@@ -16310,6 +16311,7 @@ var MSharingNotationEngine = (() => {
     readMuseScore: () => readMuseScore,
     readMusicFile: () => readMusicFile,
     readMusicXml: () => readMusicXml,
+    readScore: () => readScore,
     renderLayoutDocument: () => renderLayoutDocument,
     renderLayoutSvg: () => renderLayoutSvg,
     renderPageSvg: () => renderPageSvg,
@@ -16463,8 +16465,8 @@ var MSharingNotationEngine = (() => {
   function makeInstrument(input) {
     return { id: input.id, name: input.name, ...input.percussion === void 0 ? {} : { percussion: input.percussion } };
   }
-  function makeClef(sign, line, octaveChange) {
-    return { sign, ...line === void 0 ? {} : { line }, ...octaveChange === void 0 ? {} : { octaveChange } };
+  function makeClef(sign, line2, octaveChange) {
+    return { sign, ...line2 === void 0 ? {} : { line: line2 }, ...octaveChange === void 0 ? {} : { octaveChange } };
   }
   function makeKey(fifths, mode) {
     return { fifths, ...mode === void 0 ? {} : { mode } };
@@ -16827,10 +16829,11 @@ var MSharingNotationEngine = (() => {
   }
   function glyphSvg(font, name, options = {}) {
     const value = glyph(font, name);
-    const width = value.advanceWidth * value.unitsPerEm;
-    const height = (value.bBox.bBoxNE[1] - value.bBox.bBoxSW[1]) * value.unitsPerEm;
+    const unitsPerStaffSpace = value.unitsPerEm / 4;
+    const width = value.advanceWidth * unitsPerStaffSpace;
+    const height = (value.bBox.bBoxNE[1] - value.bBox.bBoxSW[1]) * unitsPerStaffSpace;
     if (!(width > 0) || !(height > 0)) throw new MissingGlyphError(name);
-    const top = value.bBox.bBoxNE[1] * value.unitsPerEm;
+    const top = value.bBox.bBoxNE[1] * unitsPerStaffSpace;
     const fill = options.fill ?? "currentColor";
     const className = options.className === void 0 ? "" : ` class="${escapeAttribute(options.className)}"`;
     const label = options.ariaLabel === void 0 ? "" : ` role="img" aria-label="${escapeAttribute(options.ariaLabel)}"`;
@@ -16850,9 +16853,9 @@ var MSharingNotationEngine = (() => {
   }
   function clefBottomDiatonic(clef) {
     const sign = clef?.sign ?? "G";
-    const line = clef?.line ?? (sign === "F" ? 4 : sign === "C" ? 3 : 2);
+    const line2 = clef?.line ?? (sign === "F" ? 4 : sign === "C" ? 3 : 2);
     const reference = sign === "F" ? 3 * 7 + STEP_INDEX.F : sign === "C" ? 4 * 7 + STEP_INDEX.C : 4 * 7 + STEP_INDEX.G;
-    return reference - 2 * (line - 1);
+    return reference - 2 * (line2 - 1);
   }
   function staffStep(value, clef) {
     return (diatonicIndex(value) - clefBottomDiatonic(clef)) * 0.5;
@@ -16910,6 +16913,28 @@ var MSharingNotationEngine = (() => {
     if (base === 1) return "noteheadWhole";
     if (base === 2) return "noteheadHalf";
     return "noteheadBlack";
+  }
+  function noteheadGlyphFor(base, notehead) {
+    const name = notehead?.trim().toLowerCase();
+    const half = base === 1 || base === 2;
+    switch (name) {
+      case "x":
+        return half ? "noteheadXHalf" : "noteheadXBlack";
+      case "diamond":
+        return half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
+      case "triangle":
+        return "noteheadTriangleUpBlack";
+      case "inverted triangle":
+        return "noteheadTriangleDownBlack";
+      case "slash":
+        return "noteheadSlashHorizontalEnds";
+      case "none":
+        return "noteheadNull";
+      case "circle-x":
+        return "noteheadCircleX";
+      default:
+        return noteheadGlyph(base);
+    }
   }
   function flagGlyph(base, direction) {
     if (base < 8) return void 0;
@@ -17005,6 +17030,9 @@ var MSharingNotationEngine = (() => {
   function sameTime(left, right) {
     return left?.beats === right?.beats && left?.beatUnit === right?.beatUnit && left?.symbol === right?.symbol;
   }
+  function sameTempo(left, right) {
+    return left?.beatsPerMinute === right?.beatsPerMinute && left?.beatUnit === right?.beatUnit && left?.dots === right?.dots;
+  }
   function collectStaffEntries(score) {
     const entries = [];
     for (const part of score.parts) {
@@ -17030,7 +17058,7 @@ var MSharingNotationEngine = (() => {
             ...measure.attributes?.tempo === void 0 ? {} : { tempo: measure.attributes.tempo }
           });
         }
-        entries.push({ partId: part.id, staffNumber: staff.number, measures: staff.measures, attributes, clefs, keys, times });
+        entries.push({ partId: part.id, partName: part.name, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times });
       }
     }
     return entries;
@@ -17074,6 +17102,7 @@ var MSharingNotationEngine = (() => {
     const eventLayouts = /* @__PURE__ */ new Map();
     const eventModels = /* @__PURE__ */ new Map();
     const beamBuckets = /* @__PURE__ */ new Map();
+    const shownPartNames = /* @__PURE__ */ new Set();
     const pageWidth = settings.pageWidth;
     const availableWidth = pageWidth - settings.margin * 2;
     const groups = [];
@@ -17106,7 +17135,10 @@ var MSharingNotationEngine = (() => {
         cursorY = settings.margin;
       }
       const systemIndex = systems.length;
-      const systemWidth = measureIndexes.reduce((sum, index) => sum + (measureWidths[index] ?? settings.minMeasureWidth), 0);
+      const baseWidth = measureIndexes.reduce((sum, index) => sum + (measureWidths[index] ?? settings.minMeasureWidth), 0);
+      const systemWidth = baseWidth > 0 ? Math.max(baseWidth, availableWidth) : availableWidth;
+      const widthScale = baseWidth > 0 ? systemWidth / baseWidth : 1;
+      const widthFor = (index) => (measureWidths[index] ?? settings.minMeasureWidth) * widthScale;
       const system = {
         index: systemIndex,
         pageIndex,
@@ -17133,12 +17165,12 @@ var MSharingNotationEngine = (() => {
           width: systemWidth,
           height: settings.staffHeight,
           lineSpacing,
-          lines: 5
+          lines: entry.lines
         });
       }
       let measureX = settings.margin;
       for (const [positionInSystem, measureIndex] of measureIndexes.entries()) {
-        const width = measureWidths[measureIndex] ?? settings.minMeasureWidth;
+        const width = widthFor(measureIndex);
         for (const entry of staffEntries) {
           const measure = entry.measures[measureIndex];
           if (measure === void 0) continue;
@@ -17164,7 +17196,8 @@ var MSharingNotationEngine = (() => {
             x: measureX,
             y: staffTop,
             width,
-            height: settings.staffHeight
+            height: settings.staffHeight,
+            barlines: measure.barlines ?? []
           };
           measures.push(measureLayout);
           let symbolX = measureX + 1;
@@ -17188,12 +17221,42 @@ var MSharingNotationEngine = (() => {
             symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 3 * lineSpacing, glyphName: denominator });
             symbolX += Math.max(metrics(numerator).advanceWidth, metrics(denominator).advanceWidth) + 0.5;
           }
+          if (entry.staffNumber === 1) {
+            if (!shownPartNames.has(entry.partId)) {
+              shownPartNames.add(entry.partId);
+              symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 4.5 * lineSpacing, text: entry.partName });
+            }
+            symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
+          }
+          const previousTempo = previousIndex === void 0 ? void 0 : entry.attributes[previousIndex]?.tempo;
+          const tempo = measure.attributes?.tempo;
+          const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
+          if (entry.staffNumber === 1 && tempoDirection !== void 0) {
+            symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 3 * lineSpacing, text: `${tempoDirection.value} BPM` });
+          } else if (entry.staffNumber === 1 && tempo !== void 0 && (firstInSystem || !sameTempo(tempo, previousTempo))) {
+            symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 3 * lineSpacing, text: `${tempo.beatsPerMinute} BPM` });
+          }
+          for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
+            if (direction.kind === "tempo") continue;
+            symbols.push({
+              kind: "text",
+              partId: entry.partId,
+              staffNumber: entry.staffNumber,
+              measureIndex,
+              systemIndex,
+              pageIndex,
+              x: measureX + 1,
+              y: direction.kind === "dynamic" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+              text: direction.value
+            });
+          }
           const eventLeft = symbolX + 0.5;
           const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
           for (const voice of measure.voices) {
             const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+            const voiceOffset = voice.number > 1 ? (voice.number - 1) * 0.9 * lineSpacing : 0;
             for (const event of sorted) {
-              const x2 = eventLeft + fractionToNumber(event.position) * contentWidth;
+              const x2 = eventLeft + fractionToNumber(event.position) * contentWidth + voiceOffset;
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
               eventModels.set(eventId2, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex });
@@ -17225,19 +17288,20 @@ var MSharingNotationEngine = (() => {
                 continue;
               }
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
+              const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
               const noteheads = pitches.map((pitchValue, index) => ({
                 sourceId: event.kind === "note" ? event.id : event.tones[index].id,
                 pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
-                glyphName: noteheadGlyph(base),
+                glyphName: headGlyph,
                 x: x2,
                 y: staffY(pitchValue, clef, staffTop, settings.staffHeight),
-                bBox: metrics(noteheadGlyph(base)).bBox
+                bBox: metrics(headGlyph).bBox
               }));
               const topY = Math.min(...noteheads.map((notehead) => notehead.y));
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
               const middle = staffTop + 2 * lineSpacing;
-              const direction = (topY + bottomY) / 2 >= middle ? "up" : "down";
-              const headMetrics = metrics(noteheadGlyph(base));
+              const direction = event.stem ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
+              const headMetrics = metrics(headGlyph);
               const stemX = direction === "up" ? x2 + headMetrics.bBox.bBoxNE[0] * lineSpacing : x2 + headMetrics.bBox.bBoxSW[0] * lineSpacing;
               const stemLength = 3.5 * lineSpacing;
               const stem = direction === "up" ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing };
@@ -17327,12 +17391,22 @@ var MSharingNotationEngine = (() => {
       if (model.kind === "rest") continue;
       const layout = eventLayouts.get(model.id);
       if (layout === void 0) continue;
-      if (model.kind === "note" && model.tie?.start === true) {
-        const next = findFollowing(eventModels, event, (candidate) => candidate.kind === "note" && candidate.tie?.stop === true && candidate.pitch.step === model.pitch.step && candidate.pitch.alter === model.pitch.alter && candidate.pitch.octave === model.pitch.octave);
-        if (next === void 0) diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${model.id} has no matching stop` });
-        else {
-          const target = eventLayouts.get(next.event.id);
-          if (target !== void 0) spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x + 0.4, y1: layout.y, x2: target.x - 0.4, y2: target.y, height: 0.8 });
+      const tieStarts = model.kind === "note" ? model.tie?.start === true ? [{ id: model.id, pitch: model.pitch }] : [] : model.tones.filter((tone) => tone.tie?.start === true).map((tone) => ({ id: tone.id, pitch: tone.pitch }));
+      for (const tie of tieStarts) {
+        const next = findFollowing(eventModels, event, (candidate) => {
+          if (candidate.kind === "note") return candidate.tie?.stop === true && samePitch(candidate.pitch, tie.pitch);
+          if (candidate.kind === "chord") return candidate.tones.some((tone) => tone.tie?.stop === true && samePitch(tone.pitch, tie.pitch));
+          return false;
+        });
+        const sourceHead = layout.noteheads.find((head) => head.sourceId === tie.id) ?? layout.noteheads[0];
+        if (next === void 0 || sourceHead === void 0) {
+          diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${tie.id} has no matching stop` });
+          continue;
+        }
+        const target = eventLayouts.get(next.event.id);
+        const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
+        if (target !== void 0 && targetHead !== void 0) {
+          spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8 });
         }
       }
       if (model.slur?.start === true) {
@@ -17340,7 +17414,11 @@ var MSharingNotationEngine = (() => {
         if (next === void 0) diagnostics.push({ code: "UNMATCHED_SLUR_START", severity: "warning", message: `Slur starting at ${model.id} has no matching stop` });
         else {
           const target = eventLayouts.get(next.event.id);
-          if (target !== void 0) spans.push({ kind: "slur", fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: layout.y - 1.5, x2: target.x, y2: target.y - 1.5, height: 1.5 });
+          if (target !== void 0) {
+            const top = Math.min(...layout.noteheads.map((head) => head.y));
+            const targetTop = Math.min(...target.noteheads.map((head) => head.y));
+            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5 });
+          }
         }
       }
     }
@@ -17355,6 +17433,13 @@ var MSharingNotationEngine = (() => {
       beams.push({ eventIds: ids, pageIndex: first.pageIndex, x1: first.x, y1: y, x2: last.x, y2: y, thickness: 0.5 });
     }
     return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, marks, lyrics, diagnostics };
+  }
+  function samePitch(left, right) {
+    return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
+  }
+  function samePitchText(left, right) {
+    const alter = right.alter >= 0 ? "#".repeat(right.alter) : "b".repeat(-right.alter);
+    return left === `${right.step}${alter}${right.octave}`;
   }
   function findFollowing(entries, start, predicate) {
     const ordered = [...entries.values()].filter((entry) => entry.partId === start.partId && entry.staffNumber === start.staffNumber && entry.voiceNumber === start.voiceNumber).sort((left, right) => left.measureIndex - right.measureIndex || compareFractions(left.event.position, right.event.position));
@@ -17390,19 +17475,69 @@ var MSharingNotationEngine = (() => {
     const parts = [];
     for (const staff of page.staves) {
       if (staff.pageIndex !== pageIndex) continue;
-      for (let line = 0; line < staff.lines; line += 1) {
-        const y = staff.y + line * staff.lineSpacing;
+      for (let line2 = 0; line2 < staff.lines; line2 += 1) {
+        const y = staff.y + line2 * staff.lineSpacing;
         parts.push(`<line x1="${number(staff.x)}" y1="${number(y)}" x2="${number(staff.x + staff.width)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
       }
     }
     return parts.join("");
   }
+  function line(x1, y1, x2, y2, ink, width) {
+    return `<line x1="${number(x1)}" y1="${number(y1)}" x2="${number(x2)}" y2="${number(y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(width)}"/>`;
+  }
   function measureLines(page, pageIndex, ink) {
     const parts = [];
     for (const measure of page.measures) {
       if (measure.pageIndex !== pageIndex) continue;
+      const right = measure.barlines.find((barline) => barline.location === "right");
+      const left = measure.barlines.find((barline) => barline.location === "left");
+      const rightRepeat = right?.repeat?.direction === "backward";
+      const final = right?.style === "light-heavy" || right?.style === "final";
       const x2 = measure.x + measure.width;
-      parts.push(`<line x1="${number(x2)}" y1="${number(measure.y)}" x2="${number(x2)}" y2="${number(measure.y + measure.height)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      const top = measure.y;
+      const bottom = measure.y + measure.height;
+      if (rightRepeat || final) {
+        parts.push(line(x2 - 0.3, top, x2 - 0.3, bottom, ink, 0.08));
+        parts.push(line(x2, top, x2, bottom, ink, final ? 0.4 : 0.3));
+        if (rightRepeat) {
+          parts.push(`<circle cx="${number(x2 - 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+          parts.push(`<circle cx="${number(x2 - 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+        }
+      } else {
+        parts.push(line(x2, top, x2, bottom, ink, 0.1));
+      }
+      if (left?.repeat?.direction === "forward") {
+        parts.push(line(measure.x, top, measure.x, bottom, ink, 0.3));
+        parts.push(line(measure.x + 0.3, top, measure.x + 0.3, bottom, ink, 0.08));
+        parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+        parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
+      }
+    }
+    return parts.join("");
+  }
+  function braceSvg(layout, pageIndex, provider, ink) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const staff of layout.staves) {
+      if (staff.pageIndex !== pageIndex) continue;
+      const key = `${staff.partId}:${staff.systemIndex}`;
+      const current = groups.get(key);
+      const top = staff.y;
+      const bottom = staff.y + staff.height;
+      groups.set(key, current === void 0 ? { top, bottom, x: staff.x } : { top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom), x: Math.min(current.x, staff.x) });
+    }
+    const parts = [];
+    for (const group of groups.values()) {
+      const height = group.bottom - group.top;
+      if (height <= 4.1) continue;
+      try {
+        const glyph2 = provider.glyph("brace");
+        const width = (glyph2.bBox.bBoxNE[0] - glyph2.bBox.bBoxSW[0]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
+        const glyphHeight = (glyph2.bBox.bBoxNE[1] - glyph2.bBox.bBoxSW[1]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
+        const sx = 0.35 / width;
+        const sy = height / glyphHeight;
+        parts.push(`<path data-system-brace="true" d="${glyph2.path}" transform="translate(${number(group.x - 0.55)} ${number(group.bottom)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`);
+      } catch {
+      }
     }
     return parts.join("");
   }
@@ -17412,8 +17547,8 @@ var MSharingNotationEngine = (() => {
     for (const event of layout.events) {
       if (event.pageIndex !== pageIndex) continue;
       const body = [];
-      for (const line of event.ledgerLines) {
-        body.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      for (const line2 of event.ledgerLines) {
+        body.push(`<line x1="${number(line2.x1)}" y1="${number(line2.y)}" x2="${number(line2.x2)}" y2="${number(line2.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
       }
       for (const notehead of event.noteheads) {
         body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink));
@@ -17480,6 +17615,7 @@ var MSharingNotationEngine = (() => {
     return {
       svg: [
         staffLines(layout, pageIndex, ink),
+        braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
         symbolSvg(layout, pageIndex, provider, ink),
         beamSvg(layout, pageIndex, ink),
@@ -17519,7 +17655,13 @@ var MSharingNotationEngine = (() => {
       sourceMap.push(...body.sourceMap);
       offset += page.height;
     }
-    return { svg: svgRoot(layout.pages[0]?.width ?? 0, offset, options.scale ?? DEFAULT_SCALE, parts.join(""), options.title, ""), sourceMap };
+    return {
+      svg: svgRoot(layout.pages[0]?.width ?? 0, offset, options.scale ?? DEFAULT_SCALE, parts.join(""), options.title, ""),
+      layout,
+      sourceMap,
+      diagnostics: layout.diagnostics,
+      version: layout.version
+    };
   }
   function renderLayoutSvg(layout, options) {
     return renderLayoutDocument(layout, options).svg;
@@ -17537,128 +17679,6 @@ var MSharingNotationEngine = (() => {
   }
   function renderScoreSvg(score, options) {
     return renderSvg(score, options);
-  }
-
-  // src/read/xml.ts
-  var DEFAULT_LIMITS = { maxCharacters: 5e6, maxElements: 5e4, maxDepth: 200 };
-  function decodeEntities(value) {
-    return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (_match, entity) => {
-      if (entity === "amp") return "&";
-      if (entity === "lt") return "<";
-      if (entity === "gt") return ">";
-      if (entity === "quot") return '"';
-      if (entity === "apos") return "'";
-      if (entity.startsWith("#x")) return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
-      return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
-    });
-  }
-  function parseAttributes(source) {
-    const attributes = {};
-    const pattern = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-    for (const match of source.matchAll(pattern)) {
-      attributes[match[1]] = decodeEntities(match[2] ?? match[3] ?? "");
-    }
-    return attributes;
-  }
-  function parseXml(source, limits = {}) {
-    const settings = { ...DEFAULT_LIMITS, ...limits };
-    const diagnostics = [];
-    if (source.length > settings.maxCharacters) {
-      return { diagnostics: [{ code: "XML_TOO_LARGE", severity: "error", message: `XML exceeds ${settings.maxCharacters} characters` }] };
-    }
-    const stack = [];
-    let root;
-    let elements = 0;
-    let depth = 0;
-    let index = 0;
-    const tokenPattern = /<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[\s\S]*?>|<\/?[^>]+>|[^<]+/g;
-    for (const match of source.matchAll(tokenPattern)) {
-      const token = match[0];
-      if (token.startsWith("<!--") || token.startsWith("<?") || token.startsWith("<!DOCTYPE")) continue;
-      if (token.startsWith("<![CDATA[")) {
-        const text = token.slice(9, -3);
-        if (stack.length > 0) stack[stack.length - 1].text += text;
-        else if (text.trim().length > 0) diagnostics.push({ code: "XML_TEXT_OUTSIDE_ROOT", severity: "warning", message: "Text outside the root element was ignored" });
-        continue;
-      }
-      if (token.startsWith("</")) {
-        const name = token.slice(2, -1).trim().split(/\s+/)[0] ?? "";
-        const current = stack.pop();
-        if (current === void 0) {
-          diagnostics.push({ code: "XML_UNEXPECTED_CLOSE", severity: "error", message: `Unexpected closing tag </${name}>` });
-          continue;
-        }
-        if (current.element.name !== name) {
-          diagnostics.push({ code: "XML_MISMATCHED_CLOSE", severity: "error", message: `Expected </${current.element.name}> but found </${name}>` });
-        }
-        depth = Math.max(0, depth - 1);
-        const completed = { ...current.element, children: current.children, text: current.text };
-        const parent = stack[stack.length - 1];
-        if (parent === void 0) root = completed;
-        else parent.children.push(completed);
-        continue;
-      }
-      if (token.startsWith("<")) {
-        const selfClosing = /\/>$/.test(token);
-        const body = token.slice(1, selfClosing ? -2 : -1).trim();
-        const space = body.search(/\s/);
-        const name = space === -1 ? body : body.slice(0, space);
-        const attributes = space === -1 ? {} : parseAttributes(body.slice(space + 1));
-        elements += 1;
-        if (elements > settings.maxElements) {
-          diagnostics.push({ code: "XML_TOO_MANY_ELEMENTS", severity: "error", message: `XML exceeds ${settings.maxElements} elements` });
-          return { ...root === void 0 ? {} : { root }, diagnostics };
-        }
-        const element = { name, attributes, children: [], text: "" };
-        if (selfClosing) {
-          const parent = stack[stack.length - 1];
-          if (parent === void 0) root = element;
-          else parent.children.push(element);
-          continue;
-        }
-        stack.push({ element, children: [], text: "" });
-        depth += 1;
-        if (depth > settings.maxDepth) {
-          diagnostics.push({ code: "XML_TOO_DEEP", severity: "error", message: `XML exceeds ${settings.maxDepth} levels` });
-          return { ...root === void 0 ? {} : { root }, diagnostics };
-        }
-        continue;
-      }
-      if (stack.length > 0) stack[stack.length - 1].text += decodeEntities(token);
-      else if (token.trim().length > 0) diagnostics.push({ code: "XML_TEXT_OUTSIDE_ROOT", severity: "warning", message: "Text outside the root element was ignored" });
-    }
-    if (stack.length > 0) diagnostics.push({ code: "XML_UNCLOSED_ELEMENT", severity: "error", message: `Unclosed XML element ${stack[stack.length - 1].element.name}` });
-    if (root === void 0) diagnostics.push({ code: "XML_NO_ROOT", severity: "error", message: "XML has no root element" });
-    return { ...root === void 0 ? {} : { root }, diagnostics };
-  }
-  function localName(name) {
-    const colon = name.indexOf(":");
-    return colon === -1 ? name : name.slice(colon + 1);
-  }
-  function child(element, name) {
-    if (element === void 0) return void 0;
-    return element.children.find((node) => typeof node !== "string" && localName(node.name) === name);
-  }
-  function children(element, name) {
-    if (element === void 0) return [];
-    return element.children.filter((node) => typeof node !== "string" && localName(node.name) === name);
-  }
-  function descendants(element, name) {
-    if (element === void 0) return [];
-    const found = [];
-    for (const node of element.children) {
-      if (typeof node === "string") continue;
-      if (localName(node.name) === name) found.push(node);
-      found.push(...descendants(node, name));
-    }
-    return found;
-  }
-  function textOf(element) {
-    if (element === void 0) return "";
-    return `${element.text}${element.children.map((node) => typeof node === "string" ? node : textOf(node)).join("")}`.trim();
-  }
-  function attribute(element, name) {
-    return element?.attributes[name];
   }
 
   // node_modules/fflate/esm/browser.js
@@ -18135,6 +18155,128 @@ var MSharingNotationEngine = (() => {
     return files;
   }
 
+  // src/read/xml.ts
+  var DEFAULT_LIMITS = { maxCharacters: 5e6, maxElements: 5e4, maxDepth: 200 };
+  function decodeEntities(value) {
+    return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (_match, entity) => {
+      if (entity === "amp") return "&";
+      if (entity === "lt") return "<";
+      if (entity === "gt") return ">";
+      if (entity === "quot") return '"';
+      if (entity === "apos") return "'";
+      if (entity.startsWith("#x")) return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
+      return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
+    });
+  }
+  function parseAttributes(source) {
+    const attributes = {};
+    const pattern = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    for (const match of source.matchAll(pattern)) {
+      attributes[match[1]] = decodeEntities(match[2] ?? match[3] ?? "");
+    }
+    return attributes;
+  }
+  function parseXml(source, limits = {}) {
+    const settings = { ...DEFAULT_LIMITS, ...limits };
+    const diagnostics = [];
+    if (source.length > settings.maxCharacters) {
+      return { diagnostics: [{ code: "XML_TOO_LARGE", severity: "error", message: `XML exceeds ${settings.maxCharacters} characters` }] };
+    }
+    const stack = [];
+    let root;
+    let elements = 0;
+    let depth = 0;
+    let index = 0;
+    const tokenPattern = /<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[\s\S]*?>|<\/?[^>]+>|[^<]+/g;
+    for (const match of source.matchAll(tokenPattern)) {
+      const token = match[0];
+      if (token.startsWith("<!--") || token.startsWith("<?") || token.startsWith("<!DOCTYPE")) continue;
+      if (token.startsWith("<![CDATA[")) {
+        const text = token.slice(9, -3);
+        if (stack.length > 0) stack[stack.length - 1].text += text;
+        else if (text.trim().length > 0) diagnostics.push({ code: "XML_TEXT_OUTSIDE_ROOT", severity: "warning", message: "Text outside the root element was ignored" });
+        continue;
+      }
+      if (token.startsWith("</")) {
+        const name = token.slice(2, -1).trim().split(/\s+/)[0] ?? "";
+        const current = stack.pop();
+        if (current === void 0) {
+          diagnostics.push({ code: "XML_UNEXPECTED_CLOSE", severity: "error", message: `Unexpected closing tag </${name}>` });
+          continue;
+        }
+        if (current.element.name !== name) {
+          diagnostics.push({ code: "XML_MISMATCHED_CLOSE", severity: "error", message: `Expected </${current.element.name}> but found </${name}>` });
+        }
+        depth = Math.max(0, depth - 1);
+        const completed = { ...current.element, children: current.children, text: current.text };
+        const parent = stack[stack.length - 1];
+        if (parent === void 0) root = completed;
+        else parent.children.push(completed);
+        continue;
+      }
+      if (token.startsWith("<")) {
+        const selfClosing = /\/>$/.test(token);
+        const body = token.slice(1, selfClosing ? -2 : -1).trim();
+        const space = body.search(/\s/);
+        const name = space === -1 ? body : body.slice(0, space);
+        const attributes = space === -1 ? {} : parseAttributes(body.slice(space + 1));
+        elements += 1;
+        if (elements > settings.maxElements) {
+          diagnostics.push({ code: "XML_TOO_MANY_ELEMENTS", severity: "error", message: `XML exceeds ${settings.maxElements} elements` });
+          return { ...root === void 0 ? {} : { root }, diagnostics };
+        }
+        const element = { name, attributes, children: [], text: "" };
+        if (selfClosing) {
+          const parent = stack[stack.length - 1];
+          if (parent === void 0) root = element;
+          else parent.children.push(element);
+          continue;
+        }
+        stack.push({ element, children: [], text: "" });
+        depth += 1;
+        if (depth > settings.maxDepth) {
+          diagnostics.push({ code: "XML_TOO_DEEP", severity: "error", message: `XML exceeds ${settings.maxDepth} levels` });
+          return { ...root === void 0 ? {} : { root }, diagnostics };
+        }
+        continue;
+      }
+      if (stack.length > 0) stack[stack.length - 1].text += decodeEntities(token);
+      else if (token.trim().length > 0) diagnostics.push({ code: "XML_TEXT_OUTSIDE_ROOT", severity: "warning", message: "Text outside the root element was ignored" });
+    }
+    if (stack.length > 0) diagnostics.push({ code: "XML_UNCLOSED_ELEMENT", severity: "error", message: `Unclosed XML element ${stack[stack.length - 1].element.name}` });
+    if (root === void 0) diagnostics.push({ code: "XML_NO_ROOT", severity: "error", message: "XML has no root element" });
+    return { ...root === void 0 ? {} : { root }, diagnostics };
+  }
+  function localName(name) {
+    const colon = name.indexOf(":");
+    return colon === -1 ? name : name.slice(colon + 1);
+  }
+  function child(element, name) {
+    if (element === void 0) return void 0;
+    return element.children.find((node) => typeof node !== "string" && localName(node.name) === name);
+  }
+  function children(element, name) {
+    if (element === void 0) return [];
+    return element.children.filter((node) => typeof node !== "string" && localName(node.name) === name);
+  }
+  function descendants(element, name) {
+    if (element === void 0) return [];
+    const found = [];
+    for (const node of element.children) {
+      if (typeof node === "string") continue;
+      if (localName(node.name) === name) found.push(node);
+      found.push(...descendants(node, name));
+    }
+    return found;
+  }
+  function textOf(element) {
+    if (element === void 0) return "";
+    return `${element.text}${element.children.map((node) => typeof node === "string" ? node : textOf(node)).join("")}`.trim();
+  }
+  function attribute(element, name) {
+    return element?.attributes[name];
+  }
+
   // src/read/abc.ts
   var KEY_FIFTHS = {
     C: 0,
@@ -18166,14 +18308,14 @@ var MSharingNotationEngine = (() => {
     const body = [];
     const diagnostics = [];
     let inBody = false;
-    for (const line of source.split(/\r?\n/)) {
-      const match = /^([A-Za-z]):\s*(.*)$/.exec(line);
+    for (const line2 of source.split(/\r?\n/)) {
+      const match = /^([A-Za-z]):\s*(.*)$/.exec(line2);
       if (!inBody && match !== null) {
         headers.set(match[1].toUpperCase(), match[2].trim());
         if (match[1].toUpperCase() === "K") inBody = true;
         continue;
       }
-      if (inBody || line.trim().length > 0) body.push(line);
+      if (inBody || line2.trim().length > 0) body.push(line2);
     }
     if (!headers.has("K")) diagnostics.push({ code: "ABC_MISSING_KEY", severity: "warning", message: "ABC has no K: header; C major is used" });
     return { headers, body: body.join("\n"), diagnostics };
@@ -18332,11 +18474,11 @@ var MSharingNotationEngine = (() => {
     if (match === null) return makeKey(0, mode === "minor" ? "minor" : "major");
     return makeKey(Number(match[1]) * (match[2] === "s" ? 1 : -1), mode === "minor" ? "minor" : "major");
   }
-  function parseClef(shape, line) {
+  function parseClef(shape, line2) {
     if (shape === void 0) return void 0;
     const mapped = shape === "G" || shape === "F" || shape === "C" || shape === "perc" || shape === "TAB" ? shape : void 0;
     if (mapped === void 0) return void 0;
-    return makeClef(mapped === "perc" ? "percussion" : mapped, line === void 0 ? void 0 : Number(line));
+    return makeClef(mapped === "perc" ? "percussion" : mapped, line2 === void 0 ? void 0 : Number(line2));
   }
   function parseDuration(element) {
     const dur = attribute(element, "dur");
@@ -18853,9 +18995,9 @@ var MSharingNotationEngine = (() => {
     if (sign === void 0) return void 0;
     const mapped = sign === "percussion" || sign === "TAB" || sign === "none" ? sign : sign === "G" || sign === "F" || sign === "C" ? sign : void 0;
     if (mapped === void 0) return void 0;
-    const line = textAt(element, "line");
+    const line2 = textAt(element, "line");
     const octave = textAt(element, "clef-octave-change");
-    return makeClef(mapped, line === void 0 ? void 0 : integer(line, 0), octave === void 0 ? void 0 : integer(octave, 0));
+    return makeClef(mapped, line2 === void 0 ? void 0 : integer(line2, 0), octave === void 0 ? void 0 : integer(octave, 0));
   }
   function parseKey4(element) {
     const fifths = textAt(element, "fifths");
@@ -18984,17 +19126,17 @@ var MSharingNotationEngine = (() => {
     if (state.length === 0) return void 0;
     return `${attribute(beam, "number") ?? "1"}:${state}`;
   }
-  function eventId(partId, measureIndex, voice, eventIndex) {
-    return `${partId}-m${measureIndex + 1}-v${voice}-e${eventIndex + 1}`;
+  function eventId(partId, staffNumber, measureIndex, voice, eventIndex) {
+    return `${partId}-s${staffNumber}-m${measureIndex + 1}-v${voice}-e${eventIndex + 1}`;
   }
-  function noteToEvent(note, partId, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics) {
+  function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics) {
     const isRest = child(note, "rest") !== void 0;
     if (child(note, "grace") !== void 0) {
       diagnostics.push({ code: "UNSUPPORTED_GRACE_NOTE", severity: "warning", message: "Grace notes are not represented in the bounded score model yet" });
       return void 0;
     }
     const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
-    const id = eventId(partId, measureIndex, voiceNumber, eventIndex);
+    const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
     if (isRest) return makeRest({ id, position, writtenDuration });
     const parsedPitch = parsePitch2(note, diagnostics);
     if (parsedPitch === void 0) return void 0;
@@ -19169,32 +19311,33 @@ var MSharingNotationEngine = (() => {
         const isChord = child(node, "chord") !== void 0;
         const durationValue = Math.max(0, integer(textAt(node, "duration"), 0));
         const position = cursor;
-        const list = voices.get(voiceNumber) ?? [];
+        const voiceKey = `${staffNumber}:${voiceNumber}`;
+        const list = voices.get(voiceKey) ?? [];
         if (isChord) {
           const previous = list[list.length - 1];
           if (previous !== void 0) {
-            const next = noteToEvent(node, info.id, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+            const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
             if (next !== void 0) list[list.length - 1] = addChordTone(previous, next, diagnostics);
           } else {
             diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
           }
         } else {
-          const next = noteToEvent(node, info.id, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
           if (next !== void 0) {
             list.push(next);
             eventCount += 1;
             cursor = addFractions(cursor, fraction(durationValue, current.divisions * 4));
           }
         }
-        voices.set(voiceNumber, list);
+        voices.set(voiceKey, list);
       }
       const time = current.times.get(1);
       const length = time === void 0 ? void 0 : fraction(time.beats, time.beatUnit);
       for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
         const staffVoices = [];
-        const voiceNumbers = [...voices.keys()].sort((left, right) => left - right);
+        const voiceNumbers = [...voices.keys()].filter((key2) => key2.startsWith(`${staffNumber}:`)).map((key2) => Number(key2.slice(key2.indexOf(":") + 1))).sort((left, right) => left - right);
         for (const voiceNumber of voiceNumbers) {
-          const events = voices.get(voiceNumber) ?? [];
+          const events = voices.get(`${staffNumber}:${voiceNumber}`) ?? [];
           if (events.length === 0) continue;
           const sorted = [...events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
           staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}`, number: voiceNumber, events: sorted }));
@@ -19211,8 +19354,8 @@ var MSharingNotationEngine = (() => {
           ...length === void 0 ? {} : { length },
           attributes,
           voices: staffVoices,
-          ...directions.length === 0 ? {} : { directions },
-          ...chordSymbols.length === 0 ? {} : { chordSymbols },
+          ...staffNumber !== 1 || directions.length === 0 ? {} : { directions },
+          ...staffNumber !== 1 || chordSymbols.length === 0 ? {} : { chordSymbols },
           ...barlines.length === 0 ? {} : { barlines }
         });
         staffMeasures.get(staffNumber).push(measure);
@@ -19305,6 +19448,12 @@ var MSharingNotationEngine = (() => {
     if (filename.endsWith(".mscx") || /<([A-Za-z0-9_]+:)?museScore[\s>]/.test(text)) return readMuseScore(text, options);
     if (text.startsWith("<")) return readMusicXml(text, options);
     return { format: "unknown", diagnostics: [{ code: "UNSUPPORTED_FORMAT", severity: "error", message: "The file format is not in the supported reader set" }] };
+  }
+
+  // src/read/score.ts
+  function readScore(input, options = {}) {
+    const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
+    return readMusicFile(bytes, options);
   }
 
   // src/playback/timeline.ts

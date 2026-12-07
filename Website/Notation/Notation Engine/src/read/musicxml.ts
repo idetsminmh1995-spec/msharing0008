@@ -205,13 +205,14 @@ function parseBeam(note: XmlElement): string | undefined {
   return `${attribute(beam, "number") ?? "1"}:${state}`;
 }
 
-function eventId(partId: string, measureIndex: number, voice: number, eventIndex: number): string {
-  return `${partId}-m${measureIndex + 1}-v${voice}-e${eventIndex + 1}`;
+function eventId(partId: string, staffNumber: number, measureIndex: number, voice: number, eventIndex: number): string {
+  return `${partId}-s${staffNumber}-m${measureIndex + 1}-v${voice}-e${eventIndex + 1}`;
 }
 
 function noteToEvent(
   note: XmlElement,
   partId: string,
+  staffNumber: number,
   measureIndex: number,
   voiceNumber: number,
   eventIndex: number,
@@ -225,7 +226,7 @@ function noteToEvent(
     return undefined;
   }
   const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
-  const id = eventId(partId, measureIndex, voiceNumber, eventIndex);
+  const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
   if (isRest) return makeRest({ id, position, writtenDuration });
   const parsedPitch = parsePitch(note, diagnostics);
   if (parsedPitch === undefined) return undefined;
@@ -354,7 +355,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) staffMeasures.set(staffNumber, []);
 
   for (const [measureIndex, measureElement] of measureElements.entries()) {
-    const voices = new Map<number, ScoreEvent[]>();
+    const voices = new Map<string, ScoreEvent[]>();
     const directions: Direction[] = [];
     const chordSymbols: ChordSymbol[] = [];
     const barlines: Barline[] = [];
@@ -398,33 +399,37 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
       const isChord = child(node, "chord") !== undefined;
       const durationValue = Math.max(0, integer(textAt(node, "duration"), 0));
       const position = cursor;
-      const list = voices.get(voiceNumber) ?? [];
+      const voiceKey = `${staffNumber}:${voiceNumber}`;
+      const list = voices.get(voiceKey) ?? [];
       if (isChord) {
         const previous = list[list.length - 1];
         if (previous !== undefined) {
-          const next = noteToEvent(node, info.id, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+          const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
           if (next !== undefined) list[list.length - 1] = addChordTone(previous, next, diagnostics);
         } else {
           diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
         }
       } else {
-        const next = noteToEvent(node, info.id, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
+        const next = noteToEvent(node, info.id, staffNumber, measureIndex, voiceNumber, eventCount, position, current.divisions, diagnostics);
         if (next !== undefined) {
           list.push(next);
           eventCount += 1;
           cursor = addFractions(cursor, fraction(durationValue, current.divisions * 4));
         }
       }
-      voices.set(voiceNumber, list);
+      voices.set(voiceKey, list);
     }
 
     const time = current.times.get(1);
     const length = time === undefined ? undefined : fraction(time.beats, time.beatUnit);
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
       const staffVoices: Voice[] = [];
-      const voiceNumbers = [...voices.keys()].sort((left, right) => left - right);
+      const voiceNumbers = [...voices.keys()]
+        .filter((key) => key.startsWith(`${staffNumber}:`))
+        .map((key) => Number(key.slice(key.indexOf(":") + 1)))
+        .sort((left, right) => left - right);
       for (const voiceNumber of voiceNumbers) {
-        const events = voices.get(voiceNumber) ?? [];
+        const events = voices.get(`${staffNumber}:${voiceNumber}`) ?? [];
         if (events.length === 0) continue;
         const sorted = [...events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
         staffVoices.push(makeVoice({ id: `${info.id}-s${staffNumber}-m${measureIndex + 1}-v${voiceNumber}`, number: voiceNumber, events: sorted }));
@@ -441,8 +446,8 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         ...(length === undefined ? {} : { length }),
         attributes,
         voices: staffVoices,
-        ...(directions.length === 0 ? {} : { directions }),
-        ...(chordSymbols.length === 0 ? {} : { chordSymbols }),
+        ...(staffNumber !== 1 || directions.length === 0 ? {} : { directions }),
+        ...(staffNumber !== 1 || chordSymbols.length === 0 ? {} : { chordSymbols }),
         ...(barlines.length === 0 ? {} : { barlines }),
       });
       staffMeasures.get(staffNumber)!.push(measure);

@@ -100,10 +100,11 @@ export function glyph(font: BravuraFont, name: string): Glyph {
 
 export function glyphSvg(font: BravuraFont, name: string, options: GlyphSvgOptions = {}): string {
   const value = glyph(font, name);
-  const width = value.advanceWidth * value.unitsPerEm;
-  const height = (value.bBox.bBoxNE[1] - value.bBox.bBoxSW[1]) * value.unitsPerEm;
+  const unitsPerStaffSpace = value.unitsPerEm / 4;
+  const width = value.advanceWidth * unitsPerStaffSpace;
+  const height = (value.bBox.bBoxNE[1] - value.bBox.bBoxSW[1]) * unitsPerStaffSpace;
   if (!(width > 0) || !(height > 0)) throw new MissingGlyphError(name);
-  const top = value.bBox.bBoxNE[1] * value.unitsPerEm;
+  const top = value.bBox.bBoxNE[1] * unitsPerStaffSpace;
   const fill = options.fill ?? "currentColor";
   const className = options.className === undefined ? "" : ` class="${escapeAttribute(options.className)}"`;
   const label = options.ariaLabel === undefined ? "" : ` role="img" aria-label="${escapeAttribute(options.ariaLabel)}"`;

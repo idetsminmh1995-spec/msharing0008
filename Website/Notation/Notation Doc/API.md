@@ -47,7 +47,9 @@ library.glyphSvg("noteheadBlack", { size: 24 })
 ```
 
 A glyph missing from Bravura throws `MissingGlyphError` with code
-`MISSING_GLYPH`; it never falls back to a hand-drawn shape.
+`MISSING_GLYPH`; it never falls back to a hand-drawn shape. `glyphSvg()` uses
+SMuFL staff-space units (units-per-em / 4), so a glyph's viewBox contains the
+outline and the same call works for a 20 px toolbar icon.
 
 ## Font input
 
@@ -76,8 +78,13 @@ layoutScore(score, options?): LayoutResult
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
   ledger lines, articulations, dynamics, lyrics
 - `symbols` — clef, key signature, time signature, tempo/text
-- `beams`, `spans` (ties/slurs), `marks`, `lyrics`
+- `beams`, `spans` (ties/slurs, including chord tone ties), `marks`, `lyrics`
+- `measures[].barlines` — left/right barline style and repeat metadata
 - `diagnostics`
+
+Systems justify to the page width. Grand staves draw one brace per system;
+part names and measure numbers are symbols; voice 2+ is offset; custom staff
+line counts, `notehead`, and `stem` overrides are read from the model.
 
 `options.glyphs` accepts a `GlyphMetricsSource`; without it the pinned Bravura
 metadata supplies bounding boxes, anchors, and advances. The default layout is
@@ -106,12 +113,15 @@ same layout and options.
 ## Readers
 
 ```ts
+readScore(input, options?): ReadResult
 readMusicFile(bytes, options?): ReadResult
 readMusicXml(source, options?): ReadResult
 ```
 
-`ReadResult` carries `format` (`musicxml`, `mxl`, or `unknown`), an optional
-canonical `ScoreDocument`, and diagnostics. The MusicXML reader is bounded to
+`readScore()` accepts text or bytes and dispatches through `readMusicFile()`.
+`ReadResult` carries `format` (`musicxml`, `mxl`, `abc`, `mei`, `mscx`,
+`mscz`, `midi`, or `unknown`), an optional canonical `ScoreDocument`, an
+optional MIDI timeline, and diagnostics. The MusicXML reader is bounded to
 partwise scores; MXL reads the container rootfile or the first MusicXML/XML
 file in the ZIP. See `FORMAT_SUPPORT.md` for the declared subset and losses.
 
@@ -149,9 +159,11 @@ diagnostics. `PlaybackNote.sourceId` points back to the score event;
 ## Score rendering and source map (Phase 7)
 
 ```ts
-renderScore(score, options): { svg: string; sourceMap: RenderSourceEntry[] }
-renderLayoutDocument(layout, options): { svg: string; sourceMap: RenderSourceEntry[] }
+renderScore(score, options): RenderResult
+renderLayoutDocument(layout, options): RenderResult
 ```
+
+`RenderResult` is `{ svg, layout, sourceMap, diagnostics, version }`.
 
 `renderScore()` is the Writer score-display entry point. Every rendered
 note/chord/rest is wrapped in a `data-source-id` group and the returned

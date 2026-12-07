@@ -210,3 +210,57 @@ Implemented:
 
 Verification: 40 Notation Engine tests, 14 Writer tests, and 5 Video tests
 pass. `npm run release:check` completes successfully.
+
+## 2026-12-07 hardening pass — reader, glyph, and layout correctness
+
+**Status:** Complete and verified. This pass was driven by opening
+`simple.musicxml` and `grand.musicxml` in the Notation Editor, not by reading
+source alone.
+
+### Fixed
+
+- **Blank toolbar glyphs.** `glyphSvg()` used units-per-em for SMuFL
+  staff-space boxes, making the viewBox four times too large and drawing the
+  outline outside it. It now uses `unitsPerEm / 4`; the Writer toolbar asset
+  was regenerated. The quarter-note icon viewBox is now `0 0 332 1016` instead
+  of a 4× box that hid the note.
+- **Grand-staff reader duplication.** MusicXML voices were stored by voice
+  number only, so every staff received every event and event IDs collided.
+  Voices are now keyed by `staff:voice`, event IDs include the staff
+  (`part-staff-measure-voice-event`), and directions/chord symbols attach to
+  staff 1. `grand.musicxml` now reads with zero diagnostics and one event per
+  staff.
+- **Editor did not use the new reader.** `openLocalFile()` called the legacy
+  `parseMusicXml`. It now calls `MSharingNotationEngine.readMusicFile()`,
+  converts with `toWriterDocument()`, and accepts MusicXML, MXL, MuseScore
+  `.mscx/.mscz`, ABC, and MEI. MIDI is rejected with an explicit non-notation
+  message.
+- **Layout gaps visible on screen.** Systems now justify to the page width;
+  grand staves draw one brace; part names and measure numbers are labelled;
+  tempo/text directions become symbols; left/right repeat and final barlines
+  render; voice 2+ is offset; custom staff lines are carried;
+  `notehead`/`stem` overrides win; chord tone ties and chord slurs produce
+  spans.
+- **Contract gap.** `RenderResult` now returns `svg`, `layout`, `sourceMap`,
+  `diagnostics`, and `version`. `readScore()` is the text-or-bytes reader entry
+  point.
+
+### Verification
+
+- `npm run verify` in `Website/Notation/Notation Engine/`: 47 tests pass,
+  typecheck/build/browser bundle pass.
+- Writer workspace tests: 16 pass, including the canonical → Writer →
+  canonical round-trip and the new format picker contract.
+- Browser, local Editor:
+  - `simple.musicxml`: status names `musicxml`; 5 `data-source-id` events;
+    `120 BPM` and lyric `la` visible; slur drawn; toolbar note icons visible.
+  - `grand.musicxml`: status names `musicxml`; 2 `data-source-id` events (one
+    per staff); one brace at the left edge; both staves justified.
+- `readMusicFile(grand.musicxml)` diagnostics are empty.
+
+### Still open (recorded in the Plan, not claimed complete)
+
+Chord accidental columns, tuplet brackets/numbers, grace/cue notes, ornament and
+dynamic glyph runs, system-spanning tie/slur splits, part-group brackets,
+score title/composer on the sheet, percussion/TAB notation, MusicXML transpose
+application, and timewise MusicXML.

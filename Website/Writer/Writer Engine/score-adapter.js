@@ -81,7 +81,7 @@ function eventOf(event, engine) {
     ...(Array.isArray(event.ornaments) && event.ornaments.length > 0 ? { ornaments: event.ornaments } : {}),
     ...(Array.isArray(event.dynamics) && event.dynamics.length > 0 ? { dynamics: event.dynamics.map((value) => typeof value === "string" ? { value } : value) } : {}),
     ...(event.stem === "up" || event.stem === "down" ? { stem: event.stem } : {}),
-    ...(typeof event.notehead === "string" ? { notehead: event.notehead } : {}),
+    ...(typeof event.notehead === "string" && event.notehead.trim().length > 0 ? { notehead: event.notehead } : {}),
     ...(beam === undefined ? {} : { beam }),
   };
   if (event.kind === "rest") return engine.makeRest(common);
@@ -91,13 +91,57 @@ function eventOf(event, engine) {
     return engine.makeChord({
       ...common,
       pitches,
-      ...(Array.isArray(event.pitchTies) ? { toneTies: event.pitchTies.map((value) => value ? { start: value === "start", stop: value === "stop" } : undefined) } : {}),
+      ...(Array.isArray(event.pitchTies) ? { toneTies: event.pitchTies.map((value) => {
+        if (value === undefined || value === null) return undefined;
+        const start = value.tieStart === true || value.start === true || value === "start";
+        const stop = value.tieStop === true || value.stop === true || value === "stop";
+        return start || stop ? { ...(start ? { start: true } : {}), ...(stop ? { stop: true } : {}) } : undefined;
+      }) } : {}),
     });
   }
   if (event.kind === "unpitched") {
     return engine.makeNote({ ...common, pitch: pitchOf({ step: event.displayStep, octave: event.displayOctave }, engine) });
   }
   return engine.makeNote({ ...common, pitch: pitchOf(event.pitch, engine) });
+}
+
+function directionOf(direction, engine) {
+  const kind = direction.kind === "tempo" ? "tempo" : direction.kind === "dynamic" ? "dynamic" : direction.kind === "rehearsal" ? "rehearsal" : "text";
+  return {
+    id: String(direction.id ?? "direction"),
+    position: fractionOf(direction.onsetPosition, engine, { numerator: 0, denominator: 1 }),
+    kind,
+    value: String(direction.value ?? ""),
+  };
+}
+
+function barlineOf(barline, engine) {
+  const location = barline.location === "left" ? "left" : "right";
+  const repeat = barline.repeat && (barline.repeat.direction === "forward" || barline.repeat.direction === "backward")
+    ? { direction: barline.repeat.direction, ...(Number.isInteger(barline.repeat.times) ? { times: barline.repeat.times } : {}) }
+    : undefined;
+  return engine.makeBarline({
+    location,
+    ...(typeof barline.style === "string" && barline.style.length > 0 ? { style: barline.style } : {}),
+    ...(repeat === undefined ? {} : { repeat }),
+  });
+}
+
+function chordSymbolOf(symbol) {
+  const root = symbol.root ?? {};
+  const alter = Number(root.alter) === 1 ? "#" : Number(root.alter) === -1 ? "b" : "";
+  const quality = typeof symbol.quality === "string" && symbol.quality.length > 0 ? symbol.quality : "major";
+  return {
+    id: String(symbol.id ?? "chord-symbol"),
+    position: symbol.onsetPosition ?? { numerator: 0, denominator: 1 },
+    value: `${root.step ?? "C"}${alter} ${quality}`,
+  };
+}
+
+function navigationOf(control) {
+  const kind = ["da-capo", "dal-segno", "to-coda", "fine"].includes(control.kind) ? control.kind : undefined;
+  if (kind === undefined) return undefined;
+  return { kind, ...(typeof control.targetId === "string" && control.targetId.length > 0 ? { targetId: control.targetId } : {}) };
 }
 
 function measureOf(measure, engine) {
@@ -123,7 +167,84 @@ function measureOf(measure, engine) {
     length: engine.fraction(Number(meter.beats) || 4, Number(meter.beatUnit) || 4),
     attributes,
     voices: voices.length === 0 ? [engine.makeVoice({ id: `${measure.id ?? "measure"}-v1`, number: 1, events: [] })] : voices,
+    ...(Array.isArray(measure.directions) && measure.directions.length > 0 ? { directions: measure.directions.map((direction) => directionOf(direction, engine)) } : {}),
+    ...(Array.isArray(measure.barlines) && measure.barlines.length > 0 ? { barlines: measure.barlines.map((barline) => barlineOf(barline, engine)) } : {}),
+    ...(Array.isArray(measure.chordSymbols) && measure.chordSymbols.length > 0 ? { chordSymbols: measure.chordSymbols.map(chordSymbolOf) } : {}),
+    ...(Array.isArray(measure.navigationControls) ? { navigation: measure.navigationControls.map(navigationOf).filter((value) => value !== undefined) } : {}),
   });
+}
+
+
+function writerEvent(event) {
+  const common = {
+    id: event.id,
+    onsetPosition: event.position,
+    onset: event.position.numerator / event.position.denominator,
+    duration: event.duration,
+    ...(event.beam === undefined ? {} : { beam: event.beam }),
+    ...(event.stem === undefined ? {} : { stem: event.stem }),
+    ...(event.articulations === undefined ? {} : { articulations: event.articulations }),
+    ...(event.ornaments === undefined ? {} : { ornaments: event.ornaments }),
+    ...(event.dynamics === undefined ? {} : { dynamics: event.dynamics.map((dynamic) => dynamic.value) }),
+    ...(event.lyrics === undefined ? {} : { lyrics: event.lyrics.map((lyric) => lyric.text), lyricSyllables: event.lyrics }),
+    ...(event.slur?.start === true ? { slurStart: true } : {}),
+    ...(event.slur?.stop === true ? { slurStop: true } : {}),
+  };
+  if (event.kind === "rest") return { kind: "rest", ...common };
+  if (event.kind === "chord") {
+    return {
+      kind: "chord",
+      ...common,
+      pitches: event.tones.map((tone) => tone.pitch),
+      pitchTies: event.tones.map((tone) => tone.tie === undefined ? {} : { ...(tone.tie.start === true ? { tieStart: true } : {}), ...(tone.tie.stop === true ? { tieStop: true } : {}) }),
+    };
+  }
+  return {
+    kind: "note",
+    ...common,
+    pitch: event.pitch,
+    ...(event.tie?.start === true ? { tieStart: true } : {}),
+    ...(event.tie?.stop === true ? { tieStop: true } : {}),
+    ...(event.notehead === undefined || event.notehead === "" ? {} : { notehead: event.notehead }),
+  };
+}
+
+function writerMeasure(measure) {
+  const time = measure.attributes?.time;
+  return {
+    id: measure.id,
+    number: Number.isFinite(Number(measure.number)) ? Number(measure.number) : measure.number,
+    ...(measure.implicit === true ? { implicit: true } : {}),
+    ...(measure.length === undefined ? {} : { length: measure.length }),
+    meter: time ?? { beats: 4, beatUnit: 4 },
+    ...(measure.attributes?.clef === undefined ? {} : { clef: measure.attributes.clef }),
+    ...(measure.attributes?.key === undefined ? {} : { keySignature: measure.attributes.key }),
+    ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
+    ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position })) }),
+    ...(measure.barlines === undefined ? {} : { barlines: measure.barlines }),
+    ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major" })) }),
+    ...(measure.navigation === undefined ? {} : { navigationControls: measure.navigation }),
+    voices: measure.voices.map((voice) => ({ id: voice.id, number: voice.number, events: voice.events.map(writerEvent) })),
+  };
+}
+
+export function toWriterDocument(score) {
+  return {
+    schemaVersion: 1,
+    id: score.id,
+    title: score.title ?? "Untitled score",
+    ...(score.composer === undefined ? {} : { composer: score.composer }),
+    parts: score.parts.map((part) => ({
+      id: part.id,
+      name: part.name,
+      staves: part.staves.map((staff) => ({
+        id: staff.id,
+        name: part.name,
+        ...(staff.lines === undefined ? {} : { lines: staff.lines }),
+        measures: staff.measures.map(writerMeasure),
+      })),
+    })),
+  };
 }
 
 export function toCanonicalScore(document, engine, options = {}) {
@@ -139,6 +260,7 @@ export function toCanonicalScore(document, engine, options = {}) {
       staves: (part.staves ?? []).map((staff, staffIndex) => engine.makeStaff({
         id: String(staff.id ?? `staff-${staffIndex + 1}`),
         number: Number(staff.number) || staffIndex + 1,
+        ...(Number.isInteger(staff.lines) && staff.lines > 0 ? { lines: staff.lines } : {}),
         measures: (staff.measures ?? []).map((measure) => measureOf(measure, engine)),
       })),
     });

@@ -6,9 +6,11 @@ Writer owns its UI, editor state, toolbar, selection, and undo history. It calls
 the Notation Engine public API; it does not import internal modules.
 
 - Score data crossing the boundary is a `ScoreDocument`.
+- Writer opens files with `readMusicFile(bytes, options)` or
+  `readScore(input, options)`.
 - Writer renders with `renderScore(score, options)`.
 - Writer maps a selected SVG `data-source-id` through `RenderResult.sourceMap`.
-- Writer toolbar icons use `glyphSvg(name, options)`.
+- Writer toolbar icons use `createGlyphLibrary(bytes).glyphSvg(name, options)`.
 - Writer must not draw its own note, rest, clef, accidental, flag, or
   articulation SVG.
 

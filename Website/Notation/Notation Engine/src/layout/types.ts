@@ -62,6 +62,7 @@ export interface MeasureLayout {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly barlines: readonly import("../model.js").Barline[];
 }
 
 export interface NoteheadLayout {
@@ -130,7 +131,7 @@ export interface EventLayout {
 }
 
 export interface SymbolLayout {
-  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline";
+  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline" | "brace" | "part" | "measureNumber";
   readonly partId: string;
   readonly staffNumber: number;
   readonly measureIndex: number;

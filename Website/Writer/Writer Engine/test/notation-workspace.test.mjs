@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createNotationWorkspaceMarkup } from "../notation-workspace.js";
-import { toCanonicalScore } from "../score-adapter.js";
+import { toCanonicalScore, toWriterDocument } from "../score-adapter.js";
 import * as legacyEngine from "../../../Web/Web/notation-engine.js";
 import * as notationEngine from "../../../Notation/Notation Engine/dist/index.js";
 
@@ -136,7 +136,7 @@ test("Editor Open renders through the standalone Engine renderScore and source m
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url)), "utf8"),
   ]);
-  assert.match(host, /import \{ toCanonicalScore \} from "\.\/writer-score-adapter\.js"/);
+  assert.match(host, /import \{ toCanonicalScore, toWriterDocument \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
   assert.match(host, /globalThis\.MSharingNotationEngine/);
   assert.match(host, /renderScore\(canonical/);
   assert.match(host, /sourceMap: rendered\.sourceMap/);
@@ -163,19 +163,16 @@ test("legacy Writer documents convert to canonical scores and render with source
   assert.match(rendered.svg, /data-source-id="source-note"/);
 });
 
-test("Notation Lab picker is restored to its prior extension set", async () => {
+test("Notation Lab advertises every format the Engine reader can open", async () => {
   const [html, lab] = await Promise.all([
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-lab.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-lab.js", import.meta.url)), "utf8"),
   ]);
-  for (const extension of [".musicxml", ".xml", ".mxl", ".mid", ".midi"]) {
-    assert.ok(html.includes(extension), `File picker should retain ${extension}`);
-    assert.ok(lab.includes(extension.slice(1)), `Local handoff should retain ${extension}`);
+  for (const extension of [".musicxml", ".xml", ".mxl", ".mscx", ".mscz", ".abc", ".mei", ".mid", ".midi"]) {
+    assert.ok(html.includes(extension), `File picker should advertise ${extension}`);
+    assert.ok(lab.includes(extension.slice(1)), `Local handoff should accept ${extension}`);
   }
-  for (const extension of [".abc", ".mei", ".mscx", ".mscz"]) {
-    assert.ok(!html.includes(extension), `File picker should not advertise ${extension}`);
-    assert.ok(!lab.includes(extension.slice(1)), `Local handoff should not advertise ${extension}`);
-  }
+  assert.ok(lab.includes("MIDI is an event timeline"), "MIDI must be described as a non-notation format");
 });
 
 
@@ -217,4 +214,15 @@ test("Writer toolbar uses the published glyph map, not the low-level font signat
   const source = await readFile(new URL("notation-workspace.js", writerRoot), "utf8");
   assert.match(source, /globalThis\.WriterNotationGlyphs\?\.\[name\]/);
   assert.doesNotMatch(source, /MSharingNotationEngine\?\.glyphSvg/);
+});
+
+test("canonical reader output round-trips through the Writer document and keeps slurs", async () => {
+  const xml = await readFile(new URL("../../../Notation/Notation Engine/test/fixtures/simple.musicxml", import.meta.url), "utf8");
+  const read = notationEngine.readMusicFile(new TextEncoder().encode(xml), { filename: "simple.musicxml" });
+  assert.equal(read.format, "musicxml");
+  const writer = toWriterDocument(read.score);
+  const canonical = toCanonicalScore(writer, notationEngine);
+  const rendered = notationEngine.layoutScore(canonical);
+  assert.ok(rendered.spans.some((span) => span.kind === "slur"));
+  assert.ok(rendered.symbols.some((symbol) => symbol.kind === "tempo" && symbol.text === "120 BPM"));
 });

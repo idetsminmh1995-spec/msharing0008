@@ -35,7 +35,7 @@ test("glyph() reads SMuFL bbox, anchors, advance, and a real Bravura outline", (
 
 test("glyphSvg() flips the y-up Bravura outline into SVG space", () => {
   const svg = glyphSvg(font, "gClef", { size: 24, ariaLabel: "Treble clef" });
-  assert.match(svg, /viewBox="0 0 2684 7024"/);
+  assert.match(svg, /viewBox="0 0 671 1756"/);
   assert.match(svg, /width="24"/);
   assert.match(svg, /height="24"/);
   assert.match(svg, /aria-label="Treble clef"/);

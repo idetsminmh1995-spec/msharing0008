@@ -1,8 +1,8 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
-import type { Clef, Diagnostic, KeySignature, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, TimeSignature } from "../model.js";
+import type { Clef, Diagnostic, KeySignature, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import {
-  accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyph, restGlyph, staffStep, staffY,
+  accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
   BeamLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, LayoutOptions, LayoutResult,
@@ -70,9 +70,15 @@ function sameTime(left: TimeSignature | undefined, right: TimeSignature | undefi
   return left?.beats === right?.beats && left?.beatUnit === right?.beatUnit && left?.symbol === right?.symbol;
 }
 
+function sameTempo(left: Tempo | undefined, right: Tempo | undefined): boolean {
+  return left?.beatsPerMinute === right?.beatsPerMinute && left?.beatUnit === right?.beatUnit && left?.dots === right?.dots;
+}
+
 interface StaffEntry {
   readonly partId: string;
+  readonly partName: string;
   readonly staffNumber: number;
+  readonly lines: number;
   readonly measures: readonly Measure[];
   readonly attributes: readonly MeasureAttributes[];
   readonly clefs: readonly (Clef | undefined)[];
@@ -113,7 +119,7 @@ function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
           ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
         });
       }
-      entries.push({ partId: part.id, staffNumber: staff.number, measures: staff.measures, attributes, clefs, keys, times });
+      entries.push({ partId: part.id, partName: part.name, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times });
     }
   }
   return entries;
@@ -159,6 +165,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const eventLayouts = new Map<string, EventLayout>();
   const eventModels = new Map<string, EventRecord>();
   const beamBuckets = new Map<string, string[]>();
+  const shownPartNames = new Set<string>();
 
   const pageWidth = settings.pageWidth;
   const availableWidth = pageWidth - settings.margin * 2;
@@ -194,7 +201,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       cursorY = settings.margin;
     }
     const systemIndex = systems.length;
-    const systemWidth = measureIndexes.reduce((sum, index) => sum + (measureWidths[index] ?? settings.minMeasureWidth), 0);
+    const baseWidth = measureIndexes.reduce((sum, index) => sum + (measureWidths[index] ?? settings.minMeasureWidth), 0);
+    const systemWidth = baseWidth > 0 ? Math.max(baseWidth, availableWidth) : availableWidth;
+    const widthScale = baseWidth > 0 ? systemWidth / baseWidth : 1;
+    const widthFor = (index: number): number => (measureWidths[index] ?? settings.minMeasureWidth) * widthScale;
     const system: SystemLayout = {
       index: systemIndex,
       pageIndex,
@@ -222,13 +232,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         width: systemWidth,
         height: settings.staffHeight,
         lineSpacing,
-        lines: 5,
+        lines: entry.lines,
       });
     }
 
     let measureX = settings.margin;
     for (const [positionInSystem, measureIndex] of measureIndexes.entries()) {
-      const width = measureWidths[measureIndex] ?? settings.minMeasureWidth;
+      const width = widthFor(measureIndex);
       for (const entry of staffEntries) {
         const measure = entry.measures[measureIndex];
         if (measure === undefined) continue;
@@ -255,6 +265,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           y: staffTop,
           width,
           height: settings.staffHeight,
+          barlines: measure.barlines ?? [],
         };
         measures.push(measureLayout);
 
@@ -279,13 +290,43 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 3 * lineSpacing, glyphName: denominator });
           symbolX += Math.max(metrics(numerator).advanceWidth, metrics(denominator).advanceWidth) + 0.5;
         }
+        if (entry.staffNumber === 1) {
+          if (!shownPartNames.has(entry.partId)) {
+            shownPartNames.add(entry.partId);
+            symbols.push({ kind: "part", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 4.5 * lineSpacing, text: entry.partName });
+          }
+          symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
+        }
+        const previousTempo = previousIndex === undefined ? undefined : entry.attributes[previousIndex]?.tempo;
+        const tempo = measure.attributes?.tempo;
+        const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
+        if (entry.staffNumber === 1 && tempoDirection !== undefined) {
+          symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 3 * lineSpacing, text: `${tempoDirection.value} BPM` });
+        } else if (entry.staffNumber === 1 && tempo !== undefined && (firstInSystem || !sameTempo(tempo, previousTempo))) {
+          symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 3 * lineSpacing, text: `${tempo.beatsPerMinute} BPM` });
+        }
+        for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
+          if (direction.kind === "tempo") continue;
+          symbols.push({
+            kind: "text",
+            partId: entry.partId,
+            staffNumber: entry.staffNumber,
+            measureIndex,
+            systemIndex,
+            pageIndex,
+            x: measureX + 1,
+            y: direction.kind === "dynamic" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+            text: direction.value,
+          });
+        }
         const eventLeft = symbolX + 0.5;
         const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
 
         for (const voice of measure.voices) {
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+          const voiceOffset = voice.number > 1 ? (voice.number - 1) * 0.9 * lineSpacing : 0;
           for (const event of sorted) {
-            const x = eventLeft + fractionToNumber(event.position) * contentWidth;
+            const x = eventLeft + fractionToNumber(event.position) * contentWidth + voiceOffset;
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex });
@@ -301,19 +342,20 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               continue;
             }
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
+            const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => ({
               sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
               pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
-              glyphName: noteheadGlyph(base),
+              glyphName: headGlyph,
               x,
               y: staffY(pitchValue, clef, staffTop, settings.staffHeight),
-              bBox: metrics(noteheadGlyph(base)).bBox,
+              bBox: metrics(headGlyph).bBox,
             }));
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
             const middle = staffTop + 2 * lineSpacing;
-            const direction: "up" | "down" = (topY + bottomY) / 2 >= middle ? "up" : "down";
-            const headMetrics = metrics(noteheadGlyph(base));
+            const direction: "up" | "down" = event.stem ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
+            const headMetrics = metrics(headGlyph);
             const stemX = direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
             const stemLength = 3.5 * lineSpacing;
             const stem: StemLayout = direction === "up"
@@ -387,12 +429,24 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     if (model.kind === "rest") continue;
     const layout = eventLayouts.get(model.id);
     if (layout === undefined) continue;
-    if (model.kind === "note" && model.tie?.start === true) {
-      const next = findFollowing(eventModels, event, (candidate) => candidate.kind === "note" && candidate.tie?.stop === true && candidate.pitch.step === model.pitch.step && candidate.pitch.alter === model.pitch.alter && candidate.pitch.octave === model.pitch.octave);
-      if (next === undefined) diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${model.id} has no matching stop` });
-      else {
-        const target = eventLayouts.get(next.event.id);
-        if (target !== undefined) spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x + 0.4, y1: layout.y, x2: target.x - 0.4, y2: target.y, height: 0.8 });
+    const tieStarts = model.kind === "note"
+      ? (model.tie?.start === true ? [{ id: model.id, pitch: model.pitch }] : [])
+      : model.tones.filter((tone) => tone.tie?.start === true).map((tone) => ({ id: tone.id, pitch: tone.pitch }));
+    for (const tie of tieStarts) {
+      const next = findFollowing(eventModels, event, (candidate) => {
+        if (candidate.kind === "note") return candidate.tie?.stop === true && samePitch(candidate.pitch, tie.pitch);
+        if (candidate.kind === "chord") return candidate.tones.some((tone) => tone.tie?.stop === true && samePitch(tone.pitch, tie.pitch));
+        return false;
+      });
+      const sourceHead = layout.noteheads.find((head) => head.sourceId === tie.id) ?? layout.noteheads[0];
+      if (next === undefined || sourceHead === undefined) {
+        diagnostics.push({ code: "UNMATCHED_TIE_START", severity: "warning", message: `Tie starting at ${tie.id} has no matching stop` });
+        continue;
+      }
+      const target = eventLayouts.get(next.event.id);
+      const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
+      if (target !== undefined && targetHead !== undefined) {
+        spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8 });
       }
     }
     if (model.slur?.start === true) {
@@ -400,7 +454,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       if (next === undefined) diagnostics.push({ code: "UNMATCHED_SLUR_START", severity: "warning", message: `Slur starting at ${model.id} has no matching stop` });
       else {
         const target = eventLayouts.get(next.event.id);
-        if (target !== undefined) spans.push({ kind: "slur", fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: layout.y - 1.5, x2: target.x, y2: target.y - 1.5, height: 1.5 });
+        if (target !== undefined) {
+          const top = Math.min(...layout.noteheads.map((head) => head.y));
+          const targetTop = Math.min(...target.noteheads.map((head) => head.y));
+          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5 });
+        }
       }
     }
   }
@@ -417,6 +475,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   }
 
   return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, marks, lyrics, diagnostics };
+}
+
+function samePitch(left: { step: string; alter: number; octave: number }, right: { step: string; alter: number; octave: number }): boolean {
+  return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
+}
+
+function samePitchText(left: string, right: { step: string; alter: number; octave: number }): boolean {
+  const alter = right.alter >= 0 ? "#".repeat(right.alter) : "b".repeat(-right.alter);
+  return left === `${right.step}${alter}${right.octave}`;
 }
 
 function findFollowing(

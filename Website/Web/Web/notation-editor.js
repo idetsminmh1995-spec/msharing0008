@@ -6,7 +6,6 @@ import {
   createScore,
   duration,
   effectiveTimingDuration,
-  parseMusicXml,
   redo,
   timingPosition,
   undo,
@@ -19,7 +18,7 @@ import {
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js";
-import { toCanonicalScore } from "./writer-score-adapter.js";
+import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=2026-12-07f";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
 const HANDOFF_DB_NAME = "msharing-notation-editor-local";
@@ -461,28 +460,33 @@ function handleEditorControl(id) {
 
 async function openLocalFile(file) {
   const extension = file.name.split(".").pop()?.toLowerCase();
-  if (extension === "mxl") return showFileFailure("Compressed MusicXML (.mxl) is not supported. Choose a raw .xml or .musicxml file.");
-  if (["mid", "midi"].includes(extension)) return showFileFailure("MIDI is not a notation import format here. Choose raw .xml or .musicxml MusicXML.");
-  if (!new Set(["xml", "musicxml"]).has(extension)) return showFileFailure("Choose a raw .xml or .musicxml MusicXML file.");
+  const textFormats = new Set(["xml", "musicxml", "mscx", "abc", "mei"]);
+  const binaryFormats = new Set(["mxl", "mscz"]);
+  if (["mid", "midi"].includes(extension)) return showFileFailure("MIDI is an event timeline, not a notation document. Choose MusicXML, MXL, MuseScore, ABC, or MEI.");
+  if (!textFormats.has(extension) && !binaryFormats.has(extension)) {
+    return showFileFailure("Choose MusicXML (.xml/.musicxml), compressed MusicXML (.mxl), MuseScore (.mscx/.mscz), ABC (.abc), or MEI (.mei).");
+  }
   try {
-    const source = await file.text();
-    const parsed = parseMusicXml(source);
+    const input = binaryFormats.has(extension) ? new Uint8Array(await file.arrayBuffer()) : new TextEncoder().encode(await file.text());
+    const reader = globalThis.MSharingNotationEngine;
+    if (typeof reader?.readMusicFile !== "function") throw new Error("The Notation Engine reader is not loaded.");
+    const parsed = reader.readMusicFile(input, { filename: file.name });
     diagnostics = [...parsed.diagnostics];
-    if (!parsed.document || parsed.diagnostics.some((item) => item.severity === "error")) {
+    if (parsed.format === "midi" || parsed.score === undefined || parsed.diagnostics.some((item) => item.severity === "error")) {
       documentModel = null;
       history = null;
       sourceLabel = file.name;
-      status = "This file was not opened: only valid score-partwise MusicXML in the Engine's supported subset is accepted.";
+      status = "This file was not opened: the reader reported an error in the Engine's supported subset.";
       render();
       return;
     }
-    documentModel = parsed.document;
+    documentModel = toWriterDocument(parsed.score);
     history = createHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;
     composer = "";
     sourceLabel = file.name;
-    status = "MusicXML was read locally and rendered through the Notation Engine. No file was uploaded.";
+    status = `${parsed.format} was read locally by the Notation Engine reader. No file was uploaded.`;
     persistDraft();
     render();
   } catch (error) {

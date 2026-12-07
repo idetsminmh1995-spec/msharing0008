@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { readMusicFile, readMusicXml } from "../dist/index.js";
+import { readMusicFile, readMusicXml, readScore } from "../dist/index.js";
 
 const simple = readFileSync(fileURLToPath(new URL("./fixtures/simple.musicxml", import.meta.url)), "utf8");
 const grand = readFileSync(fileURLToPath(new URL("./fixtures/grand.musicxml", import.meta.url)), "utf8");
@@ -55,6 +55,9 @@ test("MusicXML grand staff assigns notes to both staves", () => {
   assert.equal(result.score.parts[0].staves[1].measures[0].attributes.clef.sign, "F");
   assert.equal(result.score.parts[0].staves[0].measures[0].voices[0].events[0].pitch.step, "C");
   assert.equal(result.score.parts[0].staves[1].measures[0].voices[0].events[0].pitch.step, "C");
+  assert.equal(result.score.parts[0].staves[0].measures[0].voices.length, 1);
+  assert.equal(result.score.parts[0].staves[1].measures[0].voices.length, 1);
+  assert.notEqual(result.score.parts[0].staves[0].measures[0].voices[0].events[0].id, result.score.parts[0].staves[1].measures[0].voices[0].events[0].id);
 });
 
 test("MXL is read through its container rootfile", () => {
@@ -75,4 +78,10 @@ test("malformed and unsupported input is bounded and never throws", () => {
   assert.equal(unsupported.diagnostics[0].code, "UNSUPPORTED_FORMAT");
   const tooLarge = readMusicFile(new Uint8Array(4), { maxBytes: 1 });
   assert.equal(tooLarge.diagnostics[0].code, "FILE_TOO_LARGE");
+});
+
+test("readScore dispatches text and bytes through the same reader", () => {
+  const xml = readFileSync(new URL("./fixtures/simple.musicxml", import.meta.url), "utf8");
+  assert.equal(readScore(xml, { filename: "simple.musicxml" }).format, "musicxml");
+  assert.equal(readScore(new TextEncoder().encode(xml), { filename: "simple.musicxml" }).format, "musicxml");
 });
