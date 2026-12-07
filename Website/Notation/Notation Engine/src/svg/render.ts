@@ -44,14 +44,14 @@ function systemGeometry(score: ScoreDocument, layout: LaidOutScore, system: Syst
   });
 }
 
-function renderGeometry(geometry: NotationGeometry, system: SystemLayout, textFontFamily: string, lyricsOut: string[]): string[] {
+function renderGeometry(geometry: NotationGeometry, system: SystemLayout, textFontFamily: string, lyricsOut: string[], readingOrder: { value: number }): string[] {
   const out: string[] = [];
   for (const clef of geometry.clefs) {
     out.push(`<g data-clef="${escapeAttribute(clef.glyphName)}" data-staff="${clef.staffNumber}" transform="translate(${number(clef.x)} ${number(clef.y)})"><path data-glyph="${escapeAttribute(clef.glyphName)}" d="${clef.path}" fill="black"/></g>`);
   }
   for (const note of geometry.notes) {
     const parts: string[] = [];
-    parts.push(`<g data-source-id="${escapeAttribute(note.sourceId)}" data-event-id="${escapeAttribute(note.eventId)}" aria-label="Note ${escapeAttribute(note.sourceId)}">`);
+    parts.push(`<g data-source-id="${escapeAttribute(note.sourceId)}" data-event-id="${escapeAttribute(note.eventId)}" data-reading-order="${readingOrder.value += 1}" role="group" aria-label="Note ${escapeAttribute(note.sourceId)}">`);
     parts.push(`<title>${escapeText(`Note ${note.sourceId}`)}</title>`);
     parts.push(`<path data-glyph="${escapeAttribute(note.notehead.glyphName)}" d="${note.notehead.path}" transform="translate(${number(note.notehead.x)} ${number(note.notehead.y)})" fill="black"/>`);
     if (note.stem !== undefined) parts.push(`<line data-stem="1" x1="${number(note.stem.x)}" y1="${number(note.stem.y1)}" x2="${number(note.stem.x)}" y2="${number(note.stem.y2)}" stroke="black" stroke-width="${number(note.stem.thickness)}"/>`);
@@ -63,7 +63,7 @@ function renderGeometry(geometry: NotationGeometry, system: SystemLayout, textFo
     out.push(parts.join(""));
   }
   for (const rest of geometry.rests) {
-    out.push(`<g data-source-id="${escapeAttribute(rest.sourceId)}" data-event-id="${escapeAttribute(rest.eventId)}" aria-label="Rest ${escapeAttribute(rest.sourceId)}"><title>${escapeText(`Rest ${rest.sourceId}`)}</title><path data-glyph="${escapeAttribute(rest.glyphName)}" d="${rest.path}" transform="translate(${number(rest.x)} ${number(rest.y)})" fill="black"/></g>`);
+    out.push(`<g data-source-id="${escapeAttribute(rest.sourceId)}" data-event-id="${escapeAttribute(rest.eventId)}" data-reading-order="${readingOrder.value += 1}" role="group" aria-label="Rest ${escapeAttribute(rest.sourceId)}"><title>${escapeText(`Rest ${rest.sourceId}`)}</title><path data-glyph="${escapeAttribute(rest.glyphName)}" d="${rest.path}" transform="translate(${number(rest.x)} ${number(rest.y)})" fill="black"/></g>`);
   }
   for (const beam of geometry.beams) {
     out.push(`<line data-beam="${beam.beamIndex}" x1="${number(beam.x1)}" y1="${number(beam.y1)}" x2="${number(beam.x2)}" y2="${number(beam.y2)}" stroke="black" stroke-width="${number(beam.thickness)}"/>`);
@@ -89,6 +89,7 @@ export function renderSvg(score: ScoreDocument, options?: RenderOptions): SvgRes
   const textFontFamily = options?.textFontFamily ?? "serif";
   const totalHeight = layout.pages.length === 0 ? 0 : layout.pages.length * (layout.pages[0]!.height + pageGap) - pageGap;
   const body: string[] = [];
+  const readingOrder = { value: 0 };
   for (const page of layout.pages) {
     const pageOffset = page.index * (page.height + pageGap);
     body.push(`<g data-page="${page.index + 1}" transform="translate(0 ${number(pageOffset)})">`);
@@ -97,7 +98,7 @@ export function renderSvg(score: ScoreDocument, options?: RenderOptions): SvgRes
       const geometry = systemGeometry(score, layout, system);
       diagnostics.push(...geometry.diagnostics);
       const lyrics: string[] = [];
-      const content = renderGeometry(geometry, system, textFontFamily, lyrics);
+      const content = renderGeometry(geometry, system, textFontFamily, lyrics, readingOrder);
       body.push(`<g data-system="${system.index + 1}" transform="translate(${number(system.x)} ${number(system.y + system.height)}) scale(1,-1)">`);
       for (const placement of system.staffPlacements) {
         const center = system.y + system.height - placement.centerY;
@@ -112,8 +113,9 @@ export function renderSvg(score: ScoreDocument, options?: RenderOptions): SvgRes
     body.push("</g>");
   }
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(layout.pages[0]?.width ?? 0)} ${number(totalHeight)}" width="${number(layout.pages[0]?.width ?? 0)}" height="${number(totalHeight)}" role="img" aria-label="${escapeAttribute(score.title ?? score.id)}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(layout.pages[0]?.width ?? 0)} ${number(totalHeight)}" width="${number(layout.pages[0]?.width ?? 0)}" height="${number(totalHeight)}" role="img" aria-label="${escapeAttribute(score.title ?? score.id)}" focusable="false">`,
     `<title>${escapeText(score.title ?? score.id)}</title>`,
+    `<desc>${escapeText(`Notation score with ${layout.pages.length} page(s) and ${layout.systems.length} system(s).`)}</desc>`,
     ...body,
     "</svg>",
   ].join("");

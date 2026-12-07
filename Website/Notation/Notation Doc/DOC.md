@@ -576,3 +576,68 @@ measure/event limits are covered.
 
 Phase 9 (quality hardening and release) starts only after the owner says it is
 ready, per Section 11 of the plan.
+
+## Phase 9 — Quality hardening and release (2026-12-07)
+
+**Status:** Complete.
+
+### Files
+
+- `scripts/check-style.mjs` — LF/UTF-8/final-newline/trailing-whitespace/tab
+  policy and a no-console-output check for `src/`.
+- `scripts/release-check.mjs` — root export, `dist/` artifacts, npm pack
+  contents, public API version, runtime dependency list, and remote-reference
+  check.
+- `scripts/benchmark.mjs` — measured small/medium/large performance budgets.
+- `test/property.test.mjs` — exact fraction arithmetic, deterministic
+  serialization/round-trip, timeline/geometry/layout/SVG determinism.
+- `test/golden.test.mjs` and `test/fixtures/golden/phase2.json` — golden hashes
+  for the canonical fixture.
+- `test/fuzz.test.mjs` — random/malformed input and resource-limit checks.
+- `test/a11y.test.mjs` — labelled SVG, description, text fallback, and reading
+  order.
+- `Website/Notation/Notation Doc/FORMAT_SUPPORT.md`,
+  `PERFORMANCE.md`, and `DEPENDENCIES.md`.
+
+### Verification
+
+```text
+npm run verify
+  lint/style -> pass
+  typecheck -> pass
+  build -> pass
+  glyphs:check -> pass
+  test -> 104 passed, 0 failed
+  release:check -> pass
+```
+
+Measured performance is recorded in `PERFORMANCE.md`; the benchmark command
+fails if any operation exceeds its published budget. Small/medium/large scores
+are measured for serialization, timeline, geometry, layout, SVG, and
+display-sound consistency. No performance compliance is claimed without those
+measurements.
+
+The SVG now carries `role="img"`, an `aria-label`, a `<title>`, a `<desc>`,
+`focusable="false"`, per-note/rest `role="group"` and `aria-label`, and a
+monotonic `data-reading-order`.
+
+### Format matrix and limitations
+
+`FORMAT_SUPPORT.md` lists each format's direction, fidelity, supported fields,
+known losses, fixtures, and verification command. `DEPENDENCIES.md` records
+runtime/development dependencies and provenance. The release remains a bounded
+engine: no writing/export, PDF, audio, video, or full-format guarantee is
+claimed. The reader subsets and their losses are documented in the matrix and
+in the Phase 8 record.
+
+### Release state
+
+- Package version and public API version: `1.0.0`.
+- Package export: one root entry point; npm package contains `dist/` only.
+- Reproducible install command: `npm ci`, then `npm run verify`.
+- Working tree and release commands pass as recorded above.
+
+### Next step
+
+Release review and owner acceptance. Further formats or programmatic score
+changes require a new scoped phase and gate.

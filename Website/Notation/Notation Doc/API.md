@@ -1,6 +1,6 @@
 # M Sharing Notation Engine — Public API
 
-**API version:** `0.8.0`
+**API version:** `1.0.0`
 **Score schema version:** `1`
 **Reader version:** `0.2.0`
 **Timeline version:** `0.1.0`
@@ -260,7 +260,35 @@ plain MusicXML and `.mxl`.
 
 ## Dependencies
 
-- `fflate` `0.8.3` — MIT, runtime DEFLATE decoder for `.mxl`.
-- `esbuild` `0.28.2` — MIT, development-only browser bundler.
+- Runtime: `fflate` `0.8.3` (MIT), the DEFLATE decoder for `.mxl` and `.mscz`.
+- Development: `esbuild` `0.28.2` (MIT), `opentype.js` `2.0.0` (MIT),
+  `typescript` `5.7.2` (Apache-2.0), and `@types/node` `22.10.2` (MIT).
+- Bravura `1.482` is a pinned asset under SIL OFL 1.1.
 
-No font, network, audio, or UI dependency is part of the core.
+No network, audio, UI, or font package is part of the runtime. Full provenance
+and license notes are in `DEPENDENCIES.md` and `BRAVURA_LICENSE.md`.
+
+
+## Quality and release
+
+The release commands are:
+
+```bash
+npm ci
+npm run verify
+npm run bench
+npm run release:check
+```
+
+`verify` runs the style/format policy, typecheck, build, Bravura checks, the
+full test suite, and the release check. Tests cover unit values, integration
+paths, generated-score property tests, golden score/timeline/geometry/layout/SVG
+hashes, malformed-input fuzzing, resource limits, and SVG accessibility and
+reading order. `bench` writes measured small/medium/large results to
+`PERFORMANCE.md`; `release:check` verifies the root export, `dist/` artifacts,
+the npm pack contents, the public API version, runtime dependency list, and the
+absence of remote references in the shipped bundle.
+
+The format support matrix, known losses, fixtures, and verification commands are
+in `FORMAT_SUPPORT.md`. Dependency licenses and provenance are in
+`DEPENDENCIES.md`.
