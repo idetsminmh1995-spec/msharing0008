@@ -98,7 +98,7 @@ class Reader {
 
 function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], controllerChanges: MidiControllerChange[], diagnostics: Diagnostic[]): MidiTrack {
   let tick = 0;
-  let runningStatus = 0;
+  let runningStatus: number | undefined;
   let name: string | undefined;
   let eventCount = 0;
   const open = new Map<string, { startTick: number; velocity: number }>();
@@ -106,9 +106,10 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
   while (reader.offset < trackEnd) {
     tick += reader.varlen();
     let status = reader.peek();
-    if (status < 0x80) status = runningStatus;
-    else reader.byte();
-    if (status === 0) throw new RangeError("MIDI running status has no previous status");
+    if (status < 0x80) {
+      if (runningStatus === undefined) throw new RangeError("MIDI running status has no previous status");
+      status = runningStatus;
+    } else reader.byte();
     runningStatus = status;
     eventCount += 1;
     if (status === 0xff) {
@@ -127,6 +128,12 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
         keySignatures.push({ tick, fifths: signed, mode: reader.bytes[start + 1] === 1 ? "minor" : "major" });
       }
       reader.skip(length);
+      continue;
+    }
+    if (status === 0xf0 || status === 0xf7) {
+      const length = reader.varlen();
+      reader.skip(length);
+      runningStatus = undefined;
       continue;
     }
     const kind = status & 0xf0;

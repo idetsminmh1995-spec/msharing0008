@@ -622,3 +622,12 @@ through metronome bell, shaker through open surdo), with high percussion on
 ledger positions and the two surdos on the low F line.
 
 Verification: `npm test` passes **99/99** tests.
+
+## 2026-12-07 — MIDI SysEx is skipped
+
+The track reader consumes a SysEx message's variable-length payload, clears
+running status and continues to the next event. A GM2/XG/GS reset or device
+message no longer stops the file from loading; the kit maps themselves are
+still not applied.
+
+Verification: `npm test` passes **100/100** tests.

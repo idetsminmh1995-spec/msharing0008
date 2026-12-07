@@ -19651,7 +19651,7 @@ var MSharingNotationEngine = (() => {
   };
   function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics) {
     let tick = 0;
-    let runningStatus = 0;
+    let runningStatus;
     let name;
     let eventCount = 0;
     const open = /* @__PURE__ */ new Map();
@@ -19659,9 +19659,10 @@ var MSharingNotationEngine = (() => {
     while (reader.offset < trackEnd) {
       tick += reader.varlen();
       let status = reader.peek();
-      if (status < 128) status = runningStatus;
-      else reader.byte();
-      if (status === 0) throw new RangeError("MIDI running status has no previous status");
+      if (status < 128) {
+        if (runningStatus === void 0) throw new RangeError("MIDI running status has no previous status");
+        status = runningStatus;
+      } else reader.byte();
       runningStatus = status;
       eventCount += 1;
       if (status === 255) {
@@ -19683,6 +19684,12 @@ var MSharingNotationEngine = (() => {
           keySignatures.push({ tick, fifths: signed, mode: reader.bytes[start + 1] === 1 ? "minor" : "major" });
         }
         reader.skip(length);
+        continue;
+      }
+      if (status === 240 || status === 247) {
+        const length = reader.varlen();
+        reader.skip(length);
+        runningStatus = void 0;
         continue;
       }
       const kind = status & 240;

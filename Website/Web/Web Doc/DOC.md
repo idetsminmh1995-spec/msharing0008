@@ -1269,3 +1269,8 @@ tests are **99/99**. Production pages load `notation-engine-public.js?v=2026-12-
 
 GM2's added percussion keys 27-34 and 82-87 now have staff positions and
 noteheads. Engine tests are **99/99**. Production pages load `notation-engine-public.js?v=2026-12-07bb`.
+
+## 2026-12-07 — MIDI SysEx is skipped
+
+MIDI SysEx messages are now skipped safely instead of stopping the reader.
+Engine tests are **100/100**. Production pages load `notation-engine-public.js?v=2026-12-07bc`.

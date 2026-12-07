@@ -138,6 +138,20 @@ test("a MIDI track with two programs becomes two generated parts", () => {
   assert.equal(score.parts[1].staves[0].measures[0].voices[0].events.length, 1);
 });
 
+test("a MIDI SysEx message is skipped without losing the following note", () => {
+  const bytes = [];
+  const u16 = (value) => bytes.push((value >> 8) & 255, value & 255);
+  const u32 = (value) => bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255);
+  const sysex = [0x00, 0xf0, 0x05, 0x7e, 0x7f, 0x09, 0x01, 0xf7];
+  const note = [0x00, 0x90, 0x3c, 0x64, 0x83, 0x60, 0x80, 0x3c, 0x40, 0x00, 0xff, 0x2f, 0x00];
+  const track = [...sysex, ...note];
+  bytes.push(0x4d, 0x54, 0x68, 0x64); u32(6); u16(0); u16(1); u16(480);
+  bytes.push(0x4d, 0x54, 0x72, 0x6b); u32(track.length); bytes.push(...track);
+  const parsed = readMidiFile(new Uint8Array(bytes));
+  assert.equal(parsed.midi.notes.length, 1);
+  assert.equal(parsed.midi.notes[0].note, 60);
+});
+
 test("a guitar profile writes an octave above the sounding MIDI pitch", () => {
   const score = midiToScore(midiFile({ programChanges: [{ track: 0, channel: 0, tick: 0, program: 24 }] }));
   const event = score.parts[0].staves[0].measures[0].voices[0].events[0];

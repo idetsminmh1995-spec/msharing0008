@@ -493,6 +493,13 @@ format-matrix checks are in the suite.
   two surdos on the low F line. A GM2 drum note gets a notehead and a staff
   position instead of an unpositioned fallback.
 
+## 5aa. 2026-12-07 MIDI SysEx is skipped
+
+- **A SysEx message is skipped, not treated as an error.** The track reader
+  consumes the variable-length payload, clears running status, and continues
+  to the next event. A GM2/XG/GS reset or device message therefore no longer
+  stops the file from loading; the kit maps themselves are still not applied.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -511,8 +518,8 @@ format-matrix checks are in the suite.
   are beat groups, not the source file's original grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
-  GM2 percussion keys are mapped; XG/GS drum-bank extensions and their SysEx
-  kit maps are not read.
+  GM2 percussion keys are mapped and SysEx messages are skipped safely;
+  XG/GS drum-bank extensions and their SysEx kit maps are not applied.
 - MusicXML percussion without `<midi-unpitched>` infers both its notehead and
   its GM sounding key from the display pitch; an ambiguous display pitch picks
   the first head-bearing GM entry.
