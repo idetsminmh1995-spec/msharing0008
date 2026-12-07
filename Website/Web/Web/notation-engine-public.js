@@ -17601,9 +17601,14 @@ var MSharingNotationEngine = (() => {
       const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
       const stemLength = 3.5 * lineSpacing;
       const beamY = direction === "up" ? topY - stemLength : bottomY + stemLength;
+      const stemOffsets = /* @__PURE__ */ new Map();
       for (const layout of layouts) {
         const head = layout.noteheads[0];
-        const stemX = layout.stem?.x ?? (direction === "up" ? layout.x + (head?.bBox.bBoxNE[0] ?? 0) * lineSpacing : layout.x + (head?.bBox.bBoxSW[0] ?? 0) * lineSpacing);
+        const offset = direction === "up" ? head?.bBox.bBoxNE[0] ?? 0 : head?.bBox.bBoxSW[0] ?? 0;
+        stemOffsets.set(layout.x, direction === "up" ? Math.max(stemOffsets.get(layout.x) ?? -Infinity, offset) : Math.min(stemOffsets.get(layout.x) ?? Infinity, offset));
+      }
+      for (const layout of layouts) {
+        const stemX = layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
         replaceEvent(layout.eventId, {
           ...layout,
           stem: direction === "up" ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }

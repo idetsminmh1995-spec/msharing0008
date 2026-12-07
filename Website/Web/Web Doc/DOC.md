@@ -1123,11 +1123,13 @@ overlapping hi-hat variants do not draw two x's. Percussion eighths beam in
 half-measure groups, and every beam group gets one stem direction and one beam
 height; before this, a kick stem down plus a hi-hat stem up averaged the beam
 to y=21.3 inside the staff, and now the same group puts the beam at y=14 above
-the staff.
+the staff. An up-stem attaches to the right edge of its notehead (and a shared
+kick/hi-hat onset uses one right-edge stem), matching the reference's blue
+link.
 
 The Editor SVG grows to 880px wide on a desktop viewport, and the tempo mark
 uses a 1.9-space label one staff space higher, so `♩ = 90` reads as the
 metronome mark the reference asks for. Engine verification: 57 tests pass,
 release check 5/5, and the production editor loads
-`notation-engine-public.js?v=2026-12-07aa` with
+`notation-engine-public.js?v=2026-12-07ab` with
 `writer-notation-workspace.css?v=2026-12-07u`.

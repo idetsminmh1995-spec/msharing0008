@@ -640,11 +640,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const stemLength = 3.5 * lineSpacing;
     const beamY = direction === "up" ? topY - stemLength : bottomY + stemLength;
+    const stemOffsets = new Map<number, number>();
     for (const layout of layouts) {
       const head = layout.noteheads[0];
-      const stemX = layout.stem?.x ?? (direction === "up"
-        ? layout.x + (head?.bBox.bBoxNE[0] ?? 0) * lineSpacing
-        : layout.x + (head?.bBox.bBoxSW[0] ?? 0) * lineSpacing);
+      const offset = direction === "up" ? head?.bBox.bBoxNE[0] ?? 0 : head?.bBox.bBoxSW[0] ?? 0;
+      stemOffsets.set(layout.x, direction === "up"
+        ? Math.max(stemOffsets.get(layout.x) ?? -Infinity, offset)
+        : Math.min(stemOffsets.get(layout.x) ?? Infinity, offset));
+    }
+    for (const layout of layouts) {
+      const stemX = layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
       replaceEvent(layout.eventId, {
         ...layout,
         stem: direction === "up"

@@ -281,7 +281,8 @@ source alone.
   attached to the hi-hat at the same onset. Automatic percussion beaming uses
   half-measure groups in simple meters (4/4 -> four eighth notes per beam),
   includes quarter-note kick events that coincide with a beamed eighth, and
-  keeps the hi-hat/kick stem fixed across the group. A MIDI track named
+  keeps the hi-hat/kick stem fixed across the group and attaches an up-stem
+  to the right edge of its notehead. A MIDI track named
   `Drums`, `Drum Kit`, or `Percussion` is treated as a drum staff even when its
   channel is not 10, and duplicate drum hits at one onset that map to the same
   display position collapse to one notehead. The tempo mark is drawn larger
