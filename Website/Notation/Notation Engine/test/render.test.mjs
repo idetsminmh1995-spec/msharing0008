@@ -464,3 +464,18 @@ test("non-arpeggiate, ottava and pedal draw their bracket and spanners", () => {
   assert.match(result.svg, /8va/);
   assert.match(result.svg, /Ped\./);
 });
+
+test("figured bass renders below the staff as its own text class", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    figuredBass: [{ id: "fb1", position: fraction(0, 4), value: "6 4", placement: "below" }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const score = makeScore({ id: "score", parts: [makePart({ id: "p1", name: "Piano", staves: [makeStaff({ id: "s1", number: 1, measures: [measure] })] })] });
+  const layout = layoutScore(score);
+  const staff = layout.staves[0];
+  assert.ok((layout.figuredBass[0]?.y ?? 0) > (staff?.y ?? 0));
+  const svg = renderLayoutSvg(layout, { glyphs });
+  assert.match(svg, /class="figured-bass"/);
+  assert.match(svg, />6 4</);
+});

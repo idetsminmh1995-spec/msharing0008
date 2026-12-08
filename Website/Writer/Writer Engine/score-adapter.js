@@ -160,6 +160,15 @@ function chordSymbolOf(symbol) {
   };
 }
 
+function figuredBassOf(figured) {
+  return {
+    id: String(figured.id ?? "figured-bass"),
+    position: figured.onsetPosition ?? figured.position ?? { numerator: 0, denominator: 1 },
+    value: String(figured.value ?? ""),
+    ...(figured.placement === "above" || figured.placement === "below" ? { placement: figured.placement } : {}),
+  };
+}
+
 function navigationOf(control) {
   const kind = ["da-capo", "dal-segno", "to-coda", "fine", "segno", "coda"].includes(control.kind) ? control.kind : undefined;
   if (kind === undefined) return undefined;
@@ -198,6 +207,7 @@ function measureOf(measure, engine) {
     ...(Array.isArray(measure.directions) && measure.directions.length > 0 ? { directions: measure.directions.map((direction) => directionOf(direction, engine)) } : {}),
     ...(Array.isArray(measure.barlines) && measure.barlines.length > 0 ? { barlines: measure.barlines.map((barline) => barlineOf(barline, engine)) } : {}),
     ...(Array.isArray(measure.chordSymbols) && measure.chordSymbols.length > 0 ? { chordSymbols: measure.chordSymbols.map(chordSymbolOf) } : {}),
+    ...(Array.isArray(measure.figuredBass) && measure.figuredBass.length > 0 ? { figuredBass: measure.figuredBass.map(figuredBassOf) } : {}),
     ...(Array.isArray(measure.navigationControls) ? { navigation: measure.navigationControls.map(navigationOf).filter((value) => value !== undefined) } : {}),
   });
 }
@@ -273,6 +283,7 @@ function writerMeasure(measure) {
     ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position, ...(direction.placement === undefined ? {} : { placement: direction.placement }), ...(direction.octaveShift === undefined ? {} : { octaveShift: direction.octaveShift }), ...(direction.pedal === undefined ? {} : { pedal: direction.pedal }) })) }),
     ...(measure.barlines === undefined ? {} : { barlines: measure.barlines }),
     ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, value: symbol.value, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major", ...(symbol.placement === undefined ? {} : { placement: symbol.placement }) })) }),
+    ...(measure.figuredBass === undefined ? {} : { figuredBass: measure.figuredBass.map((figured) => ({ id: figured.id, onsetPosition: figured.position, value: figured.value, ...(figured.placement === undefined ? {} : { placement: figured.placement }) })) }),
     ...(measure.navigation === undefined ? {} : { navigationControls: measure.navigation }),
     voices: measure.voices.map((voice) => ({ id: voice.id, number: voice.number, events: voice.events.map(writerEvent) })),
   };

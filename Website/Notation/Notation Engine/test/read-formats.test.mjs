@@ -192,3 +192,20 @@ test("MuseScore reads glissando, ottava and pedal spanners", () => {
   assert.deepEqual(measures[1].directions?.[2].pedal, { type: "stop" });
   assert.deepEqual(measures[1].voices[0].events[0].glissando, { type: "stop", lineType: "solid" });
 });
+
+test("MEI control events read hairpin, octave and pedal directions", () => {
+  const source = `<?xml version="1.0"?><mei><meiHead><titleStmt><title>MEI Directions</title></titleStmt></meiHead><music><body><mdiv><score><scoreDef meter.count="4" meter.unit="4"/><section><measure n="1"><staff n="1"><layer><note xml:id="n1" pname="C" oct="5" dur="4"/><note xml:id="n2" pname="D" oct="5" dur="4"/><note xml:id="n3" pname="E" oct="5" dur="4"/><note xml:id="n4" pname="F" oct="5" dur="4"/></layer></staff></measure></section><control><hairpin form="cres" startid="#n1" endid="#n3"/><octave dis="8" dis.place="below" startid="#n1" endid="#n4"/><pedal startid="#n2" endid="#n4"/></control></score></mdiv></body></music></mei>`;
+  const directions = readMei(source).score.parts[0].staves[0].measures[0].directions ?? [];
+  assert.deepEqual(directions.map((direction) => [direction.kind, direction.value]), [
+    ["hairpin", "crescendo"], ["ottava", "8vb"], ["pedal", "Ped."], ["hairpin", "stop"], ["ottava", "8"], ["pedal", "*"],
+  ]);
+  assert.deepEqual(directions[1].octaveShift, { type: "down", size: 8 });
+  assert.deepEqual(directions[5].pedal, { type: "stop" });
+});
+
+test("MusicXML reads figured bass figures", () => {
+  const source = `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><harmony><figured-bass><figure><figure-number>6</figure-number></figure><figure><figure-number>4</figure-number><suffix>#</suffix></figure></figured-bass></harmony><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const result = readMusicFile(new TextEncoder().encode(source), { filename: "score.musicxml" });
+  const figured = result.score?.parts[0].staves[0].measures[0].figuredBass;
+  assert.deepEqual(figured?.map((entry) => [entry.value, entry.placement]), [["6 4#", "below"]]);
+});

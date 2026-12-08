@@ -266,6 +266,15 @@ function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): s
   return parts.join("");
 }
 
+function figuredBassSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const figured of layout.figuredBass) {
+    if (figured.pageIndex !== pageIndex) continue;
+    parts.push(`<text class="figured-bass" data-figured-bass-id="${escapeXml(figured.sourceId)}" data-source-id="${escapeXml(figured.sourceId)}" x="${number(figured.x)}" y="${number(figured.y)}" font-size="1.2" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(figured.value)}</text>`);
+  }
+  return parts.join("");
+}
+
 function navigationSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
   const parts: string[] = [];
   for (const navigation of layout.navigations) {
@@ -453,6 +462,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       navigationSvg(layout, pageIndex, provider, ink),
       symbolSvg(layout, pageIndex, provider, ink),
       chordSymbolSvg(layout, pageIndex, ink),
+      figuredBassSvg(layout, pageIndex, ink),
       hairpinSvg(layout, pageIndex, ink),
       beamSvg(layout, pageIndex, ink),
       tupletSvg(layout, pageIndex, provider, ink),

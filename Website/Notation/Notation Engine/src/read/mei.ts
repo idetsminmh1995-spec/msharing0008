@@ -1,5 +1,5 @@
 import { addFractions, fraction } from "../fraction.js";
-import type { Arpeggio, Clef, Diagnostic, Glissando, KeySignature, Lyric, Measure, ScoreDocument, ScoreEvent, Slur, Tie, TimeSignature, Tremolo, Voice } from "../model.js";
+import type { Arpeggio, Clef, Diagnostic, Direction, Glissando, KeySignature, Lyric, Measure, ScoreDocument, ScoreEvent, Slur, Tie, TimeSignature, Tremolo, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -93,12 +93,23 @@ function parsePitch(element: XmlElement): Pitch | undefined {
   return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
 }
 
-function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, key: KeySignature, clefs: Map<number, Clef>, staffCount: number, diagnostics: Diagnostic[], controlSlurs: ReadonlyMap<string, Slur>, controlTies: ReadonlyMap<string, Tie>, controlArpeggios: ReadonlyMap<string, Arpeggio>, controlGlissandi: ReadonlyMap<string, Glissando>, controlTremolos: ReadonlyMap<string, Tremolo>): Measure[] {
+function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, key: KeySignature, clefs: Map<number, Clef>, staffCount: number, diagnostics: Diagnostic[], controlSlurs: ReadonlyMap<string, Slur>, controlTies: ReadonlyMap<string, Tie>, controlArpeggios: ReadonlyMap<string, Arpeggio>, controlGlissandi: ReadonlyMap<string, Glissando>, controlTremolos: ReadonlyMap<string, Tremolo>, controlHairpins: ReadonlyMap<string, string>, controlOctaves: ReadonlyMap<string, { type: "up" | "down" | "stop"; size: number }>, controlPedals: ReadonlyMap<string, { type: "start" | "stop" }>): Measure[] {
   const result: Measure[] = [];
   const staffElements = children(measure, "staff");
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
     const staffElement = staffElements.find((staff) => Number(attribute(staff, "n") ?? 1) === staffNumber);
     const voices: Voice[] = [];
+    const directions: Direction[] = [];
+    const addControlDirections = (ids: readonly string[], position: ReturnType<typeof fraction>): void => {
+      for (const id of new Set(ids)) {
+        const hairpin = controlHairpins.get(id);
+        if (hairpin !== undefined) directions.push({ id: `mei-m${index + 1}-s${staffNumber}-h${directions.length + 1}`, position, kind: "hairpin", value: hairpin });
+        const octave = controlOctaves.get(id);
+        if (octave !== undefined) directions.push({ id: `mei-m${index + 1}-s${staffNumber}-o${directions.length + 1}`, position, kind: "ottava", value: octave.type === "stop" ? String(octave.size) : `${octave.size}${octave.type === "down" ? "vb" : "va"}`, octaveShift: octave });
+        const pedal = controlPedals.get(id);
+        if (pedal !== undefined) directions.push({ id: `mei-m${index + 1}-s${staffNumber}-p${directions.length + 1}`, position, kind: "pedal", value: pedal.type === "start" ? "Ped." : "*", pedal });
+      }
+    };
     let multiMeasureRest: number | undefined;
     const layers = children(staffElement, "layer");
     for (const [layerIndex, layer] of layers.entries()) {
@@ -132,6 +143,7 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
                 ...(glissando === undefined ? {} : { glissando }),
                 ...(tremolo === undefined ? {} : { tremolo }),
               }));
+              addControlDirections(ids, cursor);
               cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
             }
             continue;
@@ -157,6 +169,7 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
                 ...(glissando === undefined ? {} : { glissando }),
                 ...(tremolo === undefined ? {} : { tremolo }),
               }));
+              if (xmlId !== undefined) addControlDirections([xmlId], cursor);
               cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
             } else if (duration === undefined) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
             continue;
@@ -187,6 +200,7 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
       ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
       attributes: makeAttributes({ clef: clefs.get(staffNumber) ?? makeClef("G", 2), key, time: meter }),
       voices,
+      ...(directions.length === 0 ? {} : { directions }),
     }));
   }
   return result;
@@ -278,11 +292,36 @@ export function readMei(source: string, options: ReadOptions = {}): ReadResult {
       controlTremolos.set(start.replace(/^#/, ""), { marks: 3, type: "single" });
     }
   }
+  const controlHairpins = new Map<string, string>();
+  for (const hairpin of descendants(root, "hairpin")) {
+    const form = attribute(hairpin, "form");
+    const kind = form === "dim" ? "diminuendo" : form === "cres" ? "crescendo" : form === "stop" ? "stop" : undefined;
+    if (kind === undefined) continue;
+    const start = attribute(hairpin, "startid");
+    const end = attribute(hairpin, "endid");
+    if (start !== undefined) controlHairpins.set(start.replace(/^#/, ""), kind);
+    if (end !== undefined) controlHairpins.set(end.replace(/^#/, ""), "stop");
+  }
+  const controlOctaves = new Map<string, { type: "up" | "down" | "stop"; size: number }>();
+  for (const octave of descendants(root, "octave")) {
+    const start = attribute(octave, "startid");
+    const end = attribute(octave, "endid");
+    const size = Number(attribute(octave, "dis") ?? "8");
+    if (start !== undefined) controlOctaves.set(start.replace(/^#/, ""), { type: attribute(octave, "dis.place") === "below" ? "down" : "up", size: Number.isFinite(size) ? size : 8 });
+    if (end !== undefined) controlOctaves.set(end.replace(/^#/, ""), { type: "stop", size: Number.isFinite(size) ? size : 8 });
+  }
+  const controlPedals = new Map<string, { type: "start" | "stop" }>();
+  for (const pedal of descendants(root, "pedal")) {
+    const start = attribute(pedal, "startid");
+    const end = attribute(pedal, "endid");
+    if (start !== undefined) controlPedals.set(start.replace(/^#/, ""), { type: "start" });
+    if (end !== undefined) controlPedals.set(end.replace(/^#/, ""), { type: "stop" });
+  }
   const measureElements = descendants(score, "measure");
   const staffMeasures = new Map<number, Measure[]>();
   for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
   for (const [index, measure] of measureElements.entries()) {
-    const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos);
+    const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos, controlHairpins, controlOctaves, controlPedals);
     for (const parsedMeasure of parsedMeasures) {
       const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
       staffMeasures.get(staffNumber)!.push(parsedMeasure);

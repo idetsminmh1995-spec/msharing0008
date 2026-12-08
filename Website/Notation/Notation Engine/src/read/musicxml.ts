@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
-  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, KeySignature, Lyric, Measure, NavigationControl, Part,
+  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, KeySignature, Lyric, Measure, NavigationControl, Part,
   PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
 } from "../model.js";
 import {
@@ -647,6 +647,19 @@ function parseHarmony(harmony: XmlElement, measureIndex: number, position: Fract
   };
 }
 
+function parseFiguredBass(harmony: XmlElement, measureIndex: number, position: Fraction): FiguredBass | undefined {
+  const figured = child(harmony, "figured-bass");
+  if (figured === undefined) return undefined;
+  const figures = children(figured, "figure").map((figure) => {
+    const prefix = textAt(figure, "prefix") ?? "";
+    const number = textAt(figure, "figure-number") ?? "";
+    const suffix = textAt(figure, "suffix") ?? "";
+    return `${prefix}${number}${suffix}`;
+  }).filter((value) => value.length > 0);
+  if (figures.length === 0) return undefined;
+  return { id: `figured-bass-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: figures.join(" "), placement: "below" };
+}
+
 function parseBarline(barline: XmlElement): Barline | undefined {
   const location = attribute(barline, "location");
   if (location !== "left" && location !== "right") return undefined;
@@ -699,6 +712,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
     const directions: Direction[] = [];
     const navigation: NavigationControl[] = [];
     const chordSymbols: ChordSymbol[] = [];
+    const figuredBass: FiguredBass[] = [];
     const barlines: Barline[] = [];
     let cursor = fraction(0, 1);
     let measureTempo: Tempo | undefined;
@@ -740,6 +754,8 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
       if (name === "harmony") {
         const parsed = parseHarmony(node, measureIndex, cursor);
         if (parsed !== undefined) chordSymbols.push(parsed);
+        const figured = parseFiguredBass(node, measureIndex, cursor);
+        if (figured !== undefined) figuredBass.push(figured);
         continue;
       }
       if (name === "barline") {
@@ -805,6 +821,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         ...(staffNumber !== 1 || directions.length === 0 ? {} : { directions }),
         ...(staffNumber !== 1 || navigation.length === 0 ? {} : { navigation }),
         ...(staffNumber !== 1 || chordSymbols.length === 0 ? {} : { chordSymbols }),
+        ...(staffNumber !== 1 || figuredBass.length === 0 ? {} : { figuredBass }),
         ...(barlines.length === 0 ? {} : { barlines }),
       });
       staffMeasures.get(staffNumber)!.push(measure);

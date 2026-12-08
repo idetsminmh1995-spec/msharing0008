@@ -161,6 +161,19 @@ export interface ChordSymbolLayout {
   readonly placement?: "above" | "below";
 }
 
+export interface FiguredBassLayout {
+  readonly sourceId: string;
+  readonly value: string;
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly measureIndex: number;
+  readonly systemIndex: number;
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly placement?: "above" | "below";
+}
+
 export interface NavigationLayout {
   readonly sourceId: string;
   readonly kind: "da-capo" | "dal-segno" | "to-coda" | "fine" | "segno" | "coda";
@@ -291,6 +304,7 @@ export interface LayoutResult {
   readonly events: readonly EventLayout[];
   readonly symbols: readonly SymbolLayout[];
   readonly chordSymbols: readonly ChordSymbolLayout[];
+  readonly figuredBass: readonly FiguredBassLayout[];
   readonly hairpins: readonly HairpinLayout[];
   readonly endings: readonly EndingLayout[];
   readonly navigations: readonly NavigationLayout[];

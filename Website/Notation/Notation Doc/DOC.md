@@ -1033,3 +1033,22 @@ system.
 
 Verification: `npm run verify` passes **162/162** tests; Writer workspace
 passes **18/18**.
+
+## 2026-12-08 — P7 MEI direction controls and figured bass
+
+- **MEI** — `<control>` events `<hairpin>`, `<octave>` and `<pedal>` now
+  become directions at the notes named by `startid`/`endid`. A hairpin
+  reads `form="cres"`/`"dim"`/`"stop"`; an octave reads `dis` and
+  `dis.place` (`above` is up, `below` is down) and stops at its end note;
+  a pedal starts at `startid` and stops at `endid`. All three use the same
+  `xml:id` maps as the existing slur/tie/arpeggio/glissando/tremolo
+  controls, so a control and its notes cannot disagree about position.
+- **MusicXML** — `<harmony><figured-bass>` becomes a `FiguredBass` on the
+  measure. Each `<figure>` contributes `prefix + figure-number + suffix`,
+  and the figures are joined for display; placement defaults to `below`.
+  Layout exposes `LayoutResult.figuredBass`, and the renderer writes a
+  `class="figured-bass"` text element below the staff. The Writer adapter
+  carries the field through its document round-trip.
+
+Verification: `npm run verify` passes **165/165** tests; Writer workspace
+passes **18/18**.

@@ -255,6 +255,7 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
       { id: "d3", position: engine.fraction(0, 4), kind: "pedal", value: "start", pedal: { type: "start", number: 1, line: true } },
     ],
     chordSymbols: [{ id: "cs1", position: engine.fraction(0, 4), value: "Cm/G", placement: "below" }],
+    figuredBass: [{ id: "fb1", position: engine.fraction(0, 4), value: "6 4", placement: "below" }],
     navigation: [{ kind: "segno", position: engine.fraction(0, 4) }],
   });
   const score = engine.makeScore({
@@ -275,6 +276,8 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   assert.equal(roundTripMeasure.navigation?.[0].kind, "segno");
   assert.equal(roundTripMeasure.chordSymbols?.[0].value, "Cm/G");
   assert.equal(roundTripMeasure.chordSymbols?.[0].placement, "below");
+  assert.equal(roundTripMeasure.figuredBass?.[0].value, "6 4");
+  assert.equal(roundTripMeasure.figuredBass?.[0].placement, "below");
   assert.deepEqual(roundTripMeasure.voices[0].events[1].nonArpeggiate, { direction: "up" });
   assert.equal(roundTripMeasure.directions?.find((direction) => direction.kind === "ottava")?.octaveShift?.type, "up");
   assert.equal(roundTripMeasure.directions?.find((direction) => direction.kind === "pedal")?.pedal?.type, "start");

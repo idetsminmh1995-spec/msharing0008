@@ -16601,6 +16601,7 @@ var MSharingNotationEngine = (() => {
       ...input.barlines === void 0 ? {} : { barlines: input.barlines },
       ...input.directions === void 0 ? {} : { directions: input.directions },
       ...input.chordSymbols === void 0 ? {} : { chordSymbols: input.chordSymbols },
+      ...input.figuredBass === void 0 ? {} : { figuredBass: input.figuredBass },
       ...input.navigation === void 0 ? {} : { navigation: input.navigation }
     };
   }
@@ -17321,6 +17322,7 @@ var MSharingNotationEngine = (() => {
     const events = [];
     const symbols = [];
     const chordSymbols = [];
+    const figuredBass = [];
     const hairpins = [];
     const endings = [];
     const navigations = [];
@@ -17680,6 +17682,21 @@ var MSharingNotationEngine = (() => {
               pageIndex,
               x: eventLeft + spacingFraction(chord.position) * contentWidth,
               y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+              placement
+            });
+          }
+          for (const figured of entry.staffNumber === 1 ? measure.figuredBass ?? [] : []) {
+            const placement = figured.placement ?? "below";
+            figuredBass.push({
+              sourceId: figured.id,
+              value: figured.value,
+              partId: entry.partId,
+              staffNumber: entry.staffNumber,
+              measureIndex,
+              systemIndex,
+              pageIndex,
+              x: eventLeft + spacingFraction(figured.position) * contentWidth,
+              y: placement === "above" ? Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing) : staffTop + 8 * lineSpacing,
               placement
             });
           }
@@ -18385,7 +18402,7 @@ var MSharingNotationEngine = (() => {
         symbols.push({ kind: "pageNumber", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: page.index, x: page.width / 2, y: page.height - 1.2, text: String(page.index + 1) });
       }
     }
-    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, figuredBass, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {
     return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
@@ -18620,6 +18637,14 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
+  function figuredBassSvg(layout, pageIndex, ink) {
+    const parts = [];
+    for (const figured of layout.figuredBass) {
+      if (figured.pageIndex !== pageIndex) continue;
+      parts.push(`<text class="figured-bass" data-figured-bass-id="${escapeXml(figured.sourceId)}" data-source-id="${escapeXml(figured.sourceId)}" x="${number(figured.x)}" y="${number(figured.y)}" font-size="1.2" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(figured.value)}</text>`);
+    }
+    return parts.join("");
+  }
   function navigationSvg(layout, pageIndex, provider, ink) {
     const parts = [];
     for (const navigation of layout.navigations) {
@@ -18801,6 +18826,7 @@ var MSharingNotationEngine = (() => {
         navigationSvg(layout, pageIndex, provider, ink),
         symbolSvg(layout, pageIndex, provider, ink),
         chordSymbolSvg(layout, pageIndex, ink),
+        figuredBassSvg(layout, pageIndex, ink),
         hairpinSvg(layout, pageIndex, ink),
         beamSvg(layout, pageIndex, ink),
         tupletSvg(layout, pageIndex, provider, ink),
@@ -20054,12 +20080,23 @@ var MSharingNotationEngine = (() => {
     if (!"ABCDEFG".includes(step)) return void 0;
     return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
   }
-  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos) {
+  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos, controlHairpins, controlOctaves, controlPedals) {
     const result = [];
     const staffElements = children(measure, "staff");
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
       const staffElement = staffElements.find((staff) => Number(attribute(staff, "n") ?? 1) === staffNumber);
       const voices = [];
+      const directions = [];
+      const addControlDirections = (ids, position) => {
+        for (const id of new Set(ids)) {
+          const hairpin = controlHairpins.get(id);
+          if (hairpin !== void 0) directions.push({ id: `mei-m${index + 1}-s${staffNumber}-h${directions.length + 1}`, position, kind: "hairpin", value: hairpin });
+          const octave = controlOctaves.get(id);
+          if (octave !== void 0) directions.push({ id: `mei-m${index + 1}-s${staffNumber}-o${directions.length + 1}`, position, kind: "ottava", value: octave.type === "stop" ? String(octave.size) : `${octave.size}${octave.type === "down" ? "vb" : "va"}`, octaveShift: octave });
+          const pedal = controlPedals.get(id);
+          if (pedal !== void 0) directions.push({ id: `mei-m${index + 1}-s${staffNumber}-p${directions.length + 1}`, position, kind: "pedal", value: pedal.type === "start" ? "Ped." : "*", pedal });
+        }
+      };
       let multiMeasureRest;
       const layers = children(staffElement, "layer");
       for (const [layerIndex, layer] of layers.entries()) {
@@ -20103,6 +20140,7 @@ var MSharingNotationEngine = (() => {
                   ...glissando === void 0 ? {} : { glissando },
                   ...tremolo === void 0 ? {} : { tremolo }
                 }));
+                addControlDirections(ids, cursor);
                 cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
               }
               continue;
@@ -20131,6 +20169,7 @@ var MSharingNotationEngine = (() => {
                   ...glissando === void 0 ? {} : { glissando },
                   ...tremolo === void 0 ? {} : { tremolo }
                 }));
+                if (xmlId !== void 0) addControlDirections([xmlId], cursor);
                 cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
               } else if (duration === void 0) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
               continue;
@@ -20161,7 +20200,8 @@ var MSharingNotationEngine = (() => {
         length: fraction(meter.beats, meter.beatUnit),
         ...multiMeasureRest === void 0 ? {} : { multiMeasureRest },
         attributes: makeAttributes({ clef: clefs.get(staffNumber) ?? makeClef("G", 2), key, time: meter }),
-        voices
+        voices,
+        ...directions.length === 0 ? {} : { directions }
       }));
     }
     return result;
@@ -20251,11 +20291,36 @@ var MSharingNotationEngine = (() => {
         controlTremolos.set(start.replace(/^#/, ""), { marks: 3, type: "single" });
       }
     }
+    const controlHairpins = /* @__PURE__ */ new Map();
+    for (const hairpin of descendants(root, "hairpin")) {
+      const form = attribute(hairpin, "form");
+      const kind = form === "dim" ? "diminuendo" : form === "cres" ? "crescendo" : form === "stop" ? "stop" : void 0;
+      if (kind === void 0) continue;
+      const start = attribute(hairpin, "startid");
+      const end = attribute(hairpin, "endid");
+      if (start !== void 0) controlHairpins.set(start.replace(/^#/, ""), kind);
+      if (end !== void 0) controlHairpins.set(end.replace(/^#/, ""), "stop");
+    }
+    const controlOctaves = /* @__PURE__ */ new Map();
+    for (const octave of descendants(root, "octave")) {
+      const start = attribute(octave, "startid");
+      const end = attribute(octave, "endid");
+      const size = Number(attribute(octave, "dis") ?? "8");
+      if (start !== void 0) controlOctaves.set(start.replace(/^#/, ""), { type: attribute(octave, "dis.place") === "below" ? "down" : "up", size: Number.isFinite(size) ? size : 8 });
+      if (end !== void 0) controlOctaves.set(end.replace(/^#/, ""), { type: "stop", size: Number.isFinite(size) ? size : 8 });
+    }
+    const controlPedals = /* @__PURE__ */ new Map();
+    for (const pedal of descendants(root, "pedal")) {
+      const start = attribute(pedal, "startid");
+      const end = attribute(pedal, "endid");
+      if (start !== void 0) controlPedals.set(start.replace(/^#/, ""), { type: "start" });
+      if (end !== void 0) controlPedals.set(end.replace(/^#/, ""), { type: "stop" });
+    }
     const measureElements = descendants(score, "measure");
     const staffMeasures = /* @__PURE__ */ new Map();
     for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
     for (const [index, measure] of measureElements.entries()) {
-      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos);
+      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos, controlHairpins, controlOctaves, controlPedals);
       for (const parsedMeasure of parsedMeasures) {
         const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
         staffMeasures.get(staffNumber).push(parsedMeasure);
@@ -21348,6 +21413,18 @@ var MSharingNotationEngine = (() => {
       ...placement === void 0 ? {} : { placement }
     };
   }
+  function parseFiguredBass(harmony, measureIndex, position) {
+    const figured = child(harmony, "figured-bass");
+    if (figured === void 0) return void 0;
+    const figures = children(figured, "figure").map((figure) => {
+      const prefix = textAt(figure, "prefix") ?? "";
+      const number2 = textAt(figure, "figure-number") ?? "";
+      const suffix = textAt(figure, "suffix") ?? "";
+      return `${prefix}${number2}${suffix}`;
+    }).filter((value) => value.length > 0);
+    if (figures.length === 0) return void 0;
+    return { id: `figured-bass-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: figures.join(" "), placement: "below" };
+  }
   function parseBarline(barline) {
     const location = attribute(barline, "location");
     if (location !== "left" && location !== "right") return void 0;
@@ -21395,6 +21472,7 @@ var MSharingNotationEngine = (() => {
       const directions = [];
       const navigation = [];
       const chordSymbols = [];
+      const figuredBass = [];
       const barlines = [];
       let cursor = fraction(0, 1);
       let measureTempo;
@@ -21435,6 +21513,8 @@ var MSharingNotationEngine = (() => {
         if (name === "harmony") {
           const parsed = parseHarmony(node, measureIndex, cursor);
           if (parsed !== void 0) chordSymbols.push(parsed);
+          const figured = parseFiguredBass(node, measureIndex, cursor);
+          if (figured !== void 0) figuredBass.push(figured);
           continue;
         }
         if (name === "barline") {
@@ -21496,6 +21576,7 @@ var MSharingNotationEngine = (() => {
           ...staffNumber !== 1 || directions.length === 0 ? {} : { directions },
           ...staffNumber !== 1 || navigation.length === 0 ? {} : { navigation },
           ...staffNumber !== 1 || chordSymbols.length === 0 ? {} : { chordSymbols },
+          ...staffNumber !== 1 || figuredBass.length === 0 ? {} : { figuredBass },
           ...barlines.length === 0 ? {} : { barlines }
         });
         staffMeasures.get(staffNumber).push(measure);

@@ -223,6 +223,13 @@ export interface ChordSymbol {
   readonly placement?: VerticalPlacement;
 }
 
+export interface FiguredBass {
+  readonly id: string;
+  readonly position: Fraction;
+  readonly value: string;
+  readonly placement?: VerticalPlacement;
+}
+
 export interface NavigationControl {
   readonly kind: "da-capo" | "dal-segno" | "to-coda" | "fine" | "segno" | "coda";
   readonly targetId?: string;
@@ -243,6 +250,7 @@ export interface Measure {
   readonly barlines?: readonly Barline[];
   readonly directions?: readonly Direction[];
   readonly chordSymbols?: readonly ChordSymbol[];
+  readonly figuredBass?: readonly FiguredBass[];
   readonly navigation?: readonly NavigationControl[];
 }
 

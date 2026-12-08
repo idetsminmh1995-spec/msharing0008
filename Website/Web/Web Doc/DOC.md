@@ -1527,3 +1527,16 @@ Production pages load `notation-engine-public.js?v=4cc60bb2c5fd` and
 
 Verification: Notation Engine `npm run verify` **162/162**, Writer workspace
 **18/18**, `release:check` green.
+
+## 2026-12-08 — P7 MEI directions and figured bass
+
+MEI `<hairpin>`, `<octave>` and `<pedal>` control events now become
+directions on the notes they name. MusicXML `<figured-bass>` is read into
+`Measure.figuredBass`, laid out below the staff and rendered as
+`class="figured-bass"` text; the Writer adapter round-trips it.
+
+Production pages load `notation-engine-public.js?v=d964a6f79f3a` and
+`writer-score-adapter.js?v=671a272c6d87`.
+
+Verification: Notation Engine `npm run verify` **165/165**, Writer workspace
+**18/18**, `release:check` green.

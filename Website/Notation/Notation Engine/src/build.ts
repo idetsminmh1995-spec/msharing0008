@@ -2,7 +2,7 @@ import { fraction, type Fraction } from "./fraction.js";
 import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type {
-  Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, Glissando, Instrument, KeySignature, Lyric,
+  Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
   Slur, Staff, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
@@ -213,6 +213,7 @@ export function makeMeasure(input: {
   readonly barlines?: readonly Barline[];
   readonly directions?: readonly Direction[];
   readonly chordSymbols?: readonly ChordSymbol[];
+  readonly figuredBass?: readonly FiguredBass[];
   readonly navigation?: readonly NavigationControl[];
 }): Measure {
   return {
@@ -227,6 +228,7 @@ export function makeMeasure(input: {
     ...(input.barlines === undefined ? {} : { barlines: input.barlines }),
     ...(input.directions === undefined ? {} : { directions: input.directions }),
     ...(input.chordSymbols === undefined ? {} : { chordSymbols: input.chordSymbols }),
+    ...(input.figuredBass === undefined ? {} : { figuredBass: input.figuredBass }),
     ...(input.navigation === undefined ? {} : { navigation: input.navigation }),
   };
 }

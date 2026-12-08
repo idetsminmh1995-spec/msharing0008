@@ -8,7 +8,7 @@ import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
-  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
+  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FiguredBassLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
@@ -292,6 +292,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const events: EventLayout[] = [];
   const symbols: SymbolLayout[] = [];
   const chordSymbols: ChordSymbolLayout[] = [];
+  const figuredBass: FiguredBassLayout[] = [];
   const hairpins: HairpinLayout[] = [];
   const endings: EndingLayout[] = [];
   const navigations: NavigationLayout[] = [];
@@ -633,6 +634,21 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             pageIndex,
             x: eventLeft + spacingFraction(chord.position) * contentWidth,
             y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+            placement,
+          });
+        }
+        for (const figured of entry.staffNumber === 1 ? measure.figuredBass ?? [] : []) {
+          const placement = figured.placement ?? "below";
+          figuredBass.push({
+            sourceId: figured.id,
+            value: figured.value,
+            partId: entry.partId,
+            staffNumber: entry.staffNumber,
+            measureIndex,
+            systemIndex,
+            pageIndex,
+            x: eventLeft + spacingFraction(figured.position) * contentWidth,
+            y: placement === "above" ? Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing) : staffTop + 8 * lineSpacing,
             placement,
           });
         }
@@ -1335,7 +1351,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       symbols.push({ kind: "pageNumber", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: page.index, x: page.width / 2, y: page.height - 1.2, text: String(page.index + 1) });
     }
   }
-  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, figuredBass, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
 function samePitch(left: { step: string; alter: number; octave: number }, right: { step: string; alter: number; octave: number }): boolean {
