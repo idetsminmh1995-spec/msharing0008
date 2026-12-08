@@ -863,3 +863,33 @@ and bytes, `renderScore()` returns `svg`, `layout`, `sourceMap`,
 
 Verification: `npm run verify` passes **143/143** tests; Writer workspace suite
 passes **18/18**.
+
+## 2026-12-08 — P1 engraving pass: voices, articulation sides, spacing, spans and page numbers
+
+The P1 audit items that were still open are now implemented and measured.
+
+- **Voice separation** — voices that share an onset are separated by 0.85
+  staff space per voice number (voice 2 sits right of voice 1, voice 3 right
+  of voice 2). Voice 1/3 stems point up and voice 2/4 stems point down unless
+  the file states a stem. Percussion voices keep their shared stem and are
+  not offset.
+- **Articulation placement** — an articulation is drawn on the notehead side
+  of the stem: stem up puts it below the notehead, stem down puts it above.
+  The below family uses `articStaccatoBelow`, `articAccentBelow`,
+  `articTenutoBelow`, `articMarcatoBelow`, `articStaccatissimoBelow` and
+  `fermataBelow`; the `MarkLayout` records `placement`.
+- **Duration-weighted spacing** — each measure maps its unique onsets through
+  `interval^0.6`, normalised to the measure's content width. A quarter note
+  therefore gets more room than linear time, and a whole note still gets the
+  largest span. Directions, chord symbols and navigation marks use the same
+  map.
+- **Spans across every system** — a tie, slur or wavy line that crosses more
+  than one system break now gets one segment per system, including every
+  middle system. A three-system tie produces three segments and a three-system
+  trill produces three waves.
+- **Page numbers** — scores with more than one page get a centred page number
+  at the bottom of every page. Single-page scores are byte-identical to before.
+
+Verification: `npm run verify` passes **147/147** tests. The golden layout and
+SVG hashes were regenerated for the duration-spacing change. Production pages
+load `notation-engine-public.js?v=f211238941e4`.

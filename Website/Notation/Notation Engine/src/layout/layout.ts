@@ -34,6 +34,16 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   fermata: "fermataAbove",
 };
 
+const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
+  staccato: "articStaccatoBelow",
+  staccatissimo: "articStaccatissimoBelow",
+  accent: "articAccentBelow",
+  marcato: "articMarcatoBelow",
+  tenuto: "articTenutoBelow",
+  "strong-accent": "articMarcatoBelow",
+  fermata: "fermataBelow",
+};
+
 const ORNAMENT_GLYPHS: Readonly<Record<string, string>> = {
   trill: "ornamentTrill",
   turn: "ornamentTurn",
@@ -482,6 +492,29 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
           lastTempoByStaff.set(tempoKey, tempo);
         }
+        const measureLength = measure.length ?? (time === undefined ? fraction(1, 1) : fraction(time.beats, time.beatUnit));
+        const onsetKeys = new Set<string>();
+        for (const voice of measure.voices) for (const event of voice.events) onsetKeys.add(fractionKey(event.position));
+        const onsetPoints = [...onsetKeys]
+          .map((key) => key.split("/").map(Number) as [number, number])
+          .filter(([numerator, denominator]) => Number.isInteger(numerator) && Number.isInteger(denominator) && denominator > 0)
+          .map(([numerator, denominator]) => fraction(numerator, denominator))
+          .sort(compareFractions);
+        const spacingPoints = [...onsetPoints, measureLength].sort(compareFractions);
+        const spacingFractions = new Map<string, number>();
+        let spacingTotal = 0;
+        let spacingPrevious = 0;
+        for (const point of spacingPoints) {
+          const delta = Math.max(0, fractionToNumber(point) - spacingPrevious);
+          spacingTotal += Math.pow(delta, 0.6);
+          if (onsetKeys.has(fractionKey(point))) spacingFractions.set(fractionKey(point), spacingTotal);
+          spacingPrevious = fractionToNumber(point);
+        }
+        if (spacingTotal > 0) {
+          for (const [key, value] of spacingFractions) spacingFractions.set(key, value / spacingTotal);
+        }
+        const spacingFraction = (position: Fraction): number => spacingFractions.get(fractionKey(position)) ?? fractionToNumber(position);
+
         for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
           if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
           const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : undefined;
@@ -492,7 +525,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             measureIndex,
             systemIndex,
             pageIndex,
-            x: measureX + 1 + fractionToNumber(direction.position) * Math.max(1, width - 2),
+            x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
             y: direction.kind === "dynamic" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
             ...(glyphName === undefined ? { text: direction.value } : { glyphName }),
           });
@@ -508,7 +541,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             measureIndex,
             systemIndex,
             pageIndex,
-            x: eventLeft + fractionToNumber(chord.position) * contentWidth,
+            x: eventLeft + spacingFraction(chord.position) * contentWidth,
             y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
           });
         }
@@ -520,21 +553,36 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             kind: navigation.kind,
             pageIndex,
             systemIndex,
-            x: eventLeft + (navigation.position === undefined ? 0 : fractionToNumber(navigation.position) * contentWidth),
+            x: eventLeft + (navigation.position === undefined ? 0 : spacingFraction(navigation.position) * contentWidth),
             y: Math.max(settings.margin + 1, staffTop - 3.6 * lineSpacing),
             ...(glyphName === undefined ? {} : { glyphName }),
             ...(text === undefined ? {} : { text }),
           });
         }
 
+        const voicePositions = new Map<string, Set<number>>();
+        const voiceRanks = new Map<number, number>();
+        [...measure.voices].sort((left, right) => left.number - right.number).forEach((voice, index) => voiceRanks.set(voice.number, index));
+        for (const voice of measure.voices) {
+          for (const event of voice.events) {
+            const key = fractionKey(event.position);
+            const voices = voicePositions.get(key) ?? new Set<number>();
+            voices.add(voice.number);
+            voicePositions.set(key, voices);
+          }
+        }
         for (const voice of measure.voices) {
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
           let graceOffset = 0;
           for (const event of sorted) {
-            const baseX = eventLeft + fractionToNumber(event.position) * contentWidth;
+            const baseX = eventLeft + spacingFraction(event.position) * contentWidth;
             if (event.grace === true) graceOffset += 1;
             else graceOffset = 0;
-            const x = baseX - (event.grace === true ? graceOffset * 1.1 : 0);
+            const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
+            const voiceCollision = entry.percussion !== true && voicesAtOnset > 1;
+            const voiceRank = voiceRanks.get(voice.number) ?? 0;
+            const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 0.85 * lineSpacing : 0;
+            const x = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
@@ -576,7 +624,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
             const middle = staffTop + 2 * lineSpacing;
-            const direction: "up" | "down" = event.stem ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
+            const voiceDirection = voiceCollision ? (voiceRank % 2 === 0 ? "up" : "down") : undefined;
+            const direction: "up" | "down" = event.stem ?? voiceDirection ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
             const headMetrics = metrics(headGlyph);
             const stemX = direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
             const stemLength = 3.5 * lineSpacing * cueScale;
@@ -638,8 +687,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             events.push(eventLayout);
             eventLayouts.set(event.id, eventLayout);
             for (const articulation of event.articulations ?? []) {
-              const glyphName = ARTICULATION_GLYPHS[articulation];
-              marks.push({ kind: "articulation", pageIndex, value: articulation, x, y: topY - 1.5 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
+              const placement = direction === "up" ? "below" : "above";
+              const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
+              const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
+              marks.push({ kind: "articulation", pageIndex, value: articulation, x, y, placement, ...(glyphName === undefined ? {} : { glyphName }) });
             }
             for (const ornament of event.ornaments ?? []) {
               const glyphName = ORNAMENT_GLYPHS[ornament];
@@ -930,14 +981,28 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
   const splitSpans: SpanLayout[] = [];
   for (const span of spans) {
-    const fromSystem = span.fromSystemIndex === undefined ? undefined : systems[span.fromSystemIndex];
-    const toSystem = span.toSystemIndex === undefined ? undefined : systems[span.toSystemIndex];
-    if (span.fromSystemIndex === span.toSystemIndex || fromSystem === undefined || toSystem === undefined) {
+    const start = span.fromSystemIndex;
+    const end = span.toSystemIndex;
+    if (start === undefined || end === undefined || start === end) {
       splitSpans.push(span);
       continue;
     }
-    splitSpans.push({ ...span, x2: fromSystem.x + fromSystem.width, y2: span.y1, pageIndex: fromSystem.pageIndex });
-    splitSpans.push({ ...span, x1: toSystem.x, y1: span.y2, pageIndex: toSystem.pageIndex });
+    for (let systemIndex = start; systemIndex <= end; systemIndex += 1) {
+      const system = systems[systemIndex];
+      if (system === undefined) continue;
+      const first = systemIndex === start;
+      const last = systemIndex === end;
+      splitSpans.push({
+        ...span,
+        x1: first ? span.x1 : system.x,
+        x2: last ? span.x2 : system.x + system.width,
+        y1: first ? span.y1 : span.y2,
+        y2: span.y2,
+        pageIndex: system.pageIndex,
+        fromSystemIndex: systemIndex,
+        toSystemIndex: systemIndex,
+      });
+    }
   }
   spans.splice(0, spans.length, ...splitSpans);
 
@@ -1090,6 +1155,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
+  if (pages.length > 1) {
+    for (const page of pages) {
+      symbols.push({ kind: "pageNumber", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: page.index, x: page.width / 2, y: page.height - 1.2, text: String(page.index + 1) });
+    }
+  }
   return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 

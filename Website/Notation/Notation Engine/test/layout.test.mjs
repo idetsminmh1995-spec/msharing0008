@@ -435,6 +435,24 @@ test("a tie crossing a system break becomes one span per system", () => {
   assert.equal(ties[1].x1, result.systems[1].x);
 });
 
+test("a tie crossing two system breaks gets a segment on every system", () => {
+  const measures = [0, 1, 2].map((index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [
+      makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), ...(index === 0 ? { tie: { start: true } } : {}), ...(index === 2 ? { tie: { stop: true } } : {}) }),
+    ] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]), { maxMeasuresPerSystem: 1 });
+  assert.equal(result.systems.length, 3);
+  const ties = result.spans.filter((span) => span.kind === "tie");
+  assert.equal(ties.length, 3);
+  assert.deepEqual(ties.map((span) => span.pageIndex), result.systems.map((system) => system.pageIndex));
+  assert.equal(ties[0].x2, result.systems[0].x + result.systems[0].width);
+  assert.equal(ties[1].x1, result.systems[1].x);
+  assert.equal(ties[1].x2, result.systems[1].x + result.systems[1].width);
+  assert.equal(ties[2].x1, result.systems[2].x);
+});
+
 test("chord ties and slurs produce spans", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,
@@ -448,7 +466,7 @@ test("chord ties and slurs produce spans", () => {
   assert.equal(result.spans.filter((span) => span.kind === "slur").length, 1);
 });
 
-test("voices at the same onset share one x and custom staff lines are carried into layout", () => {
+test("voices at the same onset are horizontally separated and custom staff lines are carried into layout", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,
     voices: [
@@ -460,7 +478,63 @@ test("voices at the same onset share one x and custom staff lines are carried in
   assert.equal(result.staves[0].lines, 4);
   const first = result.events.find((event) => event.sourceId === "n1");
   const second = result.events.find((event) => event.sourceId === "n2");
-  assert.ok(first && second && second.x === first.x);
+  assert.ok(first && second);
+  assert.ok(second.x > first.x, "the lower voice must move right of the upper voice");
+  assert.equal(first.stem?.direction, "up");
+  assert.equal(second.stem?.direction, "down");
+});
+
+test("horizontal spacing gives short values more room than linear time", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+      makeNote({ id: "n2", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const first = result.events.find((event) => event.sourceId === "n1");
+  const second = result.events.find((event) => event.sourceId === "n2");
+  const layoutMeasure = result.measures[0];
+  assert.ok(first && second);
+  const contentWidth = layoutMeasure.x + layoutMeasure.width - first.x - 1;
+  const ratio = (second.x - first.x) / contentWidth;
+  assert.ok(ratio > 0.25, `expected the quarter note to receive more than linear space, got ${ratio}`);
+  assert.ok(ratio < 0.5);
+});
+
+test("multi-page scores carry page numbers", () => {
+  const measures = [0, 1].map((index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]), { pageHeight: 22, maxMeasuresPerSystem: 1 });
+  assert.ok(result.pages.length > 1);
+  const numbers = result.symbols.filter((symbol) => symbol.kind === "pageNumber").map((symbol) => symbol.text);
+  assert.deepEqual(numbers, result.pages.map((_, index) => String(index + 1)));
+});
+
+test("articulations sit on the notehead side of the stem", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "low", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), articulations: ["accent"] }),
+      makeNote({ id: "high", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), articulations: ["accent"] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const low = result.events.find((event) => event.sourceId === "low");
+  const high = result.events.find((event) => event.sourceId === "high");
+  assert.equal(low?.stem?.direction, "up");
+  assert.equal(high?.stem?.direction, "down");
+  const lowMark = result.marks.find((mark) => mark.kind === "articulation" && mark.x === low?.x);
+  const highMark = result.marks.find((mark) => mark.kind === "articulation" && mark.x === high?.x);
+  assert.equal(lowMark?.placement, "below");
+  assert.equal(lowMark?.glyphName, "articAccentBelow");
+  assert.ok(lowMark && low && lowMark.y > low.noteheads[0].y);
+  assert.equal(highMark?.placement, "above");
+  assert.equal(highMark?.glyphName, "articAccentAbove");
+  assert.ok(highMark && high && highMark.y < high.noteheads[0].y);
 });
 
 test("notehead and stem overrides win over automatic engraving", () => {

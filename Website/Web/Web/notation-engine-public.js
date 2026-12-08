@@ -17085,6 +17085,15 @@ var MSharingNotationEngine = (() => {
     "strong-accent": "articMarcatoAbove",
     fermata: "fermataAbove"
   };
+  var ARTICULATION_GLYPHS_BELOW = {
+    staccato: "articStaccatoBelow",
+    staccatissimo: "articStaccatissimoBelow",
+    accent: "articAccentBelow",
+    marcato: "articMarcatoBelow",
+    tenuto: "articTenutoBelow",
+    "strong-accent": "articMarcatoBelow",
+    fermata: "fermataBelow"
+  };
   var ORNAMENT_GLYPHS = {
     trill: "ornamentTrill",
     turn: "ornamentTurn",
@@ -17502,6 +17511,24 @@ var MSharingNotationEngine = (() => {
             pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
             lastTempoByStaff.set(tempoKey, tempo);
           }
+          const measureLength = measure.length ?? (time === void 0 ? fraction(1, 1) : fraction(time.beats, time.beatUnit));
+          const onsetKeys = /* @__PURE__ */ new Set();
+          for (const voice of measure.voices) for (const event of voice.events) onsetKeys.add(fractionKey(event.position));
+          const onsetPoints = [...onsetKeys].map((key2) => key2.split("/").map(Number)).filter(([numerator, denominator]) => Number.isInteger(numerator) && Number.isInteger(denominator) && denominator > 0).map(([numerator, denominator]) => fraction(numerator, denominator)).sort(compareFractions);
+          const spacingPoints = [...onsetPoints, measureLength].sort(compareFractions);
+          const spacingFractions = /* @__PURE__ */ new Map();
+          let spacingTotal = 0;
+          let spacingPrevious = 0;
+          for (const point of spacingPoints) {
+            const delta = Math.max(0, fractionToNumber(point) - spacingPrevious);
+            spacingTotal += Math.pow(delta, 0.6);
+            if (onsetKeys.has(fractionKey(point))) spacingFractions.set(fractionKey(point), spacingTotal);
+            spacingPrevious = fractionToNumber(point);
+          }
+          if (spacingTotal > 0) {
+            for (const [key2, value] of spacingFractions) spacingFractions.set(key2, value / spacingTotal);
+          }
+          const spacingFraction = (position) => spacingFractions.get(fractionKey(position)) ?? fractionToNumber(position);
           for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
             if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
             const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : void 0;
@@ -17512,7 +17539,7 @@ var MSharingNotationEngine = (() => {
               measureIndex,
               systemIndex,
               pageIndex,
-              x: measureX + 1 + fractionToNumber(direction.position) * Math.max(1, width - 2),
+              x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
               y: direction.kind === "dynamic" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
               ...glyphName === void 0 ? { text: direction.value } : { glyphName }
             });
@@ -17528,7 +17555,7 @@ var MSharingNotationEngine = (() => {
               measureIndex,
               systemIndex,
               pageIndex,
-              x: eventLeft + fractionToNumber(chord.position) * contentWidth,
+              x: eventLeft + spacingFraction(chord.position) * contentWidth,
               y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing)
             });
           }
@@ -17540,20 +17567,35 @@ var MSharingNotationEngine = (() => {
               kind: navigation.kind,
               pageIndex,
               systemIndex,
-              x: eventLeft + (navigation.position === void 0 ? 0 : fractionToNumber(navigation.position) * contentWidth),
+              x: eventLeft + (navigation.position === void 0 ? 0 : spacingFraction(navigation.position) * contentWidth),
               y: Math.max(settings.margin + 1, staffTop - 3.6 * lineSpacing),
               ...glyphName === void 0 ? {} : { glyphName },
               ...text === void 0 ? {} : { text }
             });
           }
+          const voicePositions = /* @__PURE__ */ new Map();
+          const voiceRanks = /* @__PURE__ */ new Map();
+          [...measure.voices].sort((left, right) => left.number - right.number).forEach((voice, index) => voiceRanks.set(voice.number, index));
+          for (const voice of measure.voices) {
+            for (const event of voice.events) {
+              const key2 = fractionKey(event.position);
+              const voices = voicePositions.get(key2) ?? /* @__PURE__ */ new Set();
+              voices.add(voice.number);
+              voicePositions.set(key2, voices);
+            }
+          }
           for (const voice of measure.voices) {
             const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
             let graceOffset = 0;
             for (const event of sorted) {
-              const baseX = eventLeft + fractionToNumber(event.position) * contentWidth;
+              const baseX = eventLeft + spacingFraction(event.position) * contentWidth;
               if (event.grace === true) graceOffset += 1;
               else graceOffset = 0;
-              const x2 = baseX - (event.grace === true ? graceOffset * 1.1 : 0);
+              const voicesAtOnset = voicePositions.get(fractionKey(event.position))?.size ?? 1;
+              const voiceCollision = entry.percussion !== true && voicesAtOnset > 1;
+              const voiceRank = voiceRanks.get(voice.number) ?? 0;
+              const voiceOffset = voiceCollision && voiceRank > 0 ? voiceRank * 0.85 * lineSpacing : 0;
+              const x2 = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
               eventModels.set(eventId2, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
@@ -17605,7 +17647,8 @@ var MSharingNotationEngine = (() => {
               const topY = Math.min(...noteheads.map((notehead) => notehead.y));
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
               const middle = staffTop + 2 * lineSpacing;
-              const direction = event.stem ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
+              const voiceDirection = voiceCollision ? voiceRank % 2 === 0 ? "up" : "down" : void 0;
+              const direction = event.stem ?? voiceDirection ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
               const headMetrics = metrics(headGlyph);
               const stemX = direction === "up" ? x2 + headMetrics.bBox.bBoxNE[0] * lineSpacing : x2 + headMetrics.bBox.bBoxSW[0] * lineSpacing;
               const stemLength = 3.5 * lineSpacing * cueScale;
@@ -17680,8 +17723,10 @@ var MSharingNotationEngine = (() => {
               events.push(eventLayout);
               eventLayouts.set(event.id, eventLayout);
               for (const articulation of event.articulations ?? []) {
-                const glyphName = ARTICULATION_GLYPHS[articulation];
-                marks.push({ kind: "articulation", pageIndex, value: articulation, x: x2, y: topY - 1.5 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
+                const placement = direction === "up" ? "below" : "above";
+                const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
+                const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
+                marks.push({ kind: "articulation", pageIndex, value: articulation, x: x2, y, placement, ...glyphName === void 0 ? {} : { glyphName } });
               }
               for (const ornament of event.ornaments ?? []) {
                 const glyphName = ORNAMENT_GLYPHS[ornament];
@@ -17951,14 +17996,28 @@ var MSharingNotationEngine = (() => {
     }
     const splitSpans = [];
     for (const span of spans) {
-      const fromSystem = span.fromSystemIndex === void 0 ? void 0 : systems[span.fromSystemIndex];
-      const toSystem = span.toSystemIndex === void 0 ? void 0 : systems[span.toSystemIndex];
-      if (span.fromSystemIndex === span.toSystemIndex || fromSystem === void 0 || toSystem === void 0) {
+      const start = span.fromSystemIndex;
+      const end = span.toSystemIndex;
+      if (start === void 0 || end === void 0 || start === end) {
         splitSpans.push(span);
         continue;
       }
-      splitSpans.push({ ...span, x2: fromSystem.x + fromSystem.width, y2: span.y1, pageIndex: fromSystem.pageIndex });
-      splitSpans.push({ ...span, x1: toSystem.x, y1: span.y2, pageIndex: toSystem.pageIndex });
+      for (let systemIndex = start; systemIndex <= end; systemIndex += 1) {
+        const system = systems[systemIndex];
+        if (system === void 0) continue;
+        const first = systemIndex === start;
+        const last = systemIndex === end;
+        splitSpans.push({
+          ...span,
+          x1: first ? span.x1 : system.x,
+          x2: last ? span.x2 : system.x + system.width,
+          y1: first ? span.y1 : span.y2,
+          y2: span.y2,
+          pageIndex: system.pageIndex,
+          fromSystemIndex: systemIndex,
+          toSystemIndex: systemIndex
+        });
+      }
     }
     spans.splice(0, spans.length, ...splitSpans);
     const tupletGroups = /* @__PURE__ */ new Map();
@@ -18112,6 +18171,11 @@ var MSharingNotationEngine = (() => {
       const bottom = pageBottoms.get(page.index);
       if (bottom !== void 0 && bottom + settings.margin > page.height) {
         pages[page.index] = { ...page, height: bottom + settings.margin };
+      }
+    }
+    if (pages.length > 1) {
+      for (const page of pages) {
+        symbols.push({ kind: "pageNumber", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: page.index, x: page.width / 2, y: page.height - 1.2, text: String(page.index + 1) });
       }
     }
     return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
@@ -18293,8 +18357,8 @@ var MSharingNotationEngine = (() => {
       if (symbol.pageIndex !== pageIndex) continue;
       if (symbol.glyphName !== void 0) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink));
       if (symbol.text !== void 0) {
-        const size = symbol.kind === "title" ? 2.2 : symbol.kind === "subtitle" ? 1.55 : symbol.kind === "composer" || symbol.kind === "lyricist" ? 1.15 : symbol.kind === "copyright" ? 1 : symbol.kind === "tempo" ? 1.9 : 1.5;
-        const anchor = symbol.kind === "title" || symbol.kind === "subtitle" || symbol.kind === "copyright" ? "middle" : symbol.kind === "composer" ? "end" : "start";
+        const size = symbol.kind === "title" ? 2.2 : symbol.kind === "subtitle" ? 1.55 : symbol.kind === "composer" || symbol.kind === "lyricist" ? 1.15 : symbol.kind === "copyright" ? 1 : symbol.kind === "pageNumber" ? 0.9 : symbol.kind === "tempo" ? 1.9 : 1.5;
+        const anchor = symbol.kind === "title" || symbol.kind === "subtitle" || symbol.kind === "copyright" || symbol.kind === "pageNumber" ? "middle" : symbol.kind === "composer" ? "end" : "start";
         const weight = symbol.kind === "title" ? ' font-weight="700"' : "";
         const style = symbol.kind === "subtitle" ? ' font-style="italic"' : "";
         parts.push(`<text x="${number(symbol.textX ?? symbol.x)}" y="${number(symbol.y)}" font-size="${number(size)}" text-anchor="${anchor}"${weight}${style} fill="${escapeXml(ink)}">${escapeXml(symbol.text)}</text>`);

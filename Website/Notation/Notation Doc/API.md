@@ -77,11 +77,11 @@ layoutScore(score, options?): LayoutResult
 - `measures` — part/staff, system, x/y, width/height
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
   ledger lines, articulations, dynamics, lyrics
-- `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks
+- `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks, and page numbers on multi-page scores
 - `chordSymbols` — stable source ID, display value and above-staff x/y
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
-- `spans` — tie, slur and `wavy` trill-extension spans, split across systems
+- `spans` — tie, slur and `wavy` trill-extension spans, split into one segment per system
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
 - `beams`, `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`
@@ -91,8 +91,13 @@ layoutScore(score, options?): LayoutResult
 - `diagnostics`
 
 Systems justify to the page width. Grand staves draw one brace per system;
-part names and measure numbers are symbols; voice 2+ is offset; custom staff
-line counts, `notehead`, and `stem` overrides are read from the model.
+part names, measure numbers and multi-page page numbers are symbols. Voices
+that share an onset are separated horizontally, and voice 1/3 stems point up
+while voice 2/4 stems point down. Horizontal spacing is duration-weighted
+(interval length raised to 0.6 and normalised), so short values receive more
+room than linear time. Articulations sit on the notehead side of the stem,
+with above/below Bravura glyphs. Custom staff line counts, `notehead`, and
+`stem` overrides are read from the model.
 
 `options.glyphs` accepts a `GlyphMetricsSource`; without it the pinned Bravura
 metadata supplies bounding boxes, anchors, and advances. The default layout is

@@ -1427,3 +1427,14 @@ kept by the engine builder.
 
 Verification: Notation Engine **143/143**, Writer workspace **18/18**, and
 `release:check` green for Engine, Writer and Video.
+
+## 2026-12-08 — P1 engraving pass
+
+The deployed Notation Engine bundle now separates voices that share an onset,
+places articulations on the notehead side of the stem, uses duration-weighted
+horizontal spacing, splits ties/slurs/wavy lines across every intervening
+system, and prints page numbers on multi-page scores.
+
+Verification: Notation Engine `npm run verify` **147/147**. Production pages
+load `notation-engine-public.js?v=f211238941e4` in both `notation-editor.html`
+and `create-video.html`.

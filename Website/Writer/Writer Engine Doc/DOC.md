@@ -263,3 +263,10 @@ reduced note sizes, wavy lines, and TAB string/fret values. The engine's
 - Writer workspace suite passed **18/18**.
 - Notation Engine `npm run verify` passed **143/143**.
 - `npm run release:check` passed for Engine, Writer and Video.
+
+## 2026-12-08 — P1 engine engraving pass
+
+No Writer adapter change was needed. The P1 work is inside the Notation
+Engine layout/renderer: voice separation, articulation side, duration-weighted
+spacing, per-system span segments and multi-page page numbers. The Writer
+workspace suite was re-run after the engine rebuild and remains **18/18**.

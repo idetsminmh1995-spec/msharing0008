@@ -380,6 +380,6 @@ test("a trill wavy-line split by a system break becomes one wave per system", ()
     layout: { pageWidth: 40, pageHeight: 200, margin: 4 },
   });
   assert.equal(result.layout.systems.length, 3);
-  assert.equal(result.layout.spans.filter((span) => span.kind === "wavy").length, 2);
-  assert.equal((result.svg.match(/data-span="wavy"/g) ?? []).length, 2);
+  assert.equal(result.layout.spans.filter((span) => span.kind === "wavy").length, 3);
+  assert.equal((result.svg.match(/data-span="wavy"/g) ?? []).length, 3);
 });
