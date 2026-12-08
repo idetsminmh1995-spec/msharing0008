@@ -20333,6 +20333,12 @@ var MSharingNotationEngine = (() => {
     const tie = notes.some((note) => child(note, "Tie") !== void 0);
     const slur = child(element, "Slur");
     const beam = textOf(child(element, "Beam"));
+    const arpeggio = child(element, "Arpeggio");
+    const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
+    const arpeggioValue = arpeggio === void 0 ? void 0 : { direction: arpeggioSubtype === "1" ? "down" : "up" };
+    const tremolo = child(element, "Tremolo");
+    const tremoloMarks = Number(textOf(child(tremolo, "subtype")));
+    const tremoloValue = Number.isInteger(tremoloMarks) && tremoloMarks >= 1 && tremoloMarks <= 8 ? { marks: tremoloMarks, type: "single" } : void 0;
     if (pitches.length === 1) {
       return makeNote({
         id,
@@ -20344,6 +20350,8 @@ var MSharingNotationEngine = (() => {
         ...lyrics.length === 0 ? {} : { lyrics },
         ...articulations.length === 0 ? {} : { articulations },
         ...beam.length === 0 ? {} : { beam: `1:${beam}` },
+        ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
+        ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
         ...grace ? { grace: true } : {}
       });
     }
@@ -20355,6 +20363,8 @@ var MSharingNotationEngine = (() => {
       ...lyrics.length === 0 ? {} : { lyrics },
       ...articulations.length === 0 ? {} : { articulations },
       ...beam.length === 0 ? {} : { beam: `1:${beam}` },
+      ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
+      ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
       ...grace ? { grace: true } : {}
     });
   }
@@ -22091,6 +22101,12 @@ var MSharingNotationEngine = (() => {
     const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
     return (pitch2.octave + 1) * 12 + (semitones[pitch2.step] ?? 0) + pitch2.alter;
   }
+  function shiftPitchOctaves(pitch2, octaves) {
+    return octaves === 0 ? pitch2 : { ...pitch2, octave: pitch2.octave + octaves };
+  }
+  function octaveShiftSteps(size) {
+    return Math.max(1, Math.round(size / 8));
+  }
   function partIsPercussion(score, part) {
     return score.instruments.find((instrument) => instrument.id === part.instrumentId)?.percussion === true;
   }
@@ -22144,6 +22160,7 @@ var MSharingNotationEngine = (() => {
     const timeSignatureEvents = [];
     const keySignatureEvents = [];
     const openTies = /* @__PURE__ */ new Map();
+    const octaveShiftByStaff = /* @__PURE__ */ new Map();
     let lastTempo = "";
     let lastTime = "";
     let lastKey = "";
@@ -22173,6 +22190,23 @@ var MSharingNotationEngine = (() => {
         for (const staff of part.staves) {
           const staffMeasure = staff.measures[occurrence.measureIndex];
           if (staffMeasure === void 0) continue;
+          const shiftKey = `${part.id}:${staff.number}`;
+          const initialShift = octaveShiftByStaff.get(shiftKey) ?? 0;
+          const shiftChanges = (staff.number === 1 ? staffMeasure.directions ?? [] : []).filter((direction) => direction.kind === "ottava" && direction.octaveShift !== void 0 && direction.octaveShift.type !== "continue").map((direction) => ({
+            position: direction.position,
+            octaves: direction.octaveShift?.type === "stop" ? 0 : octaveShiftSteps(direction.octaveShift?.size ?? 8) * (direction.octaveShift?.type === "down" ? -1 : 1)
+          })).sort((left, right) => compareFractions(left.position, right.position));
+          const shiftAt = (position) => {
+            let value = initialShift;
+            for (const change of shiftChanges) {
+              if (compareFractions(change.position, position) > 0) break;
+              value = change.octaves;
+            }
+            return value;
+          };
+          let finalShift = initialShift;
+          for (const change of shiftChanges) finalShift = change.octaves;
+          octaveShiftByStaff.set(shiftKey, finalShift);
           for (const voice of staffMeasure.voices) {
             const events = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
             for (const event of events) {
@@ -22192,7 +22226,7 @@ var MSharingNotationEngine = (() => {
                   measureNumber: staffMeasure.number,
                   occurrence: occurrence.occurrence,
                   pitch: event.pitch,
-                  soundingPitch: event.soundingPitch,
+                  soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                   startTick: playbackStart,
                   durationTicks: playbackDuration,
                   velocity,
@@ -22212,7 +22246,7 @@ var MSharingNotationEngine = (() => {
                   measureNumber: staffMeasure.number,
                   occurrence: occurrence.occurrence,
                   pitch: tone.pitch,
-                  soundingPitch: tone.soundingPitch,
+                  soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                   startTick: playbackStart,
                   durationTicks: playbackDuration,
                   velocity,

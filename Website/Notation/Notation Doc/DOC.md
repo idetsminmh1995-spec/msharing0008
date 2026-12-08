@@ -987,3 +987,18 @@ workspace suite passes **18/18**.
 
 Verification: `npm run verify` passes **157/157** tests; Writer workspace
 passes **18/18**.
+
+## 2026-12-08 — P5 playback octave shifts and MuseScore arpeggio/tremolo
+
+- **Ottava playback** — an active `<octave-shift>` now changes the sounding
+  pitch and `midiNote` by one octave (`size=8`), two octaves (`15`) or three
+  (`22`). The written `pitch` and the drawn notation stay unchanged, matching
+  the rule already used for `<transpose>`. A shift stays active through
+  measures that carry no direction until its `stop`; `down` lowers the
+  sounding pitch and `up` raises it.
+- **MuseScore** — `<Arpeggio><subtype>` becomes `arpeggio` (`1` is down,
+  otherwise up), and `<Tremolo><subtype>1..8</subtype>` becomes a single
+  tremolo on the chord.
+
+Verification: `npm run verify` passes **159/159** tests; Writer workspace
+passes **18/18**.

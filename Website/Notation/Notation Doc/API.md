@@ -220,7 +220,8 @@ TICKS_PER_QUARTER // 960
 `PlaybackTimeline` contains exact tick timing, tempo/time/key events, expanded
 measures, per-part/staff tracks, tied notes, percussion identity, and
 diagnostics. `PlaybackNote.sourceId` points back to the score event;
-`PlaybackNote.id` is unique per repeated occurrence. Forward/backward
+`PlaybackNote.id` is unique per repeated occurrence. An active `<octave-shift>`
+changes `soundingPitch` and `midiNote` only; the written `pitch` is unchanged. Forward/backward
 repeat barlines are expanded before notes are emitted; repeat endings are
 skipped by pass number, so the first ending is skipped on the final pass and
 the second ending plays after it. Navigation controls (`da-capo`,

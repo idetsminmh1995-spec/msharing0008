@@ -195,3 +195,32 @@ test("dal-segno, to-coda and fine form a complete D.S. al Coda traversal", () =>
   assert.equal(timeline.notes.filter((note) => note.sourceId === "sn5").length, 1);
   assert.equal(timeline.notes.filter((note) => note.sourceId === "sn6").length, 0);
 });
+
+test("octave shifts change sounding pitch without changing written pitch", () => {
+  const up = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(),
+    directions: [{ id: "o1", position: fraction(0, 4), kind: "ottava", value: "8", octaveShift: { type: "up", size: 8, number: 1 } }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const held = makeMeasure({
+    id: "m2", number: "2", attributes: attrs(),
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const stop = makeMeasure({
+    id: "m3", number: "3", attributes: attrs(),
+    directions: [{ id: "o2", position: fraction(0, 4), kind: "ottava", value: "8", octaveShift: { type: "stop", size: 8, number: 1 } }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const down = makeMeasure({
+    id: "m4", number: "4", attributes: attrs(),
+    directions: [{ id: "o3", position: fraction(0, 4), kind: "ottava", value: "8", octaveShift: { type: "down", size: 8, number: 1 } }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n4", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([up, held, stop, down]));
+  assert.equal(timeline.notes.find((note) => note.sourceId === "n1")?.midiNote, 72);
+  assert.equal(timeline.notes.find((note) => note.sourceId === "n2")?.midiNote, 72);
+  assert.equal(timeline.notes.find((note) => note.sourceId === "n3")?.midiNote, 60);
+  assert.equal(timeline.notes.find((note) => note.sourceId === "n4")?.midiNote, 48);
+  assert.equal(timeline.notes.find((note) => note.sourceId === "n1")?.pitch.octave, 4);
+  assert.equal(timeline.notes.find((note) => note.sourceId === "n1")?.soundingPitch.octave, 5);
+});

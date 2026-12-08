@@ -104,6 +104,12 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   const tie = notes.some((note) => child(note, "Tie") !== undefined);
   const slur = child(element, "Slur");
   const beam = textOf(child(element, "Beam"));
+  const arpeggio = child(element, "Arpeggio");
+  const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
+  const arpeggioValue = arpeggio === undefined ? undefined : { direction: arpeggioSubtype === "1" ? "down" as const : "up" as const };
+  const tremolo = child(element, "Tremolo");
+  const tremoloMarks = Number(textOf(child(tremolo, "subtype")));
+  const tremoloValue = Number.isInteger(tremoloMarks) && tremoloMarks >= 1 && tremoloMarks <= 8 ? { marks: tremoloMarks, type: "single" as const } : undefined;
   if (pitches.length === 1) {
     return makeNote({
       id, position, writtenDuration, pitch: pitches[0]!,
@@ -112,6 +118,8 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
       ...(lyrics.length === 0 ? {} : { lyrics }),
       ...(articulations.length === 0 ? {} : { articulations }),
       ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
+      ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
+      ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
       ...(grace ? { grace: true } : {}),
     });
   }
@@ -120,6 +128,8 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(articulations.length === 0 ? {} : { articulations }),
     ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
+    ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
+    ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
     ...(grace ? { grace: true } : {}),
   });
 }

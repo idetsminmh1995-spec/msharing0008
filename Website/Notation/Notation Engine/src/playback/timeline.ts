@@ -1,5 +1,6 @@
 import { compareFractions, fraction, type Fraction } from "../fraction.js";
 import type { Diagnostic, Measure, Part, ScoreDocument, Tempo } from "../model.js";
+import type { Pitch } from "../pitch.js";
 import { endingPasses } from "../repeats.js";
 import type {
   KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackTimeline, PlaybackTrack, TempoEvent,
@@ -138,6 +139,14 @@ function midiNoteOf(pitch: { step: string; alter: number; octave: number }): num
   return (pitch.octave + 1) * 12 + (semitones[pitch.step] ?? 0) + pitch.alter;
 }
 
+function shiftPitchOctaves(pitch: Pitch, octaves: number): Pitch {
+  return octaves === 0 ? pitch : { ...pitch, octave: pitch.octave + octaves };
+}
+
+function octaveShiftSteps(size: number): number {
+  return Math.max(1, Math.round(size / 8));
+}
+
 function partIsPercussion(score: ScoreDocument, part: Part): boolean {
   return score.instruments.find((instrument) => instrument.id === part.instrumentId)?.percussion === true;
 }
@@ -190,6 +199,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
   const timeSignatureEvents: TimeSignatureEvent[] = [];
   const keySignatureEvents: KeySignatureEvent[] = [];
   const openTies = new Map<string, PlaybackNote>();
+  const octaveShiftByStaff = new Map<string, number>();
   let lastTempo = "";
   let lastTime = "";
   let lastKey = "";
@@ -219,6 +229,26 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
       for (const staff of part.staves) {
         const staffMeasure = staff.measures[occurrence.measureIndex];
         if (staffMeasure === undefined) continue;
+        const shiftKey = `${part.id}:${staff.number}`;
+        const initialShift = octaveShiftByStaff.get(shiftKey) ?? 0;
+        const shiftChanges = (staff.number === 1 ? staffMeasure.directions ?? [] : [])
+          .filter((direction) => direction.kind === "ottava" && direction.octaveShift !== undefined && direction.octaveShift.type !== "continue")
+          .map((direction) => ({
+            position: direction.position,
+            octaves: direction.octaveShift?.type === "stop" ? 0 : octaveShiftSteps(direction.octaveShift?.size ?? 8) * (direction.octaveShift?.type === "down" ? -1 : 1),
+          }))
+          .sort((left, right) => compareFractions(left.position, right.position));
+        const shiftAt = (position: Fraction): number => {
+          let value = initialShift;
+          for (const change of shiftChanges) {
+            if (compareFractions(change.position, position) > 0) break;
+            value = change.octaves;
+          }
+          return value;
+        };
+        let finalShift = initialShift;
+        for (const change of shiftChanges) finalShift = change.octaves;
+        octaveShiftByStaff.set(shiftKey, finalShift);
         for (const voice of staffMeasure.voices) {
           const events = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
           for (const event of events) {
@@ -232,7 +262,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: event.soundingPitch, startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
+                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               continue;
@@ -241,7 +271,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: tone.soundingPitch, startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
+                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
             }

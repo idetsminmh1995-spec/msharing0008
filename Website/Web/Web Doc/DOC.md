@@ -1491,3 +1491,15 @@ Production pages load `notation-engine-public.js?v=c5a4fb8abd2e` and
 
 Verification: Notation Engine `npm run verify` **157/157**, Writer workspace
 **18/18**, `release:check` green.
+
+## 2026-12-08 — P5 playback octave shifts and MuseScore symbols
+
+Ottava directions now change the playback sounding pitch while the written
+notation stays put. MuseScore files also read arpeggio and single-tremolo
+elements on chords.
+
+Production pages load `notation-engine-public.js?v=f279fbd30df3` and
+`writer-score-adapter.js?v=07e06e030222`.
+
+Verification: Notation Engine `npm run verify` **159/159**, Writer workspace
+**18/18**, `release:check` green.

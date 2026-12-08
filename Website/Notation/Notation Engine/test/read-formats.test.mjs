@@ -162,3 +162,11 @@ test("MEI reads a multi-measure rest", () => {
   const measure = readMei(source).score.parts[0].staves[0].measures[0];
   assert.equal(measure.multiMeasureRest, 4);
 });
+
+test("MuseScore reads arpeggio and single tremolo", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Arpeggio><subtype>1</subtype></Arpeggio><Tremolo><subtype>3</subtype></Tremolo><Note><pitch>60</pitch><tpc>14</tpc></Note><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const event = result.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.arpeggio, { direction: "down" });
+  assert.deepEqual(event.tremolo, { marks: 3, type: "single" });
+});
