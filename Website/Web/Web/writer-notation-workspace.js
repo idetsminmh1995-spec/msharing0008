@@ -33,9 +33,11 @@ const HEADER_CONTROLS = [
   { id: "voice-2", label: "Select voice 2", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", voice: 2 },
   { id: "add-measure", label: "Add measure", glyph: editorSvg(`<path d="M12 5v14M5 12h14" ${editorStroke}/>`), action: "add-measure" },
   { id: "settings", label: "Editor settings", glyph: editorSvg(`<path d="M12 3.5 14 4l.8 2 1.8.9 2-.7 1.3 1.8-.9 1.9.1 2.1 1.5 1.5-1 2-2.2-.1-1.5 1.4-.4 2.1h-2.4l-.8-2-1.9-.8-1.9.8-1.5-1.8.7-2-1-1.8-2-.7v-2.3l2.1-.6.9-1.9-.6-2 1.7-1.4 2 .7 1.8-.9.8-2.1Z" ${editorStroke}/><circle cx="12" cy="12" r="3" ${editorStroke}/>`), action: "settings" },
+  { id: "undo", label: "Undo last edit", glyph: editorSvg(`<path d="M9.5 7 5 11.5 9.5 16" ${editorStroke}/><path d="M5 11.5h8.2a5.3 5.3 0 0 1 0 10.6H9" ${editorStroke}/>`), action: "undo" },
+  { id: "redo", label: "Redo last edit", glyph: editorSvg(`<path d="m14.5 7 4.5 4.5-4.5 4.5" ${editorStroke}/><path d="M19 11.5h-8.2a5.3 5.3 0 0 0 0 10.6H15" ${editorStroke}/>`), action: "redo" },
 ];
 
-const HEADER_GROUP_SIZES = [2, 9, 5, 2, 4, 4, 2];
+const HEADER_GROUP_SIZES = [2, 9, 5, 2, 4, 4, 2, 2];
 
 export function createNotationWorkspaceMarkup() {
   let controlIndex = 0;
@@ -129,6 +131,10 @@ export function mountNotationWorkspace(root, handlers = {}) {
               ? Number(button.dataset.editorVoice) === state.selectedVoiceNumber
               : button.dataset.editorControl === state.activeControl;
       button.setAttribute("aria-pressed", String(Boolean(isActive)));
+    }
+    for (const button of root.querySelectorAll("[data-editor-control]")) {
+      if (button.dataset.editorControl === "undo") button.disabled = state.canUndo !== true;
+      if (button.dataset.editorControl === "redo") button.disabled = state.canRedo !== true;
     }
     if (state.pitchStep) query("[data-editor-pitch]").value = state.pitchStep;
     if (state.pitchOctave) query("[data-editor-octave]").value = String(state.pitchOctave);

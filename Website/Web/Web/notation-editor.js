@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=2f5a168c4b4a";
 import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=2026-12-07l";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
@@ -200,6 +200,8 @@ function updateWorkspace() {
     pitchStep,
     pitchOctave,
     status,
+    canUndo: (history?.past?.length ?? 0) > 0,
+    canRedo: (history?.future?.length ?? 0) > 0,
   });
   editor.setNotation(renderNotation());
 }
@@ -450,6 +452,8 @@ function handleEditorControl(id) {
     return;
   }
   if (id === "add-measure") return addScoreMeasure();
+  if (id === "undo") return changeHistory(undo);
+  if (id === "redo") return changeHistory(redo);
   if (id === "settings") {
     status = "Editor settings opened.";
     updateWorkspace();
@@ -660,6 +664,14 @@ function restoreDraft() {
     return false;
   }
 }
+
+window.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))) return;
+  if (event.key.toLowerCase() !== "z") return;
+  event.preventDefault();
+  changeHistory(event.shiftKey ? redo : undo);
+});
 
 const pendingFile = await consumePendingFile();
 const pendingSetup = readSessionValue(PENDING_SETUP_KEY);

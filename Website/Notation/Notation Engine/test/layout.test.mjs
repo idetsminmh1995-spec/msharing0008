@@ -132,6 +132,28 @@ test("tempo and text directions become score symbols", () => {
   assert.equal(result.symbols.some((symbol) => symbol.kind === "measureNumber"), false);
 });
 
+test("direction dynamics use the dynamic glyph at their own position", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [{ id: "d1", position: fraction(1, 2), kind: "dynamic", value: "mf" }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  const dynamic = result.symbols.find((symbol) => symbol.kind === "dynamic");
+  assert.equal(dynamic?.glyphName, "dynamicMF");
+  assert.ok((dynamic?.x ?? 0) > result.measures[0].x + 1);
+  assert.equal(dynamic?.text, undefined);
+});
+
+test("tempo is not repeated when the effective tempo has not changed", () => {
+  const measures = [0, 1, 2, 3, 4].map((index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]));
+  assert.equal(result.symbols.filter((symbol) => symbol.kind === "tempo").length, 1);
+});
+
 test("score title and composer form a header and can be omitted", () => {
   const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
   const score = makeScore({

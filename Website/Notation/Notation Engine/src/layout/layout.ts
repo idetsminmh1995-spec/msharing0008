@@ -346,6 +346,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const entryHeightByKey = new Map<string, number>();
   for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryHeights[index]!);
 
+  const lastTempoByStaff = new Map<string, Tempo>();
   for (const measureIndexes of groups) {
     const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
     if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
@@ -452,11 +453,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             symbols.push({ kind: "measureNumber", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX, y: staffTop - 1.5 * lineSpacing, text: measure.number });
           }
         }
-        const previousTempo = previousIndex === undefined ? undefined : entry.attributes[previousIndex]?.tempo;
+        const tempoKey = `${entry.partId}:${entry.staffNumber}`;
+        const previousTempo = lastTempoByStaff.get(tempoKey);
         const tempo = measure.attributes?.tempo;
         const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
-        const pushTempo = (value: number, beatUnit: number, dots = 0): void => {
-          const x = Math.max(measureX + 4, symbolX + 0.4);
+        const pushTempo = (value: number, beatUnit: number, dots = 0, position?: Fraction): void => {
+          const x = position === undefined ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
           const y = staffTop - 8 * lineSpacing;
           const glyphName = metronomeGlyph(beatUnit);
           const advance = glyphName === undefined ? 0 : metrics(glyphName).advanceWidth;
@@ -473,23 +475,26 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         };
         if (entry.staffNumber === 1 && tempoDirection !== undefined) {
           const value = Number(tempoDirection.value);
-          if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0);
-          else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4, y: staffTop - 8 * lineSpacing, text: tempoDirection.value });
-        } else if (entry.staffNumber === 1 && tempo !== undefined && (firstInSystem || !sameTempo(tempo, previousTempo))) {
+          if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0, tempoDirection.position);
+          else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4 + fractionToNumber(tempoDirection.position) * Math.max(1, width - 5), y: staffTop - 8 * lineSpacing, text: tempoDirection.value });
+          if (tempo !== undefined) lastTempoByStaff.set(tempoKey, tempo);
+        } else if (entry.staffNumber === 1 && tempo !== undefined && !sameTempo(tempo, previousTempo)) {
           pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
+          lastTempoByStaff.set(tempoKey, tempo);
         }
         for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
           if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
+          const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : undefined;
           symbols.push({
-            kind: "text",
+            kind: direction.kind === "dynamic" && glyphName !== undefined ? "dynamic" : "text",
             partId: entry.partId,
             staffNumber: entry.staffNumber,
             measureIndex,
             systemIndex,
             pageIndex,
-            x: measureX + 1,
+            x: measureX + 1 + fractionToNumber(direction.position) * Math.max(1, width - 2),
             y: direction.kind === "dynamic" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
-            text: direction.value,
+            ...(glyphName === undefined ? { text: direction.value } : { glyphName }),
           });
         }
         const eventLeft = symbolX + 0.5;
@@ -916,6 +921,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         x: Math.min(...groupStaves.map((staff) => staff.x)) - 0.8,
         top: Math.min(...groupStaves.map((staff) => staff.y)),
         bottom: Math.max(...groupStaves.map((staff) => staff.y + staff.height)),
+        partIds: group.partIds,
+        barline: group.barline === true,
         ...(group.name === undefined ? {} : { name: group.name }),
       });
     }

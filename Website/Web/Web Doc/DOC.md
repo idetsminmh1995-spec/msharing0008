@@ -1396,3 +1396,21 @@ Notation Engine now parses MusicXML wavy-line records, pairs trill extensions
 by number, closes an unmatched line at the measure end, and draws the wave
 across system breaks. Engine tests are **137/137**.
 Production pages load `notation-engine-public.js?v=2026-12-08by`.
+
+
+## 2026-12-08 — Editor undo/redo, full-width note bar, score positioning
+
+The Notation Editor header now has Undo and Redo buttons next to the settings
+control. They drive the Notation Engine history object, update their disabled
+state after every edit, and accept `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z`. The
+settings menu is unchanged.
+
+The score page lost its 880 px cap: the page and its SVG now use the full
+editor width while the score surface keeps its safe-area padding, so the note
+bar reaches both page edges. Tempo keeps the documented eight-staff-space
+position; direction dynamics now draw at their own tick with Bravura glyphs.
+
+Verification: Writer workspace suite **17/17**; Chromium at 1920×1080 inserted
+a quarter note, undid it, and redid it. Production cache keys were refreshed
+for `notation-editor.js`, `writer-notation-workspace.js`,
+`writer-notation-workspace.css` and `notation-engine-public.js`.

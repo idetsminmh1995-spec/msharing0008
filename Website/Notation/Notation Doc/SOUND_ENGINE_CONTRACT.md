@@ -48,8 +48,10 @@ interface PlaybackTimeline {
   `UNMATCHED_TIE_STOP`; a start without a stop reports `UNMATCHED_TIE_START`.
 - Repeats expand measures before notes are emitted. Every occurrence has its
   own `PlaybackNote.id`, while `sourceId` remains the score event id.
-- `fine`, `da-capo`, `dal-segno`, and `to-coda` are bounded; an unknown target
-  or a self-loop reports a diagnostic and stops rather than hanging.
+- `fine`, `da-capo`, `dal-segno`, and `to-coda` are bounded; both the visible
+  direction-type marks and the sound-only `<sound dacapo="yes">` form feed the
+  same timeline controls. An unknown target or a self-loop reports a
+  diagnostic and stops rather than hanging.
 - Percussion is marked on the note and track, uses channel 9, and keeps the
   sounding pitch converted to `midiNote`.
 

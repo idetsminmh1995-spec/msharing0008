@@ -92,11 +92,14 @@ test("a part-group bracket reaches the SVG", () => {
       makePart({ id: "p1", name: "Violin", staves: [makeStaff({ id: "s1", number: 1, measures: [measure("m1")] })] }),
       makePart({ id: "p2", name: "Viola", staves: [makeStaff({ id: "s2", number: 1, measures: [measure("m2")] })] }),
     ],
-    partGroups: [{ id: "g1", symbol: "bracket", partIds: ["p1", "p2"] }],
+    partGroups: [{ id: "g1", symbol: "bracket", barline: true, partIds: ["p1", "p2"] }],
   });
   const result = renderScore(score, { glyphs });
   assert.equal(result.layout.partGroups.length, 1);
+  assert.equal(result.layout.partGroups[0].barline, true);
   assert.match(result.svg, /<g data-part-group="bracket" data-part-group-id="g1">/);
+  const group = result.layout.partGroups[0];
+  assert.ok(result.svg.includes(`<line x1="76" y1="${group.top}" x2="76" y2="${group.bottom}"`), "group barline spans the grouped staves");
 });
 
 test("a tuplet bracket and its number reach the SVG", () => {

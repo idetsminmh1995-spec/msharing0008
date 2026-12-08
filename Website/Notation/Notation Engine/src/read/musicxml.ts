@@ -2,7 +2,7 @@ import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
   Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, KeySignature, Lyric, Measure, NavigationControl, Part,
-  PartGroup, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
+  PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
 } from "../model.js";
 import {
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch,
@@ -245,6 +245,24 @@ function parseArticulations(note: XmlElement): readonly string[] {
   return children(child(note, "notations"), "articulations").flatMap((articulations) => articulations.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
 }
 
+function parseFermata(note: XmlElement): readonly string[] {
+  return children(child(note, "notations"), "fermata").map(() => "fermata");
+}
+
+const UNSUPPORTED_NOTE_NOTATIONS = new Set(["arpeggiate", "non-arpeggiate", "tremolo", "glissando", "slide", "other-notation"]);
+
+function reportUnsupportedNotations(note: XmlElement, diagnostics: Diagnostic[]): void {
+  const notations = child(note, "notations");
+  if (notations === undefined) return;
+  for (const node of notations.children) {
+    if (typeof node === "string") continue;
+    const name = localName(node.name);
+    if (UNSUPPORTED_NOTE_NOTATIONS.has(name)) {
+      diagnostics.push({ code: "UNSUPPORTED_NOTATION", severity: "info", message: `MusicXML <${name}> is outside the bounded notation set` });
+    }
+  }
+}
+
 function parseOrnaments(note: XmlElement): readonly string[] {
   return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => {
     if (typeof node === "string") return [];
@@ -339,8 +357,9 @@ function noteToEvent(
   const slur = parseSlur(note);
   const lyrics = parseLyrics(note);
   const dynamics = parseDynamicMarks(note);
-  const articulations = parseArticulations(note);
+  const articulations = [...new Set([...parseArticulations(note), ...parseFermata(note)])];
   const ornaments = parseOrnaments(note);
+  reportUnsupportedNotations(note, diagnostics);
   const wavyLines = parseWavyLines(note);
   const explicitStem = textAt(note, "stem");
   const drumDisplay = child(note, "unpitched") === undefined
@@ -434,6 +453,12 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
     const value = Number(soundTempo);
     if (Number.isFinite(value) && value > 0) return { tempo: makeTempo(value, 4) };
   }
+  if (sound !== undefined) {
+    if (attribute(sound, "dacapo") === "yes") return { navigation: { kind: "da-capo", position } };
+    if (attribute(sound, "dalsegno") !== undefined) return { navigation: { kind: "dal-segno", position } };
+    if (attribute(sound, "fine") === "yes") return { navigation: { kind: "fine", position } };
+    if (attribute(sound, "tocoda") !== undefined) return { navigation: { kind: "to-coda", position } };
+  }
   const metronome = child(type, "metronome");
   if (metronome !== undefined) {
     const perMinute = textAt(metronome, "per-minute");
@@ -521,7 +546,13 @@ function parseBarline(barline: XmlElement): Barline | undefined {
       ? []
       : [{ number, type: type as "start" | "stop" | "discontinue" }];
   });
-  return { location, ...(style === undefined ? {} : { style }), ...(endings.length === 0 ? {} : { endings }) };
+  const repeatElement = child(barline, "repeat");
+  const repeatDirection = attribute(repeatElement, "direction");
+  const repeatTimes = attribute(repeatElement, "times");
+  const repeat: Repeat | undefined = repeatDirection === "forward" || repeatDirection === "backward"
+    ? { direction: repeatDirection, ...(repeatTimes === undefined ? {} : { times: Math.max(2, integer(repeatTimes, 2)) }) }
+    : undefined;
+  return { location, ...(style === undefined ? {} : { style }), ...(repeat === undefined ? {} : { repeat }), ...(endings.length === 0 ? {} : { endings }) };
 }
 
 function detectStaves(measureElements: readonly XmlElement[], fallback: number): number {

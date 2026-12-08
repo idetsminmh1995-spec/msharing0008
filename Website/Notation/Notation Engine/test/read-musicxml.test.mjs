@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { layoutScore, midiToScore, readMusicFile, readMusicXml, readScore, validateScore } from "../dist/index.js";
+import { buildPlaybackTimeline, layoutScore, midiToScore, readMusicFile, readMusicXml, readScore, validateScore } from "../dist/index.js";
 
 const simple = readFileSync(fileURLToPath(new URL("./fixtures/simple.musicxml", import.meta.url)), "utf8");
 const grand = readFileSync(fileURLToPath(new URL("./fixtures/grand.musicxml", import.meta.url)), "utf8");
@@ -290,6 +290,37 @@ test("MusicXML ending barlines become ending spans for playback and layout", () 
   const layout = layoutScore(parsed.score);
   assert.equal(layout.endings.length, 1);
   assert.equal(layout.endings[0].number, "1");
+});
+
+test("MusicXML repeat barlines become repeat metadata and drive playback", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><barline location="left"><repeat direction="forward"/></barline><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure><measure number="2"><barline location="right"><repeat direction="backward" times="2"/></barline><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const measures = parsed.score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].barlines?.[0].repeat, { direction: "forward" });
+  assert.deepEqual(measures[1].barlines?.[0].repeat, { direction: "backward", times: 2 });
+  const timeline = buildPlaybackTimeline(parsed.score);
+  assert.ok(timeline.notes.length > 0);
+  assert.equal(Math.max(...timeline.notes.map((note) => note.occurrence)), 3);
+});
+
+test("MusicXML sound-only navigation becomes navigation controls", () => {
+  const direction = (inner) => `<direction>${inner}</direction>`;
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${[
+    `<measure number="1">${direction('<sound dacapo="yes"/>')}<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="2">${direction('<sound dalsegno="segno"/>')}<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="3">${direction('<sound fine="yes"/>')}<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="4">${direction('<sound tocoda="coda"/>')}<note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+  ].join("")}</part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const measures = parsed.score.parts[0].staves[0].measures;
+  assert.deepEqual(measures.map((measure) => measure.navigation?.[0].kind), ["da-capo", "dal-segno", "fine", "to-coda"]);
+});
+
+test("MusicXML fermata becomes an articulation and unsupported notation is reported", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><fermata/><arpeggiate/></notations></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].articulations, ["fermata"]);
+  assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_NOTATION"));
 });
 
 test("MusicXML navigation directions become resolved navigation controls", () => {

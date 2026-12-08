@@ -24,7 +24,7 @@ for (const [sourceName, publishedName] of [
   });
 }
 
-test("Editor Header renders the established 28 controls enabled in order after Back", () => {
+test("Editor Header renders the established 30 controls enabled in order after Back", () => {
   const markup = createNotationWorkspaceMarkup();
   const headerStart = markup.indexOf('<header class="writer-editor-header"');
   const headerEnd = markup.indexOf("</header>", headerStart) + "</header>".length;
@@ -34,12 +34,12 @@ test("Editor Header renders the established 28 controls enabled in order after B
     "mode-note-entry", "mode-select",
     "note-64th", "note-32nd", "note-16th", "note-eighth", "note-quarter", "note-half", "note-whole", "note-dotted-quarter", "rest",
     "accidental-double-flat", "accidental-flat", "accidental-natural", "accidental-sharp", "accidental-double-sharp",
-    "tie", "beam", "marcato", "accent", "tenuto", "staccato", "tuplet-3-2", "slur", "voice-1", "voice-2", "add-measure", "settings",
+    "tie", "beam", "marcato", "accent", "tenuto", "staccato", "tuplet-3-2", "slur", "voice-1", "voice-2", "add-measure", "settings", "undo", "redo",
   ];
   assert.deepEqual([...header.matchAll(/data-editor-control="([^"]+)"/g)].map(([, id]) => id), ids);
-  assert.equal((header.match(/<button class="writer-editor-header__control/g) || []).length, 28);
+  assert.equal((header.match(/<button class="writer-editor-header__control/g) || []).length, 30);
   assert.ok(header.indexOf("data-editor-header-back") < header.indexOf(`data-editor-control="${ids[0]}"`));
-  assert.doesNotMatch(header, /\sdisabled(?:\s|>)/, "Header controls must be enabled");
+  assert.doesNotMatch(header, /\sdisabled(?:\s|>)/, "Header controls must be enabled until history state is applied");
   assert.match(header, /data-editor-settings/);
   assert.match(header, /data-editor-status role="status" aria-live="polite"/);
 });
@@ -61,6 +61,13 @@ test("Editor route contains the Engine score surface and no obsolete below-Heade
   assert.doesNotMatch(host, /engraveScore\(|renderScoreLayoutSvg\(/);
 });
 
+test("score pages use the full editor width and leave no 880px cap", async () => {
+  const css = await readFile(new URL("notation-workspace.css", writerRoot), "utf8");
+  assert.doesNotMatch(css, /max-width:\s*880px/);
+  assert.match(css, /\.writer-editor-score-page svg \{[^}]*max-width:\s*none/);
+  assert.match(css, /\.writer-editor-score-surface \{[^}]*padding:\s*22px 0 /);
+});
+
 test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async () => {
   const [markup, css] = await Promise.all([
     Promise.resolve(createNotationWorkspaceMarkup()),
@@ -78,7 +85,7 @@ test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async
   assert.match(rule, /bottom:\s*0/);
   assert.match(rule, /height:\s*calc\(32px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(rule, /z-index:\s*8/);
-  assert.match(css, /padding:\s*22px 18px calc\(44px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /padding:\s*22px 0 calc\(44px \+ env\(safe-area-inset-bottom\)\)/);
 });
 
 test("Header stays pinned under Main Header and follows shared theme variables", async () => {
@@ -112,6 +119,11 @@ test("host routes notation actions through Engine history and persists local dra
     "tuplet: { actual: 3, normal: 2 }",
     "articulations:",
     "localStorage.setItem(DRAFT_KEY",
+    'if (id === "undo") return changeHistory(undo)',
+    'if (id === "redo") return changeHistory(redo)',
+    "canUndo: (history?.past?.length ?? 0) > 0",
+    "canRedo: (history?.future?.length ?? 0) > 0",
+    "changeHistory(event.shiftKey ? redo : undo)",
   ]) assert.ok(source.includes(contract), `Missing host action contract: ${contract}`);
   assert.ok(source.includes("applyHistoryCommand(history, {"));
 });

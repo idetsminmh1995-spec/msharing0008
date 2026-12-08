@@ -6,7 +6,7 @@ tested.
 
 | Format | Status | Declared subset | Known losses |
 |---|---|---|---|
-| MusicXML `.musicxml` / `.xml` | Supported | partwise and timewise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments (including wavy-line/trill extension), lyrics, dynamics, directions, tempo, chord symbols, barlines, repeat endings and navigation marks, `<transpose>` to sounding pitch, `<midi-unpitched>` to drum sounding key, cue and grace notes, TAB string/fret, part groups, work-title/movement-title/creator/rights/credit metadata | a drum note without `<midi-unpitched>` infers its head and sounding key from the display pitch |
+| MusicXML `.musicxml` / `.xml` | Supported | partwise and timewise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments (including wavy-line/trill extension), lyrics, dynamics, directions, tempo, chord symbols, barlines, repeat directions, repeat endings and navigation marks (direction-type and `<sound>`), fermatas, `<transpose>` to sounding pitch, `<midi-unpitched>` to drum sounding key, cue and grace notes, TAB string/fret, part groups, work-title/movement-title/creator/rights/credit metadata | a drum note without `<midi-unpitched>` infers its head and sounding key from the display pitch |
 | MXL `.mxl` | Supported | ZIP container, `META-INF/container.xml`, first rootfile, otherwise first `.musicxml`/`.xml` | compressed score must be a partwise MusicXML file |
 | MuseScore `.mscx` / `.mscz` | Supported | `museScore/Score`, staves, measures, voices, chords, rests, duration types, dots, tpc spelling, lyrics, articulations, beams, simple slurs/ties, key/time/clef changes | spanners and other metadata are not read; tuplets, grace notes and title/subtitle/composer/lyricist/copyright metadata are read; one part wraps all staves |
 | ABC | Supported | headers `X/T/C/M/L/Q/K`, notes, rests, octave marks, accidentals, note-length multipliers, bar lines, simple ties | chords, voices, tuplets, broken rhythm, repeats, and MIDI directives are not fully represented |
@@ -19,8 +19,8 @@ tested.
 - XML character limit: 5,000,000
 - XML element limit: 50,000
 - XML depth limit: 200
-- MIDI variable-length quantities are bounded to four bytes; program changes are
-read, while bank-select controllers are ignored
+- MIDI variable-length quantities are bounded to four bytes; program changes and
+bank-select controllers (CC 0/32) are read
 
 Malformed input returns diagnostics and never throws. A reader result carries
 `format`, an optional `score`, an optional `midi` timeline, and diagnostics.

@@ -804,3 +804,38 @@ no stop exists. The extension is split at system breaks and rendered as a
 wave with `data-span="wavy"`. `<trill-mark>` now maps to the `trill` ornament.
 
 Verification: `npm run verify` passes **137/137** tests.
+
+
+## 2026-12-08 — Repeat directions, sound navigation, fermata and dynamic directions
+
+MusicXML `<barline><repeat direction="forward|backward" times="...">` is now
+read onto `Barline.repeat`; playback expands the repeat through the existing
+timeline traversal. Sound-only `<sound dacapo="yes">`, `dalsegno`, `fine` and
+`tocoda` attributes become the same navigation controls as the visible
+direction-type marks. `<fermata>` becomes the `fermata` articulation and uses
+the existing Bravura glyph. A direction `<dynamics>` mark is laid out at its
+own tick with its Bravura dynamic glyph, not at the measure head as text.
+Part groups with `barline="yes"` draw one continuous barline across the grouped
+staves per measure. Note notations outside the bounded set (`arpeggiate`,
+`tremolo`, `glissando`, `slide`, `other-notation`) report
+`UNSUPPORTED_NOTATION` instead of disappearing silently.
+
+Verification: `npm run verify` passes **142/142** tests.
+
+## 2026-12-08 — Host editor toolbar, full-width score and positioning
+
+The Writer-owned Notation Editor header now carries **Undo** and **Redo**
+buttons beside the settings control. Both call the Notation Engine history
+object, report `canUndo` / `canRedo` through `aria-disabled`, and support
+`Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z`. The settings control is an icon-only
+control with its menu unchanged.
+
+The score page is no longer capped at 880 px. The surface keeps its safe-area
+padding while the page and its SVG use the full editor width, so the note bar
+runs from the left page edge to the right page edge. The tempo mark keeps its
+documented eight-staff-space position above the top line; the score header,
+part label and measure-number positions are unchanged.
+
+Verification: Writer workspace suite passes **17/17**; the Editor was checked
+in Chromium at 1920×1080, including inserting a note, undoing it, and redoing
+it through the new header controls.

@@ -77,16 +77,16 @@ layoutScore(score, options?): LayoutResult
 - `measures` — part/staff, system, x/y, width/height
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
   ledger lines, articulations, dynamics, lyrics
-- `symbols` — clef, key signature, time signature, tempo/text
+- `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks
 - `chordSymbols` — stable source ID, display value and above-staff x/y
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
 - `spans` — tie, slur and `wavy` trill-extension spans, split across systems
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
-- `beams`, `spans` (ties/slurs, including chord tone ties), `marks`, `lyrics`
-- `measures[].barlines` — left/right barline style, repeat metadata and `endings`
-- `symbols` — header metadata (`title`, `subtitle`, `lyricist`, `composer`,
-  `copyright`) plus clefs, times, tempos and measure numbers
+- `beams`, `marks`, `lyrics`
+- `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`
+- `symbols` also carries header metadata (`title`, `subtitle`, `lyricist`,
+  `composer`, `copyright`) and measure numbers
 - note/chord `wavyLines` — MusicXML `<wavy-line>` records with type and number
 - `diagnostics`
 
@@ -204,11 +204,13 @@ TICKS_PER_QUARTER // 960
 `PlaybackTimeline` contains exact tick timing, tempo/time/key events, expanded
 measures, per-part/staff tracks, tied notes, percussion identity, and
 diagnostics. `PlaybackNote.sourceId` points back to the score event;
-`PlaybackNote.id` is unique per repeated occurrence. Repeat endings are
-expanded by pass number, so the first ending is skipped on the final pass and
+`PlaybackNote.id` is unique per repeated occurrence. Forward/backward
+repeat barlines are expanded before notes are emitted; repeat endings are
+skipped by pass number, so the first ending is skipped on the final pass and
 the second ending plays after it. Navigation controls (`da-capo`,
 `dal-segno`, `to-coda`, `fine`, `segno`, `coda`) carry a position and, where
-needed, a resolved `targetId`. See
+needed, a resolved `targetId`; sound-only `<sound>` navigation feeds the same
+controls. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
 
 ## Score rendering and source map (Phase 7)

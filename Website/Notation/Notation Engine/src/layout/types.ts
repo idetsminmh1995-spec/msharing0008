@@ -191,7 +191,7 @@ export interface HairpinLayout {
 }
 
 export interface SymbolLayout {
-  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline" | "brace" | "part" | "measureNumber" | "title" | "subtitle" | "composer" | "lyricist" | "copyright";
+  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "dynamic" | "barline" | "brace" | "part" | "measureNumber" | "title" | "subtitle" | "composer" | "lyricist" | "copyright";
   readonly partId: string;
   readonly staffNumber: number;
   readonly measureIndex: number;
@@ -267,6 +267,8 @@ export interface PartGroupLayout {
   readonly x: number;
   readonly top: number;
   readonly bottom: number;
+  readonly partIds?: readonly string[];
+  readonly barline?: boolean;
   readonly name?: string;
 }
 

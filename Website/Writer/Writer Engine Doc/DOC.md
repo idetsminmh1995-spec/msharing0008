@@ -221,3 +221,26 @@ Imported files are display-only in this bounded slice. Blank-score creation and 
 Verification: Notation Engine `npm run verify` passes 31/31 including the browser build; Writer workspace tests pass 14/14, including the legacy-to-canonical adapter, Bravura toolbar names, source-map selection, and published mirror parity. `node --check` and `git diff --check` pass.
 
 Known limit: the legacy `notation-engine.js` bundle remains the Writer editing-command adapter; its renderer is no longer called by the Editor host. Removing that bundle requires the separate full editing-model migration.
+
+
+## 2026-12-08 — Editor header Undo/Redo and full-width score
+
+**Status:** Implemented in the Writer Engine source and synchronized Web-root
+runtime mirror.
+
+The Editor Header now renders **Undo** and **Redo** after the settings control.
+The host routes them through the Notation Engine history object, sets
+`aria-disabled` from `canUndo` / `canRedo`, and binds `Ctrl/Cmd+Z` and
+`Ctrl/Cmd+Shift+Z`. The settings button remains an icon-only menu trigger.
+
+The score surface no longer caps a page at 880 px. `.writer-editor-score-page`
+and its SVG fill the available width, and the surface keeps its safe-area
+padding, so the note bar spans the page from left to right.
+
+### Verification
+
+- Writer workspace suite passed **17/17**, including the 30-control header
+  order, undo/redo host contracts, and the no-880-px-cap CSS contract.
+- Chromium at 1920×1080 inserted a quarter note, undid it (Undo became
+  disabled and Redo enabled), then redid it.
+- Writer JS/CSS sources match their deployed Web-root mirrors byte-for-byte.

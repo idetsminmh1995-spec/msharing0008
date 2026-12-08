@@ -101,6 +101,17 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
       parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
     }
   }
+  const groupBarlines = new Set<string>();
+  for (const group of page.partGroups) {
+    if (group.barline !== true || group.pageIndex !== pageIndex) continue;
+    for (const measure of page.measures) {
+      if (measure.systemIndex !== group.systemIndex || group.partIds?.includes(measure.partId) !== true) continue;
+      const key = `${group.systemIndex}:${measure.x + measure.width}`;
+      if (groupBarlines.has(key)) continue;
+      groupBarlines.add(key);
+      parts.push(line(measure.x + measure.width, group.top, measure.x + measure.width, group.bottom, ink, 0.1));
+    }
+  }
   return parts.join("");
 }
 
