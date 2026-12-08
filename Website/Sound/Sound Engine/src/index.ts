@@ -4,6 +4,7 @@ import {
   type ChordEvent,
   type NoteEvent,
   type Part,
+  type PlaybackNote,
   type PlaybackTimeline,
   type ScoreDocument,
   type ScoreEvent,
@@ -523,6 +524,33 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
     }
   }
   const spansByPart = hairpinSpans(score, timeline, dynamicByMeasure);
+  const notesBySourceEvent = new Map<string, PlaybackNote[]>();
+  for (const note of timeline.notes) {
+    const baseId = note.sourceId.replace(/-tone-\d+$/, "");
+    const notes = notesBySourceEvent.get(baseId) ?? [];
+    notes.push(note);
+    notesBySourceEvent.set(baseId, notes);
+  }
+  const doubleTremoloPartners = new Map<string, ScoreEvent>();
+  for (const part of score.parts) {
+    for (const staff of part.staves) {
+      for (const measure of staff.measures) {
+        for (const voice of measure.voices) {
+          let pending: ScoreEvent | undefined;
+          const ordered = [...voice.events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+          for (const event of ordered) {
+            if (!("tremolo" in event) || event.tremolo === undefined) continue;
+            if (event.tremolo.type === "start") pending = event;
+            else if (event.tremolo.type === "stop" && pending !== undefined) {
+              doubleTremoloPartners.set(pending.id, event);
+              pending = undefined;
+            }
+          }
+        }
+      }
+    }
+  }
+  const doubleTremoloStops = new Set([...doubleTremoloPartners.values()].map((event) => event.id));
   const events: PlaybackEvent[] = [];
   for (const note of timeline.notes) {
     const part = partById.get(note.partId);
@@ -534,6 +562,7 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
     const volume = instrument?.midiVolume;
     const pan = instrument?.midiPan;
     const source = sourceEvent(score, note.sourceId);
+    if (doubleTremoloStops.has(note.sourceId.replace(/-tone-\d+$/, ""))) continue;
     const articulations = source !== undefined && "articulations" in source ? source.articulations : undefined;
     const baseVelocity = note.velocityExplicit === true
       ? note.velocity
@@ -545,9 +574,9 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
     const toneCount = source !== undefined && "tones" in source ? source.tones.length : 1;
     const rollIndex = arpeggio?.direction === "down" ? Math.max(0, toneCount - 1 - toneIndex) : toneIndex;
     const rollOffset = arpeggio === undefined ? 0 : rollIndex * ARPEGGIO_STEP_SECONDS;
-    const pushNote = (eventId: string, timeSeconds: number, durationSeconds: number, noteVelocity: number): void => {
-      events.push({ type: "note-on", partId: note.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: noteVelocity });
-      events.push({ type: "note-off", partId: note.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+    const pushTone = (player: PlaybackNote, eventId: string, timeSeconds: number, durationSeconds: number, noteVelocity: number): void => {
+      events.push({ type: "note-on", partId: player.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: player.midiNote, timeSeconds, durationSeconds, velocity: noteVelocity });
+      events.push({ type: "note-off", partId: player.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: player.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
     };
     if (tremolo?.type === "single") {
       const stepTicks = Math.max(1, timeline.ticksPerQuarter / 2 ** Math.max(1, tremolo.marks));
@@ -559,13 +588,37 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
         const onsetSeconds = atTick(onsetTick) + (attack === 0 ? rollOffset : 0);
         const strokeVelocity = hairpinVelocity(spansByPart.get(note.partId), onsetTick, baseVelocity);
         const played = articulationPlayback(articulations, Math.max(0, (atTick(endTick) - atTick(onsetTick)) * 0.9), strokeVelocity);
-        pushNote(`${note.sourceId}-trem-${attack}`, onsetSeconds, played.durationSeconds, played.velocity);
+        pushTone(note, `${note.sourceId}-trem-${attack}`, onsetSeconds, played.durationSeconds, played.velocity);
       }
       continue;
     }
+    if (tremolo?.type === "start" && source !== undefined) {
+      const partnerEvent = doubleTremoloPartners.get(source.id);
+      const partnerNote = partnerEvent === undefined ? undefined : notesBySourceEvent.get(partnerEvent.id)?.[toneIndex];
+      if (partnerEvent !== undefined && partnerNote !== undefined) {
+        const endTick = Math.max(note.endTick, partnerNote.endTick);
+        const stepTicks = Math.max(1, timeline.ticksPerQuarter / 2 ** Math.max(1, tremolo.marks));
+        const attacks = Math.min(MAX_TREMOLO_ATTACKS, Math.max(2, Math.ceil((endTick - note.startTick) / stepTicks)));
+        const partnerArticulations = "articulations" in partnerEvent ? partnerEvent.articulations : undefined;
+        const partnerBaseVelocity = partnerNote.velocityExplicit === true
+          ? partnerNote.velocity
+          : dynamicByMeasure.get(`${partnerNote.partId}:${partnerNote.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
+        for (let attack = 0; attack < attacks; attack += 1) {
+          const onsetTick = note.startTick + attack * stepTicks;
+          if (onsetTick >= endTick) break;
+          const player = attack % 2 === 0 ? note : partnerNote;
+          const playerArticulations = attack % 2 === 0 ? articulations : partnerArticulations;
+          const playerBase = attack % 2 === 0 ? baseVelocity : partnerBaseVelocity;
+          const strokeVelocity = hairpinVelocity(spansByPart.get(note.partId), onsetTick, playerBase);
+          const played = articulationPlayback(playerArticulations, Math.max(0, (atTick(Math.min(endTick, onsetTick + stepTicks)) - atTick(onsetTick)) * 0.9), strokeVelocity);
+          pushTone(player, `${player.sourceId}-trem-${attack}`, atTick(onsetTick), played.durationSeconds, played.velocity);
+        }
+        continue;
+      }
+    }
     const timeSeconds = atTick(note.startTick) + rollOffset;
     const played = articulationPlayback(articulations, Math.max(0, atTick(note.endTick) - timeSeconds), velocity);
-    pushNote(note.sourceId, timeSeconds, played.durationSeconds, played.velocity);
+    pushTone(note, note.sourceId, timeSeconds, played.durationSeconds, played.velocity);
   }
   for (const part of score.parts) {
     const instrument = instrumentFor(score, part);

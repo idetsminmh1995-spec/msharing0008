@@ -1179,12 +1179,20 @@ Verification: Notation Engine **174/174**, Sound Engine **42/42**, Writer worksp
 
 Measured: a measure with `p` at 0 and `f` at 1/2 produces note-on velocities `[0.42, 0.42, 0.8, 0.8]`, and the next measure keeps `0.8`; a note carrying `pp` inside an `f` passage produces `0.32`. A `begin`/`end` lyric pair renders as `hel-` and `lo_`. With divisions 4, `<offset>2</offset>` on a direction and on a harmony moves both from 0 to `1/8`.
 
-Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**. Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=7c205d02532a`, and `notation-editor.js?v=eea883436ee7`.
+Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**. Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=648aa7286f28`, and `notation-editor.js?v=37045073556b`.
 
 ## 2026-12-06 — Single tremolo playback in the Sound bundle
 
 The Notation timeline is unchanged. The Sound Engine now expands a `tremolo` with `type: "single"` into repeated strokes at `ticksPerQuarter / 2^marks`, and the Web/Writer hosts load that bundle.
 
-Cache keys: `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=7c205d02532a`, and `notation-editor.js?v=eea883436ee7`.
+Cache keys: `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=648aa7286f28`, and `notation-editor.js?v=37045073556b`.
 
-Verification: Notation Engine **178/178**, Sound Engine **46/46**, Writer workspace **20/20**.
+Verification: Notation Engine **178/178**, Sound Engine **47/47**, Writer workspace **20/20**.
+
+## 2026-12-06 — Double tremolo playback in the Sound bundle
+
+The Notation timeline is unchanged. The Sound Engine now pairs `tremolo type="start"` with the following `type="stop"` event and alternates the two notes or chords at the start mark's stroke grid.
+
+Cache keys: `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=648aa7286f28`, and `notation-editor.js?v=37045073556b`.
+
+Verification: Notation Engine **178/178**, Sound Engine **47/47**, Writer workspace **20/20**.

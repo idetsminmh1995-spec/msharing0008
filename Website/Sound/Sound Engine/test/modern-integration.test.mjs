@@ -294,3 +294,19 @@ test("single tremolo repeats the note at its stroke speed", () => {
   assert.deepEqual(onsets(1), [0, 0.25]);
   assert.deepEqual(onsets(2), [0, 0.125, 0.25, 0.375]);
 });
+
+test("double tremolo alternates its two notes across the written span", () => {
+  const score = modernScore(note({
+    id: "n1", duration: { numerator: 1, denominator: 2 }, writtenDuration: { base: 2 },
+    tremolo: { marks: 1, type: "start" },
+  }));
+  score.parts[0].staves[0].measures[0].voices[0].events.push(note({
+    id: "n2", position: { numerator: 1, denominator: 2 },
+    duration: { numerator: 1, denominator: 2 }, writtenDuration: { base: 2 },
+    pitch: { step: "D", alter: 0, octave: 4 }, soundingPitch: { step: "D", alter: 0, octave: 4 },
+    tremolo: { marks: 1, type: "stop" },
+  }));
+  const events = buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on");
+  assert.deepEqual(events.map(({ timeSeconds }) => timeSeconds), [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]);
+  assert.deepEqual(events.map(({ midiNote }) => midiNote), [60, 62, 60, 62, 60, 62, 60, 62]);
+});
