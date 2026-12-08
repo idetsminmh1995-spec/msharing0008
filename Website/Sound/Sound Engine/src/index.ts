@@ -551,6 +551,25 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
     }
   }
   const doubleTremoloStops = new Set([...doubleTremoloPartners.values()].map((event) => event.id));
+  const glissandoPartners = new Map<string, ScoreEvent>();
+  for (const part of score.parts) {
+    for (const staff of part.staves) {
+      for (const measure of staff.measures) {
+        for (const voice of measure.voices) {
+          let pending: ScoreEvent | undefined;
+          const ordered = [...voice.events].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+          for (const event of ordered) {
+            if (!("glissando" in event) || event.glissando === undefined) continue;
+            if (event.glissando.type === "start") pending = event;
+            else if (event.glissando.type === "stop" && pending !== undefined) {
+              glissandoPartners.set(pending.id, event);
+              pending = undefined;
+            }
+          }
+        }
+      }
+    }
+  }
   const events: PlaybackEvent[] = [];
   for (const note of timeline.notes) {
     const part = partById.get(note.partId);
@@ -570,6 +589,7 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
     const velocity = hairpinVelocity(spansByPart.get(note.partId), note.startTick, baseVelocity);
     const arpeggio = source !== undefined && "arpeggio" in source ? source.arpeggio : undefined;
     const tremolo = source !== undefined && "tremolo" in source ? source.tremolo : undefined;
+    const glissando = source !== undefined && "glissando" in source ? source.glissando : undefined;
     const toneIndex = Number(/-tone-(\d+)$/.exec(note.sourceId)?.[1] ?? "1") - 1;
     const toneCount = source !== undefined && "tones" in source ? source.tones.length : 1;
     const rollIndex = arpeggio?.direction === "down" ? Math.max(0, toneCount - 1 - toneIndex) : toneIndex;
@@ -619,6 +639,44 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
     const timeSeconds = atTick(note.startTick) + rollOffset;
     const played = articulationPlayback(articulations, Math.max(0, atTick(note.endTick) - timeSeconds), velocity);
     pushTone(note, note.sourceId, timeSeconds, played.durationSeconds, played.velocity);
+    if (glissando?.type === "start" && source !== undefined) {
+      const partnerEvent = glissandoPartners.get(source.id);
+      const partnerNotes = partnerEvent === undefined ? undefined : notesBySourceEvent.get(partnerEvent.id);
+      const startNotes = notesBySourceEvent.get(source.id) ?? [];
+      const partnerNote = partnerNotes?.[0];
+      if (partnerNotes?.length === 1 && startNotes.length === 1 && partnerNote !== undefined) {
+        const interval = partnerNote.midiNote - note.midiNote;
+        const endTick = Math.max(note.startTick + 1, Math.min(partnerNote.startTick, note.endTick));
+        if (interval !== 0 && endTick > note.startTick) {
+          const range = Math.max(1, Math.ceil(Math.abs(interval)));
+          const glissBase = (eventId: string) => ({
+            partId: note.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }),
+            midiNote: 0, durationSeconds: 0, velocity: 0,
+          });
+          const pushController = (controller: number, value: number, tick = note.startTick, suffix = ""): void => {
+            events.push({ ...glissBase(`${note.sourceId}-gliss-${suffix}${controller}`), type: "controller-change" as const, controller, value, timeSeconds: atTick(tick) });
+          };
+          pushController(101, 0);
+          pushController(100, 0);
+          pushController(6, range);
+          pushController(38, 0);
+          pushController(101, 127);
+          pushController(100, 127);
+          const steps = 16;
+          for (let step = 1; step <= steps; step += 1) {
+            const tick = note.startTick + ((endTick - note.startTick) * step) / steps;
+            events.push({ ...glissBase(`${note.sourceId}-gliss-bend-${step}`), type: "pitch-bend" as const, value: (interval / range) * (step / steps), timeSeconds: atTick(tick) });
+          }
+          events.push({ ...glissBase(`${note.sourceId}-gliss-reset`), type: "pitch-bend" as const, value: 0, timeSeconds: atTick(endTick) });
+          pushController(101, 0, endTick, "reset-");
+          pushController(100, 0, endTick, "reset-");
+          pushController(6, 2, endTick, "reset-");
+          pushController(38, 0, endTick, "reset-");
+          pushController(101, 127, endTick, "reset-");
+          pushController(100, 127, endTick, "reset-");
+        }
+      }
+    }
   }
   for (const part of score.parts) {
     const instrument = instrumentFor(score, part);

@@ -28,7 +28,7 @@ The following list is the current source-of-truth backlog after checking `origin
 
 - **Completed:** R2 registry and three-model delivery, offline backend fixture, score-to-event mapping, tuplets/tempo/transposition/ties, forward/backward repeats with common numbered endings, standard dynamic velocity mapping, deterministic diagnostics, loader failure/cancellation boundaries, deterministic General MIDI mapping for supported Notation Engine unpitched percussion events, and injected `ready/playing/paused/stopped/error` lifecycle state.
 - **Still remaining — navigation:** segno/coda target resolution, D.S./D.C. traversal, nested/irregular repeat graphs, and more than the common numbered-ending subset.
-- **Still remaining — expression:** glissando pitch travel. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, arpeggio playback, and single/double tremolo repetition are implemented; see the 2026-12-06 sections below.
+- **Still remaining — expression:** none in the current scope. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, arpeggio playback, single/double tremolo repetition, and glissando pitch travel are implemented; see the 2026-12-06 sections below.
 - **Still remaining — instruments:** complete SF2 preset catalogs, explicit program/bank metadata in the Notation public model, and richer percussion catalog coverage.
 - **Still remaining — browser host:** target-browser AudioContext/AudioWorklet measurements, browser cancellation behavior, end-of-timeline status, and device-specific pause/resume/seek validation; the initial Drum Video connection is recorded below.
 - **Still remaining — release evidence:** decoded sample-memory, first-note latency, sustained-polyphony, and target-device measurements with a real browser/audio context. The existing Node and `sampleData: false` smoke results must not be used as substitutes.
@@ -192,7 +192,7 @@ Verification: Sound Engine **43/43**, Notation Engine **174/174**.
 
 Measured: a 3-note C-E-G chord with `arpeggio: {direction: "up"}` produces note-ons `[0 s, 0.04 s, 0.08 s]` at MIDI `[60, 64, 67]`; `direction: "down"` produces `[0 s, 0.04 s, 0.08 s]` at `[67, 64, 60]`. A `p`/`f` pair in one measure produces velocities `[0.42, 0.8]`.
 
-Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=648aa7286f28`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=37045073556b`.
+Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.
 
 ## 2026-12-06 — Single tremolo playback
 
@@ -202,7 +202,7 @@ Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer worksp
 
 Measured at 120 BPM, a quarter note with `marks: 1` produces note-ons at `0 s` and `0.25 s`; `marks: 2` produces `0, 0.125, 0.25, 0.375 s`.
 
-Verification: Sound Engine **47/47**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=648aa7286f28`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=37045073556b`.
+Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.
 
 ## 2026-12-06 — Double tremolo playback
 
@@ -212,4 +212,15 @@ Verification: Sound Engine **47/47**, Notation Engine **178/178**, Writer worksp
 
 Measured at 120 BPM with two half notes C4 then D4 and `marks: 1`: eight note-ons at `0, 0.25, ... 1.75 s` alternating MIDI `60, 62`.
 
-Verification: Sound Engine **47/47**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=648aa7286f28`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=37045073556b`.
+Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.
+
+## 2026-12-06 — Glissando pitch travel
+
+- A `glissando` start event now pairs with the following `glissando` stop event in the same voice. For a single-note pair, the start note glides toward the stop pitch with 16 pitch-bend steps across the interval.
+- The channel's pitch-bend range is set with RPN 0 (CC101/CC100/CC6) before the note-on, so intervals larger than two semitones reach the target instead of clipping.
+- At the stop position the bend resets to centre and the range returns to two semitones, so a later performance bend is not widened by the glissando. The stop note still sounds at its written pitch.
+- Chord-to-chord glissandos are not bent, because one channel bend cannot move independent chord tones; they keep their written notes.
+
+Measured for C4 to G4 (7 semitones): RPN `[[101,0],[100,0],[6,7],[38,0],[101,127],[100,127]]`, 16 rising pitch bends, then a reset to 0 and range 2 at the stop position.
+
+Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.

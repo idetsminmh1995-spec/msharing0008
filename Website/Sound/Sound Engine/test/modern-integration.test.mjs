@@ -310,3 +310,21 @@ test("double tremolo alternates its two notes across the written span", () => {
   assert.deepEqual(events.map(({ timeSeconds }) => timeSeconds), [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]);
   assert.deepEqual(events.map(({ midiNote }) => midiNote), [60, 62, 60, 62, 60, 62, 60, 62]);
 });
+
+test("glissando bends the start note toward the stop pitch", () => {
+  const score = modernScore(note({ id: "n1", glissando: { type: "start" } }));
+  score.parts[0].staves[0].measures[0].voices[0].events.push(note({
+    id: "n2", position: { numerator: 1, denominator: 4 },
+    pitch: { step: "G", alter: 0, octave: 4 }, soundingPitch: { step: "G", alter: 0, octave: 4 },
+    glissando: { type: "stop" },
+  }));
+  const events = buildPlaybackEvents(score).events;
+  const controllers = events.filter(({ type }) => type === "controller-change");
+  assert.deepEqual(controllers.slice(0, 6).map(({ controller, value }) => [controller, value]), [[101, 0], [100, 0], [6, 7], [38, 0], [101, 127], [100, 127]]);
+  assert.deepEqual(controllers.slice(6).map(({ controller, value }) => [controller, value]), [[101, 0], [100, 0], [6, 2], [38, 0], [101, 127], [100, 127]]);
+  const bends = events.filter(({ type }) => type === "pitch-bend");
+  assert.equal(bends.length, 17);
+  assert.ok(bends[0].value > 0);
+  assert.equal(bends.at(-1).value, 0);
+  assert.ok(bends.at(-2).value > 0.9);
+});
