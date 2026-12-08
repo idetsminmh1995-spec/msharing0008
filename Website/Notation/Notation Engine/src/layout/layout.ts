@@ -301,8 +301,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
   let pageIndex = 0;
   const title = score.title?.trim();
+  const subtitle = score.subtitle?.trim();
   const composer = score.composer?.trim();
-  const headerVisible = settings.includeHeader !== false && ((title?.length ?? 0) > 0 || (composer?.length ?? 0) > 0);
+  const lyricist = score.lyricist?.trim();
+  const copyright = score.copyright?.trim();
+  const headerVisible = settings.includeHeader !== false && [title, subtitle, composer, lyricist, copyright].some((value) => (value?.length ?? 0) > 0);
   const showPartNames = score.parts.length > 1;
   const headerHeight = headerVisible ? 12 : 0;
   let cursorY = settings.margin + headerHeight;
@@ -318,8 +321,17 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     if ((title?.length ?? 0) > 0) {
       symbols.push({ kind: "title", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 3.2, text: title ?? "" });
     }
+    if ((subtitle?.length ?? 0) > 0) {
+      symbols.push({ kind: "subtitle", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 5.8, text: subtitle ?? "" });
+    }
+    if ((lyricist?.length ?? 0) > 0) {
+      symbols.push({ kind: "lyricist", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: settings.margin, y: settings.margin + 8.4, text: lyricist ?? "" });
+    }
     if ((composer?.length ?? 0) > 0) {
       symbols.push({ kind: "composer", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth - settings.margin, y: settings.margin + 8.4, text: composer ?? "" });
+    }
+    if ((copyright?.length ?? 0) > 0) {
+      symbols.push({ kind: "copyright", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.pageHeight - settings.margin + 0.5, text: copyright ?? "" });
     }
   }
 

@@ -1383,3 +1383,9 @@ Notation Engine now reads and draws MusicXML segno/coda/D.C./D.S./Fine/To Coda
 marks and the playback timeline follows them, including a full D.S. al Coda
 traversal. Engine tests are **132/132**.
 Production pages load `notation-engine-public.js?v=2026-12-08bw`.
+
+## 2026-12-08 — Metadata rendering
+
+Notation Engine now renders subtitle, lyricist and copyright metadata, and
+reads them from MusicXML credits, creators and rights. Engine tests are
+**134/134**. Production pages load `notation-engine-public.js?v=2026-12-08bx`.

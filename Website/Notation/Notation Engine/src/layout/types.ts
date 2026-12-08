@@ -191,7 +191,7 @@ export interface HairpinLayout {
 }
 
 export interface SymbolLayout {
-  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline" | "brace" | "part" | "measureNumber" | "title" | "composer";
+  readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline" | "brace" | "part" | "measureNumber" | "title" | "subtitle" | "composer" | "lyricist" | "copyright";
   readonly partId: string;
   readonly staffNumber: number;
   readonly measureIndex: number;

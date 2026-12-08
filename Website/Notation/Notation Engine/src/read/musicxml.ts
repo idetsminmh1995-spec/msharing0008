@@ -767,8 +767,26 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     diagnostics.push({ code: "UNCLOSED_PART_GROUP", severity: "warning", message: `MusicXML part-group ${number} has no stop` });
     partGroups.push({ id: group.id, partIds: [...group.partIds], ...(group.symbol === undefined ? {} : { symbol: group.symbol }), ...(group.barline === undefined ? {} : { barline: group.barline }), ...(group.name === undefined ? {} : { name: group.name }) });
   }
-  const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
-  const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
+  const identification = child(root, "identification");
+  const creators = children(identification, "creator");
+  const creator = (type: string): string | undefined => {
+    const element = creators.find((candidate) => attribute(candidate, "type") === type);
+    return element === undefined ? undefined : textOf(element);
+  };
+  const credits = children(root, "credit");
+  const credit = (type: string): string | undefined => {
+    for (const element of credits) {
+      if (textAt(element, "credit-type") !== type) continue;
+      const words = children(element, "credit-words").map(textOf).filter((value) => value.length > 0).join(" ");
+      if (words.length > 0) return words;
+    }
+    return undefined;
+  };
+  const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? credit("title") ?? "Untitled score";
+  const subtitle = credit("subtitle");
+  const composer = creator("composer") ?? credit("composer");
+  const lyricist = creator("lyricist") ?? creator("poet") ?? credit("lyricist");
+  const copyright = textAt(identification, "rights") ?? credit("rights");
   const parts: Part[] = [];
   for (const partElement of partwisePartElements(root)) {
     const id = attribute(partElement, "id") ?? `P${parts.length + 1}`;
@@ -779,7 +797,10 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
   const score = makeScore({
     id: "musicxml-score",
     title,
-    ...(composer === undefined ? {} : { composer: textOf(composer) }),
+    ...(subtitle === undefined ? {} : { subtitle }),
+    ...(composer === undefined ? {} : { composer }),
+    ...(lyricist === undefined ? {} : { lyricist }),
+    ...(copyright === undefined ? {} : { copyright }),
     instruments: parts.map((part) => {
       const info = partInfo.get(part.id);
       return makeInstrument({

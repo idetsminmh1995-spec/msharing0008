@@ -309,3 +309,36 @@ test("renderSvg draws segno/coda glyphs and navigation text", () => {
   assert.match(result.svg, />D\.C\.</);
   assert.match(result.svg, /<path d="/);
 });
+
+test("subtitle, lyricist and copyright occupy their own header positions", () => {
+  const score = makeScore({
+    id: "metadata-score",
+    title: "Title",
+    subtitle: "Subtitle",
+    composer: "Composer",
+    lyricist: "Lyricist",
+    copyright: "© 2026 M Sharing",
+    parts: [makePart({ id: "p1", name: "Piano", staves: [makeStaff({ id: "s1", number: 1, measures: [
+      makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [
+        makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+      ] })] }),
+    ] })] })],
+  });
+  const result = renderScore(score, { glyphs, title: "Metadata" });
+  const byKind = new Map(result.layout.symbols.map((symbol) => [symbol.kind, symbol]));
+  assert.equal(byKind.get("subtitle")?.text, "Subtitle");
+  assert.equal(byKind.get("lyricist")?.text, "Lyricist");
+  assert.equal(byKind.get("copyright")?.text, "© 2026 M Sharing");
+  assert.equal(byKind.get("subtitle")?.x, 40);
+  assert.equal(byKind.get("lyricist")?.x, 4);
+  assert.equal(byKind.get("composer")?.x, 76);
+  assert.ok((byKind.get("copyright")?.y ?? 0) > (byKind.get("composer")?.y ?? 0));
+  assert.match(result.svg, />Subtitle</);
+  assert.match(result.svg, />Lyricist</);
+  assert.match(result.svg, />Composer</);
+  assert.match(result.svg, />© 2026 M Sharing</);
+  assert.match(result.svg, /font-style="italic"/);
+
+  const hidden = renderScore(score, { glyphs, layout: { includeHeader: false } });
+  assert.equal(hidden.layout.symbols.some((symbol) => symbol.kind === "subtitle"), false);
+});

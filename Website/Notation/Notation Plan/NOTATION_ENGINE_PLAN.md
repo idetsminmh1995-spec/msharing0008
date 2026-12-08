@@ -673,6 +673,18 @@ format-matrix checks are in the suite.
   D.S., Fine and To Coda use text above the staff, with semantic
   `data-navigation` groups and stable source IDs.
 
+## 5ax. 2026-12-08 metadata rendering
+
+- **Subtitle, lyricist and copyright are rendered.** The header now places a
+  centred italic subtitle below the title, the lyricist at the left of the
+  composer line, and the copyright centred near the bottom margin.
+- **MusicXML metadata is read.** `<credit type="subtitle">`,
+  `<creator type="lyricist">`/`<creator type="poet">` and
+  `<identification><rights>` feed the same fields, with `<credit>` fallbacks
+  for title, composer, lyricist and rights.
+- `includeHeader: false` suppresses every metadata mark, including the
+  copyright.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

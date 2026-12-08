@@ -315,3 +315,15 @@ test("MusicXML navigation directions become resolved navigation controls", () =>
   const layout = layoutScore(parsed.score);
   assert.equal(layout.navigations.length, 6);
 });
+
+test("MusicXML subtitle, lyricist and copyright metadata are read", () => {
+  const source = `<?xml version="1.0"?><score-partwise><work><work-title>Main title</work-title></work><identification><creator type="composer">A. Composer</creator><creator type="lyricist">B. Lyricist</creator><rights>© 2026 M Sharing</rights></identification><credit page="1"><credit-type>subtitle</credit-type><credit-words>A subtitle</credit-words></credit><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.equal(parsed.score.title, "Main title");
+  assert.equal(parsed.score.subtitle, "A subtitle");
+  assert.equal(parsed.score.composer, "A. Composer");
+  assert.equal(parsed.score.lyricist, "B. Lyricist");
+  assert.equal(parsed.score.copyright, "© 2026 M Sharing");
+  const layout = layoutScore(parsed.score);
+  assert.deepEqual(layout.symbols.filter((symbol) => ["title", "subtitle", "lyricist", "composer", "copyright"].includes(symbol.kind)).map((symbol) => symbol.kind), ["title", "subtitle", "lyricist", "composer", "copyright"]);
+});

@@ -785,3 +785,13 @@ Segno/coda draw with their Bravura glyphs, while D.C., D.S., Fine and To Coda
 draw as text with `data-navigation` source groups.
 
 Verification: `npm run verify` passes **132/132** tests.
+
+## 2026-12-08 — Metadata rendering
+
+Subtitle, lyricist and copyright now render in the score header. The subtitle
+is centred and italic below the title, the lyricist sits at the left of the
+composer line, and the copyright is centred near the bottom margin. MusicXML
+`<credit>`, `<creator type="lyricist|poet">` and `<identification><rights>`
+feed the same fields. `includeHeader: false` hides all of them.
+
+Verification: `npm run verify` passes **134/134** tests.

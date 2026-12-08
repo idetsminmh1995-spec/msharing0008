@@ -17314,8 +17314,11 @@ var MSharingNotationEngine = (() => {
     if (group.length > 0) groups.push(group);
     let pageIndex = 0;
     const title = score.title?.trim();
+    const subtitle = score.subtitle?.trim();
     const composer = score.composer?.trim();
-    const headerVisible = settings.includeHeader !== false && ((title?.length ?? 0) > 0 || (composer?.length ?? 0) > 0);
+    const lyricist = score.lyricist?.trim();
+    const copyright = score.copyright?.trim();
+    const headerVisible = settings.includeHeader !== false && [title, subtitle, composer, lyricist, copyright].some((value) => (value?.length ?? 0) > 0);
     const showPartNames = score.parts.length > 1;
     const headerHeight = headerVisible ? 12 : 0;
     let cursorY = settings.margin + headerHeight;
@@ -17331,8 +17334,17 @@ var MSharingNotationEngine = (() => {
       if ((title?.length ?? 0) > 0) {
         symbols.push({ kind: "title", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 3.2, text: title ?? "" });
       }
+      if ((subtitle?.length ?? 0) > 0) {
+        symbols.push({ kind: "subtitle", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 5.8, text: subtitle ?? "" });
+      }
+      if ((lyricist?.length ?? 0) > 0) {
+        symbols.push({ kind: "lyricist", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: settings.margin, y: settings.margin + 8.4, text: lyricist ?? "" });
+      }
       if ((composer?.length ?? 0) > 0) {
         symbols.push({ kind: "composer", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth - settings.margin, y: settings.margin + 8.4, text: composer ?? "" });
+      }
+      if ((copyright?.length ?? 0) > 0) {
+        symbols.push({ kind: "copyright", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.pageHeight - settings.margin + 0.5, text: copyright ?? "" });
       }
     }
     const entryHeight = (entry) => Math.max(4, (entry.lines ?? 5) - 1) * lineSpacing;
@@ -18231,10 +18243,11 @@ var MSharingNotationEngine = (() => {
       if (symbol.pageIndex !== pageIndex) continue;
       if (symbol.glyphName !== void 0) parts.push(glyphAt(provider, symbol.glyphName, symbol.x, symbol.y, ink));
       if (symbol.text !== void 0) {
-        const size = symbol.kind === "title" ? 2.2 : symbol.kind === "composer" ? 1.15 : symbol.kind === "tempo" ? 1.9 : 1.5;
-        const anchor = symbol.kind === "title" ? "middle" : symbol.kind === "composer" ? "end" : "start";
+        const size = symbol.kind === "title" ? 2.2 : symbol.kind === "subtitle" ? 1.55 : symbol.kind === "composer" || symbol.kind === "lyricist" ? 1.15 : symbol.kind === "copyright" ? 1 : symbol.kind === "tempo" ? 1.9 : 1.5;
+        const anchor = symbol.kind === "title" || symbol.kind === "subtitle" || symbol.kind === "copyright" ? "middle" : symbol.kind === "composer" ? "end" : "start";
         const weight = symbol.kind === "title" ? ' font-weight="700"' : "";
-        parts.push(`<text x="${number(symbol.textX ?? symbol.x)}" y="${number(symbol.y)}" font-size="${number(size)}" text-anchor="${anchor}"${weight} fill="${escapeXml(ink)}">${escapeXml(symbol.text)}</text>`);
+        const style = symbol.kind === "subtitle" ? ' font-style="italic"' : "";
+        parts.push(`<text x="${number(symbol.textX ?? symbol.x)}" y="${number(symbol.y)}" font-size="${number(size)}" text-anchor="${anchor}"${weight}${style} fill="${escapeXml(ink)}">${escapeXml(symbol.text)}</text>`);
       }
     }
     return parts.join("");
@@ -20925,8 +20938,26 @@ var MSharingNotationEngine = (() => {
       diagnostics.push({ code: "UNCLOSED_PART_GROUP", severity: "warning", message: `MusicXML part-group ${number2} has no stop` });
       partGroups.push({ id: group.id, partIds: [...group.partIds], ...group.symbol === void 0 ? {} : { symbol: group.symbol }, ...group.barline === void 0 ? {} : { barline: group.barline }, ...group.name === void 0 ? {} : { name: group.name } });
     }
-    const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? "Untitled score";
-    const composer = children(child(root, "identification"), "creator").find((creator) => attribute(creator, "type") === "composer");
+    const identification = child(root, "identification");
+    const creators = children(identification, "creator");
+    const creator = (type) => {
+      const element = creators.find((candidate) => attribute(candidate, "type") === type);
+      return element === void 0 ? void 0 : textOf(element);
+    };
+    const credits = children(root, "credit");
+    const credit = (type) => {
+      for (const element of credits) {
+        if (textAt(element, "credit-type") !== type) continue;
+        const words = children(element, "credit-words").map(textOf).filter((value) => value.length > 0).join(" ");
+        if (words.length > 0) return words;
+      }
+      return void 0;
+    };
+    const title = textAt(child(root, "work"), "work-title") ?? textAt(root, "movement-title") ?? credit("title") ?? "Untitled score";
+    const subtitle = credit("subtitle");
+    const composer = creator("composer") ?? credit("composer");
+    const lyricist = creator("lyricist") ?? creator("poet") ?? credit("lyricist");
+    const copyright = textAt(identification, "rights") ?? credit("rights");
     const parts = [];
     for (const partElement of partwisePartElements(root)) {
       const id = attribute(partElement, "id") ?? `P${parts.length + 1}`;
@@ -20937,7 +20968,10 @@ var MSharingNotationEngine = (() => {
     const score = makeScore({
       id: "musicxml-score",
       title,
-      ...composer === void 0 ? {} : { composer: textOf(composer) },
+      ...subtitle === void 0 ? {} : { subtitle },
+      ...composer === void 0 ? {} : { composer },
+      ...lyricist === void 0 ? {} : { lyricist },
+      ...copyright === void 0 ? {} : { copyright },
       instruments: parts.map((part) => {
         const info = partInfo.get(part.id);
         return makeInstrument({
