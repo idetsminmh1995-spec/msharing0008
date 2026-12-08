@@ -280,3 +280,14 @@ test("MusicXML harmony kind text and degrees are kept in the chord symbol", () =
   const parsed = readMusicXml(source);
   assert.equal(parsed.score.parts[0].staves[0].measures[0].chordSymbols[0].value, "Dm7(add9)");
 });
+
+test("MusicXML ending barlines become ending spans for playback and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><barline location="right"><ending number="1" type="start"/></barline><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure><measure number="2"><barline location="right"><ending number="1" type="stop"/></barline><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const measures = parsed.score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].barlines?.[0].endings, [{ number: "1", type: "start" }]);
+  assert.deepEqual(measures[1].barlines?.[0].endings, [{ number: "1", type: "stop" }]);
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.endings.length, 1);
+  assert.equal(layout.endings[0].number, "1");
+});

@@ -5,7 +5,7 @@
 **Timeline version:** `0.1.0`.
 **Default grid:** 960 ticks per quarter note.
 
-The Notation Engine owns the score, exact timing, ties, repeats, navigation,
+The Notation Engine owns the score, exact timing, ties, repeats, repeat endings, navigation,
 tempo changes, and percussion identity. The Sound Engine owns synthesis,
 instrument choice, articulation, velocity shaping, humanization, and audio
 scheduling. The Sound Engine must not re-read the score to recover timing.

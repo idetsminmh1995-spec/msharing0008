@@ -80,8 +80,9 @@ layoutScore(score, options?): LayoutResult
 - `symbols` — clef, key signature, time signature, tempo/text
 - `chordSymbols` — stable source ID, display value and above-staff x/y
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
+- `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
 - `beams`, `spans` (ties/slurs, including chord tone ties), `marks`, `lyrics`
-- `measures[].barlines` — left/right barline style and repeat metadata
+- `measures[].barlines` — left/right barline style, repeat metadata and `endings`
 - `diagnostics`
 
 Systems justify to the page width. Grand staves draw one brace per system;
@@ -198,7 +199,9 @@ TICKS_PER_QUARTER // 960
 `PlaybackTimeline` contains exact tick timing, tempo/time/key events, expanded
 measures, per-part/staff tracks, tied notes, percussion identity, and
 diagnostics. `PlaybackNote.sourceId` points back to the score event;
-`PlaybackNote.id` is unique per repeated occurrence. See
+`PlaybackNote.id` is unique per repeated occurrence. Repeat endings are
+expanded by pass number, so the first ending is skipped on the final pass and
+the second ending plays after it. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
 
 ## Score rendering and source map (Phase 7)

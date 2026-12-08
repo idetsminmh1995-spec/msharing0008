@@ -1370,3 +1370,9 @@ Production pages load `notation-engine-public.js?v=2026-12-08bt`.
 Notation Engine now draws MusicXML crescendo/diminuendo wedges, including
 continuation across a system break. Engine tests are **124/124**.
 Production pages load `notation-engine-public.js?v=2026-12-08bu`.
+
+## 2026-12-08 — Repeat endings
+
+Notation Engine now reads and draws MusicXML repeat endings and the playback
+timeline skips the ending for the wrong repeat pass. Engine tests are
+**128/128**. Production pages load `notation-engine-public.js?v=2026-12-08bv`.

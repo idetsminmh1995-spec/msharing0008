@@ -763,3 +763,14 @@ and the start direction's `data-source-id`; the old `crescendo` text fallback
 is gone.
 
 Verification: `npm run verify` passes **124/124** tests.
+
+## 2026-12-08 — Repeat endings
+
+MusicXML `<ending>` is now read from barlines, including multiple endings on
+one barline and the `start`/`stop`/`discontinue` types. Playback skips the
+wrong pass's ending, still processes the backward repeat on that measure, and
+plays the second ending after the final pass. The layout and SVG draw ending
+brackets with their number; a bracket crossing a system break continues
+without a hook at the break.
+
+Verification: `npm run verify` passes **128/128** tests.

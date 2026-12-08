@@ -94,3 +94,9 @@ cancelled. The Drum Video host uses `onEnded` to reset the Preview controls
 and timeline at the end of the score.
 
 Verification: Sound Engine **31/31**, Notation Engine **119/119**.
+
+## 2026-12-08 — Repeat endings from the Notation timeline
+
+The Notation Engine now filters first/second repeat endings by pass before
+Sound Engine receives the timeline. Sound Engine tests are **31/31** and
+Notation Engine tests are **128/128**.

@@ -25,3 +25,6 @@ export * from "./mapping/index.js";
 export * from "./read/index.js";
 
 export * from "./playback/index.js";
+
+export { endingSpans, endingPasses, parseEndingNumbers } from "./repeats.js";
+export type { EndingSpan } from "./repeats.js";

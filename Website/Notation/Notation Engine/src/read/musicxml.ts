@@ -492,7 +492,14 @@ function parseBarline(barline: XmlElement): Barline | undefined {
   const location = attribute(barline, "location");
   if (location !== "left" && location !== "right") return undefined;
   const style = textAt(barline, "bar-style");
-  return { location, ...(style === undefined ? {} : { style }) };
+  const endings = children(barline, "ending").flatMap((element) => {
+    const number = attribute(element, "number");
+    const type = attribute(element, "type");
+    return number === undefined || (type !== "start" && type !== "stop" && type !== "discontinue")
+      ? []
+      : [{ number, type: type as "start" | "stop" | "discontinue" }];
+  });
+  return { location, ...(style === undefined ? {} : { style }), ...(endings.length === 0 ? {} : { endings }) };
 }
 
 function detectStaves(measureElements: readonly XmlElement[], fallback: number): number {

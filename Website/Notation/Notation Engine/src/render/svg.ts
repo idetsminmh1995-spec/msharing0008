@@ -212,6 +212,19 @@ function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): s
   return parts.join("");
 }
 
+function endingSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const ending of layout.endings) {
+    if (ending.pageIndex !== pageIndex) continue;
+    const hook = 0.7;
+    parts.push(`<g data-ending-number="${escapeXml(ending.number)}"><line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
+    if (ending.hookStart) parts.push(`<line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x1)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
+    if (ending.hookEnd) parts.push(`<line x1="${number(ending.x2)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
+    parts.push(`<text x="${number(ending.x1 + 0.2)}" y="${number(ending.y - 0.25)}" font-size="1.05" fill="${escapeXml(ink)}">${escapeXml(ending.number)}</text></g>`);
+  }
+  return parts.join("");
+}
+
 function hairpinSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const hairpin of layout.hairpins) {
@@ -304,6 +317,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       partGroupSvg(layout, pageIndex, ink),
       braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
+      endingSvg(layout, pageIndex, ink),
       symbolSvg(layout, pageIndex, provider, ink),
       chordSymbolSvg(layout, pageIndex, ink),
       hairpinSvg(layout, pageIndex, ink),

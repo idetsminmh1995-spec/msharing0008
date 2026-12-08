@@ -132,3 +132,34 @@ test("a grace note sounds briefly before its main note", () => {
   assert.equal(grace.durationTicks, 60);
   assert.equal(main.startTick, 960);
 });
+
+test("first and second endings skip the wrong pass and keep repeat timing", () => {
+  const m1 = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(),
+    barlines: [
+      makeBarline({ location: "left", repeat: { direction: "forward" } }),
+      makeBarline({ location: "right", endings: [{ number: "1", type: "start" }] }),
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const m2 = makeMeasure({
+    id: "m2", number: "2", attributes: attrs(),
+    barlines: [makeBarline({ location: "right", repeat: { direction: "backward", times: 2 }, endings: [{ number: "1", type: "stop" }, { number: "2", type: "start" }] })],
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })],
+  });
+  const m3 = makeMeasure({
+    id: "m3", number: "3", attributes: attrs(),
+    barlines: [makeBarline({ location: "right", endings: [{ number: "2", type: "stop" }] })],
+    voices: [makeVoice({ id: "v3", number: 1, events: [makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) })] })],
+  });
+  const m4 = makeMeasure({
+    id: "m4", number: "4", attributes: attrs(),
+    voices: [makeVoice({ id: "v4", number: 1, events: [makeNote({ id: "n4", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("F", 0, 4) })] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([m1, m2, m3, m4]));
+  assert.deepEqual(timeline.measures.map((measure) => measure.index), [0, 1, 0, 2, 3]);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "n1").length, 2);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "n2").length, 1);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "n3").length, 1);
+  assert.equal(timeline.durationTicks, 5 * 3840);
+});

@@ -156,6 +156,17 @@ export interface ChordSymbolLayout {
   readonly y: number;
 }
 
+export interface EndingLayout {
+  readonly number: string;
+  readonly pageIndex: number;
+  readonly systemIndex: number;
+  readonly x1: number;
+  readonly x2: number;
+  readonly y: number;
+  readonly hookStart: boolean;
+  readonly hookEnd: boolean;
+}
+
 export interface HairpinLayout {
   readonly sourceId: string;
   readonly kind: "crescendo" | "diminuendo";
@@ -258,6 +269,7 @@ export interface LayoutResult {
   readonly symbols: readonly SymbolLayout[];
   readonly chordSymbols: readonly ChordSymbolLayout[];
   readonly hairpins: readonly HairpinLayout[];
+  readonly endings: readonly EndingLayout[];
   readonly beams: readonly BeamLayout[];
   readonly spans: readonly SpanLayout[];
   readonly tuplets: readonly TupletLayout[];

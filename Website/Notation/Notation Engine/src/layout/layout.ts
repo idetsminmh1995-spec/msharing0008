@@ -3,11 +3,12 @@ import { writtenDurationToFraction } from "../duration.js";
 import type { Clef, Diagnostic, KeySignature, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
+import { endingSpans } from "../repeats.js";
 import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
-  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult,
+  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
@@ -268,6 +269,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const symbols: SymbolLayout[] = [];
   const chordSymbols: ChordSymbolLayout[] = [];
   const hairpins: HairpinLayout[] = [];
+  const endings: EndingLayout[] = [];
   const beams: BeamLayout[] = [];
   const spans: SpanLayout[] = [];
   const tuplets: TupletLayout[] = [];
@@ -974,6 +976,29 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
+  for (const entry of staffEntries) {
+    if (entry.staffNumber !== 1) continue;
+    for (const span of endingSpans(entry.measures)) {
+      const start = measureLayoutByKey.get(`${entry.partId}:${entry.staffNumber}:${span.start}`);
+      const end = measureLayoutByKey.get(`${entry.partId}:${entry.staffNumber}:${span.end}`);
+      if (start === undefined || end === undefined) continue;
+      for (let systemIndex = start.systemIndex; systemIndex <= end.systemIndex; systemIndex += 1) {
+        const system = systemByIndex.get(systemIndex);
+        const staff = staffLayoutByKey.get(`${entry.partId}:${entry.staffNumber}:${systemIndex}`);
+        if (system === undefined || staff === undefined) continue;
+        endings.push({
+          number: span.numbers.join(","),
+          pageIndex: system.pageIndex,
+          systemIndex,
+          x1: systemIndex === start.systemIndex ? start.x : system.x + 1,
+          x2: systemIndex === end.systemIndex ? end.x + end.width : system.x + system.width - 1,
+          y: Math.max(settings.margin + 1, staff.y - 2.8 * staff.lineSpacing),
+          hookStart: systemIndex === start.systemIndex,
+          hookEnd: systemIndex === end.systemIndex,
+        });
+      }
+    }
+  }
   const pageBottoms = new Map<number, number>();
   const growPage = (pageIndex: number | undefined, bottom: number): void => {
     if (pageIndex === undefined) return;
@@ -1000,7 +1025,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
-  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
 function samePitch(left: { step: string; alter: number; octave: number }, right: { step: string; alter: number; octave: number }): boolean {

@@ -647,6 +647,19 @@ format-matrix checks are in the suite.
   `data-hairpin` and the start direction's `data-source-id`. A hairpin is no
   longer emitted as the text `crescendo`/`diminuendo`.
 
+## 5av. 2026-12-08 repeat endings
+
+- **MusicXML `<ending>` is read as barline metadata.** Multiple endings on one
+  barline are kept, including `start`, `stop` and `discontinue`, with their
+  `number` list (`1`, `2`, `1,2`).
+- **Playback skips the wrong ending.** The traversal tracks the current repeat
+  pass, skips an ending measure when its number does not match, still processes
+  the backward repeat on that measure, and plays the second ending after the
+  final repeat pass.
+- **The ending bracket is drawn.** `LayoutResult.endings` carries each system
+  segment's endpoints, number and true start/end hooks; a bracket crossing a
+  system break has no hook at the break and continues on the next system.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

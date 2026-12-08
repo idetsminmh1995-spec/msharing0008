@@ -16273,6 +16273,8 @@ var MSharingNotationEngine = (() => {
     drumDisplayForPitch: () => drumDisplayForPitch,
     drumDisplayKey: () => drumDisplayKey,
     drumKeyForPitch: () => drumKeyForPitch,
+    endingPasses: () => endingPasses,
+    endingSpans: () => endingSpans,
     flagGlyph: () => flagGlyph,
     fraction: () => fraction,
     fractionEquals: () => fractionEquals,
@@ -16310,6 +16312,7 @@ var MSharingNotationEngine = (() => {
     multiplyFractions: () => multiplyFractions,
     noteheadGlyph: () => noteheadGlyph,
     noteheadGlyphFor: () => noteheadGlyphFor,
+    parseEndingNumbers: () => parseEndingNumbers,
     parseXml: () => parseXml,
     pitch: () => pitch,
     pitchName: () => pitchName,
@@ -16497,7 +16500,7 @@ var MSharingNotationEngine = (() => {
     return { beatsPerMinute, beatUnit, ...dots === void 0 ? {} : { dots } };
   }
   function makeBarline(input) {
-    return { location: input.location, ...input.style === void 0 ? {} : { style: input.style }, ...input.repeat === void 0 ? {} : { repeat: input.repeat } };
+    return { location: input.location, ...input.style === void 0 ? {} : { style: input.style }, ...input.repeat === void 0 ? {} : { repeat: input.repeat }, ...input.endings === void 0 ? {} : { endings: input.endings } };
   }
   function makeAttributes(input) {
     return {
@@ -17018,6 +17021,45 @@ var MSharingNotationEngine = (() => {
     }
   }
 
+  // src/repeats.ts
+  function parseEndingNumbers(text) {
+    const values = (text ?? "").split(/[,\s]+/).map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0);
+    return values.length === 0 ? [1] : values;
+  }
+  function endingSpans(measures) {
+    const spans = [];
+    const active = [];
+    for (const [index, measure] of measures.entries()) {
+      for (const barline of measure.barlines ?? []) {
+        for (const ending of barline.endings ?? []) {
+          if (ending.type === "start") {
+            active.push({ start: barline.location === "right" ? index + 1 : index, numbers: parseEndingNumbers(ending.number) });
+            continue;
+          }
+          const end = barline.location === "right" ? index : index - 1;
+          for (const span of active.splice(0)) {
+            spans.push({ start: span.start, end: Math.max(span.start, end), numbers: span.numbers });
+          }
+        }
+      }
+    }
+    for (const span of active) {
+      spans.push({ start: span.start, end: Math.max(span.start, measures.length - 1), numbers: span.numbers });
+    }
+    return spans.filter((span) => span.start >= 0 && span.start < measures.length);
+  }
+  function endingPasses(measures) {
+    const passes = /* @__PURE__ */ new Map();
+    for (const span of endingSpans(measures)) {
+      for (let index = span.start; index <= span.end && index < measures.length; index += 1) {
+        const current = passes.get(index) ?? [];
+        for (const number2 of span.numbers) if (!current.includes(number2)) current.push(number2);
+        passes.set(index, current);
+      }
+    }
+    return passes;
+  }
+
   // src/layout/layout.ts
   var DEFAULT_OPTIONS = {
     pageWidth: 80,
@@ -17242,6 +17284,7 @@ var MSharingNotationEngine = (() => {
     const symbols = [];
     const chordSymbols = [];
     const hairpins = [];
+    const endings = [];
     const beams = [];
     const spans = [];
     const tuplets = [];
@@ -17957,6 +18000,29 @@ var MSharingNotationEngine = (() => {
         addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, entry.measures.length - 1, fraction(1, 1), active.kind, active.sourceId);
       }
     }
+    for (const entry of staffEntries) {
+      if (entry.staffNumber !== 1) continue;
+      for (const span of endingSpans(entry.measures)) {
+        const start = measureLayoutByKey.get(`${entry.partId}:${entry.staffNumber}:${span.start}`);
+        const end = measureLayoutByKey.get(`${entry.partId}:${entry.staffNumber}:${span.end}`);
+        if (start === void 0 || end === void 0) continue;
+        for (let systemIndex = start.systemIndex; systemIndex <= end.systemIndex; systemIndex += 1) {
+          const system = systemByIndex.get(systemIndex);
+          const staff = staffLayoutByKey.get(`${entry.partId}:${entry.staffNumber}:${systemIndex}`);
+          if (system === void 0 || staff === void 0) continue;
+          endings.push({
+            number: span.numbers.join(","),
+            pageIndex: system.pageIndex,
+            systemIndex,
+            x1: systemIndex === start.systemIndex ? start.x : system.x + 1,
+            x2: systemIndex === end.systemIndex ? end.x + end.width : system.x + system.width - 1,
+            y: Math.max(settings.margin + 1, staff.y - 2.8 * staff.lineSpacing),
+            hookStart: systemIndex === start.systemIndex,
+            hookEnd: systemIndex === end.systemIndex
+          });
+        }
+      }
+    }
     const pageBottoms = /* @__PURE__ */ new Map();
     const growPage = (pageIndex2, bottom) => {
       if (pageIndex2 === void 0) return;
@@ -17982,7 +18048,7 @@ var MSharingNotationEngine = (() => {
         pages[page.index] = { ...page, height: bottom + settings.margin };
       }
     }
-    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {
     return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
@@ -18166,6 +18232,18 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
+  function endingSvg(layout, pageIndex, ink) {
+    const parts = [];
+    for (const ending of layout.endings) {
+      if (ending.pageIndex !== pageIndex) continue;
+      const hook = 0.7;
+      parts.push(`<g data-ending-number="${escapeXml(ending.number)}"><line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
+      if (ending.hookStart) parts.push(`<line x1="${number(ending.x1)}" y1="${number(ending.y)}" x2="${number(ending.x1)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
+      if (ending.hookEnd) parts.push(`<line x1="${number(ending.x2)}" y1="${number(ending.y)}" x2="${number(ending.x2)}" y2="${number(ending.y + hook)}" stroke="${escapeXml(ink)}" stroke-width="0.1" stroke-linecap="butt"/>`);
+      parts.push(`<text x="${number(ending.x1 + 0.2)}" y="${number(ending.y - 0.25)}" font-size="1.05" fill="${escapeXml(ink)}">${escapeXml(ending.number)}</text></g>`);
+    }
+    return parts.join("");
+  }
   function hairpinSvg(layout, pageIndex, ink) {
     const parts = [];
     for (const hairpin of layout.hairpins) {
@@ -18257,6 +18335,7 @@ var MSharingNotationEngine = (() => {
         partGroupSvg(layout, pageIndex, ink),
         braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
+        endingSvg(layout, pageIndex, ink),
         symbolSvg(layout, pageIndex, provider, ink),
         chordSymbolSvg(layout, pageIndex, ink),
         hairpinSvg(layout, pageIndex, ink),
@@ -20554,7 +20633,12 @@ var MSharingNotationEngine = (() => {
     const location = attribute(barline, "location");
     if (location !== "left" && location !== "right") return void 0;
     const style = textAt(barline, "bar-style");
-    return { location, ...style === void 0 ? {} : { style } };
+    const endings = children(barline, "ending").flatMap((element) => {
+      const number2 = attribute(element, "number");
+      const type = attribute(element, "type");
+      return number2 === void 0 || type !== "start" && type !== "stop" && type !== "discontinue" ? [] : [{ number: number2, type }];
+    });
+    return { location, ...style === void 0 ? {} : { style }, ...endings.length === 0 ? {} : { endings } };
   }
   function detectStaves(measureElements, fallback) {
     let staves = fallback;
@@ -21228,19 +21312,32 @@ var MSharingNotationEngine = (() => {
   }
   function measureSequence(measures, measureTicks, maxMeasures, diagnostics) {
     const result = [];
+    const ending = endingPasses(measures);
     let cursor = 0;
     let index = 0;
     let repeatStart = 0;
+    let currentPass = 1;
     let steps = 0;
     const repeatCounts = /* @__PURE__ */ new Map();
+    const visitedRepeats = /* @__PURE__ */ new Set();
     while (index >= 0 && index < measures.length && steps < maxMeasures) {
       const measure = measures[index];
       const durationTicks = measureTicks[index] ?? 0;
       const bars = measure.barlines ?? [];
       const forward = bars.find((barline) => barline.location === "left" && barline.repeat?.direction === "forward");
-      if (forward !== void 0) repeatStart = index;
-      result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
-      cursor += durationTicks;
+      if (forward !== void 0) {
+        repeatStart = index;
+        if (!visitedRepeats.has(index)) {
+          currentPass = 1;
+          visitedRepeats.add(index);
+        }
+      }
+      const passes = ending.get(index);
+      const skip = passes !== void 0 && !passes.includes(currentPass);
+      if (!skip) {
+        result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
+        cursor += durationTicks;
+      }
       let next = index + 1;
       let repeatJump = false;
       const backward = bars.find((barline) => barline.location === "right" && barline.repeat?.direction === "backward");
@@ -21251,12 +21348,14 @@ var MSharingNotationEngine = (() => {
         if (count < times) {
           next = repeatStart;
           repeatJump = true;
+          currentPass = count + 1;
         } else {
           repeatCounts.delete(index);
           repeatStart = index + 1;
+          currentPass = count;
         }
       }
-      const navigation = measure.navigation?.[0];
+      const navigation = skip ? void 0 : measure.navigation?.[0];
       if (navigation !== void 0) {
         if (navigation.kind === "fine") break;
         if (navigation.kind === "da-capo") next = 0;

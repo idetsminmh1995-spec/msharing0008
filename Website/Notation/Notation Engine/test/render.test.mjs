@@ -7,6 +7,7 @@ import {
   fraction,
   layoutScore,
   makeAttributes,
+  makeBarline,
   makeClef,
   makeKey,
   makeMeasure,
@@ -227,4 +228,60 @@ test("a hairpin split by a system break continues its wedge and a diminuendo clo
   const closing = renderScore(makeScoreWith([diminuendo]), { glyphs, title: "Diminuendo" });
   assert.equal(closing.layout.hairpins[0].kind, "diminuendo");
   assert.ok(closing.layout.hairpins[0].startSpread > closing.layout.hairpins[0].endSpread);
+});
+
+test("renderSvg draws first and second ending brackets with numbers", () => {
+  const m1 = makeMeasure({
+    id: "m1", number: "1", attributes,
+    barlines: [
+      makeBarline({ location: "left", repeat: { direction: "forward" } }),
+      makeBarline({ location: "right", endings: [{ number: "1", type: "start" }] }),
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const m2 = makeMeasure({
+    id: "m2", number: "2", attributes,
+    barlines: [makeBarline({ location: "right", repeat: { direction: "backward", times: 2 }, endings: [{ number: "1", type: "stop" }, { number: "2", type: "start" }] })],
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })],
+  });
+  const m3 = makeMeasure({
+    id: "m3", number: "3", attributes,
+    barlines: [makeBarline({ location: "right", endings: [{ number: "2", type: "stop" }] })],
+    voices: [makeVoice({ id: "v3", number: 1, events: [makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) })] })],
+  });
+  const result = renderScore(makeScoreWith([m1, m2, m3]), { glyphs, title: "Ending test" });
+  assert.deepEqual(result.layout.endings.map((ending) => ending.number), ["1", "2"]);
+  assert.ok(result.layout.endings[0].y < result.layout.measures[0].y);
+  assert.match(result.svg, /data-ending-number="1"/);
+  assert.match(result.svg, /data-ending-number="2"/);
+  assert.match(result.svg, />1<\/text>/);
+  assert.match(result.svg, />2<\/text>/);
+});
+
+test("an ending bracket split by a system break has hooks only at its true ends", () => {
+  const m1 = makeMeasure({
+    id: "m1", number: "1", attributes,
+    barlines: [makeBarline({ location: "right", endings: [{ number: "1", type: "start" }] })],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const m2 = makeMeasure({
+    id: "m2", number: "2", attributes,
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })],
+  });
+  const m3 = makeMeasure({
+    id: "m3", number: "3", attributes,
+    barlines: [makeBarline({ location: "right", endings: [{ number: "1", type: "stop" }] })],
+    voices: [makeVoice({ id: "v3", number: 1, events: [makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) })] })],
+  });
+  const result = renderScore(makeScoreWith([m1, m2, m3]), {
+    glyphs,
+    title: "Ending split",
+    layout: { pageWidth: 40, pageHeight: 200, margin: 4 },
+  });
+  assert.equal(result.layout.systems.length, 3);
+  assert.equal(result.layout.endings.length, 2);
+  assert.equal(result.layout.endings[0].hookStart, true);
+  assert.equal(result.layout.endings[0].hookEnd, false);
+  assert.equal(result.layout.endings[1].hookStart, false);
+  assert.equal(result.layout.endings[1].hookEnd, true);
 });

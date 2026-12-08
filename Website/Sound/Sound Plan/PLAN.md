@@ -304,3 +304,11 @@ the current score model.
 - The Drum Video host passes `onEnded`, so the Preview returns to its Play
   state, clears its timer and resets the timeline when the score ends.
 - Sound Engine tests pass 31/31; Notation tests pass 119/119.
+
+
+## 21. Notation repeat endings — 2026-12-08
+
+`buildPlaybackTimeline()` now expands MusicXML first/second endings by repeat
+pass. The Sound Engine receives the already-filtered occurrences, so the first
+ending is not heard on the final pass and the second ending is heard after it.
+Sound Engine tests remain 31/31; Notation Engine tests are 128/128.

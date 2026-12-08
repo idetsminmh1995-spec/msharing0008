@@ -1,5 +1,6 @@
 import { compareFractions, fraction, type Fraction } from "../fraction.js";
 import type { Diagnostic, Measure, Part, ScoreDocument, Tempo } from "../model.js";
+import { endingPasses } from "../repeats.js";
 import type {
   KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackTimeline, PlaybackTrack, TempoEvent,
   TimeSignatureEvent,
@@ -45,19 +46,32 @@ function microsecondsPerQuarter(tempo: Tempo): number {
 
 function measureSequence(measures: readonly Measure[], measureTicks: readonly number[], maxMeasures: number, diagnostics: Diagnostic[]): Occurrence[] {
   const result: Occurrence[] = [];
+  const ending = endingPasses(measures);
   let cursor = 0;
   let index = 0;
   let repeatStart = 0;
+  let currentPass = 1;
   let steps = 0;
   const repeatCounts = new Map<number, number>();
+  const visitedRepeats = new Set<number>();
   while (index >= 0 && index < measures.length && steps < maxMeasures) {
     const measure = measures[index]!;
     const durationTicks = measureTicks[index] ?? 0;
     const bars = measure.barlines ?? [];
     const forward = bars.find((barline) => barline.location === "left" && barline.repeat?.direction === "forward");
-    if (forward !== undefined) repeatStart = index;
-    result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
-    cursor += durationTicks;
+    if (forward !== undefined) {
+      repeatStart = index;
+      if (!visitedRepeats.has(index)) {
+        currentPass = 1;
+        visitedRepeats.add(index);
+      }
+    }
+    const passes = ending.get(index);
+    const skip = passes !== undefined && !passes.includes(currentPass);
+    if (!skip) {
+      result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
+      cursor += durationTicks;
+    }
     let next = index + 1;
     let repeatJump = false;
     const backward = bars.find((barline) => barline.location === "right" && barline.repeat?.direction === "backward");
@@ -68,12 +82,14 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
       if (count < times) {
         next = repeatStart;
         repeatJump = true;
+        currentPass = count + 1;
       } else {
         repeatCounts.delete(index);
         repeatStart = index + 1;
+        currentPass = count;
       }
     }
-    const navigation = measure.navigation?.[0];
+    const navigation = skip ? undefined : measure.navigation?.[0];
     if (navigation !== undefined) {
       if (navigation.kind === "fine") break;
       if (navigation.kind === "da-capo") next = 0;

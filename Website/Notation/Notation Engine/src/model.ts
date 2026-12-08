@@ -142,10 +142,16 @@ export interface Repeat {
   readonly times?: number;
 }
 
+export interface Ending {
+  readonly number: string;
+  readonly type: "start" | "stop" | "discontinue";
+}
+
 export interface Barline {
   readonly location: "left" | "right";
   readonly style?: string;
   readonly repeat?: Repeat;
+  readonly endings?: readonly Ending[];
 }
 
 export interface Direction {

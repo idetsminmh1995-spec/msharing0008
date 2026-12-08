@@ -31,6 +31,47 @@ function compareFractions(left, right) {
   return left.numerator * right.denominator - right.numerator * left.denominator;
 }
 
+// ../../Notation/Notation Engine/dist/repeats.js
+function parseEndingNumbers(text) {
+  const values = (text ?? "").split(/[,\s]+/).map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0);
+  return values.length === 0 ? [1] : values;
+}
+function endingSpans(measures) {
+  const spans = [];
+  const active = [];
+  for (const [index, measure] of measures.entries()) {
+    for (const barline of measure.barlines ?? []) {
+      for (const ending of barline.endings ?? []) {
+        if (ending.type === "start") {
+          active.push({ start: barline.location === "right" ? index + 1 : index, numbers: parseEndingNumbers(ending.number) });
+          continue;
+        }
+        const end = barline.location === "right" ? index : index - 1;
+        for (const span of active.splice(0)) {
+          spans.push({ start: span.start, end: Math.max(span.start, end), numbers: span.numbers });
+        }
+      }
+    }
+  }
+  for (const span of active) {
+    spans.push({ start: span.start, end: Math.max(span.start, measures.length - 1), numbers: span.numbers });
+  }
+  return spans.filter((span) => span.start >= 0 && span.start < measures.length);
+}
+function endingPasses(measures) {
+  const passes = /* @__PURE__ */ new Map();
+  for (const span of endingSpans(measures)) {
+    for (let index = span.start; index <= span.end && index < measures.length; index += 1) {
+      const current = passes.get(index) ?? [];
+      for (const number of span.numbers)
+        if (!current.includes(number))
+          current.push(number);
+      passes.set(index, current);
+    }
+  }
+  return passes;
+}
+
 // ../../Notation/Notation Engine/dist/mapping/instruments.js
 var treble = { sign: "G", line: 2 };
 var alto = { sign: "C", line: 3 };
@@ -314,20 +355,32 @@ function microsecondsPerQuarter(tempo) {
 }
 function measureSequence(measures, measureTicks, maxMeasures, diagnostics) {
   const result = [];
+  const ending = endingPasses(measures);
   let cursor = 0;
   let index = 0;
   let repeatStart = 0;
+  let currentPass = 1;
   let steps = 0;
   const repeatCounts = /* @__PURE__ */ new Map();
+  const visitedRepeats = /* @__PURE__ */ new Set();
   while (index >= 0 && index < measures.length && steps < maxMeasures) {
     const measure = measures[index];
     const durationTicks = measureTicks[index] ?? 0;
     const bars = measure.barlines ?? [];
     const forward = bars.find((barline) => barline.location === "left" && barline.repeat?.direction === "forward");
-    if (forward !== void 0)
+    if (forward !== void 0) {
       repeatStart = index;
-    result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
-    cursor += durationTicks;
+      if (!visitedRepeats.has(index)) {
+        currentPass = 1;
+        visitedRepeats.add(index);
+      }
+    }
+    const passes = ending.get(index);
+    const skip = passes !== void 0 && !passes.includes(currentPass);
+    if (!skip) {
+      result.push({ measureIndex: index, occurrence: steps, startTick: cursor, durationTicks });
+      cursor += durationTicks;
+    }
     let next = index + 1;
     let repeatJump = false;
     const backward = bars.find((barline) => barline.location === "right" && barline.repeat?.direction === "backward");
@@ -338,12 +391,14 @@ function measureSequence(measures, measureTicks, maxMeasures, diagnostics) {
       if (count < times) {
         next = repeatStart;
         repeatJump = true;
+        currentPass = count + 1;
       } else {
         repeatCounts.delete(index);
         repeatStart = index + 1;
+        currentPass = count;
       }
     }
-    const navigation = measure.navigation?.[0];
+    const navigation = skip ? void 0 : measure.navigation?.[0];
     if (navigation !== void 0) {
       if (navigation.kind === "fine")
         break;
