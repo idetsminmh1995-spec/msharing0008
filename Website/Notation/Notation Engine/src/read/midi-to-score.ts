@@ -5,7 +5,7 @@ import {
   makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makeRest, makeScore,
   makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration,
 } from "../build.js";
-import type { MeasureAttributes, ScoreDocument, ScoreEvent, Voice } from "../model.js";
+import type { Direction, MeasureAttributes, ScoreDocument, ScoreEvent, Voice } from "../model.js";
 import type { MidiFile, MidiNote } from "./midi.js";
 import { DRUM_PROFILE, profileForInstrumentName, profileForMidiProgram, type InstrumentProfile } from "../mapping/instruments.js";
 import { drumDisplayFor, drumDisplayKey, type DrumMode } from "../mapping/drums.js";
@@ -21,6 +21,8 @@ interface NoteGroup {
   readonly name: string;
   readonly percussion: boolean;
   readonly profile: InstrumentProfile;
+  readonly program?: number;
+  readonly bank?: number;
   readonly notes: readonly MidiNote[];
 }
 
@@ -63,16 +65,17 @@ function durationForTicks(ticks: number, ticksPerQuarter: number): WrittenDurati
   return best?.duration;
 }
 
-function programAt(midi: MidiFile, track: number, channel: number, tick: number): number | undefined {
+function programStateAt(midi: MidiFile, track: number, channel: number, tick: number): { program: number; bank?: number } | undefined {
   const changes = (midi.programChanges ?? [])
     .filter((change) => change.track === track && change.channel === channel)
     .sort((left, right) => left.tick - right.tick);
-  let program: number | undefined;
+  let state: { program: number; bank?: number } | undefined;
   for (const change of changes) {
-    if (change.tick <= tick) program = change.program;
+    if (change.tick <= tick) state = { program: change.program, ...(change.bank === undefined ? {} : { bank: change.bank }) };
     else break;
   }
-  return program ?? changes[0]?.program;
+  const selected = state ?? changes[0];
+  return selected === undefined ? undefined : { program: selected.program, ...(selected.bank === undefined ? {} : { bank: selected.bank }) };
 }
 
 function groupsOf(midi: MidiFile): NoteGroup[] {
@@ -95,14 +98,16 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
       const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
       const programGroups = new Map<number | undefined, MidiNote[]>();
       for (const note of channelNotes) {
-        const program = percussion ? undefined : programAt(midi, trackIndex, channel, note.startTick);
+        const program = percussion ? undefined : programStateAt(midi, trackIndex, channel, note.startTick)?.program;
         const list = programGroups.get(program) ?? [];
         list.push(note);
         programGroups.set(program, list);
       }
       for (const [program, notes] of [...programGroups.entries()].sort((left, right) => (left[0] ?? -1) - (right[0] ?? -1))) {
         const firstTick = notes.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
-        const effectiveProgram = program ?? programAt(midi, trackIndex, channel, firstTick);
+        const atFirst = percussion ? undefined : programStateAt(midi, trackIndex, channel, firstTick);
+        const effectiveProgram = program ?? atFirst?.program;
+        const bank = atFirst?.program === effectiveProgram ? atFirst?.bank : undefined;
         const profile = percussion
           ? DRUM_PROFILE
           : effectiveProgram === undefined
@@ -117,6 +122,8 @@ function groupsOf(midi: MidiFile): NoteGroup[] {
           name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`,
           percussion,
           profile,
+          ...(percussion || effectiveProgram === undefined ? {} : { program: effectiveProgram }),
+          ...(percussion || bank === undefined ? {} : { bank }),
           notes,
         });
       }
@@ -169,6 +176,7 @@ function pitchedVoices(notes: readonly MidiNote[], measureStart: number, measure
           id, position, writtenDuration: duration,
           pitch: writtenPitchForMidi(note, profile, fifths),
           soundingPitch: midiPitch(note.note, fifths),
+          velocity: note.velocity / 127,
           ...(tie === undefined ? {} : { tie }),
         }));
       } else {
@@ -176,6 +184,7 @@ function pitchedVoices(notes: readonly MidiNote[], measureStart: number, measure
           id, position, writtenDuration: duration,
           pitches: item.notes.map((note) => writtenPitchForMidi(note, profile, fifths)),
           soundingPitches: item.notes.map((note) => midiPitch(note.note, fifths)),
+          velocity: item.notes.reduce((sum, note) => sum + note.velocity, 0) / item.notes.length / 127,
           toneTies: item.notes.map((note) => tieFor(note)),
         }));
       }
@@ -227,6 +236,7 @@ function percussionVoice(notes: readonly MidiNote[], measureStart: number, measu
       writtenDuration: duration,
       pitch: display === undefined ? midiPitch(note.note) : pitch(display.step, 0, display.octave),
       soundingPitch: midiPitch(note.note),
+      velocity: note.velocity / 127,
       ...(display?.notehead === undefined ? {} : { notehead: display.notehead }),
       ...(display?.stem === undefined ? {} : { stem: display.stem }),
     }));
@@ -246,6 +256,41 @@ function latestAt<T extends { tick: number }>(events: readonly T[], tick: number
     if (event.tick <= tick) latest = event;
   }
   return latest;
+}
+
+function pedalDirectionsForGroup(
+  midi: MidiFile,
+  group: NoteGroup,
+  measureBounds: readonly number[],
+  ticksPerQuarter: number,
+): Map<number, Direction[]> {
+  const result = new Map<number, Direction[]>();
+  if (group.percussion) return result;
+  const changes = (midi.controllerChanges ?? [])
+    .filter((change) => change.track === group.track && change.channel === group.channel && change.controller === 64)
+    .sort((left, right) => left.tick - right.tick);
+  if (changes.length === 0) return result;
+  let pedalOn = false;
+  for (let measureIndex = 0; measureIndex < measureBounds.length - 1; measureIndex += 1) {
+    const start = measureBounds[measureIndex]!;
+    const end = measureBounds[measureIndex + 1]!;
+    const directions: Direction[] = [];
+    for (const change of changes) {
+      if (change.tick < start || change.tick >= end) continue;
+      const nextOn = change.value >= 64;
+      const type = nextOn ? (pedalOn ? "change" : "start") : "stop";
+      directions.push({
+        id: `midi-pedal-${measureIndex + 1}-${change.tick}`,
+        position: fraction(change.tick - start, ticksPerQuarter * 4),
+        kind: "pedal",
+        value: type,
+        pedal: { type },
+      });
+      pedalOn = nextOn;
+    }
+    if (directions.length > 0) result.set(measureIndex, directions);
+  }
+  return result;
 }
 
 /** Convert a bounded MIDI timeline into a notation preview. */
@@ -276,6 +321,7 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
   const groups = groupsOf(midi);
   const parts = groups.map((group, partIndex) => {
     const clef = group.percussion ? makeClef("percussion") : group.profile.clef;
+    const pedalByMeasure = pedalDirectionsForGroup(midi, group, measureBounds, ticksPerQuarter);
     const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
       const measureStart = measureBounds[measureIndex]!;
       const measureEnd = measureBounds[measureIndex + 1]!;
@@ -322,11 +368,13 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
           })],
         })];
       }
+      const directions = pedalByMeasure.get(measureIndex);
       return makeMeasure({
         id: `midi-p${partIndex}-m${measureIndex + 1}`,
         number: String(measureIndex + 1),
         attributes: { ...attributes, clef },
         voices,
+        ...(directions === undefined ? {} : { directions }),
       });
     });
     return makePart({
@@ -339,11 +387,17 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
   return makeScore({
     id: "midi-score",
     title: options.title ?? "MIDI preview",
-    instruments: parts.map((part, index) => makeInstrument({
-      id: `midi-instrument-${index}`,
-      name: part.name,
-      percussion: groups[index]?.percussion ?? false,
-    })),
+    instruments: parts.map((part, index) => {
+      const group = groups[index];
+      return makeInstrument({
+        id: `midi-instrument-${index}`,
+        name: part.name,
+        percussion: group?.percussion ?? false,
+        ...(group?.program === undefined ? {} : { midiProgram: group.program }),
+        ...(group?.bank === undefined ? {} : { midiBank: group.bank }),
+        ...(group === undefined ? {} : { midiChannel: group.percussion ? 9 : group.channel }),
+      });
+    }),
     parts,
   });
 }

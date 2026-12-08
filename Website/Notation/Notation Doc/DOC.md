@@ -1125,6 +1125,36 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=78282faa18be`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=a31e9eca6375`.
+Production pages load `notation-editor.js?v=455b227da0e4`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=0e939f2114a9`. The public Engine bundle is `notation-engine-public.js?v=eff6c7f3413b`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
+
+## 2026-12-06 — MIDI program, bank and channel reach the score
+
+`midiToScore()` now reads the program and bank in force at the first note of
+each program group and stores `midiProgram`, `midiBank` and `midiChannel` on
+the generated `Instrument`. A drum group stores channel 9. Previously only
+the part name survived, so `Electric Guitar (clean)` fell back to the broad
+`guitar` alias and sounded as program 24.
+
+`PlaybackNote.channel` now comes from the instrument (percussion 9) instead of
+a hard-coded 0/9, so a host that consumes the timeline directly sees the
+file's channel. Sound Engine still routes parts to distinct channels because
+a MIDI file may put several instruments on channel 0.
+
+Measured: a MIDI note on channel 3 with program 30 and bank 2 produces an
+instrument `{midiProgram: 30, midiBank: 2, midiChannel: 3}` and a timeline
+note on channel 3.
+
+Verification: Notation Engine **170/170**, Sound Engine **36/36**.
+
+## 2026-12-06 — MIDI velocity, CC64 pedals and part mixer metadata
+
+- `NoteEvent` and `ChordEvent` carry an optional `velocity` (0-1). `midiToScore()` converts the MIDI note velocity (1-127) into that field, so an imported MIDI file no longer loses its dynamics; `makeNote()`/`makeChord()` omit the field for MusicXML scores, leaving their snapshot output byte-identical.
+- `midiToScore()` turns MIDI CC64 changes into `pedal` directions on the measure where each change starts. A value of 64 or more is `start`, a second start while the pedal is down is `change`, and a value below 64 is `stop`. The generated preview therefore draws the pedal bracket it plays.
+- MusicXML `<midi-instrument><volume>` (0-100) and `<pan>` (-180 to 180) are normalized to `midiVolume` (0-1) and `midiPan` (-1 to 1) on `Instrument`. The Sound Engine maps them to CC7 and CC10.
+- `PlaybackNote.velocityExplicit` marks a velocity that came from the file, so the Sound Engine uses it instead of a dynamic-mark default. A note without it keeps the existing dynamic/hairpin behaviour.
+
+Measured: a MIDI note at velocity 40 becomes `40/127` in both the generated event and the playback note; CC64 at tick 0 and tick 1920 becomes `start` on measure 1 and `stop` on measure 2; MusicXML volume 80 / pan -90 becomes `0.8` / `-0.5`.
+
+Verification: Notation Engine **173/173**, Sound Engine **41/41**, Writer workspace **19/19**.

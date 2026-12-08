@@ -12,7 +12,9 @@ The default public asset base is the managed R2 domain. Runtime clients only rec
 
 ## Playback scope
 
-The v0.1 adapter supports note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, percussion channel routing, transposition, ties, forward/backward repeats with common numbered endings, and standard dynamic-to-velocity rendering. Events without `onsetPosition` are rejected rather than silently guessed. Segno/coda traversal, complex repeat graphs, grace-note rendering, and real SF2 decoding remain backend/host work.
+The v0.1 adapter supports note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, General MIDI program selection, one melodic channel per part, percussion channel routing, transposition, ties, grace notes, forward/backward repeats with numbered endings, segno/coda navigation, and standard dynamic-to-velocity rendering. Events without `onsetPosition` are rejected rather than silently guessed.
+
+MIDI note velocity is preserved from the file through the notation timeline and used as the note's playback velocity; a MusicXML `<volume>`/`<pan>` pair becomes part volume (CC7) and pan (CC10); and pedal directions, including MIDI CC64, become CC64 events. What remains outside the adapter: pitch bend and modulation are not forwarded, mute/solo are host mixer controls, and complex repeat graphs beyond the common ending form remain host work.
 
 ## Phase 2 browser backend
 

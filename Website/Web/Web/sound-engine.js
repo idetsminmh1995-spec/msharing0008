@@ -491,7 +491,8 @@ function addNote(notes, openTies, input, diagnostics) {
     durationTicks: input.durationTicks,
     endTick: input.startTick + input.durationTicks,
     velocity: input.velocity,
-    channel: input.percussion ? 9 : 0,
+    ...input.velocityExplicit === true ? { velocityExplicit: true } : {},
+    channel: input.channel,
     percussion: input.percussion,
     midiNote: midiNoteOf(input.soundingPitch),
     ...input.tieStart ? { tieGroup: key } : {}
@@ -515,6 +516,10 @@ function buildPlaybackTimeline(score, options = {}) {
   const keySignatureEvents = [];
   const openTies = /* @__PURE__ */ new Map();
   const octaveShiftByStaff = /* @__PURE__ */ new Map();
+  const channelByPart = new Map(score.parts.map((part) => {
+    const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
+    return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0];
+  }));
   let lastTempo = "";
   let lastTime = "";
   let lastKey = "";
@@ -542,6 +547,7 @@ function buildPlaybackTimeline(score, options = {}) {
     }
     for (const part of score.parts) {
       const percussion = partIsPercussion(score, part);
+      const channel = channelByPart.get(part.id) ?? 0;
       for (const staff of part.staves) {
         const staffMeasure = staff.measures[occurrence.measureIndex];
         if (staffMeasure === void 0)
@@ -588,8 +594,10 @@ function buildPlaybackTimeline(score, options = {}) {
                 soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                 startTick: playbackStart,
                 durationTicks: playbackDuration,
-                velocity,
+                velocity: event.velocity ?? velocity,
+                ...event.velocity === void 0 ? {} : { velocityExplicit: true },
                 percussion,
+                channel,
                 tieStart: event.tie?.start === true,
                 tieStop: event.tie?.stop === true
               }, diagnostics);
@@ -608,8 +616,10 @@ function buildPlaybackTimeline(score, options = {}) {
                 soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                 startTick: playbackStart,
                 durationTicks: playbackDuration,
-                velocity,
+                velocity: event.velocity ?? velocity,
+                ...event.velocity === void 0 ? {} : { velocityExplicit: true },
                 percussion,
+                channel,
                 tieStart: tone.tie?.start === true,
                 tieStop: tone.tie?.stop === true
               }, diagnostics);
@@ -22181,7 +22191,17 @@ var SpessaSynthBrowserBackend = class {
       throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
     const time = synth.currentTime + event.timeSeconds;
     const options = { time };
+    if (event.type === "controller-change") {
+      synth.controllerChange(event.channel, event.controller ?? 0, event.value ?? 0, options);
+      return;
+    }
     if (event.type === "note-on") {
+      if (event.volume !== void 0) {
+        synth.controllerChange(event.channel, 7, Math.round(Math.max(0, Math.min(1, event.volume)) * 127), options);
+      }
+      if (event.pan !== void 0) {
+        synth.controllerChange(event.channel, 10, Math.round((Math.max(-1, Math.min(1, event.pan)) + 1) * 63.5), options);
+      }
       if (event.bank !== void 0) {
         synth.controllerChange(event.channel, 0, event.bank >> 7 & 127, options);
         synth.controllerChange(event.channel, 32, event.bank & 127, options);
@@ -22220,6 +22240,10 @@ var DeterministicToneBackend = class {
   schedule(event) {
     if (!this.loaded)
       throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
+    if (event.type === "controller-change") {
+      this.scheduled.push(event);
+      return;
+    }
     const key = `${event.channel}:${event.midiNote}`;
     if (event.type === "note-on") {
       if (!this.activeNotes.has(key) && this.activeNotes.size >= this.polyphonyLimit) {
@@ -22318,6 +22342,12 @@ var PROGRAM_BY_NAME = [
   ["electric piano", 4],
   ["harpsichord", 6],
   ["organ", 16],
+  ["distortion guitar", 30],
+  ["overdriven guitar", 29],
+  ["guitar harmonics", 31],
+  ["muted guitar", 28],
+  ["electric guitar", 27],
+  ["acoustic guitar", 24],
   ["guitar", 24],
   ["bass", 32],
   ["violin", 40],
@@ -22342,11 +22372,16 @@ var PROGRAM_BY_NAME = [
 ];
 var PROGRAM_BY_FAMILY = {
   keyboard: 0,
+  string: 48,
   strings: 48,
+  ensemble: 48,
   plucked: 24,
   woodwind: 72,
   brass: 56,
   voice: 52,
+  synth: 80,
+  world: 104,
+  effect: 120,
   percussion: 0,
   other: 0
 };
@@ -22445,20 +22480,49 @@ function instrumentFor(score, part) {
   return score.instruments?.find((instrument) => instrument.id === part.instrumentId) ?? part.instrument;
 }
 function programFor(instrument) {
+  if (instrument?.percussion === true)
+    return 0;
   if (instrument?.midiProgram !== void 0)
     return instrument.midiProgram;
   const name = instrument?.name.toLowerCase().trim() ?? "";
+  const exact = GM_PROGRAM_NAMES.findIndex((programName) => programName.toLowerCase() === name);
+  if (exact >= 0)
+    return exact;
   for (const [alias, program] of PROGRAM_BY_NAME) {
     if (name.includes(alias))
       return program;
   }
-  const exact = GM_PROGRAM_NAMES.findIndex((programName) => programName.toLowerCase() === name);
-  if (exact >= 0)
-    return exact;
   const partial = GM_PROGRAM_NAMES.findIndex((programName) => name.length > 2 && programName.toLowerCase().includes(name));
   if (partial >= 0)
     return partial;
   return PROGRAM_BY_FAMILY[instrument?.family ?? "other"] ?? 0;
+}
+function channelRouting(score) {
+  const routing = /* @__PURE__ */ new Map();
+  const melodic = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+  const used = /* @__PURE__ */ new Map();
+  for (const part of score.parts) {
+    const instrument = instrumentFor(score, part);
+    if (instrument?.percussion === true || instrument?.family === "percussion") {
+      routing.set(part.id, 9);
+      continue;
+    }
+    const signature = `${programFor(instrument)}:${instrument?.midiBank ?? -1}`;
+    const preferred = instrument?.midiChannel;
+    if (preferred !== void 0 && preferred >= 0 && preferred <= 15 && preferred !== 9) {
+      const existing = used.get(preferred);
+      if (existing === void 0 || existing === signature) {
+        used.set(preferred, existing ?? signature);
+        routing.set(part.id, preferred);
+        continue;
+      }
+    }
+    const free = melodic.find((candidate) => !used.has(candidate));
+    const channel = free ?? melodic[used.size % melodic.length];
+    used.set(channel, signature);
+    routing.set(part.id, channel);
+  }
+  return routing;
 }
 function articulationPlayback(articulations, durationSeconds, velocity) {
   let duration = durationSeconds;
@@ -22678,6 +22742,7 @@ function buildPlaybackEventsFromTimeline(score, options) {
     message: `${diagnostic.code}: ${diagnostic.message}`
   }));
   const partById = new Map(score.parts.map((part) => [part.id, part]));
+  const channelByPart = channelRouting(score);
   const dynamicByMeasure = /* @__PURE__ */ new Map();
   for (const part of score.parts) {
     let velocity = options.velocity ?? DEFAULT_VELOCITY2;
@@ -22699,17 +22764,53 @@ function buildPlaybackEventsFromTimeline(score, options) {
       continue;
     const instrument = instrumentFor(score, part);
     const program = programFor(instrument);
-    const channel = note.percussion ? 9 : instrument?.midiChannel ?? 0;
+    const channel = note.percussion ? 9 : channelByPart.get(note.partId) ?? instrument?.midiChannel ?? 0;
     const bank = instrument?.midiBank;
+    const volume = instrument?.midiVolume;
+    const pan = instrument?.midiPan;
     const source = sourceEvent(score, note.sourceId);
     const articulations = source !== void 0 && "articulations" in source ? source.articulations : void 0;
-    const baseVelocity = dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY2;
+    const baseVelocity = note.velocityExplicit === true ? note.velocity : dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY2;
     const velocity = hairpinVelocity(spansByPart.get(note.partId), note.startTick, baseVelocity);
     const played = articulationPlayback(articulations, atTick(note.endTick) - atTick(note.startTick), velocity);
     const timeSeconds = atTick(note.startTick);
     const durationSeconds = played.durationSeconds;
-    events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...bank === void 0 ? {} : { bank }, midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
+    events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...bank === void 0 ? {} : { bank }, ...volume === void 0 ? {} : { volume }, ...pan === void 0 ? {} : { pan }, midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
     events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, ...bank === void 0 ? {} : { bank }, midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+  }
+  for (const part of score.parts) {
+    const instrument = instrumentFor(score, part);
+    if (instrument?.percussion === true)
+      continue;
+    const channel = channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+    const program = programFor(instrument);
+    const bank = instrument?.midiBank;
+    for (const staff of part.staves) {
+      for (const [index, measure] of staff.measures.entries()) {
+        const timing = timeline.measures[index];
+        if (timing === void 0)
+          continue;
+        for (const direction of measure.directions ?? []) {
+          if (direction.kind !== "pedal" || direction.pedal === void 0 || direction.pedal.type === "continue")
+            continue;
+          const tick = timing.startTick + fractionTicks(direction.position, timeline.ticksPerQuarter);
+          events.push({
+            type: "controller-change",
+            partId: part.id,
+            eventId: direction.id,
+            channel,
+            program,
+            ...bank === void 0 ? {} : { bank },
+            midiNote: 0,
+            timeSeconds: atTick(tick),
+            durationSeconds: 0,
+            velocity: 0,
+            controller: 64,
+            value: direction.pedal.type === "stop" ? 0 : 127
+          });
+        }
+      }
+    }
   }
   events.sort((left, right) => {
     const time = left.timeSeconds - right.timeSeconds;
@@ -22729,13 +22830,16 @@ function buildPlaybackEvents(score, options = {}) {
 function legacyBuildPlaybackEvents(score, options = {}) {
   const events = [];
   const diagnostics = [];
+  const channelByPart = channelRouting(score);
   for (const part of score.parts) {
     const instrument = instrumentFor(score, part);
     const legacyInstrument = part.instrument;
     const isPercussion = instrument?.percussion === true || legacyInstrument?.family === "percussion";
-    const channel = instrument?.midiChannel ?? (isPercussion ? 9 : 0);
-    const program = programFor(instrument);
+    const channel = isPercussion ? 9 : channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+    const program = isPercussion ? 0 : programFor(instrument);
     const bank = instrument?.midiBank;
+    const volume = instrument?.midiVolume;
+    const pan = instrument?.midiPan;
     const transposition = options.concertPitch === false ? 0 : legacyInstrument?.transposition?.chromaticSemitones ?? 0;
     for (const staff of part.staves) {
       let elapsedSeconds = 0;
@@ -22775,7 +22879,7 @@ function legacyBuildPlaybackEvents(score, options = {}) {
                 continue;
               }
               if (!tie.tieStop)
-                events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, ...bank === void 0 ? {} : { bank }, midiNote, timeSeconds, durationSeconds, velocity: eventVelocity });
+                events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, ...bank === void 0 ? {} : { bank }, ...volume === void 0 ? {} : { volume }, ...pan === void 0 ? {} : { pan }, midiNote, timeSeconds, durationSeconds, velocity: eventVelocity });
               if (!tie.tieStart)
                 events.push({ type: "note-off", partId: part.id, eventId: event.id, channel, program, ...bank === void 0 ? {} : { bank }, midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
             }
@@ -22827,6 +22931,15 @@ var SoundEngine = class {
     this.options.onEnded?.();
   }
   scheduleFrom(positionSeconds) {
+    const activeControllers = /* @__PURE__ */ new Map();
+    for (const event of this.playbackEvents) {
+      if (event.type !== "controller-change" || event.timeSeconds >= positionSeconds)
+        continue;
+      activeControllers.set(`${event.partId}:${event.channel}:${event.controller}`, event);
+    }
+    for (const event of activeControllers.values()) {
+      this.backend.schedule({ ...event, timeSeconds: 0 });
+    }
     for (const event of this.playbackEvents) {
       if (event.timeSeconds < positionSeconds)
         continue;

@@ -172,6 +172,18 @@ test("an explicit drum notehead disambiguates a shared display pitch", () => {
   assert.equal(drumKeyForPitch({ step: "F", octave: 4 }), 36);
 });
 
+test("MIDI program, bank and channel reach the generated score instrument", () => {
+  const score = midiToScore(midiFile({
+    notes: [{ track: 0, channel: 3, note: 48, velocity: 100, startTick: 0, endTick: 480 }],
+    programChanges: [{ track: 0, channel: 3, tick: 0, program: 30, bank: 2 }],
+  }));
+  assert.deepEqual(
+    { program: score.instruments[0].midiProgram, bank: score.instruments[0].midiBank, channel: score.instruments[0].midiChannel },
+    { program: 30, bank: 2, channel: 3 },
+  );
+  assert.equal(buildPlaybackTimeline(score).notes[0].channel, 3);
+});
+
 test("a guitar profile writes an octave above the sounding MIDI pitch", () => {
   const score = midiToScore(midiFile({ programChanges: [{ track: 0, channel: 0, tick: 0, program: 24 }] }));
   const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
@@ -363,4 +375,37 @@ test("a GS reset selects the extended percussion display", () => {
   const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
   assert.equal(event.pitch.step, "F");
   assert.equal(event.pitch.octave, 4);
+});
+
+test("MIDI note velocity survives into the note and playback timeline", () => {
+  const score = midiToScore(midiFile({
+    notes: [{ track: 0, channel: 0, note: 60, velocity: 40, startTick: 0, endTick: 480 }],
+  }));
+  const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.velocity, 40 / 127);
+  const note = buildPlaybackTimeline(score).notes[0];
+  assert.equal(note.velocity, 40 / 127);
+  assert.equal(note.velocityExplicit, true);
+});
+
+test("MIDI CC64 becomes pedal directions on the generated measures", () => {
+  const score = midiToScore(midiFile({
+    notes: [{ track: 0, channel: 0, note: 60, velocity: 90, startTick: 0, endTick: 3840 }],
+    controllerChanges: [
+      { track: 0, channel: 0, tick: 0, controller: 64, value: 127 },
+      { track: 0, channel: 0, tick: 1920, controller: 64, value: 0 },
+    ],
+  }));
+  const measures = score.parts[0].staves[0].measures;
+  assert.equal(measures.length, 2);
+  assert.deepEqual(measures[0].directions?.[0]?.pedal, { type: "start" });
+  assert.deepEqual(measures[1].directions?.[0]?.pedal, { type: "stop" });
+});
+
+test("MusicXML part volume and pan reach the score instrument", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Acoustic Guitar</part-name><midi-instrument id="P1-I1"><midi-program>25</midi-program><midi-channel>1</midi-channel><volume>80</volume><pan>-90</pan></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const instrument = readMusicXml(source).score.instruments[0];
+  assert.equal(instrument.midiProgram, 24);
+  assert.equal(instrument.midiVolume, 0.8);
+  assert.equal(instrument.midiPan, -0.5);
 });

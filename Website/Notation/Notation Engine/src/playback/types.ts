@@ -23,6 +23,7 @@ export interface PlaybackNote {
   readonly durationTicks: number;
   readonly endTick: number;
   readonly velocity: number;
+  readonly velocityExplicit?: boolean;
   readonly channel: number;
   readonly percussion: boolean;
   readonly midiNote: number;

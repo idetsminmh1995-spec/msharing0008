@@ -93,6 +93,52 @@ test("modern scores carry the declared MIDI bank", () => {
   assert.equal(result.events[0].bank, 1);
 });
 
+test("modern scores use an exact General MIDI name before a broad guitar alias", () => {
+  const score = modernScore(note());
+  score.instruments = [{ id: "i1", name: "Electric Guitar (clean)" }];
+  assert.equal(buildPlaybackEvents(score).events[0].program, 27);
+});
+
+test("percussion never falls through to a pitched name that contains drum", () => {
+  const score = modernScore(note());
+  score.instruments = [{ id: "i1", name: "Steel Drums" }];
+  assert.equal(buildPlaybackEvents(score).events[0].program, 114);
+  score.instruments = [{ id: "i1", name: "Drums", percussion: true }];
+  assert.equal(buildPlaybackEvents(score).events[0].program, 0);
+});
+
+test("modern scores keep a declared MIDI program for the guitar", () => {
+  const score = modernScore(note());
+  score.instruments = [{ id: "i1", name: "Electric Guitar (clean)", midiProgram: 30 }];
+  assert.equal(buildPlaybackEvents(score).events[0].program, 30);
+});
+
+test("modern parts get distinct melodic channels and percussion stays on channel 10", () => {
+  const part = (id, instrumentId, noteId) => ({
+    id, name: id, instrumentId,
+    staves: [{ id: `${id}-s`, number: 1, measures: [{
+      id: `${id}-m`, number: "1", length: { numerator: 4, denominator: 4 },
+      attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
+      voices: [{ id: `${id}-v`, number: 1, events: [note({ id: noteId })] }],
+    }] }],
+  });
+  const score = {
+    schemaVersion: 1, id: "routing", title: "Routing",
+    instruments: [
+      { id: "i1", name: "Guitar", midiProgram: 24, midiChannel: 0 },
+      { id: "i2", name: "Piano", midiProgram: 0, midiChannel: 0 },
+      { id: "i3", name: "Drums", percussion: true },
+    ],
+    parts: [part("p1", "i1", "n1"), part("p2", "i2", "n2"), part("p3", "i3", "n3")],
+  };
+  const noteOns = buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on");
+  assert.deepEqual(noteOns.map(({ partId, channel, program }) => [partId, channel, program]), [
+    ["p1", 0, 24],
+    ["p2", 1, 0],
+    ["p3", 9, 0],
+  ]);
+});
+
 test("SoundEngine reaches an explicit ended state at the timeline end", async () => {
   let now = 0;
   let ended = 0;
@@ -122,4 +168,50 @@ test("SoundEngine load honours an abort signal without marking a model loaded", 
   await assert.rejects(engine.load("fluid-r3-gm", { signal: controller.signal }));
   assert.equal(engine.status, "idle");
   assert.equal(engine.model, null);
+});
+
+test("modern scores prefer an explicit MIDI velocity over the dynamic default", () => {
+  const result = buildPlaybackEvents(modernScore(note({ velocity: 0.4 })));
+  assert.equal(result.events[0].velocity, 0.4);
+});
+
+test("modern scores turn pedal directions into CC64 events", () => {
+  const score = modernScore(note());
+  score.parts[0].staves[0].measures[0].directions.push(
+    { id: "p-start", position: { numerator: 0, denominator: 1 }, kind: "pedal", value: "start", pedal: { type: "start" } },
+    { id: "p-stop", position: { numerator: 1, denominator: 2 }, kind: "pedal", value: "stop", pedal: { type: "stop" } },
+  );
+  const controllers = buildPlaybackEvents(score).events.filter(({ type }) => type === "controller-change");
+  assert.deepEqual(controllers.map(({ controller, value, timeSeconds }) => ({ controller, value, timeSeconds })), [
+    { controller: 64, value: 127, timeSeconds: 0 },
+    { controller: 64, value: 0, timeSeconds: 1 },
+  ]);
+});
+
+test("modern scores carry part volume and pan", () => {
+  const score = modernScore(note());
+  score.instruments[0].midiVolume = 0.8;
+  score.instruments[0].midiPan = -0.5;
+  const event = buildPlaybackEvents(score).events.find(({ type }) => type === "note-on");
+  assert.equal(event.volume, 0.8);
+  assert.equal(event.pan, -0.5);
+});
+
+test("SoundEngine restores a held controller when seeking into its span", async () => {
+  const score = modernScore(note());
+  score.parts[0].staves[0].measures[0].directions.push(
+    { id: "p-start", position: { numerator: 0, denominator: 1 }, kind: "pedal", value: "start", pedal: { type: "start" } },
+    { id: "p-stop", position: { numerator: 1, denominator: 2 }, kind: "pedal", value: "stop", pedal: { type: "stop" } },
+  );
+  const scheduled = [];
+  const backend = { loadSoundFont: async () => {}, schedule(event) { scheduled.push(event); }, stop() {}, unload() {} };
+  const engine = new SoundEngine({ load: async () => new ArrayBuffer(4) }, backend);
+  await engine.load("fluid-r3-gm");
+  engine.play(score);
+  scheduled.length = 0;
+  engine.seek(0.5);
+  assert.deepEqual(scheduled.filter(({ type }) => type === "controller-change").map(({ controller, value, timeSeconds }) => ({ controller, value, timeSeconds })), [
+    { controller: 64, value: 127, timeSeconds: 0 },
+    { controller: 64, value: 0, timeSeconds: 0.5 },
+  ]);
 });

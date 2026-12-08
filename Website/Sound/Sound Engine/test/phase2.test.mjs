@@ -62,3 +62,12 @@ test("Phase 2 fixture enforces a measurable polyphony limit and cleanup", async 
   assert.equal(backend.isLoaded, false);
   assert.equal(backend.scheduledEvents.length, 0);
 });
+
+test("Phase 2 fixture accepts controller changes without touching active notes", async () => {
+  const backend = new DeterministicToneBackend();
+  await backend.loadSoundFont(new ArrayBuffer(8));
+  backend.schedule(event("note-on", 0, 60));
+  backend.schedule({ ...event("controller-change", 0, 0), controller: 64, value: 127, durationSeconds: 0, velocity: 0 });
+  backend.schedule(event("note-on", 0, 62));
+  assert.deepEqual(backend.scheduledEvents.map(({ type }) => type), ["note-on", "controller-change", "note-on"]);
+});

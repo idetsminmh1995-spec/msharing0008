@@ -50,6 +50,8 @@ interface PartInfo {
   readonly midiProgram?: number;
   readonly midiBank?: number;
   readonly midiChannel?: number;
+  readonly midiVolume?: number;
+  readonly midiPan?: number;
   readonly midiUnpitched?: ReadonlyMap<string, number>;
 }
 
@@ -931,6 +933,8 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     let midiProgram: number | undefined;
     let midiBank: number | undefined;
     let midiChannel: number | undefined;
+    let midiVolume: number | undefined;
+    let midiPan: number | undefined;
     for (const midi of children(node, "midi-instrument")) {
       const instrumentId = attribute(midi, "id");
       const value = textAt(midi, "midi-unpitched");
@@ -941,6 +945,10 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
       if (midiBank === undefined && bank !== undefined) midiBank = Math.max(1, Math.min(16384, integer(bank, 1)));
       const channel = textAt(midi, "midi-channel");
       if (midiChannel === undefined && channel !== undefined) midiChannel = Math.max(1, Math.min(16, integer(channel, 1)));
+      const volume = textAt(midi, "volume");
+      if (midiVolume === undefined && volume !== undefined) midiVolume = Math.max(0, Math.min(100, integer(volume, 100))) / 100;
+      const pan = textAt(midi, "pan");
+      if (midiPan === undefined && pan !== undefined) midiPan = Math.max(-180, Math.min(180, integer(pan, 0))) / 180;
     }
     partInfo.set(id, {
       id, name, staves,
@@ -948,6 +956,8 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
       ...(midiProgram === undefined ? {} : { midiProgram }),
       ...(midiBank === undefined ? {} : { midiBank }),
       ...(midiChannel === undefined ? {} : { midiChannel }),
+      ...(midiVolume === undefined ? {} : { midiVolume }),
+      ...(midiPan === undefined ? {} : { midiPan }),
       ...(midiUnpitched.size === 0 ? {} : { midiUnpitched }),
     });
     for (const group of openGroups.values()) group.partIds.push(id);
@@ -998,6 +1008,8 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
         ...(info?.midiProgram === undefined ? {} : { midiProgram: info.midiProgram - 1 }),
         ...(info?.midiBank === undefined ? {} : { midiBank: info.midiBank - 1 }),
         ...(info?.midiChannel === undefined ? {} : { midiChannel: info.midiChannel - 1 }),
+        ...(info?.midiVolume === undefined ? {} : { midiVolume: info.midiVolume }),
+        ...(info?.midiPan === undefined ? {} : { midiPan: info.midiPan }),
       });
     }),
     parts,

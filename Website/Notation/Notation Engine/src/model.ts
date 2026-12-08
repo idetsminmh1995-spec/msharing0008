@@ -20,6 +20,8 @@ export interface Instrument {
   readonly midiProgram?: number;
   readonly midiBank?: number;
   readonly midiChannel?: number;
+  readonly midiVolume?: number;
+  readonly midiPan?: number;
 }
 
 export interface Clef {
@@ -112,6 +114,7 @@ export interface NoteEvent extends BaseEvent {
   readonly kind: "note";
   readonly pitch: Pitch;
   readonly soundingPitch: Pitch;
+  readonly velocity?: number;
   readonly tie?: Tie;
   readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
@@ -144,6 +147,7 @@ export interface ChordTone {
 export interface ChordEvent extends BaseEvent {
   readonly kind: "chord";
   readonly tones: readonly ChordTone[];
+  readonly velocity?: number;
   readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];

@@ -1,6 +1,8 @@
 import { WorkletSynthesizer } from "spessasynth_lib";
 import type { PlaybackEvent, SoundBackend } from "./index.js";
 
+type SynthController = Parameters<WorkletSynthesizer["controllerChange"]>[1];
+
 export interface BrowserSoundBackendOptions {
   readonly workletUrl: URL | string;
   readonly soundBankId?: string;
@@ -50,7 +52,17 @@ export class SpessaSynthBrowserBackend implements SoundBackend {
     if (synth === null) throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
     const time = synth.currentTime + event.timeSeconds;
     const options = { time };
+    if (event.type === "controller-change") {
+      synth.controllerChange(event.channel, (event.controller ?? 0) as SynthController, event.value ?? 0, options);
+      return;
+    }
     if (event.type === "note-on") {
+      if (event.volume !== undefined) {
+        synth.controllerChange(event.channel, 7, Math.round(Math.max(0, Math.min(1, event.volume)) * 127), options);
+      }
+      if (event.pan !== undefined) {
+        synth.controllerChange(event.channel, 10, Math.round((Math.max(-1, Math.min(1, event.pan)) + 1) * 63.5), options);
+      }
       if (event.bank !== undefined) {
         synth.controllerChange(event.channel, 0, (event.bank >> 7) & 0x7f, options);
         synth.controllerChange(event.channel, 32, event.bank & 0x7f, options);
@@ -109,6 +121,10 @@ export class DeterministicToneBackend implements SoundBackend {
 
   schedule(event: PlaybackEvent): void {
     if (!this.loaded) throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
+    if (event.type === "controller-change") {
+      this.scheduled.push(event);
+      return;
+    }
     const key = `${event.channel}:${event.midiNote}`;
     if (event.type === "note-on") {
       if (!this.activeNotes.has(key) && this.activeNotes.size >= this.polyphonyLimit) {

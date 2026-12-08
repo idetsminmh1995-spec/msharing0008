@@ -128,3 +128,35 @@ The host also creates and resumes its `AudioContext` inside the Play click, befo
 The browser backend now calls `synth.connect(this.context.destination)` after the worklet reports ready. Without that call the synthesizer rendered internally but reached no output, so the cursor moved in silence. An isolated Chromium probe scheduled one C4 and measured a time-domain peak of **0.01685** after the fix.
 
 Verification: Sound Engine **32/32**; Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
+
+## 2026-12-06 — Drum and guitar programs, one channel per part
+
+Sound Engine now resolves a General MIDI program in a fixed order:
+percussion returns program 0, an explicit `midiProgram` wins, then an exact
+General MIDI name, then the specific guitar aliases, then the broad aliases,
+then a partial name, then the instrument family. The exact-name step stops
+`Electric Guitar (clean)` from being collapsed to program 24, and the
+percussion guard stops a drum kit named `Drums` from matching the pitched
+`Steel Drums` program 114.
+
+`channelRouting()` gives every pitched part its own melodic channel
+(0-8, 10-15). A declared `midiChannel` is kept when it is free; it is shared
+only by parts with the same program and bank. Percussion is pinned to channel
+9. Without this, two parts on channel 0 sent a program change before every
+note, so one part could retune the other part's simultaneous notes.
+
+Measured with a three-part score (guitar, piano, drums):
+`[["p1", 0, 24], ["p2", 1, 0], ["p3", 9, 0]]` for part, channel, program.
+
+Verification: Sound Engine **36/36**, Notation Engine **170/170**.
+
+## 2026-12-06 — Velocity, sustain pedal and part volume/pan
+
+- **File velocity wins.** `buildPlaybackEventsFromTimeline()` uses `PlaybackNote.velocity` when `velocityExplicit` is true, which is how an imported MIDI note keeps its own loudness. Notes from MusicXML keep the dynamic/hairpin path.
+- **Pedal directions become CC64.** Every `pedal` direction with `start` or `stop` emits a `controller-change` event with controller 64 and value 127/0 at the measure position. `continue` emits nothing, and a percussion part is skipped.
+- **Part volume and pan become CC7/CC10.** A note-on carries the instrument's `midiVolume` and `midiPan`; the browser backend sends controller 7 and controller 10 before bank select and program change. Values are clamped to 0-1 and -1 to 1.
+- `PlaybackEvent` now has the `controller-change` type, optional `controller`/`value`, and optional `volume`/`pan`. `SpessaSynthBrowserBackend` and `DeterministicToneBackend` both handle the controller type; the deterministic fixture does not count it as a note-off.
+
+Measured: a score with `velocity: 0.4` produces a note-on at 0.4 instead of the mf default; pedal start/stop at 0 s and 1 s produces `[64,127]` and `[64,0]`; `midiVolume: 0.8`, `midiPan: -0.5` reach the note-on event unchanged.
+
+Verification: Sound Engine **41/41**, Notation Engine **173/173**.

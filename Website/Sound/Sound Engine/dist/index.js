@@ -53,18 +53,25 @@ const DEFAULT_TEMPO_BPM = 120;
 const DEFAULT_VELOCITY = 0.8;
 const PROGRAM_BY_NAME = [
     ["piano", 0], ["electric piano", 4], ["harpsichord", 6], ["organ", 16],
-    ["guitar", 24], ["bass", 32], ["violin", 40], ["viola", 41], ["cello", 42], ["contrabass", 43],
+    ["distortion guitar", 30], ["overdriven guitar", 29], ["guitar harmonics", 31], ["muted guitar", 28],
+    ["electric guitar", 27], ["acoustic guitar", 24], ["guitar", 24],
+    ["bass", 32], ["violin", 40], ["viola", 41], ["cello", 42], ["contrabass", 43],
     ["strings", 48], ["choir", 52], ["voice", 53], ["trumpet", 56], ["trombone", 57], ["tuba", 58],
     ["horn", 60], ["sax", 65], ["oboe", 68], ["bassoon", 70], ["clarinet", 71], ["flute", 73],
     ["recorder", 74], ["pan flute", 75], ["synth", 80],
 ];
 const PROGRAM_BY_FAMILY = {
     keyboard: 0,
+    string: 48,
     strings: 48,
+    ensemble: 48,
     plucked: 24,
     woodwind: 72,
     brass: 56,
     voice: 52,
+    synth: 80,
+    world: 104,
+    effect: 120,
     percussion: 0,
     other: 0,
 };
@@ -164,20 +171,49 @@ function instrumentFor(score, part) {
         ?? part.instrument;
 }
 function programFor(instrument) {
+    if (instrument?.percussion === true)
+        return 0;
     if (instrument?.midiProgram !== undefined)
         return instrument.midiProgram;
     const name = instrument?.name.toLowerCase().trim() ?? "";
+    const exact = GM_PROGRAM_NAMES.findIndex((programName) => programName.toLowerCase() === name);
+    if (exact >= 0)
+        return exact;
     for (const [alias, program] of PROGRAM_BY_NAME) {
         if (name.includes(alias))
             return program;
     }
-    const exact = GM_PROGRAM_NAMES.findIndex((programName) => programName.toLowerCase() === name);
-    if (exact >= 0)
-        return exact;
     const partial = GM_PROGRAM_NAMES.findIndex((programName) => name.length > 2 && programName.toLowerCase().includes(name));
     if (partial >= 0)
         return partial;
     return PROGRAM_BY_FAMILY[instrument?.family ?? "other"] ?? 0;
+}
+function channelRouting(score) {
+    const routing = new Map();
+    const melodic = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+    const used = new Map();
+    for (const part of score.parts) {
+        const instrument = instrumentFor(score, part);
+        if (instrument?.percussion === true || instrument?.family === "percussion") {
+            routing.set(part.id, 9);
+            continue;
+        }
+        const signature = `${programFor(instrument)}:${instrument?.midiBank ?? -1}`;
+        const preferred = instrument?.midiChannel;
+        if (preferred !== undefined && preferred >= 0 && preferred <= 15 && preferred !== 9) {
+            const existing = used.get(preferred);
+            if (existing === undefined || existing === signature) {
+                used.set(preferred, existing ?? signature);
+                routing.set(part.id, preferred);
+                continue;
+            }
+        }
+        const free = melodic.find((candidate) => !used.has(candidate));
+        const channel = free ?? melodic[used.size % melodic.length];
+        used.set(channel, signature);
+        routing.set(part.id, channel);
+    }
+    return routing;
 }
 function articulationPlayback(articulations, durationSeconds, velocity) {
     let duration = durationSeconds;
@@ -402,6 +438,7 @@ function buildPlaybackEventsFromTimeline(score, options) {
         message: `${diagnostic.code}: ${diagnostic.message}`,
     }));
     const partById = new Map(score.parts.map((part) => [part.id, part]));
+    const channelByPart = channelRouting(score);
     const dynamicByMeasure = new Map();
     for (const part of score.parts) {
         let velocity = options.velocity ?? DEFAULT_VELOCITY;
@@ -423,17 +460,47 @@ function buildPlaybackEventsFromTimeline(score, options) {
             continue;
         const instrument = instrumentFor(score, part);
         const program = programFor(instrument);
-        const channel = note.percussion ? 9 : instrument?.midiChannel ?? 0;
+        const channel = note.percussion ? 9 : channelByPart.get(note.partId) ?? instrument?.midiChannel ?? 0;
         const bank = instrument?.midiBank;
+        const volume = instrument?.midiVolume;
+        const pan = instrument?.midiPan;
         const source = sourceEvent(score, note.sourceId);
         const articulations = source !== undefined && "articulations" in source ? source.articulations : undefined;
-        const baseVelocity = dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
+        const baseVelocity = note.velocityExplicit === true
+            ? note.velocity
+            : dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
         const velocity = hairpinVelocity(spansByPart.get(note.partId), note.startTick, baseVelocity);
         const played = articulationPlayback(articulations, atTick(note.endTick) - atTick(note.startTick), velocity);
         const timeSeconds = atTick(note.startTick);
         const durationSeconds = played.durationSeconds;
-        events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
+        events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
         events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+    }
+    for (const part of score.parts) {
+        const instrument = instrumentFor(score, part);
+        if (instrument?.percussion === true)
+            continue;
+        const channel = channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+        const program = programFor(instrument);
+        const bank = instrument?.midiBank;
+        for (const staff of part.staves) {
+            for (const [index, measure] of staff.measures.entries()) {
+                const timing = timeline.measures[index];
+                if (timing === undefined)
+                    continue;
+                for (const direction of measure.directions ?? []) {
+                    if (direction.kind !== "pedal" || direction.pedal === undefined || direction.pedal.type === "continue")
+                        continue;
+                    const tick = timing.startTick + fractionTicks(direction.position, timeline.ticksPerQuarter);
+                    events.push({
+                        type: "controller-change", partId: part.id, eventId: direction.id, channel, program,
+                        ...(bank === undefined ? {} : { bank }), midiNote: 0,
+                        timeSeconds: atTick(tick), durationSeconds: 0, velocity: 0,
+                        controller: 64, value: direction.pedal.type === "stop" ? 0 : 127,
+                    });
+                }
+            }
+        }
     }
     events.sort((left, right) => {
         const time = left.timeSeconds - right.timeSeconds;
@@ -453,13 +520,16 @@ export function buildPlaybackEvents(score, options = {}) {
 function legacyBuildPlaybackEvents(score, options = {}) {
     const events = [];
     const diagnostics = [];
+    const channelByPart = channelRouting(score);
     for (const part of score.parts) {
         const instrument = instrumentFor(score, part);
         const legacyInstrument = part.instrument;
         const isPercussion = instrument?.percussion === true || legacyInstrument?.family === "percussion";
-        const channel = instrument?.midiChannel ?? (isPercussion ? 9 : 0);
-        const program = programFor(instrument);
+        const channel = isPercussion ? 9 : channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+        const program = isPercussion ? 0 : programFor(instrument);
         const bank = instrument?.midiBank;
+        const volume = instrument?.midiVolume;
+        const pan = instrument?.midiPan;
         const transposition = options.concertPitch === false ? 0 : legacyInstrument?.transposition?.chromaticSemitones ?? 0;
         for (const staff of part.staves) {
             let elapsedSeconds = 0;
@@ -499,7 +569,7 @@ function legacyBuildPlaybackEvents(score, options = {}) {
                                 continue;
                             }
                             if (!tie.tieStop)
-                                events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, ...(bank === undefined ? {} : { bank }), midiNote, timeSeconds, durationSeconds, velocity: eventVelocity });
+                                events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote, timeSeconds, durationSeconds, velocity: eventVelocity });
                             if (!tie.tieStart)
                                 events.push({ type: "note-off", partId: part.id, eventId: event.id, channel, program, ...(bank === undefined ? {} : { bank }), midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
                         }
@@ -551,6 +621,15 @@ export class SoundEngine {
         this.options.onEnded?.();
     }
     scheduleFrom(positionSeconds) {
+        const activeControllers = new Map();
+        for (const event of this.playbackEvents) {
+            if (event.type !== "controller-change" || event.timeSeconds >= positionSeconds)
+                continue;
+            activeControllers.set(`${event.partId}:${event.channel}:${event.controller}`, event);
+        }
+        for (const event of activeControllers.values()) {
+            this.backend.schedule({ ...event, timeSeconds: 0 });
+        }
         for (const event of this.playbackEvents) {
             if (event.timeSeconds < positionSeconds)
                 continue;

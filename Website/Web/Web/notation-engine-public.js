@@ -16484,7 +16484,9 @@ var MSharingNotationEngine = (() => {
       ...input.percussion === void 0 ? {} : { percussion: input.percussion },
       ...input.midiProgram === void 0 ? {} : { midiProgram: input.midiProgram },
       ...input.midiBank === void 0 ? {} : { midiBank: input.midiBank },
-      ...input.midiChannel === void 0 ? {} : { midiChannel: input.midiChannel }
+      ...input.midiChannel === void 0 ? {} : { midiChannel: input.midiChannel },
+      ...input.midiVolume === void 0 ? {} : { midiVolume: input.midiVolume },
+      ...input.midiPan === void 0 ? {} : { midiPan: input.midiPan }
     };
   }
   function makeClef(sign, line2, octaveChange) {
@@ -16521,6 +16523,7 @@ var MSharingNotationEngine = (() => {
       ...input.graceSlash === true ? { graceSlash: true } : {},
       pitch: input.pitch,
       soundingPitch: input.soundingPitch ?? input.pitch,
+      ...input.velocity === void 0 ? {} : { velocity: input.velocity },
       ...input.tie === void 0 ? {} : { tie: input.tie },
       ...input.slur === void 0 ? {} : { slur: input.slur },
       ...input.lyrics === void 0 ? {} : { lyrics: input.lyrics },
@@ -16559,6 +16562,7 @@ var MSharingNotationEngine = (() => {
       writtenDuration: input.writtenDuration,
       ...input.grace === true ? { grace: true } : {},
       ...input.graceSlash === true ? { graceSlash: true } : {},
+      ...input.velocity === void 0 ? {} : { velocity: input.velocity },
       tones: input.pitches.map((tonePitch, index) => ({
         id: `${input.id}-${index + 1}`,
         pitch: tonePitch,
@@ -21728,6 +21732,8 @@ var MSharingNotationEngine = (() => {
       let midiProgram;
       let midiBank;
       let midiChannel;
+      let midiVolume;
+      let midiPan;
       for (const midi of children(node, "midi-instrument")) {
         const instrumentId = attribute(midi, "id");
         const value = textAt(midi, "midi-unpitched");
@@ -21738,6 +21744,10 @@ var MSharingNotationEngine = (() => {
         if (midiBank === void 0 && bank !== void 0) midiBank = Math.max(1, Math.min(16384, integer(bank, 1)));
         const channel = textAt(midi, "midi-channel");
         if (midiChannel === void 0 && channel !== void 0) midiChannel = Math.max(1, Math.min(16, integer(channel, 1)));
+        const volume = textAt(midi, "volume");
+        if (midiVolume === void 0 && volume !== void 0) midiVolume = Math.max(0, Math.min(100, integer(volume, 100))) / 100;
+        const pan = textAt(midi, "pan");
+        if (midiPan === void 0 && pan !== void 0) midiPan = Math.max(-180, Math.min(180, integer(pan, 0))) / 180;
       }
       partInfo.set(id, {
         id,
@@ -21747,6 +21757,8 @@ var MSharingNotationEngine = (() => {
         ...midiProgram === void 0 ? {} : { midiProgram },
         ...midiBank === void 0 ? {} : { midiBank },
         ...midiChannel === void 0 ? {} : { midiChannel },
+        ...midiVolume === void 0 ? {} : { midiVolume },
+        ...midiPan === void 0 ? {} : { midiPan },
         ...midiUnpitched.size === 0 ? {} : { midiUnpitched }
       });
       for (const group of openGroups.values()) group.partIds.push(id);
@@ -21797,7 +21809,9 @@ var MSharingNotationEngine = (() => {
           ...info?.percussion === true ? { percussion: true } : {},
           ...info?.midiProgram === void 0 ? {} : { midiProgram: info.midiProgram - 1 },
           ...info?.midiBank === void 0 ? {} : { midiBank: info.midiBank - 1 },
-          ...info?.midiChannel === void 0 ? {} : { midiChannel: info.midiChannel - 1 }
+          ...info?.midiChannel === void 0 ? {} : { midiChannel: info.midiChannel - 1 },
+          ...info?.midiVolume === void 0 ? {} : { midiVolume: info.midiVolume },
+          ...info?.midiPan === void 0 ? {} : { midiPan: info.midiPan }
         });
       }),
       parts,
@@ -21911,14 +21925,15 @@ var MSharingNotationEngine = (() => {
     }
     return best?.duration;
   }
-  function programAt(midi, track, channel, tick) {
+  function programStateAt(midi, track, channel, tick) {
     const changes = (midi.programChanges ?? []).filter((change) => change.track === track && change.channel === channel).sort((left, right) => left.tick - right.tick);
-    let program;
+    let state;
     for (const change of changes) {
-      if (change.tick <= tick) program = change.program;
+      if (change.tick <= tick) state = { program: change.program, ...change.bank === void 0 ? {} : { bank: change.bank } };
       else break;
     }
-    return program ?? changes[0]?.program;
+    const selected = state ?? changes[0];
+    return selected === void 0 ? void 0 : { program: selected.program, ...selected.bank === void 0 ? {} : { bank: selected.bank } };
   }
   function groupsOf(midi) {
     const byTrack = /* @__PURE__ */ new Map();
@@ -21940,14 +21955,16 @@ var MSharingNotationEngine = (() => {
         const percussion = channel === 9 || /drum|percussion|kit/i.test(trackName ?? "");
         const programGroups = /* @__PURE__ */ new Map();
         for (const note of channelNotes) {
-          const program = percussion ? void 0 : programAt(midi, trackIndex, channel, note.startTick);
+          const program = percussion ? void 0 : programStateAt(midi, trackIndex, channel, note.startTick)?.program;
           const list = programGroups.get(program) ?? [];
           list.push(note);
           programGroups.set(program, list);
         }
         for (const [program, notes2] of [...programGroups.entries()].sort((left, right) => (left[0] ?? -1) - (right[0] ?? -1))) {
           const firstTick = notes2.reduce((minimum, note) => Math.min(minimum, note.startTick), Number.POSITIVE_INFINITY);
-          const effectiveProgram = program ?? programAt(midi, trackIndex, channel, firstTick);
+          const atFirst = percussion ? void 0 : programStateAt(midi, trackIndex, channel, firstTick);
+          const effectiveProgram = program ?? atFirst?.program;
+          const bank = atFirst?.program === effectiveProgram ? atFirst?.bank : void 0;
           const profile = percussion ? DRUM_PROFILE : effectiveProgram === void 0 ? profileForInstrumentName(trackName) ?? profileForMidiProgram(0) : profileForMidiProgram(effectiveProgram);
           const genericName = trackName === void 0 || /^Track \d+$/i.test(trackName);
           const suffix = byChannel.size > 1 ? ` \xB7 Ch ${channel + 1}` : "";
@@ -21958,6 +21975,8 @@ var MSharingNotationEngine = (() => {
             name: percussion ? "Drums" : `${genericName ? profile.name : trackName}${suffix}${programSuffix}`,
             percussion,
             profile,
+            ...percussion || effectiveProgram === void 0 ? {} : { program: effectiveProgram },
+            ...percussion || bank === void 0 ? {} : { bank },
             notes: notes2
           });
         }
@@ -22011,6 +22030,7 @@ var MSharingNotationEngine = (() => {
             writtenDuration: duration,
             pitch: writtenPitchForMidi(note, profile, fifths),
             soundingPitch: midiPitch(note.note, fifths),
+            velocity: note.velocity / 127,
             ...tie === void 0 ? {} : { tie }
           }));
         } else {
@@ -22020,6 +22040,7 @@ var MSharingNotationEngine = (() => {
             writtenDuration: duration,
             pitches: item.notes.map((note) => writtenPitchForMidi(note, profile, fifths)),
             soundingPitches: item.notes.map((note) => midiPitch(note.note, fifths)),
+            velocity: item.notes.reduce((sum, note) => sum + note.velocity, 0) / item.notes.length / 127,
             toneTies: item.notes.map((note) => tieFor(note))
           }));
         }
@@ -22066,6 +22087,7 @@ var MSharingNotationEngine = (() => {
         writtenDuration: duration,
         pitch: display2 === void 0 ? midiPitch(note.note) : pitch(display2.step, 0, display2.octave),
         soundingPitch: midiPitch(note.note),
+        velocity: note.velocity / 127,
         ...display2?.notehead === void 0 ? {} : { notehead: display2.notehead },
         ...display2?.stem === void 0 ? {} : { stem: display2.stem }
       }));
@@ -22083,6 +22105,33 @@ var MSharingNotationEngine = (() => {
       if (event.tick <= tick) latest = event;
     }
     return latest;
+  }
+  function pedalDirectionsForGroup(midi, group, measureBounds, ticksPerQuarter) {
+    const result = /* @__PURE__ */ new Map();
+    if (group.percussion) return result;
+    const changes = (midi.controllerChanges ?? []).filter((change) => change.track === group.track && change.channel === group.channel && change.controller === 64).sort((left, right) => left.tick - right.tick);
+    if (changes.length === 0) return result;
+    let pedalOn = false;
+    for (let measureIndex = 0; measureIndex < measureBounds.length - 1; measureIndex += 1) {
+      const start = measureBounds[measureIndex];
+      const end = measureBounds[measureIndex + 1];
+      const directions = [];
+      for (const change of changes) {
+        if (change.tick < start || change.tick >= end) continue;
+        const nextOn = change.value >= 64;
+        const type = nextOn ? pedalOn ? "change" : "start" : "stop";
+        directions.push({
+          id: `midi-pedal-${measureIndex + 1}-${change.tick}`,
+          position: fraction(change.tick - start, ticksPerQuarter * 4),
+          kind: "pedal",
+          value: type,
+          pedal: { type }
+        });
+        pedalOn = nextOn;
+      }
+      if (directions.length > 0) result.set(measureIndex, directions);
+    }
+    return result;
   }
   function midiToScore(midi, options = {}) {
     const mode = midi.drumMode ?? "gm";
@@ -22111,6 +22160,7 @@ var MSharingNotationEngine = (() => {
     const groups = groupsOf(midi);
     const parts = groups.map((group, partIndex) => {
       const clef = group.percussion ? makeClef("percussion") : group.profile.clef;
+      const pedalByMeasure = pedalDirectionsForGroup(midi, group, measureBounds, ticksPerQuarter);
       const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
         const measureStart = measureBounds[measureIndex];
         const measureEnd = measureBounds[measureIndex + 1];
@@ -22160,11 +22210,13 @@ var MSharingNotationEngine = (() => {
             })]
           })];
         }
+        const directions = pedalByMeasure.get(measureIndex);
         return makeMeasure({
           id: `midi-p${partIndex}-m${measureIndex + 1}`,
           number: String(measureIndex + 1),
           attributes: { ...attributes, clef },
-          voices
+          voices,
+          ...directions === void 0 ? {} : { directions }
         });
       });
       return makePart({
@@ -22177,11 +22229,17 @@ var MSharingNotationEngine = (() => {
     return makeScore({
       id: "midi-score",
       title: options.title ?? "MIDI preview",
-      instruments: parts.map((part, index) => makeInstrument({
-        id: `midi-instrument-${index}`,
-        name: part.name,
-        percussion: groups[index]?.percussion ?? false
-      })),
+      instruments: parts.map((part, index) => {
+        const group = groups[index];
+        return makeInstrument({
+          id: `midi-instrument-${index}`,
+          name: part.name,
+          percussion: group?.percussion ?? false,
+          ...group?.program === void 0 ? {} : { midiProgram: group.program },
+          ...group?.bank === void 0 ? {} : { midiBank: group.bank },
+          ...group === void 0 ? {} : { midiChannel: group.percussion ? 9 : group.channel }
+        });
+      }),
       parts
     });
   }
@@ -22343,7 +22401,8 @@ var MSharingNotationEngine = (() => {
       durationTicks: input.durationTicks,
       endTick: input.startTick + input.durationTicks,
       velocity: input.velocity,
-      channel: input.percussion ? 9 : 0,
+      ...input.velocityExplicit === true ? { velocityExplicit: true } : {},
+      channel: input.channel,
       percussion: input.percussion,
       midiNote: midiNoteOf(input.soundingPitch),
       ...input.tieStart ? { tieGroup: key } : {}
@@ -22366,6 +22425,10 @@ var MSharingNotationEngine = (() => {
     const keySignatureEvents = [];
     const openTies = /* @__PURE__ */ new Map();
     const octaveShiftByStaff = /* @__PURE__ */ new Map();
+    const channelByPart = new Map(score.parts.map((part) => {
+      const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
+      return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0];
+    }));
     let lastTempo = "";
     let lastTime = "";
     let lastKey = "";
@@ -22392,6 +22455,7 @@ var MSharingNotationEngine = (() => {
       }
       for (const part of score.parts) {
         const percussion = partIsPercussion(score, part);
+        const channel = channelByPart.get(part.id) ?? 0;
         for (const staff of part.staves) {
           const staffMeasure = staff.measures[occurrence.measureIndex];
           if (staffMeasure === void 0) continue;
@@ -22434,8 +22498,10 @@ var MSharingNotationEngine = (() => {
                   soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                   startTick: playbackStart,
                   durationTicks: playbackDuration,
-                  velocity,
+                  velocity: event.velocity ?? velocity,
+                  ...event.velocity === void 0 ? {} : { velocityExplicit: true },
                   percussion,
+                  channel,
                   tieStart: event.tie?.start === true,
                   tieStop: event.tie?.stop === true
                 }, diagnostics);
@@ -22454,8 +22520,10 @@ var MSharingNotationEngine = (() => {
                   soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                   startTick: playbackStart,
                   durationTicks: playbackDuration,
-                  velocity,
+                  velocity: event.velocity ?? velocity,
+                  ...event.velocity === void 0 ? {} : { velocityExplicit: true },
                   percussion,
+                  channel,
                   tieStart: tone.tie?.start === true,
                   tieStop: tone.tie?.stop === true
                 }, diagnostics);

@@ -23,6 +23,8 @@ export function makeInstrument(input: {
   readonly midiProgram?: number;
   readonly midiBank?: number;
   readonly midiChannel?: number;
+  readonly midiVolume?: number;
+  readonly midiPan?: number;
 }): Instrument {
   return {
     id: input.id, name: input.name,
@@ -30,6 +32,8 @@ export function makeInstrument(input: {
     ...(input.midiProgram === undefined ? {} : { midiProgram: input.midiProgram }),
     ...(input.midiBank === undefined ? {} : { midiBank: input.midiBank }),
     ...(input.midiChannel === undefined ? {} : { midiChannel: input.midiChannel }),
+    ...(input.midiVolume === undefined ? {} : { midiVolume: input.midiVolume }),
+    ...(input.midiPan === undefined ? {} : { midiPan: input.midiPan }),
   };
 }
 
@@ -68,6 +72,7 @@ export interface NoteInput {
   readonly writtenDuration: WrittenDuration;
   readonly pitch: Pitch;
   readonly soundingPitch?: Pitch;
+  readonly velocity?: number;
   readonly tie?: Tie;
   readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
@@ -101,6 +106,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.graceSlash === true ? { graceSlash: true } : {}),
     pitch: input.pitch,
     soundingPitch: input.soundingPitch ?? input.pitch,
+    ...(input.velocity === undefined ? {} : { velocity: input.velocity }),
     ...(input.tie === undefined ? {} : { tie: input.tie }),
     ...(input.slur === undefined ? {} : { slur: input.slur }),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
@@ -138,6 +144,7 @@ export interface ChordInput {
   readonly writtenDuration: WrittenDuration;
   readonly pitches: readonly Pitch[];
   readonly soundingPitches?: readonly Pitch[];
+  readonly velocity?: number;
   readonly toneTies?: readonly (Tie | undefined)[];
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
@@ -170,6 +177,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     writtenDuration: input.writtenDuration,
     ...(input.grace === true ? { grace: true } : {}),
     ...(input.graceSlash === true ? { graceSlash: true } : {}),
+    ...(input.velocity === undefined ? {} : { velocity: input.velocity }),
     tones: input.pitches.map((tonePitch, index) => ({
       id: `${input.id}-${index + 1}`,
       pitch: tonePitch,

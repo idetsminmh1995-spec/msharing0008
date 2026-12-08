@@ -157,7 +157,7 @@ function addNote(
   input: {
     sourceId: string; partId: string; staffNumber: number; voiceNumber: number; measureIndex: number; measureNumber: string;
     occurrence: number; pitch: PlaybackNote["pitch"]; soundingPitch: PlaybackNote["soundingPitch"]; startTick: number; durationTicks: number;
-    velocity: number; percussion: boolean; tieStart: boolean; tieStop: boolean;
+    velocity: number; velocityExplicit?: boolean; percussion: boolean; channel: number; tieStart: boolean; tieStop: boolean;
   },
   diagnostics: Diagnostic[],
 ): void {
@@ -177,7 +177,7 @@ function addNote(
     id: `${input.sourceId}@${input.occurrence}`, sourceId: input.sourceId, partId: input.partId, staffNumber: input.staffNumber,
     voiceNumber: input.voiceNumber, measureIndex: input.measureIndex, measureNumber: input.measureNumber, occurrence: input.occurrence,
     pitch: input.pitch, soundingPitch: input.soundingPitch, startTick: input.startTick, durationTicks: input.durationTicks,
-    endTick: input.startTick + input.durationTicks, velocity: input.velocity, channel: input.percussion ? 9 : 0,
+    endTick: input.startTick + input.durationTicks, velocity: input.velocity, ...(input.velocityExplicit === true ? { velocityExplicit: true } : {}), channel: input.channel,
     percussion: input.percussion, midiNote: midiNoteOf(input.soundingPitch),
     ...(input.tieStart ? { tieGroup: key } : {}),
   };
@@ -200,6 +200,10 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
   const keySignatureEvents: KeySignatureEvent[] = [];
   const openTies = new Map<string, PlaybackNote>();
   const octaveShiftByStaff = new Map<string, number>();
+  const channelByPart = new Map(score.parts.map((part) => {
+    const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
+    return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0] as const;
+  }));
   let lastTempo = "";
   let lastTime = "";
   let lastKey = "";
@@ -226,6 +230,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
     }
     for (const part of score.parts) {
       const percussion = partIsPercussion(score, part);
+      const channel = channelByPart.get(part.id) ?? 0;
       for (const staff of part.staves) {
         const staffMeasure = staff.measures[occurrence.measureIndex];
         if (staffMeasure === undefined) continue;
@@ -262,7 +267,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
+                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: event.velocity ?? velocity, ...(event.velocity === undefined ? {} : { velocityExplicit: true }), percussion, channel,
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               continue;
@@ -271,7 +276,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity, percussion,
+                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: event.velocity ?? velocity, ...(event.velocity === undefined ? {} : { velocityExplicit: true }), percussion, channel,
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
             }

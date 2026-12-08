@@ -30,7 +30,7 @@ export interface PlaybackDiagnostic {
     readonly eventId?: string;
 }
 export interface PlaybackEvent {
-    readonly type: "note-on" | "note-off";
+    readonly type: "note-on" | "note-off" | "controller-change";
     readonly partId: string;
     readonly eventId: string;
     readonly channel: number;
@@ -40,6 +40,10 @@ export interface PlaybackEvent {
     readonly timeSeconds: number;
     readonly durationSeconds: number;
     readonly velocity: number;
+    readonly controller?: number;
+    readonly value?: number;
+    readonly volume?: number;
+    readonly pan?: number;
 }
 export interface PlaybackBuildResult {
     readonly events: readonly PlaybackEvent[];
