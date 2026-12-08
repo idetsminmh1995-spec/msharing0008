@@ -8,7 +8,7 @@ import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
-  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FiguredBassLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
+  AccidentalLayout, BeamLayout, BeamSegment, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FiguredBassLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
@@ -20,8 +20,8 @@ const DEFAULT_OPTIONS = {
   staffHeight: 4,
   staffGap: 4,
   systemGap: 6,
-  minMeasureWidth: 10,
-  maxMeasuresPerSystem: 4,
+  minMeasureWidth: 9,
+  maxMeasuresPerSystem: 8,
 } as const;
 
 const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
@@ -310,17 +310,31 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const pageWidth = settings.pageWidth;
   const availableWidth = pageWidth - settings.margin * 2;
   const groups: number[][] = [];
+  // A clef, key or time is drawn only at the score's start and where it changes.
+  const headerAllowance = 5.5;
+  const headerWidths = Array.from({ length: measureCount }, (_, index) => {
+    if (index === 0) return headerAllowance;
+    for (const entry of staffEntries) {
+      if (!sameClef(entry.clefs[index], entry.clefs[index - 1]) || !sameKey(entry.keys[index], entry.keys[index - 1]) || !sameTime(entry.times[index], entry.times[index - 1])) {
+        return headerAllowance;
+      }
+    }
+    return 0;
+  });
   let group: number[] = [];
   let groupWidth = 0;
+  // A measure's natural width is its readable width; pack by that, not by the
+  // much smaller absolute floor, so a system is not squeezed to fit extra bars.
+  const packingTolerance = 1.08;
   for (let index = 0; index < measureCount; index += 1) {
-    const width = measureWidths[index] ?? settings.minMeasureWidth;
-    if (group.length > 0 && (layoutBreaks[index] !== undefined || group.length >= settings.maxMeasuresPerSystem || groupWidth + width > availableWidth)) {
+    const preferredWidth = Math.max(settings.minMeasureWidth, measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0);
+    if (group.length > 0 && (layoutBreaks[index] !== undefined || group.length >= settings.maxMeasuresPerSystem || groupWidth + preferredWidth > availableWidth * packingTolerance)) {
       groups.push(group);
       group = [];
       groupWidth = 0;
     }
     group.push(index);
-    groupWidth += width;
+    groupWidth += preferredWidth;
   }
   if (group.length > 0) groups.push(group);
 
@@ -388,10 +402,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       cursorY = settings.margin;
     }
     const systemIndex = systems.length;
-    const baseWidth = measureIndexes.reduce((sum, index) => sum + (measureWidths[index] ?? settings.minMeasureWidth), 0);
-    const systemWidth = baseWidth > 0 ? Math.max(baseWidth, availableWidth) : availableWidth;
+    const naturalWidths = measureIndexes.map((index) => (measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0));
+    const baseWidth = naturalWidths.reduce((sum, width) => sum + width, 0);
+    const systemWidth = availableWidth;
     const widthScale = baseWidth > 0 ? systemWidth / baseWidth : 1;
-    const widthFor = (index: number): number => (measureWidths[index] ?? settings.minMeasureWidth) * widthScale;
+    const widthFor = (index: number): number => {
+      const positionInSystem = measureIndexes.indexOf(index);
+      return (naturalWidths[positionInSystem] ?? settings.minMeasureWidth) * widthScale;
+    };
     const system: SystemLayout = {
       index: systemIndex,
       pageIndex,
@@ -431,17 +449,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         if (measure === undefined) continue;
         const staffTop = systemStaffTops.get(`${entry.partId}:${entry.staffNumber}`) ?? cursorY + 2;
         const staffHeight = entryHeightByKey.get(`${entry.partId}:${entry.staffNumber}`) ?? settings.staffHeight;
-        const previousIndex = measureIndexes[positionInSystem - 1];
-        const firstInSystem = positionInSystem === 0;
         const clef = entry.clefs[measureIndex];
         const key = entry.keys[measureIndex];
         const time = entry.times[measureIndex];
-        const previousClef = previousIndex === undefined ? undefined : entry.clefs[previousIndex];
-        const previousKey = previousIndex === undefined ? undefined : entry.keys[previousIndex];
-        const previousTime = previousIndex === undefined ? undefined : entry.times[previousIndex];
-        const clefChanged = firstInSystem || !sameClef(clef, previousClef);
-        const keyChanged = firstInSystem || !sameKey(key, previousKey);
-        const timeChanged = firstInSystem || !sameTime(time, previousTime);
+        const previousClef = measureIndex === 0 ? undefined : entry.clefs[measureIndex - 1];
+        const previousKey = measureIndex === 0 ? undefined : entry.keys[measureIndex - 1];
+        const previousTime = measureIndex === 0 ? undefined : entry.times[measureIndex - 1];
+        const clefChanged = measureIndex === 0 || !sameClef(clef, previousClef);
+        const keyChanged = measureIndex === 0 || !sameKey(key, previousKey);
+        const timeChanged = measureIndex === 0 || !sameTime(time, previousTime);
         const measureLayout: MeasureLayout = {
           index: measureIndex,
           number: measure.number,
@@ -1137,16 +1153,43 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing },
       });
     }
-    const beamCount = Math.max(1, ...layouts.map((value) => {
+    const beamLevels = layouts.map((value) => {
       const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
       return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
-    }));
-    const firstStemX = first.x + (stemOffsets.get(first.x) ?? 0) * lineSpacing;
-    const lastStemX = last.x + (stemOffsets.get(last.x) ?? 0) * lineSpacing;
+    });
+    const beamCount = Math.max(1, ...beamLevels);
+    const stemXFor = (layout: EventLayout): number => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+    const firstStemX = stemXFor(first);
+    const lastStemX = stemXFor(last);
+    const segments: BeamSegment[] = [];
+    if (beamCount > 1) {
+      segments.push({ level: 0, x1: firstStemX, x2: lastStemX });
+      const stub = 0.9;
+      for (let level = 1; level < beamCount; level += 1) {
+        let runStart = -1;
+        for (let index = 0; index <= layouts.length; index += 1) {
+          const inRun = index < layouts.length && beamLevels[index]! >= level + 1;
+          if (inRun && runStart < 0) runStart = index;
+          if (!inRun && runStart >= 0) {
+            const runEnd = index - 1;
+            const startX = stemXFor(layouts[runStart]!);
+            const endX = stemXFor(layouts[runEnd]!);
+            if (runEnd > runStart) {
+              segments.push({ level, x1: startX, x2: endX });
+            } else {
+              const towardRight = runStart < layouts.length - 1;
+              segments.push({ level, x1: towardRight ? startX : startX - stub, x2: towardRight ? startX + stub : startX });
+            }
+            runStart = -1;
+          }
+        }
+      }
+    }
     beams.push({
       eventIds: ids, pageIndex: first.pageIndex, x1: firstStemX, y1: beamY, x2: lastStemX, y2: beamY, thickness: 0.5,
       ...(beamCount > 1 ? { beamCount } : {}),
       ...(beamCount > 1 ? { direction } : {}),
+      ...(segments.length > 0 ? { segments } : {}),
     });
   }
 

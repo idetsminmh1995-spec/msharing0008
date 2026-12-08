@@ -63,7 +63,11 @@ export interface SoundFontLoader {
 }
 
 export class R2SoundFontLoader implements SoundFontLoader {
-  constructor(private readonly fetchImpl: typeof fetch = fetch) {}
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(fetchImpl?: typeof fetch) {
+    this.fetchImpl = fetchImpl ?? ((...args) => fetch(...args));
+  }
 
   async load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer> {
     const init: RequestInit = signal === undefined ? {} : { signal };

@@ -106,3 +106,14 @@ Notation Engine tests are **128/128**.
 Segno/coda/D.C./D.S./Fine/To Coda navigation is parsed and expanded by the
 Notation Engine before Sound Engine receives the timeline. Sound Engine tests
 are **31/31** and Notation Engine tests are **132/132**.
+
+## 2026-12-08 — Browser fetch binding for the Notation Editor transport
+
+`R2SoundFontLoader` now stores a wrapper that calls the browser `fetch`
+instead of keeping `fetch` as an unbound method value. The previous form
+threw `Illegal invocation` before the request left the page. The
+Notation Editor also passes `onEnded` to `SoundEngine`, so Pause/Resume
+still reaches "Playback complete" and clears the cursor.
+
+Verification: Sound Engine **31/31**, Notation Engine **169/169**,
+Writer workspace **19/19**, `release:check` green.

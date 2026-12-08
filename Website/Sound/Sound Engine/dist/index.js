@@ -34,8 +34,8 @@ export function soundFontUrl(model) {
     return `${R2_PUBLIC_BASE}/${SOUND_FONT_MODELS[model].objectKey.split("/").map(encodeURIComponent).join("/")}`;
 }
 export class R2SoundFontLoader {
-    constructor(fetchImpl = fetch) {
-        this.fetchImpl = fetchImpl;
+    constructor(fetchImpl) {
+        this.fetchImpl = fetchImpl ?? ((...args) => fetch(...args));
     }
     async load(model, signal) {
         const init = signal === undefined ? {} : { signal };

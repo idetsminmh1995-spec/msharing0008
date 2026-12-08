@@ -317,10 +317,18 @@ function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const beam of layout.beams) {
     if (beam.pageIndex !== undefined && beam.pageIndex !== pageIndex) continue;
-    const count = beam.beamCount ?? 1;
     const offset = beam.thickness * 1.8;
+    const yFor = (level: number): number => beam.y1 + (beam.direction === "down" ? level * offset : -level * offset);
+    if (beam.segments !== undefined) {
+      for (const segment of beam.segments) {
+        const y = yFor(segment.level);
+        parts.push(`<line x1="${number(segment.x1)}" y1="${number(y)}" x2="${number(segment.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+      }
+      continue;
+    }
+    const count = beam.beamCount ?? 1;
     for (let index = 0; index < count; index += 1) {
-      const y = beam.y1 + (beam.direction === "up" ? index * offset : -index * offset);
+      const y = yFor(index);
       parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
     }
   }

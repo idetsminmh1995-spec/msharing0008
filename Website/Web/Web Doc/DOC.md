@@ -1540,3 +1540,38 @@ Production pages load `notation-engine-public.js?v=d964a6f79f3a` and
 
 Verification: Notation Engine `npm run verify` **165/165**, Writer workspace
 **18/18**, `release:check` green.
+
+## 2026-12-08 — readable bar packing and editor transport
+
+The Editor's score surface now packs as many bars as fit at their
+readable natural width, then justifies them to the page. At the default
+width that is four 4/4 bars per system (five 2/4 bars), not a fixed
+count: a seven-bar 4/4 score wraps as four plus three, and a system with
+room for another bar takes it. The page is not widened.
+
+Clefs, key signatures and time signatures now appear only at the score's
+start and where they change. A new system does not repeat them, and a
+time change draws only the new signature without repeating the clef.
+
+Note groups now draw a primary beam across the group and shorter beam
+levels only over the notes that need them, so a 16th run does not carry a
+second beam over a following eighth note.
+
+The bottom bar now has Play, Pause and Stop buttons. Play loads the
+`ms-basic` SoundFont on the first press, starts the Sound Engine, and
+shows a red cursor that follows each `note-on` through the renderer's
+source map. Pause holds the cursor in place; Stop stops the engine and
+hides the cursor. The SoundFont loader was also fixed to wrap `fetch`
+instead of passing it as an unbound method, which had thrown
+`Illegal invocation` before any request.
+
+Production pages load `notation-engine-public.js?v=757f9db1ff15`,
+`notation-editor.js?v=66fb3e7b7985`,
+`writer-notation-workspace.js?v=ffc52df6d164`,
+`writer-notation-workspace.css?v=412d032b09c4`, and
+`sound-engine.js?v=27e51f287ceb`.
+
+Verification: Notation Engine `npm run verify` **169/169**, Writer
+workspace **19/19**, `release:check` green, and a Chromium pass that
+measured seven 4/4 bars wrapping as four plus three, a moving red cursor
+during Play, a held cursor during Pause, and a hidden cursor after Stop.

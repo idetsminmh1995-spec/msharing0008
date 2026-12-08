@@ -450,6 +450,12 @@ function midiNoteOf(pitch2) {
   const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   return (pitch2.octave + 1) * 12 + (semitones[pitch2.step] ?? 0) + pitch2.alter;
 }
+function shiftPitchOctaves(pitch2, octaves) {
+  return octaves === 0 ? pitch2 : { ...pitch2, octave: pitch2.octave + octaves };
+}
+function octaveShiftSteps(size) {
+  return Math.max(1, Math.round(size / 8));
+}
 function partIsPercussion(score, part) {
   return score.instruments.find((instrument) => instrument.id === part.instrumentId)?.percussion === true;
 }
@@ -508,6 +514,7 @@ function buildPlaybackTimeline(score, options = {}) {
   const timeSignatureEvents = [];
   const keySignatureEvents = [];
   const openTies = /* @__PURE__ */ new Map();
+  const octaveShiftByStaff = /* @__PURE__ */ new Map();
   let lastTempo = "";
   let lastTime = "";
   let lastKey = "";
@@ -539,6 +546,25 @@ function buildPlaybackTimeline(score, options = {}) {
         const staffMeasure = staff.measures[occurrence.measureIndex];
         if (staffMeasure === void 0)
           continue;
+        const shiftKey = `${part.id}:${staff.number}`;
+        const initialShift = octaveShiftByStaff.get(shiftKey) ?? 0;
+        const shiftChanges = (staff.number === 1 ? staffMeasure.directions ?? [] : []).filter((direction) => direction.kind === "ottava" && direction.octaveShift !== void 0 && direction.octaveShift.type !== "continue").map((direction) => ({
+          position: direction.position,
+          octaves: direction.octaveShift?.type === "stop" ? 0 : octaveShiftSteps(direction.octaveShift?.size ?? 8) * (direction.octaveShift?.type === "down" ? -1 : 1)
+        })).sort((left, right) => compareFractions(left.position, right.position));
+        const shiftAt = (position) => {
+          let value = initialShift;
+          for (const change of shiftChanges) {
+            if (compareFractions(change.position, position) > 0)
+              break;
+            value = change.octaves;
+          }
+          return value;
+        };
+        let finalShift = initialShift;
+        for (const change of shiftChanges)
+          finalShift = change.octaves;
+        octaveShiftByStaff.set(shiftKey, finalShift);
         for (const voice of staffMeasure.voices) {
           const events = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
           for (const event of events) {
@@ -559,7 +585,7 @@ function buildPlaybackTimeline(score, options = {}) {
                 measureNumber: staffMeasure.number,
                 occurrence: occurrence.occurrence,
                 pitch: event.pitch,
-                soundingPitch: event.soundingPitch,
+                soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                 startTick: playbackStart,
                 durationTicks: playbackDuration,
                 velocity,
@@ -579,7 +605,7 @@ function buildPlaybackTimeline(score, options = {}) {
                 measureNumber: staffMeasure.number,
                 occurrence: occurrence.occurrence,
                 pitch: tone.pitch,
-                soundingPitch: tone.soundingPitch,
+                soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                 startTick: playbackStart,
                 durationTicks: playbackDuration,
                 velocity,
@@ -22269,8 +22295,8 @@ function soundFontUrl(model) {
   return `${R2_PUBLIC_BASE}/${SOUND_FONT_MODELS[model].objectKey.split("/").map(encodeURIComponent).join("/")}`;
 }
 var R2SoundFontLoader = class {
-  constructor(fetchImpl = fetch) {
-    this.fetchImpl = fetchImpl;
+  constructor(fetchImpl) {
+    this.fetchImpl = fetchImpl ?? ((...args) => fetch(...args));
   }
   async load(model, signal) {
     const init = signal === void 0 ? {} : { signal };

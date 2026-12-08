@@ -223,6 +223,12 @@ export interface SymbolLayout {
   readonly placement?: "above" | "below";
 }
 
+export interface BeamSegment {
+  readonly level: number;
+  readonly x1: number;
+  readonly x2: number;
+}
+
 export interface BeamLayout {
   readonly eventIds: readonly string[];
   readonly pageIndex?: number;
@@ -233,6 +239,7 @@ export interface BeamLayout {
   readonly thickness: number;
   readonly beamCount?: number;
   readonly direction?: "up" | "down";
+  readonly segments?: readonly BeamSegment[];
 }
 
 export interface TupletLayout {

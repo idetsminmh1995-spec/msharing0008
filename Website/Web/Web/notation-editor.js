@@ -16,8 +16,8 @@ import {
   SOUND_FONT_MODELS,
   SoundEngine,
   SpessaSynthBrowserBackend,
-} from "./sound-engine.js";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=2f5a168c4b4a";
+} from "./sound-engine.js?v=27e51f287ceb";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=ffc52df6d164";
 import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=671a272c6d87";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
@@ -37,7 +37,14 @@ let status = "Create a score or open a local MusicXML file.";
 let soundStatus = "SoundFont not loaded.";
 let soundLoading = false;
 let isPlaying = false;
+let isPaused = false;
 let playbackTimer = null;
+let playbackAnimation = null;
+let playbackEvents = [];
+let cursorEvents = [];
+let cursorIndex = -1;
+let lastCursorEventId = null;
+let scoreSourceMap = [];
 let soundContext = null;
 let soundEngine = null;
 let loadedSoundModel = null;
@@ -84,6 +91,7 @@ editor = mountNotationWorkspace(workspaceRoot, {
     updateWorkspace();
   },
   onEditorControl: (id) => handleEditorControl(id),
+  onTransport: (action) => handleTransport(action),
   onSourceSelect: (sourceId) => {
     status = sourceId ? `Selected score event ${sourceId}.` : status;
     updateWorkspace();
@@ -178,6 +186,7 @@ function renderNotation() {
   try {
     const canonical = toCanonicalScore(documentModel, notationEngine, { composer });
     const rendered = notationEngine.renderScore(canonical, { glyphs: glyphLibrary, title: documentModel.title });
+    scoreSourceMap = rendered.sourceMap;
     const eventCount = rendered.sourceMap.length;
     return {
       title: documentModel.title,
@@ -200,10 +209,15 @@ function updateWorkspace() {
     pitchStep,
     pitchOctave,
     status,
+    soundStatus,
+    soundLoading,
+    isPlaying,
+    isPaused,
     canUndo: (history?.past?.length ?? 0) > 0,
     canRedo: (history?.future?.length ?? 0) > 0,
   });
   editor.setNotation(renderNotation());
+  if (lastCursorEventId !== null && (isPlaying || isPaused)) setPlaybackCursor(lastCursorEventId);
 }
 
 function persistDraft() {
@@ -549,7 +563,7 @@ async function loadSound(modelId) {
     if (!soundContext || soundContext.state === "closed") soundContext = new AudioContext();
     if (!soundEngine) {
       const backend = new SpessaSynthBrowserBackend(soundContext, { workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url) });
-      soundEngine = new SoundEngine(new R2SoundFontLoader(), backend);
+      soundEngine = new SoundEngine(new R2SoundFontLoader(), backend, { onEnded: finishPlayback });
     }
     await soundEngine.load(modelId);
     loadedSoundModel = modelId;
@@ -571,19 +585,19 @@ async function playScore() {
   try {
     if (playbackTimer !== null) window.clearTimeout(playbackTimer);
     playbackTimer = null;
-    await soundContext.resume();
+    if (soundContext?.state === "suspended") await soundContext.resume();
     soundEngine.stop();
     const playback = soundEngine.play(documentModel);
     diagnostics = [...diagnostics.filter((item) => item.code !== "SOUND_PLAYBACK_DIAGNOSTIC"), ...playback.diagnostics.map((item) => ({ ...item, code: `SOUND_${item.code}` }))];
+    playbackEvents = playback.events;
+    cursorEvents = playback.events.filter((item) => item.type === "note-on").sort((left, right) => left.timeSeconds - right.timeSeconds);
+    cursorIndex = -1;
+    lastCursorEventId = null;
     isPlaying = playback.events.some((item) => item.type === "note-on");
+    isPaused = false;
     const playbackEndSeconds = Math.max(0, ...playback.events.map((item) => item.timeSeconds));
     if (isPlaying) {
-      playbackTimer = window.setTimeout(() => {
-        playbackTimer = null;
-        isPlaying = false;
-        soundStatus = "Playback complete.";
-        updateWorkspace();
-      }, playbackEndSeconds * 1000 + 100);
+      playbackTimer = window.setTimeout(finishPlayback, playbackEndSeconds * 1000 + 100);
     }
     soundStatus = playback.diagnostics.length
       ? `Playing supported events; ${playback.diagnostics.length} Sound Engine limitation${playback.diagnostics.length === 1 ? "" : "s"} reported below.`
@@ -593,9 +607,22 @@ async function playScore() {
     if (playbackTimer !== null) window.clearTimeout(playbackTimer);
     playbackTimer = null;
     isPlaying = false;
+    isPaused = false;
     soundStatus = `Playback failed: ${error instanceof Error ? error.message : String(error)}`;
     diagnostics = [...diagnostics, { severity: "error", code: "SOUND_PLAYBACK_FAILED", message: soundStatus }];
   }
+  updateWorkspace();
+  if (isPlaying) startCursorLoop();
+}
+
+function finishPlayback() {
+  if (playbackTimer !== null) window.clearTimeout(playbackTimer);
+  playbackTimer = null;
+  stopCursorLoop();
+  isPlaying = false;
+  isPaused = false;
+  soundStatus = "Playback complete.";
+  setPlaybackCursor(null);
   updateWorkspace();
 }
 
@@ -603,7 +630,10 @@ function stopPlayback() {
   if (!soundEngine) return;
   if (playbackTimer !== null) window.clearTimeout(playbackTimer);
   playbackTimer = null;
+  stopCursorLoop();
   isPlaying = false;
+  isPaused = false;
+  lastCursorEventId = null;
   try {
     soundEngine.stop();
     soundStatus = "Playback stopped.";
@@ -611,6 +641,98 @@ function stopPlayback() {
     soundStatus = `Could not stop playback: ${error instanceof Error ? error.message : String(error)}`;
   }
   updateWorkspace();
+}
+
+function startCursorLoop() {
+  stopCursorLoop();
+  const tick = () => {
+    if (!isPlaying || !soundEngine) return;
+    const position = soundEngine.positionSeconds;
+    if (!isPlaying) return;
+    while (cursorIndex + 1 < cursorEvents.length && cursorEvents[cursorIndex + 1].timeSeconds <= position) cursorIndex += 1;
+    const event = cursorEvents[cursorIndex];
+    if (event !== undefined) setPlaybackCursor(event.eventId);
+    if (isPlaying) playbackAnimation = window.requestAnimationFrame(tick);
+  };
+  playbackAnimation = window.requestAnimationFrame(tick);
+}
+
+function stopCursorLoop() {
+  if (playbackAnimation !== null) window.cancelAnimationFrame(playbackAnimation);
+  playbackAnimation = null;
+}
+
+function setPlaybackCursor(eventId) {
+  const svg = document.querySelector("[data-editor-score-pages] svg");
+  if (!svg) return;
+  let line = svg.querySelector("[data-playback-cursor]");
+  if (line === null) {
+    line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("data-playback-cursor", "");
+    line.setAttribute("stroke", "#d21f3c");
+    line.setAttribute("stroke-width", "0.35");
+    line.setAttribute("stroke-linecap", "round");
+    line.setAttribute("pointer-events", "none");
+    svg.append(line);
+  }
+  if (eventId === null || eventId === undefined) {
+    lastCursorEventId = null;
+    line.setAttribute("display", "none");
+    return;
+  }
+  const entry = scoreSourceMap.find((item) => item.sourceId === eventId);
+  if (entry === undefined) {
+    line.setAttribute("display", "none");
+    return;
+  }
+  lastCursorEventId = eventId;
+  line.setAttribute("x1", String(entry.x));
+  line.setAttribute("x2", String(entry.x));
+  line.setAttribute("y1", String(entry.y - 4));
+  line.setAttribute("y2", String(entry.y + 4));
+  line.setAttribute("display", "inline");
+}
+
+async function ensurePlaybackSound() {
+  if (loadedSoundModel !== null) return true;
+  await loadSound("ms-basic");
+  return loadedSoundModel !== null;
+}
+
+async function handleTransport(action) {
+  if (action === "stop") {
+    stopPlayback();
+    return;
+  }
+  if (!documentModel) {
+    status = "Create or open a score before playing.";
+    updateWorkspace();
+    return;
+  }
+  if (action === "pause") {
+    if (!isPlaying || !soundEngine) return;
+    if (playbackTimer !== null) window.clearTimeout(playbackTimer);
+    playbackTimer = null;
+    stopCursorLoop();
+    soundEngine.pause();
+    isPlaying = false;
+    isPaused = true;
+    soundStatus = "Playback paused.";
+    updateWorkspace();
+    return;
+  }
+  if (action !== "play" || isPlaying) return;
+  if (isPaused && soundEngine && loadedSoundModel !== null) {
+    soundEngine.resume();
+    isPlaying = true;
+    isPaused = false;
+    soundStatus = "Playing through the Sound Engine.";
+    updateWorkspace();
+    startCursorLoop();
+    return;
+  }
+  if (!(await ensurePlaybackSound())) return;
+  await playScore();
 }
 
 function readSessionValue(key) {

@@ -1052,3 +1052,55 @@ passes **18/18**.
 
 Verification: `npm run verify` passes **165/165** tests; Writer workspace
 passes **18/18**.
+
+## 2026-12-08 — wider bar count and editor transport
+
+Systems now pack as many measures as fit at their **readable natural
+width**, then justify the result to the 72-unit line. A measure's natural
+width is `minMeasureWidth + duration * 8`; a 4/4 measure is 17 units and
+a 2/4 measure is 13. At the default page width that puts **four 4/4
+measures** on a system (or five 2/4 measures) instead of squeezing in a
+fixed count. Packing allows an 8% tolerance so the first measure's
+5.5-unit clef/time allowance does not force an early wrap. The system
+still fills 72 units, the first measure is wider than the rest, and a
+seven-measure 4/4 score wraps as four plus three rather than crowding
+seven bars onto one line. The page is not widened.
+
+Clefs, key signatures and time signatures are drawn only at the start of
+the score and where their value actually changes. A new system no longer
+repeats the clef, key or time. A time change draws the new signature
+(for example `6/8`) without redrawing the clef. The extra header width is
+reserved only on the measures that carry one of those symbols, so systems
+without a change keep the full width for notes.
+
+Note groups now keep a primary beam across the whole group and draw each
+shorter beam level only over the notes that need it. A 16th-note run that
+ends at an eighth note no longer carries its second beam over the eighth,
+and an isolated 16th gets a short stub instead of a full-group beam.
+Down-stem groups stack secondary beams away from the noteheads.
+
+The Notation Editor's bottom bar now has **Play, Pause and Stop**.
+Play loads `ms-basic` on the first gesture, resumes the `AudioContext`,
+and starts `SoundEngine.play()`; Pause calls `SoundEngine.pause()`;
+Stop calls `SoundEngine.stop()` and clears the cursor. The playback
+cursor is an SVG line appended to the rendered score. A `note-on`
+event's `eventId` is matched to the renderer's `sourceMap`, so the line
+moves from note to note as the Sound Engine clock advances. Pausing
+leaves the line where it stopped and re-rendering the score restores it.
+
+`R2SoundFontLoader` now binds the browser `fetch` through a wrapper.
+Passing `fetch` as a method value made the browser throw
+`Illegal invocation` before the request left the page.
+
+Production pages load `notation-engine-public.js?v=757f9db1ff15`,
+`notation-editor.js?v=66fb3e7b7985`,
+`writer-notation-workspace.js?v=ffc52df6d164`,
+`writer-notation-workspace.css?v=412d032b09c4`, and
+`sound-engine.js?v=27e51f287ceb`.
+
+Verification: `npm run verify` passes **169/169** tests; Writer workspace
+passes **19/19**. Browser checks: seven 4/4 bars wrap as four plus three;
+Play
+reaches "Playing through the Sound Engine" with the red cursor visible;
+Pause holds the cursor and shows "Playback paused"; Stop hides the cursor
+and shows "Playback stopped".
