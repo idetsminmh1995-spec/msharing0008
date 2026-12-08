@@ -123,6 +123,8 @@ Writer workspace **19/19**, `release:check` green.
 
 The Notation Editor now preloads `ms-basic` 1.2 s after a score with notes renders, so the first Play does not wait for the 51 MB bank. `loadSound()` shares one load promise, so a Play pressed during the preload waits for the same load instead of reporting "not loaded".
 
-The host also creates and resumes its `AudioContext` inside the Play click, before awaiting the bank. The Sound Engine is unchanged: it still receives the loaded model and schedules note-on/note-off events. `playScore()` no longer waits without a bound on a suspended context; the host reports the blocked state and keeps the cursor moving.
+The host also creates and resumes its `AudioContext` inside the Play click, before awaiting the bank. `playScore()` no longer waits without a bound on a suspended context; the host reports the blocked state and keeps the cursor moving.
 
-Verification: Sound Engine **31/31**; Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
+The browser backend now calls `synth.connect(this.context.destination)` after the worklet reports ready. Without that call the synthesizer rendered internally but reached no output, so the cursor moved in silence. An isolated Chromium probe scheduled one C4 and measured a time-domain peak of **0.01685** after the fix.
+
+Verification: Sound Engine **32/32**; Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.

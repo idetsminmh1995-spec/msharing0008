@@ -22,6 +22,7 @@ export class SpessaSynthBrowserBackend {
         const synth = new WorkletSynthesizer(this.context);
         try {
             await synth.isReady;
+            synth.connect(this.context.destination);
             synth.setSystemParameter("voiceCap", this.options.maxVoices);
             await synth.soundBankManager.addSoundBank(bytes, this.options.soundBankId);
             this.synth = synth;

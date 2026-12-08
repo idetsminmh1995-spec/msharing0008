@@ -318,8 +318,10 @@ Verification: Writer workspace **18/18**, Notation Engine `npm run verify`
 
 The bottom bar no longer disables Play while the SoundFont is loading. It keeps Play enabled and sets `aria-busy="true"`, so a click during the preload waits for the shared load promise and then starts playback instead of being ignored.
 
+The Sound Engine backend now connects the synthesizer to the audio destination; without that call the cursor moved in silence. An isolated Chromium probe measured a time-domain peak of **0.01685** for one scheduled C4.
+
 The score surface now shows two cursors from the renderer source map: a red line that follows playback note-on events, and a blue line on the selected `[data-source-id]` event while playback is stopped. Both select the source entry's `pageIndex` before drawing, so a multi-page score uses the right page.
 
-Published as `writer-notation-workspace.js?v=ac6cb6bf307b`; the Web host is `notation-editor.js?v=0184f01c816a`.
+Published as `writer-notation-workspace.js?v=ac6cb6bf307b`; the Web host is `notation-editor.js?v=ab1fe93b7b27`.
 
 Verification: Writer workspace **19/19**; Notation Engine `npm run verify` **169/169**.

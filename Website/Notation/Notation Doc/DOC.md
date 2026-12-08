@@ -1110,7 +1110,9 @@ and shows "Playback stopped".
 
 The Notation Editor now starts the `ms-basic` SoundFont load 1.2 s after a score with notes is rendered, so Play starts immediately on a warm page. The preload is skipped when `navigator.connection.saveData` is true. `loadSound()` returns one shared promise: a Play pressed while the bank is still downloading waits for that load instead of returning `false`, and Play stays enabled with `aria-busy="true"` while it waits.
 
-`handleTransport("play")` creates and resumes the `AudioContext` inside the click gesture, before awaiting the 51 MB bank. `playScore()` no longer awaits `resume()` without a bound; if the context stays suspended, the bottom bar says audio is blocked and asks for a second Play, while the cursor still advances.
+`handleTransport("play")` creates and resumes the `AudioContext` inside the click gesture, before awaiting the 51 MB bank.
+
+The browser Sound Engine backend now connects the synthesizer to `context.destination` after the worklet is ready. Without that call the cursor moved in silence; an isolated Chromium probe measured a time-domain peak of **0.01685** for one scheduled C4. `playScore()` no longer awaits `resume()` without a bound; if the context stays suspended, the bottom bar says audio is blocked and asks for a second Play, while the cursor still advances.
 
 Two cursors now use the renderer source map:
 
@@ -1121,6 +1123,6 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=0184f01c816a` and `writer-notation-workspace.js?v=ac6cb6bf307b`.
+Production pages load `notation-editor.js?v=ab1fe93b7b27`, `writer-notation-workspace.js?v=ac6cb6bf307b`, and `sound-engine.js?v=a31e9eca6375`.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.

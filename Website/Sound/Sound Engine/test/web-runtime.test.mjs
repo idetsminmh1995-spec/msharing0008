@@ -25,3 +25,8 @@ test("browser worklet byte hash matches the pinned spessasynth_lib distribution"
   assert.deepEqual(published, source);
   assert.equal(createHash("sha256").update(published).digest("hex"), manifest.workletSha256);
 });
+
+test("browser backend connects the synthesizer to the audio destination", async () => {
+  const bundle = await readFile(resolve(runtimeRoot, "sound-engine.js"), "utf8");
+  assert.match(bundle, /synth\.connect\(this\.context\.destination\)/);
+});
