@@ -591,6 +591,18 @@ format-matrix checks are in the suite.
   become the written-duration tuplet, and a chord carrying a `grace*` child is
   marked as a grace note without advancing the cursor.
 
+## 5an. 2026-12-07 MEI control-event slurs
+
+- **`<control><slur startid endid>` attaches to its targets.** The reader
+  indexes every control slur by the target `xml:id`, and a note or chord with
+  that id receives the start or stop endpoint. Note-attached `slur` and `tie`
+  attributes keep both endpoints.
+
+## 5ao. 2026-12-07 MuseScore composer metadata
+
+- **`<metaTag name="composer">` is read.** It fills `ScoreDocument.composer`
+  beside the existing `workTitle`.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -599,9 +611,10 @@ format-matrix checks are in the suite.
 - Ornaments and dynamics outside the mapped names fall back to text by design;
   the mapped set includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
   `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn.
-- MEI beams, tuplets, note lyrics and note-attached slurs are read, and
-  MuseScore tuplets and grace notes are read. Control-event spanners and most
-  score metadata remain outside those bounded readers.
+- MEI beams, tuplets, note lyrics, note-attached slurs and control-event slurs
+  are read; MuseScore tuplets, grace notes and composer metadata are read.
+  Other control-event spanner types and most score metadata remain outside
+  those bounded readers.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure

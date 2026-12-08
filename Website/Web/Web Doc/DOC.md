@@ -1324,3 +1324,8 @@ fours. Engine tests are **111/111**. Production pages load `notation-engine-publ
 
 MEI beams, tuplets and lyrics are read; MuseScore tuplets and grace notes are
 read. Engine tests are **113/113**. Production pages load `notation-engine-public.js?v=2026-12-07bm`.
+
+## 2026-12-07 — MEI control slurs and MuseScore composer
+
+MEI control-event slurs now attach to their targets, and MuseScore composer
+metadata is read. Engine tests are **115/115**. Production pages load `notation-engine-public.js?v=2026-12-07bn`.

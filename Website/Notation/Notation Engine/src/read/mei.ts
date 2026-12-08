@@ -1,5 +1,5 @@
 import { addFractions, fraction } from "../fraction.js";
-import type { Clef, Diagnostic, KeySignature, Lyric, Measure, ScoreDocument, ScoreEvent, Slur, TimeSignature, Voice } from "../model.js";
+import type { Clef, Diagnostic, KeySignature, Lyric, Measure, ScoreDocument, ScoreEvent, Slur, Tie, TimeSignature, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -57,6 +57,24 @@ function parseSlur(element: XmlElement): Slur | undefined {
   return start || stop ? { start, stop } : undefined;
 }
 
+function mergeSlur(primary: Slur | undefined, secondary: Slur | undefined): Slur | undefined {
+  if (primary === undefined) return secondary;
+  if (secondary === undefined) return primary;
+  return {
+    ...(primary.start || secondary.start ? { start: true } : {}),
+    ...(primary.stop || secondary.stop ? { stop: true } : {}),
+    ...(primary.number ?? secondary.number) === undefined ? {} : { number: primary.number ?? secondary.number },
+  };
+}
+
+function parseTie(element: XmlElement): Tie | undefined {
+  const value = attribute(element, "tie");
+  if (value === undefined) return undefined;
+  const start = value.includes("i");
+  const stop = value.includes("t");
+  return start || stop ? { start, stop } : undefined;
+}
+
 function parsePitch(element: XmlElement): Pitch | undefined {
   const pname = attribute(element, "pname");
   const oct = attribute(element, "oct");
@@ -66,7 +84,7 @@ function parsePitch(element: XmlElement): Pitch | undefined {
   return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
 }
 
-function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, key: KeySignature, clefs: Map<number, Clef>, staffCount: number, diagnostics: Diagnostic[]): Measure[] {
+function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, key: KeySignature, clefs: Map<number, Clef>, staffCount: number, diagnostics: Diagnostic[], controlSlurs: ReadonlyMap<string, Slur>): Measure[] {
   const result: Measure[] = [];
   const staffElements = children(measure, "staff");
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
@@ -89,7 +107,8 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
             const pitches = children(node, "note").map(parsePitch).filter((value): value is Pitch => value !== undefined);
             if (duration !== undefined && pitches.length > 0) {
               const lyrics = parseLyrics(node);
-              const slur = parseSlur(node);
+              const xmlId = attribute(node, "xml:id");
+              const slur = mergeSlur(parseSlur(node), xmlId === undefined ? undefined : controlSlurs.get(xmlId));
               events.push(makeChord({
                 id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitches,
                 ...(lyrics.length === 0 ? {} : { lyrics }),
@@ -104,12 +123,13 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
             const duration = parseDuration(node, tuplet);
             const pitch = parsePitch(node);
             if (duration !== undefined && pitch !== undefined) {
-              const tie = attribute(node, "tie")?.includes("i") === true;
-              const slur = parseSlur(node);
+              const tie = parseTie(node);
+              const xmlId = attribute(node, "xml:id");
+              const slur = mergeSlur(parseSlur(node), xmlId === undefined ? undefined : controlSlurs.get(xmlId));
               const lyrics = parseLyrics(node);
               events.push(makeNote({
                 id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitch,
-                ...(tie ? { tie: { start: true } } : {}),
+                ...(tie === undefined ? {} : { tie }),
                 ...(slur === undefined ? {} : { slur }),
                 ...(lyrics.length === 0 ? {} : { lyrics }),
                 ...(beam === undefined ? {} : { beam: `${beam}:middle` }),
@@ -177,11 +197,24 @@ export function readMei(source: string, options: ReadOptions = {}): ReadResult {
     if (clef !== undefined) clefs.set(number, clef);
   }
   const staffCount = Math.max(1, ...staffDefs.map((staffDef) => Number(attribute(staffDef, "n") ?? 1)));
+  const controlSlurs = new Map<string, Slur>();
+  for (const slur of descendants(root, "slur")) {
+    const start = attribute(slur, "startid");
+    const end = attribute(slur, "endid");
+    if (start !== undefined) {
+      const id = start.replace(/^#/, "");
+      controlSlurs.set(id, mergeSlur(controlSlurs.get(id), { start: true })!);
+    }
+    if (end !== undefined) {
+      const id = end.replace(/^#/, "");
+      controlSlurs.set(id, mergeSlur(controlSlurs.get(id), { stop: true })!);
+    }
+  }
   const measureElements = descendants(score, "measure");
   const staffMeasures = new Map<number, Measure[]>();
   for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
   for (const [index, measure] of measureElements.entries()) {
-    const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics);
+    const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs);
     for (const parsedMeasure of parsedMeasures) {
       const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
       staffMeasures.get(staffNumber)!.push(parsedMeasure);

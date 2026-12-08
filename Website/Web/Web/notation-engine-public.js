@@ -19370,6 +19370,22 @@ var MSharingNotationEngine = (() => {
     const stop = value.includes("t");
     return start || stop ? { start, stop } : void 0;
   }
+  function mergeSlur(primary, secondary) {
+    if (primary === void 0) return secondary;
+    if (secondary === void 0) return primary;
+    return {
+      ...primary.start || secondary.start ? { start: true } : {},
+      ...primary.stop || secondary.stop ? { stop: true } : {},
+      ...(primary.number ?? secondary.number) === void 0 ? {} : { number: primary.number ?? secondary.number }
+    };
+  }
+  function parseTie(element) {
+    const value = attribute(element, "tie");
+    if (value === void 0) return void 0;
+    const start = value.includes("i");
+    const stop = value.includes("t");
+    return start || stop ? { start, stop } : void 0;
+  }
   function parsePitch(element) {
     const pname = attribute(element, "pname");
     const oct = attribute(element, "oct");
@@ -19378,7 +19394,7 @@ var MSharingNotationEngine = (() => {
     if (!"ABCDEFG".includes(step)) return void 0;
     return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
   }
-  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics) {
+  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs) {
     const result = [];
     const staffElements = children(measure, "staff");
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
@@ -19408,7 +19424,8 @@ var MSharingNotationEngine = (() => {
               const pitches = children(node, "note").map(parsePitch).filter((value) => value !== void 0);
               if (duration !== void 0 && pitches.length > 0) {
                 const lyrics = parseLyrics(node);
-                const slur = parseSlur(node);
+                const xmlId = attribute(node, "xml:id");
+                const slur = mergeSlur(parseSlur(node), xmlId === void 0 ? void 0 : controlSlurs.get(xmlId));
                 events.push(makeChord({
                   id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`,
                   position: cursor,
@@ -19426,15 +19443,16 @@ var MSharingNotationEngine = (() => {
               const duration = parseDuration(node, tuplet);
               const pitch2 = parsePitch(node);
               if (duration !== void 0 && pitch2 !== void 0) {
-                const tie = attribute(node, "tie")?.includes("i") === true;
-                const slur = parseSlur(node);
+                const tie = parseTie(node);
+                const xmlId = attribute(node, "xml:id");
+                const slur = mergeSlur(parseSlur(node), xmlId === void 0 ? void 0 : controlSlurs.get(xmlId));
                 const lyrics = parseLyrics(node);
                 events.push(makeNote({
                   id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`,
                   position: cursor,
                   writtenDuration: duration,
                   pitch: pitch2,
-                  ...tie ? { tie: { start: true } } : {},
+                  ...tie === void 0 ? {} : { tie },
                   ...slur === void 0 ? {} : { slur },
                   ...lyrics.length === 0 ? {} : { lyrics },
                   ...beam === void 0 ? {} : { beam: `${beam}:middle` }
@@ -19501,11 +19519,24 @@ var MSharingNotationEngine = (() => {
       if (clef !== void 0) clefs.set(number2, clef);
     }
     const staffCount = Math.max(1, ...staffDefs.map((staffDef) => Number(attribute(staffDef, "n") ?? 1)));
+    const controlSlurs = /* @__PURE__ */ new Map();
+    for (const slur of descendants(root, "slur")) {
+      const start = attribute(slur, "startid");
+      const end = attribute(slur, "endid");
+      if (start !== void 0) {
+        const id = start.replace(/^#/, "");
+        controlSlurs.set(id, mergeSlur(controlSlurs.get(id), { start: true }));
+      }
+      if (end !== void 0) {
+        const id = end.replace(/^#/, "");
+        controlSlurs.set(id, mergeSlur(controlSlurs.get(id), { stop: true }));
+      }
+    }
     const measureElements = descendants(score, "measure");
     const staffMeasures = /* @__PURE__ */ new Map();
     for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
     for (const [index, measure] of measureElements.entries()) {
-      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics);
+      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs);
       for (const parsedMeasure of parsedMeasures) {
         const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
         staffMeasures.get(staffNumber).push(parsedMeasure);
@@ -19727,10 +19758,13 @@ var MSharingNotationEngine = (() => {
       return makeStaff({ id: `mscx-staff-${number2}`, number: number2, measures: parseStaff(staff, number2, diagnostics) });
     });
     const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
-    const title = textOf(children(scoreElement, "metaTag").find((tag) => attribute(tag, "name") === "workTitle"));
+    const metaTags = children(scoreElement, "metaTag");
+    const title = textOf(metaTags.find((tag) => attribute(tag, "name") === "workTitle"));
+    const composer = textOf(metaTags.find((tag) => attribute(tag, "name") === "composer"));
     const score = makeScore({
       id: "mscx-score",
       title: title.length === 0 ? "Untitled MuseScore" : title,
+      ...composer.length === 0 ? {} : { composer },
       instruments: [makeInstrument({ id: "instrument-mscx", name: "MuseScore part" })],
       parts: [part]
     });
@@ -20092,7 +20126,7 @@ var MSharingNotationEngine = (() => {
       return void 0;
     }
   }
-  function parseTie(note) {
+  function parseTie2(note) {
     const types = new Set(children(note, "tie").map((tie) => attribute(tie, "type")).filter((value) => value !== void 0));
     for (const tied of children(child(note, "notations"), "tied")) {
       const type = attribute(tied, "type");
@@ -20189,7 +20223,7 @@ var MSharingNotationEngine = (() => {
         diagnostics.push({ code: "INVALID_TRANSPOSE", severity: "warning", message: "MusicXML transpose is outside the supported pitch range" });
       }
     }
-    const tie = parseTie(note);
+    const tie = parseTie2(note);
     const slur = parseSlur2(note);
     const lyrics = parseLyrics3(note);
     const dynamics = parseDynamicMarks(note);

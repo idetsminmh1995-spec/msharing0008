@@ -203,9 +203,12 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
     return makeStaff({ id: `mscx-staff-${number}`, number, measures: parseStaff(staff, number, diagnostics) });
   });
   const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
-  const title = textOf(children(scoreElement, "metaTag").find((tag) => attribute(tag, "name") === "workTitle"));
+  const metaTags = children(scoreElement, "metaTag");
+  const title = textOf(metaTags.find((tag) => attribute(tag, "name") === "workTitle"));
+  const composer = textOf(metaTags.find((tag) => attribute(tag, "name") === "composer"));
   const score: ScoreDocument = makeScore({
     id: "mscx-score", title: title.length === 0 ? "Untitled MuseScore" : title,
+    ...(composer.length === 0 ? {} : { composer }),
     instruments: [makeInstrument({ id: "instrument-mscx", name: "MuseScore part" })], parts: [part],
   });
   diagnostics.push(...validateScore(score));

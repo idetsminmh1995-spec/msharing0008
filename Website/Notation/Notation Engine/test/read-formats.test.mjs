@@ -118,3 +118,17 @@ test("MuseScore reads tuplets and grace notes", () => {
   assert.equal(events[4].grace, undefined);
   assert.deepEqual(events[3].position, events[4].position);
 });
+
+test("MEI control-event slurs attach to their target notes", () => {
+  const source = `<?xml version="1.0"?><mei><meiHead><titleStmt><title>MEI Spanner</title></titleStmt></meiHead><music><body><mdiv><score><scoreDef meter.count="4" meter.unit="4"/><section><measure n="1"><staff n="1"><layer><note xml:id="n1" pname="C" oct="5" dur="4"/><note xml:id="n2" pname="D" oct="5" dur="4"/></layer></staff></measure></section><control><slur startid="#n1" endid="#n2"/></control></score></mdiv></body></music></mei>`;
+  const result = readMei(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].slur.start, true);
+  assert.equal(events[1].slur.stop, true);
+});
+
+test("MuseScore reads composer metadata", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><metaTag name="workTitle">Title</metaTag><metaTag name="composer">Composer</metaTag><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  assert.equal(result.score.composer, "Composer");
+});

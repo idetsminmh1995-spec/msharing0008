@@ -710,3 +710,11 @@ MuseScore `<Tuplet>` ratios and `grace*` chords are read, with grace notes
 keeping the cursor in place.
 
 Verification: `npm test` passes **113/113** tests.
+
+## 2026-12-07 — MEI control slurs and MuseScore composer
+
+MEI `<control><slur startid endid>` endpoints attach to their target notes,
+and note-attached tie/slur attributes keep both endpoints. MuseScore
+`metaTag name="composer"` fills `ScoreDocument.composer`.
+
+Verification: `npm test` passes **115/115** tests.
