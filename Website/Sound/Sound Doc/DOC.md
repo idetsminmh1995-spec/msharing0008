@@ -125,4 +125,4 @@ The Notation Editor now preloads `ms-basic` 1.2 s after a score with notes rende
 
 The host also creates and resumes its `AudioContext` inside the Play click, before awaiting the bank. The Sound Engine is unchanged: it still receives the loaded model and schedules note-on/note-off events. `playScore()` no longer waits without a bound on a suspended context; the host reports the blocked state and keeps the cursor moving.
 
-Verification: Sound Engine **31/31**; Notation Engine `npm run verify` **169/169**; Writer workspace **18/18**.
+Verification: Sound Engine **31/31**; Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.

@@ -1594,4 +1594,4 @@ Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=
 
 Production pages load `notation-editor.js?v=0184f01c816a` and `writer-notation-workspace.js?v=ac6cb6bf307b`.
 
-Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **18/18**.
+Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.

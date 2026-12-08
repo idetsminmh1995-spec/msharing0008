@@ -322,4 +322,4 @@ The score surface now shows two cursors from the renderer source map: a red line
 
 Published as `writer-notation-workspace.js?v=ac6cb6bf307b`; the Web host is `notation-editor.js?v=0184f01c816a`.
 
-Verification: Writer workspace **18/18**; Notation Engine `npm run verify` **169/169**.
+Verification: Writer workspace **19/19**; Notation Engine `npm run verify` **169/169**.

@@ -319,3 +319,18 @@ test("canonical reader output round-trips through the Writer document and keeps 
   assert.equal(tempo?.glyphName, "metNoteQuarterUp");
   assert.ok(rendered.symbols.some((symbol) => symbol.kind === "title" && symbol.text === "Test & Tune"));
 });
+
+test("editor transport preloads sound, keeps Play usable, and draws both cursors", async () => {
+  const [editor, workspace] = await Promise.all([
+    readFile(new URL("../../../Web/Web/notation-editor.js", import.meta.url), "utf8"),
+    readFile(new URL("../../../Web/Web/writer-notation-workspace.js", import.meta.url), "utf8"),
+  ]);
+  assert.match(editor, /function scheduleSoundPreload\(\)/);
+  assert.match(editor, /function ensureAudioContext\(\)/);
+  assert.match(editor, /soundLoadPromise/);
+  assert.match(editor, /function setEditCursor\(eventId\)/);
+  assert.match(editor, /entry\.pageIndex/);
+  assert.doesNotMatch(editor, /await soundContext\.resume\(\)/);
+  assert.match(workspace, /aria-busy/);
+  assert.doesNotMatch(workspace, /play\.disabled = state\.soundLoading === true/);
+});
