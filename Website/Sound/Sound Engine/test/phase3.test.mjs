@@ -107,3 +107,21 @@ test("Phase 4 renders standard dynamic marks as deterministic note velocities", 
   assert.deepEqual(result.diagnostics, []);
   assert.deepEqual(result.events.filter(({ type }) => type === "note-on").map(({ velocity }) => velocity), [0.68, 0.9]);
 });
+
+test("nested forward/backward repeats return to the inner start before the outer one", () => {
+  const score = scoreWithMeasures([
+    baseMeasure("m1", 1, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("a", "C", 4, { numerator: 0, denominator: 4 })] }], {
+      barlines: [{ location: "left", repeat: { direction: "forward" } }],
+    }),
+    baseMeasure("m2", 2, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("b", "D", 4, { numerator: 0, denominator: 4 })] }], {
+      barlines: [{ location: "left", repeat: { direction: "forward" } }],
+    }),
+    baseMeasure("m3", 3, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("c", "E", 4, { numerator: 0, denominator: 4 })] }], {
+      barlines: [{ location: "right", repeat: { direction: "backward", times: 2 } }],
+    }),
+    baseMeasure("m4", 4, { beatsPerMinute: 120, beatUnit: 4 }, [{ id: "v1", events: [note("d", "F", 4, { numerator: 0, denominator: 4 })] }], {
+      barlines: [{ location: "right", repeat: { direction: "backward", times: 2 } }],
+    }),
+  ]);
+  assert.deepEqual(buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [60, 62, 64, 62, 64, 65, 60, 62, 64, 62, 64, 65]);
+});

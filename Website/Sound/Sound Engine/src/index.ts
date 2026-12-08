@@ -347,18 +347,24 @@ function endingNumbers(value: string): Set<number> {
 function traverseMeasures(measures: readonly any[], diagnostics: PlaybackDiagnostic[], partId: string): readonly any[] {
   const output: PlaybackMeasure[] = [];
   let index = 0;
-  let repeatStart = 0;
-  let repeatPass = 1;
-  let repeatCount = 0;
+  const repeatStack: { start: number; count: number; times: number; pass: number }[] = [];
+  let skipForwardAt = -1;
   let skipEnding = false;
+  let navigationReturn = false;
+  const takenNavigation = new Set<string>();
+  const hasReturnNavigation = measures.some((candidate) => (candidate.navigation ?? []).some((control: any) => control.kind === "da-capo" || control.kind === "dal-segno"));
   let guard = 0;
   while (index < measures.length && guard < Math.max(1, measures.length * 16)) {
     guard += 1;
     const measure = measures[index]!;
     const leftOrMiddle = (measure.barlines ?? []).filter((barline: any) => barline.location !== "right");
     for (const barline of leftOrMiddle) {
-      if (barline.repeat?.direction === "forward") repeatStart = Math.min(index + (barline.location === "left" ? 0 : 1), measures.length);
-      if (barline.ending?.type === "start" && !endingNumbers(barline.ending.number).has(repeatPass)) skipEnding = true;
+      if (barline.repeat?.direction === "forward") {
+        if (skipForwardAt === index) skipForwardAt = -1;
+        else repeatStack.push({ start: Math.min(index + (barline.location === "left" ? 0 : 1), measures.length), count: 0, times: 2, pass: 1 });
+      }
+      const pass = repeatStack[repeatStack.length - 1]?.pass ?? 1;
+      if (barline.ending?.type === "start" && !endingNumbers(barline.ending.number).has(pass)) skipEnding = true;
     }
     if (!skipEnding) output.push(measure);
     const rightOrMiddle = (measure.barlines ?? []).filter((barline: any) => barline.location !== "left");
@@ -366,30 +372,53 @@ function traverseMeasures(measures: readonly any[], diagnostics: PlaybackDiagnos
     for (const barline of rightOrMiddle) {
       if (barline.ending?.type === "stop" || barline.ending?.type === "discontinue") skipEnding = false;
       if (barline.repeat?.direction === "backward") {
-        const times = barline.repeat.times ?? 2;
-        if (Number.isInteger(times) && times >= 2 && repeatCount < times - 1) {
-          repeatCount += 1;
-          repeatPass = repeatCount + 1;
-          index = repeatStart;
+        let frame = repeatStack[repeatStack.length - 1];
+        if (frame === undefined) {
+          frame = { start: 0, count: 0, times: 2, pass: 1 };
+          repeatStack.push(frame);
+        }
+        const times = barline.repeat.times ?? frame.times;
+        const boundedTimes = Number.isInteger(times) && times >= 2 ? times : 2;
+        frame.times = boundedTimes;
+        if (frame.count < boundedTimes - 1) {
+          frame.count += 1;
+          frame.pass += 1;
+          skipForwardAt = frame.start;
+          index = frame.start;
           jumped = true;
           break;
         }
-        repeatCount = 0;
-        repeatPass = 1;
+        repeatStack.pop();
       }
     }
     if (jumped) continue;
     const navigation = measure.navigation?.[0];
     if (navigation !== undefined) {
-      if (navigation.kind === "fine") break;
-      if (navigation.kind === "da-capo") { index = 0; continue; }
-      if (navigation.kind === "dal-segno" || navigation.kind === "to-coda") {
-        const target = navigation.targetId === undefined ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
-        if (target === -1) {
-          diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation target ${navigation.targetId ?? "(missing)"} on measure ${measure.number} does not name a measure`, partId });
-        } else {
-          index = target;
-          continue;
+      if (navigation.kind === "fine" && (!hasReturnNavigation || navigationReturn)) break;
+      if (navigation.kind === "da-capo" || navigation.kind === "dal-segno") {
+        const key = `${measure.id}:${navigation.kind}`;
+        if (!takenNavigation.has(key)) {
+          const target = navigation.kind === "da-capo" ? 0 : navigation.targetId === undefined ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
+          if (target === -1) {
+            diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation target ${navigation.targetId ?? "(missing)"} on measure ${measure.number} does not name a measure`, partId });
+          } else {
+            takenNavigation.add(key);
+            navigationReturn = true;
+            index = target;
+            continue;
+          }
+        }
+      } else if (navigation.kind === "to-coda" && navigationReturn) {
+        const key = `${measure.id}:to-coda`;
+        if (!takenNavigation.has(key)) {
+          const target = navigation.targetId === undefined ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
+          if (target === -1) {
+            diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation target ${navigation.targetId ?? "(missing)"} on measure ${measure.number} does not name a measure`, partId });
+          } else {
+            takenNavigation.add(key);
+            index = target;
+            continue;
+          }
         }
       }
     }

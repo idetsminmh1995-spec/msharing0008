@@ -328,3 +328,63 @@ test("glissando bends the start note toward the stop pitch", () => {
   assert.equal(bends.at(-1).value, 0);
   assert.ok(bends.at(-2).value > 0.9);
 });
+
+test("D.S. al Coda ignores the first-pass coda jump and takes it after the segno return", () => {
+  const pitches = ["C", "D", "E", "F", "G", "A", "B"];
+  const nav = { m2: { kind: "segno" }, m4: { kind: "to-coda", targetId: "m6" }, m5: { kind: "dal-segno", targetId: "m2" }, m6: { kind: "coda" } };
+  const score = {
+    schemaVersion: 1, id: "ds-coda", title: "D.S. al Coda", instruments: [{ id: "i1", name: "Violin", midiProgram: 40 }],
+    parts: [{ id: "p1", name: "Violin", instrumentId: "i1", staves: [{ id: "s1", number: 1, measures: pitches.map((step, index) => ({
+      id: `m${index + 1}`, number: String(index + 1), length: { numerator: 1, denominator: 4 },
+      attributes: { time: { beats: 1, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
+      ...(nav[`m${index + 1}`] === undefined ? {} : { navigation: [nav[`m${index + 1}`]] }),
+      voices: [{ id: `m${index + 1}-v`, number: 1, events: [{
+        kind: "note", id: `m${index + 1}-n`, position: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 },
+        writtenDuration: { base: 4 }, pitch: { step, alter: 0, octave: 4 }, soundingPitch: { step, alter: 0, octave: 4 },
+      }] }],
+    })) }] }],
+  };
+  assert.deepEqual(buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [60, 62, 64, 65, 67, 62, 64, 65, 69, 71]);
+});
+
+test("D.S. al Fine and D.C. al Fine stop at the fine after returning", () => {
+  const pitches = ["C", "D", "E", "F", "G"];
+  const make = (nav) => ({
+    schemaVersion: 1, id: "dc-fine", title: "D.C. al Fine", instruments: [{ id: "i1", name: "Violin", midiProgram: 40 }],
+    parts: [{ id: "p1", name: "Violin", instrumentId: "i1", staves: [{ id: "s1", number: 1, measures: pitches.map((step, index) => ({
+      id: `m${index + 1}`, number: String(index + 1), length: { numerator: 1, denominator: 4 },
+      attributes: { time: { beats: 1, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
+      ...(nav[`m${index + 1}`] === undefined ? {} : { navigation: [nav[`m${index + 1}`]] }),
+      voices: [{ id: `m${index + 1}-v`, number: 1, events: [{
+        kind: "note", id: `m${index + 1}-n`, position: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 },
+        writtenDuration: { base: 4 }, pitch: { step, alter: 0, octave: 4 }, soundingPitch: { step, alter: 0, octave: 4 },
+      }] }],
+    })) }] }],
+  });
+  const noteOns = (score) => buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote);
+  assert.deepEqual(noteOns(make({ m2: { kind: "segno" }, m3: { kind: "fine" }, m5: { kind: "dal-segno", targetId: "m2" } })), [60, 62, 64, 65, 67, 62, 64]);
+  assert.deepEqual(noteOns(make({ m2: { kind: "fine" }, m5: { kind: "da-capo" } })), [60, 62, 64, 65, 67, 60, 62]);
+});
+
+test("modern playback returns to the inner repeat before the outer one", () => {
+  const pitches = ["C", "D", "E", "F"];
+  const barlines = {
+    m1: [{ location: "left", repeat: { direction: "forward" } }],
+    m2: [{ location: "left", repeat: { direction: "forward" } }],
+    m3: [{ location: "right", repeat: { direction: "backward", times: 2 } }],
+    m4: [{ location: "right", repeat: { direction: "backward", times: 2 } }],
+  };
+  const score = {
+    schemaVersion: 1, id: "nested", title: "Nested repeats", instruments: [{ id: "i1", name: "Violin", midiProgram: 40 }],
+    parts: [{ id: "p1", name: "Violin", instrumentId: "i1", staves: [{ id: "s1", number: 1, measures: pitches.map((step, index) => ({
+      id: `m${index + 1}`, number: String(index + 1), length: { numerator: 1, denominator: 4 },
+      attributes: { time: { beats: 1, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
+      ...(barlines[`m${index + 1}`] === undefined ? {} : { barlines: barlines[`m${index + 1}`] }),
+      voices: [{ id: `m${index + 1}-v`, number: 1, events: [{
+        kind: "note", id: `m${index + 1}-n`, position: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 },
+        writtenDuration: { base: 4 }, pitch: { step, alter: 0, octave: 4 }, soundingPitch: { step, alter: 0, octave: 4 },
+      }] }],
+    })) }] }],
+  };
+  assert.deepEqual(buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [60, 62, 64, 62, 64, 65, 60, 62, 64, 62, 64, 65]);
+});

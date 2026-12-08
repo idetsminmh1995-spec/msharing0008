@@ -394,25 +394,26 @@ function measureSequence(measures, measureTicks, maxMeasures, diagnostics) {
   const ending = endingPasses(measures);
   let cursor = 0;
   let index = 0;
-  let repeatStart = 0;
-  let currentPass = 1;
   let steps = 0;
-  const repeatCounts = /* @__PURE__ */ new Map();
-  const visitedRepeats = /* @__PURE__ */ new Set();
+  const repeatStack = [];
+  let skipForwardAt = -1;
+  let retiredPass;
   const hasNavigationJump = measures.some((measure) => measure.navigation?.some((control) => control.kind === "da-capo" || control.kind === "dal-segno") === true);
   let navigationJumped = false;
   while (index >= 0 && index < measures.length && steps < maxMeasures) {
     const measure = measures[index];
     const durationTicks = measureTicks[index] ?? 0;
     const bars = measure.barlines ?? [];
-    const forward = bars.find((barline) => barline.location === "left" && barline.repeat?.direction === "forward");
+    const forward = bars.find((barline) => barline.location !== "right" && barline.repeat?.direction === "forward");
     if (forward !== void 0) {
-      repeatStart = index;
-      if (!visitedRepeats.has(index)) {
-        currentPass = 1;
-        visitedRepeats.add(index);
+      if (skipForwardAt === index)
+        skipForwardAt = -1;
+      else {
+        repeatStack.push({ start: Math.min(index + (forward.location === "left" ? 0 : 1), measures.length), count: 0, times: 2, pass: 1 });
+        retiredPass = void 0;
       }
     }
+    const currentPass = repeatStack[repeatStack.length - 1]?.pass ?? retiredPass ?? 1;
     const passes = ending.get(index);
     const skip = passes !== void 0 && !passes.includes(currentPass);
     if (!skip) {
@@ -421,21 +422,28 @@ function measureSequence(measures, measureTicks, maxMeasures, diagnostics) {
     }
     let next = index + 1;
     let repeatJump = false;
-    const backward = bars.find((barline) => barline.location === "right" && barline.repeat?.direction === "backward");
+    const backward = bars.find((barline) => barline.location !== "left" && barline.repeat?.direction === "backward");
     if (backward !== void 0) {
-      const times = Math.max(2, backward.repeat?.times ?? 2);
-      const count = (repeatCounts.get(index) ?? 0) + 1;
-      repeatCounts.set(index, count);
-      if (count < times) {
-        next = repeatStart;
+      let frame = repeatStack[repeatStack.length - 1];
+      if (frame === void 0) {
+        frame = { start: 0, count: 0, times: 2, pass: 1 };
+        repeatStack.push(frame);
+      }
+      const times = backward.repeat?.times ?? frame.times;
+      frame.times = Number.isInteger(times) && times >= 2 ? times : 2;
+      if (frame.count < frame.times - 1) {
+        frame.count += 1;
+        frame.pass += 1;
+        skipForwardAt = frame.start;
+        next = frame.start;
         repeatJump = true;
-        currentPass = count + 1;
       } else {
-        repeatCounts.delete(index);
-        repeatStart = index + 1;
-        currentPass = count;
+        retiredPass = frame.pass;
+        repeatStack.pop();
       }
     }
+    if (repeatStack.length === 0 && backward === void 0 && bars.some((barline) => barline.endings?.some((entry) => entry.type === "stop" || entry.type === "discontinue")))
+      retiredPass = void 0;
     const navigation = skip ? void 0 : measure.navigation?.find((control) => control.kind === "da-capo" || control.kind === "dal-segno" || control.kind === "to-coda" || control.kind === "fine");
     if (navigation !== void 0) {
       if (navigation.kind === "fine") {
@@ -22645,19 +22653,26 @@ function endingNumbers(value) {
 function traverseMeasures(measures, diagnostics, partId) {
   const output = [];
   let index = 0;
-  let repeatStart = 0;
-  let repeatPass = 1;
-  let repeatCount = 0;
+  const repeatStack = [];
+  let skipForwardAt = -1;
   let skipEnding = false;
+  let navigationReturn = false;
+  const takenNavigation = /* @__PURE__ */ new Set();
+  const hasReturnNavigation = measures.some((candidate) => (candidate.navigation ?? []).some((control) => control.kind === "da-capo" || control.kind === "dal-segno"));
   let guard = 0;
   while (index < measures.length && guard < Math.max(1, measures.length * 16)) {
     guard += 1;
     const measure = measures[index];
     const leftOrMiddle = (measure.barlines ?? []).filter((barline) => barline.location !== "right");
     for (const barline of leftOrMiddle) {
-      if (barline.repeat?.direction === "forward")
-        repeatStart = Math.min(index + (barline.location === "left" ? 0 : 1), measures.length);
-      if (barline.ending?.type === "start" && !endingNumbers(barline.ending.number).has(repeatPass))
+      if (barline.repeat?.direction === "forward") {
+        if (skipForwardAt === index)
+          skipForwardAt = -1;
+        else
+          repeatStack.push({ start: Math.min(index + (barline.location === "left" ? 0 : 1), measures.length), count: 0, times: 2, pass: 1 });
+      }
+      const pass = repeatStack[repeatStack.length - 1]?.pass ?? 1;
+      if (barline.ending?.type === "start" && !endingNumbers(barline.ending.number).has(pass))
         skipEnding = true;
     }
     if (!skipEnding)
@@ -22668,35 +22683,55 @@ function traverseMeasures(measures, diagnostics, partId) {
       if (barline.ending?.type === "stop" || barline.ending?.type === "discontinue")
         skipEnding = false;
       if (barline.repeat?.direction === "backward") {
-        const times = barline.repeat.times ?? 2;
-        if (Number.isInteger(times) && times >= 2 && repeatCount < times - 1) {
-          repeatCount += 1;
-          repeatPass = repeatCount + 1;
-          index = repeatStart;
+        let frame = repeatStack[repeatStack.length - 1];
+        if (frame === void 0) {
+          frame = { start: 0, count: 0, times: 2, pass: 1 };
+          repeatStack.push(frame);
+        }
+        const times = barline.repeat.times ?? frame.times;
+        const boundedTimes = Number.isInteger(times) && times >= 2 ? times : 2;
+        frame.times = boundedTimes;
+        if (frame.count < boundedTimes - 1) {
+          frame.count += 1;
+          frame.pass += 1;
+          skipForwardAt = frame.start;
+          index = frame.start;
           jumped = true;
           break;
         }
-        repeatCount = 0;
-        repeatPass = 1;
+        repeatStack.pop();
       }
     }
     if (jumped)
       continue;
     const navigation = measure.navigation?.[0];
     if (navigation !== void 0) {
-      if (navigation.kind === "fine")
+      if (navigation.kind === "fine" && (!hasReturnNavigation || navigationReturn))
         break;
-      if (navigation.kind === "da-capo") {
-        index = 0;
-        continue;
-      }
-      if (navigation.kind === "dal-segno" || navigation.kind === "to-coda") {
-        const target = navigation.targetId === void 0 ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
-        if (target === -1) {
-          diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation target ${navigation.targetId ?? "(missing)"} on measure ${measure.number} does not name a measure`, partId });
-        } else {
-          index = target;
-          continue;
+      if (navigation.kind === "da-capo" || navigation.kind === "dal-segno") {
+        const key = `${measure.id}:${navigation.kind}`;
+        if (!takenNavigation.has(key)) {
+          const target = navigation.kind === "da-capo" ? 0 : navigation.targetId === void 0 ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
+          if (target === -1) {
+            diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation target ${navigation.targetId ?? "(missing)"} on measure ${measure.number} does not name a measure`, partId });
+          } else {
+            takenNavigation.add(key);
+            navigationReturn = true;
+            index = target;
+            continue;
+          }
+        }
+      } else if (navigation.kind === "to-coda" && navigationReturn) {
+        const key = `${measure.id}:to-coda`;
+        if (!takenNavigation.has(key)) {
+          const target = navigation.targetId === void 0 ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
+          if (target === -1) {
+            diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation target ${navigation.targetId ?? "(missing)"} on measure ${measure.number} does not name a measure`, partId });
+          } else {
+            takenNavigation.add(key);
+            index = target;
+            continue;
+          }
         }
       }
     }

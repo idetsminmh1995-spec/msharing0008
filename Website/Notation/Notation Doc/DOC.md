@@ -1179,28 +1179,40 @@ Verification: Notation Engine **174/174**, Sound Engine **42/42**, Writer worksp
 
 Measured: a measure with `p` at 0 and `f` at 1/2 produces note-on velocities `[0.42, 0.42, 0.8, 0.8]`, and the next measure keeps `0.8`; a note carrying `pp` inside an `f` passage produces `0.32`. A `begin`/`end` lyric pair renders as `hel-` and `lo_`. With divisions 4, `<offset>2</offset>` on a direction and on a harmony moves both from 0 to `1/8`.
 
-Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**. Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**. Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
 ## 2026-12-06 — Single tremolo playback in the Sound bundle
 
 The Notation timeline is unchanged. The Sound Engine now expands a `tremolo` with `type: "single"` into repeated strokes at `ticksPerQuarter / 2^marks`, and the Web/Writer hosts load that bundle.
 
-Cache keys: `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
-Verification: Notation Engine **178/178**, Sound Engine **48/48**, Writer workspace **20/20**.
+Verification: Notation Engine **178/178**, Sound Engine **52/52**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Double tremolo playback in the Sound bundle
 
 The Notation timeline is unchanged. The Sound Engine now pairs `tremolo type="start"` with the following `type="stop"` event and alternates the two notes or chords at the start mark's stroke grid.
 
-Cache keys: `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
-Verification: Notation Engine **178/178**, Sound Engine **48/48**, Writer workspace **20/20**.
+Verification: Notation Engine **178/178**, Sound Engine **52/52**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Glissando playback in the Sound bundle
 
 The Notation timeline is unchanged. The Sound Engine now pairs single-note glissando start/stop events, sets the channel's pitch-bend range with RPN 0, glides over 16 steps, and restores both the bend and the two-semitone range at the stop position.
 
-Cache keys: `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
-Verification: Notation Engine **178/178**, Sound Engine **48/48**, Writer workspace **20/20**.
+Verification: Notation Engine **178/178**, Sound Engine **52/52**, Writer workspace **20/20**.
+
+## 2026-12-06 — Nested repeats and navigation returns
+
+- `measureSequence()` now keeps a stack of forward/backward repeat frames. An inner repeat resolves to its own start; when it is exhausted the outer frame resumes. Numbered endings use the active frame's pass, and the final pass survives the pop so a second ending still plays.
+- A `fine` stops only after a da-capo/dal-segno return (or when no return exists), `to-coda` is ignored before the return and taken after it, and each return mark is taken once.
+- The timeline therefore plays D.S. al Fine, D.S. al Coda, D.C. al Fine and nested repeats without the playback-limit guard being needed.
+
+Measured: nested repeat pitches `60,62,64,62,64,65` twice; D.S. al Coda `60,62,64,65,67,62,64,65,69,71`.
+
+Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
+
+Verification: Notation Engine **178/178**, Sound Engine **52/52**, Writer workspace **20/20**.

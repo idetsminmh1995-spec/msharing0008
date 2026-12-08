@@ -27,7 +27,7 @@ The live R2 smoke gate was run successfully on 2026-12-05 with `SOUND_ENGINE_R2_
 The following list is the current source-of-truth backlog after checking `origin/main` at `fd754bc9` and implementing the generic lifecycle slice in the Sound Engine package:
 
 - **Completed:** R2 registry and three-model delivery, offline backend fixture, score-to-event mapping, tuplets/tempo/transposition/ties, forward/backward repeats with common numbered endings, standard dynamic velocity mapping, deterministic diagnostics, loader failure/cancellation boundaries, deterministic General MIDI mapping for supported Notation Engine unpitched percussion events, and injected `ready/playing/paused/stopped/error` lifecycle state.
-- **Still remaining — navigation:** segno/coda target resolution, D.S./D.C. traversal, nested/irregular repeat graphs, and more than the common numbered-ending subset.
+- **Still remaining — navigation:** exotic graphs with more than one da-capo/dal-segno return or interleaved repeat/navigation cycles. Common segno/coda targets, D.S./D.C. al Fine and al Coda, nested forward/backward repeats, and numbered endings are implemented; see the 2026-12-06 navigation section below.
 - **Still remaining — expression:** none in the current scope. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, arpeggio playback, single/double tremolo repetition, and glissando pitch travel are implemented; see the 2026-12-06 sections below.
 - **Still remaining — instruments:** complete SF2 preset catalogs, explicit program/bank metadata in the Notation public model, and richer percussion catalog coverage.
 - **Still remaining — browser host:** target-browser AudioContext/AudioWorklet measurements, browser cancellation behavior, end-of-timeline status, and device-specific pause/resume/seek validation; the initial Drum Video connection is recorded below.
@@ -192,7 +192,7 @@ Verification: Sound Engine **43/43**, Notation Engine **174/174**.
 
 Measured: a 3-note C-E-G chord with `arpeggio: {direction: "up"}` produces note-ons `[0 s, 0.04 s, 0.08 s]` at MIDI `[60, 64, 67]`; `direction: "down"` produces `[0 s, 0.04 s, 0.08 s]` at `[67, 64, 60]`. A `p`/`f` pair in one measure produces velocities `[0.42, 0.8]`.
 
-Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.
+Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=b36e9efb5a44`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=260bbac8c437`.
 
 ## 2026-12-06 — Single tremolo playback
 
@@ -202,7 +202,7 @@ Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer worksp
 
 Measured at 120 BPM, a quarter note with `marks: 1` produces note-ons at `0 s` and `0.25 s`; `marks: 2` produces `0, 0.125, 0.25, 0.375 s`.
 
-Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.
+Verification: Sound Engine **52/52**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=b36e9efb5a44`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=260bbac8c437`.
 
 ## 2026-12-06 — Double tremolo playback
 
@@ -212,7 +212,7 @@ Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer worksp
 
 Measured at 120 BPM with two half notes C4 then D4 and `marks: 1`: eight note-ons at `0, 0.25, ... 1.75 s` alternating MIDI `60, 62`.
 
-Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.
+Verification: Sound Engine **52/52**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=b36e9efb5a44`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=260bbac8c437`.
 
 ## 2026-12-06 — Glissando pitch travel
 
@@ -223,4 +223,15 @@ Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer worksp
 
 Measured for C4 to G4 (7 semitones): RPN `[[101,0],[100,0],[6,7],[38,0],[101,127],[100,127]]`, 16 rising pitch bends, then a reset to 0 and range 2 at the stop position.
 
-Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=6dc0acb8715c`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=3aeae534cec1`.
+Verification: Sound Engine **52/52**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=b36e9efb5a44`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=260bbac8c437`.
+
+## 2026-12-06 — Segno/coda, D.S./D.C. and nested repeats
+
+- A `fine` mark now stops only after a da-capo/dal-segno return, or when the score has no return at all. A fine passed on the first traversal no longer cuts the piece short.
+- `to-coda` is ignored before the return and taken once after it, which is the D.S. al Coda order. A missing target still reports `UNSUPPORTED_NAVIGATION`.
+- A da-capo/dal-segno return is taken once per mark, so the old "jump again forever" path is gone.
+- Forward/backward repeats use a stack. An inner repeat returns to its own start and, when exhausted, the outer repeat resumes at the outer start. The final pass is kept for the second ending instead of resetting to pass 1.
+
+Measured: C-D-E-F-G-A-B with segno on 2, to-coda on 4, D.S. on 5 and coda on 6 plays `60,62,64,65,67,62,64,65,69,71`. D.S. al Fine plays `60,62,64,65,67,62,64`; D.C. al Fine plays `60,62,64,65,67,60,62`. Nested repeats play `60,62,64,62,64,65` twice.
+
+Verification: Sound Engine **52/52**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=b36e9efb5a44`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=260bbac8c437`.

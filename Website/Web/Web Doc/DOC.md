@@ -1618,7 +1618,7 @@ The Web host can now mute or solo a part through the Sound Engine without rebuil
 
 The Web host now carries the Notation changes for per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement. No Web host code changed; the public Engine bundle gained the behavior.
 
-Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
 Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**.
 
@@ -1626,22 +1626,30 @@ Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer worksp
 
 The Sound bundle now repeats single-tremolo notes and chords at their stroke speed. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
-Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **52/52**, Notation Engine **178/178**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Double tremolo reaches the Web host
 
 The Sound bundle now alternates a paired double tremolo across its written span. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
-Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **52/52**, Notation Engine **178/178**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Glissando pitch travel reaches the Web host
 
 The Sound bundle now glides a single-note glissando to its stop pitch with a channel pitch-bend range set by RPN, then restores the range. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=6dc0acb8715c`, and `notation-editor.js?v=3aeae534cec1`.
+Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
 
-Verification: Sound Engine **48/48**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **52/52**, Notation Engine **178/178**, Writer workspace **20/20**.
+
+## 2026-12-06 — Navigation and nested repeats reach the Web host
+
+The Notation public bundle now resolves nested forward/backward repeats and the common D.S./D.C. al Fine/al Coda returns; the Sound bundle follows the same expanded timeline.
+
+Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=b36e9efb5a44`, and `notation-editor.js?v=260bbac8c437`.
+
+Verification: Notation Engine **178/178**, Sound Engine **52/52**, Writer workspace **20/20**.

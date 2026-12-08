@@ -51,25 +51,25 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
   const ending = endingPasses(measures);
   let cursor = 0;
   let index = 0;
-  let repeatStart = 0;
-  let currentPass = 1;
   let steps = 0;
-  const repeatCounts = new Map<number, number>();
-  const visitedRepeats = new Set<number>();
+  const repeatStack: { start: number; count: number; times: number; pass: number }[] = [];
+  let skipForwardAt = -1;
+  let retiredPass: number | undefined;
   const hasNavigationJump = measures.some((measure) => measure.navigation?.some((control) => control.kind === "da-capo" || control.kind === "dal-segno") === true);
   let navigationJumped = false;
   while (index >= 0 && index < measures.length && steps < maxMeasures) {
     const measure = measures[index]!;
     const durationTicks = measureTicks[index] ?? 0;
     const bars = measure.barlines ?? [];
-    const forward = bars.find((barline) => barline.location === "left" && barline.repeat?.direction === "forward");
+    const forward = bars.find((barline) => barline.location !== "right" && barline.repeat?.direction === "forward");
     if (forward !== undefined) {
-      repeatStart = index;
-      if (!visitedRepeats.has(index)) {
-        currentPass = 1;
-        visitedRepeats.add(index);
+      if (skipForwardAt === index) skipForwardAt = -1;
+      else {
+        repeatStack.push({ start: Math.min(index + (forward.location === "left" ? 0 : 1), measures.length), count: 0, times: 2, pass: 1 });
+        retiredPass = undefined;
       }
     }
+    const currentPass = repeatStack[repeatStack.length - 1]?.pass ?? retiredPass ?? 1;
     const passes = ending.get(index);
     const skip = passes !== undefined && !passes.includes(currentPass);
     if (!skip) {
@@ -78,21 +78,27 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
     }
     let next = index + 1;
     let repeatJump = false;
-    const backward = bars.find((barline) => barline.location === "right" && barline.repeat?.direction === "backward");
+    const backward = bars.find((barline) => barline.location !== "left" && barline.repeat?.direction === "backward");
     if (backward !== undefined) {
-      const times = Math.max(2, backward.repeat?.times ?? 2);
-      const count = (repeatCounts.get(index) ?? 0) + 1;
-      repeatCounts.set(index, count);
-      if (count < times) {
-        next = repeatStart;
+      let frame = repeatStack[repeatStack.length - 1];
+      if (frame === undefined) {
+        frame = { start: 0, count: 0, times: 2, pass: 1 };
+        repeatStack.push(frame);
+      }
+      const times = backward.repeat?.times ?? frame.times;
+      frame.times = Number.isInteger(times) && times >= 2 ? times : 2;
+      if (frame.count < frame.times - 1) {
+        frame.count += 1;
+        frame.pass += 1;
+        skipForwardAt = frame.start;
+        next = frame.start;
         repeatJump = true;
-        currentPass = count + 1;
       } else {
-        repeatCounts.delete(index);
-        repeatStart = index + 1;
-        currentPass = count;
+        retiredPass = frame.pass;
+        repeatStack.pop();
       }
     }
+    if (repeatStack.length === 0 && backward === undefined && bars.some((barline) => barline.endings?.some((entry) => entry.type === "stop" || entry.type === "discontinue"))) retiredPass = undefined;
     const navigation = skip ? undefined : measure.navigation?.find((control) => control.kind === "da-capo" || control.kind === "dal-segno" || control.kind === "to-coda" || control.kind === "fine");
     if (navigation !== undefined) {
       if (navigation.kind === "fine") {
