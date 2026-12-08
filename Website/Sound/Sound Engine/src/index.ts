@@ -886,6 +886,7 @@ export interface SoundFontPreset {
 export interface SoundBackend {
   loadSoundFont(bytes: ArrayBuffer): Promise<void>;
   listPresets?(): readonly SoundFontPreset[];
+  connectOutput?(node: AudioNode): void;
   schedule(event: PlaybackEvent): void;
   stop(): void;
   unload(): void;
@@ -1081,6 +1082,7 @@ export class SoundEngine {
   }
   get durationSeconds(): number { return this.playbackDurationSeconds; }
   get presets(): readonly SoundFontPreset[] { return this.backend.listPresets?.() ?? []; }
+  connectOutput(node: AudioNode): void { this.backend.connectOutput?.(node); }
   get error(): Error | null { return this.playbackError; }
 }
 

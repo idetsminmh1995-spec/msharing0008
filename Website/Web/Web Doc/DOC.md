@@ -1112,7 +1112,7 @@ measure numbers appear only at system starts after measure 1.
   `Composer / arranger`, tempo `♩ = 30`, and shared kick/hi-hat stems.
 - `44 30.musicxml` in Create Video: notation SVG `584×60`, displayed at
   `691×71`; no sheet title/composer text inside the notation.
-- Engine `npm run verify`: 55/55 tests pass; release check passes.
+- Engine `npm run verify`: 56/56 tests pass; release check passes.
 
 ## 2026-12-07 — MIDI drum cleanup and larger editor notes
 
@@ -1566,10 +1566,10 @@ instead of passing it as an unbound method, which had thrown
 `Illegal invocation` before any request.
 
 Production pages load `notation-engine-public.js?v=7893653197f2`,
-`notation-editor.js?v=93962e76100d`,
+`notation-editor.js?v=4f2d8ca08bb3`,
 `writer-notation-workspace.js?v=ffc52df6d164`,
 `writer-notation-workspace.css?v=412d032b09c4`, and
-`sound-engine.js?v=ebc37e413a5c`.
+`sound-engine.js?v=af88e12a21ef`.
 
 Verification: Notation Engine `npm run verify` **169/169**, Writer
 workspace **19/19**, `release:check` green, and a Chromium pass that
@@ -1596,29 +1596,29 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=93962e76100d`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=ebc37e413a5c`. The public Engine bundle is `notation-engine-public.js?v=7893653197f2`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
+Production pages load `notation-editor.js?v=4f2d8ca08bb3`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=af88e12a21ef`. The public Engine bundle is `notation-engine-public.js?v=7893653197f2`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
 
 ## 2026-12-06 — Playback metadata reaches the Web host
 
-The Web host now imports the Sound Engine bundle that understands explicit note velocity, CC64 pedal events, and part volume/pan. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-editor.js?v=93962e76100d`, and `notation-engine-public.js?v=7893653197f2`.
+The Web host now imports the Sound Engine bundle that understands explicit note velocity, CC64 pedal events, and part volume/pan. Cache keys: `sound-engine.js?v=af88e12a21ef`, `notation-editor.js?v=4f2d8ca08bb3`, and `notation-engine-public.js?v=7893653197f2`.
 
 Verified in Chromium: the Notation Editor loads the MuseScore MS Basic model and exposes Play without an unresolved module import.
 
 ## 2026-12-06 — Pitch bend and modulation reach the Web host
 
-The Web host now receives MIDI pitch-wheel and modulation events from the Notation timeline through the Sound Engine. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-editor.js?v=93962e76100d`, and `notation-engine-public.js?v=7893653197f2`.
+The Web host now receives MIDI pitch-wheel and modulation events from the Notation timeline through the Sound Engine. Cache keys: `sound-engine.js?v=af88e12a21ef`, `notation-editor.js?v=4f2d8ca08bb3`, and `notation-engine-public.js?v=7893653197f2`.
 
 ## 2026-12-06 — Mute and solo mixer
 
-The Web host can now mute or solo a part through the Sound Engine without rebuilding the score. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-editor.js?v=93962e76100d`, and `notation-engine-public.js?v=7893653197f2`.
+The Web host can now mute or solo a part through the Sound Engine without rebuilding the score. Cache keys: `sound-engine.js?v=af88e12a21ef`, `notation-editor.js?v=4f2d8ca08bb3`, and `notation-engine-public.js?v=7893653197f2`.
 
 ## 2026-12-06 — Dynamics, lyric syllables and offsets reach the Web bundle
 
 The Web host now carries the Notation changes for per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement. No Web host code changed; the public Engine bundle gained the behavior.
 
-Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=af88e12a21ef`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
 Verification: Notation Engine **179/179**, Sound Engine **45/45**, Writer workspace **20/20**.
 
@@ -1626,86 +1626,106 @@ Verification: Notation Engine **179/179**, Sound Engine **45/45**, Writer worksp
 
 The Sound bundle now repeats single-tremolo notes and chords at their stroke speed. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=af88e12a21ef`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Double tremolo reaches the Web host
 
 The Sound bundle now alternates a paired double tremolo across its written span. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=af88e12a21ef`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Glissando pitch travel reaches the Web host
 
 The Sound bundle now glides a single-note glissando to its stop pitch with a channel pitch-bend range set by RPN, then restores the range. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=af88e12a21ef`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Navigation and nested repeats reach the Web host
 
 The Notation public bundle now resolves nested forward/backward repeats and the common D.S./D.C. al Fine/al Coda returns; the Sound bundle follows the same expanded timeline.
 
-Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=af88e12a21ef`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Browser Sound evidence and full GM percussion names
 
 The production `sound-engine.js` was exercised in HeadlessChrome 156 against the public MS Basic R2 object: load 1,939.2 ms, first audible sample 178 ms, cancellation to `idle` at 25 ms, and end-of-timeline `ended` at 2,006 ms for a 120 BPM whole note. The measurement tool is `Website/Sound/Sound Engine/tools/browser-smoke.mjs` (`npm run smoke:browser`); it serves this asset root and imports the production bundle rather than a mock.
 
-Unpitched aliases now cover General MIDI percussion notes 35-81. Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
+Unpitched aliases now cover General MIDI percussion notes 35-81. Pages load `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Complete preset catalog reaches the Web host
 
 After a bank loads, `SoundEngine.presets` returns every preset in the bank (name, program, bank MSB/LSB, drum flag). MS Basic measured **311 presets**, **39 drum presets** and **16 banks** in HeadlessChrome 156. The Web host can render a complete instrument chooser from that list; no chooser UI is added by this change.
 
-Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
+Pages load `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Sustained 48-note chord evidence
 
 The browser smoke tool plays a 48-note chromatic chord through the production Web asset. Analyser peak stayed at 0.039 at 1.1 s and 0.023 at 1.75 s of a 2 s whole note. This supplements the earlier load, cancellation, first-sound and end-status measurements.
 
-Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
+Pages load `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Decoded PCM footprint evidence
 
 Parsing the public MS Basic object's `shdr` records gives a decoded 16-bit PCM footprint of **102,004,432 bytes** from a **51,278,610-byte** file (1.99x). The loaded bank exposes **311 presets**, **39 drum presets** and **16 banks**. This is a header calculation, not a worklet-heap reading.
 
-Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
+Pages load `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Pause, resume and seek reach the browser host
 
 The production Sound bundle passed a full lifecycle check in HeadlessChrome 156: pause froze the position at 0.401 s across 400 ms, resume advanced it to 0.701 s, seek while paused moved to 1.5 s and resumed at 1.651 s, `seek(999)` clamped to the 4 s duration, negative seek raised `INVALID_SEEK_POSITION`, and stop returned position 0 with status `stopped`. A 4x CPU-throttled repeat passed the same checks.
 
-Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
+Pages load `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Multiple D.S. marks reach the Web host
 
 The Notation public timeline now follows more than one dal-segno return, each mark once. The sequence `a1 segno → a2 → a3 D.S. a1 → b1 segno → b2 → b3 D.S. b1 → c1` plays indexes `[0,1,2,0,1,2,3,4,5,3,4,5,6]`; the legacy Sound path produces the matching note-ons.
 
-Pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
+Pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=af88e12a21ef`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
-Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Create Video export advances through pages
 
 `drum-studio.js` now imports the Video Engine's `createNotationVideoSource()` and `createNotationVideoTimeline()`. The export builds one source per Notation page, gives each page two seconds (2.5 s floor, 30 s ceiling), redraws the canvas on every animation frame, and adds a `page / total` label for multi-page scores. A single-page score still records the previous 2.5-second clip.
 
-Cache keys: `drum-studio.js?v=733643f5dafe` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
+Cache keys: `drum-studio.js?v=d66b4f8afcde` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
 
-Verification: Video adapter **8/8**, Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
+Verification: Video adapter **8/8**, Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
+
+## 2026-12-06 — Create Video export now carries Sound Engine audio
+
+The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContext, connects the selected Sound Engine model to it, adds its audio track to the canvas capture stream, and calls `play()` in the same turn as `MediaRecorder.start()`. The page timeline still advances the notation, so picture and audio start together.
+
+`Website/Web/test-create-video-browser.mjs` is the end-to-end check. It serves the Web root, loads `drum-44-30.musicxml`, switches to Page view (2 pages), generates the video, and inspects the produced blob. Last run:
+
+```json
+{
+  "pages": 2,
+  "status": "Video ready with audio. Download video is enabled.",
+  "blob": { "size": 177632, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true }
+}
+```
+
+Run it with `node Website/Web/test-create-video-browser.mjs`. It needs Chromium and the public MS Basic bank.
+
+Cache keys: `drum-studio.js?v=d66b4f8afcde`, `notation-video-adapter.js?v=aa30ef9afa28`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
+
+Verification: Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.

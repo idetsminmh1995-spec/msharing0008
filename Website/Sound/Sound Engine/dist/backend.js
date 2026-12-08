@@ -8,6 +8,7 @@ export class SpessaSynthBrowserBackend {
     constructor(context, options) {
         this.context = context;
         this.synth = null;
+        this.outputNodes = new Set();
         this.options = {
             workletUrl: options.workletUrl,
             soundBankId: options.soundBankId ?? "m-sharing-soundfont",
@@ -23,6 +24,8 @@ export class SpessaSynthBrowserBackend {
         try {
             await synth.isReady;
             synth.connect(this.context.destination);
+            for (const node of this.outputNodes)
+                synth.connect(node);
             synth.setSystemParameter("voiceCap", this.options.maxVoices);
             await synth.soundBankManager.addSoundBank(bytes, this.options.soundBankId);
             this.synth = synth;
@@ -69,9 +72,16 @@ export class SpessaSynthBrowserBackend {
     stop() {
         this.synth?.stopAll(true);
     }
+    connectOutput(node) {
+        if (this.outputNodes.has(node))
+            return;
+        this.outputNodes.add(node);
+        this.synth?.connect(node);
+    }
     unload() {
         this.synth?.destroy();
         this.synth = null;
+        this.outputNodes.clear();
     }
     listPresets() {
         return (this.synth?.presetList ?? []).map((preset) => ({

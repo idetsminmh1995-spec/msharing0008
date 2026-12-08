@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('./Web/', import.meta.url));
+const fixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml', import.meta.url));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml' };
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    const path = normalize(join(root, decodeURIComponent(url.pathname)));
+    if (!path.startsWith(root)) { response.writeHead(403); response.end(); return; }
+    const body = await readFile(path);
+    response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'access-control-allow-origin': '*' });
+    response.end(body);
+  } catch (error) {
+    response.writeHead(404);
+    response.end(String(error));
+  }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const profile = `/tmp/chrome-create-video-${process.pid}`;
+const chrome = spawn(process.env.CHROMIUM_BIN ?? '/usr/bin/chromium', [
+  '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+  '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=9225',
+  `--user-data-dir=${profile}`, 'about:blank',
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+let stderr = '';
+chrome.stderr.on('data', (chunk) => { stderr += chunk; });
+try {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try { if ((await fetch('http://127.0.0.1:9225/json/version')).ok) break; } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const target = await (await fetch(`http://127.0.0.1:9225/json/new?http://127.0.0.1:${port}/create-video.html%23drum`, { method: 'PUT' })).json();
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let id = 0;
+  const pending = new Map();
+  socket.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id !== undefined && pending.has(message.id)) { pending.get(message.id)(message); pending.delete(message.id); }
+  };
+  const send = (method, params = {}) => new Promise((resolve) => {
+    const current = ++id;
+    pending.set(current, resolve);
+    socket.send(JSON.stringify({ id: current, method, params }));
+  });
+  const evaluate = async (expression) => {
+    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.result?.exceptionDetails) throw new Error(JSON.stringify(result.result.exceptionDetails));
+    return result.result?.result?.value;
+  };
+  await send('Runtime.enable');
+  await send('DOM.enable');
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(await evaluate('location.hash'), '#drum');
+  const document = (await send('DOM.getDocument')).result.root;
+  const nodeId = (await send('DOM.querySelector', { nodeId: document.nodeId, selector: '[data-musicxml-input]' })).result.nodeId;
+  await send('DOM.setFileInputFiles', { nodeId, files: [fixture] });
+  await evaluate('document.querySelector("[data-musicxml-input]").dispatchEvent(new Event("change", { bubbles: true }))');
+  let preview = '';
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    preview = await evaluate('document.querySelector("[data-studio-status]").textContent');
+    if (/rendered/.test(preview)) break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  assert.match(preview, /Notation preview rendered/);
+  await evaluate('(() => { const select = [...document.querySelectorAll("select[data-field]")].find((item) => item.dataset.field === "notation-view"); select.value = "page"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  let pages = 0;
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    pages = await evaluate('document.querySelectorAll(".preview-notation-page").length');
+    const status = await evaluate('document.querySelector("[data-studio-status]").textContent');
+    if (pages > 1 && /Page, 2 pages/.test(status)) break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  assert.equal(pages, 2);
+  await evaluate('document.querySelector("[data-generate-video]").click()');
+  let status = '';
+  for (let attempt = 0; attempt < 160; attempt += 1) {
+    status = await evaluate('document.querySelector("[data-studio-status]").textContent');
+    if (/Video ready|failed/.test(status)) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.match(status, /Video ready with audio/);
+  const blob = await evaluate(`(async () => {
+    const download = document.querySelector('[data-download-video]');
+    if (!download.dataset.videoUrl) return { url: false };
+    const file = await (await fetch(download.dataset.videoUrl)).blob();
+    const head = new TextDecoder('latin1').decode(new Uint8Array(await file.arrayBuffer()).slice(0, 300000));
+    return { url: true, size: file.size, type: file.type, hasOpus: head.includes('A_OPUS'), hasVp9: head.includes('V_VP9') };
+  })()`);
+  assert.equal(blob.url, true);
+  assert.ok(blob.size > 50_000);
+  assert.equal(blob.hasOpus, true);
+  assert.equal(blob.hasVp9, true);
+  console.log(JSON.stringify({ pages, status, blob }, null, 2));
+  socket.close();
+} finally {
+  chrome.kill('SIGKILL');
+  server.close();
+  try { rmSync(profile, { recursive: true, force: true }); } catch {}
+  if (stderr.includes('FATAL')) console.error(stderr);
+}

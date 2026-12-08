@@ -16,6 +16,7 @@ export interface BrowserSoundBackendOptions {
  */
 export class SpessaSynthBrowserBackend implements SoundBackend {
   private synth: WorkletSynthesizer | null = null;
+  private readonly outputNodes = new Set<AudioNode>();
   private readonly options: Required<Pick<BrowserSoundBackendOptions, "soundBankId" | "maxVoices">> & Pick<BrowserSoundBackendOptions, "workletUrl">;
 
   constructor(
@@ -37,6 +38,7 @@ export class SpessaSynthBrowserBackend implements SoundBackend {
     try {
       await synth.isReady;
       synth.connect(this.context.destination);
+      for (const node of this.outputNodes) synth.connect(node);
       synth.setSystemParameter("voiceCap", this.options.maxVoices);
       await synth.soundBankManager.addSoundBank(bytes, this.options.soundBankId);
       this.synth = synth;
@@ -83,9 +85,16 @@ export class SpessaSynthBrowserBackend implements SoundBackend {
     this.synth?.stopAll(true);
   }
 
+  connectOutput(node: AudioNode): void {
+    if (this.outputNodes.has(node)) return;
+    this.outputNodes.add(node);
+    this.synth?.connect(node);
+  }
+
   unload(): void {
     this.synth?.destroy();
     this.synth = null;
+    this.outputNodes.clear();
   }
 
   listPresets(): readonly SoundFontPreset[] {

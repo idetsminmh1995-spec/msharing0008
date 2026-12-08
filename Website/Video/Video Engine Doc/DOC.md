@@ -59,3 +59,11 @@ Verification: **7/7** Video adapter tests pass.
 The exported WebM therefore advances through the whole score instead of holding page 1. The Video Engine adapter has no duplicate parser or renderer; the Web host only selects a page and draws its engine SVG.
 
 The Web copy is guarded by a Video adapter test that compares it byte-for-byte with `Website/Video/Video Engine/notation-video-adapter.js`. Verification: **8/8** Video adapter tests pass; `node --check` passes for `drum-studio.js`.
+
+## 2026-12-06 — Web export includes the Sound Engine track
+
+The Web host now records the Sound Engine output with the page timeline. A `MediaStreamAudioDestinationNode` is added to the canvas capture stream, and the selected model starts with the recorder. The page timeline still decides which Notation page is visible, so the Video composition and the audio share the same score and start time.
+
+Checked end-to-end with `Website/Web/test-create-video-browser.mjs`: 2 pages, a video/webm;codecs=vp9 blob, `A_OPUS` and `V_VP9` tracks present, and status `Video ready with audio`. Drum visuals and a dedicated Video Engine encoder remain outside this slice.
+
+Verification: Video adapter **8/8**, Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**.

@@ -102,3 +102,18 @@ test("Phase 5 provides deterministic repeated-play, pause/resume, seek, and stop
   assert.equal(scheduled.length, 0);
   assert.throws(() => engine.seek(-1), /INVALID_SEEK_POSITION/);
 });
+
+test("SoundEngine forwards an output node to the backend", async () => {
+  let connected = null;
+  const backend = {
+    loadSoundFont: async () => {},
+    schedule: () => {},
+    stop: () => {},
+    unload: () => {},
+    connectOutput: (node) => { connected = node; },
+  };
+  const engine = new SoundEngine({ load: async () => new ArrayBuffer(8) }, backend);
+  const node = { channelCount: 2 };
+  engine.connectOutput(node);
+  assert.equal(connected, node);
+});

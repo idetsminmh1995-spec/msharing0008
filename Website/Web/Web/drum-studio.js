@@ -69,6 +69,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
   let soundAudioContext = null;
+  let exportAudioDestination = null;
   let soundEngine = null;
   let soundLoadPromise = null;
 
@@ -348,13 +349,27 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
         drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], pageIndex + 1, images.length);
       };
       drawAt(0);
+      let exportEngine = null;
+      try {
+        exportEngine = await ensureSoundEngine();
+        exportAudioDestination ??= soundAudioContext.createMediaStreamDestination();
+        exportEngine.connectOutput(exportAudioDestination);
+      } catch (audioError) {
+        if (status) status.textContent = `Video export will be silent: ${audioError?.message || "Sound Engine could not be prepared."}`;
+      }
       const stream = canvas.captureStream(30);
+      if (exportAudioDestination) {
+        for (const track of exportAudioDestination.stream.getAudioTracks()) stream.addTrack(track);
+      }
       const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
       const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
       const chunks = [];
       recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
       const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
       recorder.start(250);
+      if (exportEngine && currentNotationDocument) {
+        exportEngine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
+      }
       const started = performance.now();
       await new Promise((resolve) => {
         const drawNext = () => {
@@ -367,6 +382,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       });
       recorder.stop();
       await stopped;
+      exportEngine?.stop();
       if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
       generatedVideoUrl = URL.createObjectURL(new Blob(chunks, { type: mimeType }));
       if (download) {
@@ -374,7 +390,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
         download.dataset.videoUrl = generatedVideoUrl;
         download.dataset.videoName = `msharing-drum-${(fields.ratio?.value || "16:9").replace(":", "x")}.webm`;
       }
-      if (status) status.textContent = "Video ready. Download video is enabled.";
+      if (status) status.textContent = exportEngine ? "Video ready with audio. Download video is enabled." : "Video ready without audio. Download video is enabled.";
     } catch (error) {
       if (status) status.textContent = `Video export failed: ${error?.message || "unknown error"}`;
     } finally {

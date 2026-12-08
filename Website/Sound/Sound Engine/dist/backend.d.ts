@@ -12,11 +12,13 @@ export interface BrowserSoundBackendOptions {
 export declare class SpessaSynthBrowserBackend implements SoundBackend {
     private readonly context;
     private synth;
+    private readonly outputNodes;
     private readonly options;
     constructor(context: AudioContext, options: BrowserSoundBackendOptions);
     loadSoundFont(bytes: ArrayBuffer): Promise<void>;
     schedule(event: PlaybackEvent): void;
     stop(): void;
+    connectOutput(node: AudioNode): void;
     unload(): void;
     listPresets(): readonly SoundFontPreset[];
     get loaded(): boolean;

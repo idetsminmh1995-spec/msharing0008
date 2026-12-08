@@ -65,6 +65,7 @@ export interface SoundFontPreset {
 export interface SoundBackend {
     loadSoundFont(bytes: ArrayBuffer): Promise<void>;
     listPresets?(): readonly SoundFontPreset[];
+    connectOutput?(node: AudioNode): void;
     schedule(event: PlaybackEvent): void;
     stop(): void;
     unload(): void;
@@ -114,6 +115,7 @@ export declare class SoundEngine {
     get positionSeconds(): number;
     get durationSeconds(): number;
     get presets(): readonly SoundFontPreset[];
+    connectOutput(node: AudioNode): void;
     get error(): Error | null;
 }
 export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";
