@@ -275,6 +275,18 @@ test("a cue note gets a reduced notehead", () => {
   assert.equal(result.events[0].noteheads[0].scale, 0.7);
 });
 
+test("a MusicXML note-size scales a cue notehead", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), cue: true, noteSize: 0.8 }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.events[0].noteheads[0].scale, 0.8);
+  assert.equal(result.events[0].flags.length, 0);
+});
+
 test("chord accidentals get one collision-free column per tone", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

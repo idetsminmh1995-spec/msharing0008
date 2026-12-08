@@ -224,3 +224,9 @@ test("delayed and vertical turns keep their MusicXML ornament names", () => {
   const parsed = readMusicXml(source);
   assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].ornaments, ["delayed-inverted-turn", "vertical-turn"]);
 });
+
+test("MusicXML note-size is parsed as a scale", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><cue/><note-size type="cue">80</note-size></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.equal(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].noteSize, 0.8);
+});

@@ -557,6 +557,13 @@ format-matrix checks are in the suite.
   entry, so a shared display pitch no longer always resolves to the first
   head-bearing GM key.
 
+## 5aj. 2026-12-07 MusicXML note-size
+
+- **`<note-size>` scales the reduced note.** Its percentage is parsed into
+  `NoteEvent.noteSize` / `ChordEvent.noteSize` (clamped 0.1-1), and layout uses
+  that scale for the notehead, stem and flag instead of the fixed 0.7 cue/grace
+  default. A file that states 80% therefore draws at 0.8.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main

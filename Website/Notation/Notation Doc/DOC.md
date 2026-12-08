@@ -686,3 +686,11 @@ MusicXML percussion without `<midi-unpitched>` now passes its `<notehead>` into
 plain-head entry, so a shared display pitch is resolved by the stated head.
 
 Verification: `npm test` passes **108/108** tests.
+
+## 2026-12-07 — MusicXML note-size
+
+`<note-size>` is parsed into `NoteEvent.noteSize` / `ChordEvent.noteSize`
+(clamped 0.1-1), and layout applies it to the notehead, stem and flag. A cue
+note that states 80% now draws at 0.8 instead of the fixed 0.7 default.
+
+Verification: `npm test` passes **110/110** tests.

@@ -65,6 +65,7 @@ export interface NoteInput {
   readonly notehead?: string;
   readonly beam?: string;
   readonly cue?: boolean;
+  readonly noteSize?: number;
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
   readonly string?: number;
@@ -92,6 +93,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.notehead === undefined ? {} : { notehead: input.notehead }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
     ...(input.cue === undefined ? {} : { cue: input.cue }),
+    ...(input.noteSize === undefined ? {} : { noteSize: input.noteSize }),
     ...(input.string === undefined ? {} : { string: input.string }),
     ...(input.fret === undefined ? {} : { fret: input.fret }),
   };
@@ -122,6 +124,7 @@ export interface ChordInput {
   readonly stem?: ChordEvent["stem"];
   readonly beam?: string;
   readonly cue?: boolean;
+  readonly noteSize?: number;
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
   readonly toneStrings?: readonly (number | undefined)[];

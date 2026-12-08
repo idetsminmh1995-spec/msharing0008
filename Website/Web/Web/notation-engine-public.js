@@ -16521,6 +16521,7 @@ var MSharingNotationEngine = (() => {
       ...input.notehead === void 0 ? {} : { notehead: input.notehead },
       ...input.beam === void 0 ? {} : { beam: input.beam },
       ...input.cue === void 0 ? {} : { cue: input.cue },
+      ...input.noteSize === void 0 ? {} : { noteSize: input.noteSize },
       ...input.string === void 0 ? {} : { string: input.string },
       ...input.fret === void 0 ? {} : { fret: input.fret }
     };
@@ -17480,7 +17481,7 @@ var MSharingNotationEngine = (() => {
               }
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
               const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
-              const cueScale = event.grace === true || event.cue === true ? 0.7 : 1;
+              const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
               const tablature = clef?.sign === "TAB";
               const noteheads = pitches.map((pitchValue, index) => {
                 const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
@@ -20063,6 +20064,13 @@ var MSharingNotationEngine = (() => {
       return [name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name];
     }));
   }
+  function parseNoteSize(note) {
+    const node = child(note, "note-size");
+    if (node === void 0) return void 0;
+    const percentage = Number(textOf(node).trim());
+    if (!Number.isFinite(percentage) || percentage <= 0) return void 0;
+    return Math.max(0.1, Math.min(1, percentage / 100));
+  }
   function parseTechnical(note) {
     const technical = child(child(note, "notations"), "technical");
     const string = textAt(technical, "string");
@@ -20121,6 +20129,7 @@ var MSharingNotationEngine = (() => {
     const notehead = explicitNotehead ?? drumDisplay?.notehead;
     const beam = parseBeam(note);
     const cue = child(note, "cue") !== void 0;
+    const noteSize = parseNoteSize(note);
     const technical = parseTechnical(note);
     return makeNote({
       id,
@@ -20138,6 +20147,7 @@ var MSharingNotationEngine = (() => {
       ...notehead === void 0 ? {} : { notehead },
       ...beam === void 0 ? {} : { beam },
       ...cue ? { cue: true } : {},
+      ...noteSize === void 0 ? {} : { noteSize },
       ...grace ? { grace: true } : {},
       ...graceSlash ? { graceSlash: true } : {},
       ...technical.string === void 0 ? {} : { string: technical.string },
@@ -20164,6 +20174,7 @@ var MSharingNotationEngine = (() => {
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
         ...existing.cue || next.cue ? { cue: true } : {},
+        ...(existing.noteSize ?? next.noteSize) === void 0 ? {} : { noteSize: existing.noteSize ?? next.noteSize },
         ...existing.grace || next.grace ? { grace: true } : {},
         ...existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}
       });
@@ -20186,6 +20197,7 @@ var MSharingNotationEngine = (() => {
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
         ...existing.cue || next.cue ? { cue: true } : {},
+        ...(existing.noteSize ?? next.noteSize) === void 0 ? {} : { noteSize: existing.noteSize ?? next.noteSize },
         ...existing.grace || next.grace ? { grace: true } : {},
         ...existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}
       });

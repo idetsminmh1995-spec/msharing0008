@@ -251,6 +251,14 @@ function parseOrnaments(note: XmlElement): readonly string[] {
   }));
 }
 
+function parseNoteSize(note: XmlElement): number | undefined {
+  const node = child(note, "note-size");
+  if (node === undefined) return undefined;
+  const percentage = Number(textOf(node).trim());
+  if (!Number.isFinite(percentage) || percentage <= 0) return undefined;
+  return Math.max(0.1, Math.min(1, percentage / 100));
+}
+
 function parseTechnical(note: XmlElement): { string?: number; fret?: number } {
   const technical = child(child(note, "notations"), "technical");
   const string = textAt(technical, "string");
@@ -330,6 +338,7 @@ function noteToEvent(
   const notehead = explicitNotehead ?? drumDisplay?.notehead;
   const beam = parseBeam(note);
   const cue = child(note, "cue") !== undefined;
+  const noteSize = parseNoteSize(note);
   const technical = parseTechnical(note);
   return makeNote({
     id, position, writtenDuration, pitch: parsedPitch,
@@ -344,6 +353,7 @@ function noteToEvent(
     ...(notehead === undefined ? {} : { notehead }),
     ...(beam === undefined ? {} : { beam }),
     ...(cue ? { cue: true } : {}),
+    ...(noteSize === undefined ? {} : { noteSize }),
     ...(grace ? { grace: true } : {}),
     ...(graceSlash ? { graceSlash: true } : {}),
     ...(technical.string === undefined ? {} : { string: technical.string }),
@@ -369,6 +379,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
+      ...(existing.noteSize ?? next.noteSize) === undefined ? {} : { noteSize: existing.noteSize ?? next.noteSize },
       ...(existing.grace || next.grace ? { grace: true } : {}),
       ...(existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}),
     });
@@ -389,6 +400,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
+      ...(existing.noteSize ?? next.noteSize) === undefined ? {} : { noteSize: existing.noteSize ?? next.noteSize },
       ...(existing.grace || next.grace ? { grace: true } : {}),
       ...(existing.graceSlash || next.graceSlash ? { graceSlash: true } : {}),
     });

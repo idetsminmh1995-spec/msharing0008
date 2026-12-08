@@ -1309,3 +1309,8 @@ delayed ornaments shifted past the notehead. Engine tests are **107/107**. Produ
 
 A stated `<notehead>` now disambiguates a shared drum display pitch. Engine
 tests are **108/108**. Production pages load `notation-engine-public.js?v=2026-12-07bj`.
+
+## 2026-12-07 — MusicXML note-size
+
+`<note-size>` now scales cue and grace noteheads, stems and flags. Engine tests
+are **110/110**. Production pages load `notation-engine-public.js?v=2026-12-07bk`.

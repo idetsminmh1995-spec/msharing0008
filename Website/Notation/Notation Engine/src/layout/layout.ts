@@ -502,7 +502,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
-            const cueScale = event.grace === true || event.cue === true ? 0.7 : 1;
+            const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
             const tablature = clef?.sign === "TAB";
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => {
               const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
