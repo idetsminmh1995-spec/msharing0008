@@ -322,6 +322,8 @@ The Sound Engine backend now connects the synthesizer to the audio destination; 
 
 The score surface now shows two cursors from the renderer source map: a red line that follows playback note-on events, and a blue line on the selected `[data-source-id]` event while playback is stopped. Both select the source entry's `pageIndex` before drawing, so a multi-page score uses the right page.
 
-Published as `writer-notation-workspace.js?v=ac6cb6bf307b`; the Web host is `notation-editor.js?v=ab1fe93b7b27`.
+Each Engine page is now its own A4 sheet. The host renders with an 80 x 113.1429 page (210:297) and calls `renderPageSvg()` for every `layout.pages` entry; a 40-measure Chromium run produced 2 sheets, each 880 x 1244 px (ratio 1.4133) with viewBox `0 0 80 113.1429`.
+
+Published as `writer-notation-workspace.js?v=ac6cb6bf307b` and `writer-notation-workspace.css?v=a202cffbb9b4`; the Web host is `notation-editor.js?v=78282faa18be`.
 
 Verification: Writer workspace **19/19**; Notation Engine `npm run verify` **169/169**.

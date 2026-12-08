@@ -181,6 +181,9 @@ function render() {
   scheduleSoundPreload();
 }
 
+const A4_PAGE_WIDTH = 80;
+const A4_PAGE_HEIGHT = (A4_PAGE_WIDTH * 297) / 210;
+
 function renderNotation() {
   if (!documentModel) return { title: "Untitled score", pages: [], sourceMap: [], state: "Waiting for a score" };
   if (glyphLibrary === null || notationEngine === null) {
@@ -188,14 +191,22 @@ function renderNotation() {
   }
   try {
     const canonical = toCanonicalScore(documentModel, notationEngine, { composer });
-    const rendered = notationEngine.renderScore(canonical, { glyphs: glyphLibrary, title: documentModel.title });
+    const rendered = notationEngine.renderScore(canonical, {
+      glyphs: glyphLibrary,
+      title: documentModel.title,
+      layout: { pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT },
+    });
     scoreSourceMap = rendered.sourceMap;
     const eventCount = rendered.sourceMap.length;
+    const pages = rendered.layout.pages.map((page) => ({
+      label: `Notation page ${page.index + 1} of ${rendered.layout.pages.length}`,
+      svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title }),
+    }));
     return {
       title: documentModel.title,
-      pages: [{ label: "Notation rendered by the M Sharing Notation Engine", svg: rendered.svg }],
+      pages,
       sourceMap: rendered.sourceMap,
-      state: `${eventCount} note${eventCount === 1 ? "" : "s"} rendered`,
+      state: `${eventCount} note${eventCount === 1 ? "" : "s"} rendered on ${pages.length} A4 page${pages.length === 1 ? "" : "s"}`,
     };
   } catch (error) {
     return { title: documentModel.title, pages: [], sourceMap: [], state: error instanceof Error ? error.message : String(error) };

@@ -1114,6 +1114,8 @@ The Notation Editor now starts the `ms-basic` SoundFont load 1.2 s after a score
 
 The browser Sound Engine backend now connects the synthesizer to `context.destination` after the worklet is ready. Without that call the cursor moved in silence; an isolated Chromium probe measured a time-domain peak of **0.01685** for one scheduled C4. `playScore()` no longer awaits `resume()` without a bound; if the context stays suspended, the bottom bar says audio is blocked and asks for a second Play, while the cursor still advances.
 
+The score surface now renders one A4 sheet per Engine page: `renderScore()` runs with an 80 x 113.1429 page (210:297), and each `layout.pages` entry is rendered by `renderPageSvg()`. A 40-measure Chromium run produced **2 pages**, each **880 x 1244 px** (ratio **1.4133**, the 1 px border accounts for the difference from 1.4142) with viewBox `0 0 80 113.1429`; the second sheet begins where the first fills.
+
 Two cursors now use the renderer source map:
 
 - a red playback line follows each `note-on`;
@@ -1123,6 +1125,6 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=ab1fe93b7b27`, `writer-notation-workspace.js?v=ac6cb6bf307b`, and `sound-engine.js?v=a31e9eca6375`.
+Production pages load `notation-editor.js?v=78282faa18be`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=a31e9eca6375`.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.

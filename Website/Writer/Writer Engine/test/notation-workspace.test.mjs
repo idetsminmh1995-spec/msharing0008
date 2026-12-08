@@ -61,11 +61,19 @@ test("Editor route contains the Engine score surface and no obsolete below-Heade
   assert.doesNotMatch(host, /engraveScore\(|renderScoreLayoutSvg\(/);
 });
 
-test("score pages keep the original 880px size when measures are added", async () => {
-  const css = await readFile(new URL("notation-workspace.css", writerRoot), "utf8");
-  assert.match(css, /max-width:\s*880px/);
-  assert.match(css, /\.writer-editor-score-page \{[^}]*padding:\s*12px;/);
+test("score pages are A4 sheets and each engine page gets its own sheet", async () => {
+  const [css, host] = await Promise.all([
+    readFile(new URL("notation-workspace.css", writerRoot), "utf8"),
+    readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8"),
+  ]);
+  assert.match(css, /\.writer-editor-score-page \{[^}]*width:\s*min\(100%,\s*880px\)/);
+  assert.match(css, /\.writer-editor-score-page \{[^}]*padding:\s*0;/);
   assert.match(css, /\.writer-editor-score-surface \{[^}]*padding:\s*22px 18px /);
+  assert.match(host, /const A4_PAGE_WIDTH = 80;/);
+  assert.match(host, /const A4_PAGE_HEIGHT = \(A4_PAGE_WIDTH \* 297\) \/ 210;/);
+  assert.match(host, /renderScore\(canonical, \{[\s\S]*pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT/);
+  assert.match(host, /rendered\.layout\.pages\.map\(\(page\) => \(\{/);
+  assert.match(host, /renderPageSvg\(rendered\.layout, page\.index/);
 });
 
 test("Bottom Bar is compact, fixed, and carries only Play, Pause and Stop", async () => {
