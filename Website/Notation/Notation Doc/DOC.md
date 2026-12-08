@@ -1125,7 +1125,7 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=455b227da0e4`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=0e939f2114a9`. The public Engine bundle is `notation-engine-public.js?v=eff6c7f3413b`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
+Production pages load `notation-editor.js?v=d127a77dca0b`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=aa6a76ca13cd`. The public Engine bundle is `notation-engine-public.js?v=d49b159bb053`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
 
@@ -1158,3 +1158,14 @@ Verification: Notation Engine **170/170**, Sound Engine **36/36**.
 Measured: a MIDI note at velocity 40 becomes `40/127` in both the generated event and the playback note; CC64 at tick 0 and tick 1920 becomes `start` on measure 1 and `stop` on measure 2; MusicXML volume 80 / pan -90 becomes `0.8` / `-0.5`.
 
 Verification: Notation Engine **173/173**, Sound Engine **41/41**, Writer workspace **19/19**.
+
+## 2026-12-06 — MIDI pitch bend and modulation
+
+- `MidiFile.pitchBends` now records every 14-bit pitch-wheel change (0-16383, centre 8192). The reader no longer skips status `0xE0`.
+- `midiToScore()` carries pitch wheel and CC1 modulation as `ScoreDocument.performance` events. `performanceTicksPerQuarter` fixes their tick grid at 960; `buildPlaybackTimeline()` rescales them to the caller's `ticksPerQuarter`.
+- Pitch bend is normalized to -1..1. Modulation stays 0..1. A percussion group contributes neither event.
+- The order is deterministic: tick, then part ID, then event ID.
+
+Measured: a raw MIDI track with a pitch wheel at tick 480 (file TPQ 480) produces `{tick: 960, kind: "pitch-bend", value: 0.9998779296875}` and `{tick: 960, kind: "modulation", value: 0.503937...}` on `midi-p0`; the default playback timeline reports the same ticks.
+
+Verification: Notation Engine **174/174**, Sound Engine **42/42**, Writer workspace **19/19**.

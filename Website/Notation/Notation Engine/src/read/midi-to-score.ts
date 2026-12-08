@@ -5,7 +5,7 @@ import {
   makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makeRest, makeScore,
   makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration,
 } from "../build.js";
-import type { Direction, MeasureAttributes, ScoreDocument, ScoreEvent, Voice } from "../model.js";
+import type { Direction, MeasureAttributes, PerformanceEvent, ScoreDocument, ScoreEvent, Voice } from "../model.js";
 import type { MidiFile, MidiNote } from "./midi.js";
 import { DRUM_PROFILE, profileForInstrumentName, profileForMidiProgram, type InstrumentProfile } from "../mapping/instruments.js";
 import { drumDisplayFor, drumDisplayKey, type DrumMode } from "../mapping/drums.js";
@@ -293,6 +293,36 @@ function pedalDirectionsForGroup(
   return result;
 }
 
+
+const SCORE_TICKS_PER_QUARTER = 960;
+
+function performanceForGroup(midi: MidiFile, group: NoteGroup, partId: string): PerformanceEvent[] {
+  if (group.percussion) return [];
+  const scale = SCORE_TICKS_PER_QUARTER / midi.ticksPerQuarter;
+  const events: PerformanceEvent[] = [];
+  for (const change of midi.controllerChanges ?? []) {
+    if (change.track !== group.track || change.channel !== group.channel || change.controller !== 1) continue;
+    events.push({
+      id: `midi-mod-${change.track}-${change.channel}-${change.tick}`,
+      partId,
+      tick: Math.round(change.tick * scale),
+      kind: "modulation",
+      value: Math.max(0, Math.min(1, change.value / 127)),
+    });
+  }
+  for (const bend of midi.pitchBends ?? []) {
+    if (bend.track !== group.track || bend.channel !== group.channel) continue;
+    events.push({
+      id: `midi-bend-${bend.track}-${bend.channel}-${bend.tick}`,
+      partId,
+      tick: Math.round(bend.tick * scale),
+      kind: "pitch-bend",
+      value: Math.max(-1, Math.min(1, (bend.value - 8192) / 8192)),
+    });
+  }
+  return events;
+}
+
 /** Convert a bounded MIDI timeline into a notation preview. */
 export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): ScoreDocument {
   const mode: DrumMode = midi.drumMode ?? "gm";
@@ -384,6 +414,9 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
       staves: [makeStaff({ id: `midi-p${partIndex}-s1`, number: 1, measures })],
     });
   });
+  const performance = groups
+    .flatMap((group, index) => performanceForGroup(midi, group, `midi-p${index}`))
+    .sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
   return makeScore({
     id: "midi-score",
     title: options.title ?? "MIDI preview",
@@ -399,5 +432,6 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
       });
     }),
     parts,
+    ...(performance.length === 0 ? {} : { performance, performanceTicksPerQuarter: SCORE_TICKS_PER_QUARTER }),
   });
 }

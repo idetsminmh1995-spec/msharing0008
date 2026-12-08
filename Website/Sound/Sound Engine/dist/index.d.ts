@@ -30,7 +30,7 @@ export interface PlaybackDiagnostic {
     readonly eventId?: string;
 }
 export interface PlaybackEvent {
-    readonly type: "note-on" | "note-off" | "controller-change";
+    readonly type: "note-on" | "note-off" | "controller-change" | "pitch-bend";
     readonly partId: string;
     readonly eventId: string;
     readonly channel: number;

@@ -652,7 +652,9 @@ function buildPlaybackTimeline(score, options = {}) {
     return { index: occurrence.measureIndex, number: measure?.number ?? String(occurrence.measureIndex + 1), occurrence: occurrence.occurrence, startTick: occurrence.startTick, durationTicks: occurrence.durationTicks };
   });
   const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
-  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, tracks, notes, diagnostics };
+  const performanceTicksPerQuarter = score.performanceTicksPerQuarter ?? tpq;
+  const performanceEvents = (score.performance ?? []).map((event) => ({ ...event, tick: Math.round(event.tick * tpq / performanceTicksPerQuarter) })).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
+  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, tracks, notes, diagnostics };
 }
 
 // node_modules/stb-vorbis/dist/index.js
@@ -22195,6 +22197,11 @@ var SpessaSynthBrowserBackend = class {
       synth.controllerChange(event.channel, event.controller ?? 0, event.value ?? 0, options);
       return;
     }
+    if (event.type === "pitch-bend") {
+      const bend = Math.max(-1, Math.min(1, event.value ?? 0));
+      synth.pitchWheel(event.channel, Math.round(8192 + bend * 8191), options);
+      return;
+    }
     if (event.type === "note-on") {
       if (event.volume !== void 0) {
         synth.controllerChange(event.channel, 7, Math.round(Math.max(0, Math.min(1, event.volume)) * 127), options);
@@ -22240,7 +22247,7 @@ var DeterministicToneBackend = class {
   schedule(event) {
     if (!this.loaded)
       throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
-    if (event.type === "controller-change") {
+    if (event.type === "controller-change" || event.type === "pitch-bend") {
       this.scheduled.push(event);
       return;
     }
@@ -22812,13 +22819,40 @@ function buildPlaybackEventsFromTimeline(score, options) {
       }
     }
   }
+  for (const performance2 of timeline.performanceEvents ?? []) {
+    const part = partById.get(performance2.partId);
+    if (part === void 0)
+      continue;
+    const instrument = instrumentFor(score, part);
+    if (instrument?.percussion === true)
+      continue;
+    const channel = channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+    const program = programFor(instrument);
+    const bank = instrument?.midiBank;
+    const base = {
+      partId: part.id,
+      eventId: performance2.id,
+      channel,
+      program,
+      ...bank === void 0 ? {} : { bank },
+      midiNote: 0,
+      timeSeconds: atTick(performance2.tick),
+      durationSeconds: 0,
+      velocity: 0
+    };
+    if (performance2.kind === "modulation") {
+      events.push({ ...base, type: "controller-change", controller: 1, value: Math.round(Math.max(0, Math.min(1, performance2.value)) * 127) });
+    } else {
+      events.push({ ...base, type: "pitch-bend", value: Math.max(-1, Math.min(1, performance2.value)) });
+    }
+  }
+  const typeRank = (event) => event.type === "note-off" ? 0 : event.type === "controller-change" ? 1 : event.type === "pitch-bend" ? 2 : 3;
   events.sort((left, right) => {
     const time = left.timeSeconds - right.timeSeconds;
     if (time !== 0)
       return time;
-    if (left.type !== right.type)
-      return left.type === "note-off" ? -1 : 1;
-    return left.midiNote - right.midiNote;
+    const order = typeRank(left) - typeRank(right);
+    return order !== 0 ? order : left.midiNote - right.midiNote;
   });
   return { events, diagnostics };
 }
@@ -22889,13 +22923,13 @@ function legacyBuildPlaybackEvents(score, options = {}) {
       }
     }
   }
+  const typeRank = (event) => event.type === "note-off" ? 0 : event.type === "controller-change" ? 1 : event.type === "pitch-bend" ? 2 : 3;
   events.sort((left, right) => {
     const time = left.timeSeconds - right.timeSeconds;
     if (time !== 0)
       return time;
-    if (left.type !== right.type)
-      return left.type === "note-off" ? -1 : 1;
-    return left.midiNote - right.midiNote;
+    const order = typeRank(left) - typeRank(right);
+    return order !== 0 ? order : left.midiNote - right.midiNote;
   });
   return { events, diagnostics };
 }
@@ -22933,9 +22967,10 @@ var SoundEngine = class {
   scheduleFrom(positionSeconds) {
     const activeControllers = /* @__PURE__ */ new Map();
     for (const event of this.playbackEvents) {
-      if (event.type !== "controller-change" || event.timeSeconds >= positionSeconds)
+      if (event.type !== "controller-change" && event.type !== "pitch-bend" || event.timeSeconds >= positionSeconds)
         continue;
-      activeControllers.set(`${event.partId}:${event.channel}:${event.controller}`, event);
+      const key = event.type === "pitch-bend" ? `${event.partId}:${event.channel}:bend` : `${event.partId}:${event.channel}:${event.controller}`;
+      activeControllers.set(key, event);
     }
     for (const event of activeControllers.values()) {
       this.backend.schedule({ ...event, timeSeconds: 0 });

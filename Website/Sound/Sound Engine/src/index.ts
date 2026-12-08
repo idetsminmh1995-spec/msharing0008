@@ -99,7 +99,7 @@ export interface PlaybackDiagnostic {
 }
 
 export interface PlaybackEvent {
-  readonly type: "note-on" | "note-off" | "controller-change";
+  readonly type: "note-on" | "note-off" | "controller-change" | "pitch-bend";
   readonly partId: string;
   readonly eventId: string;
   readonly channel: number;
@@ -566,11 +566,31 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
       }
     }
   }
+  for (const performance of timeline.performanceEvents ?? []) {
+    const part = partById.get(performance.partId);
+    if (part === undefined) continue;
+    const instrument = instrumentFor(score, part);
+    if (instrument?.percussion === true) continue;
+    const channel = channelByPart.get(part.id) ?? instrument?.midiChannel ?? 0;
+    const program = programFor(instrument);
+    const bank = instrument?.midiBank;
+    const base = {
+      partId: part.id, eventId: performance.id, channel, program,
+      ...(bank === undefined ? {} : { bank }), midiNote: 0,
+      timeSeconds: atTick(performance.tick), durationSeconds: 0, velocity: 0,
+    };
+    if (performance.kind === "modulation") {
+      events.push({ ...base, type: "controller-change", controller: 1, value: Math.round(Math.max(0, Math.min(1, performance.value)) * 127) });
+    } else {
+      events.push({ ...base, type: "pitch-bend", value: Math.max(-1, Math.min(1, performance.value)) });
+    }
+  }
+  const typeRank = (event: PlaybackEvent): number => event.type === "note-off" ? 0 : event.type === "controller-change" ? 1 : event.type === "pitch-bend" ? 2 : 3;
   events.sort((left, right) => {
     const time = left.timeSeconds - right.timeSeconds;
     if (time !== 0) return time;
-    if (left.type !== right.type) return left.type === "note-off" ? -1 : 1;
-    return left.midiNote - right.midiNote;
+    const order = typeRank(left) - typeRank(right);
+    return order !== 0 ? order : left.midiNote - right.midiNote;
   });
   return { events, diagnostics };
 }
@@ -636,11 +656,12 @@ function legacyBuildPlaybackEvents(score: any, options: PlaybackOptions = {}): P
       }
     }
   }
+  const typeRank = (event: PlaybackEvent): number => event.type === "note-off" ? 0 : event.type === "controller-change" ? 1 : event.type === "pitch-bend" ? 2 : 3;
   events.sort((left, right) => {
     const time = left.timeSeconds - right.timeSeconds;
     if (time !== 0) return time;
-    if (left.type !== right.type) return left.type === "note-off" ? -1 : 1;
-    return left.midiNote - right.midiNote;
+    const order = typeRank(left) - typeRank(right);
+    return order !== 0 ? order : left.midiNote - right.midiNote;
   });
   return { events, diagnostics };
 }
@@ -696,8 +717,9 @@ export class SoundEngine {
   private scheduleFrom(positionSeconds: number): void {
     const activeControllers = new Map<string, PlaybackEvent>();
     for (const event of this.playbackEvents) {
-      if (event.type !== "controller-change" || event.timeSeconds >= positionSeconds) continue;
-      activeControllers.set(`${event.partId}:${event.channel}:${event.controller}`, event);
+      if ((event.type !== "controller-change" && event.type !== "pitch-bend") || event.timeSeconds >= positionSeconds) continue;
+      const key = event.type === "pitch-bend" ? `${event.partId}:${event.channel}:bend` : `${event.partId}:${event.channel}:${event.controller}`;
+      activeControllers.set(key, event);
     }
     for (const event of activeControllers.values()) {
       this.backend.schedule({ ...event, timeSeconds: 0 });

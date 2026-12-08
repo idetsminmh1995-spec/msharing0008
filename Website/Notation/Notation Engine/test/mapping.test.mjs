@@ -409,3 +409,21 @@ test("MusicXML part volume and pan reach the score instrument", () => {
   assert.equal(instrument.midiVolume, 0.8);
   assert.equal(instrument.midiPan, -0.5);
 });
+
+test("MIDI pitch bend and modulation are read and carried into playback", () => {
+  const bytes = [];
+  const u16 = (value) => bytes.push((value >> 8) & 255, value & 255);
+  const u32 = (value) => bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255);
+  const track = [0x00, 0x90, 0x30, 0x64, 0x83, 0x60, 0x80, 0x30, 0x40, 0x00, 0xe0, 0x7f, 0x7f, 0x00, 0xb0, 0x01, 0x40, 0x00, 0xff, 0x2f, 0x00];
+  bytes.push(0x4d, 0x54, 0x68, 0x64); u32(6); u16(0); u16(1); u16(480);
+  bytes.push(0x4d, 0x54, 0x72, 0x6b); u32(track.length); bytes.push(...track);
+  const parsed = readMidiFile(new Uint8Array(bytes));
+  assert.deepEqual(parsed.midi.pitchBends, [{ track: 0, channel: 0, tick: 480, value: 16383 }]);
+  const score = midiToScore(parsed.midi);
+  assert.deepEqual(score.performance, [
+    { id: "midi-bend-0-0-480", partId: "midi-p0", tick: 960, kind: "pitch-bend", value: 16383 / 8192 - 1 },
+    { id: "midi-mod-0-0-480", partId: "midi-p0", tick: 960, kind: "modulation", value: 64 / 127 },
+  ]);
+  assert.deepEqual(buildPlaybackTimeline(score).performanceEvents, score.performance);
+  assert.deepEqual(buildPlaybackTimeline(score, { ticksPerQuarter: 480 }).performanceEvents.map(({ tick }) => tick), [480, 480]);
+});

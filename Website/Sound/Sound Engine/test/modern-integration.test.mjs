@@ -215,3 +215,14 @@ test("SoundEngine restores a held controller when seeking into its span", async 
     { controller: 64, value: 0, timeSeconds: 0.5 },
   ]);
 });
+
+test("modern scores forward pitch bend and modulation performance events", () => {
+  const score = modernScore(note());
+  score.performance = [
+    { id: "bend", partId: "p1", tick: 0, kind: "pitch-bend", value: 0.5 },
+    { id: "mod", partId: "p1", tick: 480, kind: "modulation", value: 0.5 },
+  ];
+  const events = buildPlaybackEvents(score).events;
+  assert.deepEqual(events.filter(({ type }) => type === "pitch-bend").map(({ value, timeSeconds }) => ({ value, timeSeconds })), [{ value: 0.5, timeSeconds: 0 }]);
+  assert.deepEqual(events.filter(({ type, controller }) => type === "controller-change" && controller === 1).map(({ value, timeSeconds }) => ({ value, timeSeconds })), [{ value: 64, timeSeconds: 0.25 }]);
+});

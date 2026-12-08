@@ -3,8 +3,8 @@ import type { Diagnostic, Measure, Part, ScoreDocument, Tempo } from "../model.j
 import type { Pitch } from "../pitch.js";
 import { endingPasses } from "../repeats.js";
 import type {
-  KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackTimeline, PlaybackTrack, TempoEvent,
-  TimeSignatureEvent,
+  KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTimeline, PlaybackTrack,
+  TempoEvent, TimeSignatureEvent,
 } from "./types.js";
 
 export const TICKS_PER_QUARTER = 960;
@@ -306,5 +306,9 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
     return { index: occurrence.measureIndex, number: measure?.number ?? String(occurrence.measureIndex + 1), occurrence: occurrence.occurrence, startTick: occurrence.startTick, durationTicks: occurrence.durationTicks };
   });
   const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
-  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, tracks, notes, diagnostics };
+  const performanceTicksPerQuarter = score.performanceTicksPerQuarter ?? tpq;
+  const performanceEvents: PlaybackPerformanceEvent[] = (score.performance ?? [])
+    .map((event) => ({ ...event, tick: Math.round((event.tick * tpq) / performanceTicksPerQuarter) }))
+    .sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
+  return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, tracks, notes, diagnostics };
 }

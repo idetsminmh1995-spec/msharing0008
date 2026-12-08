@@ -56,6 +56,11 @@ export class SpessaSynthBrowserBackend implements SoundBackend {
       synth.controllerChange(event.channel, (event.controller ?? 0) as SynthController, event.value ?? 0, options);
       return;
     }
+    if (event.type === "pitch-bend") {
+      const bend = Math.max(-1, Math.min(1, event.value ?? 0));
+      synth.pitchWheel(event.channel, Math.round(8192 + bend * 8191), options);
+      return;
+    }
     if (event.type === "note-on") {
       if (event.volume !== undefined) {
         synth.controllerChange(event.channel, 7, Math.round(Math.max(0, Math.min(1, event.volume)) * 127), options);
@@ -121,7 +126,7 @@ export class DeterministicToneBackend implements SoundBackend {
 
   schedule(event: PlaybackEvent): void {
     if (!this.loaded) throw new Error("SOUNDFONT_BACKEND_NOT_LOADED");
-    if (event.type === "controller-change") {
+    if (event.type === "controller-change" || event.type === "pitch-bend") {
       this.scheduled.push(event);
       return;
     }

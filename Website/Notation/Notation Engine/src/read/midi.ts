@@ -44,6 +44,14 @@ export interface MidiControllerChange {
   readonly value: number;
 }
 
+export interface MidiPitchBend {
+  readonly track: number;
+  readonly channel: number;
+  readonly tick: number;
+  /** 14-bit value: 0 is the lowest bend, 8192 is centre, 16383 is the highest. */
+  readonly value: number;
+}
+
 export interface MidiTrack {
   readonly index: number;
   readonly name?: string;
@@ -61,6 +69,7 @@ export interface MidiFile {
   readonly keySignatures: readonly MidiKeySignature[];
   readonly programChanges?: readonly MidiProgramChange[];
   readonly controllerChanges?: readonly MidiControllerChange[];
+  readonly pitchBends?: readonly MidiPitchBend[];
 }
 
 class Reader {
@@ -98,7 +107,7 @@ class Reader {
   }
 }
 
-function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], controllerChanges: MidiControllerChange[], diagnostics: Diagnostic[], drumMode: { value?: DrumMode }): MidiTrack {
+function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], controllerChanges: MidiControllerChange[], pitchBends: MidiPitchBend[], diagnostics: Diagnostic[], drumMode: { value?: DrumMode }): MidiTrack {
   let tick = 0;
   let runningStatus: number | undefined;
   let name: string | undefined;
@@ -174,7 +183,13 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
       }
       continue;
     }
-    if (kind === 0xa0 || kind === 0xe0) { reader.skip(2); continue; }
+    if (kind === 0xe0) {
+      const least = reader.byte();
+      const most = reader.byte();
+      pitchBends.push({ track: trackIndex, channel, tick, value: (most << 7) | least });
+      continue;
+    }
+    if (kind === 0xa0) { reader.skip(2); continue; }
     if (kind === 0xd0) { reader.skip(1); continue; }
     throw new RangeError(`Unsupported MIDI status 0x${status.toString(16)}`);
   }
@@ -221,6 +236,7 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
     const keySignatures: MidiKeySignature[] = [];
     const programChanges: MidiProgramChange[] = [];
     const controllerChanges: MidiControllerChange[] = [];
+    const pitchBends: MidiPitchBend[] = [];
     const tracks: MidiTrack[] = [];
     const drumMode: { value?: DrumMode } = {};
     for (let index = 0; index < trackCount; index += 1) {
@@ -230,10 +246,10 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
       if (id !== 0x4d54726b) throw new RangeError("Expected a MIDI MTrk chunk");
       const end = reader.offset + length;
       if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics, drumMode));
+      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, pitchBends, diagnostics, drumMode));
       reader.offset = end;
     }
-    return { format: "midi", midi: { format, ...(drumMode.value === undefined ? {} : { drumMode: drumMode.value }), ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
+    return { format: "midi", midi: { format, ...(drumMode.value === undefined ? {} : { drumMode: drumMode.value }), ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, pitchBends }, diagnostics };
   } catch (error) {
     diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
     return { format: "midi", diagnostics };

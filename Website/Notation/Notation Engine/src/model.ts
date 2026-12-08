@@ -280,6 +280,14 @@ export interface PartGroup {
   readonly partIds: readonly string[];
 }
 
+export interface PerformanceEvent {
+  readonly id: string;
+  readonly partId: string;
+  readonly tick: number;
+  readonly kind: "pitch-bend" | "modulation";
+  readonly value: number;
+}
+
 export interface ScoreDocument {
   readonly schemaVersion: typeof SCHEMA_VERSION;
   readonly id: string;
@@ -291,4 +299,6 @@ export interface ScoreDocument {
   readonly instruments: readonly Instrument[];
   readonly parts: readonly Part[];
   readonly partGroups?: readonly PartGroup[];
+  readonly performance?: readonly PerformanceEvent[];
+  readonly performanceTicksPerQuarter?: number;
 }

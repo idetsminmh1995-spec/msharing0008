@@ -160,3 +160,15 @@ Verification: Sound Engine **36/36**, Notation Engine **170/170**.
 Measured: a score with `velocity: 0.4` produces a note-on at 0.4 instead of the mf default; pedal start/stop at 0 s and 1 s produces `[64,127]` and `[64,0]`; `midiVolume: 0.8`, `midiPan: -0.5` reach the note-on event unchanged.
 
 Verification: Sound Engine **41/41**, Notation Engine **173/173**.
+
+## 2026-12-06 — Pitch bend and modulation
+
+- `buildPlaybackEventsFromTimeline()` reads `PlaybackTimeline.performanceEvents`. A `pitch-bend` becomes a `pitch-bend` playback event with a -1..1 value; a `modulation` becomes controller 1 with a 0-127 value.
+- `SpessaSynthBrowserBackend` maps the bend to `synth.pitchWheel(channel, 8192 + value * 8191)`. `DeterministicToneBackend` records both non-note event types without touching active notes.
+- Seeking restores the last controller and pitch-bend values before the seek point, so a held bend or modulation does not reset to centre.
+- Percussion parts skip performance events.
+- Event ordering at one timestamp is: note-off, controller change, pitch bend, note-on.
+
+Measured: `{kind: "pitch-bend", value: 0.5}` at tick 0 produces a pitch-bend event at 0 s with value 0.5; `{kind: "modulation", value: 0.5}` at tick 480 produces controller 1, value 64, at 0.25 s.
+
+Verification: Sound Engine **42/42**, Notation Engine **174/174**.

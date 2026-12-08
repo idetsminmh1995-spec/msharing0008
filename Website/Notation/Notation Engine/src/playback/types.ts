@@ -56,6 +56,14 @@ export interface KeySignatureEvent {
   readonly key: KeySignature;
 }
 
+export interface PlaybackPerformanceEvent {
+  readonly id: string;
+  readonly partId: string;
+  readonly tick: number;
+  readonly kind: "pitch-bend" | "modulation";
+  readonly value: number;
+}
+
 export interface PlaybackMeasure {
   readonly index: number;
   readonly number: string;
@@ -72,6 +80,7 @@ export interface PlaybackTimeline {
   readonly timeSignatureEvents: readonly TimeSignatureEvent[];
   readonly keySignatureEvents: readonly KeySignatureEvent[];
   readonly measures: readonly PlaybackMeasure[];
+  readonly performanceEvents: readonly PlaybackPerformanceEvent[];
   readonly tracks: readonly PlaybackTrack[];
   readonly notes: readonly PlaybackNote[];
   readonly diagnostics: readonly Diagnostic[];

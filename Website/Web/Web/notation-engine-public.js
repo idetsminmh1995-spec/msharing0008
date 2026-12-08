@@ -16626,7 +16626,9 @@ var MSharingNotationEngine = (() => {
       ...input.copyright === void 0 ? {} : { copyright: input.copyright },
       instruments: input.instruments ?? [],
       parts: input.parts,
-      ...input.partGroups === void 0 ? {} : { partGroups: input.partGroups }
+      ...input.partGroups === void 0 ? {} : { partGroups: input.partGroups },
+      ...input.performance === void 0 ? {} : { performance: input.performance },
+      ...input.performanceTicksPerQuarter === void 0 ? {} : { performanceTicksPerQuarter: input.performanceTicksPerQuarter }
     };
   }
 
@@ -20721,7 +20723,7 @@ var MSharingNotationEngine = (() => {
       this.offset += count;
     }
   };
-  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics, drumMode) {
+  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, pitchBends, diagnostics, drumMode) {
     let tick = 0;
     let runningStatus;
     let name;
@@ -20800,7 +20802,13 @@ var MSharingNotationEngine = (() => {
         }
         continue;
       }
-      if (kind === 160 || kind === 224) {
+      if (kind === 224) {
+        const least = reader.byte();
+        const most = reader.byte();
+        pitchBends.push({ track: trackIndex, channel, tick, value: most << 7 | least });
+        continue;
+      }
+      if (kind === 160) {
         reader.skip(2);
         continue;
       }
@@ -20850,6 +20858,7 @@ var MSharingNotationEngine = (() => {
       const keySignatures = [];
       const programChanges = [];
       const controllerChanges = [];
+      const pitchBends = [];
       const tracks = [];
       const drumMode = {};
       for (let index = 0; index < trackCount; index += 1) {
@@ -20859,10 +20868,10 @@ var MSharingNotationEngine = (() => {
         if (id !== 1297379947) throw new RangeError("Expected a MIDI MTrk chunk");
         const end = reader.offset + length;
         if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics, drumMode));
+        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, pitchBends, diagnostics, drumMode));
         reader.offset = end;
       }
-      return { format: "midi", midi: { format, ...drumMode.value === void 0 ? {} : { drumMode: drumMode.value }, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
+      return { format: "midi", midi: { format, ...drumMode.value === void 0 ? {} : { drumMode: drumMode.value }, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, pitchBends }, diagnostics };
     } catch (error) {
       diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
       return { format: "midi", diagnostics };
@@ -22133,6 +22142,33 @@ var MSharingNotationEngine = (() => {
     }
     return result;
   }
+  var SCORE_TICKS_PER_QUARTER = 960;
+  function performanceForGroup(midi, group, partId) {
+    if (group.percussion) return [];
+    const scale = SCORE_TICKS_PER_QUARTER / midi.ticksPerQuarter;
+    const events = [];
+    for (const change of midi.controllerChanges ?? []) {
+      if (change.track !== group.track || change.channel !== group.channel || change.controller !== 1) continue;
+      events.push({
+        id: `midi-mod-${change.track}-${change.channel}-${change.tick}`,
+        partId,
+        tick: Math.round(change.tick * scale),
+        kind: "modulation",
+        value: Math.max(0, Math.min(1, change.value / 127))
+      });
+    }
+    for (const bend of midi.pitchBends ?? []) {
+      if (bend.track !== group.track || bend.channel !== group.channel) continue;
+      events.push({
+        id: `midi-bend-${bend.track}-${bend.channel}-${bend.tick}`,
+        partId,
+        tick: Math.round(bend.tick * scale),
+        kind: "pitch-bend",
+        value: Math.max(-1, Math.min(1, (bend.value - 8192) / 8192))
+      });
+    }
+    return events;
+  }
   function midiToScore(midi, options = {}) {
     const mode = midi.drumMode ?? "gm";
     const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
@@ -22226,6 +22262,7 @@ var MSharingNotationEngine = (() => {
         staves: [makeStaff({ id: `midi-p${partIndex}-s1`, number: 1, measures })]
       });
     });
+    const performance = groups.flatMap((group, index) => performanceForGroup(midi, group, `midi-p${index}`)).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
     return makeScore({
       id: "midi-score",
       title: options.title ?? "MIDI preview",
@@ -22240,7 +22277,8 @@ var MSharingNotationEngine = (() => {
           ...group === void 0 ? {} : { midiChannel: group.percussion ? 9 : group.channel }
         });
       }),
-      parts
+      parts,
+      ...performance.length === 0 ? {} : { performance, performanceTicksPerQuarter: SCORE_TICKS_PER_QUARTER }
     });
   }
 
@@ -22556,7 +22594,9 @@ var MSharingNotationEngine = (() => {
       return { index: occurrence.measureIndex, number: measure?.number ?? String(occurrence.measureIndex + 1), occurrence: occurrence.occurrence, startTick: occurrence.startTick, durationTicks: occurrence.durationTicks };
     });
     const durationTicks = occurrences.reduce((end, occurrence) => Math.max(end, occurrence.startTick + occurrence.durationTicks), 0);
-    return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, tracks, notes, diagnostics };
+    const performanceTicksPerQuarter = score.performanceTicksPerQuarter ?? tpq;
+    const performanceEvents = (score.performance ?? []).map((event) => ({ ...event, tick: Math.round(event.tick * tpq / performanceTicksPerQuarter) })).sort((left, right) => left.tick - right.tick || left.partId.localeCompare(right.partId) || left.id.localeCompare(right.id));
+    return { version: "0.1.0", ticksPerQuarter: tpq, durationTicks, tempoEvents, timeSignatureEvents, keySignatureEvents, measures: playbackMeasures, performanceEvents, tracks, notes, diagnostics };
   }
 
   // src/index.ts

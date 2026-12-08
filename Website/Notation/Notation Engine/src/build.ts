@@ -259,6 +259,8 @@ export function makeScore(input: {
   readonly instruments?: readonly Instrument[];
   readonly parts: readonly Part[];
   readonly partGroups?: readonly import("./model.js").PartGroup[];
+  readonly performance?: readonly import("./model.js").PerformanceEvent[];
+  readonly performanceTicksPerQuarter?: number;
 }): ScoreDocument {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -271,6 +273,8 @@ export function makeScore(input: {
     instruments: input.instruments ?? [],
     parts: input.parts,
     ...(input.partGroups === undefined ? {} : { partGroups: input.partGroups }),
+    ...(input.performance === undefined ? {} : { performance: input.performance }),
+    ...(input.performanceTicksPerQuarter === undefined ? {} : { performanceTicksPerQuarter: input.performanceTicksPerQuarter }),
   };
 }
 
