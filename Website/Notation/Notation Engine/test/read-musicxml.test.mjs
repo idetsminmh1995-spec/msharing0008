@@ -177,6 +177,19 @@ test("a long eighth-note run without explicit beams groups in fours", () => {
   assert.equal(layoutScore(sixteenths).beams[0].beamCount, 2);
 });
 
+test("a 2/4 run of four eighths groups in one beam", () => {
+  const notes = Array.from({ length: 4 }, (_, index) => ({
+    track: 0, channel: 0, note: 60 + index, velocity: 100, startTick: index * 240, endTick: index * 240 + 240,
+  }));
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480, tracks: [{ index: 0, name: "Piano", eventCount: 8 }],
+    notes, tempos: [], timeSignatures: [{ tick: 0, numerator: 2, denominator: 4 }], keySignatures: [],
+  });
+  const layout = layoutScore(score);
+  assert.equal(layout.beams.length, 1);
+  assert.deepEqual(layout.events.map((event) => event.flags.length), [0, 0, 0, 0]);
+});
+
 test("timewise MusicXML is converted to the same partwise score model", () => {
   const source = readFileSync(fileURLToPath(new URL("./fixtures/simple-timewise.musicxml", import.meta.url)), "utf8");
   const parsed = readMusicFile(new TextEncoder().encode(source), { filename: "simple-timewise.musicxml" });

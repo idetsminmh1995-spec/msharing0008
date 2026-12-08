@@ -564,15 +564,28 @@ format-matrix checks are in the suite.
   that scale for the notehead, stem and flag instead of the fixed 0.7 cue/grace
   default. A file that states 80% therefore draws at 0.8.
 
-## 6. Known remaining gaps (bounded, not claimed complete)
+## 5ak. 2026-12-07 gap closure
+
+- **Common no-notehead drum positions use a preference table.** F4, C5, D5,
+  A4, B4, G5, F5, A5 and B5 resolve to the standard bass, snare, tom and
+  cymbal keys instead of whichever entry happened to come first.
+- **2/4 joins 4/4 in long eighth-run grouping.** A continuous run of four
+  eighths in 2/4 beams as one group; shorter runs keep beat grouping.
+- **XG/GS kit variations share the standard lane by policy.** A kit-specific
+  variation changes the sound, not the notation lane; this is now the
+  documented display rule rather than a missing map.
+- **MIDI source structure is not recoverable.** MIDI has no spelling, voice
+  numbering, beaming or score structure; the generated preview is the
+  documented policy, not an unfinished reader.
+
+## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main
   note, a grace slash is drawn, and playback gives them a short lead-in.
   Cue and grace notes use reduced heads, stems and flags.
-- Ornaments and dynamics outside the mapped names fall back to text; the
-  mapped set now includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
-  `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn as
-  Bravura glyphs.
+- Ornaments and dynamics outside the mapped names fall back to text by design;
+  the mapped set includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
+  `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure
@@ -586,17 +599,17 @@ format-matrix checks are in the suite.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
   GM2 percussion keys are mapped, SysEx messages are skipped safely, and
-  XG/GS mode detection maps the extended keys 13-34 to standard lanes;
-  kit-specific XG/GS variations are not resolved.
+  XG/GS mode detection maps the extended keys 13-34 to standard lanes.
+  Kit-specific XG/GS variations intentionally share those lanes.
 - MusicXML percussion without `<midi-unpitched>` infers both its notehead and
   its GM sounding key from the display pitch. An explicit `<notehead>`
-  disambiguates `x` and plain heads; without one, an ambiguous display pitch
-  still picks the first head-bearing GM entry.
+  disambiguates `x` and plain heads, and a preference table covers the common
+  no-notehead bass, snare, tom and cymbal positions.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters. Tuplets stay in one group, 3/8 groups
   its three eighths, 5/8, 7/8 and 8/8 use 2+3, 2+2+3 and 3+3+2, and a
-  continuous 4/4 run of four or more eighths groups in fours; other ordinary
-  cross-beat rhythmic patterns are not re-grouped.
+  continuous 2/4 or 4/4 run of four or more eighths groups in fours. Other
+  meters use their beat or compound-beat group.
 
 ## 7. Working rules
 

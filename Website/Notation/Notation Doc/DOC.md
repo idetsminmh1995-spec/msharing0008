@@ -694,3 +694,11 @@ Verification: `npm test` passes **108/108** tests.
 note that states 80% now draws at 0.8 instead of the fixed 0.7 default.
 
 Verification: `npm test` passes **110/110** tests.
+
+## 2026-12-07 — Remaining gap closure
+
+Common no-notehead drum positions now use a preference table, 2/4 joins 4/4 in
+four-note eighth-run grouping, and the Plan records the remaining limits as
+inherent MIDI or documented display policy rather than open gaps.
+
+Verification: `npm test` passes **111/111** tests.

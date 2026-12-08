@@ -166,9 +166,10 @@ test("a MIDI SysEx message is skipped without losing the following note", () => 
 });
 
 test("an explicit drum notehead disambiguates a shared display pitch", () => {
-  assert.equal(drumKeyForPitch({ step: "C", octave: 5 }), 37);
+  assert.equal(drumKeyForPitch({ step: "C", octave: 5 }), 38);
   assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "x"), 37);
   assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "normal"), 38);
+  assert.equal(drumKeyForPitch({ step: "F", octave: 4 }), 36);
 });
 
 test("a guitar profile writes an octave above the sounding MIDI pitch", () => {

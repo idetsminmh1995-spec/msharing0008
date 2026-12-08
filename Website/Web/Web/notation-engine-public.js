@@ -17655,7 +17655,7 @@ var MSharingNotationEngine = (() => {
       let run = [];
       let runIndex = 0;
       const flushRun = () => {
-        if (run.length >= 4 && run[0].time?.beats === 4 && run[0].time?.beatUnit === 4) {
+        if (run.length >= 4 && (run[0].time?.beats === 4 || run[0].time?.beats === 2) && run[0].time?.beatUnit === 4) {
           for (let index = 0; index < run.length; index += 1) {
             longEighthRunKeys.set(run[index].event.id, `run:${runIndex}:${Math.floor(index / 4)}`);
           }
@@ -18488,6 +18488,17 @@ var MSharingNotationEngine = (() => {
     86: display("F", 4, void 0, "down"),
     87: display("F", 4, void 0, "down")
   };
+  var DRUM_KEY_PREFERENCE = {
+    F4: 36,
+    C5: 38,
+    D5: 48,
+    A4: 41,
+    B4: 45,
+    G5: 42,
+    F5: 51,
+    A5: 49,
+    B5: 54
+  };
   var DRUM_DISPLAY_XG = {
     13: display("F", 4, void 0, "down"),
     14: display("F", 4, void 0, "down"),
@@ -18521,6 +18532,8 @@ var MSharingNotationEngine = (() => {
     return key === void 0 ? void 0 : DRUM_DISPLAY[key];
   }
   function drumKeyForPitch(pitch2, notehead) {
+    const preferred = notehead === void 0 ? DRUM_KEY_PREFERENCE[`${pitch2.step}${pitch2.octave}`] : void 0;
+    if (preferred !== void 0) return preferred;
     const entries = Object.entries(DRUM_DISPLAY).filter(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave);
     const stated = notehead === "normal" ? void 0 : notehead;
     const match = (notehead === void 0 ? void 0 : stated === void 0 ? entries.find(([, value]) => value.notehead === void 0) : entries.find(([, value]) => value.notehead === stated)) ?? entries.find(([, value]) => value.notehead !== void 0) ?? entries[0];

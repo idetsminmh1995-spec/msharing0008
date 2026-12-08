@@ -679,7 +679,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     let run: EventRecord[] = [];
     let runIndex = 0;
     const flushRun = (): void => {
-      if (run.length >= 4 && run[0]!.time?.beats === 4 && run[0]!.time?.beatUnit === 4) {
+      if (run.length >= 4 && (run[0]!.time?.beats === 4 || run[0]!.time?.beats === 2) && run[0]!.time?.beatUnit === 4) {
         for (let index = 0; index < run.length; index += 1) {
           longEighthRunKeys.set(run[index]!.event.id, `run:${runIndex}:${Math.floor(index / 4)}`);
         }

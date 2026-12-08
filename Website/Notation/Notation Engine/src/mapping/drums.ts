@@ -78,6 +78,19 @@ export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
   87: display("F", 4, undefined, "down"),
 };
 
+/** Common written drum positions and the GM key a notation-only file means. */
+const DRUM_KEY_PREFERENCE: Readonly<Record<string, number>> = {
+  F4: 36,
+  C5: 38,
+  D5: 48,
+  A4: 41,
+  B4: 45,
+  G5: 42,
+  F5: 51,
+  A5: 49,
+  B5: 54,
+};
+
 /** XG/GS extended percussion keys 13-34, using the standard lane for each family. */
 export const DRUM_DISPLAY_XG: Readonly<Record<number, DrumDisplay>> = {
   13: display("F", 4, undefined, "down"),
@@ -117,6 +130,8 @@ export function drumDisplayForPitch(pitch: Pick<Pitch, "step" | "octave">, noteh
 
 /** Finds the GM percussion key for a written staff position, preferring the stated notehead. */
 export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?: string): number | undefined {
+  const preferred = notehead === undefined ? DRUM_KEY_PREFERENCE[`${pitch.step}${pitch.octave}`] : undefined;
+  if (preferred !== undefined) return preferred;
   const entries = Object.entries(DRUM_DISPLAY).filter(([, value]) => value.step === pitch.step && value.octave === pitch.octave);
   const stated = notehead === "normal" ? undefined : notehead;
   const match = (notehead === undefined

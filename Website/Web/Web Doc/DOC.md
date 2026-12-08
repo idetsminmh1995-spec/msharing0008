@@ -1314,3 +1314,8 @@ tests are **108/108**. Production pages load `notation-engine-public.js?v=2026-1
 
 `<note-size>` now scales cue and grace noteheads, stems and flags. Engine tests
 are **110/110**. Production pages load `notation-engine-public.js?v=2026-12-07bk`.
+
+## 2026-12-07 — Remaining gap closure
+
+Common drum positions use a preference table and 2/4 eighth runs beam in
+fours. Engine tests are **111/111**. Production pages load `notation-engine-public.js?v=2026-12-07bl`.
