@@ -9,6 +9,7 @@ const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const root = normalize(join(packageRoot, '../../Web/Web'));
 const model = process.env.SOUND_ENGINE_BROWSER_MODEL ?? 'ms-basic';
 const chromiumBin = process.env.CHROMIUM_BIN ?? '/usr/bin/chromium';
+const cpuThrottle = Number(process.env.SOUND_ENGINE_BROWSER_CPU_THROTTLE ?? '1');
 const profileDir = `/tmp/chrome-sound-smoke-${process.pid}`;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.min.js': 'text/javascript' };
 const page = `<!doctype html><meta charset="utf-8"><title>Sound smoke</title><pre id="out">pending</pre>`;
@@ -46,9 +47,10 @@ ws.onmessage = (event) => {
 };
 const send = (method, params = {}) => new Promise((resolve) => { const current = ++id; pending.set(current, resolve); ws.send(JSON.stringify({ id: current, method, params })); });
 await send('Runtime.enable');
+if (Number.isFinite(cpuThrottle) && cpuThrottle > 1) await send('Emulation.setCPUThrottlingRate', { rate: cpuThrottle });
 await new Promise((r) => setTimeout(r, 1000));
 const expression = String.raw`(async () => {
-  const out = { startedAt: new Date().toISOString(), userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency };
+  const out = { startedAt: new Date().toISOString(), userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency, cpuThrottle: ${cpuThrottle} };
   try {
     const mod = await import('/sound-engine.js');
     const context = new AudioContext({ latencyHint: 'interactive' });
@@ -184,8 +186,41 @@ const expression = String.raw`(async () => {
     out.sustainedPeak = peak();
     await new Promise((resolve) => setTimeout(resolve, 650));
     out.sustainedPeakNearEnd = peak();
+    const lifeScore = structuredClone(polyScore);
+    lifeScore.parts[0].staves[0].measures[0].attributes.tempo = { beatsPerMinute: 60, beatUnit: 4 };
+    engine.play(lifeScore);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    out.lifecyclePlayingStatus = engine.status;
+    out.lifecyclePeakBeforePause = peak();
+    out.lifecyclePositionBeforePause = engine.positionSeconds;
+    engine.pause();
+    const pausedPosition = engine.positionSeconds;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    out.lifecyclePausedStatus = engine.status;
+    out.lifecyclePausedPeak = peak();
+    out.lifecyclePausedPosition = pausedPosition;
+    out.lifecyclePausedPositionAfterWait = engine.positionSeconds;
+    engine.resume();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    out.lifecycleResumedStatus = engine.status;
+    out.lifecycleResumedPeak = peak();
+    out.lifecyclePositionAfterResume = engine.positionSeconds;
+    engine.pause();
+    engine.seek(1.5);
+    out.lifecycleSeekWhilePaused = engine.positionSeconds;
+    engine.resume();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    out.lifecycleSeekResumedStatus = engine.status;
+    out.lifecycleSeekResumedPosition = engine.positionSeconds;
+    engine.seek(999);
+    out.lifecycleSeekClamped = engine.positionSeconds;
+    let invalidSeek = null;
+    try { engine.seek(-1); } catch (error) { invalidSeek = error.message; }
+    out.lifecycleInvalidSeek = invalidSeek;
     engine.stop();
-    engine.unload ? engine.unload() : null;
+    out.lifecycleStoppedStatus = engine.status;
+    out.lifecycleStoppedPosition = engine.positionSeconds;
+    engine.unload();
     await context.close();
     out.ok = true;
   } catch (error) {

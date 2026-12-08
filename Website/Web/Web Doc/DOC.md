@@ -1685,3 +1685,11 @@ Parsing the public MS Basic object's `shdr` records gives a decoded 16-bit PCM f
 Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
 
 Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+
+## 2026-12-06 — Pause, resume and seek reach the browser host
+
+The production Sound bundle passed a full lifecycle check in HeadlessChrome 156: pause froze the position at 0.401 s across 400 ms, resume advanced it to 0.701 s, seek while paused moved to 1.5 s and resumed at 1.651 s, `seek(999)` clamped to the 4 s duration, negative seek raised `INVALID_SEEK_POSITION`, and stop returned position 0 with status `stopped`. A 4x CPU-throttled repeat passed the same checks.
+
+Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+
+Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.

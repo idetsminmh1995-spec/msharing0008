@@ -30,7 +30,7 @@ The following list is the current source-of-truth backlog after checking `origin
 - **Still remaining — navigation:** exotic graphs with more than one da-capo/dal-segno return or interleaved repeat/navigation cycles. Common segno/coda targets, D.S./D.C. al Fine and al Coda, nested forward/backward repeats, and numbered endings are implemented; see the 2026-12-06 navigation section below.
 - **Still remaining — expression:** none in the current scope. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, arpeggio playback, single/double tremolo repetition, and glissando pitch travel are implemented; see the 2026-12-06 sections below.
 - **Instrument catalog:** each loaded bank now exposes its complete preset list through `SoundEngine.presets` / `SoundBackend.listPresets()` (name, program, bank MSB/LSB, drum flag). Explicit program/bank metadata is in the Notation public model, and unpitched playback resolves the full General MIDI percussion name set (notes 35-81) as well as `<midi-unpitched>`.
-- **Still remaining — browser host:** physical-device pause/resume/seek validation. Headless-Chromium AudioContext/AudioWorklet startup, load cancellation, first audible note, end-of-timeline status and a sustained 48-note chord are measured with `npm run smoke:browser`.
+- **Still remaining — browser host:** physical-device audio-route and battery validation only. Headless-Chromium AudioContext/AudioWorklet startup, load cancellation, first audible note, end-of-timeline status, a sustained 48-note chord, and pause/resume/seek are measured with `npm run smoke:browser`.
 - **Still remaining — release evidence:** physical-target-device validation only. The headless-Chromium results below are real Web Audio/AudioWorklet measurements, but they are not a phone or a user device; Node and `sampleData: false` results are still not substitutes. Decoded PCM size is calculated from the bank's own sample headers, not read from the worklet heap.
 
 ## 15. Drum Video Preview audio connection — 2026-12-06
@@ -281,5 +281,26 @@ The smoke tool now parses the `pdta`/`shdr` chunk of the exact bytes fetched fro
 - The 48-note chord remained audible at 1.1 s (peak 0.039) and 1.75 s (peak 0.021) of a 2 s whole note.
 
 This is an exact size calculation from the SoundFont's sample headers, not a worklet-heap reading. A page cannot read worklet memory directly. Physical-device memory and latency remain open.
+
+Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+
+## 2026-12-06 — Pause, resume and seek in the browser
+
+The smoke tool now drives the full playback lifecycle against a 60 BPM whole note:
+
+- `play()` → `playing`; peak 0.175; position 0.401 s.
+- `pause()` → `paused`; position stayed exactly **0.401 s** after a further 400 ms; output peak fell to 0.007 (release tail only).
+- `resume()` → `playing`; position advanced to **0.701 s**; peak 0.004.
+- Pause → `seek(1.5)` → resume: position **1.5 s**, then **1.651 s** after 150 ms.
+- `seek(999)` clamped to the **4 s** duration; `seek(-1)` threw `INVALID_SEEK_POSITION`.
+- `stop()` → `stopped`; position **0**.
+
+A repeat with CDP `Emulation.setCPUThrottlingRate` at **4x** passed the same lifecycle checks. Load was 1,742.4 ms, first sound 74.9 ms, end status 2,019.6 ms, and the 48-note chord still peaked at 0.018 / 0.009 at 1.1 s / 1.75 s. This is browser emulation, not physical-device evidence.
+
+Run it with:
+
+```sh
+SOUND_ENGINE_BROWSER_CPU_THROTTLE=4 npm run smoke:browser
+```
 
 Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.

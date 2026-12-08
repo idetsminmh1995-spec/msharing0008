@@ -100,4 +100,5 @@ test("Phase 5 provides deterministic repeated-play, pause/resume, seek, and stop
   engine.stop();
   assert.equal(engine.status, "stopped");
   assert.equal(scheduled.length, 0);
+  assert.throws(() => engine.seek(-1), /INVALID_SEEK_POSITION/);
 });
