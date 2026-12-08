@@ -17083,7 +17083,7 @@ var MSharingNotationEngine = (() => {
     staffHeight: 4,
     staffGap: 4,
     systemGap: 6,
-    minMeasureWidth: 14,
+    minMeasureWidth: 10,
     maxMeasuresPerSystem: 4
   };
   var ARTICULATION_GLYPHS = {

@@ -549,3 +549,16 @@ test("notehead and stem overrides win over automatic engraving", () => {
   assert.equal(event?.noteheads[0]?.glyphName, "noteheadXBlack");
   assert.equal(event?.stem?.direction, "down");
 });
+
+test("four 4/4 measures fit one system without widening the page", () => {
+  const measures = [0, 1, 2, 3].map((index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]));
+  assert.equal(result.systems.length, 1);
+  assert.equal(result.systems[0].width, 72);
+  assert.deepEqual(result.measures.map((measure) => measure.width), [18, 18, 18, 18]);
+  assert.equal(result.measures[0].x, 4);
+  assert.equal(result.measures[3].x + result.measures[3].width, 76);
+});

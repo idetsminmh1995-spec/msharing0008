@@ -1021,3 +1021,15 @@ passes **18/18**.
 
 Verification: `npm run verify` passes **161/161** tests; Writer workspace
 passes **18/18**.
+
+## 2026-12-08 — four 4/4 measures per system at the default page width
+
+The default `minMeasureWidth` is now 10 instead of 14. The usable width
+is 72 units (80 page minus two 4-unit margins), so four 4/4 measures at
+18 units each fit one system. The page width does not change, and a
+three-measure system still fills the same 72 units because the system
+width is justified to the page. Five 4/4 measures still break to a second
+system.
+
+Verification: `npm run verify` passes **162/162** tests; Writer workspace
+passes **18/18**.

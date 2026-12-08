@@ -1510,8 +1510,20 @@ MuseScore files now read glissando, ottava and pedal spanners, with the
 arpeggio and tremolo subtype enums mapped correctly. MEI files read
 `<arpeg>`, `<gliss>` and `<trem>` control events.
 
-Production pages load `notation-engine-public.js?v=a9d76ff6b38f` and
+Production pages load `notation-engine-public.js?v=4cc60bb2c5fd` and
 `writer-score-adapter.js?v=07e06e030222`.
 
 Verification: Notation Engine `npm run verify` **161/161**, Writer workspace
+**18/18**, `release:check` green.
+
+## 2026-12-08 — four bars per line
+
+The Notation Editor's default layout now fits four 4/4 bars on one line
+inside the same page width; the page is not widened. Three-bar lines keep
+their previous spacing because each system still justifies to 72 units.
+
+Production pages load `notation-engine-public.js?v=4cc60bb2c5fd` and
+`writer-score-adapter.js?v=07e06e030222`.
+
+Verification: Notation Engine `npm run verify` **162/162**, Writer workspace
 **18/18**, `release:check` green.
