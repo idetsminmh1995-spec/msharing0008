@@ -525,6 +525,13 @@ format-matrix checks are in the suite.
   shows the whole bar rather than stopping at the last note. Gaps between
   notes are filled the same way.
 
+## 5af. 2026-12-07 long 4/4 eighth runs
+
+- **A continuous 4/4 run of four or more eighths beams in fours.** The
+  automatic-beam prepass groups each long run in four-note chunks, so eight
+  eighths become two beams rather than four beat beams. Shorter runs keep the
+  beat grouping, and explicit `<beam>` values still win.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -552,8 +559,9 @@ format-matrix checks are in the suite.
   the first head-bearing GM entry.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters. Tuplets stay in one group, 3/8 groups
-  its three eighths, and 5/8, 7/8 and 8/8 use 2+3, 2+2+3 and 3+3+2; other
-  ordinary cross-beat rhythmic patterns are not re-grouped.
+  its three eighths, 5/8, 7/8 and 8/8 use 2+3, 2+2+3 and 3+3+2, and a
+  continuous 4/4 run of four or more eighths groups in fours; other ordinary
+  cross-beat rhythmic patterns are not re-grouped.
 
 ## 7. Working rules
 

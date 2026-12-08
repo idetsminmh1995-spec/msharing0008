@@ -1289,3 +1289,8 @@ A MusicXML slashed turn now draws with its slashed glyph. Engine tests are
 
 Empty generated measures now get a whole-measure rest, and trailing silence is
 filled to the bar end. Engine tests are **103/103**. Production pages load `notation-engine-public.js?v=2026-12-07bf`.
+
+## 2026-12-07 — Long 4/4 eighth runs
+
+Continuous 4/4 eighth runs of four or more notes now beam in fours. Engine
+tests are **104/104**. Production pages load `notation-engine-public.js?v=2026-12-07bg`.

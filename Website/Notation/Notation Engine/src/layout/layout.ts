@@ -1,4 +1,5 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
+import { writtenDurationToFraction } from "../duration.js";
 import type { Clef, Diagnostic, KeySignature, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
@@ -669,6 +670,36 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     list.push(record);
     byVoice.set(key, list);
   }
+  const longEighthRunKeys = new Map<string, string>();
+  for (const records of byVoice.values()) {
+    records.sort((left, right) => compareFractions(left.event.position, right.event.position));
+    let run: EventRecord[] = [];
+    let runIndex = 0;
+    const flushRun = (): void => {
+      if (run.length >= 4 && run[0]!.time?.beats === 4 && run[0]!.time?.beatUnit === 4) {
+        for (let index = 0; index < run.length; index += 1) {
+          longEighthRunKeys.set(run[index]!.event.id, `run:${runIndex}:${Math.floor(index / 4)}`);
+        }
+      }
+      run = [];
+      runIndex += 1;
+    };
+    for (const record of records) {
+      const event = record.event;
+      const beamable = event.kind !== "rest" && event.grace !== true && event.string === undefined
+        && event.writtenDuration.base === 8 && !drumLike(record) && event.beam === undefined;
+      if (!beamable) {
+        flushRun();
+        continue;
+      }
+      const previous = run[run.length - 1];
+      if (previous !== undefined && compareFractions(addFractions(previous.event.position, writtenDurationToFraction(previous.event.writtenDuration)), event.position) !== 0) {
+        flushRun();
+      }
+      run.push(record);
+    }
+    flushRun();
+  }
   for (const records of byVoice.values()) {
     records.sort((left, right) => compareFractions(left.event.position, right.event.position));
     let currentKey: string | undefined;
@@ -696,7 +727,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         }
       }
       const tuplet = event.writtenDuration.tuplet;
-      const key = tuplet === undefined ? autoBeamGroupKey(record.time, event.position, drumLike(record)) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
+      const key = tuplet === undefined
+        ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record))
+        : `tuplet:${tuplet.actual}:${tuplet.normal}`;
       if (key !== currentKey) flush();
       currentKey = key;
       current.push(event.id);

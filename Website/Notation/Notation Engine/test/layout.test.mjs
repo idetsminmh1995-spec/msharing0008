@@ -309,6 +309,17 @@ test("a tuplet run gets one bracket and its actual number", () => {
   assert.ok(result.tuplets[0].x2 > result.tuplets[0].x1);
 });
 
+test("a long 4/4 eighth run beams in groups of four", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: Array.from({ length: 8 }, (_, index) =>
+      makeNote({ id: `e${index + 1}`, position: fraction(index, 8), writtenDuration: eighth, pitch: makePitch("C", 0, 5) })
+    ) })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [4, 4]);
+});
+
 test("5/8 eighths beam in a 2+3 pattern", () => {
   const time58 = makeTime(5, 8);
   const measure = makeMeasure({

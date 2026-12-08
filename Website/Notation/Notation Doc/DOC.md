@@ -653,3 +653,11 @@ trailing silence is filled to the measure end. A generated preview therefore
 shows the whole bar instead of stopping at the last note.
 
 Verification: `npm test` passes **103/103** tests.
+
+## 2026-12-07 — Long 4/4 eighth runs
+
+A continuous 4/4 run of four or more eighths now beams in four-note chunks,
+so eight eighths become two beams. Shorter runs keep beat grouping, and
+explicit `<beam>` values still win.
+
+Verification: `npm test` passes **104/104** tests.

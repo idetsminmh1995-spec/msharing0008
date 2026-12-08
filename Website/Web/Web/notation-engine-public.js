@@ -17644,6 +17644,35 @@ var MSharingNotationEngine = (() => {
       list.push(record);
       byVoice.set(key, list);
     }
+    const longEighthRunKeys = /* @__PURE__ */ new Map();
+    for (const records of byVoice.values()) {
+      records.sort((left, right) => compareFractions(left.event.position, right.event.position));
+      let run = [];
+      let runIndex = 0;
+      const flushRun = () => {
+        if (run.length >= 4 && run[0].time?.beats === 4 && run[0].time?.beatUnit === 4) {
+          for (let index = 0; index < run.length; index += 1) {
+            longEighthRunKeys.set(run[index].event.id, `run:${runIndex}:${Math.floor(index / 4)}`);
+          }
+        }
+        run = [];
+        runIndex += 1;
+      };
+      for (const record of records) {
+        const event = record.event;
+        const beamable = event.kind !== "rest" && event.grace !== true && event.string === void 0 && event.writtenDuration.base === 8 && !drumLike(record) && event.beam === void 0;
+        if (!beamable) {
+          flushRun();
+          continue;
+        }
+        const previous = run[run.length - 1];
+        if (previous !== void 0 && compareFractions(addFractions(previous.event.position, writtenDurationToFraction(previous.event.writtenDuration)), event.position) !== 0) {
+          flushRun();
+        }
+        run.push(record);
+      }
+      flushRun();
+    }
     for (const records of byVoice.values()) {
       records.sort((left, right) => compareFractions(left.event.position, right.event.position));
       let currentKey;
@@ -17671,7 +17700,7 @@ var MSharingNotationEngine = (() => {
           }
         }
         const tuplet = event.writtenDuration.tuplet;
-        const key = tuplet === void 0 ? autoBeamGroupKey(record.time, event.position, drumLike(record)) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
+        const key = tuplet === void 0 ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record)) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
         if (key !== currentKey) flush();
         currentKey = key;
         current.push(event.id);

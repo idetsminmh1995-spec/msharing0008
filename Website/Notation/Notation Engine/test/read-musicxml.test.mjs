@@ -156,7 +156,7 @@ test("a drum part without a clef gets the percussion clef, never treble", () => 
   assert.equal(layout.symbols.find((symbol) => symbol.kind === "clef").glyphName, "unpitchedPercussionClef1");
 });
 
-test("eighth notes without explicit beams are grouped by beat", () => {
+test("a long eighth-note run without explicit beams groups in fours", () => {
   const notes = Array.from({ length: 8 }, (_, index) => ({
     track: 0, channel: 0, note: 60 + index, velocity: 100, startTick: index * 240, endTick: index * 240 + 240,
   }));
@@ -165,7 +165,7 @@ test("eighth notes without explicit beams are grouped by beat", () => {
     notes, tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
   });
   const layout = layoutScore(score);
-  assert.equal(layout.beams.length, 4);
+  assert.equal(layout.beams.length, 2);
   assert.deepEqual(layout.events.map((event) => event.flags.length), [0, 0, 0, 0, 0, 0, 0, 0]);
   const sixteenths = midiToScore({
     format: 0, ticksPerQuarter: 480, tracks: [{ index: 0, name: "Piano", eventCount: 8 }],
