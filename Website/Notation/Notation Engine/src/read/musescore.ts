@@ -2,7 +2,7 @@ import { unzipSync } from "fflate";
 import { addFractions, fraction } from "../fraction.js";
 import type { Clef, Diagnostic, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
-import { writtenDurationToFraction, type DurationBase } from "../duration.js";
+import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
 import { validateScore } from "../validate.js";
 import { attribute, child, children, localName, parseXml, textOf, type XmlElement } from "./xml.js";
@@ -30,12 +30,23 @@ function tpcToPitch(tpc: number, midi: number): Pitch | undefined {
   return makePitch(step, alter, octave);
 }
 
-function durationOf(element: XmlElement): ReturnType<typeof makeWrittenDuration> | undefined {
+function durationOf(element: XmlElement, tuplet?: WrittenDuration["tuplet"]): ReturnType<typeof makeWrittenDuration> | undefined {
   const type = textOf(child(element, "durationType"));
   const base = DURATION[type];
   if (base === undefined) return undefined;
   const dots = Number(textOf(child(element, "dots")) || "0");
-  return makeWrittenDuration(base, Number.isInteger(dots) && dots > 0 ? { dots: Math.min(3, dots) } : {});
+  return makeWrittenDuration(base, { ...(Number.isInteger(dots) && dots > 0 ? { dots: Math.min(3, dots) } : {}), ...(tuplet === undefined ? {} : { tuplet }) });
+}
+
+function tupletOf(element: XmlElement): WrittenDuration["tuplet"] | undefined {
+  const actual = Number(textOf(child(element, "actualNotes")));
+  const normal = Number(textOf(child(element, "normalNotes")));
+  if (!Number.isInteger(actual) || !Number.isInteger(normal) || actual <= 0 || normal <= 0) return undefined;
+  return { actual, normal };
+}
+
+function isGrace(element: XmlElement): boolean {
+  return element.children.some((child) => typeof child !== "string" && /^grace(8|16|32|64|128|4)$/.test(localName(child.name)));
 }
 
 function notePitch(note: XmlElement): Pitch | undefined {
@@ -81,7 +92,7 @@ function parseArticulations(element: XmlElement): readonly string[] {
   });
 }
 
-function parseChord(element: XmlElement, id: string, position: ReturnType<typeof fraction>, writtenDuration: ReturnType<typeof makeWrittenDuration>, diagnostics: Diagnostic[]): ScoreEvent | undefined {
+function parseChord(element: XmlElement, id: string, position: ReturnType<typeof fraction>, writtenDuration: ReturnType<typeof makeWrittenDuration>, diagnostics: Diagnostic[], grace = false): ScoreEvent | undefined {
   const notes = children(element, "Note");
   const pitches = notes.map(notePitch).filter((value): value is Pitch => value !== undefined);
   if (pitches.length === 0) {
@@ -101,6 +112,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
       ...(lyrics.length === 0 ? {} : { lyrics }),
       ...(articulations.length === 0 ? {} : { articulations }),
       ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
+      ...(grace ? { grace: true } : {}),
     });
   }
   return makeChord({
@@ -108,6 +120,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(articulations.length === 0 ? {} : { articulations }),
     ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
+    ...(grace ? { grace: true } : {}),
   });
 }
 
@@ -128,23 +141,28 @@ function parseStaff(staff: XmlElement, staffNumber: number, diagnostics: Diagnos
       const events: ScoreEvent[] = [];
       let cursor = fraction(0, 1);
       let eventIndex = 0;
-      for (const node of voiceElement.children) {
-        if (typeof node === "string") continue;
-        const name = localName(node.name);
-        if (name === "Chord" || name === "Rest") {
-          const writtenDuration = durationOf(node);
-          if (writtenDuration === undefined) {
-            diagnostics.push({ code: "UNSUPPORTED_MUSESCORE_DURATION", severity: "warning", message: `MuseScore ${name} has an unsupported durationType` });
-            continue;
+      const visit = (container: XmlElement, tuplet?: WrittenDuration["tuplet"]): void => {
+        for (const node of container.children) {
+          if (typeof node === "string") continue;
+          const name = localName(node.name);
+          if (name === "Tuplet") { visit(node, tupletOf(node) ?? tuplet); continue; }
+          if (name === "Chord" || name === "Rest") {
+            const writtenDuration = durationOf(node, tuplet);
+            if (writtenDuration === undefined) {
+              diagnostics.push({ code: "UNSUPPORTED_MUSESCORE_DURATION", severity: "warning", message: `MuseScore ${name} has an unsupported durationType` });
+              continue;
+            }
+            const grace = name === "Chord" && isGrace(node);
+            const id = `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-e${++eventIndex}`;
+            const event = name === "Rest"
+              ? makeRest({ id, position: cursor, writtenDuration })
+              : parseChord(node, id, cursor, writtenDuration, diagnostics, grace);
+            if (event !== undefined) events.push(event);
+            if (!grace) cursor = addFractions(cursor, writtenDurationToFraction(writtenDuration));
           }
-          const id = `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-e${++eventIndex}`;
-          const event = name === "Rest"
-            ? makeRest({ id, position: cursor, writtenDuration })
-            : parseChord(node, id, cursor, writtenDuration, diagnostics);
-          if (event !== undefined) events.push(event);
-          cursor = addFractions(cursor, writtenDurationToFraction(writtenDuration));
         }
-      }
+      };
+      visit(voiceElement);
       if (events.length > 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voiceIndex + 1, events }));
     }
     if (voices.length === 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));

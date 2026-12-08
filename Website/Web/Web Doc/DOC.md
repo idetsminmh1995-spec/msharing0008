@@ -1319,3 +1319,8 @@ are **110/110**. Production pages load `notation-engine-public.js?v=2026-12-07bk
 
 Common drum positions use a preference table and 2/4 eighth runs beam in
 fours. Engine tests are **111/111**. Production pages load `notation-engine-public.js?v=2026-12-07bl`.
+
+## 2026-12-07 — MEI and MuseScore coverage
+
+MEI beams, tuplets and lyrics are read; MuseScore tuplets and grace notes are
+read. Engine tests are **113/113**. Production pages load `notation-engine-public.js?v=2026-12-07bm`.

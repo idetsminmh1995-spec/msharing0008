@@ -19343,13 +19343,32 @@ var MSharingNotationEngine = (() => {
     if (mapped === void 0) return void 0;
     return makeClef(mapped === "perc" ? "percussion" : mapped, line2 === void 0 ? void 0 : Number(line2));
   }
-  function parseDuration(element) {
+  function parseDuration(element, tuplet) {
     const dur = attribute(element, "dur");
     if (dur === void 0) return void 0;
     const base = DURATION[dur];
     if (base === void 0) return void 0;
     const dots = attribute(element, "dots");
-    return makeWrittenDuration(base, dots === void 0 ? {} : { dots: Math.max(0, Math.min(3, Number(dots))) });
+    return makeWrittenDuration(base, { ...dots === void 0 ? {} : { dots: Math.max(0, Math.min(3, Number(dots))) }, ...tuplet === void 0 ? {} : { tuplet } });
+  }
+  function parseTuplet(element) {
+    const actual = Number(attribute(element, "num"));
+    const normal = Number(attribute(element, "numbase"));
+    if (!Number.isInteger(actual) || !Number.isInteger(normal) || actual <= 0 || normal <= 0) return void 0;
+    return { actual, normal };
+  }
+  function parseLyrics(element) {
+    return children(element, "verse").flatMap((verse) => children(verse, "syl").flatMap((syl) => {
+      const text = textOf(syl).trim();
+      return text.length === 0 ? [] : [{ verse: attribute(verse, "n") ?? "1", text }];
+    }));
+  }
+  function parseSlur(element) {
+    const value = attribute(element, "slur");
+    if (value === void 0) return void 0;
+    const start = value.includes("i");
+    const stop = value.includes("t");
+    return start || stop ? { start, stop } : void 0;
   }
   function parsePitch(element) {
     const pname = attribute(element, "pname");
@@ -19370,41 +19389,62 @@ var MSharingNotationEngine = (() => {
         const events = [];
         let cursor = fraction(0, 1);
         let eventIndex = 0;
-        const visit = (container) => {
+        let beamCounter = 0;
+        const visit = (container, beam, tuplet) => {
           for (const node of container.children) {
             if (typeof node === "string") continue;
             const name = localName(node.name);
             if (name === "beam") {
-              visit(node);
+              beamCounter += 1;
+              visit(node, `mei-beam-${beamCounter}`, tuplet);
               continue;
             }
             if (name === "tuplet") {
-              diagnostics.push({ code: "UNSUPPORTED_MEI_TUPLET", severity: "info", message: "MEI tuplets are read as ordinary notes" });
-              visit(node);
+              visit(node, beam, parseTuplet(node) ?? tuplet);
               continue;
             }
             if (name === "chord") {
-              const duration = parseDuration(node);
+              const duration = parseDuration(node, tuplet);
               const pitches = children(node, "note").map(parsePitch).filter((value) => value !== void 0);
               if (duration !== void 0 && pitches.length > 0) {
-                events.push(makeChord({ id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitches }));
+                const lyrics = parseLyrics(node);
+                const slur = parseSlur(node);
+                events.push(makeChord({
+                  id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`,
+                  position: cursor,
+                  writtenDuration: duration,
+                  pitches,
+                  ...lyrics.length === 0 ? {} : { lyrics },
+                  ...slur === void 0 ? {} : { slur },
+                  ...beam === void 0 ? {} : { beam: `${beam}:middle` }
+                }));
                 cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
               }
               continue;
             }
             if (name === "note") {
-              const duration = parseDuration(node);
+              const duration = parseDuration(node, tuplet);
               const pitch2 = parsePitch(node);
               if (duration !== void 0 && pitch2 !== void 0) {
                 const tie = attribute(node, "tie")?.includes("i") === true;
-                const slur = attribute(node, "slur")?.includes("i") === true;
-                events.push(makeNote({ id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitch: pitch2, ...tie ? { tie: { start: true } } : {}, ...slur ? { slur: { start: true } } : {} }));
+                const slur = parseSlur(node);
+                const lyrics = parseLyrics(node);
+                events.push(makeNote({
+                  id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`,
+                  position: cursor,
+                  writtenDuration: duration,
+                  pitch: pitch2,
+                  ...tie ? { tie: { start: true } } : {},
+                  ...slur === void 0 ? {} : { slur },
+                  ...lyrics.length === 0 ? {} : { lyrics },
+                  ...beam === void 0 ? {} : { beam: `${beam}:middle` }
+                }));
                 cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
               } else if (duration === void 0) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
               continue;
             }
             if (name === "rest" || name === "mRest" || name === "space") {
-              const duration = name === "mRest" ? makeWrittenDuration(1) : parseDuration(node);
+              const duration = name === "mRest" ? makeWrittenDuration(1) : parseDuration(node, tuplet);
               if (duration !== void 0) {
                 const restDuration = name === "mRest" ? fraction(meter.beats, meter.beatUnit) : writtenDurationToFractionSafe(duration);
                 events.push({ kind: "rest", id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, duration: restDuration, writtenDuration: duration });
@@ -19517,12 +19557,21 @@ var MSharingNotationEngine = (() => {
     const octave = Math.floor(midi / 12) - 1;
     return makePitch(step, alter, octave);
   }
-  function durationOf(element) {
+  function durationOf(element, tuplet) {
     const type = textOf(child(element, "durationType"));
     const base = DURATION2[type];
     if (base === void 0) return void 0;
     const dots = Number(textOf(child(element, "dots")) || "0");
-    return makeWrittenDuration(base, Number.isInteger(dots) && dots > 0 ? { dots: Math.min(3, dots) } : {});
+    return makeWrittenDuration(base, { ...Number.isInteger(dots) && dots > 0 ? { dots: Math.min(3, dots) } : {}, ...tuplet === void 0 ? {} : { tuplet } });
+  }
+  function tupletOf(element) {
+    const actual = Number(textOf(child(element, "actualNotes")));
+    const normal = Number(textOf(child(element, "normalNotes")));
+    if (!Number.isInteger(actual) || !Number.isInteger(normal) || actual <= 0 || normal <= 0) return void 0;
+    return { actual, normal };
+  }
+  function isGrace(element) {
+    return element.children.some((child2) => typeof child2 !== "string" && /^grace(8|16|32|64|128|4)$/.test(localName(child2.name)));
   }
   function notePitch2(note) {
     const midi = Number(textOf(child(note, "pitch")));
@@ -19549,7 +19598,7 @@ var MSharingNotationEngine = (() => {
     const beatUnit = Number(textOf(child(element, "sigD")));
     return Number.isFinite(beats) && Number.isFinite(beatUnit) && beats > 0 && beatUnit > 0 ? makeTime(beats, beatUnit) : void 0;
   }
-  function parseLyrics(element) {
+  function parseLyrics2(element) {
     return children(element, "Lyrics").flatMap((lyrics) => {
       const text = textOf(child(lyrics, "text"));
       return text.length === 0 ? [] : [{ verse: textOf(child(lyrics, "no")) || "1", text }];
@@ -19561,14 +19610,14 @@ var MSharingNotationEngine = (() => {
       return subtype.length === 0 ? [] : [subtype];
     });
   }
-  function parseChord(element, id, position, writtenDuration, diagnostics) {
+  function parseChord(element, id, position, writtenDuration, diagnostics, grace = false) {
     const notes = children(element, "Note");
     const pitches = notes.map(notePitch2).filter((value) => value !== void 0);
     if (pitches.length === 0) {
       diagnostics.push({ code: "MUSESCORE_CHORD_WITHOUT_PITCH", severity: "warning", message: "A MuseScore chord has no readable pitch" });
       return void 0;
     }
-    const lyrics = notes.flatMap(parseLyrics);
+    const lyrics = notes.flatMap(parseLyrics2);
     const articulations = notes.flatMap(parseArticulations);
     const tie = notes.some((note) => child(note, "Tie") !== void 0);
     const slur = child(element, "Slur");
@@ -19583,7 +19632,8 @@ var MSharingNotationEngine = (() => {
         ...slur === void 0 ? {} : { slur: { start: attribute(slur, "type") === "start", stop: attribute(slur, "type") === "stop", ...attribute(slur, "number") === void 0 ? {} : { number: Number(attribute(slur, "number")) } } },
         ...lyrics.length === 0 ? {} : { lyrics },
         ...articulations.length === 0 ? {} : { articulations },
-        ...beam.length === 0 ? {} : { beam: `1:${beam}` }
+        ...beam.length === 0 ? {} : { beam: `1:${beam}` },
+        ...grace ? { grace: true } : {}
       });
     }
     return makeChord({
@@ -19593,7 +19643,8 @@ var MSharingNotationEngine = (() => {
       pitches,
       ...lyrics.length === 0 ? {} : { lyrics },
       ...articulations.length === 0 ? {} : { articulations },
-      ...beam.length === 0 ? {} : { beam: `1:${beam}` }
+      ...beam.length === 0 ? {} : { beam: `1:${beam}` },
+      ...grace ? { grace: true } : {}
     });
   }
   function parseStaff(staff, staffNumber, diagnostics) {
@@ -19613,21 +19664,29 @@ var MSharingNotationEngine = (() => {
         const events = [];
         let cursor = fraction(0, 1);
         let eventIndex = 0;
-        for (const node of voiceElement.children) {
-          if (typeof node === "string") continue;
-          const name = localName(node.name);
-          if (name === "Chord" || name === "Rest") {
-            const writtenDuration = durationOf(node);
-            if (writtenDuration === void 0) {
-              diagnostics.push({ code: "UNSUPPORTED_MUSESCORE_DURATION", severity: "warning", message: `MuseScore ${name} has an unsupported durationType` });
+        const visit = (container, tuplet) => {
+          for (const node of container.children) {
+            if (typeof node === "string") continue;
+            const name = localName(node.name);
+            if (name === "Tuplet") {
+              visit(node, tupletOf(node) ?? tuplet);
               continue;
             }
-            const id = `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-e${++eventIndex}`;
-            const event = name === "Rest" ? makeRest({ id, position: cursor, writtenDuration }) : parseChord(node, id, cursor, writtenDuration, diagnostics);
-            if (event !== void 0) events.push(event);
-            cursor = addFractions(cursor, writtenDurationToFraction(writtenDuration));
+            if (name === "Chord" || name === "Rest") {
+              const writtenDuration = durationOf(node, tuplet);
+              if (writtenDuration === void 0) {
+                diagnostics.push({ code: "UNSUPPORTED_MUSESCORE_DURATION", severity: "warning", message: `MuseScore ${name} has an unsupported durationType` });
+                continue;
+              }
+              const grace = name === "Chord" && isGrace(node);
+              const id = `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-e${++eventIndex}`;
+              const event = name === "Rest" ? makeRest({ id, position: cursor, writtenDuration }) : parseChord(node, id, cursor, writtenDuration, diagnostics, grace);
+              if (event !== void 0) events.push(event);
+              if (!grace) cursor = addFractions(cursor, writtenDurationToFraction(writtenDuration));
+            }
           }
-        }
+        };
+        visit(voiceElement);
         if (events.length > 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}`, number: voiceIndex + 1, events }));
       }
       if (voices.length === 0) voices.push(makeVoice({ id: `mscx-s${staffNumber}-m${measureIndex + 1}-v1`, number: 1, events: [] }));
@@ -20042,7 +20101,7 @@ var MSharingNotationEngine = (() => {
     if (types.size === 0) return void 0;
     return { ...types.has("start") ? { start: true } : {}, ...types.has("stop") ? { stop: true } : {} };
   }
-  function parseSlur(note) {
+  function parseSlur2(note) {
     const slurs = children(child(note, "notations"), "slur");
     if (slurs.length === 0) return void 0;
     let start = false;
@@ -20057,7 +20116,7 @@ var MSharingNotationEngine = (() => {
     }
     return { ...start ? { start: true } : {}, ...stop ? { stop: true } : {}, ...number2 === void 0 ? {} : { number: number2 } };
   }
-  function parseLyrics2(note) {
+  function parseLyrics3(note) {
     return children(note, "lyric").flatMap((lyric) => {
       const text = textAt(lyric, "text");
       if (text === void 0 || text.length === 0) return [];
@@ -20131,8 +20190,8 @@ var MSharingNotationEngine = (() => {
       }
     }
     const tie = parseTie(note);
-    const slur = parseSlur(note);
-    const lyrics = parseLyrics2(note);
+    const slur = parseSlur2(note);
+    const lyrics = parseLyrics3(note);
     const dynamics = parseDynamicMarks(note);
     const articulations = parseArticulations2(note);
     const ornaments = parseOrnaments(note);

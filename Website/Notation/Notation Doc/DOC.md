@@ -702,3 +702,11 @@ four-note eighth-run grouping, and the Plan records the remaining limits as
 inherent MIDI or documented display policy rather than open gaps.
 
 Verification: `npm test` passes **111/111** tests.
+
+## 2026-12-07 — MEI and MuseScore coverage
+
+MEI beams, tuplets, note lyrics and note-attached slur endpoints are read.
+MuseScore `<Tuplet>` ratios and `grace*` chords are read, with grace notes
+keeping the cursor in place.
+
+Verification: `npm test` passes **113/113** tests.

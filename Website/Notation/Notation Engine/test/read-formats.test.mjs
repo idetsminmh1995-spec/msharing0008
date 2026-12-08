@@ -94,3 +94,27 @@ test("readMusicFile dispatches ABC, MEI, MSCX, MSCZ, and MIDI", () => {
   assert.equal(readMusicFile(zipSync({ "score.mscx": strToU8(mscx) }), { filename: "tune.mscz" }).format, "mscz");
   assert.equal(readMusicFile(midiBytes(), { filename: "tune.mid" }).format, "midi");
 });
+
+test("MEI reads beams, tuplets, lyrics and slur ends", () => {
+  const source = `<?xml version="1.0"?><mei><meiHead><titleStmt><title>MEI Tune</title></titleStmt></meiHead><music><body><mdiv><score><scoreDef meter.count="4" meter.unit="4"/><section><measure n="1"><staff n="1"><layer><tuplet num="3" numbase="2"><beam><note pname="C" oct="5" dur="8" slur="i"><verse n="1"><syl>la</syl></verse></note><note pname="D" oct="5" dur="8"/><note pname="E" oct="5" dur="8" slur="t"/></beam></tuplet></layer></staff></measure></section></score></mdiv></body></music></mei>`;
+  const result = readMei(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 3);
+  assert.deepEqual(events[0].writtenDuration.tuplet, { actual: 3, normal: 2 });
+  assert.match(events[0].beam, /^mei-beam-1:/);
+  assert.equal(events[0].lyrics[0].text, "la");
+  assert.equal(events[0].slur.start, true);
+  assert.equal(events[2].slur.stop, true);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_MEI_TUPLET"), false);
+});
+
+test("MuseScore reads tuplets and grace notes", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><metaTag name="workTitle">MuseScore Tuplets</metaTag><Staff id="1"><Measure number="1"><voice><Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord><Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord><Chord><durationType>eighth</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></Tuplet><Chord><grace8/><durationType>eighth</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord><Chord><durationType>quarter</durationType><Note><pitch>67</pitch><tpc>15</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events.length, 5);
+  assert.deepEqual(events[0].writtenDuration.tuplet, { actual: 3, normal: 2 });
+  assert.equal(events[3].grace, true);
+  assert.equal(events[4].grace, undefined);
+  assert.deepEqual(events[3].position, events[4].position);
+});

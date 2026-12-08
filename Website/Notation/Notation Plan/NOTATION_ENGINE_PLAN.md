@@ -578,6 +578,19 @@ format-matrix checks are in the suite.
   numbering, beaming or score structure; the generated preview is the
   documented policy, not an unfinished reader.
 
+## 5al. 2026-12-07 MEI beams, tuplets and lyrics
+
+- **MEI `<beam>`, `<tuplet>`, `<verse>` and note-attached `slur` are read.**
+  A beam assigns one beam group to every note it contains, a tuplet carries
+  its `num`/`numbase` ratio into the written duration, `<syl>` becomes a lyric,
+  and `slur="i"`/`slur="t"` become the slur endpoints.
+
+## 5am. 2026-12-07 MuseScore tuplets and grace notes
+
+- **MuseScore `<Tuplet>` and grace chords are read.** `actualNotes`/`normalNotes`
+  become the written-duration tuplet, and a chord carrying a `grace*` child is
+  marked as a grace note without advancing the cursor.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -586,6 +599,9 @@ format-matrix checks are in the suite.
 - Ornaments and dynamics outside the mapped names fall back to text by design;
   the mapped set includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
   `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn.
+- MEI beams, tuplets, note lyrics and note-attached slurs are read, and
+  MuseScore tuplets and grace notes are read. Control-event spanners and most
+  score metadata remain outside those bounded readers.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure

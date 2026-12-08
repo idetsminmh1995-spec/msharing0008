@@ -1,5 +1,5 @@
 import { addFractions, fraction } from "../fraction.js";
-import type { Clef, Diagnostic, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
+import type { Clef, Diagnostic, KeySignature, Lyric, Measure, ScoreDocument, ScoreEvent, Slur, TimeSignature, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -26,13 +26,35 @@ function parseClef(shape: string | undefined, line: string | undefined): Clef | 
   return makeClef(mapped === "perc" ? "percussion" : mapped, line === undefined ? undefined : Number(line));
 }
 
-function parseDuration(element: XmlElement): WrittenDuration | undefined {
+function parseDuration(element: XmlElement, tuplet?: WrittenDuration["tuplet"]): WrittenDuration | undefined {
   const dur = attribute(element, "dur");
   if (dur === undefined) return undefined;
   const base = DURATION[dur];
   if (base === undefined) return undefined;
   const dots = attribute(element, "dots");
-  return makeWrittenDuration(base, dots === undefined ? {} : { dots: Math.max(0, Math.min(3, Number(dots))) });
+  return makeWrittenDuration(base, { ...(dots === undefined ? {} : { dots: Math.max(0, Math.min(3, Number(dots))) }), ...(tuplet === undefined ? {} : { tuplet }) });
+}
+
+function parseTuplet(element: XmlElement): WrittenDuration["tuplet"] | undefined {
+  const actual = Number(attribute(element, "num"));
+  const normal = Number(attribute(element, "numbase"));
+  if (!Number.isInteger(actual) || !Number.isInteger(normal) || actual <= 0 || normal <= 0) return undefined;
+  return { actual, normal };
+}
+
+function parseLyrics(element: XmlElement): readonly Lyric[] {
+  return children(element, "verse").flatMap((verse) => children(verse, "syl").flatMap((syl) => {
+    const text = textOf(syl).trim();
+    return text.length === 0 ? [] : [{ verse: attribute(verse, "n") ?? "1", text }];
+  }));
+}
+
+function parseSlur(element: XmlElement): Slur | undefined {
+  const value = attribute(element, "slur");
+  if (value === undefined) return undefined;
+  const start = value.includes("i");
+  const stop = value.includes("t");
+  return start || stop ? { start, stop } : undefined;
 }
 
 function parsePitch(element: XmlElement): Pitch | undefined {
@@ -55,38 +77,49 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
       const events: ScoreEvent[] = [];
       let cursor = fraction(0, 1);
       let eventIndex = 0;
-      const visit = (container: XmlElement): void => {
+      let beamCounter = 0;
+      const visit = (container: XmlElement, beam?: string, tuplet?: WrittenDuration["tuplet"]): void => {
         for (const node of container.children) {
           if (typeof node === "string") continue;
           const name = localName(node.name);
-          if (name === "beam") { visit(node); continue; }
-          if (name === "tuplet") {
-            diagnostics.push({ code: "UNSUPPORTED_MEI_TUPLET", severity: "info", message: "MEI tuplets are read as ordinary notes" });
-            visit(node);
-            continue;
-          }
+          if (name === "beam") { beamCounter += 1; visit(node, `mei-beam-${beamCounter}`, tuplet); continue; }
+          if (name === "tuplet") { visit(node, beam, parseTuplet(node) ?? tuplet); continue; }
           if (name === "chord") {
-            const duration = parseDuration(node);
+            const duration = parseDuration(node, tuplet);
             const pitches = children(node, "note").map(parsePitch).filter((value): value is Pitch => value !== undefined);
             if (duration !== undefined && pitches.length > 0) {
-              events.push(makeChord({ id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitches }));
+              const lyrics = parseLyrics(node);
+              const slur = parseSlur(node);
+              events.push(makeChord({
+                id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitches,
+                ...(lyrics.length === 0 ? {} : { lyrics }),
+                ...(slur === undefined ? {} : { slur }),
+                ...(beam === undefined ? {} : { beam: `${beam}:middle` }),
+              }));
               cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
             }
             continue;
           }
           if (name === "note") {
-            const duration = parseDuration(node);
+            const duration = parseDuration(node, tuplet);
             const pitch = parsePitch(node);
             if (duration !== undefined && pitch !== undefined) {
               const tie = attribute(node, "tie")?.includes("i") === true;
-              const slur = attribute(node, "slur")?.includes("i") === true;
-              events.push(makeNote({ id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitch, ...(tie ? { tie: { start: true } } : {}), ...(slur ? { slur: { start: true } } : {}) }));
+              const slur = parseSlur(node);
+              const lyrics = parseLyrics(node);
+              events.push(makeNote({
+                id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitch,
+                ...(tie ? { tie: { start: true } } : {}),
+                ...(slur === undefined ? {} : { slur }),
+                ...(lyrics.length === 0 ? {} : { lyrics }),
+                ...(beam === undefined ? {} : { beam: `${beam}:middle` }),
+              }));
               cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
             } else if (duration === undefined) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
             continue;
           }
           if (name === "rest" || name === "mRest" || name === "space") {
-            const duration = name === "mRest" ? makeWrittenDuration(1) : parseDuration(node);
+            const duration = name === "mRest" ? makeWrittenDuration(1) : parseDuration(node, tuplet);
             if (duration !== undefined) {
               const restDuration = name === "mRest" ? fraction(meter.beats, meter.beatUnit) : writtenDurationToFractionSafe(duration);
               events.push({ kind: "rest", id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, duration: restDuration, writtenDuration: duration });
