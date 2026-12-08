@@ -292,3 +292,14 @@ The published adapter is `writer-score-adapter.js?v=8043df691949`.
 
 Verification: Writer workspace suite passes **18/18**; Notation Engine
 `npm run verify` passes **151/151**.
+
+## 2026-12-08 — P3 note-attached notation round-trip
+
+The Writer adapter now keeps `arpeggio`, `tremolo` and `glissando` on note and
+chord events. `toWriterDocument()` writes them and `toCanonicalScore()`
+restores them, so a score imported with these marks keeps them in the Editor.
+
+The published adapter is `writer-score-adapter.js?v=0278aa18af40`.
+
+Verification: Writer workspace suite passes **18/18**; Notation Engine
+`npm run verify` passes **155/155**.

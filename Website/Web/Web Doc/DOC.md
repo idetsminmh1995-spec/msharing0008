@@ -1460,3 +1460,20 @@ adapter is `writer-score-adapter.js?v=8043df691949`.
 
 Verification: Notation Engine `npm run verify` **151/151**, Writer workspace
 **18/18**, and `release:check` green for Engine, Writer and Video.
+
+## 2026-12-08 — P3 note-attached notation
+
+The deployed engine now reads arpeggios, single and double tremolos,
+glissandi/slides and breath marks/caesuras. Arpeggios draw the Bravura
+`arpeggiatoUp`/`arpeggiatoDown` artwork over the chord; a single tremolo draws
+`tremoloN`; a double tremolo draws one beam with crossing strokes; a glissando
+draws a solid or wavy span with its text label; breath marks and caesuras
+always sit above the staff.
+
+The Writer adapter carries `arpeggio`, `tremolo` and `glissando` through the
+Editor round trip. Production pages load
+`notation-engine-public.js?v=623e4f54015e` and
+`writer-score-adapter.js?v=0278aa18af40`.
+
+Verification: Notation Engine `npm run verify` **155/155**, Writer workspace
+**18/18**, and `release:check` green for Engine, Writer and Video.

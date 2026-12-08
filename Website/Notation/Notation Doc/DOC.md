@@ -937,3 +937,32 @@ Verification: `npm run verify` passes **151/151** tests. The new reader tests
 cover MusicXML, MuseScore and MEI input; the render test checks the H-bar,
 its count and the below-staff positions. The Writer workspace suite passes
 **18/18**.
+
+## 2026-12-08 — P3 note-attached notation: arpeggio, tremolo, glissando, breath
+
+The parser no longer treats arpeggios, tremolos, glissandi, slides or breath
+marks as unsupported note notations.
+
+- **Arpeggio** — `<arpeggiate direction="up|down">` becomes `arpeggio` on the
+  note/chord. Layout places it left of the chord and stretches the Bravura
+  `arpeggiatoUp`/`arpeggiatoDown` artwork over the chord's noteheads.
+- **Tremolo** — `<tremolo type="single">N</tremolo>` draws `tremoloN` on the
+  stem. A double tremolo (`type="start"`/`type="stop"`) becomes one
+  `tremolo` span: a beam between the two notes with `N` crossing strokes.
+  An unmatched start gets `UNMATCHED_TREMOLO_START`.
+- **Glissando / slide** — `<glissando>` and `<slide>` start/stop pairs become
+  a `glissando` span. `line-type="wavy"` uses the same wave path as a trill
+  extension; a text label (for example `gliss.`) is drawn above the line. An
+  unmatched start gets `UNMATCHED_GLISSANDO_START`.
+- **Breath mark / caesura** — `<breath-mark>` and `<caesura>` stay
+  articulations and always draw above the staff as `breathMarkComma` and
+  `caesura`, independent of stem direction.
+
+The Writer adapter carries `arpeggio`, `tremolo` and `glissando` through
+`toWriterDocument()`/`toCanonicalScore()`, so an imported score keeps them in
+the Editor.
+
+Verification: `npm run verify` passes **155/155** tests. The new reader tests
+cover arpeggio, single/double tremolo, breath mark and wavy glissando; the
+render tests check the arpeggio/tremolo/glissando SVG markers. Writer
+workspace suite passes **18/18**.

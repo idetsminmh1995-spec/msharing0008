@@ -88,6 +88,9 @@ function eventOf(event, engine) {
     ...(event.grace === true ? { grace: true } : {}),
     ...(event.graceSlash === true ? { graceSlash: true } : {}),
     ...(Array.isArray(event.wavyLines) && event.wavyLines.length > 0 ? { wavyLines: event.wavyLines } : {}),
+    ...(event.arpeggio === undefined ? {} : { arpeggio: event.arpeggio }),
+    ...(event.tremolo === undefined ? {} : { tremolo: event.tremolo }),
+    ...(event.glissando === undefined ? {} : { glissando: event.glissando }),
     ...(typeof event.string === "number" ? { string: event.string } : {}),
     ...(typeof event.fret === "number" ? { fret: event.fret } : {}),
   };
@@ -242,6 +245,9 @@ function writerEvent(event) {
     ...(event.grace === true ? { grace: true } : {}),
     ...(event.graceSlash === true ? { graceSlash: true } : {}),
     ...(event.wavyLines === undefined ? {} : { wavyLines: event.wavyLines }),
+    ...(event.arpeggio === undefined ? {} : { arpeggio: event.arpeggio }),
+    ...(event.tremolo === undefined ? {} : { tremolo: event.tremolo }),
+    ...(event.glissando === undefined ? {} : { glissando: event.glissando }),
     ...(event.string === undefined ? {} : { string: event.string }),
     ...(event.fret === undefined ? {} : { fret: event.fret }),
   };

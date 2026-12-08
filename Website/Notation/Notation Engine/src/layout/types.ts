@@ -143,6 +143,8 @@ export interface EventLayout {
   readonly tablature?: boolean;
   readonly fretTexts?: readonly FretTextLayout[];
   readonly graceSlash?: boolean;
+  readonly arpeggio?: { readonly direction: "up" | "down"; readonly x: number; readonly y1: number; readonly y2: number };
+  readonly tremolo?: { readonly marks: number; readonly type: "single" | "start" | "stop"; readonly x: number; readonly y: number };
 }
 
 export interface ChordSymbolLayout {
@@ -232,7 +234,10 @@ export interface TupletLayout {
 }
 
 export interface SpanLayout {
-  readonly kind: "tie" | "slur" | "wavy";
+  readonly kind: "tie" | "slur" | "wavy" | "glissando" | "tremolo";
+  readonly lineType?: "solid" | "wavy";
+  readonly text?: string;
+  readonly marks?: number;
   readonly pageIndex?: number;
   readonly fromSourceId: string;
   readonly toSourceId: string;

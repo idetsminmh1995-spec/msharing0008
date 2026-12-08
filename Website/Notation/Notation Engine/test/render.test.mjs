@@ -402,3 +402,33 @@ test("a multi-measure rest draws its H-bar and below marks sit below the staff",
   assert.ok((words?.y ?? 0) > (staff?.y ?? 0));
   assert.ok((chord?.y ?? 0) > (staff?.y ?? 0));
 });
+
+test("arpeggio, tremolo and glissando render their Bravura symbols and span", () => {
+  const chord = makeChord({
+    id: "c1", position: fraction(0, 4), writtenDuration: quarter,
+    pitches: [makePitch("C", 0, 4), makePitch("E", 0, 4)],
+    articulations: ["breath-mark"], arpeggio: { direction: "down" }, tremolo: { marks: 3, type: "single" },
+  });
+  const start = makeNote({ id: "n1", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("G", 0, 4), glissando: { type: "start", number: 1, lineType: "wavy", text: "gliss." } });
+  const stop = makeNote({ id: "n2", position: fraction(2, 4), writtenDuration: quarter, pitch: makePitch("A", 0, 4), glissando: { type: "stop", number: 1 } });
+  const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [chord, start, stop] })] });
+  const result = renderScore(makeScoreWith([measure]), { glyphs, title: "Ornaments" });
+  assert.equal(result.layout.events[0].arpeggio?.direction, "down");
+  assert.equal(result.layout.events[0].tremolo?.marks, 3);
+  assert.match(result.svg, /data-arpeggio="down"/);
+  assert.match(result.svg, /data-tremolo="3"/);
+  assert.match(result.svg, /data-span="glissando"/);
+  assert.match(result.svg, /gliss\./);
+  assert.equal(result.layout.marks.find((mark) => mark.value === "breath-mark")?.glyphName, "breathMarkComma");
+});
+
+test("a double tremolo draws one beam with its stroke count", () => {
+  const first = makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), tremolo: { marks: 3, type: "start" } });
+  const second = makeNote({ id: "n2", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("G", 0, 4), tremolo: { marks: 3, type: "stop" } });
+  const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [first, second] })] });
+  const result = renderScore(makeScoreWith([measure]), { glyphs, title: "Double tremolo" });
+  assert.equal(result.layout.spans.filter((span) => span.kind === "tremolo").length, 1);
+  assert.match(result.svg, /data-span="tremolo"/);
+  assert.equal((result.svg.match(/data-span="tremolo"/g) ?? []).length, 1);
+  assert.ok((result.svg.match(/<line x1=/g)?.length ?? 0) >= 4);
+});

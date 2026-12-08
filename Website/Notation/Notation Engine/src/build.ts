@@ -2,9 +2,9 @@ import { fraction, type Fraction } from "./fraction.js";
 import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type {
-  Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, Instrument, KeySignature, Lyric,
+  Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, Glissando, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
-  Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
+  Slur, Staff, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
 import { SCHEMA_VERSION } from "./model.js";
 
@@ -75,6 +75,9 @@ export interface NoteInput {
   readonly ornaments?: readonly string[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
+  readonly arpeggio?: Arpeggio;
+  readonly tremolo?: Tremolo;
+  readonly glissando?: Glissando;
   readonly stem?: NoteEvent["stem"];
   readonly notehead?: string;
   readonly beam?: string;
@@ -104,6 +107,9 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
+    ...(input.arpeggio === undefined ? {} : { arpeggio: input.arpeggio }),
+    ...(input.tremolo === undefined ? {} : { tremolo: input.tremolo }),
+    ...(input.glissando === undefined ? {} : { glissando: input.glissando }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.notehead === undefined ? {} : { notehead: input.notehead }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
@@ -136,6 +142,9 @@ export interface ChordInput {
   readonly ornaments?: readonly string[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
+  readonly arpeggio?: Arpeggio;
+  readonly tremolo?: Tremolo;
+  readonly glissando?: Glissando;
   readonly slur?: Slur;
   readonly stem?: ChordEvent["stem"];
   readonly beam?: string;
@@ -171,6 +180,9 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
+    ...(input.arpeggio === undefined ? {} : { arpeggio: input.arpeggio }),
+    ...(input.tremolo === undefined ? {} : { tremolo: input.tremolo }),
+    ...(input.glissando === undefined ? {} : { glissando: input.glissando }),
     ...(input.slur === undefined ? {} : { slur: input.slur }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),

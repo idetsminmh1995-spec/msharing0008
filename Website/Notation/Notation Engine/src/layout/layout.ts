@@ -32,6 +32,8 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   tenuto: "articTenutoAbove",
   "strong-accent": "articMarcatoAbove",
   fermata: "fermataAbove",
+  "breath-mark": "breathMarkComma",
+  caesura: "caesura",
 };
 
 const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
@@ -697,6 +699,20 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const eventLyrics: LyricLayout[] = (event.lyrics ?? []).map((lyric, verseIndex) => ({
               pageIndex, text: lyric.text, verse: lyric.verse, x, y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
             }));
+            const arpeggio = event.arpeggio;
+            const tremolo = event.tremolo;
+            const arpeggioLayout = arpeggio === undefined ? undefined : {
+              direction: arpeggio.direction ?? "up",
+              x: x - 2.6 * lineSpacing,
+              y1: Math.min(...noteheads.map((head) => head.y)) - 0.8,
+              y2: Math.max(...noteheads.map((head) => head.y)) + 0.8,
+            };
+            const tremoloLayout = tremolo === undefined ? undefined : {
+              marks: tremolo.marks,
+              type: tremolo.type,
+              x: stem?.x ?? x,
+              y: stem === undefined ? noteheads[0]!.y : (stem.y1 + stem.y2) / 2,
+            };
             const eventLayout: EventLayout = {
               sourceId: event.id, eventId, kind: event.kind, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number,
               measureIndex, systemIndex, pageIndex, x, y: noteheads[0]!.y, noteheads, stem, flags, dots,
@@ -706,11 +722,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               ...(tablature ? { tablature: true } : {}),
               ...(fretTexts.length === 0 ? {} : { fretTexts }),
               ...(event.graceSlash === true ? { graceSlash: true } : {}),
+              ...(arpeggioLayout === undefined ? {} : { arpeggio: arpeggioLayout }),
+              ...(tremoloLayout === undefined ? {} : { tremolo: tremoloLayout }),
             };
             events.push(eventLayout);
             eventLayouts.set(event.id, eventLayout);
             for (const articulation of event.articulations ?? []) {
-              const placement = direction === "up" ? "below" : "above";
+              const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+              const placement = alwaysAbove ? "above" : direction === "up" ? "below" : "above";
               const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
               const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
               marks.push({ kind: "articulation", pageIndex, value: articulation, x, y, placement, ...(glyphName === undefined ? {} : { glyphName }) });
@@ -905,6 +924,56 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const top = Math.min(...layout.noteheads.map((head) => head.y));
           const targetTop = Math.min(...target.noteheads.map((head) => head.y));
           spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+        }
+      }
+    }
+    if (model.glissando?.type === "start") {
+      const number = model.glissando.number ?? 1;
+      const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.glissando?.type === "stop" && (candidate.glissando.number ?? 1) === number);
+      if (next === undefined) diagnostics.push({ code: "UNMATCHED_GLISSANDO_START", severity: "warning", message: `Glissando starting at ${model.id} has no matching stop` });
+      else {
+        const target = eventLayouts.get(next.event.id);
+        const targetHead = target?.noteheads[0];
+        if (target !== undefined && targetHead !== undefined) {
+          spans.push({
+            kind: "glissando",
+            lineType: model.glissando.lineType ?? "solid",
+            ...(model.glissando.text === undefined ? {} : { text: model.glissando.text }),
+            pageIndex: layout.pageIndex,
+            fromSourceId: model.id,
+            toSourceId: next.event.id,
+            x1: layout.x + 0.8,
+            y1: layout.noteheads[0]!.y,
+            x2: targetHead.x - 0.4,
+            y2: targetHead.y,
+            height: 0,
+            fromSystemIndex: layout.systemIndex,
+            toSystemIndex: target.systemIndex,
+          });
+        }
+      }
+    }
+    if (model.tremolo?.type === "start") {
+      const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.tremolo?.type === "stop");
+      if (next === undefined) diagnostics.push({ code: "UNMATCHED_TREMOLO_START", severity: "warning", message: `Tremolo starting at ${model.id} has no matching stop` });
+      else {
+        const target = eventLayouts.get(next.event.id);
+        const targetHead = target?.noteheads[0];
+        if (target !== undefined && targetHead !== undefined) {
+          spans.push({
+            kind: "tremolo",
+            marks: model.tremolo.marks,
+            pageIndex: layout.pageIndex,
+            fromSourceId: model.id,
+            toSourceId: next.event.id,
+            x1: layout.x + 1,
+            y1: layout.noteheads[0]!.y,
+            x2: targetHead.x - 1,
+            y2: targetHead.y,
+            height: 0,
+            fromSystemIndex: layout.systemIndex,
+            toSystemIndex: target.systemIndex,
+          });
         }
       }
     }

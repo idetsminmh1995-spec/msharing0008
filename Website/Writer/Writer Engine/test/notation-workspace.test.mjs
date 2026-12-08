@@ -235,6 +235,7 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   const note = engine.makeNote({
     id: "n1", position: engine.fraction(0, 4), writtenDuration: quarter, pitch: engine.makePitch("C", 0, 4),
     cue: true, noteSize: 0.8, grace: true, graceSlash: true, wavyLines: [{ type: "start", number: 1 }], string: 1, fret: 3,
+    arpeggio: { direction: "down" }, tremolo: { marks: 3, type: "single" }, glissando: { type: "start", number: 1, lineType: "wavy", text: "gliss." },
     soundingPitch: engine.makePitch("D", 0, 4),
   });
   const chord = engine.makeChord({
@@ -281,6 +282,9 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   assert.equal(roundTripMeasure.voices[0].events[0].string, 1);
   assert.equal(roundTripMeasure.voices[0].events[0].fret, 3);
   assert.equal(roundTripMeasure.voices[0].events[0].soundingPitch?.step, "D");
+  assert.deepEqual(roundTripMeasure.voices[0].events[0].arpeggio, { direction: "down" });
+  assert.deepEqual(roundTripMeasure.voices[0].events[0].tremolo, { marks: 3, type: "single" });
+  assert.deepEqual(roundTripMeasure.voices[0].events[0].glissando, { type: "start", number: 1, lineType: "wavy", text: "gliss." });
   const roundTripChord = roundTripMeasure.voices[0].events[1];
   assert.equal(roundTripChord.noteSize, 0.9);
   assert.equal(roundTripChord.tones[0].string, 1);

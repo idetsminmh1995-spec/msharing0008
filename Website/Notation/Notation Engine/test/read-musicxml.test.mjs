@@ -317,7 +317,7 @@ test("MusicXML sound-only navigation becomes navigation controls", () => {
 });
 
 test("MusicXML fermata becomes an articulation and unsupported notation is reported", () => {
-  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><fermata/><arpeggiate/></notations></note></measure></part></score-partwise>`;
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><fermata/><non-arpeggiate/></notations></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
   assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].articulations, ["fermata"]);
   assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_NOTATION"));
@@ -398,4 +398,48 @@ test("MusicXML print breaks, multiple rests and placement reach layout", () => {
   assert.ok((words?.y ?? 0) > (layout.staves[0]?.y ?? 0));
   assert.equal(layout.chordSymbols[0]?.placement, "below");
   assert.ok((layout.chordSymbols[0]?.y ?? 0) > (layout.staves[0]?.y ?? 0));
+});
+
+test("MusicXML arpeggio, tremolo, breath mark and glissando reach the model and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><arpeggiate direction="down"/><tremolo type="single">3</tremolo><articulations><breath-mark/></articulations></notations></note>
+    <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><arpeggiate direction="down"/></notations></note>
+    <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><glissando type="start" number="1" line-type="wavy">gliss.</glissando></notations></note>
+    <note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><glissando type="stop" number="1"/></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].kind, "chord");
+  assert.deepEqual(events[0].arpeggio, { direction: "down" });
+  assert.deepEqual(events[0].tremolo, { marks: 3, type: "single" });
+  assert.ok(events[0].articulations?.includes("breath-mark"));
+  const glissandoStart = events.find((event) => event.glissando?.type === "start");
+  const glissandoStop = events.find((event) => event.glissando?.type === "stop");
+  assert.deepEqual(glissandoStart?.glissando, { type: "start", number: 1, lineType: "wavy", text: "gliss." });
+  assert.deepEqual(glissandoStop?.glissando, { type: "stop", number: 1 });
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.events[0].arpeggio?.direction, "down");
+  assert.equal(layout.events[0].tremolo?.marks, 3);
+  const glissando = layout.spans.filter((span) => span.kind === "glissando");
+  assert.equal(glissando.length, 1);
+  assert.equal(glissando[0].lineType, "wavy");
+  assert.equal(glissando[0].text, "gliss.");
+  assert.ok(glissando[0].x2 > glissando[0].x1);
+  assert.equal(layout.marks.find((mark) => mark.value === "breath-mark")?.glyphName, "breathMarkComma");
+});
+
+test("MusicXML double tremolo becomes one tremolo span", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><tremolo type="start">3</tremolo></notations></note>
+    <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><tremolo type="stop">3</tremolo></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].tremolo, { marks: 3, type: "start" });
+  assert.deepEqual(events[1].tremolo, { marks: 3, type: "stop" });
+  const layout = layoutScore(parsed.score);
+  const tremolo = layout.spans.filter((span) => span.kind === "tremolo");
+  assert.equal(tremolo.length, 1);
+  assert.equal(tremolo[0].marks, 3);
+  assert.ok(tremolo[0].x2 > tremolo[0].x1);
 });

@@ -73,6 +73,23 @@ export interface Lyric {
   readonly text: string;
 }
 
+export interface Arpeggio {
+  readonly direction?: "up" | "down";
+  readonly number?: number;
+}
+
+export interface Tremolo {
+  readonly marks: number;
+  readonly type: "single" | "start" | "stop";
+}
+
+export interface Glissando {
+  readonly type: "start" | "stop";
+  readonly number?: number;
+  readonly lineType?: "solid" | "wavy";
+  readonly text?: string;
+}
+
 export interface DynamicMark {
   readonly value: string;
 }
@@ -97,6 +114,9 @@ export interface NoteEvent extends BaseEvent {
   readonly ornaments?: readonly string[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
+  readonly arpeggio?: Arpeggio;
+  readonly tremolo?: Tremolo;
+  readonly glissando?: Glissando;
   readonly stem?: "up" | "down";
   readonly notehead?: string;
   readonly beam?: string;
@@ -124,6 +144,9 @@ export interface ChordEvent extends BaseEvent {
   readonly ornaments?: readonly string[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
+  readonly arpeggio?: Arpeggio;
+  readonly tremolo?: Tremolo;
+  readonly glissando?: Glissando;
   readonly stem?: "up" | "down";
   readonly beam?: string;
   readonly cue?: boolean;

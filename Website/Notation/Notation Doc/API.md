@@ -76,12 +76,13 @@ layoutScore(score, options?): LayoutResult
 - `staves` — part/staff, system, page, top line y, line spacing
 - `measures` — part/staff, system, x/y, width/height, and `multiMeasureRest` when the measure is a multi-measure rest
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
-  ledger lines, articulations, dynamics, lyrics
+  ledger lines, articulations, dynamics, lyrics, arpeggio, tremolo and
+  glissando data
 - `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks, and page numbers on multi-page scores; text and dynamic symbols report `placement` when the file states above/below
 - `chordSymbols` — stable source ID, display value, x/y and `placement`
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
-- `spans` — tie, slur and `wavy` trill-extension spans, split into one segment per system
+- `spans` — tie, slur, `wavy` trill-extension, `glissando` and double-`tremolo` spans, split into one segment per system
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
 - `beams`, `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`
@@ -105,6 +106,12 @@ with above/below Bravura glyphs. Custom staff line counts, `notehead`, and
 `options.glyphs` accepts a `GlyphMetricsSource`; without it the pinned Bravura
 metadata supplies bounding boxes, anchors, and advances. The default layout is
 80×110 staff-space pages with 4-space staves and four measures per system.
+
+Note-attached marks use Bravura artwork: `arpeggio` selects
+`arpeggiatoUp`/`arpeggiatoDown`, a single `tremolo` selects `tremoloN`, and
+`breath-mark`/`caesura` select `breathMarkComma`/`caesura`. A glissando is a
+`glissando` span with an optional `lineType` (`solid` or `wavy`) and `text`;
+a double tremolo is a `tremolo` span with `marks`.
 
 ## SVG renderer
 

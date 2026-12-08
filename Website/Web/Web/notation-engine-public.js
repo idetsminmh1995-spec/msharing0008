@@ -16528,6 +16528,9 @@ var MSharingNotationEngine = (() => {
       ...input.ornaments === void 0 ? {} : { ornaments: input.ornaments },
       ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
+      ...input.arpeggio === void 0 ? {} : { arpeggio: input.arpeggio },
+      ...input.tremolo === void 0 ? {} : { tremolo: input.tremolo },
+      ...input.glissando === void 0 ? {} : { glissando: input.glissando },
       ...input.stem === void 0 ? {} : { stem: input.stem },
       ...input.notehead === void 0 ? {} : { notehead: input.notehead },
       ...input.beam === void 0 ? {} : { beam: input.beam },
@@ -16568,6 +16571,9 @@ var MSharingNotationEngine = (() => {
       ...input.ornaments === void 0 ? {} : { ornaments: input.ornaments },
       ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
+      ...input.arpeggio === void 0 ? {} : { arpeggio: input.arpeggio },
+      ...input.tremolo === void 0 ? {} : { tremolo: input.tremolo },
+      ...input.glissando === void 0 ? {} : { glissando: input.glissando },
       ...input.slur === void 0 ? {} : { slur: input.slur },
       ...input.stem === void 0 ? {} : { stem: input.stem },
       ...input.beam === void 0 ? {} : { beam: input.beam },
@@ -17085,7 +17091,9 @@ var MSharingNotationEngine = (() => {
     marcato: "articMarcatoAbove",
     tenuto: "articTenutoAbove",
     "strong-accent": "articMarcatoAbove",
-    fermata: "fermataAbove"
+    fermata: "fermataAbove",
+    "breath-mark": "breathMarkComma",
+    caesura: "caesura"
   };
   var ARTICULATION_GLYPHS_BELOW = {
     staccato: "articStaccatoBelow",
@@ -17720,6 +17728,20 @@ var MSharingNotationEngine = (() => {
                 x: x2,
                 y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing
               }));
+              const arpeggio = event.arpeggio;
+              const tremolo = event.tremolo;
+              const arpeggioLayout = arpeggio === void 0 ? void 0 : {
+                direction: arpeggio.direction ?? "up",
+                x: x2 - 2.6 * lineSpacing,
+                y1: Math.min(...noteheads.map((head) => head.y)) - 0.8,
+                y2: Math.max(...noteheads.map((head) => head.y)) + 0.8
+              };
+              const tremoloLayout = tremolo === void 0 ? void 0 : {
+                marks: tremolo.marks,
+                type: tremolo.type,
+                x: stem?.x ?? x2,
+                y: stem === void 0 ? noteheads[0].y : (stem.y1 + stem.y2) / 2
+              };
               const eventLayout = {
                 sourceId: event.id,
                 eventId: eventId2,
@@ -17743,12 +17765,15 @@ var MSharingNotationEngine = (() => {
                 lyrics: eventLyrics,
                 ...tablature ? { tablature: true } : {},
                 ...fretTexts.length === 0 ? {} : { fretTexts },
-                ...event.graceSlash === true ? { graceSlash: true } : {}
+                ...event.graceSlash === true ? { graceSlash: true } : {},
+                ...arpeggioLayout === void 0 ? {} : { arpeggio: arpeggioLayout },
+                ...tremoloLayout === void 0 ? {} : { tremolo: tremoloLayout }
               };
               events.push(eventLayout);
               eventLayouts.set(event.id, eventLayout);
               for (const articulation of event.articulations ?? []) {
-                const placement = direction === "up" ? "below" : "above";
+                const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
+                const placement = alwaysAbove ? "above" : direction === "up" ? "below" : "above";
                 const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
                 const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
                 marks.push({ kind: "articulation", pageIndex, value: articulation, x: x2, y, placement, ...glyphName === void 0 ? {} : { glyphName } });
@@ -17927,6 +17952,56 @@ var MSharingNotationEngine = (() => {
             const top = Math.min(...layout.noteheads.map((head) => head.y));
             const targetTop = Math.min(...target.noteheads.map((head) => head.y));
             spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          }
+        }
+      }
+      if (model.glissando?.type === "start") {
+        const number2 = model.glissando.number ?? 1;
+        const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.glissando?.type === "stop" && (candidate.glissando.number ?? 1) === number2);
+        if (next === void 0) diagnostics.push({ code: "UNMATCHED_GLISSANDO_START", severity: "warning", message: `Glissando starting at ${model.id} has no matching stop` });
+        else {
+          const target = eventLayouts.get(next.event.id);
+          const targetHead = target?.noteheads[0];
+          if (target !== void 0 && targetHead !== void 0) {
+            spans.push({
+              kind: "glissando",
+              lineType: model.glissando.lineType ?? "solid",
+              ...model.glissando.text === void 0 ? {} : { text: model.glissando.text },
+              pageIndex: layout.pageIndex,
+              fromSourceId: model.id,
+              toSourceId: next.event.id,
+              x1: layout.x + 0.8,
+              y1: layout.noteheads[0].y,
+              x2: targetHead.x - 0.4,
+              y2: targetHead.y,
+              height: 0,
+              fromSystemIndex: layout.systemIndex,
+              toSystemIndex: target.systemIndex
+            });
+          }
+        }
+      }
+      if (model.tremolo?.type === "start") {
+        const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.tremolo?.type === "stop");
+        if (next === void 0) diagnostics.push({ code: "UNMATCHED_TREMOLO_START", severity: "warning", message: `Tremolo starting at ${model.id} has no matching stop` });
+        else {
+          const target = eventLayouts.get(next.event.id);
+          const targetHead = target?.noteheads[0];
+          if (target !== void 0 && targetHead !== void 0) {
+            spans.push({
+              kind: "tremolo",
+              marks: model.tremolo.marks,
+              pageIndex: layout.pageIndex,
+              fromSourceId: model.id,
+              toSourceId: next.event.id,
+              x1: layout.x + 1,
+              y1: layout.noteheads[0].y,
+              x2: targetHead.x - 1,
+              y2: targetHead.y,
+              height: 0,
+              fromSystemIndex: layout.systemIndex,
+              toSystemIndex: target.systemIndex
+            });
           }
         }
       }
@@ -18356,6 +18431,18 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
+  function arpeggioSvg(provider, arpeggio, ink) {
+    try {
+      const glyph2 = provider.glyph(arpeggio.direction === "down" ? "arpeggiatoDown" : "arpeggiatoUp");
+      const width = (glyph2.bBox.bBoxNE[0] - glyph2.bBox.bBoxSW[0]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
+      const height = (glyph2.bBox.bBoxNE[1] - glyph2.bBox.bBoxSW[1]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
+      const sx = 0.9 / Math.max(0.01, width);
+      const sy = (arpeggio.y2 - arpeggio.y1) / Math.max(0.01, height);
+      return `<path data-arpeggio="${arpeggio.direction}" d="${glyph2.path}" transform="translate(${number(arpeggio.x)} ${number(arpeggio.y2)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`;
+    } catch {
+      return "";
+    }
+  }
   function eventSvg(layout, pageIndex, provider, ink) {
     const parts = [];
     const sourceMap = [];
@@ -18387,6 +18474,11 @@ var MSharingNotationEngine = (() => {
         for (const accidental of event.accidentals ?? (event.accidental === void 0 ? [] : [event.accidental])) {
           body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
         }
+      }
+      if (event.arpeggio !== void 0) body.push(arpeggioSvg(provider, event.arpeggio, ink));
+      if (event.tremolo?.type === "single") {
+        const marks = Math.max(1, Math.min(8, event.tremolo.marks));
+        body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
       }
       const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
       parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
@@ -18511,9 +18603,40 @@ var MSharingNotationEngine = (() => {
     const parts = [];
     for (const span of layout.spans) {
       if (span.pageIndex !== void 0 && span.pageIndex !== pageIndex) continue;
-      if (span.kind === "wavy") {
+      if (span.kind === "tremolo") {
         if (span.x2 <= span.x1) continue;
-        parts.push(`<path data-span="wavy" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        const marks = Math.max(1, Math.min(8, span.marks ?? 3));
+        const dx = span.x2 - span.x1;
+        const dy = span.y2 - span.y1;
+        const length = Math.hypot(dx, dy);
+        if (length <= 0.01) continue;
+        const ux = dx / length;
+        const uy = dy / length;
+        const nx = -uy;
+        const ny = ux;
+        parts.push(`<line data-span="tremolo" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+        for (let index = 0; index < marks; index += 1) {
+          const t = (index + 1) / (marks + 1);
+          const cx = span.x1 + dx * t;
+          const cy = span.y1 + dy * t;
+          parts.push(`<line x1="${number(cx - nx * 0.7)}" y1="${number(cy - ny * 0.7)}" x2="${number(cx + nx * 0.7)}" y2="${number(cy + ny * 0.7)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+        }
+        continue;
+      }
+      if (span.kind === "wavy" || span.kind === "glissando" && span.lineType === "wavy") {
+        if (span.x2 <= span.x1) continue;
+        parts.push(`<path data-span="${span.kind}" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        if (span.text !== void 0) {
+          parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.4)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
+        }
+        continue;
+      }
+      if (span.kind === "glissando") {
+        if (span.x2 <= span.x1) continue;
+        parts.push(`<line data-span="glissando" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        if (span.text !== void 0) {
+          parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.4)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
+        }
         continue;
       }
       const mid = (span.x1 + span.x2) / 2;
@@ -20613,7 +20736,7 @@ var MSharingNotationEngine = (() => {
   function parseFermata(note) {
     return children(child(note, "notations"), "fermata").map(() => "fermata");
   }
-  var UNSUPPORTED_NOTE_NOTATIONS = /* @__PURE__ */ new Set(["arpeggiate", "non-arpeggiate", "tremolo", "glissando", "slide", "other-notation"]);
+  var UNSUPPORTED_NOTE_NOTATIONS = /* @__PURE__ */ new Set(["non-arpeggiate", "other-notation"]);
   function reportUnsupportedNotations(note, diagnostics) {
     const notations = child(note, "notations");
     if (notations === void 0) return;
@@ -20656,6 +20779,40 @@ var MSharingNotationEngine = (() => {
     return {
       ...string === void 0 ? {} : { string: positive(string, 1) },
       ...fret === void 0 ? {} : { fret: Math.max(0, integer(fret, 0)) }
+    };
+  }
+  function parseArpeggio(note) {
+    const arpeggio = children(child(note, "notations"), "arpeggiate")[0];
+    if (arpeggio === void 0) return void 0;
+    const direction = attribute(arpeggio, "direction");
+    const number2 = attribute(arpeggio, "number");
+    return {
+      ...direction === "up" || direction === "down" ? { direction } : {},
+      ...number2 === void 0 ? {} : { number: positive(number2, 1) }
+    };
+  }
+  function parseTremolo(note) {
+    const tremolo = children(child(note, "notations"), "tremolo")[0];
+    if (tremolo === void 0) return void 0;
+    const marks = Math.max(1, Math.min(8, positive(textOf(tremolo), 3)));
+    const stated = attribute(tremolo, "type");
+    const type = stated === "start" || stated === "stop" ? stated : "single";
+    return { marks, type };
+  }
+  function parseGlissando(note) {
+    const notations = child(note, "notations");
+    const node = children(notations, "glissando")[0] ?? children(notations, "slide")[0];
+    if (node === void 0) return void 0;
+    const type = attribute(node, "type");
+    if (type !== "start" && type !== "stop") return void 0;
+    const number2 = attribute(node, "number");
+    const lineType = attribute(node, "line-type");
+    const text = textOf(node).trim();
+    return {
+      type,
+      ...number2 === void 0 ? {} : { number: positive(number2, 1) },
+      ...lineType === "wavy" ? { lineType: "wavy" } : lineType === "solid" ? { lineType: "solid" } : {},
+      ...text.length === 0 ? {} : { text }
     };
   }
   function parseBeam(note) {
@@ -20701,6 +20858,9 @@ var MSharingNotationEngine = (() => {
     const dynamics = parseDynamicMarks(note);
     const articulations = [.../* @__PURE__ */ new Set([...parseArticulations2(note), ...parseFermata(note)])];
     const ornaments = parseOrnaments(note);
+    const arpeggio = parseArpeggio(note);
+    const tremolo = parseTremolo(note);
+    const glissando = parseGlissando(note);
     reportUnsupportedNotations(note, diagnostics);
     const wavyLines = parseWavyLines(note);
     const explicitStem = textAt(note, "stem");
@@ -20724,6 +20884,9 @@ var MSharingNotationEngine = (() => {
       ...articulations.length === 0 ? {} : { articulations },
       ...ornaments.length === 0 ? {} : { ornaments },
       ...wavyLines.length === 0 ? {} : { wavyLines },
+      ...arpeggio === void 0 ? {} : { arpeggio },
+      ...tremolo === void 0 ? {} : { tremolo },
+      ...glissando === void 0 ? {} : { glissando },
       ...stem === "up" || stem === "down" ? { stem } : {},
       ...notehead === void 0 ? {} : { notehead },
       ...beam === void 0 ? {} : { beam },
@@ -20752,6 +20915,9 @@ var MSharingNotationEngine = (() => {
         ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
         ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
+        ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+        ...(existing.tremolo ?? next.tremolo) === void 0 ? {} : { tremolo: existing.tremolo ?? next.tremolo },
+        ...(existing.glissando ?? next.glissando) === void 0 ? {} : { glissando: existing.glissando ?? next.glissando },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
@@ -20776,6 +20942,9 @@ var MSharingNotationEngine = (() => {
         ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
         ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
+        ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+        ...(existing.tremolo ?? next.tremolo) === void 0 ? {} : { tremolo: existing.tremolo ?? next.tremolo },
+        ...(existing.glissando ?? next.glissando) === void 0 ? {} : { glissando: existing.glissando ?? next.glissando },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },

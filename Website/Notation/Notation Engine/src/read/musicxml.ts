@@ -249,7 +249,7 @@ function parseFermata(note: XmlElement): readonly string[] {
   return children(child(note, "notations"), "fermata").map(() => "fermata");
 }
 
-const UNSUPPORTED_NOTE_NOTATIONS = new Set(["arpeggiate", "non-arpeggiate", "tremolo", "glissando", "slide", "other-notation"]);
+const UNSUPPORTED_NOTE_NOTATIONS = new Set(["non-arpeggiate", "other-notation"]);
 
 function reportUnsupportedNotations(note: XmlElement, diagnostics: Diagnostic[]): void {
   const notations = child(note, "notations");
@@ -297,6 +297,43 @@ function parseTechnical(note: XmlElement): { string?: number; fret?: number } {
   return {
     ...(string === undefined ? {} : { string: positive(string, 1) }),
     ...(fret === undefined ? {} : { fret: Math.max(0, integer(fret, 0)) }),
+  };
+}
+
+function parseArpeggio(note: XmlElement): { direction?: "up" | "down"; number?: number } | undefined {
+  const arpeggio = children(child(note, "notations"), "arpeggiate")[0];
+  if (arpeggio === undefined) return undefined;
+  const direction = attribute(arpeggio, "direction");
+  const number = attribute(arpeggio, "number");
+  return {
+    ...(direction === "up" || direction === "down" ? { direction } : {}),
+    ...(number === undefined ? {} : { number: positive(number, 1) }),
+  };
+}
+
+function parseTremolo(note: XmlElement): { marks: number; type: "single" | "start" | "stop" } | undefined {
+  const tremolo = children(child(note, "notations"), "tremolo")[0];
+  if (tremolo === undefined) return undefined;
+  const marks = Math.max(1, Math.min(8, positive(textOf(tremolo), 3)));
+  const stated = attribute(tremolo, "type");
+  const type = stated === "start" || stated === "stop" ? stated : "single";
+  return { marks, type };
+}
+
+function parseGlissando(note: XmlElement): { type: "start" | "stop"; number?: number; lineType?: "solid" | "wavy"; text?: string } | undefined {
+  const notations = child(note, "notations");
+  const node = children(notations, "glissando")[0] ?? children(notations, "slide")[0];
+  if (node === undefined) return undefined;
+  const type = attribute(node, "type");
+  if (type !== "start" && type !== "stop") return undefined;
+  const number = attribute(node, "number");
+  const lineType = attribute(node, "line-type");
+  const text = textOf(node).trim();
+  return {
+    type,
+    ...(number === undefined ? {} : { number: positive(number, 1) }),
+    ...(lineType === "wavy" ? { lineType: "wavy" as const } : lineType === "solid" ? { lineType: "solid" as const } : {}),
+    ...(text.length === 0 ? {} : { text }),
   };
 }
 
@@ -359,6 +396,9 @@ function noteToEvent(
   const dynamics = parseDynamicMarks(note);
   const articulations = [...new Set([...parseArticulations(note), ...parseFermata(note)])];
   const ornaments = parseOrnaments(note);
+  const arpeggio = parseArpeggio(note);
+  const tremolo = parseTremolo(note);
+  const glissando = parseGlissando(note);
   reportUnsupportedNotations(note, diagnostics);
   const wavyLines = parseWavyLines(note);
   const explicitStem = textAt(note, "stem");
@@ -383,6 +423,9 @@ function noteToEvent(
     ...(articulations.length === 0 ? {} : { articulations }),
     ...(ornaments.length === 0 ? {} : { ornaments }),
     ...(wavyLines.length === 0 ? {} : { wavyLines }),
+    ...(arpeggio === undefined ? {} : { arpeggio }),
+    ...(tremolo === undefined ? {} : { tremolo }),
+    ...(glissando === undefined ? {} : { glissando }),
     ...(stem === "up" || stem === "down" ? { stem } : {}),
     ...(notehead === undefined ? {} : { notehead }),
     ...(beam === undefined ? {} : { beam }),
@@ -410,6 +453,9 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
       ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+      ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
+      ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
@@ -432,6 +478,9 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
       ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+      ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
+      ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),

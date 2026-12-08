@@ -179,6 +179,19 @@ function braceSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
   return parts.join("");
 }
 
+function arpeggioSvg(provider: GlyphProvider, arpeggio: NonNullable<LayoutResult["events"][number]["arpeggio"]>, ink: string): string {
+  try {
+    const glyph = provider.glyph(arpeggio.direction === "down" ? "arpeggiatoDown" : "arpeggiatoUp");
+    const width = (glyph.bBox.bBoxNE[0] - glyph.bBox.bBoxSW[0]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
+    const height = (glyph.bBox.bBoxNE[1] - glyph.bBox.bBoxSW[1]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
+    const sx = 0.9 / Math.max(0.01, width);
+    const sy = (arpeggio.y2 - arpeggio.y1) / Math.max(0.01, height);
+    return `<path data-arpeggio="${arpeggio.direction}" d="${glyph.path}" transform="translate(${number(arpeggio.x)} ${number(arpeggio.y2)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`;
+  } catch {
+    return "";
+  }
+}
+
 function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): { svg: string; sourceMap: RenderSourceEntry[] } {
   const parts: string[] = [];
   const sourceMap: RenderSourceEntry[] = [];
@@ -210,6 +223,11 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
         body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
       }
+    }
+    if (event.arpeggio !== undefined) body.push(arpeggioSvg(provider, event.arpeggio, ink));
+    if (event.tremolo?.type === "single") {
+      const marks = Math.max(1, Math.min(8, event.tremolo.marks));
+      body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
     }
     const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
     parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
@@ -340,9 +358,40 @@ function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const span of layout.spans) {
     if (span.pageIndex !== undefined && span.pageIndex !== pageIndex) continue;
-    if (span.kind === "wavy") {
+    if (span.kind === "tremolo") {
       if (span.x2 <= span.x1) continue;
-      parts.push(`<path data-span="wavy" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      const marks = Math.max(1, Math.min(8, span.marks ?? 3));
+      const dx = span.x2 - span.x1;
+      const dy = span.y2 - span.y1;
+      const length = Math.hypot(dx, dy);
+      if (length <= 0.01) continue;
+      const ux = dx / length;
+      const uy = dy / length;
+      const nx = -uy;
+      const ny = ux;
+      parts.push(`<line data-span="tremolo" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+      for (let index = 0; index < marks; index += 1) {
+        const t = (index + 1) / (marks + 1);
+        const cx = span.x1 + dx * t;
+        const cy = span.y1 + dy * t;
+        parts.push(`<line x1="${number(cx - nx * 0.7)}" y1="${number(cy - ny * 0.7)}" x2="${number(cx + nx * 0.7)}" y2="${number(cy + ny * 0.7)}" stroke="${escapeXml(ink)}" stroke-width="0.12"/>`);
+      }
+      continue;
+    }
+    if (span.kind === "wavy" || (span.kind === "glissando" && span.lineType === "wavy")) {
+      if (span.x2 <= span.x1) continue;
+      parts.push(`<path data-span="${span.kind}" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      if (span.text !== undefined) {
+        parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.4)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
+      }
+      continue;
+    }
+    if (span.kind === "glissando") {
+      if (span.x2 <= span.x1) continue;
+      parts.push(`<line data-span="glissando" x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      if (span.text !== undefined) {
+        parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.4)}" font-size="1.1" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text)}</text>`);
+      }
       continue;
     }
     const mid = (span.x1 + span.x2) / 2;
