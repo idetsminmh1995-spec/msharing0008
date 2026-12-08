@@ -17350,16 +17350,17 @@ var MSharingNotationEngine = (() => {
       return 0;
     });
     let group = [];
-    let groupMinWidth = 0;
+    let groupWidth = 0;
+    const packingTolerance = 1.08;
     for (let index = 0; index < measureCount; index += 1) {
-      const measureMinWidth = settings.minMeasureWidth + (headerWidths[index] ?? 0);
-      if (group.length > 0 && (layoutBreaks[index] !== void 0 || group.length >= settings.maxMeasuresPerSystem || groupMinWidth + measureMinWidth > availableWidth)) {
+      const preferredWidth = Math.max(settings.minMeasureWidth, measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0);
+      if (group.length > 0 && (layoutBreaks[index] !== void 0 || group.length >= settings.maxMeasuresPerSystem || groupWidth + preferredWidth > availableWidth * packingTolerance)) {
         groups.push(group);
         group = [];
-        groupMinWidth = 0;
+        groupWidth = 0;
       }
       group.push(index);
-      groupMinWidth += measureMinWidth;
+      groupWidth += preferredWidth;
     }
     if (group.length > 0) groups.push(group);
     let pageIndex = 0;

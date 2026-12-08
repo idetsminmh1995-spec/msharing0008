@@ -91,7 +91,8 @@ test("clef and time are drawn at the start and only repeated when they change", 
   assert.equal(result.symbols.filter((symbol) => symbol.kind === "clef").length, 2);
   assert.equal(result.symbols.filter((symbol) => symbol.kind === "time").length, 8);
   assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef" || symbol.kind === "time").every((symbol) => symbol.measureIndex === 0 || symbol.measureIndex === 4));
-  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef" || symbol.kind === "time").every((symbol) => symbol.systemIndex === 0));
+  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef").every((symbol) => symbol.systemIndex === 0));
+  assert.ok(result.symbols.filter((symbol) => symbol.kind === "time" && symbol.measureIndex === 4).every((symbol) => symbol.systemIndex === 1));
 });
 
 test("beams, ties, slurs, articulations, dynamics, and lyrics are laid out", () => {
@@ -610,15 +611,31 @@ test("four 4/4 measures fit one system without widening the page", () => {
   assert.equal(result.measures[3].x + result.measures[3].width, 76);
 });
 
-test("seven 4/4 measures fit one system and the first reserves clef and time room", () => {
+test("4/4 measures pack four per system and the remainder fills the next", () => {
   const measures = Array.from({ length: 7 }, (_, index) => makeMeasure({
     id: `m${index}`, number: String(index + 1), attributes,
     voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
   }));
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]));
-  assert.equal(result.systems.length, 1);
-  assert.equal(result.systems[0].width, 72);
+  assert.equal(result.systems.length, 2);
+  assert.deepEqual(result.systems.map((system) => system.measureIndexes.length), [4, 3]);
+  assert.ok(result.systems.every((system) => system.width === 72));
   assert.equal(result.measures.length, 7);
+  assert.ok(result.measures[1].width > 16);
   assert.ok(result.measures[0].width > result.measures[1].width);
   assert.equal(result.measures[6].x + result.measures[6].width, 76);
+});
+
+test("2/4 measures pack five per system instead of a fixed count", () => {
+  const time24 = makeTime(2, 4);
+  const attributes24 = makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: time24 });
+  const measures = Array.from({ length: 5 }, (_, index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes: attributes24,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]));
+  assert.equal(result.systems.length, 1);
+  assert.equal(result.systems[0].measureIndexes.length, 5);
+  assert.ok(result.measures[1].width > 12);
+  assert.ok(Math.abs(result.measures[4].x + result.measures[4].width - 76) < 1e-9);
 });

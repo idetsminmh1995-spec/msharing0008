@@ -1541,12 +1541,13 @@ Production pages load `notation-engine-public.js?v=d964a6f79f3a` and
 Verification: Notation Engine `npm run verify` **165/165**, Writer workspace
 **18/18**, `release:check` green.
 
-## 2026-12-08 — seven bars per line and editor transport
+## 2026-12-08 — readable bar packing and editor transport
 
-The Editor's score surface now fits up to seven 4/4 bars on one system
-without widening the page. The first measure reserves room for clef and
-time, so the bar count rises from four to seven while the notes in the
-first bar keep readable spacing.
+The Editor's score surface now packs as many bars as fit at their
+readable natural width, then justifies them to the page. At the default
+width that is four 4/4 bars per system (five 2/4 bars), not a fixed
+count: a seven-bar 4/4 score wraps as four plus three, and a system with
+room for another bar takes it. The page is not widened.
 
 Clefs, key signatures and time signatures now appear only at the score's
 start and where they change. A new system does not repeat them, and a
@@ -1564,13 +1565,13 @@ hides the cursor. The SoundFont loader was also fixed to wrap `fetch`
 instead of passing it as an unbound method, which had thrown
 `Illegal invocation` before any request.
 
-Production pages load `notation-engine-public.js?v=633626ba0e83`,
+Production pages load `notation-engine-public.js?v=757f9db1ff15`,
 `notation-editor.js?v=66fb3e7b7985`,
 `writer-notation-workspace.js?v=ffc52df6d164`,
 `writer-notation-workspace.css?v=412d032b09c4`, and
 `sound-engine.js?v=27e51f287ceb`.
 
-Verification: Notation Engine `npm run verify` **168/168**, Writer
+Verification: Notation Engine `npm run verify` **169/169**, Writer
 workspace **19/19**, `release:check` green, and a Chromium pass that
-measured seven bars on one line, a moving red cursor during Play, a held
-cursor during Pause, and a hidden cursor after Stop.
+measured seven 4/4 bars wrapping as four plus three, a moving red cursor
+during Play, a held cursor during Pause, and a hidden cursor after Stop.

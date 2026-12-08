@@ -322,16 +322,19 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     return 0;
   });
   let group: number[] = [];
-  let groupMinWidth = 0;
+  let groupWidth = 0;
+  // A measure's natural width is its readable width; pack by that, not by the
+  // much smaller absolute floor, so a system is not squeezed to fit extra bars.
+  const packingTolerance = 1.08;
   for (let index = 0; index < measureCount; index += 1) {
-    const measureMinWidth = settings.minMeasureWidth + (headerWidths[index] ?? 0);
-    if (group.length > 0 && (layoutBreaks[index] !== undefined || group.length >= settings.maxMeasuresPerSystem || groupMinWidth + measureMinWidth > availableWidth)) {
+    const preferredWidth = Math.max(settings.minMeasureWidth, measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0);
+    if (group.length > 0 && (layoutBreaks[index] !== undefined || group.length >= settings.maxMeasuresPerSystem || groupWidth + preferredWidth > availableWidth * packingTolerance)) {
       groups.push(group);
       group = [];
-      groupMinWidth = 0;
+      groupWidth = 0;
     }
     group.push(index);
-    groupMinWidth += measureMinWidth;
+    groupWidth += preferredWidth;
   }
   if (group.length > 0) groups.push(group);
 

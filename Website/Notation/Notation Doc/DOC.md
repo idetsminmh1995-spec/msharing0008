@@ -1055,16 +1055,16 @@ passes **18/18**.
 
 ## 2026-12-08 — wider bar count and editor transport
 
-The default layout now packs up to **seven 4/4 measures on one system**
-inside the existing 72-unit usable width. `minMeasureWidth` is 9 and
-`maxMeasuresPerSystem` is 8, but the first measure of a system reserves
-5.5 extra units for its clef and time signature. Grouping uses that
-minimum width instead of the old natural width, so a six- or seven-bar
-score no longer wraps at four bars. The system is still justified to 72
-units and the page is not widened; the first measure is wider than the
-rest so its clef and time do not crowd the notes. A two- or four-measure
-score keeps its earlier note spacing because the first measure simply
-takes the header allowance.
+Systems now pack as many measures as fit at their **readable natural
+width**, then justify the result to the 72-unit line. A measure's natural
+width is `minMeasureWidth + duration * 8`; a 4/4 measure is 17 units and
+a 2/4 measure is 13. At the default page width that puts **four 4/4
+measures** on a system (or five 2/4 measures) instead of squeezing in a
+fixed count. Packing allows an 8% tolerance so the first measure's
+5.5-unit clef/time allowance does not force an early wrap. The system
+still fills 72 units, the first measure is wider than the rest, and a
+seven-measure 4/4 score wraps as four plus three rather than crowding
+seven bars onto one line. The page is not widened.
 
 Clefs, key signatures and time signatures are drawn only at the start of
 the score and where their value actually changes. A new system no longer
@@ -1092,14 +1092,15 @@ leaves the line where it stopped and re-rendering the score restores it.
 Passing `fetch` as a method value made the browser throw
 `Illegal invocation` before the request left the page.
 
-Production pages load `notation-engine-public.js?v=633626ba0e83`,
+Production pages load `notation-engine-public.js?v=757f9db1ff15`,
 `notation-editor.js?v=66fb3e7b7985`,
 `writer-notation-workspace.js?v=ffc52df6d164`,
 `writer-notation-workspace.css?v=412d032b09c4`, and
 `sound-engine.js?v=27e51f287ceb`.
 
-Verification: `npm run verify` passes **168/168** tests; Writer workspace
-passes **19/19**. Browser checks: seven bars render on one line; Play
+Verification: `npm run verify` passes **169/169** tests; Writer workspace
+passes **19/19**. Browser checks: seven 4/4 bars wrap as four plus three;
+Play
 reaches "Playing through the Sound Engine" with the red cursor visible;
 Pause holds the cursor and shows "Playback paused"; Stop hides the cursor
 and shows "Playback stopped".
