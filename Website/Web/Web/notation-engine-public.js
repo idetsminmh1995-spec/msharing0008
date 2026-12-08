@@ -16571,7 +16571,10 @@ var MSharingNotationEngine = (() => {
       ...input.slur === void 0 ? {} : { slur: input.slur },
       ...input.stem === void 0 ? {} : { stem: input.stem },
       ...input.beam === void 0 ? {} : { beam: input.beam },
-      ...input.cue === void 0 ? {} : { cue: input.cue }
+      ...input.cue === void 0 ? {} : { cue: input.cue },
+      ...input.noteSize === void 0 ? {} : { noteSize: input.noteSize },
+      ...input.string === void 0 ? {} : { string: input.string },
+      ...input.fret === void 0 ? {} : { fret: input.fret }
     };
   }
   function makeVoice(input) {

@@ -143,6 +143,8 @@ export interface ChordInput {
   readonly noteSize?: number;
   readonly grace?: boolean;
   readonly graceSlash?: boolean;
+  readonly string?: number;
+  readonly fret?: number;
   readonly toneStrings?: readonly (number | undefined)[];
   readonly toneFrets?: readonly (number | undefined)[];
 }
@@ -173,6 +175,9 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.beam === undefined ? {} : { beam: input.beam }),
     ...(input.cue === undefined ? {} : { cue: input.cue }),
+    ...(input.noteSize === undefined ? {} : { noteSize: input.noteSize }),
+    ...(input.string === undefined ? {} : { string: input.string }),
+    ...(input.fret === undefined ? {} : { fret: input.fret }),
   };
 }
 

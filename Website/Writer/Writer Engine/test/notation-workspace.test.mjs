@@ -228,6 +228,62 @@ test("Writer toolbar uses the published glyph map, not the low-level font signat
   assert.doesNotMatch(source, /MSharingNotationEngine\?\.glyphSvg/);
 });
 
+test("Writer round-trip keeps metadata, part groups, endings, chord symbols and reduced-note fields", () => {
+  const engine = notationEngine;
+  const quarter = engine.makeWrittenDuration(4);
+  const attributes = engine.makeAttributes({ clef: engine.makeClef("G", 2), key: engine.makeKey(0), time: engine.makeTime(4, 4) });
+  const note = engine.makeNote({
+    id: "n1", position: engine.fraction(0, 4), writtenDuration: quarter, pitch: engine.makePitch("C", 0, 4),
+    cue: true, noteSize: 0.8, grace: true, graceSlash: true, wavyLines: [{ type: "start", number: 1 }], string: 1, fret: 3,
+    soundingPitch: engine.makePitch("D", 0, 4),
+  });
+  const chord = engine.makeChord({
+    id: "c1", position: engine.fraction(1, 4), writtenDuration: quarter,
+    pitches: [engine.makePitch("E", 0, 4), engine.makePitch("G", 0, 4)],
+    toneStrings: [1, 2], toneFrets: [3, 5], toneTies: [{ start: true }, undefined],
+    soundingPitches: [engine.makePitch("F", 0, 4), engine.makePitch("A", 0, 4)],
+    cue: true, noteSize: 0.9, grace: true, wavyLines: [{ type: "stop", number: 1 }],
+  });
+  const measure = engine.makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [engine.makeVoice({ id: "v1", number: 1, events: [note, chord] })],
+    barlines: [engine.makeBarline({ location: "right", repeat: { direction: "backward", times: 2 }, endings: [{ number: "1", type: "start" }, { number: "1", type: "stop" }] })],
+    directions: [{ id: "d1", position: engine.fraction(0, 4), kind: "hairpin", value: "crescendo" }],
+    chordSymbols: [{ id: "cs1", position: engine.fraction(0, 4), value: "Cm/G" }],
+    navigation: [{ kind: "segno", position: engine.fraction(0, 4) }],
+  });
+  const score = engine.makeScore({
+    id: "roundtrip", title: "Title", subtitle: "Subtitle", composer: "Composer", lyricist: "Lyricist", copyright: "Copyright",
+    instruments: [engine.makeInstrument({ id: "i1", name: "Piano", midiProgram: 0, midiBank: 0, midiChannel: 0 })],
+    parts: [engine.makePart({ id: "p1", name: "Piano", instrumentId: "i1", staves: [engine.makeStaff({ id: "s1", number: 1, measures: [measure] })] })],
+    partGroups: [{ id: "g1", symbol: "bracket", barline: true, partIds: ["p1"] }],
+  });
+  const canonical = toCanonicalScore(toWriterDocument(score), engine);
+  assert.equal(canonical.subtitle, "Subtitle");
+  assert.equal(canonical.lyricist, "Lyricist");
+  assert.equal(canonical.copyright, "Copyright");
+  assert.deepEqual(canonical.partGroups, score.partGroups);
+  const roundTripMeasure = canonical.parts[0].staves[0].measures[0];
+  assert.equal(roundTripMeasure.barlines?.[0].endings?.length, 2);
+  assert.equal(roundTripMeasure.directions?.[0].kind, "hairpin");
+  assert.equal(roundTripMeasure.navigation?.[0].kind, "segno");
+  assert.equal(roundTripMeasure.chordSymbols?.[0].value, "Cm/G");
+  assert.equal(canonical.instruments[0].midiProgram, 0);
+  assert.equal(canonical.parts[0].instrumentId, "i1");
+  assert.equal(roundTripMeasure.voices[0].events[0].cue, true);
+  assert.equal(roundTripMeasure.voices[0].events[0].noteSize, 0.8);
+  assert.equal(roundTripMeasure.voices[0].events[0].grace, true);
+  assert.equal(roundTripMeasure.voices[0].events[0].graceSlash, true);
+  assert.equal(roundTripMeasure.voices[0].events[0].string, 1);
+  assert.equal(roundTripMeasure.voices[0].events[0].fret, 3);
+  assert.equal(roundTripMeasure.voices[0].events[0].soundingPitch?.step, "D");
+  const roundTripChord = roundTripMeasure.voices[0].events[1];
+  assert.equal(roundTripChord.noteSize, 0.9);
+  assert.equal(roundTripChord.tones[0].string, 1);
+  assert.equal(roundTripChord.tones[1].fret, 5);
+  assert.equal(roundTripChord.tones[0].soundingPitch?.step, "F");
+});
+
 test("canonical reader output round-trips through the Writer document and keeps slurs", async () => {
   const xml = await readFile(new URL("../../../Notation/Notation Engine/test/fixtures/simple.musicxml", import.meta.url), "utf8");
   const read = notationEngine.readMusicFile(new TextEncoder().encode(xml), { filename: "simple.musicxml" });

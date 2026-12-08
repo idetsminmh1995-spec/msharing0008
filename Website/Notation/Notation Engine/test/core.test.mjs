@@ -7,6 +7,7 @@ import {
   fractionEquals,
   fractionToNumber,
   makeAttributes,
+  makeChord,
   makeClef,
   makeInstrument,
   makeKey,
@@ -103,6 +104,21 @@ test("invalid IDs, pitches, overlaps, and overflow are reported", () => {
   assert.ok(codes.includes("INVALID_PITCH"));
   assert.ok(codes.includes("VOICE_OVERLAP"));
   assert.ok(codes.includes("MEASURE_OVERFLOW"));
+});
+
+test("makeChord keeps reduced-note and TAB fields", () => {
+  const chord = makeChord({
+    id: "c1", position: fraction(0, 4), writtenDuration: quarter,
+    pitches: [makePitch("E", 0, 4), makePitch("G", 0, 4)], toneStrings: [1, 2], toneFrets: [3, 5],
+    cue: true, noteSize: 0.9, grace: true, graceSlash: true, string: 1, fret: 3,
+  });
+  assert.equal(chord.cue, true);
+  assert.equal(chord.noteSize, 0.9);
+  assert.equal(chord.grace, true);
+  assert.equal(chord.graceSlash, true);
+  assert.equal(chord.string, 1);
+  assert.equal(chord.fret, 3);
+  assert.deepEqual(chord.tones.map((tone) => [tone.string, tone.fret]), [[1, 3], [2, 5]]);
 });
 
 test("public API version is 0.1.0", () => {

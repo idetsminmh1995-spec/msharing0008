@@ -1414,3 +1414,16 @@ Verification: Writer workspace suite **17/17**; Chromium at 1920×1080 inserted
 a quarter note, undid it, and redid it. Production cache keys were refreshed
 for `notation-editor.js`, `writer-notation-workspace.js`,
 `writer-notation-workspace.css` and `notation-engine-public.js`.
+
+
+## 2026-12-08 — P0 Editor round-trip closure
+
+The Editor's writer-document round trip now preserves the canonical score
+data it used to drop: subtitle/lyricist/copyright, part groups, instrument
+metadata, hairpin directions, repeat endings, full chord-symbol text,
+segno/coda marks, sounding pitch, cue/grace flags, note size, wavy lines and
+TAB string/fret values. Chord-level `noteSize`, `string` and `fret` are also
+kept by the engine builder.
+
+Verification: Notation Engine **143/143**, Writer workspace **18/18**, and
+`release:check` green for Engine, Writer and Video.

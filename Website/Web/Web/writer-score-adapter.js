@@ -83,6 +83,13 @@ function eventOf(event, engine) {
     ...(event.stem === "up" || event.stem === "down" ? { stem: event.stem } : {}),
     ...(typeof event.notehead === "string" && event.notehead.trim().length > 0 ? { notehead: event.notehead } : {}),
     ...(beam === undefined ? {} : { beam }),
+    ...(event.cue === true ? { cue: true } : {}),
+    ...(typeof event.noteSize === "number" ? { noteSize: event.noteSize } : {}),
+    ...(event.grace === true ? { grace: true } : {}),
+    ...(event.graceSlash === true ? { graceSlash: true } : {}),
+    ...(Array.isArray(event.wavyLines) && event.wavyLines.length > 0 ? { wavyLines: event.wavyLines } : {}),
+    ...(typeof event.string === "number" ? { string: event.string } : {}),
+    ...(typeof event.fret === "number" ? { fret: event.fret } : {}),
   };
   if (event.kind === "rest") return engine.makeRest(common);
   if (event.kind === "chord" && Array.isArray(event.pitches) && event.pitches.length > 0) {
@@ -91,6 +98,9 @@ function eventOf(event, engine) {
     return engine.makeChord({
       ...common,
       pitches,
+      ...(Array.isArray(event.pitchSounding) ? { soundingPitches: event.pitchSounding.map((value) => pitchOf(value, engine)) } : {}),
+      ...(Array.isArray(event.pitchStrings) ? { toneStrings: event.pitchStrings } : {}),
+      ...(Array.isArray(event.pitchFrets) ? { toneFrets: event.pitchFrets } : {}),
       ...(Array.isArray(event.pitchTies) ? { toneTies: event.pitchTies.map((value) => {
         if (value === undefined || value === null) return undefined;
         const start = value.tieStart === true || value.start === true || value === "start";
@@ -102,11 +112,11 @@ function eventOf(event, engine) {
   if (event.kind === "unpitched") {
     return engine.makeNote({ ...common, pitch: pitchOf({ step: event.displayStep, octave: event.displayOctave }, engine) });
   }
-  return engine.makeNote({ ...common, pitch: pitchOf(event.pitch, engine) });
+  return engine.makeNote({ ...common, pitch: pitchOf(event.pitch, engine), ...(event.soundingPitch === undefined ? {} : { soundingPitch: pitchOf(event.soundingPitch, engine) }) });
 }
 
 function directionOf(direction, engine) {
-  const kind = direction.kind === "tempo" ? "tempo" : direction.kind === "dynamic" ? "dynamic" : direction.kind === "rehearsal" ? "rehearsal" : "text";
+  const kind = ["tempo", "dynamic", "rehearsal", "hairpin"].includes(direction.kind) ? direction.kind : "text";
   return {
     id: String(direction.id ?? "direction"),
     position: fractionOf(direction.onsetPosition, engine, { numerator: 0, denominator: 1 }),
@@ -120,10 +130,14 @@ function barlineOf(barline, engine) {
   const repeat = barline.repeat && (barline.repeat.direction === "forward" || barline.repeat.direction === "backward")
     ? { direction: barline.repeat.direction, ...(Number.isInteger(barline.repeat.times) ? { times: barline.repeat.times } : {}) }
     : undefined;
+  const endings = Array.isArray(barline.endings)
+    ? barline.endings.filter((ending) => ending && typeof ending.number === "string" && ["start", "stop", "discontinue"].includes(ending.type))
+    : undefined;
   return engine.makeBarline({
     location,
     ...(typeof barline.style === "string" && barline.style.length > 0 ? { style: barline.style } : {}),
     ...(repeat === undefined ? {} : { repeat }),
+    ...(endings === undefined || endings.length === 0 ? {} : { endings }),
   });
 }
 
@@ -134,14 +148,18 @@ function chordSymbolOf(symbol) {
   return {
     id: String(symbol.id ?? "chord-symbol"),
     position: symbol.onsetPosition ?? { numerator: 0, denominator: 1 },
-    value: `${root.step ?? "C"}${alter} ${quality}`,
+    value: typeof symbol.value === "string" && symbol.value.length > 0 ? symbol.value : `${root.step ?? "C"}${alter} ${quality}`,
   };
 }
 
 function navigationOf(control) {
-  const kind = ["da-capo", "dal-segno", "to-coda", "fine"].includes(control.kind) ? control.kind : undefined;
+  const kind = ["da-capo", "dal-segno", "to-coda", "fine", "segno", "coda"].includes(control.kind) ? control.kind : undefined;
   if (kind === undefined) return undefined;
-  return { kind, ...(typeof control.targetId === "string" && control.targetId.length > 0 ? { targetId: control.targetId } : {}) };
+  return {
+    kind,
+    ...(typeof control.targetId === "string" && control.targetId.length > 0 ? { targetId: control.targetId } : {}),
+    ...(control.position === undefined ? {} : { position: control.position }),
+  };
 }
 
 function measureOf(measure, engine) {
@@ -197,15 +215,31 @@ function writerEvent(event) {
       ...common,
       pitches: event.tones.map((tone) => tone.pitch),
       pitchTies: event.tones.map((tone) => tone.tie === undefined ? {} : { ...(tone.tie.start === true ? { tieStart: true } : {}), ...(tone.tie.stop === true ? { tieStop: true } : {}) }),
+      pitchSounding: event.tones.map((tone) => tone.soundingPitch),
+      ...(event.tones.some((tone) => tone.string !== undefined) ? { pitchStrings: event.tones.map((tone) => tone.string) } : {}),
+      ...(event.tones.some((tone) => tone.fret !== undefined) ? { pitchFrets: event.tones.map((tone) => tone.fret) } : {}),
+      ...(event.cue === true ? { cue: true } : {}),
+      ...(event.noteSize === undefined ? {} : { noteSize: event.noteSize }),
+      ...(event.grace === true ? { grace: true } : {}),
+      ...(event.graceSlash === true ? { graceSlash: true } : {}),
+      ...(event.wavyLines === undefined ? {} : { wavyLines: event.wavyLines }),
     };
   }
   return {
     kind: "note",
     ...common,
     pitch: event.pitch,
+    ...(event.soundingPitch === undefined ? {} : { soundingPitch: event.soundingPitch }),
     ...(event.tie?.start === true ? { tieStart: true } : {}),
     ...(event.tie?.stop === true ? { tieStop: true } : {}),
     ...(event.notehead === undefined || event.notehead === "" ? {} : { notehead: event.notehead }),
+    ...(event.cue === true ? { cue: true } : {}),
+    ...(event.noteSize === undefined ? {} : { noteSize: event.noteSize }),
+    ...(event.grace === true ? { grace: true } : {}),
+    ...(event.graceSlash === true ? { graceSlash: true } : {}),
+    ...(event.wavyLines === undefined ? {} : { wavyLines: event.wavyLines }),
+    ...(event.string === undefined ? {} : { string: event.string }),
+    ...(event.fret === undefined ? {} : { fret: event.fret }),
   };
 }
 
@@ -222,7 +256,7 @@ function writerMeasure(measure) {
     ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
     ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position })) }),
     ...(measure.barlines === undefined ? {} : { barlines: measure.barlines }),
-    ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major" })) }),
+    ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, value: symbol.value, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major" })) }),
     ...(measure.navigation === undefined ? {} : { navigationControls: measure.navigation }),
     voices: measure.voices.map((voice) => ({ id: voice.id, number: voice.number, events: voice.events.map(writerEvent) })),
   };
@@ -233,10 +267,16 @@ export function toWriterDocument(score) {
     schemaVersion: 1,
     id: score.id,
     title: score.title ?? "Untitled score",
+    ...(score.subtitle === undefined ? {} : { subtitle: score.subtitle }),
     ...(score.composer === undefined ? {} : { composer: score.composer }),
+    ...(score.lyricist === undefined ? {} : { lyricist: score.lyricist }),
+    ...(score.copyright === undefined ? {} : { copyright: score.copyright }),
+    ...(score.partGroups === undefined ? {} : { partGroups: score.partGroups }),
+    instruments: score.instruments,
     parts: score.parts.map((part) => ({
       id: part.id,
       name: part.name,
+      ...(part.instrumentId === undefined ? {} : { instrumentId: part.instrumentId }),
       staves: part.staves.map((staff) => ({
         id: staff.id,
         name: part.name,
@@ -248,11 +288,22 @@ export function toWriterDocument(score) {
 }
 
 export function toCanonicalScore(document, engine, options = {}) {
-  const instruments = [];
+  const instruments = (Array.isArray(document.instruments) ? document.instruments : []).map((instrument) => engine.makeInstrument({
+    id: String(instrument.id),
+    name: String(instrument.name ?? "Instrument"),
+    ...(instrument.percussion === true ? { percussion: true } : {}),
+    ...(typeof instrument.midiProgram === "number" ? { midiProgram: instrument.midiProgram } : {}),
+    ...(typeof instrument.midiBank === "number" ? { midiBank: instrument.midiBank } : {}),
+    ...(typeof instrument.midiChannel === "number" ? { midiChannel: instrument.midiChannel } : {}),
+  }));
+  const instrumentIds = new Set(instruments.map((instrument) => instrument.id));
   const parts = (document.parts ?? []).map((part, partIndex) => {
-    const instrumentId = `instrument-${part.id ?? partIndex + 1}`;
-    const percussion = part.instrument?.family === "percussion" || part.staves?.some((staff) => staff.measures?.some((measure) => measure.clef?.sign === "percussion")) === true;
-    instruments.push(engine.makeInstrument({ id: instrumentId, name: part.name ?? `Part ${partIndex + 1}`, ...(percussion ? { percussion: true } : {}) }));
+    let instrumentId = typeof part.instrumentId === "string" ? part.instrumentId : `instrument-${part.id ?? partIndex + 1}`;
+    if (!instrumentIds.has(instrumentId)) {
+      const percussion = part.instrument?.family === "percussion" || part.staves?.some((staff) => staff.measures?.some((measure) => measure.clef?.sign === "percussion")) === true;
+      instruments.push(engine.makeInstrument({ id: instrumentId, name: part.name ?? `Part ${partIndex + 1}`, ...(percussion ? { percussion: true } : {}) }));
+      instrumentIds.add(instrumentId);
+    }
     return engine.makePart({
       id: String(part.id ?? `part-${partIndex + 1}`),
       name: part.name ?? `Part ${partIndex + 1}`,
@@ -268,7 +319,11 @@ export function toCanonicalScore(document, engine, options = {}) {
   return engine.makeScore({
     id: String(document.id ?? "writer-score"),
     title: document.title ?? "Untitled score",
+    ...(document.subtitle === undefined ? {} : { subtitle: document.subtitle }),
     ...(options.composer === undefined || options.composer === "" ? {} : { composer: options.composer }),
+    ...(document.lyricist === undefined ? {} : { lyricist: document.lyricist }),
+    ...(document.copyright === undefined ? {} : { copyright: document.copyright }),
+    ...(document.partGroups === undefined ? {} : { partGroups: document.partGroups }),
     instruments,
     parts,
   });

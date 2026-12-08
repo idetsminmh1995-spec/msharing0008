@@ -839,3 +839,27 @@ part label and measure-number positions are unchanged.
 Verification: Writer workspace suite passes **17/17**; the Editor was checked
 in Chromium at 1920×1080, including inserting a note, undoing it, and redoing
 it through the new header controls.
+
+
+## 2026-12-08 — P0 closure: Editor round-trip and builder fields
+
+The Editor's canonical-to-Writer-to-canonical round trip no longer drops score
+data that the new reader supplies. The Writer document now carries
+`subtitle`, `lyricist`, `copyright`, `partGroups`, the canonical instruments
+and each part's `instrumentId`; the return conversion restores them. Measures
+keep `directions` (including `hairpin`), barline `endings`, chord symbols by
+their full display value (`Cm/G`), and `segno`/`coda` navigation marks with
+their position. Notes and chord tones keep `soundingPitch`, `cue`, `grace`,
+`graceSlash`, `noteSize`, `wavyLines`, string and fret values.
+
+`makeChord()` now keeps the chord-level `noteSize`, `string` and `fret`
+fields, which it previously accepted but dropped. A chord built with reduced
+size or TAB metadata therefore survives layout and the Writer adapter.
+
+The public P0 contract is now covered by tests: `readScore()` dispatches text
+and bytes, `renderScore()` returns `svg`, `layout`, `sourceMap`,
+`diagnostics` and `version`, and the host glyph API is
+`createGlyphLibrary(bytes).glyphSvg(name, options)`.
+
+Verification: `npm run verify` passes **143/143** tests; Writer workspace suite
+passes **18/18**.

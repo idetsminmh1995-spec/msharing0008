@@ -244,3 +244,22 @@ padding, so the note bar spans the page from left to right.
 - Chromium at 1920×1080 inserted a quarter note, undid it (Undo became
   disabled and Redo enabled), then redid it.
 - Writer JS/CSS sources match their deployed Web-root mirrors byte-for-byte.
+
+
+## 2026-12-08 — P0 score-adapter round-trip
+
+**Status:** Implemented in the Writer Engine source and synchronized Web-root
+mirror.
+
+`score-adapter.js` now keeps the full canonical score through the editable
+Writer document: score subtitle/lyricist/copyright, part groups, instruments
+and `instrumentId`, hairpin directions, barline endings, complete chord-symbol
+values, segno/coda navigation marks, sounding pitches, cue/grace flags,
+reduced note sizes, wavy lines, and TAB string/fret values. The engine's
+`makeChord()` also keeps chord-level `noteSize`, `string` and `fret`.
+
+### Verification
+
+- Writer workspace suite passed **18/18**.
+- Notation Engine `npm run verify` passed **143/143**.
+- `npm run release:check` passed for Engine, Writer and Video.
