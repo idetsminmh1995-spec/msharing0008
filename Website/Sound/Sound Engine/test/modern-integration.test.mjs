@@ -226,3 +226,30 @@ test("modern scores forward pitch bend and modulation performance events", () =>
   assert.deepEqual(events.filter(({ type }) => type === "pitch-bend").map(({ value, timeSeconds }) => ({ value, timeSeconds })), [{ value: 0.5, timeSeconds: 0 }]);
   assert.deepEqual(events.filter(({ type, controller }) => type === "controller-change" && controller === 1).map(({ value, timeSeconds }) => ({ value, timeSeconds })), [{ value: 64, timeSeconds: 0.25 }]);
 });
+
+test("SoundEngine mute and solo filter the scheduled parts", async () => {
+  const score = modernScore(note());
+  score.instruments.push({ id: "i2", name: "Flute", midiProgram: 73 });
+  const second = structuredClone(score.parts[0]);
+  second.id = "p2";
+  second.name = "Flute";
+  second.instrumentId = "i2";
+  score.parts.push(second);
+  const scheduled = [];
+  const backend = { loadSoundFont: async () => {}, schedule(event) { scheduled.push(event); }, stop() {}, unload() {} };
+  const engine = new SoundEngine({ load: async () => new ArrayBuffer(4) }, backend, { nowSeconds: () => 0 });
+  await engine.load("fluid-r3-gm");
+  engine.play(score);
+  scheduled.length = 0;
+  engine.setMuted("p1", true);
+  assert.deepEqual([...new Set(scheduled.filter(({ type }) => type === "note-on").map(({ partId }) => partId))], ["p2"]);
+  assert.equal(engine.isMuted("p1"), true);
+  engine.clearMixer();
+  scheduled.length = 0;
+  engine.setSoloed("p2", true);
+  assert.deepEqual([...new Set(scheduled.filter(({ type }) => type === "note-on").map(({ partId }) => partId))], ["p2"]);
+  assert.equal(engine.isSoloed("p2"), true);
+  engine.unload();
+  assert.equal(engine.isMuted("p1"), false);
+  assert.equal(engine.isSoloed("p2"), false);
+});

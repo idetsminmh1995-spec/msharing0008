@@ -78,10 +78,19 @@ export declare class SoundEngine {
     private playbackStartedAtSeconds;
     private playbackStatus;
     private playbackError;
+    private readonly mutedParts;
+    private readonly soloedParts;
     constructor(loader: SoundFontLoader, backend: SoundBackend, options?: SoundEngineOptions);
     private nowSeconds;
     private setStatus;
     private finishIfEnded;
+    private isAudible;
+    private reschedule;
+    setMuted(partId: string, muted: boolean): void;
+    setSoloed(partId: string, soloed: boolean): void;
+    clearMixer(): void;
+    isMuted(partId: string): boolean;
+    isSoloed(partId: string): boolean;
     private scheduleFrom;
     load(model: SoundFontModelId, options?: {
         readonly signal?: AbortSignal;

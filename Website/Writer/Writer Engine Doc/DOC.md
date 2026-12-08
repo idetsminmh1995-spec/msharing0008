@@ -324,14 +324,18 @@ The score surface now shows two cursors from the renderer source map: a red line
 
 Each Engine page is now its own A4 sheet. The host renders with an 80 x 113.1429 page (210:297) and calls `renderPageSvg()` for every `layout.pages` entry; a 40-measure Chromium run produced 2 sheets, each 880 x 1244 px (ratio 1.4133) with viewBox `0 0 80 113.1429`.
 
-Published as `writer-notation-workspace.js?v=ac6cb6bf307b` and `writer-notation-workspace.css?v=a202cffbb9b4`; the Web host is `notation-editor.js?v=d127a77dca0b` and the Sound bundle is `sound-engine.js?v=aa6a76ca13cd`.
+Published as `writer-notation-workspace.js?v=ac6cb6bf307b` and `writer-notation-workspace.css?v=a202cffbb9b4`; the Web host is `notation-editor.js?v=ddcae67fb183` and the Sound bundle is `sound-engine.js?v=7d3430d0ef8e`.
 
 Verification: Writer workspace **19/19**; Notation Engine `npm run verify` **169/169**.
 
 ## 2026-12-06 — Web host asset keys
 
-The Writer workspace is unchanged. The host that embeds it now loads `notation-editor.js?v=d127a77dca0b`, `sound-engine.js?v=aa6a76ca13cd`, and `notation-engine-public.js?v=d49b159bb053`.
+The Writer workspace is unchanged. The host that embeds it now loads `notation-editor.js?v=ddcae67fb183`, `sound-engine.js?v=7d3430d0ef8e`, and `notation-engine-public.js?v=d49b159bb053`.
 
 ## 2026-12-06 — Pitch bend and modulation
 
-The Writer workspace is unchanged. The editor host now forwards MIDI pitch bend and modulation from the Notation playback timeline. Cache keys: `notation-editor.js?v=d127a77dca0b`, `sound-engine.js?v=aa6a76ca13cd`, and `notation-engine-public.js?v=d49b159bb053`.
+The Writer workspace is unchanged. The editor host now forwards MIDI pitch bend and modulation from the Notation playback timeline. Cache keys: `notation-editor.js?v=ddcae67fb183`, `sound-engine.js?v=7d3430d0ef8e`, and `notation-engine-public.js?v=d49b159bb053`.
+
+## 2026-12-06 — Mute and solo
+
+The Writer workspace is unchanged. The editor host can mute or solo a part through the Sound Engine. Cache keys: `notation-editor.js?v=ddcae67fb183`, `sound-engine.js?v=7d3430d0ef8e`, and `notation-engine-public.js?v=d49b159bb053`.

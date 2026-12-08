@@ -1596,16 +1596,20 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=d127a77dca0b`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=aa6a76ca13cd`. The public Engine bundle is `notation-engine-public.js?v=d49b159bb053`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
+Production pages load `notation-editor.js?v=ddcae67fb183`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=7d3430d0ef8e`. The public Engine bundle is `notation-engine-public.js?v=d49b159bb053`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
 
 ## 2026-12-06 — Playback metadata reaches the Web host
 
-The Web host now imports the Sound Engine bundle that understands explicit note velocity, CC64 pedal events, and part volume/pan. Cache keys: `sound-engine.js?v=aa6a76ca13cd`, `notation-editor.js?v=d127a77dca0b`, and `notation-engine-public.js?v=d49b159bb053`.
+The Web host now imports the Sound Engine bundle that understands explicit note velocity, CC64 pedal events, and part volume/pan. Cache keys: `sound-engine.js?v=7d3430d0ef8e`, `notation-editor.js?v=ddcae67fb183`, and `notation-engine-public.js?v=d49b159bb053`.
 
 Verified in Chromium: the Notation Editor loads the MuseScore MS Basic model and exposes Play without an unresolved module import.
 
 ## 2026-12-06 — Pitch bend and modulation reach the Web host
 
-The Web host now receives MIDI pitch-wheel and modulation events from the Notation timeline through the Sound Engine. Cache keys: `sound-engine.js?v=aa6a76ca13cd`, `notation-editor.js?v=d127a77dca0b`, and `notation-engine-public.js?v=d49b159bb053`.
+The Web host now receives MIDI pitch-wheel and modulation events from the Notation timeline through the Sound Engine. Cache keys: `sound-engine.js?v=7d3430d0ef8e`, `notation-editor.js?v=ddcae67fb183`, and `notation-engine-public.js?v=d49b159bb053`.
+
+## 2026-12-06 — Mute and solo mixer
+
+The Web host can now mute or solo a part through the Sound Engine without rebuilding the score. Cache keys: `sound-engine.js?v=7d3430d0ef8e`, `notation-editor.js?v=ddcae67fb183`, and `notation-engine-public.js?v=d49b159bb053`.

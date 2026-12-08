@@ -689,6 +689,8 @@ export class SoundEngine {
   private playbackStartedAtSeconds = 0;
   private playbackStatus: SoundEngineStatus = "idle";
   private playbackError: Error | null = null;
+  private readonly mutedParts = new Set<string>();
+  private readonly soloedParts = new Set<string>();
 
   constructor(
     private readonly loader: SoundFontLoader,
@@ -714,9 +716,43 @@ export class SoundEngine {
     this.options.onEnded?.();
   }
 
+  private isAudible(partId: string): boolean {
+    if (this.mutedParts.has(partId)) return false;
+    return this.soloedParts.size === 0 || this.soloedParts.has(partId);
+  }
+
+  private reschedule(): void {
+    if (this.playbackStatus !== "playing") return;
+    this.backend.stop();
+    this.scheduleFrom(this.positionSeconds);
+    this.playbackStartedAtSeconds = this.nowSeconds() - this.playbackPositionSeconds;
+  }
+
+  setMuted(partId: string, muted: boolean): void {
+    if (muted) this.mutedParts.add(partId);
+    else this.mutedParts.delete(partId);
+    this.reschedule();
+  }
+
+  setSoloed(partId: string, soloed: boolean): void {
+    if (soloed) this.soloedParts.add(partId);
+    else this.soloedParts.delete(partId);
+    this.reschedule();
+  }
+
+  clearMixer(): void {
+    this.mutedParts.clear();
+    this.soloedParts.clear();
+    this.reschedule();
+  }
+
+  isMuted(partId: string): boolean { return this.mutedParts.has(partId); }
+  isSoloed(partId: string): boolean { return this.soloedParts.has(partId); }
+
   private scheduleFrom(positionSeconds: number): void {
     const activeControllers = new Map<string, PlaybackEvent>();
     for (const event of this.playbackEvents) {
+      if (!this.isAudible(event.partId)) continue;
       if ((event.type !== "controller-change" && event.type !== "pitch-bend") || event.timeSeconds >= positionSeconds) continue;
       const key = event.type === "pitch-bend" ? `${event.partId}:${event.channel}:bend` : `${event.partId}:${event.channel}:${event.controller}`;
       activeControllers.set(key, event);
@@ -725,6 +761,7 @@ export class SoundEngine {
       this.backend.schedule({ ...event, timeSeconds: 0 });
     }
     for (const event of this.playbackEvents) {
+      if (!this.isAudible(event.partId)) continue;
       if (event.timeSeconds < positionSeconds) continue;
       this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds });
     }
@@ -807,6 +844,8 @@ export class SoundEngine {
 
   unload(): void {
     this.backend.unload();
+    this.mutedParts.clear();
+    this.soloedParts.clear();
     this.loadedModel = null;
     this.playbackEvents = [];
     this.playbackDurationSeconds = 0;

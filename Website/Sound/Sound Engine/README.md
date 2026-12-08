@@ -14,7 +14,7 @@ The default public asset base is the managed R2 domain. Runtime clients only rec
 
 The v0.1 adapter supports note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, General MIDI program selection, one melodic channel per part, percussion channel routing, transposition, ties, grace notes, forward/backward repeats with numbered endings, segno/coda navigation, and standard dynamic-to-velocity rendering. Events without `onsetPosition` are rejected rather than silently guessed.
 
-MIDI note velocity is preserved from the file through the notation timeline and used as the note's playback velocity; a MusicXML `<volume>`/`<pan>` pair becomes part volume (CC7) and pan (CC10); and pedal directions, including MIDI CC64, become CC64 events. Pitch bend (14-bit wheel) and modulation (CC1) are forwarded as pitch-wheel and controller events. What remains outside the adapter: mute/solo are host mixer controls, and complex repeat graphs beyond the common ending form remain host work.
+MIDI note velocity is preserved from the file through the notation timeline and used as the note's playback velocity; a MusicXML `<volume>`/`<pan>` pair becomes part volume (CC7) and pan (CC10); and pedal directions, including MIDI CC64, become CC64 events. Pitch bend (14-bit wheel) and modulation (CC1) are forwarded as pitch-wheel and controller events, and `SoundEngine` provides mute/solo filtering per part. What remains outside the adapter: complex repeat graphs beyond the common ending form remain host work.
 
 ## Phase 2 browser backend
 

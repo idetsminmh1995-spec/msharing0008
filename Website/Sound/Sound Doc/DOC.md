@@ -172,3 +172,13 @@ Verification: Sound Engine **41/41**, Notation Engine **173/173**.
 Measured: `{kind: "pitch-bend", value: 0.5}` at tick 0 produces a pitch-bend event at 0 s with value 0.5; `{kind: "modulation", value: 0.5}` at tick 480 produces controller 1, value 64, at 0.25 s.
 
 Verification: Sound Engine **42/42**, Notation Engine **174/174**.
+
+## 2026-12-06 — Mute and solo
+
+- `SoundEngine.setMuted(partId, muted)` and `setSoloed(partId, soloed)` filter scheduled events by part. A mute always wins; when at least one part is soloed, only soloed parts are audible.
+- A change while playing stops the backend, reschedules from the current position, and keeps the clock position, so a note does not restart from the beginning.
+- `clearMixer()`, `isMuted(partId)` and `isSoloed(partId)` expose the current state. The mixer survives `play()` and is cleared by `unload()`.
+
+Measured with a two-part score (p1 guitar, p2 flute): muting p1 leaves only p2 note-ons; clearing and soloing p2 leaves only p2 note-ons.
+
+Verification: Sound Engine **43/43**, Notation Engine **174/174**.
