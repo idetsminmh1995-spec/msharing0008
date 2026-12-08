@@ -1701,3 +1701,11 @@ The Notation public timeline now follows more than one dal-segno return, each ma
 Pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
 Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
+
+## 2026-12-06 — Create Video export advances through pages
+
+`drum-studio.js` now imports the Video Engine's `createNotationVideoSource()` and `createNotationVideoTimeline()`. The export builds one source per Notation page, gives each page two seconds (2.5 s floor, 30 s ceiling), redraws the canvas on every animation frame, and adds a `page / total` label for multi-page scores. A single-page score still records the previous 2.5-second clip.
+
+Cache keys: `drum-studio.js?v=733643f5dafe` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
+
+Verification: Video adapter **8/8**, Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.

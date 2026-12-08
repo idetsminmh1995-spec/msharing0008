@@ -94,3 +94,10 @@ test("notation video timeline reports an empty source set", async () => {
   assert.equal(timeline.durationSeconds, 0);
   assert.equal(timeline.diagnostics[0].code, "MISSING_RENDER_SOURCE");
 });
+
+test("the Web-host copy matches the Video Engine adapter", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../notation-video-adapter.js", import.meta.url), "utf8");
+  const published = readFileSync(new URL("../../../Web/Web/notation-video-adapter.js", import.meta.url), "utf8");
+  assert.equal(published, source);
+});

@@ -48,6 +48,14 @@ timeline is wired.
 
 `createNotationVideoTimeline()` turns an ordered page list into a pure timeline. Each page gets `startSeconds`/`endSeconds`, width, height and source IDs; the last frame extends to the requested total duration. `secondsPerPage` defaults to 2.5 s, and `durationSeconds` fits all pages evenly when the host knows the target clip length. An empty source list returns `durationSeconds: 0` plus the `MISSING_RENDER_SOURCE` diagnostic.
 
-This is the timing half of the Video Engine composition contract. It has no DOM, canvas, timer, audio or network dependency. The Web Create Video export still draws page 1 as a still; using these frames to switch pages during recording is the next host slice.
+This is the timing half of the Video Engine composition contract. It has no DOM, canvas, timer, audio or network dependency. The Web Create Video export now uses these frames to switch notation pages while recording.
 
 Verification: **7/7** Video adapter tests pass.
+
+## 2026-12-06 — Web export uses the page timeline
+
+`Website/Web/Web/drum-studio.js` imports the published `notation-video-adapter.js` and builds one `createNotationVideoSource()` per Notation page. `createNotationVideoTimeline()` gives each page two seconds, with a 2.5-second floor and a 30-second ceiling. The canvas is redrawn every animation frame from the active page, and a small `page / total` label appears when there is more than one page.
+
+The exported WebM therefore advances through the whole score instead of holding page 1. The Video Engine adapter has no duplicate parser or renderer; the Web host only selects a page and draws its engine SVG.
+
+The Web copy is guarded by a Video adapter test that compares it byte-for-byte with `Website/Video/Video Engine/notation-video-adapter.js`. Verification: **8/8** Video adapter tests pass; `node --check` passes for `drum-studio.js`.

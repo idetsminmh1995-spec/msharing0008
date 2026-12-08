@@ -1,4 +1,5 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07w";
+import { createNotationVideoSource, createNotationVideoTimeline } from "./notation-video-adapter.js?v=aa30ef9afa28";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js";
 
 (() => {
@@ -64,6 +65,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
   let currentMusicXmlSource = null;
   let currentNotationDocument = null;
   let currentNotationSvg = null;
+  let currentNotationPages = null;
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
   let soundAudioContext = null;
@@ -189,6 +191,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
   const clearNotationPreview = () => {
     currentNotationDocument = null;
     currentNotationSvg = null;
+    currentNotationPages = null;
     preview.notation?.replaceChildren();
     if (preview.notation) preview.notation.hidden = true;
     setNotationDiagnostics();
@@ -220,6 +223,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       }
 
       currentNotationDocument = result.document;
+      currentNotationPages = result.pages;
       currentNotationSvg = result.pages[0]?.svg ?? null;
 
       const fragment = document.createDocumentFragment();
@@ -285,7 +289,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     image.src = url;
   });
 
-  const drawVideoFrame = (context, width, height, notationImage) => {
+  const drawVideoFrame = (context, width, height, notationImage, pageNumber, pageCount) => {
     context.fillStyle = videoBackground();
     context.fillRect(0, 0, width, height);
     context.fillStyle = videoInk();
@@ -307,6 +311,12 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       const drawHeight = notationImage.height * scale;
       context.drawImage(notationImage, box.x + (box.width - drawWidth) / 2, box.y + (box.height - drawHeight) / 2, drawWidth, drawHeight);
     }
+    if (pageNumber !== undefined && pageCount > 1) {
+      context.textAlign = "right";
+      context.textBaseline = "bottom";
+      context.font = `600 ${Math.round(height * 0.022)}px system-ui, sans-serif`;
+      context.fillText(`${pageNumber} / ${pageCount}`, width - pad, height - pad);
+    }
   };
 
   const generateVideo = async () => {
@@ -323,13 +333,21 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     const generate = page.querySelector("[data-generate-video]");
     if (generate) generate.disabled = true;
     try {
-      const image = await loadSvgImage(currentNotationSvg);
+      const pages = currentNotationPages?.length ? currentNotationPages : [{ pageIndex: 0, svg: currentNotationSvg }];
+      const sources = pages.map((page) => createNotationVideoSource({ render: { svg: page.svg } }));
+      const timeline = createNotationVideoTimeline({ pages: sources }, { durationSeconds: Math.min(30, Math.max(2.5, pages.length * 2)) });
+      const images = await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
       const canvas = document.createElement("canvas");
       canvas.width = ratio.width;
       canvas.height = ratio.height;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("A 2D canvas is unavailable.");
-      drawVideoFrame(context, canvas.width, canvas.height, image);
+      const drawAt = (seconds) => {
+        const frame = timeline.frames.find((candidate) => seconds >= candidate.startSeconds && seconds < candidate.endSeconds) ?? timeline.frames[timeline.frames.length - 1];
+        const pageIndex = frame?.pageIndex ?? 0;
+        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], pageIndex + 1, images.length);
+      };
+      drawAt(0);
       const stream = canvas.captureStream(30);
       const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
       const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
@@ -337,7 +355,16 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
       const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
       recorder.start(250);
-      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const started = performance.now();
+      await new Promise((resolve) => {
+        const drawNext = () => {
+          const elapsed = (performance.now() - started) / 1000;
+          drawAt(Math.min(elapsed, timeline.durationSeconds));
+          if (elapsed < timeline.durationSeconds) requestAnimationFrame(drawNext);
+          else resolve();
+        };
+        requestAnimationFrame(drawNext);
+      });
       recorder.stop();
       await stopped;
       if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
