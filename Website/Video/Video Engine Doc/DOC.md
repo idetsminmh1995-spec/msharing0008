@@ -43,3 +43,11 @@ WebM with `MediaRecorder`, and enables `Download video`. The pure
 `notation-video-adapter.js` remains the downstream composition/rasterization
 contract; the Web export is a bounded preview until the full Video Engine
 timeline is wired.
+
+## 2026-12-06 — Deterministic page timeline
+
+`createNotationVideoTimeline()` turns an ordered page list into a pure timeline. Each page gets `startSeconds`/`endSeconds`, width, height and source IDs; the last frame extends to the requested total duration. `secondsPerPage` defaults to 2.5 s, and `durationSeconds` fits all pages evenly when the host knows the target clip length. An empty source list returns `durationSeconds: 0` plus the `MISSING_RENDER_SOURCE` diagnostic.
+
+This is the timing half of the Video Engine composition contract. It has no DOM, canvas, timer, audio or network dependency. The Web Create Video export still draws page 1 as a still; using these frames to switch pages during recording is the next host slice.
+
+Verification: **7/7** Video adapter tests pass.

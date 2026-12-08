@@ -258,3 +258,41 @@ export function createNotationVideoSource(input = {}) {
     },
   };
 }
+
+function positive(value, fallback) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+export function createNotationVideoTimeline(input = {}, options = {}) {
+  const diagnostics = [];
+  const sources = Array.isArray(input) ? input : Array.isArray(input.pages) ? input.pages : Array.isArray(input.sources) ? input.sources : [];
+  if (sources.length === 0) {
+    diagnostics.push({ code: "MISSING_RENDER_SOURCE", severity: "error", message: "A notation video timeline needs at least one notation source" });
+  }
+  const secondsPerPage = positive(options.secondsPerPage, 2.5);
+  const requestedDuration = options.durationSeconds === undefined ? undefined : positive(options.durationSeconds, 0);
+  const pageSeconds = requestedDuration === undefined ? secondsPerPage : requestedDuration / Math.max(1, sources.length);
+  const pages = sources.map((source, index) => ({
+    index,
+    startSeconds: index * pageSeconds,
+    endSeconds: index * pageSeconds + pageSeconds,
+    width: positive(source?.width, DEFAULT_WIDTH),
+    height: positive(source?.height, DEFAULT_HEIGHT),
+    sourceIds: Array.isArray(source?.sourceIds) ? [...source.sourceIds] : [],
+    source,
+  }));
+  const durationSeconds = pages.length === 0 ? 0 : requestedDuration === undefined ? Math.max(pageSeconds, pages.length * pageSeconds) : requestedDuration;
+  const frames = pages.map((page, index) => ({
+    index,
+    pageIndex: page.index,
+    startSeconds: page.startSeconds,
+    endSeconds: index === pages.length - 1 ? durationSeconds : page.endSeconds,
+    source: page.source,
+    sourceIds: page.sourceIds,
+  }));
+  if (pages.length > 0 && frames[frames.length - 1].endSeconds > durationSeconds) {
+    frames[frames.length - 1].endSeconds = durationSeconds;
+  }
+  return { durationSeconds, secondsPerPage: pageSeconds, pages, frames, diagnostics };
+}

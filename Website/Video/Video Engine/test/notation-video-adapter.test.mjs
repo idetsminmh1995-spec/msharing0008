@@ -68,3 +68,29 @@ test("rasterizer draws lines, rects, and paths", () => {
   for (let index = 0; index < bitmap.data.length; index += 4) if (bitmap.data[index] < 128) ink += 1;
   assert.ok(ink > 50);
 });
+
+test("notation video timeline distributes pages and holds the requested duration", async () => {
+  const { createNotationVideoTimeline } = await import("../notation-video-adapter.js");
+  const source = (id) => ({ width: 80, height: 60, sourceIds: [id] });
+  const timeline = createNotationVideoTimeline({ pages: [source("a"), source("b"), source("c")] }, { secondsPerPage: 2 });
+  assert.equal(timeline.durationSeconds, 6);
+  assert.equal(timeline.frames.length, 3);
+  assert.deepEqual(timeline.frames.map(({ pageIndex, startSeconds, endSeconds }) => ({ pageIndex, startSeconds, endSeconds })), [
+    { pageIndex: 0, startSeconds: 0, endSeconds: 2 },
+    { pageIndex: 1, startSeconds: 2, endSeconds: 4 },
+    { pageIndex: 2, startSeconds: 4, endSeconds: 6 },
+  ]);
+
+  const fitted = createNotationVideoTimeline({ pages: [source("a"), source("b")] }, { durationSeconds: 7 });
+  assert.equal(fitted.durationSeconds, 7);
+  assert.deepEqual(fitted.frames.map((frame) => frame.startSeconds), [0, 3.5]);
+  assert.equal(fitted.frames[1].endSeconds, 7);
+});
+
+test("notation video timeline reports an empty source set", async () => {
+  const { createNotationVideoTimeline } = await import("../notation-video-adapter.js");
+  const timeline = createNotationVideoTimeline({ pages: [] });
+  assert.equal(timeline.frames.length, 0);
+  assert.equal(timeline.durationSeconds, 0);
+  assert.equal(timeline.diagnostics[0].code, "MISSING_RENDER_SOURCE");
+});
