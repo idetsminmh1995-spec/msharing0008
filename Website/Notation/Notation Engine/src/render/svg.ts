@@ -203,6 +203,15 @@ function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   return parts.join("");
 }
 
+function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const chord of layout.chordSymbols) {
+    if (chord.pageIndex !== pageIndex) continue;
+    parts.push(`<text class="chord-symbol" data-chord-symbol-id="${escapeXml(chord.sourceId)}" data-source-id="${escapeXml(chord.sourceId)}" x="${number(chord.x)}" y="${number(chord.y)}" font-size="1.5" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(chord.value)}</text>`);
+  }
+  return parts.join("");
+}
+
 function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const beam of layout.beams) {
@@ -283,6 +292,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
       symbolSvg(layout, pageIndex, provider, ink),
+      chordSymbolSvg(layout, pageIndex, ink),
       beamSvg(layout, pageIndex, ink),
       tupletSvg(layout, pageIndex, provider, ink),
       spanSvg(layout, pageIndex, ink),

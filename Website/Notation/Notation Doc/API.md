@@ -78,6 +78,7 @@ layoutScore(score, options?): LayoutResult
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
   ledger lines, articulations, dynamics, lyrics
 - `symbols` — clef, key signature, time signature, tempo/text
+- `chordSymbols` — stable source ID, display value and above-staff x/y
 - `beams`, `spans` (ties/slurs, including chord tone ties), `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style and repeat metadata
 - `diagnostics`

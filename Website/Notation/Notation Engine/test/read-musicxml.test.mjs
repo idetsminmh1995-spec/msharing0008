@@ -259,3 +259,20 @@ test("MusicXML wedge directions become hairpin directions", () => {
   assert.equal(parsed.score.parts[0].staves[0].measures[0].directions[0].kind, "hairpin");
   assert.equal(parsed.score.parts[0].staves[0].measures[0].directions[0].value, "crescendo");
 });
+
+test("MusicXML harmony becomes a readable chord symbol and reaches layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><harmony><root><root-step>C</root-step></root><kind>minor</kind><bass><bass-step>G</bass-step></bass></harmony><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const chord = parsed.score.parts[0].staves[0].measures[0].chordSymbols[0];
+  assert.equal(chord.value, "Cm/G");
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.chordSymbols[0].value, "Cm/G");
+  assert.equal(layout.chordSymbols[0].sourceId, chord.id);
+  assert.ok(layout.chordSymbols[0].y < layout.measures[0].y);
+});
+
+test("MusicXML harmony kind text and degrees are kept in the chord symbol", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><harmony><root><root-step>D</root-step></root><kind text="m7">minor-seventh</kind><degree><degree-value>9</degree-value><degree-alter>0</degree-alter><degree-type>add</degree-type></degree></harmony><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.equal(parsed.score.parts[0].staves[0].measures[0].chordSymbols[0].value, "Dm7(add9)");
+});

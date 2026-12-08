@@ -628,6 +628,15 @@ format-matrix checks are in the suite.
   `diminuendo` and `stop` are kept on the measure, so a playback consumer can
   interpolate velocity across the wedge.
 
+## 5at. 2026-12-08 chord symbols
+
+- **MusicXML `<harmony>` now reaches the page.** Root, alteration, kind
+  (including `<kind text="...">`), slash bass and degree additions become a
+  readable chord-symbol string such as `Cm/G` or `Dm7(add9)`.
+- `LayoutResult.chordSymbols` carries each symbol's stable source ID and
+  above-staff position; the SVG renderer draws it as a semantic
+  `chord-symbol` text element with `data-source-id`.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

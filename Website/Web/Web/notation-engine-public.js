@@ -17240,6 +17240,7 @@ var MSharingNotationEngine = (() => {
     const measures = [];
     const events = [];
     const symbols = [];
+    const chordSymbols = [];
     const beams = [];
     const spans = [];
     const tuplets = [];
@@ -17451,6 +17452,19 @@ var MSharingNotationEngine = (() => {
           }
           const eventLeft = symbolX + 0.5;
           const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
+          for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
+            chordSymbols.push({
+              sourceId: chord.id,
+              value: chord.value,
+              partId: entry.partId,
+              staffNumber: entry.staffNumber,
+              measureIndex,
+              systemIndex,
+              pageIndex,
+              x: eventLeft + fractionToNumber(chord.position) * contentWidth,
+              y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing)
+            });
+          }
           for (const voice of measure.voices) {
             const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
             let graceOffset = 0;
@@ -17904,7 +17918,7 @@ var MSharingNotationEngine = (() => {
         pages[page.index] = { ...page, height: bottom + settings.margin };
       }
     }
-    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {
     return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
@@ -18080,6 +18094,14 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
+  function chordSymbolSvg(layout, pageIndex, ink) {
+    const parts = [];
+    for (const chord of layout.chordSymbols) {
+      if (chord.pageIndex !== pageIndex) continue;
+      parts.push(`<text class="chord-symbol" data-chord-symbol-id="${escapeXml(chord.sourceId)}" data-source-id="${escapeXml(chord.sourceId)}" x="${number(chord.x)}" y="${number(chord.y)}" font-size="1.5" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(chord.value)}</text>`);
+    }
+    return parts.join("");
+  }
   function beamSvg(layout, pageIndex, ink) {
     const parts = [];
     for (const beam of layout.beams) {
@@ -18160,6 +18182,7 @@ var MSharingNotationEngine = (() => {
         braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
         symbolSvg(layout, pageIndex, provider, ink),
+        chordSymbolSvg(layout, pageIndex, ink),
         beamSvg(layout, pageIndex, ink),
         tupletSvg(layout, pageIndex, provider, ink),
         spanSvg(layout, pageIndex, ink),
@@ -20388,13 +20411,67 @@ var MSharingNotationEngine = (() => {
     diagnostics.push({ code: "UNSUPPORTED_DIRECTION", severity: "info", message: "A MusicXML direction type is outside the bounded set" });
     return {};
   }
+  var CHORD_KIND_TEXT = {
+    major: "",
+    minor: "m",
+    augmented: "aug",
+    diminished: "dim",
+    dominant: "7",
+    "major-seventh": "maj7",
+    "minor-seventh": "m7",
+    "diminished-seventh": "dim7",
+    "half-diminished": "m7b5",
+    "major-minor": "mMaj7",
+    "major-sixth": "6",
+    "minor-sixth": "m6",
+    "dominant-seventh": "7",
+    "dominant-ninth": "9",
+    "major-ninth": "maj9",
+    "minor-ninth": "m9",
+    "dominant-11th": "11",
+    "major-11th": "maj11",
+    "minor-11th": "m11",
+    "dominant-13th": "13",
+    "major-13th": "maj13",
+    "minor-13th": "m13",
+    "suspended-second": "sus2",
+    "suspended-fourth": "sus4",
+    power: "5",
+    "augmented-seventh": "aug7",
+    "augmented-major-seventh": "augmaj7",
+    Neapolitan: "N",
+    French: "Fr",
+    German: "Ger",
+    Italian: "It",
+    Tristan: "Tristan",
+    none: "",
+    other: ""
+  };
+  function alterText(alter) {
+    return alter > 0 ? "#".repeat(alter) : "b".repeat(-alter);
+  }
   function parseHarmony(harmony, measureIndex, position) {
     const root = child(harmony, "root");
     const step = textAt(root, "root-step");
     if (step === void 0) return void 0;
     const alter = integer(textAt(root, "root-alter"), 0);
+    const kindElement = child(harmony, "kind");
     const kind = textAt(harmony, "kind") ?? "";
-    return { id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: `${step}${alter === 1 ? "#" : alter === -1 ? "b" : ""}${kind}` };
+    const kindText = kindElement === void 0 ? void 0 : attribute(kindElement, "text");
+    const suffix = kindText ?? CHORD_KIND_TEXT[kind] ?? kind;
+    const bass2 = child(harmony, "bass");
+    const bassStep = textAt(bass2, "bass-step");
+    const bassText = bassStep === void 0 ? "" : `/${bassStep}${alterText(integer(textAt(bass2, "bass-alter"), 0))}`;
+    const degrees = children(harmony, "degree").map((degree) => {
+      const value = textAt(degree, "degree-value");
+      if (value === void 0) return void 0;
+      const degreeAlter = integer(textAt(degree, "degree-alter"), 0);
+      const type = textAt(degree, "degree-type") ?? "add";
+      const prefix = type === "subtract" ? "no" : type === "alter" ? "" : "add";
+      return `${prefix}${alterText(degreeAlter)}${value}`;
+    }).filter((value) => value !== void 0);
+    const degreeText = degrees.length === 0 ? "" : `(${degrees.join(", ")})`;
+    return { id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: `${step}${alterText(alter)}${suffix}${bassText}${degreeText}` };
   }
   function parseBarline(barline) {
     const location = attribute(barline, "location");

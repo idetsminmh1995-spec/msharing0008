@@ -144,6 +144,18 @@ export interface EventLayout {
   readonly graceSlash?: boolean;
 }
 
+export interface ChordSymbolLayout {
+  readonly sourceId: string;
+  readonly value: string;
+  readonly partId: string;
+  readonly staffNumber: number;
+  readonly measureIndex: number;
+  readonly systemIndex: number;
+  readonly pageIndex: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface SymbolLayout {
   readonly kind: "clef" | "key" | "time" | "tempo" | "text" | "barline" | "brace" | "part" | "measureNumber" | "title" | "composer";
   readonly partId: string;
@@ -232,6 +244,7 @@ export interface LayoutResult {
   readonly measures: readonly MeasureLayout[];
   readonly events: readonly EventLayout[];
   readonly symbols: readonly SymbolLayout[];
+  readonly chordSymbols: readonly ChordSymbolLayout[];
   readonly beams: readonly BeamLayout[];
   readonly spans: readonly SpanLayout[];
   readonly tuplets: readonly TupletLayout[];

@@ -448,13 +448,44 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
   return {};
 }
 
+const CHORD_KIND_TEXT: Readonly<Record<string, string>> = {
+  major: "", minor: "m", augmented: "aug", diminished: "dim", dominant: "7",
+  "major-seventh": "maj7", "minor-seventh": "m7", "diminished-seventh": "dim7",
+  "half-diminished": "m7b5", "major-minor": "mMaj7", "major-sixth": "6", "minor-sixth": "m6",
+  "dominant-seventh": "7", "dominant-ninth": "9", "major-ninth": "maj9", "minor-ninth": "m9",
+  "dominant-11th": "11", "major-11th": "maj11", "minor-11th": "m11",
+  "dominant-13th": "13", "major-13th": "maj13", "minor-13th": "m13",
+  "suspended-second": "sus2", "suspended-fourth": "sus4", power: "5",
+  "augmented-seventh": "aug7", "augmented-major-seventh": "augmaj7",
+  Neapolitan: "N", French: "Fr", German: "Ger", Italian: "It", Tristan: "Tristan", none: "", other: "",
+};
+
+function alterText(alter: number): string {
+  return alter > 0 ? "#".repeat(alter) : "b".repeat(-alter);
+}
+
 function parseHarmony(harmony: XmlElement, measureIndex: number, position: Fraction): ChordSymbol | undefined {
   const root = child(harmony, "root");
   const step = textAt(root, "root-step");
   if (step === undefined) return undefined;
   const alter = integer(textAt(root, "root-alter"), 0);
+  const kindElement = child(harmony, "kind");
   const kind = textAt(harmony, "kind") ?? "";
-  return { id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: `${step}${alter === 1 ? "#" : alter === -1 ? "b" : ""}${kind}` };
+  const kindText = kindElement === undefined ? undefined : attribute(kindElement, "text");
+  const suffix = kindText ?? CHORD_KIND_TEXT[kind] ?? kind;
+  const bass = child(harmony, "bass");
+  const bassStep = textAt(bass, "bass-step");
+  const bassText = bassStep === undefined ? "" : `/${bassStep}${alterText(integer(textAt(bass, "bass-alter"), 0))}`;
+  const degrees = children(harmony, "degree").map((degree) => {
+    const value = textAt(degree, "degree-value");
+    if (value === undefined) return undefined;
+    const degreeAlter = integer(textAt(degree, "degree-alter"), 0);
+    const type = textAt(degree, "degree-type") ?? "add";
+    const prefix = type === "subtract" ? "no" : type === "alter" ? "" : "add";
+    return `${prefix}${alterText(degreeAlter)}${value}`;
+  }).filter((value): value is string => value !== undefined);
+  const degreeText = degrees.length === 0 ? "" : `(${degrees.join(", ")})`;
+  return { id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: `${step}${alterText(alter)}${suffix}${bassText}${degreeText}` };
 }
 
 function parseBarline(barline: XmlElement): Barline | undefined {

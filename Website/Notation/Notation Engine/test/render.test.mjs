@@ -150,3 +150,19 @@ test("a grand staff draws one brace and repeat barlines", () => {
   assert.equal((svg.match(/data-system-brace="true"/g) ?? []).length, 1);
   assert.match(svg, /<circle /);
 });
+
+test("renderSvg draws chord symbols above the staff with source identity", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    chordSymbols: [{ id: "chord-1", position: fraction(0, 4), value: "Cm/G" }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+    ] })],
+  });
+  const result = renderScore(makeScoreWith([measure]), { glyphs, title: "Chord test" });
+  assert.equal(result.layout.chordSymbols.length, 1);
+  assert.equal(result.layout.chordSymbols[0].sourceId, "chord-1");
+  assert.match(result.svg, /class="chord-symbol"/);
+  assert.match(result.svg, /data-chord-symbol-id="chord-1"/);
+  assert.match(result.svg, />Cm\/G</);
+});

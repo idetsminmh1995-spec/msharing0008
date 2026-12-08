@@ -7,7 +7,7 @@ import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
-  AccidentalLayout, BeamLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, LayoutOptions, LayoutResult,
+  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, LayoutOptions, LayoutResult,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
@@ -266,6 +266,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const measures: MeasureLayout[] = [];
   const events: EventLayout[] = [];
   const symbols: SymbolLayout[] = [];
+  const chordSymbols: ChordSymbolLayout[] = [];
   const beams: BeamLayout[] = [];
   const spans: SpanLayout[] = [];
   const tuplets: TupletLayout[] = [];
@@ -477,6 +478,19 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         }
         const eventLeft = symbolX + 0.5;
         const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
+        for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
+          chordSymbols.push({
+            sourceId: chord.id,
+            value: chord.value,
+            partId: entry.partId,
+            staffNumber: entry.staffNumber,
+            measureIndex,
+            systemIndex,
+            pageIndex,
+            x: eventLeft + fractionToNumber(chord.position) * contentWidth,
+            y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+          });
+        }
 
         for (const voice of measure.voices) {
           const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
@@ -925,7 +939,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
-  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
 function samePitch(left: { step: string; alter: number; octave: number }, right: { step: string; alter: number; octave: number }): boolean {

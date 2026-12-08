@@ -1358,3 +1358,9 @@ engine tests are **119/119**. Production pages load `notation-engine-public.js?v
 The Drum Video Preview now resets to Play and clears its timeline when Sound
 Engine reports `ended`. Sound Engine tests are **31/31** and engine tests are
 **119/119**. Production pages load `notation-engine-public.js?v=2026-12-08bs`.
+
+## 2026-12-08 — Chord symbol rendering
+
+Notation Engine now lays out and renders MusicXML chord symbols above the
+staff, with slash bass and degree text. Engine tests are **122/122**.
+Production pages load `notation-engine-public.js?v=2026-12-08bt`.

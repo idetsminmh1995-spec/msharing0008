@@ -742,3 +742,13 @@ MusicXML `<wedge>` is read as a `hairpin` direction (`crescendo`,
 `diminuendo`, `stop`) on the measure, giving playback a span to interpolate.
 
 Verification: `npm test` passes **119/119** tests.
+
+## 2026-12-08 — Chord symbol rendering
+
+MusicXML `<harmony>` now renders above the staff. Root, alteration, kind
+(including `<kind text="...">`), slash bass and degree additions become a
+readable symbol such as `Cm/G` or `Dm7(add9)`. `LayoutResult.chordSymbols`
+carries the stable source ID and position; the SVG output uses a semantic
+`chord-symbol` element with `data-source-id`.
+
+Verification: `npm run verify` passes **122/122** tests.
