@@ -1669,3 +1669,11 @@ After a bank loads, `SoundEngine.presets` returns every preset in the bank (name
 Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
 
 Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+
+## 2026-12-06 — Sustained 48-note chord evidence
+
+The browser smoke tool plays a 48-note chromatic chord through the production Web asset. Analyser peak stayed at 0.039 at 1.1 s and 0.023 at 1.75 s of a 2 s whole note. This supplements the earlier load, cancellation, first-sound and end-status measurements.
+
+Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+
+Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.

@@ -103,15 +103,18 @@ const expression = String.raw`(async () => {
       }] }] }],
     };
     const data = new Float32Array(analyser.fftSize);
+    const peak = () => {
+      analyser.getFloatTimeDomainData(data);
+      let maximum = 0;
+      for (const sample of data) maximum = Math.max(maximum, Math.abs(sample));
+      return maximum;
+    };
     const playStart = performance.now();
     engine.play(score);
     out.playStatus = engine.status;
     let firstSoundMs = null;
     while (performance.now() - playStart < 3000) {
-      analyser.getFloatTimeDomainData(data);
-      let peak = 0;
-      for (const sample of data) peak = Math.max(peak, Math.abs(sample));
-      if (peak > 0.001) { firstSoundMs = performance.now() - playStart; break; }
+      if (peak() > 0.001) { firstSoundMs = performance.now() - playStart; break; }
       await new Promise((r) => setTimeout(r, 10));
     }
     out.firstSoundMs = firstSoundMs;
@@ -122,6 +125,29 @@ const expression = String.raw`(async () => {
     }
     out.endStatusMs = endedMs;
     out.statusAfterEnd = engine.status;
+    const steps = [['C', 0], ['C', 1], ['D', 0], ['D', 1], ['E', 0], ['F', 0], ['F', 1], ['G', 0], ['G', 1], ['A', 0], ['A', 1], ['B', 0]];
+    const pitchFor = (midi) => {
+      const [step, alter] = steps[midi % 12];
+      return { step, alter, octave: Math.floor(midi / 12) - 1 };
+    };
+    const polyPitches = Array.from({ length: 48 }, (_, index) => pitchFor(36 + index));
+    const polyScore = {
+      schemaVersion: 1, id: 'poly', title: 'Polyphony',
+      instruments: [{ id: 'i1', name: 'Acoustic Grand Piano', midiProgram: 0 }],
+      parts: [{ id: 'p1', name: 'Piano', instrumentId: 'i1', staves: [{ id: 's1', number: 1, measures: [{
+        id: 'm1', number: '1', length: { numerator: 4, denominator: 4 },
+        attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: 'G', line: 2 } },
+        voices: [{ id: 'v1', number: 1, events: [{ kind: 'chord', id: 'c1', position: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 1 }, writtenDuration: { base: 1 }, tones: polyPitches.map((pitch, index) => ({ id: 't' + index, pitch, soundingPitch: pitch })) }] }],
+      }] }] }],
+    };
+    engine.play(polyScore);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    out.polyphonyRequested = polyPitches.length;
+    out.polyphonyPeak = peak();
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    out.sustainedPeak = peak();
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    out.sustainedPeakNearEnd = peak();
     engine.stop();
     engine.unload ? engine.unload() : null;
     await context.close();
