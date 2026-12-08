@@ -39,6 +39,8 @@ const ORNAMENT_GLYPHS: Readonly<Record<string, string>> = {
   "turn-slash": "ornamentTurnSlash",
   "inverted-turn": "ornamentTurnInverted",
   "delayed-turn": "ornamentTurn",
+  "delayed-inverted-turn": "ornamentTurnInverted",
+  "vertical-turn": "ornamentTurnUp",
   mordent: "ornamentMordent",
   "inverted-mordent": "ornamentShortTrill",
   "upper-mordent": "ornamentShortTrill",
@@ -592,7 +594,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             for (const ornament of event.ornaments ?? []) {
               const glyphName = ORNAMENT_GLYPHS[ornament];
-              marks.push({ kind: "ornament", pageIndex, value: ornament, x, y: topY - 2 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
+              const markX = ornament.startsWith("delayed-") ? x + 0.9 : x;
+              marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y: topY - 2 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
             }
             for (const dynamic of event.dynamics ?? []) {
               const glyphName = DYNAMIC_GLYPHS[dynamic.value];

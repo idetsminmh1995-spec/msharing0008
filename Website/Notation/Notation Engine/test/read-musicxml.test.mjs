@@ -218,3 +218,9 @@ test("a slashed turn ornament is parsed as its own ornament name", () => {
   const parsed = readMusicXml(source);
   assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].ornaments, ["turn-slash"]);
 });
+
+test("delayed and vertical turns keep their MusicXML ornament names", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><ornaments><delayed-inverted-turn/><vertical-turn/></ornaments></notations></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].ornaments, ["delayed-inverted-turn", "vertical-turn"]);
+});

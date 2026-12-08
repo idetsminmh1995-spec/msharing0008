@@ -17033,6 +17033,8 @@ var MSharingNotationEngine = (() => {
     "turn-slash": "ornamentTurnSlash",
     "inverted-turn": "ornamentTurnInverted",
     "delayed-turn": "ornamentTurn",
+    "delayed-inverted-turn": "ornamentTurnInverted",
+    "vertical-turn": "ornamentTurnUp",
     mordent: "ornamentMordent",
     "inverted-mordent": "ornamentShortTrill",
     "upper-mordent": "ornamentShortTrill",
@@ -17577,7 +17579,8 @@ var MSharingNotationEngine = (() => {
               }
               for (const ornament of event.ornaments ?? []) {
                 const glyphName = ORNAMENT_GLYPHS[ornament];
-                marks.push({ kind: "ornament", pageIndex, value: ornament, x: x2, y: topY - 2 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
+                const markX = ornament.startsWith("delayed-") ? x2 + 0.9 : x2;
+                marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y: topY - 2 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
               }
               for (const dynamic of event.dynamics ?? []) {
                 const glyphName = DYNAMIC_GLYPHS[dynamic.value];

@@ -1299,3 +1299,8 @@ tests are **104/104**. Production pages load `notation-engine-public.js?v=2026-1
 
 XG and GS SysEx resets are detected, and extended percussion keys 13-34 now
 use standard lanes. Engine tests are **106/106**. Production pages load `notation-engine-public.js?v=2026-12-07bh`.
+
+## 2026-12-07 — Delayed and vertical turns
+
+`delayed-inverted-turn` and `vertical-turn` now draw with Bravura glyphs, with
+delayed ornaments shifted past the notehead. Engine tests are **107/107**. Production pages load `notation-engine-public.js?v=2026-12-07bi`.

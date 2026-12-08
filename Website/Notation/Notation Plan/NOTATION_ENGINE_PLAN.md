@@ -542,6 +542,13 @@ format-matrix checks are in the suite.
 - Kit-specific variations still share those standard lanes; this is a display
   map, not a full per-kit sound table.
 
+## 5ah. 2026-12-07 delayed and vertical turns
+
+- **The remaining common turn types are mapped.** `delayed-inverted-turn`
+  draws the inverted-turn glyph after the note, and `vertical-turn` uses
+  Bravura's `ornamentTurnUp`. Delayed ornaments are shifted by 0.9 staff
+  spaces so they read after the notehead rather than on it.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -549,7 +556,8 @@ format-matrix checks are in the suite.
   Cue and grace notes use reduced heads, stems and flags.
 - Ornaments and dynamics outside the mapped names fall back to text; the
   mapped set now includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
-  `fz`) and a slashed turn (`turn-slash`) as Bravura glyphs.
+  `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn as
+  Bravura glyphs.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure

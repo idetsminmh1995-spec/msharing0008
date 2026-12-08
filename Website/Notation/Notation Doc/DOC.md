@@ -670,3 +670,11 @@ also recorded. Kit-specific variations share those lanes rather than a full
 per-kit table.
 
 Verification: `npm test` passes **106/106** tests.
+
+## 2026-12-07 — Delayed and vertical turns
+
+`delayed-inverted-turn` now draws the inverted-turn glyph after the note, and
+`vertical-turn` uses `ornamentTurnUp`. Delayed ornaments are shifted 0.9 staff
+spaces past the notehead.
+
+Verification: `npm test` passes **107/107** tests.
