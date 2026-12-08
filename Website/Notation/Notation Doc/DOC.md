@@ -1073,6 +1073,12 @@ repeats the clef, key or time. A time change draws the new signature
 reserved only on the measures that carry one of those symbols, so systems
 without a change keep the full width for notes.
 
+Note groups now keep a primary beam across the whole group and draw each
+shorter beam level only over the notes that need it. A 16th-note run that
+ends at an eighth note no longer carries its second beam over the eighth,
+and an isolated 16th gets a short stub instead of a full-group beam.
+Down-stem groups stack secondary beams away from the noteheads.
+
 The Notation Editor's bottom bar now has **Play, Pause and Stop**.
 Play loads `ms-basic` on the first gesture, resumes the `AudioContext`,
 and starts `SoundEngine.play()`; Pause calls `SoundEngine.pause()`;
@@ -1092,7 +1098,7 @@ Production pages load `notation-engine-public.js?v=633626ba0e83`,
 `writer-notation-workspace.css?v=412d032b09c4`, and
 `sound-engine.js?v=27e51f287ceb`.
 
-Verification: `npm run verify` passes **167/167** tests; Writer workspace
+Verification: `npm run verify` passes **168/168** tests; Writer workspace
 passes **19/19**. Browser checks: seven bars render on one line; Play
 reaches "Playing through the Sound Engine" with the red cursor visible;
 Pause holds the cursor and shows "Playback paused"; Stop hides the cursor

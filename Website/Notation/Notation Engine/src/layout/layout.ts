@@ -8,7 +8,7 @@ import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
-  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FiguredBassLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
+  AccidentalLayout, BeamLayout, BeamSegment, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FiguredBassLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
@@ -1150,16 +1150,43 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing },
       });
     }
-    const beamCount = Math.max(1, ...layouts.map((value) => {
+    const beamLevels = layouts.map((value) => {
       const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
       return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
-    }));
-    const firstStemX = first.x + (stemOffsets.get(first.x) ?? 0) * lineSpacing;
-    const lastStemX = last.x + (stemOffsets.get(last.x) ?? 0) * lineSpacing;
+    });
+    const beamCount = Math.max(1, ...beamLevels);
+    const stemXFor = (layout: EventLayout): number => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+    const firstStemX = stemXFor(first);
+    const lastStemX = stemXFor(last);
+    const segments: BeamSegment[] = [];
+    if (beamCount > 1) {
+      segments.push({ level: 0, x1: firstStemX, x2: lastStemX });
+      const stub = 0.9;
+      for (let level = 1; level < beamCount; level += 1) {
+        let runStart = -1;
+        for (let index = 0; index <= layouts.length; index += 1) {
+          const inRun = index < layouts.length && beamLevels[index]! >= level + 1;
+          if (inRun && runStart < 0) runStart = index;
+          if (!inRun && runStart >= 0) {
+            const runEnd = index - 1;
+            const startX = stemXFor(layouts[runStart]!);
+            const endX = stemXFor(layouts[runEnd]!);
+            if (runEnd > runStart) {
+              segments.push({ level, x1: startX, x2: endX });
+            } else {
+              const towardRight = runStart < layouts.length - 1;
+              segments.push({ level, x1: towardRight ? startX : startX - stub, x2: towardRight ? startX + stub : startX });
+            }
+            runStart = -1;
+          }
+        }
+      }
+    }
     beams.push({
       eventIds: ids, pageIndex: first.pageIndex, x1: firstStemX, y1: beamY, x2: lastStemX, y2: beamY, thickness: 0.5,
       ...(beamCount > 1 ? { beamCount } : {}),
       ...(beamCount > 1 ? { direction } : {}),
+      ...(segments.length > 0 ? { segments } : {}),
     });
   }
 

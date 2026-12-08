@@ -18193,12 +18193,38 @@ var MSharingNotationEngine = (() => {
           stem: direction === "up" ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
         });
       }
-      const beamCount = Math.max(1, ...layouts.map((value) => {
+      const beamLevels = layouts.map((value) => {
         const base = eventModels.get(value.eventId)?.event.writtenDuration.base ?? 8;
         return base >= 128 ? 5 : base >= 64 ? 4 : base >= 32 ? 3 : base >= 16 ? 2 : 1;
-      }));
-      const firstStemX = first.x + (stemOffsets.get(first.x) ?? 0) * lineSpacing;
-      const lastStemX = last.x + (stemOffsets.get(last.x) ?? 0) * lineSpacing;
+      });
+      const beamCount = Math.max(1, ...beamLevels);
+      const stemXFor = (layout) => layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
+      const firstStemX = stemXFor(first);
+      const lastStemX = stemXFor(last);
+      const segments = [];
+      if (beamCount > 1) {
+        segments.push({ level: 0, x1: firstStemX, x2: lastStemX });
+        const stub = 0.9;
+        for (let level = 1; level < beamCount; level += 1) {
+          let runStart = -1;
+          for (let index = 0; index <= layouts.length; index += 1) {
+            const inRun = index < layouts.length && beamLevels[index] >= level + 1;
+            if (inRun && runStart < 0) runStart = index;
+            if (!inRun && runStart >= 0) {
+              const runEnd = index - 1;
+              const startX = stemXFor(layouts[runStart]);
+              const endX = stemXFor(layouts[runEnd]);
+              if (runEnd > runStart) {
+                segments.push({ level, x1: startX, x2: endX });
+              } else {
+                const towardRight = runStart < layouts.length - 1;
+                segments.push({ level, x1: towardRight ? startX : startX - stub, x2: towardRight ? startX + stub : startX });
+              }
+              runStart = -1;
+            }
+          }
+        }
+      }
       beams.push({
         eventIds: ids,
         pageIndex: first.pageIndex,
@@ -18208,7 +18234,8 @@ var MSharingNotationEngine = (() => {
         y2: beamY,
         thickness: 0.5,
         ...beamCount > 1 ? { beamCount } : {},
-        ...beamCount > 1 ? { direction } : {}
+        ...beamCount > 1 ? { direction } : {},
+        ...segments.length > 0 ? { segments } : {}
       });
     }
     for (const group2 of score.partGroups ?? []) {
@@ -18694,10 +18721,18 @@ var MSharingNotationEngine = (() => {
     const parts = [];
     for (const beam of layout.beams) {
       if (beam.pageIndex !== void 0 && beam.pageIndex !== pageIndex) continue;
-      const count = beam.beamCount ?? 1;
       const offset = beam.thickness * 1.8;
+      const yFor = (level) => beam.y1 + (beam.direction === "down" ? level * offset : -level * offset);
+      if (beam.segments !== void 0) {
+        for (const segment of beam.segments) {
+          const y = yFor(segment.level);
+          parts.push(`<line x1="${number(segment.x1)}" y1="${number(y)}" x2="${number(segment.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
+        }
+        continue;
+      }
+      const count = beam.beamCount ?? 1;
       for (let index = 0; index < count; index += 1) {
-        const y = beam.y1 + (beam.direction === "up" ? index * offset : -index * offset);
+        const y = yFor(index);
         parts.push(`<line x1="${number(beam.x1)}" y1="${number(y)}" x2="${number(beam.x2)}" y2="${number(y)}" stroke="${escapeXml(ink)}" stroke-width="${number(beam.thickness)}" stroke-linecap="butt"/>`);
       }
     }

@@ -22,6 +22,7 @@ import {
 
 const quarter = makeWrittenDuration(4);
 const eighth = makeWrittenDuration(8);
+const sixteenth = makeWrittenDuration(16);
 const half = makeWrittenDuration(2);
 
 function staff(id, number, measures, clef = makeClef("G", 2)) {
@@ -372,6 +373,29 @@ test("a long 4/4 eighth run beams in groups of four", () => {
   });
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
   assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [4, 4]);
+});
+
+test("secondary beams stop where a 16th run meets an eighth", () => {
+  const beatDurations = [sixteenth, sixteenth, eighth];
+  const events = [];
+  for (let beat = 0; beat < 4; beat += 1) {
+    for (let index = 0; index < beatDurations.length; index += 1) {
+      events.push(makeNote({
+        id: `b${beat}n${index}`,
+        position: fraction(beat * 4 + index, 16),
+        writtenDuration: beatDurations[index],
+        pitch: makePitch("C", 0, 5),
+      }));
+    }
+  }
+  const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events })] });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [3, 3, 3, 3]);
+  for (const beam of result.beams) {
+    assert.deepEqual(beam.segments?.map((segment) => segment.level), [0, 1]);
+    assert.equal(beam.segments?.[1].x1, beam.segments?.[0].x1);
+    assert.ok(beam.segments?.[1].x2 < beam.segments?.[0].x2);
+  }
 });
 
 test("5/8 eighths beam in a 2+3 pattern", () => {

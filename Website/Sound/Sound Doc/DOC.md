@@ -115,5 +115,5 @@ threw `Illegal invocation` before the request left the page. The
 Notation Editor also passes `onEnded` to `SoundEngine`, so Pause/Resume
 still reaches "Playback complete" and clears the cursor.
 
-Verification: Sound Engine **31/31**, Notation Engine **167/167**,
+Verification: Sound Engine **31/31**, Notation Engine **168/168**,
 Writer workspace **19/19**, `release:check` green.

@@ -174,7 +174,11 @@ test("a long eighth-note run without explicit beams groups in fours", () => {
     })),
     tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
   });
-  assert.equal(layoutScore(sixteenths).beams[0].beamCount, 2);
+  const sixteenthBeam = layoutScore(sixteenths).beams[0];
+  assert.equal(sixteenthBeam.beamCount, 2);
+  assert.deepEqual(sixteenthBeam.segments?.map((segment) => segment.level), [0, 1]);
+  assert.equal(sixteenthBeam.segments?.[1].x1, sixteenthBeam.segments?.[0].x1);
+  assert.equal(sixteenthBeam.segments?.[1].x2, sixteenthBeam.segments?.[0].x2);
 });
 
 test("a 2/4 run of four eighths groups in one beam", () => {
