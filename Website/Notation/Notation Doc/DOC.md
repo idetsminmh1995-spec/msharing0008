@@ -1232,3 +1232,9 @@ The Sound Engine now exposes the complete preset catalog of the loaded bank to i
 Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
 
 Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+
+## 2026-12-06 — Plan audit: Notation has no open implementation gap
+
+`Website/Notation/Notation Plan/NOTATION_ENGINE_PLAN.md` was re-read before this pass. Section 6 states that the bounded coverage notes are the remaining limits, not open implementation gaps. The source audit found no DOM access (`document`, `window`, `querySelector`, `HTMLElement`) and no `TODO`/`FIXME` markers in `src/`.
+
+The code written this session is in the Sound Engine, because that is where the only remaining bounded gaps were: the complete preset catalog, the full GM percussion name set, and browser measurements. The Notation public model, layout and timeline are unchanged, and the Notation suite remains **178/178**. Details are in `Website/Sound/Sound Doc/DOC.md` and the Web/Writer Doc sections dated 2026-12-06.
