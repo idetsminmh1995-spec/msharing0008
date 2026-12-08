@@ -79,6 +79,7 @@ layoutScore(score, options?): LayoutResult
   ledger lines, articulations, dynamics, lyrics
 - `symbols` — clef, key signature, time signature, tempo/text
 - `chordSymbols` — stable source ID, display value and above-staff x/y
+- `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `beams`, `spans` (ties/slurs, including chord tone ties), `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style and repeat metadata
 - `diagnostics`

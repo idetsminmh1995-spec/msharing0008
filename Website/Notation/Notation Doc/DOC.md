@@ -752,3 +752,14 @@ carries the stable source ID and position; the SVG output uses a semantic
 `chord-symbol` element with `data-source-id`.
 
 Verification: `npm run verify` passes **122/122** tests.
+
+## 2026-12-08 — Hairpin rendering
+
+MusicXML `<wedge>` crescendo/diminuendo now draws as a real wedge below the
+staff. `LayoutResult.hairpins` carries each segment's page, system, endpoints
+and opening spread; a hairpin crossing a system break is split into one
+segment per system while the opening continues. The SVG uses `data-hairpin`
+and the start direction's `data-source-id`; the old `crescendo` text fallback
+is gone.
+
+Verification: `npm run verify` passes **124/124** tests.

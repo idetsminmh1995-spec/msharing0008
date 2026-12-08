@@ -17241,6 +17241,7 @@ var MSharingNotationEngine = (() => {
     const events = [];
     const symbols = [];
     const chordSymbols = [];
+    const hairpins = [];
     const beams = [];
     const spans = [];
     const tuplets = [];
@@ -17437,7 +17438,7 @@ var MSharingNotationEngine = (() => {
             pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
           }
           for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
-            if (direction.kind === "tempo") continue;
+            if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
             symbols.push({
               kind: "text",
               partId: entry.partId,
@@ -17894,6 +17895,68 @@ var MSharingNotationEngine = (() => {
       }
       flush();
     }
+    const measureLayoutByKey = /* @__PURE__ */ new Map();
+    for (const measure of measures) measureLayoutByKey.set(`${measure.partId}:${measure.staffNumber}:${measure.index}`, measure);
+    const staffLayoutByKey = /* @__PURE__ */ new Map();
+    for (const staff of staves) staffLayoutByKey.set(`${staff.partId}:${staff.staffNumber}:${staff.systemIndex}`, staff);
+    const systemByIndex = new Map(systems.map((system) => [system.index, system]));
+    const hairpinX = (measure, position) => measure.x + 1 + fractionToNumber(position) * Math.max(1, measure.width - 2);
+    const addHairpin = (partId, staffNumber, startMeasure, startPosition, endMeasure, endPosition, kind, sourceId) => {
+      const start = measureLayoutByKey.get(`${partId}:${staffNumber}:${startMeasure}`);
+      const end = measureLayoutByKey.get(`${partId}:${staffNumber}:${endMeasure}`);
+      if (start === void 0 || end === void 0) return;
+      const startSystem = start.systemIndex;
+      const endSystem = end.systemIndex;
+      const startValue = startMeasure + fractionToNumber(startPosition);
+      const endValue = endMeasure + fractionToNumber(endPosition);
+      if (endValue <= startValue) return;
+      const maxSpread = 0.55;
+      for (let systemIndex = startSystem; systemIndex <= endSystem; systemIndex += 1) {
+        const system = systemByIndex.get(systemIndex);
+        const staff = staffLayoutByKey.get(`${partId}:${staffNumber}:${systemIndex}`);
+        if (system === void 0 || staff === void 0) continue;
+        const firstMeasure = system.measureIndexes[0] ?? startMeasure;
+        const lastMeasure = system.measureIndexes[system.measureIndexes.length - 1] ?? endMeasure;
+        const segmentStart = systemIndex === startSystem ? startValue : firstMeasure;
+        const segmentEnd = systemIndex === endSystem ? endValue : lastMeasure + 1;
+        if (segmentEnd <= segmentStart) continue;
+        const progress = (value) => Math.max(0, Math.min(1, (value - startValue) / (endValue - startValue)));
+        const startSpread = kind === "crescendo" ? maxSpread * progress(segmentStart) : maxSpread * (1 - progress(segmentStart));
+        const endSpread = kind === "crescendo" ? maxSpread * progress(segmentEnd) : maxSpread * (1 - progress(segmentEnd));
+        hairpins.push({
+          sourceId,
+          kind,
+          pageIndex: system.pageIndex,
+          systemIndex,
+          x1: systemIndex === startSystem ? hairpinX(start, startPosition) : system.x + 1,
+          x2: systemIndex === endSystem ? hairpinX(end, endPosition) : system.x + system.width - 1,
+          y: staff.y + staff.height + 0.8 * staff.lineSpacing,
+          startSpread,
+          endSpread
+        });
+      }
+    };
+    for (const entry of staffEntries) {
+      if (entry.staffNumber !== 1) continue;
+      let active;
+      for (const [index, measure] of entry.measures.entries()) {
+        const directions = [...measure.directions ?? []].filter((direction) => direction.kind === "hairpin").sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+        for (const direction of directions) {
+          if (direction.value === "stop") {
+            if (active !== void 0) {
+              addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.sourceId);
+              active = void 0;
+            }
+          } else if (direction.value === "crescendo" || direction.value === "diminuendo") {
+            if (active !== void 0) addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.sourceId);
+            active = { measure: index, position: direction.position, kind: direction.value, sourceId: direction.id };
+          }
+        }
+      }
+      if (active !== void 0 && entry.measures.length > 0) {
+        addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, entry.measures.length - 1, fraction(1, 1), active.kind, active.sourceId);
+      }
+    }
     const pageBottoms = /* @__PURE__ */ new Map();
     const growPage = (pageIndex2, bottom) => {
       if (pageIndex2 === void 0) return;
@@ -17911,6 +17974,7 @@ var MSharingNotationEngine = (() => {
     for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
     for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
     for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
+    for (const hairpin of hairpins) growPage(hairpin.pageIndex, hairpin.y + Math.max(hairpin.startSpread, hairpin.endSpread) + 0.5);
     for (const tuplet of tuplets) growPage(tuplet.pageIndex, tuplet.y + 1.5);
     for (const page of pages) {
       const bottom = pageBottoms.get(page.index);
@@ -17918,7 +17982,7 @@ var MSharingNotationEngine = (() => {
         pages[page.index] = { ...page, height: bottom + settings.margin };
       }
     }
-    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {
     return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
@@ -18102,6 +18166,18 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
+  function hairpinSvg(layout, pageIndex, ink) {
+    const parts = [];
+    for (const hairpin of layout.hairpins) {
+      if (hairpin.pageIndex !== pageIndex) continue;
+      const topStart = hairpin.y - hairpin.startSpread;
+      const topEnd = hairpin.y - hairpin.endSpread;
+      const bottomStart = hairpin.y + hairpin.startSpread;
+      const bottomEnd = hairpin.y + hairpin.endSpread;
+      parts.push(`<g data-hairpin="${escapeXml(hairpin.kind)}" data-source-id="${escapeXml(hairpin.sourceId)}"><line x1="${number(hairpin.x1)}" y1="${number(topStart)}" x2="${number(hairpin.x2)}" y2="${number(topEnd)}" stroke="${escapeXml(ink)}" stroke-width="0.12" stroke-linecap="butt"/><line x1="${number(hairpin.x1)}" y1="${number(bottomStart)}" x2="${number(hairpin.x2)}" y2="${number(bottomEnd)}" stroke="${escapeXml(ink)}" stroke-width="0.12" stroke-linecap="butt"/></g>`);
+    }
+    return parts.join("");
+  }
   function beamSvg(layout, pageIndex, ink) {
     const parts = [];
     for (const beam of layout.beams) {
@@ -18183,6 +18259,7 @@ var MSharingNotationEngine = (() => {
         measureLines(layout, pageIndex, ink),
         symbolSvg(layout, pageIndex, provider, ink),
         chordSymbolSvg(layout, pageIndex, ink),
+        hairpinSvg(layout, pageIndex, ink),
         beamSvg(layout, pageIndex, ink),
         tupletSvg(layout, pageIndex, provider, ink),
         spanSvg(layout, pageIndex, ink),

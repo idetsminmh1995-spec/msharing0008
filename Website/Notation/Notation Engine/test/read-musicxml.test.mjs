@@ -258,6 +258,10 @@ test("MusicXML wedge directions become hairpin directions", () => {
   const parsed = readMusicXml(source);
   assert.equal(parsed.score.parts[0].staves[0].measures[0].directions[0].kind, "hairpin");
   assert.equal(parsed.score.parts[0].staves[0].measures[0].directions[0].value, "crescendo");
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.hairpins.length, 1);
+  assert.equal(layout.hairpins[0].kind, "crescendo");
+  assert.ok(layout.hairpins[0].endSpread > layout.hairpins[0].startSpread);
 });
 
 test("MusicXML harmony becomes a readable chord symbol and reaches layout", () => {

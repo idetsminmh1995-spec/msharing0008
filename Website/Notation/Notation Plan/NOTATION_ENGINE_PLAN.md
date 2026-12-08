@@ -637,6 +637,16 @@ format-matrix checks are in the suite.
   above-staff position; the SVG renderer draws it as a semantic
   `chord-symbol` text element with `data-source-id`.
 
+## 5au. 2026-12-08 hairpin rendering
+
+- **A `<wedge>` now draws as a real wedge.** `LayoutResult.hairpins` carries
+  each crescendo/diminuendo segment's system, page, endpoints and opening
+  spread; a hairpin that crosses a system break is emitted as one segment per
+  system and its opening continues across the break.
+- The SVG renderer draws two converging/diverging lines with
+  `data-hairpin` and the start direction's `data-source-id`. A hairpin is no
+  longer emitted as the text `crescendo`/`diminuendo`.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

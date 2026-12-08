@@ -1364,3 +1364,9 @@ Engine reports `ended`. Sound Engine tests are **31/31** and engine tests are
 Notation Engine now lays out and renders MusicXML chord symbols above the
 staff, with slash bass and degree text. Engine tests are **122/122**.
 Production pages load `notation-engine-public.js?v=2026-12-08bt`.
+
+## 2026-12-08 — Hairpin rendering
+
+Notation Engine now draws MusicXML crescendo/diminuendo wedges, including
+continuation across a system break. Engine tests are **124/124**.
+Production pages load `notation-engine-public.js?v=2026-12-08bu`.

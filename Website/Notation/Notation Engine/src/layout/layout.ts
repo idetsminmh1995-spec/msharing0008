@@ -7,7 +7,7 @@ import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
-  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, LayoutOptions, LayoutResult,
+  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
@@ -267,6 +267,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const events: EventLayout[] = [];
   const symbols: SymbolLayout[] = [];
   const chordSymbols: ChordSymbolLayout[] = [];
+  const hairpins: HairpinLayout[] = [];
   const beams: BeamLayout[] = [];
   const spans: SpanLayout[] = [];
   const tuplets: TupletLayout[] = [];
@@ -463,7 +464,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
         }
         for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
-          if (direction.kind === "tempo") continue;
+          if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
           symbols.push({
             kind: "text",
             partId: entry.partId,
@@ -914,6 +915,65 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     flush();
   }
 
+  const measureLayoutByKey = new Map<string, MeasureLayout>();
+  for (const measure of measures) measureLayoutByKey.set(`${measure.partId}:${measure.staffNumber}:${measure.index}`, measure);
+  const staffLayoutByKey = new Map<string, StaffLayout>();
+  for (const staff of staves) staffLayoutByKey.set(`${staff.partId}:${staff.staffNumber}:${staff.systemIndex}`, staff);
+  const systemByIndex = new Map(systems.map((system) => [system.index, system]));
+  const hairpinX = (measure: MeasureLayout, position: Fraction): number => measure.x + 1 + fractionToNumber(position) * Math.max(1, measure.width - 2);
+  const addHairpin = (partId: string, staffNumber: number, startMeasure: number, startPosition: Fraction, endMeasure: number, endPosition: Fraction, kind: "crescendo" | "diminuendo", sourceId: string): void => {
+    const start = measureLayoutByKey.get(`${partId}:${staffNumber}:${startMeasure}`);
+    const end = measureLayoutByKey.get(`${partId}:${staffNumber}:${endMeasure}`);
+    if (start === undefined || end === undefined) return;
+    const startSystem = start.systemIndex;
+    const endSystem = end.systemIndex;
+    const startValue = startMeasure + fractionToNumber(startPosition);
+    const endValue = endMeasure + fractionToNumber(endPosition);
+    if (endValue <= startValue) return;
+    const maxSpread = 0.55;
+    for (let systemIndex = startSystem; systemIndex <= endSystem; systemIndex += 1) {
+      const system = systemByIndex.get(systemIndex);
+      const staff = staffLayoutByKey.get(`${partId}:${staffNumber}:${systemIndex}`);
+      if (system === undefined || staff === undefined) continue;
+      const firstMeasure = system.measureIndexes[0] ?? startMeasure;
+      const lastMeasure = system.measureIndexes[system.measureIndexes.length - 1] ?? endMeasure;
+      const segmentStart = systemIndex === startSystem ? startValue : firstMeasure;
+      const segmentEnd = systemIndex === endSystem ? endValue : lastMeasure + 1;
+      if (segmentEnd <= segmentStart) continue;
+      const progress = (value: number): number => Math.max(0, Math.min(1, (value - startValue) / (endValue - startValue)));
+      const startSpread = kind === "crescendo" ? maxSpread * progress(segmentStart) : maxSpread * (1 - progress(segmentStart));
+      const endSpread = kind === "crescendo" ? maxSpread * progress(segmentEnd) : maxSpread * (1 - progress(segmentEnd));
+      hairpins.push({
+        sourceId, kind, pageIndex: system.pageIndex, systemIndex,
+        x1: systemIndex === startSystem ? hairpinX(start, startPosition) : system.x + 1,
+        x2: systemIndex === endSystem ? hairpinX(end, endPosition) : system.x + system.width - 1,
+        y: staff.y + staff.height + 0.8 * staff.lineSpacing,
+        startSpread, endSpread,
+      });
+    }
+  };
+  for (const entry of staffEntries) {
+    if (entry.staffNumber !== 1) continue;
+    let active: { measure: number; position: Fraction; kind: "crescendo" | "diminuendo"; sourceId: string } | undefined;
+    for (const [index, measure] of entry.measures.entries()) {
+      const directions = [...(measure.directions ?? [])].filter((direction) => direction.kind === "hairpin").sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+      for (const direction of directions) {
+        if (direction.value === "stop") {
+          if (active !== undefined) {
+            addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.sourceId);
+            active = undefined;
+          }
+        } else if (direction.value === "crescendo" || direction.value === "diminuendo") {
+          if (active !== undefined) addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, index, direction.position, active.kind, active.sourceId);
+          active = { measure: index, position: direction.position, kind: direction.value, sourceId: direction.id };
+        }
+      }
+    }
+    if (active !== undefined && entry.measures.length > 0) {
+      addHairpin(entry.partId, entry.staffNumber, active.measure, active.position, entry.measures.length - 1, fraction(1, 1), active.kind, active.sourceId);
+    }
+  }
+
   const pageBottoms = new Map<number, number>();
   const growPage = (pageIndex: number | undefined, bottom: number): void => {
     if (pageIndex === undefined) return;
@@ -931,6 +991,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
   for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
   for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
+  for (const hairpin of hairpins) growPage(hairpin.pageIndex, hairpin.y + Math.max(hairpin.startSpread, hairpin.endSpread) + 0.5);
   for (const tuplet of tuplets) growPage(tuplet.pageIndex, tuplet.y + 1.5);
   for (const page of pages) {
     const bottom = pageBottoms.get(page.index);
@@ -939,7 +1000,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
-  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
 function samePitch(left: { step: string; alter: number; octave: number }, right: { step: string; alter: number; octave: number }): boolean {

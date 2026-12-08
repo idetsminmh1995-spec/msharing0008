@@ -212,6 +212,19 @@ function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): s
   return parts.join("");
 }
 
+function hairpinSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const hairpin of layout.hairpins) {
+    if (hairpin.pageIndex !== pageIndex) continue;
+    const topStart = hairpin.y - hairpin.startSpread;
+    const topEnd = hairpin.y - hairpin.endSpread;
+    const bottomStart = hairpin.y + hairpin.startSpread;
+    const bottomEnd = hairpin.y + hairpin.endSpread;
+    parts.push(`<g data-hairpin="${escapeXml(hairpin.kind)}" data-source-id="${escapeXml(hairpin.sourceId)}"><line x1="${number(hairpin.x1)}" y1="${number(topStart)}" x2="${number(hairpin.x2)}" y2="${number(topEnd)}" stroke="${escapeXml(ink)}" stroke-width="0.12" stroke-linecap="butt"/><line x1="${number(hairpin.x1)}" y1="${number(bottomStart)}" x2="${number(hairpin.x2)}" y2="${number(bottomEnd)}" stroke="${escapeXml(ink)}" stroke-width="0.12" stroke-linecap="butt"/></g>`);
+  }
+  return parts.join("");
+}
+
 function beamSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const beam of layout.beams) {
@@ -293,6 +306,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       measureLines(layout, pageIndex, ink),
       symbolSvg(layout, pageIndex, provider, ink),
       chordSymbolSvg(layout, pageIndex, ink),
+      hairpinSvg(layout, pageIndex, ink),
       beamSvg(layout, pageIndex, ink),
       tupletSvg(layout, pageIndex, provider, ink),
       spanSvg(layout, pageIndex, ink),

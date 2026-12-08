@@ -166,3 +166,65 @@ test("renderSvg draws chord symbols above the staff with source identity", () =>
   assert.match(result.svg, /data-chord-symbol-id="chord-1"/);
   assert.match(result.svg, />Cm\/G</);
 });
+
+test("renderSvg draws a crescendo hairpin from start to stop without text fallback", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [
+      { id: "hairpin-1", position: fraction(0, 4), kind: "hairpin", value: "crescendo" },
+      { id: "hairpin-stop", position: fraction(3, 4), kind: "hairpin", value: "stop" },
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+    ] })],
+  });
+  const result = renderScore(makeScoreWith([measure]), { glyphs, title: "Hairpin test" });
+  assert.equal(result.layout.hairpins.length, 1);
+  assert.equal(result.layout.hairpins[0].kind, "crescendo");
+  assert.equal(result.layout.hairpins[0].sourceId, "hairpin-1");
+  assert.equal(result.layout.hairpins[0].startSpread, 0);
+  assert.ok(result.layout.hairpins[0].endSpread > 0);
+  assert.match(result.svg, /data-hairpin="crescendo"/);
+  assert.match(result.svg, /data-source-id="hairpin-1"/);
+  assert.doesNotMatch(result.svg, />crescendo</);
+});
+
+test("a hairpin split by a system break continues its wedge and a diminuendo closes", () => {
+  const first = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [{ id: "hairpin-crescendo", position: fraction(0, 4), kind: "hairpin", value: "crescendo" }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+    ] })],
+  });
+  const second = makeMeasure({
+    id: "m2", number: "2", attributes,
+    directions: [{ id: "hairpin-stop", position: fraction(1, 2), kind: "hairpin", value: "stop" }],
+    voices: [makeVoice({ id: "v2", number: 1, events: [
+      makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) }),
+    ] })],
+  });
+  const result = renderScore(makeScoreWith([first, second]), {
+    glyphs,
+    title: "Hairpin split",
+    layout: { pageWidth: 40, pageHeight: 200, margin: 4 },
+  });
+  assert.equal(result.layout.systems.length, 2);
+  assert.equal(result.layout.hairpins.length, 2);
+  assert.ok(result.layout.hairpins[1].endSpread > result.layout.hairpins[0].endSpread);
+  assert.equal((result.svg.match(/data-hairpin="crescendo"/g) ?? []).length, 2);
+
+  const diminuendo = makeMeasure({
+    id: "m3", number: "1", attributes,
+    directions: [
+      { id: "hairpin-dim", position: fraction(0, 4), kind: "hairpin", value: "diminuendo" },
+      { id: "hairpin-stop", position: fraction(3, 4), kind: "hairpin", value: "stop" },
+    ],
+    voices: [makeVoice({ id: "v3", number: 1, events: [
+      makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) }),
+    ] })],
+  });
+  const closing = renderScore(makeScoreWith([diminuendo]), { glyphs, title: "Diminuendo" });
+  assert.equal(closing.layout.hairpins[0].kind, "diminuendo");
+  assert.ok(closing.layout.hairpins[0].startSpread > closing.layout.hairpins[0].endSpread);
+});
