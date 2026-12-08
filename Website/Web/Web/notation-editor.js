@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=27e51f287ceb";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=ffc52df6d164";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=ac6cb6bf307b";
 import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=671a272c6d87";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
@@ -44,6 +44,7 @@ let playbackEvents = [];
 let cursorEvents = [];
 let cursorIndex = -1;
 let lastCursorEventId = null;
+let selectedSourceId = null;
 let scoreSourceMap = [];
 let soundContext = null;
 let soundEngine = null;
@@ -93,6 +94,7 @@ editor = mountNotationWorkspace(workspaceRoot, {
   onEditorControl: (id) => handleEditorControl(id),
   onTransport: (action) => handleTransport(action),
   onSourceSelect: (sourceId) => {
+    selectedSourceId = sourceId;
     status = sourceId ? `Selected score event ${sourceId}.` : status;
     updateWorkspace();
   },
@@ -176,6 +178,7 @@ function selectedLocations() {
 
 function render() {
   updateWorkspace();
+  scheduleSoundPreload();
 }
 
 function renderNotation() {
@@ -217,7 +220,9 @@ function updateWorkspace() {
     canRedo: (history?.future?.length ?? 0) > 0,
   });
   editor.setNotation(renderNotation());
-  if (lastCursorEventId !== null && (isPlaying || isPaused)) setPlaybackCursor(lastCursorEventId);
+  if (isPlaying || isPaused) setPlaybackCursor(lastCursorEventId);
+  else if (selectedSourceId !== null) setEditCursor(selectedSourceId);
+  else setPlaybackCursor(null);
 }
 
 function persistDraft() {
@@ -547,37 +552,69 @@ function showFileFailure(message) {
   render();
 }
 
-async function loadSound(modelId) {
-  if (!documentModel || soundLoading) return;
+let soundLoadPromise = null;
+let soundPreloadScheduled = false;
+
+function ensureAudioContext() {
+  if (typeof AudioContext === "undefined") return null;
+  if (!soundContext || soundContext.state === "closed") soundContext = new AudioContext();
+  if (soundContext.state === "suspended") void soundContext.resume();
+  return soundContext;
+}
+
+function loadSound(modelId) {
+  if (loadedSoundModel === modelId) return Promise.resolve(true);
+  if (soundLoadPromise !== null) return soundLoadPromise;
   const model = SOUND_FONT_MODELS[modelId];
   if (!model) {
     soundStatus = "Sound Engine did not recognize this model.";
     updateWorkspace();
-    return;
+    return Promise.resolve(false);
   }
   soundLoading = true;
   soundStatus = `Loading ${model.displayName} (${model.bytes.toLocaleString()} bytes) from the public Sound Engine host…`;
   updateWorkspace();
-  try {
-    if (typeof AudioContext === "undefined") throw new Error("Web Audio AudioContext is not available in this browser.");
-    if (!soundContext || soundContext.state === "closed") soundContext = new AudioContext();
-    if (!soundEngine) {
-      const backend = new SpessaSynthBrowserBackend(soundContext, { workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url) });
-      soundEngine = new SoundEngine(new R2SoundFontLoader(), backend, { onEnded: finishPlayback });
+  soundLoadPromise = (async () => {
+    try {
+      const context = ensureAudioContext();
+      if (!context) throw new Error("Web Audio AudioContext is not available in this browser.");
+      if (!soundEngine) {
+        const backend = new SpessaSynthBrowserBackend(context, { workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url) });
+        soundEngine = new SoundEngine(new R2SoundFontLoader(), backend, { onEnded: finishPlayback });
+      }
+      await soundEngine.load(modelId);
+      loadedSoundModel = modelId;
+      soundStatus = `${model.displayName} loaded. Press Play to start playback.`;
+      status = `Sound Engine loaded ${model.displayName}; model remains in this page's memory.`;
+      return true;
+    } catch (error) {
+      loadedSoundModel = null;
+      soundStatus = `Sound load failed: ${error instanceof Error ? error.message : String(error)}`;
+      status = "SoundFont loading failed; your score remains available without audio.";
+      diagnostics = [...diagnostics, { severity: "error", code: "SOUND_LOAD_FAILED", message: soundStatus }];
+      return false;
+    } finally {
+      soundLoading = false;
+      soundLoadPromise = null;
+      updateWorkspace();
     }
-    await soundEngine.load(modelId);
-    loadedSoundModel = modelId;
-    soundStatus = `${model.displayName} loaded. Press Play to start playback.`;
-    status = `Sound Engine loaded ${model.displayName}; model remains in this page's memory.`;
-  } catch (error) {
-    loadedSoundModel = null;
-    soundStatus = `Sound load failed: ${error instanceof Error ? error.message : String(error)}`;
-    status = "SoundFont loading failed; your score remains available without audio.";
-    diagnostics = [...diagnostics, { severity: "error", code: "SOUND_LOAD_FAILED", message: soundStatus }];
-  } finally {
-    soundLoading = false;
-    updateWorkspace();
-  }
+  })();
+  return soundLoadPromise;
+}
+
+function scoreHasNotes(score) {
+  if (!score) return false;
+  return score.parts.some((part) => part.staves.some((staff) => staff.measures.some((measure) => measure.voices.some((voice) => voice.events.some((event) => event.kind !== "rest")))));
+}
+
+function scheduleSoundPreload() {
+  if (soundPreloadScheduled || loadedSoundModel !== null || soundLoadPromise !== null || !scoreHasNotes(documentModel)) return;
+  const connection = navigator.connection;
+  if (connection?.saveData === true) return;
+  soundPreloadScheduled = true;
+  window.setTimeout(() => {
+    if (documentModel && loadedSoundModel === null && soundLoadPromise === null) void loadSound("ms-basic");
+  }, 1200);
 }
 
 async function playScore() {
@@ -585,7 +622,15 @@ async function playScore() {
   try {
     if (playbackTimer !== null) window.clearTimeout(playbackTimer);
     playbackTimer = null;
-    if (soundContext?.state === "suspended") await soundContext.resume();
+    if (soundContext?.state === "suspended") {
+      void soundContext.resume();
+      window.setTimeout(() => {
+        if (isPlaying && soundContext?.state === "suspended") {
+          soundStatus = "Playback is moving, but the browser has not enabled audio. Press Play again or allow sound for this site.";
+          updateWorkspace();
+        }
+      }, 700);
+    }
     soundEngine.stop();
     const playback = soundEngine.play(documentModel);
     diagnostics = [...diagnostics.filter((item) => item.code !== "SOUND_PLAYBACK_DIAGNOSTIC"), ...playback.diagnostics.map((item) => ({ ...item, code: `SOUND_${item.code}` }))];
@@ -662,30 +707,38 @@ function stopCursorLoop() {
   playbackAnimation = null;
 }
 
-function setPlaybackCursor(eventId) {
-  const svg = document.querySelector("[data-editor-score-pages] svg");
-  if (!svg) return;
-  let line = svg.querySelector("[data-playback-cursor]");
-  if (line === null) {
-    line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("data-playback-cursor", "");
-    line.setAttribute("stroke", "#d21f3c");
-    line.setAttribute("stroke-width", "0.35");
-    line.setAttribute("stroke-linecap", "round");
-    line.setAttribute("pointer-events", "none");
-    svg.append(line);
-  }
+function setCursor(eventId, color) {
+  const svgs = [...document.querySelectorAll("[data-editor-score-pages] svg")];
+  const hideAll = () => {
+    for (const svg of svgs) svg.querySelector("[data-playback-cursor]")?.setAttribute("display", "none");
+  };
   if (eventId === null || eventId === undefined) {
     lastCursorEventId = null;
-    line.setAttribute("display", "none");
+    hideAll();
     return;
   }
   const entry = scoreSourceMap.find((item) => item.sourceId === eventId);
   if (entry === undefined) {
-    line.setAttribute("display", "none");
+    hideAll();
     return;
   }
+  const svg = svgs[entry.pageIndex ?? 0] ?? svgs[0];
+  if (!svg) return;
+  for (const other of svgs) {
+    if (other !== svg) other.querySelector("[data-playback-cursor]")?.setAttribute("display", "none");
+  }
+  let line = svg.querySelector("[data-playback-cursor]");
+  if (line === null) {
+    line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("data-playback-cursor", "");
+    line.setAttribute("stroke", color);
+    line.setAttribute("stroke-width", "0.45");
+    line.setAttribute("stroke-linecap", "round");
+    line.setAttribute("pointer-events", "none");
+    svg.append(line);
+  }
   lastCursorEventId = eventId;
+  line.setAttribute("stroke", color);
   line.setAttribute("x1", String(entry.x));
   line.setAttribute("x2", String(entry.x));
   line.setAttribute("y1", String(entry.y - 4));
@@ -693,10 +746,17 @@ function setPlaybackCursor(eventId) {
   line.setAttribute("display", "inline");
 }
 
+function setPlaybackCursor(eventId) {
+  setCursor(eventId, "#d21f3c");
+}
+
+function setEditCursor(eventId) {
+  setCursor(eventId, "#1f6feb");
+}
+
 async function ensurePlaybackSound() {
   if (loadedSoundModel !== null) return true;
-  await loadSound("ms-basic");
-  return loadedSoundModel !== null;
+  return loadSound("ms-basic");
 }
 
 async function handleTransport(action) {
@@ -731,7 +791,9 @@ async function handleTransport(action) {
     startCursorLoop();
     return;
   }
+  if (action === "play") ensureAudioContext();
   if (!(await ensurePlaybackSound())) return;
+  if (isPlaying) return;
   await playScore();
 }
 

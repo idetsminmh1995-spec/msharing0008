@@ -161,7 +161,8 @@ export function mountNotationWorkspace(root, handlers = {}) {
     const playing = state.isPlaying === true;
     const paused = state.isPaused === true;
     play.setAttribute("aria-pressed", String(playing));
-    play.disabled = state.soundLoading === true;
+    play.disabled = false;
+    play.setAttribute("aria-busy", String(state.soundLoading === true));
     pause.setAttribute("aria-pressed", String(paused));
     pause.disabled = !playing;
     stop.disabled = !playing && !paused;
