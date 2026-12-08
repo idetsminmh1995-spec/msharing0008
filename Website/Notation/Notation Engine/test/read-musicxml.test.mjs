@@ -93,7 +93,7 @@ test("MIDI is read as a timeline and converted to a bounded notation preview", (
   const score = midiToScore(parsed.midi, { title: "simple.mid" });
   assert.deepEqual(validateScore(score).filter((diagnostic) => diagnostic.severity === "error"), []);
   assert.equal(score.parts[0].staves[0].measures.length, 1);
-  assert.equal(layoutScore(score).events.length, 2);
+  assert.equal(layoutScore(score).events.filter((event) => event.kind === "note").length, 2);
 });
 
 test("MIDI percussion uses the drum staff, GM positions, and x noteheads", () => {

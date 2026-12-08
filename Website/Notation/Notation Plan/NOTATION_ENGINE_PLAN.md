@@ -512,6 +512,19 @@ format-matrix checks are in the suite.
   it as `turn-slash`, and `ORNAMENT_GLYPHS` maps it to Bravura's
   `ornamentTurnSlash`, so the slash is drawn instead of a plain turn.
 
+## 5ad. 2026-12-07 empty MIDI measures get a rest
+
+- **An empty generated measure is not blank.** When no voice has an event for
+  a measure, `midiToScore()` emits a whole-measure rest chosen from the bounded
+  duration table instead of an empty voice.
+
+## 5ae. 2026-12-07 trailing MIDI silence becomes a rest
+
+- **A voice's trailing silence is filled.** `pitchedVoices()` now inserts a
+  rest from the last note's end to the measure end, so a generated preview
+  shows the whole bar rather than stopping at the last note. Gaps between
+  notes are filled the same way.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -524,11 +537,12 @@ format-matrix checks are in the suite.
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure
   numbers appear at system starts after measure 1.
-- MIDI notation is a generated preview: it inserts rests for gaps, ties notes
-  across barlines, carries time/key/tempo changes into the measure they start,
-  and splits overlapping notes into voices, but does not recover the original
-  spelling, voice numbering, beaming or full score structure. Automatic beams
-  are beat groups, not the source file's original grouping.
+- MIDI notation is a generated preview: it inserts rests for gaps, trailing
+  silence and empty measures, ties notes across barlines, carries
+  time/key/tempo changes into the measure they start, and splits overlapping
+  notes into voices, but does not recover the original spelling, voice
+  numbering, beaming or full score structure. Automatic beams are beat groups,
+  not the source file's original grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
   GM2 percussion keys are mapped and SysEx messages are skipped safely;

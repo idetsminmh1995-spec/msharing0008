@@ -1284,3 +1284,8 @@ Engine tests are **100/100**. Production pages load `notation-engine-public.js?v
 
 A MusicXML slashed turn now draws with its slashed glyph. Engine tests are
 **102/102**. Production pages load `notation-engine-public.js?v=2026-12-07be`.
+
+## 2026-12-07 — Empty and trailing MIDI rests
+
+Empty generated measures now get a whole-measure rest, and trailing silence is
+filled to the bar end. Engine tests are **103/103**. Production pages load `notation-engine-public.js?v=2026-12-07bf`.

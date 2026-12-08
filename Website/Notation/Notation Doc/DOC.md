@@ -645,3 +645,11 @@ Verification: `npm test` passes **101/101** tests.
 `ornamentTurnSlash` instead of a plain turn.
 
 Verification: `npm test` passes **102/102** tests.
+
+## 2026-12-07 — Empty and trailing MIDI rests
+
+An empty generated measure now gets a whole-measure rest, and a voice's
+trailing silence is filled to the measure end. A generated preview therefore
+shows the whole bar instead of stopping at the last note.
+
+Verification: `npm test` passes **103/103** tests.

@@ -20620,8 +20620,9 @@ var MSharingNotationEngine = (() => {
           }));
         }
         const next = lane.groups[index + 1];
-        if (next !== void 0 && item.end < next.start) {
-          const restDuration = durationForTicks(next.start - item.end, ticksPerQuarter);
+        const gapEnd = next?.start ?? measureEnd;
+        if (item.end < gapEnd) {
+          const restDuration = durationForTicks(gapEnd - item.end, ticksPerQuarter);
           if (restDuration !== void 0) {
             events.push(makeRest({
               id: `${voiceId}-v${laneIndex + 1}-r${index + 1}`,
@@ -20741,7 +20742,18 @@ var MSharingNotationEngine = (() => {
         } else {
           voices = pitchedVoices(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}`, group.profile, fifths);
         }
-        if (voices.length === 0) voices = [makeVoice({ id: `midi-p${partIndex}-m${measureIndex + 1}-v1`, number: 1, events: [] })];
+        if (voices.length === 0) {
+          const whole = durationForTicks(measureEnd - measureStart, ticksPerQuarter);
+          voices = [makeVoice({
+            id: `midi-p${partIndex}-m${measureIndex + 1}-v1`,
+            number: 1,
+            events: whole === void 0 ? [] : [makeRest({
+              id: `midi-p${partIndex}-m${measureIndex + 1}-r1`,
+              position: fraction(0, 1),
+              writtenDuration: whole
+            })]
+          })];
+        }
         return makeMeasure({
           id: `midi-p${partIndex}-m${measureIndex + 1}`,
           number: String(measureIndex + 1),
