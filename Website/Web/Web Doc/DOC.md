@@ -1340,3 +1340,9 @@ copyright metadata are read. Engine tests are **117/117**. Production pages load
 Sound Engine consumes the Notation playback timeline for real scores and uses
 the declared MIDI program, bank and channel. Engine tests are **118/118** and
 Sound Engine tests are **26/26**. Production pages load `notation-engine-public.js?v=2026-12-08bp`.
+
+## 2026-12-08 — Hairpins and MIDI banks
+
+Hairpin velocity interpolation and MIDI bank selection are connected through
+the Notation score and Sound Engine event path. Engine tests are **119/119**
+and Sound Engine tests are **28/28**. Production pages load `notation-engine-public.js?v=2026-12-08bq`.

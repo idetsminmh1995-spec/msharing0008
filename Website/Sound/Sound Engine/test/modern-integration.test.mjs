@@ -4,7 +4,7 @@ import { buildPlaybackEvents } from "../dist/index.js";
 
 const modernScore = (event, options = {}) => ({
   schemaVersion: 1, id: "modern", title: "Modern",
-  instruments: [{ id: "i1", name: "Violin", midiProgram: 40, ...(options.percussion ? { percussion: true } : {}) }],
+  instruments: [{ id: "i1", name: "Violin", midiProgram: 40, ...(options.bank === undefined ? {} : { midiBank: options.bank }), ...(options.percussion ? { percussion: true } : {}) }],
   parts: [{ id: "p1", name: "Violin", instrumentId: "i1", staves: [{ id: "s1", number: 1, measures: [{
     id: "m1", number: "1", length: { numerator: 4, denominator: 4 },
     attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
@@ -58,4 +58,37 @@ test("modern scores follow Notation navigation targets", () => {
   };
   const result = buildPlaybackEvents(score);
   assert.deepEqual(result.events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [60, 60]);
+});
+
+test("modern scores interpolate crescendo hairpins", () => {
+  const measure = (id, number, extra = {}) => ({
+    id, number, length: { numerator: 4, denominator: 4 },
+    attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
+    voices: [{ id: `${id}-v`, number: 1, events: [{
+      kind: "note", id: `${id}-n`, position: { numerator: 1, denominator: 4 }, duration: { numerator: 1, denominator: 4 },
+      writtenDuration: { base: 4 }, pitch: { step: "C", alter: 0, octave: 4 }, soundingPitch: { step: "C", alter: 0, octave: 4 },
+    }] }],
+    ...extra,
+  });
+  const score = {
+    schemaVersion: 1, id: "hairpin", title: "Hairpin", instruments: [{ id: "i1", name: "Violin", midiProgram: 40 }],
+    parts: [{ id: "p1", name: "Violin", instrumentId: "i1", staves: [{ id: "s1", number: 1, measures: [
+      measure("m1", "1", { directions: [
+        { id: "p", position: { numerator: 0, denominator: 1 }, kind: "dynamic", value: "p" },
+        { id: "cresc", position: { numerator: 0, denominator: 1 }, kind: "hairpin", value: "crescendo" },
+      ] }),
+      measure("m2", "2", { directions: [
+        { id: "stop", position: { numerator: 0, denominator: 1 }, kind: "hairpin", value: "stop" },
+        { id: "f", position: { numerator: 0, denominator: 1 }, kind: "dynamic", value: "f" },
+      ] }),
+    ] }] }],
+  };
+  const result = buildPlaybackEvents(score);
+  const first = result.events.find(({ type, partId }) => type === "note-on" && partId === "p1");
+  assert.equal(first.velocity, 0.515);
+});
+
+test("modern scores carry the declared MIDI bank", () => {
+  const result = buildPlaybackEvents(modernScore(note(), { bank: 1 }));
+  assert.equal(result.events[0].bank, 1);
 });

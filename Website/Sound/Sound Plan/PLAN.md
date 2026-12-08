@@ -272,3 +272,14 @@ Remaining work is the browser-only evidence layer: decoded sample memory,
 first-note latency, sustained polyphony, target-device measurements, and
 complete SF2 bank/preset catalogs. Hairpin interpolation is not represented in
 the current score model.
+
+
+## 18. Hairpins and MIDI banks — 2026-12-08
+
+- MusicXML wedge directions are now part of the Notation score model. Sound
+  Engine converts a crescendo/diminuendo span into a linear velocity ramp,
+  using the dynamic at the start and the dynamic at the stop as endpoints.
+- `PlaybackEvent.bank` carries the declared MIDI bank. The browser backend
+  emits CC 0/32 before the program change, so a banked preset is selected
+  instead of the bank-0 default.
+- Sound Engine tests pass 28/28; Notation tests pass 119/119.

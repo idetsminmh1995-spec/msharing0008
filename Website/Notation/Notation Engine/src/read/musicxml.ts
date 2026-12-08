@@ -433,6 +433,13 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
     const value = dynamics.children.find((node): node is XmlElement => typeof node !== "string");
     if (value !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "dynamic", value: localName(value.name) } };
   }
+  const wedge = child(type, "wedge");
+  if (wedge !== undefined) {
+    const wedgeType = attribute(wedge, "type");
+    if (wedgeType === "crescendo" || wedgeType === "diminuendo" || wedgeType === "stop") {
+      return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "hairpin", value: wedgeType } };
+    }
+  }
   const words = child(type, "words");
   if (words !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "text", value: textOf(words) } };
   const rehearsal = child(type, "rehearsal");

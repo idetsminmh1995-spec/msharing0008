@@ -35,6 +35,7 @@ export interface PlaybackEvent {
     readonly eventId: string;
     readonly channel: number;
     readonly program: number;
+    readonly bank?: number;
     readonly midiNote: number;
     readonly timeSeconds: number;
     readonly durationSeconds: number;

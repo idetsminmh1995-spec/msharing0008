@@ -151,7 +151,7 @@ export interface Barline {
 export interface Direction {
   readonly id: string;
   readonly position: Fraction;
-  readonly kind: "tempo" | "dynamic" | "text" | "rehearsal";
+  readonly kind: "tempo" | "dynamic" | "text" | "rehearsal" | "hairpin";
   readonly value: string;
 }
 

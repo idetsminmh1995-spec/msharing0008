@@ -735,3 +735,10 @@ public score model and uses the Notation `buildPlaybackTimeline()` for real
 scores.
 
 Verification: `npm test` passes **118/118** tests.
+
+## 2026-12-08 — Hairpin directions
+
+MusicXML `<wedge>` is read as a `hairpin` direction (`crescendo`,
+`diminuendo`, `stop`) on the measure, giving playback a span to interpolate.
+
+Verification: `npm test` passes **119/119** tests.

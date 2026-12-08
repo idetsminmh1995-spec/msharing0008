@@ -622,6 +622,12 @@ format-matrix checks are in the suite.
   the score instrument, so a Sound Engine consumer can select the declared
   preset instead of guessing from a family name.
 
+## 5as. 2026-12-08 hairpin directions
+
+- **MusicXML `<wedge>` becomes a `hairpin` direction.** `crescendo`,
+  `diminuendo` and `stop` are kept on the measure, so a playback consumer can
+  interpolate velocity across the wedge.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

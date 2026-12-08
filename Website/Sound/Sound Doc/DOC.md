@@ -70,3 +70,11 @@ applied during the timeline-to-note-event conversion. Legacy synthetic
 fixtures remain on the adapter path.
 
 Verification: Sound Engine **26/26**, Notation Engine **118/118**.
+
+## 2026-12-08 — Hairpins and MIDI banks
+
+Sound Engine interpolates crescendo/diminuendo hairpins across the Notation
+timeline and carries `PlaybackEvent.bank` into CC 0/32 before the program
+change.
+
+Verification: Sound Engine **28/28**, Notation Engine **119/119**.

@@ -99,6 +99,7 @@ export interface PlaybackEvent {
   readonly eventId: string;
   readonly channel: number;
   readonly program: number;
+  readonly bank?: number;
   readonly midiNote: number;
   readonly timeSeconds: number;
   readonly durationSeconds: number;
@@ -390,6 +391,64 @@ function sourceEvent(score: ScoreDocument, sourceId: string): ScoreEvent | undef
   return undefined;
 }
 
+interface HairpinSpan {
+  readonly startTick: number;
+  readonly endTick: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+function fractionTicks(position: any, ticksPerQuarter: number): number {
+  return (position.numerator / position.denominator) * 4 * ticksPerQuarter;
+}
+
+function hairpinSpans(score: ScoreDocument, timeline: PlaybackTimeline, dynamicByMeasure: ReadonlyMap<string, number>): ReadonlyMap<string, readonly HairpinSpan[]> {
+  const measureStart = new Map<number, number>();
+  for (const measure of timeline.measures) {
+    if (!measureStart.has(measure.index)) measureStart.set(measure.index, measure.startTick);
+  }
+  const result = new Map<string, HairpinSpan[]>();
+  for (const part of score.parts) {
+    const staff = part.staves[0];
+    if (staff === undefined) continue;
+    const spans: HairpinSpan[] = [];
+    let active: { startTick: number; from: number; kind: string } | undefined;
+    for (const [index, measure] of staff.measures.entries()) {
+      const startTick = measureStart.get(index) ?? 0;
+      const directions = [...(measure.directions ?? [])].sort((left, right) => left.position.numerator * right.position.denominator - right.position.numerator * left.position.denominator);
+      for (const direction of directions) {
+        if (direction.kind !== "hairpin") continue;
+        const tick = startTick + fractionTicks(direction.position, timeline.ticksPerQuarter);
+        if (direction.value === "stop" && active !== undefined) {
+          const measured = dynamicByMeasure.get(`${part.id}:${index}`);
+          const fallback = active.kind === "diminuendo" ? 0.25 : 0.95;
+          const to = measured !== undefined && measured !== active.from ? measured : fallback;
+          spans.push({ startTick: active.startTick, endTick: tick, from: active.from, to });
+          active = undefined;
+        } else if (direction.value === "crescendo" || direction.value === "diminuendo") {
+          active = { startTick: tick, from: dynamicByMeasure.get(`${part.id}:${index}`) ?? 0.68, kind: direction.value };
+        }
+      }
+    }
+    if (active !== undefined) {
+      const fallback = active.kind === "diminuendo" ? 0.25 : 0.95;
+      spans.push({ startTick: active.startTick, endTick: timeline.durationTicks, from: active.from, to: fallback });
+    }
+    result.set(part.id, spans);
+  }
+  return result;
+}
+
+function hairpinVelocity(spans: readonly HairpinSpan[] | undefined, tick: number, fallback: number): number {
+  if (spans === undefined) return fallback;
+  for (const span of spans) {
+    if (tick < span.startTick || tick > span.endTick || span.endTick <= span.startTick) continue;
+    const progress = (tick - span.startTick) / (span.endTick - span.startTick);
+    return span.from + (span.to - span.from) * progress;
+  }
+  return fallback;
+}
+
 function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: PlaybackOptions): PlaybackBuildResult {
   const timeline = buildPlaybackTimeline(score);
   const atTick = secondsAtTick(timeline);
@@ -411,6 +470,7 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
       }
     }
   }
+  const spansByPart = hairpinSpans(score, timeline, dynamicByMeasure);
   const events: PlaybackEvent[] = [];
   for (const note of timeline.notes) {
     const part = partById.get(note.partId);
@@ -418,14 +478,16 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
     const instrument = instrumentFor(score, part);
     const program = programFor(instrument);
     const channel = note.percussion ? 9 : instrument?.midiChannel ?? 0;
+    const bank = instrument?.midiBank;
     const source = sourceEvent(score, note.sourceId);
     const articulations = source !== undefined && "articulations" in source ? source.articulations : undefined;
-    const velocity = dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
+    const baseVelocity = dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
+    const velocity = hairpinVelocity(spansByPart.get(note.partId), note.startTick, baseVelocity);
     const played = articulationPlayback(articulations, atTick(note.endTick) - atTick(note.startTick), velocity);
     const timeSeconds = atTick(note.startTick);
     const durationSeconds = played.durationSeconds;
-    events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
-    events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+    events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
+    events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
   }
   events.sort((left, right) => {
     const time = left.timeSeconds - right.timeSeconds;
@@ -450,6 +512,7 @@ function legacyBuildPlaybackEvents(score: any, options: PlaybackOptions = {}): P
     const isPercussion = instrument?.percussion === true || legacyInstrument?.family === "percussion";
     const channel = instrument?.midiChannel ?? (isPercussion ? 9 : 0);
     const program = programFor(instrument);
+    const bank = instrument?.midiBank;
     const transposition = options.concertPitch === false ? 0 : legacyInstrument?.transposition?.chromaticSemitones ?? 0;
     for (const staff of part.staves) {
       let elapsedSeconds = 0;
@@ -484,8 +547,8 @@ function legacyBuildPlaybackEvents(score: any, options: PlaybackOptions = {}): P
                 diagnostics.push({ severity: "warning", code: "UNSUPPORTED_PERCUSSION_MAPPING", message: `Unpitched event ${event.id} has no deterministic General MIDI drum-key mapping`, partId: part.id, eventId: event.id });
                 continue;
               }
-              if (!tie.tieStop) events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds, durationSeconds, velocity: eventVelocity });
-              if (!tie.tieStart) events.push({ type: "note-off", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+              if (!tie.tieStop) events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, ...(bank === undefined ? {} : { bank }), midiNote, timeSeconds, durationSeconds, velocity: eventVelocity });
+              if (!tie.tieStart) events.push({ type: "note-off", partId: part.id, eventId: event.id, channel, program, ...(bank === undefined ? {} : { bank }), midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
             }
           }
         }

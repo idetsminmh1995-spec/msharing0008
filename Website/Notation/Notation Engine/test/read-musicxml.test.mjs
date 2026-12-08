@@ -252,3 +252,10 @@ test("MusicXML midi-instrument program, bank and channel reach the score instrum
     { program: 40, bank: 1, channel: 2 },
   );
 });
+
+test("MusicXML wedge directions become hairpin directions", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><direction><direction-type><wedge type="crescendo"/></direction-type></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.equal(parsed.score.parts[0].staves[0].measures[0].directions[0].kind, "hairpin");
+  assert.equal(parsed.score.parts[0].staves[0].measures[0].directions[0].value, "crescendo");
+});

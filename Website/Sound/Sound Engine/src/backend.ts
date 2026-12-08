@@ -50,6 +50,10 @@ export class SpessaSynthBrowserBackend implements SoundBackend {
     const time = synth.currentTime + event.timeSeconds;
     const options = { time };
     if (event.type === "note-on") {
+      if (event.bank !== undefined) {
+        synth.controllerChange(event.channel, 0, (event.bank >> 7) & 0x7f, options);
+        synth.controllerChange(event.channel, 32, event.bank & 0x7f, options);
+      }
       synth.programChange(event.channel, event.program, options);
       synth.noteOn(event.channel, event.midiNote, Math.round(event.velocity * 127), options);
     } else {
