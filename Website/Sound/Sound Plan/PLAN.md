@@ -294,3 +294,13 @@ the current score model.
   `GM_PROGRAM_NAMES` table after the curated aliases, so an ordinary GM name
   selects its declared program even when the file carries no `<midi-program>`.
 - Sound Engine tests pass 30/30; Notation tests pass 119/119.
+
+
+## 20. Load cancellation and host end-of-score — 2026-12-08
+
+- `SoundEngine.load()` accepts an `AbortSignal`, forwards it to the R2 loader,
+  checks it again before backend loading, and returns to `idle` on
+  cancellation instead of reporting a false error or a loaded model.
+- The Drum Video host passes `onEnded`, so the Preview returns to its Play
+  state, clears its timer and resets the timeline when the score ends.
+- Sound Engine tests pass 31/31; Notation tests pass 119/119.

@@ -378,6 +378,20 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
         new SpessaSynthBrowserBackend(soundAudioContext, {
           workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url),
         }),
+        {
+          onEnded: () => {
+            preview.stage?.classList.remove("is-playing");
+            if (preview.play) {
+              preview.play.textContent = "Play";
+              preview.play.setAttribute("aria-label", "Play preview");
+            }
+            window.clearInterval(previewTimer);
+            playbackElapsedSeconds = 0;
+            playbackStartedAt = null;
+            updatePreviewTime(0);
+            if (status) status.textContent = "Audio preview finished.";
+          },
+        },
       );
     }
     if (soundEngine.model !== model) {

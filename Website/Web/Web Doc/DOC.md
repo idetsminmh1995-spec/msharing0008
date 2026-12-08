@@ -1352,3 +1352,9 @@ and Sound Engine tests are **28/28**. Production pages load `notation-engine-pub
 Sound Engine exposes an explicit ended state and uses the full General MIDI
 name catalog for program fallback. Sound Engine tests are **30/30** and
 engine tests are **119/119**. Production pages load `notation-engine-public.js?v=2026-12-08br`.
+
+## 2026-12-08 — Host end-of-score handling
+
+The Drum Video Preview now resets to Play and clears its timeline when Sound
+Engine reports `ended`. Sound Engine tests are **31/31** and engine tests are
+**119/119**. Production pages load `notation-engine-public.js?v=2026-12-08bs`.

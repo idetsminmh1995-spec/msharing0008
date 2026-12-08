@@ -86,3 +86,11 @@ Verification: Sound Engine **28/28**, Notation Engine **119/119**.
 General MIDI name catalog from the Notation Engine.
 
 Verification: Sound Engine **30/30**, Notation Engine **119/119**.
+
+## 2026-12-08 — Load cancellation and host end-of-score
+
+`SoundEngine.load()` accepts an `AbortSignal` and returns to `idle` when
+cancelled. The Drum Video host uses `onEnded` to reset the Preview controls
+and timeline at the end of the score.
+
+Verification: Sound Engine **31/31**, Notation Engine **119/119**.

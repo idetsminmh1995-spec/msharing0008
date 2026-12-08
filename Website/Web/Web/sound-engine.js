@@ -22732,7 +22732,7 @@ var SoundEngine = class {
       this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds });
     }
   }
-  async load(model) {
+  async load(model, options = {}) {
     this.setStatus("loading");
     this.playbackError = null;
     this.backend.stop();
@@ -22742,12 +22742,14 @@ var SoundEngine = class {
     this.playbackPositionSeconds = 0;
     this.playbackDurationSeconds = 0;
     try {
-      const bytes = await this.loader.load(model);
+      options.signal?.throwIfAborted();
+      const bytes = await this.loader.load(model, options.signal);
+      options.signal?.throwIfAborted();
       await this.backend.loadSoundFont(bytes);
       this.loadedModel = model;
       this.setStatus("ready");
     } catch (error) {
-      this.setStatus("error");
+      this.setStatus(options.signal?.aborted === true ? "idle" : "error");
       this.playbackError = error instanceof Error ? error : new Error(String(error));
       throw error;
     }

@@ -79,7 +79,9 @@ export declare class SoundEngine {
     private setStatus;
     private finishIfEnded;
     private scheduleFrom;
-    load(model: SoundFontModelId): Promise<void>;
+    load(model: SoundFontModelId, options?: {
+        readonly signal?: AbortSignal;
+    }): Promise<void>;
     play(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;
     pause(): void;
     resume(): void;

@@ -112,3 +112,14 @@ test("SoundEngine falls back to the full General MIDI name catalog", () => {
   const result = buildPlaybackEvents(score);
   assert.equal(result.events[0].program, 73);
 });
+
+test("SoundEngine load honours an abort signal without marking a model loaded", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const loader = { load: async () => { throw new DOMException("Aborted", "AbortError"); } };
+  const backend = { loadSoundFont: async () => {}, schedule() {}, stop() {}, unload() {} };
+  const engine = new SoundEngine(loader, backend);
+  await assert.rejects(engine.load("fluid-r3-gm", { signal: controller.signal }));
+  assert.equal(engine.status, "idle");
+  assert.equal(engine.model, null);
+});
