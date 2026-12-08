@@ -55,8 +55,16 @@ export interface PlaybackOptions {
     readonly concertPitch?: boolean;
 }
 export declare function buildPlaybackEvents(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;
+export interface SoundFontPreset {
+    readonly name: string;
+    readonly program: number;
+    readonly bankMSB: number;
+    readonly bankLSB: number;
+    readonly isDrum: boolean;
+}
 export interface SoundBackend {
     loadSoundFont(bytes: ArrayBuffer): Promise<void>;
+    listPresets?(): readonly SoundFontPreset[];
     schedule(event: PlaybackEvent): void;
     stop(): void;
     unload(): void;
@@ -105,6 +113,7 @@ export declare class SoundEngine {
     get status(): SoundEngineStatus;
     get positionSeconds(): number;
     get durationSeconds(): number;
+    get presets(): readonly SoundFontPreset[];
     get error(): Error | null;
 }
 export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";

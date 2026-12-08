@@ -86,3 +86,12 @@ test("maps the full General MIDI percussion name set", () => {
   };
   assert.deepEqual(buildPlaybackEvents(drumScore).events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [35, 37, 47, 59, 80, 81]);
 });
+
+test("SoundEngine exposes the loaded backend preset catalog", async () => {
+  const preset = { name: "Grand Piano", program: 0, bankMSB: 0, bankLSB: 0, isDrum: false };
+  const backend = { loadSoundFont: async () => {}, schedule() {}, stop() {}, unload() {}, listPresets: () => [preset] };
+  const engine = new SoundEngine({ load: async () => new ArrayBuffer(4) }, backend);
+  assert.deepEqual(engine.presets, [preset]);
+  await engine.load("ms-basic");
+  assert.deepEqual(engine.presets, [preset]);
+});

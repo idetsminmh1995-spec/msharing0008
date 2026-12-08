@@ -87,6 +87,12 @@ const expression = String.raw`(async () => {
     await engine.load('${model}');
     out.loadMs = performance.now() - loadStart;
     out.loaded = backend.loaded;
+    const presets = backend.listPresets();
+    out.presetCount = presets.length;
+    out.drumPresetCount = presets.filter((preset) => preset.isDrum).length;
+    out.bankCount = new Set(presets.map((preset) => preset.bankMSB + ':' + preset.bankLSB)).size;
+    out.presetSample = presets.filter((preset) => !preset.isDrum).slice(0, 3).map(({ name, program, bankMSB, bankLSB }) => ({ name, program, bankMSB, bankLSB }));
+    out.enginePresetCount = engine.presets.length;
     const score = {
       schemaVersion: 1, id: 'smoke', title: 'Sound smoke',
       instruments: [{ id: 'i1', name: 'Acoustic Grand Piano', midiProgram: 0 }],

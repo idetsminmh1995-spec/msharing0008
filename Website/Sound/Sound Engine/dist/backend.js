@@ -73,6 +73,15 @@ export class SpessaSynthBrowserBackend {
         this.synth?.destroy();
         this.synth = null;
     }
+    listPresets() {
+        return (this.synth?.presetList ?? []).map((preset) => ({
+            name: preset.name,
+            program: preset.program,
+            bankMSB: preset.bankMSB,
+            bankLSB: preset.bankLSB,
+            isDrum: preset.isDrum,
+        }));
+    }
     get loaded() {
         return this.synth !== null;
     }

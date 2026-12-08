@@ -1010,6 +1010,7 @@ export class SoundEngine {
         return Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));
     }
     get durationSeconds() { return this.playbackDurationSeconds; }
+    get presets() { return this.backend.listPresets?.() ?? []; }
     get error() { return this.playbackError; }
 }
 export { DeterministicToneBackend, SpessaSynthBrowserBackend } from "./backend.js";

@@ -1,4 +1,4 @@
-import type { PlaybackEvent, SoundBackend } from "./index.js";
+import type { PlaybackEvent, SoundBackend, SoundFontPreset } from "./index.js";
 export interface BrowserSoundBackendOptions {
     readonly workletUrl: URL | string;
     readonly soundBankId?: string;
@@ -18,6 +18,7 @@ export declare class SpessaSynthBrowserBackend implements SoundBackend {
     schedule(event: PlaybackEvent): void;
     stop(): void;
     unload(): void;
+    listPresets(): readonly SoundFontPreset[];
     get loaded(): boolean;
 }
 export interface DeterministicToneOptions {

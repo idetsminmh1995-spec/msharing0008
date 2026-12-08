@@ -1,5 +1,5 @@
 import { WorkletSynthesizer } from "spessasynth_lib";
-import type { PlaybackEvent, SoundBackend } from "./index.js";
+import type { PlaybackEvent, SoundBackend, SoundFontPreset } from "./index.js";
 
 type SynthController = Parameters<WorkletSynthesizer["controllerChange"]>[1];
 
@@ -86,6 +86,16 @@ export class SpessaSynthBrowserBackend implements SoundBackend {
   unload(): void {
     this.synth?.destroy();
     this.synth = null;
+  }
+
+  listPresets(): readonly SoundFontPreset[] {
+    return (this.synth?.presetList ?? []).map((preset) => ({
+      name: preset.name,
+      program: preset.program,
+      bankMSB: preset.bankMSB,
+      bankLSB: preset.bankLSB,
+      isDrum: preset.isDrum,
+    }));
   }
 
   get loaded(): boolean {

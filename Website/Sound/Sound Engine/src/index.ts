@@ -875,8 +875,17 @@ function legacyBuildPlaybackEvents(score: any, options: PlaybackOptions = {}): P
   return { events, diagnostics };
 }
 
+export interface SoundFontPreset {
+  readonly name: string;
+  readonly program: number;
+  readonly bankMSB: number;
+  readonly bankLSB: number;
+  readonly isDrum: boolean;
+}
+
 export interface SoundBackend {
   loadSoundFont(bytes: ArrayBuffer): Promise<void>;
+  listPresets?(): readonly SoundFontPreset[];
   schedule(event: PlaybackEvent): void;
   stop(): void;
   unload(): void;
@@ -1071,6 +1080,7 @@ export class SoundEngine {
     return Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));
   }
   get durationSeconds(): number { return this.playbackDurationSeconds; }
+  get presets(): readonly SoundFontPreset[] { return this.backend.listPresets?.() ?? []; }
   get error(): Error | null { return this.playbackError; }
 }
 
