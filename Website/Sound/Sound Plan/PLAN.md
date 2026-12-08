@@ -283,3 +283,14 @@ the current score model.
   emits CC 0/32 before the program change, so a banked preset is selected
   instead of the bank-0 default.
 - Sound Engine tests pass 28/28; Notation tests pass 119/119.
+
+
+## 19. End-of-timeline status and full GM name catalog — 2026-12-08
+
+- `SoundEngineStatus` now includes `ended`; `SoundEngine` exposes
+  `onStatusChange` and `onEnded`, and `status`/`positionSeconds` resolve the
+  end of the scheduled timeline without a host polling loop.
+- Instrument-name fallback now searches the Notation Engine's complete
+  `GM_PROGRAM_NAMES` table after the curated aliases, so an ordinary GM name
+  selects its declared program even when the file carries no `<midi-program>`.
+- Sound Engine tests pass 30/30; Notation tests pass 119/119.

@@ -1,5 +1,6 @@
 import {
   buildPlaybackTimeline,
+  GM_PROGRAM_NAMES,
   type ChordEvent,
   type NoteEvent,
   type Part,
@@ -236,10 +237,14 @@ function instrumentFor(score: ScoreDocument, part: Part): (ScoreDocument["instru
 
 function programFor(instrument: (ScoreDocument["instruments"][number] & { family?: string }) | undefined): number {
   if (instrument?.midiProgram !== undefined) return instrument.midiProgram;
-  const name = instrument?.name.toLowerCase() ?? "";
+  const name = instrument?.name.toLowerCase().trim() ?? "";
   for (const [alias, program] of PROGRAM_BY_NAME) {
     if (name.includes(alias)) return program;
   }
+  const exact = GM_PROGRAM_NAMES.findIndex((programName) => programName.toLowerCase() === name);
+  if (exact >= 0) return exact;
+  const partial = GM_PROGRAM_NAMES.findIndex((programName) => name.length > 2 && programName.toLowerCase().includes(name));
+  if (partial >= 0) return partial;
   return PROGRAM_BY_FAMILY[instrument?.family ?? "other"] ?? 0;
 }
 
@@ -572,10 +577,12 @@ export interface SoundBackend {
   unload(): void;
 }
 
-export type SoundEngineStatus = "idle" | "loading" | "ready" | "playing" | "paused" | "stopped" | "error";
+export type SoundEngineStatus = "idle" | "loading" | "ready" | "playing" | "paused" | "stopped" | "ended" | "error";
 
 export interface SoundEngineOptions {
   readonly nowSeconds?: () => number;
+  readonly onStatusChange?: (status: SoundEngineStatus) => void;
+  readonly onEnded?: () => void;
 }
 
 export class SoundEngine {
@@ -597,6 +604,20 @@ export class SoundEngine {
     return this.options.nowSeconds?.() ?? Date.now() / 1000;
   }
 
+  private setStatus(status: SoundEngineStatus): void {
+    if (this.playbackStatus === status) return;
+    this.playbackStatus = status;
+    this.options.onStatusChange?.(status);
+  }
+
+  private finishIfEnded(): void {
+    if (this.playbackStatus !== "playing") return;
+    if (this.nowSeconds() - this.playbackStartedAtSeconds < this.playbackDurationSeconds) return;
+    this.playbackPositionSeconds = this.playbackDurationSeconds;
+    this.setStatus("ended");
+    this.options.onEnded?.();
+  }
+
   private scheduleFrom(positionSeconds: number): void {
     for (const event of this.playbackEvents) {
       if (event.timeSeconds < positionSeconds) continue;
@@ -605,7 +626,7 @@ export class SoundEngine {
   }
 
   async load(model: SoundFontModelId): Promise<void> {
-    this.playbackStatus = "loading";
+    this.setStatus("loading");
     this.playbackError = null;
     this.backend.stop();
     this.backend.unload();
@@ -617,9 +638,9 @@ export class SoundEngine {
       const bytes = await this.loader.load(model);
       await this.backend.loadSoundFont(bytes);
       this.loadedModel = model;
-      this.playbackStatus = "ready";
+      this.setStatus("ready");
     } catch (error) {
-      this.playbackStatus = "error";
+      this.setStatus("error");
       this.playbackError = error instanceof Error ? error : new Error(String(error));
       throw error;
     }
@@ -635,12 +656,12 @@ export class SoundEngine {
       this.playbackPositionSeconds = 0;
       this.scheduleFrom(0);
       this.playbackStartedAtSeconds = this.nowSeconds();
-      this.playbackStatus = "playing";
+      this.setStatus("playing");
       this.playbackError = null;
       return result;
     } catch (error) {
       this.backend.stop();
-      this.playbackStatus = "error";
+      this.setStatus("error");
       this.playbackError = error instanceof Error ? error : new Error(String(error));
       throw error;
     }
@@ -650,14 +671,14 @@ export class SoundEngine {
     if (this.playbackStatus !== "playing") return;
     this.playbackPositionSeconds = Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));
     this.backend.stop();
-    this.playbackStatus = "paused";
+    this.setStatus("paused");
   }
 
   resume(): void {
     if (this.playbackStatus !== "paused") return;
     this.scheduleFrom(this.playbackPositionSeconds);
     this.playbackStartedAtSeconds = this.nowSeconds() - this.playbackPositionSeconds;
-    this.playbackStatus = "playing";
+    this.setStatus("playing");
   }
 
   seek(positionSeconds: number): void {
@@ -674,7 +695,7 @@ export class SoundEngine {
   stop(): void {
     this.backend.stop();
     this.playbackPositionSeconds = 0;
-    this.playbackStatus = this.loadedModel === null ? "idle" : "stopped";
+    this.setStatus(this.loadedModel === null ? "idle" : "stopped");
   }
 
   unload(): void {
@@ -683,13 +704,14 @@ export class SoundEngine {
     this.playbackEvents = [];
     this.playbackDurationSeconds = 0;
     this.playbackPositionSeconds = 0;
-    this.playbackStatus = "idle";
+    this.setStatus("idle");
     this.playbackError = null;
   }
 
   get model(): SoundFontModelId | null { return this.loadedModel; }
-  get status(): SoundEngineStatus { return this.playbackStatus; }
+  get status(): SoundEngineStatus { this.finishIfEnded(); return this.playbackStatus; }
   get positionSeconds(): number {
+    this.finishIfEnded();
     if (this.playbackStatus !== "playing") return this.playbackPositionSeconds;
     return Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));
   }

@@ -1346,3 +1346,9 @@ Sound Engine tests are **26/26**. Production pages load `notation-engine-public.
 Hairpin velocity interpolation and MIDI bank selection are connected through
 the Notation score and Sound Engine event path. Engine tests are **119/119**
 and Sound Engine tests are **28/28**. Production pages load `notation-engine-public.js?v=2026-12-08bq`.
+
+## 2026-12-08 — Sound Engine end status and GM catalog
+
+Sound Engine exposes an explicit ended state and uses the full General MIDI
+name catalog for program fallback. Sound Engine tests are **30/30** and
+engine tests are **119/119**. Production pages load `notation-engine-public.js?v=2026-12-08br`.

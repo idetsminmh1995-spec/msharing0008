@@ -57,9 +57,11 @@ export interface SoundBackend {
     stop(): void;
     unload(): void;
 }
-export type SoundEngineStatus = "idle" | "loading" | "ready" | "playing" | "paused" | "stopped" | "error";
+export type SoundEngineStatus = "idle" | "loading" | "ready" | "playing" | "paused" | "stopped" | "ended" | "error";
 export interface SoundEngineOptions {
     readonly nowSeconds?: () => number;
+    readonly onStatusChange?: (status: SoundEngineStatus) => void;
+    readonly onEnded?: () => void;
 }
 export declare class SoundEngine {
     private readonly loader;
@@ -74,6 +76,8 @@ export declare class SoundEngine {
     private playbackError;
     constructor(loader: SoundFontLoader, backend: SoundBackend, options?: SoundEngineOptions);
     private nowSeconds;
+    private setStatus;
+    private finishIfEnded;
     private scheduleFrom;
     load(model: SoundFontModelId): Promise<void>;
     play(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;

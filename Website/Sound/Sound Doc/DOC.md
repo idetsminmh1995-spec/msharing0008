@@ -78,3 +78,11 @@ timeline and carries `PlaybackEvent.bank` into CC 0/32 before the program
 change.
 
 Verification: Sound Engine **28/28**, Notation Engine **119/119**.
+
+## 2026-12-08 — End status and full GM name catalog
+
+`SoundEngine` now reaches an explicit `ended` state and exposes
+`onStatusChange` / `onEnded`. Instrument names fall back to the complete
+General MIDI name catalog from the Notation Engine.
+
+Verification: Sound Engine **30/30**, Notation Engine **119/119**.

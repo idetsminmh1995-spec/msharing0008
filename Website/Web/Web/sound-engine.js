@@ -45,6 +45,136 @@ var DRUM_PROFILE = {
   transposeDiatonic: 0,
   percussion: true
 };
+var GM_PROGRAM_NAMES = [
+  "Acoustic Grand Piano",
+  "Bright Acoustic Piano",
+  "Electric Grand Piano",
+  "Honky-tonk Piano",
+  "Electric Piano 1",
+  "Electric Piano 2",
+  "Harpsichord",
+  "Clavinet",
+  "Celesta",
+  "Glockenspiel",
+  "Music Box",
+  "Vibraphone",
+  "Marimba",
+  "Xylophone",
+  "Tubular Bells",
+  "Dulcimer",
+  "Drawbar Organ",
+  "Percussive Organ",
+  "Rock Organ",
+  "Church Organ",
+  "Reed Organ",
+  "Accordion",
+  "Harmonica",
+  "Tango Accordion",
+  "Acoustic Guitar (nylon)",
+  "Acoustic Guitar (steel)",
+  "Electric Guitar (jazz)",
+  "Electric Guitar (clean)",
+  "Electric Guitar (muted)",
+  "Overdriven Guitar",
+  "Distortion Guitar",
+  "Guitar Harmonics",
+  "Acoustic Bass",
+  "Electric Bass (finger)",
+  "Electric Bass (pick)",
+  "Fretless Bass",
+  "Slap Bass 1",
+  "Slap Bass 2",
+  "Synth Bass 1",
+  "Synth Bass 2",
+  "Violin",
+  "Viola",
+  "Cello",
+  "Contrabass",
+  "Tremolo Strings",
+  "Pizzicato Strings",
+  "Orchestral Harp",
+  "Timpani",
+  "String Ensemble 1",
+  "String Ensemble 2",
+  "Synth Strings 1",
+  "Synth Strings 2",
+  "Choir Aahs",
+  "Voice Oohs",
+  "Synth Voice",
+  "Orchestra Hit",
+  "Trumpet",
+  "Trombone",
+  "Tuba",
+  "Muted Trumpet",
+  "French Horn",
+  "Brass Section",
+  "Synth Brass 1",
+  "Synth Brass 2",
+  "Soprano Sax",
+  "Alto Sax",
+  "Tenor Sax",
+  "Baritone Sax",
+  "Oboe",
+  "English Horn",
+  "Bassoon",
+  "Clarinet",
+  "Piccolo",
+  "Flute",
+  "Recorder",
+  "Pan Flute",
+  "Blown Bottle",
+  "Shakuhachi",
+  "Whistle",
+  "Ocarina",
+  "Lead 1 (square)",
+  "Lead 2 (sawtooth)",
+  "Lead 3 (calliope)",
+  "Lead 4 (chiff)",
+  "Lead 5 (charang)",
+  "Lead 6 (voice)",
+  "Lead 7 (fifths)",
+  "Lead 8 (bass + lead)",
+  "Pad 1 (new age)",
+  "Pad 2 (warm)",
+  "Pad 3 (polysynth)",
+  "Pad 4 (choir)",
+  "Pad 5 (bowed)",
+  "Pad 6 (metallic)",
+  "Pad 7 (halo)",
+  "Pad 8 (sweep)",
+  "FX 1 (rain)",
+  "FX 2 (soundtrack)",
+  "FX 3 (crystal)",
+  "FX 4 (atmosphere)",
+  "FX 5 (brightness)",
+  "FX 6 (goblins)",
+  "FX 7 (echoes)",
+  "FX 8 (sci-fi)",
+  "Sitar",
+  "Banjo",
+  "Shamisen",
+  "Koto",
+  "Kalimba",
+  "Bag pipe",
+  "Fiddle",
+  "Shanai",
+  "Tinkle Bell",
+  "Agogo",
+  "Steel Drums",
+  "Woodblock",
+  "Taiko Drum",
+  "Melodic Tom",
+  "Synth Drum",
+  "Reverse Cymbal",
+  "Guitar Fret Noise",
+  "Breath Noise",
+  "Seashore",
+  "Bird Tweet",
+  "Telephone Ring",
+  "Helicopter",
+  "Applause",
+  "Gunshot"
+];
 var NAMED_PROFILES = [
   { pattern: /\b(violin|fiddle)\b/i, profile: { id: "strings.violin", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
   { pattern: /\b(viola)\b/i, profile: { id: "strings.viola", family: "string", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 } },
@@ -22216,11 +22346,17 @@ function instrumentFor(score, part) {
 function programFor(instrument) {
   if (instrument?.midiProgram !== void 0)
     return instrument.midiProgram;
-  const name = instrument?.name.toLowerCase() ?? "";
+  const name = instrument?.name.toLowerCase().trim() ?? "";
   for (const [alias, program] of PROGRAM_BY_NAME) {
     if (name.includes(alias))
       return program;
   }
+  const exact = GM_PROGRAM_NAMES.findIndex((programName) => programName.toLowerCase() === name);
+  if (exact >= 0)
+    return exact;
+  const partial = GM_PROGRAM_NAMES.findIndex((programName) => name.length > 2 && programName.toLowerCase().includes(name));
+  if (partial >= 0)
+    return partial;
   return PROGRAM_BY_FAMILY[instrument?.family ?? "other"] ?? 0;
 }
 function articulationPlayback(articulations, durationSeconds, velocity) {
@@ -22574,6 +22710,21 @@ var SoundEngine = class {
   nowSeconds() {
     return this.options.nowSeconds?.() ?? Date.now() / 1e3;
   }
+  setStatus(status) {
+    if (this.playbackStatus === status)
+      return;
+    this.playbackStatus = status;
+    this.options.onStatusChange?.(status);
+  }
+  finishIfEnded() {
+    if (this.playbackStatus !== "playing")
+      return;
+    if (this.nowSeconds() - this.playbackStartedAtSeconds < this.playbackDurationSeconds)
+      return;
+    this.playbackPositionSeconds = this.playbackDurationSeconds;
+    this.setStatus("ended");
+    this.options.onEnded?.();
+  }
   scheduleFrom(positionSeconds) {
     for (const event of this.playbackEvents) {
       if (event.timeSeconds < positionSeconds)
@@ -22582,7 +22733,7 @@ var SoundEngine = class {
     }
   }
   async load(model) {
-    this.playbackStatus = "loading";
+    this.setStatus("loading");
     this.playbackError = null;
     this.backend.stop();
     this.backend.unload();
@@ -22594,9 +22745,9 @@ var SoundEngine = class {
       const bytes = await this.loader.load(model);
       await this.backend.loadSoundFont(bytes);
       this.loadedModel = model;
-      this.playbackStatus = "ready";
+      this.setStatus("ready");
     } catch (error) {
-      this.playbackStatus = "error";
+      this.setStatus("error");
       this.playbackError = error instanceof Error ? error : new Error(String(error));
       throw error;
     }
@@ -22612,12 +22763,12 @@ var SoundEngine = class {
       this.playbackPositionSeconds = 0;
       this.scheduleFrom(0);
       this.playbackStartedAtSeconds = this.nowSeconds();
-      this.playbackStatus = "playing";
+      this.setStatus("playing");
       this.playbackError = null;
       return result;
     } catch (error) {
       this.backend.stop();
-      this.playbackStatus = "error";
+      this.setStatus("error");
       this.playbackError = error instanceof Error ? error : new Error(String(error));
       throw error;
     }
@@ -22627,14 +22778,14 @@ var SoundEngine = class {
       return;
     this.playbackPositionSeconds = Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));
     this.backend.stop();
-    this.playbackStatus = "paused";
+    this.setStatus("paused");
   }
   resume() {
     if (this.playbackStatus !== "paused")
       return;
     this.scheduleFrom(this.playbackPositionSeconds);
     this.playbackStartedAtSeconds = this.nowSeconds() - this.playbackPositionSeconds;
-    this.playbackStatus = "playing";
+    this.setStatus("playing");
   }
   seek(positionSeconds) {
     if (!Number.isFinite(positionSeconds) || positionSeconds < 0)
@@ -22651,7 +22802,7 @@ var SoundEngine = class {
   stop() {
     this.backend.stop();
     this.playbackPositionSeconds = 0;
-    this.playbackStatus = this.loadedModel === null ? "idle" : "stopped";
+    this.setStatus(this.loadedModel === null ? "idle" : "stopped");
   }
   unload() {
     this.backend.unload();
@@ -22659,16 +22810,18 @@ var SoundEngine = class {
     this.playbackEvents = [];
     this.playbackDurationSeconds = 0;
     this.playbackPositionSeconds = 0;
-    this.playbackStatus = "idle";
+    this.setStatus("idle");
     this.playbackError = null;
   }
   get model() {
     return this.loadedModel;
   }
   get status() {
+    this.finishIfEnded();
     return this.playbackStatus;
   }
   get positionSeconds() {
+    this.finishIfEnded();
     if (this.playbackStatus !== "playing")
       return this.playbackPositionSeconds;
     return Math.min(this.playbackDurationSeconds, Math.max(0, this.nowSeconds() - this.playbackStartedAtSeconds));

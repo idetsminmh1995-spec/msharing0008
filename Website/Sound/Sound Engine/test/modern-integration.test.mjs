@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPlaybackEvents } from "../dist/index.js";
+import { buildPlaybackEvents, SoundEngine } from "../dist/index.js";
 
 const modernScore = (event, options = {}) => ({
   schemaVersion: 1, id: "modern", title: "Modern",
@@ -91,4 +91,24 @@ test("modern scores interpolate crescendo hairpins", () => {
 test("modern scores carry the declared MIDI bank", () => {
   const result = buildPlaybackEvents(modernScore(note(), { bank: 1 }));
   assert.equal(result.events[0].bank, 1);
+});
+
+test("SoundEngine reaches an explicit ended state at the timeline end", async () => {
+  let now = 0;
+  let ended = 0;
+  const backend = { loadSoundFont: async () => {}, schedule() {}, stop() {}, unload() {} };
+  const engine = new SoundEngine({ load: async () => new ArrayBuffer(4) }, backend, { nowSeconds: () => now, onEnded: () => { ended += 1; } });
+  await engine.load("fluid-r3-gm");
+  engine.play(modernScore(note()));
+  now = 10;
+  assert.equal(engine.status, "ended");
+  assert.equal(engine.positionSeconds, 0.5);
+  assert.equal(ended, 1);
+});
+
+test("SoundEngine falls back to the full General MIDI name catalog", () => {
+  const score = modernScore(note());
+  score.instruments = [{ id: "i1", name: "Flute" }];
+  const result = buildPlaybackEvents(score);
+  assert.equal(result.events[0].program, 73);
 });
