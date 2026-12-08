@@ -796,6 +796,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             const eventLyrics: LyricLayout[] = (event.lyrics ?? []).map((lyric, verseIndex) => ({
               pageIndex, text: lyric.text, verse: lyric.verse, x, y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+              ...(lyric.syllabic === undefined ? {} : { syllabic: lyric.syllabic }),
+              ...(lyric.extend === undefined ? {} : { extend: lyric.extend }),
             }));
             const arpeggio = event.arpeggio;
             const tremolo = event.tremolo;

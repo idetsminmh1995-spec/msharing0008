@@ -253,3 +253,36 @@ test("SoundEngine mute and solo filter the scheduled parts", async () => {
   assert.equal(engine.isMuted("p1"), false);
   assert.equal(engine.isSoloed("p2"), false);
 });
+
+test("modern dynamics apply from their own position, not the measure start", () => {
+  const score = modernScore(note({ id: "n1" }));
+  const measure = score.parts[0].staves[0].measures[0];
+  measure.directions = [
+    { id: "d1", position: { numerator: 0, denominator: 1 }, kind: "dynamic", value: "p" },
+    { id: "d2", position: { numerator: 1, denominator: 2 }, kind: "dynamic", value: "f" },
+  ];
+  measure.voices[0].events = [
+    note({ id: "n1" }),
+    note({ id: "n2", position: { numerator: 1, denominator: 2 }, pitch: { step: "D", alter: 0, octave: 4 }, soundingPitch: { step: "D", alter: 0, octave: 4 } }),
+  ];
+  const events = buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on");
+  assert.deepEqual(events.map(({ velocity }) => velocity), [0.42, 0.8]);
+});
+
+test("arpeggiated chords roll in their stated direction", () => {
+  const chord = (direction) => ({
+    kind: "chord", id: "c1", position: { numerator: 0, denominator: 1 },
+    duration: { numerator: 1, denominator: 4 }, writtenDuration: { base: 4 },
+    tones: [
+      { id: "t1", pitch: { step: "C", alter: 0, octave: 4 }, soundingPitch: { step: "C", alter: 0, octave: 4 } },
+      { id: "t2", pitch: { step: "E", alter: 0, octave: 4 }, soundingPitch: { step: "E", alter: 0, octave: 4 } },
+      { id: "t3", pitch: { step: "G", alter: 0, octave: 4 }, soundingPitch: { step: "G", alter: 0, octave: 4 } },
+    ],
+    arpeggio: { direction },
+  });
+  const onsets = (direction) => buildPlaybackEvents(modernScore(chord(direction))).events
+    .filter(({ type }) => type === "note-on")
+    .map(({ timeSeconds, midiNote }) => [timeSeconds, midiNote]);
+  assert.deepEqual(onsets("up"), [[0, 60], [0.04, 64], [0.08, 67]]);
+  assert.deepEqual(onsets("down"), [[0, 67], [0.04, 64], [0.08, 60]]);
+});

@@ -128,6 +128,7 @@ export interface PlaybackOptions {
 
 const DEFAULT_TEMPO_BPM = 120;
 const DEFAULT_VELOCITY = 0.8;
+const ARPEGGIO_STEP_SECONDS = 0.04;
 const PROGRAM_BY_NAME: ReadonlyArray<readonly [string, number]> = [
   ["piano", 0], ["electric piano", 4], ["harpsichord", 6], ["organ", 16],
   ["distortion guitar", 30], ["overdriven guitar", 29], ["guitar harmonics", 31], ["muted guitar", 28],
@@ -537,8 +538,13 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
       ? note.velocity
       : dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
     const velocity = hairpinVelocity(spansByPart.get(note.partId), note.startTick, baseVelocity);
-    const played = articulationPlayback(articulations, atTick(note.endTick) - atTick(note.startTick), velocity);
-    const timeSeconds = atTick(note.startTick);
+    const arpeggio = source !== undefined && "arpeggio" in source ? source.arpeggio : undefined;
+    const toneIndex = Number(/-tone-(\d+)$/.exec(note.sourceId)?.[1] ?? "1") - 1;
+    const toneCount = source !== undefined && "tones" in source ? source.tones.length : 1;
+    const rollIndex = arpeggio?.direction === "down" ? Math.max(0, toneCount - 1 - toneIndex) : toneIndex;
+    const rollOffset = arpeggio === undefined ? 0 : rollIndex * ARPEGGIO_STEP_SECONDS;
+    const timeSeconds = atTick(note.startTick) + rollOffset;
+    const played = articulationPlayback(articulations, Math.max(0, atTick(note.endTick) - timeSeconds), velocity);
     const durationSeconds = played.durationSeconds;
     events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
     events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });

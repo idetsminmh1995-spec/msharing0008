@@ -450,7 +450,8 @@ function markSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvide
   }
   for (const lyric of layout.lyrics) {
     if (lyric.pageIndex !== undefined && lyric.pageIndex !== pageIndex) continue;
-    parts.push(`<text x="${number(lyric.x)}" y="${number(lyric.y)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(lyric.text)}</text>`);
+    const suffix = lyric.syllabic === "begin" || lyric.syllabic === "middle" ? "-" : lyric.extend === "start" || lyric.extend === "continue" ? "_" : "";
+    parts.push(`<text x="${number(lyric.x)}" y="${number(lyric.y)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(lyric.text + suffix)}</text>`);
   }
   return parts.join("");
 }

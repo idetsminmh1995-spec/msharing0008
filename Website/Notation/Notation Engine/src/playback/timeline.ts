@@ -2,6 +2,7 @@ import { compareFractions, fraction, type Fraction } from "../fraction.js";
 import type { Diagnostic, Measure, Part, ScoreDocument, Tempo } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { endingPasses } from "../repeats.js";
+import { dynamicVelocity } from "./dynamics.js";
 import type {
   KeySignatureEvent, PlaybackMeasure, PlaybackNote, PlaybackOptions, PlaybackPerformanceEvent, PlaybackTimeline, PlaybackTrack,
   TempoEvent, TimeSignatureEvent,
@@ -10,7 +11,7 @@ import type {
 export const TICKS_PER_QUARTER = 960;
 const DEFAULT_TEMPO: Tempo = { beatsPerMinute: 120, beatUnit: 4 };
 const GRACE_PLAYBACK_TICKS = 60;
-const DEFAULT_VELOCITY = 80;
+const DEFAULT_VELOCITY = 0.8;
 
 interface Occurrence {
   readonly measureIndex: number;
@@ -200,6 +201,8 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
   const keySignatureEvents: KeySignatureEvent[] = [];
   const openTies = new Map<string, PlaybackNote>();
   const octaveShiftByStaff = new Map<string, number>();
+  const velocityByPart = new Map<string, number>();
+  const statedDynamicByPart = new Map<string, boolean>();
   const channelByPart = new Map(score.parts.map((part) => {
     const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
     return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0] as const;
@@ -231,6 +234,26 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
     for (const part of score.parts) {
       const percussion = partIsPercussion(score, part);
       const channel = channelByPart.get(part.id) ?? 0;
+      const dynamicChanges = part.staves
+        .flatMap((staff) => staff.measures[occurrence.measureIndex]?.directions ?? [])
+        .filter((direction) => direction.kind === "dynamic")
+        .map((direction) => ({ position: direction.position, value: direction.value }))
+        .sort((left, right) => compareFractions(left.position, right.position));
+      const inheritedDynamic = statedDynamicByPart.get(part.id) ?? false;
+      const initialVelocity = velocityByPart.get(part.id) ?? velocity;
+      const velocityAt = (position: Fraction): number => {
+        let current = initialVelocity;
+        for (const change of dynamicChanges) {
+          if (compareFractions(change.position, position) > 0) break;
+          current = dynamicVelocity(change.value, current) ?? current;
+        }
+        return current;
+      };
+      let finalVelocity = initialVelocity;
+      for (const change of dynamicChanges) finalVelocity = dynamicVelocity(change.value, finalVelocity) ?? finalVelocity;
+      velocityByPart.set(part.id, finalVelocity);
+      const statedDynamicAt = (position: Fraction): boolean => inheritedDynamic || dynamicChanges.some((change) => compareFractions(change.position, position) <= 0);
+      statedDynamicByPart.set(part.id, inheritedDynamic || dynamicChanges.length > 0);
       for (const staff of part.staves) {
         const staffMeasure = staff.measures[occurrence.measureIndex];
         if (staffMeasure === undefined) continue;
@@ -263,11 +286,15 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
             if (event.kind === "rest" || (event.grace === true && graceTicks <= 0)) continue;
             const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
             const playbackDuration = event.grace === true ? graceTicks : durationTicks;
+            const marks = event.dynamics;
+            const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
+            const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
+            const velocityExplicit = event.velocity !== undefined || (marks?.length ?? 0) > 0 || statedDynamicAt(event.position);
             if (event.kind === "note") {
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: event.velocity ?? velocity, ...(event.velocity === undefined ? {} : { velocityExplicit: true }), percussion, channel,
+                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               continue;
@@ -276,7 +303,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: event.velocity ?? velocity, ...(event.velocity === undefined ? {} : { velocityExplicit: true }), percussion, channel,
+                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
             }

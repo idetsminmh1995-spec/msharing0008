@@ -224,3 +224,41 @@ test("octave shifts change sounding pitch without changing written pitch", () =>
   assert.equal(timeline.notes.find((note) => note.sourceId === "n1")?.pitch.octave, 4);
   assert.equal(timeline.notes.find((note) => note.sourceId === "n1")?.soundingPitch.octave, 5);
 });
+
+test("dynamics set playback velocity and carry across measures", () => {
+  const measure1 = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(),
+    directions: [
+      { id: "d1", position: fraction(0, 4), kind: "dynamic", value: "p" },
+      { id: "d2", position: fraction(2, 4), kind: "dynamic", value: "f" },
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+      makeNote({ id: "n2", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) }),
+      makeNote({ id: "n3", position: fraction(2, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) }),
+      makeNote({ id: "n4", position: fraction(3, 4), writtenDuration: quarter, pitch: makePitch("F", 0, 4) }),
+    ] })],
+  });
+  const measure2 = makeMeasure({
+    id: "m2", number: "2", attributes: attrs(),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n5", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("G", 0, 4) }),
+      makeNote({ id: "n6", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("A", 0, 4), dynamics: [{ value: "pp" }] }),
+    ] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([measure1, measure2]));
+  assert.deepEqual(timeline.notes.map(({ velocity }) => velocity), [0.42, 0.42, 0.8, 0.8, 0.8, 0.32]);
+  assert.deepEqual(timeline.notes.map(({ velocityExplicit }) => velocityExplicit), [true, true, true, true, true, true]);
+});
+
+test("the default playback velocity is normalized like file velocity", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+    ] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([measure]));
+  assert.equal(timeline.notes[0].velocity, 0.8);
+  assert.equal(timeline.notes[0].velocityExplicit, undefined);
+});

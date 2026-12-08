@@ -1169,3 +1169,14 @@ Verification: Notation Engine **173/173**, Sound Engine **41/41**, Writer worksp
 Measured: a raw MIDI track with a pitch wheel at tick 480 (file TPQ 480) produces `{tick: 960, kind: "pitch-bend", value: 0.9998779296875}` and `{tick: 960, kind: "modulation", value: 0.503937...}` on `midi-p0`; the default playback timeline reports the same ticks.
 
 Verification: Notation Engine **174/174**, Sound Engine **42/42**, Writer workspace **19/19**.
+
+## 2026-12-06 — MusicXML dynamics, lyric syllables and direction offsets
+
+- **Dynamics now sound from their own position.** `buildPlaybackTimeline()` collects every `dynamic` direction in a measure across all staves of a part, sorts them by position, and applies the latest one at or before each note. The level carries into later measures until the next dynamic, and a note-attached `<dynamics>` mark overrides the direction for that note only. `PlaybackNote.velocityExplicit` is set when the file stated the level, so the Sound Engine does not replace it with a measure-level default.
+- **The velocity table covers every dynamic the renderer draws** (`pppppp` through `ffffff`, `sf`, `sfp`, `sfpp`, `sff`, `fz`, `rf`, `rfz`, `sfz`, `sffz`, `fp`, `pf`, `n`, `z`), not only the levels that had a note-attached example.
+- **Lyric syllables survive parsing and drawing.** `Lyric` now carries `syllabic` (`single`, `begin`, `middle`, `end`) and `extend` (`start`, `continue`, `stop`). The layout carries both to `LyricLayout`, and the SVG joins a `begin`/`middle` syllable with `-` and an open extender with `_`.
+- **`<offset>` moves a direction or harmony.** The offset is read in divisions and added to the cursor before the direction/harmony is positioned; a negative result is clamped to the measure start.
+
+Measured: a measure with `p` at 0 and `f` at 1/2 produces note-on velocities `[0.42, 0.42, 0.8, 0.8]`, and the next measure keeps `0.8`; a note carrying `pp` inside an `f` passage produces `0.32`. A `begin`/`end` lyric pair renders as `hel-` and `lo_`. With divisions 4, `<offset>2</offset>` on a direction and on a harmony moves both from 0 to `1/8`.
+
+Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**. Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=e60474f8ce45`, and `notation-editor.js?v=a6f0dec80967`.

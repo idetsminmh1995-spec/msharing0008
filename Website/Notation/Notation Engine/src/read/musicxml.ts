@@ -235,7 +235,17 @@ function parseLyrics(note: XmlElement): readonly Lyric[] {
   return children(note, "lyric").flatMap((lyric) => {
     const text = textAt(lyric, "text");
     if (text === undefined || text.length === 0) return [];
-    return [{ verse: attribute(lyric, "number") ?? "1", text }];
+    const syllabicText = textAt(lyric, "syllabic");
+    const syllabic = syllabicText === "single" || syllabicText === "begin" || syllabicText === "middle" || syllabicText === "end" ? syllabicText : undefined;
+    const extendElement = child(lyric, "extend");
+    const extendType = extendElement === undefined ? undefined : attribute(extendElement, "type");
+    const extend = extendElement === undefined ? undefined : extendType === "continue" || extendType === "stop" ? extendType : "start";
+    return [{
+      verse: attribute(lyric, "number") ?? "1",
+      text,
+      ...(syllabic === undefined ? {} : { syllabic }),
+      ...(extend === undefined ? {} : { extend }),
+    }];
   });
 }
 
@@ -511,6 +521,13 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
   return existing;
 }
 
+function positionWithOffset(element: XmlElement, position: Fraction, divisions: number): Fraction {
+  const offset = integer(textAt(element, "offset"), 0);
+  if (offset === 0) return position;
+  const shifted = addFractions(position, fraction(offset, divisions * 4));
+  return shifted.numerator < 0 ? fraction(0, 1) : shifted;
+}
+
 function parseDirection(direction: XmlElement, measureIndex: number, position: Fraction, diagnostics: Diagnostic[]): { direction?: Direction; tempo?: Tempo; navigation?: NavigationControl } {
   const type = child(direction, "direction-type");
   const sound = child(direction, "sound");
@@ -747,16 +764,17 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         continue;
       }
       if (name === "direction") {
-        const parsed = parseDirection(node, measureIndex, cursor, diagnostics);
+        const parsed = parseDirection(node, measureIndex, positionWithOffset(node, cursor, current.divisions), diagnostics);
         if (parsed.direction !== undefined) directions.push(parsed.direction);
         if (parsed.tempo !== undefined) measureTempo = parsed.tempo;
         if (parsed.navigation !== undefined) navigation.push(parsed.navigation);
         continue;
       }
       if (name === "harmony") {
-        const parsed = parseHarmony(node, measureIndex, cursor);
+        const position = positionWithOffset(node, cursor, current.divisions);
+        const parsed = parseHarmony(node, measureIndex, position);
         if (parsed !== undefined) chordSymbols.push(parsed);
-        const figured = parseFiguredBass(node, measureIndex, cursor);
+        const figured = parseFiguredBass(node, measureIndex, position);
         if (figured !== undefined) figuredBass.push(figured);
         continue;
       }

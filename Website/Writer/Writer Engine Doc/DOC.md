@@ -339,3 +339,11 @@ The Writer workspace is unchanged. The editor host now forwards MIDI pitch bend 
 ## 2026-12-06 — Mute and solo
 
 The Writer workspace is unchanged. The editor host can mute or solo a part through the Sound Engine. Cache keys: `notation-editor.js?v=ddcae67fb183`, `sound-engine.js?v=7d3430d0ef8e`, and `notation-engine-public.js?v=d49b159bb053`.
+
+## 2026-12-06 — Dynamics and lyric changes reach the Writer host
+
+The Writer workspace is unchanged. The editor host now loads the Notation Engine with per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement, and the Sound bundle with per-position dynamics and arpeggio playback.
+
+Cache keys: `notation-editor.js?v=a6f0dec80967`, `sound-engine.js?v=e60474f8ce45`, and `notation-engine-public.js?v=b96a73ec994a`.
+
+Verification: Writer workspace **20/20**, Notation Engine **178/178**, Sound Engine **45/45**.

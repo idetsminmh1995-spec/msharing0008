@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { buildPlaybackTimeline, layoutScore, midiToScore, readMusicFile, readMusicXml, readScore, validateScore } from "../dist/index.js";
+import { buildPlaybackTimeline, createGlyphLibrary, layoutScore, midiToScore, readMusicFile, readMusicXml, readScore, renderSvg, validateScore } from "../dist/index.js";
 
 const simple = readFileSync(fileURLToPath(new URL("./fixtures/simple.musicxml", import.meta.url)), "utf8");
 const grand = readFileSync(fileURLToPath(new URL("./fixtures/grand.musicxml", import.meta.url)), "utf8");
 const drum = readFileSync(fileURLToPath(new URL("./fixtures/drum-44-30.musicxml", import.meta.url)), "utf8");
 const midi = readFileSync(fileURLToPath(new URL("./fixtures/simple.mid", import.meta.url)));
+const glyphs = createGlyphLibrary(readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url))));
 
 test("MusicXML partwise reads title, composer, attributes, notes, chord, rest, and voices", () => {
   const result = readMusicXml(simple);
@@ -474,4 +475,24 @@ test("MusicXML non-arpeggiate, octave shift and pedal reach the model and layout
   assert.equal(ottava[0].text, "8va");
   assert.equal(pedal.length, 1);
   assert.equal(pedal[0].text, "Ped.");
+});
+
+test("MusicXML lyric syllables and extenders survive the reader and the renderer", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><lyric number="1"><syllabic>begin</syllabic><text>hel</text></lyric></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>lo</text><extend type="start"/></lyric></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].lyrics, [{ verse: "1", text: "hel", syllabic: "begin" }]);
+  assert.deepEqual(events[1].lyrics, [{ verse: "1", text: "lo", syllabic: "end", extend: "start" }]);
+  const layout = layoutScore(parsed.score);
+  assert.deepEqual(layout.lyrics.map(({ syllabic, extend }) => ({ syllabic, extend })), [{ syllabic: "begin", extend: undefined }, { syllabic: "end", extend: "start" }]);
+  const svg = renderSvg(parsed.score, { glyphs });
+  assert.match(svg, />hel-<\/text>/);
+  assert.match(svg, />lo_<\/text>/);
+});
+
+test("MusicXML direction and harmony offsets move their stated position", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><direction><direction-type><words>dolce</words></direction-type><offset>2</offset></direction><harmony><root><root-step>C</root-step></root><kind>major</kind><offset>2</offset></harmony><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const measure = readMusicXml(source).score.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.directions[0].position, { numerator: 1, denominator: 8 });
+  assert.deepEqual(measure.chordSymbols[0].position, { numerator: 1, denominator: 8 });
 });

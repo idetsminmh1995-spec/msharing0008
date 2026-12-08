@@ -73,6 +73,8 @@ export interface Slur {
 export interface Lyric {
   readonly verse: string;
   readonly text: string;
+  readonly syllabic?: "single" | "begin" | "middle" | "end";
+  readonly extend?: "start" | "continue" | "stop";
 }
 
 export interface Arpeggio {

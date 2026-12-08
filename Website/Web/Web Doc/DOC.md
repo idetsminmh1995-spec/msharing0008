@@ -1613,3 +1613,11 @@ The Web host now receives MIDI pitch-wheel and modulation events from the Notati
 ## 2026-12-06 — Mute and solo mixer
 
 The Web host can now mute or solo a part through the Sound Engine without rebuilding the score. Cache keys: `sound-engine.js?v=7d3430d0ef8e`, `notation-editor.js?v=ddcae67fb183`, and `notation-engine-public.js?v=d49b159bb053`.
+
+## 2026-12-06 — Dynamics, lyric syllables and offsets reach the Web bundle
+
+The Web host now carries the Notation changes for per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement. No Web host code changed; the public Engine bundle gained the behavior.
+
+Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=e60474f8ce45`, and `notation-editor.js?v=a6f0dec80967`.
+
+Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**.

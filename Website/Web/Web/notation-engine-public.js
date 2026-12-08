@@ -17853,7 +17853,9 @@ var MSharingNotationEngine = (() => {
                 text: lyric.text,
                 verse: lyric.verse,
                 x: x2,
-                y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing
+                y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+                ...lyric.syllabic === void 0 ? {} : { syllabic: lyric.syllabic },
+                ...lyric.extend === void 0 ? {} : { extend: lyric.extend }
               }));
               const arpeggio = event.arpeggio;
               const tremolo = event.tremolo;
@@ -18861,7 +18863,8 @@ var MSharingNotationEngine = (() => {
     }
     for (const lyric of layout.lyrics) {
       if (lyric.pageIndex !== void 0 && lyric.pageIndex !== pageIndex) continue;
-      parts.push(`<text x="${number(lyric.x)}" y="${number(lyric.y)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(lyric.text)}</text>`);
+      const suffix = lyric.syllabic === "begin" || lyric.syllabic === "middle" ? "-" : lyric.extend === "start" || lyric.extend === "continue" ? "_" : "";
+      parts.push(`<text x="${number(lyric.x)}" y="${number(lyric.y)}" font-size="1.3" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(lyric.text + suffix)}</text>`);
     }
     return parts.join("");
   }
@@ -21064,7 +21067,17 @@ var MSharingNotationEngine = (() => {
     return children(note, "lyric").flatMap((lyric) => {
       const text = textAt(lyric, "text");
       if (text === void 0 || text.length === 0) return [];
-      return [{ verse: attribute(lyric, "number") ?? "1", text }];
+      const syllabicText = textAt(lyric, "syllabic");
+      const syllabic = syllabicText === "single" || syllabicText === "begin" || syllabicText === "middle" || syllabicText === "end" ? syllabicText : void 0;
+      const extendElement = child(lyric, "extend");
+      const extendType = extendElement === void 0 ? void 0 : attribute(extendElement, "type");
+      const extend = extendElement === void 0 ? void 0 : extendType === "continue" || extendType === "stop" ? extendType : "start";
+      return [{
+        verse: attribute(lyric, "number") ?? "1",
+        text,
+        ...syllabic === void 0 ? {} : { syllabic },
+        ...extend === void 0 ? {} : { extend }
+      }];
     });
   }
   function parseDynamicMarks(note) {
@@ -21310,6 +21323,12 @@ var MSharingNotationEngine = (() => {
     }
     diagnostics.push({ code: "CHORD_WITHOUT_NOTE", severity: "warning", message: "A MusicXML chord tone has no preceding note" });
     return existing;
+  }
+  function positionWithOffset(element, position, divisions) {
+    const offset = integer(textAt(element, "offset"), 0);
+    if (offset === 0) return position;
+    const shifted = addFractions(position, fraction(offset, divisions * 4));
+    return shifted.numerator < 0 ? fraction(0, 1) : shifted;
   }
   function parseDirection(direction, measureIndex, position, diagnostics) {
     const type = child(direction, "direction-type");
@@ -21565,16 +21584,17 @@ var MSharingNotationEngine = (() => {
           continue;
         }
         if (name === "direction") {
-          const parsed = parseDirection(node, measureIndex, cursor, diagnostics);
+          const parsed = parseDirection(node, measureIndex, positionWithOffset(node, cursor, current.divisions), diagnostics);
           if (parsed.direction !== void 0) directions.push(parsed.direction);
           if (parsed.tempo !== void 0) measureTempo = parsed.tempo;
           if (parsed.navigation !== void 0) navigation.push(parsed.navigation);
           continue;
         }
         if (name === "harmony") {
-          const parsed = parseHarmony(node, measureIndex, cursor);
+          const position2 = positionWithOffset(node, cursor, current.divisions);
+          const parsed = parseHarmony(node, measureIndex, position2);
           if (parsed !== void 0) chordSymbols.push(parsed);
-          const figured = parseFiguredBass(node, measureIndex, cursor);
+          const figured = parseFiguredBass(node, measureIndex, position2);
           if (figured !== void 0) figuredBass.push(figured);
           continue;
         }
@@ -22282,11 +22302,46 @@ var MSharingNotationEngine = (() => {
     });
   }
 
+  // src/playback/dynamics.ts
+  var DYNAMIC_VELOCITY = {
+    pppppp: 0.12,
+    ppppp: 0.15,
+    pppp: 0.18,
+    ppp: 0.24,
+    pp: 0.32,
+    p: 0.42,
+    mp: 0.55,
+    mf: 0.68,
+    f: 0.8,
+    ff: 0.9,
+    fff: 0.97,
+    ffff: 1,
+    fffff: 0.99,
+    ffffff: 1,
+    pf: 0.76,
+    sf: 0.88,
+    sfp: 0.82,
+    sfpp: 0.76,
+    sff: 0.96,
+    fp: 0.76,
+    rf: 0.82,
+    rfz: 0.88,
+    sfz: 0.92,
+    sffz: 0.96,
+    fz: 0.9,
+    n: 0.68,
+    z: 0.12
+  };
+  function dynamicVelocity(value, fallback) {
+    if (value === void 0) return void 0;
+    return DYNAMIC_VELOCITY[value.trim().toLowerCase()];
+  }
+
   // src/playback/timeline.ts
   var TICKS_PER_QUARTER = 960;
   var DEFAULT_TEMPO = { beatsPerMinute: 120, beatUnit: 4 };
   var GRACE_PLAYBACK_TICKS = 60;
-  var DEFAULT_VELOCITY = 80;
+  var DEFAULT_VELOCITY = 0.8;
   function ticks(value, tpq, diagnostics, path) {
     const numerator = value.numerator * 4 * tpq;
     if (numerator % value.denominator !== 0) {
@@ -22463,6 +22518,8 @@ var MSharingNotationEngine = (() => {
     const keySignatureEvents = [];
     const openTies = /* @__PURE__ */ new Map();
     const octaveShiftByStaff = /* @__PURE__ */ new Map();
+    const velocityByPart = /* @__PURE__ */ new Map();
+    const statedDynamicByPart = /* @__PURE__ */ new Map();
     const channelByPart = new Map(score.parts.map((part) => {
       const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
       return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0];
@@ -22494,6 +22551,22 @@ var MSharingNotationEngine = (() => {
       for (const part of score.parts) {
         const percussion = partIsPercussion(score, part);
         const channel = channelByPart.get(part.id) ?? 0;
+        const dynamicChanges = part.staves.flatMap((staff) => staff.measures[occurrence.measureIndex]?.directions ?? []).filter((direction) => direction.kind === "dynamic").map((direction) => ({ position: direction.position, value: direction.value })).sort((left, right) => compareFractions(left.position, right.position));
+        const inheritedDynamic = statedDynamicByPart.get(part.id) ?? false;
+        const initialVelocity = velocityByPart.get(part.id) ?? velocity;
+        const velocityAt = (position) => {
+          let current = initialVelocity;
+          for (const change of dynamicChanges) {
+            if (compareFractions(change.position, position) > 0) break;
+            current = dynamicVelocity(change.value, current) ?? current;
+          }
+          return current;
+        };
+        let finalVelocity = initialVelocity;
+        for (const change of dynamicChanges) finalVelocity = dynamicVelocity(change.value, finalVelocity) ?? finalVelocity;
+        velocityByPart.set(part.id, finalVelocity);
+        const statedDynamicAt = (position) => inheritedDynamic || dynamicChanges.some((change) => compareFractions(change.position, position) <= 0);
+        statedDynamicByPart.set(part.id, inheritedDynamic || dynamicChanges.length > 0);
         for (const staff of part.staves) {
           const staffMeasure = staff.measures[occurrence.measureIndex];
           if (staffMeasure === void 0) continue;
@@ -22523,6 +22596,10 @@ var MSharingNotationEngine = (() => {
               if (event.kind === "rest" || event.grace === true && graceTicks <= 0) continue;
               const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
               const playbackDuration = event.grace === true ? graceTicks : durationTicks2;
+              const marks = event.dynamics;
+              const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
+              const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
+              const velocityExplicit = event.velocity !== void 0 || (marks?.length ?? 0) > 0 || statedDynamicAt(event.position);
               if (event.kind === "note") {
                 addNote(notes, openTies, {
                   sourceId: event.id,
@@ -22536,8 +22613,8 @@ var MSharingNotationEngine = (() => {
                   soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                   startTick: playbackStart,
                   durationTicks: playbackDuration,
-                  velocity: event.velocity ?? velocity,
-                  ...event.velocity === void 0 ? {} : { velocityExplicit: true },
+                  velocity: eventVelocity,
+                  ...velocityExplicit ? { velocityExplicit: true } : {},
                   percussion,
                   channel,
                   tieStart: event.tie?.start === true,
@@ -22558,8 +22635,8 @@ var MSharingNotationEngine = (() => {
                   soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                   startTick: playbackStart,
                   durationTicks: playbackDuration,
-                  velocity: event.velocity ?? velocity,
-                  ...event.velocity === void 0 ? {} : { velocityExplicit: true },
+                  velocity: eventVelocity,
+                  ...velocityExplicit ? { velocityExplicit: true } : {},
                   percussion,
                   channel,
                   tieStart: tone.tie?.start === true,

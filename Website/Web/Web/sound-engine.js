@@ -322,11 +322,47 @@ var DRUM_DISPLAY_XG = {
   34: display("C", 5, "x", "up")
 };
 
+// ../../Notation/Notation Engine/dist/playback/dynamics.js
+var DYNAMIC_VELOCITY = {
+  pppppp: 0.12,
+  ppppp: 0.15,
+  pppp: 0.18,
+  ppp: 0.24,
+  pp: 0.32,
+  p: 0.42,
+  mp: 0.55,
+  mf: 0.68,
+  f: 0.8,
+  ff: 0.9,
+  fff: 0.97,
+  ffff: 1,
+  fffff: 0.99,
+  ffffff: 1,
+  pf: 0.76,
+  sf: 0.88,
+  sfp: 0.82,
+  sfpp: 0.76,
+  sff: 0.96,
+  fp: 0.76,
+  rf: 0.82,
+  rfz: 0.88,
+  sfz: 0.92,
+  sffz: 0.96,
+  fz: 0.9,
+  n: 0.68,
+  z: 0.12
+};
+function dynamicVelocity(value, fallback) {
+  if (value === void 0)
+    return void 0;
+  return DYNAMIC_VELOCITY[value.trim().toLowerCase()];
+}
+
 // ../../Notation/Notation Engine/dist/playback/timeline.js
 var TICKS_PER_QUARTER = 960;
 var DEFAULT_TEMPO = { beatsPerMinute: 120, beatUnit: 4 };
 var GRACE_PLAYBACK_TICKS = 60;
-var DEFAULT_VELOCITY = 80;
+var DEFAULT_VELOCITY = 0.8;
 function ticks(value, tpq, diagnostics, path) {
   const numerator = value.numerator * 4 * tpq;
   if (numerator % value.denominator !== 0) {
@@ -516,6 +552,8 @@ function buildPlaybackTimeline(score, options = {}) {
   const keySignatureEvents = [];
   const openTies = /* @__PURE__ */ new Map();
   const octaveShiftByStaff = /* @__PURE__ */ new Map();
+  const velocityByPart = /* @__PURE__ */ new Map();
+  const statedDynamicByPart = /* @__PURE__ */ new Map();
   const channelByPart = new Map(score.parts.map((part) => {
     const instrument = score.instruments.find((candidate) => candidate.id === part.instrumentId);
     return [part.id, instrument?.percussion === true ? 9 : instrument?.midiChannel ?? 0];
@@ -548,6 +586,24 @@ function buildPlaybackTimeline(score, options = {}) {
     for (const part of score.parts) {
       const percussion = partIsPercussion(score, part);
       const channel = channelByPart.get(part.id) ?? 0;
+      const dynamicChanges = part.staves.flatMap((staff) => staff.measures[occurrence.measureIndex]?.directions ?? []).filter((direction) => direction.kind === "dynamic").map((direction) => ({ position: direction.position, value: direction.value })).sort((left, right) => compareFractions(left.position, right.position));
+      const inheritedDynamic = statedDynamicByPart.get(part.id) ?? false;
+      const initialVelocity = velocityByPart.get(part.id) ?? velocity;
+      const velocityAt = (position) => {
+        let current = initialVelocity;
+        for (const change of dynamicChanges) {
+          if (compareFractions(change.position, position) > 0)
+            break;
+          current = dynamicVelocity(change.value, current) ?? current;
+        }
+        return current;
+      };
+      let finalVelocity = initialVelocity;
+      for (const change of dynamicChanges)
+        finalVelocity = dynamicVelocity(change.value, finalVelocity) ?? finalVelocity;
+      velocityByPart.set(part.id, finalVelocity);
+      const statedDynamicAt = (position) => inheritedDynamic || dynamicChanges.some((change) => compareFractions(change.position, position) <= 0);
+      statedDynamicByPart.set(part.id, inheritedDynamic || dynamicChanges.length > 0);
       for (const staff of part.staves) {
         const staffMeasure = staff.measures[occurrence.measureIndex];
         if (staffMeasure === void 0)
@@ -581,6 +637,10 @@ function buildPlaybackTimeline(score, options = {}) {
               continue;
             const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
             const playbackDuration = event.grace === true ? graceTicks : durationTicks2;
+            const marks = event.dynamics;
+            const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
+            const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
+            const velocityExplicit = event.velocity !== void 0 || (marks?.length ?? 0) > 0 || statedDynamicAt(event.position);
             if (event.kind === "note") {
               addNote(notes, openTies, {
                 sourceId: event.id,
@@ -594,8 +654,8 @@ function buildPlaybackTimeline(score, options = {}) {
                 soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                 startTick: playbackStart,
                 durationTicks: playbackDuration,
-                velocity: event.velocity ?? velocity,
-                ...event.velocity === void 0 ? {} : { velocityExplicit: true },
+                velocity: eventVelocity,
+                ...velocityExplicit ? { velocityExplicit: true } : {},
                 percussion,
                 channel,
                 tieStart: event.tie?.start === true,
@@ -616,8 +676,8 @@ function buildPlaybackTimeline(score, options = {}) {
                 soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                 startTick: playbackStart,
                 durationTicks: playbackDuration,
-                velocity: event.velocity ?? velocity,
-                ...event.velocity === void 0 ? {} : { velocityExplicit: true },
+                velocity: eventVelocity,
+                ...velocityExplicit ? { velocityExplicit: true } : {},
                 percussion,
                 channel,
                 tieStart: tone.tie?.start === true,
@@ -22344,6 +22404,7 @@ var R2SoundFontLoader = class {
 };
 var DEFAULT_TEMPO_BPM = 120;
 var DEFAULT_VELOCITY2 = 0.8;
+var ARPEGGIO_STEP_SECONDS = 0.04;
 var PROGRAM_BY_NAME = [
   ["piano", 0],
   ["electric piano", 4],
@@ -22642,7 +22703,7 @@ function traverseMeasures(measures, diagnostics, partId) {
   }
   return output;
 }
-function dynamicVelocity(value, fallback, diagnostics, partId) {
+function dynamicVelocity2(value, fallback, diagnostics, partId) {
   if (value === void 0)
     return fallback;
   const normalized = value.trim().toLowerCase();
@@ -22757,7 +22818,7 @@ function buildPlaybackEventsFromTimeline(score, options) {
       for (const [index, measure] of staff.measures.entries()) {
         for (const direction of measure.directions ?? []) {
           if (direction.kind === "dynamic")
-            velocity = dynamicVelocity(direction.value, velocity, diagnostics, part.id);
+            velocity = dynamicVelocity2(direction.value, velocity, diagnostics, part.id);
         }
         dynamicByMeasure.set(`${part.id}:${index}`, velocity);
       }
@@ -22779,8 +22840,13 @@ function buildPlaybackEventsFromTimeline(score, options) {
     const articulations = source !== void 0 && "articulations" in source ? source.articulations : void 0;
     const baseVelocity = note.velocityExplicit === true ? note.velocity : dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY2;
     const velocity = hairpinVelocity(spansByPart.get(note.partId), note.startTick, baseVelocity);
-    const played = articulationPlayback(articulations, atTick(note.endTick) - atTick(note.startTick), velocity);
-    const timeSeconds = atTick(note.startTick);
+    const arpeggio = source !== void 0 && "arpeggio" in source ? source.arpeggio : void 0;
+    const toneIndex = Number(/-tone-(\d+)$/.exec(note.sourceId)?.[1] ?? "1") - 1;
+    const toneCount = source !== void 0 && "tones" in source ? source.tones.length : 1;
+    const rollIndex = arpeggio?.direction === "down" ? Math.max(0, toneCount - 1 - toneIndex) : toneIndex;
+    const rollOffset = arpeggio === void 0 ? 0 : rollIndex * ARPEGGIO_STEP_SECONDS;
+    const timeSeconds = atTick(note.startTick) + rollOffset;
+    const played = articulationPlayback(articulations, Math.max(0, atTick(note.endTick) - timeSeconds), velocity);
     const durationSeconds = played.durationSeconds;
     events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...bank === void 0 ? {} : { bank }, ...volume === void 0 ? {} : { volume }, ...pan === void 0 ? {} : { pan }, midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
     events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, ...bank === void 0 ? {} : { bank }, midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
@@ -22884,7 +22950,7 @@ function legacyBuildPlaybackEvents(score, options = {}) {
           if (direction.kind === "navigation")
             diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation mark ${direction.value} on measure ${measure.number} is not traversed`, partId: part.id });
           if (direction.kind === "dynamic")
-            currentVelocity = dynamicVelocity(direction.value, currentVelocity, diagnostics, part.id);
+            currentVelocity = dynamicVelocity2(direction.value, currentVelocity, diagnostics, part.id);
         }
         for (const voice of measure.voices) {
           for (const event of voice.events) {

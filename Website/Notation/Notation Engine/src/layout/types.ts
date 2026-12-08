@@ -287,6 +287,8 @@ export interface LyricLayout {
   readonly verse: string;
   readonly x: number;
   readonly y: number;
+  readonly syllabic?: "single" | "begin" | "middle" | "end";
+  readonly extend?: "start" | "continue" | "stop";
 }
 
 export interface PartGroupLayout {

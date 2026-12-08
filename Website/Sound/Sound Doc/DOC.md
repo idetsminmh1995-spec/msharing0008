@@ -28,7 +28,7 @@ The following list is the current source-of-truth backlog after checking `origin
 
 - **Completed:** R2 registry and three-model delivery, offline backend fixture, score-to-event mapping, tuplets/tempo/transposition/ties, forward/backward repeats with common numbered endings, standard dynamic velocity mapping, deterministic diagnostics, loader failure/cancellation boundaries, deterministic General MIDI mapping for supported Notation Engine unpitched percussion events, and injected `ready/playing/paused/stopped/error` lifecycle state.
 - **Still remaining — navigation:** segno/coda target resolution, D.S./D.C. traversal, nested/irregular repeat graphs, and more than the common numbered-ending subset.
-- **Still remaining — expression:** crescendo/diminuendo hairpins, articulation-specific timing/velocity behavior, grace-note stolen-time scheduling, and richer dynamic placement/interpolation semantics.
+- **Still remaining — expression:** tremolo repetition and glissando pitch travel. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, and arpeggio playback are implemented; see the 2026-12-06 sections below.
 - **Still remaining — instruments:** complete SF2 preset catalogs, explicit program/bank metadata in the Notation public model, and richer percussion catalog coverage.
 - **Still remaining — browser host:** target-browser AudioContext/AudioWorklet measurements, browser cancellation behavior, end-of-timeline status, and device-specific pause/resume/seek validation; the initial Drum Video connection is recorded below.
 - **Still remaining — release evidence:** decoded sample-memory, first-note latency, sustained-polyphony, and target-device measurements with a real browser/audio context. The existing Node and `sampleData: false` smoke results must not be used as substitutes.
@@ -182,3 +182,14 @@ Verification: Sound Engine **42/42**, Notation Engine **174/174**.
 Measured with a two-part score (p1 guitar, p2 flute): muting p1 leaves only p2 note-ons; clearing and soloing p2 leaves only p2 note-ons.
 
 Verification: Sound Engine **43/43**, Notation Engine **174/174**.
+
+## 2026-12-06 — Per-position dynamics and arpeggio playback
+
+- **Dynamics follow their mark, not the measure start.** The Notation timeline now stamps each note with the latest dynamic at or before its position and marks it explicit. A `p` at the start and an `f` at the half of the same measure therefore play `0.42` then `0.8`, instead of the whole measure taking the last dynamic.
+- **A note-attached dynamic wins for that note.** `pp` on one note inside an `f` passage plays `0.32`; later notes keep the direction's level.
+- **Arpeggiated chords roll.** `buildPlaybackEventsFromTimeline()` reads `arpeggio` from the source chord and offsets each tone by `0.04 s` per position. An upward roll plays the tones in order; a downward roll reverses them. Each tone keeps its note-off at the chord's end, so the roll shortens the first tones' sounding length rather than moving the release.
+- **The expression backlog is narrower.** Hairpins, grace-note timing, and arpeggio playback are implemented and measured; tremolo repetition and glissando pitch travel remain the expression items without a playback implementation.
+
+Measured: a 3-note C-E-G chord with `arpeggio: {direction: "up"}` produces note-ons `[0 s, 0.04 s, 0.08 s]` at MIDI `[60, 64, 67]`; `direction: "down"` produces `[0 s, 0.04 s, 0.08 s]` at `[67, 64, 60]`. A `p`/`f` pair in one measure produces velocities `[0.42, 0.8]`.
+
+Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=e60474f8ce45`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=a6f0dec80967`.
