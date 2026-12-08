@@ -344,6 +344,14 @@ The Writer workspace is unchanged. The editor host can mute or solo a part throu
 
 The Writer workspace is unchanged. The editor host now loads the Notation Engine with per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement, and the Sound bundle with per-position dynamics and arpeggio playback.
 
-Cache keys: `notation-editor.js?v=a6f0dec80967`, `sound-engine.js?v=e60474f8ce45`, and `notation-engine-public.js?v=b96a73ec994a`.
+Cache keys: `notation-editor.js?v=eea883436ee7`, `sound-engine.js?v=7c205d02532a`, and `notation-engine-public.js?v=b96a73ec994a`.
 
 Verification: Writer workspace **20/20**, Notation Engine **178/178**, Sound Engine **45/45**.
+
+## 2026-12-06 — Single tremolo reaches the Writer host
+
+The Writer workspace is unchanged. The editor host now loads the Sound bundle that repeats single-tremolo notes and chords at their stroke speed.
+
+Cache keys: `notation-editor.js?v=eea883436ee7`, `sound-engine.js?v=7c205d02532a`, and `notation-engine-public.js?v=b96a73ec994a`.
+
+Verification: Writer workspace **20/20**, Sound Engine **46/46**, Notation Engine **178/178**.

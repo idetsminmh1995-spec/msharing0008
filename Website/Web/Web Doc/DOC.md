@@ -1618,6 +1618,14 @@ The Web host can now mute or solo a part through the Sound Engine without rebuil
 
 The Web host now carries the Notation changes for per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement. No Web host code changed; the public Engine bundle gained the behavior.
 
-Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=e60474f8ce45`, and `notation-editor.js?v=a6f0dec80967`.
+Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=7c205d02532a`, and `notation-editor.js?v=eea883436ee7`.
 
 Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**.
+
+## 2026-12-06 — Single tremolo reaches the Web host
+
+The Sound bundle now repeats single-tremolo notes and chords at their stroke speed. The Notation public bundle is unchanged.
+
+Production pages load `notation-engine-public.js?v=b96a73ec994a`, `sound-engine.js?v=7c205d02532a`, and `notation-editor.js?v=eea883436ee7`.
+
+Verification: Sound Engine **46/46**, Notation Engine **178/178**, Writer workspace **20/20**.

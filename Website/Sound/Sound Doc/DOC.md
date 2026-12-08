@@ -28,7 +28,7 @@ The following list is the current source-of-truth backlog after checking `origin
 
 - **Completed:** R2 registry and three-model delivery, offline backend fixture, score-to-event mapping, tuplets/tempo/transposition/ties, forward/backward repeats with common numbered endings, standard dynamic velocity mapping, deterministic diagnostics, loader failure/cancellation boundaries, deterministic General MIDI mapping for supported Notation Engine unpitched percussion events, and injected `ready/playing/paused/stopped/error` lifecycle state.
 - **Still remaining — navigation:** segno/coda target resolution, D.S./D.C. traversal, nested/irregular repeat graphs, and more than the common numbered-ending subset.
-- **Still remaining — expression:** tremolo repetition and glissando pitch travel. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, and arpeggio playback are implemented; see the 2026-12-06 sections below.
+- **Still remaining — expression:** double-tremolo pairing and glissando pitch travel. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, arpeggio playback, and single-tremolo repetition are implemented; see the 2026-12-06 sections below.
 - **Still remaining — instruments:** complete SF2 preset catalogs, explicit program/bank metadata in the Notation public model, and richer percussion catalog coverage.
 - **Still remaining — browser host:** target-browser AudioContext/AudioWorklet measurements, browser cancellation behavior, end-of-timeline status, and device-specific pause/resume/seek validation; the initial Drum Video connection is recorded below.
 - **Still remaining — release evidence:** decoded sample-memory, first-note latency, sustained-polyphony, and target-device measurements with a real browser/audio context. The existing Node and `sampleData: false` smoke results must not be used as substitutes.
@@ -192,4 +192,14 @@ Verification: Sound Engine **43/43**, Notation Engine **174/174**.
 
 Measured: a 3-note C-E-G chord with `arpeggio: {direction: "up"}` produces note-ons `[0 s, 0.04 s, 0.08 s]` at MIDI `[60, 64, 67]`; `direction: "down"` produces `[0 s, 0.04 s, 0.08 s]` at `[67, 64, 60]`. A `p`/`f` pair in one measure produces velocities `[0.42, 0.8]`.
 
-Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=e60474f8ce45`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=a6f0dec80967`.
+Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=7c205d02532a`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=eea883436ee7`.
+
+## 2026-12-06 — Single tremolo playback
+
+- A `tremolo` with `type: "single"` now repeats its note or chord inside the written duration. The stroke grid is `ticksPerQuarter / 2^marks`, so one slash on a quarter note gives two eighth-note strokes and two slashes give four sixteenth-note strokes.
+- Each stroke uses the source articulation shaping and the hairpin velocity at its own onset. A tremolo is capped at 128 attacks so a malformed long note cannot explode the schedule.
+- Double tremolo (`type: "start"` / `"stop"`) is not yet paired for playback; it remains listed below with glissando.
+
+Measured at 120 BPM, a quarter note with `marks: 1` produces note-ons at `0 s` and `0.25 s`; `marks: 2` produces `0, 0.125, 0.25, 0.375 s`.
+
+Verification: Sound Engine **46/46**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=7c205d02532a`, `notation-engine-public.js?v=b96a73ec994a`, and `notation-editor.js?v=eea883436ee7`.

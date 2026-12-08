@@ -286,3 +286,11 @@ test("arpeggiated chords roll in their stated direction", () => {
   assert.deepEqual(onsets("up"), [[0, 60], [0.04, 64], [0.08, 67]]);
   assert.deepEqual(onsets("down"), [[0, 67], [0.04, 64], [0.08, 60]]);
 });
+
+test("single tremolo repeats the note at its stroke speed", () => {
+  const onsets = (marks) => buildPlaybackEvents(modernScore(note({ tremolo: { marks, type: "single" } }))).events
+    .filter(({ type }) => type === "note-on")
+    .map(({ timeSeconds }) => timeSeconds);
+  assert.deepEqual(onsets(1), [0, 0.25]);
+  assert.deepEqual(onsets(2), [0, 0.125, 0.25, 0.375]);
+});

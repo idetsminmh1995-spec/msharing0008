@@ -129,6 +129,7 @@ export interface PlaybackOptions {
 const DEFAULT_TEMPO_BPM = 120;
 const DEFAULT_VELOCITY = 0.8;
 const ARPEGGIO_STEP_SECONDS = 0.04;
+const MAX_TREMOLO_ATTACKS = 128;
 const PROGRAM_BY_NAME: ReadonlyArray<readonly [string, number]> = [
   ["piano", 0], ["electric piano", 4], ["harpsichord", 6], ["organ", 16],
   ["distortion guitar", 30], ["overdriven guitar", 29], ["guitar harmonics", 31], ["muted guitar", 28],
@@ -539,15 +540,32 @@ function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: Playback
       : dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
     const velocity = hairpinVelocity(spansByPart.get(note.partId), note.startTick, baseVelocity);
     const arpeggio = source !== undefined && "arpeggio" in source ? source.arpeggio : undefined;
+    const tremolo = source !== undefined && "tremolo" in source ? source.tremolo : undefined;
     const toneIndex = Number(/-tone-(\d+)$/.exec(note.sourceId)?.[1] ?? "1") - 1;
     const toneCount = source !== undefined && "tones" in source ? source.tones.length : 1;
     const rollIndex = arpeggio?.direction === "down" ? Math.max(0, toneCount - 1 - toneIndex) : toneIndex;
     const rollOffset = arpeggio === undefined ? 0 : rollIndex * ARPEGGIO_STEP_SECONDS;
+    const pushNote = (eventId: string, timeSeconds: number, durationSeconds: number, noteVelocity: number): void => {
+      events.push({ type: "note-on", partId: note.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: noteVelocity });
+      events.push({ type: "note-off", partId: note.partId, eventId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+    };
+    if (tremolo?.type === "single") {
+      const stepTicks = Math.max(1, timeline.ticksPerQuarter / 2 ** Math.max(1, tremolo.marks));
+      const attacks = Math.min(MAX_TREMOLO_ATTACKS, Math.max(2, Math.ceil((note.endTick - note.startTick) / stepTicks)));
+      for (let attack = 0; attack < attacks; attack += 1) {
+        const onsetTick = note.startTick + attack * stepTicks;
+        if (onsetTick >= note.endTick) break;
+        const endTick = Math.min(note.endTick, onsetTick + stepTicks);
+        const onsetSeconds = atTick(onsetTick) + (attack === 0 ? rollOffset : 0);
+        const strokeVelocity = hairpinVelocity(spansByPart.get(note.partId), onsetTick, baseVelocity);
+        const played = articulationPlayback(articulations, Math.max(0, (atTick(endTick) - atTick(onsetTick)) * 0.9), strokeVelocity);
+        pushNote(`${note.sourceId}-trem-${attack}`, onsetSeconds, played.durationSeconds, played.velocity);
+      }
+      continue;
+    }
     const timeSeconds = atTick(note.startTick) + rollOffset;
     const played = articulationPlayback(articulations, Math.max(0, atTick(note.endTick) - timeSeconds), velocity);
-    const durationSeconds = played.durationSeconds;
-    events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), ...(volume === undefined ? {} : { volume }), ...(pan === undefined ? {} : { pan }), midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
-    events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, ...(bank === undefined ? {} : { bank }), midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+    pushNote(note.sourceId, timeSeconds, played.durationSeconds, played.velocity);
   }
   for (const part of score.parts) {
     const instrument = instrumentFor(score, part);
