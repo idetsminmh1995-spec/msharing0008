@@ -1304,3 +1304,8 @@ use standard lanes. Engine tests are **106/106**. Production pages load `notatio
 
 `delayed-inverted-turn` and `vertical-turn` now draw with Bravura glyphs, with
 delayed ornaments shifted past the notehead. Engine tests are **107/107**. Production pages load `notation-engine-public.js?v=2026-12-07bi`.
+
+## 2026-12-07 — Explicit drum notehead disambiguation
+
+A stated `<notehead>` now disambiguates a shared drum display pitch. Engine
+tests are **108/108**. Production pages load `notation-engine-public.js?v=2026-12-07bj`.

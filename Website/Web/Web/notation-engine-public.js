@@ -18515,13 +18515,14 @@ var MSharingNotationEngine = (() => {
     if (mode === "xg" || mode === "gs") return DRUM_DISPLAY_XG[note] ?? DRUM_DISPLAY[note];
     return DRUM_DISPLAY[note];
   }
-  function drumDisplayForPitch(pitch2) {
-    const key = drumKeyForPitch(pitch2);
+  function drumDisplayForPitch(pitch2, notehead) {
+    const key = drumKeyForPitch(pitch2, notehead);
     return key === void 0 ? void 0 : DRUM_DISPLAY[key];
   }
-  function drumKeyForPitch(pitch2) {
-    const entries = Object.entries(DRUM_DISPLAY);
-    const match = entries.find(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave && value.notehead !== void 0) ?? entries.find(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave);
+  function drumKeyForPitch(pitch2, notehead) {
+    const entries = Object.entries(DRUM_DISPLAY).filter(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave);
+    const stated = notehead === "normal" ? void 0 : notehead;
+    const match = (notehead === void 0 ? void 0 : stated === void 0 ? entries.find(([, value]) => value.notehead === void 0) : entries.find(([, value]) => value.notehead === stated)) ?? entries.find(([, value]) => value.notehead !== void 0) ?? entries[0];
     return match === void 0 ? void 0 : Number(match[0]);
   }
   function drumDisplayKey(note, mode = "gm") {
@@ -20093,12 +20094,13 @@ var MSharingNotationEngine = (() => {
     if (parsedPitch === void 0) return void 0;
     const instrumentId = attribute(child(note, "instrument"), "id");
     const midiUnpitched = child(note, "unpitched") === void 0 || instrumentId === void 0 ? void 0 : midiUnpitchedByInstrument?.get(instrumentId);
+    const explicitNotehead = textAt(note, "notehead");
     let soundingPitch;
     if (midiUnpitched !== void 0) {
       if (midiUnpitched >= 1 && midiUnpitched <= 128) soundingPitch = midiPitchFromNumber(midiUnpitched - 1);
       else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
     } else if (child(note, "unpitched") !== void 0) {
-      const inferred = drumKeyForPitch(parsedPitch);
+      const inferred = drumKeyForPitch(parsedPitch, explicitNotehead);
       if (inferred !== void 0) soundingPitch = midiPitchFromNumber(inferred - 1);
     } else if (transpose !== void 0) {
       try {
@@ -20114,8 +20116,7 @@ var MSharingNotationEngine = (() => {
     const articulations = parseArticulations2(note);
     const ornaments = parseOrnaments(note);
     const explicitStem = textAt(note, "stem");
-    const explicitNotehead = textAt(note, "notehead");
-    const drumDisplay = child(note, "unpitched") === void 0 ? void 0 : midiUnpitched === void 0 ? drumDisplayForPitch(parsedPitch) : drumDisplayFor(midiUnpitched - 1);
+    const drumDisplay = child(note, "unpitched") === void 0 ? void 0 : midiUnpitched === void 0 ? drumDisplayForPitch(parsedPitch, explicitNotehead) : drumDisplayFor(midiUnpitched - 1);
     const stem = explicitStem ?? drumDisplay?.stem;
     const notehead = explicitNotehead ?? drumDisplay?.notehead;
     const beam = parseBeam(note);

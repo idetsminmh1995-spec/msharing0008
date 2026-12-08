@@ -549,6 +549,14 @@ format-matrix checks are in the suite.
   Bravura's `ornamentTurnUp`. Delayed ornaments are shifted by 0.9 staff
   spaces so they read after the notehead rather than on it.
 
+## 5ai. 2026-12-07 explicit drum notehead disambiguates
+
+- **A stated `<notehead>` picks the matching drum entry.** `drumKeyForPitch`
+  now takes the notehead, and MusicXML passes it when no `<midi-unpitched>` is
+  present. `x` selects a head-bearing entry and `normal` selects a plain-head
+  entry, so a shared display pitch no longer always resolves to the first
+  head-bearing GM key.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -574,8 +582,9 @@ format-matrix checks are in the suite.
   XG/GS mode detection maps the extended keys 13-34 to standard lanes;
   kit-specific XG/GS variations are not resolved.
 - MusicXML percussion without `<midi-unpitched>` infers both its notehead and
-  its GM sounding key from the display pitch; an ambiguous display pitch picks
-  the first head-bearing GM entry.
+  its GM sounding key from the display pitch. An explicit `<notehead>`
+  disambiguates `x` and plain heads; without one, an ambiguous display pitch
+  still picks the first head-bearing GM entry.
 - Automatic beams use one beat group for pitched staves and a half-measure
   group for percussion in simple meters. Tuplets stay in one group, 3/8 groups
   its three eighths, 5/8, 7/8 and 8/8 use 2+3, 2+2+3 and 3+3+2, and a

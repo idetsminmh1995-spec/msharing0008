@@ -299,12 +299,13 @@ function noteToEvent(
   const midiUnpitched = child(note, "unpitched") === undefined || instrumentId === undefined
     ? undefined
     : midiUnpitchedByInstrument?.get(instrumentId);
+  const explicitNotehead = textAt(note, "notehead");
   let soundingPitch: Pitch | undefined;
   if (midiUnpitched !== undefined) {
     if (midiUnpitched >= 1 && midiUnpitched <= 128) soundingPitch = midiPitchFromNumber(midiUnpitched - 1);
     else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
   } else if (child(note, "unpitched") !== undefined) {
-    const inferred = drumKeyForPitch(parsedPitch);
+    const inferred = drumKeyForPitch(parsedPitch, explicitNotehead);
     if (inferred !== undefined) soundingPitch = midiPitchFromNumber(inferred - 1);
   } else if (transpose !== undefined) {
     try {
@@ -320,11 +321,10 @@ function noteToEvent(
   const articulations = parseArticulations(note);
   const ornaments = parseOrnaments(note);
   const explicitStem = textAt(note, "stem");
-  const explicitNotehead = textAt(note, "notehead");
   const drumDisplay = child(note, "unpitched") === undefined
     ? undefined
     : midiUnpitched === undefined
-      ? drumDisplayForPitch(parsedPitch)
+      ? drumDisplayForPitch(parsedPitch, explicitNotehead)
       : drumDisplayFor(midiUnpitched - 1);
   const stem = explicitStem ?? drumDisplay?.stem;
   const notehead = explicitNotehead ?? drumDisplay?.notehead;

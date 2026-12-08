@@ -678,3 +678,11 @@ Verification: `npm test` passes **106/106** tests.
 spaces past the notehead.
 
 Verification: `npm test` passes **107/107** tests.
+
+## 2026-12-07 — Explicit drum notehead disambiguation
+
+MusicXML percussion without `<midi-unpitched>` now passes its `<notehead>` into
+`drumKeyForPitch`. `x` selects a head-bearing drum entry and `normal` selects a
+plain-head entry, so a shared display pitch is resolved by the stated head.
+
+Verification: `npm test` passes **108/108** tests.

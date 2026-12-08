@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DRUM_DISPLAY, GM_PROGRAM_NAMES, buildPlaybackTimeline, drumDisplayFor, layoutScore,
+  DRUM_DISPLAY, GM_PROGRAM_NAMES, buildPlaybackTimeline, drumDisplayFor, drumKeyForPitch, layoutScore,
   midiToScore, noteheadGlyphFor, profileForInstrumentName, profileForMidiProgram, readMidiFile, readMusicXml,
 } from "../dist/index.js";
 
@@ -163,6 +163,12 @@ test("a MIDI SysEx message is skipped without losing the following note", () => 
   const parsed = readMidiFile(new Uint8Array(bytes));
   assert.equal(parsed.midi.notes.length, 1);
   assert.equal(parsed.midi.notes[0].note, 60);
+});
+
+test("an explicit drum notehead disambiguates a shared display pitch", () => {
+  assert.equal(drumKeyForPitch({ step: "C", octave: 5 }), 37);
+  assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "x"), 37);
+  assert.equal(drumKeyForPitch({ step: "C", octave: 5 }, "normal"), 38);
 });
 
 test("a guitar profile writes an octave above the sounding MIDI pitch", () => {

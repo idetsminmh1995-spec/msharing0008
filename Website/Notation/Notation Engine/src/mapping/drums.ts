@@ -110,16 +110,22 @@ export function drumDisplayFor(note: number, mode: DrumMode = "gm"): DrumDisplay
 }
 
 /** Finds a drum display by its written staff position when the file has no GM key. */
-export function drumDisplayForPitch(pitch: Pick<Pitch, "step" | "octave">): DrumDisplay | undefined {
-  const key = drumKeyForPitch(pitch);
+export function drumDisplayForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?: string): DrumDisplay | undefined {
+  const key = drumKeyForPitch(pitch, notehead);
   return key === undefined ? undefined : DRUM_DISPLAY[key];
 }
 
-/** Finds the GM percussion key for a written staff position, preferring a head-bearing entry. */
-export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">): number | undefined {
-  const entries = Object.entries(DRUM_DISPLAY);
-  const match = entries.find(([, value]) => value.step === pitch.step && value.octave === pitch.octave && value.notehead !== undefined)
-    ?? entries.find(([, value]) => value.step === pitch.step && value.octave === pitch.octave);
+/** Finds the GM percussion key for a written staff position, preferring the stated notehead. */
+export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">, notehead?: string): number | undefined {
+  const entries = Object.entries(DRUM_DISPLAY).filter(([, value]) => value.step === pitch.step && value.octave === pitch.octave);
+  const stated = notehead === "normal" ? undefined : notehead;
+  const match = (notehead === undefined
+    ? undefined
+    : stated === undefined
+      ? entries.find(([, value]) => value.notehead === undefined)
+      : entries.find(([, value]) => value.notehead === stated))
+    ?? entries.find(([, value]) => value.notehead !== undefined)
+    ?? entries[0];
   return match === undefined ? undefined : Number(match[0]);
 }
 
