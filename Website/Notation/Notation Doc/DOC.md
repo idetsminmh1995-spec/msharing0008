@@ -892,7 +892,7 @@ The P1 audit items that were still open are now implemented and measured.
 
 Verification: `npm run verify` passes **147/147** tests. The golden layout and
 SVG hashes were regenerated for the duration-spacing change. Production pages
-load `notation-engine-public.js?v=f211238941e4`.
+load `notation-engine-public.js?v=b5be8a22c183`.
 
 ## 2026-12-08 — Editor score size restored; add-measure keeps the original scale
 
@@ -906,3 +906,34 @@ inside the original page.
 Verification: Writer workspace suite passes **18/18**, including the restored
 880px page contract. Production pages load
 `writer-notation-workspace.css?v=760cddf325d2`.
+
+
+## 2026-12-08 — P2 layout pass: explicit breaks, multi-measure rests and placement
+
+The remaining P2 layout gaps are implemented and measured.
+
+- **Explicit system and page breaks** — MusicXML `<print new-system="yes">`
+  and `<print new-page="yes">` become `Measure.layoutBreak`. MuseScore
+  `<LayoutBreak><subtype>line|page</subtype>` fills the same field. Layout
+  starts a new system before that measure and, for a page break, starts a new
+  page even when the previous page is not full.
+- **Multi-measure rests** — MusicXML
+  `<measure-style><multiple-rest>N</multiple-rest>`, MuseScore
+  `<multiMeasureRest>N</multiMeasureRest>` and MEI `<multiRest num="N"/>`
+  become `Measure.multiMeasureRest`. The measure gets a wider slot and the
+  renderer draws the standard thick H-bar with its count above it, tagged
+  `data-multi-measure-rest="N"`.
+- **Direction and chord-symbol placement** — MusicXML `placement="above"` /
+  `placement="below"` is kept on `Direction` and `ChordSymbol`. A below
+  dynamic or word sits under the staff, and a below chord symbol sits below
+  the staff instead of above it. `LayoutResult.symbols` and
+  `LayoutResult.chordSymbols` report the placement.
+
+The Writer adapter carries `layoutBreak`, `multiMeasureRest` and both
+`placement` fields through `toWriterDocument()` and `toCanonicalScore()`, so
+an imported score keeps them in the Editor.
+
+Verification: `npm run verify` passes **151/151** tests. The new reader tests
+cover MusicXML, MuseScore and MEI input; the render test checks the H-bar,
+its count and the below-staff positions. The Writer workspace suite passes
+**18/18**.

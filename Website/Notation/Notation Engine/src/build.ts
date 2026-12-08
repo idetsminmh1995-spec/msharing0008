@@ -190,6 +190,8 @@ export function makeMeasure(input: {
   readonly number: string;
   readonly implicit?: boolean;
   readonly length?: Fraction;
+  readonly layoutBreak?: "system" | "page";
+  readonly multiMeasureRest?: number;
   readonly attributes?: MeasureAttributes;
   readonly voices: readonly Voice[];
   readonly barlines?: readonly Barline[];
@@ -202,6 +204,8 @@ export function makeMeasure(input: {
     number: input.number,
     ...(input.implicit === undefined ? {} : { implicit: input.implicit }),
     ...(input.length === undefined ? {} : { length: input.length }),
+    ...(input.layoutBreak === undefined ? {} : { layoutBreak: input.layoutBreak }),
+    ...(input.multiMeasureRest === undefined ? {} : { multiMeasureRest: input.multiMeasureRest }),
     ...(input.attributes === undefined ? {} : { attributes: input.attributes }),
     voices: input.voices,
     ...(input.barlines === undefined ? {} : { barlines: input.barlines }),

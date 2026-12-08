@@ -161,17 +161,21 @@ export interface Barline {
   readonly endings?: readonly Ending[];
 }
 
+export type VerticalPlacement = "above" | "below";
+
 export interface Direction {
   readonly id: string;
   readonly position: Fraction;
   readonly kind: "tempo" | "dynamic" | "text" | "rehearsal" | "hairpin";
   readonly value: string;
+  readonly placement?: VerticalPlacement;
 }
 
 export interface ChordSymbol {
   readonly id: string;
   readonly position: Fraction;
   readonly value: string;
+  readonly placement?: VerticalPlacement;
 }
 
 export interface NavigationControl {
@@ -180,11 +184,15 @@ export interface NavigationControl {
   readonly position?: Fraction;
 }
 
+export type LayoutBreak = "system" | "page";
+
 export interface Measure {
   readonly id: string;
   readonly number: string;
   readonly implicit?: boolean;
   readonly length?: Fraction;
+  readonly layoutBreak?: LayoutBreak;
+  readonly multiMeasureRest?: number;
   readonly attributes?: MeasureAttributes;
   readonly voices: readonly Voice[];
   readonly barlines?: readonly Barline[];

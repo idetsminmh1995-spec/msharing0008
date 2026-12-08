@@ -279,3 +279,16 @@ capped at `880px`. The add-measure action is unchanged; it appends a bar
 without stretching the score to the full viewport width.
 
 Verification: Writer workspace suite passes **18/18**.
+
+## 2026-12-08 — P2 layout fields round-trip
+
+The Writer adapter keeps the Notation Engine's new layout fields: a measure's
+`layoutBreak` (`system`/`page`) and `multiMeasureRest`, plus a direction's or
+chord symbol's `placement` (`above`/`below`). `toWriterDocument()` writes them
+and `toCanonicalScore()` restores them, so an imported score keeps its page
+breaks, rest count and placement in the Editor.
+
+The published adapter is `writer-score-adapter.js?v=8043df691949`.
+
+Verification: Writer workspace suite passes **18/18**; Notation Engine
+`npm run verify` passes **151/151**.

@@ -383,3 +383,22 @@ test("a trill wavy-line split by a system break becomes one wave per system", ()
   assert.equal(result.layout.spans.filter((span) => span.kind === "wavy").length, 3);
   assert.equal((result.svg.match(/data-span="wavy"/g) ?? []).length, 3);
 });
+
+test("a multi-measure rest draws its H-bar and below marks sit below the staff", () => {
+  const measure = makeMeasure({
+    id: "mr", number: "1", attributes, multiMeasureRest: 4,
+    directions: [{ id: "d1", position: fraction(0, 4), kind: "text", value: "sotto voce", placement: "below" }],
+    chordSymbols: [{ id: "c1", position: fraction(0, 4), value: "C", placement: "below" }],
+    voices: [makeVoice({ id: "v1", number: 1, events: [] })],
+  });
+  const result = renderScore(makeScoreWith([measure]), { glyphs });
+  assert.match(result.svg, /data-multi-measure-rest="4"/);
+  assert.match(result.svg, /<text[^>]*>4<\/text>/);
+  const staff = result.layout.staves[0];
+  const words = result.layout.symbols.find((symbol) => symbol.text === "sotto voce");
+  const chord = result.layout.chordSymbols[0];
+  assert.equal(words?.placement, "below");
+  assert.equal(chord?.placement, "below");
+  assert.ok((words?.y ?? 0) > (staff?.y ?? 0));
+  assert.ok((chord?.y ?? 0) > (staff?.y ?? 0));
+});

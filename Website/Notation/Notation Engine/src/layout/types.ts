@@ -64,6 +64,7 @@ export interface MeasureLayout {
   readonly width: number;
   readonly height: number;
   readonly barlines: readonly import("../model.js").Barline[];
+  readonly multiMeasureRest?: number;
 }
 
 export interface NoteheadLayout {
@@ -154,6 +155,7 @@ export interface ChordSymbolLayout {
   readonly pageIndex: number;
   readonly x: number;
   readonly y: number;
+  readonly placement?: "above" | "below";
 }
 
 export interface NavigationLayout {
@@ -202,6 +204,7 @@ export interface SymbolLayout {
   readonly glyphName?: string;
   readonly text?: string;
   readonly textX?: number;
+  readonly placement?: "above" | "below";
 }
 
 export interface BeamLayout {

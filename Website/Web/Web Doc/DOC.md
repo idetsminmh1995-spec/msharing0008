@@ -1446,3 +1446,17 @@ has its 18px side padding back and the score SVG is capped at 880px. Adding a
 measure appends the bar without stretching the whole score to the viewport.
 Production `notation-editor.html` loads
 `writer-notation-workspace.css?v=760cddf325d2`.
+
+## 2026-12-08 — P2 layout fields pass through the Editor
+
+The Notation Engine now reads explicit system/page breaks, multi-measure
+rests and above/below direction and chord-symbol placement. The Writer
+adapter carries those fields through `toWriterDocument()` and
+`toCanonicalScore()` instead of dropping them, so opening a score in the
+Editor keeps its page breaks, rest count and placement.
+
+The deployed bundle is `notation-engine-public.js?v=b5be8a22c183`; the
+adapter is `writer-score-adapter.js?v=8043df691949`.
+
+Verification: Notation Engine `npm run verify` **151/151**, Writer workspace
+**18/18**, and `release:check` green for Engine, Writer and Video.

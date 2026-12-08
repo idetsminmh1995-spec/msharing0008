@@ -148,3 +148,17 @@ test("MuseScore reads subtitle, lyricist and copyright metadata", () => {
   assert.equal(result.score.lyricist, "Lyricist");
   assert.equal(result.score.copyright, "Copyright");
 });
+
+test("MuseScore reads layout breaks and multi-measure rests", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><LayoutBreak><subtype>line</subtype></LayoutBreak><voice><Rest><durationType>measure</durationType></Rest></voice></Measure><Measure number="2"><multiMeasureRest>4</multiMeasureRest><LayoutBreak><subtype>page</subtype></LayoutBreak><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff></Score></museScore>`;
+  const measures = readMuseScore(source).score.parts[0].staves[0].measures;
+  assert.equal(measures[0].layoutBreak, "system");
+  assert.equal(measures[1].multiMeasureRest, 4);
+  assert.equal(measures[1].layoutBreak, "page");
+});
+
+test("MEI reads a multi-measure rest", () => {
+  const source = `<?xml version="1.0"?><mei xmlns="http://www.music-encoding.org/ns/mei"><music><body><mdiv><score><scoreDef meter.count="4" meter.unit="4"><staffDef n="1" clef.shape="G" clef.line="2"/></scoreDef><section><measure n="1"><staff n="1"><layer n="1"><multiRest num="4"/></layer></staff></measure></section></score></mdiv></body></music></mei>`;
+  const measure = readMei(source).score.parts[0].staves[0].measures[0];
+  assert.equal(measure.multiMeasureRest, 4);
+});

@@ -16586,6 +16586,8 @@ var MSharingNotationEngine = (() => {
       number: input.number,
       ...input.implicit === void 0 ? {} : { implicit: input.implicit },
       ...input.length === void 0 ? {} : { length: input.length },
+      ...input.layoutBreak === void 0 ? {} : { layoutBreak: input.layoutBreak },
+      ...input.multiMeasureRest === void 0 ? {} : { multiMeasureRest: input.multiMeasureRest },
       ...input.attributes === void 0 ? {} : { attributes: input.attributes },
       voices: input.voices,
       ...input.barlines === void 0 ? {} : { barlines: input.barlines },
@@ -17281,14 +17283,26 @@ var MSharingNotationEngine = (() => {
     const lineSpacing = settings.staffHeight / 4;
     const measureWidths = Array.from({ length: measureCount }, (_, index) => {
       let duration = fraction(0, 1);
+      let multiMeasureRest = 0;
       for (const entry of staffEntries) {
         const measure = entry.measures[index];
         if (measure !== void 0) {
           const current = measureDuration(measure, entry.attributes[index]);
           if (compareFractions(current, duration) > 0) duration = current;
+          multiMeasureRest = Math.max(multiMeasureRest, measure.multiMeasureRest ?? 0);
         }
       }
+      if (multiMeasureRest > 1) return settings.minMeasureWidth + Math.min(24, multiMeasureRest * 2.5);
       return settings.minMeasureWidth + fractionToNumber(duration) * 8;
+    });
+    const layoutBreaks = Array.from({ length: measureCount }, (_, index) => {
+      let value;
+      for (const entry of staffEntries) {
+        const stated = entry.measures[index]?.layoutBreak;
+        if (stated === "page") return "page";
+        if (stated === "system") value = "system";
+      }
+      return value;
     });
     const pages = [];
     const systems = [];
@@ -17317,7 +17331,7 @@ var MSharingNotationEngine = (() => {
     let groupWidth = 0;
     for (let index = 0; index < measureCount; index += 1) {
       const width = measureWidths[index] ?? settings.minMeasureWidth;
-      if (group.length > 0 && (group.length >= settings.maxMeasuresPerSystem || groupWidth + width > availableWidth)) {
+      if (group.length > 0 && (layoutBreaks[index] !== void 0 || group.length >= settings.maxMeasuresPerSystem || groupWidth + width > availableWidth)) {
         groups.push(group);
         group = [];
         groupWidth = 0;
@@ -17374,6 +17388,12 @@ var MSharingNotationEngine = (() => {
     const lastTempoByStaff = /* @__PURE__ */ new Map();
     for (const measureIndexes of groups) {
       const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
+      const firstMeasureIndex = measureIndexes[0];
+      const previousSystem = systems.at(-1);
+      if (firstMeasureIndex !== void 0 && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== void 0 && previousSystem.pageIndex === pageIndex) {
+        pageIndex += 1;
+        cursorY = settings.margin;
+      }
       if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
         pageIndex += 1;
         cursorY = settings.margin;
@@ -17442,7 +17462,8 @@ var MSharingNotationEngine = (() => {
             y: staffTop,
             width,
             height: staffHeight,
-            barlines: measure.barlines ?? []
+            barlines: measure.barlines ?? [],
+            ...measure.multiMeasureRest === void 0 ? {} : { multiMeasureRest: measure.multiMeasureRest }
           };
           measures.push(measureLayout);
           let symbolX = measureX + 1;
@@ -17532,6 +17553,7 @@ var MSharingNotationEngine = (() => {
           for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
             if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
             const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : void 0;
+            const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
             symbols.push({
               kind: direction.kind === "dynamic" && glyphName !== void 0 ? "dynamic" : "text",
               partId: entry.partId,
@@ -17540,13 +17562,15 @@ var MSharingNotationEngine = (() => {
               systemIndex,
               pageIndex,
               x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
-              y: direction.kind === "dynamic" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+              y: placement === "below" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+              placement,
               ...glyphName === void 0 ? { text: direction.value } : { glyphName }
             });
           }
           const eventLeft = symbolX + 0.5;
           const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
           for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
+            const placement = chord.placement ?? "above";
             chordSymbols.push({
               sourceId: chord.id,
               value: chord.value,
@@ -17556,7 +17580,8 @@ var MSharingNotationEngine = (() => {
               systemIndex,
               pageIndex,
               x: eventLeft + spacingFraction(chord.position) * contentWidth,
-              y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing)
+              y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+              placement
             });
           }
           for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? measure.navigation ?? [] : []).entries()) {
@@ -18163,6 +18188,7 @@ var MSharingNotationEngine = (() => {
       for (const lyric of event.lyrics) growPage(event.pageIndex, lyric.y + 1.5);
     }
     for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
+    for (const symbol of symbols) growPage(symbol.pageIndex, symbol.y + 1.5);
     for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
     for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
     for (const hairpin of hairpins) growPage(hairpin.pageIndex, hairpin.y + Math.max(hairpin.startSpread, hairpin.endSpread) + 0.5);
@@ -18269,6 +18295,23 @@ var MSharingNotationEngine = (() => {
         groupBarlines.add(key);
         parts.push(line(measure.x + measure.width, group.top, measure.x + measure.width, group.bottom, ink, 0.1));
       }
+    }
+    return parts.join("");
+  }
+  function multiMeasureRestSvg(layout, pageIndex, ink) {
+    const parts = [];
+    for (const measure of layout.measures) {
+      if (measure.pageIndex !== pageIndex || measure.multiMeasureRest === void 0) continue;
+      const y = measure.y + measure.height / 2;
+      const x1 = measure.x + 1;
+      const x2 = measure.x + measure.width - 1;
+      const serif = 1;
+      parts.push(`<g data-multi-measure-rest="${measure.multiMeasureRest}">`);
+      parts.push(line(x1, y, x2, y, ink, 0.5));
+      parts.push(line(x1, y - serif / 2, x1, y + serif / 2, ink, 0.12));
+      parts.push(line(x2, y - serif / 2, x2, y + serif / 2, ink, 0.12));
+      parts.push(`<text x="${number((x1 + x2) / 2)}" y="${number(y - 1.3)}" font-size="1.4" text-anchor="middle" fill="${escapeXml(ink)}">${measure.multiMeasureRest}</text>`);
+      parts.push("</g>");
     }
     return parts.join("");
   }
@@ -18502,6 +18545,7 @@ var MSharingNotationEngine = (() => {
         partGroupSvg(layout, pageIndex, ink),
         braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
+        multiMeasureRestSvg(layout, pageIndex, ink),
         endingSvg(layout, pageIndex, ink),
         navigationSvg(layout, pageIndex, provider, ink),
         symbolSvg(layout, pageIndex, provider, ink),
@@ -19765,6 +19809,7 @@ var MSharingNotationEngine = (() => {
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
       const staffElement = staffElements.find((staff) => Number(attribute(staff, "n") ?? 1) === staffNumber);
       const voices = [];
+      let multiMeasureRest;
       const layers = children(staffElement, "layer");
       for (const [layerIndex, layer] of layers.entries()) {
         const events = [];
@@ -19826,6 +19871,11 @@ var MSharingNotationEngine = (() => {
               } else if (duration === void 0) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
               continue;
             }
+            if (name === "multiRest") {
+              const count = Number(attribute(node, "num") ?? 1);
+              if (Number.isInteger(count) && count > 1) multiMeasureRest = count;
+              continue;
+            }
             if (name === "rest" || name === "mRest" || name === "space") {
               const duration = name === "mRest" ? makeWrittenDuration(1) : parseDuration(node, tuplet);
               if (duration !== void 0) {
@@ -19845,6 +19895,7 @@ var MSharingNotationEngine = (() => {
         id: `mei-m${index + 1}-s${staffNumber}`,
         number: attribute(measure, "n") ?? String(index + 1),
         length: fraction(meter.beats, meter.beatUnit),
+        ...multiMeasureRest === void 0 ? {} : { multiMeasureRest },
         attributes: makeAttributes({ clef: clefs.get(staffNumber) ?? makeClef("G", 2), key, time: meter }),
         voices
       }));
@@ -20068,6 +20119,12 @@ var MSharingNotationEngine = (() => {
       if (keyChange !== void 0) key = keyChange;
       const timeChange = parseTime(child(measureElement, "TimeSig"));
       if (timeChange !== void 0) time = timeChange;
+      const breakElement = child(measureElement, "LayoutBreak");
+      const breakSubtype = breakElement === void 0 ? void 0 : textOf(child(breakElement, "subtype"));
+      const layoutBreak = breakSubtype === "page" ? "page" : breakSubtype === "line" ? "system" : void 0;
+      const multiRestText = textOf(child(measureElement, "multiMeasureRest"));
+      const multiRestCount = multiRestText === void 0 ? void 0 : Number(multiRestText);
+      const multiMeasureRest = multiRestCount !== void 0 && Number.isInteger(multiRestCount) && multiRestCount > 1 ? multiRestCount : void 0;
       const voices = [];
       for (const [voiceIndex, voiceElement] of children(measureElement, "voice").entries()) {
         const events = [];
@@ -20103,6 +20160,8 @@ var MSharingNotationEngine = (() => {
         id: `mscx-s${staffNumber}-m${measureIndex + 1}`,
         number: attribute(measureElement, "number") ?? String(measureIndex + 1),
         length: fraction(time.beats, time.beatUnit),
+        ...layoutBreak === void 0 ? {} : { layoutBreak },
+        ...multiMeasureRest === void 0 ? {} : { multiMeasureRest },
         attributes: makeAttributes({ clef, key, time }),
         voices
       }));
@@ -20732,6 +20791,15 @@ var MSharingNotationEngine = (() => {
   function parseDirection(direction, measureIndex, position, diagnostics) {
     const type = child(direction, "direction-type");
     const sound = child(direction, "sound");
+    const statedPlacement = attribute(direction, "placement");
+    const placement = statedPlacement === "above" || statedPlacement === "below" ? statedPlacement : void 0;
+    const makeDirection = (kind, value) => ({
+      id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`,
+      position,
+      kind,
+      value,
+      ...placement === void 0 ? {} : { placement }
+    });
     const soundTempo = sound === void 0 ? void 0 : attribute(sound, "tempo");
     if (soundTempo !== void 0) {
       const value = Number(soundTempo);
@@ -20755,13 +20823,13 @@ var MSharingNotationEngine = (() => {
     const dynamics = child(type, "dynamics");
     if (dynamics !== void 0) {
       const value = dynamics.children.find((node) => typeof node !== "string");
-      if (value !== void 0) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "dynamic", value: localName(value.name) } };
+      if (value !== void 0) return { direction: makeDirection("dynamic", localName(value.name)) };
     }
     const wedge = child(type, "wedge");
     if (wedge !== void 0) {
       const wedgeType = attribute(wedge, "type");
       if (wedgeType === "crescendo" || wedgeType === "diminuendo" || wedgeType === "stop") {
-        return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "hairpin", value: wedgeType } };
+        return { direction: makeDirection("hairpin", wedgeType) };
       }
     }
     const navigationTypes = [
@@ -20776,9 +20844,9 @@ var MSharingNotationEngine = (() => {
       if (child(type, elementName) !== void 0) return { navigation: { kind, position } };
     }
     const words = child(type, "words");
-    if (words !== void 0) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "text", value: textOf(words) } };
+    if (words !== void 0) return { direction: makeDirection("text", textOf(words)) };
     const rehearsal = child(type, "rehearsal");
-    if (rehearsal !== void 0) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "rehearsal", value: textOf(rehearsal) } };
+    if (rehearsal !== void 0) return { direction: makeDirection("rehearsal", textOf(rehearsal)) };
     diagnostics.push({ code: "UNSUPPORTED_DIRECTION", severity: "info", message: "A MusicXML direction type is outside the bounded set" });
     return {};
   }
@@ -20842,7 +20910,14 @@ var MSharingNotationEngine = (() => {
       return `${prefix}${alterText(degreeAlter)}${value}`;
     }).filter((value) => value !== void 0);
     const degreeText = degrees.length === 0 ? "" : `(${degrees.join(", ")})`;
-    return { id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: `${step}${alterText(alter)}${suffix}${bassText}${degreeText}` };
+    const statedPlacement = attribute(harmony, "placement");
+    const placement = statedPlacement === "above" || statedPlacement === "below" ? statedPlacement : void 0;
+    return {
+      id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`,
+      position,
+      value: `${step}${alterText(alter)}${suffix}${bassText}${degreeText}`,
+      ...placement === void 0 ? {} : { placement }
+    };
   }
   function parseBarline(barline) {
     const location = attribute(barline, "location");
@@ -20894,12 +20969,24 @@ var MSharingNotationEngine = (() => {
       const barlines = [];
       let cursor = fraction(0, 1);
       let measureTempo;
+      let layoutBreak;
+      let multiMeasureRest;
       let eventCount = 0;
       for (const node of measureElement.children) {
         if (typeof node === "string") continue;
         const name = localName(node.name);
         if (name === "attributes") {
+          const multipleRest = child(child(node, "measure-style"), "multiple-rest");
+          if (multipleRest !== void 0) {
+            const count = positive(textOf(multipleRest), 1);
+            if (count > 1) multiMeasureRest = count;
+          }
           applyAttributes(node, current, diagnostics, percussion);
+          continue;
+        }
+        if (name === "print") {
+          if (attribute(node, "new-page") === "yes") layoutBreak = "page";
+          else if (attribute(node, "new-system") === "yes") layoutBreak = "system";
           continue;
         }
         if (name === "backup" || name === "forward") {
@@ -20973,6 +21060,8 @@ var MSharingNotationEngine = (() => {
           number: attribute(measureElement, "number") ?? String(measureIndex + 1),
           ...attribute(measureElement, "implicit") === "yes" ? { implicit: true } : {},
           ...length === void 0 ? {} : { length },
+          ...layoutBreak === void 0 ? {} : { layoutBreak },
+          ...multiMeasureRest === void 0 ? {} : { multiMeasureRest },
           attributes,
           voices: staffVoices,
           ...staffNumber !== 1 || directions.length === 0 ? {} : { directions },

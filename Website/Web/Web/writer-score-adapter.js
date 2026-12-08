@@ -122,6 +122,7 @@ function directionOf(direction, engine) {
     position: fractionOf(direction.onsetPosition, engine, { numerator: 0, denominator: 1 }),
     kind,
     value: String(direction.value ?? ""),
+    ...(direction.placement === "above" || direction.placement === "below" ? { placement: direction.placement } : {}),
   };
 }
 
@@ -149,6 +150,7 @@ function chordSymbolOf(symbol) {
     id: String(symbol.id ?? "chord-symbol"),
     position: symbol.onsetPosition ?? { numerator: 0, denominator: 1 },
     value: typeof symbol.value === "string" && symbol.value.length > 0 ? symbol.value : `${root.step ?? "C"}${alter} ${quality}`,
+    ...(symbol.placement === "above" || symbol.placement === "below" ? { placement: symbol.placement } : {}),
   };
 }
 
@@ -183,6 +185,8 @@ function measureOf(measure, engine) {
     number: String(measure.number ?? "1"),
     ...(measure.implicit === true ? { implicit: true } : {}),
     length: engine.fraction(Number(meter.beats) || 4, Number(meter.beatUnit) || 4),
+    ...(measure.layoutBreak === "system" || measure.layoutBreak === "page" ? { layoutBreak: measure.layoutBreak } : {}),
+    ...(Number.isInteger(measure.multiMeasureRest) && measure.multiMeasureRest > 1 ? { multiMeasureRest: measure.multiMeasureRest } : {}),
     attributes,
     voices: voices.length === 0 ? [engine.makeVoice({ id: `${measure.id ?? "measure"}-v1`, number: 1, events: [] })] : voices,
     ...(Array.isArray(measure.directions) && measure.directions.length > 0 ? { directions: measure.directions.map((direction) => directionOf(direction, engine)) } : {}),
@@ -250,13 +254,15 @@ function writerMeasure(measure) {
     number: Number.isFinite(Number(measure.number)) ? Number(measure.number) : measure.number,
     ...(measure.implicit === true ? { implicit: true } : {}),
     ...(measure.length === undefined ? {} : { length: measure.length }),
+    ...(measure.layoutBreak === undefined ? {} : { layoutBreak: measure.layoutBreak }),
+    ...(measure.multiMeasureRest === undefined ? {} : { multiMeasureRest: measure.multiMeasureRest }),
     meter: time ?? { beats: 4, beatUnit: 4 },
     ...(measure.attributes?.clef === undefined ? {} : { clef: measure.attributes.clef }),
     ...(measure.attributes?.key === undefined ? {} : { keySignature: measure.attributes.key }),
     ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
-    ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position })) }),
+    ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position, ...(direction.placement === undefined ? {} : { placement: direction.placement }) })) }),
     ...(measure.barlines === undefined ? {} : { barlines: measure.barlines }),
-    ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, value: symbol.value, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major" })) }),
+    ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, value: symbol.value, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major", ...(symbol.placement === undefined ? {} : { placement: symbol.placement }) })) }),
     ...(measure.navigation === undefined ? {} : { navigationControls: measure.navigation }),
     voices: measure.voices.map((voice) => ({ id: voice.id, number: voice.number, events: voice.events.map(writerEvent) })),
   };

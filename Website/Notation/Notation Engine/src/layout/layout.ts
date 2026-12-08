@@ -261,14 +261,26 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const lineSpacing = settings.staffHeight / 4;
   const measureWidths = Array.from({ length: measureCount }, (_, index) => {
     let duration = fraction(0, 1);
+    let multiMeasureRest = 0;
     for (const entry of staffEntries) {
       const measure = entry.measures[index];
       if (measure !== undefined) {
         const current = measureDuration(measure, entry.attributes[index]);
         if (compareFractions(current, duration) > 0) duration = current;
+        multiMeasureRest = Math.max(multiMeasureRest, measure.multiMeasureRest ?? 0);
       }
     }
+    if (multiMeasureRest > 1) return settings.minMeasureWidth + Math.min(24, multiMeasureRest * 2.5);
     return settings.minMeasureWidth + fractionToNumber(duration) * 8;
+  });
+  const layoutBreaks = Array.from({ length: measureCount }, (_, index) => {
+    let value: "system" | "page" | undefined;
+    for (const entry of staffEntries) {
+      const stated = entry.measures[index]?.layoutBreak;
+      if (stated === "page") return "page" as const;
+      if (stated === "system") value = "system";
+    }
+    return value;
   });
 
   const pages: PageLayout[] = [];
@@ -299,7 +311,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   let groupWidth = 0;
   for (let index = 0; index < measureCount; index += 1) {
     const width = measureWidths[index] ?? settings.minMeasureWidth;
-    if (group.length > 0 && (group.length >= settings.maxMeasuresPerSystem || groupWidth + width > availableWidth)) {
+    if (group.length > 0 && (layoutBreaks[index] !== undefined || group.length >= settings.maxMeasuresPerSystem || groupWidth + width > availableWidth)) {
       groups.push(group);
       group = [];
       groupWidth = 0;
@@ -359,6 +371,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const lastTempoByStaff = new Map<string, Tempo>();
   for (const measureIndexes of groups) {
     const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
+    const firstMeasureIndex = measureIndexes[0];
+    const previousSystem = systems.at(-1);
+    if (firstMeasureIndex !== undefined && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== undefined && previousSystem.pageIndex === pageIndex) {
+      pageIndex += 1;
+      cursorY = settings.margin;
+    }
     if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
       pageIndex += 1;
       cursorY = settings.margin;
@@ -430,6 +448,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           width,
           height: staffHeight,
           barlines: measure.barlines ?? [],
+          ...(measure.multiMeasureRest === undefined ? {} : { multiMeasureRest: measure.multiMeasureRest }),
         };
         measures.push(measureLayout);
 
@@ -518,6 +537,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
           if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
           const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : undefined;
+          const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
           symbols.push({
             kind: direction.kind === "dynamic" && glyphName !== undefined ? "dynamic" : "text",
             partId: entry.partId,
@@ -526,13 +546,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x: measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2),
-            y: direction.kind === "dynamic" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+            y: placement === "below" ? staffTop + 6 * lineSpacing : staffTop - 3.2 * lineSpacing,
+            placement,
             ...(glyphName === undefined ? { text: direction.value } : { glyphName }),
           });
         }
         const eventLeft = symbolX + 0.5;
         const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
         for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
+          const placement = chord.placement ?? "above";
           chordSymbols.push({
             sourceId: chord.id,
             value: chord.value,
@@ -542,7 +564,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             systemIndex,
             pageIndex,
             x: eventLeft + spacingFraction(chord.position) * contentWidth,
-            y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+            y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+            placement,
           });
         }
         for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? measure.navigation ?? [] : []).entries()) {
@@ -1144,6 +1167,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     for (const lyric of event.lyrics) growPage(event.pageIndex, lyric.y + 1.5);
   }
   for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
+  for (const symbol of symbols) growPage(symbol.pageIndex, symbol.y + 1.5);
   for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
   for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
   for (const hairpin of hairpins) growPage(hairpin.pageIndex, hairpin.y + Math.max(hairpin.startSpread, hairpin.endSpread) + 0.5);

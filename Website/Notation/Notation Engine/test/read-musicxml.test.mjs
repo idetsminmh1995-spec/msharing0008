@@ -373,3 +373,29 @@ test("MusicXML wavy-line pairs with trill-mark and becomes a wavy span", () => {
   assert.equal(wavy[0].fromSourceId, events[0].id);
   assert.equal(wavy[0].toSourceId, events[1].id);
 });
+
+test("MusicXML print breaks, multiple rests and placement reach layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">
+    <measure number="1"><print new-system="yes"/><attributes><divisions>4</divisions></attributes><direction placement="below"><direction-type><words>sotto voce</words></direction-type></direction><harmony placement="below"><root><root-step>C</root-step></root><kind>major</kind></harmony><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>
+    <measure number="2"><attributes><divisions>4</divisions><measure-style><multiple-rest>4</multiple-rest></measure-style></attributes></measure>
+    <measure number="3"><print new-system="yes"/><attributes><divisions>4</divisions></attributes><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>
+    <measure number="4"><print new-page="yes"/><attributes><divisions>4</divisions></attributes><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>
+  </part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const measures = parsed.score.parts[0].staves[0].measures;
+  assert.equal(measures[0].layoutBreak, "system");
+  assert.equal(measures[1].multiMeasureRest, 4);
+  assert.equal(measures[2].layoutBreak, "system");
+  assert.equal(measures[3].layoutBreak, "page");
+  assert.equal(measures[0].directions?.[0].placement, "below");
+  assert.equal(measures[0].chordSymbols?.[0].placement, "below");
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.systems.length, 3);
+  assert.equal(layout.pages.length, 2);
+  assert.equal(layout.measures.find((measure) => measure.index === 1)?.multiMeasureRest, 4);
+  const words = layout.symbols.find((symbol) => symbol.text === "sotto voce");
+  assert.equal(words?.placement, "below");
+  assert.ok((words?.y ?? 0) > (layout.staves[0]?.y ?? 0));
+  assert.equal(layout.chordSymbols[0]?.placement, "below");
+  assert.ok((layout.chordSymbols[0]?.y ?? 0) > (layout.staves[0]?.y ?? 0));
+});

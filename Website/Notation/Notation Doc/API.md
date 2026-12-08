@@ -74,11 +74,11 @@ layoutScore(score, options?): LayoutResult
 - `pages` — page index, width, height, system indexes
 - `systems` — page, x/y, width/height, measure indexes
 - `staves` — part/staff, system, page, top line y, line spacing
-- `measures` — part/staff, system, x/y, width/height
+- `measures` — part/staff, system, x/y, width/height, and `multiMeasureRest` when the measure is a multi-measure rest
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
   ledger lines, articulations, dynamics, lyrics
-- `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks, and page numbers on multi-page scores
-- `chordSymbols` — stable source ID, display value and above-staff x/y
+- `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks, and page numbers on multi-page scores; text and dynamic symbols report `placement` when the file states above/below
+- `chordSymbols` — stable source ID, display value, x/y and `placement`
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
 - `spans` — tie, slur and `wavy` trill-extension spans, split into one segment per system
@@ -90,7 +90,10 @@ layoutScore(score, options?): LayoutResult
 - note/chord `wavyLines` — MusicXML `<wavy-line>` records with type and number
 - `diagnostics`
 
-Systems justify to the page width. Grand staves draw one brace per system;
+Systems justify to the page width, and an explicit `Measure.layoutBreak`
+(`system` or `page`) starts a new system or page before that measure. A
+`Measure.multiMeasureRest` measure gets a wider slot and is rendered as an
+H-bar with its count. Grand staves draw one brace per system;
 part names, measure numbers and multi-page page numbers are symbols. Voices
 that share an onset are separated horizontally, and voice 1/3 stems point up
 while voice 2/4 stems point down. Horizontal spacing is duration-weighted

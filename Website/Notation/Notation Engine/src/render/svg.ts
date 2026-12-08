@@ -115,6 +115,24 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
   return parts.join("");
 }
 
+function multiMeasureRestSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
+  const parts: string[] = [];
+  for (const measure of layout.measures) {
+    if (measure.pageIndex !== pageIndex || measure.multiMeasureRest === undefined) continue;
+    const y = measure.y + measure.height / 2;
+    const x1 = measure.x + 1;
+    const x2 = measure.x + measure.width - 1;
+    const serif = 1;
+    parts.push(`<g data-multi-measure-rest="${measure.multiMeasureRest}">`);
+    parts.push(line(x1, y, x2, y, ink, 0.5));
+    parts.push(line(x1, y - serif / 2, x1, y + serif / 2, ink, 0.12));
+    parts.push(line(x2, y - serif / 2, x2, y + serif / 2, ink, 0.12));
+    parts.push(`<text x="${number((x1 + x2) / 2)}" y="${number(y - 1.3)}" font-size="1.4" text-anchor="middle" fill="${escapeXml(ink)}">${measure.multiMeasureRest}</text>`);
+    parts.push("</g>");
+  }
+  return parts.join("");
+}
+
 function partGroupSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const group of layout.partGroups) {
@@ -358,6 +376,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       partGroupSvg(layout, pageIndex, ink),
       braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
+      multiMeasureRestSvg(layout, pageIndex, ink),
       endingSvg(layout, pageIndex, ink),
       navigationSvg(layout, pageIndex, provider, ink),
       symbolSvg(layout, pageIndex, provider, ink),

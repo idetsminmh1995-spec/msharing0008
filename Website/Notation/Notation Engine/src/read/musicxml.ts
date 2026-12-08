@@ -448,6 +448,15 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
 function parseDirection(direction: XmlElement, measureIndex: number, position: Fraction, diagnostics: Diagnostic[]): { direction?: Direction; tempo?: Tempo; navigation?: NavigationControl } {
   const type = child(direction, "direction-type");
   const sound = child(direction, "sound");
+  const statedPlacement = attribute(direction, "placement");
+  const placement = statedPlacement === "above" || statedPlacement === "below" ? statedPlacement : undefined;
+  const makeDirection = (kind: Direction["kind"], value: string): Direction => ({
+    id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`,
+    position,
+    kind,
+    value,
+    ...(placement === undefined ? {} : { placement }),
+  });
   const soundTempo = sound === undefined ? undefined : attribute(sound, "tempo");
   if (soundTempo !== undefined) {
     const value = Number(soundTempo);
@@ -471,13 +480,13 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
   const dynamics = child(type, "dynamics");
   if (dynamics !== undefined) {
     const value = dynamics.children.find((node): node is XmlElement => typeof node !== "string");
-    if (value !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "dynamic", value: localName(value.name) } };
+    if (value !== undefined) return { direction: makeDirection("dynamic", localName(value.name)) };
   }
   const wedge = child(type, "wedge");
   if (wedge !== undefined) {
     const wedgeType = attribute(wedge, "type");
     if (wedgeType === "crescendo" || wedgeType === "diminuendo" || wedgeType === "stop") {
-      return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "hairpin", value: wedgeType } };
+      return { direction: makeDirection("hairpin", wedgeType) };
     }
   }
   const navigationTypes: readonly [string, NavigationControl["kind"]][] = [
@@ -488,9 +497,9 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
     if (child(type, elementName) !== undefined) return { navigation: { kind, position } };
   }
   const words = child(type, "words");
-  if (words !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "text", value: textOf(words) } };
+  if (words !== undefined) return { direction: makeDirection("text", textOf(words)) };
   const rehearsal = child(type, "rehearsal");
-  if (rehearsal !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "rehearsal", value: textOf(rehearsal) } };
+  if (rehearsal !== undefined) return { direction: makeDirection("rehearsal", textOf(rehearsal)) };
   diagnostics.push({ code: "UNSUPPORTED_DIRECTION", severity: "info", message: "A MusicXML direction type is outside the bounded set" });
   return {};
 }
@@ -532,7 +541,14 @@ function parseHarmony(harmony: XmlElement, measureIndex: number, position: Fract
     return `${prefix}${alterText(degreeAlter)}${value}`;
   }).filter((value): value is string => value !== undefined);
   const degreeText = degrees.length === 0 ? "" : `(${degrees.join(", ")})`;
-  return { id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: `${step}${alterText(alter)}${suffix}${bassText}${degreeText}` };
+  const statedPlacement = attribute(harmony, "placement");
+  const placement = statedPlacement === "above" || statedPlacement === "below" ? statedPlacement : undefined;
+  return {
+    id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`,
+    position,
+    value: `${step}${alterText(alter)}${suffix}${bassText}${degreeText}`,
+    ...(placement === undefined ? {} : { placement }),
+  };
 }
 
 function parseBarline(barline: XmlElement): Barline | undefined {
@@ -590,13 +606,25 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
     const barlines: Barline[] = [];
     let cursor = fraction(0, 1);
     let measureTempo: Tempo | undefined;
+    let layoutBreak: "system" | "page" | undefined;
+    let multiMeasureRest: number | undefined;
     let eventCount = 0;
 
     for (const node of measureElement.children) {
       if (typeof node === "string") continue;
       const name = localName(node.name);
       if (name === "attributes") {
+        const multipleRest = child(child(node, "measure-style"), "multiple-rest");
+        if (multipleRest !== undefined) {
+          const count = positive(textOf(multipleRest), 1);
+          if (count > 1) multiMeasureRest = count;
+        }
         applyAttributes(node, current, diagnostics, percussion);
+        continue;
+      }
+      if (name === "print") {
+        if (attribute(node, "new-page") === "yes") layoutBreak = "page";
+        else if (attribute(node, "new-system") === "yes") layoutBreak = "system";
         continue;
       }
       if (name === "backup" || name === "forward") {
@@ -674,6 +702,8 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         number: attribute(measureElement, "number") ?? String(measureIndex + 1),
         ...(attribute(measureElement, "implicit") === "yes" ? { implicit: true } : {}),
         ...(length === undefined ? {} : { length }),
+        ...(layoutBreak === undefined ? {} : { layoutBreak }),
+        ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
         attributes,
         voices: staffVoices,
         ...(staffNumber !== 1 || directions.length === 0 ? {} : { directions }),

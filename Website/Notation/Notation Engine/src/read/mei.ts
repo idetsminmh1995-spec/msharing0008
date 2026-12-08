@@ -99,6 +99,7 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
     const staffElement = staffElements.find((staff) => Number(attribute(staff, "n") ?? 1) === staffNumber);
     const voices: Voice[] = [];
+    let multiMeasureRest: number | undefined;
     const layers = children(staffElement, "layer");
     for (const [layerIndex, layer] of layers.entries()) {
       const events: ScoreEvent[] = [];
@@ -147,6 +148,11 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
             } else if (duration === undefined) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
             continue;
           }
+          if (name === "multiRest") {
+            const count = Number(attribute(node, "num") ?? 1);
+            if (Number.isInteger(count) && count > 1) multiMeasureRest = count;
+            continue;
+          }
           if (name === "rest" || name === "mRest" || name === "space") {
             const duration = name === "mRest" ? makeWrittenDuration(1) : parseDuration(node, tuplet);
             if (duration !== undefined) {
@@ -165,6 +171,7 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
     result.push(makeMeasure({
       id: `mei-m${index + 1}-s${staffNumber}`, number: attribute(measure, "n") ?? String(index + 1),
       length: fraction(meter.beats, meter.beatUnit),
+      ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
       attributes: makeAttributes({ clef: clefs.get(staffNumber) ?? makeClef("G", 2), key, time: meter }),
       voices,
     }));

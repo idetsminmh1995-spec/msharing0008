@@ -136,6 +136,12 @@ function parseStaff(staff: XmlElement, staffNumber: number, diagnostics: Diagnos
     if (keyChange !== undefined) key = keyChange;
     const timeChange = parseTime(child(measureElement, "TimeSig"));
     if (timeChange !== undefined) time = timeChange;
+    const breakElement = child(measureElement, "LayoutBreak");
+    const breakSubtype = breakElement === undefined ? undefined : textOf(child(breakElement, "subtype"));
+    const layoutBreak = breakSubtype === "page" ? "page" : breakSubtype === "line" ? "system" : undefined;
+    const multiRestText = textOf(child(measureElement, "multiMeasureRest"));
+    const multiRestCount = multiRestText === undefined ? undefined : Number(multiRestText);
+    const multiMeasureRest = multiRestCount !== undefined && Number.isInteger(multiRestCount) && multiRestCount > 1 ? multiRestCount : undefined;
     const voices: Voice[] = [];
     for (const [voiceIndex, voiceElement] of children(measureElement, "voice").entries()) {
       const events: ScoreEvent[] = [];
@@ -169,6 +175,8 @@ function parseStaff(staff: XmlElement, staffNumber: number, diagnostics: Diagnos
     measures.push(makeMeasure({
       id: `mscx-s${staffNumber}-m${measureIndex + 1}`, number: attribute(measureElement, "number") ?? String(measureIndex + 1),
       length: fraction(time.beats, time.beatUnit),
+      ...(layoutBreak === undefined ? {} : { layoutBreak }),
+      ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
       attributes: makeAttributes({ clef, key, time }),
       voices,
     }));

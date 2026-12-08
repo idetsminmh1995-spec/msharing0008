@@ -245,11 +245,11 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
     cue: true, noteSize: 0.9, grace: true, wavyLines: [{ type: "stop", number: 1 }],
   });
   const measure = engine.makeMeasure({
-    id: "m1", number: "1", attributes,
+    id: "m1", number: "1", attributes, layoutBreak: "page", multiMeasureRest: 4,
     voices: [engine.makeVoice({ id: "v1", number: 1, events: [note, chord] })],
     barlines: [engine.makeBarline({ location: "right", repeat: { direction: "backward", times: 2 }, endings: [{ number: "1", type: "start" }, { number: "1", type: "stop" }] })],
-    directions: [{ id: "d1", position: engine.fraction(0, 4), kind: "hairpin", value: "crescendo" }],
-    chordSymbols: [{ id: "cs1", position: engine.fraction(0, 4), value: "Cm/G" }],
+    directions: [{ id: "d1", position: engine.fraction(0, 4), kind: "hairpin", value: "crescendo", placement: "below" }],
+    chordSymbols: [{ id: "cs1", position: engine.fraction(0, 4), value: "Cm/G", placement: "below" }],
     navigation: [{ kind: "segno", position: engine.fraction(0, 4) }],
   });
   const score = engine.makeScore({
@@ -266,8 +266,12 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   const roundTripMeasure = canonical.parts[0].staves[0].measures[0];
   assert.equal(roundTripMeasure.barlines?.[0].endings?.length, 2);
   assert.equal(roundTripMeasure.directions?.[0].kind, "hairpin");
+  assert.equal(roundTripMeasure.directions?.[0].placement, "below");
   assert.equal(roundTripMeasure.navigation?.[0].kind, "segno");
   assert.equal(roundTripMeasure.chordSymbols?.[0].value, "Cm/G");
+  assert.equal(roundTripMeasure.chordSymbols?.[0].placement, "below");
+  assert.equal(roundTripMeasure.layoutBreak, "page");
+  assert.equal(roundTripMeasure.multiMeasureRest, 4);
   assert.equal(canonical.instruments[0].midiProgram, 0);
   assert.equal(canonical.parts[0].instrumentId, "i1");
   assert.equal(roundTripMeasure.voices[0].events[0].cue, true);
