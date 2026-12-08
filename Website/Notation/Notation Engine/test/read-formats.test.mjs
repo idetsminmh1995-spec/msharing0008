@@ -164,9 +164,31 @@ test("MEI reads a multi-measure rest", () => {
 });
 
 test("MuseScore reads arpeggio and single tremolo", () => {
-  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Arpeggio><subtype>1</subtype></Arpeggio><Tremolo><subtype>3</subtype></Tremolo><Note><pitch>60</pitch><tpc>14</tpc></Note><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Arpeggio><subtype>2</subtype></Arpeggio><Tremolo><subtype>2</subtype></Tremolo><Note><pitch>60</pitch><tpc>14</tpc></Note><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
   const result = readMuseScore(source);
   const event = result.score.parts[0].staves[0].measures[0].voices[0].events[0];
   assert.deepEqual(event.arpeggio, { direction: "down" });
   assert.deepEqual(event.tremolo, { marks: 3, type: "single" });
+});
+
+test("MEI control events read arpeggio, glissando and tremolo", () => {
+  const source = `<?xml version="1.0"?><mei><meiHead><titleStmt><title>MEI Controls</title></titleStmt></meiHead><music><body><mdiv><score><scoreDef meter.count="4" meter.unit="4"/><section><measure n="1"><staff n="1"><layer><note xml:id="n1" pname="C" oct="5" dur="4"/><note xml:id="n2" pname="D" oct="5" dur="4"/><note xml:id="n3" pname="E" oct="5" dur="4"/><note xml:id="n4" pname="F" oct="5" dur="4"/></layer></staff></measure></section><control><arpeg plist="#n1 #n2"/><gliss startid="#n2" endid="#n3"/><trem startid="#n3" endid="#n4"/></control></score></mdiv></body></music></mei>`;
+  const events = readMei(source).score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].arpeggio, { direction: "up" });
+  assert.deepEqual(events[1].glissando, { type: "start", lineType: "solid" });
+  assert.deepEqual(events[2].glissando, { type: "stop" });
+  assert.deepEqual(events[2].tremolo, { marks: 3, type: "start" });
+  assert.deepEqual(events[3].tremolo, { marks: 3, type: "stop" });
+});
+
+test("MuseScore reads glissando, ottava and pedal spanners", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice><Spanner type="Ottava"><Ottava><subtype>8vb</subtype></Ottava><next><location><measures>1</measures></location></next></Spanner><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc><Spanner type="Glissando"><Glissando><text>slide</text></Glissando><next><location><fractions>1/4</fractions></location></next></Spanner></Note></Chord></voice></Measure><Measure number="2"><voice><Spanner type="Ottava"><prev><location><measures>-1</measures></location></prev></Spanner><Spanner type="Pedal"><Pedal><beginText>Ped.</beginText></Pedal><next><location><fractions>1/2</fractions></location></next></Spanner><Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc><Spanner type="Glissando"><prev><location><fractions>-1/4</fractions></location></prev></Spanner></Note></Chord><Spanner type="Pedal"><prev><location><fractions>-1/2</fractions></location></prev></Spanner></voice></Measure></Staff></Score></museScore>`;
+  const measures = readMuseScore(source).score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].directions?.[0].octaveShift, { type: "down", size: 8 });
+  assert.deepEqual(measures[0].voices[0].events[0].glissando, { type: "start", lineType: "solid", text: "slide" });
+  assert.deepEqual(measures[1].directions?.map((direction) => direction.kind), ["ottava", "pedal", "pedal"]);
+  assert.deepEqual(measures[1].directions?.[0].octaveShift, { type: "stop", size: 8 });
+  assert.deepEqual(measures[1].directions?.[1].pedal, { type: "start" });
+  assert.deepEqual(measures[1].directions?.[2].pedal, { type: "stop" });
+  assert.deepEqual(measures[1].voices[0].events[0].glissando, { type: "stop", lineType: "solid" });
 });

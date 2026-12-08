@@ -1002,3 +1002,22 @@ passes **18/18**.
 
 Verification: `npm run verify` passes **159/159** tests; Writer workspace
 passes **18/18**.
+
+## 2026-12-08 — P6 MuseScore spanners and MEI control events
+
+- **MuseScore** — voice-level `<Spanner type="Ottava">` and
+  `<Spanner type="Pedal">` become `ottava`/`pedal` directions at the
+  current cursor; a `<next>` starts the span and a `<prev>` stops it. The
+  ottava subtype sets the direction and size (`8va`, `8vb`, `15ma`,
+  `15mb`, `22ma`, `22mb`). Note-level `<Spanner type="Glissando">`
+  becomes a glissando start (`<next>`) or stop (`<prev>`), carrying its
+  `<text>`. MuseScore arpeggio subtypes follow the file's enum
+  (`2` and `5` are down), and tremolo subtypes follow `R8`…`R256`
+  (`subtype + 1` marks).
+- **MEI** — `<control>` events `<arpeg>`, `<gliss>` and `<trem>` attach
+  to the notes named by `plist`/`startid`/`endid`; `<arpeg>` carries its
+  `dir`, `<gliss>` becomes a solid start/stop span, and `<trem>` becomes a
+  double tremolo start/stop (or a single tremolo when it has no `endid`).
+
+Verification: `npm run verify` passes **161/161** tests; Writer workspace
+passes **18/18**.

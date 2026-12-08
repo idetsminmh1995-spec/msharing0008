@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import { addFractions, fraction } from "../fraction.js";
-import type { Clef, Diagnostic, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
+import type { Clef, Diagnostic, Direction, Glissando, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -92,6 +92,17 @@ function parseArticulations(element: XmlElement): readonly string[] {
   });
 }
 
+function parseGlissando(note: XmlElement): Glissando | undefined {
+  const spanners = children(note, "Spanner").filter((spanner) => attribute(spanner, "type") === "Glissando");
+  const start = spanners.find((spanner) => child(spanner, "next") !== undefined);
+  const stop = spanners.find((spanner) => child(spanner, "prev") !== undefined);
+  const spanner = start ?? stop;
+  if (spanner === undefined) return undefined;
+  const detail = child(spanner, "Glissando");
+  const text = textOf(child(detail, "text"));
+  return { type: start === undefined ? "stop" : "start", lineType: "solid", ...(text.length === 0 ? {} : { text }) };
+}
+
 function parseChord(element: XmlElement, id: string, position: ReturnType<typeof fraction>, writtenDuration: ReturnType<typeof makeWrittenDuration>, diagnostics: Diagnostic[], grace = false): ScoreEvent | undefined {
   const notes = children(element, "Note");
   const pitches = notes.map(notePitch).filter((value): value is Pitch => value !== undefined);
@@ -106,10 +117,12 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   const beam = textOf(child(element, "Beam"));
   const arpeggio = child(element, "Arpeggio");
   const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
-  const arpeggioValue = arpeggio === undefined ? undefined : { direction: arpeggioSubtype === "1" ? "down" as const : "up" as const };
+  const arpeggioValue = arpeggio === undefined ? undefined : { direction: arpeggioSubtype === "2" || arpeggioSubtype === "5" ? "down" as const : "up" as const };
   const tremolo = child(element, "Tremolo");
-  const tremoloMarks = Number(textOf(child(tremolo, "subtype")));
-  const tremoloValue = Number.isInteger(tremoloMarks) && tremoloMarks >= 1 && tremoloMarks <= 8 ? { marks: tremoloMarks, type: "single" as const } : undefined;
+  const tremoloSubtype = Number(textOf(child(tremolo, "subtype")));
+  const tremoloMarks = tremoloSubtype === 6 ? 3 : tremoloSubtype + 1;
+  const tremoloValue = Number.isInteger(tremoloSubtype) && tremoloSubtype >= 0 && tremoloSubtype <= 6 ? { marks: tremoloMarks, type: "single" as const } : undefined;
+  const glissando = notes.map(parseGlissando).find((value) => value !== undefined);
   if (pitches.length === 1) {
     return makeNote({
       id, position, writtenDuration, pitch: pitches[0]!,
@@ -120,6 +133,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
       ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
       ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
       ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
+      ...(glissando === undefined ? {} : { glissando }),
       ...(grace ? { grace: true } : {}),
     });
   }
@@ -130,8 +144,26 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
     ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
     ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
+    ...(glissando === undefined ? {} : { glissando }),
     ...(grace ? { grace: true } : {}),
   });
+}
+
+function parseSpannerDirection(node: XmlElement, position: ReturnType<typeof fraction>, id: string): Direction | undefined {
+  const kind = attribute(node, "type");
+  if (kind !== "Ottava" && kind !== "Pedal") return undefined;
+  const starts = child(node, "next") !== undefined;
+  const stops = child(node, "prev") !== undefined;
+  if (!starts && !stops) return undefined;
+  if (kind === "Ottava") {
+    if (stops) return { id, position, kind: "ottava", value: "8", octaveShift: { type: "stop", size: 8 } };
+    const detail = child(node, "Ottava");
+    const subtype = textOf(child(detail, "subtype"));
+    const size = subtype.startsWith("15") ? 15 : subtype.startsWith("22") ? 22 : 8;
+    return { id, position, kind: "ottava", value: subtype.length === 0 ? "8va" : subtype, octaveShift: { type: subtype.endsWith("b") ? "down" : "up", size } };
+  }
+  if (stops) return { id, position, kind: "pedal", value: "*", pedal: { type: "stop" } };
+  return { id, position, kind: "pedal", value: "Ped.", pedal: { type: "start" } };
 }
 
 function parseStaff(staff: XmlElement, staffNumber: number, diagnostics: Diagnostic[]): Measure[] {
@@ -153,6 +185,7 @@ function parseStaff(staff: XmlElement, staffNumber: number, diagnostics: Diagnos
     const multiRestCount = multiRestText === undefined ? undefined : Number(multiRestText);
     const multiMeasureRest = multiRestCount !== undefined && Number.isInteger(multiRestCount) && multiRestCount > 1 ? multiRestCount : undefined;
     const voices: Voice[] = [];
+    const directions: Direction[] = [];
     for (const [voiceIndex, voiceElement] of children(measureElement, "voice").entries()) {
       const events: ScoreEvent[] = [];
       let cursor = fraction(0, 1);
@@ -161,6 +194,11 @@ function parseStaff(staff: XmlElement, staffNumber: number, diagnostics: Diagnos
         for (const node of container.children) {
           if (typeof node === "string") continue;
           const name = localName(node.name);
+          if (name === "Spanner") {
+            const direction = parseSpannerDirection(node, cursor, `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-d${directions.length + 1}`);
+            if (direction !== undefined) directions.push(direction);
+            continue;
+          }
           if (name === "Tuplet") { visit(node, tupletOf(node) ?? tuplet); continue; }
           if (name === "Chord" || name === "Rest") {
             const writtenDuration = durationOf(node, tuplet);
@@ -189,6 +227,7 @@ function parseStaff(staff: XmlElement, staffNumber: number, diagnostics: Diagnos
       ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
       attributes: makeAttributes({ clef, key, time }),
       voices,
+      ...(directions.length === 0 ? {} : { directions }),
     }));
   }
   return measures;

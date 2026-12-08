@@ -1503,3 +1503,15 @@ Production pages load `notation-engine-public.js?v=f279fbd30df3` and
 
 Verification: Notation Engine `npm run verify` **159/159**, Writer workspace
 **18/18**, `release:check` green.
+
+## 2026-12-08 — P6 MuseScore spanners and MEI controls
+
+MuseScore files now read glissando, ottava and pedal spanners, with the
+arpeggio and tremolo subtype enums mapped correctly. MEI files read
+`<arpeg>`, `<gliss>` and `<trem>` control events.
+
+Production pages load `notation-engine-public.js?v=a9d76ff6b38f` and
+`writer-score-adapter.js?v=07e06e030222`.
+
+Verification: Notation Engine `npm run verify` **161/161**, Writer workspace
+**18/18**, `release:check` green.

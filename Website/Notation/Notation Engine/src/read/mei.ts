@@ -1,5 +1,5 @@
 import { addFractions, fraction } from "../fraction.js";
-import type { Clef, Diagnostic, KeySignature, Lyric, Measure, ScoreDocument, ScoreEvent, Slur, Tie, TimeSignature, Voice } from "../model.js";
+import type { Arpeggio, Clef, Diagnostic, Glissando, KeySignature, Lyric, Measure, ScoreDocument, ScoreEvent, Slur, Tie, TimeSignature, Tremolo, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
@@ -93,7 +93,7 @@ function parsePitch(element: XmlElement): Pitch | undefined {
   return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
 }
 
-function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, key: KeySignature, clefs: Map<number, Clef>, staffCount: number, diagnostics: Diagnostic[], controlSlurs: ReadonlyMap<string, Slur>, controlTies: ReadonlyMap<string, Tie>): Measure[] {
+function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, key: KeySignature, clefs: Map<number, Clef>, staffCount: number, diagnostics: Diagnostic[], controlSlurs: ReadonlyMap<string, Slur>, controlTies: ReadonlyMap<string, Tie>, controlArpeggios: ReadonlyMap<string, Arpeggio>, controlGlissandi: ReadonlyMap<string, Glissando>, controlTremolos: ReadonlyMap<string, Tremolo>): Measure[] {
   const result: Measure[] = [];
   const staffElements = children(measure, "staff");
   for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
@@ -119,11 +119,18 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
               const lyrics = parseLyrics(node);
               const xmlId = attribute(node, "xml:id");
               const slur = mergeSlur(parseSlur(node), xmlId === undefined ? undefined : controlSlurs.get(xmlId));
+              const ids = [xmlId, ...children(node, "note").map((note) => attribute(note, "xml:id"))].filter((id): id is string => id !== undefined);
+              const arpeggio = ids.map((id) => controlArpeggios.get(id)).find((value) => value !== undefined);
+              const glissando = ids.map((id) => controlGlissandi.get(id)).find((value) => value !== undefined);
+              const tremolo = ids.map((id) => controlTremolos.get(id)).find((value) => value !== undefined);
               events.push(makeChord({
                 id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitches,
                 ...(lyrics.length === 0 ? {} : { lyrics }),
                 ...(slur === undefined ? {} : { slur }),
                 ...(beam === undefined ? {} : { beam: `${beam}:middle` }),
+                ...(arpeggio === undefined ? {} : { arpeggio }),
+                ...(glissando === undefined ? {} : { glissando }),
+                ...(tremolo === undefined ? {} : { tremolo }),
               }));
               cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
             }
@@ -137,12 +144,18 @@ function parseMeasure(measure: XmlElement, index: number, meter: TimeSignature, 
               const tie = mergeTie(parseTie(node), xmlId === undefined ? undefined : controlTies.get(xmlId));
               const slur = mergeSlur(parseSlur(node), xmlId === undefined ? undefined : controlSlurs.get(xmlId));
               const lyrics = parseLyrics(node);
+              const arpeggio = xmlId === undefined ? undefined : controlArpeggios.get(xmlId);
+              const glissando = xmlId === undefined ? undefined : controlGlissandi.get(xmlId);
+              const tremolo = xmlId === undefined ? undefined : controlTremolos.get(xmlId);
               events.push(makeNote({
                 id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`, position: cursor, writtenDuration: duration, pitch,
                 ...(tie === undefined ? {} : { tie }),
                 ...(slur === undefined ? {} : { slur }),
                 ...(lyrics.length === 0 ? {} : { lyrics }),
                 ...(beam === undefined ? {} : { beam: `${beam}:middle` }),
+                ...(arpeggio === undefined ? {} : { arpeggio }),
+                ...(glissando === undefined ? {} : { glissando }),
+                ...(tremolo === undefined ? {} : { tremolo }),
               }));
               cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
             } else if (duration === undefined) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
@@ -239,11 +252,37 @@ export function readMei(source: string, options: ReadOptions = {}): ReadResult {
       controlSlurs.set(id, mergeSlur(controlSlurs.get(id), { stop: true })!);
     }
   }
+  const controlGlissandi = new Map<string, Glissando>();
+  for (const gliss of descendants(root, "gliss")) {
+    const start = attribute(gliss, "startid");
+    const end = attribute(gliss, "endid");
+    if (start !== undefined) controlGlissandi.set(start.replace(/^#/, ""), { type: "start", lineType: "solid" });
+    if (end !== undefined) controlGlissandi.set(end.replace(/^#/, ""), { type: "stop" });
+  }
+  const controlArpeggios = new Map<string, Arpeggio>();
+  for (const arpeg of descendants(root, "arpeg")) {
+    const plist = attribute(arpeg, "plist") ?? attribute(arpeg, "startid") ?? "";
+    const direction = attribute(arpeg, "dir") === "down" ? "down" as const : "up" as const;
+    for (const ref of plist.split(/\s+/).filter((value) => value.length > 0)) {
+      controlArpeggios.set(ref.replace(/^#/, ""), { direction });
+    }
+  }
+  const controlTremolos = new Map<string, Tremolo>();
+  for (const trem of descendants(root, "trem")) {
+    const start = attribute(trem, "startid");
+    const end = attribute(trem, "endid");
+    if (start !== undefined && end !== undefined) {
+      controlTremolos.set(start.replace(/^#/, ""), { marks: 3, type: "start" });
+      controlTremolos.set(end.replace(/^#/, ""), { marks: 3, type: "stop" });
+    } else if (start !== undefined) {
+      controlTremolos.set(start.replace(/^#/, ""), { marks: 3, type: "single" });
+    }
+  }
   const measureElements = descendants(score, "measure");
   const staffMeasures = new Map<number, Measure[]>();
   for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
   for (const [index, measure] of measureElements.entries()) {
-    const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies);
+    const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos);
     for (const parsedMeasure of parsedMeasures) {
       const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
       staffMeasures.get(staffNumber)!.push(parsedMeasure);

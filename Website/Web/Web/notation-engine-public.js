@@ -20054,7 +20054,7 @@ var MSharingNotationEngine = (() => {
     if (!"ABCDEFG".includes(step)) return void 0;
     return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
   }
-  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies) {
+  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos) {
     const result = [];
     const staffElements = children(measure, "staff");
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
@@ -20087,6 +20087,10 @@ var MSharingNotationEngine = (() => {
                 const lyrics = parseLyrics(node);
                 const xmlId = attribute(node, "xml:id");
                 const slur = mergeSlur(parseSlur(node), xmlId === void 0 ? void 0 : controlSlurs.get(xmlId));
+                const ids = [xmlId, ...children(node, "note").map((note) => attribute(note, "xml:id"))].filter((id) => id !== void 0);
+                const arpeggio = ids.map((id) => controlArpeggios.get(id)).find((value) => value !== void 0);
+                const glissando = ids.map((id) => controlGlissandi.get(id)).find((value) => value !== void 0);
+                const tremolo = ids.map((id) => controlTremolos.get(id)).find((value) => value !== void 0);
                 events.push(makeChord({
                   id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`,
                   position: cursor,
@@ -20094,7 +20098,10 @@ var MSharingNotationEngine = (() => {
                   pitches,
                   ...lyrics.length === 0 ? {} : { lyrics },
                   ...slur === void 0 ? {} : { slur },
-                  ...beam === void 0 ? {} : { beam: `${beam}:middle` }
+                  ...beam === void 0 ? {} : { beam: `${beam}:middle` },
+                  ...arpeggio === void 0 ? {} : { arpeggio },
+                  ...glissando === void 0 ? {} : { glissando },
+                  ...tremolo === void 0 ? {} : { tremolo }
                 }));
                 cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
               }
@@ -20108,6 +20115,9 @@ var MSharingNotationEngine = (() => {
                 const tie = mergeTie(parseTie(node), xmlId === void 0 ? void 0 : controlTies.get(xmlId));
                 const slur = mergeSlur(parseSlur(node), xmlId === void 0 ? void 0 : controlSlurs.get(xmlId));
                 const lyrics = parseLyrics(node);
+                const arpeggio = xmlId === void 0 ? void 0 : controlArpeggios.get(xmlId);
+                const glissando = xmlId === void 0 ? void 0 : controlGlissandi.get(xmlId);
+                const tremolo = xmlId === void 0 ? void 0 : controlTremolos.get(xmlId);
                 events.push(makeNote({
                   id: `mei-m${index + 1}-s${staffNumber}-v${layerIndex + 1}-e${++eventIndex}`,
                   position: cursor,
@@ -20116,7 +20126,10 @@ var MSharingNotationEngine = (() => {
                   ...tie === void 0 ? {} : { tie },
                   ...slur === void 0 ? {} : { slur },
                   ...lyrics.length === 0 ? {} : { lyrics },
-                  ...beam === void 0 ? {} : { beam: `${beam}:middle` }
+                  ...beam === void 0 ? {} : { beam: `${beam}:middle` },
+                  ...arpeggio === void 0 ? {} : { arpeggio },
+                  ...glissando === void 0 ? {} : { glissando },
+                  ...tremolo === void 0 ? {} : { tremolo }
                 }));
                 cursor = addFractions(cursor, writtenDurationToFractionSafe(duration));
               } else if (duration === void 0) diagnostics.push({ code: "UNSUPPORTED_MEI_NOTE", severity: "warning", message: "An MEI note has no supported dur attribute" });
@@ -20212,11 +20225,37 @@ var MSharingNotationEngine = (() => {
         controlSlurs.set(id, mergeSlur(controlSlurs.get(id), { stop: true }));
       }
     }
+    const controlGlissandi = /* @__PURE__ */ new Map();
+    for (const gliss of descendants(root, "gliss")) {
+      const start = attribute(gliss, "startid");
+      const end = attribute(gliss, "endid");
+      if (start !== void 0) controlGlissandi.set(start.replace(/^#/, ""), { type: "start", lineType: "solid" });
+      if (end !== void 0) controlGlissandi.set(end.replace(/^#/, ""), { type: "stop" });
+    }
+    const controlArpeggios = /* @__PURE__ */ new Map();
+    for (const arpeg of descendants(root, "arpeg")) {
+      const plist = attribute(arpeg, "plist") ?? attribute(arpeg, "startid") ?? "";
+      const direction = attribute(arpeg, "dir") === "down" ? "down" : "up";
+      for (const ref of plist.split(/\s+/).filter((value) => value.length > 0)) {
+        controlArpeggios.set(ref.replace(/^#/, ""), { direction });
+      }
+    }
+    const controlTremolos = /* @__PURE__ */ new Map();
+    for (const trem of descendants(root, "trem")) {
+      const start = attribute(trem, "startid");
+      const end = attribute(trem, "endid");
+      if (start !== void 0 && end !== void 0) {
+        controlTremolos.set(start.replace(/^#/, ""), { marks: 3, type: "start" });
+        controlTremolos.set(end.replace(/^#/, ""), { marks: 3, type: "stop" });
+      } else if (start !== void 0) {
+        controlTremolos.set(start.replace(/^#/, ""), { marks: 3, type: "single" });
+      }
+    }
     const measureElements = descendants(score, "measure");
     const staffMeasures = /* @__PURE__ */ new Map();
     for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
     for (const [index, measure] of measureElements.entries()) {
-      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies);
+      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies, controlArpeggios, controlGlissandi, controlTremolos);
       for (const parsedMeasure of parsedMeasures) {
         const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
         staffMeasures.get(staffNumber).push(parsedMeasure);
@@ -20321,6 +20360,16 @@ var MSharingNotationEngine = (() => {
       return subtype.length === 0 ? [] : [subtype];
     });
   }
+  function parseGlissando(note) {
+    const spanners = children(note, "Spanner").filter((spanner2) => attribute(spanner2, "type") === "Glissando");
+    const start = spanners.find((spanner2) => child(spanner2, "next") !== void 0);
+    const stop = spanners.find((spanner2) => child(spanner2, "prev") !== void 0);
+    const spanner = start ?? stop;
+    if (spanner === void 0) return void 0;
+    const detail = child(spanner, "Glissando");
+    const text = textOf(child(detail, "text"));
+    return { type: start === void 0 ? "stop" : "start", lineType: "solid", ...text.length === 0 ? {} : { text } };
+  }
   function parseChord(element, id, position, writtenDuration, diagnostics, grace = false) {
     const notes = children(element, "Note");
     const pitches = notes.map(notePitch2).filter((value) => value !== void 0);
@@ -20335,10 +20384,12 @@ var MSharingNotationEngine = (() => {
     const beam = textOf(child(element, "Beam"));
     const arpeggio = child(element, "Arpeggio");
     const arpeggioSubtype = textOf(child(arpeggio, "subtype"));
-    const arpeggioValue = arpeggio === void 0 ? void 0 : { direction: arpeggioSubtype === "1" ? "down" : "up" };
+    const arpeggioValue = arpeggio === void 0 ? void 0 : { direction: arpeggioSubtype === "2" || arpeggioSubtype === "5" ? "down" : "up" };
     const tremolo = child(element, "Tremolo");
-    const tremoloMarks = Number(textOf(child(tremolo, "subtype")));
-    const tremoloValue = Number.isInteger(tremoloMarks) && tremoloMarks >= 1 && tremoloMarks <= 8 ? { marks: tremoloMarks, type: "single" } : void 0;
+    const tremoloSubtype = Number(textOf(child(tremolo, "subtype")));
+    const tremoloMarks = tremoloSubtype === 6 ? 3 : tremoloSubtype + 1;
+    const tremoloValue = Number.isInteger(tremoloSubtype) && tremoloSubtype >= 0 && tremoloSubtype <= 6 ? { marks: tremoloMarks, type: "single" } : void 0;
+    const glissando = notes.map(parseGlissando).find((value) => value !== void 0);
     if (pitches.length === 1) {
       return makeNote({
         id,
@@ -20352,6 +20403,7 @@ var MSharingNotationEngine = (() => {
         ...beam.length === 0 ? {} : { beam: `1:${beam}` },
         ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
         ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
+        ...glissando === void 0 ? {} : { glissando },
         ...grace ? { grace: true } : {}
       });
     }
@@ -20365,8 +20417,25 @@ var MSharingNotationEngine = (() => {
       ...beam.length === 0 ? {} : { beam: `1:${beam}` },
       ...arpeggioValue === void 0 ? {} : { arpeggio: arpeggioValue },
       ...tremoloValue === void 0 ? {} : { tremolo: tremoloValue },
+      ...glissando === void 0 ? {} : { glissando },
       ...grace ? { grace: true } : {}
     });
+  }
+  function parseSpannerDirection(node, position, id) {
+    const kind = attribute(node, "type");
+    if (kind !== "Ottava" && kind !== "Pedal") return void 0;
+    const starts = child(node, "next") !== void 0;
+    const stops = child(node, "prev") !== void 0;
+    if (!starts && !stops) return void 0;
+    if (kind === "Ottava") {
+      if (stops) return { id, position, kind: "ottava", value: "8", octaveShift: { type: "stop", size: 8 } };
+      const detail = child(node, "Ottava");
+      const subtype = textOf(child(detail, "subtype"));
+      const size = subtype.startsWith("15") ? 15 : subtype.startsWith("22") ? 22 : 8;
+      return { id, position, kind: "ottava", value: subtype.length === 0 ? "8va" : subtype, octaveShift: { type: subtype.endsWith("b") ? "down" : "up", size } };
+    }
+    if (stops) return { id, position, kind: "pedal", value: "*", pedal: { type: "stop" } };
+    return { id, position, kind: "pedal", value: "Ped.", pedal: { type: "start" } };
   }
   function parseStaff(staff, staffNumber, diagnostics) {
     const measures = [];
@@ -20387,6 +20456,7 @@ var MSharingNotationEngine = (() => {
       const multiRestCount = multiRestText === void 0 ? void 0 : Number(multiRestText);
       const multiMeasureRest = multiRestCount !== void 0 && Number.isInteger(multiRestCount) && multiRestCount > 1 ? multiRestCount : void 0;
       const voices = [];
+      const directions = [];
       for (const [voiceIndex, voiceElement] of children(measureElement, "voice").entries()) {
         const events = [];
         let cursor = fraction(0, 1);
@@ -20395,6 +20465,11 @@ var MSharingNotationEngine = (() => {
           for (const node of container.children) {
             if (typeof node === "string") continue;
             const name = localName(node.name);
+            if (name === "Spanner") {
+              const direction = parseSpannerDirection(node, cursor, `mscx-s${staffNumber}-m${measureIndex + 1}-v${voiceIndex + 1}-d${directions.length + 1}`);
+              if (direction !== void 0) directions.push(direction);
+              continue;
+            }
             if (name === "Tuplet") {
               visit(node, tupletOf(node) ?? tuplet);
               continue;
@@ -20424,7 +20499,8 @@ var MSharingNotationEngine = (() => {
         ...layoutBreak === void 0 ? {} : { layoutBreak },
         ...multiMeasureRest === void 0 ? {} : { multiMeasureRest },
         attributes: makeAttributes({ clef, key, time }),
-        voices
+        voices,
+        ...directions.length === 0 ? {} : { directions }
       }));
     }
     return measures;
@@ -20947,7 +21023,7 @@ var MSharingNotationEngine = (() => {
     const type = stated === "start" || stated === "stop" ? stated : "single";
     return { marks, type };
   }
-  function parseGlissando(note) {
+  function parseGlissando2(note) {
     const notations = child(note, "notations");
     const node = children(notations, "glissando")[0] ?? children(notations, "slide")[0];
     if (node === void 0) return void 0;
@@ -21009,7 +21085,7 @@ var MSharingNotationEngine = (() => {
     const arpeggio = parseArpeggio(note);
     const nonArpeggiate = parseNonArpeggiate(note);
     const tremolo = parseTremolo(note);
-    const glissando = parseGlissando(note);
+    const glissando = parseGlissando2(note);
     reportUnsupportedNotations(note, diagnostics);
     const wavyLines = parseWavyLines(note);
     const explicitStem = textAt(note, "stem");
