@@ -16590,7 +16590,10 @@ var MSharingNotationEngine = (() => {
       schemaVersion: SCHEMA_VERSION,
       id: input.id,
       ...input.title === void 0 ? {} : { title: input.title },
+      ...input.subtitle === void 0 ? {} : { subtitle: input.subtitle },
       ...input.composer === void 0 ? {} : { composer: input.composer },
+      ...input.lyricist === void 0 ? {} : { lyricist: input.lyricist },
+      ...input.copyright === void 0 ? {} : { copyright: input.copyright },
       instruments: input.instruments ?? [],
       parts: input.parts,
       ...input.partGroups === void 0 ? {} : { partGroups: input.partGroups }
@@ -19379,6 +19382,14 @@ var MSharingNotationEngine = (() => {
       ...(primary.number ?? secondary.number) === void 0 ? {} : { number: primary.number ?? secondary.number }
     };
   }
+  function mergeTie(primary, secondary) {
+    if (primary === void 0) return secondary;
+    if (secondary === void 0) return primary;
+    return {
+      ...primary.start || secondary.start ? { start: true } : {},
+      ...primary.stop || secondary.stop ? { stop: true } : {}
+    };
+  }
   function parseTie(element) {
     const value = attribute(element, "tie");
     if (value === void 0) return void 0;
@@ -19394,7 +19405,7 @@ var MSharingNotationEngine = (() => {
     if (!"ABCDEFG".includes(step)) return void 0;
     return makePitch(step, ACCIDENTAL[attribute(element, "accid") ?? ""] ?? 0, Number(oct));
   }
-  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs) {
+  function parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies) {
     const result = [];
     const staffElements = children(measure, "staff");
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
@@ -19443,8 +19454,8 @@ var MSharingNotationEngine = (() => {
               const duration = parseDuration(node, tuplet);
               const pitch2 = parsePitch(node);
               if (duration !== void 0 && pitch2 !== void 0) {
-                const tie = parseTie(node);
                 const xmlId = attribute(node, "xml:id");
+                const tie = mergeTie(parseTie(node), xmlId === void 0 ? void 0 : controlTies.get(xmlId));
                 const slur = mergeSlur(parseSlur(node), xmlId === void 0 ? void 0 : controlSlurs.get(xmlId));
                 const lyrics = parseLyrics(node);
                 events.push(makeNote({
@@ -19519,6 +19530,19 @@ var MSharingNotationEngine = (() => {
       if (clef !== void 0) clefs.set(number2, clef);
     }
     const staffCount = Math.max(1, ...staffDefs.map((staffDef) => Number(attribute(staffDef, "n") ?? 1)));
+    const controlTies = /* @__PURE__ */ new Map();
+    for (const tie of descendants(root, "tie")) {
+      const start = attribute(tie, "startid");
+      const end = attribute(tie, "endid");
+      if (start !== void 0) {
+        const id = start.replace(/^#/, "");
+        controlTies.set(id, mergeTie(controlTies.get(id), { start: true }));
+      }
+      if (end !== void 0) {
+        const id = end.replace(/^#/, "");
+        controlTies.set(id, mergeTie(controlTies.get(id), { stop: true }));
+      }
+    }
     const controlSlurs = /* @__PURE__ */ new Map();
     for (const slur of descendants(root, "slur")) {
       const start = attribute(slur, "startid");
@@ -19536,7 +19560,7 @@ var MSharingNotationEngine = (() => {
     const staffMeasures = /* @__PURE__ */ new Map();
     for (let staff = 1; staff <= staffCount; staff += 1) staffMeasures.set(staff, []);
     for (const [index, measure] of measureElements.entries()) {
-      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs);
+      const parsedMeasures = parseMeasure(measure, index, meter, key, clefs, staffCount, diagnostics, controlSlurs, controlTies);
       for (const parsedMeasure of parsedMeasures) {
         const staffNumber = Number(parsedMeasure.id.split("-s")[1]);
         staffMeasures.get(staffNumber).push(parsedMeasure);
@@ -19759,12 +19783,22 @@ var MSharingNotationEngine = (() => {
     });
     const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
     const metaTags = children(scoreElement, "metaTag");
-    const title = textOf(metaTags.find((tag) => attribute(tag, "name") === "workTitle"));
-    const composer = textOf(metaTags.find((tag) => attribute(tag, "name") === "composer"));
+    const meta = (name) => {
+      const value = textOf(metaTags.find((tag) => attribute(tag, "name") === name));
+      return value.length === 0 ? void 0 : value;
+    };
+    const title = meta("workTitle");
+    const subtitle = meta("subtitle");
+    const composer = meta("composer");
+    const lyricist = meta("lyricist");
+    const copyright = meta("copyright");
     const score = makeScore({
       id: "mscx-score",
-      title: title.length === 0 ? "Untitled MuseScore" : title,
-      ...composer.length === 0 ? {} : { composer },
+      title: title ?? "Untitled MuseScore",
+      ...subtitle === void 0 ? {} : { subtitle },
+      ...composer === void 0 ? {} : { composer },
+      ...lyricist === void 0 ? {} : { lyricist },
+      ...copyright === void 0 ? {} : { copyright },
       instruments: [makeInstrument({ id: "instrument-mscx", name: "MuseScore part" })],
       parts: [part]
     });

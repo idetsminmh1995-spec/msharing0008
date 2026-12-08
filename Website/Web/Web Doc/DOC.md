@@ -1329,3 +1329,8 @@ read. Engine tests are **113/113**. Production pages load `notation-engine-publi
 
 MEI control-event slurs now attach to their targets, and MuseScore composer
 metadata is read. Engine tests are **115/115**. Production pages load `notation-engine-public.js?v=2026-12-07bn`.
+
+## 2026-12-07 — MEI control ties and score metadata
+
+MEI control-event ties attach to their targets, and subtitle, lyricist and
+copyright metadata are read. Engine tests are **117/117**. Production pages load `notation-engine-public.js?v=2026-12-07bo`.

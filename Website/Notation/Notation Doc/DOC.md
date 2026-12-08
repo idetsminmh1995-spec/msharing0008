@@ -718,3 +718,11 @@ and note-attached tie/slur attributes keep both endpoints. MuseScore
 `metaTag name="composer"` fills `ScoreDocument.composer`.
 
 Verification: `npm test` passes **115/115** tests.
+
+## 2026-12-07 — MEI control ties and score metadata
+
+MEI `<control><tie startid endid>` attaches to its target notes. Score
+metadata now carries `subtitle`, `lyricist` and `copyright`, filled from
+MuseScore `metaTag`s.
+
+Verification: `npm test` passes **117/117** tests.

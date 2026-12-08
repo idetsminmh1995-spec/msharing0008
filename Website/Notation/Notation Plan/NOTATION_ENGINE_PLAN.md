@@ -603,6 +603,18 @@ format-matrix checks are in the suite.
 - **`<metaTag name="composer">` is read.** It fills `ScoreDocument.composer`
   beside the existing `workTitle`.
 
+## 5ap. 2026-12-07 MEI control-event ties
+
+- **`<control><tie startid endid>` attaches to its targets.** It shares the
+  `xml:id` index with control slurs, and note-attached `tie` attributes keep
+  both endpoints.
+
+## 5aq. 2026-12-07 score metadata fields
+
+- **`ScoreDocument` carries subtitle, lyricist and copyright.** `makeScore`
+  accepts them, and MuseScore's `subtitle`, `composer`, `lyricist` and
+  `copyright` `metaTag`s fill them beside `workTitle`.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -611,10 +623,10 @@ format-matrix checks are in the suite.
 - Ornaments and dynamics outside the mapped names fall back to text by design;
   the mapped set includes the common sforzando levels (`sfp`, `sfpp`, `sff`,
   `fz`), a slashed turn (`turn-slash`), delayed turns and a vertical turn.
-- MEI beams, tuplets, note lyrics, note-attached slurs and control-event slurs
-  are read; MuseScore tuplets, grace notes and composer metadata are read.
-  Other control-event spanner types and most score metadata remain outside
-  those bounded readers.
+- MEI beams, tuplets, note lyrics, note-attached slurs and control-event
+  slurs/ties are read; MuseScore tuplets, grace notes and title/subtitle/
+  composer/lyricist/copyright metadata are read. Control-event spanner types
+  the score model does not represent (for example hairpins) stay outside.
 - Part-group brackets draw. TAB string/fret mapping and fret numbers draw,
   and a staff is sized from its line count. Score title/composer and metronome
   tempo marks are drawn; single-part part names are suppressed and measure

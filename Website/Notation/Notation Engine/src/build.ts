@@ -200,7 +200,10 @@ export function makePart(input: { readonly id: string; readonly name: string; re
 export function makeScore(input: {
   readonly id: string;
   readonly title?: string;
+  readonly subtitle?: string;
   readonly composer?: string;
+  readonly lyricist?: string;
+  readonly copyright?: string;
   readonly instruments?: readonly Instrument[];
   readonly parts: readonly Part[];
   readonly partGroups?: readonly import("./model.js").PartGroup[];
@@ -209,7 +212,10 @@ export function makeScore(input: {
     schemaVersion: SCHEMA_VERSION,
     id: input.id,
     ...(input.title === undefined ? {} : { title: input.title }),
+    ...(input.subtitle === undefined ? {} : { subtitle: input.subtitle }),
     ...(input.composer === undefined ? {} : { composer: input.composer }),
+    ...(input.lyricist === undefined ? {} : { lyricist: input.lyricist }),
+    ...(input.copyright === undefined ? {} : { copyright: input.copyright }),
     instruments: input.instruments ?? [],
     parts: input.parts,
     ...(input.partGroups === undefined ? {} : { partGroups: input.partGroups }),

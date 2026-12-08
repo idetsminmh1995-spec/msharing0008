@@ -202,7 +202,10 @@ export interface ScoreDocument {
   readonly schemaVersion: typeof SCHEMA_VERSION;
   readonly id: string;
   readonly title?: string;
+  readonly subtitle?: string;
   readonly composer?: string;
+  readonly lyricist?: string;
+  readonly copyright?: string;
   readonly instruments: readonly Instrument[];
   readonly parts: readonly Part[];
   readonly partGroups?: readonly PartGroup[];

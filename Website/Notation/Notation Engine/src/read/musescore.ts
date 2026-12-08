@@ -204,11 +204,21 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
   });
   const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
   const metaTags = children(scoreElement, "metaTag");
-  const title = textOf(metaTags.find((tag) => attribute(tag, "name") === "workTitle"));
-  const composer = textOf(metaTags.find((tag) => attribute(tag, "name") === "composer"));
+  const meta = (name: string): string | undefined => {
+    const value = textOf(metaTags.find((tag) => attribute(tag, "name") === name));
+    return value.length === 0 ? undefined : value;
+  };
+  const title = meta("workTitle");
+  const subtitle = meta("subtitle");
+  const composer = meta("composer");
+  const lyricist = meta("lyricist");
+  const copyright = meta("copyright");
   const score: ScoreDocument = makeScore({
-    id: "mscx-score", title: title.length === 0 ? "Untitled MuseScore" : title,
-    ...(composer.length === 0 ? {} : { composer }),
+    id: "mscx-score", title: title ?? "Untitled MuseScore",
+    ...(subtitle === undefined ? {} : { subtitle }),
+    ...(composer === undefined ? {} : { composer }),
+    ...(lyricist === undefined ? {} : { lyricist }),
+    ...(copyright === undefined ? {} : { copyright }),
     instruments: [makeInstrument({ id: "instrument-mscx", name: "MuseScore part" })], parts: [part],
   });
   diagnostics.push(...validateScore(score));
