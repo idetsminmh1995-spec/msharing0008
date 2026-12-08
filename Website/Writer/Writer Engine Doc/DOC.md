@@ -344,7 +344,7 @@ The Writer workspace is unchanged. The editor host can mute or solo a part throu
 
 The Writer workspace is unchanged. The editor host now loads the Notation Engine with per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement, and the Sound bundle with per-position dynamics and arpeggio playback.
 
-Cache keys: `notation-editor.js?v=260bbac8c437`, `sound-engine.js?v=b36e9efb5a44`, and `notation-engine-public.js?v=7782e5fadd2b`.
+Cache keys: `notation-editor.js?v=51fe1cf1f533`, `sound-engine.js?v=62bebb0bbf88`, and `notation-engine-public.js?v=7782e5fadd2b`.
 
 Verification: Writer workspace **20/20**, Notation Engine **178/178**, Sound Engine **45/45**.
 
@@ -352,30 +352,38 @@ Verification: Writer workspace **20/20**, Notation Engine **178/178**, Sound Eng
 
 The Writer workspace is unchanged. The editor host now loads the Sound bundle that repeats single-tremolo notes and chords at their stroke speed.
 
-Cache keys: `notation-editor.js?v=260bbac8c437`, `sound-engine.js?v=b36e9efb5a44`, and `notation-engine-public.js?v=7782e5fadd2b`.
+Cache keys: `notation-editor.js?v=51fe1cf1f533`, `sound-engine.js?v=62bebb0bbf88`, and `notation-engine-public.js?v=7782e5fadd2b`.
 
-Verification: Writer workspace **20/20**, Sound Engine **52/52**, Notation Engine **178/178**.
+Verification: Writer workspace **20/20**, Sound Engine **53/53**, Notation Engine **178/178**.
 
 ## 2026-12-06 — Double tremolo reaches the Writer host
 
 The Writer workspace is unchanged. The editor host now loads the Sound bundle that alternates paired double tremolos.
 
-Cache keys: `notation-editor.js?v=260bbac8c437`, `sound-engine.js?v=b36e9efb5a44`, and `notation-engine-public.js?v=7782e5fadd2b`.
+Cache keys: `notation-editor.js?v=51fe1cf1f533`, `sound-engine.js?v=62bebb0bbf88`, and `notation-engine-public.js?v=7782e5fadd2b`.
 
-Verification: Writer workspace **20/20**, Sound Engine **52/52**, Notation Engine **178/178**.
+Verification: Writer workspace **20/20**, Sound Engine **53/53**, Notation Engine **178/178**.
 
 ## 2026-12-06 — Glissando pitch travel reaches the Writer host
 
 The Writer workspace is unchanged. The editor host now loads the Sound bundle that glides a single-note glissando to its stop pitch and restores the channel's bend range afterwards.
 
-Cache keys: `notation-editor.js?v=260bbac8c437`, `sound-engine.js?v=b36e9efb5a44`, and `notation-engine-public.js?v=7782e5fadd2b`.
+Cache keys: `notation-editor.js?v=51fe1cf1f533`, `sound-engine.js?v=62bebb0bbf88`, and `notation-engine-public.js?v=7782e5fadd2b`.
 
-Verification: Writer workspace **20/20**, Sound Engine **52/52**, Notation Engine **178/178**.
+Verification: Writer workspace **20/20**, Sound Engine **53/53**, Notation Engine **178/178**.
 
 ## 2026-12-06 — Navigation and nested repeats reach the Writer host
 
 The Writer workspace is unchanged. The editor host now loads the Notation and Sound bundles that play nested repeats and the common D.S./D.C. al Fine/al Coda returns.
 
-Cache keys: `notation-editor.js?v=260bbac8c437`, `sound-engine.js?v=b36e9efb5a44`, and `notation-engine-public.js?v=7782e5fadd2b`.
+Cache keys: `notation-editor.js?v=51fe1cf1f533`, `sound-engine.js?v=62bebb0bbf88`, and `notation-engine-public.js?v=7782e5fadd2b`.
 
-Verification: Writer workspace **20/20**, Notation Engine **178/178**, Sound Engine **52/52**.
+Verification: Writer workspace **20/20**, Notation Engine **178/178**, Sound Engine **53/53**.
+
+## 2026-12-06 — Browser Sound evidence for the Writer host
+
+The Writer workspace is unchanged. The production host path was measured in HeadlessChrome 156: MS Basic loaded in 1,939.2 ms, the first audible sample came 178 ms after `play()`, cancellation returned to `idle` at 25 ms, and a 120 BPM whole note ended at 2,006 ms with status `ended`.
+
+Cache keys: `notation-editor.js?v=51fe1cf1f533`, `sound-engine.js?v=62bebb0bbf88`, and `notation-engine-public.js?v=7782e5fadd2b`.
+
+Verification: Writer workspace **20/20**, Sound Engine **53/53**, Notation Engine **178/178**.

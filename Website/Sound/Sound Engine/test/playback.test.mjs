@@ -68,3 +68,21 @@ test("SoundEngine requires a loaded model and forwards schedules to the backend"
   engine.unload();
   assert.equal(engine.model, null);
 });
+
+test("maps the full General MIDI percussion name set", () => {
+  const names = ["Acoustic Bass Drum", "Side Stick", "Low-Mid Tom", "Ride Cymbal 2", "Mute Triangle", "Open Triangle"];
+  const events = names.map((_, index) => ({
+    kind: "unpitched", id: `d${index}`, duration: { numerator: 1, denominator: 8 }, onsetPosition: { numerator: index, denominator: 8 },
+    displayStep: "C", displayOctave: 5, instrumentId: `P1-I${index}`,
+  }));
+  const base = score(events[0], { name: "Drums", family: "percussion" });
+  const drumScore = {
+    ...base,
+    parts: [{
+      ...base.parts[0],
+      instrumentDeclarations: names.map((name, index) => ({ id: `P1-I${index}`, name })),
+      staves: [{ ...base.parts[0].staves[0], measures: [{ ...base.parts[0].staves[0].measures[0], voices: [{ id: "voice", events }] }] }],
+    }],
+  };
+  assert.deepEqual(buildPlaybackEvents(drumScore).events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [35, 37, 47, 59, 80, 81]);
+});

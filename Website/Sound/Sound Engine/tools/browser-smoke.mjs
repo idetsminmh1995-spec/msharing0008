@@ -1,0 +1,133 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+
+const packageRoot = fileURLToPath(new URL('..', import.meta.url));
+const root = normalize(join(packageRoot, '../../Web/Web'));
+const model = process.env.SOUND_ENGINE_BROWSER_MODEL ?? 'ms-basic';
+const chromiumBin = process.env.CHROMIUM_BIN ?? '/usr/bin/chromium';
+const profileDir = `/tmp/chrome-sound-smoke-${process.pid}`;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.min.js': 'text/javascript' };
+const page = `<!doctype html><meta charset="utf-8"><title>Sound smoke</title><pre id="out">pending</pre>`;
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/smoke.html') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(page); return; }
+    const path = normalize(join(root, decodeURIComponent(url.pathname)));
+    if (!path.startsWith(root)) { res.writeHead(403); res.end(); return; }
+    const body = await readFile(path);
+    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const chrome = spawn(chromiumBin, [
+  '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+  '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=9223',
+  `--user-data-dir=${profileDir}`, 'about:blank',
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+let stderr = '';
+chrome.stderr.on('data', (chunk) => { stderr += chunk; });
+for (let i = 0; i < 100; i += 1) {
+  try { const r = await fetch('http://127.0.0.1:9223/json/version'); if (r.ok) break; } catch {}
+  await new Promise((r) => setTimeout(r, 100));
+}
+const target = await (await fetch(`http://127.0.0.1:9223/json/new?http://127.0.0.1:${port}/smoke.html`, { method: 'PUT' })).json();
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+let id = 0; const pending = new Map();
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  if (message.id !== undefined && pending.has(message.id)) { pending.get(message.id)(message); pending.delete(message.id); }
+};
+const send = (method, params = {}) => new Promise((resolve) => { const current = ++id; pending.set(current, resolve); ws.send(JSON.stringify({ id: current, method, params })); });
+await send('Runtime.enable');
+await new Promise((r) => setTimeout(r, 1000));
+const expression = String.raw`(async () => {
+  const out = { startedAt: new Date().toISOString(), userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency };
+  try {
+    const mod = await import('/sound-engine.js');
+    const context = new AudioContext({ latencyHint: 'interactive' });
+    out.contextStateBeforeResume = context.state;
+    await context.resume();
+    out.contextState = context.state;
+    out.sampleRate = context.sampleRate;
+    out.baseLatencySeconds = context.baseLatency ?? null;
+    out.outputLatencySeconds = context.outputLatency ?? null;
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 2048;
+    const silent = context.createGain();
+    silent.gain.value = 0;
+    analyser.connect(silent);
+    silent.connect(context.destination);
+    const originalConnect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function(destination, ...rest) {
+      const result = originalConnect.call(this, destination, ...rest);
+      if (destination === context.destination && this !== silent && this !== analyser) {
+        try { originalConnect.call(this, analyser); } catch {}
+      }
+      return result;
+    };
+    const loader = new mod.R2SoundFontLoader();
+    const backend = new mod.SpessaSynthBrowserBackend(context, { workletUrl: new URL('/spessasynth_processor.min.js', location.href) });
+    let endedMs = null;
+    const engine = new mod.SoundEngine(loader, backend, { onEnded: () => { endedMs = performance.now() - playStart; } });
+    const controller = new AbortController();
+    const cancelStart = performance.now();
+    const cancelled = engine.load('${model}', { signal: controller.signal }).then(() => 'resolved', (error) => error.name);
+    setTimeout(() => controller.abort(), 25);
+    out.cancelResult = await cancelled;
+    out.cancelMs = performance.now() - cancelStart;
+    out.cancelStatus = engine.status;
+    const loadStart = performance.now();
+    await engine.load('${model}');
+    out.loadMs = performance.now() - loadStart;
+    out.loaded = backend.loaded;
+    const score = {
+      schemaVersion: 1, id: 'smoke', title: 'Sound smoke',
+      instruments: [{ id: 'i1', name: 'Acoustic Grand Piano', midiProgram: 0 }],
+      parts: [{ id: 'p1', name: 'Piano', instrumentId: 'i1', staves: [{ id: 's1', number: 1, measures: [{
+        id: 'm1', number: '1', length: { numerator: 4, denominator: 4 },
+        attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: 'G', line: 2 } },
+        voices: [{ id: 'v1', number: 1, events: [{ kind: 'note', id: 'n1', position: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 1 }, writtenDuration: { base: 1 }, pitch: { step: 'C', alter: 0, octave: 4 }, soundingPitch: { step: 'C', alter: 0, octave: 4 } }] }],
+      }] }] }],
+    };
+    const data = new Float32Array(analyser.fftSize);
+    const playStart = performance.now();
+    engine.play(score);
+    out.playStatus = engine.status;
+    let firstSoundMs = null;
+    while (performance.now() - playStart < 3000) {
+      analyser.getFloatTimeDomainData(data);
+      let peak = 0;
+      for (const sample of data) peak = Math.max(peak, Math.abs(sample));
+      if (peak > 0.001) { firstSoundMs = performance.now() - playStart; break; }
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    out.firstSoundMs = firstSoundMs;
+    out.statusAfterPlay = engine.status;
+    while (endedMs === null && performance.now() - playStart < 6000) {
+      void engine.status;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    out.endStatusMs = endedMs;
+    out.statusAfterEnd = engine.status;
+    engine.stop();
+    engine.unload ? engine.unload() : null;
+    await context.close();
+    out.ok = true;
+  } catch (error) {
+    out.ok = false;
+    out.error = error instanceof Error ? (error.stack || error.message) : String(error);
+  }
+  return out;
+})()`;
+const response = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+console.log(JSON.stringify(response.result?.result?.value ?? response, null, 2));
+ws.close(); chrome.kill('SIGTERM'); server.close();
+try { rmSync(profileDir, { recursive: true, force: true }); } catch {}
+setTimeout(() => process.exit(0), 500);
