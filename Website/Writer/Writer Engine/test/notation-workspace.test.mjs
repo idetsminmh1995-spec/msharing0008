@@ -61,11 +61,11 @@ test("Editor route contains the Engine score surface and no obsolete below-Heade
   assert.doesNotMatch(host, /engraveScore\(|renderScoreLayoutSvg\(/);
 });
 
-test("score pages use the full editor width and leave no 880px cap", async () => {
+test("score pages keep the original 880px size when measures are added", async () => {
   const css = await readFile(new URL("notation-workspace.css", writerRoot), "utf8");
-  assert.doesNotMatch(css, /max-width:\s*880px/);
-  assert.match(css, /\.writer-editor-score-page svg \{[^}]*max-width:\s*none/);
-  assert.match(css, /\.writer-editor-score-surface \{[^}]*padding:\s*22px 0 /);
+  assert.match(css, /max-width:\s*880px/);
+  assert.match(css, /\.writer-editor-score-page \{[^}]*padding:\s*12px;/);
+  assert.match(css, /\.writer-editor-score-surface \{[^}]*padding:\s*22px 18px /);
 });
 
 test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async () => {
@@ -85,7 +85,7 @@ test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async
   assert.match(rule, /bottom:\s*0/);
   assert.match(rule, /height:\s*calc\(32px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(rule, /z-index:\s*8/);
-  assert.match(css, /padding:\s*22px 0 calc\(44px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /padding:\s*22px 18px calc\(44px \+ env\(safe-area-inset-bottom\)\)/);
 });
 
 test("Header stays pinned under Main Header and follows shared theme variables", async () => {

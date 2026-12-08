@@ -1438,3 +1438,11 @@ system, and prints page numbers on multi-page scores.
 Verification: Notation Engine `npm run verify` **147/147**. Production pages
 load `notation-engine-public.js?v=f211238941e4` in both `notation-editor.html`
 and `create-video.html`.
+
+## 2026-12-08 — Editor score size restored
+
+The Notation Editor score keeps its original size again: the score surface
+has its 18px side padding back and the score SVG is capped at 880px. Adding a
+measure appends the bar without stretching the whole score to the viewport.
+Production `notation-editor.html` loads
+`writer-notation-workspace.css?v=760cddf325d2`.

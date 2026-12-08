@@ -893,3 +893,16 @@ The P1 audit items that were still open are now implemented and measured.
 Verification: `npm run verify` passes **147/147** tests. The golden layout and
 SVG hashes were regenerated for the duration-spacing change. Production pages
 load `notation-engine-public.js?v=f211238941e4`.
+
+## 2026-12-08 — Editor score size restored; add-measure keeps the original scale
+
+The Editor score is back to its original page size. The page surface uses
+`padding: 22px 18px` and the rendered score SVG is capped at `max-width:
+880px`, centred in the page. Adding a measure still appends a bar through the
+Notation Engine, but it no longer stretches the score to the full viewport
+width; the score keeps its previous note/staff size and the bar is laid out
+inside the original page.
+
+Verification: Writer workspace suite passes **18/18**, including the restored
+880px page contract. Production pages load
+`writer-notation-workspace.css?v=760cddf325d2`.

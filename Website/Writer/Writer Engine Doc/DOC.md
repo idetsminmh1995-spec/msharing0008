@@ -270,3 +270,12 @@ No Writer adapter change was needed. The P1 work is inside the Notation
 Engine layout/renderer: voice separation, articulation side, duration-weighted
 spacing, per-system span segments and multi-page page numbers. The Writer
 workspace suite was re-run after the engine rebuild and remains **18/18**.
+
+## 2026-12-08 — Editor score size restored
+
+`notation-workspace.css` restores the original score page size: the surface
+uses `22px 18px` padding, the page uses `12px` padding, and the score SVG is
+capped at `880px`. The add-measure action is unchanged; it appends a bar
+without stretching the score to the full viewport width.
+
+Verification: Writer workspace suite passes **18/18**.
