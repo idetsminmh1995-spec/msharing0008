@@ -1677,3 +1677,11 @@ The browser smoke tool plays a 48-note chromatic chord through the production We
 Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
 
 Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+
+## 2026-12-06 — Decoded PCM footprint evidence
+
+Parsing the public MS Basic object's `shdr` records gives a decoded 16-bit PCM footprint of **102,004,432 bytes** from a **51,278,610-byte** file (1.99x). The loaded bank exposes **311 presets**, **39 drum presets** and **16 banks**. This is a header calculation, not a worklet-heap reading.
+
+Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+
+Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.

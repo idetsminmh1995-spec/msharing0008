@@ -31,7 +31,7 @@ The following list is the current source-of-truth backlog after checking `origin
 - **Still remaining — expression:** none in the current scope. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, arpeggio playback, single/double tremolo repetition, and glissando pitch travel are implemented; see the 2026-12-06 sections below.
 - **Instrument catalog:** each loaded bank now exposes its complete preset list through `SoundEngine.presets` / `SoundBackend.listPresets()` (name, program, bank MSB/LSB, drum flag). Explicit program/bank metadata is in the Notation public model, and unpitched playback resolves the full General MIDI percussion name set (notes 35-81) as well as `<midi-unpitched>`.
 - **Still remaining — browser host:** physical-device pause/resume/seek validation. Headless-Chromium AudioContext/AudioWorklet startup, load cancellation, first audible note, end-of-timeline status and a sustained 48-note chord are measured with `npm run smoke:browser`.
-- **Still remaining — release evidence:** decoded sample-memory and physical-target-device measurements. The headless-Chromium results below are real Web Audio/AudioWorklet measurements, but they are not a phone or a user device; Node and `sampleData: false` results are still not substitutes.
+- **Still remaining — release evidence:** physical-target-device validation only. The headless-Chromium results below are real Web Audio/AudioWorklet measurements, but they are not a phone or a user device; Node and `sampleData: false` results are still not substitutes. Decoded PCM size is calculated from the bank's own sample headers, not read from the worklet heap.
 
 ## 15. Drum Video Preview audio connection — 2026-12-06
 
@@ -268,5 +268,18 @@ Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer worksp
 ## 2026-12-06 — Sustained 48-note chord in the browser
 
 The smoke tool now plays a 48-note chromatic chord through the production backend after the single-note test. At 1.1 s the analyser peak was **0.039**, and at 1.75 s it was still **0.023**, with the whole-note duration set to 2 s. This is direct audio output, not a voice-counter claim: the synthesizer's exposed `voiceCount` reports its allocated capacity, so it was not used as evidence.
+
+Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+
+## 2026-12-06 — Decoded PCM footprint of MS Basic
+
+The smoke tool now parses the `pdta`/`shdr` chunk of the exact bytes fetched from R2 and sums `(end - start) * 2` over every sample record. MS Basic reports:
+
+- File size: **51,278,610 bytes**.
+- Decoded 16-bit PCM footprint: **102,004,432 bytes** (about 97.3 MiB), a **1.99x** expansion.
+- Presets: **311**, drum presets: **39**, banks: **16**.
+- The 48-note chord remained audible at 1.1 s (peak 0.039) and 1.75 s (peak 0.021) of a 2 s whole note.
+
+This is an exact size calculation from the SoundFont's sample headers, not a worklet-heap reading. A page cannot read worklet memory directly. Physical-device memory and latency remain open.
 
 Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.

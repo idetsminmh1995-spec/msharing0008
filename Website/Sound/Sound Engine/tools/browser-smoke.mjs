@@ -72,7 +72,9 @@ const expression = String.raw`(async () => {
       }
       return result;
     };
-    const loader = new mod.R2SoundFontLoader();
+    let soundFontBytes = null;
+    const r2 = new mod.R2SoundFontLoader();
+    const loader = { load: async (modelId, signal) => { const bytes = await r2.load(modelId, signal); soundFontBytes = bytes.slice(0); return bytes; } };
     const backend = new mod.SpessaSynthBrowserBackend(context, { workletUrl: new URL('/spessasynth_processor.min.js', location.href) });
     let endedMs = null;
     const engine = new mod.SoundEngine(loader, backend, { onEnded: () => { endedMs = performance.now() - playStart; } });
@@ -85,6 +87,40 @@ const expression = String.raw`(async () => {
     out.cancelStatus = engine.status;
     const loadStart = performance.now();
     await engine.load('${model}');
+    const ascii = (view, offset, length) => String.fromCharCode(...new Uint8Array(view.buffer, offset, length));
+    const decodedPcmBytes = (buffer) => {
+      const view = new DataView(buffer);
+      if (ascii(view, 0, 4) !== 'RIFF') return null;
+      let offset = 12;
+      let total = 0;
+      while (offset + 8 <= view.byteLength) {
+        const id = ascii(view, offset, 4);
+        const size = view.getUint32(offset + 4, true);
+        if (id === 'LIST' && ascii(view, offset + 8, 4) === 'pdta') {
+          let sub = offset + 12;
+          const end = offset + 8 + size;
+          while (sub + 8 <= end) {
+            const subId = ascii(view, sub, 4);
+            const subSize = view.getUint32(sub + 4, true);
+            if (subId === 'shdr') {
+              for (let record = sub + 8; record + 46 <= sub + 8 + subSize; record += 46) {
+                const name = ascii(view, record, 20).replace(/\0/g, '').trim();
+                if (name.length === 0) continue;
+                const start = view.getUint32(record + 20, true);
+                const finish = view.getUint32(record + 24, true);
+                if (finish > start) total += (finish - start) * 2;
+              }
+            }
+            sub += 8 + subSize + (subSize & 1);
+          }
+        }
+        offset += 8 + size + (size & 1);
+      }
+      return total;
+    };
+    out.soundFontBytes = soundFontBytes?.byteLength ?? null;
+    out.decodedPcmBytes = soundFontBytes === null ? null : decodedPcmBytes(soundFontBytes);
+    out.decodedPcmRatio = out.soundFontBytes && out.decodedPcmBytes ? out.decodedPcmBytes / out.soundFontBytes : null;
     out.loadMs = performance.now() - loadStart;
     out.loaded = backend.loaded;
     const presets = backend.listPresets();
