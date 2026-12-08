@@ -57,6 +57,11 @@ export interface Tie {
   readonly stop?: boolean;
 }
 
+export interface WavyLine {
+  readonly type: "start" | "continue" | "stop";
+  readonly number?: number;
+}
+
 export interface Slur {
   readonly start?: boolean;
   readonly stop?: boolean;
@@ -90,6 +95,7 @@ export interface NoteEvent extends BaseEvent {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly stem?: "up" | "down";
   readonly notehead?: string;
@@ -116,6 +122,7 @@ export interface ChordEvent extends BaseEvent {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly stem?: "up" | "down";
   readonly beam?: string;

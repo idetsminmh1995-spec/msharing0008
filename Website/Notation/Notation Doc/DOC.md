@@ -795,3 +795,12 @@ composer line, and the copyright is centred near the bottom margin. MusicXML
 feed the same fields. `includeHeader: false` hides all of them.
 
 Verification: `npm run verify` passes **134/134** tests.
+
+## 2026-12-08 — Wavy-line and trill extension
+
+MusicXML `<wavy-line>` records are kept on notes/chords and paired by number:
+a `start` runs to the next matching `stop`, or to the end of its measure when
+no stop exists. The extension is split at system breaks and rendered as a
+wave with `data-span="wavy"`. `<trill-mark>` now maps to the `trill` ornament.
+
+Verification: `npm run verify` passes **137/137** tests.

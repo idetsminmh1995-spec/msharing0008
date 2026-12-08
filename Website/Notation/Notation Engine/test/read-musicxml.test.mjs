@@ -327,3 +327,18 @@ test("MusicXML subtitle, lyricist and copyright metadata are read", () => {
   const layout = layoutScore(parsed.score);
   assert.deepEqual(layout.symbols.filter((symbol) => ["title", "subtitle", "lyricist", "composer", "copyright"].includes(symbol.kind)).map((symbol) => symbol.kind), ["title", "subtitle", "lyricist", "composer", "copyright"]);
 });
+
+test("MusicXML wavy-line pairs with trill-mark and becomes a wavy span", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><trill-mark/><wavy-line type="start" number="1"/></ornaments></notations></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><wavy-line type="stop" number="1"/></ornaments></notations></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].ornaments, ["trill"]);
+  assert.deepEqual(events[0].wavyLines, [{ type: "start", number: 1 }]);
+  assert.deepEqual(events[1].wavyLines, [{ type: "stop", number: 1 }]);
+  const layout = layoutScore(parsed.score);
+  const wavy = layout.spans.filter((span) => span.kind === "wavy");
+  assert.equal(wavy.length, 1);
+  assert.ok(wavy[0].x2 > wavy[0].x1);
+  assert.equal(wavy[0].fromSourceId, events[0].id);
+  assert.equal(wavy[0].toSourceId, events[1].id);
+});

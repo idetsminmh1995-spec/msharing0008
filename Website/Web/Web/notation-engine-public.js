@@ -16526,6 +16526,7 @@ var MSharingNotationEngine = (() => {
       ...input.lyrics === void 0 ? {} : { lyrics: input.lyrics },
       ...input.articulations === void 0 ? {} : { articulations: input.articulations },
       ...input.ornaments === void 0 ? {} : { ornaments: input.ornaments },
+      ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
       ...input.stem === void 0 ? {} : { stem: input.stem },
       ...input.notehead === void 0 ? {} : { notehead: input.notehead },
@@ -16565,6 +16566,7 @@ var MSharingNotationEngine = (() => {
       ...input.lyrics === void 0 ? {} : { lyrics: input.lyrics },
       ...input.articulations === void 0 ? {} : { articulations: input.articulations },
       ...input.ornaments === void 0 ? {} : { ornaments: input.ornaments },
+      ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
       ...input.slur === void 0 ? {} : { slur: input.slur },
       ...input.stem === void 0 ? {} : { stem: input.stem },
@@ -17851,6 +17853,33 @@ var MSharingNotationEngine = (() => {
         }
       }
     }
+    for (const event of eventModels.values()) {
+      const model = event.event;
+      if (model.kind !== "note" && model.kind !== "chord") continue;
+      const layout = eventLayouts.get(model.id);
+      if (layout === void 0) continue;
+      for (const line2 of model.wavyLines ?? []) {
+        if (line2.type !== "start") continue;
+        const number2 = line2.number ?? 1;
+        const next = findFollowing(eventModels, event, (candidate) => {
+          if (candidate.kind !== "note" && candidate.kind !== "chord") return false;
+          return (candidate.wavyLines ?? []).some((control) => control.type === "stop" && (control.number ?? 1) === number2);
+        });
+        const y = Math.min(...layout.noteheads.map((head) => head.y)) - 2 * lineSpacing;
+        const target = next === void 0 ? void 0 : eventLayouts.get(next.event.id);
+        const system = systems[layout.systemIndex];
+        let x2 = layout.x + 2;
+        if (target !== void 0) x2 = target.x - 0.2;
+        else {
+          const sameMeasure = [...eventModels.values()].filter((candidate) => candidate.partId === event.partId && candidate.staffNumber === event.staffNumber && candidate.voiceNumber === event.voiceNumber && candidate.measureIndex === event.measureIndex).map((candidate) => eventLayouts.get(candidate.event.id)).filter((value) => value !== void 0);
+          const lastX = sameMeasure.length === 0 ? layout.x : Math.max(...sameMeasure.map((value) => value.x));
+          x2 = Math.min(system === void 0 ? lastX + 1 : system.x + system.width - 0.5, lastX + 1);
+        }
+        if (x2 > layout.x + 0.2 || target !== void 0 && target.systemIndex > layout.systemIndex) {
+          spans.push({ kind: "wavy", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: target?.sourceId ?? model.id, x1: layout.x + 0.8, y1: y, x2, y2: y, height: 0, fromSystemIndex: layout.systemIndex, toSystemIndex: target?.systemIndex ?? layout.systemIndex });
+        }
+      }
+    }
     for (const ids of beamBuckets.values()) {
       if (ids.length < 2) continue;
       const layouts = ids.map((id) => eventLayouts.get(id)).filter((value) => value !== void 0);
@@ -18339,10 +18368,26 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
+  function wavyLinePath(x1, y1, x2, y2) {
+    const width = x2 - x1;
+    const cycles = Math.max(1, Math.round(Math.abs(width) / 1.1));
+    const steps = Math.max(8, cycles * 8);
+    const points = [];
+    for (let index = 0; index <= steps; index += 1) {
+      const t = index / steps;
+      points.push(`${index === 0 ? "M" : "L"} ${number(x1 + width * t)} ${number(y1 + (y2 - y1) * t + Math.sin(t * cycles * Math.PI * 2) * 0.28)}`);
+    }
+    return points.join(" ");
+  }
   function spanSvg(layout, pageIndex, ink) {
     const parts = [];
     for (const span of layout.spans) {
       if (span.pageIndex !== void 0 && span.pageIndex !== pageIndex) continue;
+      if (span.kind === "wavy") {
+        if (span.x2 <= span.x1) continue;
+        parts.push(`<path data-span="wavy" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+        continue;
+      }
       const mid = (span.x1 + span.x2) / 2;
       const controlY = Math.min(span.y1, span.y2) - span.height;
       parts.push(`<path d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(controlY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
@@ -20425,7 +20470,17 @@ var MSharingNotationEngine = (() => {
     return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => {
       if (typeof node === "string") return [];
       const name = localName(node.name);
+      if (name === "wavy-line") return [];
+      if (name === "trill-mark") return ["trill"];
       return [name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name];
+    }));
+  }
+  function parseWavyLines(note) {
+    return children(child(note, "notations"), "ornaments").flatMap((ornaments) => children(ornaments, "wavy-line").flatMap((line2) => {
+      const type = attribute(line2, "type");
+      if (type !== "start" && type !== "continue" && type !== "stop") return [];
+      const number2 = attribute(line2, "number");
+      return [{ type, ...number2 === void 0 ? {} : { number: positive(number2, 1) } }];
     }));
   }
   function parseNoteSize(note) {
@@ -20487,6 +20542,7 @@ var MSharingNotationEngine = (() => {
     const dynamics = parseDynamicMarks(note);
     const articulations = parseArticulations2(note);
     const ornaments = parseOrnaments(note);
+    const wavyLines = parseWavyLines(note);
     const explicitStem = textAt(note, "stem");
     const drumDisplay = child(note, "unpitched") === void 0 ? void 0 : midiUnpitched === void 0 ? drumDisplayForPitch(parsedPitch, explicitNotehead) : drumDisplayFor(midiUnpitched - 1);
     const stem = explicitStem ?? drumDisplay?.stem;
@@ -20507,6 +20563,7 @@ var MSharingNotationEngine = (() => {
       ...dynamics.length === 0 ? {} : { dynamics },
       ...articulations.length === 0 ? {} : { articulations },
       ...ornaments.length === 0 ? {} : { ornaments },
+      ...wavyLines.length === 0 ? {} : { wavyLines },
       ...stem === "up" || stem === "down" ? { stem } : {},
       ...notehead === void 0 ? {} : { notehead },
       ...beam === void 0 ? {} : { beam },
@@ -20533,6 +20590,7 @@ var MSharingNotationEngine = (() => {
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...existing.articulations === void 0 ? {} : { articulations: existing.articulations },
         ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
+        ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
@@ -20556,6 +20614,7 @@ var MSharingNotationEngine = (() => {
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...existing.articulations === void 0 ? {} : { articulations: existing.articulations },
         ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
+        ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },

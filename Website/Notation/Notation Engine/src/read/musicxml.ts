@@ -2,7 +2,7 @@ import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
   Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, KeySignature, Lyric, Measure, NavigationControl, Part,
-  PartGroup, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice,
+  PartGroup, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
 } from "../model.js";
 import {
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch,
@@ -249,7 +249,18 @@ function parseOrnaments(note: XmlElement): readonly string[] {
   return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => {
     if (typeof node === "string") return [];
     const name = localName(node.name);
+    if (name === "wavy-line") return [];
+    if (name === "trill-mark") return ["trill"];
     return [name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name];
+  }));
+}
+
+function parseWavyLines(note: XmlElement): readonly WavyLine[] {
+  return children(child(note, "notations"), "ornaments").flatMap((ornaments) => children(ornaments, "wavy-line").flatMap((line) => {
+    const type = attribute(line, "type");
+    if (type !== "start" && type !== "continue" && type !== "stop") return [];
+    const number = attribute(line, "number");
+    return [{ type, ...(number === undefined ? {} : { number: positive(number, 1) }) }];
   }));
 }
 
@@ -330,6 +341,7 @@ function noteToEvent(
   const dynamics = parseDynamicMarks(note);
   const articulations = parseArticulations(note);
   const ornaments = parseOrnaments(note);
+  const wavyLines = parseWavyLines(note);
   const explicitStem = textAt(note, "stem");
   const drumDisplay = child(note, "unpitched") === undefined
     ? undefined
@@ -351,6 +363,7 @@ function noteToEvent(
     ...(dynamics.length === 0 ? {} : { dynamics }),
     ...(articulations.length === 0 ? {} : { articulations }),
     ...(ornaments.length === 0 ? {} : { ornaments }),
+    ...(wavyLines.length === 0 ? {} : { wavyLines }),
     ...(stem === "up" || stem === "down" ? { stem } : {}),
     ...(notehead === undefined ? {} : { notehead }),
     ...(beam === undefined ? {} : { beam }),
@@ -376,6 +389,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
+      ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
@@ -397,6 +411,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
+      ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),

@@ -685,6 +685,17 @@ format-matrix checks are in the suite.
 - `includeHeader: false` suppresses every metadata mark, including the
   copyright.
 
+## 5ay. 2026-12-08 wavy-line and trill extension
+
+- **MusicXML `<wavy-line>` is read.** A note or chord carries its
+  `start`/`continue`/`stop` records and `number`; `<trill-mark>` maps to the
+  `trill` ornament instead of leaking the raw element name.
+- **The extension is a span.** A `start` pairs with the next matching `stop`;
+  without a stop it closes after the last event in the measure. The span is
+  split at a system break and each segment draws its own wave.
+- The renderer emits `data-span="wavy"` paths with a fixed wave amplitude, so
+  a trill reads as a trill rather than an ornament glyph alone.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

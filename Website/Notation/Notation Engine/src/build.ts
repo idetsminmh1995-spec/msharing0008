@@ -4,7 +4,7 @@ import { writtenDurationToFraction, type DurationBase, type TupletRatio, type Wr
 import type {
   Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
-  Slur, Staff, Tempo, Tie, TimeSignature, Voice,
+  Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
 } from "./model.js";
 import { SCHEMA_VERSION } from "./model.js";
 
@@ -73,6 +73,7 @@ export interface NoteInput {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly stem?: NoteEvent["stem"];
   readonly notehead?: string;
@@ -101,6 +102,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
+    ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
     ...(input.notehead === undefined ? {} : { notehead: input.notehead }),
@@ -132,6 +134,7 @@ export interface ChordInput {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly slur?: Slur;
   readonly stem?: ChordEvent["stem"];
@@ -164,6 +167,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
+    ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.slur === undefined ? {} : { slur: input.slur }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),

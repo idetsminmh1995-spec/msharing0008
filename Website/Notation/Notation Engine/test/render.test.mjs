@@ -342,3 +342,41 @@ test("subtitle, lyricist and copyright occupy their own header positions", () =>
   const hidden = renderScore(score, { glyphs, layout: { includeHeader: false } });
   assert.equal(hidden.layout.symbols.some((symbol) => symbol.kind === "subtitle"), false);
 });
+
+test("a trill wavy-line renders as a wave and closes at the measure end without a stop", () => {
+  const first = makeNote({
+    id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4),
+    ornaments: ["trill"], wavyLines: [{ type: "start", number: 1 }],
+  });
+  const second = makeNote({ id: "n2", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) });
+  const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [first, second] })] });
+  const result = renderScore(makeScoreWith([measure]), { glyphs, title: "Trill" });
+  const wavy = result.layout.spans.filter((span) => span.kind === "wavy");
+  assert.equal(wavy.length, 1);
+  assert.ok(wavy[0].x2 > wavy[0].x1);
+  assert.match(result.svg, /data-span="wavy"/);
+  assert.match(result.svg, /<path data-span="wavy" d="M /);
+});
+
+test("a trill wavy-line split by a system break becomes one wave per system", () => {
+  const m1 = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), ornaments: ["trill"], wavyLines: [{ type: "start", number: 1 }] })] })],
+  });
+  const m2 = makeMeasure({
+    id: "m2", number: "2", attributes,
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })],
+  });
+  const m3 = makeMeasure({
+    id: "m3", number: "3", attributes,
+    voices: [makeVoice({ id: "v3", number: 1, events: [makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), wavyLines: [{ type: "stop", number: 1 }] })] })],
+  });
+  const result = renderScore(makeScoreWith([m1, m2, m3]), {
+    glyphs,
+    title: "Wavy split",
+    layout: { pageWidth: 40, pageHeight: 200, margin: 4 },
+  });
+  assert.equal(result.layout.systems.length, 3);
+  assert.equal(result.layout.spans.filter((span) => span.kind === "wavy").length, 2);
+  assert.equal((result.svg.match(/data-span="wavy"/g) ?? []).length, 2);
+});

@@ -1389,3 +1389,10 @@ Production pages load `notation-engine-public.js?v=2026-12-08bw`.
 Notation Engine now renders subtitle, lyricist and copyright metadata, and
 reads them from MusicXML credits, creators and rights. Engine tests are
 **134/134**. Production pages load `notation-engine-public.js?v=2026-12-08bx`.
+
+## 2026-12-08 — Wavy-line and trill extension
+
+Notation Engine now parses MusicXML wavy-line records, pairs trill extensions
+by number, closes an unmatched line at the measure end, and draws the wave
+across system breaks. Engine tests are **137/137**.
+Production pages load `notation-engine-public.js?v=2026-12-08by`.

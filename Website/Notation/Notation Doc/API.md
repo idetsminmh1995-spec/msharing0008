@@ -81,11 +81,13 @@ layoutScore(score, options?): LayoutResult
 - `chordSymbols` — stable source ID, display value and above-staff x/y
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
+- `spans` — tie, slur and `wavy` trill-extension spans, split across systems
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
 - `beams`, `spans` (ties/slurs, including chord tone ties), `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style, repeat metadata and `endings`
 - `symbols` — header metadata (`title`, `subtitle`, `lyricist`, `composer`,
   `copyright`) plus clefs, times, tempos and measure numbers
+- note/chord `wavyLines` — MusicXML `<wavy-line>` records with type and number
 - `diagnostics`
 
 Systems justify to the page width. Grand staves draw one brace per system;

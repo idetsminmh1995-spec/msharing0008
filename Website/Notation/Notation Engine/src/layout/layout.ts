@@ -831,6 +831,37 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
+  for (const event of eventModels.values()) {
+    const model = event.event;
+    if (model.kind !== "note" && model.kind !== "chord") continue;
+    const layout = eventLayouts.get(model.id);
+    if (layout === undefined) continue;
+    for (const line of model.wavyLines ?? []) {
+      if (line.type !== "start") continue;
+      const number = line.number ?? 1;
+      const next = findFollowing(eventModels, event, (candidate) => {
+        if (candidate.kind !== "note" && candidate.kind !== "chord") return false;
+        return (candidate.wavyLines ?? []).some((control) => control.type === "stop" && (control.number ?? 1) === number);
+      });
+      const y = Math.min(...layout.noteheads.map((head) => head.y)) - 2 * lineSpacing;
+      const target = next === undefined ? undefined : eventLayouts.get(next.event.id);
+      const system = systems[layout.systemIndex];
+      let x2 = layout.x + 2;
+      if (target !== undefined) x2 = target.x - 0.2;
+      else {
+        const sameMeasure = [...eventModels.values()]
+          .filter((candidate) => candidate.partId === event.partId && candidate.staffNumber === event.staffNumber && candidate.voiceNumber === event.voiceNumber && candidate.measureIndex === event.measureIndex)
+          .map((candidate) => eventLayouts.get(candidate.event.id))
+          .filter((value): value is EventLayout => value !== undefined);
+        const lastX = sameMeasure.length === 0 ? layout.x : Math.max(...sameMeasure.map((value) => value.x));
+        x2 = Math.min(system === undefined ? lastX + 1 : system.x + system.width - 0.5, lastX + 1);
+      }
+      if (x2 > layout.x + 0.2 || (target !== undefined && target.systemIndex > layout.systemIndex)) {
+        spans.push({ kind: "wavy", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: target?.sourceId ?? model.id, x1: layout.x + 0.8, y1: y, x2, y2: y, height: 0, fromSystemIndex: layout.systemIndex, toSystemIndex: target?.systemIndex ?? layout.systemIndex });
+      }
+    }
+  }
+
   for (const ids of beamBuckets.values()) {
     if (ids.length < 2) continue;
     const layouts = ids.map((id) => eventLayouts.get(id)).filter((value): value is EventLayout => value !== undefined);

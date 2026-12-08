@@ -229,7 +229,7 @@ export interface TupletLayout {
 }
 
 export interface SpanLayout {
-  readonly kind: "tie" | "slur";
+  readonly kind: "tie" | "slur" | "wavy";
   readonly pageIndex?: number;
   readonly fromSourceId: string;
   readonly toSourceId: string;

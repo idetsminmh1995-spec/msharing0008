@@ -295,10 +295,27 @@ function tupletSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   return parts.join("");
 }
 
+function wavyLinePath(x1: number, y1: number, x2: number, y2: number): string {
+  const width = x2 - x1;
+  const cycles = Math.max(1, Math.round(Math.abs(width) / 1.1));
+  const steps = Math.max(8, cycles * 8);
+  const points: string[] = [];
+  for (let index = 0; index <= steps; index += 1) {
+    const t = index / steps;
+    points.push(`${index === 0 ? "M" : "L"} ${number(x1 + width * t)} ${number(y1 + (y2 - y1) * t + Math.sin(t * cycles * Math.PI * 2) * 0.28)}`);
+  }
+  return points.join(" ");
+}
+
 function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const span of layout.spans) {
     if (span.pageIndex !== undefined && span.pageIndex !== pageIndex) continue;
+    if (span.kind === "wavy") {
+      if (span.x2 <= span.x1) continue;
+      parts.push(`<path data-span="wavy" d="${wavyLinePath(span.x1, span.y1, span.x2, span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
+      continue;
+    }
     const mid = (span.x1 + span.x2) / 2;
     const controlY = Math.min(span.y1, span.y2) - span.height;
     parts.push(`<path d="M ${number(span.x1)} ${number(span.y1)} Q ${number(mid)} ${number(controlY)} ${number(span.x2)} ${number(span.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
