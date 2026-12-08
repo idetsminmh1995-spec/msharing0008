@@ -1477,3 +1477,17 @@ Editor round trip. Production pages load
 
 Verification: Notation Engine `npm run verify` **155/155**, Writer workspace
 **18/18**, and `release:check` green for Engine, Writer and Video.
+
+## 2026-12-08 — P4 direction spanners
+
+The deployed engine now reads non-arpeggiate brackets, octave shifts and
+pedals. Non-arpeggiate draws a square bracket; octave shifts draw an
+`8va`/`8vb`/`15ma`/`15mb` bracket; pedals draw a `Ped.` … `*` line. The
+Writer adapter carries the new event and direction fields through the
+Editor round trip.
+
+Production pages load `notation-engine-public.js?v=c5a4fb8abd2e` and
+`writer-score-adapter.js?v=07e06e030222`.
+
+Verification: Notation Engine `npm run verify` **157/157**, Writer workspace
+**18/18**, `release:check` green.

@@ -16529,6 +16529,7 @@ var MSharingNotationEngine = (() => {
       ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
       ...input.arpeggio === void 0 ? {} : { arpeggio: input.arpeggio },
+      ...input.nonArpeggiate === void 0 ? {} : { nonArpeggiate: input.nonArpeggiate },
       ...input.tremolo === void 0 ? {} : { tremolo: input.tremolo },
       ...input.glissando === void 0 ? {} : { glissando: input.glissando },
       ...input.stem === void 0 ? {} : { stem: input.stem },
@@ -16572,6 +16573,7 @@ var MSharingNotationEngine = (() => {
       ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
       ...input.arpeggio === void 0 ? {} : { arpeggio: input.arpeggio },
+      ...input.nonArpeggiate === void 0 ? {} : { nonArpeggiate: input.nonArpeggiate },
       ...input.tremolo === void 0 ? {} : { tremolo: input.tremolo },
       ...input.glissando === void 0 ? {} : { glissando: input.glissando },
       ...input.slur === void 0 ? {} : { slur: input.slur },
@@ -17394,6 +17396,8 @@ var MSharingNotationEngine = (() => {
     const entryHeightByKey = /* @__PURE__ */ new Map();
     for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryHeights[index]);
     const lastTempoByStaff = /* @__PURE__ */ new Map();
+    const octaveStarts = /* @__PURE__ */ new Map();
+    const pedalStarts = /* @__PURE__ */ new Map();
     for (const measureIndexes of groups) {
       const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
       const firstMeasureIndex = measureIndexes[0];
@@ -17560,6 +17564,93 @@ var MSharingNotationEngine = (() => {
           const spacingFraction = (position) => spacingFractions.get(fractionKey(position)) ?? fractionToNumber(position);
           for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
             if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
+            const directionX = measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2);
+            if (direction.kind === "ottava" && direction.octaveShift !== void 0) {
+              const shift = direction.octaveShift;
+              const number2 = shift.number ?? 1;
+              const key2 = `${entry.partId}:${number2}`;
+              if (shift.type === "up" || shift.type === "down") {
+                octaveStarts.set(key2, {
+                  x: directionX,
+                  y: shift.type === "up" ? staffTop - 4 * lineSpacing : staffTop + 8 * lineSpacing,
+                  pageIndex,
+                  systemIndex,
+                  size: shift.size,
+                  direction: shift.type
+                });
+              } else if (shift.type === "stop") {
+                const start = octaveStarts.get(key2);
+                if (start === void 0) {
+                  diagnostics.push({ code: "UNMATCHED_OCTAVE_SHIFT_STOP", severity: "warning", message: "An octave shift stop has no matching start" });
+                } else {
+                  octaveStarts.delete(key2);
+                  const label = start.size >= 15 ? start.direction === "up" ? "15ma" : "15mb" : start.direction === "up" ? "8va" : "8vb";
+                  spans.push({
+                    kind: "ottava",
+                    text: label,
+                    pageIndex: start.pageIndex,
+                    fromSourceId: `ottava-${entry.partId}-${number2}`,
+                    toSourceId: `ottava-${entry.partId}-${number2}`,
+                    x1: start.x,
+                    y1: start.y,
+                    x2: directionX,
+                    y2: start.y,
+                    height: 0,
+                    fromSystemIndex: start.systemIndex,
+                    toSystemIndex: systemIndex
+                  });
+                }
+              }
+              continue;
+            }
+            if (direction.kind === "pedal" && direction.pedal !== void 0) {
+              const pedal = direction.pedal;
+              const number2 = pedal.number ?? 1;
+              const key2 = `${entry.partId}:${number2}`;
+              const pedalY = staffTop + 9 * lineSpacing;
+              if (pedal.type === "start" || pedal.type === "change") {
+                const previous = pedalStarts.get(key2);
+                if (pedal.type === "change" && previous !== void 0) {
+                  spans.push({
+                    kind: "pedal",
+                    text: "Ped.",
+                    pageIndex: previous.pageIndex,
+                    fromSourceId: `pedal-${entry.partId}-${number2}`,
+                    toSourceId: `pedal-${entry.partId}-${number2}`,
+                    x1: previous.x,
+                    y1: previous.y,
+                    x2: directionX,
+                    y2: previous.y,
+                    height: 0,
+                    fromSystemIndex: previous.systemIndex,
+                    toSystemIndex: systemIndex
+                  });
+                }
+                pedalStarts.set(key2, { x: directionX, y: pedalY, pageIndex, systemIndex });
+              } else if (pedal.type === "stop") {
+                const start = pedalStarts.get(key2);
+                if (start === void 0) {
+                  diagnostics.push({ code: "UNMATCHED_PEDAL_STOP", severity: "warning", message: "A pedal stop has no matching start" });
+                } else {
+                  pedalStarts.delete(key2);
+                  spans.push({
+                    kind: "pedal",
+                    text: "Ped.",
+                    pageIndex: start.pageIndex,
+                    fromSourceId: `pedal-${entry.partId}-${number2}`,
+                    toSourceId: `pedal-${entry.partId}-${number2}`,
+                    x1: start.x,
+                    y1: start.y,
+                    x2: directionX,
+                    y2: start.y,
+                    height: 0,
+                    fromSystemIndex: start.systemIndex,
+                    toSystemIndex: systemIndex
+                  });
+                }
+              }
+              continue;
+            }
             const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : void 0;
             const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
             symbols.push({
@@ -17736,6 +17827,12 @@ var MSharingNotationEngine = (() => {
                 y1: Math.min(...noteheads.map((head) => head.y)) - 0.8,
                 y2: Math.max(...noteheads.map((head) => head.y)) + 0.8
               };
+              const nonArpeggiateLayout = event.nonArpeggiate === void 0 ? void 0 : {
+                direction: event.nonArpeggiate.direction ?? "up",
+                x: x2 - 2.6 * lineSpacing,
+                y1: Math.min(...noteheads.map((head) => head.y)) - 0.8,
+                y2: Math.max(...noteheads.map((head) => head.y)) + 0.8
+              };
               const tremoloLayout = tremolo === void 0 ? void 0 : {
                 marks: tremolo.marks,
                 type: tremolo.type,
@@ -17767,6 +17864,7 @@ var MSharingNotationEngine = (() => {
                 ...fretTexts.length === 0 ? {} : { fretTexts },
                 ...event.graceSlash === true ? { graceSlash: true } : {},
                 ...arpeggioLayout === void 0 ? {} : { arpeggio: arpeggioLayout },
+                ...nonArpeggiateLayout === void 0 ? {} : { nonArpeggiate: nonArpeggiateLayout },
                 ...tremoloLayout === void 0 ? {} : { tremolo: tremoloLayout }
               };
               events.push(eventLayout);
@@ -17919,6 +18017,14 @@ var MSharingNotationEngine = (() => {
         if (layout === void 0) continue;
         replaceEvent(id, { ...layout, flags: [] });
       }
+    }
+    for (const [key, start] of octaveStarts) {
+      diagnostics.push({ code: "UNMATCHED_OCTAVE_SHIFT_START", severity: "warning", message: `Octave shift ${key} has no matching stop` });
+      void start;
+    }
+    for (const [key, start] of pedalStarts) {
+      diagnostics.push({ code: "UNMATCHED_PEDAL_START", severity: "warning", message: `Pedal ${key} has no matching stop` });
+      void start;
     }
     for (const event of eventModels.values()) {
       const model = event.event;
@@ -18443,6 +18549,10 @@ var MSharingNotationEngine = (() => {
       return "";
     }
   }
+  function nonArpeggiateSvg(nonArpeggiate, ink) {
+    const hook = 0.6;
+    return `<path data-non-arpeggiate="${nonArpeggiate.direction}" d="M ${number(nonArpeggiate.x + hook)} ${number(nonArpeggiate.y1)} L ${number(nonArpeggiate.x)} ${number(nonArpeggiate.y1)} L ${number(nonArpeggiate.x)} ${number(nonArpeggiate.y2)} L ${number(nonArpeggiate.x + hook)} ${number(nonArpeggiate.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`;
+  }
   function eventSvg(layout, pageIndex, provider, ink) {
     const parts = [];
     const sourceMap = [];
@@ -18476,6 +18586,7 @@ var MSharingNotationEngine = (() => {
         }
       }
       if (event.arpeggio !== void 0) body.push(arpeggioSvg(provider, event.arpeggio, ink));
+      if (event.nonArpeggiate !== void 0) body.push(nonArpeggiateSvg(event.nonArpeggiate, ink));
       if (event.tremolo?.type === "single") {
         const marks = Math.max(1, Math.min(8, event.tremolo.marks));
         body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
@@ -18603,6 +18714,23 @@ var MSharingNotationEngine = (() => {
     const parts = [];
     for (const span of layout.spans) {
       if (span.pageIndex !== void 0 && span.pageIndex !== pageIndex) continue;
+      if (span.kind === "ottava") {
+        if (span.x2 <= span.x1) continue;
+        const hook = 0.7;
+        const hookDirection = span.text?.endsWith("b") === true ? -1 : 1;
+        parts.push(`<g data-span="ottava"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+        parts.push(`<line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x1)}" y2="${number(span.y1 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+        parts.push(`<line x1="${number(span.x2)}" y1="${number(span.y2)}" x2="${number(span.x2)}" y2="${number(span.y2 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+        parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.35)}" font-size="1.2" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text ?? "8va")}</text></g>`);
+        continue;
+      }
+      if (span.kind === "pedal") {
+        if (span.x2 <= span.x1) continue;
+        parts.push(`<g data-span="pedal"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+        parts.push(`<text x="${number(span.x1)}" y="${number(span.y1 - 0.3)}" font-size="1.2" fill="${escapeXml(ink)}">Ped.</text>`);
+        parts.push(`<text x="${number(span.x2)}" y="${number(span.y2 - 0.3)}" font-size="1.2" text-anchor="end" fill="${escapeXml(ink)}">*</text></g>`);
+        continue;
+      }
       if (span.kind === "tremolo") {
         if (span.x2 <= span.x1) continue;
         const marks = Math.max(1, Math.min(8, span.marks ?? 3));
@@ -20736,7 +20864,7 @@ var MSharingNotationEngine = (() => {
   function parseFermata(note) {
     return children(child(note, "notations"), "fermata").map(() => "fermata");
   }
-  var UNSUPPORTED_NOTE_NOTATIONS = /* @__PURE__ */ new Set(["non-arpeggiate", "other-notation"]);
+  var UNSUPPORTED_NOTE_NOTATIONS = /* @__PURE__ */ new Set(["other-notation"]);
   function reportUnsupportedNotations(note, diagnostics) {
     const notations = child(note, "notations");
     if (notations === void 0) return;
@@ -20786,6 +20914,16 @@ var MSharingNotationEngine = (() => {
     if (arpeggio === void 0) return void 0;
     const direction = attribute(arpeggio, "direction");
     const number2 = attribute(arpeggio, "number");
+    return {
+      ...direction === "up" || direction === "down" ? { direction } : {},
+      ...number2 === void 0 ? {} : { number: positive(number2, 1) }
+    };
+  }
+  function parseNonArpeggiate(note) {
+    const bracket = children(child(note, "notations"), "non-arpeggiate")[0];
+    if (bracket === void 0) return void 0;
+    const direction = attribute(bracket, "direction");
+    const number2 = attribute(bracket, "number");
     return {
       ...direction === "up" || direction === "down" ? { direction } : {},
       ...number2 === void 0 ? {} : { number: positive(number2, 1) }
@@ -20859,6 +20997,7 @@ var MSharingNotationEngine = (() => {
     const articulations = [.../* @__PURE__ */ new Set([...parseArticulations2(note), ...parseFermata(note)])];
     const ornaments = parseOrnaments(note);
     const arpeggio = parseArpeggio(note);
+    const nonArpeggiate = parseNonArpeggiate(note);
     const tremolo = parseTremolo(note);
     const glissando = parseGlissando(note);
     reportUnsupportedNotations(note, diagnostics);
@@ -20885,6 +21024,7 @@ var MSharingNotationEngine = (() => {
       ...ornaments.length === 0 ? {} : { ornaments },
       ...wavyLines.length === 0 ? {} : { wavyLines },
       ...arpeggio === void 0 ? {} : { arpeggio },
+      ...nonArpeggiate === void 0 ? {} : { nonArpeggiate },
       ...tremolo === void 0 ? {} : { tremolo },
       ...glissando === void 0 ? {} : { glissando },
       ...stem === "up" || stem === "down" ? { stem } : {},
@@ -20916,6 +21056,7 @@ var MSharingNotationEngine = (() => {
         ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+        ...(existing.nonArpeggiate ?? next.nonArpeggiate) === void 0 ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
         ...(existing.tremolo ?? next.tremolo) === void 0 ? {} : { tremolo: existing.tremolo ?? next.tremolo },
         ...(existing.glissando ?? next.glissando) === void 0 ? {} : { glissando: existing.glissando ?? next.glissando },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
@@ -20943,6 +21084,7 @@ var MSharingNotationEngine = (() => {
         ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+        ...(existing.nonArpeggiate ?? next.nonArpeggiate) === void 0 ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
         ...(existing.tremolo ?? next.tremolo) === void 0 ? {} : { tremolo: existing.tremolo ?? next.tremolo },
         ...(existing.glissando ?? next.glissando) === void 0 ? {} : { glissando: existing.glissando ?? next.glissando },
         ...existing.slur === void 0 ? {} : { slur: existing.slur },
@@ -20987,6 +21129,38 @@ var MSharingNotationEngine = (() => {
       if (perMinute !== void 0 && beatUnit !== void 0) {
         const value = Number(perMinute);
         if (Number.isFinite(value) && value > 0) return { tempo: makeTempo(value, positive(beatUnit, 4)) };
+      }
+    }
+    const octaveShift = child(type, "octave-shift");
+    if (octaveShift !== void 0) {
+      const shiftType = attribute(octaveShift, "type");
+      if (shiftType === "up" || shiftType === "down" || shiftType === "stop" || shiftType === "continue") {
+        const size = Math.max(8, positive(attribute(octaveShift, "size") ?? "8", 8));
+        const number2 = attribute(octaveShift, "number");
+        return {
+          direction: {
+            ...makeDirection("ottava", String(size)),
+            octaveShift: { type: shiftType, size, ...number2 === void 0 ? {} : { number: positive(number2, 1) } }
+          }
+        };
+      }
+    }
+    const pedal = child(type, "pedal");
+    if (pedal !== void 0) {
+      const pedalType = attribute(pedal, "type");
+      if (pedalType === "start" || pedalType === "stop" || pedalType === "continue" || pedalType === "change") {
+        const number2 = attribute(pedal, "number");
+        return {
+          direction: {
+            ...makeDirection("pedal", pedalType),
+            pedal: {
+              type: pedalType,
+              ...number2 === void 0 ? {} : { number: positive(number2, 1) },
+              ...attribute(pedal, "line") === "yes" ? { line: true } : {},
+              ...attribute(pedal, "sign") === "yes" ? { sign: true } : {}
+            }
+          }
+        };
       }
     }
     const dynamics = child(type, "dynamics");

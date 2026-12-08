@@ -317,7 +317,7 @@ test("MusicXML sound-only navigation becomes navigation controls", () => {
 });
 
 test("MusicXML fermata becomes an articulation and unsupported notation is reported", () => {
-  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><fermata/><non-arpeggiate/></notations></note></measure></part></score-partwise>`;
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><fermata/><other-notation/></notations></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
   assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].articulations, ["fermata"]);
   assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_NOTATION"));
@@ -442,4 +442,32 @@ test("MusicXML double tremolo becomes one tremolo span", () => {
   assert.equal(tremolo.length, 1);
   assert.equal(tremolo[0].marks, 3);
   assert.ok(tremolo[0].x2 > tremolo[0].x1);
+});
+
+test("MusicXML non-arpeggiate, octave shift and pedal reach the model and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">
+    <measure number="1"><attributes><divisions>4</divisions></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><non-arpeggiate direction="up"/></notations></note>
+      <direction><direction-type><octave-shift type="up" size="8" number="1"/></direction-type></direction>
+      <direction><direction-type><pedal type="start" number="1" line="yes"/></direction-type></direction>
+    </measure>
+    <measure number="2"><attributes><divisions>4</divisions></attributes>
+      <direction><direction-type><octave-shift type="stop" number="1"/></direction-type></direction>
+      <direction><direction-type><pedal type="stop" number="1"/></direction-type></direction>
+      <note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+    </measure>
+  </part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const measures = parsed.score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].voices[0].events[0].nonArpeggiate, { direction: "up" });
+  assert.equal(measures[0].directions?.find((direction) => direction.kind === "ottava")?.octaveShift?.type, "up");
+  assert.equal(measures[0].directions?.find((direction) => direction.kind === "pedal")?.pedal?.type, "start");
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.events[0].nonArpeggiate?.direction, "up");
+  const ottava = layout.spans.filter((span) => span.kind === "ottava");
+  const pedal = layout.spans.filter((span) => span.kind === "pedal");
+  assert.equal(ottava.length, 1);
+  assert.equal(ottava[0].text, "8va");
+  assert.equal(pedal.length, 1);
+  assert.equal(pedal[0].text, "Ped.");
 });

@@ -966,3 +966,24 @@ Verification: `npm run verify` passes **155/155** tests. The new reader tests
 cover arpeggio, single/double tremolo, breath mark and wavy glissando; the
 render tests check the arpeggio/tremolo/glissando SVG markers. Writer
 workspace suite passes **18/18**.
+
+## 2026-12-08 — P4 direction spanners: non-arpeggiate, ottava and pedal
+
+- **Non-arpeggiate** — `<non-arpeggiate direction="up|down">` becomes
+  `nonArpeggiate` on the note/chord and draws a square bracket left of the
+  chord, with `data-non-arpeggiate`. The unsupported set is now only
+  `<other-notation>`.
+- **Ottava** — `<octave-shift type="up|down" size="8|15" number="N">` and
+  its `stop` pair become an `ottava` span. The label is `8va`/`8vb` or
+  `15ma`/`15mb`; the bracket is above the staff for `up` and below for
+  `down`. A stop without a start gets `UNMATCHED_OCTAVE_SHIFT_STOP`; an
+  unclosed start gets `UNMATCHED_OCTAVE_SHIFT_START`.
+- **Pedal** — `<pedal type="start|stop|change" number="N">` pairs become a
+  `pedal` span below the staff, labelled `Ped.` and `*`. A stop without a
+  start gets `UNMATCHED_PEDAL_STOP`; an unclosed start gets
+  `UNMATCHED_PEDAL_START`.
+- **Writer round-trip** — `nonArpeggiate`, `octaveShift` and `pedal` are
+  carried through `toWriterDocument()`/`toCanonicalScore()`.
+
+Verification: `npm run verify` passes **157/157** tests; Writer workspace
+passes **18/18**.

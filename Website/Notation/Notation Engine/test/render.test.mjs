@@ -432,3 +432,35 @@ test("a double tremolo draws one beam with its stroke count", () => {
   assert.equal((result.svg.match(/data-span="tremolo"/g) ?? []).length, 1);
   assert.ok((result.svg.match(/<line x1=/g)?.length ?? 0) >= 4);
 });
+
+test("non-arpeggiate, ottava and pedal draw their bracket and spanners", () => {
+  const chord = makeChord({
+    id: "c1", position: fraction(0, 4), writtenDuration: quarter,
+    pitches: [makePitch("C", 0, 4), makePitch("E", 0, 4)], nonArpeggiate: { direction: "up" },
+  });
+  const m1 = makeMeasure({
+    id: "m1", number: "1", attributes,
+    directions: [
+      { id: "o1", position: fraction(0, 4), kind: "ottava", value: "8", octaveShift: { type: "up", size: 8, number: 1 } },
+      { id: "p1", position: fraction(0, 4), kind: "pedal", value: "start", pedal: { type: "start", number: 1, line: true } },
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [chord] })],
+  });
+  const m2 = makeMeasure({
+    id: "m2", number: "2", attributes,
+    directions: [
+      { id: "o2", position: fraction(0, 4), kind: "ottava", value: "8", octaveShift: { type: "stop", size: 8, number: 1 } },
+      { id: "p2", position: fraction(0, 4), kind: "pedal", value: "stop", pedal: { type: "stop", number: 1 } },
+    ],
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })],
+  });
+  const result = renderScore(makeScoreWith([m1, m2]), { glyphs, title: "P4" });
+  assert.equal(result.layout.events[0].nonArpeggiate?.direction, "up");
+  assert.equal(result.layout.spans.filter((span) => span.kind === "ottava").length, 1);
+  assert.equal(result.layout.spans.filter((span) => span.kind === "pedal").length, 1);
+  assert.match(result.svg, /data-non-arpeggiate="up"/);
+  assert.match(result.svg, /data-span="ottava"/);
+  assert.match(result.svg, /data-span="pedal"/);
+  assert.match(result.svg, /8va/);
+  assert.match(result.svg, /Ped\./);
+});

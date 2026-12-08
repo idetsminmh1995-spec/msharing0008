@@ -78,6 +78,11 @@ export interface Arpeggio {
   readonly number?: number;
 }
 
+export interface NonArpeggio {
+  readonly direction?: "up" | "down";
+  readonly number?: number;
+}
+
 export interface Tremolo {
   readonly marks: number;
   readonly type: "single" | "start" | "stop";
@@ -115,6 +120,7 @@ export interface NoteEvent extends BaseEvent {
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
+  readonly nonArpeggiate?: NonArpeggio;
   readonly tremolo?: Tremolo;
   readonly glissando?: Glissando;
   readonly stem?: "up" | "down";
@@ -145,6 +151,7 @@ export interface ChordEvent extends BaseEvent {
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
+  readonly nonArpeggiate?: NonArpeggio;
   readonly tremolo?: Tremolo;
   readonly glissando?: Glissando;
   readonly stem?: "up" | "down";
@@ -186,12 +193,27 @@ export interface Barline {
 
 export type VerticalPlacement = "above" | "below";
 
+export interface OctaveShift {
+  readonly type: "up" | "down" | "stop" | "continue";
+  readonly size: number;
+  readonly number?: number;
+}
+
+export interface Pedal {
+  readonly type: "start" | "stop" | "continue" | "change";
+  readonly number?: number;
+  readonly line?: boolean;
+  readonly sign?: boolean;
+}
+
 export interface Direction {
   readonly id: string;
   readonly position: Fraction;
-  readonly kind: "tempo" | "dynamic" | "text" | "rehearsal" | "hairpin";
+  readonly kind: "tempo" | "dynamic" | "text" | "rehearsal" | "hairpin" | "ottava" | "pedal";
   readonly value: string;
   readonly placement?: VerticalPlacement;
+  readonly octaveShift?: OctaveShift;
+  readonly pedal?: Pedal;
 }
 
 export interface ChordSymbol {

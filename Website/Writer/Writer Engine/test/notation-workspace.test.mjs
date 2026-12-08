@@ -243,13 +243,17 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
     pitches: [engine.makePitch("E", 0, 4), engine.makePitch("G", 0, 4)],
     toneStrings: [1, 2], toneFrets: [3, 5], toneTies: [{ start: true }, undefined],
     soundingPitches: [engine.makePitch("F", 0, 4), engine.makePitch("A", 0, 4)],
-    cue: true, noteSize: 0.9, grace: true, wavyLines: [{ type: "stop", number: 1 }],
+    cue: true, noteSize: 0.9, grace: true, wavyLines: [{ type: "stop", number: 1 }], nonArpeggiate: { direction: "up" },
   });
   const measure = engine.makeMeasure({
     id: "m1", number: "1", attributes, layoutBreak: "page", multiMeasureRest: 4,
     voices: [engine.makeVoice({ id: "v1", number: 1, events: [note, chord] })],
     barlines: [engine.makeBarline({ location: "right", repeat: { direction: "backward", times: 2 }, endings: [{ number: "1", type: "start" }, { number: "1", type: "stop" }] })],
-    directions: [{ id: "d1", position: engine.fraction(0, 4), kind: "hairpin", value: "crescendo", placement: "below" }],
+    directions: [
+      { id: "d1", position: engine.fraction(0, 4), kind: "hairpin", value: "crescendo", placement: "below" },
+      { id: "d2", position: engine.fraction(0, 4), kind: "ottava", value: "8", octaveShift: { type: "up", size: 8, number: 1 } },
+      { id: "d3", position: engine.fraction(0, 4), kind: "pedal", value: "start", pedal: { type: "start", number: 1, line: true } },
+    ],
     chordSymbols: [{ id: "cs1", position: engine.fraction(0, 4), value: "Cm/G", placement: "below" }],
     navigation: [{ kind: "segno", position: engine.fraction(0, 4) }],
   });
@@ -271,6 +275,9 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   assert.equal(roundTripMeasure.navigation?.[0].kind, "segno");
   assert.equal(roundTripMeasure.chordSymbols?.[0].value, "Cm/G");
   assert.equal(roundTripMeasure.chordSymbols?.[0].placement, "below");
+  assert.deepEqual(roundTripMeasure.voices[0].events[1].nonArpeggiate, { direction: "up" });
+  assert.equal(roundTripMeasure.directions?.find((direction) => direction.kind === "ottava")?.octaveShift?.type, "up");
+  assert.equal(roundTripMeasure.directions?.find((direction) => direction.kind === "pedal")?.pedal?.type, "start");
   assert.equal(roundTripMeasure.layoutBreak, "page");
   assert.equal(roundTripMeasure.multiMeasureRest, 4);
   assert.equal(canonical.instruments[0].midiProgram, 0);

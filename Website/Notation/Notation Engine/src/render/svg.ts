@@ -192,6 +192,11 @@ function arpeggioSvg(provider: GlyphProvider, arpeggio: NonNullable<LayoutResult
   }
 }
 
+function nonArpeggiateSvg(nonArpeggiate: NonNullable<LayoutResult["events"][number]["nonArpeggiate"]>, ink: string): string {
+  const hook = 0.6;
+  return `<path data-non-arpeggiate="${nonArpeggiate.direction}" d="M ${number(nonArpeggiate.x + hook)} ${number(nonArpeggiate.y1)} L ${number(nonArpeggiate.x)} ${number(nonArpeggiate.y1)} L ${number(nonArpeggiate.x)} ${number(nonArpeggiate.y2)} L ${number(nonArpeggiate.x + hook)} ${number(nonArpeggiate.y2)}" fill="none" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`;
+}
+
 function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): { svg: string; sourceMap: RenderSourceEntry[] } {
   const parts: string[] = [];
   const sourceMap: RenderSourceEntry[] = [];
@@ -225,6 +230,7 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       }
     }
     if (event.arpeggio !== undefined) body.push(arpeggioSvg(provider, event.arpeggio, ink));
+    if (event.nonArpeggiate !== undefined) body.push(nonArpeggiateSvg(event.nonArpeggiate, ink));
     if (event.tremolo?.type === "single") {
       const marks = Math.max(1, Math.min(8, event.tremolo.marks));
       body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
@@ -358,6 +364,23 @@ function spanSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const span of layout.spans) {
     if (span.pageIndex !== undefined && span.pageIndex !== pageIndex) continue;
+    if (span.kind === "ottava") {
+      if (span.x2 <= span.x1) continue;
+      const hook = 0.7;
+      const hookDirection = span.text?.endsWith("b") === true ? -1 : 1;
+      parts.push(`<g data-span="ottava"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x1)}" y2="${number(span.y1 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<line x1="${number(span.x2)}" y1="${number(span.y2)}" x2="${number(span.x2)}" y2="${number(span.y2 + hook * hookDirection)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<text x="${number((span.x1 + span.x2) / 2)}" y="${number(Math.min(span.y1, span.y2) - 0.35)}" font-size="1.2" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(span.text ?? "8va")}</text></g>`);
+      continue;
+    }
+    if (span.kind === "pedal") {
+      if (span.x2 <= span.x1) continue;
+      parts.push(`<g data-span="pedal"><line x1="${number(span.x1)}" y1="${number(span.y1)}" x2="${number(span.x2)}" y2="${number(span.y2)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<text x="${number(span.x1)}" y="${number(span.y1 - 0.3)}" font-size="1.2" fill="${escapeXml(ink)}">Ped.</text>`);
+      parts.push(`<text x="${number(span.x2)}" y="${number(span.y2 - 0.3)}" font-size="1.2" text-anchor="end" fill="${escapeXml(ink)}">*</text></g>`);
+      continue;
+    }
     if (span.kind === "tremolo") {
       if (span.x2 <= span.x1) continue;
       const marks = Math.max(1, Math.min(8, span.marks ?? 3));

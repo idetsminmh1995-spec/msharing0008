@@ -3,7 +3,7 @@ import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type {
   Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, Glissando, Instrument, KeySignature, Lyric,
-  Measure, MeasureAttributes, NavigationControl, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
+  Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
   Slur, Staff, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
 import { SCHEMA_VERSION } from "./model.js";
@@ -76,6 +76,7 @@ export interface NoteInput {
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
+  readonly nonArpeggiate?: NonArpeggio;
   readonly tremolo?: Tremolo;
   readonly glissando?: Glissando;
   readonly stem?: NoteEvent["stem"];
@@ -108,6 +109,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.arpeggio === undefined ? {} : { arpeggio: input.arpeggio }),
+    ...(input.nonArpeggiate === undefined ? {} : { nonArpeggiate: input.nonArpeggiate }),
     ...(input.tremolo === undefined ? {} : { tremolo: input.tremolo }),
     ...(input.glissando === undefined ? {} : { glissando: input.glissando }),
     ...(input.stem === undefined ? {} : { stem: input.stem }),
@@ -143,6 +145,7 @@ export interface ChordInput {
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
+  readonly nonArpeggiate?: NonArpeggio;
   readonly tremolo?: Tremolo;
   readonly glissando?: Glissando;
   readonly slur?: Slur;
@@ -181,6 +184,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.arpeggio === undefined ? {} : { arpeggio: input.arpeggio }),
+    ...(input.nonArpeggiate === undefined ? {} : { nonArpeggiate: input.nonArpeggiate }),
     ...(input.tremolo === undefined ? {} : { tremolo: input.tremolo }),
     ...(input.glissando === undefined ? {} : { glissando: input.glissando }),
     ...(input.slur === undefined ? {} : { slur: input.slur }),

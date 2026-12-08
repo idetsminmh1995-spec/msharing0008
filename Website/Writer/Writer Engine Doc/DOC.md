@@ -303,3 +303,12 @@ The published adapter is `writer-score-adapter.js?v=0278aa18af40`.
 
 Verification: Writer workspace suite passes **18/18**; Notation Engine
 `npm run verify` passes **155/155**.
+
+## 2026-12-08 — P4 direction spanners round-trip
+
+The Writer adapter now keeps `nonArpeggiate` on note/chord events and
+`octaveShift`/`pedal` on directions. The published adapter is
+`writer-score-adapter.js?v=07e06e030222`.
+
+Verification: Writer workspace **18/18**, Notation Engine `npm run verify`
+**157/157**.

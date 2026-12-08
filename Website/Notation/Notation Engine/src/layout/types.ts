@@ -144,6 +144,7 @@ export interface EventLayout {
   readonly fretTexts?: readonly FretTextLayout[];
   readonly graceSlash?: boolean;
   readonly arpeggio?: { readonly direction: "up" | "down"; readonly x: number; readonly y1: number; readonly y2: number };
+  readonly nonArpeggiate?: { readonly direction: "up" | "down"; readonly x: number; readonly y1: number; readonly y2: number };
   readonly tremolo?: { readonly marks: number; readonly type: "single" | "start" | "stop"; readonly x: number; readonly y: number };
 }
 
@@ -234,7 +235,7 @@ export interface TupletLayout {
 }
 
 export interface SpanLayout {
-  readonly kind: "tie" | "slur" | "wavy" | "glissando" | "tremolo";
+  readonly kind: "tie" | "slur" | "wavy" | "glissando" | "tremolo" | "ottava" | "pedal";
   readonly lineType?: "solid" | "wavy";
   readonly text?: string;
   readonly marks?: number;

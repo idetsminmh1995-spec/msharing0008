@@ -89,6 +89,7 @@ function eventOf(event, engine) {
     ...(event.graceSlash === true ? { graceSlash: true } : {}),
     ...(Array.isArray(event.wavyLines) && event.wavyLines.length > 0 ? { wavyLines: event.wavyLines } : {}),
     ...(event.arpeggio === undefined ? {} : { arpeggio: event.arpeggio }),
+    ...(event.nonArpeggiate === undefined ? {} : { nonArpeggiate: event.nonArpeggiate }),
     ...(event.tremolo === undefined ? {} : { tremolo: event.tremolo }),
     ...(event.glissando === undefined ? {} : { glissando: event.glissando }),
     ...(typeof event.string === "number" ? { string: event.string } : {}),
@@ -119,13 +120,15 @@ function eventOf(event, engine) {
 }
 
 function directionOf(direction, engine) {
-  const kind = ["tempo", "dynamic", "rehearsal", "hairpin"].includes(direction.kind) ? direction.kind : "text";
+  const kind = ["tempo", "dynamic", "rehearsal", "hairpin", "ottava", "pedal"].includes(direction.kind) ? direction.kind : "text";
   return {
     id: String(direction.id ?? "direction"),
     position: fractionOf(direction.onsetPosition, engine, { numerator: 0, denominator: 1 }),
     kind,
     value: String(direction.value ?? ""),
     ...(direction.placement === "above" || direction.placement === "below" ? { placement: direction.placement } : {}),
+    ...(direction.octaveShift === undefined ? {} : { octaveShift: direction.octaveShift }),
+    ...(direction.pedal === undefined ? {} : { pedal: direction.pedal }),
   };
 }
 
@@ -214,6 +217,10 @@ function writerEvent(event) {
     ...(event.lyrics === undefined ? {} : { lyrics: event.lyrics.map((lyric) => lyric.text), lyricSyllables: event.lyrics }),
     ...(event.slur?.start === true ? { slurStart: true } : {}),
     ...(event.slur?.stop === true ? { slurStop: true } : {}),
+    ...(event.arpeggio === undefined ? {} : { arpeggio: event.arpeggio }),
+    ...(event.nonArpeggiate === undefined ? {} : { nonArpeggiate: event.nonArpeggiate }),
+    ...(event.tremolo === undefined ? {} : { tremolo: event.tremolo }),
+    ...(event.glissando === undefined ? {} : { glissando: event.glissando }),
   };
   if (event.kind === "rest") return { kind: "rest", ...common };
   if (event.kind === "chord") {
@@ -245,9 +252,6 @@ function writerEvent(event) {
     ...(event.grace === true ? { grace: true } : {}),
     ...(event.graceSlash === true ? { graceSlash: true } : {}),
     ...(event.wavyLines === undefined ? {} : { wavyLines: event.wavyLines }),
-    ...(event.arpeggio === undefined ? {} : { arpeggio: event.arpeggio }),
-    ...(event.tremolo === undefined ? {} : { tremolo: event.tremolo }),
-    ...(event.glissando === undefined ? {} : { glissando: event.glissando }),
     ...(event.string === undefined ? {} : { string: event.string }),
     ...(event.fret === undefined ? {} : { fret: event.fret }),
   };
@@ -266,7 +270,7 @@ function writerMeasure(measure) {
     ...(measure.attributes?.clef === undefined ? {} : { clef: measure.attributes.clef }),
     ...(measure.attributes?.key === undefined ? {} : { keySignature: measure.attributes.key }),
     ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
-    ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position, ...(direction.placement === undefined ? {} : { placement: direction.placement }) })) }),
+    ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position, ...(direction.placement === undefined ? {} : { placement: direction.placement }), ...(direction.octaveShift === undefined ? {} : { octaveShift: direction.octaveShift }), ...(direction.pedal === undefined ? {} : { pedal: direction.pedal }) })) }),
     ...(measure.barlines === undefined ? {} : { barlines: measure.barlines }),
     ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, value: symbol.value, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major", ...(symbol.placement === undefined ? {} : { placement: symbol.placement }) })) }),
     ...(measure.navigation === undefined ? {} : { navigationControls: measure.navigation }),

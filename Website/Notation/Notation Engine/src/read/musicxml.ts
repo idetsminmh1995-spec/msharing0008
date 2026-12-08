@@ -249,7 +249,7 @@ function parseFermata(note: XmlElement): readonly string[] {
   return children(child(note, "notations"), "fermata").map(() => "fermata");
 }
 
-const UNSUPPORTED_NOTE_NOTATIONS = new Set(["non-arpeggiate", "other-notation"]);
+const UNSUPPORTED_NOTE_NOTATIONS = new Set(["other-notation"]);
 
 function reportUnsupportedNotations(note: XmlElement, diagnostics: Diagnostic[]): void {
   const notations = child(note, "notations");
@@ -305,6 +305,17 @@ function parseArpeggio(note: XmlElement): { direction?: "up" | "down"; number?: 
   if (arpeggio === undefined) return undefined;
   const direction = attribute(arpeggio, "direction");
   const number = attribute(arpeggio, "number");
+  return {
+    ...(direction === "up" || direction === "down" ? { direction } : {}),
+    ...(number === undefined ? {} : { number: positive(number, 1) }),
+  };
+}
+
+function parseNonArpeggiate(note: XmlElement): { direction?: "up" | "down"; number?: number } | undefined {
+  const bracket = children(child(note, "notations"), "non-arpeggiate")[0];
+  if (bracket === undefined) return undefined;
+  const direction = attribute(bracket, "direction");
+  const number = attribute(bracket, "number");
   return {
     ...(direction === "up" || direction === "down" ? { direction } : {}),
     ...(number === undefined ? {} : { number: positive(number, 1) }),
@@ -397,6 +408,7 @@ function noteToEvent(
   const articulations = [...new Set([...parseArticulations(note), ...parseFermata(note)])];
   const ornaments = parseOrnaments(note);
   const arpeggio = parseArpeggio(note);
+  const nonArpeggiate = parseNonArpeggiate(note);
   const tremolo = parseTremolo(note);
   const glissando = parseGlissando(note);
   reportUnsupportedNotations(note, diagnostics);
@@ -424,6 +436,7 @@ function noteToEvent(
     ...(ornaments.length === 0 ? {} : { ornaments }),
     ...(wavyLines.length === 0 ? {} : { wavyLines }),
     ...(arpeggio === undefined ? {} : { arpeggio }),
+    ...(nonArpeggiate === undefined ? {} : { nonArpeggiate }),
     ...(tremolo === undefined ? {} : { tremolo }),
     ...(glissando === undefined ? {} : { glissando }),
     ...(stem === "up" || stem === "down" ? { stem } : {}),
@@ -454,6 +467,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
       ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+      ...(existing.nonArpeggiate ?? next.nonArpeggiate) === undefined ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
       ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
       ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
@@ -479,6 +493,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
       ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
+      ...(existing.nonArpeggiate ?? next.nonArpeggiate) === undefined ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
       ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
       ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
       ...(existing.slur === undefined ? {} : { slur: existing.slur }),
@@ -524,6 +539,38 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
     if (perMinute !== undefined && beatUnit !== undefined) {
       const value = Number(perMinute);
       if (Number.isFinite(value) && value > 0) return { tempo: makeTempo(value, positive(beatUnit, 4)) };
+    }
+  }
+  const octaveShift = child(type, "octave-shift");
+  if (octaveShift !== undefined) {
+    const shiftType = attribute(octaveShift, "type");
+    if (shiftType === "up" || shiftType === "down" || shiftType === "stop" || shiftType === "continue") {
+      const size = Math.max(8, positive(attribute(octaveShift, "size") ?? "8", 8));
+      const number = attribute(octaveShift, "number");
+      return {
+        direction: {
+          ...makeDirection("ottava", String(size)),
+          octaveShift: { type: shiftType, size, ...(number === undefined ? {} : { number: positive(number, 1) }) },
+        },
+      };
+    }
+  }
+  const pedal = child(type, "pedal");
+  if (pedal !== undefined) {
+    const pedalType = attribute(pedal, "type");
+    if (pedalType === "start" || pedalType === "stop" || pedalType === "continue" || pedalType === "change") {
+      const number = attribute(pedal, "number");
+      return {
+        direction: {
+          ...makeDirection("pedal", pedalType),
+          pedal: {
+            type: pedalType,
+            ...(number === undefined ? {} : { number: positive(number, 1) }),
+            ...(attribute(pedal, "line") === "yes" ? { line: true } : {}),
+            ...(attribute(pedal, "sign") === "yes" ? { sign: true } : {}),
+          },
+        },
+      };
     }
   }
   const dynamics = child(type, "dynamics");

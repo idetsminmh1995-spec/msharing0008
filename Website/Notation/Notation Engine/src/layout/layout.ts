@@ -371,6 +371,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryHeights[index]!);
 
   const lastTempoByStaff = new Map<string, Tempo>();
+  const octaveStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number; size: number; direction: "up" | "down" }>();
+  const pedalStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number }>();
+
   for (const measureIndexes of groups) {
     const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
     const firstMeasureIndex = measureIndexes[0];
@@ -538,6 +541,69 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
         for (const direction of entry.staffNumber === 1 ? measure.directions ?? [] : []) {
           if (direction.kind === "tempo" || direction.kind === "hairpin") continue;
+          const directionX = measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2);
+          if (direction.kind === "ottava" && direction.octaveShift !== undefined) {
+            const shift = direction.octaveShift;
+            const number = shift.number ?? 1;
+            const key = `${entry.partId}:${number}`;
+            if (shift.type === "up" || shift.type === "down") {
+              octaveStarts.set(key, {
+                x: directionX,
+                y: shift.type === "up" ? staffTop - 4 * lineSpacing : staffTop + 8 * lineSpacing,
+                pageIndex,
+                systemIndex,
+                size: shift.size,
+                direction: shift.type,
+              });
+            } else if (shift.type === "stop") {
+              const start = octaveStarts.get(key);
+              if (start === undefined) {
+                diagnostics.push({ code: "UNMATCHED_OCTAVE_SHIFT_STOP", severity: "warning", message: "An octave shift stop has no matching start" });
+              } else {
+                octaveStarts.delete(key);
+                const label = start.size >= 15 ? (start.direction === "up" ? "15ma" : "15mb") : (start.direction === "up" ? "8va" : "8vb");
+                spans.push({
+                  kind: "ottava", text: label, pageIndex: start.pageIndex,
+                  fromSourceId: `ottava-${entry.partId}-${number}`, toSourceId: `ottava-${entry.partId}-${number}`,
+                  x1: start.x, y1: start.y, x2: directionX, y2: start.y, height: 0,
+                  fromSystemIndex: start.systemIndex, toSystemIndex: systemIndex,
+                });
+              }
+            }
+            continue;
+          }
+          if (direction.kind === "pedal" && direction.pedal !== undefined) {
+            const pedal = direction.pedal;
+            const number = pedal.number ?? 1;
+            const key = `${entry.partId}:${number}`;
+            const pedalY = staffTop + 9 * lineSpacing;
+            if (pedal.type === "start" || pedal.type === "change") {
+              const previous = pedalStarts.get(key);
+              if (pedal.type === "change" && previous !== undefined) {
+                spans.push({
+                  kind: "pedal", text: "Ped.", pageIndex: previous.pageIndex,
+                  fromSourceId: `pedal-${entry.partId}-${number}`, toSourceId: `pedal-${entry.partId}-${number}`,
+                  x1: previous.x, y1: previous.y, x2: directionX, y2: previous.y, height: 0,
+                  fromSystemIndex: previous.systemIndex, toSystemIndex: systemIndex,
+                });
+              }
+              pedalStarts.set(key, { x: directionX, y: pedalY, pageIndex, systemIndex });
+            } else if (pedal.type === "stop") {
+              const start = pedalStarts.get(key);
+              if (start === undefined) {
+                diagnostics.push({ code: "UNMATCHED_PEDAL_STOP", severity: "warning", message: "A pedal stop has no matching start" });
+              } else {
+                pedalStarts.delete(key);
+                spans.push({
+                  kind: "pedal", text: "Ped.", pageIndex: start.pageIndex,
+                  fromSourceId: `pedal-${entry.partId}-${number}`, toSourceId: `pedal-${entry.partId}-${number}`,
+                  x1: start.x, y1: start.y, x2: directionX, y2: start.y, height: 0,
+                  fromSystemIndex: start.systemIndex, toSystemIndex: systemIndex,
+                });
+              }
+            }
+            continue;
+          }
           const glyphName = direction.kind === "dynamic" ? DYNAMIC_GLYPHS[direction.value] : undefined;
           const placement = direction.placement ?? (direction.kind === "dynamic" ? "below" : "above");
           symbols.push({
@@ -707,6 +773,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               y1: Math.min(...noteheads.map((head) => head.y)) - 0.8,
               y2: Math.max(...noteheads.map((head) => head.y)) + 0.8,
             };
+            const nonArpeggiateLayout = event.nonArpeggiate === undefined ? undefined : {
+              direction: event.nonArpeggiate.direction ?? "up",
+              x: x - 2.6 * lineSpacing,
+              y1: Math.min(...noteheads.map((head) => head.y)) - 0.8,
+              y2: Math.max(...noteheads.map((head) => head.y)) + 0.8,
+            };
             const tremoloLayout = tremolo === undefined ? undefined : {
               marks: tremolo.marks,
               type: tremolo.type,
@@ -723,6 +795,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               ...(fretTexts.length === 0 ? {} : { fretTexts }),
               ...(event.graceSlash === true ? { graceSlash: true } : {}),
               ...(arpeggioLayout === undefined ? {} : { arpeggio: arpeggioLayout }),
+              ...(nonArpeggiateLayout === undefined ? {} : { nonArpeggiate: nonArpeggiateLayout }),
               ...(tremoloLayout === undefined ? {} : { tremolo: tremoloLayout }),
             };
             events.push(eventLayout);
@@ -888,6 +961,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       if (layout === undefined) continue;
       replaceEvent(id, { ...layout, flags: [] });
     }
+  }
+
+  for (const [key, start] of octaveStarts) {
+    diagnostics.push({ code: "UNMATCHED_OCTAVE_SHIFT_START", severity: "warning", message: `Octave shift ${key} has no matching stop` });
+    void start;
+  }
+  for (const [key, start] of pedalStarts) {
+    diagnostics.push({ code: "UNMATCHED_PEDAL_START", severity: "warning", message: `Pedal ${key} has no matching stop` });
+    void start;
   }
 
   for (const event of eventModels.values()) {

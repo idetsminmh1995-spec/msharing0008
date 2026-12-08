@@ -76,13 +76,14 @@ layoutScore(score, options?): LayoutResult
 - `staves` — part/staff, system, page, top line y, line spacing
 - `measures` — part/staff, system, x/y, width/height, and `multiMeasureRest` when the measure is a multi-measure rest
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
-  ledger lines, articulations, dynamics, lyrics, arpeggio, tremolo and
-  glissando data
+  ledger lines, articulations, dynamics, lyrics, arpeggio, non-arpeggiate,
+  tremolo and glissando data
 - `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks, and page numbers on multi-page scores; text and dynamic symbols report `placement` when the file states above/below
 - `chordSymbols` — stable source ID, display value, x/y and `placement`
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
+- `directions` on a measure carry `octaveShift` and `pedal` records; layout pairs their start/stop directions into `ottava` and `pedal` spans
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
-- `spans` — tie, slur, `wavy` trill-extension, `glissando` and double-`tremolo` spans, split into one segment per system
+- `spans` — tie, slur, `wavy` trill-extension, `glissando`, double-`tremolo`, `ottava` and `pedal` spans, split into one segment per system
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
 - `beams`, `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`
