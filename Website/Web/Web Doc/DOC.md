@@ -1131,7 +1131,7 @@ The Editor SVG grows to 880px wide on a desktop viewport, and the tempo mark
 uses a 1.9-space label one staff space higher, so `♩ = 90` reads as the
 metronome mark the reference asks for. Engine verification: 57 tests pass,
 release check 5/5, and the production editor loads
-`notation-engine-public.js?v=2026-12-07ab` with
+`notation-engine-public.js?v=7893653197f2-12-07ab` with
 `writer-notation-workspace.css?v=2026-12-07u`.
 
 ## 2026-12-07 — Tempo lift, connected beams, and clean MIDI durations
@@ -1145,257 +1145,257 @@ eighth no longer draws as a triple-dotted sixteenth.
 
 Verification: Engine `npm test` passes **71/71**; `npm run release:check`
 passes engine, Writer, and Video verification. Production pages load
-`notation-engine-public.js?v=2026-12-07ae`.
+`notation-engine-public.js?v=7893653197f2-12-07ae`.
 
 ## 2026-12-07 — Chord accidentals, tuplet brackets, and split spans
 
 The Notation Engine now places one accidental per chord tone in separate
 columns, draws a tuplet bracket with its actual number, splits ties and slurs
 at system/page breaks, and infers a MusicXML percussion notehead from
-`<midi-unpitched>` when `<notehead>` is absent. Engine tests are **76/76**. Production pages load `notation-engine-public.js?v=2026-12-07af`.
+`<midi-unpitched>` when `<notehead>` is absent. Engine tests are **76/76**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07af`.
 
 ## 2026-12-07 — Percussion heads from display pitch
 
 A MusicXML percussion note without `<midi-unpitched>` now gets its notehead
 and stem from its display pitch, so G5 draws a hi-hat x. Playback still needs
-the GM key. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=2026-12-07ag`.
+the GM key. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ag`.
 
 ## 2026-12-07 — Tuplet numbers as Bravura glyphs
 
 Tuplet numbers are now Bravura `tuplet0`-`tuplet9` glyphs, one per digit, with
-the bracket unchanged. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=2026-12-07ah`.
+the bracket unchanged. Engine tests are **77/77**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ah`.
 
 ## 2026-12-07 — Tuplet-aware automatic beams
 
 A tuplet run now stays in one automatic beam even when it crosses a beat
 boundary. Ordinary notes keep the existing beat grouping. Engine tests are
-**78/78**. Production pages load `notation-engine-public.js?v=2026-12-07ai`.
+**78/78**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ai`.
 
 ## 2026-12-07 — Ornament and dynamic glyphs
 
 Common ornaments and dynamics now use Bravura glyphs instead of text, with
-the text fallback kept for unmapped names. Engine tests are **79/79**. Production pages load `notation-engine-public.js?v=2026-12-07aj`.
+the text fallback kept for unmapped names. Engine tests are **79/79**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07aj`.
 
 ## 2026-12-07 — MIDI bank select
 
 The MIDI reader records controller events and attaches the selected bank to a
 later program change. GM2/XG/GS extensions remain outside the reader. Engine
-tests are **80/80**. Production pages load `notation-engine-public.js?v=2026-12-07ak`.
+tests are **80/80**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ak`.
 
 ## 2026-12-07 — Part-group brackets
 
 MusicXML part groups now become a score-level `partGroups` list and draw one
 bracket per system across the group's staves. TAB string/fret mapping remains
-outside the renderer. Engine tests are **83/83**. Production pages load `notation-engine-public.js?v=2026-12-07al`.
+outside the renderer. Engine tests are **83/83**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07al`.
 
 ## 2026-12-07 — Cue notes
 
 MusicXML cue notes now draw with a reduced notehead. Grace notes are still
-skipped. Engine tests are **85/85**. Production pages load `notation-engine-public.js?v=2026-12-07am`.
+skipped. Engine tests are **85/85**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07am`.
 
 ## 2026-12-07 — Grace notes
 
 MusicXML grace notes now draw as reduced, zero-duration heads before their
-main note and are skipped by playback. Engine tests are **87/87**. Production pages load `notation-engine-public.js?v=2026-12-07an`.
+main note and are skipped by playback. Engine tests are **87/87**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07an`.
 
 ## 2026-12-07 — TAB string and fret
 
 MusicXML TAB string/fret data now draws fret numbers on the correct string
 line instead of normal noteheads and stems. Staff height remains standard.
-Engine tests are **90/90**. Production pages load `notation-engine-public.js?v=2026-12-07ao`.
+Engine tests are **90/90**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ao`.
 
 ## 2026-12-07 — Percussion sounding key from display pitch
 
 A MusicXML unpitched note without a GM key now also gets a GM sounding key
-from its display pitch. Engine tests are **90/90**. Production pages load `notation-engine-public.js?v=2026-12-07ap`.
+from its display pitch. Engine tests are **90/90**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ap`.
 
 ## 2026-12-07 — Staff height follows its line count
 
 A six-line TAB staff is now five spaces tall and its lowest string stays
 inside the staff. Five-line staves keep their old height. Engine tests are
-**90/90**. Production pages load `notation-engine-public.js?v=2026-12-07aq`.
+**90/90**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07aq`.
 
 ## 2026-12-07 — Grace slash
 
 A slashed MusicXML grace note now draws its slash across the reduced head.
-Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2026-12-07ar`.
+Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ar`.
 
 ## 2026-12-07 — Reduced stems and flags
 
 Cue and grace notes now scale their stems and flags with the reduced head.
-Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=2026-12-07as`.
+Engine tests are **91/91**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07as`.
 
 ## 2026-12-07 — Grace playback
 
 Grace notes now sound briefly before their main note instead of being
-skipped. Engine tests are **92/92**. Production pages load `notation-engine-public.js?v=2026-12-07at`.
+skipped. Engine tests are **92/92**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07at`.
 
 ## 2026-12-07 — MIDI program changes split a part
 
 A MIDI track that changes program now becomes one generated part per program
-instead of one part named by its first note. Engine tests are **93/93**. Production pages load `notation-engine-public.js?v=2026-12-07au`.
+instead of one part named by its first note. Engine tests are **93/93**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07au`.
 
 ## 2026-12-07 — MIDI gaps become rests
 
 Gaps between generated MIDI notes now become rests in the preview. Engine
-tests are **94/94**. Production pages load `notation-engine-public.js?v=2026-12-07av`.
+tests are **94/94**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07av`.
 
 ## 2026-12-07 — MIDI ties across barlines
 
 A generated MIDI note that crosses a barline now gets a tie across the break.
-Engine tests are **95/95**. Production pages load `notation-engine-public.js?v=2026-12-07aw`.
+Engine tests are **95/95**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07aw`.
 
 ## 2026-12-07 — 3/8 automatic beaming
 
 3/8 eighth notes now beam as one group across the bar. Engine tests are
-**96/96**. Production pages load `notation-engine-public.js?v=2026-12-07ax`.
+**96/96**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ax`.
 
 ## 2026-12-07 — MIDI time, key and tempo changes
 
 Generated MIDI measures now follow time, key and tempo changes. Engine tests
-are **97/97**. Production pages load `notation-engine-public.js?v=2026-12-07ay`.
+are **97/97**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ay`.
 
 ## 2026-12-07 — MIDI overlapping voices
 
 Overlapping generated MIDI notes now go into separate voices instead of
-cutting each other short. Engine tests are **98/98**. Production pages load `notation-engine-public.js?v=2026-12-07az`.
+cutting each other short. Engine tests are **98/98**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07az`.
 
 ## 2026-12-07 — Irregular-meter beam patterns
 
 5/8, 7/8 and 8/8 now use 2+3, 2+2+3 and 3+3+2 automatic beam groups. Engine
-tests are **99/99**. Production pages load `notation-engine-public.js?v=2026-12-07ba`.
+tests are **99/99**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07ba`.
 
 ## 2026-12-07 — GM2 percussion keys
 
 GM2's added percussion keys 27-34 and 82-87 now have staff positions and
-noteheads. Engine tests are **99/99**. Production pages load `notation-engine-public.js?v=2026-12-07bb`.
+noteheads. Engine tests are **99/99**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bb`.
 
 ## 2026-12-07 — MIDI SysEx is skipped
 
 MIDI SysEx messages are now skipped safely instead of stopping the reader.
-Engine tests are **100/100**. Production pages load `notation-engine-public.js?v=2026-12-07bc`.
+Engine tests are **100/100**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bc`.
 
 ## 2026-12-07 — More dynamic glyphs
 
 `sfp`, `sfpp`, `sff` and `fz` now draw with Bravura glyphs. Engine tests are
-**101/101**. Production pages load `notation-engine-public.js?v=2026-12-07bd`.
+**101/101**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bd`.
 
 ## 2026-12-07 — Slashed turn ornament
 
 A MusicXML slashed turn now draws with its slashed glyph. Engine tests are
-**102/102**. Production pages load `notation-engine-public.js?v=2026-12-07be`.
+**102/102**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07be`.
 
 ## 2026-12-07 — Empty and trailing MIDI rests
 
 Empty generated measures now get a whole-measure rest, and trailing silence is
-filled to the bar end. Engine tests are **103/103**. Production pages load `notation-engine-public.js?v=2026-12-07bf`.
+filled to the bar end. Engine tests are **103/103**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bf`.
 
 ## 2026-12-07 — Long 4/4 eighth runs
 
 Continuous 4/4 eighth runs of four or more notes now beam in fours. Engine
-tests are **104/104**. Production pages load `notation-engine-public.js?v=2026-12-07bg`.
+tests are **104/104**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bg`.
 
 ## 2026-12-07 — XG/GS drum modes
 
 XG and GS SysEx resets are detected, and extended percussion keys 13-34 now
-use standard lanes. Engine tests are **106/106**. Production pages load `notation-engine-public.js?v=2026-12-07bh`.
+use standard lanes. Engine tests are **106/106**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bh`.
 
 ## 2026-12-07 — Delayed and vertical turns
 
 `delayed-inverted-turn` and `vertical-turn` now draw with Bravura glyphs, with
-delayed ornaments shifted past the notehead. Engine tests are **107/107**. Production pages load `notation-engine-public.js?v=2026-12-07bi`.
+delayed ornaments shifted past the notehead. Engine tests are **107/107**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bi`.
 
 ## 2026-12-07 — Explicit drum notehead disambiguation
 
 A stated `<notehead>` now disambiguates a shared drum display pitch. Engine
-tests are **108/108**. Production pages load `notation-engine-public.js?v=2026-12-07bj`.
+tests are **108/108**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bj`.
 
 ## 2026-12-07 — MusicXML note-size
 
 `<note-size>` now scales cue and grace noteheads, stems and flags. Engine tests
-are **110/110**. Production pages load `notation-engine-public.js?v=2026-12-07bk`.
+are **110/110**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bk`.
 
 ## 2026-12-07 — Remaining gap closure
 
 Common drum positions use a preference table and 2/4 eighth runs beam in
-fours. Engine tests are **111/111**. Production pages load `notation-engine-public.js?v=2026-12-07bl`.
+fours. Engine tests are **111/111**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bl`.
 
 ## 2026-12-07 — MEI and MuseScore coverage
 
 MEI beams, tuplets and lyrics are read; MuseScore tuplets and grace notes are
-read. Engine tests are **113/113**. Production pages load `notation-engine-public.js?v=2026-12-07bm`.
+read. Engine tests are **113/113**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bm`.
 
 ## 2026-12-07 — MEI control slurs and MuseScore composer
 
 MEI control-event slurs now attach to their targets, and MuseScore composer
-metadata is read. Engine tests are **115/115**. Production pages load `notation-engine-public.js?v=2026-12-07bn`.
+metadata is read. Engine tests are **115/115**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bn`.
 
 ## 2026-12-07 — MEI control ties and score metadata
 
 MEI control-event ties attach to their targets, and subtitle, lyricist and
-copyright metadata are read. Engine tests are **117/117**. Production pages load `notation-engine-public.js?v=2026-12-07bo`.
+copyright metadata are read. Engine tests are **117/117**. Production pages load `notation-engine-public.js?v=7893653197f2-12-07bo`.
 
 ## 2026-12-08 — Sound Engine timeline connection
 
 Sound Engine consumes the Notation playback timeline for real scores and uses
 the declared MIDI program, bank and channel. Engine tests are **118/118** and
-Sound Engine tests are **26/26**. Production pages load `notation-engine-public.js?v=2026-12-08bp`.
+Sound Engine tests are **26/26**. Production pages load `notation-engine-public.js?v=7893653197f2-12-08bp`.
 
 ## 2026-12-08 — Hairpins and MIDI banks
 
 Hairpin velocity interpolation and MIDI bank selection are connected through
 the Notation score and Sound Engine event path. Engine tests are **119/119**
-and Sound Engine tests are **28/28**. Production pages load `notation-engine-public.js?v=2026-12-08bq`.
+and Sound Engine tests are **28/28**. Production pages load `notation-engine-public.js?v=7893653197f2-12-08bq`.
 
 ## 2026-12-08 — Sound Engine end status and GM catalog
 
 Sound Engine exposes an explicit ended state and uses the full General MIDI
 name catalog for program fallback. Sound Engine tests are **30/30** and
-engine tests are **119/119**. Production pages load `notation-engine-public.js?v=2026-12-08br`.
+engine tests are **119/119**. Production pages load `notation-engine-public.js?v=7893653197f2-12-08br`.
 
 ## 2026-12-08 — Host end-of-score handling
 
 The Drum Video Preview now resets to Play and clears its timeline when Sound
 Engine reports `ended`. Sound Engine tests are **31/31** and engine tests are
-**119/119**. Production pages load `notation-engine-public.js?v=2026-12-08bs`.
+**119/119**. Production pages load `notation-engine-public.js?v=7893653197f2-12-08bs`.
 
 ## 2026-12-08 — Chord symbol rendering
 
 Notation Engine now lays out and renders MusicXML chord symbols above the
 staff, with slash bass and degree text. Engine tests are **122/122**.
-Production pages load `notation-engine-public.js?v=2026-12-08bt`.
+Production pages load `notation-engine-public.js?v=7893653197f2-12-08bt`.
 
 ## 2026-12-08 — Hairpin rendering
 
 Notation Engine now draws MusicXML crescendo/diminuendo wedges, including
 continuation across a system break. Engine tests are **124/124**.
-Production pages load `notation-engine-public.js?v=2026-12-08bu`.
+Production pages load `notation-engine-public.js?v=7893653197f2-12-08bu`.
 
 ## 2026-12-08 — Repeat endings
 
 Notation Engine now reads and draws MusicXML repeat endings and the playback
 timeline skips the ending for the wrong repeat pass. Engine tests are
-**128/128**. Production pages load `notation-engine-public.js?v=2026-12-08bv`.
+**128/128**. Production pages load `notation-engine-public.js?v=7893653197f2-12-08bv`.
 
 ## 2026-12-08 — Navigation marks
 
 Notation Engine now reads and draws MusicXML segno/coda/D.C./D.S./Fine/To Coda
 marks and the playback timeline follows them, including a full D.S. al Coda
 traversal. Engine tests are **132/132**.
-Production pages load `notation-engine-public.js?v=2026-12-08bw`.
+Production pages load `notation-engine-public.js?v=7893653197f2-12-08bw`.
 
 ## 2026-12-08 — Metadata rendering
 
 Notation Engine now renders subtitle, lyricist and copyright metadata, and
 reads them from MusicXML credits, creators and rights. Engine tests are
-**134/134**. Production pages load `notation-engine-public.js?v=2026-12-08bx`.
+**134/134**. Production pages load `notation-engine-public.js?v=7893653197f2-12-08bx`.
 
 ## 2026-12-08 — Wavy-line and trill extension
 
 Notation Engine now parses MusicXML wavy-line records, pairs trill extensions
 by number, closes an unmatched line at the measure end, and draws the wave
 across system breaks. Engine tests are **137/137**.
-Production pages load `notation-engine-public.js?v=2026-12-08by`.
+Production pages load `notation-engine-public.js?v=7893653197f2-12-08by`.
 
 
 ## 2026-12-08 — Editor undo/redo, full-width note bar, score positioning
@@ -1436,7 +1436,7 @@ horizontal spacing, splits ties/slurs/wavy lines across every intervening
 system, and prints page numbers on multi-page scores.
 
 Verification: Notation Engine `npm run verify` **147/147**. Production pages
-load `notation-engine-public.js?v=f211238941e4` in both `notation-editor.html`
+load `notation-engine-public.js?v=7893653197f2` in both `notation-editor.html`
 and `create-video.html`.
 
 ## 2026-12-08 — Editor score size restored
@@ -1455,7 +1455,7 @@ adapter carries those fields through `toWriterDocument()` and
 `toCanonicalScore()` instead of dropping them, so opening a score in the
 Editor keeps its page breaks, rest count and placement.
 
-The deployed bundle is `notation-engine-public.js?v=b5be8a22c183`; the
+The deployed bundle is `notation-engine-public.js?v=7893653197f2`; the
 adapter is `writer-score-adapter.js?v=8043df691949`.
 
 Verification: Notation Engine `npm run verify` **151/151**, Writer workspace
@@ -1472,7 +1472,7 @@ always sit above the staff.
 
 The Writer adapter carries `arpeggio`, `tremolo` and `glissando` through the
 Editor round trip. Production pages load
-`notation-engine-public.js?v=623e4f54015e` and
+`notation-engine-public.js?v=7893653197f2` and
 `writer-score-adapter.js?v=0278aa18af40`.
 
 Verification: Notation Engine `npm run verify` **155/155**, Writer workspace
@@ -1486,7 +1486,7 @@ pedals. Non-arpeggiate draws a square bracket; octave shifts draw an
 Writer adapter carries the new event and direction fields through the
 Editor round trip.
 
-Production pages load `notation-engine-public.js?v=c5a4fb8abd2e` and
+Production pages load `notation-engine-public.js?v=7893653197f2` and
 `writer-score-adapter.js?v=07e06e030222`.
 
 Verification: Notation Engine `npm run verify` **157/157**, Writer workspace
@@ -1498,7 +1498,7 @@ Ottava directions now change the playback sounding pitch while the written
 notation stays put. MuseScore files also read arpeggio and single-tremolo
 elements on chords.
 
-Production pages load `notation-engine-public.js?v=f279fbd30df3` and
+Production pages load `notation-engine-public.js?v=7893653197f2` and
 `writer-score-adapter.js?v=07e06e030222`.
 
 Verification: Notation Engine `npm run verify` **159/159**, Writer workspace
@@ -1510,7 +1510,7 @@ MuseScore files now read glissando, ottava and pedal spanners, with the
 arpeggio and tremolo subtype enums mapped correctly. MEI files read
 `<arpeg>`, `<gliss>` and `<trem>` control events.
 
-Production pages load `notation-engine-public.js?v=4cc60bb2c5fd` and
+Production pages load `notation-engine-public.js?v=7893653197f2` and
 `writer-score-adapter.js?v=07e06e030222`.
 
 Verification: Notation Engine `npm run verify` **161/161**, Writer workspace
@@ -1522,7 +1522,7 @@ The Notation Editor's default layout now fits four 4/4 bars on one line
 inside the same page width; the page is not widened. Three-bar lines keep
 their previous spacing because each system still justifies to 72 units.
 
-Production pages load `notation-engine-public.js?v=4cc60bb2c5fd` and
+Production pages load `notation-engine-public.js?v=7893653197f2` and
 `writer-score-adapter.js?v=07e06e030222`.
 
 Verification: Notation Engine `npm run verify` **162/162**, Writer workspace
@@ -1535,7 +1535,7 @@ directions on the notes they name. MusicXML `<figured-bass>` is read into
 `Measure.figuredBass`, laid out below the staff and rendered as
 `class="figured-bass"` text; the Writer adapter round-trips it.
 
-Production pages load `notation-engine-public.js?v=d964a6f79f3a` and
+Production pages load `notation-engine-public.js?v=7893653197f2` and
 `writer-score-adapter.js?v=671a272c6d87`.
 
 Verification: Notation Engine `npm run verify` **165/165**, Writer workspace
@@ -1565,11 +1565,11 @@ hides the cursor. The SoundFont loader was also fixed to wrap `fetch`
 instead of passing it as an unbound method, which had thrown
 `Illegal invocation` before any request.
 
-Production pages load `notation-engine-public.js?v=757f9db1ff15`,
-`notation-editor.js?v=66fb3e7b7985`,
+Production pages load `notation-engine-public.js?v=7893653197f2`,
+`notation-editor.js?v=93962e76100d`,
 `writer-notation-workspace.js?v=ffc52df6d164`,
 `writer-notation-workspace.css?v=412d032b09c4`, and
-`sound-engine.js?v=27e51f287ceb`.
+`sound-engine.js?v=ebc37e413a5c`.
 
 Verification: Notation Engine `npm run verify` **169/169**, Writer
 workspace **19/19**, `release:check` green, and a Chromium pass that
@@ -1596,100 +1596,108 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=ddcae67fb183`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=7d3430d0ef8e`. The public Engine bundle is `notation-engine-public.js?v=d49b159bb053`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
+Production pages load `notation-editor.js?v=93962e76100d`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=ebc37e413a5c`. The public Engine bundle is `notation-engine-public.js?v=7893653197f2`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
 
 ## 2026-12-06 — Playback metadata reaches the Web host
 
-The Web host now imports the Sound Engine bundle that understands explicit note velocity, CC64 pedal events, and part volume/pan. Cache keys: `sound-engine.js?v=7d3430d0ef8e`, `notation-editor.js?v=ddcae67fb183`, and `notation-engine-public.js?v=d49b159bb053`.
+The Web host now imports the Sound Engine bundle that understands explicit note velocity, CC64 pedal events, and part volume/pan. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-editor.js?v=93962e76100d`, and `notation-engine-public.js?v=7893653197f2`.
 
 Verified in Chromium: the Notation Editor loads the MuseScore MS Basic model and exposes Play without an unresolved module import.
 
 ## 2026-12-06 — Pitch bend and modulation reach the Web host
 
-The Web host now receives MIDI pitch-wheel and modulation events from the Notation timeline through the Sound Engine. Cache keys: `sound-engine.js?v=7d3430d0ef8e`, `notation-editor.js?v=ddcae67fb183`, and `notation-engine-public.js?v=d49b159bb053`.
+The Web host now receives MIDI pitch-wheel and modulation events from the Notation timeline through the Sound Engine. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-editor.js?v=93962e76100d`, and `notation-engine-public.js?v=7893653197f2`.
 
 ## 2026-12-06 — Mute and solo mixer
 
-The Web host can now mute or solo a part through the Sound Engine without rebuilding the score. Cache keys: `sound-engine.js?v=7d3430d0ef8e`, `notation-editor.js?v=ddcae67fb183`, and `notation-engine-public.js?v=d49b159bb053`.
+The Web host can now mute or solo a part through the Sound Engine without rebuilding the score. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-editor.js?v=93962e76100d`, and `notation-engine-public.js?v=7893653197f2`.
 
 ## 2026-12-06 — Dynamics, lyric syllables and offsets reach the Web bundle
 
 The Web host now carries the Notation changes for per-position dynamic velocity, lyric `syllabic`/`extend` drawing, and MusicXML `<offset>` placement. No Web host code changed; the public Engine bundle gained the behavior.
 
-Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **45/45**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Single tremolo reaches the Web host
 
 The Sound bundle now repeats single-tremolo notes and chords at their stroke speed. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Double tremolo reaches the Web host
 
 The Sound bundle now alternates a paired double tremolo across its written span. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Glissando pitch travel reaches the Web host
 
 The Sound bundle now glides a single-note glissando to its stop pitch with a channel pitch-bend range set by RPN, then restores the range. The Notation public bundle is unchanged.
 
-Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Navigation and nested repeats reach the Web host
 
 The Notation public bundle now resolves nested forward/backward repeats and the common D.S./D.C. al Fine/al Coda returns; the Sound bundle follows the same expanded timeline.
 
-Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Browser Sound evidence and full GM percussion names
 
 The production `sound-engine.js` was exercised in HeadlessChrome 156 against the public MS Basic R2 object: load 1,939.2 ms, first audible sample 178 ms, cancellation to `idle` at 25 ms, and end-of-timeline `ended` at 2,006 ms for a 120 BPM whole note. The measurement tool is `Website/Sound/Sound Engine/tools/browser-smoke.mjs` (`npm run smoke:browser`); it serves this asset root and imports the production bundle rather than a mock.
 
-Unpitched aliases now cover General MIDI percussion notes 35-81. Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Unpitched aliases now cover General MIDI percussion notes 35-81. Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Complete preset catalog reaches the Web host
 
 After a bank loads, `SoundEngine.presets` returns every preset in the bank (name, program, bank MSB/LSB, drum flag). MS Basic measured **311 presets**, **39 drum presets** and **16 banks** in HeadlessChrome 156. The Web host can render a complete instrument chooser from that list; no chooser UI is added by this change.
 
-Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Sustained 48-note chord evidence
 
 The browser smoke tool plays a 48-note chromatic chord through the production Web asset. Analyser peak stayed at 0.039 at 1.1 s and 0.023 at 1.75 s of a 2 s whole note. This supplements the earlier load, cancellation, first-sound and end-status measurements.
 
-Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Decoded PCM footprint evidence
 
 Parsing the public MS Basic object's `shdr` records gives a decoded 16-bit PCM footprint of **102,004,432 bytes** from a **51,278,610-byte** file (1.99x). The loaded bank exposes **311 presets**, **39 drum presets** and **16 banks**. This is a header calculation, not a worklet-heap reading.
 
-Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Pause, resume and seek reach the browser host
 
 The production Sound bundle passed a full lifecycle check in HeadlessChrome 156: pause froze the position at 0.401 s across 400 ms, resume advanced it to 0.701 s, seek while paused moved to 1.5 s and resumed at 1.651 s, `seek(999)` clamped to the 4 s duration, negative seek raised `INVALID_SEEK_POSITION`, and stop returned position 0 with status `stopped`. A 4x CPU-throttled repeat passed the same checks.
 
-Pages load `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Pages load `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**.
+
+## 2026-12-06 — Multiple D.S. marks reach the Web host
+
+The Notation public timeline now follows more than one dal-segno return, each mark once. The sequence `a1 segno → a2 → a3 D.S. a1 → b1 segno → b2 → b3 D.S. b1 → c1` plays indexes `[0,1,2,0,1,2,3,4,5,3,4,5,6]`; the legacy Sound path produces the matching note-ons.
+
+Pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
+
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.

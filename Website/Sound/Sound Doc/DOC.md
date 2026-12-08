@@ -27,7 +27,7 @@ The live R2 smoke gate was run successfully on 2026-12-05 with `SOUND_ENGINE_R2_
 The following list is the current source-of-truth backlog after checking `origin/main` at `fd754bc9` and implementing the generic lifecycle slice in the Sound Engine package:
 
 - **Completed:** R2 registry and three-model delivery, offline backend fixture, score-to-event mapping, tuplets/tempo/transposition/ties, forward/backward repeats with common numbered endings, standard dynamic velocity mapping, deterministic diagnostics, loader failure/cancellation boundaries, deterministic General MIDI mapping for supported Notation Engine unpitched percussion events, and injected `ready/playing/paused/stopped/error` lifecycle state.
-- **Still remaining — navigation:** exotic graphs with more than one da-capo/dal-segno return or interleaved repeat/navigation cycles. Common segno/coda targets, D.S./D.C. al Fine and al Coda, nested forward/backward repeats, and numbered endings are implemented; see the 2026-12-06 navigation section below.
+- **Still remaining — navigation:** interleaved repeat/navigation cycles beyond the `maxMeasures` guard, and a file that puts more than one navigation control on the same measure (the first is used). Multiple da-capo/dal-segno marks on different measures are now each followed once; common segno/coda targets, D.S./D.C. al Fine and al Coda, nested repeats and numbered endings remain implemented.
 - **Still remaining — expression:** none in the current scope. Crescendo/diminuendo hairpins, grace-note stolen-time scheduling, per-position dynamics, arpeggio playback, single/double tremolo repetition, and glissando pitch travel are implemented; see the 2026-12-06 sections below.
 - **Instrument catalog:** each loaded bank now exposes its complete preset list through `SoundEngine.presets` / `SoundBackend.listPresets()` (name, program, bank MSB/LSB, drum flag). Explicit program/bank metadata is in the Notation public model, and unpitched playback resolves the full General MIDI percussion name set (notes 35-81) as well as `<midi-unpitched>`.
 - **Still remaining — browser host:** physical-device audio-route and battery validation only. Headless-Chromium AudioContext/AudioWorklet startup, load cancellation, first audible note, end-of-timeline status, a sustained 48-note chord, and pause/resume/seek are measured with `npm run smoke:browser`.
@@ -192,7 +192,7 @@ Verification: Sound Engine **43/43**, Notation Engine **174/174**.
 
 Measured: a 3-note C-E-G chord with `arpeggio: {direction: "up"}` produces note-ons `[0 s, 0.04 s, 0.08 s]` at MIDI `[60, 64, 67]`; `direction: "down"` produces `[0 s, 0.04 s, 0.08 s]` at `[67, 64, 60]`. A `p`/`f` pair in one measure produces velocities `[0.42, 0.8]`.
 
-Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **45/45**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Single tremolo playback
 
@@ -202,7 +202,7 @@ Verification: Sound Engine **45/45**, Notation Engine **178/178**, Writer worksp
 
 Measured at 120 BPM, a quarter note with `marks: 1` produces note-ons at `0 s` and `0.25 s`; `marks: 2` produces `0, 0.125, 0.25, 0.375 s`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Double tremolo playback
 
@@ -212,7 +212,7 @@ Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer worksp
 
 Measured at 120 BPM with two half notes C4 then D4 and `marks: 1`: eight note-ons at `0, 0.25, ... 1.75 s` alternating MIDI `60, 62`.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Glissando pitch travel
 
@@ -223,7 +223,7 @@ Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer worksp
 
 Measured for C4 to G4 (7 semitones): RPN `[[101,0],[100,0],[6,7],[38,0],[101,127],[100,127]]`, 16 rising pitch bends, then a reset to 0 and range 2 at the stop position.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Segno/coda, D.S./D.C. and nested repeats
 
@@ -234,7 +234,7 @@ Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer worksp
 
 Measured: C-D-E-F-G-A-B with segno on 2, to-coda on 4, D.S. on 5 and coda on 6 plays `60,62,64,65,67,62,64,65,69,71`. D.S. al Fine plays `60,62,64,65,67,62,64`; D.C. al Fine plays `60,62,64,65,67,60,62`. Nested repeats play `60,62,64,62,64,65` twice.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Headless-Chromium Web Audio measurements and full GM percussion names
 
@@ -253,7 +253,7 @@ These numbers are real Web Audio/AudioWorklet measurements for one headless envi
 
 The same pass expands legacy unpitched name resolution to the full General MIDI percussion set: notes 35-81, including acoustic/electric bass drum, side stick, all tom and cymbal variants, bongos, congas, timbales, agogo, cabasa, maracas, whistles, guiro, claves, wood blocks, cuica and triangles. `instrumentDeclarations` names are matched longest-first, so `Low-Mid Tom` is 47 and `Ride Cymbal 2` is 59 rather than the generic tom or ride key. MusicXML `<midi-unpitched>` remains the first authority.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Complete preset catalog for the loaded bank
 
@@ -263,13 +263,13 @@ Measured with MS Basic in HeadlessChrome 156: **311 presets**, **39 drum presets
 
 This is a data API, not a new selector UI. A host can build a complete instrument list from `engine.presets` after `load()` resolves.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Sustained 48-note chord in the browser
 
 The smoke tool now plays a 48-note chromatic chord through the production backend after the single-note test. At 1.1 s the analyser peak was **0.039**, and at 1.75 s it was still **0.023**, with the whole-note duration set to 2 s. This is direct audio output, not a voice-counter claim: the synthesizer's exposed `voiceCount` reports its allocated capacity, so it was not used as evidence.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Decoded PCM footprint of MS Basic
 
@@ -282,7 +282,7 @@ The smoke tool now parses the `pdta`/`shdr` chunk of the exact bytes fetched fro
 
 This is an exact size calculation from the SoundFont's sample headers, not a worklet-heap reading. A page cannot read worklet memory directly. Physical-device memory and latency remain open.
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Pause, resume and seek in the browser
 
@@ -303,4 +303,12 @@ Run it with:
 SOUND_ENGINE_BROWSER_CPU_THROTTLE=4 npm run smoke:browser
 ```
 
-Verification: Sound Engine **54/54**, Notation Engine **178/178**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=8d9a767aab0b`, `notation-engine-public.js?v=7782e5fadd2b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.
+
+## 2026-12-06 — Multiple D.S. marks in legacy and modern playback
+
+The modern path gets the multi-mark traversal through the Notation timeline. The legacy path already keeps a `takenNavigation` set keyed by measure and kind, so each mark on a different measure is followed once; the new legacy fixture confirms it.
+
+Both paths now play `a1 segno → a2 → a3 D.S. a1 → b1 segno → b2 → b3 D.S. b1 → c1` as note-ons `[60,62,64,60,62,64,65,67,69,65,67,69,71]`, with no navigation diagnostic. A second navigation control on the same measure is still ignored by design; interleaved repeat/navigation cycles remain bounded by `maxMeasures`.
+
+Verification: Sound Engine **55/55**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=ebc37e413a5c`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=93962e76100d`.

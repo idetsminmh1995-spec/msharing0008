@@ -56,6 +56,7 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
   let skipForwardAt = -1;
   let retiredPass: number | undefined;
   const hasNavigationJump = measures.some((measure) => measure.navigation?.some((control) => control.kind === "da-capo" || control.kind === "dal-segno") === true);
+  const takenNavigation = new Set<string>();
   let navigationJumped = false;
   while (index >= 0 && index < measures.length && steps < maxMeasures) {
     const measure = measures[index]!;
@@ -104,29 +105,34 @@ function measureSequence(measures: readonly Measure[], measureTicks: readonly nu
       if (navigation.kind === "fine") {
         if (!hasNavigationJump || navigationJumped) break;
       }
-      if (navigation.kind === "da-capo" && !navigationJumped) {
-        next = 0;
-        navigationJumped = true;
-      }
-      if (navigation.kind === "dal-segno" && !navigationJumped) {
-        if (navigation.targetId !== undefined) {
-          const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
-          if (target === -1) diagnostics.push({ code: "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: `Navigation target ${navigation.targetId} does not name a measure` });
-          else {
+      if (navigation.kind === "da-capo" || navigation.kind === "dal-segno") {
+        const key = `${measure.id}:${navigation.kind}`;
+        if (!takenNavigation.has(key)) {
+          let target = 0;
+          if (navigation.kind === "dal-segno") {
+            target = navigation.targetId === undefined ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
+            if (target === -1) diagnostics.push({ code: navigation.targetId === undefined ? "NAVIGATION_TARGET_MISSING" : "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: navigation.targetId === undefined ? `${navigation.kind} has no target measure` : `Navigation target ${navigation.targetId} does not name a measure` });
+          }
+          if (target >= 0) {
+            takenNavigation.add(key);
             next = target;
             navigationJumped = true;
           }
-        } else {
-          diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
         }
       }
       if (navigation.kind === "to-coda" && (!hasNavigationJump || navigationJumped)) {
-        if (navigation.targetId !== undefined) {
-          const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
-          if (target === -1) diagnostics.push({ code: "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: `Navigation target ${navigation.targetId} does not name a measure` });
-          else next = target;
-        } else {
-          diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
+        const key = `${measure.id}:to-coda`;
+        if (!takenNavigation.has(key)) {
+          if (navigation.targetId !== undefined) {
+            const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
+            if (target === -1) diagnostics.push({ code: "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: `Navigation target ${navigation.targetId} does not name a measure` });
+            else {
+              takenNavigation.add(key);
+              next = target;
+            }
+          } else {
+            diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
+          }
         }
       }
     }

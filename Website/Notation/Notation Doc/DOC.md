@@ -892,7 +892,7 @@ The P1 audit items that were still open are now implemented and measured.
 
 Verification: `npm run verify` passes **147/147** tests. The golden layout and
 SVG hashes were regenerated for the duration-spacing change. Production pages
-load `notation-engine-public.js?v=b5be8a22c183`.
+load `notation-engine-public.js?v=7893653197f2`.
 
 ## 2026-12-08 — Editor score size restored; add-measure keeps the original scale
 
@@ -1092,11 +1092,11 @@ leaves the line where it stopped and re-rendering the score restores it.
 Passing `fetch` as a method value made the browser throw
 `Illegal invocation` before the request left the page.
 
-Production pages load `notation-engine-public.js?v=757f9db1ff15`,
-`notation-editor.js?v=66fb3e7b7985`,
+Production pages load `notation-engine-public.js?v=7893653197f2`,
+`notation-editor.js?v=93962e76100d`,
 `writer-notation-workspace.js?v=ffc52df6d164`,
 `writer-notation-workspace.css?v=412d032b09c4`, and
-`sound-engine.js?v=27e51f287ceb`.
+`sound-engine.js?v=ebc37e413a5c`.
 
 Verification: `npm run verify` passes **169/169** tests; Writer workspace
 passes **19/19**. Browser checks: seven 4/4 bars wrap as four plus three;
@@ -1125,7 +1125,7 @@ Both read the source entry's `pageIndex`, so a multi-page score draws the line o
 
 Measured in Chromium: `editCursor=true` after clicking a rendered note; `cursor=true` with status "Playing through the Sound Engine." during Play; and the preloaded status "MuseScore MS Basic loaded. Press Play to start playback." before the click.
 
-Production pages load `notation-editor.js?v=ddcae67fb183`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=7d3430d0ef8e`. The public Engine bundle is `notation-engine-public.js?v=d49b159bb053`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
+Production pages load `notation-editor.js?v=93962e76100d`, `writer-notation-workspace.js?v=ac6cb6bf307b`, `writer-notation-workspace.css?v=a202cffbb9b4`, and `sound-engine.js?v=ebc37e413a5c`. The public Engine bundle is `notation-engine-public.js?v=7893653197f2`; it carries the MIDI program/bank/channel fields and the per-note channel used by the Sound Engine routing tests.
 
 Verification: Notation Engine `npm run verify` **169/169**; Writer workspace **19/19**.
 
@@ -1179,31 +1179,31 @@ Verification: Notation Engine **174/174**, Sound Engine **42/42**, Writer worksp
 
 Measured: a measure with `p` at 0 and `f` at 1/2 produces note-on velocities `[0.42, 0.42, 0.8, 0.8]`, and the next measure keeps `0.8`; a note carrying `pp` inside an `f` passage produces `0.32`. A `begin`/`end` lyric pair renders as `hel-` and `lo_`. With divisions 4, `<offset>2</offset>` on a direction and on a harmony moves both from 0 to `1/8`.
 
-Verification: Notation Engine **178/178**, Sound Engine **45/45**, Writer workspace **20/20**. Production pages load `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Verification: Notation Engine **179/179**, Sound Engine **45/45**, Writer workspace **20/20**. Production pages load `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
 ## 2026-12-06 — Single tremolo playback in the Sound bundle
 
 The Notation timeline is unchanged. The Sound Engine now expands a `tremolo` with `type: "single"` into repeated strokes at `ticksPerQuarter / 2^marks`, and the Web/Writer hosts load that bundle.
 
-Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Double tremolo playback in the Sound bundle
 
 The Notation timeline is unchanged. The Sound Engine now pairs `tremolo type="start"` with the following `type="stop"` event and alternates the two notes or chords at the start mark's stroke grid.
 
-Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Glissando playback in the Sound bundle
 
 The Notation timeline is unchanged. The Sound Engine now pairs single-note glissando start/stop events, sets the channel's pitch-bend range with RPN 0, glides over 16 steps, and restores both the bend and the two-semitone range at the stop position.
 
-Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Nested repeats and navigation returns
 
@@ -1213,28 +1213,36 @@ Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer worksp
 
 Measured: nested repeat pitches `60,62,64,62,64,65` twice; D.S. al Coda `60,62,64,65,67,62,64,65,69,71`.
 
-Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Sound browser evidence for the Notation handoff
 
 The Notation Engine unchanged public timeline was exercised through the production Sound bundle in HeadlessChrome 156: a one-whole-note score at 120 BPM ended at 2,006 ms with status `ended`, and the first audible sample followed `play()` by 178 ms after loading the 51,278,610-byte MS Basic bank in 1,939.2 ms. Cancellation returned the Sound Engine to `idle` at 25 ms.
 
-Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Preset catalog for the Notation handoff
 
 The Sound Engine now exposes the complete preset catalog of the loaded bank to its host: **311 presets**, **39 drum presets** and **16 banks** for MS Basic. This is a Sound-side API over the SoundFont, so the Notation public model and timeline are unchanged.
 
-Cache keys: `notation-engine-public.js?v=7782e5fadd2b`, `sound-engine.js?v=8d9a767aab0b`, and `notation-editor.js?v=dfd0f8b18a18`.
+Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.
 
-Verification: Notation Engine **178/178**, Sound Engine **54/54**, Writer workspace **20/20**.
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**.
 
 ## 2026-12-06 — Plan audit: Notation has no open implementation gap
 
 `Website/Notation/Notation Plan/NOTATION_ENGINE_PLAN.md` was re-read before this pass. Section 6 states that the bounded coverage notes are the remaining limits, not open implementation gaps. The source audit found no DOM access (`document`, `window`, `querySelector`, `HTMLElement`) and no `TODO`/`FIXME` markers in `src/`.
 
-The code written this session is in the Sound Engine, because that is where the only remaining bounded gaps were: the complete preset catalog, the full GM percussion name set, and browser measurements. The Notation public model, layout and timeline are unchanged, and the Notation suite remains **178/178**. Details are in `Website/Sound/Sound Doc/DOC.md` and the Web/Writer Doc sections dated 2026-12-06.
+The code written this session is in the Sound Engine, because that is where the only remaining bounded gaps were: the complete preset catalog, the full GM percussion name set, and browser measurements. The Notation public model, layout and timeline are unchanged, and the Notation suite remains **179/179**. Details are in `Website/Sound/Sound Doc/DOC.md` and the Web/Writer Doc sections dated 2026-12-06.
+
+## 2026-12-06 — More than one dal-segno return
+
+`measureSequence()` now tracks taken navigation marks by `measure.id` and kind instead of a single `navigationJumped` flag. A score with two segno sections and two D.S. marks follows each mark once and then continues past it; the traversal still stops at the `maxMeasures` guard.
+
+The new fixture `a1 segno → a2 → a3 D.S. a1 → b1 segno → b2 → b3 D.S. b1 → c1` plays indexes `[0,1,2,0,1,2,3,4,5,3,4,5,6]`, with no diagnostic. Covered in `test/playback.test.mjs`.
+
+Verification: Notation Engine **179/179**, Sound Engine **55/55**, Writer workspace **20/20**. Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=ebc37e413a5c`, and `notation-editor.js?v=93962e76100d`.

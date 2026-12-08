@@ -125,3 +125,23 @@ test("nested forward/backward repeats return to the inner start before the outer
   ]);
   assert.deepEqual(buildPlaybackEvents(score).events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [60, 62, 64, 62, 64, 65, 60, 62, 64, 62, 64, 65]);
 });
+
+test("legacy traversal follows more than one dal-segno return once per mark", () => {
+  const navigationMeasure = (id, number, midi, navigation) => baseMeasure(
+    id, number, { beatsPerMinute: 120, beatUnit: 4 },
+    [{ id: `${id}-v`, events: [note(`${id}-n`, ({ 60: "C", 62: "D", 64: "E", 65: "F", 67: "G", 69: "A", 71: "B" })[midi], 4, { numerator: 0, denominator: 4 })] }],
+    navigation === undefined ? {} : { navigation: [navigation] },
+  );
+  const score = scoreWithMeasures([
+    navigationMeasure("a1", 1, 60, { kind: "segno" }),
+    navigationMeasure("a2", 2, 62),
+    navigationMeasure("a3", 3, 64, { kind: "dal-segno", targetId: "a1" }),
+    navigationMeasure("b1", 4, 65, { kind: "segno" }),
+    navigationMeasure("b2", 5, 67),
+    navigationMeasure("b3", 6, 69, { kind: "dal-segno", targetId: "b1" }),
+    navigationMeasure("c1", 7, 71),
+  ]);
+  const result = buildPlaybackEvents(score);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [60, 62, 64, 60, 62, 64, 65, 67, 69, 65, 67, 69, 71]);
+});

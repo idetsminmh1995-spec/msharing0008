@@ -262,3 +262,24 @@ test("the default playback velocity is normalized like file velocity", () => {
   assert.equal(timeline.notes[0].velocity, 0.8);
   assert.equal(timeline.notes[0].velocityExplicit, undefined);
 });
+
+test("more than one dal-segno return is followed once per mark", () => {
+  const m = (id, number, navigation) => makeMeasure({
+    id, number, attributes: attrs(), ...(navigation === undefined ? {} : { navigation }),
+    voices: [makeVoice({ id: `v${id}`, number: 1, events: [makeNote({ id: `n${id}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const measures = [
+    m("a1", "1", [{ kind: "segno" }]),
+    m("a2", "2"),
+    m("a3", "3", [{ kind: "dal-segno", targetId: "a1" }]),
+    m("b1", "4", [{ kind: "segno" }]),
+    m("b2", "5"),
+    m("b3", "6", [{ kind: "dal-segno", targetId: "b1" }]),
+    m("c1", "7"),
+  ];
+  const timeline = buildPlaybackTimeline(scoreWith(measures));
+  assert.deepEqual(timeline.measures.map((measure) => measure.index), [0, 1, 2, 0, 1, 2, 3, 4, 5, 3, 4, 5, 6]);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "na3").length, 2);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "nb3").length, 2);
+  assert.deepEqual(timeline.diagnostics, []);
+});
