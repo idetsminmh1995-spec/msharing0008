@@ -87,6 +87,18 @@ export function createNotationWorkspaceMarkup() {
       </section>
       <footer class="writer-editor-bottom-bar" data-editor-bottom-bar aria-label="Notation Editor bottom bar">
         <span class="writer-editor-bottom-bar__label">Notation Editor</span>
+        <span class="writer-editor-transport" role="group" aria-label="Playback controls">
+          <button class="writer-editor-transport__button" type="button" data-editor-transport="play" aria-label="Play" title="Play" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5Z" fill="currentColor"/></svg>
+          </button>
+          <button class="writer-editor-transport__button" type="button" data-editor-transport="pause" aria-label="Pause" title="Pause" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5h3v14H8Zm5 0h3v14h-3Z" fill="currentColor"/></svg>
+          </button>
+          <button class="writer-editor-transport__button" type="button" data-editor-transport="stop" aria-label="Stop" title="Stop" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor"/></svg>
+          </button>
+        </span>
+        <span class="writer-editor-bottom-bar__sound" data-editor-sound-status role="status" aria-live="polite"></span>
       </footer>
     </section>`;
 }
@@ -110,6 +122,11 @@ export function mountNotationWorkspace(root, handlers = {}) {
     handlers.onEditorControl?.(button.dataset.editorControl);
   });
   root.addEventListener("click", (event) => {
+    const transport = event.target.closest("[data-editor-transport]");
+    if (transport && root.contains(transport)) {
+      handlers.onTransport?.(transport.dataset.editorTransport);
+      return;
+    }
     const source = event.target.closest("[data-source-id]");
     if (source && scorePages.contains(source)) handlers.onSourceSelect?.(source.getAttribute("data-source-id"));
   });
@@ -138,6 +155,19 @@ export function mountNotationWorkspace(root, handlers = {}) {
     }
     if (state.pitchStep) query("[data-editor-pitch]").value = state.pitchStep;
     if (state.pitchOctave) query("[data-editor-octave]").value = String(state.pitchOctave);
+    const play = query('[data-editor-transport="play"]');
+    const pause = query('[data-editor-transport="pause"]');
+    const stop = query('[data-editor-transport="stop"]');
+    const playing = state.isPlaying === true;
+    const paused = state.isPaused === true;
+    play.setAttribute("aria-pressed", String(playing));
+    play.disabled = state.soundLoading === true;
+    pause.setAttribute("aria-pressed", String(paused));
+    pause.disabled = !playing;
+    stop.disabled = !playing && !paused;
+    const sound = query("[data-editor-sound-status]");
+    sound.textContent = state.soundStatus || "";
+    sound.title = state.soundStatus || "";
     const status = query("[data-editor-status]");
     status.textContent = state.status || "";
     status.title = state.status || "";

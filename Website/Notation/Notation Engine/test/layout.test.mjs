@@ -74,6 +74,25 @@ test("grand staff keeps both staves in one system and aligns measures", () => {
   assert.ok(result.events.find((event) => event.sourceId === "bn").noteheads[0].glyphName === "noteheadBlack");
 });
 
+test("clef and time are drawn at the start and only repeated when they change", () => {
+  const measuresFor = (clef) => Array.from({ length: 8 }, (_, index) => makeMeasure({
+    id: `${clef.sign}${index}`,
+    number: String(index + 1),
+    attributes: index === 0 || index === 4 ? makeAttributes({ clef, key: makeKey(0), time: index < 4 ? makeTime(4, 4) : makeTime(6, 8) }) : undefined,
+    voices: [makeVoice({ id: `${clef.sign}v${index}`, number: 1, events: [] })],
+  }));
+  const part = makePart({
+    id: "p1", name: "Piano",
+    staves: [staff("s1", 1, measuresFor(makeClef("G", 2))), staff("s2", 2, measuresFor(makeClef("F", 4)), makeClef("F", 4))],
+  });
+  const result = layoutScore(scoreWith([part]));
+  assert.equal(result.systems.length, 2);
+  assert.equal(result.symbols.filter((symbol) => symbol.kind === "clef").length, 2);
+  assert.equal(result.symbols.filter((symbol) => symbol.kind === "time").length, 8);
+  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef" || symbol.kind === "time").every((symbol) => symbol.measureIndex === 0 || symbol.measureIndex === 4));
+  assert.ok(result.symbols.filter((symbol) => symbol.kind === "clef" || symbol.kind === "time").every((symbol) => symbol.systemIndex === 0));
+});
+
 test("beams, ties, slurs, articulations, dynamics, and lyrics are laid out", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,
@@ -110,8 +129,9 @@ test("systems justify to the page width and keep measure alignment", () => {
   assert.equal(result.systems[0].width, 72);
   assert.equal(result.staves[0].width, 72);
   assert.equal(result.measures[0].x, 4);
-  assert.equal(result.measures[1].x, 40);
+  assert.equal(result.measures[1].x, result.measures[0].x + result.measures[0].width);
   assert.equal(result.measures[0].width + result.measures[1].width, 72);
+  assert.ok(result.measures[0].width > result.measures[1].width);
 });
 
 test("tempo and text directions become score symbols", () => {
@@ -558,7 +578,23 @@ test("four 4/4 measures fit one system without widening the page", () => {
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]));
   assert.equal(result.systems.length, 1);
   assert.equal(result.systems[0].width, 72);
-  assert.deepEqual(result.measures.map((measure) => measure.width), [18, 18, 18, 18]);
+  const widths = result.measures.map((measure) => measure.width);
+  assert.ok(widths[0] > widths[1]);
+  assert.ok(widths.slice(1).every((width) => width === widths[1]));
+  assert.equal(widths.reduce((sum, width) => sum + width, 0), 72);
   assert.equal(result.measures[0].x, 4);
   assert.equal(result.measures[3].x + result.measures[3].width, 76);
+});
+
+test("seven 4/4 measures fit one system and the first reserves clef and time room", () => {
+  const measures = Array.from({ length: 7 }, (_, index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]));
+  assert.equal(result.systems.length, 1);
+  assert.equal(result.systems[0].width, 72);
+  assert.equal(result.measures.length, 7);
+  assert.ok(result.measures[0].width > result.measures[1].width);
+  assert.equal(result.measures[6].x + result.measures[6].width, 76);
 });

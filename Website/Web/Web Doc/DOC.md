@@ -1540,3 +1540,33 @@ Production pages load `notation-engine-public.js?v=d964a6f79f3a` and
 
 Verification: Notation Engine `npm run verify` **165/165**, Writer workspace
 **18/18**, `release:check` green.
+
+## 2026-12-08 — seven bars per line and editor transport
+
+The Editor's score surface now fits up to seven 4/4 bars on one system
+without widening the page. The first measure reserves room for clef and
+time, so the bar count rises from four to seven while the notes in the
+first bar keep readable spacing.
+
+Clefs, key signatures and time signatures now appear only at the score's
+start and where they change. A new system does not repeat them, and a
+time change draws only the new signature without repeating the clef.
+
+The bottom bar now has Play, Pause and Stop buttons. Play loads the
+`ms-basic` SoundFont on the first press, starts the Sound Engine, and
+shows a red cursor that follows each `note-on` through the renderer's
+source map. Pause holds the cursor in place; Stop stops the engine and
+hides the cursor. The SoundFont loader was also fixed to wrap `fetch`
+instead of passing it as an unbound method, which had thrown
+`Illegal invocation` before any request.
+
+Production pages load `notation-engine-public.js?v=633626ba0e83`,
+`notation-editor.js?v=66fb3e7b7985`,
+`writer-notation-workspace.js?v=ffc52df6d164`,
+`writer-notation-workspace.css?v=412d032b09c4`, and
+`sound-engine.js?v=27e51f287ceb`.
+
+Verification: Notation Engine `npm run verify` **167/167**, Writer
+workspace **19/19**, `release:check` green, and a Chromium pass that
+measured seven bars on one line, a moving red cursor during Play, a held
+cursor during Pause, and a hidden cursor after Stop.

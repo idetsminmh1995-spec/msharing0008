@@ -68,7 +68,7 @@ test("score pages keep the original 880px size when measures are added", async (
   assert.match(css, /\.writer-editor-score-surface \{[^}]*padding:\s*22px 18px /);
 });
 
-test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async () => {
+test("Bottom Bar is compact, fixed, and carries only Play, Pause and Stop", async () => {
   const [markup, css] = await Promise.all([
     Promise.resolve(createNotationWorkspaceMarkup()),
     readFile(new URL("notation-workspace.css", writerRoot), "utf8"),
@@ -79,7 +79,11 @@ test("Bottom Bar is compact, fixed to the viewport, and adds no controls", async
   const bar = markup.slice(barStart, barEnd);
   assert.match(bar, /data-editor-bottom-bar/);
   assert.match(bar, /Notation Editor/);
-  assert.doesNotMatch(bar, /<button\b/, "No unspecified controls should be invented");
+  assert.deepEqual(
+    [...bar.matchAll(/data-editor-transport="([^"]+)"/g)].map(([, id]) => id),
+    ["play", "pause", "stop"],
+  );
+  assert.equal((bar.match(/<button\b/g) || []).length, 3);
   const rule = css.match(/\.writer-editor-bottom-bar\s*\{([^}]+)\}/)?.[1] || "";
   assert.match(rule, /position:\s*fixed/);
   assert.match(rule, /bottom:\s*0/);

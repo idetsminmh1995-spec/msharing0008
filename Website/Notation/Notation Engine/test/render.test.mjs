@@ -211,7 +211,7 @@ test("a hairpin split by a system break continues its wedge and a diminuendo clo
   const result = renderScore(makeScoreWith([first, second]), {
     glyphs,
     title: "Hairpin split",
-    layout: { pageWidth: 40, pageHeight: 200, margin: 4 },
+    layout: { pageWidth: 40, pageHeight: 200, margin: 4, maxMeasuresPerSystem: 1 },
   });
   assert.equal(result.layout.systems.length, 2);
   assert.equal(result.layout.hairpins.length, 2);
@@ -279,7 +279,7 @@ test("an ending bracket split by a system break has hooks only at its true ends"
   const result = renderScore(makeScoreWith([m1, m2, m3]), {
     glyphs,
     title: "Ending split",
-    layout: { pageWidth: 40, pageHeight: 200, margin: 4 },
+    layout: { pageWidth: 40, pageHeight: 200, margin: 4, maxMeasuresPerSystem: 1 },
   });
   assert.equal(result.layout.systems.length, 3);
   assert.equal(result.layout.endings.length, 2);
@@ -377,7 +377,7 @@ test("a trill wavy-line split by a system break becomes one wave per system", ()
   const result = renderScore(makeScoreWith([m1, m2, m3]), {
     glyphs,
     title: "Wavy split",
-    layout: { pageWidth: 40, pageHeight: 200, margin: 4 },
+    layout: { pageWidth: 40, pageHeight: 200, margin: 4, maxMeasuresPerSystem: 1 },
   });
   assert.equal(result.layout.systems.length, 3);
   assert.equal(result.layout.spans.filter((span) => span.kind === "wavy").length, 3);

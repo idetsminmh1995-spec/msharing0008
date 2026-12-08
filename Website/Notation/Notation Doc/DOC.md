@@ -1052,3 +1052,48 @@ passes **18/18**.
 
 Verification: `npm run verify` passes **165/165** tests; Writer workspace
 passes **18/18**.
+
+## 2026-12-08 — wider bar count and editor transport
+
+The default layout now packs up to **seven 4/4 measures on one system**
+inside the existing 72-unit usable width. `minMeasureWidth` is 9 and
+`maxMeasuresPerSystem` is 8, but the first measure of a system reserves
+5.5 extra units for its clef and time signature. Grouping uses that
+minimum width instead of the old natural width, so a six- or seven-bar
+score no longer wraps at four bars. The system is still justified to 72
+units and the page is not widened; the first measure is wider than the
+rest so its clef and time do not crowd the notes. A two- or four-measure
+score keeps its earlier note spacing because the first measure simply
+takes the header allowance.
+
+Clefs, key signatures and time signatures are drawn only at the start of
+the score and where their value actually changes. A new system no longer
+repeats the clef, key or time. A time change draws the new signature
+(for example `6/8`) without redrawing the clef. The extra header width is
+reserved only on the measures that carry one of those symbols, so systems
+without a change keep the full width for notes.
+
+The Notation Editor's bottom bar now has **Play, Pause and Stop**.
+Play loads `ms-basic` on the first gesture, resumes the `AudioContext`,
+and starts `SoundEngine.play()`; Pause calls `SoundEngine.pause()`;
+Stop calls `SoundEngine.stop()` and clears the cursor. The playback
+cursor is an SVG line appended to the rendered score. A `note-on`
+event's `eventId` is matched to the renderer's `sourceMap`, so the line
+moves from note to note as the Sound Engine clock advances. Pausing
+leaves the line where it stopped and re-rendering the score restores it.
+
+`R2SoundFontLoader` now binds the browser `fetch` through a wrapper.
+Passing `fetch` as a method value made the browser throw
+`Illegal invocation` before the request left the page.
+
+Production pages load `notation-engine-public.js?v=633626ba0e83`,
+`notation-editor.js?v=66fb3e7b7985`,
+`writer-notation-workspace.js?v=ffc52df6d164`,
+`writer-notation-workspace.css?v=412d032b09c4`, and
+`sound-engine.js?v=27e51f287ceb`.
+
+Verification: `npm run verify` passes **167/167** tests; Writer workspace
+passes **19/19**. Browser checks: seven bars render on one line; Play
+reaches "Playing through the Sound Engine" with the red cursor visible;
+Pause holds the cursor and shows "Playback paused"; Stop hides the cursor
+and shows "Playback stopped".

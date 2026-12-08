@@ -17084,8 +17084,8 @@ var MSharingNotationEngine = (() => {
     staffHeight: 4,
     staffGap: 4,
     systemGap: 6,
-    minMeasureWidth: 10,
-    maxMeasuresPerSystem: 4
+    minMeasureWidth: 9,
+    maxMeasuresPerSystem: 8
   };
   var ARTICULATION_GLYPHS = {
     staccato: "articStaccatoAbove",
@@ -17339,17 +17339,27 @@ var MSharingNotationEngine = (() => {
     const pageWidth = settings.pageWidth;
     const availableWidth = pageWidth - settings.margin * 2;
     const groups = [];
+    const headerAllowance = 5.5;
+    const headerWidths = Array.from({ length: measureCount }, (_, index) => {
+      if (index === 0) return headerAllowance;
+      for (const entry of staffEntries) {
+        if (!sameClef(entry.clefs[index], entry.clefs[index - 1]) || !sameKey(entry.keys[index], entry.keys[index - 1]) || !sameTime(entry.times[index], entry.times[index - 1])) {
+          return headerAllowance;
+        }
+      }
+      return 0;
+    });
     let group = [];
-    let groupWidth = 0;
+    let groupMinWidth = 0;
     for (let index = 0; index < measureCount; index += 1) {
-      const width = measureWidths[index] ?? settings.minMeasureWidth;
-      if (group.length > 0 && (layoutBreaks[index] !== void 0 || group.length >= settings.maxMeasuresPerSystem || groupWidth + width > availableWidth)) {
+      const measureMinWidth = settings.minMeasureWidth + (headerWidths[index] ?? 0);
+      if (group.length > 0 && (layoutBreaks[index] !== void 0 || group.length >= settings.maxMeasuresPerSystem || groupMinWidth + measureMinWidth > availableWidth)) {
         groups.push(group);
         group = [];
-        groupWidth = 0;
+        groupMinWidth = 0;
       }
       group.push(index);
-      groupWidth += width;
+      groupMinWidth += measureMinWidth;
     }
     if (group.length > 0) groups.push(group);
     let pageIndex = 0;
@@ -17413,10 +17423,14 @@ var MSharingNotationEngine = (() => {
         cursorY = settings.margin;
       }
       const systemIndex = systems.length;
-      const baseWidth = measureIndexes.reduce((sum, index) => sum + (measureWidths[index] ?? settings.minMeasureWidth), 0);
-      const systemWidth = baseWidth > 0 ? Math.max(baseWidth, availableWidth) : availableWidth;
+      const naturalWidths = measureIndexes.map((index) => (measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0));
+      const baseWidth = naturalWidths.reduce((sum, width) => sum + width, 0);
+      const systemWidth = availableWidth;
       const widthScale = baseWidth > 0 ? systemWidth / baseWidth : 1;
-      const widthFor = (index) => (measureWidths[index] ?? settings.minMeasureWidth) * widthScale;
+      const widthFor = (index) => {
+        const positionInSystem = measureIndexes.indexOf(index);
+        return (naturalWidths[positionInSystem] ?? settings.minMeasureWidth) * widthScale;
+      };
       const system = {
         index: systemIndex,
         pageIndex,
@@ -17454,17 +17468,15 @@ var MSharingNotationEngine = (() => {
           if (measure === void 0) continue;
           const staffTop = systemStaffTops.get(`${entry.partId}:${entry.staffNumber}`) ?? cursorY + 2;
           const staffHeight = entryHeightByKey.get(`${entry.partId}:${entry.staffNumber}`) ?? settings.staffHeight;
-          const previousIndex = measureIndexes[positionInSystem - 1];
-          const firstInSystem = positionInSystem === 0;
           const clef = entry.clefs[measureIndex];
           const key = entry.keys[measureIndex];
           const time = entry.times[measureIndex];
-          const previousClef = previousIndex === void 0 ? void 0 : entry.clefs[previousIndex];
-          const previousKey = previousIndex === void 0 ? void 0 : entry.keys[previousIndex];
-          const previousTime = previousIndex === void 0 ? void 0 : entry.times[previousIndex];
-          const clefChanged = firstInSystem || !sameClef(clef, previousClef);
-          const keyChanged = firstInSystem || !sameKey(key, previousKey);
-          const timeChanged = firstInSystem || !sameTime(time, previousTime);
+          const previousClef = measureIndex === 0 ? void 0 : entry.clefs[measureIndex - 1];
+          const previousKey = measureIndex === 0 ? void 0 : entry.keys[measureIndex - 1];
+          const previousTime = measureIndex === 0 ? void 0 : entry.times[measureIndex - 1];
+          const clefChanged = measureIndex === 0 || !sameClef(clef, previousClef);
+          const keyChanged = measureIndex === 0 || !sameKey(key, previousKey);
+          const timeChanged = measureIndex === 0 || !sameTime(time, previousTime);
           const measureLayout = {
             index: measureIndex,
             number: measure.number,
