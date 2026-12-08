@@ -1706,7 +1706,7 @@ Verification: Notation Engine **179/179**, Sound Engine **56/56**, Writer worksp
 
 `drum-studio.js` now imports the Video Engine's `createNotationVideoSource()` and `createNotationVideoTimeline()`. The export builds one source per Notation page, gives each page two seconds (2.5 s floor, 30 s ceiling), redraws the canvas on every animation frame, and adds a `page / total` label for multi-page scores. A single-page score still records the previous 2.5-second clip.
 
-Cache keys: `drum-studio.js?v=d66b4f8afcde` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
+Cache keys: `drum-studio.js?v=1ef1f11e0652` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
 
 Verification: Video adapter **8/8**, Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
 
@@ -1726,6 +1726,6 @@ The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContex
 
 Run it with `node Website/Web/test-create-video-browser.mjs`. It needs Chromium and the public MS Basic bank.
 
-Cache keys: `drum-studio.js?v=d66b4f8afcde`, `notation-video-adapter.js?v=aa30ef9afa28`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
+Cache keys: `drum-studio.js?v=1ef1f11e0652`, `notation-video-adapter.js?v=aa30ef9afa28`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
 Verification: Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.

@@ -1,6 +1,6 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07w";
 import { createNotationVideoSource, createNotationVideoTimeline } from "./notation-video-adapter.js?v=aa30ef9afa28";
-import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js";
+import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js?v=af88e12a21ef";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
