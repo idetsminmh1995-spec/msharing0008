@@ -1,3 +1,4 @@
+import { buildPlaybackTimeline, } from "m-sharing-notation-engine";
 export const SOUND_ENGINE_VERSION = "0.1.0";
 export const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
 export const SOUND_FONT_MODELS = {
@@ -50,6 +51,13 @@ export class R2SoundFontLoader {
 }
 const DEFAULT_TEMPO_BPM = 120;
 const DEFAULT_VELOCITY = 0.8;
+const PROGRAM_BY_NAME = [
+    ["piano", 0], ["electric piano", 4], ["harpsichord", 6], ["organ", 16],
+    ["guitar", 24], ["bass", 32], ["violin", 40], ["viola", 41], ["cello", 42], ["contrabass", 43],
+    ["strings", 48], ["choir", 52], ["voice", 53], ["trumpet", 56], ["trombone", 57], ["tuba", 58],
+    ["horn", 60], ["sax", 65], ["oboe", 68], ["bassoon", 70], ["clarinet", 71], ["flute", 73],
+    ["recorder", 74], ["pan flute", 75], ["synth", 80],
+];
 const PROGRAM_BY_FAMILY = {
     keyboard: 0,
     strings: 48,
@@ -151,6 +159,40 @@ function eventTies(event, index) {
         return event.pitchTies?.[index] ?? {};
     return {};
 }
+function instrumentFor(score, part) {
+    return score.instruments?.find((instrument) => instrument.id === part.instrumentId)
+        ?? part.instrument;
+}
+function programFor(instrument) {
+    if (instrument?.midiProgram !== undefined)
+        return instrument.midiProgram;
+    const name = instrument?.name.toLowerCase() ?? "";
+    for (const [alias, program] of PROGRAM_BY_NAME) {
+        if (name.includes(alias))
+            return program;
+    }
+    return PROGRAM_BY_FAMILY[instrument?.family ?? "other"] ?? 0;
+}
+function articulationPlayback(articulations, durationSeconds, velocity) {
+    let duration = durationSeconds;
+    let level = velocity;
+    for (const articulation of articulations ?? []) {
+        const normalized = articulation.toLowerCase();
+        if (normalized.includes("staccatissimo"))
+            duration *= 0.35;
+        else if (normalized.includes("staccato"))
+            duration *= 0.5;
+        else if (normalized.includes("marcato") || normalized.includes("strong-accent")) {
+            duration *= 0.9;
+            level = Math.min(1, level * 1.2);
+        }
+        else if (normalized.includes("accent"))
+            level = Math.min(1, level * 1.15);
+        else if (normalized.includes("tenuto"))
+            duration *= 1;
+    }
+    return { durationSeconds: duration, velocity: level };
+}
 function eventDurationWholeNotes(event) {
     const tuplet = event.tuplet;
     return (event.duration.numerator / event.duration.denominator) * (tuplet?.normal ?? 1) / (tuplet?.actual ?? 1);
@@ -183,7 +225,7 @@ function endingNumbers(value) {
     return result;
 }
 /** Materialize the common forward/backward repeat and first/second ending subset. */
-function traverseMeasures(measures) {
+function traverseMeasures(measures, diagnostics, partId) {
     const output = [];
     let index = 0;
     let repeatStart = 0;
@@ -223,6 +265,25 @@ function traverseMeasures(measures) {
         }
         if (jumped)
             continue;
+        const navigation = measure.navigation?.[0];
+        if (navigation !== undefined) {
+            if (navigation.kind === "fine")
+                break;
+            if (navigation.kind === "da-capo") {
+                index = 0;
+                continue;
+            }
+            if (navigation.kind === "dal-segno" || navigation.kind === "to-coda") {
+                const target = navigation.targetId === undefined ? -1 : measures.findIndex((candidate) => candidate.id === navigation.targetId);
+                if (target === -1) {
+                    diagnostics.push({ severity: "warning", code: "UNSUPPORTED_NAVIGATION", message: `Navigation target ${navigation.targetId ?? "(missing)"} on measure ${measure.number} does not name a measure`, partId });
+                }
+                else {
+                    index = target;
+                    continue;
+                }
+            }
+        }
         index += 1;
     }
     return output;
@@ -237,18 +298,109 @@ function dynamicVelocity(value, fallback, diagnostics, partId) {
     diagnostics.push({ severity: "warning", code: "UNSUPPORTED_DYNAMIC", message: `Dynamic ${value} has no deterministic velocity mapping`, partId });
     return fallback;
 }
+function isModernScore(score) {
+    const measure = (score.parts[0]?.staves[0]?.measures[0]);
+    return measure?.attributes !== undefined || measure?.voices?.[0]?.events?.[0]?.position !== undefined;
+}
+function secondsAtTick(timeline) {
+    const tempos = [...timeline.tempoEvents].sort((left, right) => left.tick - right.tick);
+    return (tick) => {
+        let lastTick = 0;
+        let microsecondsPerQuarter = 500000;
+        let seconds = 0;
+        for (const tempo of tempos) {
+            if (tempo.tick > tick)
+                break;
+            seconds += ((tempo.tick - lastTick) * microsecondsPerQuarter) / 1000000 / timeline.ticksPerQuarter;
+            lastTick = tempo.tick;
+            microsecondsPerQuarter = tempo.microsecondsPerQuarter;
+        }
+        return seconds + ((tick - lastTick) * microsecondsPerQuarter) / 1000000 / timeline.ticksPerQuarter;
+    };
+}
+function sourceEvent(score, sourceId) {
+    const baseId = sourceId.replace(/-tone-\d+$/, "");
+    for (const part of score.parts) {
+        for (const staff of part.staves) {
+            for (const measure of staff.measures) {
+                for (const voice of measure.voices) {
+                    const event = voice.events.find((candidate) => candidate.id === baseId);
+                    if (event !== undefined)
+                        return event;
+                }
+            }
+        }
+    }
+    return undefined;
+}
+function buildPlaybackEventsFromTimeline(score, options) {
+    const timeline = buildPlaybackTimeline(score);
+    const atTick = secondsAtTick(timeline);
+    const diagnostics = timeline.diagnostics.map((diagnostic) => ({
+        severity: diagnostic.severity === "error" ? "error" : "warning",
+        code: "NOTATION_TIMELINE",
+        message: `${diagnostic.code}: ${diagnostic.message}`,
+    }));
+    const partById = new Map(score.parts.map((part) => [part.id, part]));
+    const dynamicByMeasure = new Map();
+    for (const part of score.parts) {
+        let velocity = options.velocity ?? DEFAULT_VELOCITY;
+        for (const staff of part.staves) {
+            for (const [index, measure] of staff.measures.entries()) {
+                for (const direction of measure.directions ?? []) {
+                    if (direction.kind === "dynamic")
+                        velocity = dynamicVelocity(direction.value, velocity, diagnostics, part.id);
+                }
+                dynamicByMeasure.set(`${part.id}:${index}`, velocity);
+            }
+        }
+    }
+    const events = [];
+    for (const note of timeline.notes) {
+        const part = partById.get(note.partId);
+        if (part === undefined)
+            continue;
+        const instrument = instrumentFor(score, part);
+        const program = programFor(instrument);
+        const channel = note.percussion ? 9 : instrument?.midiChannel ?? 0;
+        const source = sourceEvent(score, note.sourceId);
+        const articulations = source !== undefined && "articulations" in source ? source.articulations : undefined;
+        const velocity = dynamicByMeasure.get(`${note.partId}:${note.measureIndex}`) ?? options.velocity ?? DEFAULT_VELOCITY;
+        const played = articulationPlayback(articulations, atTick(note.endTick) - atTick(note.startTick), velocity);
+        const timeSeconds = atTick(note.startTick);
+        const durationSeconds = played.durationSeconds;
+        events.push({ type: "note-on", partId: note.partId, eventId: note.sourceId, channel, program, midiNote: note.midiNote, timeSeconds, durationSeconds, velocity: played.velocity });
+        events.push({ type: "note-off", partId: note.partId, eventId: note.sourceId, channel, program, midiNote: note.midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
+    }
+    events.sort((left, right) => {
+        const time = left.timeSeconds - right.timeSeconds;
+        if (time !== 0)
+            return time;
+        if (left.type !== right.type)
+            return left.type === "note-off" ? -1 : 1;
+        return left.midiNote - right.midiNote;
+    });
+    return { events, diagnostics };
+}
 export function buildPlaybackEvents(score, options = {}) {
+    if (isModernScore(score))
+        return buildPlaybackEventsFromTimeline(score, options);
+    return legacyBuildPlaybackEvents(score, options);
+}
+function legacyBuildPlaybackEvents(score, options = {}) {
     const events = [];
     const diagnostics = [];
     for (const part of score.parts) {
-        const isPercussion = part.instrument?.family === "percussion";
-        const channel = isPercussion ? 9 : 0;
-        const program = PROGRAM_BY_FAMILY[part.instrument?.family ?? "other"] ?? 0;
-        const transposition = options.concertPitch === false ? 0 : part.instrument?.transposition?.chromaticSemitones ?? 0;
+        const instrument = instrumentFor(score, part);
+        const legacyInstrument = part.instrument;
+        const isPercussion = instrument?.percussion === true || legacyInstrument?.family === "percussion";
+        const channel = instrument?.midiChannel ?? (isPercussion ? 9 : 0);
+        const program = programFor(instrument);
+        const transposition = options.concertPitch === false ? 0 : legacyInstrument?.transposition?.chromaticSemitones ?? 0;
         for (const staff of part.staves) {
             let elapsedSeconds = 0;
             let currentVelocity = options.velocity ?? DEFAULT_VELOCITY;
-            for (const measure of traverseMeasures(staff.measures)) {
+            for (const measure of traverseMeasures(staff.measures, diagnostics, part.id)) {
                 const secondsPerWhole = measureSecondsPerWholeNote(measure, options, diagnostics, part.id);
                 for (const direction of measure.directions ?? []) {
                     if (direction.kind === "navigation")
@@ -266,8 +418,14 @@ export function buildPlaybackEvents(score, options = {}) {
                         }
                         if ("graceNotes" in event && event.graceNotes?.length)
                             diagnostics.push({ severity: "warning", code: "UNSUPPORTED_GRACE_NOTES", message: `Grace notes on ${event.id} are deferred`, partId: part.id, eventId: event.id });
-                        const timeSeconds = elapsedSeconds + rationalToNumber(event.onsetPosition) * secondsPerWhole;
-                        const durationSeconds = eventDurationWholeNotes(event) * secondsPerWhole;
+                        const grace = event.grace === true;
+                        const onsetSeconds = elapsedSeconds + rationalToNumber(event.onsetPosition) * secondsPerWhole;
+                        const timeSeconds = grace ? Math.max(0, onsetSeconds - 0.06) : onsetSeconds;
+                        const rawDurationSeconds = grace ? 0.06 : eventDurationWholeNotes(event) * secondsPerWhole;
+                        const articulations = "articulations" in event ? event.articulations : undefined;
+                        const played = articulationPlayback(articulations, rawDurationSeconds, currentVelocity);
+                        const durationSeconds = played.durationSeconds;
+                        const eventVelocity = played.velocity;
                         const pitches = event.kind === "unpitched" ? [undefined] : eventPitches(event);
                         for (const [index, pitch] of pitches.entries()) {
                             const tie = eventTies(event, index);
@@ -277,7 +435,7 @@ export function buildPlaybackEvents(score, options = {}) {
                                 continue;
                             }
                             if (!tie.tieStop)
-                                events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds, durationSeconds, velocity: currentVelocity });
+                                events.push({ type: "note-on", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds, durationSeconds, velocity: eventVelocity });
                             if (!tie.tieStart)
                                 events.push({ type: "note-off", partId: part.id, eventId: event.id, channel, program, midiNote, timeSeconds: timeSeconds + durationSeconds, durationSeconds, velocity: 0 });
                         }

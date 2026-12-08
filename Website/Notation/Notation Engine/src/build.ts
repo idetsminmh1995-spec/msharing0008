@@ -16,8 +16,21 @@ export function makeWrittenDuration(base: DurationBase, options: { readonly dots
   return { base, ...(options.dots === undefined ? {} : { dots: options.dots }), ...(options.tuplet === undefined ? {} : { tuplet: options.tuplet }) };
 }
 
-export function makeInstrument(input: { readonly id: string; readonly name: string; readonly percussion?: boolean }): Instrument {
-  return { id: input.id, name: input.name, ...(input.percussion === undefined ? {} : { percussion: input.percussion }) };
+export function makeInstrument(input: {
+  readonly id: string;
+  readonly name: string;
+  readonly percussion?: boolean;
+  readonly midiProgram?: number;
+  readonly midiBank?: number;
+  readonly midiChannel?: number;
+}): Instrument {
+  return {
+    id: input.id, name: input.name,
+    ...(input.percussion === undefined ? {} : { percussion: input.percussion }),
+    ...(input.midiProgram === undefined ? {} : { midiProgram: input.midiProgram }),
+    ...(input.midiBank === undefined ? {} : { midiBank: input.midiBank }),
+    ...(input.midiChannel === undefined ? {} : { midiChannel: input.midiChannel }),
+  };
 }
 
 export function makeClef(sign: Clef["sign"], line?: number, octaveChange?: number): Clef {

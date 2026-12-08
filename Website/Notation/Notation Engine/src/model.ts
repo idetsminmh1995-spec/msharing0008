@@ -17,6 +17,9 @@ export interface Instrument {
   readonly id: string;
   readonly name: string;
   readonly percussion?: boolean;
+  readonly midiProgram?: number;
+  readonly midiBank?: number;
+  readonly midiChannel?: number;
 }
 
 export interface Clef {

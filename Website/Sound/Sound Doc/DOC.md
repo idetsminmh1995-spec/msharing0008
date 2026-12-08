@@ -60,3 +60,13 @@ The Web host imports the public browser exports from the flat static bundle `Web
 - Browser bundle test confirms expected public host exports and no unresolved imports.
 - Browser worklet test confirms exact package-byte parity and manifest SHA-256.
 - The earlier Chromium check verified controls initially unloaded without an automatic sound request, before the final flat-bundle path adaptation. After that adaptation, Node build/runtime tests and bundle/worklet parity passed, but Chromium was not rerun against the final paths. Actual SoundFont network, AudioWorklet, decoder/memory and audible playback behavior were not smoke-tested.
+
+## 2026-12-08 — Notation timeline connection
+
+Sound Engine now consumes Notation Engine `buildPlaybackTimeline()` for real
+scores, resolving instruments and MIDI program/bank/channel from the public
+score model. Articulations, dynamics, navigation and grace-note lead-in are
+applied during the timeline-to-note-event conversion. Legacy synthetic
+fixtures remain on the adapter path.
+
+Verification: Sound Engine **26/26**, Notation Engine **118/118**.

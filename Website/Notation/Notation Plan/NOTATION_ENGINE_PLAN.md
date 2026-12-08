@@ -615,6 +615,13 @@ format-matrix checks are in the suite.
   accepts them, and MuseScore's `subtitle`, `composer`, `lyricist` and
   `copyright` `metaTag`s fill them beside `workTitle`.
 
+## 5ar. 2026-12-08 MIDI instrument metadata
+
+- **`Instrument` carries MIDI program, bank and channel.** MusicXML
+  `<midi-program>`, `<midi-bank>` and `<midi-channel>` are stored 0-based on
+  the score instrument, so a Sound Engine consumer can select the declared
+  preset instead of guessing from a family name.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

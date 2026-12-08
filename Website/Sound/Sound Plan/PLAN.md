@@ -244,3 +244,31 @@ Unpitched percussion events are translated to General MIDI drum keys so standard
 **Implemented and verified for static bundle/runtime contracts.** `web:sync` builds the public Sound Engine browser bundle at `Website/Web/Web/sound-engine.js`, copies the exact pinned SpessaSynth processor worklet to the flat Web asset root, and writes `sound-engine-manifest.json` with a SHA-256. `npm test` passes all 22 Engine/browser tests, including no-unresolved-import and worklet hash parity assertions. The Web host uses the public model registry/loader/backend/Engine exports and only initiates loading after the user selects **Load Sound**. See `Website/Sound/Sound Doc/DOC.md` and `Website/Web/Web Doc/DOC.md`.
 
 Actual R2 model fetch/decode, browser AudioWorklet startup, device-specific latency/memory/polyphony, and audible Play/Stop testing remain opt-in smoke work because loading the public SoundFont has a significant user-visible data cost (up to 215,614,036 bytes for the default model). No SoundFont or secret is in the repository.
+
+
+## 17. Notation timeline connection and Sound Engine completion — 2026-12-08
+
+The Sound Engine now consumes the Notation Engine's public
+`buildPlaybackTimeline()` for real `ScoreDocument`s. The timeline owns exact
+tick timing, tempo events, repeats, navigation, tie merging and grace-note
+stolen time; Sound Engine maps its notes to note-on/note-off events and
+applies instrument program/channel resolution, dynamics, articulations and
+grace-note scheduling.
+
+- `Instrument.midiProgram`, `midiBank` and `midiChannel` are now part of the
+  Notation public model, parsed from MusicXML `<midi-instrument>` values.
+- Sound Engine resolves the score instrument (not a stale part-level field),
+  uses the declared MIDI program first, and otherwise falls back to a name or
+  family profile.
+- Articulations affect playback duration and velocity: staccato halves,
+  staccatissimo shortens to 35%, accents raise velocity, marcato raises both.
+- D.C./D.S./Fine/To Coda navigation and grace-note lead-in come from the
+  Notation timeline rather than a second traversal implementation.
+- Legacy synthetic fixtures remain supported through the adapter path; real
+  scores take the timeline path. Sound Engine tests pass 26/26 and Notation
+  tests pass 118/118.
+
+Remaining work is the browser-only evidence layer: decoded sample memory,
+first-note latency, sustained polyphony, target-device measurements, and
+complete SF2 bank/preset catalogs. Hairpin interpolation is not represented in
+the current score model.

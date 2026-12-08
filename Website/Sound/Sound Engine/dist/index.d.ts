@@ -1,4 +1,4 @@
-import type { ChordEvent, Part, ScoreDocument } from "m-sharing-notation-engine";
+import { type ChordEvent, type Part, type ScoreDocument } from "m-sharing-notation-engine";
 export declare const SOUND_ENGINE_VERSION: "0.1.0";
 export declare const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
 export type SoundFontModelId = "muse-score-general" | "fluid-r3-gm" | "ms-basic";
@@ -21,7 +21,7 @@ export declare class R2SoundFontLoader implements SoundFontLoader {
     constructor(fetchImpl?: typeof fetch);
     load(model: SoundFontModelId, signal?: AbortSignal): Promise<ArrayBuffer>;
 }
-export type PlaybackDiagnosticCode = "MISSING_EVENT_ONSET" | "UNSUPPORTED_NAVIGATION" | "INVALID_TEMPO" | "UNSUPPORTED_GRACE_NOTES" | "UNSUPPORTED_UNPITCHED_EVENT" | "UNSUPPORTED_PERCUSSION_MAPPING" | "UNSUPPORTED_DYNAMIC";
+export type PlaybackDiagnosticCode = "MISSING_EVENT_ONSET" | "UNSUPPORTED_NAVIGATION" | "INVALID_TEMPO" | "UNSUPPORTED_GRACE_NOTES" | "UNSUPPORTED_UNPITCHED_EVENT" | "UNSUPPORTED_PERCUSSION_MAPPING" | "UNSUPPORTED_DYNAMIC" | "NOTATION_TIMELINE";
 export interface PlaybackDiagnostic {
     readonly severity: "warning" | "error";
     readonly code: PlaybackDiagnosticCode;

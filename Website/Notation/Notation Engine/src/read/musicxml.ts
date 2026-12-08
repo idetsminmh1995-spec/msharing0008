@@ -48,6 +48,8 @@ interface PartInfo {
   readonly staves: number;
   readonly percussion?: boolean;
   readonly midiProgram?: number;
+  readonly midiBank?: number;
+  readonly midiChannel?: number;
   readonly midiUnpitched?: ReadonlyMap<string, number>;
 }
 
@@ -668,17 +670,25 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     const staves = Math.max(1, integer(textAt(node, "staves"), 1));
     const midiUnpitched = new Map<string, number>();
     let midiProgram: number | undefined;
+    let midiBank: number | undefined;
+    let midiChannel: number | undefined;
     for (const midi of children(node, "midi-instrument")) {
       const instrumentId = attribute(midi, "id");
       const value = textAt(midi, "midi-unpitched");
       if (instrumentId !== undefined && value !== undefined) midiUnpitched.set(instrumentId, integer(value, 0));
       const program = textAt(midi, "midi-program");
-      if (midiProgram === undefined && program !== undefined) midiProgram = integer(program, 0);
+      if (midiProgram === undefined && program !== undefined) midiProgram = Math.max(1, Math.min(128, integer(program, 1)));
+      const bank = textAt(midi, "midi-bank");
+      if (midiBank === undefined && bank !== undefined) midiBank = Math.max(1, Math.min(16384, integer(bank, 1)));
+      const channel = textAt(midi, "midi-channel");
+      if (midiChannel === undefined && channel !== undefined) midiChannel = Math.max(1, Math.min(16, integer(channel, 1)));
     }
     partInfo.set(id, {
       id, name, staves,
       ...(partLooksPercussion(node, name) ? { percussion: true } : {}),
       ...(midiProgram === undefined ? {} : { midiProgram }),
+      ...(midiBank === undefined ? {} : { midiBank }),
+      ...(midiChannel === undefined ? {} : { midiChannel }),
       ...(midiUnpitched.size === 0 ? {} : { midiUnpitched }),
     });
     for (const group of openGroups.values()) group.partIds.push(id);
@@ -700,7 +710,16 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     id: "musicxml-score",
     title,
     ...(composer === undefined ? {} : { composer: textOf(composer) }),
-    instruments: parts.map((part) => makeInstrument({ id: `instrument-${part.id}`, name: part.name })),
+    instruments: parts.map((part) => {
+      const info = partInfo.get(part.id);
+      return makeInstrument({
+        id: `instrument-${part.id}`, name: part.name,
+        ...(info?.percussion === true ? { percussion: true } : {}),
+        ...(info?.midiProgram === undefined ? {} : { midiProgram: info.midiProgram - 1 }),
+        ...(info?.midiBank === undefined ? {} : { midiBank: info.midiBank - 1 }),
+        ...(info?.midiChannel === undefined ? {} : { midiChannel: info.midiChannel - 1 }),
+      });
+    }),
     parts,
     ...(partGroups.length === 0 ? {} : { partGroups }),
   });

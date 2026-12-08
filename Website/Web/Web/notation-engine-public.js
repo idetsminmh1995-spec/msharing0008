@@ -16475,7 +16475,14 @@ var MSharingNotationEngine = (() => {
     return { base, ...options.dots === void 0 ? {} : { dots: options.dots }, ...options.tuplet === void 0 ? {} : { tuplet: options.tuplet } };
   }
   function makeInstrument(input) {
-    return { id: input.id, name: input.name, ...input.percussion === void 0 ? {} : { percussion: input.percussion } };
+    return {
+      id: input.id,
+      name: input.name,
+      ...input.percussion === void 0 ? {} : { percussion: input.percussion },
+      ...input.midiProgram === void 0 ? {} : { midiProgram: input.midiProgram },
+      ...input.midiBank === void 0 ? {} : { midiBank: input.midiBank },
+      ...input.midiChannel === void 0 ? {} : { midiChannel: input.midiChannel }
+    };
   }
   function makeClef(sign, line2, octaveChange) {
     return { sign, ...line2 === void 0 ? {} : { line: line2 }, ...octaveChange === void 0 ? {} : { octaveChange } };
@@ -20591,12 +20598,18 @@ var MSharingNotationEngine = (() => {
       const staves = Math.max(1, integer(textAt(node, "staves"), 1));
       const midiUnpitched = /* @__PURE__ */ new Map();
       let midiProgram;
+      let midiBank;
+      let midiChannel;
       for (const midi of children(node, "midi-instrument")) {
         const instrumentId = attribute(midi, "id");
         const value = textAt(midi, "midi-unpitched");
         if (instrumentId !== void 0 && value !== void 0) midiUnpitched.set(instrumentId, integer(value, 0));
         const program = textAt(midi, "midi-program");
-        if (midiProgram === void 0 && program !== void 0) midiProgram = integer(program, 0);
+        if (midiProgram === void 0 && program !== void 0) midiProgram = Math.max(1, Math.min(128, integer(program, 1)));
+        const bank = textAt(midi, "midi-bank");
+        if (midiBank === void 0 && bank !== void 0) midiBank = Math.max(1, Math.min(16384, integer(bank, 1)));
+        const channel = textAt(midi, "midi-channel");
+        if (midiChannel === void 0 && channel !== void 0) midiChannel = Math.max(1, Math.min(16, integer(channel, 1)));
       }
       partInfo.set(id, {
         id,
@@ -20604,6 +20617,8 @@ var MSharingNotationEngine = (() => {
         staves,
         ...partLooksPercussion(node, name) ? { percussion: true } : {},
         ...midiProgram === void 0 ? {} : { midiProgram },
+        ...midiBank === void 0 ? {} : { midiBank },
+        ...midiChannel === void 0 ? {} : { midiChannel },
         ...midiUnpitched.size === 0 ? {} : { midiUnpitched }
       });
       for (const group of openGroups.values()) group.partIds.push(id);
@@ -20625,7 +20640,17 @@ var MSharingNotationEngine = (() => {
       id: "musicxml-score",
       title,
       ...composer === void 0 ? {} : { composer: textOf(composer) },
-      instruments: parts.map((part) => makeInstrument({ id: `instrument-${part.id}`, name: part.name })),
+      instruments: parts.map((part) => {
+        const info = partInfo.get(part.id);
+        return makeInstrument({
+          id: `instrument-${part.id}`,
+          name: part.name,
+          ...info?.percussion === true ? { percussion: true } : {},
+          ...info?.midiProgram === void 0 ? {} : { midiProgram: info.midiProgram - 1 },
+          ...info?.midiBank === void 0 ? {} : { midiBank: info.midiBank - 1 },
+          ...info?.midiChannel === void 0 ? {} : { midiChannel: info.midiChannel - 1 }
+        });
+      }),
       parts,
       ...partGroups.length === 0 ? {} : { partGroups }
     });

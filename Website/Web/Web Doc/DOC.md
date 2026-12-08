@@ -1334,3 +1334,9 @@ metadata is read. Engine tests are **115/115**. Production pages load `notation-
 
 MEI control-event ties attach to their targets, and subtitle, lyricist and
 copyright metadata are read. Engine tests are **117/117**. Production pages load `notation-engine-public.js?v=2026-12-07bo`.
+
+## 2026-12-08 — Sound Engine timeline connection
+
+Sound Engine consumes the Notation playback timeline for real scores and uses
+the declared MIDI program, bank and channel. Engine tests are **118/118** and
+Sound Engine tests are **26/26**. Production pages load `notation-engine-public.js?v=2026-12-08bp`.

@@ -726,3 +726,12 @@ metadata now carries `subtitle`, `lyricist` and `copyright`, filled from
 MuseScore `metaTag`s.
 
 Verification: `npm test` passes **117/117** tests.
+
+## 2026-12-08 — MIDI instrument metadata for Sound Engine
+
+MusicXML `<midi-program>`, `<midi-bank>` and `<midi-channel>` are stored on
+`Instrument` as 0-based values. The Sound Engine consumes them through the
+public score model and uses the Notation `buildPlaybackTimeline()` for real
+scores.
+
+Verification: `npm test` passes **118/118** tests.

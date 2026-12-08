@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildPlaybackEvents } from "../dist/index.js";
+
+const modernScore = (event, options = {}) => ({
+  schemaVersion: 1, id: "modern", title: "Modern",
+  instruments: [{ id: "i1", name: "Violin", midiProgram: 40, ...(options.percussion ? { percussion: true } : {}) }],
+  parts: [{ id: "p1", name: "Violin", instrumentId: "i1", staves: [{ id: "s1", number: 1, measures: [{
+    id: "m1", number: "1", length: { numerator: 4, denominator: 4 },
+    attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
+    directions: [{ id: "d1", position: { numerator: 0, denominator: 1 }, kind: "dynamic", value: "mf" }],
+    voices: [{ id: "v1", number: 1, events: [event] }],
+  }] }] }],
+});
+
+const note = (extra = {}) => ({
+  kind: "note", id: "n1", position: { numerator: 0, denominator: 1 },
+  duration: { numerator: 1, denominator: 4 }, writtenDuration: { base: 4 },
+  pitch: { step: "C", alter: 0, octave: 4 }, soundingPitch: { step: "C", alter: 0, octave: 4 }, ...extra,
+});
+
+test("modern scores use the Notation playback timeline and instrument program", () => {
+  const result = buildPlaybackEvents(modernScore(note({ articulations: ["staccato"] })));
+  assert.equal(result.events[0].program, 40);
+  assert.equal(result.events[0].channel, 0);
+  assert.equal(result.events[0].velocity, 0.68);
+  assert.equal(result.events[1].timeSeconds, 0.25);
+});
+
+test("modern scores schedule grace notes before the main onset", () => {
+  const result = buildPlaybackEvents(modernScore(note({ grace: true, id: "g1", position: { numerator: 1, denominator: 4 } })));
+  assert.equal(result.events[0].timeSeconds, 0.46875);
+  assert.equal(result.events[1].timeSeconds, 0.5);
+});
+
+test("modern percussion uses channel 10 even without a family field", () => {
+  const result = buildPlaybackEvents(modernScore(note(), { percussion: true }));
+  assert.equal(result.events[0].channel, 9);
+});
+
+test("modern scores follow Notation navigation targets", () => {
+  const measure = (id, number, midi, navigation) => ({
+    id, number, length: { numerator: 4, denominator: 4 },
+    attributes: { time: { beats: 4, beatUnit: 4 }, key: { fifths: 0 }, clef: { sign: "G", line: 2 } },
+    ...(navigation === undefined ? {} : { navigation: [navigation] }),
+    voices: [{ id: `${id}-v`, number: 1, events: [{
+      kind: "note", id: `${id}-n`, position: { numerator: 0, denominator: 1 }, duration: { numerator: 1, denominator: 4 },
+      writtenDuration: { base: 4 }, pitch: { step: "C", alter: 0, octave: 4 }, soundingPitch: { step: "C", alter: 0, octave: 4 },
+    }] }],
+  });
+  const score = {
+    schemaVersion: 1, id: "nav", title: "Nav", instruments: [{ id: "i1", name: "Violin", midiProgram: 40 }],
+    parts: [{ id: "p1", name: "Violin", instrumentId: "i1", staves: [{ id: "s1", number: 1, measures: [
+      measure("m1", "1", 60),
+      measure("m2", "2", 62, { kind: "fine" }),
+      measure("m3", "3", 64),
+    ] }] }],
+  };
+  const result = buildPlaybackEvents(score);
+  assert.deepEqual(result.events.filter(({ type }) => type === "note-on").map(({ midiNote }) => midiNote), [60, 60]);
+});

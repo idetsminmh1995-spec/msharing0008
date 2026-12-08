@@ -243,3 +243,12 @@ test("MusicXML note-size is parsed as a scale", () => {
   const parsed = readMusicXml(source);
   assert.equal(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].noteSize, 0.8);
 });
+
+test("MusicXML midi-instrument program, bank and channel reach the score instrument", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Strings</part-name><midi-instrument id="P1-I1"><midi-program>41</midi-program><midi-bank>2</midi-bank><midi-channel>3</midi-channel></midi-instrument></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  assert.deepEqual(
+    { program: parsed.score.instruments[0].midiProgram, bank: parsed.score.instruments[0].midiBank, channel: parsed.score.instruments[0].midiChannel },
+    { program: 40, bank: 1, channel: 2 },
+  );
+});
