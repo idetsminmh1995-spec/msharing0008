@@ -212,6 +212,18 @@ function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): s
   return parts.join("");
 }
 
+function navigationSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): string {
+  const parts: string[] = [];
+  for (const navigation of layout.navigations) {
+    if (navigation.pageIndex !== pageIndex) continue;
+    const body = navigation.glyphName === undefined
+      ? `<text x="${number(navigation.x)}" y="${number(navigation.y)}" font-size="1.35" fill="${escapeXml(ink)}">${escapeXml(navigation.text ?? "")}</text>`
+      : glyphAt(provider, navigation.glyphName, navigation.x, navigation.y, ink);
+    parts.push(`<g data-navigation="${escapeXml(navigation.kind)}" data-source-id="${escapeXml(navigation.sourceId)}">${body}</g>`);
+  }
+  return parts.join("");
+}
+
 function endingSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const ending of layout.endings) {
@@ -318,6 +330,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
       endingSvg(layout, pageIndex, ink),
+      navigationSvg(layout, pageIndex, provider, ink),
       symbolSvg(layout, pageIndex, provider, ink),
       chordSymbolSvg(layout, pageIndex, ink),
       hairpinSvg(layout, pageIndex, ink),

@@ -660,6 +660,19 @@ format-matrix checks are in the suite.
   segment's endpoints, number and true start/end hooks; a bracket crossing a
   system break has no hook at the break and continues on the next system.
 
+## 5aw. 2026-12-08 navigation marks
+
+- **MusicXML navigation directions are read.** `<segno>`, `<coda>`,
+  `<dacapo>`, `<dalsegno>`, `<tocoda>` and `<fine>` become navigation
+  controls with their measure position. `D.S.` resolves to the first
+  `<segno>` measure and `To Coda` resolves to the first `<coda>` measure.
+- **Playback follows the marks.** D.C./D.S. jump once, `To Coda` jumps only
+  after that navigation jump, and `Fine` stops after it; a standalone `Fine`
+  still stops. A full D.S. al Coda traversal is covered by a fixture.
+- **The marks are drawn.** Segno and coda use their Bravura glyphs; D.C.,
+  D.S., Fine and To Coda use text above the staff, with semantic
+  `data-navigation` groups and stable source IDs.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

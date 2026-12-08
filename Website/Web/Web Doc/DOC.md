@@ -1376,3 +1376,10 @@ Production pages load `notation-engine-public.js?v=2026-12-08bu`.
 Notation Engine now reads and draws MusicXML repeat endings and the playback
 timeline skips the ending for the wrong repeat pass. Engine tests are
 **128/128**. Production pages load `notation-engine-public.js?v=2026-12-08bv`.
+
+## 2026-12-08 — Navigation marks
+
+Notation Engine now reads and draws MusicXML segno/coda/D.C./D.S./Fine/To Coda
+marks and the playback timeline follows them, including a full D.S. al Coda
+traversal. Engine tests are **132/132**.
+Production pages load `notation-engine-public.js?v=2026-12-08bw`.

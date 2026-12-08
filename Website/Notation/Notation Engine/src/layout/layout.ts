@@ -8,7 +8,7 @@ import {
   accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
-  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult,
+  AccidentalLayout, BeamLayout, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
   LedgerLineLayout, LyricLayout, MarkLayout, MeasureLayout, NoteheadLayout, PageLayout, SpanLayout, StaffLayout,
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
@@ -270,6 +270,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const chordSymbols: ChordSymbolLayout[] = [];
   const hairpins: HairpinLayout[] = [];
   const endings: EndingLayout[] = [];
+  const navigations: NavigationLayout[] = [];
   const beams: BeamLayout[] = [];
   const spans: SpanLayout[] = [];
   const tuplets: TupletLayout[] = [];
@@ -492,6 +493,20 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             pageIndex,
             x: eventLeft + fractionToNumber(chord.position) * contentWidth,
             y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
+          });
+        }
+        for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? measure.navigation ?? [] : []).entries()) {
+          const glyphName = navigation.kind === "segno" ? "segno" : navigation.kind === "coda" ? "coda" : undefined;
+          const text = navigation.kind === "da-capo" ? "D.C." : navigation.kind === "dal-segno" ? "D.S." : navigation.kind === "to-coda" ? "To Coda" : navigation.kind === "fine" ? "Fine" : undefined;
+          navigations.push({
+            sourceId: `navigation-${measureIndex + 1}-${navigationIndex}`,
+            kind: navigation.kind,
+            pageIndex,
+            systemIndex,
+            x: eventLeft + (navigation.position === undefined ? 0 : fractionToNumber(navigation.position) * contentWidth),
+            y: Math.max(settings.margin + 1, staffTop - 3.6 * lineSpacing),
+            ...(glyphName === undefined ? {} : { glyphName }),
+            ...(text === undefined ? {} : { text }),
           });
         }
 
@@ -1025,7 +1040,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
-  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+  return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
 }
 
 function samePitch(left: { step: string; alter: number; octave: number }, right: { step: string; alter: number; octave: number }): boolean {

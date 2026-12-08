@@ -774,3 +774,14 @@ brackets with their number; a bracket crossing a system break continues
 without a hook at the break.
 
 Verification: `npm run verify` passes **128/128** tests.
+
+## 2026-12-08 — Navigation marks
+
+MusicXML `<segno>`, `<coda>`, `<dacapo>`, `<dalsegno>`, `<tocoda>` and
+`<fine>` are read as navigation controls. D.S. resolves to the first segno
+measure and To Coda to the first coda measure. Playback jumps once on D.C./D.S.,
+then To Coda jumps to the coda and Fine stops; a standalone Fine still stops.
+Segno/coda draw with their Bravura glyphs, while D.C., D.S., Fine and To Coda
+draw as text with `data-navigation` source groups.
+
+Verification: `npm run verify` passes **132/132** tests.

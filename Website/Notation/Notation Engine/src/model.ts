@@ -168,8 +168,9 @@ export interface ChordSymbol {
 }
 
 export interface NavigationControl {
-  readonly kind: "da-capo" | "dal-segno" | "to-coda" | "fine";
+  readonly kind: "da-capo" | "dal-segno" | "to-coda" | "fine" | "segno" | "coda";
   readonly targetId?: string;
+  readonly position?: Fraction;
 }
 
 export interface Measure {

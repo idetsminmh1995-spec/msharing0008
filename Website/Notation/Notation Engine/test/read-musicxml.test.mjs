@@ -291,3 +291,27 @@ test("MusicXML ending barlines become ending spans for playback and layout", () 
   assert.equal(layout.endings.length, 1);
   assert.equal(layout.endings[0].number, "1");
 });
+
+test("MusicXML navigation directions become resolved navigation controls", () => {
+  const direction = (inner) => `<direction><direction-type>${inner}</direction-type></direction>`;
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${[
+    `<measure number="1">${direction("<segno/>")}<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="2">${direction("<dalsegno/>")}<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="3">${direction("<coda/>")}<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="4">${direction("<tocoda/>")}<note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="5">${direction("<fine/>")}<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+    `<measure number="6">${direction("<dacapo/>")}<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure>`,
+  ].join("")}</part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const measures = parsed.score.parts[0].staves[0].measures;
+  assert.equal(measures[0].navigation?.[0].kind, "segno");
+  assert.equal(measures[1].navigation?.[0].kind, "dal-segno");
+  assert.equal(measures[1].navigation?.[0].targetId, measures[0].id);
+  assert.equal(measures[2].navigation?.[0].kind, "coda");
+  assert.equal(measures[3].navigation?.[0].kind, "to-coda");
+  assert.equal(measures[3].navigation?.[0].targetId, measures[2].id);
+  assert.equal(measures[4].navigation?.[0].kind, "fine");
+  assert.equal(measures[5].navigation?.[0].kind, "da-capo");
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.navigations.length, 6);
+});

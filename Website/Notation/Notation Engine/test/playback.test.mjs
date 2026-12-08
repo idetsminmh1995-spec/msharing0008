@@ -163,3 +163,35 @@ test("first and second endings skip the wrong pass and keep repeat timing", () =
   assert.equal(timeline.notes.filter((note) => note.sourceId === "n3").length, 1);
   assert.equal(timeline.durationTicks, 5 * 3840);
 });
+
+test("to-coda and da-capo use their resolved targets", () => {
+  const first = makeMeasure({ id: "m1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const toCoda = makeMeasure({ id: "m2", number: "2", attributes: attrs(), navigation: [{ kind: "to-coda", targetId: "m4" }], voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })] });
+  const skipped = makeMeasure({ id: "m3", number: "3", attributes: attrs(), voices: [makeVoice({ id: "v3", number: 1, events: [makeNote({ id: "n3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) })] })] });
+  const coda = makeMeasure({ id: "m4", number: "4", attributes: attrs(), navigation: [{ kind: "fine" }], voices: [makeVoice({ id: "v4", number: 1, events: [makeNote({ id: "n4", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("F", 0, 4) })] })] });
+  const after = makeMeasure({ id: "m5", number: "5", attributes: attrs(), voices: [makeVoice({ id: "v5", number: 1, events: [makeNote({ id: "n5", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("G", 0, 4) })] })] });
+  const timeline = buildPlaybackTimeline(scoreWith([first, toCoda, skipped, coda, after]));
+  assert.deepEqual(timeline.measures.map((measure) => measure.index), [0, 1, 3]);
+  assert.equal(timeline.notes.length, 3);
+
+  const dc1 = makeMeasure({ id: "d1", number: "1", attributes: attrs(), voices: [makeVoice({ id: "dv1", number: 1, events: [makeNote({ id: "dn1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const dc2 = makeMeasure({ id: "d2", number: "2", attributes: attrs(), navigation: [{ kind: "fine" }], voices: [makeVoice({ id: "dv2", number: 1, events: [makeNote({ id: "dn2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })] });
+  const dc3 = makeMeasure({ id: "d3", number: "3", attributes: attrs(), navigation: [{ kind: "da-capo" }], voices: [makeVoice({ id: "dv3", number: 1, events: [makeNote({ id: "dn3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) })] })] });
+  const dc = buildPlaybackTimeline(scoreWith([dc1, dc2, dc3]));
+  assert.deepEqual(dc.measures.map((measure) => measure.index), [0, 1, 2, 0, 1]);
+});
+
+test("dal-segno, to-coda and fine form a complete D.S. al Coda traversal", () => {
+  const segno = makeMeasure({ id: "s1", number: "1", attributes: attrs(), navigation: [{ kind: "segno" }], voices: [makeVoice({ id: "sv1", number: 1, events: [makeNote({ id: "sn1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const second = makeMeasure({ id: "s2", number: "2", attributes: attrs(), voices: [makeVoice({ id: "sv2", number: 1, events: [makeNote({ id: "sn2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4) })] })] });
+  const toCoda = makeMeasure({ id: "s3", number: "3", attributes: attrs(), navigation: [{ kind: "to-coda", targetId: "s5" }], voices: [makeVoice({ id: "sv3", number: 1, events: [makeNote({ id: "sn3", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4) })] })] });
+  const dalSegno = makeMeasure({ id: "s4", number: "4", attributes: attrs(), navigation: [{ kind: "dal-segno", targetId: "s1" }], voices: [makeVoice({ id: "sv4", number: 1, events: [makeNote({ id: "sn4", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("F", 0, 4) })] })] });
+  const coda = makeMeasure({ id: "s5", number: "5", attributes: attrs(), navigation: [{ kind: "fine" }], voices: [makeVoice({ id: "sv5", number: 1, events: [makeNote({ id: "sn5", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("G", 0, 4) })] })] });
+  const after = makeMeasure({ id: "s6", number: "6", attributes: attrs(), voices: [makeVoice({ id: "sv6", number: 1, events: [makeNote({ id: "sn6", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("A", 0, 4) })] })] });
+  const timeline = buildPlaybackTimeline(scoreWith([segno, second, toCoda, dalSegno, coda, after]));
+  assert.deepEqual(timeline.measures.map((measure) => measure.index), [0, 1, 2, 3, 0, 1, 2, 4]);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "sn1").length, 2);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "sn3").length, 2);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "sn5").length, 1);
+  assert.equal(timeline.notes.filter((note) => note.sourceId === "sn6").length, 0);
+});

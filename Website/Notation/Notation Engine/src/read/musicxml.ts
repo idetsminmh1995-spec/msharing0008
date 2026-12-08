@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
-  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, KeySignature, Lyric, Measure, Part,
+  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, KeySignature, Lyric, Measure, NavigationControl, Part,
   PartGroup, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice,
 } from "../model.js";
 import {
@@ -411,7 +411,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
   return existing;
 }
 
-function parseDirection(direction: XmlElement, measureIndex: number, position: Fraction, diagnostics: Diagnostic[]): { direction?: Direction; tempo?: Tempo } {
+function parseDirection(direction: XmlElement, measureIndex: number, position: Fraction, diagnostics: Diagnostic[]): { direction?: Direction; tempo?: Tempo; navigation?: NavigationControl } {
   const type = child(direction, "direction-type");
   const sound = child(direction, "sound");
   const soundTempo = sound === undefined ? undefined : attribute(sound, "tempo");
@@ -439,6 +439,13 @@ function parseDirection(direction: XmlElement, measureIndex: number, position: F
     if (wedgeType === "crescendo" || wedgeType === "diminuendo" || wedgeType === "stop") {
       return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "hairpin", value: wedgeType } };
     }
+  }
+  const navigationTypes: readonly [string, NavigationControl["kind"]][] = [
+    ["dacapo", "da-capo"], ["dalsegno", "dal-segno"], ["tocoda", "to-coda"],
+    ["fine", "fine"], ["segno", "segno"], ["coda", "coda"],
+  ];
+  for (const [elementName, kind] of navigationTypes) {
+    if (child(type, elementName) !== undefined) return { navigation: { kind, position } };
   }
   const words = child(type, "words");
   if (words !== undefined) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "text", value: textOf(words) } };
@@ -532,6 +539,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
   for (const [measureIndex, measureElement] of measureElements.entries()) {
     const voices = new Map<string, ScoreEvent[]>();
     const directions: Direction[] = [];
+    const navigation: NavigationControl[] = [];
     const chordSymbols: ChordSymbol[] = [];
     const barlines: Barline[] = [];
     let cursor = fraction(0, 1);
@@ -556,6 +564,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         const parsed = parseDirection(node, measureIndex, cursor, diagnostics);
         if (parsed.direction !== undefined) directions.push(parsed.direction);
         if (parsed.tempo !== undefined) measureTempo = parsed.tempo;
+        if (parsed.navigation !== undefined) navigation.push(parsed.navigation);
         continue;
       }
       if (name === "harmony") {
@@ -622,11 +631,27 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         attributes,
         voices: staffVoices,
         ...(staffNumber !== 1 || directions.length === 0 ? {} : { directions }),
+        ...(staffNumber !== 1 || navigation.length === 0 ? {} : { navigation }),
         ...(staffNumber !== 1 || chordSymbols.length === 0 ? {} : { chordSymbols }),
         ...(barlines.length === 0 ? {} : { barlines }),
       });
       staffMeasures.get(staffNumber)!.push(measure);
     }
+  }
+
+  const staffOneMeasures = staffMeasures.get(1) ?? [];
+  const segnoTarget = staffOneMeasures.find((measure) => measure.navigation?.some((control) => control.kind === "segno"))?.id;
+  const codaTarget = staffOneMeasures.find((measure) => measure.navigation?.some((control) => control.kind === "coda"))?.id;
+  if (segnoTarget !== undefined || codaTarget !== undefined) {
+    staffMeasures.set(1, staffOneMeasures.map((measure) => {
+      if (measure.navigation === undefined) return measure;
+      const resolved = measure.navigation.map((control) => {
+        if (control.kind === "dal-segno" && segnoTarget !== undefined) return { ...control, targetId: segnoTarget };
+        if (control.kind === "to-coda" && codaTarget !== undefined) return { ...control, targetId: codaTarget };
+        return control;
+      });
+      return resolved.some((control, index) => control !== measure.navigation?.[index]) ? { ...measure, navigation: resolved } : measure;
+    }));
   }
 
   const staves: Staff[] = [];

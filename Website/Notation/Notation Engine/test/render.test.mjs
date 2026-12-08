@@ -285,3 +285,27 @@ test("an ending bracket split by a system break has hooks only at its true ends"
   assert.equal(result.layout.endings[1].hookStart, false);
   assert.equal(result.layout.endings[1].hookEnd, true);
 });
+
+test("renderSvg draws segno/coda glyphs and navigation text", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    navigation: [
+      { kind: "segno" },
+      { kind: "coda" },
+      { kind: "dal-segno", targetId: "m1" },
+      { kind: "to-coda", targetId: "m1" },
+      { kind: "fine" },
+      { kind: "da-capo" },
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  });
+  const result = renderScore(makeScoreWith([measure]), { glyphs, title: "Navigation test" });
+  assert.equal(result.layout.navigations.length, 6);
+  assert.match(result.svg, /data-navigation="segno"/);
+  assert.match(result.svg, /data-navigation="coda"/);
+  assert.match(result.svg, />D\.S\.</);
+  assert.match(result.svg, />To Coda</);
+  assert.match(result.svg, />Fine</);
+  assert.match(result.svg, />D\.C\.</);
+  assert.match(result.svg, /<path d="/);
+});

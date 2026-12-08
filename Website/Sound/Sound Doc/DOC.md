@@ -100,3 +100,9 @@ Verification: Sound Engine **31/31**, Notation Engine **119/119**.
 The Notation Engine now filters first/second repeat endings by pass before
 Sound Engine receives the timeline. Sound Engine tests are **31/31** and
 Notation Engine tests are **128/128**.
+
+## 2026-12-08 — Navigation marks from the Notation timeline
+
+Segno/coda/D.C./D.S./Fine/To Coda navigation is parsed and expanded by the
+Notation Engine before Sound Engine receives the timeline. Sound Engine tests
+are **31/31** and Notation Engine tests are **132/132**.

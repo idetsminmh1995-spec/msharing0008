@@ -17285,6 +17285,7 @@ var MSharingNotationEngine = (() => {
     const chordSymbols = [];
     const hairpins = [];
     const endings = [];
+    const navigations = [];
     const beams = [];
     const spans = [];
     const tuplets = [];
@@ -17507,6 +17508,20 @@ var MSharingNotationEngine = (() => {
               pageIndex,
               x: eventLeft + fractionToNumber(chord.position) * contentWidth,
               y: Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing)
+            });
+          }
+          for (const [navigationIndex, navigation] of (entry.staffNumber === 1 ? measure.navigation ?? [] : []).entries()) {
+            const glyphName = navigation.kind === "segno" ? "segno" : navigation.kind === "coda" ? "coda" : void 0;
+            const text = navigation.kind === "da-capo" ? "D.C." : navigation.kind === "dal-segno" ? "D.S." : navigation.kind === "to-coda" ? "To Coda" : navigation.kind === "fine" ? "Fine" : void 0;
+            navigations.push({
+              sourceId: `navigation-${measureIndex + 1}-${navigationIndex}`,
+              kind: navigation.kind,
+              pageIndex,
+              systemIndex,
+              x: eventLeft + (navigation.position === void 0 ? 0 : fractionToNumber(navigation.position) * contentWidth),
+              y: Math.max(settings.margin + 1, staffTop - 3.6 * lineSpacing),
+              ...glyphName === void 0 ? {} : { glyphName },
+              ...text === void 0 ? {} : { text }
             });
           }
           for (const voice of measure.voices) {
@@ -18048,7 +18063,7 @@ var MSharingNotationEngine = (() => {
         pages[page.index] = { ...page, height: bottom + settings.margin };
       }
     }
-    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
+    return { version: "0.1.0", pages, systems, staves, measures, events, symbols, chordSymbols, hairpins, endings, navigations, beams, spans, tuplets, partGroups, marks, lyrics, diagnostics };
   }
   function samePitch(left, right) {
     return left.step === right.step && left.alter === right.alter && left.octave === right.octave;
@@ -18232,6 +18247,15 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
+  function navigationSvg(layout, pageIndex, provider, ink) {
+    const parts = [];
+    for (const navigation of layout.navigations) {
+      if (navigation.pageIndex !== pageIndex) continue;
+      const body = navigation.glyphName === void 0 ? `<text x="${number(navigation.x)}" y="${number(navigation.y)}" font-size="1.35" fill="${escapeXml(ink)}">${escapeXml(navigation.text ?? "")}</text>` : glyphAt(provider, navigation.glyphName, navigation.x, navigation.y, ink);
+      parts.push(`<g data-navigation="${escapeXml(navigation.kind)}" data-source-id="${escapeXml(navigation.sourceId)}">${body}</g>`);
+    }
+    return parts.join("");
+  }
   function endingSvg(layout, pageIndex, ink) {
     const parts = [];
     for (const ending of layout.endings) {
@@ -18336,6 +18360,7 @@ var MSharingNotationEngine = (() => {
         braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
         endingSvg(layout, pageIndex, ink),
+        navigationSvg(layout, pageIndex, provider, ink),
         symbolSvg(layout, pageIndex, provider, ink),
         chordSymbolSvg(layout, pageIndex, ink),
         hairpinSvg(layout, pageIndex, ink),
@@ -20560,6 +20585,17 @@ var MSharingNotationEngine = (() => {
         return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "hairpin", value: wedgeType } };
       }
     }
+    const navigationTypes = [
+      ["dacapo", "da-capo"],
+      ["dalsegno", "dal-segno"],
+      ["tocoda", "to-coda"],
+      ["fine", "fine"],
+      ["segno", "segno"],
+      ["coda", "coda"]
+    ];
+    for (const [elementName, kind] of navigationTypes) {
+      if (child(type, elementName) !== void 0) return { navigation: { kind, position } };
+    }
     const words = child(type, "words");
     if (words !== void 0) return { direction: { id: `direction-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, kind: "text", value: textOf(words) } };
     const rehearsal = child(type, "rehearsal");
@@ -20670,6 +20706,7 @@ var MSharingNotationEngine = (() => {
     for (const [measureIndex, measureElement] of measureElements.entries()) {
       const voices = /* @__PURE__ */ new Map();
       const directions = [];
+      const navigation = [];
       const chordSymbols = [];
       const barlines = [];
       let cursor = fraction(0, 1);
@@ -20693,6 +20730,7 @@ var MSharingNotationEngine = (() => {
           const parsed = parseDirection(node, measureIndex, cursor, diagnostics);
           if (parsed.direction !== void 0) directions.push(parsed.direction);
           if (parsed.tempo !== void 0) measureTempo = parsed.tempo;
+          if (parsed.navigation !== void 0) navigation.push(parsed.navigation);
           continue;
         }
         if (name === "harmony") {
@@ -20755,11 +20793,26 @@ var MSharingNotationEngine = (() => {
           attributes,
           voices: staffVoices,
           ...staffNumber !== 1 || directions.length === 0 ? {} : { directions },
+          ...staffNumber !== 1 || navigation.length === 0 ? {} : { navigation },
           ...staffNumber !== 1 || chordSymbols.length === 0 ? {} : { chordSymbols },
           ...barlines.length === 0 ? {} : { barlines }
         });
         staffMeasures.get(staffNumber).push(measure);
       }
+    }
+    const staffOneMeasures = staffMeasures.get(1) ?? [];
+    const segnoTarget = staffOneMeasures.find((measure) => measure.navigation?.some((control) => control.kind === "segno"))?.id;
+    const codaTarget = staffOneMeasures.find((measure) => measure.navigation?.some((control) => control.kind === "coda"))?.id;
+    if (segnoTarget !== void 0 || codaTarget !== void 0) {
+      staffMeasures.set(1, staffOneMeasures.map((measure) => {
+        if (measure.navigation === void 0) return measure;
+        const resolved = measure.navigation.map((control) => {
+          if (control.kind === "dal-segno" && segnoTarget !== void 0) return { ...control, targetId: segnoTarget };
+          if (control.kind === "to-coda" && codaTarget !== void 0) return { ...control, targetId: codaTarget };
+          return control;
+        });
+        return resolved.some((control, index) => control !== measure.navigation?.[index]) ? { ...measure, navigation: resolved } : measure;
+      }));
     }
     const staves = [];
     for (let staffNumber = 1; staffNumber <= staffCount; staffNumber += 1) {
@@ -21320,6 +21373,8 @@ var MSharingNotationEngine = (() => {
     let steps = 0;
     const repeatCounts = /* @__PURE__ */ new Map();
     const visitedRepeats = /* @__PURE__ */ new Set();
+    const hasNavigationJump = measures.some((measure) => measure.navigation?.some((control) => control.kind === "da-capo" || control.kind === "dal-segno") === true);
+    let navigationJumped = false;
     while (index >= 0 && index < measures.length && steps < maxMeasures) {
       const measure = measures[index];
       const durationTicks = measureTicks[index] ?? 0;
@@ -21355,11 +21410,28 @@ var MSharingNotationEngine = (() => {
           currentPass = count;
         }
       }
-      const navigation = skip ? void 0 : measure.navigation?.[0];
+      const navigation = skip ? void 0 : measure.navigation?.find((control) => control.kind === "da-capo" || control.kind === "dal-segno" || control.kind === "to-coda" || control.kind === "fine");
       if (navigation !== void 0) {
-        if (navigation.kind === "fine") break;
-        if (navigation.kind === "da-capo") next = 0;
-        if (navigation.kind === "dal-segno" || navigation.kind === "to-coda") {
+        if (navigation.kind === "fine") {
+          if (!hasNavigationJump || navigationJumped) break;
+        }
+        if (navigation.kind === "da-capo" && !navigationJumped) {
+          next = 0;
+          navigationJumped = true;
+        }
+        if (navigation.kind === "dal-segno" && !navigationJumped) {
+          if (navigation.targetId !== void 0) {
+            const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
+            if (target === -1) diagnostics.push({ code: "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: `Navigation target ${navigation.targetId} does not name a measure` });
+            else {
+              next = target;
+              navigationJumped = true;
+            }
+          } else {
+            diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
+          }
+        }
+        if (navigation.kind === "to-coda" && (!hasNavigationJump || navigationJumped)) {
           if (navigation.targetId !== void 0) {
             const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
             if (target === -1) diagnostics.push({ code: "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: `Navigation target ${navigation.targetId} does not name a measure` });

@@ -156,6 +156,17 @@ export interface ChordSymbolLayout {
   readonly y: number;
 }
 
+export interface NavigationLayout {
+  readonly sourceId: string;
+  readonly kind: "da-capo" | "dal-segno" | "to-coda" | "fine" | "segno" | "coda";
+  readonly pageIndex: number;
+  readonly systemIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly glyphName?: string;
+  readonly text?: string;
+}
+
 export interface EndingLayout {
   readonly number: string;
   readonly pageIndex: number;
@@ -270,6 +281,7 @@ export interface LayoutResult {
   readonly chordSymbols: readonly ChordSymbolLayout[];
   readonly hairpins: readonly HairpinLayout[];
   readonly endings: readonly EndingLayout[];
+  readonly navigations: readonly NavigationLayout[];
   readonly beams: readonly BeamLayout[];
   readonly spans: readonly SpanLayout[];
   readonly tuplets: readonly TupletLayout[];

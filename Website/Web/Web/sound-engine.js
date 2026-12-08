@@ -363,6 +363,8 @@ function measureSequence(measures, measureTicks, maxMeasures, diagnostics) {
   let steps = 0;
   const repeatCounts = /* @__PURE__ */ new Map();
   const visitedRepeats = /* @__PURE__ */ new Set();
+  const hasNavigationJump = measures.some((measure) => measure.navigation?.some((control) => control.kind === "da-capo" || control.kind === "dal-segno") === true);
+  let navigationJumped = false;
   while (index >= 0 && index < measures.length && steps < maxMeasures) {
     const measure = measures[index];
     const durationTicks = measureTicks[index] ?? 0;
@@ -398,13 +400,30 @@ function measureSequence(measures, measureTicks, maxMeasures, diagnostics) {
         currentPass = count;
       }
     }
-    const navigation = skip ? void 0 : measure.navigation?.[0];
+    const navigation = skip ? void 0 : measure.navigation?.find((control) => control.kind === "da-capo" || control.kind === "dal-segno" || control.kind === "to-coda" || control.kind === "fine");
     if (navigation !== void 0) {
-      if (navigation.kind === "fine")
-        break;
-      if (navigation.kind === "da-capo")
+      if (navigation.kind === "fine") {
+        if (!hasNavigationJump || navigationJumped)
+          break;
+      }
+      if (navigation.kind === "da-capo" && !navigationJumped) {
         next = 0;
-      if (navigation.kind === "dal-segno" || navigation.kind === "to-coda") {
+        navigationJumped = true;
+      }
+      if (navigation.kind === "dal-segno" && !navigationJumped) {
+        if (navigation.targetId !== void 0) {
+          const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
+          if (target === -1)
+            diagnostics.push({ code: "NAVIGATION_TARGET_NOT_FOUND", severity: "warning", message: `Navigation target ${navigation.targetId} does not name a measure` });
+          else {
+            next = target;
+            navigationJumped = true;
+          }
+        } else {
+          diagnostics.push({ code: "NAVIGATION_TARGET_MISSING", severity: "warning", message: `${navigation.kind} has no target measure` });
+        }
+      }
+      if (navigation.kind === "to-coda" && (!hasNavigationJump || navigationJumped)) {
         if (navigation.targetId !== void 0) {
           const target = measures.findIndex((candidate) => candidate.id === navigation.targetId);
           if (target === -1)

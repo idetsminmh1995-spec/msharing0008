@@ -81,6 +81,7 @@ layoutScore(score, options?): LayoutResult
 - `chordSymbols` — stable source ID, display value and above-staff x/y
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
+- `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
 - `beams`, `spans` (ties/slurs, including chord tone ties), `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style, repeat metadata and `endings`
 - `diagnostics`
@@ -201,7 +202,9 @@ measures, per-part/staff tracks, tied notes, percussion identity, and
 diagnostics. `PlaybackNote.sourceId` points back to the score event;
 `PlaybackNote.id` is unique per repeated occurrence. Repeat endings are
 expanded by pass number, so the first ending is skipped on the final pass and
-the second ending plays after it. See
+the second ending plays after it. Navigation controls (`da-capo`,
+`dal-segno`, `to-coda`, `fine`, `segno`, `coda`) carry a position and, where
+needed, a resolved `targetId`. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
 
 ## Score rendering and source map (Phase 7)
