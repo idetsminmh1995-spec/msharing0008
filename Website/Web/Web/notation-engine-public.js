@@ -16244,6 +16244,7 @@ var MSharingNotationEngine = (() => {
     BEAT_UNITS: () => BEAT_UNITS,
     BRAVURA_METADATA: () => BRAVURA_METADATA,
     DRUM_DISPLAY: () => DRUM_DISPLAY,
+    DRUM_DISPLAY_XG: () => DRUM_DISPLAY_XG,
     DRUM_PROFILE: () => DRUM_PROFILE,
     DURATION_BASES: () => DURATION_BASES,
     GM_PROGRAM_NAMES: () => GM_PROGRAM_NAMES,
@@ -18483,7 +18484,32 @@ var MSharingNotationEngine = (() => {
     86: display("F", 4, void 0, "down"),
     87: display("F", 4, void 0, "down")
   };
-  function drumDisplayFor(note) {
+  var DRUM_DISPLAY_XG = {
+    13: display("F", 4, void 0, "down"),
+    14: display("F", 4, void 0, "down"),
+    15: display("C", 6, "x", "up"),
+    16: display("D", 6, "x", "up"),
+    17: display("E", 6, "x", "up"),
+    18: display("F", 6, "x", "up"),
+    19: display("G", 6, "x", "up"),
+    20: display("A", 6, "x", "up"),
+    21: display("B", 6, "x", "up"),
+    22: display("C", 7, "x", "up"),
+    23: display("D", 6, "x", "up"),
+    24: display("E", 6, "x", "up"),
+    25: display("F", 6, "x", "up"),
+    26: display("G", 6, "x", "up"),
+    27: display("A", 6, "x", "up"),
+    28: display("B", 6, "x", "up"),
+    29: display("C", 5, "x", "up"),
+    30: display("D", 6, "x", "up"),
+    31: display("C", 5, void 0, "up"),
+    32: display("E", 6, "x", "up"),
+    33: display("F", 4, void 0, "down"),
+    34: display("C", 5, "x", "up")
+  };
+  function drumDisplayFor(note, mode = "gm") {
+    if (mode === "xg" || mode === "gs") return DRUM_DISPLAY_XG[note] ?? DRUM_DISPLAY[note];
     return DRUM_DISPLAY[note];
   }
   function drumDisplayForPitch(pitch2) {
@@ -18495,8 +18521,8 @@ var MSharingNotationEngine = (() => {
     const match = entries.find(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave && value.notehead !== void 0) ?? entries.find(([, value]) => value.step === pitch2.step && value.octave === pitch2.octave);
     return match === void 0 ? void 0 : Number(match[0]);
   }
-  function drumDisplayKey(note) {
-    const value = DRUM_DISPLAY[note];
+  function drumDisplayKey(note, mode = "gm") {
+    const value = drumDisplayFor(note, mode);
     return value === void 0 ? void 0 : `${value.step}${value.octave}:${value.notehead ?? ""}`;
   }
 
@@ -19683,7 +19709,7 @@ var MSharingNotationEngine = (() => {
       this.offset += count;
     }
   };
-  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics) {
+  function parseTrack(reader, trackIndex, trackEnd, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics, drumMode) {
     let tick = 0;
     let runningStatus;
     let name;
@@ -19722,6 +19748,9 @@ var MSharingNotationEngine = (() => {
       }
       if (status === 240 || status === 247) {
         const length = reader.varlen();
+        const start = reader.offset;
+        const detected = detectDrumMode(reader.bytes.slice(start, start + length));
+        if (detected !== void 0) drumMode.value = detected;
         reader.skip(length);
         runningStatus = void 0;
         continue;
@@ -19776,6 +19805,21 @@ var MSharingNotationEngine = (() => {
     }
     return { index: trackIndex, ...name === void 0 ? {} : { name }, eventCount };
   }
+  function containsBytes(bytes, pattern) {
+    for (let index = 0; index + pattern.length <= bytes.length; index += 1) {
+      if (pattern.every((value, offset) => bytes[index + offset] === value)) return true;
+    }
+    return false;
+  }
+  function detectDrumMode(payload) {
+    if (payload[0] === 67 && containsBytes(payload, [76, 0, 0, 126])) return "xg";
+    if (payload[0] === 65 && containsBytes(payload, [64, 0, 127])) return "gs";
+    if (payload[0] === 126 && payload[1] === 127 && payload[2] === 9) {
+      if (payload[3] === 3) return "gm2";
+      if (payload[3] === 1) return "gm";
+    }
+    return void 0;
+  }
   function readMidiFile(bytes, options = {}) {
     const diagnostics = [];
     try {
@@ -19795,6 +19839,7 @@ var MSharingNotationEngine = (() => {
       const programChanges = [];
       const controllerChanges = [];
       const tracks = [];
+      const drumMode = {};
       for (let index = 0; index < trackCount; index += 1) {
         if (reader.offset + 8 > bytes.length) throw new RangeError("MIDI track chunk is truncated");
         const id = reader.u32();
@@ -19802,10 +19847,10 @@ var MSharingNotationEngine = (() => {
         if (id !== 1297379947) throw new RangeError("Expected a MIDI MTrk chunk");
         const end = reader.offset + length;
         if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics));
+        tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics, drumMode));
         reader.offset = end;
       }
-      return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
+      return { format: "midi", midi: { format, ...drumMode.value === void 0 ? {} : { drumMode: drumMode.value }, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
     } catch (error) {
       diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
       return { format: "midi", diagnostics };
@@ -20664,16 +20709,16 @@ var MSharingNotationEngine = (() => {
       return makeVoice({ id: `${voiceId}-v${laneIndex + 1}`, number: laneIndex + 1, events });
     });
   }
-  function percussionDisplayKey(note) {
-    const display2 = drumDisplayKey(note.note);
+  function percussionDisplayKey(note, mode) {
+    const display2 = drumDisplayKey(note.note, mode);
     if (display2 !== void 0) return display2;
     const value = midiPitch(note.note);
     return `${value.step}${value.alter}${value.octave}:`;
   }
-  function percussionVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, voiceNumber) {
+  function percussionVoice(notes, measureStart, measureEnd, ticksPerQuarter, voiceId, voiceNumber, mode) {
     const seen = /* @__PURE__ */ new Set();
     const sorted = notes.filter((note) => note.startTick >= measureStart && note.startTick < measureEnd).sort((left, right) => left.startTick - right.startTick).filter((note) => {
-      const key = `${note.startTick}:${percussionDisplayKey(note)}`;
+      const key = `${note.startTick}:${percussionDisplayKey(note, mode)}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -20684,7 +20729,7 @@ var MSharingNotationEngine = (() => {
       const end = Math.min(next, measureEnd, note.endTick);
       const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
       if (duration === void 0 || end <= note.startTick) continue;
-      const display2 = drumDisplayFor(note.note);
+      const display2 = drumDisplayFor(note.note, mode);
       events.push(makeNote({
         id: `${voiceId}-e${index + 1}`,
         position: fraction(note.startTick - measureStart, ticksPerQuarter * 4),
@@ -20710,6 +20755,7 @@ var MSharingNotationEngine = (() => {
     return latest;
   }
   function midiToScore(midi, options = {}) {
+    const mode = midi.drumMode ?? "gm";
     const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
     const defaultTime = { numerator: 4, denominator: 4 };
     const timeChanges = [...midi.timeSignatures].sort((left, right) => left.tick - right.tick);
@@ -20753,7 +20799,7 @@ var MSharingNotationEngine = (() => {
           const seen = /* @__PURE__ */ new Set();
           for (const note of group.notes) {
             if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
-            const key2 = `${note.startTick}:${percussionDisplayKey(note)}`;
+            const key2 = `${note.startTick}:${percussionDisplayKey(note, mode)}`;
             if (seen.has(key2)) continue;
             seen.add(key2);
             const list = byDrum.get(note.note) ?? [];
@@ -20766,7 +20812,8 @@ var MSharingNotationEngine = (() => {
             measureEnd,
             ticksPerQuarter,
             `midi-p${partIndex}-m${measureIndex + 1}-v${voiceIndex + 1}`,
-            voiceIndex + 1
+            voiceIndex + 1,
+            mode
           ));
         } else {
           voices = pitchedVoices(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}`, group.profile, fifths);

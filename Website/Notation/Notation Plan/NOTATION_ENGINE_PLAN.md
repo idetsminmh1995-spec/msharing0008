@@ -532,6 +532,16 @@ format-matrix checks are in the suite.
   eighths become two beams rather than four beat beams. Shorter runs keep the
   beat grouping, and explicit `<beam>` values still win.
 
+## 5ag. 2026-12-07 XG/GS drum modes
+
+- **XG and GS modes are read from SysEx.** `MidiFile.drumMode` records
+  `xg`, `gs`, `gm2` or `gm` from the reset/on messages, and
+  `drumDisplayFor(note, mode)` uses `DRUM_DISPLAY_XG` for the extended
+  percussion keys 13-34. An XG/GS surdo, brush or SFX note therefore gets a
+  standard percussion lane instead of the chromatic fallback.
+- Kit-specific variations still share those standard lanes; this is a display
+  map, not a full per-kit sound table.
+
 ## 6. Known remaining gaps (bounded, not claimed complete)
 
 - Grace notes are represented as zero-duration reduced heads before the main
@@ -552,8 +562,9 @@ format-matrix checks are in the suite.
   not the source file's original grouping.
 - MIDI bank-select controllers (CC 0/32) are read and attached to the next
   program change, and a program change mid-track splits the generated part.
-  GM2 percussion keys are mapped and SysEx messages are skipped safely;
-  XG/GS drum-bank extensions and their SysEx kit maps are not applied.
+  GM2 percussion keys are mapped, SysEx messages are skipped safely, and
+  XG/GS mode detection maps the extended keys 13-34 to standard lanes;
+  kit-specific XG/GS variations are not resolved.
 - MusicXML percussion without `<midi-unpitched>` infers both its notehead and
   its GM sounding key from the display pitch; an ambiguous display pitch picks
   the first head-bearing GM entry.

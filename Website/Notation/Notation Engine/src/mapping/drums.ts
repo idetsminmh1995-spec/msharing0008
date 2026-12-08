@@ -1,5 +1,7 @@
 import type { Pitch } from "../pitch.js";
 
+export type DrumMode = "gm" | "gm2" | "xg" | "gs";
+
 export interface DrumDisplay {
   readonly step: Pitch["step"];
   readonly octave: number;
@@ -76,7 +78,34 @@ export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
   87: display("F", 4, undefined, "down"),
 };
 
-export function drumDisplayFor(note: number): DrumDisplay | undefined {
+/** XG/GS extended percussion keys 13-34, using the standard lane for each family. */
+export const DRUM_DISPLAY_XG: Readonly<Record<number, DrumDisplay>> = {
+  13: display("F", 4, undefined, "down"),
+  14: display("F", 4, undefined, "down"),
+  15: display("C", 6, "x", "up"),
+  16: display("D", 6, "x", "up"),
+  17: display("E", 6, "x", "up"),
+  18: display("F", 6, "x", "up"),
+  19: display("G", 6, "x", "up"),
+  20: display("A", 6, "x", "up"),
+  21: display("B", 6, "x", "up"),
+  22: display("C", 7, "x", "up"),
+  23: display("D", 6, "x", "up"),
+  24: display("E", 6, "x", "up"),
+  25: display("F", 6, "x", "up"),
+  26: display("G", 6, "x", "up"),
+  27: display("A", 6, "x", "up"),
+  28: display("B", 6, "x", "up"),
+  29: display("C", 5, "x", "up"),
+  30: display("D", 6, "x", "up"),
+  31: display("C", 5, undefined, "up"),
+  32: display("E", 6, "x", "up"),
+  33: display("F", 4, undefined, "down"),
+  34: display("C", 5, "x", "up"),
+};
+
+export function drumDisplayFor(note: number, mode: DrumMode = "gm"): DrumDisplay | undefined {
+  if (mode === "xg" || mode === "gs") return DRUM_DISPLAY_XG[note] ?? DRUM_DISPLAY[note];
   return DRUM_DISPLAY[note];
 }
 
@@ -94,7 +123,7 @@ export function drumKeyForPitch(pitch: Pick<Pitch, "step" | "octave">): number |
   return match === undefined ? undefined : Number(match[0]);
 }
 
-export function drumDisplayKey(note: number): string | undefined {
-  const value = DRUM_DISPLAY[note];
+export function drumDisplayKey(note: number, mode: DrumMode = "gm"): string | undefined {
+  const value = drumDisplayFor(note, mode);
   return value === undefined ? undefined : `${value.step}${value.octave}:${value.notehead ?? ""}`;
 }

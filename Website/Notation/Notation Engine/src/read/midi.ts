@@ -1,4 +1,5 @@
 import type { Diagnostic } from "../model.js";
+import type { DrumMode } from "../mapping/drums.js";
 import type { ReadOptions, ReadResult } from "./types.js";
 
 export interface MidiNote {
@@ -51,6 +52,7 @@ export interface MidiTrack {
 
 export interface MidiFile {
   readonly format: number;
+  readonly drumMode?: DrumMode;
   readonly ticksPerQuarter: number;
   readonly tracks: readonly MidiTrack[];
   readonly notes: readonly MidiNote[];
@@ -96,7 +98,7 @@ class Reader {
   }
 }
 
-function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], controllerChanges: MidiControllerChange[], diagnostics: Diagnostic[]): MidiTrack {
+function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes: MidiNote[], tempos: MidiTempo[], timeSignatures: MidiTimeSignature[], keySignatures: MidiKeySignature[], programChanges: MidiProgramChange[], controllerChanges: MidiControllerChange[], diagnostics: Diagnostic[], drumMode: { value?: DrumMode }): MidiTrack {
   let tick = 0;
   let runningStatus: number | undefined;
   let name: string | undefined;
@@ -132,6 +134,9 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
     }
     if (status === 0xf0 || status === 0xf7) {
       const length = reader.varlen();
+      const start = reader.offset;
+      const detected = detectDrumMode(reader.bytes.slice(start, start + length));
+      if (detected !== undefined) drumMode.value = detected;
       reader.skip(length);
       runningStatus = undefined;
       continue;
@@ -181,6 +186,23 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
   return { index: trackIndex, ...(name === undefined ? {} : { name }), eventCount };
 }
 
+function containsBytes(bytes: Uint8Array, pattern: readonly number[]): boolean {
+  for (let index = 0; index + pattern.length <= bytes.length; index += 1) {
+    if (pattern.every((value, offset) => bytes[index + offset] === value)) return true;
+  }
+  return false;
+}
+
+function detectDrumMode(payload: Uint8Array): DrumMode | undefined {
+  if (payload[0] === 0x43 && containsBytes(payload, [0x4c, 0x00, 0x00, 0x7e])) return "xg";
+  if (payload[0] === 0x41 && containsBytes(payload, [0x40, 0x00, 0x7f])) return "gs";
+  if (payload[0] === 0x7e && payload[1] === 0x7f && payload[2] === 0x09) {
+    if (payload[3] === 0x03) return "gm2";
+    if (payload[3] === 0x01) return "gm";
+  }
+  return undefined;
+}
+
 export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): ReadResult {
   const diagnostics: Diagnostic[] = [];
   try {
@@ -200,6 +222,7 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
     const programChanges: MidiProgramChange[] = [];
     const controllerChanges: MidiControllerChange[] = [];
     const tracks: MidiTrack[] = [];
+    const drumMode: { value?: DrumMode } = {};
     for (let index = 0; index < trackCount; index += 1) {
       if (reader.offset + 8 > bytes.length) throw new RangeError("MIDI track chunk is truncated");
       const id = reader.u32();
@@ -207,10 +230,10 @@ export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): Read
       if (id !== 0x4d54726b) throw new RangeError("Expected a MIDI MTrk chunk");
       const end = reader.offset + length;
       if (end > bytes.length) throw new RangeError("MIDI track length is past the end of the file");
-      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics));
+      tracks.push(parseTrack(reader, index, end, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges, diagnostics, drumMode));
       reader.offset = end;
     }
-    return { format: "midi", midi: { format, ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
+    return { format: "midi", midi: { format, ...(drumMode.value === undefined ? {} : { drumMode: drumMode.value }), ticksPerQuarter: division, tracks, notes, tempos, timeSignatures, keySignatures, programChanges, controllerChanges }, diagnostics };
   } catch (error) {
     diagnostics.push({ code: "INVALID_MIDI", severity: "error", message: error instanceof Error ? error.message : String(error) });
     return { format: "midi", diagnostics };

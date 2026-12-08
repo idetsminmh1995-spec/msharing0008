@@ -1294,3 +1294,8 @@ filled to the bar end. Engine tests are **103/103**. Production pages load `nota
 
 Continuous 4/4 eighth runs of four or more notes now beam in fours. Engine
 tests are **104/104**. Production pages load `notation-engine-public.js?v=2026-12-07bg`.
+
+## 2026-12-07 — XG/GS drum modes
+
+XG and GS SysEx resets are detected, and extended percussion keys 13-34 now
+use standard lanes. Engine tests are **106/106**. Production pages load `notation-engine-public.js?v=2026-12-07bh`.

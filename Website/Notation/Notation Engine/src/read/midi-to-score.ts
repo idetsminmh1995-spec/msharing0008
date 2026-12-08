@@ -8,7 +8,7 @@ import {
 import type { MeasureAttributes, ScoreDocument, ScoreEvent, Voice } from "../model.js";
 import type { MidiFile, MidiNote } from "./midi.js";
 import { DRUM_PROFILE, profileForInstrumentName, profileForMidiProgram, type InstrumentProfile } from "../mapping/instruments.js";
-import { drumDisplayFor, drumDisplayKey } from "../mapping/drums.js";
+import { drumDisplayFor, drumDisplayKey, type DrumMode } from "../mapping/drums.js";
 
 export interface MidiScoreOptions {
   readonly title?: string;
@@ -196,20 +196,20 @@ function pitchedVoices(notes: readonly MidiNote[], measureStart: number, measure
   });
 }
 
-function percussionDisplayKey(note: MidiNote): string {
-  const display = drumDisplayKey(note.note);
+function percussionDisplayKey(note: MidiNote, mode: DrumMode): string {
+  const display = drumDisplayKey(note.note, mode);
   if (display !== undefined) return display;
   const value = midiPitch(note.note);
   return `${value.step}${value.alter}${value.octave}:`;
 }
 
-function percussionVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string, voiceNumber: number): Voice {
+function percussionVoice(notes: readonly MidiNote[], measureStart: number, measureEnd: number, ticksPerQuarter: number, voiceId: string, voiceNumber: number, mode: DrumMode): Voice {
   const seen = new Set<string>();
   const sorted = notes
     .filter((note) => note.startTick >= measureStart && note.startTick < measureEnd)
     .sort((left, right) => left.startTick - right.startTick)
     .filter((note) => {
-      const key = `${note.startTick}:${percussionDisplayKey(note)}`;
+      const key = `${note.startTick}:${percussionDisplayKey(note, mode)}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -220,7 +220,7 @@ function percussionVoice(notes: readonly MidiNote[], measureStart: number, measu
     const end = Math.min(next, measureEnd, note.endTick);
     const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
     if (duration === undefined || end <= note.startTick) continue;
-    const display = drumDisplayFor(note.note);
+    const display = drumDisplayFor(note.note, mode);
     events.push(makeNote({
       id: `${voiceId}-e${index + 1}`,
       position: fraction(note.startTick - measureStart, ticksPerQuarter * 4),
@@ -250,6 +250,7 @@ function latestAt<T extends { tick: number }>(events: readonly T[], tick: number
 
 /** Convert a bounded MIDI timeline into a notation preview. */
 export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): ScoreDocument {
+  const mode: DrumMode = midi.drumMode ?? "gm";
   const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
   const defaultTime = { numerator: 4, denominator: 4 };
   const timeChanges = [...midi.timeSignatures].sort((left, right) => left.tick - right.tick);
@@ -293,7 +294,7 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
         const seen = new Set<string>();
         for (const note of group.notes) {
           if (note.startTick < measureStart || note.startTick >= measureEnd) continue;
-          const key = `${note.startTick}:${percussionDisplayKey(note)}`;
+          const key = `${note.startTick}:${percussionDisplayKey(note, mode)}`;
           if (seen.has(key)) continue;
           seen.add(key);
           const list = byDrum.get(note.note) ?? [];
@@ -304,7 +305,7 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
           .sort((left, right) => left[0] - right[0])
           .map(([drum, notes], voiceIndex) => percussionVoice(
             notes, measureStart, measureEnd, ticksPerQuarter,
-            `midi-p${partIndex}-m${measureIndex + 1}-v${voiceIndex + 1}`, voiceIndex + 1,
+            `midi-p${partIndex}-m${measureIndex + 1}-v${voiceIndex + 1}`, voiceIndex + 1, mode,
           ));
       } else {
         voices = pitchedVoices(group.notes, measureStart, measureEnd, ticksPerQuarter, `midi-p${partIndex}-m${measureIndex + 1}`, group.profile, fifths);

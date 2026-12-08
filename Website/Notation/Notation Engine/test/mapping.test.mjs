@@ -324,3 +324,36 @@ test("MusicXML notehead names map to the matching SMuFL notehead", () => {
   assert.equal(noteheadGlyphFor(2, "square"), "noteheadSquareWhite");
   assert.equal(noteheadGlyphFor(4, "normal"), "noteheadBlack");
 });
+
+function midiWithSysex(payload, noteNumber) {
+  const bytes = [];
+  const u16 = (value) => bytes.push((value >> 8) & 255, value & 255);
+  const u32 = (value) => bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255);
+  const track = [
+    0x00, 0xf0, payload.length, ...payload,
+    0x00, 0x99, noteNumber, 0x64,
+    0x83, 0x60, 0x89, noteNumber, 0x40,
+    0x00, 0xff, 0x2f, 0x00,
+  ];
+  bytes.push(0x4d, 0x54, 0x68, 0x64); u32(6); u16(0); u16(1); u16(480);
+  bytes.push(0x4d, 0x54, 0x72, 0x6b); u32(track.length); bytes.push(...track);
+  return new Uint8Array(bytes);
+}
+
+test("an XG reset selects the extended percussion display", () => {
+  const parsed = readMidiFile(midiWithSysex([0x43, 0x10, 0x4c, 0x00, 0x00, 0x7e, 0x00, 0xf7], 13));
+  assert.equal(parsed.midi.drumMode, "xg");
+  const score = midiToScore(parsed.midi);
+  const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.pitch.step, "F");
+  assert.equal(event.pitch.octave, 4);
+});
+
+test("a GS reset selects the extended percussion display", () => {
+  const parsed = readMidiFile(midiWithSysex([0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7f, 0x00, 0x41, 0xf7], 14));
+  assert.equal(parsed.midi.drumMode, "gs");
+  const score = midiToScore(parsed.midi);
+  const event = score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.pitch.step, "F");
+  assert.equal(event.pitch.octave, 4);
+});

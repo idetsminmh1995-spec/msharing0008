@@ -661,3 +661,12 @@ so eight eighths become two beams. Shorter runs keep beat grouping, and
 explicit `<beam>` values still win.
 
 Verification: `npm test` passes **104/104** tests.
+
+## 2026-12-07 — XG/GS drum modes
+
+SysEx XG and GS resets are detected into `MidiFile.drumMode`, and the extended
+percussion keys 13-34 use `DRUM_DISPLAY_XG` standard lanes. A GM2 on message is
+also recorded. Kit-specific variations share those lanes rather than a full
+per-kit table.
+
+Verification: `npm test` passes **106/106** tests.
