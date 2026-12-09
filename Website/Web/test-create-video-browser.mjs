@@ -86,6 +86,11 @@ try {
     let bandInk = 0;
     let bandMinY = canvas.height;
     let bandMaxY = -1;
+    let cursorRed = 0;
+    let cursorMinX = canvas.width;
+    let cursorMaxX = -1;
+    let cursorMinY = canvas.height;
+    let cursorMaxY = -1;
     for (let y = 0; y < canvas.height; y += 1) {
       for (let x = 0; x < canvas.width; x += 1) {
         const index = (y * canvas.width + x) * 4;
@@ -97,13 +102,28 @@ try {
             bandMaxY = Math.max(bandMaxY, y);
           }
         }
+        if (y >= bandTop && data[index] > 150 && data[index + 1] < 100 && data[index + 2] < 100) {
+          cursorRed += 1;
+          cursorMinX = Math.min(cursorMinX, x);
+          cursorMaxX = Math.max(cursorMaxX, x);
+          cursorMinY = Math.min(cursorMinY, y);
+          cursorMaxY = Math.max(cursorMaxY, y);
+        }
       }
     }
-    return { ink, bandInk, bandHeight: bandMaxY - bandMinY };
+    return { ink, bandInk, bandHeight: bandMaxY - bandMinY, cursorRed, cursorWidth: cursorMaxX - cursorMinX, cursorHeight: cursorMaxY - cursorMinY };
   })()`);
   assert.ok(previewInk.ink > 30000, `the canvas preview should show a large notation band, got ${previewInk.ink} ink pixels`);
   assert.ok(previewInk.bandInk > 20000, `the notation band should carry the notation ink, got ${previewInk.bandInk}`);
-  assert.ok(previewInk.bandHeight > 300, `the notation should be large inside the band, got ${previewInk.bandHeight}px tall`);
+  assert.ok(previewInk.bandHeight > 220, `the notation should be large inside the band, got ${previewInk.bandHeight}px tall`);
+  assert.ok(previewInk.cursorRed > 100, `the red cursor should be visible in the band, got ${previewInk.cursorRed} red pixels`);
+  assert.ok(previewInk.cursorHeight > 80, `the cursor should frame the staff, got ${previewInk.cursorHeight}px tall`);
+  const firstCursorX = await evaluate('document.querySelector("[data-preview-canvas]").dataset.cursorX');
+  assert.ok(firstCursorX, 'the preview should report the cursor position');
+  await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "25"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
+  const laterCursorX = await evaluate('document.querySelector("[data-preview-canvas]").dataset.cursorX');
+  assert.notEqual(laterCursorX, firstCursorX, 'the cursor should follow playback time');
+  await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "0"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
   await evaluate('document.querySelector("[data-preview-play]").click()');
   let playStatus = '';
   let playTime = '0:00';

@@ -60,10 +60,12 @@ Run every command from `Website/Notation/Notation Engine/`.
 - Tests load the **built bundle** (`dist/notation-engine.js`) into a `vm`
   sandbox (`test/helpers/load-engine.js`), not the TypeScript source. Build
   before running tests directly.
-- Drum Studio's Horizontal video view renders one system per page at four
-  measures and staff height 5 (`maxSystemsPerPage: 1`), so the notation is
-  large in the frame. Page view still renders a full page. The cursor rule is
-  recorded in `Website/Video/Drum Video/plan/plan.md`.
+- Drum Studio's Horizontal video view renders one system per page
+  (`maxSystemsPerPage: 1`). A sparse score uses eight measures and staff
+  height 9; a measure with more than eight attacks uses four measures and
+  staff height 5. Page view still renders a full page. The red cursor is a
+  rounded rectangle around the active note column, drawn by
+  `video-composition.js` from `buildCursorEvents` in `drum-studio.js`.
 - jsdom is used for DOM-dependent tests. Load page scripts with
   `vm.runInContext(code, dom.getInternalVMContext())`, not `window.eval`: the
   bundle opens with `"use strict"`, and a strict `eval` scopes its top-level

@@ -1,7 +1,7 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=b9fead6afe5a";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=36ffba82d481";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
-import { composeVideoFrame } from "./video-composition.js?v=3fc215036c7b";
+import { composeVideoFrame } from "./video-composition.js?v=cb99e8eec91b";
 import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
 (() => {
@@ -64,6 +64,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   let currentNotationSvg = null;
   let currentNotationPages = null;
   let currentNotationImages = [];
+  let currentCursorEvents = [];
   let currentScoreDurationSeconds = 0;
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
@@ -145,10 +146,59 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     currentNotationSvg = null;
     currentNotationPages = null;
     currentNotationImages = [];
+    currentCursorEvents = [];
     currentScoreDurationSeconds = 0;
     if (preview.canvas) preview.canvas.dataset.pageCount = "0";
     drawPreviewFrame(0);
     setNotationDiagnostics();
+  };
+
+  const buildCursorEvents = (layout, playbackEvents) => {
+    if (!layout || !Array.isArray(playbackEvents)) return [];
+    const layoutEvents = new Map(layout.events.map((event) => [event.eventId, event]));
+    const stavesBySystem = new Map();
+    for (const staff of layout.staves) {
+      const list = stavesBySystem.get(staff.systemIndex) ?? [];
+      list.push(staff);
+      stavesBySystem.set(staff.systemIndex, list);
+    }
+    const pages = new Map(layout.pages.map((page) => [page.index, page]));
+    const events = [];
+    const seen = new Set();
+    for (const event of playbackEvents) {
+      if (event.type !== "note-on") continue;
+      const layoutEvent = layoutEvents.get(event.eventId);
+      if (!layoutEvent) continue;
+      const page = pages.get(layoutEvent.pageIndex);
+      const staves = stavesBySystem.get(layoutEvent.systemIndex) ?? [];
+      if (!page || staves.length === 0) continue;
+      const staffTop = Math.min(...staves.map((staff) => staff.y));
+      const staffBottom = Math.max(...staves.map((staff) => staff.y + staff.height));
+      const key = `${layoutEvent.pageIndex}:${layoutEvent.x.toFixed(3)}:${event.timeSeconds.toFixed(3)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      events.push({
+        time: event.timeSeconds,
+        pageIndex: layoutEvent.pageIndex,
+        pageWidth: page.width,
+        x: layoutEvent.x,
+        top: staffTop - 2.5,
+        bottom: staffBottom + 1,
+        width: 3,
+      });
+    }
+    events.sort((left, right) => left.time - right.time || left.x - right.x);
+    return events;
+  };
+
+  const cursorAt = (elapsedSeconds) => {
+    if (currentCursorEvents.length === 0) return null;
+    let current = currentCursorEvents[0];
+    for (const event of currentCursorEvents) {
+      if (event.time > elapsedSeconds + 1e-6) break;
+      current = event;
+    }
+    return current;
   };
 
   const renderCurrentNotation = async () => {
@@ -180,12 +230,14 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       currentMeter = metadata.timeSignature;
       currentBpm = metadata.bpm;
       updateCountOptions(currentMeter?.beatCount || 4);
+      let playback = null;
       try {
-        const playback = buildPlaybackEvents(result.score, { defaultTempoBpm: Number(currentBpm) || undefined });
+        playback = buildPlaybackEvents(result.score, { defaultTempoBpm: Number(currentBpm) || undefined });
         currentScoreDurationSeconds = playback.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
       } catch {
         currentScoreDurationSeconds = 0;
       }
+      currentCursorEvents = buildCursorEvents(result.layout, playback?.events);
       previewDurationSeconds = Math.max(2.5, currentScoreDurationSeconds || 2.5);
       playbackElapsedSeconds = 0;
       syncPreview();
@@ -235,7 +287,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     image.src = url;
   });
 
-  const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0) => {
+  const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0, cursor = null) => {
     composeVideoFrame(context, {
       width,
       height,
@@ -251,6 +303,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       bpm: currentBpm,
       countLabel: currentCountLabel(timeSeconds),
       notationImage,
+      cursor,
       logoImage: currentLogoImage,
     });
   };
@@ -283,8 +336,9 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       if (!context) throw new Error("A 2D canvas is unavailable.");
       const drawAt = (seconds) => {
         const frame = timeline.frames.find((candidate) => seconds >= candidate.startSeconds && seconds < candidate.endSeconds) ?? timeline.frames[timeline.frames.length - 1];
-        const pageIndex = frame?.pageIndex ?? 0;
-        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], seconds);
+        const cursor = cursorAt(seconds);
+        const pageIndex = cursor?.pageIndex ?? frame?.pageIndex ?? 0;
+        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], seconds, cursor);
       };
       drawAt(0);
       let exportEngine = null;
@@ -483,19 +537,22 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       preview.canvas.height = ratio.height;
     }
     const pageCount = currentNotationImages.length;
-    const pageIndex = pageCount > 1
+    const cursor = cursorAt(elapsedSeconds);
+    const pageIndex = cursor?.pageIndex ?? (pageCount > 1
       ? Math.min(pageCount - 1, Math.floor(Math.max(0, elapsedSeconds) / (previewDurationSeconds / pageCount)))
-      : 0;
+      : 0);
     drawVideoFrame(
       previewContext,
       ratio.width,
       ratio.height,
       currentNotationImages[pageIndex] ?? null,
       elapsedSeconds,
+      cursor,
     );
     preview.canvas.dataset.hasLogo = currentLogoImage ? "true" : "false";
     preview.canvas.dataset.pageCount = String(pageCount);
     preview.canvas.dataset.pageIndex = String(pageIndex);
+    preview.canvas.dataset.cursorX = cursor ? String(cursor.x) : "";
   };
 
   const updatePreviewTime = (elapsedSeconds = getPlaybackElapsedSeconds()) => {

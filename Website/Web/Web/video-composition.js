@@ -174,6 +174,8 @@ export function composeVideoFrame(context, options) {
     bpm,
     countLabel,
     notationImage = null,
+    cursor = null,
+    cursorColor,
     logoImage = null,
   } = options;
   context.globalAlpha = 1;
@@ -207,12 +209,28 @@ export function composeVideoFrame(context, options) {
     const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
     const drawWidth = notationImage.width * scale;
     const drawHeight = notationImage.height * scale;
-    context.drawImage(
-      notationImage,
-      box.x + (box.width - drawWidth) / 2,
-      box.y + (box.height - drawHeight) / 2,
-      drawWidth,
-      drawHeight,
-    );
+    const drawX = box.x + (box.width - drawWidth) / 2;
+    const drawY = box.y + (box.height - drawHeight) / 2;
+    context.drawImage(notationImage, drawX, drawY, drawWidth, drawHeight);
+    if (cursor) {
+      const pageScale = Number(cursor.pageWidth) > 0 ? notationImage.width / Number(cursor.pageWidth) : 1;
+      const unit = scale * pageScale;
+      const cursorWidth = Math.max(0.5, Number(cursor.width) || 2.4) * unit;
+      const cursorHeight = Math.max(0.5, (Number(cursor.bottom) || 0) - (Number(cursor.top) || 0)) * unit;
+      context.save();
+      context.strokeStyle = cursorColor || accent;
+      context.lineWidth = Math.max(2, height * 0.003);
+      context.lineJoin = "round";
+      roundedRect(
+        context,
+        drawX + Number(cursor.x) * unit - cursorWidth / 2,
+        drawY + Number(cursor.top) * unit,
+        cursorWidth,
+        cursorHeight,
+        cursorWidth / 2,
+      );
+      context.stroke();
+      context.restore();
+    }
   }
 }

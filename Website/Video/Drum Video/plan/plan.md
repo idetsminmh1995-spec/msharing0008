@@ -243,9 +243,16 @@ Notation View has exactly two choices:
 - **Page** — one page per video page. The page fits the frame; the video must
   not scroll up or down.
 
-The first size pass renders Horizontal at four measures per system and staff
-height 5, with one system per page. This makes the staff roughly twice the
-previous size instead of fitting several systems into the band.
+Horizontal fits up to eight measures in the frame, like the reference video.
+A sparse exercise (at most eight attacks in any measure) uses eight measures
+and staff height 9; a denser measure uses four measures and staff height 5 so
+the noteheads still have room. The result is one large staff across the width,
+not several small systems stacked in the band.
+
+The playhead is a red rounded rectangle around the active note column. It
+spans the staff from 2.5 staff spaces above the top line to 1 staff space
+below the bottom line, and its width is 3 staff spaces. It follows playback
+time and moves with the notation page; it is never drawn outside the frame.
 
 ## 8. Human Drumstick Engine — MVP
 
