@@ -320,3 +320,9 @@ Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer worksp
 This is the audio half of the Create Video export: the Web host creates a `MediaStreamAudioDestinationNode`, adds its audio track to the canvas stream, and records both with `MediaRecorder`. The new unit test forwards a node through the engine and checks the backend received it.
 
 Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**. Cache keys: `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
+
+## 2026-12-06 — Real-device measurement path
+
+`Website/Web/Web/device-audio-check.html` loads the production Sound Engine, the MS Basic bank and a two-second whole note. It reports context latency, load time, first sound, sustained peak, pause freeze, resume and seek. The page is the path for measuring a physical phone or tablet, which headless Chromium cannot replace.
+
+The harness passes under 390×844 mobile emulation at DPR 3: load **1531 ms**, first sound **104 ms**, peak **0.078**, paused position frozen, seek **0.25**, stopped. Run `node Website/Web/test-device-audio-check-browser.mjs` to repeat the emulated check.

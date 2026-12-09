@@ -1739,3 +1739,16 @@ Verification: Web export browser check **pass**, Sound Engine **56/56**, Notatio
 The browser check now asserts both layers. Last run: `hitPads: 2` at time 0, a roughly 290 KB WebM, and the exported 1920×1080 frame at 0.1 s contains **more than 180 red pixels**, so the hit reaches the recorded video, not only the DOM preview.
 
 Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video Engine — **11/11**. Cache keys: `drum-studio.js?v=33a2c190b214`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=4c10b1cd1d30`, `video-encoder.js?v=fa3a405982cd`.
+
+## 2026-12-06 — Device audio check page
+
+`Website/Web/Web/device-audio-check.html` is the real-device measurement harness. Open `/device-audio-check.html` on a phone or tablet, tap **Run check**, and copy the JSON. It reports:
+
+- `userAgent`, `platform`, `hardwareConcurrency`, `deviceMemoryGb`, `devicePixelRatio`, `screen`
+- `audio.sampleRate`, `baseLatencySeconds`, `outputLatencySeconds`, `outputTimestamp`
+- `loadMs` for the MS Basic bank, `firstSoundMs`, `sustainedPeak`
+- `lifecycle.pausedStatus`, frozen position after a 300 ms wait, resumed position, `seekPosition`, `stoppedStatus`
+
+The page uses the production Sound Engine and the same 51 MB bank as Create Video. `Website/Web/test-device-audio-check-browser.mjs` runs it under 390×844 mobile emulation at DPR 3. Last run: load **1531 ms**, first sound **104 ms**, sustained peak **0.078**, paused position frozen, seek **0.25**, stopped. Mobile emulation validates the harness; it does not replace a real device's audio route, latency or battery.
+
+Run: `node Website/Web/test-device-audio-check-browser.mjs`. Cache key: `device-audio-check.js?v=e72f3f802baa`.
