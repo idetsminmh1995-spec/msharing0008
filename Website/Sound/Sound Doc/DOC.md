@@ -326,3 +326,23 @@ Verification: Sound Engine **56/56**, Notation Engine **179/179**, Writer worksp
 `Website/Web/Web/device-audio-check.html` loads the production Sound Engine, the MS Basic bank and a two-second whole note. It reports context latency, load time, first sound, sustained peak, pause freeze, resume and seek. The page is the path for measuring a physical phone or tablet, which headless Chromium cannot replace.
 
 The harness passes under 390×844 mobile emulation at DPR 3: load **1531 ms**, first sound **104 ms**, peak **0.078**, paused position frozen, seek **0.25**, stopped. Run `node Website/Web/test-device-audio-check-browser.mjs` to repeat the emulated check.
+
+
+## 2026-12-06 — Drum sound from notation-only MusicXML
+
+The Sound Engine was already sending unpitched notes to channel 9 with program
+0, and the loaded bank selected its Standard drum kit (`isDrum: true`,
+`isGMGSDrum: true`). The wrong drum sound came from the Notation side: a note
+with no `<midi-unpitched>` was shifted one semitone down before it reached
+`PlaybackNote.midiNote`. The Sound Engine faithfully played the wrong key.
+
+`noteToEvent` now passes the inferred GM key to `midiPitchFromNumber` without
+the extra `- 1`. Files with `<midi-unpitched>` keep the correct 1-based
+conversion. A browser check of the MS Basic and MuseScore General banks
+confirmed channel 9 selects the Standard drum kit; a spectrum check measured
+kick 36, snare 38 and closed hi-hat 42 with distinct low/high energy rather
+than one melodic timbre.
+
+Verification: Sound Engine **57/57**, Notation Engine **180/180**, Writer
+workspace **20/20**. Production pages load
+`notation-engine-public.js?v=4e4e0b550d94`.

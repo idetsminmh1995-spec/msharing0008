@@ -211,6 +211,14 @@ Run every command from `Website/Notation/Notation Engine/`.
   planned and no unsupported glyph. Never write "done" beside a family by
   hand.
 
+## Drum key conversion (Notation → Sound)
+
+- `<midi-unpitched>` is 1-based in MusicXML, so its GM key is `value - 1`.
+- `drumKeyForPitch()` returns a 0-based GM key already. Pass it to
+  `midiPitchFromNumber()` directly; subtracting one again shifts every
+  inferred drum down a semitone (F4 kick → 35, C5 snare → 37, G5 hi-hat → 41).
+  `test/mapping.test.mjs` and the Sound Engine cross-engine test pin this.
+
 ## MusicXML transposition (PLAN Part D)
 
 - `<transpose>` (what to add to a written pitch to get a sounding pitch) is

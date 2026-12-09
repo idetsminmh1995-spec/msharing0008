@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readMusicXml } from "m-sharing-notation-engine";
 import { buildPlaybackEvents, SOUND_FONT_MODELS, SoundEngine, soundFontUrl } from "../dist/index.js";
 
 const note = (id, midiOctave = 4, onset = 0) => ({
@@ -94,4 +95,15 @@ test("SoundEngine exposes the loaded backend preset catalog", async () => {
   assert.deepEqual(engine.presets, [preset]);
   await engine.load("ms-basic");
   assert.deepEqual(engine.presets, [preset]);
+});
+
+
+test("a notation-only hi-hat reaches Sound Engine at the written GM key", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const result = buildPlaybackEvents(parsed.score);
+  const noteOn = result.events.find((event) => event.type === "note-on");
+  assert.equal(noteOn.channel, 9);
+  assert.equal(noteOn.program, 0);
+  assert.equal(noteOn.midiNote, 42);
 });

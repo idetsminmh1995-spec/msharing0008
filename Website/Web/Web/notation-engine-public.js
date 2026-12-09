@@ -21207,7 +21207,7 @@ var MSharingNotationEngine = (() => {
       else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
     } else if (child(note, "unpitched") !== void 0) {
       const inferred = drumKeyForPitch(parsedPitch, explicitNotehead);
-      if (inferred !== void 0) soundingPitch = midiPitchFromNumber(inferred - 1);
+      if (inferred !== void 0) soundingPitch = midiPitchFromNumber(inferred);
     } else if (transpose !== void 0) {
       try {
         soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);

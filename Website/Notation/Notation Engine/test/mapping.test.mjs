@@ -288,13 +288,27 @@ test("a MusicXML unpitched note without a notehead infers it from the GM key", (
   assert.equal(event.stem, "up");
 });
 
-test("a MusicXML unpitched note without a GM key infers its head from the display pitch", () => {
+test("a MusicXML unpitched note without a GM key keeps the inferred GM key as its sounding pitch", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><unpitched><display-step>G</display-step><display-octave>5</display-octave></unpitched><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
   const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
   assert.equal(event.notehead, "x");
   assert.equal(event.stem, "up");
-  assert.equal(buildPlaybackTimeline(parsed.score).notes[0].midiNote, 41);
+  assert.deepEqual(event.soundingPitch, { step: "F", alter: 1, octave: 2 });
+  assert.equal(buildPlaybackTimeline(parsed.score).notes[0].midiNote, 42);
+});
+
+test("inferred unpitched GM keys are not shifted by one semitone", () => {
+  const note = (step, octave) => `<note><unpitched><display-step>${step}</display-step><display-octave>${octave}</display-octave></unpitched><duration>4</duration><voice>1</voice><type>quarter</type></note>`;
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Drum Kit</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>${note("F", 4)}${note("C", 5)}${note("G", 5)}</measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events.map((event) => event.soundingPitch), [
+    { step: "C", alter: 0, octave: 2 },
+    { step: "D", alter: 0, octave: 2 },
+    { step: "F", alter: 1, octave: 2 },
+  ]);
+  assert.deepEqual(buildPlaybackTimeline(parsed.score).notes.map((note) => note.midiNote), [36, 38, 42]);
 });
 
 test("a staccato MIDI eighth is written as an eighth, not a triple-dotted value", () => {

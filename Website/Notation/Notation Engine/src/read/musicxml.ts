@@ -405,7 +405,7 @@ function noteToEvent(
     else diagnostics.push({ code: "INVALID_MIDI_UNPITCHED", severity: "warning", message: `MusicXML midi-unpitched ${midiUnpitched} is outside 1-128` });
   } else if (child(note, "unpitched") !== undefined) {
     const inferred = drumKeyForPitch(parsedPitch, explicitNotehead);
-    if (inferred !== undefined) soundingPitch = midiPitchFromNumber(inferred - 1);
+    if (inferred !== undefined) soundingPitch = midiPitchFromNumber(inferred);
   } else if (transpose !== undefined) {
     try {
       soundingPitch = transposePitch(parsedPitch, transpose.chromatic, transpose.diatonic);

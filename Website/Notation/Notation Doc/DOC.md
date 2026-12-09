@@ -1246,3 +1246,24 @@ The code written this session is in the Sound Engine, because that is where the 
 The new fixture `a1 segno → a2 → a3 D.S. a1 → b1 segno → b2 → b3 D.S. b1 → c1` plays indexes `[0,1,2,0,1,2,3,4,5,3,4,5,6]`, with no diagnostic. Covered in `test/playback.test.mjs`.
 
 Verification: Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**. Cache keys: `notation-engine-public.js?v=7893653197f2`, `sound-engine.js?v=af88e12a21ef`, and `notation-editor.js?v=4f2d8ca08bb3`.
+
+
+## 2026-12-06 — Inferred drum keys no longer shift by one semitone
+
+An unpitched MusicXML note with no `<midi-unpitched>` gets its GM key from its
+written staff position (`drumKeyForPitch`). That function already returns a
+0-based GM key (F4 = 36, C5 = 38, G5 = 42), but `noteToEvent` passed
+`inferred - 1` to `midiPitchFromNumber`, which subtracts one again. Every
+inferred drum therefore sounded one semitone low: the F4 kick played key 35,
+the C5 snare played 37 (side stick), and the G5 closed hi-hat played 41 (low
+floor tom). A file with an explicit `<midi-unpitched>` was unaffected because
+that value really is 1-based and must be decremented.
+
+The conversion is now `midiPitchFromNumber(inferred)`. The mapping test that
+had recorded the shifted value (`41`) now expects the closed hi-hat at `42`,
+and a new test reads F4, C5 and G5 without `<midi-unpitched>` and asserts
+sounding pitches C2, D2, F#2 and timeline keys `[36, 38, 42]`.
+
+Verification: Notation Engine **180/180**, Sound Engine **57/57**, Writer
+workspace **20/20**. Production pages load
+`notation-engine-public.js?v=4e4e0b550d94`.

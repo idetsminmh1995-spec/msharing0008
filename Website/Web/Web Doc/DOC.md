@@ -1729,8 +1729,8 @@ The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContex
   "playTime": "0:01",
   "previewCanvas": { "width": 1920, "height": 1080, "displayWidth": 699 },
   "status": "Video ready with audio. Download video is enabled.",
-  "blob": { "size": 1906061, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
-  "visual": { "redPixels": 686, "logoPixels": 4392, "videoWidth": 1920, "videoHeight": 1080 }
+  "blob": { "size": 1902592, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
+  "visual": { "redPixels": 688, "logoPixels": 4392, "videoWidth": 1920, "videoHeight": 1080 }
 }
 ```
 
@@ -1754,7 +1754,7 @@ unit test stays green, but the video composition no longer imports it.
 The browser check now asserts the scaled preview and the export. Last run: the
 preview canvas is `1920×1080` with a 699 px display width and **11,780 ink
 samples**; Play advanced the time to `0:01`. The 54-second score-length WebM
-contains **686 red pixels** from the metadata borders and **4,392 blue pixels**
+contains **688 red pixels** from the metadata borders and **4,392 blue pixels**
 from an uploaded 32×32 logo.
 
 Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video Engine — **13/13**.
@@ -1771,3 +1771,23 @@ Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video E
 The page uses the production Sound Engine and the same 51 MB bank as Create Video. `Website/Web/test-device-audio-check-browser.mjs` runs it under 390×844 mobile emulation at DPR 3. Last run: load **1531 ms**, first sound **104 ms**, sustained peak **0.078**, paused position frozen, seek **0.25**, stopped. Mobile emulation validates the harness; it does not replace a real device's audio route, latency or battery.
 
 Run: `node Website/Web/test-device-audio-check-browser.mjs`. Cache key: `device-audio-check.js?v=e72f3f802baa`.
+
+
+## 2026-12-06 — Drum Studio plays the drum the notation names
+
+Drum Studio was receiving correct channel-9, program-0 events from the Sound
+Engine, but a MusicXML note without `<midi-unpitched>` reached the timeline one
+semitone low. The Notation Engine inferred the GM key from the written staff
+position and then decremented it a second time. The visible notehead was
+correct, so the defect was audible only: the F4 kick became key 35, the C5
+snare became 37 (side stick), and the G5 closed hi-hat became 41 (low floor
+tom).
+
+The inferred path now keeps the GM key as returned by `drumKeyForPitch`;
+explicit `<midi-unpitched>` values remain 1-based and are still decremented.
+A new mapping test covers F4, C5 and G5 together and expects timeline keys
+`[36, 38, 42]`.
+
+Verification: Notation Engine **180/180**, Sound Engine **57/57**, Writer
+workspace **20/20**. Pages load
+`notation-engine-public.js?v=4e4e0b550d94`.
