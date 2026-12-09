@@ -1,43 +1,109 @@
 # M Sharing Video Engine — Plan
 
-## Architecture contract — downstream of Notation Engine — approved 2026-12-06
+Status: active. Audited 2026-12-06 against the code in
+`Website/Video/Video Engine/` and the Web Create Video host.
 
-Video Engine owns video composition, frame timing, preview composition, encoding/export, and download output. It does not own MusicXML interpretation, semantic score meaning, notation layout, or a second notation renderer.
+## 1. Architecture contract
 
-The required Drum Video direction is:
+Video Engine is downstream of Notation Engine and Sound Engine. It owns frame
+composition, frame timing, the recording loop and the exported blob. It does
+not own MusicXML interpretation, score semantics, notation layout or a second
+notation renderer.
 
 ```text
-Drum Studio MusicXML file
-          ▼
-Notation Engine — parse, normalize, time, layout, and render notation
-       ┌──────────────────────┴──────────────────────┐
-       ▼                                             ▼
-Notation view in reserved Video Area              Sound Engine
-       ▼                                             ▼
-Video composition and export                    audio from same timing
+MusicXML
+   │
+   ▼
+Notation Engine ── canonical Score + page SVG ──► Video Engine
+   │                                                   │
+   └── canonical Score + timing ──► Sound Engine ──────┤
+                                                       ▼
+                                      composeVideoFrame → recordCanvasVideo
+                                                       ▼
+                                                preview / WebM
 ```
 
-### Responsibilities
+The canonical Notation Engine `Score` is the only score input for both the
+drum hit list and Sound Engine playback. The Web legacy parser is not a
+playback source.
 
-- **Notation Engine:** Read MusicXML, provide the public score and timing contract, and produce notation/layout/rendering data.
-- **Sound Engine:** Consume the Notation Engine-derived score/timing contract and produce audio; it has no standalone playback UI.
-- **Video Engine:** Compose the Notation Engine notation output, drum visuals, titles, logos, and audio into preview/export frames. It owns neither a second MusicXML parser nor a conflicting timing policy.
-- **Web:** Own Create Video routes, forms, selectors, reserved Video Area layout, and workflow orchestration while calling the documented engine APIs.
+## 2. Module map
 
-### Drum Video acceptance direction
+| File | Owns | Must not own |
+| --- | --- | --- |
+| `notation-video-adapter.js` | Render/layout source adapter, bounded pure SVG rasterizer, page timeline | MusicXML parsing, notation layout |
+| `drum-visuals.js` | General MIDI drum map, hit extraction, 280 ms pad fade | Audio, score timing |
+| `video-composition.js` | Title, logo, metadata, notation image, page label and drum pads on a canvas | Notation rendering, recording |
+| `video-encoder.js` | Canvas capture, audio track attachment, frame loop, WebM blob | Composition, audio synthesis |
+| `test/notation-video-adapter.test.mjs` | Adapter, composition, encoder and publication-copy contracts | — |
 
-The final Drum Video workflow must read the selected MusicXML through Notation Engine. The notation shown in the reserved Video Area must be derived from Notation Engine output. The generated drum audio must follow the same score meaning and timing rather than a Web-local approximation. The current Web MusicXML metadata reader and empty preview scaffold are transitional and do not satisfy this contract by themselves.
+The browser copies in `Website/Web/Web/` are published artifacts. A Video test
+compares each copy byte-for-byte with its Video Engine source. Cache keys are
+content hashes in the Web HTML and imports.
 
-### Not in scope for this plan
+## 3. Production flow
 
-- A standalone Video Engine notation model or MusicXML parser.
-- Sound Engine user-facing Play/Pause/Stop controls.
-- Moving Writer Engine editor behavior into Video Engine.
-- Claiming final video rendering/export until an actual composition and encoding path is implemented and verified.
+1. `notation-preview.js` reads MusicXML with the Notation Engine and returns
+   the canonical `score` plus one SVG per page.
+2. `drum-studio.js` calls `buildPlaybackEvents(canonicalScore)` once. That
+   result supplies the drum hit list and the score duration.
+3. `createNotationVideoTimeline({ pages, durationSeconds: scoreDuration })`
+   distributes the pages across the exported clip.
+4. `composeVideoFrame()` draws the title, metadata, notation image, page label
+   and drum pads for the current time.
+5. `recordCanvasVideo()` records the canvas and the Sound Engine audio track,
+   then returns the WebM blob.
+6. Sound Engine starts from the same canonical score and the same tempo.
 
+## 4. Audit findings and required corrections
 
-## Phase 8 status — Notation video adapter (2026-12-07)
+### V1 — canonical score playback (fixed 2026-12-06)
 
-**Implemented.** The Video Engine now has a downstream `notation-video-adapter.js` that accepts the Notation Engine `RenderResult` SVG/source map or `LayoutResult` JSON and a bounded pure SVG rasterizer for the engine's line/rect/path output. It has no DOM or network dependency and does not own a second notation model. Text marks are preserved in SVG and reported as `TEXT_NOT_RASTERIZED` when rasterized.
+Before V1, `drum-studio.js` passed `result.document` (the Web legacy parser
+shape) to `buildPlaybackEvents()` and `SoundEngine.play()`. That violated the
+contract even though the notation itself came from Notation Engine.
 
-The Web Create Video preview/export is still the transitional scaffold; wiring this adapter into that workflow is the next Video integration slice.
+Implemented: `notation-preview.js` returns the canonical `score`; `drum-studio.js` uses it for `buildPlaybackEvents()` and `SoundEngine.play()`. The legacy parse is removed from the preview and metadata path.
+
+### V2 — export duration follows the score (fixed 2026-12-06)
+
+Before V2, the export duration was `pages.length * 2` seconds, capped at 30 s.
+The audio could be longer, so the recorded video cut the performance.
+
+Implemented: `resolveVideoDuration()` returns the score duration, a 2.5 s floor, a 60 s cap and a `capped` flag. The timeline and encoder use that one duration; the UI states a cap when it applies.
+
+### V3 — stale documentation (fixed 2026-12-06)
+
+The Doc used to say the adapter was not wired, the export was 2.5 s, and the
+composition/audio were follow-ups. It now records the current module map and
+measured results.
+
+### V4 — optional rasterizer boundary (labelled)
+
+`rasterizeSvg()` is a pure fallback for headless composition. The production
+Web path uses the browser's SVG image decoder. The Plan and Doc must not claim
+the rasterizer is the production renderer.
+
+### V5 — real-device measurements (external, harness ready)
+
+The device harness exists at `Website/Web/Web/device-audio-check.html`. A
+physical phone/tablet run is still required for audio route, latency, battery
+and memory. Headless mobile emulation validates the harness, not the device.
+
+## 5. Acceptance criteria
+
+- The selected MusicXML reaches the video through Notation Engine only.
+- Drum hits and Sound Engine events come from the same canonical score.
+- Video duration and audio duration start and end together, or the cap is
+  visible in the UI.
+- The preview and the exported frame use the same `composeVideoFrame()`.
+- `node --test` in the Video Engine passes, the Web browser checks pass, and
+  the published copies match their sources.
+- No stale claim remains in this Plan or the Video Doc.
+
+## 6. Not in scope
+
+- A Video Engine MusicXML parser or notation model.
+- A custom video codec. The encoder is a browser `MediaRecorder` wrapper.
+- Writer Engine authoring behavior.
+- Sound Engine user-facing playback controls.

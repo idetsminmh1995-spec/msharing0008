@@ -1,8 +1,8 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07w";
-import { createNotationVideoSource, createNotationVideoTimeline } from "./notation-video-adapter.js?v=aa30ef9afa28";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=014247cacabf";
+import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
 import { activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js?v=169521697db9";
-import { composeVideoFrame } from "./video-composition.js?v=4c10b1cd1d30";
+import { composeVideoFrame } from "./video-composition.js?v=aebec6db26cc";
 import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
 (() => {
@@ -64,6 +64,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   const diagnosticSummary = page.querySelector("[data-notation-diagnostics-summary]");
   const diagnosticList = page.querySelector("[data-notation-diagnostics-list]");
   let currentLogoUrl = null;
+  let currentLogoImage = null;
   let currentMeter = null;
   let currentBpm = null;
   let currentMusicXmlSource = null;
@@ -71,6 +72,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   let currentNotationSvg = null;
   let currentNotationPages = null;
   let currentDrumHits = [];
+  let currentScoreDurationSeconds = 0;
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
   let soundAudioContext = null;
@@ -115,55 +117,15 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     fields.count.value = selectedMode;
   };
 
-  const xmlElements = (root, localName) => {
-    if (!root) return [];
-    const namespaceMatches = root.getElementsByTagNameNS ? Array.from(root.getElementsByTagNameNS("*", localName)) : [];
-    return namespaceMatches.length ? namespaceMatches : Array.from(root.getElementsByTagName(localName));
-  };
-
-  const directChildText = (parent, localName) => {
-    const child = Array.from(parent.children || []).find((node) => (node.localName || node.nodeName.split(":").pop()) === localName);
-    return child?.textContent?.trim() || "";
-  };
-
-  const numericValue = (value) => {
-    const number = Number(value);
-    return Number.isFinite(number) && number > 0 ? number : null;
-  };
-
-  const displayNumber = (number) => Number.isInteger(number) ? String(number) : String(Number(number.toFixed(2)));
-
-  const parseMusicXmlMetadata = (source) => {
-    const documentXml = new DOMParser().parseFromString(source, "application/xml");
-    const rootName = documentXml.documentElement?.localName || documentXml.documentElement?.nodeName.split(":").pop();
-    if (xmlElements(documentXml, "parsererror").length || !["score-partwise", "score-timewise"].includes(rootName)) {
-      throw new Error("The selected file is not valid MusicXML.");
-    }
-
-    const timeSignature = xmlElements(documentXml, "time").map((node) => {
-      const beatsText = directChildText(node, "beats");
-      const beatType = directChildText(node, "beat-type");
-      if (!beatsText || !beatType) {
-        const symbol = node.getAttribute("symbol");
-        if (symbol === "common") return { display: "4/4", beatCount: 4 };
-        if (symbol === "cut") return { display: "2/2", beatCount: 2 };
-        return null;
-      }
-      const beatGroups = beatsText.split(/[+\s]+/).filter(Boolean).map(Number);
-      const beatCount = beatGroups.reduce((sum, value) => sum + value, 0);
-      if (!Number.isInteger(beatCount) || beatCount < 1 || beatCount > 32 || !/^\d+$/.test(beatType)) return null;
-      return { display: `${beatGroups.join("+")}/${beatType}`, beatCount };
-    }).find(Boolean) || null;
-
-    const soundTempo = xmlElements(documentXml, "sound")
-      .map((node) => numericValue(node.getAttribute("tempo")))
-      .find((value) => value !== null);
-    const metronomeTempo = xmlElements(documentXml, "metronome")
-      .map((node) => numericValue(directChildText(node, "per-minute")))
-      .find((value) => value !== null);
-    const bpm = soundTempo ?? metronomeTempo;
-
-    return { timeSignature, bpm: bpm === null || bpm === undefined ? null : displayNumber(bpm) };
+  const scoreMetadata = (score) => {
+    const measures = score?.parts?.flatMap((part) => part.staves?.flatMap((staff) => staff.measures ?? []) ?? []) ?? [];
+    const attributes = measures.find((measure) => measure.attributes?.time || measure.attributes?.tempo)?.attributes;
+    const time = attributes?.time;
+    const tempo = attributes?.tempo;
+    return {
+      timeSignature: time ? { display: `${time.beats}/${time.beatUnit}`, beatCount: time.beats, beatUnit: time.beatUnit } : null,
+      bpm: tempo?.beatsPerMinute ?? null,
+    };
   };
 
   const metadataStatusMessage = () => {
@@ -199,6 +161,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     currentNotationSvg = null;
     currentNotationPages = null;
     currentDrumHits = [];
+    currentScoreDurationSeconds = 0;
     preview.notation?.replaceChildren();
     if (preview.notation) preview.notation.hidden = true;
     setNotationDiagnostics();
@@ -217,7 +180,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink, includeHeader: false });
       setNotationDiagnostics(result.diagnostics);
       preview.notation.replaceChildren();
-      if (!result.document) {
+      if (!result.score) {
         preview.notation.hidden = true;
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";
         if (status) status.textContent = `${metadataStatusMessage()} Notation preview unavailable: ${reason}`;
@@ -229,13 +192,21 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
         return;
       }
 
-      currentNotationDocument = result.document;
+      currentNotationDocument = result.score;
       currentNotationPages = result.pages;
       currentNotationSvg = result.pages[0]?.svg ?? null;
+      const metadata = scoreMetadata(result.score);
+      currentMeter = metadata.timeSignature;
+      currentBpm = metadata.bpm;
+      updateCountOptions(currentMeter?.beatCount || 4);
+      syncPreview();
       try {
-        currentDrumHits = drumHitsFromEvents(buildPlaybackEvents(result.document, { defaultTempoBpm: Number(currentBpm) || undefined }).events);
+        const playback = buildPlaybackEvents(result.score, { defaultTempoBpm: Number(currentBpm) || undefined });
+        currentDrumHits = drumHitsFromEvents(playback.events);
+        currentScoreDurationSeconds = playback.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
       } catch {
         currentDrumHits = [];
+        currentScoreDurationSeconds = 0;
       }
 
       const fragment = document.createDocumentFragment();
@@ -312,6 +283,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       meter: currentMeter?.display,
       bpm: currentBpm,
       notationImage,
+      logoImage: currentLogoImage,
       pageNumber,
       pageCount,
       timeSeconds,
@@ -335,7 +307,8 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     try {
       const pages = currentNotationPages?.length ? currentNotationPages : [{ pageIndex: 0, svg: currentNotationSvg }];
       const sources = pages.map((page) => createNotationVideoSource({ render: { svg: page.svg } }));
-      const timeline = createNotationVideoTimeline({ pages: sources }, { durationSeconds: Math.min(30, Math.max(2.5, pages.length * 2)) });
+      const duration = resolveVideoDuration(currentScoreDurationSeconds, { maxSeconds: 60 });
+      const timeline = createNotationVideoTimeline({ pages: sources }, { durationSeconds: duration.durationSeconds });
       const images = await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
       const canvas = document.createElement("canvas");
       canvas.width = ratio.width;
@@ -375,8 +348,10 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
         download.disabled = false;
         download.dataset.videoUrl = generatedVideoUrl;
         download.dataset.videoName = `msharing-drum-${(fields.ratio?.value || "16:9").replace(":", "x")}.webm`;
+        download.dataset.videoDuration = duration.durationSeconds.toFixed(3);
       }
-      if (status) status.textContent = exportEngine ? "Video ready with audio. Download video is enabled." : "Video ready without audio. Download video is enabled.";
+      const capNote = duration.capped ? ` Video is capped at ${duration.durationSeconds}s of a ${duration.scoreDurationSeconds.toFixed(1)}s score.` : "";
+      if (status) status.textContent = `${exportEngine ? "Video ready with audio. Download video is enabled." : "Video ready without audio. Download video is enabled."}${capNote}`;
     } catch (error) {
       if (status) status.textContent = `Video export failed: ${error?.message || "unknown error"}`;
     } finally {
@@ -456,6 +431,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     currentNotationDocument = null;
     currentMeter = null;
     currentBpm = null;
+    currentScoreDurationSeconds = 0;
     soundEngine?.stop();
     updateCountOptions(4);
     syncPreview();
@@ -466,12 +442,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     try {
       const source = await file.text();
       if (request !== musicXmlRequest) return;
-      const metadata = parseMusicXmlMetadata(source);
-      currentMeter = metadata.timeSignature;
-      currentBpm = metadata.bpm;
       currentMusicXmlSource = source;
-      updateCountOptions(currentMeter?.beatCount || 4);
-      syncPreview();
       await renderCurrentNotation();
     } catch (error) {
       if (request !== musicXmlRequest) return;
@@ -479,7 +450,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       updateCountOptions(4);
       syncPreview();
       clearNotationPreview();
-      if (status) status.textContent = error.message || "Could not read MusicXML metadata.";
+      if (status) status.textContent = error.message || "Could not read MusicXML.";
     }
   });
 
@@ -501,13 +472,14 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       const previousLogoUrl = currentLogoUrl;
       logoPreview.src = nextLogoUrl;
       logoPreview.alt = file.name;
+      currentLogoImage = image;
       currentLogoUrl = nextLogoUrl;
       if (previousLogoUrl) URL.revokeObjectURL(previousLogoUrl);
       logoMark?.remove();
       logoBox.classList.add("has-custom-logo");
       logoBox.setAttribute("aria-label", `Uploaded logo: ${file.name}`);
       if (logoName) logoName.textContent = file.name;
-      if (status) status.textContent = "Logo shown in preview. Final video export is not connected yet.";
+      if (status) status.textContent = "Logo shown in the preview and video export.";
     };
     image.onerror = () => {
       URL.revokeObjectURL(nextLogoUrl);

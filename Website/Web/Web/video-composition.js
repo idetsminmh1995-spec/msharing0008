@@ -14,6 +14,7 @@ export function composeVideoFrame(context, options) {
     meter,
     bpm,
     notationImage = null,
+    logoImage = null,
     pageNumber,
     pageCount,
     timeSeconds = 0,
@@ -23,12 +24,18 @@ export function composeVideoFrame(context, options) {
   context.fillRect(0, 0, width, height);
   context.fillStyle = ink;
   const pad = width * 0.045;
+  const logoSize = width * 0.06;
+  let titleX = pad;
+  if (logoImage) {
+    context.drawImage(logoImage, pad, pad, logoSize, logoSize);
+    titleX = pad + logoSize + width * 0.012;
+  }
   context.textAlign = "left";
   context.textBaseline = "top";
   context.font = `700 ${Math.round(height * 0.065)}px system-ui, sans-serif`;
-  context.fillText(titleOne, pad, pad);
+  context.fillText(titleOne, titleX, pad);
   context.font = `600 ${Math.round(height * 0.03)}px system-ui, sans-serif`;
-  context.fillText(titleTwo, pad, pad + height * 0.085);
+  context.fillText(titleTwo, titleX, pad + height * 0.085);
   context.textAlign = "right";
   context.font = `600 ${Math.round(height * 0.028)}px system-ui, sans-serif`;
   context.fillText(formatMetadata(meter, bpm) || "—", width - pad, pad);

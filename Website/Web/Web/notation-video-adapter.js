@@ -296,3 +296,14 @@ export function createNotationVideoTimeline(input = {}, options = {}) {
   }
   return { durationSeconds, secondsPerPage: pageSeconds, pages, frames, diagnostics };
 }
+
+export function resolveVideoDuration(scoreDurationSeconds, options = {}) {
+  const minimum = positive(options.minSeconds, 2.5);
+  const maximum = Math.max(minimum, positive(options.maxSeconds, 60));
+  const score = positive(scoreDurationSeconds, minimum);
+  return {
+    scoreDurationSeconds: score,
+    durationSeconds: Math.min(maximum, Math.max(minimum, score)),
+    capped: score > maximum,
+  };
+}

@@ -1,5 +1,3 @@
-import { parseMusicXml } from "./notation-engine.js";
-
 let glyphPromise;
 
 function loadGlyphs() {
@@ -22,19 +20,18 @@ function glyphMetrics(glyphs) {
 
 export async function renderMusicXmlPreview(source, selectedView = "horizontal", options = {}) {
   const view = selectedView === "page" ? "page" : "horizontal";
-  const legacy = parseMusicXml(source);
   const engine = globalThis.MSharingNotationEngine;
   if (!engine) {
     return {
-      view, document: legacy.document, pages: [],
-      diagnostics: [...legacy.diagnostics, { code: "NOTATION_ENGINE_MISSING", severity: "error", message: "The Notation Engine browser bundle is not loaded." }],
+      view, score: null, pages: [],
+      diagnostics: [{ code: "NOTATION_ENGINE_MISSING", severity: "error", message: "The Notation Engine browser bundle is not loaded." }],
     };
   }
 
   const glyphs = await loadGlyphs();
   const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: "studio.musicxml" });
   if (!read.score) {
-    return { view, document: legacy.document, pages: [], diagnostics: [...legacy.diagnostics, ...read.diagnostics] };
+    return { view, score: null, pages: [], diagnostics: read.diagnostics };
   }
 
   const measureCount = Math.max(1, ...read.score.parts.map((part) => Math.max(0, ...part.staves.map((staff) => staff.measures.length))));
@@ -57,8 +54,7 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
 
   return {
     view,
-    document: legacy.document,
-    canonical: read.score,
+    score: read.score,
     layout,
     pages,
     diagnostics: [...read.diagnostics, ...layout.diagnostics],

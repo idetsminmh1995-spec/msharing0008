@@ -117,7 +117,7 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
   const context = {
     fillStyle: "", strokeStyle: "", globalAlpha: 1, lineWidth: 1, font: "", textAlign: "", textBaseline: "",
     fillRect: (...args) => calls.push(["fillRect", ...args]),
-    fillText: (text) => calls.push(["fillText", text]),
+    fillText: (text, x, y) => calls.push(["fillText", text, x, y]),
     drawImage: (...args) => calls.push(["drawImage", ...args]),
     beginPath: () => {},
     arc: (...args) => calls.push(["arc", ...args]),
@@ -138,6 +138,7 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
     timeSeconds: 0,
     hits: [{ timeSeconds: 0, padIndex: 0, velocity: 1 }],
     notationImage: { width: 800, height: 300 },
+    logoImage: { width: 64, height: 64 },
   });
   const texts = calls.filter(([kind]) => kind === "fillText").map(([, text]) => text);
   assert.ok(texts.includes("Drum Lesson"));
@@ -146,7 +147,12 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
   assert.ok(texts.includes("1 / 2"));
   assert.ok(texts.includes("Kick"));
   assert.ok(calls.some(([kind, style]) => kind === "fill" && style === "#FF0006"));
-  assert.ok(calls.some(([kind]) => kind === "drawImage"));
+  const images = calls.filter(([kind]) => kind === "drawImage");
+  assert.equal(images.length, 2);
+  assert.equal(images[0][2], 1920 * 0.045);
+  assert.equal(images[0][3], 1920 * 0.045);
+  const title = calls.find(([kind, text]) => kind === "fillText" && text === "Drum Lesson");
+  assert.ok(title[2] > 1920 * 0.045);
 });
 
 test("recordCanvasVideo drives the frame loop and adds the audio track", async () => {
@@ -179,4 +185,28 @@ test("recordCanvasVideo drives the frame loop and adds the audio track", async (
   assert.ok(blob.size > 0);
   assert.equal(supportedVideoMimeType(FakeRecorder), "video/webm;codecs=vp9");
   assert.equal(supportedVideoMimeType(null), null);
+});
+
+test("canonical score drives playback events and drum hits", async () => {
+  const { readMusicFile } = await import("../../../Notation/Notation Engine/dist/index.js");
+  const { buildPlaybackEvents } = await import("../../../Sound/Sound Engine/dist/index.js");
+  const { drumHitsFromEvents } = await import("../drum-visuals.js");
+  const xml = readFileSync(fileURLToPath(new URL("../../../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml", import.meta.url)));
+  const read = readMusicFile(xml, { filename: "drum.musicxml" });
+  assert.ok(read.score);
+  const playback = buildPlaybackEvents(read.score, { defaultTempoBpm: 30 });
+  assert.ok(playback.events.length > 0);
+  const hits = drumHitsFromEvents(playback.events);
+  assert.ok(hits.length > 0);
+  const duration = playback.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
+  assert.ok(duration > 10);
+  assert.ok(hits.every((hit) => hit.padIndex >= 0 && hit.padIndex < 7));
+});
+
+test("video duration follows the score and reports a cap", async () => {
+  const { resolveVideoDuration } = await import("../notation-video-adapter.js");
+  assert.deepEqual(resolveVideoDuration(0), { scoreDurationSeconds: 2.5, durationSeconds: 2.5, capped: false });
+  assert.deepEqual(resolveVideoDuration(54), { scoreDurationSeconds: 54, durationSeconds: 54, capped: false });
+  assert.deepEqual(resolveVideoDuration(120, { maxSeconds: 60 }), { scoreDurationSeconds: 120, durationSeconds: 60, capped: true });
+  assert.deepEqual(resolveVideoDuration(10, { minSeconds: 2, maxSeconds: 8 }), { scoreDurationSeconds: 10, durationSeconds: 8, capped: true });
 });

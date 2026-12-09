@@ -83,9 +83,28 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert.equal(pages, 2);
+  await evaluate(`(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#0000ff';
+    context.fillRect(0, 0, 32, 32);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([blob], 'logo.png', { type: 'image/png' }));
+    const input = document.querySelector('[data-logo-input]');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (await evaluate('Boolean(document.querySelector("[data-preview-logo]"))')) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(await evaluate('Boolean(document.querySelector("[data-preview-logo]"))'), true);
   await evaluate('document.querySelector("[data-generate-video]").click()');
   let status = '';
-  for (let attempt = 0; attempt < 160; attempt += 1) {
+  for (let attempt = 0; attempt < 500; attempt += 1) {
     status = await evaluate('document.querySelector("[data-studio-status]").textContent');
     if (/Video ready|failed/.test(status)) break;
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -96,12 +115,14 @@ try {
     if (!download.dataset.videoUrl) return { url: false };
     const file = await (await fetch(download.dataset.videoUrl)).blob();
     const head = new TextDecoder('latin1').decode(new Uint8Array(await file.arrayBuffer()).slice(0, 300000));
-    return { url: true, size: file.size, type: file.type, hasOpus: head.includes('A_OPUS'), hasVp9: head.includes('V_VP9') };
+    return { url: true, size: file.size, type: file.type, hasOpus: head.includes('A_OPUS'), hasVp9: head.includes('V_VP9'), videoDuration: Number(download.dataset.videoDuration) };
   })()`);
   assert.equal(blob.url, true);
   assert.ok(blob.size > 50_000);
   assert.equal(blob.hasOpus, true);
   assert.equal(blob.hasVp9, true);
+  assert.ok(blob.videoDuration > 30, `expected the score-length export, got ${blob.videoDuration}s`);
+  assert.doesNotMatch(status, /capped/);
   const visual = await evaluate(`(async () => {
     const download = document.querySelector('[data-download-video]');
     const video = document.createElement('video');
@@ -120,9 +141,15 @@ try {
     for (let index = 0; index < data.length; index += 4) {
       if (data[index] > 100 && data[index + 1] < 90 && data[index + 2] < 90) redPixels += 1;
     }
-    return { redPixels, videoWidth: video.videoWidth, videoHeight: video.videoHeight };
+    const logoData = context.getImageData(0, 0, Math.floor(canvas.width * 0.15), Math.floor(canvas.height * 0.15)).data;
+    let logoPixels = 0;
+    for (let index = 0; index < logoData.length; index += 4) {
+      if (logoData[index] < 80 && logoData[index + 1] < 80 && logoData[index + 2] > 100) logoPixels += 1;
+    }
+    return { redPixels, logoPixels, videoWidth: video.videoWidth, videoHeight: video.videoHeight };
   })()`);
   assert.ok(visual.redPixels > 0, "the exported frame should show a red drum hit");
+  assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
   console.log(JSON.stringify({ pages, hitPads, status, blob, visual }, null, 2));
   socket.close();
 } finally {
