@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Chord &amp; Lyrics — M Sharing</title>
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="chord-lyrics.css?v=4ec7db754f91" />
+    <script src="../theme.js" defer></script>
+    <script type="module" src="chord-lyrics.js?v=065256d447d1"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-shell">
+        <a class="brand" href="../index.html" aria-label="M Sharing home">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <span class="brand-name">M Sharing</span>
+        </a>
+        <nav class="primary-nav" aria-label="Primary navigation">
+          <ul class="nav-list">
+            <li><a class="nav-item" href="../index.html#courses">Courses</a></li>
+            <li><a class="nav-item" href="../index.html#store">Store</a></li>
+            <li><a class="nav-item" href="../create-video.html">Create Video</a></li>
+            <li><a class="nav-item" href="../notation-lab.html">Notation Lab</a></li>
+            <li><a class="nav-item nav-item--active" href="index.html" aria-current="page">Chord &amp; Lyrics</a></li>
+            <li><a class="nav-item" href="../index.html#music-lab">Music Lab</a></li>
+          </ul>
+        </nav>
+        <div class="header-actions" aria-label="Global actions">
+          <button class="icon-button" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg></button>
+          <button class="icon-button" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.4A8 8 0 1 1 8.6 4 6.2 6.2 0 0 0 20 15.4Z" /></svg></button>
+          <button class="icon-button" type="button" aria-label="Change language" title="Change language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.8 9h16.4M3.8 15h16.4M12 3.5c2.1 2.3 3.2 5.1 3.2 8.5S14.1 18.2 12 20.5c-2.1-2.3-3.2-5.1-3.2-8.5S9.9 5.8 12 3.5Z" /></svg></button>
+          <button class="icon-button" type="button" aria-label="View notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.8h11l-1.2-1.8V10a4.3 4.3 0 0 0-8.6 0v5Z" /><path d="M10 19.2a2.1 2.1 0 0 0 4 0" /></svg></button>
+          <button class="icon-button" type="button" aria-label="View favorites" title="Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2S4.2 15.6 4.2 9.7A4.1 4.1 0 0 1 12 7.8a4.1 4.1 0 0 1 7.8 1.9c0 5.9-7.8 10.5-7.8 10.5Z" /></svg></button>
+          <button class="icon-button account-button" type="button" aria-label="Open account" title="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.2" /><path d="M5.8 19.2a6.2 6.2 0 0 1 12.4 0" /></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="chord-page">
+      <section class="chord-hero" aria-labelledby="chord-title">
+        <div>
+          <p class="eyebrow">Chord &amp; Lyrics</p>
+          <h1 id="chord-title">သီချင်းနှင့် Chord စာသား</h1>
+          <p class="page-description">အဆိုတော်နှင့် သီချင်းကို ရွေးပြီး chord စာသားကို ကြည့်ပါ။ Key ပြောင်းနိုင်ပြီး Metronome နှင့်အတူ လေ့ကျင့်နိုင်ပါတယ်။</p>
+        </div>
+        <button class="admin-toggle" type="button" data-admin-toggle aria-expanded="false">Admin</button>
+      </section>
+
+      <section class="library-grid" aria-label="Chord and lyric library">
+        <section class="library-box" aria-labelledby="singers-title">
+          <div class="library-heading">
+            <div><p class="library-kicker">Browse</p><h2 id="singers-title">အဆိုတော်</h2></div>
+            <span class="library-count" data-singer-count>0</span>
+          </div>
+          <div class="singer-list" data-singer-list></div>
+        </section>
+        <section class="library-box" aria-labelledby="songs-title">
+          <div class="library-heading">
+            <div><p class="library-kicker">Library</p><h2 id="songs-title">သီချင်းများ</h2></div>
+            <span class="library-count" data-song-count>0</span>
+          </div>
+          <div class="song-list" data-song-list></div>
+        </section>
+      </section>
+
+      <section class="song-view" data-song-view hidden aria-labelledby="song-title">
+        <article class="song-sheet">
+          <header class="song-sheet-head">
+            <div class="song-title-block">
+              <p class="song-singer" data-song-singer></p>
+              <h2 id="song-title" data-song-title></h2>
+              <p class="song-credit" data-song-credit></p>
+            </div>
+            <div class="song-meta" aria-label="Song details">
+              <span><small>KEY</small><strong data-song-key></strong></span>
+              <span><small>BPM</small><strong data-song-bpm></strong></span>
+              <span><small>TIME</small><strong data-song-meter></strong></span>
+            </div>
+          </header>
+
+          <div class="song-transport">
+            <button class="play-button" type="button" data-play>Play</button>
+            <span class="play-status" data-play-status role="status">Ready</span>
+            <label class="key-change">Key Change
+              <select data-key-select aria-label="Change song key"></select>
+            </label>
+            <button class="secondary-button" type="button" data-key-reset>Original</button>
+          </div>
+
+          <div class="chord-lines" data-chord-lines aria-label="Chord and lyric sheet"></div>
+        </article>
+      </section>
+
+      <section class="admin-panel" data-admin-panel hidden aria-labelledby="admin-title">
+        <div class="admin-heading">
+          <div><p class="library-kicker">Admin</p><h2 id="admin-title">Chord &amp; Lyrics တင်ရန်</h2></div>
+          <p class="admin-note">ဤစာမျက်နှာတွင် သိမ်းထားသော data သည် ဤ browser တွင်သာ ရှိပါသည်။</p>
+        </div>
+        <form class="song-form" data-song-form>
+          <label>သီချင်းခေါင်းစဉ်<input name="title" required autocomplete="off" /></label>
+          <label>အဆိုတော်<input name="singer" required autocomplete="off" list="singer-options" /><datalist id="singer-options" data-singer-options></datalist></label>
+          <label>တေးရေး<input name="composer" required autocomplete="off" /></label>
+          <label>Key<select name="key" data-form-key></select></label>
+          <label>BPM<input name="bpm" type="number" min="20" max="300" value="90" required /></label>
+          <label>Time signature<select name="meter"><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option><option>5/4</option><option>7/8</option></select></label>
+          <label class="wide-field">Chord နှင့် စာသား
+            <textarea name="body" rows="10" required placeholder="[C]စာသား [G]စာသား&#10;[Am]စာသား [F]စာသား"></textarea>
+          </label>
+          <p class="form-hint">Chord ကို စာသားရှေ့တွင် [C], [Am7], [F#m] ကဲ့သို့ ထည့်ပါ။ Slash chord ကို [C/E] ကဲ့သို့ ရေးနိုင်ပါသည်။</p>
+          <div class="form-actions">
+            <button class="primary-button" type="submit" data-save-song>Save song</button>
+            <button class="secondary-button" type="button" data-new-song>New song</button>
+            <button class="secondary-button" type="button" data-export-songs>Export JSON</button>
+            <label class="secondary-button file-button">Import JSON<input type="file" accept=".json,application/json" data-import-songs /></label>
+            <button class="secondary-button" type="button" data-restore-demos>Restore demos</button>
+          </div>
+          <p class="admin-status" data-admin-status role="status"></p>
+        </form>
+        <div class="admin-list" data-admin-list></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-shell">
+        <div class="footer-downloads" aria-label="Download the app">
+          <a class="footer-link footer-badge" href="#app-store" aria-label="Download on the App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 12.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7-1.3 0-2.5.8-3.2 1.9-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.6 2 .9 0 1.3-.6 2.5-.6 1.2 0 1.5.6 2.5.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.4-.9-2.4-3.1ZM14.9 6.7c.5-.7.9-1.7.8-2.7-.8 0-1.8.5-2.4 1.2-.5.6-.9 1.6-.8 2.5.9.1 1.8-.4 2.4-1Z" /></svg><span>App Store</span></a>
+          <a class="footer-link footer-badge" href="#google-play" aria-label="Get it on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 3.8 9 8.2-9 8.2c-.3-.3-.5-.8-.5-1.4V5.2c0-.6.2-1.1.5-1.4Z" /><path d="m13.5 12 2.7-2.5 3.2 1.8c.7.4.7 1 0 1.4l-3.2 1.8L13.5 12Z" /></svg><span>Google Play</span></a>
+        </div>
+        <p class="copyright">© 2026 M Sharing</p>
+        <div class="payment-icons" aria-label="Accepted payment methods"><span class="payment-mark" aria-label="Visa">VISA</span><span class="payment-mark payment-mark--mastercard" aria-label="Mastercard">MC</span><span class="payment-mark payment-mark--wallet" aria-label="Digital wallet">PAY</span></div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1843,3 +1843,39 @@ hi-hats with the kick on its own downward stems. The initial tempo sits at
 `y = 4` and the first staff at `y = 10`, so `♩ = 100` is visible instead of
 being clipped above the page. Notation Engine **184/184**; the create-video
 browser suite still reports `previewInk: 34487` on the 24-measure fixture.
+
+## 2026-12-09 — Chord & Lyrics library, key change and metronome
+
+Created `Website/Web/Web/chord-lyrics/` with `index.html`,
+`chord-lyrics.css`, `chord-lyrics.js` and `chord-lyrics-core.js`. The Header
+Bar `Chord & Lyrics` links now point to `chord-lyrics/index.html` from the
+home, Create Video, Notation Lab and Notation Editor pages.
+
+The page has two library boxes: singers and songs. Clicking a singer filters
+the song cards; clicking a song opens its chord sheet. The sheet shows title,
+singer, composer, key, BPM and time signature.
+
+Admin content fields are song title, singer, composer, key, BPM, time
+signature and chord/lyric text. Inline chords use `[C]`, `[Am7]`, `[C/E]`
+syntax. Songs are saved to `localStorage` under
+`msharing.chordLyrics.songs.v1`; JSON import/export and demo restore are
+included. The page states that this storage is browser-local because the
+static Web host has no account service.
+
+Key Change transposes every chord and the key label. The original key can be
+restored with `Original`. Play starts a Web Audio metronome: one full bar of
+count-in first, then the continuing beat, with the count-in and beat shown in
+the transport. Stop clears the timer.
+
+Tests:
+
+- `node --test Website/Web/test-chord-lyrics.test.mjs` — 6/6 pass
+- `node Website/Web/test-chord-lyrics-browser.mjs` — Chromium pass:
+  4 singer cards (All + three singers), 4 song cards, singer filtering,
+  song sheet, G→A transposition, count-in → playing → idle, admin save,
+  localStorage persistence.
+
+Changed files: `Website/Web/Web/chord-lyrics/index.html`,
+`chord-lyrics.css`, `chord-lyrics.js`, `chord-lyrics-core.js`,
+`Website/Web/test-chord-lyrics.test.mjs`,
+`Website/Web/test-chord-lyrics-browser.mjs`, and the four navigation links.

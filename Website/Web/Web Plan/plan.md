@@ -1048,3 +1048,52 @@ This completes only the requested Open/display connection. Imported files are di
 ### Verification and deployment boundary
 
 Notation Engine `npm run verify` passed **105/105**; Writer Engine tests passed **10/10**. Local Chromium completed Open → IndexedDB → Editor Canvas with MusicXML, ABC, MEI, MuseScore `.mscx`, and archived `.mscz` fixtures; each rendered source-addressed notes with an accessible filename label, Engine API 1.0.0 loaded, the pending handoff was consumed, and no upload request, page exception, or non-favicon HTTP failure occurred. This local result does not assert deployment: the public workers.dev route has not been redeployed or verified by this code change.
+
+## 53. Phase 3H — Chord & Lyrics library
+
+### Approved direction
+
+`Chord & Lyrics` is a Web route under `Website/Web/Web/chord-lyrics/`. It is a
+song library, not a score editor. The first view has two compact boxes:
+`အဆိုတော်` (singers) and `သီချင်းများ` (songs). A singer card filters the song
+cards; a song card opens the chord sheet.
+
+### Admin content model
+
+An admin song has these required fields:
+
+- song title
+- singer
+- composer (`တေးရေး`)
+- key (`C`, `F#`, `Bb`, `Am`, `F#m`, ...)
+- BPM (20–300)
+- time signature (`4/4`, `3/4`, `6/8`, ...)
+- chord and lyric text
+
+Chords are written inline before the lyric they belong to, for example
+`[C]စာသား [G]စာသား`. Slash chords such as `[C/E]` are supported. The admin
+form saves to `localStorage` because the static site has no account or
+database service yet. JSON import/export lets an admin move the library
+between browsers.
+
+### User controls
+
+- **Key Change** transposes every chord and the displayed key together. The
+  original key is one click away.
+- **Play** starts a metronome at the song's BPM and time signature. The first
+  bar is a count-in; after that the metronome keeps the beat until Stop. The
+  count-in and the current beat are visible next to the button.
+
+### Scope boundary
+
+This slice does not add server authentication, a shared database, recorded
+audio, lyric synchronization, or a chord-diagram editor. The admin page is a
+local authoring surface until a backend is approved.
+
+### Implementation status — 2026-12-09
+
+Implemented and verified in the Web static root. Unit tests cover chord
+transposition, key spelling, inline chord parsing, validation, storage and the
+one-bar metronome plan. A Chromium test covers singer filtering, song
+selection, key change, count-in → playing → stop, and admin save persistence.
+The record is in `Website/Web/Web Doc/DOC.md`.
