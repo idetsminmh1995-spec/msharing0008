@@ -104,7 +104,7 @@ test("the Web-host copy matches the Video Engine adapter", async () => {
 
 test("the Web-host drum and composition copies match the Video Engine sources", async () => {
   const { readFileSync } = await import("node:fs");
-  for (const name of ["drum-visuals.js", "video-composition.js"]) {
+  for (const name of ["drum-visuals.js", "video-composition.js", "video-encoder.js"]) {
     const source = readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
     const published = readFileSync(new URL(`../../../Web/Web/${name}`, import.meta.url), "utf8");
     assert.equal(published, source);
@@ -147,4 +147,36 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
   assert.ok(texts.includes("Kick"));
   assert.ok(calls.some(([kind, style]) => kind === "fill" && style === "#FF0006"));
   assert.ok(calls.some(([kind]) => kind === "drawImage"));
+});
+
+test("recordCanvasVideo drives the frame loop and adds the audio track", async () => {
+  const { recordCanvasVideo, supportedVideoMimeType } = await import("../video-encoder.js");
+  const added = [];
+  const stream = { addTrack: (track) => added.push(track) };
+  const frames = [];
+  let clock = 0;
+  let started = false;
+  class FakeRecorder {
+    static isTypeSupported() { return true; }
+    constructor(_stream, options) { this.options = options; }
+    start() { this.ondataavailable?.({ data: new Blob(["frame"]) }); }
+    stop() { this.onstop?.(); }
+  }
+  const blob = await recordCanvasVideo({
+    canvas: { captureStream: () => stream },
+    durationSeconds: 1,
+    drawAt: (time) => frames.push(time),
+    audioTrack: { kind: "audio" },
+    Recorder: FakeRecorder,
+    requestFrame: (callback) => { clock += 500; queueMicrotask(callback); },
+    now: () => clock,
+    onStart: () => { started = true; },
+  });
+  assert.equal(started, true);
+  assert.deepEqual(frames, [0, 0.5, 1]);
+  assert.equal(added.length, 1);
+  assert.equal(blob.type, "video/webm;codecs=vp9");
+  assert.ok(blob.size > 0);
+  assert.equal(supportedVideoMimeType(FakeRecorder), "video/webm;codecs=vp9");
+  assert.equal(supportedVideoMimeType(null), null);
 });

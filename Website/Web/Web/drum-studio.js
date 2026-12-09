@@ -3,6 +3,7 @@ import { createNotationVideoSource, createNotationVideoTimeline } from "./notati
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
 import { activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js?v=169521697db9";
 import { composeVideoFrame } from "./video-composition.js?v=4c10b1cd1d30";
+import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -355,34 +356,21 @@ import { composeVideoFrame } from "./video-composition.js?v=4c10b1cd1d30";
       } catch (audioError) {
         if (status) status.textContent = `Video export will be silent: ${audioError?.message || "Sound Engine could not be prepared."}`;
       }
-      const stream = canvas.captureStream(30);
-      if (exportAudioDestination) {
-        for (const track of exportAudioDestination.stream.getAudioTracks()) stream.addTrack(track);
-      }
-      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
-      const chunks = [];
-      recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
-      const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
-      recorder.start(250);
-      if (exportEngine && currentNotationDocument) {
-        exportEngine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
-      }
-      const started = performance.now();
-      await new Promise((resolve) => {
-        const drawNext = () => {
-          const elapsed = (performance.now() - started) / 1000;
-          drawAt(Math.min(elapsed, timeline.durationSeconds));
-          if (elapsed < timeline.durationSeconds) requestAnimationFrame(drawNext);
-          else resolve();
-        };
-        requestAnimationFrame(drawNext);
+      const audioTrack = exportAudioDestination?.stream.getAudioTracks()[0] ?? null;
+      const blob = await recordCanvasVideo({
+        canvas,
+        durationSeconds: timeline.durationSeconds,
+        drawAt,
+        audioTrack,
+        onStart: () => {
+          if (exportEngine && currentNotationDocument) {
+            exportEngine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
+          }
+        },
       });
-      recorder.stop();
-      await stopped;
       exportEngine?.stop();
       if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
-      generatedVideoUrl = URL.createObjectURL(new Blob(chunks, { type: mimeType }));
+      generatedVideoUrl = URL.createObjectURL(blob);
       if (download) {
         download.disabled = false;
         download.dataset.videoUrl = generatedVideoUrl;

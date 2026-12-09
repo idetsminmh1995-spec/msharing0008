@@ -72,6 +72,6 @@ Verification: Video adapter **8/8**, Web export browser check **pass**, Sound En
 
 The Video Engine now owns the frame composition. `video-composition.js` draws the title, metadata, notation image, page label and seven-pad drum row; `drum-visuals.js` maps 35–81 to Kick, Snare, Hi-Hat, Tom, Crash, Ride and Perc and fades a hit over 280 ms. Web passes the score, images and hit list in, and the same hit list drives its DOM preview.
 
-The browser check reads the exported frame back at 0.1 s and finds more than 180 red pixels from the struck pad, alongside the VP9 and Opus tracks. The Web host no longer owns the drawing code. A dedicated Video Engine encoder and real-device audio measurements remain open.
+The browser check reads the exported frame back at 0.1 s and finds more than 180 red pixels from the struck pad, alongside the VP9 and Opus tracks. The Web host no longer owns the drawing or recording loop: `video-encoder.js` captures the canvas stream, adds the audio track, drives `requestAnimationFrame`, and returns the WebM blob. Real-device audio measurements remain open.
 
-Verification: Video composition **10/10**, Web drum map **3/3**, Web export browser check **pass**.
+Verification: Video Engine **11/11**, Web drum map **3/3**, Web export browser check **pass**.

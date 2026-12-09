@@ -1706,7 +1706,7 @@ Verification: Notation Engine **179/179**, Sound Engine **56/56**, Writer worksp
 
 `drum-studio.js` now imports the Video Engine's `createNotationVideoSource()` and `createNotationVideoTimeline()`. The export builds one source per Notation page, gives each page two seconds (2.5 s floor, 30 s ceiling), redraws the canvas on every animation frame, and adds a `page / total` label for multi-page scores. A single-page score still records the previous 2.5-second clip.
 
-Cache keys: `drum-studio.js?v=fc1180716d3c` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
+Cache keys: `drum-studio.js?v=33a2c190b214` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
 
 Verification: Video adapter **8/8**, Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
 
@@ -1726,7 +1726,7 @@ The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContex
 
 Run it with `node Website/Web/test-create-video-browser.mjs`. It needs Chromium and the public MS Basic bank.
 
-Cache keys: `drum-studio.js?v=fc1180716d3c`, `notation-video-adapter.js?v=aa30ef9afa28`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
+Cache keys: `drum-studio.js?v=33a2c190b214`, `notation-video-adapter.js?v=aa30ef9afa28`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
 Verification: Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
@@ -1738,4 +1738,4 @@ Verification: Web export browser check **pass**, Sound Engine **56/56**, Notatio
 
 The browser check now asserts both layers. Last run: `hitPads: 2` at time 0, a roughly 290 KB WebM, and the exported 1920×1080 frame at 0.1 s contains **more than 180 red pixels**, so the hit reaches the recorded video, not only the DOM preview.
 
-Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video composition — **10/10**. Cache keys: `drum-studio.js?v=fc1180716d3c`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=4c10b1cd1d30`.
+Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video Engine — **11/11**. Cache keys: `drum-studio.js?v=33a2c190b214`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=4c10b1cd1d30`, `video-encoder.js?v=fa3a405982cd`.
