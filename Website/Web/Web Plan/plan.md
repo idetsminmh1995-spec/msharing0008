@@ -1157,10 +1157,19 @@ The shared values are the Editor's: `pageWidth: 80`, `staffHeight: 4`,
 defaults to them. Drum Studio passes the same options as the Editor and lets
 `trimPage` reduce a horizontal page to its one system.
 
+### Shared score model
+
+The Video preview also fed the reader's raw `read.score` into layout, while the
+Editor fed `toWriterDocument()` then `toCanonicalScore()`. That is the mapping
+boundary: noteheads, stems, percussion routing and instrument identity are
+decided there. `notation-preview.js` now performs the same two conversions
+before `layoutScore`, so the Video and Editor engrave the same canonical score.
+
 ### Verification
 
 `test-create-video-browser.mjs` now renders the same fixture through the Video
-preview and through the Editor's `renderScore` path, then compares the first
-system's measure count, width, y and staff height, and requires the initial
-tempo text (`= 30`) in the Video SVG. Chromium passes with
-`measures: 4`, `width: 72`, `y: 16`, `staffHeight: 4` on both sides.
+preview and through the Editor's canonical `renderScore` path, then compares the
+first system's measure count, width, y and staff height, requires the initial
+tempo text (`= 30`) in the Video SVG, and compares every event group's SVG
+`outerHTML`. Chromium passes with `measures: 4`, `width: 72`, `y: 16`,
+`staffHeight: 4` and identical note-shape groups on both sides.

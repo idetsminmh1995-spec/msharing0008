@@ -1926,10 +1926,18 @@ initial tempo mark is drawn, and it uses the same layout as
 `notation-engine.renderScore`. The Video still packages one system per page in
 Horizontal view and trims the page to that system.
 
+The second mismatch was the score model. The Video fed the reader's raw
+`read.score` straight into layout, while the Editor ran `toWriterDocument()`
+then `toCanonicalScore()`. Noteheads, stems, percussion routing and instrument
+identity are decided in that canonical step, so the Video could draw different
+note shapes from the same file. `notation-preview.js` now runs the same two
+conversions before `layoutScore`.
+
 Verified in Chromium: the first system is `4` measures, `72` wide, at `y: 16`,
-with a `4`-space staff in both the Video preview and the Editor, and the Video
-SVG contains the `= 30` tempo text. The Create Video suite passes, including a
-band height of 455 px and a 1920×1080 preview; the screenshot is
+with a `4`-space staff in both the Video preview and the Editor; the Video SVG
+contains the `= 30` tempo text; and every event group's SVG `outerHTML` matches
+the Editor's canonical render. The Create Video suite passes, including a band
+height of 455 px and a 1920×1080 preview; the screenshot is
 `/tmp/create-video-preview.png`.
 
 Changed: `Website/Web/Web/notation-preview.js`, `Website/Web/Web/drum-studio.js`,

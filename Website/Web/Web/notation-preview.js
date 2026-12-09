@@ -1,3 +1,5 @@
+import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=671a272c6d87";
+
 let glyphPromise;
 
 function loadGlyphs() {
@@ -53,7 +55,9 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
         systemGap: options.systemGap ?? 6,
         includeHeader,
       };
-  const layout = engine.layoutScore(read.score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
+  const document = toWriterDocument(read.score);
+  const score = toCanonicalScore(document, engine);
+  const layout = engine.layoutScore(score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
   const trimmedPages = layout.pages.map((page) => {
     if (view === "page" || options.trimPage !== true) return page;
     const systems = layout.systems.filter((system) => system.pageIndex === page.index);

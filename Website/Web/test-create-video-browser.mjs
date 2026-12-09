@@ -67,16 +67,25 @@ try {
     const engine = globalThis.MSharingNotationEngine;
     const glyphs = engine.createGlyphLibrary(await (await fetch('/Bravura.otf')).arrayBuffer());
     const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: 'fixture.musicxml' });
-    const editor = engine.renderScore(read.score, { glyphs, title: 'fixture', layout: { pageWidth: 80, pageHeight: (80 * 297) / 210 } });
+    const writerModule = await import('/writer-score-adapter.js');
+    const canonical = writerModule.toCanonicalScore(writerModule.toWriterDocument(read.score), engine);
+    const editor = engine.renderScore(canonical, { glyphs, title: 'fixture', layout: { pageWidth: 80, pageHeight: (80 * 297) / 210 } });
     const firstSystem = (layout) => {
       const system = layout.systems[0];
       const staff = layout.staves[0];
       return { measures: system.measureIndexes.length, width: system.width, y: system.y, staffHeight: staff.height };
     };
-    return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30') };
+    const eventGroups = (svg) => {
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+      return [...doc.querySelectorAll('g[id^="event-"]')].map((group) => group.outerHTML);
+    };
+    const videoGroups = eventGroups(preview.pages[0].svg);
+    const editorGroups = eventGroups(engine.renderPageSvg(editor.layout, 0, { glyphs, title: 'fixture' }));
+    return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30'), videoGroups, editorGroups: editorGroups.slice(0, videoGroups.length) };
   })()`);
   assert.deepEqual(parity.video, parity.editor, 'the video system must use the editor geometry');
   assert.equal(parity.tempo, true, 'the initial tempo must be drawn in the video notation');
+  assert.deepEqual(parity.videoGroups, parity.editorGroups, 'the video events must use the editor note mapping and shapes');
 
   const document = (await send('DOM.getDocument')).result.root;
   const nodeId = (await send('DOM.querySelector', { nodeId: document.nodeId, selector: '[data-musicxml-input]' })).result.nodeId;
