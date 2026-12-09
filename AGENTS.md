@@ -24,6 +24,10 @@ Repository-specific knowledge for the M Sharing music platform.
 - Notation docs: `Website/Notation/Notation Plan/PLAN.md`,
   `Website/Notation/Notation Doc/DOC.md`, and the generated
   `Website/Notation/Notation Plan/Documentation/API.md`.
+- Video Engine: `Website/Video/Video Engine/` is the parent. Its code lives in
+  `Website/Video/Video Engine/Video Engine/`, its documentation in
+  `Website/Video/Video Engine/Video Engine Doc/`, and its plan in
+  `Website/Video/Video Engine/Video Engine Plan/`.
 - Writer Engine: `Website/Writer/Writer Engine/` (plain JavaScript, no build
   step). Its core owns the score document and edit commands. The user-approved
   Notation Lab entry chooser is a narrowly scoped DOM/UI exception in
@@ -495,7 +499,7 @@ the distinction rather than remove duplication.
   branch shows `a92d393` as the newest commit touching that file. The tree
   is clean and everything written is already on the remote (`28d994b`), so
   nothing needed pushing before starting.
-- The Plan under `Website/Video/Video Engine Plan/PLAN.md` is reviewed and
+- The Plan under `Website/Video/Video Engine/Video Engine Plan/PLAN.md` is reviewed and
   updated roughly every five hours. Work is landed in small pushes: push
   whatever is written first, then continue from the Plan, then push again.
   Unfinished Plan items are filled in later; a push is not a claim of
@@ -520,7 +524,7 @@ the distinction rather than remove duplication.
   `origin/main` is `d4c93c0`, which is a merge of this very branch, so
   `git diff HEAD origin/main` is empty. The five-hour refresh produced no
   new Plan revision — both `Website/Plan/README.md` and
-  `Website/Video/Video Engine Plan/PLAN.md` are byte-identical to
+  `Website/Video/Video Engine/Video Engine Plan/PLAN.md` are byte-identical to
   `origin/main`, and `e8948a7` remains the newest commit touching the Main
   Plan on any remote branch. The open items are therefore the ones the
   Plan's own tables already list: B4, B5, B7, B8, B9, B10, B11 and B13–B15
@@ -792,7 +796,7 @@ commits stay local and must be reported as unpushed.
   write, test and push code on `feat/guitar-video-adapter`**;
   `Website/Plan/README.md` is still not edited by this side.
   - Plan check this pass: no new revision. `Website/Plan/README.md` and
-    `Website/Video/Video Engine Plan/PLAN.md` have no diff against
+    `Website/Video/Video Engine/Video Engine Plan/PLAN.md` have no diff against
     `origin/main`; `1299b4a` (2026-11-25) is still the newest commit
     touching the Main Plan on any remote branch. The open items are the
     ones the Plan's own tables list.
@@ -816,7 +820,7 @@ commits stay local and must be reported as unpushed.
   permission is needed. `Website/Plan/README.md` is still Claude's file
   and is not edited from this side.
   - Plan check this pass: **no new revision.** `Website/Plan/README.md`
-    and `Website/Video/Video Engine Plan/PLAN.md` are byte-identical to
+    and `Website/Video/Video Engine/Video Engine Plan/PLAN.md` are byte-identical to
     `origin/main` (`5a85ee7`), and `1299b4a` (2026-11-25) is still the
     newest commit touching the Main Plan on any remote branch.
   - Push state at the start of this pass: tree clean, `HEAD` =

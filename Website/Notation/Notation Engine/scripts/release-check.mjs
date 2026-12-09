@@ -13,5 +13,5 @@ for (const relative of ["../../Notation Doc/API.md", "../../Notation Doc/DOC.md"
 }
 run("npm", ["run", "verify"]);
 run(process.execPath, ["--test", fileURLToPath(new URL("../../../Writer/Writer Engine/test/notation-workspace.test.mjs", import.meta.url))]);
-run(process.execPath, ["--test", fileURLToPath(new URL("../../../Video/Video Engine/test/notation-video-adapter.test.mjs", import.meta.url))]);
+run(process.execPath, ["--test", fileURLToPath(new URL("../../../Video/Video Engine/Video Engine/test/notation-video-adapter.test.mjs", import.meta.url))]);
 console.log("release check: engine, Writer, and Video verification passed");

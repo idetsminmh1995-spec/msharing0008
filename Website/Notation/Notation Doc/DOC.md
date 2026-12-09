@@ -181,7 +181,7 @@ not called by the host.
 
 Implemented outside Notation Engine:
 
-- `Website/Video/Video Engine/notation-video-adapter.js`
+- `Website/Video/Video Engine/Video Engine/notation-video-adapter.js`
 - accepts `RenderResult` SVG + source map or `LayoutResult` JSON
 - bounded pure SVG rasterizer for lines, rects, and Bravura paths
 - no DOM, network, audio, or second notation model

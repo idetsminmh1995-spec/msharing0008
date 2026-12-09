@@ -1,5 +1,13 @@
 # M Sharing Video Engine — Documentation
 
+## Repository layout
+
+All three halves of the Video Engine live under `Website/Video/Video Engine/`:
+
+- `Video Engine/` — code and tests
+- `Video Engine Doc/` — this documentation
+- `Video Engine Plan/` — the plan
+
 ## Architecture
 
 Video Engine is downstream of Notation Engine and Sound Engine. It owns frame
@@ -78,7 +86,7 @@ prefers VP9 and falls back to WebM.
 ## Verification
 
 ```sh
-cd "Website/Video/Video Engine" && node --test
+cd "Website/Video/Video Engine/Video Engine" && node --test
 node --test Website/Web/test-drum-visuals.test.mjs
 node Website/Web/test-create-video-browser.mjs
 node Website/Web/test-device-audio-check-browser.mjs

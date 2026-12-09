@@ -169,7 +169,7 @@ staff-space units, so the Bravura outlines are visible at icon size.
 Video consumes `RenderResult.svg` or `LayoutResult` JSON. No video code enters
 Notation.
 
-**8 complete:** `Website/Video/Video Engine/notation-video-adapter.js`
+**8 complete:** `Website/Video/Video Engine/Video Engine/notation-video-adapter.js`
 consumes `RenderResult` SVG/source map or `LayoutResult` JSON and rasterizes
 the engine's line/rect/path output without DOM or network dependencies. Text
 marks are reported as `TEXT_NOT_RASTERIZED`. The Web Create Video preview now

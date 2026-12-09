@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import * as engine from "../../../Notation/Notation Engine/dist/index.js";
+import * as engine from "../../../../Notation/Notation Engine/dist/index.js";
 import { createNotationVideoSource, rasterizeSvg } from "../notation-video-adapter.js";
 
-const font = readFileSync(fileURLToPath(new URL("../../../Notation/Notation Engine/third_party/bravura/Bravura.otf", import.meta.url)));
+const font = readFileSync(fileURLToPath(new URL("../../../../Notation/Notation Engine/third_party/bravura/Bravura.otf", import.meta.url)));
 const glyphs = engine.createGlyphLibrary(font);
 const quarter = engine.makeWrittenDuration(4);
 const attributes = engine.makeAttributes({ clef: engine.makeClef("G", 2), key: engine.makeKey(0), time: engine.makeTime(4, 4), tempo: engine.makeTempo(120, 4) });
@@ -98,7 +98,7 @@ test("notation video timeline reports an empty source set", async () => {
 test("the Web-host copy matches the Video Engine adapter", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../notation-video-adapter.js", import.meta.url), "utf8");
-  const published = readFileSync(new URL("../../../Web/Web/notation-video-adapter.js", import.meta.url), "utf8");
+  const published = readFileSync(new URL("../../../../Web/Web/notation-video-adapter.js", import.meta.url), "utf8");
   assert.equal(published, source);
 });
 
@@ -106,7 +106,7 @@ test("the Web-host drum and composition copies match the Video Engine sources", 
   const { readFileSync } = await import("node:fs");
   for (const name of ["drum-visuals.js", "video-composition.js", "video-encoder.js"]) {
     const source = readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
-    const published = readFileSync(new URL(`../../../Web/Web/${name}`, import.meta.url), "utf8");
+    const published = readFileSync(new URL(`../../../../Web/Web/${name}`, import.meta.url), "utf8");
     assert.equal(published, source);
   }
 });
@@ -203,10 +203,10 @@ test("recordCanvasVideo drives the frame loop and adds the audio track", async (
 });
 
 test("canonical score drives playback events and drum hits", async () => {
-  const { readMusicFile } = await import("../../../Notation/Notation Engine/dist/index.js");
-  const { buildPlaybackEvents } = await import("../../../Sound/Sound Engine/dist/index.js");
+  const { readMusicFile } = await import("../../../../Notation/Notation Engine/dist/index.js");
+  const { buildPlaybackEvents } = await import("../../../../Sound/Sound Engine/dist/index.js");
   const { drumHitsFromEvents } = await import("../drum-visuals.js");
-  const xml = readFileSync(fileURLToPath(new URL("../../../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml", import.meta.url)));
+  const xml = readFileSync(fileURLToPath(new URL("../../../../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml", import.meta.url)));
   const read = readMusicFile(xml, { filename: "drum.musicxml" });
   assert.ok(read.score);
   const playback = buildPlaybackEvents(read.score, { defaultTempoBpm: 30 });

@@ -1,7 +1,15 @@
 # M Sharing Video Engine — Plan
 
+## Repository layout
+
+All three halves of the Video Engine live under `Website/Video/Video Engine/`:
+
+- `Video Engine/` — code and tests
+- `Video Engine Doc/` — this documentation
+- `Video Engine Plan/` — the plan
+
 Status: active. Audited 2026-12-06 against the code in
-`Website/Video/Video Engine/` and the Web Create Video host.
+`Website/Video/Video Engine/Video Engine/` and the Web Create Video host.
 
 ## 1. Architecture contract
 
