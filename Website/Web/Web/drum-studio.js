@@ -1,6 +1,7 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07w";
 import { createNotationVideoSource, createNotationVideoTimeline } from "./notation-video-adapter.js?v=aa30ef9afa28";
-import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sound-engine.js?v=af88e12a21ef";
+import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
+import { DRUM_PADS, activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js?v=169521697db9";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -45,7 +46,8 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     progress: page.querySelector("[data-preview-progress]"),
     time: page.querySelector("[data-preview-time]"),
     fullscreen: page.querySelector("[data-preview-fullscreen]"),
-    notation: page.querySelector("[data-notation-preview]")
+    notation: page.querySelector("[data-notation-preview]"),
+    drumPads: [...page.querySelectorAll("[data-drum-pad]")]
   };
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
@@ -66,6 +68,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
   let currentNotationDocument = null;
   let currentNotationSvg = null;
   let currentNotationPages = null;
+  let currentDrumHits = [];
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
   let soundAudioContext = null;
@@ -193,6 +196,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     currentNotationDocument = null;
     currentNotationSvg = null;
     currentNotationPages = null;
+    currentDrumHits = [];
     preview.notation?.replaceChildren();
     if (preview.notation) preview.notation.hidden = true;
     setNotationDiagnostics();
@@ -226,6 +230,11 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       currentNotationDocument = result.document;
       currentNotationPages = result.pages;
       currentNotationSvg = result.pages[0]?.svg ?? null;
+      try {
+        currentDrumHits = drumHitsFromEvents(buildPlaybackEvents(result.document, { defaultTempoBpm: Number(currentBpm) || undefined }).events);
+      } catch {
+        currentDrumHits = [];
+      }
 
       const fragment = document.createDocumentFragment();
       for (const pageResult of result.pages) {
@@ -290,7 +299,37 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     image.src = url;
   });
 
-  const drawVideoFrame = (context, width, height, notationImage, pageNumber, pageCount) => {
+  const drawDrumPads = (context, width, height, timeSeconds) => {
+    const intensities = activeDrumPads(currentDrumHits, timeSeconds);
+    const gap = width * 0.012;
+    const diameter = Math.min((width - width * 0.09 - gap * (DRUM_PADS.length - 1)) / DRUM_PADS.length, height * 0.11);
+    const radius = diameter / 2;
+    const rowY = height * 0.86;
+    let x = (width - (diameter * DRUM_PADS.length + gap * (DRUM_PADS.length - 1))) / 2 + radius;
+    for (let index = 0; index < DRUM_PADS.length; index += 1) {
+      const intensity = intensities[index];
+      context.save();
+      context.beginPath();
+      context.arc(x, rowY, radius * (1 + 0.16 * intensity), 0, Math.PI * 2);
+      context.globalAlpha = 0.16 + 0.7 * intensity;
+      context.fillStyle = intensity > 0.01 ? "#FF0006" : videoInk();
+      context.fill();
+      context.globalAlpha = 0.5 + 0.5 * intensity;
+      context.lineWidth = Math.max(1, height * 0.002);
+      context.strokeStyle = videoInk();
+      context.stroke();
+      context.globalAlpha = 1;
+      context.fillStyle = videoInk();
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = `700 ${Math.round(Math.max(9, height * 0.018))}px system-ui, sans-serif`;
+      context.fillText(DRUM_PADS[index].label, x, rowY);
+      context.restore();
+      x += diameter + gap;
+    }
+  };
+
+  const drawVideoFrame = (context, width, height, notationImage, pageNumber, pageCount, timeSeconds = 0) => {
     context.fillStyle = videoBackground();
     context.fillRect(0, 0, width, height);
     context.fillStyle = videoInk();
@@ -306,12 +345,13 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     const metadata = [currentMeter?.display, currentBpm ? `${currentBpm} BPM` : ""].filter(Boolean).join("  ·  ");
     context.fillText(metadata || "—", width - pad, pad);
     if (notationImage) {
-      const box = { x: pad, y: height * 0.27, width: width - pad * 2, height: height * 0.56 };
+      const box = { x: pad, y: height * 0.23, width: width - pad * 2, height: height * 0.5 };
       const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
       const drawWidth = notationImage.width * scale;
       const drawHeight = notationImage.height * scale;
       context.drawImage(notationImage, box.x + (box.width - drawWidth) / 2, box.y + (box.height - drawHeight) / 2, drawWidth, drawHeight);
     }
+    drawDrumPads(context, width, height, timeSeconds);
     if (pageNumber !== undefined && pageCount > 1) {
       context.textAlign = "right";
       context.textBaseline = "bottom";
@@ -346,7 +386,7 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
       const drawAt = (seconds) => {
         const frame = timeline.frames.find((candidate) => seconds >= candidate.startSeconds && seconds < candidate.endSeconds) ?? timeline.frames[timeline.frames.length - 1];
         const pageIndex = frame?.pageIndex ?? 0;
-        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], pageIndex + 1, images.length);
+        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], pageIndex + 1, images.length, seconds);
       };
       drawAt(0);
       let exportEngine = null;
@@ -563,10 +603,16 @@ import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend } from "./sou
     return subdivisionIndex === 0 ? String(beatNumber) : labels[subdivisionIndex - 1];
   };
 
+  const updateDrumPads = (elapsedSeconds) => {
+    const intensities = activeDrumPads(currentDrumHits, elapsedSeconds);
+    preview.drumPads.forEach((pad, index) => pad.classList.toggle("is-hit", (intensities[index] ?? 0) > 0.01));
+  };
+
   const updatePreviewTime = (elapsedSeconds = getPlaybackElapsedSeconds()) => {
     const seconds = Math.floor(elapsedSeconds);
     if (preview.time) preview.time.textContent = `0:${String(seconds).padStart(2, "0")}`;
     setText(preview.counts, currentCountLabel(elapsedSeconds));
+    updateDrumPads(elapsedSeconds);
   };
 
   preview.progress?.addEventListener("input", () => {

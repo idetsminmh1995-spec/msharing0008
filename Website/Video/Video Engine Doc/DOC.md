@@ -67,3 +67,11 @@ The Web host now records the Sound Engine output with the page timeline. A `Medi
 Checked end-to-end with `Website/Web/test-create-video-browser.mjs`: 2 pages, a video/webm;codecs=vp9 blob, `A_OPUS` and `V_VP9` tracks present, and status `Video ready with audio`. Drum visuals and a dedicated Video Engine encoder remain outside this slice.
 
 Verification: Video adapter **8/8**, Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**.
+
+## 2026-12-06 — Drum hits are part of the Web composition
+
+The Web composition now draws a seven-pad drum row under the notation and flashes the pad for each General MIDI drum `note-on` event. `drum-visuals.js` maps 35–81 to Kick, Snare, Hi-Hat, Tom, Crash, Ride and Perc, and fades a hit over 280 ms. The same hit list drives the DOM preview and the recorded canvas.
+
+The browser check reads the exported frame back at 0.1 s and finds 187 red pixels from the struck pad, alongside the VP9 and Opus tracks. This closes the drum-visual part of the Web composition. A dedicated Video Engine encoder and real-device audio measurements remain open.
+
+Verification: Web drum map **3/3**, Video adapter **8/8**, Web export browser check **pass**.

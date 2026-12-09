@@ -71,6 +71,9 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert.match(preview, /Notation preview rendered/);
+  await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "0"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
+  const hitPads = await evaluate('document.querySelectorAll(".preview-drum-pads .is-hit").length');
+  assert.ok(hitPads > 0, "the first drum hit should light a preview pad");
   await evaluate('(() => { const select = [...document.querySelectorAll("select[data-field]")].find((item) => item.dataset.field === "notation-view"); select.value = "page"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
   let pages = 0;
   for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -99,7 +102,28 @@ try {
   assert.ok(blob.size > 50_000);
   assert.equal(blob.hasOpus, true);
   assert.equal(blob.hasVp9, true);
-  console.log(JSON.stringify({ pages, status, blob }, null, 2));
+  const visual = await evaluate(`(async () => {
+    const download = document.querySelector('[data-download-video]');
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = download.dataset.videoUrl;
+    await new Promise((resolve) => { video.onloadeddata = resolve; video.onerror = resolve; setTimeout(resolve, 1500); });
+    video.currentTime = 0.1;
+    await new Promise((resolve) => { video.onseeked = resolve; setTimeout(resolve, 800); });
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 90;
+    const context = canvas.getContext('2d');
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let redPixels = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index] > 100 && data[index + 1] < 90 && data[index + 2] < 90) redPixels += 1;
+    }
+    return { redPixels, videoWidth: video.videoWidth, videoHeight: video.videoHeight };
+  })()`);
+  assert.ok(visual.redPixels > 0, "the exported frame should show a red drum hit");
+  console.log(JSON.stringify({ pages, hitPads, status, blob, visual }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');

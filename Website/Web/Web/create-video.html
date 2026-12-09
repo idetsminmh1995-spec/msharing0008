@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="styles.css?v=2026-12-07v" />
     <script src="theme.js" defer></script>
     <script src="notation-engine-public.js?v=7893653197f2"></script>
-    <script type="module" src="drum-studio.js?v=1ef1f11e0652"></script>
+    <script type="module" src="drum-studio.js?v=982fa76ce3fb"></script>
   </head>
   <body>
     <header class="site-header">
@@ -100,6 +100,9 @@
                 </div>
               </div>
               <div class="preview-notation" data-notation-preview hidden role="region" aria-label="MusicXML notation preview"></div>
+              <div class="preview-drum-pads" aria-hidden="true">
+                <span data-drum-pad="0">Kick</span><span data-drum-pad="1">Snare</span><span data-drum-pad="2">Hi-Hat</span><span data-drum-pad="3">Tom</span><span data-drum-pad="4">Crash</span><span data-drum-pad="5">Ride</span><span data-drum-pad="6">Perc</span>
+              </div>
             </div>
             <div class="preview-controls" aria-label="Preview video controls"><button class="preview-control" type="button" data-preview-play aria-label="Play preview">Play</button><input class="preview-progress" data-preview-progress type="range" min="0" max="100" value="0" aria-label="Preview video timeline" /><span class="preview-time" data-preview-time>0:00</span><button class="preview-control" type="button" data-preview-fullscreen aria-label="View preview full screen">Full screen</button></div>
             <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button><button class="small-button" type="button" data-cancel-studio>Cancel</button></div>
