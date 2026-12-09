@@ -477,7 +477,7 @@ var MSharingNotationEngine = (() => {
           }
           options = createSVGParsingOptions(options);
           this.commands = [];
-          const number2 = "0123456789";
+          const number3 = "0123456789";
           const supportedCommands = "MmLlQqCcZzHhVv";
           const unsupportedCommands = "SsTtAa";
           const sign = "-+";
@@ -567,7 +567,7 @@ var MSharingNotationEngine = (() => {
           for (let i2 = 0; i2 < pathData.length; i2++) {
             const token = pathData.charAt(i2);
             const lastBuffer = buffer[buffer.length - 1];
-            if (number2.indexOf(token) > -1) {
+            if (number3.indexOf(token) > -1) {
               buffer[buffer.length - 1] += token;
             } else if (sign.indexOf(token) > -1) {
               if (!command.type && !this.commands.length) {
@@ -16263,8 +16263,10 @@ var MSharingNotationEngine = (() => {
     children: () => children,
     clefGlyph: () => clefGlyph,
     compareFractions: () => compareFractions,
+    computeCursorShape: () => computeCursorShape,
     createBravuraFont: () => createBravuraFont,
     createGlyphLibrary: () => createGlyphLibrary,
+    cursorSvg: () => cursorSvg,
     descendants: () => descendants,
     deserializeScore: () => deserializeScore,
     diatonicIndex: () => diatonicIndex,
@@ -17075,7 +17077,7 @@ var MSharingNotationEngine = (() => {
     for (const span of endingSpans(measures)) {
       for (let index = span.start; index <= span.end && index < measures.length; index += 1) {
         const current = passes.get(index) ?? [];
-        for (const number2 of span.numbers) if (!current.includes(number2)) current.push(number2);
+        for (const number3 of span.numbers) if (!current.includes(number3)) current.push(number3);
         passes.set(index, current);
       }
     }
@@ -17588,8 +17590,8 @@ var MSharingNotationEngine = (() => {
             const directionX = measureX + 1 + spacingFraction(direction.position) * Math.max(1, width - 2);
             if (direction.kind === "ottava" && direction.octaveShift !== void 0) {
               const shift = direction.octaveShift;
-              const number2 = shift.number ?? 1;
-              const key2 = `${entry.partId}:${number2}`;
+              const number3 = shift.number ?? 1;
+              const key2 = `${entry.partId}:${number3}`;
               if (shift.type === "up" || shift.type === "down") {
                 octaveStarts.set(key2, {
                   x: directionX,
@@ -17610,8 +17612,8 @@ var MSharingNotationEngine = (() => {
                     kind: "ottava",
                     text: label,
                     pageIndex: start.pageIndex,
-                    fromSourceId: `ottava-${entry.partId}-${number2}`,
-                    toSourceId: `ottava-${entry.partId}-${number2}`,
+                    fromSourceId: `ottava-${entry.partId}-${number3}`,
+                    toSourceId: `ottava-${entry.partId}-${number3}`,
                     x1: start.x,
                     y1: start.y,
                     x2: directionX,
@@ -17626,8 +17628,8 @@ var MSharingNotationEngine = (() => {
             }
             if (direction.kind === "pedal" && direction.pedal !== void 0) {
               const pedal = direction.pedal;
-              const number2 = pedal.number ?? 1;
-              const key2 = `${entry.partId}:${number2}`;
+              const number3 = pedal.number ?? 1;
+              const key2 = `${entry.partId}:${number3}`;
               const pedalY = staffTop + 9 * lineSpacing;
               if (pedal.type === "start" || pedal.type === "change") {
                 const previous = pedalStarts.get(key2);
@@ -17636,8 +17638,8 @@ var MSharingNotationEngine = (() => {
                     kind: "pedal",
                     text: "Ped.",
                     pageIndex: previous.pageIndex,
-                    fromSourceId: `pedal-${entry.partId}-${number2}`,
-                    toSourceId: `pedal-${entry.partId}-${number2}`,
+                    fromSourceId: `pedal-${entry.partId}-${number3}`,
+                    toSourceId: `pedal-${entry.partId}-${number3}`,
                     x1: previous.x,
                     y1: previous.y,
                     x2: directionX,
@@ -17658,8 +17660,8 @@ var MSharingNotationEngine = (() => {
                     kind: "pedal",
                     text: "Ped.",
                     pageIndex: start.pageIndex,
-                    fromSourceId: `pedal-${entry.partId}-${number2}`,
-                    toSourceId: `pedal-${entry.partId}-${number2}`,
+                    fromSourceId: `pedal-${entry.partId}-${number3}`,
+                    toSourceId: `pedal-${entry.partId}-${number3}`,
                     x1: start.x,
                     y1: start.y,
                     x2: directionX,
@@ -18100,8 +18102,8 @@ var MSharingNotationEngine = (() => {
         }
       }
       if (model.glissando?.type === "start") {
-        const number2 = model.glissando.number ?? 1;
-        const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.glissando?.type === "stop" && (candidate.glissando.number ?? 1) === number2);
+        const number3 = model.glissando.number ?? 1;
+        const next = findFollowing(eventModels, event, (candidate) => candidate.kind !== "rest" && candidate.glissando?.type === "stop" && (candidate.glissando.number ?? 1) === number3);
         if (next === void 0) diagnostics.push({ code: "UNMATCHED_GLISSANDO_START", severity: "warning", message: `Glissando starting at ${model.id} has no matching stop` });
         else {
           const target = eventLayouts.get(next.event.id);
@@ -18157,10 +18159,10 @@ var MSharingNotationEngine = (() => {
       if (layout === void 0) continue;
       for (const line2 of model.wavyLines ?? []) {
         if (line2.type !== "start") continue;
-        const number2 = line2.number ?? 1;
+        const number3 = line2.number ?? 1;
         const next = findFollowing(eventModels, event, (candidate) => {
           if (candidate.kind !== "note" && candidate.kind !== "chord") return false;
-          return (candidate.wavyLines ?? []).some((control) => control.type === "stop" && (control.number ?? 1) === number2);
+          return (candidate.wavyLines ?? []).some((control) => control.type === "stop" && (control.number ?? 1) === number3);
         });
         const y = Math.min(...layout.noteheads.map((head) => head.y)) - 2 * lineSpacing;
         const target = next === void 0 ? void 0 : eventLayouts.get(next.event.id);
@@ -18621,6 +18623,8 @@ var MSharingNotationEngine = (() => {
   function eventSvg(layout, pageIndex, provider, ink) {
     const parts = [];
     const sourceMap = [];
+    const staffByKey = new Map(layout.staves.map((staff) => [`${staff.partId}:${staff.staffNumber}:${staff.systemIndex}`, staff]));
+    const measureByKey = new Map(layout.measures.map((measure) => [`${measure.partId}:${measure.staffNumber}:${measure.index}`, measure]));
     for (const event of layout.events) {
       if (event.pageIndex !== pageIndex) continue;
       const body = [];
@@ -18658,7 +18662,19 @@ var MSharingNotationEngine = (() => {
       }
       const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
       parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
-      sourceMap.push({ sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y });
+      const staff = staffByKey.get(`${event.partId}:${event.staffNumber}:${event.systemIndex}`);
+      const measure = measureByKey.get(`${event.partId}:${event.staffNumber}:${event.measureIndex}`);
+      sourceMap.push({
+        sourceId: event.sourceId,
+        elementId,
+        kind: event.kind,
+        pageIndex,
+        x: event.x,
+        y: event.y,
+        measureNumber: measure?.number ?? "",
+        staffTop: staff?.y ?? event.y - 4,
+        staffBottom: staff === void 0 ? event.y + 4 : staff.y + Math.max(0, staff.lines - 1) * staff.lineSpacing
+      });
     }
     return { svg: parts.join(""), sourceMap };
   }
@@ -18947,6 +18963,48 @@ var MSharingNotationEngine = (() => {
   }
   function renderScoreSvg(score, options) {
     return renderSvg(score, options);
+  }
+
+  // src/render/cursor.ts
+  var DEFAULT_WIDTH = 1.5;
+  var DEFAULT_TOP_PADDING = 1.2;
+  var DEFAULT_BOTTOM_PADDING = 1.5;
+  var LABEL_FONT_SIZE = 0.85;
+  function number2(value) {
+    return String(Number(value.toFixed(4)));
+  }
+  function computeCursorShape(options) {
+    const half = (options.width ?? DEFAULT_WIDTH) / 2;
+    const top = options.staffTop - (options.topPadding ?? DEFAULT_TOP_PADDING);
+    const bottom = options.staffBottom + (options.bottomPadding ?? DEFAULT_BOTTOM_PADDING);
+    const left = options.x - half;
+    const right = options.x + half;
+    const radius = half;
+    const shoulder = bottom - Math.max(0.8, radius);
+    const path = [
+      `M ${number2(left)} ${number2(top + radius)}`,
+      `A ${number2(radius)} ${number2(radius)} 0 0 1 ${number2(right)} ${number2(top + radius)}`,
+      `L ${number2(right)} ${number2(shoulder)}`,
+      `C ${number2(right)} ${number2(bottom - 0.35)} ${number2(options.x + half * 0.35)} ${number2(bottom - 0.12)} ${number2(options.x)} ${number2(bottom)}`,
+      `C ${number2(options.x - half * 0.35)} ${number2(bottom - 0.12)} ${number2(left)} ${number2(bottom - 0.35)} ${number2(left)} ${number2(shoulder)}`,
+      "Z"
+    ].join(" ");
+    return {
+      path,
+      top,
+      bottom,
+      left,
+      right,
+      labelX: options.x,
+      labelY: options.staffTop - 0.15,
+      labelFontSize: LABEL_FONT_SIZE
+    };
+  }
+  function cursorSvg(options) {
+    const shape = computeCursorShape(options);
+    const stroke = options.strokeWidth ?? 0.22;
+    const label = options.label === void 0 || options.label.length === 0 ? "" : `<text x="${number2(shape.labelX)}" y="${number2(shape.labelY)}" font-size="${number2(shape.labelFontSize)}" text-anchor="middle" fill="${options.labelColor ?? options.color}" fill-opacity="${number2(options.labelOpacity ?? 0.7)}">${options.label.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</text>`;
+    return `<g data-cursor="playhead"><path d="${shape.path}" fill="none" stroke="${options.color}" stroke-width="${number2(stroke)}" stroke-linecap="round" stroke-linejoin="round"/>${label}</g>`;
   }
 
   // src/mapping/instruments.ts
@@ -20291,9 +20349,9 @@ var MSharingNotationEngine = (() => {
     const clefs = /* @__PURE__ */ new Map();
     const staffDefs = scoreDef === void 0 ? [] : children(scoreDef, "staffDef");
     for (const staffDef of staffDefs) {
-      const number2 = Number(attribute(staffDef, "n") ?? 1);
+      const number3 = Number(attribute(staffDef, "n") ?? 1);
       const clef = parseClef(attribute(staffDef, "clef.shape"), attribute(staffDef, "clef.line"));
-      if (clef !== void 0) clefs.set(number2, clef);
+      if (clef !== void 0) clefs.set(number3, clef);
     }
     const staffCount = Math.max(1, ...staffDefs.map((staffDef) => Number(attribute(staffDef, "n") ?? 1)));
     const controlTies = /* @__PURE__ */ new Map();
@@ -20389,7 +20447,7 @@ var MSharingNotationEngine = (() => {
       id: "mei-part",
       name: "MEI part",
       instrumentId: "instrument-mei",
-      staves: [...staffMeasures.entries()].sort(([left], [right]) => left - right).map(([number2, measures]) => makeStaff({ id: `mei-staff-${number2}`, number: number2, measures }))
+      staves: [...staffMeasures.entries()].sort(([left], [right]) => left - right).map(([number3, measures]) => makeStaff({ id: `mei-staff-${number3}`, number: number3, measures }))
     });
     const scoreDocument = makeScore({
       id: "mei-score",
@@ -20650,8 +20708,8 @@ var MSharingNotationEngine = (() => {
       return { format: "mscx", diagnostics };
     }
     const staves = staffElements.map((staff, index) => {
-      const number2 = Number(attribute(staff, "id") ?? index + 1);
-      return makeStaff({ id: `mscx-staff-${number2}`, number: number2, measures: parseStaff(staff, number2, diagnostics) });
+      const number3 = Number(attribute(staff, "id") ?? index + 1);
+      return makeStaff({ id: `mscx-staff-${number3}`, number: number3, measures: parseStaff(staff, number3, diagnostics) });
     });
     const part = makePart({ id: "mscx-part", name: "MuseScore part", instrumentId: "instrument-mscx", staves });
     const metaTags = children(scoreElement, "metaTag");
@@ -20976,33 +21034,33 @@ var MSharingNotationEngine = (() => {
     for (const key of children(element, "key")) {
       const parsed = parseKey4(key);
       if (parsed === void 0) continue;
-      const number2 = Math.max(1, Math.min(current.staves, integer(attribute(key, "number"), 1)));
-      current.keys.set(number2, parsed);
+      const number3 = Math.max(1, Math.min(current.staves, integer(attribute(key, "number"), 1)));
+      current.keys.set(number3, parsed);
     }
     for (const time of children(element, "time")) {
       const parsed = parseTime2(time);
       if (parsed === void 0) continue;
-      const number2 = Math.max(1, Math.min(current.staves, integer(attribute(time, "number"), 1)));
-      current.times.set(number2, parsed);
+      const number3 = Math.max(1, Math.min(current.staves, integer(attribute(time, "number"), 1)));
+      current.times.set(number3, parsed);
     }
     for (const clef of children(element, "clef")) {
       const parsed = parseClef3(clef);
       if (parsed === void 0) continue;
-      const number2 = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
-      current.clefs.set(number2, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
+      const number3 = Math.max(1, Math.min(current.staves, integer(attribute(clef, "number"), 1)));
+      current.clefs.set(number3, percussion && parsed.sign !== "percussion" ? makeClef("percussion") : parsed);
     }
     for (const details of children(element, "staff-details")) {
       const lines = textAt(details, "staff-lines");
       if (lines === void 0) continue;
-      const number2 = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
-      current.staffLines.set(number2, Math.max(1, Math.min(12, positive(lines, 5))));
+      const number3 = Math.max(1, Math.min(current.staves, integer(attribute(details, "number"), 1)));
+      current.staffLines.set(number3, Math.max(1, Math.min(12, positive(lines, 5))));
     }
     const transpose = child(element, "transpose");
     if (transpose !== void 0) {
-      const number2 = Math.max(1, Math.min(current.staves, integer(attribute(transpose, "number"), 1)));
+      const number3 = Math.max(1, Math.min(current.staves, integer(attribute(transpose, "number"), 1)));
       const parsed = parseTranspose(transpose);
-      if (parsed === void 0) current.transposes.delete(number2);
-      else current.transposes.set(number2, parsed);
+      if (parsed === void 0) current.transposes.delete(number3);
+      else current.transposes.set(number3, parsed);
     }
   }
   function parseWrittenDuration(note, divisions, durationText, diagnostics) {
@@ -21053,15 +21111,15 @@ var MSharingNotationEngine = (() => {
     if (slurs.length === 0) return void 0;
     let start = false;
     let stop = false;
-    let number2;
+    let number3;
     for (const slur of slurs) {
       const type = attribute(slur, "type");
       if (type === "start") start = true;
       if (type === "stop") stop = true;
       const value = attribute(slur, "number");
-      if (value !== void 0) number2 = integer(value, 1);
+      if (value !== void 0) number3 = integer(value, 1);
     }
-    return { ...start ? { start: true } : {}, ...stop ? { stop: true } : {}, ...number2 === void 0 ? {} : { number: number2 } };
+    return { ...start ? { start: true } : {}, ...stop ? { stop: true } : {}, ...number3 === void 0 ? {} : { number: number3 } };
   }
   function parseLyrics3(note) {
     return children(note, "lyric").flatMap((lyric) => {
@@ -21114,8 +21172,8 @@ var MSharingNotationEngine = (() => {
     return children(child(note, "notations"), "ornaments").flatMap((ornaments) => children(ornaments, "wavy-line").flatMap((line2) => {
       const type = attribute(line2, "type");
       if (type !== "start" && type !== "continue" && type !== "stop") return [];
-      const number2 = attribute(line2, "number");
-      return [{ type, ...number2 === void 0 ? {} : { number: positive(number2, 1) } }];
+      const number3 = attribute(line2, "number");
+      return [{ type, ...number3 === void 0 ? {} : { number: positive(number3, 1) } }];
     }));
   }
   function parseNoteSize(note) {
@@ -21138,20 +21196,20 @@ var MSharingNotationEngine = (() => {
     const arpeggio = children(child(note, "notations"), "arpeggiate")[0];
     if (arpeggio === void 0) return void 0;
     const direction = attribute(arpeggio, "direction");
-    const number2 = attribute(arpeggio, "number");
+    const number3 = attribute(arpeggio, "number");
     return {
       ...direction === "up" || direction === "down" ? { direction } : {},
-      ...number2 === void 0 ? {} : { number: positive(number2, 1) }
+      ...number3 === void 0 ? {} : { number: positive(number3, 1) }
     };
   }
   function parseNonArpeggiate(note) {
     const bracket = children(child(note, "notations"), "non-arpeggiate")[0];
     if (bracket === void 0) return void 0;
     const direction = attribute(bracket, "direction");
-    const number2 = attribute(bracket, "number");
+    const number3 = attribute(bracket, "number");
     return {
       ...direction === "up" || direction === "down" ? { direction } : {},
-      ...number2 === void 0 ? {} : { number: positive(number2, 1) }
+      ...number3 === void 0 ? {} : { number: positive(number3, 1) }
     };
   }
   function parseTremolo(note) {
@@ -21168,12 +21226,12 @@ var MSharingNotationEngine = (() => {
     if (node === void 0) return void 0;
     const type = attribute(node, "type");
     if (type !== "start" && type !== "stop") return void 0;
-    const number2 = attribute(node, "number");
+    const number3 = attribute(node, "number");
     const lineType = attribute(node, "line-type");
     const text = textOf(node).trim();
     return {
       type,
-      ...number2 === void 0 ? {} : { number: positive(number2, 1) },
+      ...number3 === void 0 ? {} : { number: positive(number3, 1) },
       ...lineType === "wavy" ? { lineType: "wavy" } : lineType === "solid" ? { lineType: "solid" } : {},
       ...text.length === 0 ? {} : { text }
     };
@@ -21367,11 +21425,11 @@ var MSharingNotationEngine = (() => {
       const shiftType = attribute(octaveShift, "type");
       if (shiftType === "up" || shiftType === "down" || shiftType === "stop" || shiftType === "continue") {
         const size = Math.max(8, positive(attribute(octaveShift, "size") ?? "8", 8));
-        const number2 = attribute(octaveShift, "number");
+        const number3 = attribute(octaveShift, "number");
         return {
           direction: {
             ...makeDirection("ottava", String(size)),
-            octaveShift: { type: shiftType, size, ...number2 === void 0 ? {} : { number: positive(number2, 1) } }
+            octaveShift: { type: shiftType, size, ...number3 === void 0 ? {} : { number: positive(number3, 1) } }
           }
         };
       }
@@ -21380,13 +21438,13 @@ var MSharingNotationEngine = (() => {
     if (pedal !== void 0) {
       const pedalType = attribute(pedal, "type");
       if (pedalType === "start" || pedalType === "stop" || pedalType === "continue" || pedalType === "change") {
-        const number2 = attribute(pedal, "number");
+        const number3 = attribute(pedal, "number");
         return {
           direction: {
             ...makeDirection("pedal", pedalType),
             pedal: {
               type: pedalType,
-              ...number2 === void 0 ? {} : { number: positive(number2, 1) },
+              ...number3 === void 0 ? {} : { number: positive(number3, 1) },
               ...attribute(pedal, "line") === "yes" ? { line: true } : {},
               ...attribute(pedal, "sign") === "yes" ? { sign: true } : {}
             }
@@ -21498,9 +21556,9 @@ var MSharingNotationEngine = (() => {
     if (figured === void 0) return void 0;
     const figures = children(figured, "figure").map((figure) => {
       const prefix = textAt(figure, "prefix") ?? "";
-      const number2 = textAt(figure, "figure-number") ?? "";
+      const number3 = textAt(figure, "figure-number") ?? "";
       const suffix = textAt(figure, "suffix") ?? "";
-      return `${prefix}${number2}${suffix}`;
+      return `${prefix}${number3}${suffix}`;
     }).filter((value) => value.length > 0);
     if (figures.length === 0) return void 0;
     return { id: `figured-bass-${measureIndex + 1}-${position.numerator}-${position.denominator}`, position, value: figures.join(" "), placement: "below" };
@@ -21510,9 +21568,9 @@ var MSharingNotationEngine = (() => {
     if (location !== "left" && location !== "right") return void 0;
     const style = textAt(barline, "bar-style");
     const endings = children(barline, "ending").flatMap((element) => {
-      const number2 = attribute(element, "number");
+      const number3 = attribute(element, "number");
       const type = attribute(element, "type");
-      return number2 === void 0 || type !== "start" && type !== "stop" && type !== "discontinue" ? [] : [{ number: number2, type }];
+      return number3 === void 0 || type !== "start" && type !== "stop" && type !== "discontinue" ? [] : [{ number: number3, type }];
     });
     const repeatElement = child(barline, "repeat");
     const repeatDirection = attribute(repeatElement, "direction");
@@ -21729,14 +21787,14 @@ var MSharingNotationEngine = (() => {
       if (typeof node === "string") continue;
       const nodeName = localName(node.name);
       if (nodeName === "part-group") {
-        const number2 = attribute(node, "number") ?? "1";
+        const number3 = attribute(node, "number") ?? "1";
         const type = attribute(node, "type");
         if (type === "start") {
           groupSequence += 1;
           const symbolText = textAt(node, "group-symbol");
           const symbol = symbolText === "brace" || symbolText === "line" || symbolText === "bracket" ? symbolText : symbolText === "square" ? "bracket" : void 0;
           const barlineText = textAt(node, "barline");
-          openGroups.set(number2, {
+          openGroups.set(number3, {
             id: `part-group-${groupSequence}`,
             ...symbol === void 0 ? {} : { symbol },
             ...barlineText === void 0 ? {} : { barline: barlineText === "yes" },
@@ -21744,11 +21802,11 @@ var MSharingNotationEngine = (() => {
             partIds: []
           });
         } else if (type === "stop") {
-          const group = openGroups.get(number2);
-          if (group === void 0) diagnostics.push({ code: "PART_GROUP_WITHOUT_START", severity: "warning", message: `MusicXML part-group ${number2} stops without a start` });
+          const group = openGroups.get(number3);
+          if (group === void 0) diagnostics.push({ code: "PART_GROUP_WITHOUT_START", severity: "warning", message: `MusicXML part-group ${number3} stops without a start` });
           else {
             partGroups.push({ id: group.id, partIds: [...group.partIds], ...group.symbol === void 0 ? {} : { symbol: group.symbol }, ...group.barline === void 0 ? {} : { barline: group.barline }, ...group.name === void 0 ? {} : { name: group.name } });
-            openGroups.delete(number2);
+            openGroups.delete(number3);
           }
         }
         continue;
@@ -21792,8 +21850,8 @@ var MSharingNotationEngine = (() => {
       });
       for (const group of openGroups.values()) group.partIds.push(id);
     }
-    for (const [number2, group] of openGroups) {
-      diagnostics.push({ code: "UNCLOSED_PART_GROUP", severity: "warning", message: `MusicXML part-group ${number2} has no stop` });
+    for (const [number3, group] of openGroups) {
+      diagnostics.push({ code: "UNCLOSED_PART_GROUP", severity: "warning", message: `MusicXML part-group ${number3} has no stop` });
       partGroups.push({ id: group.id, partIds: [...group.partIds], ...group.symbol === void 0 ? {} : { symbol: group.symbol }, ...group.barline === void 0 ? {} : { barline: group.barline }, ...group.name === void 0 ? {} : { name: group.name } });
     }
     const identification = child(root, "identification");

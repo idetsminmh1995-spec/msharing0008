@@ -67,6 +67,9 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.equal(mapped.svg, first);
   assert.equal(mapped.sourceMap.length, 2);
   assert.deepEqual(mapped.sourceMap.map((entry) => entry.sourceId), ["n1", "r1"]);
+  assert.deepEqual(mapped.sourceMap.map((entry) => entry.measureNumber), ["1", "1"]);
+  assert.equal(mapped.sourceMap[0].staffTop, mapped.layout.staves[0].y);
+  assert.equal(mapped.sourceMap[0].staffBottom, mapped.layout.staves[0].y + 4 * mapped.layout.staves[0].lineSpacing);
   assert.ok(mapped.layout.events.length > 0);
   assert.equal(mapped.version, "0.1.0");
   assert.deepEqual(mapped.diagnostics, []);

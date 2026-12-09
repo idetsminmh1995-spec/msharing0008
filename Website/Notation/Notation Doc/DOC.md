@@ -1267,3 +1267,25 @@ sounding pitches C2, D2, F#2 and timeline keys `[36, 38, 42]`.
 Verification: Notation Engine **180/180**, Sound Engine **57/57**, Writer
 workspace **20/20**. Production pages load
 `notation-engine-public.js?v=4e4e0b550d94`.
+
+
+## 2026-12-06 — Theme-coloured capsule playhead with a measure number
+
+The playback cursor is now drawn from the Notation Engine, not as a host-side
+SVG line. `computeCursorShape()` in `src/render/cursor.ts` builds a rounded
+capsule around the current staff: the top is a half-circle, the sides run down
+the staff, and the bottom tapers to a point. `cursorSvg()` is the string form
+for hosts that render the cursor into a score fragment.
+
+`RenderSourceEntry` now carries `measureNumber`, `staffTop` and
+`staffBottom`, so the host can place the cursor around the real staff instead
+of guessing four spaces above and below the note. The number sits above the
+top staff line inside the capsule, matching the requested design.
+
+The Notation Editor reads the page's `--accent` theme colour for both the
+playback and edit cursors; the previous hard-coded red/blue lines are gone.
+
+Verification: Notation Engine **183/183**, Sound Engine **57/57**, Writer
+workspace **20/20**. Pages load
+`notation-engine-public.js?v=406d93c08f40` and
+`notation-editor.js?v=64c2cf422a9b`.

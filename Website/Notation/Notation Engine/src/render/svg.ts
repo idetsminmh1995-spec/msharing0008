@@ -23,6 +23,9 @@ export interface RenderSourceEntry {
   readonly pageIndex: number;
   readonly x: number;
   readonly y: number;
+  readonly measureNumber: string;
+  readonly staffTop: number;
+  readonly staffBottom: number;
 }
 
 export interface RenderResult {
@@ -200,6 +203,8 @@ function nonArpeggiateSvg(nonArpeggiate: NonNullable<LayoutResult["events"][numb
 function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvider, ink: string): { svg: string; sourceMap: RenderSourceEntry[] } {
   const parts: string[] = [];
   const sourceMap: RenderSourceEntry[] = [];
+  const staffByKey = new Map(layout.staves.map((staff) => [`${staff.partId}:${staff.staffNumber}:${staff.systemIndex}`, staff]));
+  const measureByKey = new Map(layout.measures.map((measure) => [`${measure.partId}:${measure.staffNumber}:${measure.index}`, measure]));
   for (const event of layout.events) {
     if (event.pageIndex !== pageIndex) continue;
     const body: string[] = [];
@@ -237,7 +242,14 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     }
     const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
     parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
-    sourceMap.push({ sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y });
+    const staff = staffByKey.get(`${event.partId}:${event.staffNumber}:${event.systemIndex}`);
+    const measure = measureByKey.get(`${event.partId}:${event.staffNumber}:${event.measureIndex}`);
+    sourceMap.push({
+      sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y,
+      measureNumber: measure?.number ?? "",
+      staffTop: staff?.y ?? event.y - 4,
+      staffBottom: staff === undefined ? event.y + 4 : staff.y + Math.max(0, staff.lines - 1) * staff.lineSpacing,
+    });
   }
   return { svg: parts.join(""), sourceMap };
 }

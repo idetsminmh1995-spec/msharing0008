@@ -219,6 +219,17 @@ Run every command from `Website/Notation/Notation Engine/`.
   inferred drum down a semitone (F4 kick → 35, C5 snare → 37, G5 hi-hat → 41).
   `test/mapping.test.mjs` and the Sound Engine cross-engine test pin this.
 
+## Playback cursor
+
+- The playhead geometry lives in `src/render/cursor.ts` (`computeCursorShape`
+  / `cursorSvg`): rounded capsule top, straight sides, pointed bottom. Hosts
+  create the SVG nodes; do not re-derive the path in a host.
+- `RenderSourceEntry` carries `measureNumber`, `staffTop` and `staffBottom`, so
+  the cursor wraps the note's real staff and labels the measure.
+- The Notation Editor colours both playback and edit cursors from the page's
+  `--accent` theme colour. Do not reintroduce hard-coded red/blue cursor
+  strokes.
+
 ## MusicXML transposition (PLAN Part D)
 
 - `<transpose>` (what to add to a written pitch to get a sounding pitch) is

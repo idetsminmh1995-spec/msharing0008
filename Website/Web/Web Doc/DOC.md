@@ -1729,7 +1729,7 @@ The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContex
   "playTime": "0:01",
   "previewCanvas": { "width": 1920, "height": 1080, "displayWidth": 699 },
   "status": "Video ready with audio. Download video is enabled.",
-  "blob": { "size": 1902592, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
+  "blob": { "size": 1896666, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
   "visual": { "redPixels": 688, "logoPixels": 4392, "videoWidth": 1920, "videoHeight": 1080 }
 }
 ```
@@ -1791,3 +1791,25 @@ A new mapping test covers F4, C5 and G5 together and expects timeline keys
 Verification: Notation Engine **180/180**, Sound Engine **57/57**, Writer
 workspace **20/20**. Pages load
 `notation-engine-public.js?v=4e4e0b550d94`.
+
+
+## 2026-12-06 — The notation cursor is a theme-coloured capsule
+
+The Notation Editor now asks the Notation Engine for the playhead shape:
+`computeCursorShape()` returns the rounded top, straight sides and pointed
+bottom of the capsule, plus the measure-number baseline. The host only creates
+the SVG path and text nodes; the geometry stays in the engine and can be reused
+by another host.
+
+`renderScore()` now reports `measureNumber`, `staffTop` and `staffBottom` on
+each source-map entry. The cursor therefore wraps the staff the selected note
+belongs to, instead of a fixed four spaces above and below the note.
+
+The cursor colour is read from the page's `--accent` custom property, so both
+the playback cursor and the edit cursor follow the theme. The measure number is
+drawn in the same colour at reduced opacity.
+
+Verification: Notation Engine **183/183**, Sound Engine **57/57**, Writer
+workspace **20/20**. Pages load
+`notation-engine-public.js?v=406d93c08f40` and
+`notation-editor.js?v=64c2cf422a9b`.

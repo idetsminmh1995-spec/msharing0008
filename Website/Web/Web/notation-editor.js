@@ -738,31 +738,56 @@ function setCursor(eventId, color) {
   for (const other of svgs) {
     if (other !== svg) other.querySelector("[data-playback-cursor]")?.setAttribute("display", "none");
   }
-  let line = svg.querySelector("[data-playback-cursor]");
-  if (line === null) {
-    line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("data-playback-cursor", "");
-    line.setAttribute("stroke", color);
-    line.setAttribute("stroke-width", "0.45");
-    line.setAttribute("stroke-linecap", "round");
-    line.setAttribute("pointer-events", "none");
-    svg.append(line);
+  let cursor = svg.querySelector("[data-playback-cursor]");
+  if (cursor === null) {
+    cursor = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    cursor.setAttribute("data-playback-cursor", "");
+    cursor.setAttribute("pointer-events", "none");
+    svg.append(cursor);
+  }
+  cursor.replaceChildren();
+  const shape = notationEngine.computeCursorShape({
+    x: entry.x,
+    staffTop: entry.staffTop ?? entry.y - 4,
+    staffBottom: entry.staffBottom ?? entry.y + 4,
+    label: entry.measureNumber ?? "",
+  });
+  const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  outline.setAttribute("data-cursor-outline", "");
+  outline.setAttribute("d", shape.path);
+  outline.setAttribute("fill", "none");
+  outline.setAttribute("stroke", color);
+  outline.setAttribute("stroke-width", "0.22");
+  outline.setAttribute("stroke-linecap", "round");
+  outline.setAttribute("stroke-linejoin", "round");
+  cursor.append(outline);
+  if ((entry.measureNumber ?? "") !== "") {
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("data-cursor-label", "");
+    label.setAttribute("x", String(shape.labelX));
+    label.setAttribute("y", String(shape.labelY));
+    label.setAttribute("font-size", String(shape.labelFontSize));
+    label.setAttribute("text-anchor", "middle");
+    label.setAttribute("fill", color);
+    label.setAttribute("fill-opacity", "0.7");
+    label.textContent = entry.measureNumber;
+    cursor.append(label);
   }
   lastCursorEventId = eventId;
-  line.setAttribute("stroke", color);
-  line.setAttribute("x1", String(entry.x));
-  line.setAttribute("x2", String(entry.x));
-  line.setAttribute("y1", String(entry.y - 4));
-  line.setAttribute("y2", String(entry.y + 4));
-  line.setAttribute("display", "inline");
+  cursor.setAttribute("display", "inline");
+}
+
+function themeCursorColor() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  return value === "" ? "#FF0006" : value;
 }
 
 function setPlaybackCursor(eventId) {
-  setCursor(eventId, "#d21f3c");
+  setCursor(eventId, themeCursorColor());
 }
 
 function setEditCursor(eventId) {
-  setCursor(eventId, "#1f6feb");
+  setCursor(eventId, themeCursorColor());
 }
 
 async function ensurePlaybackSound() {
