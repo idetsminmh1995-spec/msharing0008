@@ -17225,10 +17225,10 @@ var MSharingNotationEngine = (() => {
   function drumLike(record) {
     return record.percussion || record.event.kind === "note" && record.event.notehead === "x";
   }
-  function autoBeamUnit(time, percussion = false) {
+  function autoBeamUnit(time, percussion = false, base = 8) {
     const beats = time?.beats ?? 4;
     const beatUnit = time?.beatUnit ?? 4;
-    if (percussion && beatUnit === 4 && beats % 2 === 0) return fraction(2, beatUnit);
+    if (percussion && beatUnit === 4) return fraction(4, base);
     const group = beatUnit >= 8 && beats >= 3 && beats % 3 === 0 ? 3 : 1;
     return fraction(group, beatUnit);
   }
@@ -17239,7 +17239,7 @@ var MSharingNotationEngine = (() => {
     if (time.beats === 8) return [3, 3, 2];
     return void 0;
   }
-  function autoBeamGroupKey(time, position, percussion = false) {
+  function autoBeamGroupKey(time, position, percussion = false, base = 8) {
     const pattern = irregularBeamPattern(time);
     if (pattern !== void 0) {
       let boundary = 0;
@@ -17248,7 +17248,7 @@ var MSharingNotationEngine = (() => {
         if (position.numerator * 8 < boundary * position.denominator) return `irregular:${index}`;
       }
     }
-    const unit = autoBeamUnit(time, percussion);
+    const unit = autoBeamUnit(time, percussion, base);
     return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
   }
   function collectStaffEntries(score) {
@@ -17380,7 +17380,10 @@ var MSharingNotationEngine = (() => {
     const headerVisible = settings.includeHeader !== false && [title, subtitle, composer, lyricist, copyright].some((value) => (value?.length ?? 0) > 0);
     const showPartNames = score.parts.length > 1;
     const headerHeight = headerVisible ? 12 : 0;
-    let cursorY = settings.margin + headerHeight;
+    const firstMeasure = staffEntries[0]?.measures[0];
+    const hasInitialTempo = firstMeasure?.attributes?.tempo !== void 0 || firstMeasure?.directions?.some((direction) => direction.kind === "tempo") === true;
+    const tempoTopPadding = hasInitialTempo ? 6 : 0;
+    let cursorY = settings.margin + Math.max(headerHeight, tempoTopPadding);
     const currentPage = () => {
       const existing = pages[pageIndex];
       if (existing !== void 0) return existing;
@@ -17950,7 +17953,7 @@ var MSharingNotationEngine = (() => {
     for (const [id, layout] of eventLayouts) {
       const record = eventModels.get(id);
       if (record?.percussion !== true || layout.kind === "rest") continue;
-      const key = `${record.partId}:${record.staffNumber}:${record.measureIndex}:${fractionKey(record.event.position)}`;
+      const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}:${fractionKey(record.event.position)}`;
       const group2 = percussionGroups.get(key) ?? [];
       group2.push(layout);
       percussionGroups.set(key, group2);
@@ -17971,18 +17974,10 @@ var MSharingNotationEngine = (() => {
       const stem = direction === "up" ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing };
       for (const layout of layouts) replaceEvent(layout.eventId, { ...layout, stem });
     }
-    const shortPositions = /* @__PURE__ */ new Map();
-    for (const record of eventModels.values()) {
-      if (record.event.kind === "rest" || record.event.writtenDuration.base < 8) continue;
-      const key = `${record.partId}:${record.staffNumber}:${record.measureIndex}`;
-      const positions = shortPositions.get(key) ?? /* @__PURE__ */ new Set();
-      positions.add(fractionKey(record.event.position));
-      shortPositions.set(key, positions);
-    }
     const autoBeamGroups = [];
     const byVoice = /* @__PURE__ */ new Map();
     for (const record of eventModels.values()) {
-      const key = record.percussion ? `percussion:${record.partId}:${record.staffNumber}:${record.measureIndex}` : `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
+      const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
       const list = byVoice.get(key) ?? [];
       list.push(record);
       byVoice.set(key, list);
@@ -18036,14 +18031,11 @@ var MSharingNotationEngine = (() => {
           continue;
         }
         if (event.writtenDuration.base < 8) {
-          const staffKey = `${record.partId}:${record.staffNumber}:${record.measureIndex}`;
-          if (!drumLike(record) || shortPositions.get(staffKey)?.has(fractionKey(event.position)) !== true) {
-            flush();
-            continue;
-          }
+          flush();
+          continue;
         }
         const tuplet = event.writtenDuration.tuplet;
-        const key = tuplet === void 0 ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record)) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
+        const key = tuplet === void 0 ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record), event.writtenDuration.base) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
         if (key !== currentKey) flush();
         currentKey = key;
         current.push(event.id);
@@ -18356,9 +18348,9 @@ var MSharingNotationEngine = (() => {
         const system = systemByIndex.get(systemIndex);
         const staff = staffLayoutByKey.get(`${partId}:${staffNumber}:${systemIndex}`);
         if (system === void 0 || staff === void 0) continue;
-        const firstMeasure = system.measureIndexes[0] ?? startMeasure;
+        const firstMeasure2 = system.measureIndexes[0] ?? startMeasure;
         const lastMeasure = system.measureIndexes[system.measureIndexes.length - 1] ?? endMeasure;
-        const segmentStart = systemIndex === startSystem ? startValue : firstMeasure;
+        const segmentStart = systemIndex === startSystem ? startValue : firstMeasure2;
         const segmentEnd = systemIndex === endSystem ? endValue : lastMeasure + 1;
         if (segmentEnd <= segmentStart) continue;
         const progress = (value) => Math.max(0, Math.min(1, (value - startValue) / (endValue - startValue)));

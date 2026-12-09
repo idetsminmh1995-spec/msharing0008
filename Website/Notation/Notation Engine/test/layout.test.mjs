@@ -149,6 +149,7 @@ test("tempo and text directions become score symbols", () => {
   assert.ok(tempo?.textX > tempo?.x);
   const layoutStaff = result.staves[0];
   assert.equal(tempo?.y, layoutStaff.y - 8 * (layoutStaff.height / 4));
+  assert.ok((tempo?.y ?? -1) >= 4, "an initial tempo stays inside the page's top margin");
   assert.ok(result.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "dolce"));
   assert.equal(result.symbols.some((symbol) => symbol.kind === "part"), false);
   assert.equal(result.symbols.some((symbol) => symbol.kind === "measureNumber"), false);
@@ -190,7 +191,7 @@ test("score title and composer form a header and can be omitted", () => {
   assert.ok(withoutHeader.systems[0].y < withHeader.systems[0].y);
 });
 
-test("drum voices share one stem and kick joins the hi-hat beam", () => {
+test("drum voices beam separately and a quarter-note kick never joins an eighth-note beam", () => {
   const percussionAttributes = makeAttributes({ clef: makeClef("percussion"), key: makeKey(0), time: makeTime(4, 4), tempo: makeTempo(80, 4) });
   const hiHats = Array.from({ length: 8 }, (_, index) => makeNote({
     id: `hh${index + 1}`, position: fraction(index, 8), writtenDuration: eighth,
@@ -209,21 +210,39 @@ test("drum voices share one stem and kick joins the hi-hat beam", () => {
   });
   const result = layoutScore(makeScore({ id: "drum", parts: [makePart({ id: "p1", name: "Drum Kit", staves: [staff("s1", 1, [measure], makeClef("percussion"))] })] }));
   assert.equal(result.beams.length, 2);
-  assert.ok(result.beams[0].eventIds.includes("kick1"));
-  assert.ok(result.beams[0].eventIds.includes("kick2"));
-  assert.ok(result.beams[0].eventIds.includes("hh1"));
-  assert.ok(result.beams[0].eventIds.includes("hh4"));
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds), [
+    ["hh1", "hh2", "hh3", "hh4"],
+    ["hh5", "hh6", "hh7", "hh8"],
+  ]);
+  assert.equal(result.beams.some((beam) => beam.eventIds.some((id) => id.startsWith("kick"))), false);
   const kick = result.events.find((event) => event.sourceId === "kick1");
   const hiHat = result.events.find((event) => event.sourceId === "hh1");
-  assert.equal(kick.stem.x, hiHat.stem.x);
-  assert.equal(kick.stem.y1, hiHat.stem.y1);
-  assert.equal(kick.stem.y2, hiHat.stem.y2);
+  assert.notEqual(kick.stem.x, hiHat.stem.x);
+  assert.equal(kick.stem.direction, "down");
+  assert.equal(hiHat.stem.direction, "up");
   assert.equal(result.events.filter((event) => event.flags.length > 0).length, 0);
-  const beam = result.beams[0];
-  const first = result.events.find((event) => event.sourceId === beam.eventIds[0]);
-  const last = result.events.find((event) => event.sourceId === beam.eventIds[beam.eventIds.length - 1]);
-  assert.equal(beam.x1, first?.stem?.x);
-  assert.equal(beam.x2, last?.stem?.x);
+  for (const beam of result.beams) {
+    const first = result.events.find((event) => event.sourceId === beam.eventIds[0]);
+    const last = result.events.find((event) => event.sourceId === beam.eventIds[beam.eventIds.length - 1]);
+    assert.equal(beam.x1, first?.stem?.x);
+    assert.equal(beam.x2, last?.stem?.x);
+  }
+});
+
+test("sixteenth-note drum runs beam in four-note groups per voice", () => {
+  const percussionAttributes = makeAttributes({ clef: makeClef("percussion"), key: makeKey(0), time: makeTime(4, 4) });
+  const hats = Array.from({ length: 16 }, (_, index) => makeNote({
+    id: `h${index + 1}`, position: fraction(index, 16), writtenDuration: sixteenth,
+    pitch: makePitch("G", 0, 5), notehead: "x", stem: "up",
+  }));
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: percussionAttributes, voices: [makeVoice({ id: "v1", number: 1, events: hats })] });
+  const result = layoutScore(makeScore({ id: "drum16", parts: [makePart({ id: "p1", name: "Drum Kit", staves: [staff("s1", 1, [measure], makeClef("percussion"))] })] }));
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds), [
+    ["h1", "h2", "h3", "h4"],
+    ["h5", "h6", "h7", "h8"],
+    ["h9", "h10", "h11", "h12"],
+    ["h13", "h14", "h15", "h16"],
+  ]);
 });
 
 test("x noteheads beam in half-measure groups even on a treble staff", () => {

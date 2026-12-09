@@ -182,10 +182,10 @@ function drumLike(record: EventRecord): boolean {
   return record.percussion || (record.event.kind === "note" && record.event.notehead === "x");
 }
 
-function autoBeamUnit(time: TimeSignature | undefined, percussion = false): Fraction {
+function autoBeamUnit(time: TimeSignature | undefined, percussion = false, base = 8): Fraction {
   const beats = time?.beats ?? 4;
   const beatUnit = time?.beatUnit ?? 4;
-  if (percussion && beatUnit === 4 && beats % 2 === 0) return fraction(2, beatUnit);
+  if (percussion && beatUnit === 4) return fraction(4, base);
   const group = beatUnit >= 8 && beats >= 3 && beats % 3 === 0 ? 3 : 1;
   return fraction(group, beatUnit);
 }
@@ -198,7 +198,7 @@ function irregularBeamPattern(time: TimeSignature | undefined): readonly number[
   return undefined;
 }
 
-function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction, percussion = false): string {
+function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction, percussion = false, base = 8): string {
   const pattern = irregularBeamPattern(time);
   if (pattern !== undefined) {
     let boundary = 0;
@@ -207,7 +207,7 @@ function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction, p
       if (position.numerator * 8 < boundary * position.denominator) return `irregular:${index}`;
     }
   }
-  const unit = autoBeamUnit(time, percussion);
+  const unit = autoBeamUnit(time, percussion, base);
   return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
 }
 
@@ -347,7 +347,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const headerVisible = settings.includeHeader !== false && [title, subtitle, composer, lyricist, copyright].some((value) => (value?.length ?? 0) > 0);
   const showPartNames = score.parts.length > 1;
   const headerHeight = headerVisible ? 12 : 0;
-  let cursorY = settings.margin + headerHeight;
+  const firstMeasure = staffEntries[0]?.measures[0];
+  const hasInitialTempo = firstMeasure?.attributes?.tempo !== undefined
+    || firstMeasure?.directions?.some((direction) => direction.kind === "tempo") === true;
+  const tempoTopPadding = hasInitialTempo ? 6 : 0;
+  let cursorY = settings.margin + Math.max(headerHeight, tempoTopPadding);
   const currentPage = (): PageLayout => {
     const existing = pages[pageIndex];
     if (existing !== undefined) return existing;
@@ -877,7 +881,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   for (const [id, layout] of eventLayouts) {
     const record = eventModels.get(id);
     if (record?.percussion !== true || layout.kind === "rest") continue;
-    const key = `${record.partId}:${record.staffNumber}:${record.measureIndex}:${fractionKey(record.event.position)}`;
+    const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}:${fractionKey(record.event.position)}`;
     const group = percussionGroups.get(key) ?? [];
     group.push(layout);
     percussionGroups.set(key, group);
@@ -903,21 +907,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     for (const layout of layouts) replaceEvent(layout.eventId, { ...layout, stem });
   }
 
-  const shortPositions = new Map<string, Set<string>>();
-  for (const record of eventModels.values()) {
-    if (record.event.kind === "rest" || record.event.writtenDuration.base < 8) continue;
-    const key = `${record.partId}:${record.staffNumber}:${record.measureIndex}`;
-    const positions = shortPositions.get(key) ?? new Set<string>();
-    positions.add(fractionKey(record.event.position));
-    shortPositions.set(key, positions);
-  }
-
   const autoBeamGroups: string[][] = [];
   const byVoice = new Map<string, EventRecord[]>();
   for (const record of eventModels.values()) {
-    const key = record.percussion
-      ? `percussion:${record.partId}:${record.staffNumber}:${record.measureIndex}`
-      : `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
+    const key = `${record.partId}:${record.staffNumber}:${record.voiceNumber}:${record.measureIndex}`;
     const list = byVoice.get(key) ?? [];
     list.push(record);
     byVoice.set(key, list);
@@ -972,15 +965,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         continue;
       }
       if (event.writtenDuration.base < 8) {
-        const staffKey = `${record.partId}:${record.staffNumber}:${record.measureIndex}`;
-        if (!drumLike(record) || shortPositions.get(staffKey)?.has(fractionKey(event.position)) !== true) {
-          flush();
-          continue;
-        }
+        flush();
+        continue;
       }
       const tuplet = event.writtenDuration.tuplet;
       const key = tuplet === undefined
-        ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record))
+        ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record), event.writtenDuration.base)
         : `tuplet:${tuplet.actual}:${tuplet.normal}`;
       if (key !== currentKey) flush();
       currentKey = key;

@@ -116,6 +116,12 @@ Run every command from `Website/Notation/Notation Engine/`.
 - A bad style value is a diagnostic (`UNKNOWN_CONFIG_FIELD` /
   `INVALID_CONFIG_VALUE`) and is NOT applied; a negative width would
   otherwise reach the SVG as a zero-width line.
+- Drum auto-beaming is per voice: a quarter-note kick at a hi-hat onset must
+  not join the hi-hat beam or share its stem. A percussion beam group is four
+  notes wide (eighths across two beats, sixteenths across one beat).
+- An initial tempo mark is drawn eight staff spaces above the first staff
+  line, so the first system reserves six extra top units when its first
+  measure carries a tempo; otherwise `♩ = 100` lands above the page at y < 0.
 - Articulations are complete against MusicXML 4.0 (15 types) with three
   placement families in `geometry/articulation.ts`: `noteheadSide`,
   `aboveStaff`, `besideHead`. Ornaments are complete (10 types);

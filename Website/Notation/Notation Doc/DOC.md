@@ -1289,3 +1289,27 @@ Verification: Notation Engine **183/183**, Sound Engine **57/57**, Writer
 workspace **20/20**. Pages load
 `notation-engine-public.js?v=406d93c08f40` and
 `notation-editor.js?v=64c2cf422a9b`.
+
+
+## 2026-12-06 — Drum voices beam separately, and the tempo stays on the page
+
+Drum auto-beaming used to merge every percussion voice in a measure. A
+quarter-note kick at a hi-hat's onset therefore joined the hi-hat's eighth-note
+beam, and the kick shared the hi-hat's stem. That is not drum notation: each
+voice carries its own beam and its own stem direction.
+
+The auto-beam pass now keys percussion by voice as well as part, staff and
+measure. A note shorter than an eighth note no longer keeps a longer note in
+the beam, and a percussion group is four notes wide: eighth-note groups span
+two beats, sixteenth-note groups span one beat. Notes at the same onset in the
+same voice still share a stem; notes in different voices do not.
+
+An initial tempo mark was drawn eight staff spaces above the first staff line.
+With a four-unit page margin that put `♩ = 100` at `y = -2`, outside the page.
+The first system now reserves six extra top units when its first measure has a
+tempo, so the mark sits at the page's top margin and the staff begins below it.
+
+Measured: a 16th-note hi-hat run renders as four beams of four notes, with the
+kick on its own downward stems; the tempo symbol reports `y = 4` (the margin)
+and the first staff `y = 10`. Notation Engine **184/184**. Pages load
+`notation-engine-public.js?v=83dd2ff26e4a`.

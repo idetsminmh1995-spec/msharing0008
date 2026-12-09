@@ -118,3 +118,17 @@ The notation engine still owns layout and rendering; `notation-preview.js`
 only chooses the video layout options and crops the rendered page.
 `drum-studio.js` passes `trimPage: true`. Cache keys:
 `notation-preview.js?v=8b60a5eb7c5c`, `drum-studio.js?v=fa62ad329afc`.
+
+## 2026-12-06 — Drum beams follow the voices and the tempo is visible
+
+Drum notes in the preview now beam per voice: a hi-hat voice gets its own
+four-note beams and a kick voice keeps its own downward stems instead of being
+folded into the hi-hat beam. Eighth-note groups span two beats; sixteenth-note
+groups span one beat.
+
+The initial tempo mark is no longer drawn above the page. The first system
+reserves six extra top units when its first measure carries a tempo, placing
+`♩ = 100` at the page's top margin (y = 4) with the first staff at y = 10.
+
+The browser preview on `drum-44-30.musicxml` still reports `previewInk: 34487`
+at 1920×1080. Cache key: `notation-engine-public.js?v=83dd2ff26e4a`.

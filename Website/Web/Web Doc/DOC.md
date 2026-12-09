@@ -1829,3 +1829,17 @@ Page view is unchanged: four measures per system and two pages for this file.
 `notation-preview.js` still calls only Notation Engine layout and render APIs.
 `drum-studio.js` passes `trimPage: true`. Cache keys:
 `notation-preview.js?v=8b60a5eb7c5c`, `drum-studio.js?v=fa62ad329afc`.
+
+## 2026-12-06 — Drum beaming and tempo reach the Video Preview
+
+The Notation Engine now beams drum voices separately, four notes per group
+(eighth notes across two beats, sixteenth notes across one beat), and keeps an
+initial tempo inside the page's top margin. The Drum Studio preview and the
+Notation Editor both load the new bundle:
+`notation-engine-public.js?v=83dd2ff26e4a`.
+
+A synthetic 16th-note hi-hat/kick/snare pattern lays out as four beams of four
+hi-hats with the kick on its own downward stems. The initial tempo sits at
+`y = 4` and the first staff at `y = 10`, so `♩ = 100` is visible instead of
+being clipped above the page. Notation Engine **184/184**; the create-video
+browser suite still reports `previewInk: 34487` on the 24-measure fixture.
