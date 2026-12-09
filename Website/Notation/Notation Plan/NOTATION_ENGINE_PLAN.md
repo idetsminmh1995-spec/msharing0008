@@ -696,6 +696,22 @@ format-matrix checks are in the suite.
 - The renderer emits `data-span="wavy"` paths with a fixed wave amplitude, so
   a trill reads as a trill rather than an ornament glyph alone.
 
+## 5az. 2026-12-09 MuseScore drum lanes and percussion tempo position
+
+- The GM drum display table is regression-checked against the local MuseScore
+  drum fixture for the bass-drum F4 lane, plain snare C5 lane, closed-hi-hat G5
+  x lane, B4 tom lane, and D5 tom lane. The MusicXML 1-based
+  `<midi-unpitched>` contract remains unchanged.
+- Percussion auto-beaming stays voice-separated and groups continuous simple-
+  meter eighth and sixteenth runs in four-note chunks. Quarter-note kick events
+  do not join a separate hi-hat voice.
+- Initial percussion metronome marks sit one staff space lower than pitched-score
+  marks. Pitched-score tempo placement remains eight staff spaces above the top
+  staff line.
+
+**Gate:** mapping, grouping, and percussion tempo regression tests pass with the
+Engine verification and generated outputs are rebuilt.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

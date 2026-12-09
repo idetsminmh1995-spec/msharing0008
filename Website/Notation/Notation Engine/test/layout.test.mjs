@@ -177,6 +177,23 @@ test("tempo is not repeated when the effective tempo has not changed", () => {
   assert.equal(result.symbols.filter((symbol) => symbol.kind === "tempo").length, 1);
 });
 
+test("percussion BPM sits slightly lower than pitched-score BPM", () => {
+  const percussionAttributes = makeAttributes({ clef: makeClef("percussion"), key: makeKey(0), time: makeTime(4, 4), tempo: makeTempo(80, 4) });
+  const measure = makeMeasure({
+    id: "drum-tempo", number: "1", attributes: percussionAttributes,
+    voices: [makeVoice({ id: "drum-tempo-voice", number: 1, events: [makeNote({
+      id: "drum-tempo-note", position: fraction(0, 4), writtenDuration: quarter,
+      pitch: makePitch("F", 0, 4), notehead: "normal", stem: "down",
+    })] })],
+  });
+  const result = layoutScore(makeScore({ id: "drum-tempo-score", parts: [makePart({
+    id: "drum-tempo-part", name: "Drum Kit", staves: [staff("drum-tempo-staff", 1, [measure])],
+  })] }));
+  const tempo = result.symbols.find((symbol) => symbol.kind === "tempo");
+  const layoutStaff = result.staves[0];
+  assert.equal(tempo?.y, layoutStaff.y - 7 * (layoutStaff.height / 4));
+});
+
 test("score title and composer form a header and can be omitted", () => {
   const measure = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
   const score = makeScore({

@@ -1313,3 +1313,14 @@ Measured: a 16th-note hi-hat run renders as four beams of four notes, with the
 kick on its own downward stems; the tempo symbol reports `y = 4` (the margin)
 and the first staff `y = 10`. Notation Engine **184/184**. Pages load
 `notation-engine-public.js?v=83dd2ff26e4a`.
+
+
+## 2026-12-09 — MuseScore drum lanes, four-note grouping, and lower percussion tempo
+
+The existing GM drum display table was checked against the local MuseScore-generated `drum-44-30.musicxml` fixture. The standard lanes remain F4 for bass drums, C5 for plain snare, G5 with an x head for closed hi-hat, B4 for toms, and D5 for the higher tom lane. Regression assertions now cover these positions, noteheads, and stem directions while preserving the 1-based MusicXML `<midi-unpitched>` conversion.
+
+Percussion auto-beaming remains voice-separated. In simple 4/4 and 2/4 meters, continuous eighth-note and sixteenth-note runs use four-note groups, while quarter-note kick events do not join a separate hi-hat voice. Existing layout tests cover the requested red-marked grouping pattern.
+
+The initial percussion metronome mark now sits one staff space lower than a pitched-score tempo mark. Pitched-score tempo placement remains unchanged at eight staff spaces above the staff. A focused layout test covers the percussion position.
+
+Verification: `npm run verify` in `Website/Notation/Notation Engine/` passes after the source and generated Engine outputs are rebuilt. `git diff --check` is clean.

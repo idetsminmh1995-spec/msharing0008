@@ -17544,7 +17544,7 @@ var MSharingNotationEngine = (() => {
           const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
           const pushTempo = (value, beatUnit, dots = 0, position) => {
             const x2 = position === void 0 ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
-            const y = staffTop - 8 * lineSpacing;
+            const y = staffTop - (entry.percussion ? 7 : 8) * lineSpacing;
             const glyphName = metronomeGlyph(beatUnit);
             const advance = glyphName === void 0 ? 0 : metrics(glyphName).advanceWidth;
             symbols.push({
@@ -17568,7 +17568,7 @@ var MSharingNotationEngine = (() => {
           if (entry.staffNumber === 1 && tempoDirection !== void 0) {
             const value = Number(tempoDirection.value);
             if (Number.isFinite(value) && value > 0) pushTempo(value, tempo?.beatUnit ?? 4, tempo?.dots ?? 0, tempoDirection.position);
-            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4 + fractionToNumber(tempoDirection.position) * Math.max(1, width - 5), y: staffTop - 8 * lineSpacing, text: tempoDirection.value });
+            else symbols.push({ kind: "tempo", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: measureX + 4 + fractionToNumber(tempoDirection.position) * Math.max(1, width - 5), y: staffTop - (entry.percussion ? 7 : 8) * lineSpacing, text: tempoDirection.value });
             if (tempo !== void 0) lastTempoByStaff.set(tempoKey, tempo);
           } else if (entry.staffNumber === 1 && tempo !== void 0 && !sameTempo(tempo, previousTempo)) {
             pushTempo(tempo.beatsPerMinute, tempo.beatUnit, tempo.dots ?? 0);
