@@ -1706,7 +1706,7 @@ Verification: Notation Engine **179/179**, Sound Engine **56/56**, Writer worksp
 
 `drum-studio.js` now imports the Video Engine's `createNotationVideoSource()` and `createNotationVideoTimeline()`. The export builds one source per Notation page, gives each page two seconds (2.5 s floor, 30 s ceiling), redraws the canvas on every animation frame, and adds a `page / total` label for multi-page scores. A single-page score still records the previous 2.5-second clip.
 
-Cache keys: `drum-studio.js?v=982fa76ce3fb` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
+Cache keys: `drum-studio.js?v=fc1180716d3c` and `notation-video-adapter.js?v=aa30ef9afa28`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
 
 Verification: Video adapter **8/8**, Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
 
@@ -1726,7 +1726,7 @@ The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContex
 
 Run it with `node Website/Web/test-create-video-browser.mjs`. It needs Chromium and the public MS Basic bank.
 
-Cache keys: `drum-studio.js?v=982fa76ce3fb`, `notation-video-adapter.js?v=aa30ef9afa28`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
+Cache keys: `drum-studio.js?v=fc1180716d3c`, `notation-video-adapter.js?v=aa30ef9afa28`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
 Verification: Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
@@ -1734,8 +1734,8 @@ Verification: Web export browser check **pass**, Sound Engine **56/56**, Notatio
 
 `Website/Web/Web/drum-visuals.js` owns the General MIDI drum map: Kick 35/36, Snare 37–40, Hi-Hat 42/44/46, Tom 41/43/45/47/48/50, Crash 49/52/55/57/58, Ride 51/53/59, and Perc for everything else from 35–81. `drumHitsFromEvents()` keeps only drum `note-on` events and `activeDrumPads()` fades each pad over 280 ms, keeping the strongest overlapping hit.
 
-`drum-studio.js` builds the hit list with Sound Engine's `buildPlaybackEvents()` whenever a score is rendered. The preview shows seven pad rings and toggles `is-hit` from the same list. The export draws the same rings at `y = 0.86h`, scales the struck pad by 16%, fills it with `#FF0006`, and keeps the notation box at `0.23h–0.73h` so the two do not overlap.
+`drum-studio.js` builds the hit list with Sound Engine's `buildPlaybackEvents()` whenever a score is rendered. The preview shows seven pad rings and toggles `is-hit` from the same list. The export passes the same hits to the Video Engine's `composeVideoFrame()`, which draws the rings at `y = 0.86h`, scales the struck pad by 16%, fills it with `#FF0006`, and keeps the notation box at `0.23h–0.73h` so the two do not overlap.
 
-The browser check now asserts both layers. Last run: `hitPads: 2` at time 0, a 288,491-byte WebM, and the exported 1920×1080 frame at 0.1 s contains **187 red pixels**, so the hit reaches the recorded video, not only the DOM preview.
+The browser check now asserts both layers. Last run: `hitPads: 2` at time 0, a roughly 290 KB WebM, and the exported 1920×1080 frame at 0.1 s contains **more than 180 red pixels**, so the hit reaches the recorded video, not only the DOM preview.
 
-Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**. Cache keys: `drum-studio.js?v=982fa76ce3fb`, `drum-visuals.js?v=169521697db9`.
+Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video composition — **10/10**. Cache keys: `drum-studio.js?v=fc1180716d3c`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=4c10b1cd1d30`.

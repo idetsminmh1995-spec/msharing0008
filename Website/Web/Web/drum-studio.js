@@ -1,7 +1,8 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=2026-12-07w";
 import { createNotationVideoSource, createNotationVideoTimeline } from "./notation-video-adapter.js?v=aa30ef9afa28";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
-import { DRUM_PADS, activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js?v=169521697db9";
+import { activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js?v=169521697db9";
+import { composeVideoFrame } from "./video-composition.js?v=4c10b1cd1d30";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -299,65 +300,22 @@ import { DRUM_PADS, activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js
     image.src = url;
   });
 
-  const drawDrumPads = (context, width, height, timeSeconds) => {
-    const intensities = activeDrumPads(currentDrumHits, timeSeconds);
-    const gap = width * 0.012;
-    const diameter = Math.min((width - width * 0.09 - gap * (DRUM_PADS.length - 1)) / DRUM_PADS.length, height * 0.11);
-    const radius = diameter / 2;
-    const rowY = height * 0.86;
-    let x = (width - (diameter * DRUM_PADS.length + gap * (DRUM_PADS.length - 1))) / 2 + radius;
-    for (let index = 0; index < DRUM_PADS.length; index += 1) {
-      const intensity = intensities[index];
-      context.save();
-      context.beginPath();
-      context.arc(x, rowY, radius * (1 + 0.16 * intensity), 0, Math.PI * 2);
-      context.globalAlpha = 0.16 + 0.7 * intensity;
-      context.fillStyle = intensity > 0.01 ? "#FF0006" : videoInk();
-      context.fill();
-      context.globalAlpha = 0.5 + 0.5 * intensity;
-      context.lineWidth = Math.max(1, height * 0.002);
-      context.strokeStyle = videoInk();
-      context.stroke();
-      context.globalAlpha = 1;
-      context.fillStyle = videoInk();
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.font = `700 ${Math.round(Math.max(9, height * 0.018))}px system-ui, sans-serif`;
-      context.fillText(DRUM_PADS[index].label, x, rowY);
-      context.restore();
-      x += diameter + gap;
-    }
-  };
-
   const drawVideoFrame = (context, width, height, notationImage, pageNumber, pageCount, timeSeconds = 0) => {
-    context.fillStyle = videoBackground();
-    context.fillRect(0, 0, width, height);
-    context.fillStyle = videoInk();
-    const pad = width * 0.045;
-    context.textAlign = "left";
-    context.textBaseline = "top";
-    context.font = `700 ${Math.round(height * 0.065)}px system-ui, sans-serif`;
-    context.fillText(fields.titleOne?.value || "Drum Performance", pad, pad);
-    context.font = `600 ${Math.round(height * 0.03)}px system-ui, sans-serif`;
-    context.fillText(fields.titleTwo?.value || "M Sharing", pad, pad + height * 0.085);
-    context.textAlign = "right";
-    context.font = `600 ${Math.round(height * 0.028)}px system-ui, sans-serif`;
-    const metadata = [currentMeter?.display, currentBpm ? `${currentBpm} BPM` : ""].filter(Boolean).join("  ·  ");
-    context.fillText(metadata || "—", width - pad, pad);
-    if (notationImage) {
-      const box = { x: pad, y: height * 0.23, width: width - pad * 2, height: height * 0.5 };
-      const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
-      const drawWidth = notationImage.width * scale;
-      const drawHeight = notationImage.height * scale;
-      context.drawImage(notationImage, box.x + (box.width - drawWidth) / 2, box.y + (box.height - drawHeight) / 2, drawWidth, drawHeight);
-    }
-    drawDrumPads(context, width, height, timeSeconds);
-    if (pageNumber !== undefined && pageCount > 1) {
-      context.textAlign = "right";
-      context.textBaseline = "bottom";
-      context.font = `600 ${Math.round(height * 0.022)}px system-ui, sans-serif`;
-      context.fillText(`${pageNumber} / ${pageCount}`, width - pad, height - pad);
-    }
+    composeVideoFrame(context, {
+      width,
+      height,
+      background: videoBackground(),
+      ink: videoInk(),
+      titleOne: fields.titleOne?.value || "Drum Performance",
+      titleTwo: fields.titleTwo?.value || "M Sharing",
+      meter: currentMeter?.display,
+      bpm: currentBpm,
+      notationImage,
+      pageNumber,
+      pageCount,
+      timeSeconds,
+      hits: currentDrumHits,
+    });
   };
 
   const generateVideo = async () => {

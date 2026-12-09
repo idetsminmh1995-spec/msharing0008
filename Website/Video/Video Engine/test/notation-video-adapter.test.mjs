@@ -101,3 +101,50 @@ test("the Web-host copy matches the Video Engine adapter", async () => {
   const published = readFileSync(new URL("../../../Web/Web/notation-video-adapter.js", import.meta.url), "utf8");
   assert.equal(published, source);
 });
+
+test("the Web-host drum and composition copies match the Video Engine sources", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const name of ["drum-visuals.js", "video-composition.js"]) {
+    const source = readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+    const published = readFileSync(new URL(`../../../Web/Web/${name}`, import.meta.url), "utf8");
+    assert.equal(published, source);
+  }
+});
+
+test("composeVideoFrame draws titles, metadata, notation and a struck pad", async () => {
+  const { composeVideoFrame } = await import("../video-composition.js");
+  const calls = [];
+  const context = {
+    fillStyle: "", strokeStyle: "", globalAlpha: 1, lineWidth: 1, font: "", textAlign: "", textBaseline: "",
+    fillRect: (...args) => calls.push(["fillRect", ...args]),
+    fillText: (text) => calls.push(["fillText", text]),
+    drawImage: (...args) => calls.push(["drawImage", ...args]),
+    beginPath: () => {},
+    arc: (...args) => calls.push(["arc", ...args]),
+    fill: () => calls.push(["fill", context.fillStyle, context.globalAlpha]),
+    stroke: () => calls.push(["stroke"]),
+    save: () => {},
+    restore: () => {},
+  };
+  composeVideoFrame(context, {
+    width: 1920,
+    height: 1080,
+    titleOne: "Drum Lesson",
+    titleTwo: "M Sharing",
+    meter: "4/4",
+    bpm: 30,
+    pageNumber: 1,
+    pageCount: 2,
+    timeSeconds: 0,
+    hits: [{ timeSeconds: 0, padIndex: 0, velocity: 1 }],
+    notationImage: { width: 800, height: 300 },
+  });
+  const texts = calls.filter(([kind]) => kind === "fillText").map(([, text]) => text);
+  assert.ok(texts.includes("Drum Lesson"));
+  assert.ok(texts.includes("M Sharing"));
+  assert.ok(texts.includes("4/4  ·  30 BPM"));
+  assert.ok(texts.includes("1 / 2"));
+  assert.ok(texts.includes("Kick"));
+  assert.ok(calls.some(([kind, style]) => kind === "fill" && style === "#FF0006"));
+  assert.ok(calls.some(([kind]) => kind === "drawImage"));
+});

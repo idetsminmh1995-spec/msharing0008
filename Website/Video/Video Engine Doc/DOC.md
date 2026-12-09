@@ -70,8 +70,8 @@ Verification: Video adapter **8/8**, Web export browser check **pass**, Sound En
 
 ## 2026-12-06 — Drum hits are part of the Web composition
 
-The Web composition now draws a seven-pad drum row under the notation and flashes the pad for each General MIDI drum `note-on` event. `drum-visuals.js` maps 35–81 to Kick, Snare, Hi-Hat, Tom, Crash, Ride and Perc, and fades a hit over 280 ms. The same hit list drives the DOM preview and the recorded canvas.
+The Video Engine now owns the frame composition. `video-composition.js` draws the title, metadata, notation image, page label and seven-pad drum row; `drum-visuals.js` maps 35–81 to Kick, Snare, Hi-Hat, Tom, Crash, Ride and Perc and fades a hit over 280 ms. Web passes the score, images and hit list in, and the same hit list drives its DOM preview.
 
-The browser check reads the exported frame back at 0.1 s and finds 187 red pixels from the struck pad, alongside the VP9 and Opus tracks. This closes the drum-visual part of the Web composition. A dedicated Video Engine encoder and real-device audio measurements remain open.
+The browser check reads the exported frame back at 0.1 s and finds more than 180 red pixels from the struck pad, alongside the VP9 and Opus tracks. The Web host no longer owns the drawing code. A dedicated Video Engine encoder and real-device audio measurements remain open.
 
-Verification: Web drum map **3/3**, Video adapter **8/8**, Web export browser check **pass**.
+Verification: Video composition **10/10**, Web drum map **3/3**, Web export browser check **pass**.
