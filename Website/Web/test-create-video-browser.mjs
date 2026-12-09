@@ -81,13 +81,29 @@ try {
     const canvas = document.querySelector("[data-preview-canvas]");
     const context = canvas.getContext("2d");
     const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const bandTop = Math.round(canvas.height * 0.163 + canvas.width * 0.012 * 2);
     let ink = 0;
-    for (let index = 0; index < data.length; index += 16) {
-      if (data[index] > 80 || data[index + 1] > 80 || data[index + 2] > 80) ink += 1;
+    let bandInk = 0;
+    let bandMinY = canvas.height;
+    let bandMaxY = -1;
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const index = (y * canvas.width + x) * 4;
+        if (data[index] > 80 || data[index + 1] > 80 || data[index + 2] > 80) {
+          ink += 1;
+          if (y >= bandTop) {
+            bandInk += 1;
+            bandMinY = Math.min(bandMinY, y);
+            bandMaxY = Math.max(bandMaxY, y);
+          }
+        }
+      }
     }
-    return ink;
+    return { ink, bandInk, bandHeight: bandMaxY - bandMinY };
   })()`);
-  assert.ok(previewInk > 30000, `the canvas preview should show a large notation band, got ${previewInk} ink samples`);
+  assert.ok(previewInk.ink > 30000, `the canvas preview should show a large notation band, got ${previewInk.ink} ink pixels`);
+  assert.ok(previewInk.bandInk > 20000, `the notation band should carry the notation ink, got ${previewInk.bandInk}`);
+  assert.ok(previewInk.bandHeight > 300, `the notation should be large inside the band, got ${previewInk.bandHeight}px tall`);
   await evaluate('document.querySelector("[data-preview-play]").click()');
   let playStatus = '';
   let playTime = '0:00';
@@ -108,7 +124,9 @@ try {
     if (pages > 1 && /Page, 2 pages/.test(status)) break;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  assert.equal(pages, 2);
+  pages = Number(await evaluate('document.querySelector("[data-preview-canvas]").dataset.pageCount'));
+  const pageStatus = await evaluate('document.querySelector("[data-studio-status]").textContent');
+  assert.equal(pages, 2, pageStatus);
   await evaluate(`(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 32;

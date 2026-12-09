@@ -118,6 +118,8 @@ drums/msdrums/ms1/16x9/photo/38R.png
 - A hand photo is named `{midi}L` or `{midi}R`; the suffix is the hand.
 - A foot photo is named `{midi}` only; there is no hand suffix.
 - Extensions may be `png`, `jpg`/`jpeg`, `webp`, `avif` or `svg`.
+- Photos are used at their stored pixel dimensions. Drum Animation positions
+  the body and highlight layers; it does not scale, crop or stretch them.
 
 ### 5.2 JSON manifest
 
@@ -230,6 +232,20 @@ not from a fixed 4/4 assumption.
   duration in the UI.
 - If sound cannot be prepared, the export says so instead of recording a
   silently broken file.
+
+### Notation view rules
+
+Notation View has exactly two choices:
+
+- **Horizontal** — one system per video page. The cursor must stay inside the
+  video frame; the system advances before the cursor reaches the right edge.
+  The video must not scroll sideways or push the cursor outside the frame.
+- **Page** — one page per video page. The page fits the frame; the video must
+  not scroll up or down.
+
+The first size pass renders Horizontal at four measures per system and staff
+height 5, with one system per page. This makes the staff roughly twice the
+previous size instead of fitting several systems into the band.
 
 ## 8. Human Drumstick Engine — MVP
 

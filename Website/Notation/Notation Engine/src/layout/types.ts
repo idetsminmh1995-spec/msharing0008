@@ -18,6 +18,7 @@ export interface LayoutOptions {
   readonly systemGap?: number;
   readonly minMeasureWidth?: number;
   readonly maxMeasuresPerSystem?: number;
+  readonly maxSystemsPerPage?: number;
   readonly includeHeader?: boolean;
   readonly glyphs?: GlyphMetricsSource;
 }

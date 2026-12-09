@@ -658,3 +658,15 @@ test("2/4 measures pack five per system instead of a fixed count", () => {
   assert.ok(result.measures[1].width > 12);
   assert.ok(Math.abs(result.measures[4].x + result.measures[4].width - 76) < 1e-9);
 });
+
+test("maxSystemsPerPage starts a new page after the stated number of systems", () => {
+  const measures = [0, 1, 2, 3].map((index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]), {
+    pageWidth: 80, pageHeight: 1200, maxMeasuresPerSystem: 2, maxSystemsPerPage: 1,
+  });
+  assert.equal(result.systems.length, 2);
+  assert.deepEqual(result.pages.map((page) => page.systemIndexes.length), [1, 1]);
+});

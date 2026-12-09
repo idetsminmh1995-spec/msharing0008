@@ -17430,7 +17430,11 @@ var MSharingNotationEngine = (() => {
         pageIndex += 1;
         cursorY = settings.margin;
       }
-      if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
+      const systemsOnPage = pages[pageIndex]?.systemIndexes.length ?? 0;
+      if (settings.maxSystemsPerPage !== void 0 && systemsOnPage >= settings.maxSystemsPerPage && cursorY > settings.margin) {
+        pageIndex += 1;
+        cursorY = settings.margin;
+      } else if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
         pageIndex += 1;
         cursorY = settings.margin;
       }

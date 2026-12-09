@@ -36,14 +36,18 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
 
   const measureCount = Math.max(1, ...read.score.parts.map((part) => Math.max(0, ...part.staves.map((staff) => staff.measures.length))));
   const includeHeader = options.includeHeader !== false;
-  const measuresPerSystem = view === "page" ? 4 : Math.min(measureCount, options.maxMeasuresPerSystem ?? 6);
+  const margin = 4;
+  const measuresPerSystem = view === "page" ? 4 : Math.min(measureCount, options.maxMeasuresPerSystem ?? 4);
+  const staffHeight = view === "page" ? 4 : (options.staffHeight ?? 5);
   const layoutOptions = view === "page"
-    ? { pageWidth: 80, pageHeight: 110, margin: 4, maxMeasuresPerSystem: measuresPerSystem, includeHeader }
+    ? { pageWidth: 80, pageHeight: 110, margin, maxMeasuresPerSystem: measuresPerSystem, includeHeader }
     : {
         pageWidth: Math.max(80, measuresPerSystem * 24 + 8),
-        pageHeight: 1200,
-        margin: 4,
+        pageHeight: options.pageHeight ?? 1200,
+        margin,
+        staffHeight,
         maxMeasuresPerSystem: measuresPerSystem,
+        maxSystemsPerPage: options.maxSystemsPerPage ?? 1,
         systemGap: 4,
         includeHeader,
       };
