@@ -92,8 +92,8 @@ manifest instead of re-listing R2.
 ### 5.1 R2 layout
 
 ```text
-drums/{brand}/{model}/{ratio}/photo/
-  bg.png
+drums/{brand}/{model}/{ratio}/
+  Drum Bg.png
   36.png
   38L.png
   38R.png
@@ -104,16 +104,16 @@ drums/{brand}/{model}/{ratio}/photo/
 Example:
 
 ```text
-drums/msdrums/ms1/16x9/photo/bg.png
-drums/msdrums/ms1/16x9/photo/36.png
-drums/msdrums/ms1/16x9/photo/38L.png
-drums/msdrums/ms1/16x9/photo/38R.png
+drums/msdrums/ms1/16x9/Drum Bg.png
+drums/msdrums/ms1/16x9/36.png
+drums/msdrums/ms1/16x9/38L.png
+drums/msdrums/ms1/16x9/38R.png
 ```
 
 - `msdrums` is the drum **brand**.
 - `ms1` is the drum **model**.
 - `16x9`, `1x1` and `9x16` are the video **ratios**.
-- `bg` is the drum body image.
+- `Drum Bg` is the drum body image. `bg` is accepted as a shorter alias.
 - Every other photo is a highlight layer drawn above the body.
 - A hand photo is named `{midi}L` or `{midi}R`; the suffix is the hand.
 - A foot photo is named `{midi}` only; there is no hand suffix.
@@ -132,8 +132,8 @@ The Worker returns one manifest per brand/model/ratio:
   "model": "ms1",
   "ratio": "16x9",
   "body": {
-    "name": "bg.png",
-    "url": "/api/drums/msdrums/ms1/16x9/asset/bg.png"
+    "name": "Drum Bg.png",
+    "url": "/api/drums/msdrums/ms1/16x9/asset/Drum%20Bg.png"
   },
   "highlights": [
     {
@@ -172,12 +172,12 @@ The Worker lives in `Website/Worker/worker.js`.
 - `GET /api/drums/{brand}/{model}/{ratio}/asset/{name}` streams one R2 photo
   through the Worker.
 - First request: check the edge cache, then the R2 manifest, then list the
-  `photo/` prefix once, build the JSON, write it to R2 as `manifest.json`, cache
-  it, and return it.
+  `drums/{brand}/{model}/{ratio}/` prefix once, build the JSON, write it to R2
+  as `manifest.json`, cache it, and return it.
 - Later requests: return the cached JSON, or the stored `manifest.json`. They
   do not list the photo prefix again.
 - `?refresh=1` rebuilds the manifest from R2 and replaces the stored JSON.
-- Missing `bg`, missing R2 binding, an invalid brand/model/ratio or an unknown
+- Missing `Drum Bg`, missing R2 binding, an invalid brand/model/ratio or an unknown
   asset is a named JSON error, never an empty drum kit.
 
 The Worker must be deployed with an R2 binding named `DRUM_BUCKET`.

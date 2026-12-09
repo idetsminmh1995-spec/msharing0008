@@ -29,9 +29,10 @@ Repository-specific knowledge for the M Sharing music platform.
   `Website/Video/Video Engine/Video Engine Doc/`, and its plan in
   `Website/Video/Video Engine/Video Engine Plan/`.
 - Worker: `Website/Worker/worker.js` is the single Worker. It turns the R2
-  drum-kit photo prefix into a JSON manifest (`/api/drums/{brand}/{model}/{ratio}`),
-  caches it, and proxies photos (`/asset/{name}`) so the browser never calls
-  R2 directly. Its R2 binding is `DRUM_BUCKET`.
+  drum-kit photo prefix (`drums/{brand}/{model}/{ratio}/`, body `Drum Bg.png`)
+  into a JSON manifest (`/api/drums/{brand}/{model}/{ratio}`), caches it, and
+  proxies photos (`/asset/{name}`) so the browser never calls R2 directly. Its
+  R2 binding is `DRUM_BUCKET`.
 - Writer Engine: `Website/Writer/Writer Engine/` (plain JavaScript, no build
   step). Its core owns the score document and edit commands. The user-approved
   Notation Lab entry chooser is a narrowly scoped DOM/UI exception in

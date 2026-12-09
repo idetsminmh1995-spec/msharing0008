@@ -3,10 +3,10 @@
  *
  * Deploy with an R2 binding named DRUM_BUCKET. The bucket layout is:
  *
- *   drums/{brand}/{model}/{ratio}/photo/bg.png
- *   drums/{brand}/{model}/{ratio}/photo/38L.png
- *   drums/{brand}/{model}/{ratio}/photo/38R.png
- *   drums/{brand}/{model}/{ratio}/photo/36.png
+ *   drums/{brand}/{model}/{ratio}/Drum Bg.png
+ *   drums/{brand}/{model}/{ratio}/38L.png
+ *   drums/{brand}/{model}/{ratio}/38R.png
+ *   drums/{brand}/{model}/{ratio}/36.png
  *
  * GET /api/drums/{brand}/{model}/{ratio}
  *   Returns the JSON manifest. The first request lists the photo prefix and
@@ -37,8 +37,9 @@ export function parsePhotoName(name) {
   const extension = PHOTO_RE.exec(name);
   if (!extension) return null;
   const base = name.slice(0, -extension[0].length);
-  if (base.toLowerCase() === "bg") return { kind: "body", name };
-  const match = /^(\d{1,3})(?:[-_ ]?([lr]))?$/i.exec(base);
+  const bodyName = base.toLowerCase().replace(/[\s_-]+/g, "");
+  if (bodyName === "bg" || bodyName === "drumbg") return { kind: "body", name };
+  const match = /^(\d{1,3})(?:[\s_-]*([lr]))?$/i.exec(base);
   if (!match) return null;
   const midi = Number(match[1]);
   if (!Number.isInteger(midi) || midi < 0 || midi > 127) return null;
@@ -70,7 +71,10 @@ export function buildManifest({ brand, model, ratio, objects, generatedAt = new 
       url: assetPath(brand, model, ratio, photo.name),
     });
   }
-  bodyPhotos.sort((a, b) => a.name.localeCompare(b.name));
+  bodyPhotos.sort((a, b) => {
+    const rank = (name) => (name.toLowerCase().includes("drum") ? 0 : 1);
+    return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name);
+  });
   highlights.sort((a, b) => a.midi - b.midi || String(a.hand ?? "").localeCompare(String(b.hand ?? "")) || a.name.localeCompare(b.name));
   const diagnostics = [];
   if (bodyPhotos.length === 0) diagnostics.push("NO_BODY_PHOTO");
@@ -121,7 +125,7 @@ function manifestKey(brand, model, ratio) {
 }
 
 function photoPrefix(brand, model, ratio) {
-  return `drums/${brand}/${model}/${ratio}/photo/`;
+  return `drums/${brand}/${model}/${ratio}/`;
 }
 
 function cacheKey(request, brand, model, ratio) {
@@ -175,7 +179,7 @@ async function manifestResponse(request, env, ctx, brand, model, ratio, refresh)
   const objects = await listPhotos(bucket, photoPrefix(brand, model, ratio));
   const manifest = buildManifest({ brand, model, ratio, objects });
   if (!manifest.body) {
-    return errorResponse("NO_BODY_PHOTO", `No bg photo under ${photoPrefix(brand, model, ratio)}.`, 404, manifest);
+    return errorResponse("NO_BODY_PHOTO", `No Drum Bg photo under ${photoPrefix(brand, model, ratio)}.`, 404, manifest);
   }
   const stored = { ...manifest, source: "r2-list" };
   await bucket.put(manifestKey(brand, model, ratio), JSON.stringify(stored, null, 2), {
