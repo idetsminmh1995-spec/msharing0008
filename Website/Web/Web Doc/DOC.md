@@ -1711,7 +1711,7 @@ duration, redraws the canvas on every animation frame, and adds a `page / total`
 label for multi-page scores. `resolveVideoDuration()` returns the score
 duration, a 2.5 s floor, a 60 s cap and a `capped` flag.
 
-Cache keys: `drum-studio.js?v=fe1ccbab32ef`, `notation-video-adapter.js?v=56e0b3f56a10` and `notation-preview.js?v=014247cacabf`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
+Cache keys: `drum-studio.js?v=b8e8dd7c5cc8`, `notation-video-adapter.js?v=56e0b3f56a10` and `notation-preview.js?v=014247cacabf`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
 
 Verification: Video Engine **13/13**, Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
 
@@ -1725,14 +1725,14 @@ The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContex
 {
   "pages": 2,
   "status": "Video ready with audio. Download video is enabled.",
-  "blob": { "size": 8353993, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
-  "visual": { "redPixels": 190, "logoPixels": 60, "videoWidth": 1920, "videoHeight": 1080 }
+  "blob": { "size": 8367844, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
+  "visual": { "redPixels": 183, "logoPixels": 60, "videoWidth": 1920, "videoHeight": 1080 }
 }
 ```
 
 Run it with `node Website/Web/test-create-video-browser.mjs`. It needs Chromium and the public MS Basic bank.
 
-Cache keys: `drum-studio.js?v=fe1ccbab32ef`, `notation-video-adapter.js?v=56e0b3f56a10`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
+Cache keys: `drum-studio.js?v=b8e8dd7c5cc8`, `notation-video-adapter.js?v=56e0b3f56a10`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
 Verification: Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
@@ -1742,9 +1742,9 @@ Verification: Web export browser check **pass**, Sound Engine **56/56**, Notatio
 
 `drum-studio.js` builds the hit list with Sound Engine's `buildPlaybackEvents()` whenever a score is rendered. The preview shows seven pad rings and toggles `is-hit` from the same list. The export passes the same hits to the Video Engine's `composeVideoFrame()`, which draws the rings at `y = 0.86h`, scales the struck pad by 16%, fills it with `#FF0006`, and keeps the notation box at `0.23h–0.73h` so the two do not overlap.
 
-The browser check now asserts both layers and the logo. Last run: `hitPads: 2` at time 0, a 54-second score-length WebM, **190 red pixels** from the struck pad and **60 blue pixels** from an uploaded 32×32 logo in the exported 1920×1080 frame. The logo is drawn to the left of the titles by `composeVideoFrame()`.
+The browser check now asserts both layers and the logo. Last run: `hitPads: 2` at time 0, a 54-second score-length WebM, **183 red pixels** from the struck pad and **60 blue pixels** from an uploaded 32×32 logo in the exported 1920×1080 frame. The logo is drawn to the left of the titles, and the COUNT box is drawn from `currentCountLabel()`, by `composeVideoFrame()`.
 
-Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video Engine — **13/13**. Cache keys: `drum-studio.js?v=fe1ccbab32ef`, `notation-preview.js?v=014247cacabf`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=aebec6db26cc`, `video-encoder.js?v=fa3a405982cd`.
+Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video Engine — **13/13**. Cache keys: `drum-studio.js?v=b8e8dd7c5cc8`, `notation-preview.js?v=014247cacabf`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=72b4e5bd1b28`, `video-encoder.js?v=fa3a405982cd`.
 
 ## 2026-12-06 — Device audio check page
 

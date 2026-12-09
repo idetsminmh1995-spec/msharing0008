@@ -51,7 +51,7 @@ the strongest overlapping hit.
 - background and ink colors,
 - title one and title two,
 - an uploaded logo to the left of the titles,
-- meter and BPM metadata,
+- meter, BPM and count metadata,
 - the notation image in `0.23h–0.73h`,
 - the seven-pad drum row at `0.86h`,
 - the `page / total` label when there is more than one page.
@@ -97,3 +97,5 @@ an uploaded blue logo read back from the exported frame.
 - `rasterizeSvg()` is a pure fallback; production uses the browser SVG decoder.
 - Real-device audio route, latency, battery and memory still require a
   physical device run of `Website/Web/Web/device-audio-check.html`.
+- Count Voice 1/2 and its volume controls are not wired to R2 yet; the COUNT
+  display is wired.

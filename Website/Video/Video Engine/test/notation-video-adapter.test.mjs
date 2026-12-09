@@ -133,6 +133,7 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
     titleTwo: "M Sharing",
     meter: "4/4",
     bpm: 30,
+    countLabel: "1",
     pageNumber: 1,
     pageCount: 2,
     timeSeconds: 0,
@@ -143,7 +144,7 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
   const texts = calls.filter(([kind]) => kind === "fillText").map(([, text]) => text);
   assert.ok(texts.includes("Drum Lesson"));
   assert.ok(texts.includes("M Sharing"));
-  assert.ok(texts.includes("4/4  ·  30 BPM"));
+  assert.ok(texts.includes("4/4  ·  30 BPM  ·  Count 1"));
   assert.ok(texts.includes("1 / 2"));
   assert.ok(texts.includes("Kick"));
   assert.ok(calls.some(([kind, style]) => kind === "fill" && style === "#FF0006"));

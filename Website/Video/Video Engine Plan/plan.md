@@ -33,7 +33,7 @@ playback source.
 | --- | --- | --- |
 | `notation-video-adapter.js` | Render/layout source adapter, bounded pure SVG rasterizer, page timeline | MusicXML parsing, notation layout |
 | `drum-visuals.js` | General MIDI drum map, hit extraction, 280 ms pad fade | Audio, score timing |
-| `video-composition.js` | Title, logo, metadata, notation image, page label and drum pads on a canvas | Notation rendering, recording |
+| `video-composition.js` | Title, logo, meter/BPM/count metadata, notation image, page label and drum pads on a canvas | Notation rendering, recording |
 | `video-encoder.js` | Canvas capture, audio track attachment, frame loop, WebM blob | Composition, audio synthesis |
 | `test/notation-video-adapter.test.mjs` | Adapter, composition, encoder and publication-copy contracts | — |
 
@@ -89,6 +89,15 @@ the rasterizer is the production renderer.
 The device harness exists at `Website/Web/Web/device-audio-check.html`. A
 physical phone/tablet run is still required for audio route, latency, battery
 and memory. Headless mobile emulation validates the harness, not the device.
+
+### V6 — Count Voice controls (open)
+
+`create-video.html` has Count Voice 1/2, On/Off and a volume slider, but the
+engine does not play the R2 count recordings. The COUNT box itself is now
+drawn from `currentCountLabel()`. Decide whether Count Voice 1/2 map to
+distinct R2 folders or to one recording, then wire the chosen recordings into
+preview and export. If no product mapping exists, remove the unused controls
+rather than leaving them inert.
 
 ## 5. Acceptance criteria
 

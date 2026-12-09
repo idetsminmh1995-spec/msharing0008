@@ -1,6 +1,6 @@
 import { DRUM_PADS, activeDrumPads } from "./drum-visuals.js";
 
-const formatMetadata = (meter, bpm) => [meter, bpm ? `${bpm} BPM` : ""].filter(Boolean).join("  ·  ");
+const formatMetadata = (meter, bpm, countLabel) => [meter, bpm ? `${bpm} BPM` : "", countLabel ? `Count ${countLabel}` : ""].filter(Boolean).join("  ·  ");
 
 export function composeVideoFrame(context, options) {
   const {
@@ -13,6 +13,7 @@ export function composeVideoFrame(context, options) {
     titleTwo = "M Sharing",
     meter,
     bpm,
+    countLabel,
     notationImage = null,
     logoImage = null,
     pageNumber,
@@ -38,7 +39,7 @@ export function composeVideoFrame(context, options) {
   context.fillText(titleTwo, titleX, pad + height * 0.085);
   context.textAlign = "right";
   context.font = `600 ${Math.round(height * 0.028)}px system-ui, sans-serif`;
-  context.fillText(formatMetadata(meter, bpm) || "—", width - pad, pad);
+  context.fillText(formatMetadata(meter, bpm, countLabel) || "—", width - pad, pad);
   if (notationImage) {
     const box = { x: pad, y: height * 0.23, width: width - pad * 2, height: height * 0.5 };
     const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
