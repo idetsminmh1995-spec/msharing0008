@@ -1879,3 +1879,33 @@ Changed files: `Website/Web/Web/chord-lyrics/index.html`,
 `chord-lyrics.css`, `chord-lyrics.js`, `chord-lyrics-core.js`,
 `Website/Web/test-chord-lyrics.test.mjs`,
 `Website/Web/test-chord-lyrics-browser.mjs`, and the four navigation links.
+
+## 2026-12-09 — Music Lab instruments, Guitar tuner and metronome
+
+Created `Website/Web/Web/music-lab/` with `index.html`, `music-lab.css`,
+`music-lab.js` and `music-lab-core.js`. The Header Bar `Music Lab` links from
+the home, Create Video, Notation Lab, Notation Editor and Chord & Lyrics pages
+now point to `music-lab/index.html`.
+
+The landing page has four boxes: Guitar, Piano, Violin and Metronome. Guitar
+opens Tune and Chord boxes. Tune has six standard-tuning string cards with
+reference tones and a microphone pitch detector showing the nearest note,
+frequency, cents and tune-up/down guidance. Chord has `C G D A E Am Em Dm F
+Bm` with an SVG fretboard diagram, note list and strum playback.
+
+Piano has the same chord set, a C4–C6 keyboard with highlighted chord tones and
+tap-to-play. Violin has the same chord set plus `G3 D4 A4 E5` reference tones.
+Metronome supports BPM 20–300, six time signatures, Play/Stop, accented first
+beats and a visible beat counter.
+
+Tests:
+
+- `node --test Website/Web/test-music-lab.test.mjs` — 5/5 pass
+- `node Website/Web/test-music-lab-browser.mjs` — Chromium pass:
+  4 instrument choices, 6 guitar strings, 10 guitar chords, fretboard dots,
+  reference tone, chord playback, 25 piano keys, 4 violin strings and
+  metronome playing → idle.
+
+Changed files: `Website/Web/Web/music-lab/index.html`, `music-lab.css`,
+`music-lab.js`, `music-lab-core.js`, `Website/Web/test-music-lab.test.mjs`,
+`Website/Web/test-music-lab-browser.mjs`, and the five navigation links.

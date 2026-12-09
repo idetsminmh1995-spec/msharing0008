@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Music Lab — M Sharing</title>
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="music-lab.css?v=70f23f750b03" />
+    <script src="../theme.js" defer></script>
+    <script type="module" src="music-lab.js?v=766cfeb87389"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-shell">
+        <a class="brand" href="../index.html" aria-label="M Sharing home"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-name">M Sharing</span></a>
+        <nav class="primary-nav" aria-label="Primary navigation">
+          <ul class="nav-list">
+            <li><a class="nav-item" href="../index.html#courses">Courses</a></li>
+            <li><a class="nav-item" href="../index.html#store">Store</a></li>
+            <li><a class="nav-item" href="../create-video.html">Create Video</a></li>
+            <li><a class="nav-item" href="../notation-lab.html">Notation Lab</a></li>
+            <li><a class="nav-item" href="../chord-lyrics/index.html">Chord &amp; Lyrics</a></li>
+            <li><a class="nav-item nav-item--active" href="index.html" aria-current="page">Music Lab</a></li>
+          </ul>
+        </nav>
+        <div class="header-actions" aria-label="Global actions">
+          <button class="icon-button" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg></button>
+          <button class="icon-button" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.4A8 8 0 1 1 8.6 4 6.2 6.2 0 0 0 20 15.4Z" /></svg></button>
+          <button class="icon-button" type="button" aria-label="Change language" title="Change language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.8 9h16.4M3.8 15h16.4M12 3.5c2.1 2.3 3.2 5.1 3.2 8.5S14.1 18.2 12 20.5c-2.1-2.3-3.2-5.1-3.2-8.5S9.9 5.8 12 3.5Z" /></svg></button>
+          <button class="icon-button" type="button" aria-label="View notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.8h11l-1.2-1.8V10a4.3 4.3 0 0 0-8.6 0v5Z" /><path d="M10 19.2a2.1 2.1 0 0 0 4 0" /></svg></button>
+          <button class="icon-button" type="button" aria-label="View favorites" title="Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2S4.2 15.6 4.2 9.7A4.1 4.1 0 0 1 12 7.8a4.1 4.1 0 0 1 7.8 1.9c0 5.9-7.8 10.5-7.8 10.5Z" /></svg></button>
+          <button class="icon-button account-button" type="button" aria-label="Open account" title="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.2" /><path d="M5.8 19.2a6.2 6.2 0 0 1 12.4 0" /></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="music-page">
+      <section class="music-hero" aria-labelledby="music-lab-title">
+        <p class="eyebrow">Music Lab</p>
+        <h1 id="music-lab-title">တူရိယာနှင့် သီချင်းလေ့ကျင့်ခန်း</h1>
+        <p class="page-description">Guitar chord၊ Piano၊ Violin နှင့် Metronome ကို ရွေးပြီး လေ့ကျင့်ပါ။ Guitar ထဲမှာ ကြိုးညှိနိုင်တဲ့ Tune box နှင့် chord box ပါဝင်ပါတယ်။</p>
+      </section>
+
+      <section class="lab-grid" aria-label="Music Lab choices">
+        <button class="lab-card" type="button" data-instrument="guitar"><span class="lab-icon">G</span><span class="lab-copy"><strong>Guitar</strong><small>Tune · Chord</small></span></button>
+        <button class="lab-card" type="button" data-instrument="piano"><span class="lab-icon">P</span><span class="lab-copy"><strong>Piano</strong><small>Chord · Keyboard</small></span></button>
+        <button class="lab-card" type="button" data-instrument="violin"><span class="lab-icon">V</span><span class="lab-copy"><strong>Violin</strong><small>Chord · Strings</small></span></button>
+        <button class="lab-card" type="button" data-instrument="metronome"><span class="lab-icon">M</span><span class="lab-copy"><strong>Metronome</strong><small>BPM · Time</small></span></button>
+      </section>
+
+      <section class="instrument-panel" data-panel="guitar" hidden aria-labelledby="guitar-title">
+        <div class="panel-top">
+          <button class="back-button" type="button" data-back>← Music Lab</button>
+          <div><p class="library-kicker">Guitar</p><h2 id="guitar-title">Guitar Lab</h2></div>
+        </div>
+        <div class="instrument-grid-two">
+          <section class="tool-box" aria-labelledby="guitar-tune-title">
+            <div class="tool-heading"><div><p class="library-kicker">Tune</p><h3 id="guitar-tune-title">ကြိုးညှိ</h3></div><span class="tool-badge">E A D G B E</span></div>
+            <p class="tool-description">ကြိုးတစ်ကြိုးကို နှိပ်ပြီး reference tone နားထောင်ပါ။ Microphone ဖွင့်ပြီး လက်ရှိအသံကို cents အတိုင်း ညှိနိုင်ပါတယ်။</p>
+            <div class="string-grid" data-guitar-strings></div>
+            <div class="tuner-controls">
+              <label>ညှိမည့်ကြိုး<select data-tuner-target></select></label>
+              <button class="primary-button" type="button" data-tuner-start>Start microphone</button>
+            </div>
+            <div class="tuner-readout">
+              <strong data-tuner-note>—</strong>
+              <span data-tuner-frequency>—</span>
+              <span data-tuner-cents>—</span>
+            </div>
+            <div class="tuner-meter" aria-hidden="true"><span class="tuner-center"></span><span class="tuner-needle" data-tuner-needle></span></div>
+            <p class="tool-status" data-tuner-status role="status">Reference tone ကို နားထောင်ပါ သို့မဟုတ် microphone ဖွင့်ပါ။</p>
+          </section>
+
+          <section class="tool-box" aria-labelledby="guitar-chord-title">
+            <div class="tool-heading"><div><p class="library-kicker">Chord</p><h3 id="guitar-chord-title">Guitar Chords</h3></div><span class="tool-badge" data-guitar-chord-label>C</span></div>
+            <div class="chord-grid" data-guitar-chords></div>
+            <div class="guitar-diagram" data-guitar-diagram aria-label="Guitar chord diagram"></div>
+            <div class="chord-footer"><p class="chord-notes" data-guitar-notes></p><button class="play-button" type="button" data-guitar-play>Play chord</button></div>
+            <p class="tool-status" data-guitar-status role="status">Chord တစ်ခုကို ရွေးပါ။</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="instrument-panel" data-panel="piano" hidden aria-labelledby="piano-title">
+        <div class="panel-top">
+          <button class="back-button" type="button" data-back>← Music Lab</button>
+          <div><p class="library-kicker">Piano</p><h2 id="piano-title">Piano Lab</h2></div>
+        </div>
+        <div class="instrument-grid-two">
+          <section class="tool-box" aria-labelledby="piano-chord-title">
+            <div class="tool-heading"><div><p class="library-kicker">Chord</p><h3 id="piano-chord-title">Piano Chords</h3></div><span class="tool-badge" data-piano-chord-label>C</span></div>
+            <div class="chord-grid" data-piano-chords></div>
+            <p class="chord-notes" data-piano-notes></p>
+            <button class="play-button" type="button" data-piano-play>Play chord</button>
+            <p class="tool-status" data-piano-status role="status">Chord တစ်ခုကို ရွေးပါ။</p>
+          </section>
+          <section class="tool-box" aria-labelledby="piano-keyboard-title">
+            <div class="tool-heading"><div><p class="library-kicker">Keyboard</p><h3 id="piano-keyboard-title">C4 – C6</h3></div><span class="tool-badge">Tap a key</span></div>
+            <div class="piano-keyboard" data-piano-keyboard aria-label="Piano keyboard"></div>
+            <p class="tool-status" data-piano-key-status role="status">Key တစ်ခုကို နှိပ်ပြီး အသံနားထောင်ပါ။</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="instrument-panel" data-panel="violin" hidden aria-labelledby="violin-title">
+        <div class="panel-top">
+          <button class="back-button" type="button" data-back>← Music Lab</button>
+          <div><p class="library-kicker">Violin</p><h2 id="violin-title">Violin Lab</h2></div>
+        </div>
+        <div class="instrument-grid-two">
+          <section class="tool-box" aria-labelledby="violin-chord-title">
+            <div class="tool-heading"><div><p class="library-kicker">Chord</p><h3 id="violin-chord-title">Violin Chords</h3></div><span class="tool-badge" data-violin-chord-label>C</span></div>
+            <div class="chord-grid" data-violin-chords></div>
+            <p class="chord-notes" data-violin-notes></p>
+            <button class="play-button" type="button" data-violin-play>Play chord</button>
+            <p class="tool-status" data-violin-status role="status">Chord တစ်ခုကို ရွေးပါ။</p>
+          </section>
+          <section class="tool-box" aria-labelledby="violin-strings-title">
+            <div class="tool-heading"><div><p class="library-kicker">Strings</p><h3 id="violin-strings-title">G D A E</h3></div><span class="tool-badge">Reference tones</span></div>
+            <div class="violin-strings" data-violin-strings></div>
+            <p class="tool-status" data-violin-string-status role="status">ကြိုးတစ်ကြိုးကို နှိပ်ပြီး reference tone နားထောင်ပါ။</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="instrument-panel" data-panel="metronome" hidden aria-labelledby="metronome-title">
+        <div class="panel-top">
+          <button class="back-button" type="button" data-back>← Music Lab</button>
+          <div><p class="library-kicker">Metronome</p><h2 id="metronome-title">Metronome</h2></div>
+        </div>
+        <section class="tool-box metronome-box" aria-labelledby="metronome-controls-title" data-metronome-box>
+          <div class="tool-heading"><div><p class="library-kicker">Tempo</p><h3 id="metronome-controls-title">BPM နှင့် Time</h3></div><span class="tool-badge" data-metronome-state>Ready</span></div>
+          <div class="metronome-controls">
+            <label>BPM<input type="number" min="20" max="300" value="90" data-metronome-bpm-number /></label>
+            <input type="range" min="20" max="300" value="90" data-metronome-bpm-range aria-label="Metronome BPM" />
+            <label>Time<select data-metronome-meter><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option><option>5/4</option><option>7/8</option></select></label>
+            <button class="play-button" type="button" data-metronome-play>Play</button>
+          </div>
+          <div class="metronome-beats" data-metronome-beats aria-label="Metronome beats"></div>
+          <p class="tool-status" data-metronome-status role="status">BPM ရွေးပြီး Play နှိပ်ပါ။</p>
+        </section>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-shell">
+        <div class="footer-downloads" aria-label="Download the app">
+          <a class="footer-link footer-badge" href="#app-store" aria-label="Download on the App Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 12.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7-1.3 0-2.5.8-3.2 1.9-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.6 2 .9 0 1.3-.6 2.5-.6 1.2 0 1.5.6 2.5.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.4-.9-2.4-3.1ZM14.9 6.7c.5-.7.9-1.7.8-2.7-.8 0-1.8.5-2.4 1.2-.5.6-.9 1.6-.8 2.5.9.1 1.8-.4 2.4-1Z" /></svg><span>App Store</span></a>
+          <a class="footer-link footer-badge" href="#google-play" aria-label="Get it on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 3.8 9 8.2-9 8.2c-.3-.3-.5-.8-.5-1.4V5.2c0-.6.2-1.1.5-1.4Z" /><path d="m13.5 12 2.7-2.5 3.2 1.8c.7.4.7 1 0 1.4l-3.2 1.8L13.5 12Z" /></svg><span>Google Play</span></a>
+        </div>
+        <p class="copyright">© 2026 M Sharing</p>
+        <div class="payment-icons" aria-label="Accepted payment methods"><span class="payment-mark" aria-label="Visa">VISA</span><span class="payment-mark payment-mark--mastercard" aria-label="Mastercard">MC</span><span class="payment-mark payment-mark--wallet" aria-label="Digital wallet">PAY</span></div>
+      </div>
+    </footer>
+  </body>
+</html>

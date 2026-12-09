@@ -1097,3 +1097,50 @@ transposition, key spelling, inline chord parsing, validation, storage and the
 one-bar metronome plan. A Chromium test covers singer filtering, song
 selection, key change, count-in → playing → stop, and admin save persistence.
 The record is in `Website/Web/Web Doc/DOC.md`.
+
+## 54. Phase 3I — Music Lab instruments
+
+### Approved direction
+
+`Music Lab` is a Web route under `Website/Web/Web/music-lab/`. It presents four
+compact choices: Guitar, Piano, Violin and Metronome. Each choice opens its own
+instrument panel; the landing view remains a chooser, not a long page.
+
+### Guitar panel
+
+The Guitar panel has two boxes:
+
+- **Tune** — standard tuning `E2 A2 D3 G3 B3 E4`. Each string card plays a
+  reference tone. `Start microphone` opens the microphone, detects the played
+  pitch with autocorrelation, shows the nearest note and cents, and tells the
+  player to tune up or down toward the selected string.
+- **Chord** — ten common open/barre chords with a fretboard diagram, note list
+  and `Play chord` strum. Chords: `C G D A E Am Em Dm F Bm`.
+
+### Piano and Violin panels
+
+- Piano has the same chord set, a C4–C6 keyboard, highlighted chord notes and
+  individual key playback.
+- Violin has the same chord set, `G3 D4 A4 E5` string reference tones and chord
+  playback.
+
+### Metronome
+
+BPM (20–300), time signature (`4/4`, `3/4`, `6/8`, `2/4`, `5/4`, `7/8`),
+Play/Stop and a visible beat counter. The click is generated with Web Audio; the
+accented first beat of each bar uses a higher pitch.
+
+### Scope boundary
+
+No audio recording, microphone recording, score import, song persistence or
+account storage is added. The tuner needs microphone permission and is a
+reference/pitch aid, not a calibrated strobe tuner. The chord tables are a
+curated practice set, not a complete chord dictionary.
+
+### Implementation status — 2026-12-09
+
+Implemented and verified. Unit tests cover note frequency, nearest note and
+cents, guitar string matching, chord tables, metronome planning and synthetic
+pitch detection. A Chromium test covers the four choices, Guitar Tune/Chord,
+Piano keyboard, Violin strings and Metronome start/stop. The work record is in
+`Website/Web/Web Doc/DOC.md`.
