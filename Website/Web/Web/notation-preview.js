@@ -37,20 +37,20 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
   const measureCount = Math.max(1, ...read.score.parts.map((part) => Math.max(0, ...part.staves.map((staff) => staff.measures.length))));
   const includeHeader = options.includeHeader !== false;
   const margin = 4;
-  const denseMeasure = Math.max(0, ...read.score.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures.map((measure) => Math.max(0, ...measure.voices.map((voice) => voice.events.length))))));
-  const defaultMeasuresPerSystem = denseMeasure > 8 ? 4 : 8;
-  const measuresPerSystem = view === "page" ? 4 : Math.min(measureCount, options.maxMeasuresPerSystem ?? defaultMeasuresPerSystem);
-  const staffHeight = view === "page" ? 4 : (options.staffHeight ?? Math.max(5, Math.min(9, measuresPerSystem + 1)));
+  const measuresPerSystem = Math.min(measureCount, options.maxMeasuresPerSystem ?? 8);
+  const pageWidth = options.pageWidth ?? 80;
+  const pageHeight = options.pageHeight ?? (view === "page" ? (80 * 297) / 210 : 1200);
+  const staffHeight = options.staffHeight ?? 4;
   const layoutOptions = view === "page"
-    ? { pageWidth: 80, pageHeight: 110, margin, maxMeasuresPerSystem: measuresPerSystem, includeHeader }
+    ? { pageWidth, pageHeight, margin, staffHeight, maxMeasuresPerSystem: measuresPerSystem, includeHeader }
     : {
-        pageWidth: Math.max(80, measuresPerSystem * 24 + 8),
-        pageHeight: options.pageHeight ?? 1200,
+        pageWidth,
+        pageHeight,
         margin,
         staffHeight,
         maxMeasuresPerSystem: measuresPerSystem,
         maxSystemsPerPage: options.maxSystemsPerPage ?? 1,
-        systemGap: 4,
+        systemGap: options.systemGap ?? 6,
         includeHeader,
       };
   const layout = engine.layoutScore(read.score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });

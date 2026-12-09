@@ -1144,3 +1144,23 @@ cents, guitar string matching, chord tables, metronome planning and synthetic
 pitch detection. A Chromium test covers the four choices, Guitar Tune/Chord,
 Piano keyboard, Violin strings and Metronome start/stop. The work record is in
 `Website/Web/Web Doc/DOC.md`.
+
+## 55. Video notation must use the Editor's notation layout
+
+The Video notation band and the Notation Editor must draw the same score the
+same way. The band is allowed to package one system per video page, but it must
+not invent a different staff size, measure count, page width or header policy.
+
+The shared values are the Editor's: `pageWidth: 80`, `staffHeight: 4`,
+`maxMeasuresPerSystem: 8`, `systemGap: 6`, A4 page height for Page view, and
+`includeHeader` on. `notation-preview.js` now accepts these as options and
+defaults to them. Drum Studio passes the same options as the Editor and lets
+`trimPage` reduce a horizontal page to its one system.
+
+### Verification
+
+`test-create-video-browser.mjs` now renders the same fixture through the Video
+preview and through the Editor's `renderScore` path, then compares the first
+system's measure count, width, y and staff height, and requires the initial
+tempo text (`= 30`) in the Video SVG. Chromium passes with
+`measures: 4`, `width: 72`, `y: 16`, `staffHeight: 4` on both sides.

@@ -1909,3 +1909,29 @@ Tests:
 Changed files: `Website/Web/Web/music-lab/index.html`, `music-lab.css`,
 `music-lab.js`, `music-lab-core.js`, `Website/Web/test-music-lab.test.mjs`,
 `Website/Web/test-music-lab-browser.mjs`, and the five navigation links.
+
+## 2026-12-09 — Video notation matches the Notation Editor
+
+The Drum Video preview used its own layout numbers (`pageWidth: 200`,
+`staffHeight: 9`, up to 8 measures per system, `systemGap: 4`) while the
+Notation Editor used the Engine defaults (`pageWidth: 80`, `staffHeight: 4`,
+`maxMeasuresPerSystem: 8`, `systemGap: 6`, A4 page). For
+`drum-44-30.musicxml` that produced six measures and a nine-space staff in the
+video against four measures and a four-space staff in the Editor.
+
+`notation-preview.js` now accepts `pageWidth`, `staffHeight`,
+`maxMeasuresPerSystem`, `systemGap` and `pageHeight` and defaults to the
+Editor values. `drum-studio.js` no longer suppresses the score header, so the
+initial tempo mark is drawn, and it uses the same layout as
+`notation-engine.renderScore`. The Video still packages one system per page in
+Horizontal view and trims the page to that system.
+
+Verified in Chromium: the first system is `4` measures, `72` wide, at `y: 16`,
+with a `4`-space staff in both the Video preview and the Editor, and the Video
+SVG contains the `= 30` tempo text. The Create Video suite passes, including a
+band height of 455 px and a 1920×1080 preview; the screenshot is
+`/tmp/create-video-preview.png`.
+
+Changed: `Website/Web/Web/notation-preview.js`, `Website/Web/Web/drum-studio.js`,
+`Website/Web/Web/create-video.html` cache keys, and
+`Website/Web/test-create-video-browser.mjs`.

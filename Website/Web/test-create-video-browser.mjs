@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
@@ -14,7 +14,7 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     const path = normalize(join(root, decodeURIComponent(url.pathname)));
     if (!path.startsWith(root)) { response.writeHead(403); response.end(); return; }
-    const body = await readFile(path);
+    const body = url.pathname === '/fixture.musicxml' ? await readFile(fixture) : await readFile(path);
     response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'access-control-allow-origin': '*' });
     response.end(body);
   } catch (error) {
@@ -60,6 +60,24 @@ try {
   await send('DOM.enable');
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(await evaluate('location.hash'), '#drum');
+  const parity = await evaluate(`(async () => {
+    const source = await (await fetch('/fixture.musicxml')).text();
+    const previewModule = await import('/notation-preview.js');
+    const preview = await previewModule.renderMusicXmlPreview(source, 'horizontal', { trimPage: true });
+    const engine = globalThis.MSharingNotationEngine;
+    const glyphs = engine.createGlyphLibrary(await (await fetch('/Bravura.otf')).arrayBuffer());
+    const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: 'fixture.musicxml' });
+    const editor = engine.renderScore(read.score, { glyphs, title: 'fixture', layout: { pageWidth: 80, pageHeight: (80 * 297) / 210 } });
+    const firstSystem = (layout) => {
+      const system = layout.systems[0];
+      const staff = layout.staves[0];
+      return { measures: system.measureIndexes.length, width: system.width, y: system.y, staffHeight: staff.height };
+    };
+    return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30') };
+  })()`);
+  assert.deepEqual(parity.video, parity.editor, 'the video system must use the editor geometry');
+  assert.equal(parity.tempo, true, 'the initial tempo must be drawn in the video notation');
+
   const document = (await send('DOM.getDocument')).result.root;
   const nodeId = (await send('DOM.querySelector', { nodeId: document.nodeId, selector: '[data-musicxml-input]' })).result.nodeId;
   await send('DOM.setFileInputFiles', { nodeId, files: [fixture] });
@@ -118,6 +136,8 @@ try {
   assert.ok(previewInk.bandHeight > 220, `the notation should be large inside the band, got ${previewInk.bandHeight}px tall`);
   assert.ok(previewInk.cursorRed > 100, `the red cursor should be visible in the band, got ${previewInk.cursorRed} red pixels`);
   assert.ok(previewInk.cursorHeight > 80, `the cursor should frame the staff, got ${previewInk.cursorHeight}px tall`);
+  const previewPng = await evaluate('document.querySelector("[data-preview-canvas]").toDataURL("image/png")');
+  await writeFile('/tmp/create-video-preview.png', Buffer.from(previewPng.split(',')[1], 'base64'));
   const firstCursorX = await evaluate('document.querySelector("[data-preview-canvas]").dataset.cursorX');
   assert.ok(firstCursorX, 'the preview should report the cursor position');
   await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "25"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
