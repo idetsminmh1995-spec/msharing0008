@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Create Video — M Sharing</title>
-    <link rel="stylesheet" href="styles.css?v=2026-12-07v" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-07w" />
     <script src="theme.js" defer></script>
     <script src="notation-engine-public.js?v=7893653197f2"></script>
-    <script type="module" src="drum-studio.js?v=b8e8dd7c5cc8"></script>
+    <script type="module" src="drum-studio.js?v=d64c0cae769b"></script>
   </head>
   <body>
     <header class="site-header">
@@ -79,30 +79,7 @@
           <section class="preview-panel" aria-labelledby="preview-title">
             <div class="panel-heading"><h2 id="preview-title">Preview Video</h2><span class="panel-kicker" data-preview-ratio>16:9</span></div>
             <div class="preview-stage" data-preview-stage>
-              <div class="preview-title-strip" aria-label="Video title and metadata">
-                <div class="preview-identity">
-                  <div class="preview-logo-placeholder" role="img" aria-label="Drum logo placeholder">
-                    <svg class="preview-drum-mark" viewBox="0 0 64 64" aria-hidden="true">
-                      <ellipse cx="32" cy="17" rx="21" ry="8" />
-                      <path d="M11 17v27c0 5 9 9 21 9s21-4 21-9V17" />
-                      <path d="M11 30c0 5 9 9 21 9s21-4 21-9M11 43c0 5 9 9 21 9s21-4 21-9M22 13l20 8M42 13 22 21" />
-                    </svg>
-                  </div>
-                  <div class="preview-titles">
-                    <span class="preview-title-primary" data-preview-title-one>Title 1</span>
-                    <span class="preview-title-secondary" data-preview-title-two>Title 2</span>
-                  </div>
-                </div>
-                <div class="preview-metadata" aria-label="Time, BPM, and Counts">
-                  <div class="preview-metadata-card"><span class="preview-metadata-label">Time</span><span class="preview-metadata-value" data-preview-meter>—</span></div>
-                  <div class="preview-metadata-card"><span class="preview-metadata-label">BPM</span><span class="preview-metadata-value" data-preview-bpm>—</span></div>
-                  <div class="preview-metadata-card"><span class="preview-metadata-label">Counts</span><span class="preview-metadata-value" data-preview-counts>—</span></div>
-                </div>
-              </div>
-              <div class="preview-notation" data-notation-preview hidden role="region" aria-label="MusicXML notation preview"></div>
-              <div class="preview-drum-pads" aria-hidden="true">
-                <span data-drum-pad="0">Kick</span><span data-drum-pad="1">Snare</span><span data-drum-pad="2">Hi-Hat</span><span data-drum-pad="3">Tom</span><span data-drum-pad="4">Crash</span><span data-drum-pad="5">Ride</span><span data-drum-pad="6">Perc</span>
-              </div>
+              <canvas class="preview-canvas" data-preview-canvas width="1920" height="1080" aria-label="Video preview"></canvas>
             </div>
             <div class="preview-controls" aria-label="Preview video controls"><button class="preview-control" type="button" data-preview-play aria-label="Play preview">Play</button><input class="preview-progress" data-preview-progress type="range" min="0" max="100" value="0" aria-label="Preview video timeline" /><span class="preview-time" data-preview-time>0:00</span><button class="preview-control" type="button" data-preview-fullscreen aria-label="View preview full screen">Full screen</button></div>
             <div class="studio-actions"><button class="primary-button" type="button" data-generate-video>Generate Video</button><button class="secondary-button" type="button" data-download-video disabled>Download video</button><button class="small-button" type="button" data-cancel-studio>Cancel</button></div>

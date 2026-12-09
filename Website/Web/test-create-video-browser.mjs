@@ -71,13 +71,38 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert.match(preview, /Notation preview rendered/);
+  assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").width'), 1920);
+  assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").height'), 1080);
   await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "0"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
-  const hitPads = await evaluate('document.querySelectorAll(".preview-drum-pads .is-hit").length');
+  const hitPads = await evaluate('document.querySelector("[data-preview-canvas]").dataset.activePads.split("").filter((value) => value === "1").length');
   assert.ok(hitPads > 0, "the first drum hit should light a preview pad");
+  const previewInk = await evaluate(`(() => {
+    const canvas = document.querySelector("[data-preview-canvas]");
+    const context = canvas.getContext("2d");
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let ink = 0;
+    for (let index = 0; index < data.length; index += 16) {
+      if (data[index] > 80 || data[index + 1] > 80 || data[index + 2] > 80) ink += 1;
+    }
+    return ink;
+  })()`);
+  assert.ok(previewInk > 1000, `the canvas preview should show notation ink, got ${previewInk}`);
+  await evaluate('document.querySelector("[data-preview-play]").click()');
+  let playStatus = '';
+  let playTime = '0:00';
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    playStatus = await evaluate('document.querySelector("[data-studio-status]").textContent');
+    playTime = await evaluate('document.querySelector("[data-preview-time]").textContent');
+    if (/playing/.test(playStatus) && playTime !== '0:00') break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  assert.match(playStatus, /playing/);
+  assert.notEqual(playTime, '0:00');
+  await evaluate('document.querySelector("[data-preview-play]").click()');
   await evaluate('(() => { const select = [...document.querySelectorAll("select[data-field]")].find((item) => item.dataset.field === "notation-view"); select.value = "page"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
   let pages = 0;
   for (let attempt = 0; attempt < 80; attempt += 1) {
-    pages = await evaluate('document.querySelectorAll(".preview-notation-page").length');
+    pages = Number(await evaluate('document.querySelector("[data-preview-canvas]").dataset.pageCount'));
     const status = await evaluate('document.querySelector("[data-studio-status]").textContent');
     if (pages > 1 && /Page, 2 pages/.test(status)) break;
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -98,10 +123,10 @@ try {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    if (await evaluate('Boolean(document.querySelector("[data-preview-logo]"))')) break;
+    if (await evaluate('document.querySelector("[data-preview-canvas]").dataset.hasLogo === "true"')) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  assert.equal(await evaluate('Boolean(document.querySelector("[data-preview-logo]"))'), true);
+  assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").dataset.hasLogo'), 'true');
   await evaluate('document.querySelector("[data-generate-video]").click()');
   let status = '';
   for (let attempt = 0; attempt < 500; attempt += 1) {
@@ -150,7 +175,7 @@ try {
   })()`);
   assert.ok(visual.redPixels > 0, "the exported frame should show a red drum hit");
   assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
-  console.log(JSON.stringify({ pages, hitPads, status, blob, visual }, null, 2));
+  console.log(JSON.stringify({ pages, hitPads, previewInk, playTime, previewCanvas: { width: 1920, height: 1080 }, status, blob, visual }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');

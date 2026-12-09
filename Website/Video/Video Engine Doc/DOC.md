@@ -56,7 +56,8 @@ the strongest overlapping hit.
 - the seven-pad drum row at `0.86h`,
 - the `page / total` label when there is more than one page.
 
-Web and export call this same function.
+Web preview and export call this same function at the export's own canvas
+size, so the notation is not scaled differently between them.
 
 ### `video-encoder.js`
 
@@ -89,11 +90,12 @@ browser check pass, device harness pass. The Create Video check records two
 pages with VP9 and Opus, a 54-second score-length clip, a struck drum pad and
 an uploaded blue logo read back from the exported frame.
 
-## Limits
+## Limits and preview contract
 
 - Export duration follows the canonical score; a score longer than 60 s is capped and the UI states the cap.
-- The DOM preview is Web layout. Video Engine owns the canvas frame
-  composition, not the preview DOM.
+- The preview is a canvas at the export size, drawn by the same
+  `composeVideoFrame()` call as the recording. Preview and export therefore
+  share notation size, placement, logo, count and drum-pad geometry.
 - `rasterizeSvg()` is a pure fallback; production uses the browser SVG decoder.
 - Real-device audio route, latency, battery and memory still require a
   physical device run of `Website/Web/Web/device-audio-check.html`.

@@ -39,22 +39,15 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   const preview = {
     stage: page.querySelector("[data-preview-stage]"),
     ratioLabel: page.querySelector("[data-preview-ratio]"),
-    titleOne: page.querySelector("[data-preview-title-one]"),
-    titleTwo: page.querySelector("[data-preview-title-two]"),
-    meter: page.querySelector("[data-preview-meter]"),
-    bpm: page.querySelector("[data-preview-bpm]"),
-    counts: page.querySelector("[data-preview-counts]"),
+    canvas: page.querySelector("[data-preview-canvas]"),
     play: page.querySelector("[data-preview-play]"),
     progress: page.querySelector("[data-preview-progress]"),
     time: page.querySelector("[data-preview-time]"),
     fullscreen: page.querySelector("[data-preview-fullscreen]"),
-    notation: page.querySelector("[data-notation-preview]"),
-    drumPads: [...page.querySelectorAll("[data-drum-pad]")]
   };
+  const previewContext = preview.canvas?.getContext("2d");
   const musicXmlName = page.querySelector("[data-musicxml-name]");
   const logoInput = page.querySelector("[data-logo-input]");
-  const logoBox = page.querySelector(".preview-logo-placeholder");
-  const logoMark = logoBox?.querySelector(".preview-drum-mark");
   const logoName = logoInput?.closest(".file-control")?.querySelector("strong");
   const musicXmlInput = page.querySelector("[data-musicxml-input]");
   const status = page.querySelector("[data-studio-status]");
@@ -71,6 +64,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   let currentNotationDocument = null;
   let currentNotationSvg = null;
   let currentNotationPages = null;
+  let currentNotationImages = [];
   let currentDrumHits = [];
   let currentScoreDurationSeconds = 0;
   let generatedVideoUrl = null;
@@ -88,14 +82,6 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
   const setText = (target, value, fallback = "—") => {
     if (target) target.textContent = value || fallback;
-  };
-
-  const syncTitle = (target, textField, sizeField, colorField, fallback) => {
-    setText(target, textField?.value, fallback);
-    if (!target) return;
-    const size = Number(sizeField?.value);
-    if (Number.isFinite(size) && size > 0) target.style.fontSize = `${size}px`;
-    if (colorField?.value) target.style.color = colorField.value;
   };
 
   const countPattern = (beatCount, mode) => {
@@ -160,34 +146,31 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     currentNotationDocument = null;
     currentNotationSvg = null;
     currentNotationPages = null;
+    currentNotationImages = [];
     currentDrumHits = [];
     currentScoreDurationSeconds = 0;
-    preview.notation?.replaceChildren();
-    if (preview.notation) preview.notation.hidden = true;
+    if (preview.canvas) preview.canvas.dataset.pageCount = "0";
+    drawPreviewFrame(0);
     setNotationDiagnostics();
   };
 
   const renderCurrentNotation = async () => {
-    if (!preview.notation || !currentMusicXmlSource) {
+    if (!currentMusicXmlSource) {
       clearNotationPreview();
       return;
     }
 
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
-    preview.notation.dataset.layout = view;
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
       const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink, includeHeader: false });
       setNotationDiagnostics(result.diagnostics);
-      preview.notation.replaceChildren();
       if (!result.score) {
-        preview.notation.hidden = true;
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";
         if (status) status.textContent = `${metadataStatusMessage()} Notation preview unavailable: ${reason}`;
         return;
       }
       if (result.pages.length === 0) {
-        preview.notation.hidden = true;
         if (status) status.textContent = `${metadataStatusMessage()} No notation measures were found to display.`;
         return;
       }
@@ -195,11 +178,11 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       currentNotationDocument = result.score;
       currentNotationPages = result.pages;
       currentNotationSvg = result.pages[0]?.svg ?? null;
+      currentNotationImages = await Promise.all(result.pages.map((pageResult) => loadSvgImage(pageResult.svg)));
       const metadata = scoreMetadata(result.score);
       currentMeter = metadata.timeSignature;
       currentBpm = metadata.bpm;
       updateCountOptions(currentMeter?.beatCount || 4);
-      syncPreview();
       try {
         const playback = buildPlaybackEvents(result.score, { defaultTempoBpm: Number(currentBpm) || undefined });
         currentDrumHits = drumHitsFromEvents(playback.events);
@@ -208,24 +191,9 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
         currentDrumHits = [];
         currentScoreDurationSeconds = 0;
       }
-
-      const fragment = document.createDocumentFragment();
-      for (const pageResult of result.pages) {
-        const svgDocument = new DOMParser().parseFromString(pageResult.svg, "image/svg+xml");
-        const svgElement = svgDocument.documentElement;
-        if (svgElement?.localName !== "svg" || svgDocument.getElementsByTagName("parsererror").length > 0) {
-          throw new Error("The Notation Engine returned an invalid SVG preview.");
-        }
-        const pageElement = document.createElement("div");
-        pageElement.className = "preview-notation-page";
-        pageElement.setAttribute("role", "group");
-        pageElement.setAttribute("aria-label", `Page ${pageResult.pageIndex + 1} of ${result.pages.length}`);
-        pageElement.append(document.importNode(svgElement, true));
-        fragment.append(pageElement);
-      }
-      preview.notation.replaceChildren(fragment);
-      preview.notation.hidden = false;
-      preview.notation.setAttribute("aria-label", `MusicXML notation preview, ${view} layout`);
+      previewDurationSeconds = Math.max(2.5, currentScoreDurationSeconds || 2.5);
+      playbackElapsedSeconds = 0;
+      syncPreview();
 
       const errorCount = result.diagnostics.filter((item) => item.severity === "error").length;
       const warningCount = result.diagnostics.filter((item) => item.severity === "warning").length;
@@ -240,8 +208,6 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
         message: error?.message || "The notation preview could not be rendered.",
       };
       setNotationDiagnostics([diagnostic]);
-      preview.notation.replaceChildren();
-      preview.notation.hidden = true;
       if (status) status.textContent = `${metadataStatusMessage()} Notation preview unavailable: ${diagnostic.message}`;
     }
   };
@@ -249,16 +215,18 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   const syncPreview = () => {
     const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
     setText(preview.ratioLabel, fields.ratio?.value || "16:9");
-    syncTitle(preview.titleOne, fields.titleOne, fields.titleOneSize, fields.titleOneColor, "Title 1");
-    syncTitle(preview.titleTwo, fields.titleTwo, fields.titleTwoSize, fields.titleTwoColor, "Title 2");
-    setText(preview.meter, currentMeter?.display);
-    setText(preview.bpm, currentBpm);
-    updatePreviewTime();
-    if (preview.stage && fields.color?.value) {
-      const isWhite = fields.color.value === "white";
+    if (preview.stage) {
+      const isWhite = fields.color?.value === "white";
       preview.stage.style.setProperty("--preview-color", isWhite ? "#FFFFFF" : "#000000");
       preview.stage.style.setProperty("--preview-foreground", isWhite ? "#202020" : "#FFFFFF");
+      preview.stage.dataset.videoRatio = fields.ratio?.value || "16:9";
+      preview.stage.style.aspectRatio = `${ratio.width} / ${ratio.height}`;
     }
+    if (preview.canvas && (preview.canvas.width !== ratio.width || preview.canvas.height !== ratio.height)) {
+      preview.canvas.width = ratio.width;
+      preview.canvas.height = ratio.height;
+    }
+    updatePreviewTime();
   };
 
   const videoBackground = () => (fields.color?.value === "white" ? "#FFFFFF" : "#000000");
@@ -310,7 +278,9 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       const sources = pages.map((page) => createNotationVideoSource({ render: { svg: page.svg } }));
       const duration = resolveVideoDuration(currentScoreDurationSeconds, { maxSeconds: 60 });
       const timeline = createNotationVideoTimeline({ pages: sources }, { durationSeconds: duration.durationSeconds });
-      const images = await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
+      const images = currentNotationImages.length === pages.length
+        ? currentNotationImages
+        : await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
       const canvas = document.createElement("canvas");
       canvas.width = ratio.width;
       canvas.height = ratio.height;
@@ -457,29 +427,17 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
   logoInput?.addEventListener("change", () => {
     const file = logoInput.files?.[0];
-    if (!file || !logoBox) return;
+    if (!file) return;
 
     const nextLogoUrl = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
-      let logoPreview = logoBox.querySelector("[data-preview-logo]");
-      if (!logoPreview) {
-        logoPreview = document.createElement("img");
-        logoPreview.className = "preview-logo-image";
-        logoPreview.dataset.previewLogo = "";
-        logoBox.prepend(logoPreview);
-      }
-
       const previousLogoUrl = currentLogoUrl;
-      logoPreview.src = nextLogoUrl;
-      logoPreview.alt = file.name;
       currentLogoImage = image;
       currentLogoUrl = nextLogoUrl;
       if (previousLogoUrl) URL.revokeObjectURL(previousLogoUrl);
-      logoMark?.remove();
-      logoBox.classList.add("has-custom-logo");
-      logoBox.setAttribute("aria-label", `Uploaded logo: ${file.name}`);
       if (logoName) logoName.textContent = file.name;
+      syncPreview();
       if (status) status.textContent = "Logo shown in the preview and video export.";
     };
     image.onerror = () => {
@@ -497,15 +455,15 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   });
 
 
-  const previewDurationSeconds = 60;
+  let previewDurationSeconds = 60;
   let previewTimer;
   let playbackElapsedSeconds = 0;
   let playbackStartedAt = null;
 
-  const getPlaybackElapsedSeconds = () => {
-    const elapsed = playbackElapsedSeconds + (playbackStartedAt === null ? 0 : (performance.now() - playbackStartedAt) / 1000);
-    return elapsed % previewDurationSeconds;
-  };
+  const getPlaybackElapsedSeconds = () => Math.min(
+    previewDurationSeconds,
+    playbackElapsedSeconds + (playbackStartedAt === null ? 0 : (performance.now() - playbackStartedAt) / 1000),
+  );
 
   const currentCountLabel = (elapsedSeconds) => {
     const bpm = Number(currentBpm);
@@ -522,20 +480,41 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     return subdivisionIndex === 0 ? String(beatNumber) : labels[subdivisionIndex - 1];
   };
 
-  const updateDrumPads = (elapsedSeconds) => {
+  const drawPreviewFrame = (elapsedSeconds = 0) => {
+    if (!preview.canvas || !previewContext) return;
+    const ratio = ratios[fields.ratio?.value] || ratios["16:9"];
+    if (preview.canvas.width !== ratio.width || preview.canvas.height !== ratio.height) {
+      preview.canvas.width = ratio.width;
+      preview.canvas.height = ratio.height;
+    }
+    const pageCount = currentNotationImages.length;
+    const pageIndex = pageCount > 1
+      ? Math.min(pageCount - 1, Math.floor(Math.max(0, elapsedSeconds) / (previewDurationSeconds / pageCount)))
+      : 0;
+    drawVideoFrame(
+      previewContext,
+      ratio.width,
+      ratio.height,
+      currentNotationImages[pageIndex] ?? null,
+      pageCount > 1 ? pageIndex + 1 : undefined,
+      pageCount || undefined,
+      elapsedSeconds,
+    );
     const intensities = activeDrumPads(currentDrumHits, elapsedSeconds);
-    preview.drumPads.forEach((pad, index) => pad.classList.toggle("is-hit", (intensities[index] ?? 0) > 0.01));
+    preview.canvas.dataset.activePads = intensities.map((intensity) => (intensity > 0.01 ? "1" : "0")).join("");
+    preview.canvas.dataset.hasLogo = currentLogoImage ? "true" : "false";
+    preview.canvas.dataset.pageCount = String(pageCount);
+    preview.canvas.dataset.pageIndex = String(pageIndex);
   };
 
   const updatePreviewTime = (elapsedSeconds = getPlaybackElapsedSeconds()) => {
     const seconds = Math.floor(elapsedSeconds);
     if (preview.time) preview.time.textContent = `0:${String(seconds).padStart(2, "0")}`;
-    setText(preview.counts, currentCountLabel(elapsedSeconds));
-    updateDrumPads(elapsedSeconds);
+    drawPreviewFrame(elapsedSeconds);
   };
 
   preview.progress?.addEventListener("input", () => {
-    playbackElapsedSeconds = Number(preview.progress.value || 0) * 0.6;
+    playbackElapsedSeconds = Number(preview.progress.value || 0) / 100 * previewDurationSeconds;
     if (playbackStartedAt !== null) playbackStartedAt = performance.now();
     if (soundEngine && currentNotationDocument) {
       try { soundEngine.seek(playbackElapsedSeconds); } catch { /* Audio may still be loading. */ }
@@ -563,6 +542,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       return;
     }
 
+    if (playbackElapsedSeconds >= previewDurationSeconds - 0.05) playbackElapsedSeconds = 0;
     if (preview.play) preview.play.disabled = true;
     if (status) status.textContent = "Loading the selected Sound Engine model...";
     try {
@@ -583,7 +563,18 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       previewTimer = window.setInterval(() => {
         if (!preview.progress) return;
         const elapsed = getPlaybackElapsedSeconds();
-        preview.progress.value = String(Math.floor(elapsed / 0.6));
+        preview.progress.value = String(Math.min(100, Math.round(elapsed / previewDurationSeconds * 100)));
+        if (elapsed >= previewDurationSeconds) {
+          playbackElapsedSeconds = previewDurationSeconds;
+          playbackStartedAt = null;
+          soundEngine?.pause();
+          preview.stage?.classList.remove("is-playing");
+          if (preview.play) {
+            preview.play.textContent = "Play";
+            preview.play.setAttribute("aria-label", "Play preview");
+          }
+          window.clearInterval(previewTimer);
+        }
         updatePreviewTime(elapsed);
       }, 40);
     } catch (error) {
