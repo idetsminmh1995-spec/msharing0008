@@ -1,4 +1,4 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=014247cacabf";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=8b60a5eb7c5c";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
 import { composeVideoFrame } from "./video-composition.js?v=3fc215036c7b";
@@ -160,7 +160,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
-      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink, includeHeader: false });
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink, includeHeader: false, trimPage: true });
       setNotationDiagnostics(result.diagnostics);
       if (!result.score) {
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";

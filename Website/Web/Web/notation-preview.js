@@ -36,20 +36,29 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
 
   const measureCount = Math.max(1, ...read.score.parts.map((part) => Math.max(0, ...part.staves.map((staff) => staff.measures.length))));
   const includeHeader = options.includeHeader !== false;
+  const measuresPerSystem = view === "page" ? 4 : Math.min(measureCount, options.maxMeasuresPerSystem ?? 6);
   const layoutOptions = view === "page"
-    ? { pageWidth: 80, pageHeight: 110, margin: 4, maxMeasuresPerSystem: 4, includeHeader }
+    ? { pageWidth: 80, pageHeight: 110, margin: 4, maxMeasuresPerSystem: measuresPerSystem, includeHeader }
     : {
-        pageWidth: Math.max(80, measureCount * 24 + 8),
-        pageHeight: 60,
+        pageWidth: Math.max(80, measuresPerSystem * 24 + 8),
+        pageHeight: 1200,
         margin: 4,
-        maxMeasuresPerSystem: measureCount,
-        systemGap: 0,
+        maxMeasuresPerSystem: measuresPerSystem,
+        systemGap: 4,
         includeHeader,
       };
   const layout = engine.layoutScore(read.score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
-  const pages = layout.pages.map((page) => ({
+  const trimmedPages = layout.pages.map((page) => {
+    if (view === "page" || options.trimPage !== true) return page;
+    const systems = layout.systems.filter((system) => system.pageIndex === page.index);
+    if (systems.length === 0) return page;
+    const contentBottom = Math.max(...systems.map((system) => system.y + system.height));
+    return { ...page, height: Math.min(page.height, contentBottom + 6) };
+  });
+  const trimmedLayout = { ...layout, pages: trimmedPages };
+  const pages = trimmedLayout.pages.map((page) => ({
     pageIndex: page.index,
-    svg: engine.renderPageSvg(layout, page.index, { glyphs, title: "Drum Studio notation", ...(options.ink === undefined ? {} : { ink: options.ink }) }),
+    svg: engine.renderPageSvg(trimmedLayout, page.index, { glyphs, title: "Drum Studio notation", ...(options.ink === undefined ? {} : { ink: options.ink }) }),
   }));
 
   return {

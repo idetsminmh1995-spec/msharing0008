@@ -100,3 +100,21 @@ borders and an uploaded blue logo read back from the exported frame.
   physical device run of `Website/Web/Web/device-audio-check.html`.
 - Count Voice 1/2 and its volume controls are not wired to R2 yet; the COUNT
   display is wired.
+
+## 2026-12-06 — Video Preview notation is large enough to read
+
+The Drum Studio preview was fitting a 24-measure score as one long system, so
+the staff occupied only about 25 px of a 1080 px frame. The video preview now
+wraps Horizontal notation at six measures per system and trims the page to the
+last system's bottom plus 6 units. The four resulting systems fill the notation
+band, and the page image no longer carries hundreds of empty vertical units.
+
+Measured on `drum-44-30.musicxml` at 1920×1080: notation ink rose from
+**11,780** sampled pixels to **34,997**, and the preview shows four readable
+systems (measures 1, 7, 13 and 19 start each row). Page view keeps its
+four-measure systems and page breaks.
+
+The notation engine still owns layout and rendering; `notation-preview.js`
+only chooses the video layout options and crops the rendered page.
+`drum-studio.js` passes `trimPage: true`. Cache keys:
+`notation-preview.js?v=8b60a5eb7c5c`, `drum-studio.js?v=fa62ad329afc`.

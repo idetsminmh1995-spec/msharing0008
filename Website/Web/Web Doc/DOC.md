@@ -1813,3 +1813,19 @@ Verification: Notation Engine **183/183**, Sound Engine **57/57**, Writer
 workspace **20/20**. Pages load
 `notation-engine-public.js?v=406d93c08f40` and
 `notation-editor.js?v=64c2cf422a9b`.
+
+## 2026-12-06 — Video Preview notation uses six-measure systems
+
+The Drum Studio Horizontal preview used to render every measure on one system.
+A 24-measure score therefore scaled the staff down to about 25 px tall. The
+video preview now wraps at six measures per system and trims the rendered page
+to the last system's bottom plus 6 units; the page is then scaled into the
+notation band.
+
+On `drum-44-30.musicxml` the preview canvas went from **11,780** notation-ink
+samples to **34,997**, with four rows beginning at measures 1, 7, 13 and 19.
+Page view is unchanged: four measures per system and two pages for this file.
+
+`notation-preview.js` still calls only Notation Engine layout and render APIs.
+`drum-studio.js` passes `trimPage: true`. Cache keys:
+`notation-preview.js?v=8b60a5eb7c5c`, `drum-studio.js?v=fa62ad329afc`.

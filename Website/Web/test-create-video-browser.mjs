@@ -87,7 +87,7 @@ try {
     }
     return ink;
   })()`);
-  assert.ok(previewInk > 1000, `the canvas preview should show notation ink, got ${previewInk}`);
+  assert.ok(previewInk > 30000, `the canvas preview should show a large notation band, got ${previewInk} ink samples`);
   await evaluate('document.querySelector("[data-preview-play]").click()');
   let playStatus = '';
   let playTime = '0:00';
