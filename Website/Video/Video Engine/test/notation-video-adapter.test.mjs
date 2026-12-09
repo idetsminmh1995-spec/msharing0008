@@ -117,7 +117,7 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
   const context = {
     fillStyle: "", strokeStyle: "", globalAlpha: 1, lineWidth: 1, font: "", textAlign: "", textBaseline: "",
     fillRect: (...args) => calls.push(["fillRect", ...args]),
-    fillText: (text, x, y) => calls.push(["fillText", text, x, y]),
+    fillText(text, x, y) { calls.push(["fillText", text, x, y, this.fillStyle, this.font]); },
     drawImage: (...args) => calls.push(["drawImage", ...args]),
     beginPath: () => {},
     arc: (...args) => calls.push(["arc", ...args]),
@@ -131,6 +131,10 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
     height: 1080,
     titleOne: "Drum Lesson",
     titleTwo: "M Sharing",
+    titleOneSize: 24,
+    titleTwoSize: 11,
+    titleOneColor: "#00ff00",
+    titleTwoColor: "#0000ff",
     meter: "4/4",
     bpm: 30,
     countLabel: "1",
@@ -154,6 +158,10 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
   assert.equal(images[0][3], 1920 * 0.045);
   const title = calls.find(([kind, text]) => kind === "fillText" && text === "Drum Lesson");
   assert.ok(title[2] > 1920 * 0.045);
+  assert.equal(title[4], "#00ff00");
+  assert.match(title[5], /^700 65px/);
+  const subtitle = calls.find(([kind, text]) => kind === "fillText" && text === "M Sharing");
+  assert.equal(subtitle[4], "#0000ff");
 });
 
 test("recordCanvasVideo drives the frame loop and adds the audio track", async () => {

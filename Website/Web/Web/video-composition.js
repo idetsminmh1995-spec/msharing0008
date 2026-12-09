@@ -11,6 +11,10 @@ export function composeVideoFrame(context, options) {
     accent = "#FF0006",
     titleOne = "Drum Performance",
     titleTwo = "M Sharing",
+    titleOneSize = 24,
+    titleTwoSize = 11,
+    titleOneColor,
+    titleTwoColor,
     meter,
     bpm,
     countLabel,
@@ -31,12 +35,16 @@ export function composeVideoFrame(context, options) {
     context.drawImage(logoImage, pad, pad, logoSize, logoSize);
     titleX = pad + logoSize + width * 0.012;
   }
+  const titleOnePx = Math.max(8, Math.round(height * titleOneSize / 400));
+  const titleTwoPx = Math.max(6, Math.round(height * titleTwoSize / 400));
   context.textAlign = "left";
   context.textBaseline = "top";
-  context.font = `700 ${Math.round(height * 0.065)}px system-ui, sans-serif`;
+  context.fillStyle = titleOneColor || ink;
+  context.font = `700 ${titleOnePx}px system-ui, sans-serif`;
   context.fillText(titleOne, titleX, pad);
-  context.font = `600 ${Math.round(height * 0.03)}px system-ui, sans-serif`;
-  context.fillText(titleTwo, titleX, pad + height * 0.085);
+  context.fillStyle = titleTwoColor || ink;
+  context.font = `600 ${titleTwoPx}px system-ui, sans-serif`;
+  context.fillText(titleTwo, titleX, pad + titleOnePx + height * 0.012);
   context.textAlign = "right";
   context.font = `600 ${Math.round(height * 0.028)}px system-ui, sans-serif`;
   context.fillText(formatMetadata(meter, bpm, countLabel) || "—", width - pad, pad);

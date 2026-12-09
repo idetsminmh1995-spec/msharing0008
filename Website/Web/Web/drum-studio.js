@@ -2,7 +2,7 @@ import { renderMusicXmlPreview } from "./notation-preview.js?v=014247cacabf";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
 import { activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js?v=169521697db9";
-import { composeVideoFrame } from "./video-composition.js?v=72b4e5bd1b28";
+import { composeVideoFrame } from "./video-composition.js?v=2b4f2e90c6cc";
 import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
 (() => {
@@ -248,6 +248,10 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       ink: videoInk(),
       titleOne: fields.titleOne?.value || "Drum Performance",
       titleTwo: fields.titleTwo?.value || "M Sharing",
+      titleOneSize: Number(fields.titleOneSize?.value) || 24,
+      titleTwoSize: Number(fields.titleTwoSize?.value) || 11,
+      titleOneColor: fields.titleOneColor?.value,
+      titleTwoColor: fields.titleTwoColor?.value,
       meter: currentMeter?.display,
       bpm: currentBpm,
       countLabel: currentCountLabel(timeSeconds),

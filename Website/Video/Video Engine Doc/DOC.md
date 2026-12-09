@@ -49,7 +49,7 @@ the strongest overlapping hit.
 `composeVideoFrame(context, options)` draws:
 
 - background and ink colors,
-- title one and title two,
+- title one and title two at the host-selected size and color,
 - an uploaded logo to the left of the titles,
 - meter, BPM and count metadata,
 - the notation image in `0.23h–0.73h`,

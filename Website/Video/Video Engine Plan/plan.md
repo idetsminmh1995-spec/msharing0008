@@ -97,6 +97,7 @@ so the notation was a different size in the video. The preview stage is now a
 1920×1080 (or 1080×1920 / 1080×1080) canvas drawn by the same
 `composeVideoFrame()` call as the export. Play advances the same page timeline,
 drum hits and count label on that canvas, so what is seen is what is recorded.
+Title size and color controls feed the same composition call.
 
 ### V6 — Count Voice controls (open)
 

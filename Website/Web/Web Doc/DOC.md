@@ -1067,8 +1067,9 @@ notation, metadata or playback.
 
 The preview stage is a canvas at the export's own size (`1920×1080`,
 `1080×1920` or `1080×1080`), drawn by the same `composeVideoFrame()` call that
-records the video. The notation is therefore the same size and position in the
-preview and in the exported file. The Editor keeps its separate 880px reading
+records the video. The notation, titles, logo, count and drum pads are therefore the same size
+and position in the preview and in the exported file; the title size and color
+controls feed that composition. The Editor keeps its separate 880px reading
 surface.
 
 `Generate Video` rasterizes the canonical Engine SVG, builds playback events
@@ -1710,7 +1711,7 @@ duration, redraws the canvas on every animation frame, and adds a `page / total`
 label for multi-page scores. `resolveVideoDuration()` returns the score
 duration, a 2.5 s floor, a 60 s cap and a `capped` flag.
 
-Cache keys: `drum-studio.js?v=d64c0cae769b`, `notation-video-adapter.js?v=56e0b3f56a10` and `notation-preview.js?v=014247cacabf`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
+Cache keys: `drum-studio.js?v=93dcddaeecb7`, `notation-video-adapter.js?v=56e0b3f56a10` and `notation-preview.js?v=014247cacabf`. The adapter's Web copy is byte-identical to the Video Engine source and is checked by a Video test.
 
 Verification: Video Engine **13/13**, Notation Engine **179/179**, Sound Engine **56/56**, Writer workspace **20/20**.
 
@@ -1724,18 +1725,18 @@ The export creates a `MediaStreamAudioDestinationNode` on the shared AudioContex
 {
   "pages": 2,
   "hitPads": 2,
-  "previewInk": 15269,
+  "previewInk": 14788,
   "playTime": "0:01",
   "previewCanvas": { "width": 1920, "height": 1080 },
   "status": "Video ready with audio. Download video is enabled.",
-  "blob": { "size": 8363416, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
-  "visual": { "redPixels": 180, "logoPixels": 60, "videoWidth": 1920, "videoHeight": 1080 }
+  "blob": { "size": 7743170, "type": "video/webm;codecs=vp9", "hasOpus": true, "hasVp9": true, "videoDuration": 54 },
+  "visual": { "redPixels": 170, "logoPixels": 60, "videoWidth": 1920, "videoHeight": 1080 }
 }
 ```
 
 Run it with `node Website/Web/test-create-video-browser.mjs`. It needs Chromium and the public MS Basic bank.
 
-Cache keys: `drum-studio.js?v=d64c0cae769b`, `notation-video-adapter.js?v=56e0b3f56a10`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
+Cache keys: `drum-studio.js?v=93dcddaeecb7`, `notation-video-adapter.js?v=56e0b3f56a10`, `sound-engine.js?v=af88e12a21ef`, `notation-engine-public.js?v=7893653197f2`, and `notation-editor.js?v=4f2d8ca08bb3`.
 
 Verification: Web export browser check **pass**, Sound Engine **56/56**, Notation Engine **179/179**, Writer workspace **20/20**.
 
@@ -1746,13 +1747,13 @@ Verification: Web export browser check **pass**, Sound Engine **56/56**, Notatio
 `drum-studio.js` builds the hit list with Sound Engine's `buildPlaybackEvents()` whenever a score is rendered. The preview canvas and the export pass the same hits to the Video Engine's `composeVideoFrame()`, which draws the rings at `y = 0.86h`, scales the struck pad by 16%, fills it with `#FF0006`, and keeps the notation box at `0.23h–0.73h` so the two do not overlap.
 
 The browser check now asserts the preview and the export. Last run: the
-preview canvas is `1920×1080` with **15,269 ink samples**, 2 active drum pads at
+preview canvas is `1920×1080` with **14,788 ink samples**, 2 active drum pads at
 time 0, and Play advanced the time to `0:01`. The 54-second score-length WebM
-contains **180 red pixels** from the struck pad and **60 blue pixels** from an
+contains **170 red pixels** from the struck pad and **60 blue pixels** from an
 uploaded 32×32 logo. The logo is drawn to the left of the titles, and the
 COUNT box is drawn from `currentCountLabel()`, by `composeVideoFrame()`.
 
-Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video Engine — **13/13**. Cache keys: `drum-studio.js?v=d64c0cae769b`, `notation-preview.js?v=014247cacabf`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=72b4e5bd1b28`, `video-encoder.js?v=fa3a405982cd`.
+Tests: `node --test Website/Web/test-drum-visuals.test.mjs` — **3/3**; Video Engine — **13/13**. Cache keys: `drum-studio.js?v=93dcddaeecb7`, `notation-preview.js?v=014247cacabf`, `drum-visuals.js?v=169521697db9`, `video-composition.js?v=2b4f2e90c6cc`, `video-encoder.js?v=fa3a405982cd`.
 
 ## 2026-12-06 — Device audio check page
 
