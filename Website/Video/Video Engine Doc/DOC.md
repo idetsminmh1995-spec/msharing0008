@@ -51,10 +51,9 @@ the strongest overlapping hit.
 - background and ink colors,
 - title one and title two at the host-selected size and color,
 - an uploaded logo to the left of the titles,
-- meter, BPM and count metadata,
-- the notation image in `0.23h–0.73h`,
-- the seven-pad drum row at `0.86h`,
-- the `page / total` label when there is more than one page.
+- a title strip with the logo, title and subtitle,
+- TIME, BPM and COUNTS cards with red borders,
+- the notation image centred below the title strip.
 
 Web preview and export call this same function at the export's own canvas
 size, so the notation is not scaled differently between them.
@@ -87,15 +86,15 @@ node Website/Web/test-device-audio-check-browser.mjs
 
 Current results: Video Engine **13/13**, Web drum map **3/3**, Create Video
 browser check pass, device harness pass. The Create Video check records two
-pages with VP9 and Opus, a 54-second score-length clip, a struck drum pad and
-an uploaded blue logo read back from the exported frame.
+pages with VP9 and Opus, a 54-second score-length clip, the red metadata
+borders and an uploaded blue logo read back from the exported frame.
 
 ## Limits and preview contract
 
 - Export duration follows the canonical score; a score longer than 60 s is capped and the UI states the cap.
 - The preview is a canvas at the export size, drawn by the same
   `composeVideoFrame()` call as the recording. Preview and export therefore
-  share notation size, placement, logo, count and drum-pad geometry.
+  share notation size, placement, logo, count and title-strip geometry.
 - `rasterizeSvg()` is a pure fallback; production uses the browser SVG decoder.
 - Real-device audio route, latency, battery and memory still require a
   physical device run of `Website/Web/Web/device-audio-check.html`.

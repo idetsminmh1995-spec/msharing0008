@@ -111,18 +111,24 @@ test("the Web-host drum and composition copies match the Video Engine sources", 
   }
 });
 
-test("composeVideoFrame draws titles, metadata, notation and a struck pad", async () => {
+test("composeVideoFrame draws the title strip, metadata cards and notation", async () => {
   const { composeVideoFrame } = await import("../video-composition.js");
   const calls = [];
   const context = {
     fillStyle: "", strokeStyle: "", globalAlpha: 1, lineWidth: 1, font: "", textAlign: "", textBaseline: "",
     fillRect: (...args) => calls.push(["fillRect", ...args]),
     fillText(text, x, y) { calls.push(["fillText", text, x, y, this.fillStyle, this.font]); },
+    measureText: (text) => ({ width: text.length * 10 }),
     drawImage: (...args) => calls.push(["drawImage", ...args]),
     beginPath: () => {},
+    closePath: () => {},
+    moveTo: () => {},
+    lineTo: () => {},
+    quadraticCurveTo: () => {},
+    ellipse: () => {},
     arc: (...args) => calls.push(["arc", ...args]),
     fill: () => calls.push(["fill", context.fillStyle, context.globalAlpha]),
-    stroke: () => calls.push(["stroke"]),
+    stroke() { calls.push(["stroke", this.strokeStyle, this.lineWidth]); },
     save: () => {},
     restore: () => {},
   };
@@ -138,26 +144,26 @@ test("composeVideoFrame draws titles, metadata, notation and a struck pad", asyn
     meter: "4/4",
     bpm: 30,
     countLabel: "1",
-    pageNumber: 1,
-    pageCount: 2,
-    timeSeconds: 0,
-    hits: [{ timeSeconds: 0, padIndex: 0, velocity: 1 }],
     notationImage: { width: 800, height: 300 },
     logoImage: { width: 64, height: 64 },
   });
   const texts = calls.filter(([kind]) => kind === "fillText").map(([, text]) => text);
   assert.ok(texts.includes("Drum Lesson"));
   assert.ok(texts.includes("M Sharing"));
-  assert.ok(texts.includes("4/4  ·  30 BPM  ·  Count 1"));
-  assert.ok(texts.includes("1 / 2"));
-  assert.ok(texts.includes("Kick"));
-  assert.ok(calls.some(([kind, style]) => kind === "fill" && style === "#FF0006"));
+  assert.ok(texts.includes("TIME"));
+  assert.ok(texts.includes("BPM"));
+  assert.ok(texts.includes("COUNTS"));
+  assert.ok(texts.includes("4/4"));
+  assert.ok(texts.includes("30"));
+  assert.ok(texts.includes("1"));
+  assert.ok(!texts.includes("Kick"));
+  assert.ok(!texts.includes("1 / 2"));
+  assert.ok(calls.some(([kind, style]) => kind === "stroke" && style === "#FF0006"));
   const images = calls.filter(([kind]) => kind === "drawImage");
   assert.equal(images.length, 2);
-  assert.equal(images[0][2], 1920 * 0.045);
-  assert.equal(images[0][3], 1920 * 0.045);
+  assert.equal(images[0][2], 1920 * 0.012);
   const title = calls.find(([kind, text]) => kind === "fillText" && text === "Drum Lesson");
-  assert.ok(title[2] > 1920 * 0.045);
+  assert.ok(title[2] > 1920 * 0.012);
   assert.equal(title[4], "#00ff00");
   assert.match(title[5], /^700 65px/);
   const subtitle = calls.find(([kind, text]) => kind === "fillText" && text === "M Sharing");

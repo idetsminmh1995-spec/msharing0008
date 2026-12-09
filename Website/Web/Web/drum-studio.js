@@ -1,8 +1,7 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=014247cacabf";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
-import { activeDrumPads, drumHitsFromEvents } from "./drum-visuals.js?v=169521697db9";
-import { composeVideoFrame } from "./video-composition.js?v=2b4f2e90c6cc";
+import { composeVideoFrame } from "./video-composition.js?v=3fc215036c7b";
 import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
 (() => {
@@ -65,7 +64,6 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   let currentNotationSvg = null;
   let currentNotationPages = null;
   let currentNotationImages = [];
-  let currentDrumHits = [];
   let currentScoreDurationSeconds = 0;
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
@@ -147,7 +145,6 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     currentNotationSvg = null;
     currentNotationPages = null;
     currentNotationImages = [];
-    currentDrumHits = [];
     currentScoreDurationSeconds = 0;
     if (preview.canvas) preview.canvas.dataset.pageCount = "0";
     drawPreviewFrame(0);
@@ -185,10 +182,8 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       updateCountOptions(currentMeter?.beatCount || 4);
       try {
         const playback = buildPlaybackEvents(result.score, { defaultTempoBpm: Number(currentBpm) || undefined });
-        currentDrumHits = drumHitsFromEvents(playback.events);
         currentScoreDurationSeconds = playback.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
       } catch {
-        currentDrumHits = [];
         currentScoreDurationSeconds = 0;
       }
       previewDurationSeconds = Math.max(2.5, currentScoreDurationSeconds || 2.5);
@@ -240,7 +235,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     image.src = url;
   });
 
-  const drawVideoFrame = (context, width, height, notationImage, pageNumber, pageCount, timeSeconds = 0) => {
+  const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0) => {
     composeVideoFrame(context, {
       width,
       height,
@@ -257,10 +252,6 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       countLabel: currentCountLabel(timeSeconds),
       notationImage,
       logoImage: currentLogoImage,
-      pageNumber,
-      pageCount,
-      timeSeconds,
-      hits: currentDrumHits,
     });
   };
 
@@ -293,7 +284,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       const drawAt = (seconds) => {
         const frame = timeline.frames.find((candidate) => seconds >= candidate.startSeconds && seconds < candidate.endSeconds) ?? timeline.frames[timeline.frames.length - 1];
         const pageIndex = frame?.pageIndex ?? 0;
-        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], pageIndex + 1, images.length, seconds);
+        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], seconds);
       };
       drawAt(0);
       let exportEngine = null;
@@ -500,12 +491,8 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       ratio.width,
       ratio.height,
       currentNotationImages[pageIndex] ?? null,
-      pageCount > 1 ? pageIndex + 1 : undefined,
-      pageCount || undefined,
       elapsedSeconds,
     );
-    const intensities = activeDrumPads(currentDrumHits, elapsedSeconds);
-    preview.canvas.dataset.activePads = intensities.map((intensity) => (intensity > 0.01 ? "1" : "0")).join("");
     preview.canvas.dataset.hasLogo = currentLogoImage ? "true" : "false";
     preview.canvas.dataset.pageCount = String(pageCount);
     preview.canvas.dataset.pageIndex = String(pageIndex);

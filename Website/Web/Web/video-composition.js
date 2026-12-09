@@ -1,6 +1,161 @@
-import { DRUM_PADS, activeDrumPads } from "./drum-visuals.js";
+const TITLE_REFERENCE_HEIGHT = 400;
 
-const formatMetadata = (meter, bpm, countLabel) => [meter, bpm ? `${bpm} BPM` : "", countLabel ? `Count ${countLabel}` : ""].filter(Boolean).join("  ·  ");
+const metadataCards = (meter, bpm, countLabel) => [
+  { label: "TIME", value: meter || "—" },
+  { label: "BPM", value: bpm ? String(bpm) : "—" },
+  { label: "COUNTS", value: countLabel || "—" },
+];
+
+const fitFontSize = (context, text, maxWidth, startSize, weight) => {
+  let size = Math.max(8, Math.round(startSize));
+  for (; size > 8; size -= 1) {
+    context.font = `${weight} ${size}px system-ui, sans-serif`;
+    if (context.measureText(text).width <= maxWidth) break;
+  }
+  return size;
+};
+
+const roundedRect = (context, x, y, width, height, radius) => {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.lineTo(x + width - r, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + r);
+  context.lineTo(x + width, y + height - r);
+  context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  context.lineTo(x + r, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - r);
+  context.lineTo(x, y + r);
+  context.quadraticCurveTo(x, y, x + r, y);
+  context.closePath();
+};
+
+const drawDrumMark = (context, x, y, size) => {
+  const stroke = size * 0.05;
+  const centerX = x + size / 2;
+  const left = x + size * 0.18;
+  const right = x + size * 0.82;
+  const top = y + size * 0.3;
+  const bottom = y + size * 0.72;
+  context.strokeStyle = "#ffffff";
+  context.lineWidth = stroke;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.ellipse(centerX, top, size * 0.32, size * 0.12, 0, 0, Math.PI * 2);
+  context.moveTo(left, top);
+  context.lineTo(left, bottom);
+  context.quadraticCurveTo(left, bottom + size * 0.12, centerX, bottom + size * 0.12);
+  context.quadraticCurveTo(right, bottom + size * 0.12, right, bottom);
+  context.lineTo(right, top);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(left, top + size * 0.17);
+  context.quadraticCurveTo(centerX, top + size * 0.29, right, top + size * 0.17);
+  context.moveTo(left, top + size * 0.34);
+  context.quadraticCurveTo(centerX, top + size * 0.46, right, top + size * 0.34);
+  context.moveTo(x + size * 0.36, y + size * 0.27);
+  context.lineTo(x + size * 0.64, y + size * 0.37);
+  context.moveTo(x + size * 0.64, y + size * 0.27);
+  context.lineTo(x + size * 0.36, y + size * 0.37);
+  context.stroke();
+};
+
+const drawLogo = (context, logoImage, x, y, size, accent) => {
+  if (logoImage) {
+    context.drawImage(logoImage, x, y, size, size);
+    return;
+  }
+  roundedRect(context, x, y, size, size, size * 0.12);
+  context.fillStyle = accent;
+  context.fill();
+  drawDrumMark(context, x, y, size);
+};
+
+const drawTitleStrip = (context, options) => {
+  const {
+    width,
+    height,
+    ink,
+    accent,
+    titleOne,
+    titleTwo,
+    titleOneSize,
+    titleTwoSize,
+    titleOneColor,
+    titleTwoColor,
+    meter,
+    bpm,
+    countLabel,
+    logoImage,
+  } = options;
+  const margin = width * 0.012;
+  const stripHeight = height * 0.163;
+  const stripY = margin;
+  const logoSize = stripHeight * 0.8125;
+  const logoY = stripY + (stripHeight - logoSize) / 2;
+  drawLogo(context, logoImage, margin, logoY, logoSize, accent);
+
+  const cards = metadataCards(meter, bpm, countLabel);
+  const cardGap = width * 0.004;
+  const cardWidth = width * 0.062;
+  const cardHeight = height * 0.078;
+  const cardsWidth = cardWidth * cards.length + cardGap * (cards.length - 1);
+  const cardsX = width - margin - cardsWidth;
+  const cardsY = stripY + (stripHeight - cardHeight) / 2;
+
+  const titleX = margin + logoSize + stripHeight * 0.078;
+  const titleMaxWidth = Math.max(width * 0.2, cardsX - titleX - width * 0.012);
+  const titleOnePx = fitFontSize(
+    context,
+    titleOne,
+    titleMaxWidth,
+    height * titleOneSize / TITLE_REFERENCE_HEIGHT,
+    "700",
+  );
+  const titleTwoPx = fitFontSize(
+    context,
+    titleTwo,
+    titleMaxWidth,
+    height * titleTwoSize / TITLE_REFERENCE_HEIGHT,
+    "600",
+  );
+  const titleGap = height * 0.008;
+  const titleBlockHeight = titleOnePx + titleGap + titleTwoPx;
+  const titleY = stripY + (stripHeight - titleBlockHeight) / 2;
+  context.textAlign = "left";
+  context.textBaseline = "top";
+  context.globalAlpha = 1;
+  context.fillStyle = titleOneColor || ink;
+  context.font = `700 ${titleOnePx}px system-ui, sans-serif`;
+  context.fillText(titleOne, titleX, titleY);
+  context.globalAlpha = 0.72;
+  context.fillStyle = titleTwoColor || ink;
+  context.font = `600 ${titleTwoPx}px system-ui, sans-serif`;
+  context.fillText(titleTwo, titleX, titleY + titleOnePx + titleGap);
+  context.globalAlpha = 1;
+
+  const cardPadding = Math.max(4, height * 0.006);
+  const labelPx = Math.max(7, Math.round(height * 0.018));
+  const valuePx = Math.max(9, Math.round(height * 0.03));
+  context.lineWidth = Math.max(1, height * 0.0022);
+  context.strokeStyle = accent;
+  for (let index = 0; index < cards.length; index += 1) {
+    const cardX = cardsX + index * (cardWidth + cardGap);
+    roundedRect(context, cardX, cardsY, cardWidth, cardHeight, cardHeight * 0.1);
+    context.stroke();
+    context.textAlign = "left";
+    context.textBaseline = "top";
+    context.globalAlpha = 0.72;
+    context.fillStyle = ink;
+    context.font = `800 ${labelPx}px system-ui, sans-serif`;
+    context.fillText(cards[index].label, cardX + cardPadding, cardsY + cardPadding);
+    context.globalAlpha = 1;
+    context.fillStyle = ink;
+    context.font = `800 ${valuePx}px system-ui, sans-serif`;
+    context.fillText(cards[index].value, cardX + cardPadding, cardsY + cardPadding + labelPx + height * 0.006);
+  }
+};
 
 export function composeVideoFrame(context, options) {
   const {
@@ -20,77 +175,44 @@ export function composeVideoFrame(context, options) {
     countLabel,
     notationImage = null,
     logoImage = null,
-    pageNumber,
-    pageCount,
-    timeSeconds = 0,
-    hits = [],
   } = options;
+  context.globalAlpha = 1;
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
-  context.fillStyle = ink;
-  const pad = width * 0.045;
-  const logoSize = width * 0.06;
-  let titleX = pad;
-  if (logoImage) {
-    context.drawImage(logoImage, pad, pad, logoSize, logoSize);
-    titleX = pad + logoSize + width * 0.012;
-  }
-  const titleOnePx = Math.max(8, Math.round(height * titleOneSize / 400));
-  const titleTwoPx = Math.max(6, Math.round(height * titleTwoSize / 400));
-  context.textAlign = "left";
-  context.textBaseline = "top";
-  context.fillStyle = titleOneColor || ink;
-  context.font = `700 ${titleOnePx}px system-ui, sans-serif`;
-  context.fillText(titleOne, titleX, pad);
-  context.fillStyle = titleTwoColor || ink;
-  context.font = `600 ${titleTwoPx}px system-ui, sans-serif`;
-  context.fillText(titleTwo, titleX, pad + titleOnePx + height * 0.012);
-  context.textAlign = "right";
-  context.font = `600 ${Math.round(height * 0.028)}px system-ui, sans-serif`;
-  context.fillText(formatMetadata(meter, bpm, countLabel) || "—", width - pad, pad);
+  drawTitleStrip(context, {
+    width,
+    height,
+    ink,
+    accent,
+    titleOne,
+    titleTwo,
+    titleOneSize,
+    titleTwoSize,
+    titleOneColor,
+    titleTwoColor,
+    meter,
+    bpm,
+    countLabel,
+    logoImage,
+  });
+
   if (notationImage) {
-    const box = { x: pad, y: height * 0.23, width: width - pad * 2, height: height * 0.5 };
+    const margin = width * 0.012;
+    const box = {
+      x: margin,
+      y: height * 0.163 + margin * 2,
+      width: width - margin * 2,
+      height: height * 0.94 - (height * 0.163 + margin * 2),
+    };
     const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
     const drawWidth = notationImage.width * scale;
     const drawHeight = notationImage.height * scale;
-    context.drawImage(notationImage, box.x + (box.width - drawWidth) / 2, box.y + (box.height - drawHeight) / 2, drawWidth, drawHeight);
-  }
-  drawDrumPads(context, { width, height, ink, accent, timeSeconds, hits });
-  if (pageNumber !== undefined && pageCount > 1) {
-    context.textAlign = "right";
-    context.textBaseline = "bottom";
-    context.font = `600 ${Math.round(height * 0.022)}px system-ui, sans-serif`;
-    context.fillStyle = ink;
-    context.fillText(`${pageNumber} / ${pageCount}`, width - pad, height - pad);
-  }
-}
-
-function drawDrumPads(context, { width, height, ink, accent, timeSeconds, hits }) {
-  const intensities = activeDrumPads(hits, timeSeconds);
-  const gap = width * 0.012;
-  const diameter = Math.min((width - width * 0.09 - gap * (DRUM_PADS.length - 1)) / DRUM_PADS.length, height * 0.11);
-  const radius = diameter / 2;
-  const rowY = height * 0.86;
-  let x = (width - (diameter * DRUM_PADS.length + gap * (DRUM_PADS.length - 1))) / 2 + radius;
-  for (let index = 0; index < DRUM_PADS.length; index += 1) {
-    const intensity = intensities[index];
-    context.save();
-    context.beginPath();
-    context.arc(x, rowY, radius * (1 + 0.16 * intensity), 0, Math.PI * 2);
-    context.globalAlpha = 0.16 + 0.7 * intensity;
-    context.fillStyle = intensity > 0.01 ? accent : ink;
-    context.fill();
-    context.globalAlpha = 0.5 + 0.5 * intensity;
-    context.lineWidth = Math.max(1, height * 0.002);
-    context.strokeStyle = ink;
-    context.stroke();
-    context.globalAlpha = 1;
-    context.fillStyle = ink;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.font = `700 ${Math.round(Math.max(9, height * 0.018))}px system-ui, sans-serif`;
-    context.fillText(DRUM_PADS[index].label, x, rowY);
-    context.restore();
-    x += diameter + gap;
+    context.drawImage(
+      notationImage,
+      box.x + (box.width - drawWidth) / 2,
+      box.y + (box.height - drawHeight) / 2,
+      drawWidth,
+      drawHeight,
+    );
   }
 }

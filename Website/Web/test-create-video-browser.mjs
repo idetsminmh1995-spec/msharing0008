@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('./Web/', import.meta.url));
 const fixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml', import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml', '.css': 'text/css' };
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://127.0.0.1');
@@ -73,9 +73,10 @@ try {
   assert.match(preview, /Notation preview rendered/);
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").width'), 1920);
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").height'), 1080);
+  const previewDisplayWidth = await evaluate('document.querySelector("[data-preview-canvas]").getBoundingClientRect().width');
+  assert.ok(previewDisplayWidth < 1000, `the canvas must be scaled into the stage, got ${previewDisplayWidth}`);
   await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "0"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
-  const hitPads = await evaluate('document.querySelector("[data-preview-canvas]").dataset.activePads.split("").filter((value) => value === "1").length');
-  assert.ok(hitPads > 0, "the first drum hit should light a preview pad");
+  assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").dataset.activePads'), undefined);
   const previewInk = await evaluate(`(() => {
     const canvas = document.querySelector("[data-preview-canvas]");
     const context = canvas.getContext("2d");
@@ -157,8 +158,8 @@ try {
     video.currentTime = 0.1;
     await new Promise((resolve) => { video.onseeked = resolve; setTimeout(resolve, 800); });
     const canvas = document.createElement('canvas');
-    canvas.width = 160;
-    canvas.height = 90;
+    canvas.width = 960;
+    canvas.height = 540;
     const context = canvas.getContext('2d');
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -173,9 +174,9 @@ try {
     }
     return { redPixels, logoPixels, videoWidth: video.videoWidth, videoHeight: video.videoHeight };
   })()`);
-  assert.ok(visual.redPixels > 0, "the exported frame should show a red drum hit");
+  assert.ok(visual.redPixels > 0, "the exported frame should show the red logo or metadata border");
   assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
-  console.log(JSON.stringify({ pages, hitPads, previewInk, playTime, previewCanvas: { width: 1920, height: 1080 }, status, blob, visual }, null, 2));
+  console.log(JSON.stringify({ pages, previewInk, playTime, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');

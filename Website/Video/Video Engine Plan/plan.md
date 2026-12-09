@@ -33,7 +33,7 @@ playback source.
 | --- | --- | --- |
 | `notation-video-adapter.js` | Render/layout source adapter, bounded pure SVG rasterizer, page timeline | MusicXML parsing, notation layout |
 | `drum-visuals.js` | General MIDI drum map, hit extraction, 280 ms pad fade | Audio, score timing |
-| `video-composition.js` | Title, logo, meter/BPM/count metadata, notation image, page label and drum pads on a canvas | Notation rendering, recording |
+| `video-composition.js` | Title strip, logo, TIME/BPM/COUNTS cards and notation image on a canvas | Notation rendering, recording |
 | `video-encoder.js` | Canvas capture, audio track attachment, frame loop, WebM blob | Composition, audio synthesis |
 | `test/notation-video-adapter.test.mjs` | Adapter, composition, encoder and publication-copy contracts | — |
 
@@ -49,8 +49,8 @@ content hashes in the Web HTML and imports.
    result supplies the drum hit list and the score duration.
 3. `createNotationVideoTimeline({ pages, durationSeconds: scoreDuration })`
    distributes the pages across the exported clip.
-4. `composeVideoFrame()` draws the title, metadata, notation image, page label
-   and drum pads for the current time.
+4. `composeVideoFrame()` draws the title strip, metadata cards and notation
+   image for the current time. The preview and the export share this call.
 5. `recordCanvasVideo()` records the canvas and the Sound Engine audio track,
    then returns the WebM blob.
 6. Sound Engine starts from the same canonical score and the same tempo.
@@ -98,6 +98,14 @@ so the notation was a different size in the video. The preview stage is now a
 `composeVideoFrame()` call as the export. Play advances the same page timeline,
 drum hits and count label on that canvas, so what is seen is what is recorded.
 Title size and color controls feed the same composition call.
+
+### V8 — keep the earlier title-strip design, without the red-circled parts (fixed 2026-12-06)
+
+The video preview must keep the earlier title-strip design: red logo square,
+title and subtitle, and the TIME / BPM / COUNTS boxes. The browser scrollbar
+and the seven-pad drum row inside the preview are not part of the video and
+are not drawn. The preview canvas is CSS-scaled into its stage, so it cannot
+push the page or the stage wider than the layout.
 
 ### V6 — Count Voice controls (open)
 
