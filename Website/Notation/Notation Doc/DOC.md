@@ -1509,20 +1509,29 @@ until its noteheads touched.
 
 `layoutScore()` now uses one spacing rule for both jobs:
 
-- `noteSpacing` (default `2.2` staff spaces, settable through `LayoutOptions`)
-  is the minimum gap between adjacent onsets.
-- The gap weight is `max(noteSpacing, delta^0.6 × 8)` for a positive delta;
-  a zero delta is the measure's left edge and contributes no gap.
+- The minimum gap comes from the note type, in staff spaces:
+  `1/128 = 2.2`, `1/64 = 2.4`, `1/32 = 2.6`, `1/16 = 2.8`, `1/8 = 3.0`,
+  `1/4 = 3.2`, `1/2 = 3.6`, `whole = 4.0`. A dotted or otherwise unlisted
+  interval takes the next longer type's value, so it is never tighter than
+  the written note needs.
+- `noteSpacing` (default `2.2`, settable through `LayoutOptions`) is a floor
+  over that table, not a replacement for it.
+- The gap weight is `max(minimumSpacingForDelta(delta), delta^0.6 × 8)` for a
+  positive delta; a zero delta is the measure's left edge and contributes no
+  gap.
 - A measure's natural width is
   `minMeasureWidth + max(duration × 8, sum of gap weights)`.
 - The same weights drive note positions, so the defined gap survives into the
   drawing pass instead of being an unrelated width estimate.
 
-Dense measures now receive a wider natural measure, and the existing packing
-rule puts fewer of them on a system; sparse measures keep their previous
-widths. The four 4/4 packing tests and the 2/4 packing test still pass, and a
-new test asserts that a sixteen-sixteenth measure is wider than a whole-note
-measure and that adjacent sixteenth noteheads do not overlap.
+A four-bar run of sixteenth notes therefore starts from four 53.8-space
+measures instead of four 17-space measures, so it becomes one bar per system
+and each adjacent sixteenth sits about four staff spaces apart. Quarter-and-
+longer measures keep their duration-based width; eighth-and-shorter measures
+gain the table's floor, so they also stop packing noteheads together. The
+four 4/4 packing tests and the 2/4 packing test still pass, and a new test
+asserts that a sixteen-sixteenth measure is wider than a whole-note measure
+and that adjacent sixteenth noteheads do not overlap.
 
 `npm run verify` passes: typecheck, build, browser bundle, and 194 tests.
-The published bundle key is `notation-engine-public.js?v=4e23008227fc`.
+The published bundle key is `notation-engine-public.js?v=67b1672f8cad`.

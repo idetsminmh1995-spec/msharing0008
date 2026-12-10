@@ -2023,9 +2023,11 @@ The Lab key is `notation-lab.js?v=b2d583c31dd9` and the Editor key is
 ## 2026-12-10 — Notation engine note spacing reaches the Web bundle
 
 The Notation Engine now gives every measure a natural width from a defined
-note gap: `noteSpacing` defaults to 2.2 staff spaces and dense measures grow
-instead of packing noteheads together. The Web bundle
-`notation-engine-public.js` was rebuilt from that engine, and both pages that
-load it (`notation-editor.html`, `create-video.html`) use the new key
-`?v=4e23008227fc`. The engine's 194 tests and `test-notation-open-browser.mjs`
-pass.
+note gap. The gap minimum depends on the note type: a sixteenth note gets 2.8
+staff spaces, an eighth 3.0, a quarter 3.2, and so on; `noteSpacing` (2.2 by
+default) is only the floor. Dense measures therefore grow instead of packing
+noteheads together, and a run of sixteenth notes moves to one bar per system.
+The Web bundle `notation-engine-public.js` was rebuilt from that engine, and
+both pages that load it (`notation-editor.html`, `create-video.html`) use the
+new key `?v=67b1672f8cad`. The engine's 194 tests and
+`test-notation-open-browser.mjs` pass.

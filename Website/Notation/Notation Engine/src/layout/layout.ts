@@ -27,10 +27,28 @@ const DEFAULT_OPTIONS = {
 
 const DURATION_SPACING_SCALE = 8;
 const SPACING_POWER = 0.6;
+const NOTE_SPACING_BY_DURATION: readonly (readonly [number, number])[] = [
+  [1 / 128, 2.2],
+  [1 / 64, 2.4],
+  [1 / 32, 2.6],
+  [1 / 16, 2.8],
+  [1 / 8, 3.0],
+  [1 / 4, 3.2],
+  [1 / 2, 3.6],
+  [1, 4.0],
+];
 
-function spacingGap(delta: number, minimum: number): number {
+function minimumSpacingForDelta(delta: number, floor: number): number {
+  for (const [duration, spacing] of NOTE_SPACING_BY_DURATION) {
+    if (delta <= duration + 1e-9) return Math.max(floor, spacing);
+  }
+  const longest = NOTE_SPACING_BY_DURATION[NOTE_SPACING_BY_DURATION.length - 1];
+  return Math.max(floor, longest?.[1] ?? floor);
+}
+
+function spacingGap(delta: number, floor: number): number {
   if (delta <= 0) return 0;
-  return Math.max(minimum, Math.pow(delta, SPACING_POWER) * DURATION_SPACING_SCALE);
+  return Math.max(minimumSpacingForDelta(delta, floor), Math.pow(delta, SPACING_POWER) * DURATION_SPACING_SCALE);
 }
 
 function rhythmicWidth(onsets: readonly Fraction[], length: Fraction, minimum: number): number {

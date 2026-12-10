@@ -160,6 +160,7 @@ test("note spacing keeps a minimum gap and gives dense measures more width", () 
   for (let index = 1; index < xs.length; index += 1) {
     assert.ok(xs[index] - xs[index - 1] > 1.18, "adjacent sixteenth notes must not share a notehead's width");
   }
+  assert.ok(xs[1] - xs[0] >= 2.8, "a sixteenth note keeps its own duration floor");
 });
 
 test("tempo and text directions become score symbols", () => {
