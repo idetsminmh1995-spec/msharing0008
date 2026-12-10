@@ -124,6 +124,28 @@ test("MIDI percussion uses the drum staff, GM positions, and x noteheads", () =>
   assert.equal(hat.x, kick.x);
 });
 
+test("MIDI drum values follow each drum's own onset grid", () => {
+  const note = (drum, startTick) => ({ track: 0, channel: 9, note: drum, velocity: 100, startTick, endTick: startTick + 10 });
+  const hats = Array.from({ length: 16 }, (_, index) => note(42, index * 120));
+  const kicks = [0, 480, 960, 1440].map((tick) => note(36, tick));
+  const snares = [480, 1440].map((tick) => note(38, tick));
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: hats.length + kicks.length + snares.length }],
+    notes: [...hats, ...kicks, ...snares],
+    tempos: [{ tick: 0, microsecondsPerQuarter: 500000 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    keySignatures: [],
+  });
+  const voices = score.parts[0].staves[0].measures[0].voices;
+  const valuesFor = (step, octave) => voices
+    .find((voice) => voice.events[0]?.soundingPitch?.step === step && voice.events[0]?.soundingPitch?.octave === octave)
+    ?.events.map((event) => event.writtenDuration.base);
+  assert.deepEqual(valuesFor("F", 2), [16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16], "16th hi-hats stay 16ths");
+  assert.deepEqual(valuesFor("C", 2), [4, 4, 4, 4], "quarter kicks stay quarters");
+  assert.deepEqual(valuesFor("D", 2), [4, 4], "quarter snares stay quarters");
+});
+
 test("pedal hi-hat is drawn below the staff, not on the hi-hat line", () => {
   const score = midiToScore({
     format: 0, ticksPerQuarter: 480,
@@ -158,6 +180,46 @@ test("short MIDI drum note-offs follow the onset grid", () => {
   });
   const voices = score.parts[0].staves[0].measures[0].voices;
   assert.deepEqual(voices.map((voice) => voice.events.map((event) => event.writtenDuration.base)), [[4, 4, 4, 4], [16, 16, 16, 16]], "short note-offs follow each drum's onset grid");
+});
+
+test("open hi-hat keeps the hollow x while closed hi-hat stays filled", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: 2 }],
+    notes: [
+      { track: 0, channel: 9, note: 42, velocity: 100, startTick: 0, endTick: 120 },
+      { track: 0, channel: 9, note: 46, velocity: 100, startTick: 120, endTick: 240 },
+    ],
+    tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
+  });
+  const layout = layoutScore(score);
+  assert.deepEqual(layout.events.map((event) => event.noteheads[0]?.glyphName), ["noteheadXBlack", "noteheadXHalf"]);
+});
+
+test("32nd-note drum hits collapse onto the 16th grid", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: 8 }],
+    notes: Array.from({ length: 8 }, (_, index) => ({
+      track: 0, channel: 9, note: 42, velocity: 100, startTick: index * 60, endTick: index * 60 + 30,
+    })),
+    tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
+  });
+  const layout = layoutScore(score);
+  assert.equal(layout.events.length, 4);
+  assert.equal(layout.beams[0]?.beamCount, 2);
+});
+test("near-duplicate MIDI drum hits collapse to one notehead", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: 2 }],
+    notes: [
+      { track: 0, channel: 9, note: 38, velocity: 100, startTick: 0, endTick: 120 },
+      { track: 0, channel: 9, note: 38, velocity: 90, startTick: 2, endTick: 122 },
+    ],
+    tempos: [], timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }], keySignatures: [],
+  });
+  assert.equal(layoutScore(score).events.length, 1);
 });
 
 test("duplicate MIDI drum hits on one onset share one notehead", () => {

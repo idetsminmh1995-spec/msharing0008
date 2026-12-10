@@ -199,6 +199,7 @@ test("the GM drum map covers GM1 35-81 and GM2 27-34, 82-87", () => {
   assert.deepEqual(drumDisplayFor(37), { step: "C", octave: 5, notehead: "x", stem: "up" });
   assert.deepEqual(drumDisplayFor(38), { step: "C", octave: 5, stem: "up" });
   assert.deepEqual(drumDisplayFor(42), { step: "G", octave: 5, notehead: "x", stem: "up" });
+  assert.deepEqual(drumDisplayFor(46), { step: "G", octave: 5, notehead: "x-open", stem: "up" });
   assert.deepEqual(drumDisplayFor(44), { step: "D", octave: 4, notehead: "x", stem: "down" });
   assert.deepEqual(drumDisplayFor(45), { step: "B", octave: 4, stem: "down" });
   assert.deepEqual(drumDisplayFor(48), { step: "D", octave: 5, stem: "down" });

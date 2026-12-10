@@ -118,10 +118,11 @@ try {
     firstWriterEvent.duration = { numerator: 1, denominator: 12 };
     const durationCanonical = writerModule.toCanonicalScore(durationDocument, engine);
     const preservedDuration = durationCanonical.parts[0].staves[0].measures[0].voices[0].events[0].writtenDuration;
-    return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30'), videoGroups, editorGroups: editorGroups.slice(0, videoGroups.length), stretchedLength, overflow, preservedDuration };
+    return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30'), composer: canonical.composer, videoGroups, editorGroups: editorGroups.slice(0, videoGroups.length), stretchedLength, overflow, preservedDuration };
   })()`);
   assert.deepEqual(parity.video, parity.editor, 'the video system must use the editor geometry');
   assert.equal(parity.tempo, true, 'the initial tempo must be drawn in the video notation');
+  assert.equal(parity.composer, 'Composer / arranger', 'the video score keeps the MusicXML composer');
   assert.deepEqual(parity.videoGroups, parity.editorGroups, 'the video events must use the editor note mapping and shapes');
   assert.deepEqual(parity.stretchedLength, { numerator: 5, denominator: 4 }, 'canonical conversion must preserve a stated measure length');
   assert.deepEqual(parity.overflow, [], 'a longer final measure must not report MEASURE_OVERFLOW');

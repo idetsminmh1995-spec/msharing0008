@@ -1,4 +1,4 @@
-import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=8e7a90b41e2a";
+import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=4de609aa2589";
 
 function bytesOf(input) {
   if (typeof input === "string") return new TextEncoder().encode(input);

@@ -1437,3 +1437,33 @@ All of them render notes and pages; `test-notation-open-browser.mjs` and
 `test-create-video-browser.mjs` are green. The Editor module key is
 `notation-editor.js?v=a99cbc5a655e` and the Lab chooser is
 `notation-lab.js?v=2c31be924205`.
+
+
+## 2026-12-10 — drum annotations: beams, open hi-hat, duplicates, composer
+
+The annotated drum reference showed four things to correct in the Engine's
+MIDI-to-notation preview:
+
+- The hi-hat groups carried a third beam. The MIDI file contains 32nd-note
+  hits, so the reader now collapses percussion hits that fall inside the same
+  16th grid cell before it chooses note values. A 32nd pair becomes one 16th
+  hit, and a 16th hi-hat run beams with `beamCount: 2`.
+- Open hi-hat (GM 46) shared GM 42's filled x, so an open hi-hat was
+  indistinguishable from a closed one. GM 46 now draws the hollow x
+  (`noteheadXHalf`) while GM 42 stays `noteheadXBlack`. The duplicate rule
+  still treats both as the same G5 lane, so a simultaneous closed/open pair
+  is one notehead.
+- Notes repeated a few ticks apart produced two noteheads. Percussion hits
+  within the same 16th grid cell are now one event; the two-hit regression
+  (`startTick` 0 and 2) lays out as one event.
+- The composer was dropped on the Video path because the adapter only read
+  `options.composer`. `toCanonicalScore()` now falls back to the Writer
+  document's own `composer`, so a MusicXML `<creator type="composer">` reaches
+  the Video score; the browser parity check asserts
+  `Composer / arranger` from `drum-44-30.musicxml`.
+
+Engine: 193 tests pass (`npm run verify`). Browser:
+`test-create-video-browser.mjs` and `test-notation-open-browser.mjs` are
+green. The published bundle is `notation-engine-public.js?v=78fb99959898`;
+the adapter key is `writer-score-adapter.js?v=4de609aa2589`, with the
+dependent module keys re-derived.

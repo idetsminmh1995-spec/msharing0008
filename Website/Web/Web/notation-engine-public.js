@@ -16985,6 +16985,8 @@ var MSharingNotationEngine = (() => {
         return noteheadGlyph(base);
       case "x":
         return half ? "noteheadXHalf" : "noteheadXBlack";
+      case "x-open":
+        return "noteheadXHalf";
       case "cross":
         return half ? "noteheadPlusHalf" : "noteheadPlusBlack";
       case "diamond":
@@ -19269,7 +19271,7 @@ var MSharingNotationEngine = (() => {
     43: display("A", 4, void 0, "down"),
     44: display("D", 4, "x", "down"),
     45: display("B", 4, void 0, "down"),
-    46: display("G", 5, "x", "up"),
+    46: display("G", 5, "x-open", "up"),
     47: display("B", 4, void 0, "down"),
     48: display("D", 5, void 0, "down"),
     49: display("A", 5, "x", "up"),
@@ -22182,8 +22184,11 @@ var MSharingNotationEngine = (() => {
     });
   }
   function percussionDisplayKey(note, mode) {
-    const display2 = drumDisplayKey(note.note, mode);
-    if (display2 !== void 0) return display2;
+    const display2 = drumDisplayFor(note.note, mode);
+    if (display2 !== void 0) {
+      const notehead = display2.notehead === "x-open" ? "x" : display2.notehead ?? "";
+      return `${display2.step}${display2.octave}:${notehead}`;
+    }
     const value = midiPitch(note.note);
     return `${value.step}${value.alter}${value.octave}:`;
   }
@@ -22195,15 +22200,26 @@ var MSharingNotationEngine = (() => {
       seen.add(key);
       return true;
     });
+    const collapsed = [];
+    const collapseTicks = Math.max(1, Math.round(ticksPerQuarter / 8));
+    for (const note of sorted) {
+      const previous = collapsed.at(-1);
+      if (previous !== void 0 && note.startTick - previous.startTick <= collapseTicks) continue;
+      collapsed.push(note);
+    }
     const events = [];
-    const intervals = sorted.slice(1).map((note, index) => note.startTick - sorted[index].startTick).filter((ticks2) => ticks2 > 0);
-    const gridTicks = intervals.length === 0 ? void 0 : Math.min(...intervals);
+    const counts = /* @__PURE__ */ new Map();
+    for (let index = 1; index < collapsed.length; index += 1) {
+      const ticks2 = collapsed[index].startTick - collapsed[index - 1].startTick;
+      if (ticks2 > 0) counts.set(ticks2, (counts.get(ticks2) ?? 0) + 1);
+    }
+    const gridTicks = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0] - right[0])[0]?.[0];
     const shortThreshold = ticksPerQuarter / 8;
     const fallbackTicks = gridTicks === void 0 ? ticksPerQuarter / 4 : Math.min(gridTicks, ticksPerQuarter);
-    for (const [index, note] of sorted.entries()) {
+    for (const [index, note] of collapsed.entries()) {
       const noteTicks = note.endTick - note.startTick;
       const writtenTicks = noteTicks > 0 && noteTicks >= shortThreshold ? noteTicks : fallbackTicks;
-      const following = sorted[index + 1];
+      const following = collapsed[index + 1];
       const end = Math.min(following?.startTick ?? measureEnd, note.startTick + writtenTicks);
       const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
       if (duration === void 0 || end <= note.startTick) continue;

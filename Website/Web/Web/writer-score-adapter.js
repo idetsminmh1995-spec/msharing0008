@@ -370,11 +370,12 @@ export function toCanonicalScore(document, engine, options = {}) {
       })),
     });
   });
+  const composer = options.composer === undefined || options.composer === "" ? document.composer : options.composer;
   return engine.makeScore({
     id: String(document.id ?? "writer-score"),
     title: document.title ?? "Untitled score",
     ...(document.subtitle === undefined ? {} : { subtitle: document.subtitle }),
-    ...(options.composer === undefined || options.composer === "" ? {} : { composer: options.composer }),
+    ...(composer === undefined || composer === "" ? {} : { composer }),
     ...(document.lyricist === undefined ? {} : { lyricist: document.lyricist }),
     ...(document.copyright === undefined ? {} : { copyright: document.copyright }),
     ...(document.partGroups === undefined ? {} : { partGroups: document.partGroups }),

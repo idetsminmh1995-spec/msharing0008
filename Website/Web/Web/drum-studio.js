@@ -1,4 +1,4 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=ea85d45029e3";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=4b94279db283";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
 import { composeVideoFrame } from "./video-composition.js?v=cb99e8eec91b";

@@ -34,7 +34,7 @@ export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
   43: display("A", 4, undefined, "down"),
   44: display("D", 4, "x", "down"),
   45: display("B", 4, undefined, "down"),
-  46: display("G", 5, "x", "up"),
+  46: display("G", 5, "x-open", "up"),
   47: display("B", 4, undefined, "down"),
   48: display("D", 5, undefined, "down"),
   49: display("A", 5, "x", "up"),

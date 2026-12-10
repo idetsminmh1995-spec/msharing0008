@@ -206,8 +206,11 @@ function pitchedVoices(notes: readonly MidiNote[], measureStart: number, measure
 }
 
 function percussionDisplayKey(note: MidiNote, mode: DrumMode): string {
-  const display = drumDisplayKey(note.note, mode);
-  if (display !== undefined) return display;
+  const display = drumDisplayFor(note.note, mode);
+  if (display !== undefined) {
+    const notehead = display.notehead === "x-open" ? "x" : display.notehead ?? "";
+    return `${display.step}${display.octave}:${notehead}`;
+  }
   const value = midiPitch(note.note);
   return `${value.step}${value.alter}${value.octave}:`;
 }
@@ -223,22 +226,30 @@ function percussionVoice(notes: readonly MidiNote[], measureStart: number, measu
       seen.add(key);
       return true;
     });
+  const collapsed: MidiNote[] = [];
+  const collapseTicks = Math.max(1, Math.round(ticksPerQuarter / 8));
+  for (const note of sorted) {
+    const previous = collapsed.at(-1);
+    if (previous !== undefined && note.startTick - previous.startTick <= collapseTicks) continue;
+    collapsed.push(note);
+  }
   const events: ScoreEvent[] = [];
-  const intervals = sorted
-    .slice(1)
-    .map((note, index) => note.startTick - sorted[index]!.startTick)
-    .filter((ticks) => ticks > 0);
-  const gridTicks = intervals.length === 0 ? undefined : Math.min(...intervals);
+  const counts = new Map<number, number>();
+  for (let index = 1; index < collapsed.length; index += 1) {
+    const ticks = collapsed[index]!.startTick - collapsed[index - 1]!.startTick;
+    if (ticks > 0) counts.set(ticks, (counts.get(ticks) ?? 0) + 1);
+  }
+  const gridTicks = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0] - right[0])[0]?.[0];
   const shortThreshold = ticksPerQuarter / 8;
   const fallbackTicks = gridTicks === undefined ? ticksPerQuarter / 4 : Math.min(gridTicks, ticksPerQuarter);
-  for (const [index, note] of sorted.entries()) {
+  for (const [index, note] of collapsed.entries()) {
     // A drum is a one-shot sound. Keep a real MIDI note-off, but replace a
     // very short one with this drum's onset grid: a 16th hi-hat must not
     // become a 32nd-note with extra flags, and a quarter kick must stay a
     // quarter instead of stretching to the next hit two beats later.
     const noteTicks = note.endTick - note.startTick;
     const writtenTicks = noteTicks > 0 && noteTicks >= shortThreshold ? noteTicks : fallbackTicks;
-    const following = sorted[index + 1];
+    const following = collapsed[index + 1];
     const end = Math.min(following?.startTick ?? measureEnd, note.startTick + writtenTicks);
     const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
     if (duration === undefined || end <= note.startTick) continue;
