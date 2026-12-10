@@ -630,3 +630,49 @@ test("MusicXML guitar technical marks are read in order", () => {
     { kind: "palm-mute" },
   ]);
 });
+
+test("MusicXML cautionary, editorial and parenthesized accidentals reach layout and SVG", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><key><fifths>0</fifths></key></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><accidental cautionary="yes">natural</accidental></note><note><pitch><step>D</step><alter>1</alter><octave>4</octave></pitch><duration>4</duration><type>quarter</type><accidental editorial="yes">sharp</accidental></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><accidental parentheses="yes">natural</accidental></note></measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  const notes = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(notes.map((note) => note.accidentalDisplay), ["cautionary", "editorial", "parentheses"]);
+  const layout = layoutScore(result.score);
+  assert.deepEqual(layout.events.map((event) => event.accidentals?.[0]?.display), ["cautionary", "editorial", "parentheses"]);
+  const svg = renderSvg(result.score, { glyphs });
+  assert.match(svg, /data-accidental="accidentalNatural"[^>]*data-accidental-display="cautionary"/);
+  assert.match(svg, /data-accidental="accidentalSharp"[^>]*data-accidental-display="editorial"/);
+  assert.match(svg, /data-accidental="accidentalNatural"[^>]*data-accidental-display="parentheses"/);
+  const cautionary = svg.match(/data-accidental="accidentalNatural"[^>]*data-accidental-display="cautionary">([\s\S]*?)<\/g>/);
+  assert.equal((cautionary[1].match(/<path/g) ?? []).length, 3, "accidental plus both parenthesis glyphs are drawn");
+});
+
+test("a below-staff chord diagram sits below its chord symbol and keeps its source id", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><harmony placement="below"><root><root-step>C</root-step></root><kind>major</kind><frame><frame-strings>6</frame-strings><frame-frets>4</frame-frets><frame-note><string>1</string><fret>3</fret></frame-note></frame></harmony><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const layout = layoutScore(parsed.score);
+  const chord = layout.chordSymbols[0];
+  assert.equal(chord.placement, "below");
+  const svg = renderSvg(parsed.score, { glyphs });
+  const frame = svg.match(/<g class="chord-frame"[^>]*data-source-id="([^"]+)"[^>]*>([\s\S]*?)<\/g>/);
+  assert.ok(frame);
+  assert.equal(frame[1], chord.sourceId);
+  const ys = [...frame[2].matchAll(/y1="([\d.-]+)"/g)].map((match) => Number(match[1]));
+  assert.ok(ys.length > 0);
+  assert.ok(Math.min(...ys) > chord.y, "the frame starts below the chord text baseline");
+});
+
+test("a long chord name pushes its diagram clear of the text", () => {
+  const short = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><harmony><root><root-step>C</root-step></root><kind>major</kind><frame><frame-strings>6</frame-strings><frame-frets>4</frame-frets><frame-note><string>1</string><fret>3</fret></frame-note></frame></harmony><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const long = short.replace("<kind>major</kind>", "<kind text=\"maj7/G\">major</kind>");
+  const shortChord = layoutScore(readMusicXml(short).score).chordSymbols[0];
+  const longChord = layoutScore(readMusicXml(long).score).chordSymbols[0];
+  assert.ok(longChord.frameX > shortChord.frameX, "the longer name reserves more room for the frame");
+  assert.ok(longChord.frameX > longChord.x + 3, "the frame is not on top of the chord text");
+});
+
+test("a repeated accidental is shown once per octave per measure", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><key><fifths>0</fifths></key></attributes><note><pitch><step>C</step><alter>1</alter><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note><note><pitch><step>C</step><alter>1</alter><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note><note><pitch><step>C</step><alter>1</alter><octave>5</octave></pitch><duration>4</duration><type>quarter</type></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const layout = layoutScore(readMusicXml(source).score);
+  const glyphs = layout.events.map((event) => event.accidentals?.[0]?.glyphName);
+  assert.deepEqual(glyphs, ["accidentalSharp", undefined, "accidentalSharp", "accidentalNatural"]);
+});

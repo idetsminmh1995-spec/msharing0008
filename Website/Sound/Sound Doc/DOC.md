@@ -374,3 +374,12 @@ tests pass 66/66. The browser bundle key is
 The R2 object `SoundEngine/manifest.json` still needs to be uploaded once; the
 public URL answers 404 until it is. The loader keeps the exported registry as
 an offline fallback, so existing pages do not break before that upload.
+
+
+## 2026-12-10 — articulation timing reaches Sound Engine
+
+The Notation timeline now shortens `staccato` and `staccatissimo` notes and
+raises velocity for `accent` and `marcato`. Sound Engine consumes the same
+note-on/note-off schedule, so `buildPlaybackEvents` releases a staccato
+quarter at 0.125 s at 120 BPM instead of 0.25 s. The modern integration test
+asserts that release time.

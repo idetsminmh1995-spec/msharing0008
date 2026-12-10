@@ -1,4 +1,4 @@
-import type { ChordFrame, Diagnostic } from "../model.js";
+import type { AccidentalDisplay, ChordFrame, Diagnostic } from "../model.js";
 import type { GlyphAnchors, GlyphBBox } from "../smufl/types.js";
 
 export interface GlyphMetrics {
@@ -114,6 +114,7 @@ export interface AccidentalLayout {
   readonly x: number;
   readonly y: number;
   readonly sourceId?: string;
+  readonly display?: AccidentalDisplay;
 }
 
 export interface LedgerLineLayout {
@@ -165,6 +166,7 @@ export interface ChordSymbolLayout {
   readonly y: number;
   readonly placement?: "above" | "below";
   readonly frame?: ChordFrame;
+  readonly frameX?: number;
 }
 
 export interface FiguredBassLayout {

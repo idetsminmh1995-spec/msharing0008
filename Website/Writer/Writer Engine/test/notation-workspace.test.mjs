@@ -255,14 +255,14 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   const note = engine.makeNote({
     id: "n1", position: engine.fraction(0, 4), writtenDuration: quarter, pitch: engine.makePitch("C", 0, 4),
     cue: true, noteSize: 0.8, grace: true, graceSlash: true, wavyLines: [{ type: "start", number: 1 }], string: 1, fret: 3,
-    fingering: ["1", "3"], guitarTechniques: [{ kind: "bend", alter: 1 }, { kind: "hammer-on" }],
+    fingering: ["1", "3"], guitarTechniques: [{ kind: "bend", alter: 1 }, { kind: "hammer-on" }], accidentalDisplay: "cautionary",
     arpeggio: { direction: "down" }, tremolo: { marks: 3, type: "single" }, glissando: { type: "start", number: 1, lineType: "wavy", text: "gliss." },
     soundingPitch: engine.makePitch("D", 0, 4),
   });
   const chord = engine.makeChord({
     id: "c1", position: engine.fraction(1, 4), writtenDuration: quarter,
     pitches: [engine.makePitch("E", 0, 4), engine.makePitch("G", 0, 4)],
-    toneStrings: [1, 2], toneFrets: [3, 5], toneTies: [{ start: true }, undefined],
+    toneStrings: [1, 2], toneFrets: [3, 5], toneTies: [{ start: true }, undefined], toneAccidentalDisplays: ["editorial", "parentheses"],
     soundingPitches: [engine.makePitch("F", 0, 4), engine.makePitch("A", 0, 4)],
     cue: true, noteSize: 0.9, grace: true, wavyLines: [{ type: "stop", number: 1 }], nonArpeggiate: { direction: "up" },
   });
@@ -319,6 +319,8 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   assert.equal(roundTripMeasure.voices[0].events[0].fret, 3);
   assert.deepEqual(roundTripMeasure.voices[0].events[0].fingering, ["1", "3"]);
   assert.deepEqual(roundTripMeasure.voices[0].events[0].guitarTechniques, [{ kind: "bend", alter: 1 }, { kind: "hammer-on" }]);
+  assert.equal(roundTripMeasure.voices[0].events[0].accidentalDisplay, "cautionary");
+  assert.deepEqual(roundTripMeasure.voices[0].events[1].tones.map((tone) => tone.accidentalDisplay), ["editorial", "parentheses"]);
   assert.equal(roundTripMeasure.voices[0].events[0].soundingPitch?.step, "D");
   assert.deepEqual(roundTripMeasure.voices[0].events[0].arpeggio, { direction: "down" });
   assert.deepEqual(roundTripMeasure.voices[0].events[0].tremolo, { marks: 3, type: "single" });

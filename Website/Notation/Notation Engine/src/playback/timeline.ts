@@ -12,6 +12,10 @@ export const TICKS_PER_QUARTER = 960;
 const DEFAULT_TEMPO: Tempo = { beatsPerMinute: 120, beatUnit: 4 };
 const GRACE_PLAYBACK_TICKS = 60;
 const DEFAULT_VELOCITY = 0.8;
+const STACCATO_SCALE = 0.5;
+const STACCATISSIMO_SCALE = 0.25;
+const ACCENT_VELOCITY = 0.15;
+const MARCATO_VELOCITY = 0.25;
 
 interface Occurrence {
   readonly measureIndex: number;
@@ -51,6 +55,21 @@ function swingTiming(startTick: number, durationTicks: number, tpq: number, swin
   if (Math.abs(offset - pairTicks / 2) > 1 || durationTicks > unitTicks) return { startTick, durationTicks };
   const shift = Math.round((ratio - 0.5) * pairTicks);
   return { startTick: startTick + shift, durationTicks: Math.max(1, Math.min(durationTicks, unitTicks - shift)) };
+}
+
+function articulationDurationScale(articulations: readonly string[] | undefined): number {
+  if (articulations === undefined) return 1;
+  if (articulations.includes("staccatissimo")) return STACCATISSIMO_SCALE;
+  if (articulations.includes("staccato")) return STACCATO_SCALE;
+  return 1;
+}
+
+function articulationVelocity(articulations: readonly string[] | undefined, velocity: number): number {
+  if (articulations === undefined) return velocity;
+  let result = velocity;
+  if (articulations.includes("accent")) result += ACCENT_VELOCITY;
+  if (articulations.includes("marcato")) result += MARCATO_VELOCITY;
+  return Math.round(Math.min(1, Math.max(0, result)) * 1000) / 1000;
 }
 
 function microsecondsPerQuarter(tempo: Tempo): number {
@@ -314,11 +333,14 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
             const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
             const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
             const velocityExplicit = event.velocity !== undefined || (marks?.length ?? 0) > 0 || statedDynamicAt(event.position);
+            const articulationScale = articulationDurationScale(event.articulations);
+            const articulatedDuration = Math.max(1, Math.round(swung.durationTicks * articulationScale));
+            const articulatedVelocity = articulationVelocity(event.articulations, eventVelocity);
             if (event.kind === "note") {
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: swung.durationTicks, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
+                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               continue;
@@ -327,7 +349,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: swung.durationTicks, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
+                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: articulatedDuration, velocity: articulatedVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
             }

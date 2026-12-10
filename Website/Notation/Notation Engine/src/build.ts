@@ -2,7 +2,7 @@ import { fraction, type Fraction } from "./fraction.js";
 import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type {
-  Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
+  AccidentalDisplay, Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
   Slur, Staff, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
@@ -80,6 +80,7 @@ export interface NoteInput {
   readonly ornaments?: readonly string[];
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
+  readonly accidentalDisplay?: AccidentalDisplay;
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
@@ -116,6 +117,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
     ...(input.fingering === undefined ? {} : { fingering: input.fingering }),
     ...(input.guitarTechniques === undefined ? {} : { guitarTechniques: input.guitarTechniques }),
+    ...(input.accidentalDisplay === undefined ? {} : { accidentalDisplay: input.accidentalDisplay }),
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.arpeggio === undefined ? {} : { arpeggio: input.arpeggio }),
@@ -155,6 +157,7 @@ export interface ChordInput {
   readonly ornaments?: readonly string[];
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
+  readonly toneAccidentalDisplays?: readonly (AccidentalDisplay | undefined)[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
@@ -193,6 +196,7 @@ export function makeChord(input: ChordInput): ChordEvent {
       ...(input.toneNoteheads?.[index] === undefined ? {} : { notehead: input.toneNoteheads[index] }),
       ...(input.toneStrings?.[index] === undefined ? {} : { string: input.toneStrings[index] }),
       ...(input.toneFrets?.[index] === undefined ? {} : { fret: input.toneFrets[index] }),
+      ...(input.toneAccidentalDisplays?.[index] === undefined ? {} : { accidentalDisplay: input.toneAccidentalDisplays[index] }),
     })),
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),

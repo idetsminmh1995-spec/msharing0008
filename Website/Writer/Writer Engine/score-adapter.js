@@ -96,6 +96,7 @@ function eventOf(event, engine) {
     ...(Array.isArray(event.ornaments) && event.ornaments.length > 0 ? { ornaments: event.ornaments } : {}),
     ...(Array.isArray(event.fingering) && event.fingering.length > 0 ? { fingering: event.fingering } : {}),
     ...(Array.isArray(event.guitarTechniques) && event.guitarTechniques.length > 0 ? { guitarTechniques: event.guitarTechniques } : {}),
+    ...(["normal", "cautionary", "editorial", "parentheses"].includes(event.accidentalDisplay) ? { accidentalDisplay: event.accidentalDisplay } : {}),
     ...(Array.isArray(event.dynamics) && event.dynamics.length > 0 ? { dynamics: event.dynamics.map((value) => typeof value === "string" ? { value } : value) } : {}),
     ...(event.stem === "up" || event.stem === "down" ? { stem: event.stem } : {}),
     ...(typeof event.notehead === "string" && event.notehead.trim().length > 0 ? { notehead: event.notehead } : {}),
@@ -122,6 +123,7 @@ function eventOf(event, engine) {
       ...(Array.isArray(event.pitchSounding) ? { soundingPitches: event.pitchSounding.map((value) => pitchOf(value, engine)) } : {}),
       ...(Array.isArray(event.pitchStrings) ? { toneStrings: event.pitchStrings } : {}),
       ...(Array.isArray(event.pitchFrets) ? { toneFrets: event.pitchFrets } : {}),
+      ...(Array.isArray(event.pitchAccidentals) ? { toneAccidentalDisplays: event.pitchAccidentals } : {}),
       ...(Array.isArray(event.pitchTies) ? { toneTies: event.pitchTies.map((value) => {
         if (value === undefined || value === null) return undefined;
         const start = value.tieStart === true || value.start === true || value === "start";
@@ -246,6 +248,7 @@ function writerEvent(event) {
     ...(event.ornaments === undefined ? {} : { ornaments: event.ornaments }),
     ...(event.fingering === undefined ? {} : { fingering: event.fingering }),
     ...(event.guitarTechniques === undefined ? {} : { guitarTechniques: event.guitarTechniques }),
+    ...(event.accidentalDisplay === undefined ? {} : { accidentalDisplay: event.accidentalDisplay }),
     ...(event.dynamics === undefined ? {} : { dynamics: event.dynamics.map((dynamic) => dynamic.value) }),
     ...(event.lyrics === undefined ? {} : { lyrics: event.lyrics.map((lyric) => lyric.text), lyricSyllables: event.lyrics }),
     ...(event.slur?.start === true ? { slurStart: true } : {}),
@@ -265,6 +268,7 @@ function writerEvent(event) {
       pitchSounding: event.tones.map((tone) => tone.soundingPitch),
       ...(event.tones.some((tone) => tone.string !== undefined) ? { pitchStrings: event.tones.map((tone) => tone.string) } : {}),
       ...(event.tones.some((tone) => tone.fret !== undefined) ? { pitchFrets: event.tones.map((tone) => tone.fret) } : {}),
+      ...(event.tones.some((tone) => tone.accidentalDisplay !== undefined) ? { pitchAccidentals: event.tones.map((tone) => tone.accidentalDisplay) } : {}),
       ...(event.cue === true ? { cue: true } : {}),
       ...(event.noteSize === undefined ? {} : { noteSize: event.noteSize }),
       ...(event.grace === true ? { grace: true } : {}),

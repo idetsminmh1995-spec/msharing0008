@@ -7,7 +7,7 @@ import {
   addFractions, buildPlaybackTimeline, createGlyphLibrary, deserializeScore, fraction, fractionEquals, layoutScore,
   makeAttributes, makeClef, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff,
   makeTempo, makeTime, makeVoice, makeWrittenDuration, parseXml, readMusicFile, readMusicXml, renderScore,
-  serializeScore,
+  serializeScore, validateScore,
 } from "../dist/index.js";
 
 const font = readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url)));
@@ -75,4 +75,21 @@ test("playback expansion has a hard measure budget", () => {
   const timeline = buildPlaybackTimeline(goldenScore, { maxMeasures: 1 });
   assert.ok(timeline.measures.length <= 1);
   assert.ok(timeline.diagnostics.some((diagnostic) => diagnostic.code === "PLAYBACK_LIMIT_REACHED"));
+});
+
+
+test("validation names malformed chord frames, chord symbols and accidental displays", () => {
+  const badMeasure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    chordSymbols: [
+      { id: "cs1", position: fraction(0, 4), value: "", placement: "sideways", frame: { strings: 0, frets: 4, firstFret: 0, notes: [{ string: 9, fret: -1, fingering: "" }] } },
+      { id: "cs1", position: fraction(0, 4), value: "C" },
+    ],
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), accidentalDisplay: "sometimes", fingering: [""], guitarTechniques: [{ kind: "unknown" }] })] })],
+  });
+  const invalid = makeScore({ id: "invalid-detail", title: "Invalid", parts: [makePart({ id: "p1", name: "Piano", staves: [makeStaff({ id: "s1", number: 1, measures: [badMeasure] })] })] });
+  const codes = validateScore(invalid).map((diagnostic) => diagnostic.code);
+  for (const code of ["INVALID_ACCIDENTAL_DISPLAY", "INVALID_STRING_LIST", "INVALID_GUITAR_TECHNIQUE", "INVALID_CHORD_FRAME", "INVALID_CHORD_SYMBOL", "MISSING_CHORD_SYMBOL", "DUPLICATE_ID"]) {
+    assert.ok(codes.includes(code), `expected ${code} in ${codes.join(", ")}`);
+  }
 });

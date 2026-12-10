@@ -120,12 +120,15 @@ export interface BaseEvent {
   readonly graceSlash?: boolean;
 }
 
+export type AccidentalDisplay = "normal" | "cautionary" | "editorial" | "parentheses";
+
 export interface NoteEvent extends BaseEvent {
   readonly kind: "note";
   readonly pitch: Pitch;
   readonly soundingPitch: Pitch;
   readonly velocity?: number;
   readonly tie?: Tie;
+  readonly accidentalDisplay?: AccidentalDisplay;
   readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
@@ -152,6 +155,7 @@ export interface ChordTone {
   readonly pitch: Pitch;
   readonly soundingPitch: Pitch;
   readonly tie?: Tie;
+  readonly accidentalDisplay?: AccidentalDisplay;
   readonly notehead?: string;
   readonly string?: number;
   readonly fret?: number;

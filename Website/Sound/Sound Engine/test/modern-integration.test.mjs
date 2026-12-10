@@ -24,7 +24,7 @@ test("modern scores use the Notation playback timeline and instrument program", 
   assert.equal(result.events[0].program, 40);
   assert.equal(result.events[0].channel, 0);
   assert.equal(result.events[0].velocity, 0.68);
-  assert.equal(result.events[1].timeSeconds, 0.25);
+  assert.equal(result.events[1].timeSeconds, 0.125, "staccato releases after half the written value");
 });
 
 test("modern scores schedule grace notes before the main onset", () => {

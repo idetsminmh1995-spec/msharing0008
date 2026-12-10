@@ -417,12 +417,13 @@ hard 3:1. The host passes the selection to `SoundEngine.play()` as
 `{ swing: { ratio, unit: 8 } }`; Straight passes no option, so playback is
 unchanged by default.
 
-The Writer adapter also round-trips `fingering`, `guitarTechniques` and a
-harmony `frame`, so an imported score keeps those marks through an Editor edit.
+The Writer adapter also round-trips `fingering`, `guitarTechniques`, a harmony
+`frame`, `accidentalDisplay` on a note and `toneAccidentalDisplays` on a chord,
+so an imported score keeps those marks through an Editor edit.
 
-Verification: Writer workspace **20/20**; `test-notation-open-browser` checks
+Verification: Writer workspace **19/19**; `test-notation-open-browser` checks
 the two view buttons, one continuous sheet, the active state and the Page
 return. Cache keys: `writer-notation-workspace.js?v=7095da3109ef`,
-`writer-score-adapter.js?v=cff8a835e037`, `notation-editor.js?v=f583302c4bf8`,
+`writer-score-adapter.js?v=d109f796f206`, `notation-editor.js?v=fff1a3938cc2`,
 `sound-engine.js?v=f958fa00e86a`, and
-`notation-engine-public.js?v=3c5c0c4721b7`.
+`notation-engine-public.js?v=7f1205ed6441`.

@@ -1,6 +1,6 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
 import { writtenDurationToFraction } from "../duration.js";
-import type { Clef, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
+import type { AccidentalDisplay, Clef, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
@@ -619,6 +619,26 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           ...(measure.multiMeasureRest === undefined ? {} : { multiMeasureRest: measure.multiMeasureRest }),
         };
         measures.push(measureLayout);
+        const keyAlterForPitch = (pitch: Pitch): number => key?.fifths === undefined ? 0 : keyAlterForStep(pitch.step, key.fifths);
+        const accidentalState = new Map<string, number>();
+        const accidentalNeeds = new Map<string, boolean>();
+        const accidentalOrder: { position: Fraction; pitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = [];
+        for (const voice of measure.voices) {
+          for (const event of voice.events) {
+            if (event.kind === "rest") continue;
+            const tones = event.kind === "note"
+              ? [{ pitch: event.pitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
+              : event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }) }));
+            for (const tone of tones) accidentalOrder.push({ position: event.position, ...tone });
+          }
+        }
+        accidentalOrder.sort((left, right) => compareFractions(left.position, right.position));
+        for (const tone of accidentalOrder) {
+          const accidentalKey = `${tone.pitch.step}${tone.pitch.octave}`;
+          const previousAlter = accidentalState.get(accidentalKey) ?? keyAlterForPitch(tone.pitch);
+          accidentalState.set(accidentalKey, tone.pitch.alter);
+          accidentalNeeds.set(tone.sourceId, tone.display !== undefined || tone.pitch.alter !== previousAlter);
+        }
 
         let symbolX = measureX + 1;
         if (clefChanged) {
@@ -788,6 +808,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
         for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
           const placement = chord.placement ?? "above";
+          const x = eventLeft + spacingFraction(chord.position) * contentWidth;
+          const frameWidth = chord.frame === undefined ? 0 : Math.max(0, chord.frame.strings - 1) * 0.9;
+          const frameX = Math.max(x + 1.2, Math.min(settings.pageWidth - settings.margin - frameWidth, x + Math.max(3.2, chord.value.length * 0.8 + 0.8)));
           chordSymbols.push({
             sourceId: chord.id,
             value: chord.value,
@@ -796,10 +819,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             measureIndex,
             systemIndex,
             pageIndex,
-            x: eventLeft + spacingFraction(chord.position) * contentWidth,
+            x,
             y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
             placement,
-            ...(chord.frame === undefined ? {} : { frame: chord.frame }),
+            ...(chord.frame === undefined ? {} : { frame: chord.frame, frameX }),
           });
         }
         for (const figured of entry.staffNumber === 1 ? measure.figuredBass ?? [] : []) {
@@ -899,7 +922,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
             const middle = staffTop + 2 * lineSpacing;
             const voiceDirection = voiceCollision ? (voiceRank % 2 === 0 ? "up" : "down") : undefined;
-            const direction: "up" | "down" = event.stem ?? voiceDirection ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
+            const aboveDistance = middle - topY;
+            const belowDistance = bottomY - middle;
+            const direction: "up" | "down" = event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
             const headMetrics = metrics(headGlyph);
             const stemX = direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
             const stemLength = 3.5 * lineSpacing * cueScale;
@@ -915,23 +940,22 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
               dots.push({ glyphName: "augmentationDot", x: x + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0]!.y });
             }
-            const accidentalTones = event.kind === "note"
-              ? [{ pitch: event.pitch, sourceId: event.id }]
+            const accidentalTones: { pitch: Pitch; sourceId: string; display?: AccidentalDisplay }[] = event.kind === "note"
+              ? [{ pitch: event.pitch, sourceId: event.id, ...(event.accidentalDisplay === undefined ? {} : { display: event.accidentalDisplay }) }]
               : event.kind === "chord"
-                ? event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id }))
+                ? event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...(tone.accidentalDisplay === undefined ? {} : { display: tone.accidentalDisplay }) }))
                 : [];
             const accidentals: AccidentalLayout[] = [];
             const accidentalColumns: number[] = [];
-            const keyAlter = (tone: Pitch): number => key?.fifths === undefined ? 0 : keyAlterForStep(tone.step, key.fifths);
             for (const tone of [...accidentalTones].sort((left, right) => staffY(left.pitch, clef, staffTop, staffHeight) - staffY(right.pitch, clef, staffTop, staffHeight))) {
-              if (tone.pitch.alter === keyAlter(tone.pitch)) continue;
+              if (accidentalNeeds.get(tone.sourceId) !== true) continue;
               const glyphName = accidentalGlyph(tone.pitch.alter);
               if (glyphName === undefined) continue;
               const toneY = staffY(tone.pitch, clef, staffTop, staffHeight);
               let column = 0;
               while (accidentalColumns[column] !== undefined && Math.abs(accidentalColumns[column]! - toneY) < 2 * lineSpacing) column += 1;
               accidentalColumns[column] = toneY;
-              accidentals.push({ glyphName, x: x - (1.3 + column * 1.1) * lineSpacing, y: toneY, sourceId: tone.sourceId });
+              accidentals.push({ glyphName, x: x - (1.3 + column * 1.1) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...(tone.display === undefined ? {} : { display: tone.display }) });
             }
             const ledgerLines: LedgerLineLayout[] = [];
             for (const notehead of noteheads) {

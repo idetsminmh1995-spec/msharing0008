@@ -16533,6 +16533,7 @@ var MSharingNotationEngine = (() => {
       ...input.ornaments === void 0 ? {} : { ornaments: input.ornaments },
       ...input.fingering === void 0 ? {} : { fingering: input.fingering },
       ...input.guitarTechniques === void 0 ? {} : { guitarTechniques: input.guitarTechniques },
+      ...input.accidentalDisplay === void 0 ? {} : { accidentalDisplay: input.accidentalDisplay },
       ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
       ...input.dynamics === void 0 ? {} : { dynamics: input.dynamics },
       ...input.arpeggio === void 0 ? {} : { arpeggio: input.arpeggio },
@@ -16574,7 +16575,8 @@ var MSharingNotationEngine = (() => {
         ...input.toneTies?.[index] === void 0 ? {} : { tie: input.toneTies[index] },
         ...input.toneNoteheads?.[index] === void 0 ? {} : { notehead: input.toneNoteheads[index] },
         ...input.toneStrings?.[index] === void 0 ? {} : { string: input.toneStrings[index] },
-        ...input.toneFrets?.[index] === void 0 ? {} : { fret: input.toneFrets[index] }
+        ...input.toneFrets?.[index] === void 0 ? {} : { fret: input.toneFrets[index] },
+        ...input.toneAccidentalDisplays?.[index] === void 0 ? {} : { accidentalDisplay: input.toneAccidentalDisplays[index] }
       })),
       ...input.lyrics === void 0 ? {} : { lyrics: input.lyrics },
       ...input.articulations === void 0 ? {} : { articulations: input.articulations },
@@ -16654,6 +16656,8 @@ var MSharingNotationEngine = (() => {
     if (value.stop !== void 0 && typeof value.stop !== "boolean") return false;
     return value.start === true || value.stop === true;
   }
+  var ACCIDENTAL_DISPLAYS = /* @__PURE__ */ new Set(["normal", "cautionary", "editorial", "parentheses"]);
+  var GUITAR_TECHNIQUE_KINDS = /* @__PURE__ */ new Set(["bend", "hammer-on", "pull-off", "vibrato", "palm-mute", "let-ring", "harmonic", "tap"]);
   var Validator = class {
     constructor() {
       __publicField(this, "diagnostics", []);
@@ -16689,6 +16693,68 @@ var MSharingNotationEngine = (() => {
       }
       return true;
     }
+    accidentalDisplay(value, path) {
+      if (value !== void 0 && !ACCIDENTAL_DISPLAYS.has(value)) {
+        this.add("INVALID_ACCIDENTAL_DISPLAY", "Accidental display must be normal, cautionary, editorial or parentheses", path);
+      }
+    }
+    strings(value, path) {
+      if (value === void 0) return;
+      if (!Array.isArray(value) || value.some((item) => !isNonEmptyString(item))) {
+        this.add("INVALID_STRING_LIST", "Expected a list of non-empty strings", path);
+      }
+    }
+    guitarTechniques(value, path) {
+      if (value === void 0) return;
+      if (!Array.isArray(value)) {
+        this.add("INVALID_GUITAR_TECHNIQUES", "Expected a list of guitar techniques", path);
+        return;
+      }
+      for (const [index, technique] of value.entries()) {
+        if (!isRecord(technique) || !GUITAR_TECHNIQUE_KINDS.has(technique.kind)) {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique must have a supported kind", `${path}[${index}]`);
+        } else if (technique.alter !== void 0 && (typeof technique.alter !== "number" || !Number.isFinite(technique.alter))) {
+          this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique bend alter must be finite", `${path}[${index}].alter`);
+        }
+      }
+    }
+    chordFrame(value, path) {
+      if (!isRecord(value)) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame must be an object", path);
+        return;
+      }
+      const strings = value.strings;
+      const frets = value.frets;
+      if (!Number.isInteger(strings) || strings < 1 || strings > 24) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame strings must be an integer from 1 to 24", `${path}.strings`);
+      }
+      if (!Number.isInteger(frets) || frets < 1 || frets > 24) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame frets must be an integer from 1 to 24", `${path}.frets`);
+      }
+      if (value.firstFret !== void 0 && (!Number.isInteger(value.firstFret) || value.firstFret < 1)) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame firstFret must be a positive integer", `${path}.firstFret`);
+      }
+      if (!Array.isArray(value.notes) || value.notes.length === 0) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame must contain at least one frame note", `${path}.notes`);
+        return;
+      }
+      for (const [index, note] of value.notes.entries()) {
+        const notePath = `${path}.notes[${index}]`;
+        if (!isRecord(note)) {
+          this.add("INVALID_CHORD_FRAME", "Chord frame note must be an object", notePath);
+          continue;
+        }
+        if (!Number.isInteger(note.string) || note.string < 1 || note.string > strings) {
+          this.add("INVALID_CHORD_FRAME", "Chord frame note string is outside the frame", `${notePath}.string`);
+        }
+        if (!Number.isInteger(note.fret) || note.fret < 0) {
+          this.add("INVALID_CHORD_FRAME", "Chord frame note fret must be a non-negative integer", `${notePath}.fret`);
+        }
+        if (note.fingering !== void 0 && !isNonEmptyString(note.fingering)) {
+          this.add("INVALID_CHORD_FRAME", "Chord frame note fingering must be a non-empty string", `${notePath}.fingering`);
+        }
+      }
+    }
     event(event, path) {
       this.id(event.id, `${path}.id`);
       this.fraction(event.position, `${path}.position`);
@@ -16702,14 +16768,20 @@ var MSharingNotationEngine = (() => {
       if (event.kind === "note") {
         this.pitch(event.pitch, `${path}.pitch`);
         this.pitch(event.soundingPitch, `${path}.soundingPitch`);
+        this.accidentalDisplay(event.accidentalDisplay, `${path}.accidentalDisplay`);
+        this.strings(event.fingering, `${path}.fingering`);
+        this.guitarTechniques(event.guitarTechniques, `${path}.guitarTechniques`);
         if (event.tie !== void 0 && !checkTie(event.tie)) this.add("INVALID_TIE", "Tie must set start or stop", `${path}.tie`);
       } else if (event.kind === "chord") {
         const chord = event;
+        this.strings(chord.fingering, `${path}.fingering`);
+        this.guitarTechniques(chord.guitarTechniques, `${path}.guitarTechniques`);
         if (chord.tones.length === 0) this.add("EMPTY_CHORD", "A chord must have at least one tone", `${path}.tones`);
         for (const [index, tone] of chord.tones.entries()) {
           if (!this.id(tone.id, `${path}.tones[${index}].id`)) continue;
           this.pitch(tone.pitch, `${path}.tones[${index}].pitch`);
           this.pitch(tone.soundingPitch, `${path}.tones[${index}].soundingPitch`);
+          this.accidentalDisplay(tone.accidentalDisplay, `${path}.tones[${index}].accidentalDisplay`);
           if (tone.tie !== void 0 && !checkTie(tone.tie)) this.add("INVALID_TIE", "Tie must set start or stop", `${path}.tones[${index}].tie`);
         }
       }
@@ -16753,6 +16825,16 @@ var MSharingNotationEngine = (() => {
           if (measure.attributes?.time !== void 0) inheritedTime = measure.attributes.time;
           const measureLength = measure.length ?? (inheritedTime === void 0 ? void 0 : { numerator: inheritedTime.beats, denominator: inheritedTime.beatUnit });
           if (measure.length !== void 0) validator.fraction(measure.length, `${measurePath}.length`);
+          for (const [symbolIndex, symbol] of (measure.chordSymbols ?? []).entries()) {
+            const symbolPath = `${measurePath}.chordSymbols[${symbolIndex}]`;
+            if (!validator.id(symbol.id, `${symbolPath}.id`)) continue;
+            validator.fraction(symbol.position, `${symbolPath}.position`);
+            if (!isNonEmptyString(symbol.value)) validator.add("MISSING_CHORD_SYMBOL", "Chord symbol value is required", `${symbolPath}.value`);
+            if (symbol.placement !== void 0 && symbol.placement !== "above" && symbol.placement !== "below") {
+              validator.add("INVALID_CHORD_SYMBOL", "Chord symbol placement must be above or below", `${symbolPath}.placement`);
+            }
+            if (symbol.frame !== void 0) validator.chordFrame(symbol.frame, `${symbolPath}.frame`);
+          }
           if (measure.voices.length === 0) validator.add("EMPTY_MEASURE", "Measure must have at least one voice", `${measurePath}.voices`);
           for (const [voiceIndex, voice] of measure.voices.entries()) {
             const voicePath = `${measurePath}.voices[${voiceIndex}]`;
@@ -17643,6 +17725,24 @@ var MSharingNotationEngine = (() => {
             ...measure.multiMeasureRest === void 0 ? {} : { multiMeasureRest: measure.multiMeasureRest }
           };
           measures.push(measureLayout);
+          const keyAlterForPitch = (pitch2) => key?.fifths === void 0 ? 0 : keyAlterForStep(pitch2.step, key.fifths);
+          const accidentalState = /* @__PURE__ */ new Map();
+          const accidentalNeeds = /* @__PURE__ */ new Map();
+          const accidentalOrder = [];
+          for (const voice of measure.voices) {
+            for (const event of voice.events) {
+              if (event.kind === "rest") continue;
+              const tones = event.kind === "note" ? [{ pitch: event.pitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } }));
+              for (const tone of tones) accidentalOrder.push({ position: event.position, ...tone });
+            }
+          }
+          accidentalOrder.sort((left, right) => compareFractions(left.position, right.position));
+          for (const tone of accidentalOrder) {
+            const accidentalKey = `${tone.pitch.step}${tone.pitch.octave}`;
+            const previousAlter = accidentalState.get(accidentalKey) ?? keyAlterForPitch(tone.pitch);
+            accidentalState.set(accidentalKey, tone.pitch.alter);
+            accidentalNeeds.set(tone.sourceId, tone.display !== void 0 || tone.pitch.alter !== previousAlter);
+          }
           let symbolX = measureX + 1;
           if (clefChanged) {
             const glyphName = clefGlyph(clef);
@@ -17837,6 +17937,9 @@ var MSharingNotationEngine = (() => {
           const contentWidth = Math.max(1, measureX + width - eventLeft - 1);
           for (const chord of entry.staffNumber === 1 ? measure.chordSymbols ?? [] : []) {
             const placement = chord.placement ?? "above";
+            const x2 = eventLeft + spacingFraction(chord.position) * contentWidth;
+            const frameWidth = chord.frame === void 0 ? 0 : Math.max(0, chord.frame.strings - 1) * 0.9;
+            const frameX = Math.max(x2 + 1.2, Math.min(settings.pageWidth - settings.margin - frameWidth, x2 + Math.max(3.2, chord.value.length * 0.8 + 0.8)));
             chordSymbols.push({
               sourceId: chord.id,
               value: chord.value,
@@ -17845,10 +17948,10 @@ var MSharingNotationEngine = (() => {
               measureIndex,
               systemIndex,
               pageIndex,
-              x: eventLeft + spacingFraction(chord.position) * contentWidth,
+              x: x2,
               y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
               placement,
-              ...chord.frame === void 0 ? {} : { frame: chord.frame }
+              ...chord.frame === void 0 ? {} : { frame: chord.frame, frameX }
             });
           }
           for (const figured of entry.staffNumber === 1 ? measure.figuredBass ?? [] : []) {
@@ -17957,7 +18060,9 @@ var MSharingNotationEngine = (() => {
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
               const middle = staffTop + 2 * lineSpacing;
               const voiceDirection = voiceCollision ? voiceRank % 2 === 0 ? "up" : "down" : void 0;
-              const direction = event.stem ?? voiceDirection ?? ((topY + bottomY) / 2 >= middle ? "up" : "down");
+              const aboveDistance = middle - topY;
+              const belowDistance = bottomY - middle;
+              const direction = event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
               const headMetrics = metrics(headGlyph);
               const stemX = direction === "up" ? x2 + headMetrics.bBox.bBoxNE[0] * lineSpacing : x2 + headMetrics.bBox.bBoxSW[0] * lineSpacing;
               const stemLength = 3.5 * lineSpacing * cueScale;
@@ -17971,19 +18076,18 @@ var MSharingNotationEngine = (() => {
               for (let dot = 0; dot < (event.writtenDuration.dots ?? 0); dot += 1) {
                 dots.push({ glyphName: "augmentationDot", x: x2 + (headMetrics.advanceWidth + 0.4 + dot * 0.5) * lineSpacing, y: noteheads[0].y });
               }
-              const accidentalTones = event.kind === "note" ? [{ pitch: event.pitch, sourceId: event.id }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id })) : [];
+              const accidentalTones = event.kind === "note" ? [{ pitch: event.pitch, sourceId: event.id, ...event.accidentalDisplay === void 0 ? {} : { display: event.accidentalDisplay } }] : event.kind === "chord" ? event.tones.map((tone) => ({ pitch: tone.pitch, sourceId: tone.id, ...tone.accidentalDisplay === void 0 ? {} : { display: tone.accidentalDisplay } })) : [];
               const accidentals = [];
               const accidentalColumns = [];
-              const keyAlter = (tone) => key?.fifths === void 0 ? 0 : keyAlterForStep(tone.step, key.fifths);
               for (const tone of [...accidentalTones].sort((left, right) => staffY(left.pitch, clef, staffTop, staffHeight) - staffY(right.pitch, clef, staffTop, staffHeight))) {
-                if (tone.pitch.alter === keyAlter(tone.pitch)) continue;
+                if (accidentalNeeds.get(tone.sourceId) !== true) continue;
                 const glyphName = accidentalGlyph(tone.pitch.alter);
                 if (glyphName === void 0) continue;
                 const toneY = staffY(tone.pitch, clef, staffTop, staffHeight);
                 let column = 0;
                 while (accidentalColumns[column] !== void 0 && Math.abs(accidentalColumns[column] - toneY) < 2 * lineSpacing) column += 1;
                 accidentalColumns[column] = toneY;
-                accidentals.push({ glyphName, x: x2 - (1.3 + column * 1.1) * lineSpacing, y: toneY, sourceId: tone.sourceId });
+                accidentals.push({ glyphName, x: x2 - (1.3 + column * 1.1) * lineSpacing, y: toneY, sourceId: tone.sourceId, ...tone.display === void 0 ? {} : { display: tone.display } });
               }
               const ledgerLines = [];
               for (const notehead of noteheads) {
@@ -18841,7 +18945,12 @@ var MSharingNotationEngine = (() => {
         for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
         for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
         for (const accidental of event.accidentals ?? (event.accidental === void 0 ? [] : [event.accidental])) {
-          body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+          const marks = [glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink)];
+          if (accidental.display !== void 0 && accidental.display !== "normal") {
+            marks.unshift(glyphAt(provider, "accidentalParensLeft", accidental.x - 0.78, accidental.y, ink));
+            marks.push(glyphAt(provider, "accidentalParensRight", accidental.x + 0.78, accidental.y, ink));
+          }
+          body.push(`<g data-accidental="${escapeXml(accidental.glyphName)}"${accidental.sourceId === void 0 ? "" : ` data-source-id="${escapeXml(accidental.sourceId)}"`}${accidental.display === void 0 ? "" : ` data-accidental-display="${escapeXml(accidental.display)}"`}>${marks.join("")}</g>`);
         }
       }
       if (event.arpeggio !== void 0) body.push(arpeggioSvg(provider, event.arpeggio, ink));
@@ -18883,13 +18992,13 @@ var MSharingNotationEngine = (() => {
     }
     return parts.join("");
   }
-  function chordFrameSvg(frame, x2, y, ink) {
+  function chordFrameSvg(frame, x2, y, ink, placement, sourceId) {
     const spacing = 0.9;
     const width = Math.max(0, frame.strings - 1) * spacing;
     const height = frame.frets * spacing;
-    const top = y - 1.4 - height;
+    const top = placement === "below" ? y + 1.4 : y - 1.4 - height;
     const firstFret = frame.firstFret ?? 1;
-    const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
+    const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" data-source-id="${escapeXml(sourceId)}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
     for (let string = 0; string < frame.strings; string += 1) {
       const stringX = x2 + string * spacing;
       parts.push(`<line x1="${number(stringX)}" y1="${number(top)}" x2="${number(stringX)}" y2="${number(top + height)}" stroke-width="0.08"/>`);
@@ -18917,7 +19026,7 @@ var MSharingNotationEngine = (() => {
     for (const chord of layout.chordSymbols) {
       if (chord.pageIndex !== pageIndex) continue;
       parts.push(`<text class="chord-symbol" data-chord-symbol-id="${escapeXml(chord.sourceId)}" data-source-id="${escapeXml(chord.sourceId)}" x="${number(chord.x)}" y="${number(chord.y)}" font-size="1.5" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(chord.value)}</text>`);
-      if (chord.frame !== void 0) parts.push(chordFrameSvg(chord.frame, chord.x + 4, chord.y, ink));
+      if (chord.frame !== void 0) parts.push(chordFrameSvg(chord.frame, chord.frameX ?? chord.x + 4, chord.y, ink, chord.placement, chord.sourceId));
     }
     return parts.join("");
   }
@@ -21442,6 +21551,14 @@ var MSharingNotationEngine = (() => {
     if (!Number.isFinite(percentage) || percentage <= 0) return void 0;
     return Math.max(0.1, Math.min(1, percentage / 100));
   }
+  function parseAccidentalDisplay(note) {
+    const accidental = child(note, "accidental");
+    if (accidental === void 0) return void 0;
+    if (attribute(accidental, "parentheses") === "yes") return "parentheses";
+    if (attribute(accidental, "cautionary") === "yes") return "cautionary";
+    if (attribute(accidental, "editorial") === "yes") return "editorial";
+    return "normal";
+  }
   function parseTechnical(note) {
     const technical = child(child(note, "notations"), "technical");
     const string = textAt(technical, "string");
@@ -21573,6 +21690,7 @@ var MSharingNotationEngine = (() => {
     const cue = child(note, "cue") !== void 0;
     const noteSize = parseNoteSize(note);
     const technical = parseTechnical(note);
+    const accidentalDisplay = parseAccidentalDisplay(note);
     return makeNote({
       id,
       position,
@@ -21600,7 +21718,8 @@ var MSharingNotationEngine = (() => {
       ...technical.string === void 0 ? {} : { string: technical.string },
       ...technical.fret === void 0 ? {} : { fret: technical.fret },
       ...technical.fingering === void 0 ? {} : { fingering: technical.fingering },
-      ...technical.guitarTechniques === void 0 ? {} : { guitarTechniques: technical.guitarTechniques }
+      ...technical.guitarTechniques === void 0 ? {} : { guitarTechniques: technical.guitarTechniques },
+      ...accidentalDisplay === void 0 ? {} : { accidentalDisplay }
     });
   }
   function addChordTone(existing, next, diagnostics) {
@@ -21616,6 +21735,7 @@ var MSharingNotationEngine = (() => {
         toneNoteheads: [existing.notehead, next.notehead],
         toneStrings: [existing.string, next.string],
         toneFrets: [existing.fret, next.fret],
+        toneAccidentalDisplays: [existing.accidentalDisplay, next.accidentalDisplay],
         ...existing.fingering === void 0 && next.fingering === void 0 ? {} : { fingering: [...existing.fingering ?? [], ...next.fingering ?? []] },
         ...existing.guitarTechniques === void 0 && next.guitarTechniques === void 0 ? {} : { guitarTechniques: [...existing.guitarTechniques ?? [], ...next.guitarTechniques ?? []] },
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
@@ -21647,6 +21767,7 @@ var MSharingNotationEngine = (() => {
         toneNoteheads: [...existing.tones.map((tone) => tone.notehead), next.notehead],
         toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
         toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
+        toneAccidentalDisplays: [...existing.tones.map((tone) => tone.accidentalDisplay), next.accidentalDisplay],
         ...existing.fingering === void 0 && next.fingering === void 0 ? {} : { fingering: [...existing.fingering ?? [], ...next.fingering ?? []] },
         ...existing.guitarTechniques === void 0 && next.guitarTechniques === void 0 ? {} : { guitarTechniques: [...existing.guitarTechniques ?? [], ...next.guitarTechniques ?? []] },
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
@@ -22734,6 +22855,10 @@ var MSharingNotationEngine = (() => {
   var DEFAULT_TEMPO = { beatsPerMinute: 120, beatUnit: 4 };
   var GRACE_PLAYBACK_TICKS = 60;
   var DEFAULT_VELOCITY = 0.8;
+  var STACCATO_SCALE = 0.5;
+  var STACCATISSIMO_SCALE = 0.25;
+  var ACCENT_VELOCITY = 0.15;
+  var MARCATO_VELOCITY = 0.25;
   function ticks(value, tpq, diagnostics, path) {
     const numerator = value.numerator * 4 * tpq;
     if (numerator % value.denominator !== 0) {
@@ -22763,6 +22888,19 @@ var MSharingNotationEngine = (() => {
     if (Math.abs(offset - pairTicks / 2) > 1 || durationTicks > unitTicks) return { startTick, durationTicks };
     const shift = Math.round((ratio - 0.5) * pairTicks);
     return { startTick: startTick + shift, durationTicks: Math.max(1, Math.min(durationTicks, unitTicks - shift)) };
+  }
+  function articulationDurationScale(articulations) {
+    if (articulations === void 0) return 1;
+    if (articulations.includes("staccatissimo")) return STACCATISSIMO_SCALE;
+    if (articulations.includes("staccato")) return STACCATO_SCALE;
+    return 1;
+  }
+  function articulationVelocity(articulations, velocity) {
+    if (articulations === void 0) return velocity;
+    let result = velocity;
+    if (articulations.includes("accent")) result += ACCENT_VELOCITY;
+    if (articulations.includes("marcato")) result += MARCATO_VELOCITY;
+    return Math.round(Math.min(1, Math.max(0, result)) * 1e3) / 1e3;
   }
   function microsecondsPerQuarter(tempo) {
     return Math.round(6e7 * tempo.beatUnit / (tempo.beatsPerMinute * 4));
@@ -23015,6 +23153,9 @@ var MSharingNotationEngine = (() => {
               const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
               const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
               const velocityExplicit = event.velocity !== void 0 || (marks?.length ?? 0) > 0 || statedDynamicAt(event.position);
+              const articulationScale = articulationDurationScale(event.articulations);
+              const articulatedDuration = Math.max(1, Math.round(swung.durationTicks * articulationScale));
+              const articulatedVelocity = articulationVelocity(event.articulations, eventVelocity);
               if (event.kind === "note") {
                 addNote(notes, openTies, {
                   sourceId: event.id,
@@ -23027,8 +23168,8 @@ var MSharingNotationEngine = (() => {
                   pitch: event.pitch,
                   soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                   startTick: swung.startTick,
-                  durationTicks: swung.durationTicks,
-                  velocity: eventVelocity,
+                  durationTicks: articulatedDuration,
+                  velocity: articulatedVelocity,
                   ...velocityExplicit ? { velocityExplicit: true } : {},
                   percussion,
                   channel,
@@ -23049,8 +23190,8 @@ var MSharingNotationEngine = (() => {
                   pitch: tone.pitch,
                   soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                   startTick: swung.startTick,
-                  durationTicks: swung.durationTicks,
-                  velocity: eventVelocity,
+                  durationTicks: articulatedDuration,
+                  velocity: articulatedVelocity,
                   ...velocityExplicit ? { velocityExplicit: true } : {},
                   percussion,
                   channel,

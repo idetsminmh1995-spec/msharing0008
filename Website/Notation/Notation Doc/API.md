@@ -249,6 +249,11 @@ needed, a resolved `targetId`; sound-only `<sound>` navigation feeds the same
 controls. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
 
+Articulations are part of playback. `staccato` releases after half the
+written value, `staccatissimo` after a quarter, `accent` adds 0.15 to velocity
+and `marcato` adds 0.25 (both clamped to 1). The shortening is applied after
+swing, so a swung note keeps its swung onset.
+
 `options.swing` changes only playback timing: `{ ratio, unit }`, where
 `ratio` is the share of each pair given to the first note (`2/3` is 2:1
 eighth swing) and `unit` is `8` or `16`. Off-beat notes are delayed to the
@@ -256,6 +261,18 @@ swung position and shortened to the remaining pair; straight playback is the
 default, so the timeline is unchanged without the option.
 
 ## Guitar marks, chord diagrams and cross-staff beams
+
+`NoteEvent.accidentalDisplay` and `ChordTone.accidentalDisplay` carry an
+explicit MusicXML `<accidental>` display. The values are `normal`,
+`cautionary`, `editorial` and `parentheses`. An explicit value forces the
+accidental to draw even when the pitch already agrees with the key signature;
+`cautionary`, `editorial` and `parentheses` add Bravura parenthesis glyphs.
+`makeChord()` accepts `toneAccidentalDisplays` for the same per-tone control.
+The SVG wraps each accidental in `data-accidental` with
+`data-accidental-display` when the file stated one. Accidental state is per
+staff and measure: a repeated pitch draws once per octave, and a later natural
+draws the cancellation. Stem direction uses the note farthest from the middle
+line; a note on the middle line points down.
 
 `NoteEvent.fingering` and `ChordEvent.fingering` carry MusicXML
 `<technical><fingering>` strings. They draw above the note as text marks, one
@@ -270,7 +287,15 @@ per entry.
 A `<harmony>` may carry `<frame>`; it becomes `ChordSymbol.frame` with
 `strings`, `frets`, optional `firstFret` and `frame-note` entries. The chord
 symbol renderer draws a compact fret grid beside the chord name, with filled
-dots for stopped notes, `O` for open strings and the first-fret number.
+dots for stopped notes, `O` for open strings and the first-fret number. A
+`placement="below"` chord keeps its frame below the text baseline; the frame
+group carries the chord symbol's `data-source-id` so a host can find it.
+
+`validateScore()` also checks chord-symbol identity, placement and frame
+geometry (`INVALID_CHORD_SYMBOL`, `MISSING_CHORD_SYMBOL`,
+`INVALID_CHORD_FRAME`), plus `accidentalDisplay`, fingering strings and guitar
+technique kinds (`INVALID_ACCIDENTAL_DISPLAY`, `INVALID_STRING_LIST`,
+`INVALID_GUITAR_TECHNIQUE`).
 
 A MusicXML note's `<staff>` already routes it to that staff. A beam whose
 events span more than one staff and has exactly one `begin` and one `end` is

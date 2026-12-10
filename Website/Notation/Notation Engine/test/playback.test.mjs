@@ -301,3 +301,23 @@ test("swing delays off-beat eighths and shortens them to the beat", () => {
   assert.deepEqual(swung.notes.map((note) => note.startTick), [0, 640, 960, 1600]);
   assert.deepEqual(swung.notes.map((note) => note.durationTicks), [480, 320, 480, 320]);
 });
+
+test("staccato shortens notes and accents raise velocity", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "plain", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) }),
+      makeNote({ id: "staccato", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 4), articulations: ["staccato"] }),
+      makeNote({ id: "staccatissimo", position: fraction(2, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), articulations: ["staccatissimo"] }),
+      makeNote({ id: "accent", position: fraction(3, 4), writtenDuration: quarter, pitch: makePitch("F", 0, 4), articulations: ["accent", "staccato"] }),
+    ] })],
+  });
+  const timeline = buildPlaybackTimeline(scoreWith([measure]));
+  const byId = Object.fromEntries(timeline.notes.map((note) => [note.sourceId, note]));
+  assert.equal(byId.plain.durationTicks, 960);
+  assert.equal(byId.staccato.durationTicks, 480);
+  assert.equal(byId.staccatissimo.durationTicks, 240);
+  assert.equal(byId.accent.durationTicks, 480);
+  assert.equal(byId.plain.velocity, 0.8);
+  assert.equal(byId.accent.velocity, 0.95);
+});

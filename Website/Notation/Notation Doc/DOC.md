@@ -1615,7 +1615,7 @@ Still open, grouped by owner:
 Verification: Notation Engine `npm run verify` passes **207/207**; Writer
 workspace **20/20**; `test-notation-open-browser` and `test-music-lab-browser`
 pass. The published browser bundle is
-`notation-engine-public.js?v=3c5c0c4721b7`.
+`notation-engine-public.js?v=7f1205ed6441`.
 
 
 ## 2026-12-10 — Editor view, fingering, chord diagrams, swing and guitar marks
@@ -1648,7 +1648,56 @@ forwards the option to the Notation timeline.
 Verification: Notation Engine **207/207**, Writer workspace **20/20**, Sound
 Engine **67/67**. New tests cover the reader, layout marks, chord-frame SVG,
 cross-staff beam grouping, swing ticks and the Sound Engine swing forwarding.
-Production pages load `notation-engine-public.js?v=3c5c0c4721b7`,
-`notation-editor.js?v=f583302c4bf8`, `sound-engine.js?v=f958fa00e86a`,
+Production pages load `notation-engine-public.js?v=7f1205ed6441`,
+`notation-editor.js?v=fff1a3938cc2`, `sound-engine.js?v=f958fa00e86a`,
 `writer-notation-workspace.js?v=7095da3109ef`, and
-`writer-score-adapter.js?v=cff8a835e037`.
+`writer-score-adapter.js?v=d109f796f206`.
+
+
+## 2026-12-10 — explicit accidentals, chord-frame placement and detail validation
+
+MusicXML `<accidental>` is now read as an explicit display, not just inferred
+from the pitch and key. `normal` forces a natural/sharp/flat that the key would
+otherwise omit; `cautionary`, `editorial` and `parentheses` draw Bravura
+parentheses around the accidental. The value is kept on `NoteEvent` and on
+each `ChordTone` (through `toneAccidentalDisplays` in `makeChord`). The Writer
+adapter round-trips the field.
+
+A chord diagram whose `<harmony>` says `placement="below"` now starts below the
+chord text baseline instead of growing up through the staff. Its horizontal
+offset grows with the chord name, so a long symbol such as `Cmaj7/G` no longer
+puts the frame on top of the text; the offset is clamped inside the page. The
+frame group also carries `data-source-id`, matching the chord symbol.
+
+`validateScore()` now reports malformed chord frames (`INVALID_CHORD_FRAME`),
+empty or mis-placed chord symbols (`MISSING_CHORD_SYMBOL`,
+`INVALID_CHORD_SYMBOL`), bad accidental displays, empty fingering strings and
+unknown guitar techniques. It also catches duplicate chord-symbol IDs through
+the existing global ID check.
+
+Verification: Notation Engine **211/211**; Writer workspace **19/19**. The
+published browser bundle is `notation-engine-public.js?v=7f1205ed6441`.
+
+## 2026-12-10 — measure accidental state, stem direction and articulation playback
+
+Accidental state now lives for one staff and one measure. Tones are ordered by
+their onset across all voices before the state is applied, so a lower voice at
+beat 1 cannot inherit an accidental from an upper voice at beat 4. A pitch is
+compared with the key signature or the accidental already applied to that step
+and octave in the same measure, so `C# C#` draws one sharp while `C# C#5`
+draws two.
+A later `C natural` draws the natural, and an explicit `accidentalDisplay`
+still overrides the state. The map resets at every measure boundary.
+
+Stem direction now follows the farthest note from the middle line instead of
+the chord's average. A note exactly on the middle line points down, and a
+chord whose outer notes are equally far from the middle line also points down.
+An explicit `<stem>` and a voice-collision direction still win.
+
+Playback reads articulations. `staccato` releases after half the written value,
+`staccatissimo` after a quarter, `accent` raises velocity by 0.15 and `marcato`
+by 0.25, clamped to 1. Articulation duration is applied after swing, so a
+swung staccato keeps its shifted onset and short release.
+
+Verification: Notation Engine **215/215**; Sound Engine **67/67**. The
+published bundle is `notation-engine-public.js?v=7f1205ed6441`.

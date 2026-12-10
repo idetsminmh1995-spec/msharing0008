@@ -2075,7 +2075,12 @@ The Settings dialog adds a Playback swing selector. `playScore()` calls
 The engine and Writer adapter changes that back these controls are recorded in
 `Website/Notation/Notation Doc/DOC.md` and
 `Website/Writer/Writer Engine Doc/DOC.md`.
-Cache keys: `notation-engine-public.js?v=3c5c0c4721b7`,
-`sound-engine.js?v=f958fa00e86a`, `notation-editor.js?v=f583302c4bf8`,
+
+The Editor now keeps explicit accidentals: `accidentalDisplay` on a note and
+`pitchAccidentals`/`toneAccidentalDisplays` on a chord survive import and
+export, so a cautionary natural does not disappear when the file is edited.
+
+Cache keys: `notation-engine-public.js?v=7f1205ed6441`,
+`sound-engine.js?v=f958fa00e86a`, `notation-editor.js?v=fff1a3938cc2`,
 `writer-notation-workspace.js?v=7095da3109ef`, and
-`writer-score-adapter.js?v=cff8a835e037`.
+`writer-score-adapter.js?v=d109f796f206`.

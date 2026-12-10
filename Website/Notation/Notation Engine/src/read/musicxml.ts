@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
-  Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, GuitarTechnique, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
+  AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, GuitarTechnique, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
   PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
 } from "../model.js";
 import {
@@ -345,6 +345,15 @@ function parseNoteSize(note: XmlElement): number | undefined {
   return Math.max(0.1, Math.min(1, percentage / 100));
 }
 
+function parseAccidentalDisplay(note: XmlElement): AccidentalDisplay | undefined {
+  const accidental = child(note, "accidental");
+  if (accidental === undefined) return undefined;
+  if (attribute(accidental, "parentheses") === "yes") return "parentheses";
+  if (attribute(accidental, "cautionary") === "yes") return "cautionary";
+  if (attribute(accidental, "editorial") === "yes") return "editorial";
+  return "normal";
+}
+
 function parseTechnical(note: XmlElement): { string?: number; fret?: number; fingering?: string[]; guitarTechniques?: GuitarTechnique[] } {
   const technical = child(child(note, "notations"), "technical");
   const string = textAt(technical, "string");
@@ -496,6 +505,7 @@ function noteToEvent(
   const cue = child(note, "cue") !== undefined;
   const noteSize = parseNoteSize(note);
   const technical = parseTechnical(note);
+  const accidentalDisplay = parseAccidentalDisplay(note);
   return makeNote({
     id, position, writtenDuration, pitch: parsedPitch,
     ...(soundingPitch === undefined ? {} : { soundingPitch }),
@@ -521,6 +531,7 @@ function noteToEvent(
     ...(technical.fret === undefined ? {} : { fret: technical.fret }),
     ...(technical.fingering === undefined ? {} : { fingering: technical.fingering }),
     ...(technical.guitarTechniques === undefined ? {} : { guitarTechniques: technical.guitarTechniques }),
+    ...(accidentalDisplay === undefined ? {} : { accidentalDisplay }),
   });
 }
 
@@ -535,6 +546,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneNoteheads: [existing.notehead, next.notehead],
       toneStrings: [existing.string, next.string],
       toneFrets: [existing.fret, next.fret],
+      toneAccidentalDisplays: [existing.accidentalDisplay, next.accidentalDisplay],
       ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
       ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
@@ -564,6 +576,7 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneNoteheads: [...existing.tones.map((tone) => tone.notehead), next.notehead],
       toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
       toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
+      toneAccidentalDisplays: [...existing.tones.map((tone) => tone.accidentalDisplay), next.accidentalDisplay],
       ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
       ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),

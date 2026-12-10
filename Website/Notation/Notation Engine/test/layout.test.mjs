@@ -834,3 +834,31 @@ test("a beam that spans two staves becomes one cross-staff beam", () => {
   assert.equal(result.beams.length, 1);
   assert.deepEqual(result.beams[0].eventIds, ["n1", "n2"]);
 });
+
+test("stem direction uses the farthest note from the middle line and points down on it", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "middle", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("B", 0, 4) }),
+      makeChord({ id: "wide", position: fraction(1, 4), writtenDuration: quarter, pitches: [makePitch("A", 0, 4), makePitch("C", 0, 5)] }),
+      makeChord({ id: "high", position: fraction(2, 4), writtenDuration: quarter, pitches: [makePitch("A", 0, 4), makePitch("A", 0, 5)] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.events.find((event) => event.sourceId === "middle")?.stem?.direction, "down");
+  assert.equal(result.events.find((event) => event.sourceId === "wide")?.stem?.direction, "down", "a symmetric wide chord resolves downward");
+  assert.equal(result.events.find((event) => event.sourceId === "high")?.stem?.direction, "down", "the farthest note above the middle line decides");
+});
+
+test("accidental state is computed in time order across voices", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [
+      makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "late-sharp", position: fraction(3, 4), writtenDuration: quarter, pitch: makePitch("C", 1, 4) })] }),
+      makeVoice({ id: "v2", number: 2, events: [makeNote({ id: "early-natural", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] }),
+    ],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.equal(result.events.find((event) => event.sourceId === "early-natural")?.accidentals?.length ?? 0, 0);
+  assert.equal(result.events.find((event) => event.sourceId === "late-sharp")?.accidentals?.[0]?.glyphName, "accidentalSharp");
+});

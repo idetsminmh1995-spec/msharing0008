@@ -250,7 +250,12 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
       for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
       for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
-        body.push(glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink));
+        const marks = [glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink)];
+        if (accidental.display !== undefined && accidental.display !== "normal") {
+          marks.unshift(glyphAt(provider, "accidentalParensLeft", accidental.x - 0.78, accidental.y, ink));
+          marks.push(glyphAt(provider, "accidentalParensRight", accidental.x + 0.78, accidental.y, ink));
+        }
+        body.push(`<g data-accidental="${escapeXml(accidental.glyphName)}"${accidental.sourceId === undefined ? "" : ` data-source-id="${escapeXml(accidental.sourceId)}"`}${accidental.display === undefined ? "" : ` data-accidental-display="${escapeXml(accidental.display)}"`}>${marks.join("")}</g>`);
       }
     }
     if (event.arpeggio !== undefined) body.push(arpeggioSvg(provider, event.arpeggio, ink));
@@ -288,13 +293,13 @@ function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   return parts.join("");
 }
 
-function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["frame"]>, x: number, y: number, ink: string): string {
+function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["frame"]>, x: number, y: number, ink: string, placement: "above" | "below" | undefined, sourceId: string): string {
   const spacing = 0.9;
   const width = Math.max(0, frame.strings - 1) * spacing;
   const height = frame.frets * spacing;
-  const top = y - 1.4 - height;
+  const top = placement === "below" ? y + 1.4 : y - 1.4 - height;
   const firstFret = frame.firstFret ?? 1;
-  const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
+  const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" data-source-id="${escapeXml(sourceId)}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
   for (let string = 0; string < frame.strings; string += 1) {
     const stringX = x + string * spacing;
     parts.push(`<line x1="${number(stringX)}" y1="${number(top)}" x2="${number(stringX)}" y2="${number(top + height)}" stroke-width="0.08"/>`);
@@ -323,7 +328,7 @@ function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): s
   for (const chord of layout.chordSymbols) {
     if (chord.pageIndex !== pageIndex) continue;
     parts.push(`<text class="chord-symbol" data-chord-symbol-id="${escapeXml(chord.sourceId)}" data-source-id="${escapeXml(chord.sourceId)}" x="${number(chord.x)}" y="${number(chord.y)}" font-size="1.5" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(chord.value)}</text>`);
-    if (chord.frame !== undefined) parts.push(chordFrameSvg(chord.frame, chord.x + 4, chord.y, ink));
+    if (chord.frame !== undefined) parts.push(chordFrameSvg(chord.frame, chord.frameX ?? chord.x + 4, chord.y, ink, chord.placement, chord.sourceId));
   }
   return parts.join("");
 }

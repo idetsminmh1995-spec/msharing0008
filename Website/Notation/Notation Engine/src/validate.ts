@@ -21,6 +21,9 @@ function checkTie(value: unknown): value is Tie {
   return value.start === true || value.stop === true;
 }
 
+const ACCIDENTAL_DISPLAYS = new Set(["normal", "cautionary", "editorial", "parentheses"]);
+const GUITAR_TECHNIQUE_KINDS = new Set(["bend", "hammer-on", "pull-off", "vibrato", "palm-mute", "let-ring", "harmonic", "tap"]);
+
 class Validator {
   readonly diagnostics: Diagnostic[] = [];
   private readonly ids = new Map<string, string>();
@@ -59,6 +62,72 @@ class Validator {
     return true;
   }
 
+  accidentalDisplay(value: unknown, path: string): void {
+    if (value !== undefined && !ACCIDENTAL_DISPLAYS.has(value as string)) {
+      this.add("INVALID_ACCIDENTAL_DISPLAY", "Accidental display must be normal, cautionary, editorial or parentheses", path);
+    }
+  }
+
+  strings(value: unknown, path: string): void {
+    if (value === undefined) return;
+    if (!Array.isArray(value) || value.some((item) => !isNonEmptyString(item))) {
+      this.add("INVALID_STRING_LIST", "Expected a list of non-empty strings", path);
+    }
+  }
+
+  guitarTechniques(value: unknown, path: string): void {
+    if (value === undefined) return;
+    if (!Array.isArray(value)) {
+      this.add("INVALID_GUITAR_TECHNIQUES", "Expected a list of guitar techniques", path);
+      return;
+    }
+    for (const [index, technique] of value.entries()) {
+      if (!isRecord(technique) || !GUITAR_TECHNIQUE_KINDS.has(technique.kind as string)) {
+        this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique must have a supported kind", `${path}[${index}]`);
+      } else if (technique.alter !== undefined && (typeof technique.alter !== "number" || !Number.isFinite(technique.alter))) {
+        this.add("INVALID_GUITAR_TECHNIQUE", "Guitar technique bend alter must be finite", `${path}[${index}].alter`);
+      }
+    }
+  }
+
+  chordFrame(value: unknown, path: string): void {
+    if (!isRecord(value)) {
+      this.add("INVALID_CHORD_FRAME", "Chord frame must be an object", path);
+      return;
+    }
+    const strings = value.strings;
+    const frets = value.frets;
+    if (!Number.isInteger(strings) || (strings as number) < 1 || (strings as number) > 24) {
+      this.add("INVALID_CHORD_FRAME", "Chord frame strings must be an integer from 1 to 24", `${path}.strings`);
+    }
+    if (!Number.isInteger(frets) || (frets as number) < 1 || (frets as number) > 24) {
+      this.add("INVALID_CHORD_FRAME", "Chord frame frets must be an integer from 1 to 24", `${path}.frets`);
+    }
+    if (value.firstFret !== undefined && (!Number.isInteger(value.firstFret) || (value.firstFret as number) < 1)) {
+      this.add("INVALID_CHORD_FRAME", "Chord frame firstFret must be a positive integer", `${path}.firstFret`);
+    }
+    if (!Array.isArray(value.notes) || value.notes.length === 0) {
+      this.add("INVALID_CHORD_FRAME", "Chord frame must contain at least one frame note", `${path}.notes`);
+      return;
+    }
+    for (const [index, note] of value.notes.entries()) {
+      const notePath = `${path}.notes[${index}]`;
+      if (!isRecord(note)) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame note must be an object", notePath);
+        continue;
+      }
+      if (!Number.isInteger(note.string) || (note.string as number) < 1 || (note.string as number) > (strings as number)) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame note string is outside the frame", `${notePath}.string`);
+      }
+      if (!Number.isInteger(note.fret) || (note.fret as number) < 0) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame note fret must be a non-negative integer", `${notePath}.fret`);
+      }
+      if (note.fingering !== undefined && !isNonEmptyString(note.fingering)) {
+        this.add("INVALID_CHORD_FRAME", "Chord frame note fingering must be a non-empty string", `${notePath}.fingering`);
+      }
+    }
+  }
+
   event(event: ScoreEvent, path: string): void {
     this.id(event.id, `${path}.id`);
     this.fraction(event.position, `${path}.position`);
@@ -72,14 +141,20 @@ class Validator {
     if (event.kind === "note") {
       this.pitch(event.pitch, `${path}.pitch`);
       this.pitch(event.soundingPitch, `${path}.soundingPitch`);
+      this.accidentalDisplay(event.accidentalDisplay, `${path}.accidentalDisplay`);
+      this.strings(event.fingering, `${path}.fingering`);
+      this.guitarTechniques(event.guitarTechniques, `${path}.guitarTechniques`);
       if (event.tie !== undefined && !checkTie(event.tie)) this.add("INVALID_TIE", "Tie must set start or stop", `${path}.tie`);
     } else if (event.kind === "chord") {
       const chord = event as ChordEvent;
+      this.strings(chord.fingering, `${path}.fingering`);
+      this.guitarTechniques(chord.guitarTechniques, `${path}.guitarTechniques`);
       if (chord.tones.length === 0) this.add("EMPTY_CHORD", "A chord must have at least one tone", `${path}.tones`);
       for (const [index, tone] of chord.tones.entries()) {
         if (!this.id(tone.id, `${path}.tones[${index}].id`)) continue;
         this.pitch(tone.pitch, `${path}.tones[${index}].pitch`);
         this.pitch(tone.soundingPitch, `${path}.tones[${index}].soundingPitch`);
+        this.accidentalDisplay(tone.accidentalDisplay, `${path}.tones[${index}].accidentalDisplay`);
         if (tone.tie !== undefined && !checkTie(tone.tie)) this.add("INVALID_TIE", "Tie must set start or stop", `${path}.tones[${index}].tie`);
       }
     }
@@ -125,6 +200,16 @@ export function validateScore(score: ScoreDocument): readonly Diagnostic[] {
         if (measure.attributes?.time !== undefined) inheritedTime = measure.attributes.time;
         const measureLength = measure.length ?? (inheritedTime === undefined ? undefined : { numerator: inheritedTime.beats, denominator: inheritedTime.beatUnit });
         if (measure.length !== undefined) validator.fraction(measure.length, `${measurePath}.length`);
+        for (const [symbolIndex, symbol] of (measure.chordSymbols ?? []).entries()) {
+          const symbolPath = `${measurePath}.chordSymbols[${symbolIndex}]`;
+          if (!validator.id(symbol.id, `${symbolPath}.id`)) continue;
+          validator.fraction(symbol.position, `${symbolPath}.position`);
+          if (!isNonEmptyString(symbol.value)) validator.add("MISSING_CHORD_SYMBOL", "Chord symbol value is required", `${symbolPath}.value`);
+          if (symbol.placement !== undefined && symbol.placement !== "above" && symbol.placement !== "below") {
+            validator.add("INVALID_CHORD_SYMBOL", "Chord symbol placement must be above or below", `${symbolPath}.placement`);
+          }
+          if (symbol.frame !== undefined) validator.chordFrame(symbol.frame, `${symbolPath}.frame`);
+        }
         if (measure.voices.length === 0) validator.add("EMPTY_MEASURE", "Measure must have at least one voice", `${measurePath}.voices`);
         for (const [voiceIndex, voice] of measure.voices.entries()) {
           const voicePath = `${measurePath}.voices[${voiceIndex}]`;
