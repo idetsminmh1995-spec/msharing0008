@@ -532,11 +532,11 @@ async function openLocalFile(file) {
       render();
       return;
     }
-    if (parsed.score === undefined || parsed.diagnostics.some((item) => item.severity === "error")) {
+    if (parsed.score === undefined) {
       documentModel = null;
       history = null;
       sourceLabel = file.name;
-      status = "This file was not opened: the reader reported an error in the Engine's supported subset.";
+      status = "This file was not opened: the reader did not produce a score.";
       render();
       return;
     }
@@ -546,7 +546,8 @@ async function openLocalFile(file) {
     selectedVoiceId = null;
     composer = parsed.score.composer ?? "";
     sourceLabel = file.name;
-    status = `${parsed.format} was read locally by the Notation Engine reader. No file was uploaded.`;
+    const errorCount = parsed.diagnostics.filter((item) => item.severity === "error").length;
+    status = `${parsed.format} was read locally by the Notation Engine reader. No file was uploaded.${errorCount === 0 ? "" : ` ${errorCount} recoverable diagnostic${errorCount === 1 ? "" : "s"} kept in the panel.`}`;
     persistDraft();
     render();
   } catch (error) {

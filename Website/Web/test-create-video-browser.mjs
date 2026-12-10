@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('./Web/', import.meta.url));
 const fixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml', import.meta.url));
+const midiFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mid', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml', '.css': 'text/css' };
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://127.0.0.1');
     const path = normalize(join(root, decodeURIComponent(url.pathname)));
     if (!path.startsWith(root)) { response.writeHead(403); response.end(); return; }
-    const body = url.pathname === '/fixture.musicxml' ? await readFile(fixture) : await readFile(path);
+    const body = url.pathname === '/fixture.musicxml' ? await readFile(fixture) : url.pathname === '/fixture.mid' ? await readFile(midiFixture) : await readFile(path);
     response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'access-control-allow-origin': '*' });
     response.end(body);
   } catch (error) {
@@ -113,6 +114,23 @@ try {
   }
   assert.match(preview, /Notation preview rendered/);
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").width'), 1920);
+  await send('DOM.setFileInputFiles', { nodeId, files: [midiFixture] });
+  await evaluate('document.querySelector("[data-musicxml-input]").dispatchEvent(new Event("change", { bubbles: true }))');
+  let midiPreview = '';
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    midiPreview = await evaluate('document.querySelector("[data-studio-status]").textContent');
+    if (/Notation preview rendered/.test(midiPreview)) break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  assert.match(midiPreview, /Notation preview rendered/, `MIDI must render in Drum Studio, got: ${midiPreview}`);
+  assert.ok(await evaluate('document.querySelector("[data-preview-canvas]").width') > 0);
+  await send('DOM.setFileInputFiles', { nodeId, files: [fixture] });
+  await evaluate('document.querySelector("[data-musicxml-input]").dispatchEvent(new Event("change", { bubbles: true }))');
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    const restored = await evaluate('document.querySelector("[data-studio-status]").textContent');
+    if (/Notation preview rendered/.test(restored)) break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").height'), 1080);
   const previewDisplayWidth = await evaluate('document.querySelector("[data-preview-canvas]").getBoundingClientRect().width');
   assert.ok(previewDisplayWidth < 1000, `the canvas must be scaled into the stage, got ${previewDisplayWidth}`);

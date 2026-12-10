@@ -1190,3 +1190,31 @@ tuplet is not rounded to a quarter and pushed past the bar.
 Regression coverage in `test-create-video-browser.mjs`: a final measure with
 `5/4` length keeps `5/4` and reports no `MEASURE_OVERFLOW`; an eighth-note
 triplet keeps `{ base: 8, tuplet: { actual: 3, normal: 2 } }`.
+
+## 56. One score-file reader for every supported notation format
+
+Notation Lab, the Notation Editor and Drum Studio must not each decide which
+files the Notation Engine can read. `Website/Web/Web/notation-file.js` is now
+the single host reader:
+
+- `readMusicFile()` identifies MusicXML, MXL, MuseScore, ABC, MEI and MIDI.
+- MIDI is converted with `midiToScore()`, then the result takes the same
+  `toWriterDocument()` → `toCanonicalScore()` path as every other format.
+- The returned `score` is the canonical score used for engraving; `sourceScore`
+  is kept for playback because MIDI carries performance events that the Writer
+  document does not.
+- Diagnostics from the reader, MIDI conversion and canonical conversion are
+  returned together.
+
+The Editor opens a score whenever the reader produced one; reader errors are
+shown in the diagnostics panel instead of blanking the score surface. Drum
+Studio now accepts every format in that list, reads bytes rather than text, and
+passes the filename so `.mid` and `.mxl` are identified correctly.
+
+### Verification
+
+`test-notation-open-browser.mjs` opens `drum-44-30.musicxml` and `simple.mid`
+through Notation Lab's IndexedDB handoff and asserts that the Editor renders
+156 and 3 note groups respectively. `test-create-video-browser.mjs` loads both
+files into Drum Studio and asserts that each reaches `Notation preview
+rendered`.

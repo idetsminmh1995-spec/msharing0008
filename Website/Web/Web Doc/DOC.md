@@ -1972,3 +1972,29 @@ stays `5/4` with no `MEASURE_OVERFLOW`, and an eighth-note triplet keeps
 `{ base: 8, tuplet: { actual: 3, normal: 2 } }`. The Create Video suite and all
 14 Web unit tests pass. Cache keys for the adapter, preview, studio and page
 were refreshed.
+
+## 2026-12-09 — Any supported score file opens in Lab and Drum Studio
+
+Notation Lab's MusicXML path could stop at the Editor without drawing, while
+Drum Studio only accepted MusicXML text. The two pages were making separate
+decisions about file types and about whether a reader diagnostic should block
+the score.
+
+Added `Website/Web/Web/notation-file.js` as the one host reader. It accepts
+text, bytes or an ArrayBuffer, calls `readMusicFile()` with the real filename,
+converts MIDI with `midiToScore()`, then canonicalises every format through
+`toWriterDocument()` → `toCanonicalScore()`. The canonical score is used for
+engraving; the source score is kept for playback.
+
+The Notation Editor now opens any reader result that contains a score. Reader
+errors are kept in the diagnostics panel instead of replacing the score with a
+blank surface. Drum Studio's file control now accepts MusicXML, MXL, MuseScore,
+ABC, MEI and MIDI, reads `File.arrayBuffer()` so binary formats work, and passes
+the filename to the reader.
+
+Verified in Chromium: `drum-44-30.musicxml` opens through Notation Lab with
+156 note groups, `simple.mid` opens with 3 note groups, and both files reach
+`Notation preview rendered` in Drum Studio. Tests:
+`test-notation-open-browser.mjs` (new) and `test-create-video-browser.mjs`.
+Cache keys refreshed for `notation-file.js`, `notation-preview.js`,
+`drum-studio.js`, `create-video.html` and `notation-editor.html`.

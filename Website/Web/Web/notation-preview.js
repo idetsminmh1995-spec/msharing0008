@@ -1,4 +1,4 @@
-import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=8e7a90b41e2a";
+import { readNotationFile } from "./notation-file.js?v=b5f649acf365";
 
 let glyphPromise;
 
@@ -31,7 +31,7 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
   }
 
   const glyphs = await loadGlyphs();
-  const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: "studio.musicxml" });
+  const read = readNotationFile(source, { filename: options.filename ?? "studio.musicxml", title: options.title });
   if (!read.score) {
     return { view, score: null, pages: [], diagnostics: read.diagnostics };
   }
@@ -55,9 +55,7 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
         systemGap: options.systemGap ?? 6,
         includeHeader,
       };
-  const document = toWriterDocument(read.score);
-  const score = toCanonicalScore(document, engine);
-  const layout = engine.layoutScore(score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
+  const layout = engine.layoutScore(read.score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
   const trimmedPages = layout.pages.map((page) => {
     if (view === "page" || options.trimPage !== true) return page;
     const systems = layout.systems.filter((system) => system.pageIndex === page.index);
@@ -73,7 +71,7 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
 
   return {
     view,
-    score: read.score,
+    score: read.sourceScore ?? read.score,
     layout,
     pages,
     diagnostics: [...read.diagnostics, ...layout.diagnostics],

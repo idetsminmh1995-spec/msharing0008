@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('./Web/', import.meta.url));
+const musicXmlFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml', import.meta.url));
+const midiFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mid', import.meta.url));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml', '.mid': 'audio/midi', '.css': 'text/css' };
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    const path = normalize(join(root, decodeURIComponent(url.pathname)));
+    if (!path.startsWith(root)) { response.writeHead(403); response.end(); return; }
+    const body = url.pathname === '/fixture.musicxml'
+      ? await readFile(musicXmlFixture)
+      : url.pathname === '/fixture.mid'
+        ? await readFile(midiFixture)
+        : await readFile(path);
+    response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+    response.end(body);
+  } catch (error) {
+    response.writeHead(404);
+    response.end(String(error));
+  }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const profile = `/tmp/chrome-notation-open-${process.pid}`;
+const chrome = spawn(process.env.CHROMIUM_BIN ?? '/usr/bin/chromium', [
+  '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+  '--remote-debugging-port=9235', `--user-data-dir=${profile}`, 'about:blank',
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+try {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try { if ((await fetch('http://127.0.0.1:9235/json/version')).ok) break; } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const target = await (await fetch(`http://127.0.0.1:9235/json/new?http://127.0.0.1:${port}/notation-lab.html`, { method: 'PUT' })).json();
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let id = 0;
+  const pending = new Map();
+  socket.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id !== undefined && pending.has(message.id)) { pending.get(message.id)(message); pending.delete(message.id); }
+  };
+  const send = (method, params = {}) => new Promise((resolve) => {
+    const current = ++id;
+    pending.set(current, resolve);
+    socket.send(JSON.stringify({ id: current, method, params }));
+  });
+  const evaluate = async (expression) => {
+    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.result?.exceptionDetails) throw new Error(JSON.stringify(result.result.exceptionDetails));
+    return result.result?.result?.value;
+  };
+  const open = async (file, label) => {
+    if (!(await evaluate('location.pathname.endsWith("notation-lab.html")'))) {
+      await send('Page.navigate', { url: `http://127.0.0.1:${port}/notation-lab.html` });
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    const document = (await send('DOM.getDocument')).result.root;
+    const nodeId = (await send('DOM.querySelector', { nodeId: document.nodeId, selector: '[data-score-file-input]' })).result.nodeId;
+    await send('DOM.setFileInputFiles', { nodeId, files: [file] });
+    await evaluate('document.querySelector("[data-score-file-input]").dispatchEvent(new Event("change", { bubbles: true }))');
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if ((await evaluate('location.pathname')).endsWith('notation-editor.html')) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    let state = null;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      state = await evaluate(`({
+        path: location.pathname,
+        status: document.querySelector('[data-editor-status]')?.textContent ?? '',
+        notes: document.querySelectorAll('g[id^="event-"]').length,
+        svgs: document.querySelectorAll('main svg').length
+      })`);
+      if (state.path.endsWith('notation-editor.html') && state.notes > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    assert.equal(state.path, '/notation-editor.html', `${label} must open the editor`);
+    assert.ok(state.notes > 0, `${label} must render notes, got ${JSON.stringify(state)}`);
+    assert.ok(state.svgs > 0, `${label} must render at least one page`);
+    return state;
+  };
+  await send('Runtime.enable');
+  await send('DOM.enable');
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const musicXml = await open(musicXmlFixture, 'MusicXML');
+  assert.match(musicXml.status, /musicxml was read locally/);
+  const midi = await open(midiFixture, 'MIDI');
+  assert.match(midi.status, /MIDI was read locally/);
+  console.log(JSON.stringify({ musicXml, midi }, null, 2));
+} finally {
+  chrome.kill('SIGTERM');
+  server.close();
+}

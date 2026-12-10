@@ -1,4 +1,4 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=a327942642e6";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=ea85d45029e3";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=af88e12a21ef";
 import { composeVideoFrame } from "./video-composition.js?v=cb99e8eec91b";
@@ -60,6 +60,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   let currentMeter = null;
   let currentBpm = null;
   let currentMusicXmlSource = null;
+  let currentMusicFileName = "studio.musicxml";
   let currentNotationDocument = null;
   let currentNotationSvg = null;
   let currentNotationPages = null;
@@ -210,7 +211,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
-      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { ink, trimPage: true });
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true });
       setNotationDiagnostics(result.diagnostics);
       if (!result.score) {
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";
@@ -310,7 +311,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
   const generateVideo = async () => {
     if (!currentNotationSvg) {
-      if (status) status.textContent = "Choose a MusicXML file before generating a video.";
+      if (status) status.textContent = "Choose a score file before generating a video.";
       return;
     }
     if (typeof MediaRecorder === "undefined") {
@@ -445,7 +446,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
 
   musicXmlInput?.addEventListener("change", async () => {
     const file = musicXmlInput.files?.[0];
-    if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a MusicXML file";
+    if (musicXmlName) musicXmlName.textContent = file ? file.name : "Choose a score file";
     const request = ++musicXmlRequest;
     currentMusicXmlSource = null;
     currentNotationDocument = null;
@@ -457,12 +458,13 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     syncPreview();
     clearNotationPreview();
     if (!file) return;
-    if (status) status.textContent = "Reading MusicXML metadata...";
+    if (status) status.textContent = "Reading score metadata...";
 
     try {
-      const source = await file.text();
+      const source = new Uint8Array(await file.arrayBuffer());
       if (request !== musicXmlRequest) return;
       currentMusicXmlSource = source;
+      currentMusicFileName = file.name;
       await renderCurrentNotation();
     } catch (error) {
       if (request !== musicXmlRequest) return;
@@ -470,7 +472,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       updateCountOptions(4);
       syncPreview();
       clearNotationPreview();
-      if (status) status.textContent = error.message || "Could not read MusicXML.";
+      if (status) status.textContent = error.message || "Could not read the score file.";
     }
   });
 
@@ -586,7 +588,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     }
 
     if (!currentNotationDocument) {
-      if (status) status.textContent = "Choose a valid MusicXML file before starting audio preview.";
+      if (status) status.textContent = "Choose a valid score file before starting audio preview.";
       return;
     }
 
