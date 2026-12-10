@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('./Web/', import.meta.url));
 const musicXmlFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml', import.meta.url));
 const midiFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mid', import.meta.url));
+const grandFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/grand.musicxml', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml', '.mid': 'audio/midi', '.css': 'text/css' };
 const server = createServer(async (request, response) => {
   try {
@@ -18,7 +19,9 @@ const server = createServer(async (request, response) => {
       ? await readFile(musicXmlFixture)
       : url.pathname === '/fixture.mid'
         ? await readFile(midiFixture)
-        : await readFile(path);
+        : url.pathname === '/fixture.grand.musicxml'
+          ? await readFile(grandFixture)
+          : await readFile(path);
     response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
     response.end(body);
   } catch (error) {
@@ -76,7 +79,8 @@ try {
         path: location.pathname,
         status: document.querySelector('[data-editor-status]')?.textContent ?? '',
         notes: document.querySelectorAll('g[id^="event-"]').length,
-        svgs: document.querySelectorAll('main svg').length
+        svgs: document.querySelectorAll('main svg').length,
+        brace: document.querySelector('[data-system-brace="true"]')?.getAttribute('transform') ?? ''
       })`);
       if (state.path.endsWith('notation-editor.html') && state.notes > 0) break;
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -93,7 +97,12 @@ try {
   assert.match(musicXml.status, /musicxml was read locally/);
   const midi = await open(midiFixture, 'MIDI');
   assert.match(midi.status, /MIDI was read locally/);
-  console.log(JSON.stringify({ musicXml, midi }, null, 2));
+  const grand = await open(grandFixture, 'Grand staff MusicXML');
+  assert.match(grand.status, /musicxml was read locally/);
+  const braceScale = /scale\(([-0-9.]+) ([-0-9.]+)\)/.exec(grand.brace);
+  assert.ok(braceScale !== null, `grand staff must draw a brace, got ${JSON.stringify(grand)}`);
+  assert.equal(Math.abs(Number(braceScale[1])), Math.abs(Number(braceScale[2])), 'the brace must keep its font proportions');
+  console.log(JSON.stringify({ musicXml, midi, grand }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

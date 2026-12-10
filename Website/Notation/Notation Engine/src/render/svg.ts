@@ -172,9 +172,12 @@ function braceSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       const glyph = provider.glyph("brace");
       const width = (glyph.bBox.bBoxNE[0] - glyph.bBox.bBoxSW[0]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
       const glyphHeight = (glyph.bBox.bBoxNE[1] - glyph.bBox.bBoxSW[1]) * glyph.unitsPerEm / STAFF_SPACES_PER_EM;
-      const sx = 0.35 / width;
       const sy = height / glyphHeight;
-      parts.push(`<path data-system-brace="true" d="${glyph.path}" transform="translate(${number(group.x - 0.55)} ${number(group.bottom)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`);
+      // A brace keeps the font's own proportions; forcing it to a narrow
+      // width turns its curls into a nearly straight vertical line.
+      const sx = sy;
+      const renderedWidth = width * sx;
+      parts.push(`<path data-system-brace="true" d="${glyph.path}" transform="translate(${number(group.x - 0.2 - renderedWidth)} ${number(group.bottom)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`);
     } catch {
       // A missing brace must not take the whole score down.
     }

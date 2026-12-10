@@ -18592,9 +18592,10 @@ var MSharingNotationEngine = (() => {
         const glyph2 = provider.glyph("brace");
         const width = (glyph2.bBox.bBoxNE[0] - glyph2.bBox.bBoxSW[0]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
         const glyphHeight = (glyph2.bBox.bBoxNE[1] - glyph2.bBox.bBoxSW[1]) * glyph2.unitsPerEm / STAFF_SPACES_PER_EM;
-        const sx = 0.35 / width;
         const sy = height / glyphHeight;
-        parts.push(`<path data-system-brace="true" d="${glyph2.path}" transform="translate(${number(group.x - 0.55)} ${number(group.bottom)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`);
+        const sx = sy;
+        const renderedWidth = width * sx;
+        parts.push(`<path data-system-brace="true" d="${glyph2.path}" transform="translate(${number(group.x - 0.2 - renderedWidth)} ${number(group.bottom)}) scale(${number(sx)} ${number(-sy)})" fill="${escapeXml(ink)}"/>`);
       } catch {
       }
     }

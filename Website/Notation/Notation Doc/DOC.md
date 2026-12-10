@@ -1324,3 +1324,22 @@ Percussion auto-beaming remains voice-separated. In simple 4/4 and 2/4 meters, c
 The initial percussion metronome mark now sits one staff space lower than a pitched-score tempo mark. Pitched-score tempo placement remains unchanged at eight staff spaces above the staff. A focused layout test covers the percussion position.
 
 Verification: `npm run verify` in `Website/Notation/Notation Engine/` passes after the source and generated Engine outputs are rebuilt. `git diff --check` is clean.
+
+
+## 2026-12-09 — Grand-staff brace keeps its font proportions
+
+The system brace was forced to a fixed 0.35-staff-space width. At grand-staff
+height that squashed the Bravura brace horizontally until its curls collapsed
+into a nearly straight vertical stroke, which is the thin mark that appeared
+left of the staves.
+
+`braceSvg()` now scales the glyph uniformly: `sx` follows the height scale
+instead of a fixed width, and the brace is translated by its rendered width so
+its right edge keeps the same gap from the staff. A two-staff system now draws
+the brace 0.83 staff spaces wide instead of 0.35; the transform changed from
+`scale(0.005 -0.012)` to `scale(0.012 -0.012)`.
+
+`render.test.mjs` now asserts that the brace's horizontal and vertical scales
+are equal, so a future fixed-width change fails instead of silently producing
+a line. All 186 Engine tests pass. The published Web bundle is
+`notation-engine-public.js?v=d6c451e9ae88`.
