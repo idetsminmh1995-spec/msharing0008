@@ -17152,10 +17152,19 @@ var MSharingNotationEngine = (() => {
   var ARTICULATION_GLYPHS = {
     staccato: "articStaccatoAbove",
     staccatissimo: "articStaccatissimoAbove",
+    spiccato: "articStaccatissimoAbove",
     accent: "articAccentAbove",
     marcato: "articMarcatoAbove",
     tenuto: "articTenutoAbove",
+    "detached-legato": "articTenutoStaccatoAbove",
     "strong-accent": "articMarcatoAbove",
+    stress: "articStressAbove",
+    unstress: "articUnstressAbove",
+    "soft-accent": "articSoftAccentAbove",
+    scoop: "brassScoop",
+    plop: "brassPlop",
+    doit: "brassDoitMedium",
+    falloff: "brassFallSmoothMedium",
     fermata: "fermataAbove",
     "breath-mark": "breathMarkComma",
     caesura: "caesura"
@@ -17163,10 +17172,19 @@ var MSharingNotationEngine = (() => {
   var ARTICULATION_GLYPHS_BELOW = {
     staccato: "articStaccatoBelow",
     staccatissimo: "articStaccatissimoBelow",
+    spiccato: "articStaccatissimoBelow",
     accent: "articAccentBelow",
     marcato: "articMarcatoBelow",
     tenuto: "articTenutoBelow",
+    "detached-legato": "articTenutoStaccatoBelow",
     "strong-accent": "articMarcatoBelow",
+    stress: "articStressBelow",
+    unstress: "articUnstressBelow",
+    "soft-accent": "articSoftAccentBelow",
+    scoop: "brassScoop",
+    plop: "brassPlop",
+    doit: "brassDoitMedium",
+    falloff: "brassFallSmoothMedium",
     fermata: "fermataBelow"
   };
   var ORNAMENT_GLYPHS = {
@@ -17420,8 +17438,7 @@ var MSharingNotationEngine = (() => {
     const eventModels = /* @__PURE__ */ new Map();
     const beamBuckets = /* @__PURE__ */ new Map();
     const shownPartNames = /* @__PURE__ */ new Set();
-    const pageWidth = settings.pageWidth;
-    const availableWidth = pageWidth - settings.margin * 2;
+    const continuous = settings.layoutMode === "continuous";
     const groups = [];
     const headerAllowance = 5.5;
     const headerWidths = Array.from({ length: measureCount }, (_, index) => {
@@ -17433,12 +17450,14 @@ var MSharingNotationEngine = (() => {
       }
       return 0;
     });
+    const pageWidth = continuous ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0) : settings.pageWidth;
+    const availableWidth = pageWidth - settings.margin * 2;
     let group = [];
     let groupWidth = 0;
     const packingTolerance = 1.08;
     for (let index = 0; index < measureCount; index += 1) {
       const preferredWidth = Math.max(settings.minMeasureWidth, measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0);
-      if (group.length > 0 && (layoutBreaks[index] !== void 0 || group.length >= settings.maxMeasuresPerSystem || groupWidth + preferredWidth > availableWidth * packingTolerance)) {
+      if (group.length > 0 && !continuous && (layoutBreaks[index] !== void 0 || group.length >= settings.maxMeasuresPerSystem || groupWidth + preferredWidth > availableWidth * packingTolerance)) {
         groups.push(group);
         group = [];
         groupWidth = 0;
@@ -17472,20 +17491,23 @@ var MSharingNotationEngine = (() => {
     };
     if (headerVisible) {
       currentPage();
+      const titleX = continuous ? settings.margin + 20 : pageWidth / 2;
+      const composerX = continuous ? settings.margin + 55 : pageWidth - settings.margin;
+      const copyrightX = continuous ? settings.margin + 20 : pageWidth / 2;
       if ((title?.length ?? 0) > 0) {
-        symbols.push({ kind: "title", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 3.2, text: title ?? "" });
+        symbols.push({ kind: "title", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: titleX, y: settings.margin + 3.2, text: title ?? "" });
       }
       if ((subtitle?.length ?? 0) > 0) {
-        symbols.push({ kind: "subtitle", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 5.8, text: subtitle ?? "" });
+        symbols.push({ kind: "subtitle", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: titleX, y: settings.margin + 5.8, text: subtitle ?? "" });
       }
       if ((lyricist?.length ?? 0) > 0) {
         symbols.push({ kind: "lyricist", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: settings.margin, y: settings.margin + 8.4, text: lyricist ?? "" });
       }
       if ((composer?.length ?? 0) > 0) {
-        symbols.push({ kind: "composer", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth - settings.margin, y: settings.margin + 8.4, text: composer ?? "" });
+        symbols.push({ kind: "composer", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: composerX, y: settings.margin + 8.4, text: composer ?? "" });
       }
       if ((copyright?.length ?? 0) > 0) {
-        symbols.push({ kind: "copyright", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.pageHeight - settings.margin + 0.5, text: copyright ?? "" });
+        symbols.push({ kind: "copyright", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: copyrightX, y: settings.pageHeight - settings.margin + 0.5, text: copyright ?? "" });
       }
     }
     const entryHeight = (entry) => Math.max(4, (entry.lines ?? 5) - 1) * lineSpacing;
@@ -17505,15 +17527,15 @@ var MSharingNotationEngine = (() => {
       const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
       const firstMeasureIndex = measureIndexes[0];
       const previousSystem = systems.at(-1);
-      if (firstMeasureIndex !== void 0 && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== void 0 && previousSystem.pageIndex === pageIndex) {
+      if (!continuous && firstMeasureIndex !== void 0 && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== void 0 && previousSystem.pageIndex === pageIndex) {
         pageIndex += 1;
         cursorY = settings.margin;
       }
       const systemsOnPage = pages[pageIndex]?.systemIndexes.length ?? 0;
-      if (settings.maxSystemsPerPage !== void 0 && systemsOnPage >= settings.maxSystemsPerPage && cursorY > settings.margin) {
+      if (!continuous && settings.maxSystemsPerPage !== void 0 && systemsOnPage >= settings.maxSystemsPerPage && cursorY > settings.margin) {
         pageIndex += 1;
         cursorY = settings.margin;
-      } else if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
+      } else if (!continuous && cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
         pageIndex += 1;
         cursorY = settings.margin;
       }

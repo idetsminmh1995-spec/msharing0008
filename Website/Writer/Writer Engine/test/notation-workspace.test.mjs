@@ -160,7 +160,7 @@ test("Editor Open renders through the standalone Engine renderScore and source m
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-engine-public.js", import.meta.url)), "utf8"),
   ]);
-  assert.match(host, /import \{ toCanonicalScore, toWriterDocument \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
+  assert.match(host, /import \{ toCanonicalScore \} from "\.\/writer-score-adapter\.js(?:\?v=[^"]+)?"/);
   assert.match(host, /globalThis\.MSharingNotationEngine/);
   assert.match(host, /renderScore\(canonical/);
   assert.match(host, /sourceMap: rendered\.sourceMap/);
@@ -188,15 +188,16 @@ test("legacy Writer documents convert to canonical scores and render with source
 });
 
 test("Notation Lab advertises every format the Engine reader can open", async () => {
-  const [html, lab] = await Promise.all([
+  const [html, lab, host] = await Promise.all([
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-lab.html", import.meta.url)), "utf8"),
     readFile(fileURLToPath(new URL("../../../Web/Web/notation-lab.js", import.meta.url)), "utf8"),
+    readFile(fileURLToPath(new URL("../../../Web/Web/notation-editor.js", import.meta.url)), "utf8"),
   ]);
   for (const extension of [".musicxml", ".xml", ".mxl", ".mscx", ".mscz", ".abc", ".mei", ".mid", ".midi"]) {
     assert.ok(html.includes(extension), `File picker should advertise ${extension}`);
-    assert.ok(lab.includes(extension.slice(1)), `Local handoff should accept ${extension}`);
   }
-  assert.ok(lab.includes("generated notation preview"), "MIDI must be described as a generated notation preview");
+  assert.match(lab, /data-score-file-input|saveLocalFileHandoff/);
+  assert.match(host, /converted to a notation preview/, "MIDI must be described as a generated notation preview");
 });
 
 

@@ -10,6 +10,8 @@ export interface GlyphMetrics {
 export type GlyphMetricsSource = (name: string) => GlyphMetrics | undefined;
 
 export interface LayoutOptions {
+  /** Page mode wraps to the page width; continuous mode puts every measure on one scrolling line. */
+  readonly layoutMode?: "page" | "continuous";
   readonly pageWidth?: number;
   readonly pageHeight?: number;
   readonly margin?: number;

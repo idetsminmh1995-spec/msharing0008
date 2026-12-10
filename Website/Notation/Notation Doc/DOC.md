@@ -1535,3 +1535,64 @@ and that adjacent sixteenth noteheads do not overlap.
 
 `npm run verify` passes: typecheck, build, browser bundle, and 194 tests.
 The published bundle key is `notation-engine-public.js?v=67b1672f8cad`.
+
+
+## 2026-12-10 — continuous layout mode
+
+`layoutScore(score, { layoutMode: "continuous" })` now lays every measure on one
+scrolling system. The page width is the sum of the measures' natural widths
+plus the margins, so the run is not squeezed into the 72-unit page line and no
+page break is inserted. The default `"page"` mode is unchanged, so existing
+layout/SVG output is byte-identical.
+
+Verification: `npm run verify` passes **195/195** tests. A ten-measure 4/4 score
+in continuous mode reports one page, one system, and all ten measure indexes on
+that system. Production pages load `notation-engine-public.js?v=1d1efba506cb`.
+
+## 2026-12-10 — complete articulation glyph family
+
+The layout's articulation table now draws `detached-legato` as
+`articTenutoStaccato*`, `spiccato` as `articStaccatissimo*`, `stress`,
+`unstress` and `soft-accent` as their Bravura stress marks, and the jazz
+`scoop`, `plop`, `doit` and `falloff` as the Bravura brass articulations.
+Previously those MusicXML names reached layout but had no glyph and fell back
+to plain text. Above/below forms are both mapped.
+
+Verification: `npm run verify` passes **196/196** tests. The new layout test
+asserts every name in the family resolves to a Bravura glyph.
+
+## 2026-12-10 — MuseScore-parity audit and first two closures
+
+The audit checked the engine against the MuseScore feature families rather than
+only against the Plan's declared reader subset. The Plan's section 6 statement
+("no open implementation gaps") means the declared subset is complete; it does
+not mean full MuseScore parity.
+
+Closed in this pass:
+
+- **Continuous/continuous-view layout.** `layoutMode: "continuous"` puts every
+  measure on one scrolling system and widens the page to the run's natural
+  width.
+- **Full MusicXML articulation family.** `detached-legato`, `spiccato`,
+  `stress`, `unstress`, `soft-accent`, `scoop`, `plop`, `doit` and `falloff`
+  now draw Bravura glyphs instead of falling back to text.
+
+Still open, grouped by owner:
+
+| Area | Still missing | Owner |
+|---|---|---|
+| Editing | range selection, copy/paste, delete, transpose, keyboard/MIDI note input, instrument change, palettes, mixer | Writer Engine |
+| Layout | frames and spacers, hide-empty-staves, system dividers, page/system distance from MusicXML, vertical justification, part extraction, condensed scores | Notation Engine |
+| Marks | fingering, chord diagrams, guitar bend/hammer-on/pull-off/vibrato/palm-mute, harp pedals, cross-staff notes and beams | Notation Engine |
+| Playback | swing, humanization, fermata timing, per-articulation timing | Notation/Sound boundary |
+| MusicXML | `<instrument-change>`, `<print><system-layout>`, `<appearance>`, `<harp-pedals>`, `<frame>`, `<system-divider>`, non-navigation `<sound>` data | Notation Engine |
+| MuseScore reader | spanners and metadata outside the current reader; one part still wraps all staves | Notation Engine |
+| ABC reader | chords, voices, tuplets, broken rhythm and repeats are not fully represented | Notation Engine |
+| MEI reader | spanner types the score model does not represent stay outside | Notation Engine |
+| MIDI | generated notation preview only; no original spelling, voice numbering or beaming | Notation Engine |
+| Editor UI | the `Page` / `Continuous` control is not wired to `layoutMode` yet | Writer/Web host |
+
+Verification: Notation Engine `npm run verify` passes **196/196**; Writer
+workspace **20/20**; `test-notation-open-browser` and `test-music-lab-browser`
+pass. The published browser bundle is
+`notation-engine-public.js?v=1d1efba506cb`.

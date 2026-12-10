@@ -101,12 +101,19 @@ that share an onset are separated horizontally, and voice 1/3 stems point up
 while voice 2/4 stems point down. Horizontal spacing is duration-weighted
 (interval length raised to 0.6 and normalised), so short values receive more
 room than linear time. Articulations sit on the notehead side of the stem,
-with above/below Bravura glyphs. Custom staff line counts, `notehead`, and
+with above/below Bravura glyphs. The drawn articulation family covers
+`detached-legato`, `spiccato`, `stress`, `unstress`, `soft-accent`, `scoop`,
+`plop`, `doit` and `falloff` in addition to the basic staccato/accent/tenuto/
+marcato/fermata set. Custom staff line counts, `notehead`, and
 `stem` overrides are read from the model.
 
 `options.glyphs` accepts a `GlyphMetricsSource`; without it the pinned Bravura
 metadata supplies bounding boxes, anchors, and advances. The default layout is
 80×110 staff-space pages with 4-space staves and four measures per system.
+`options.layoutMode: "continuous"` puts every measure on one scrolling system
+and widens the page to the run's natural width; it is the MuseScore-style
+continuous view. The default is `"page"`, so existing page output is
+byte-identical.
 
 Note-attached marks use Bravura artwork: `arpeggio` selects
 `arpeggiatoUp`/`arpeggiatoDown`, a single `tremolo` selects `tremoloN`, and

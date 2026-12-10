@@ -136,6 +136,19 @@ test("systems justify to the page width and keep measure alignment", () => {
   assert.ok(result.measures[0].width > result.measures[1].width);
 });
 
+test("continuous layout puts every measure on one scrolling system", () => {
+  const measures = Array.from({ length: 10 }, (_, index) => makeMeasure({
+    id: `m${index}`, number: String(index + 1), attributes,
+    voices: [makeVoice({ id: `v${index}`, number: 1, events: [makeNote({ id: `n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, measures)] })]), { layoutMode: "continuous" });
+  assert.equal(result.pages.length, 1);
+  assert.equal(result.systems.length, 1);
+  assert.deepEqual(result.systems[0].measureIndexes, measures.map((_, index) => index));
+  assert.ok(result.pages[0].width > 80, "continuous mode widens the page to the full measure run");
+  assert.equal(result.systems[0].width, result.pages[0].width - 8);
+});
+
 test("note spacing keeps a minimum gap and gives dense measures more width", () => {
   const dense = makeMeasure({
     id: "dense", number: "1", attributes,
@@ -334,6 +347,20 @@ test("ornaments and dynamics carry Bravura glyph names", () => {
   assert.equal(result.marks.find((mark) => mark.value === "inverted-mordent").glyphName, "ornamentShortTrill");
   assert.equal(result.marks.find((mark) => mark.value === "p").glyphName, "dynamicPiano");
   assert.equal(result.marks.find((mark) => mark.value === "sfz").glyphName, "dynamicSforzando1");
+});
+
+test("the full MusicXML articulation family reaches a Bravura glyph", () => {
+  const names = ["detached-legato", "spiccato", "stress", "unstress", "soft-accent", "scoop", "plop", "doit", "falloff"];
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), articulations: names }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  for (const name of names) {
+    assert.ok(result.marks.find((mark) => mark.kind === "articulation" && mark.value === name)?.glyphName, `${name} must have a Bravura glyph`);
+  }
 });
 
 test("a part group spans its parts once per system", () => {

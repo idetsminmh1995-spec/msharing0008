@@ -83,10 +83,19 @@ function topmostNoteY(measure: Measure | undefined, clef: Clef | undefined, staf
 const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   staccato: "articStaccatoAbove",
   staccatissimo: "articStaccatissimoAbove",
+  spiccato: "articStaccatissimoAbove",
   accent: "articAccentAbove",
   marcato: "articMarcatoAbove",
   tenuto: "articTenutoAbove",
+  "detached-legato": "articTenutoStaccatoAbove",
   "strong-accent": "articMarcatoAbove",
+  stress: "articStressAbove",
+  unstress: "articUnstressAbove",
+  "soft-accent": "articSoftAccentAbove",
+  scoop: "brassScoop",
+  plop: "brassPlop",
+  doit: "brassDoitMedium",
+  falloff: "brassFallSmoothMedium",
   fermata: "fermataAbove",
   "breath-mark": "breathMarkComma",
   caesura: "caesura",
@@ -95,10 +104,19 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
 const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
   staccato: "articStaccatoBelow",
   staccatissimo: "articStaccatissimoBelow",
+  spiccato: "articStaccatissimoBelow",
   accent: "articAccentBelow",
   marcato: "articMarcatoBelow",
   tenuto: "articTenutoBelow",
+  "detached-legato": "articTenutoStaccatoBelow",
   "strong-accent": "articMarcatoBelow",
+  stress: "articStressBelow",
+  unstress: "articUnstressBelow",
+  "soft-accent": "articSoftAccentBelow",
+  scoop: "brassScoop",
+  plop: "brassPlop",
+  doit: "brassDoitMedium",
+  falloff: "brassFallSmoothMedium",
   fermata: "fermataBelow",
 };
 
@@ -388,8 +406,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const beamBuckets = new Map<string, string[]>();
   const shownPartNames = new Set<string>();
 
-  const pageWidth = settings.pageWidth;
-  const availableWidth = pageWidth - settings.margin * 2;
+  const continuous = settings.layoutMode === "continuous";
   const groups: number[][] = [];
   // A clef, key or time is drawn only at the score's start and where it changes.
   const headerAllowance = 5.5;
@@ -402,6 +419,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
     return 0;
   });
+  const pageWidth = continuous
+    ? settings.margin * 2 + measureWidths.reduce((sum, width, index) => sum + Math.max(settings.minMeasureWidth, width) + (headerWidths[index] ?? 0), 0)
+    : settings.pageWidth;
+  const availableWidth = pageWidth - settings.margin * 2;
   let group: number[] = [];
   let groupWidth = 0;
   // A measure's natural width is its readable width; pack by that, not by the
@@ -409,7 +430,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const packingTolerance = 1.08;
   for (let index = 0; index < measureCount; index += 1) {
     const preferredWidth = Math.max(settings.minMeasureWidth, measureWidths[index] ?? settings.minMeasureWidth) + (headerWidths[index] ?? 0);
-    if (group.length > 0 && (layoutBreaks[index] !== undefined || group.length >= settings.maxMeasuresPerSystem || groupWidth + preferredWidth > availableWidth * packingTolerance)) {
+    if (group.length > 0 && !continuous && (layoutBreaks[index] !== undefined || group.length >= settings.maxMeasuresPerSystem || groupWidth + preferredWidth > availableWidth * packingTolerance)) {
       groups.push(group);
       group = [];
       groupWidth = 0;
@@ -445,20 +466,23 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   };
   if (headerVisible) {
     currentPage();
+    const titleX = continuous ? settings.margin + 20 : pageWidth / 2;
+    const composerX = continuous ? settings.margin + 55 : pageWidth - settings.margin;
+    const copyrightX = continuous ? settings.margin + 20 : pageWidth / 2;
     if ((title?.length ?? 0) > 0) {
-      symbols.push({ kind: "title", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 3.2, text: title ?? "" });
+      symbols.push({ kind: "title", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: titleX, y: settings.margin + 3.2, text: title ?? "" });
     }
     if ((subtitle?.length ?? 0) > 0) {
-      symbols.push({ kind: "subtitle", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.margin + 5.8, text: subtitle ?? "" });
+      symbols.push({ kind: "subtitle", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: titleX, y: settings.margin + 5.8, text: subtitle ?? "" });
     }
     if ((lyricist?.length ?? 0) > 0) {
       symbols.push({ kind: "lyricist", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: settings.margin, y: settings.margin + 8.4, text: lyricist ?? "" });
     }
     if ((composer?.length ?? 0) > 0) {
-      symbols.push({ kind: "composer", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth - settings.margin, y: settings.margin + 8.4, text: composer ?? "" });
+      symbols.push({ kind: "composer", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: composerX, y: settings.margin + 8.4, text: composer ?? "" });
     }
     if ((copyright?.length ?? 0) > 0) {
-      symbols.push({ kind: "copyright", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: pageWidth / 2, y: settings.pageHeight - settings.margin + 0.5, text: copyright ?? "" });
+      symbols.push({ kind: "copyright", partId: "", staffNumber: 0, measureIndex: 0, systemIndex: 0, pageIndex: 0, x: copyrightX, y: settings.pageHeight - settings.margin + 0.5, text: copyright ?? "" });
     }
   }
 
@@ -481,15 +505,15 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
     const firstMeasureIndex = measureIndexes[0];
     const previousSystem = systems.at(-1);
-    if (firstMeasureIndex !== undefined && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== undefined && previousSystem.pageIndex === pageIndex) {
+    if (!continuous && firstMeasureIndex !== undefined && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== undefined && previousSystem.pageIndex === pageIndex) {
       pageIndex += 1;
       cursorY = settings.margin;
     }
     const systemsOnPage = pages[pageIndex]?.systemIndexes.length ?? 0;
-    if (settings.maxSystemsPerPage !== undefined && systemsOnPage >= settings.maxSystemsPerPage && cursorY > settings.margin) {
+    if (!continuous && settings.maxSystemsPerPage !== undefined && systemsOnPage >= settings.maxSystemsPerPage && cursorY > settings.margin) {
       pageIndex += 1;
       cursorY = settings.margin;
-    } else if (cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
+    } else if (!continuous && cursorY + systemHeight + settings.margin > settings.pageHeight && cursorY > settings.margin) {
       pageIndex += 1;
       cursorY = settings.margin;
     }
