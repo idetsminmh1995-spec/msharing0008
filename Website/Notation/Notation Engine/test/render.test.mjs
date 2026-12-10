@@ -155,6 +155,8 @@ test("a grand staff draws one brace and repeat barlines", () => {
   ] })] });
   const svg = renderSvg(score, { glyphs });
   assert.equal((svg.match(/data-system-brace="true"/g) ?? []).length, 1);
+  assert.equal((svg.match(/data-system-edge-barline="start"/g) ?? []).length, 1);
+  assert.equal((svg.match(/data-system-edge-barline="end"/g) ?? []).length, 1);
   const braceScale = /data-system-brace="true"[^>]*scale\(([-0-9.]+) ([-0-9.]+)\)/.exec(svg);
   assert.ok(braceScale !== null, "the brace must carry its scale");
   assert.equal(Math.abs(Number(braceScale[1])), Math.abs(Number(braceScale[2])), "the brace must keep the font's proportions instead of collapsing to a vertical line");

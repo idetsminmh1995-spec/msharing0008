@@ -24,6 +24,19 @@ const DEFAULT_OPTIONS = {
   maxMeasuresPerSystem: 8,
 } as const;
 
+function topmostNoteY(measure: Measure | undefined, clef: Clef | undefined, staffTop: number, staffHeight: number): number {
+  let top = Number.POSITIVE_INFINITY;
+  if (measure === undefined) return top;
+  for (const voice of measure.voices) {
+    for (const event of voice.events) {
+      if (event.kind === "rest") continue;
+      const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
+      for (const value of pitches) top = Math.min(top, staffY(value, clef, staffTop, staffHeight));
+    }
+  }
+  return top;
+}
+
 const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   staccato: "articStaccatoAbove",
   staccatissimo: "articStaccatissimoAbove",
@@ -348,9 +361,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const showPartNames = score.parts.length > 1;
   const headerHeight = headerVisible ? 12 : 0;
   const firstMeasure = staffEntries[0]?.measures[0];
+  const firstClef = staffEntries[0]?.clefs[0];
   const hasInitialTempo = firstMeasure?.attributes?.tempo !== undefined
     || firstMeasure?.directions?.some((direction) => direction.kind === "tempo") === true;
-  const tempoTopPadding = hasInitialTempo ? 6 : 0;
+  const firstTopNoteY = topmostNoteY(firstMeasure, firstClef, 0, settings.staffHeight);
+  const initialTempoFloor = Number.isFinite(firstTopNoteY) ? Math.min(-6, firstTopNoteY - 3) : -6;
+  const tempoTopPadding = hasInitialTempo ? Math.max(6, Math.ceil(-initialTempoFloor - 1.5)) : 0;
   let cursorY = settings.margin + Math.max(headerHeight, tempoTopPadding);
   const currentPage = (): PageLayout => {
     const existing = pages[pageIndex];
@@ -518,7 +534,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
         const pushTempo = (value: number, beatUnit: number, dots = 0, position?: Fraction): void => {
           const x = position === undefined ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
-          const y = staffTop - (entry.percussion ? 7 : 8) * lineSpacing;
+          const floor = staffTop - (entry.percussion ? 5 : 6) * lineSpacing;
+          const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight);
+          const y = Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
           const glyphName = metronomeGlyph(beatUnit);
           const advance = glyphName === undefined ? 0 : metrics(glyphName).advanceWidth;
           symbols.push({

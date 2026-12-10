@@ -104,6 +104,22 @@ function measureLines(page: LayoutResult, pageIndex: number, ink: string): strin
       parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
     }
   }
+  const systems = new Map<number, { left: number; right: number; top: number; bottom: number }>();
+  for (const staff of page.staves) {
+    if (staff.pageIndex !== pageIndex) continue;
+    const current = systems.get(staff.systemIndex);
+    const top = staff.y;
+    const bottom = staff.y + staff.height;
+    const left = staff.x;
+    const right = staff.x + staff.width;
+    systems.set(staff.systemIndex, current === undefined
+      ? { left, right, top, bottom }
+      : { left: Math.min(current.left, left), right: Math.max(current.right, right), top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom) });
+  }
+  for (const system of systems.values()) {
+    parts.push(`<line data-system-edge-barline="start" x1="${number(system.left)}" y1="${number(system.top)}" x2="${number(system.left)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+    parts.push(`<line data-system-edge-barline="end" x1="${number(system.right)}" y1="${number(system.top)}" x2="${number(system.right)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+  }
   const groupBarlines = new Set<string>();
   for (const group of page.partGroups) {
     if (group.barline !== true || group.pageIndex !== pageIndex) continue;

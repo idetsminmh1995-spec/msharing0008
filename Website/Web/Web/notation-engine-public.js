@@ -17095,6 +17095,18 @@ var MSharingNotationEngine = (() => {
     minMeasureWidth: 9,
     maxMeasuresPerSystem: 8
   };
+  function topmostNoteY(measure, clef, staffTop, staffHeight) {
+    let top = Number.POSITIVE_INFINITY;
+    if (measure === void 0) return top;
+    for (const voice of measure.voices) {
+      for (const event of voice.events) {
+        if (event.kind === "rest") continue;
+        const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
+        for (const value of pitches) top = Math.min(top, staffY(value, clef, staffTop, staffHeight));
+      }
+    }
+    return top;
+  }
   var ARTICULATION_GLYPHS = {
     staccato: "articStaccatoAbove",
     staccatissimo: "articStaccatissimoAbove",
@@ -17381,8 +17393,11 @@ var MSharingNotationEngine = (() => {
     const showPartNames = score.parts.length > 1;
     const headerHeight = headerVisible ? 12 : 0;
     const firstMeasure = staffEntries[0]?.measures[0];
+    const firstClef = staffEntries[0]?.clefs[0];
     const hasInitialTempo = firstMeasure?.attributes?.tempo !== void 0 || firstMeasure?.directions?.some((direction) => direction.kind === "tempo") === true;
-    const tempoTopPadding = hasInitialTempo ? 6 : 0;
+    const firstTopNoteY = topmostNoteY(firstMeasure, firstClef, 0, settings.staffHeight);
+    const initialTempoFloor = Number.isFinite(firstTopNoteY) ? Math.min(-6, firstTopNoteY - 3) : -6;
+    const tempoTopPadding = hasInitialTempo ? Math.max(6, Math.ceil(-initialTempoFloor - 1.5)) : 0;
     let cursorY = settings.margin + Math.max(headerHeight, tempoTopPadding);
     const currentPage = () => {
       const existing = pages[pageIndex];
@@ -17544,7 +17559,9 @@ var MSharingNotationEngine = (() => {
           const tempoDirection = measure.directions?.find((direction) => direction.kind === "tempo");
           const pushTempo = (value, beatUnit, dots = 0, position) => {
             const x2 = position === void 0 ? Math.max(measureX + 4, symbolX + 0.4) : measureX + 4 + fractionToNumber(position) * Math.max(1, width - 5);
-            const y = staffTop - (entry.percussion ? 7 : 8) * lineSpacing;
+            const floor = staffTop - (entry.percussion ? 5 : 6) * lineSpacing;
+            const topNoteY = topmostNoteY(measure, clef, staffTop, staffHeight);
+            const y = Number.isFinite(topNoteY) ? Math.min(floor, topNoteY - 3 * lineSpacing) : floor;
             const glyphName = metronomeGlyph(beatUnit);
             const advance = glyphName === void 0 ? 0 : metrics(glyphName).advanceWidth;
             symbols.push({
@@ -18528,6 +18545,20 @@ var MSharingNotationEngine = (() => {
         parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.3)}" r="0.09" fill="${escapeXml(ink)}"/>`);
         parts.push(`<circle cx="${number(measure.x + 0.55)}" cy="${number(top + measure.height * 0.7)}" r="0.09" fill="${escapeXml(ink)}"/>`);
       }
+    }
+    const systems = /* @__PURE__ */ new Map();
+    for (const staff of page.staves) {
+      if (staff.pageIndex !== pageIndex) continue;
+      const current = systems.get(staff.systemIndex);
+      const top = staff.y;
+      const bottom = staff.y + staff.height;
+      const left = staff.x;
+      const right = staff.x + staff.width;
+      systems.set(staff.systemIndex, current === void 0 ? { left, right, top, bottom } : { left: Math.min(current.left, left), right: Math.max(current.right, right), top: Math.min(current.top, top), bottom: Math.max(current.bottom, bottom) });
+    }
+    for (const system of systems.values()) {
+      parts.push(`<line data-system-edge-barline="start" x1="${number(system.left)}" y1="${number(system.top)}" x2="${number(system.left)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
+      parts.push(`<line data-system-edge-barline="end" x1="${number(system.right)}" y1="${number(system.top)}" x2="${number(system.right)}" y2="${number(system.bottom)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
     }
     const groupBarlines = /* @__PURE__ */ new Set();
     for (const group of page.partGroups) {

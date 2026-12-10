@@ -28,8 +28,8 @@ function seeded(seed) {
 test("golden layout and SVG hashes stay stable", () => {
   const layout = layoutScore(goldenScore);
   const render = renderScore(goldenScore, { glyphs, title: "Golden" });
-  assert.equal(createHash("sha256").update(JSON.stringify(layout)).digest("hex"), "79e4331ccecb94cec0f8f5cbda2ba48ab6fe1d17b1ab2460f83ab2943c0d28b7");
-  assert.equal(createHash("sha256").update(render.svg).digest("hex"), "f752b05394974548aa5b460031b02c8019f35b7800cfba47b4929bc511a6b1c0");
+  assert.equal(createHash("sha256").update(JSON.stringify(layout)).digest("hex"), "3108ff6fd4e44372959a09d1960c91ef25397f83594cece9965aafaf371f89ab");
+  assert.equal(createHash("sha256").update(render.svg).digest("hex"), "fdfbd1525461835c8d701aceb30ee32af5257d4b0ade1119cb4fcd057b9ccf76");
   assert.deepEqual(render.sourceMap.map((entry) => entry.sourceId), ["n1", "r1"]);
 });
 

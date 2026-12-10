@@ -148,7 +148,7 @@ test("tempo and text directions become score symbols", () => {
   assert.equal(tempo?.glyphName, "metNoteQuarterUp");
   assert.ok(tempo?.textX > tempo?.x);
   const layoutStaff = result.staves[0];
-  assert.equal(tempo?.y, layoutStaff.y - 8 * (layoutStaff.height / 4));
+  assert.equal(tempo?.y, layoutStaff.y - 6 * (layoutStaff.height / 4));
   assert.ok((tempo?.y ?? -1) >= 4, "an initial tempo stays inside the page's top margin");
   assert.ok(result.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "dolce"));
   assert.equal(result.symbols.some((symbol) => symbol.kind === "part"), false);
@@ -191,7 +191,26 @@ test("percussion BPM sits slightly lower than pitched-score BPM", () => {
   })] }));
   const tempo = result.symbols.find((symbol) => symbol.kind === "tempo");
   const layoutStaff = result.staves[0];
-  assert.equal(tempo?.y, layoutStaff.y - 7 * (layoutStaff.height / 4));
+  assert.equal(tempo?.y, layoutStaff.y - 5 * (layoutStaff.height / 4));
+});
+
+test("tempo follows a high note and stays low for low notes", () => {
+  const tempoMeasure = (id, pitch) => makeMeasure({
+    id, number: "1", attributes,
+    voices: [makeVoice({ id: `${id}-voice`, number: 1, events: [makeNote({
+      id: `${id}-note`, position: fraction(0, 4), writtenDuration: quarter, pitch,
+    })] })],
+  });
+  const layout = (id, pitch) => layoutScore(makeScore({ id, parts: [makePart({
+    id: `${id}-part`, name: "Piano", staves: [staff(`${id}-staff`, 1, [tempoMeasure(id, pitch)])],
+  })] }));
+  const low = layout("tempo-low", makePitch("C", 0, 4));
+  const high = layout("tempo-high", makePitch("C", 0, 7));
+  const lowTempo = low.symbols.find((symbol) => symbol.kind === "tempo");
+  const highTempo = high.symbols.find((symbol) => symbol.kind === "tempo");
+  assert.equal(lowTempo?.y, low.staves[0].y - 6 * (low.staves[0].height / 4));
+  assert.ok((highTempo?.y ?? Infinity) < (lowTempo?.y ?? -Infinity), "a high note lifts the tempo mark");
+  assert.ok((highTempo?.y ?? -1) >= 4, "the lifted tempo mark stays inside the page");
 });
 
 test("score title and composer form a header and can be omitted", () => {

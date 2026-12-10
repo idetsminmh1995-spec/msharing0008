@@ -1343,3 +1343,27 @@ the brace 0.83 staff spaces wide instead of 0.35; the transform changed from
 are equal, so a future fixed-width change fails instead of silently producing
 a line. All 186 Engine tests pass. The published Web bundle is
 `notation-engine-public.js?v=d6c451e9ae88`.
+
+
+## 2026-12-09 — System edge barlines and a tempo mark that follows the top note
+
+A system now closes its left and right edges with a full-height barline from
+the top staff to the bottom staff, not only the per-staff barlines. This makes
+the start and end of a grand-staff system read as one closed block.
+
+The tempo mark was fixed at eight staff spaces above the top line for pitched
+scores and seven for percussion. It now starts six (pitched) or five
+(percussion) spaces above the staff, then moves up only when the measure's
+highest note needs the room: `y = min(floor, topNoteY - 3 * lineSpacing)`. A
+low-note measure keeps the lower mark; a high note lifts it. The initial system
+adds top padding from that same calculation so the lifted mark stays inside
+the page.
+
+Measured: a pitched measure whose top note is C4 puts the tempo at
+`staffTop - 6 * lineSpacing`; a C7 top note lifts it above that floor while
+remaining at or below the page's top margin. The drum fixture's `= 30` moved
+from `y = 11` to `y = 13` with `staffTop = 18`.
+
+Tests: 187 Engine tests pass, including the new high/low tempo test and the
+system-edge barline assertion. The published Web bundle is
+`notation-engine-public.js?v=de96c2fcf960`.

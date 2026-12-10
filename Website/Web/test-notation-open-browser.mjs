@@ -80,7 +80,8 @@ try {
         status: document.querySelector('[data-editor-status]')?.textContent ?? '',
         notes: document.querySelectorAll('g[id^="event-"]').length,
         svgs: document.querySelectorAll('main svg').length,
-        brace: document.querySelector('[data-system-brace="true"]')?.getAttribute('transform') ?? ''
+        brace: document.querySelector('[data-system-brace="true"]')?.getAttribute('transform') ?? '',
+        edgeBarlines: document.querySelectorAll('[data-system-edge-barline]').length
       })`);
       if (state.path.endsWith('notation-editor.html') && state.notes > 0) break;
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -102,6 +103,7 @@ try {
   const braceScale = /scale\(([-0-9.]+) ([-0-9.]+)\)/.exec(grand.brace);
   assert.ok(braceScale !== null, `grand staff must draw a brace, got ${JSON.stringify(grand)}`);
   assert.equal(Math.abs(Number(braceScale[1])), Math.abs(Number(braceScale[2])), 'the brace must keep its font proportions');
+  assert.equal(grand.edgeBarlines, 2, 'a grand-staff system must close both edges');
   console.log(JSON.stringify({ musicXml, midi, grand }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
