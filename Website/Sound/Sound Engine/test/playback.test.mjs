@@ -107,3 +107,12 @@ test("a notation-only hi-hat reaches Sound Engine at the written GM key", () => 
   assert.equal(noteOn.program, 0);
   assert.equal(noteOn.midiNote, 42);
 });
+test("Sound Engine forwards swing to the notation timeline", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>8</divisions><time><beats>4</beats><beat-type>4</beat-type></time><tempo><sound tempo="120"/></tempo></attributes>${[0, 1, 2, 3].map((index) => `<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>eighth</type></note>`).join("")}</measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const straight = buildPlaybackEvents(parsed.score).events.filter((event) => event.type === "note-on").map((event) => event.timeSeconds);
+  assert.deepEqual(straight, [0, 0.25, 0.5, 0.75]);
+  const swung = buildPlaybackEvents(parsed.score, { swing: { ratio: 2 / 3, unit: 8 } }).events.filter((event) => event.type === "note-on").map((event) => event.timeSeconds);
+  assert.ok(Math.abs(swung[1] - 1 / 3) < 0.001);
+  assert.ok(Math.abs(swung[3] - 5 / 6) < 0.001);
+});

@@ -42,6 +42,17 @@ function measureDuration(measure: Measure): Fraction {
   return end.numerator === 0 ? fraction(4, 4) : end;
 }
 
+function swingTiming(startTick: number, durationTicks: number, tpq: number, swing: PlaybackOptions["swing"]): { startTick: number; durationTicks: number } {
+  if (swing === undefined) return { startTick, durationTicks };
+  const ratio = Math.min(0.9, Math.max(0.5, swing.ratio ?? 2 / 3));
+  const unitTicks = Math.max(1, Math.round((tpq * 4) / (swing.unit ?? 8)));
+  const pairTicks = unitTicks * 2;
+  const offset = ((startTick % pairTicks) + pairTicks) % pairTicks;
+  if (Math.abs(offset - pairTicks / 2) > 1 || durationTicks > unitTicks) return { startTick, durationTicks };
+  const shift = Math.round((ratio - 0.5) * pairTicks);
+  return { startTick: startTick + shift, durationTicks: Math.max(1, Math.min(durationTicks, unitTicks - shift)) };
+}
+
 function microsecondsPerQuarter(tempo: Tempo): number {
   return Math.round((60_000_000 * tempo.beatUnit) / (tempo.beatsPerMinute * 4));
 }
@@ -298,6 +309,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
             if (event.kind === "rest" || (event.grace === true && graceTicks <= 0)) continue;
             const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
             const playbackDuration = event.grace === true ? graceTicks : durationTicks;
+            const swung = event.grace === true ? { startTick: playbackStart, durationTicks: playbackDuration } : swingTiming(playbackStart, playbackDuration, tpq, options.swing);
             const marks = event.dynamics;
             const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
             const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
@@ -306,7 +318,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: event.id, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
+                pitch: event.pitch, soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: swung.durationTicks, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: event.tie?.start === true, tieStop: event.tie?.stop === true,
               }, diagnostics);
               continue;
@@ -315,7 +327,7 @@ export function buildPlaybackTimeline(score: ScoreDocument, options: PlaybackOpt
               addNote(notes, openTies, {
                 sourceId: `${event.id}-tone-${toneIndex + 1}`, partId: part.id, staffNumber: staff.number, voiceNumber: voice.number,
                 measureIndex: occurrence.measureIndex, measureNumber: staffMeasure.number, occurrence: occurrence.occurrence,
-                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: playbackStart, durationTicks: playbackDuration, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
+                pitch: tone.pitch, soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)), startTick: swung.startTick, durationTicks: swung.durationTicks, velocity: eventVelocity, ...(velocityExplicit ? { velocityExplicit: true } : {}), percussion, channel,
                 tieStart: tone.tie?.start === true, tieStop: tone.tie?.stop === true,
               }, diagnostics);
             }

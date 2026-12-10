@@ -16,10 +16,10 @@ import {
   SOUND_FONT_MODELS,
   SoundEngine,
   SpessaSynthBrowserBackend,
-} from "./sound-engine.js?v=7446ce886993";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=ac6cb6bf307b";
-import { toCanonicalScore } from "./writer-score-adapter.js?v=e5d92be857cc";
-import { readNotationFile } from "./notation-file.js?v=1716727a400c";
+} from "./sound-engine.js?v=f958fa00e86a";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=7095da3109ef";
+import { toCanonicalScore } from "./writer-score-adapter.js?v=cff8a835e037";
+import { readNotationFile } from "./notation-file.js?v=9219a9657447";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
 const HANDOFF_DB_NAME = "msharing-notation-editor-local";
@@ -32,7 +32,8 @@ let history = null;
 let documentModel = null;
 let composer = "";
 let sourceLabel = "New score";
-let view = "continuous";
+let view = "page";
+let swing = "straight";
 let diagnostics = [];
 let status = "Create a score or open a local MusicXML file.";
 let soundStatus = "SoundFont not loaded.";
@@ -86,6 +87,11 @@ const keyFifths = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7, F: -1,
 
 editor = mountNotationWorkspace(workspaceRoot, {
   onBack: () => window.location.assign("notation-lab.html"),
+  onSwingChange: ({ value }) => {
+    swing = value === "swing" || value === "hard" ? value : "straight";
+    status = swing === "straight" ? "Playback swing is off." : swing === "hard" ? "Playback uses hard 3:1 eighth swing." : "Playback uses 2:1 eighth swing.";
+    updateWorkspace();
+  },
   onPitchChange: ({ step, octave }) => {
     pitchStep = step;
     pitchOctave = octave;
@@ -201,7 +207,7 @@ function setScoreFromSetup(setup) {
     : score.staffCount > 1
       ? `Created a ${score.staffCount}-staff ${score.document.parts[0].name} score (${layoutName}).`
       : "Blank score created with the selected setup.";
-  view = "continuous";
+  view = "page";
   persistDraft();
   render();
 }
@@ -248,19 +254,24 @@ function renderNotation() {
     const rendered = notationEngine.renderScore(canonical, {
       glyphs: glyphLibrary,
       title: documentModel.title,
-      layout: { pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT },
+      layout: { pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT, layoutMode: view },
     });
     scoreSourceMap = rendered.sourceMap;
     const eventCount = rendered.sourceMap.length;
-    const pages = rendered.layout.pages.map((page) => ({
-      label: `Notation page ${page.index + 1} of ${rendered.layout.pages.length}`,
-      svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title }),
-    }));
+    const pages = view === "continuous"
+      ? [{ label: "Continuous notation", svg: notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title }) }]
+      : rendered.layout.pages.map((page) => ({
+        label: `Notation page ${page.index + 1} of ${rendered.layout.pages.length}`,
+        svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title }),
+      }));
     return {
       title: documentModel.title,
       pages,
       sourceMap: rendered.sourceMap,
-      state: `${eventCount} note${eventCount === 1 ? "" : "s"} rendered on ${pages.length} A4 page${pages.length === 1 ? "" : "s"}`,
+      view,
+      state: view === "continuous"
+        ? `${eventCount} note${eventCount === 1 ? "" : "s"} rendered in one continuous system`
+        : `${eventCount} note${eventCount === 1 ? "" : "s"} rendered on ${pages.length} A4 page${pages.length === 1 ? "" : "s"}`,
     };
   } catch (error) {
     return { title: documentModel.title, pages: [], sourceMap: [], state: error instanceof Error ? error.message : String(error) };
@@ -281,6 +292,8 @@ function updateWorkspace() {
     soundLoading,
     isPlaying,
     isPaused,
+    view,
+    swing,
     canUndo: (history?.past?.length ?? 0) > 0,
     canRedo: (history?.future?.length ?? 0) > 0,
   });
@@ -535,6 +548,12 @@ function handleEditorControl(id) {
     updateWorkspace();
     return;
   }
+  if (id === "view-page" || id === "view-continuous") {
+    view = id === "view-page" ? "page" : "continuous";
+    status = view === "continuous" ? "Continuous view is active; the score scrolls sideways on one system." : "Page view is active; the score is split into A4 pages.";
+    render();
+    return;
+  }
   if (id === "add-measure") return addScoreMeasure();
   if (id === "undo") return changeHistory(undo);
   if (id === "redo") return changeHistory(redo);
@@ -664,7 +683,7 @@ async function playScore() {
       }, 700);
     }
     soundEngine.stop();
-    const playback = soundEngine.play(documentModel);
+    const playback = soundEngine.play(documentModel, swing === "straight" ? {} : { swing: { ratio: swing === "hard" ? 0.75 : 2 / 3, unit: 8 } });
     diagnostics = [...diagnostics.filter((item) => item.code !== "SOUND_PLAYBACK_DIAGNOSTIC"), ...playback.diagnostics.map((item) => ({ ...item, code: `SOUND_${item.code}` }))];
     playbackEvents = playback.events;
     cursorEvents = playback.events.filter((item) => item.type === "note-on").sort((left, right) => left.timeSeconds - right.timeSeconds);

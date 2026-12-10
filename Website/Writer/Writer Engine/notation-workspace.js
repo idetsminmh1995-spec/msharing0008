@@ -35,9 +35,11 @@ const HEADER_CONTROLS = [
   { id: "settings", label: "Editor settings", glyph: editorSvg(`<path d="M12 3.5 14 4l.8 2 1.8.9 2-.7 1.3 1.8-.9 1.9.1 2.1 1.5 1.5-1 2-2.2-.1-1.5 1.4-.4 2.1h-2.4l-.8-2-1.9-.8-1.9.8-1.5-1.8.7-2-1-1.8-2-.7v-2.3l2.1-.6.9-1.9-.6-2 1.7-1.4 2 .7 1.8-.9.8-2.1Z" ${editorStroke}/><circle cx="12" cy="12" r="3" ${editorStroke}/>`), action: "settings" },
   { id: "undo", label: "Undo last edit", glyph: editorSvg(`<path d="M9.5 7 5 11.5 9.5 16" ${editorStroke}/><path d="M5 11.5h8.2a5.3 5.3 0 0 1 0 10.6H9" ${editorStroke}/>`), action: "undo" },
   { id: "redo", label: "Redo last edit", glyph: editorSvg(`<path d="m14.5 7 4.5 4.5-4.5 4.5" ${editorStroke}/><path d="M19 11.5h-8.2a5.3 5.3 0 0 0 0 10.6H15" ${editorStroke}/>`), action: "redo" },
+  { id: "view-page", label: "Page view", glyph: editorSvg(`<path d="M6 3.5h8l4 4v13H6Z" ${editorStroke}/><path d="M14 3.5v4h4M9 12h6M9 15h6" ${editorStroke}/>`), view: "page" },
+  { id: "view-continuous", label: "Continuous view", glyph: editorSvg(`<path d="M4 8h16M4 12h16M4 16h16" ${editorStroke}/>`), view: "continuous" },
 ];
 
-const HEADER_GROUP_SIZES = [2, 9, 5, 2, 4, 4, 2, 2];
+const HEADER_GROUP_SIZES = [2, 9, 5, 2, 4, 4, 2, 2, 2];
 
 export function createNotationWorkspaceMarkup() {
   let controlIndex = 0;
@@ -50,8 +52,9 @@ export function createNotationWorkspaceMarkup() {
         const alterAttribute = Number.isInteger(control.alter) ? ` data-editor-alter="${control.alter}"` : "";
         const modeAttribute = control.mode ? ` data-editor-mode="${control.mode}"` : "";
         const voiceAttribute = control.voice ? ` data-editor-voice="${control.voice}"` : "";
+        const viewAttribute = control.view ? ` data-editor-view="${control.view}"` : "";
         const glyphAttribute = control.glyphName ? ` data-glyph="${control.glyphName}"` : "";
-        return `<button class="writer-editor-header__control${referenceHighlight}" type="button" data-editor-control="${control.id}"${durationAttribute}${alterAttribute}${modeAttribute}${voiceAttribute}${glyphAttribute} aria-label="${control.label}" title="${control.label}" aria-pressed="false">${control.glyph}</button>`;
+        return `<button class="writer-editor-header__control${referenceHighlight}" type="button" data-editor-control="${control.id}"${durationAttribute}${alterAttribute}${modeAttribute}${voiceAttribute}${viewAttribute}${glyphAttribute} aria-label="${control.label}" title="${control.label}" aria-pressed="false">${control.glyph}</button>`;
       }).join("")}
     </span>`).join("");
   return `
@@ -76,6 +79,13 @@ export function createNotationWorkspaceMarkup() {
             <label>Octave
               <select data-editor-octave aria-label="Default note octave">
                 ${[2, 3, 4, 5, 6].map((octave) => `<option value="${octave}"${octave === 4 ? " selected" : ""}>${octave}</option>`).join("")}
+              </select>
+            </label>
+            <label>Swing
+              <select data-editor-swing aria-label="Playback swing">
+                <option value="straight" selected>Straight</option>
+                <option value="swing">Eighth swing (2:1)</option>
+                <option value="hard">Hard swing (3:1)</option>
               </select>
             </label>
             <button class="writer-editor-header__settings-close" type="submit">Done</button>
@@ -134,6 +144,7 @@ export function mountNotationWorkspace(root, handlers = {}) {
     if (event.target.matches("[data-editor-pitch], [data-editor-octave]")) {
       handlers.onPitchChange?.({ step: query("[data-editor-pitch]").value, octave: Number(query("[data-editor-octave]").value) });
     }
+    if (event.target.matches("[data-editor-swing]")) handlers.onSwingChange?.({ value: event.target.value });
   });
 
   const setState = (state = {}) => {
@@ -146,7 +157,9 @@ export function mountNotationWorkspace(root, handlers = {}) {
             ? state.pendingAlter !== null && state.pendingAlter !== undefined && Number(button.dataset.editorAlter) === state.pendingAlter
             : button.dataset.editorVoice
               ? Number(button.dataset.editorVoice) === state.selectedVoiceNumber
-              : button.dataset.editorControl === state.activeControl;
+              : button.dataset.editorView
+                ? button.dataset.editorView === state.view
+                : button.dataset.editorControl === state.activeControl;
       button.setAttribute("aria-pressed", String(Boolean(isActive)));
     }
     for (const button of root.querySelectorAll("[data-editor-control]")) {
@@ -155,6 +168,7 @@ export function mountNotationWorkspace(root, handlers = {}) {
     }
     if (state.pitchStep) query("[data-editor-pitch]").value = state.pitchStep;
     if (state.pitchOctave) query("[data-editor-octave]").value = String(state.pitchOctave);
+    if (state.swing) query("[data-editor-swing]").value = state.swing;
     const play = query('[data-editor-transport="play"]');
     const pause = query('[data-editor-transport="pause"]');
     const stop = query('[data-editor-transport="stop"]');
@@ -176,9 +190,10 @@ export function mountNotationWorkspace(root, handlers = {}) {
 
   return {
     setState,
-    setNotation: ({ title = "Untitled score", pages = [], sourceMap = [], state = "Waiting for a score" } = {}) => {
+    setNotation: ({ title = "Untitled score", pages = [], sourceMap = [], state = "Waiting for a score", view = "page" } = {}) => {
       scorePages.replaceChildren();
       scorePages.dataset.sourceMap = JSON.stringify(sourceMap);
+      scorePages.dataset.view = view;
       for (const [index, page] of pages.entries()) {
         const container = document.createElement("article");
         container.className = "writer-editor-score-page";

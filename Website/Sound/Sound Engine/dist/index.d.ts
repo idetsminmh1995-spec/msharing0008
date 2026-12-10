@@ -65,6 +65,10 @@ export interface PlaybackOptions {
     readonly defaultTempoBpm?: number;
     readonly velocity?: number;
     readonly concertPitch?: boolean;
+    readonly swing?: {
+        readonly ratio?: number;
+        readonly unit?: 8 | 16;
+    };
 }
 export declare function buildPlaybackEvents(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;
 export interface SoundFontPreset {

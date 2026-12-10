@@ -224,6 +224,7 @@ export interface PlaybackOptions {
   readonly defaultTempoBpm?: number;
   readonly velocity?: number;
   readonly concertPitch?: boolean;
+  readonly swing?: { readonly ratio?: number; readonly unit?: 8 | 16 };
 }
 
 const DEFAULT_TEMPO_BPM = 120;
@@ -675,7 +676,7 @@ function hairpinVelocity(spans: readonly HairpinSpan[] | undefined, tick: number
 }
 
 function buildPlaybackEventsFromTimeline(score: ScoreDocument, options: PlaybackOptions): PlaybackBuildResult {
-  const timeline = buildPlaybackTimeline(score);
+  const timeline = buildPlaybackTimeline(score, { ...(options.swing === undefined ? {} : { swing: options.swing }) });
   const atTick = secondsAtTick(timeline);
   const diagnostics: PlaybackDiagnostic[] = timeline.diagnostics.map((diagnostic) => ({
     severity: diagnostic.severity === "error" ? "error" : "warning",

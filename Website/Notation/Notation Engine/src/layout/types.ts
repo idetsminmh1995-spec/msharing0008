@@ -1,4 +1,4 @@
-import type { Diagnostic } from "../model.js";
+import type { ChordFrame, Diagnostic } from "../model.js";
 import type { GlyphAnchors, GlyphBBox } from "../smufl/types.js";
 
 export interface GlyphMetrics {
@@ -164,6 +164,7 @@ export interface ChordSymbolLayout {
   readonly x: number;
   readonly y: number;
   readonly placement?: "above" | "below";
+  readonly frame?: ChordFrame;
 }
 
 export interface FiguredBassLayout {
@@ -277,7 +278,7 @@ export interface SpanLayout {
 }
 
 export interface MarkLayout {
-  readonly kind: "articulation" | "ornament" | "dynamic";
+  readonly kind: "articulation" | "ornament" | "dynamic" | "fingering" | "technique";
   readonly pageIndex?: number;
   readonly value: string;
   readonly x: number;

@@ -13,6 +13,8 @@ import type {
   FretTextLayout, PartGroupLayout, StemLayout, SymbolLayout, SystemLayout, TupletLayout,
 } from "./types.js";
 
+const GUITAR_TECHNIQUE_TEXT: Readonly<Record<string, string>> = { bend: "B", "hammer-on": "H", "pull-off": "P", vibrato: "vib", "palm-mute": "P.M.", "let-ring": "let ring", harmonic: "harm.", tap: "T" };
+
 const DEFAULT_OPTIONS = {
   pageWidth: 80,
   pageHeight: 110,
@@ -419,6 +421,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const eventLayouts = new Map<string, EventLayout>();
   const eventModels = new Map<string, EventRecord>();
   const beamBuckets = new Map<string, string[]>();
+  const crossBeamCandidates = new Map<string, string[]>();
   const shownPartNames = new Set<string>();
 
   const continuous = settings.layoutMode === "continuous";
@@ -796,6 +799,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             x: eventLeft + spacingFraction(chord.position) * contentWidth,
             y: placement === "below" ? staffTop + 7 * lineSpacing : Math.max(settings.margin + 1, staffTop - 5.5 * lineSpacing),
             placement,
+            ...(chord.frame === undefined ? {} : { frame: chord.frame }),
           });
         }
         for (const figured of entry.staffNumber === 1 ? measure.figuredBass ?? [] : []) {
@@ -988,6 +992,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
               marks.push({ kind: "articulation", pageIndex, value: articulation, x, y, placement, ...(glyphName === undefined ? {} : { glyphName }) });
             }
+            for (const [techniqueIndex, technique] of (event.guitarTechniques ?? []).entries()) {
+              marks.push({
+                kind: "technique", pageIndex, value: `${GUITAR_TECHNIQUE_TEXT[technique.kind] ?? technique.kind}${technique.alter === undefined ? "" : ` ${technique.alter > 0 ? "+" : ""}${technique.alter}`}`,
+                x: x + techniqueIndex * 0.9, y: topY - (3.6 + techniqueIndex * 1.1) * lineSpacing, placement: "above",
+              });
+            }
+            for (const [fingerIndex, finger] of (event.fingering ?? []).entries()) {
+              marks.push({
+                kind: "fingering", pageIndex, value: finger, x: x + fingerIndex * 0.9,
+                y: topY - (2.4 + fingerIndex * 1.2) * lineSpacing, placement: "above",
+              });
+            }
             for (const ornament of event.ornaments ?? []) {
               const glyphName = ORNAMENT_GLYPHS[ornament];
               const markX = ornament.startsWith("delayed-") ? x + 0.9 : x;
@@ -1005,6 +1021,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               const bucket = beamBuckets.get(beamKey) ?? [];
               bucket.push(event.id);
               beamBuckets.set(beamKey, bucket);
+              const crossKey = `${entry.partId}:${voice.number}:${measureIndex}:${beamNumber}`;
+              const crossBucket = crossBeamCandidates.get(crossKey) ?? [];
+              crossBucket.push(event.id);
+              crossBeamCandidates.set(crossKey, crossBucket);
             }
           }
         }
@@ -1262,7 +1282,22 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     }
   }
 
-  for (const ids of beamBuckets.values()) {
+  const crossBeamIds = new Set<string>();
+  const crossBeamGroups: string[][] = [];
+  for (const ids of crossBeamCandidates.values()) {
+    if (ids.length < 2) continue;
+    const records = ids.map((id) => eventModels.get(id)).filter((value): value is EventRecord => value !== undefined);
+    if (new Set(records.map((record) => record.staffNumber)).size < 2) continue;
+    const states = records.map((record) => record.event.kind === "rest" ? "" : record.event.beam?.split(":")[1] ?? "");
+    if (states.filter((state) => state === "begin").length !== 1 || states.filter((state) => state === "end").length !== 1) continue;
+    crossBeamGroups.push(ids);
+    for (const id of ids) crossBeamIds.add(id);
+  }
+  const beamGroups = [...beamBuckets.values()]
+    .map((ids) => ids.filter((id) => !crossBeamIds.has(id)))
+    .filter((ids) => ids.length >= 2)
+    .concat(crossBeamGroups);
+  for (const ids of beamGroups) {
     if (ids.length < 2) continue;
     const layouts = ids.map((id) => eventLayouts.get(id)).filter((value): value is EventLayout => value !== undefined);
     if (layouts.length < 2) continue;

@@ -487,3 +487,15 @@ test("figured bass renders below the staff as its own text class", () => {
   assert.match(svg, /class="figured-bass"/);
   assert.match(svg, />6 4</);
 });
+
+
+test("a chord frame draws its grid and note dots", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })],
+    chordSymbols: [{ id: "cs1", position: fraction(0, 4), value: "C", frame: { strings: 6, frets: 4, notes: [{ string: 1, fret: 3 }, { string: 2, fret: 2 }] } }],
+  });
+  const svg = renderSvg(makeScoreWith([measure]), { glyphs });
+  assert.match(svg, /data-chord-frame="6x4"/);
+  assert.equal((svg.match(/<circle /g) ?? []).length, 2);
+});

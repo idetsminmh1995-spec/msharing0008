@@ -94,6 +94,8 @@ function eventOf(event, engine) {
     ...(lyrics === undefined ? {} : { lyrics }),
     ...(Array.isArray(event.articulations) && event.articulations.length > 0 ? { articulations: event.articulations } : {}),
     ...(Array.isArray(event.ornaments) && event.ornaments.length > 0 ? { ornaments: event.ornaments } : {}),
+    ...(Array.isArray(event.fingering) && event.fingering.length > 0 ? { fingering: event.fingering } : {}),
+    ...(Array.isArray(event.guitarTechniques) && event.guitarTechniques.length > 0 ? { guitarTechniques: event.guitarTechniques } : {}),
     ...(Array.isArray(event.dynamics) && event.dynamics.length > 0 ? { dynamics: event.dynamics.map((value) => typeof value === "string" ? { value } : value) } : {}),
     ...(event.stem === "up" || event.stem === "down" ? { stem: event.stem } : {}),
     ...(typeof event.notehead === "string" && event.notehead.trim().length > 0 ? { notehead: event.notehead } : {}),
@@ -172,6 +174,7 @@ function chordSymbolOf(symbol) {
     position: symbol.onsetPosition ?? { numerator: 0, denominator: 1 },
     value: typeof symbol.value === "string" && symbol.value.length > 0 ? symbol.value : `${root.step ?? "C"}${alter} ${quality}`,
     ...(symbol.placement === "above" || symbol.placement === "below" ? { placement: symbol.placement } : {}),
+    ...(symbol.frame === undefined ? {} : { frame: symbol.frame }),
   };
 }
 
@@ -241,6 +244,8 @@ function writerEvent(event) {
     ...(event.stem === undefined ? {} : { stem: event.stem }),
     ...(event.articulations === undefined ? {} : { articulations: event.articulations }),
     ...(event.ornaments === undefined ? {} : { ornaments: event.ornaments }),
+    ...(event.fingering === undefined ? {} : { fingering: event.fingering }),
+    ...(event.guitarTechniques === undefined ? {} : { guitarTechniques: event.guitarTechniques }),
     ...(event.dynamics === undefined ? {} : { dynamics: event.dynamics.map((dynamic) => dynamic.value) }),
     ...(event.lyrics === undefined ? {} : { lyrics: event.lyrics.map((lyric) => lyric.text), lyricSyllables: event.lyrics }),
     ...(event.slur?.start === true ? { slurStart: true } : {}),
@@ -303,7 +308,7 @@ function writerMeasure(measure, inherited = {}) {
     ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
     ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position, ...(direction.placement === undefined ? {} : { placement: direction.placement }), ...(direction.octaveShift === undefined ? {} : { octaveShift: direction.octaveShift }), ...(direction.pedal === undefined ? {} : { pedal: direction.pedal }) })) }),
     ...(measure.barlines === undefined ? {} : { barlines: measure.barlines }),
-    ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, value: symbol.value, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major", ...(symbol.placement === undefined ? {} : { placement: symbol.placement }) })) }),
+    ...(measure.chordSymbols === undefined ? {} : { chordSymbols: measure.chordSymbols.map((symbol) => ({ id: symbol.id, onsetPosition: symbol.position, value: symbol.value, root: { step: symbol.value.split(" ")[0]?.charAt(0) ?? "C", alter: symbol.value.includes("#") ? 1 : symbol.value.includes("b") ? -1 : 0 }, quality: symbol.value.split(" ")[1] ?? "major", ...(symbol.placement === undefined ? {} : { placement: symbol.placement }), ...(symbol.frame === undefined ? {} : { frame: symbol.frame }) })) }),
     ...(measure.figuredBass === undefined ? {} : { figuredBass: measure.figuredBass.map((figured) => ({ id: figured.id, onsetPosition: figured.position, value: figured.value, ...(figured.placement === undefined ? {} : { placement: figured.placement }) })) }),
     ...(measure.navigation === undefined ? {} : { navigationControls: measure.navigation }),
     voices: measure.voices.map((voice) => ({ id: voice.id, number: voice.number, events: voice.events.map(writerEvent) })),

@@ -398,6 +398,18 @@ function measureDuration(measure) {
   }
   return end.numerator === 0 ? fraction(4, 4) : end;
 }
+function swingTiming(startTick, durationTicks, tpq, swing) {
+  if (swing === void 0)
+    return { startTick, durationTicks };
+  const ratio = Math.min(0.9, Math.max(0.5, swing.ratio ?? 2 / 3));
+  const unitTicks = Math.max(1, Math.round(tpq * 4 / (swing.unit ?? 8)));
+  const pairTicks = unitTicks * 2;
+  const offset = (startTick % pairTicks + pairTicks) % pairTicks;
+  if (Math.abs(offset - pairTicks / 2) > 1 || durationTicks > unitTicks)
+    return { startTick, durationTicks };
+  const shift = Math.round((ratio - 0.5) * pairTicks);
+  return { startTick: startTick + shift, durationTicks: Math.max(1, Math.min(durationTicks, unitTicks - shift)) };
+}
 function microsecondsPerQuarter(tempo) {
   return Math.round(6e7 * tempo.beatUnit / (tempo.beatsPerMinute * 4));
 }
@@ -662,6 +674,7 @@ function buildPlaybackTimeline(score, options = {}) {
               continue;
             const playbackStart = event.grace === true ? startTick - graceTicks : startTick;
             const playbackDuration = event.grace === true ? graceTicks : durationTicks2;
+            const swung = event.grace === true ? { startTick: playbackStart, durationTicks: playbackDuration } : swingTiming(playbackStart, playbackDuration, tpq, options.swing);
             const marks = event.dynamics;
             const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
             const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
@@ -677,8 +690,8 @@ function buildPlaybackTimeline(score, options = {}) {
                 occurrence: occurrence.occurrence,
                 pitch: event.pitch,
                 soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
-                startTick: playbackStart,
-                durationTicks: playbackDuration,
+                startTick: swung.startTick,
+                durationTicks: swung.durationTicks,
                 velocity: eventVelocity,
                 ...velocityExplicit ? { velocityExplicit: true } : {},
                 percussion,
@@ -699,8 +712,8 @@ function buildPlaybackTimeline(score, options = {}) {
                 occurrence: occurrence.occurrence,
                 pitch: tone.pitch,
                 soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
-                startTick: playbackStart,
-                durationTicks: playbackDuration,
+                startTick: swung.startTick,
+                durationTicks: swung.durationTicks,
                 velocity: eventVelocity,
                 ...velocityExplicit ? { velocityExplicit: true } : {},
                 percussion,
@@ -23002,7 +23015,7 @@ function hairpinVelocity(spans, tick, fallback) {
   return fallback;
 }
 function buildPlaybackEventsFromTimeline(score, options) {
-  const timeline = buildPlaybackTimeline(score);
+  const timeline = buildPlaybackTimeline(score, { ...options.swing === void 0 ? {} : { swing: options.swing } });
   const atTick = secondsAtTick(timeline);
   const diagnostics = timeline.diagnostics.map((diagnostic) => ({
     severity: diagnostic.severity === "error" ? "error" : "warning",

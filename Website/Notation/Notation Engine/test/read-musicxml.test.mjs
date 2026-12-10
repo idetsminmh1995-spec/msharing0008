@@ -604,3 +604,29 @@ test("MusicXML defaults and print read system and staff layout distances", () =>
   const second = result.score.parts[0].staves[0].measures[1];
   assert.deepEqual(second.spacing, { systemDistance: 10, staffDistances: { "2": 6 } });
 });
+
+test("MusicXML technical fingering stays on the note", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><fingering>1</fingering><fingering>3</fingering></technical></notations></note></measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  assert.deepEqual(result.score.parts[0].staves[0].measures[0].voices[0].events[0].fingering, ["1", "3"]);
+});
+
+test("MusicXML harmony frame becomes a chord diagram", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><harmony><root><root-step>C</root-step></root><kind>major</kind><frame><frame-strings>6</frame-strings><frame-frets>4</frame-frets><first-fret>1</first-fret><frame-note><string>1</string><fret>3</fret><fingering>3</fingering></frame-note><frame-note><string>2</string><fret>2</fret></frame-note><frame-note><string>3</string><fret>0</fret></frame-note></frame></harmony><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  const frame = result.score.parts[0].staves[0].measures[0].chordSymbols[0].frame;
+  assert.equal(frame.strings, 6);
+  assert.equal(frame.frets, 4);
+  assert.deepEqual(frame.notes.map((note) => [note.string, note.fret]), [[1, 3], [2, 2], [3, 0]]);
+  assert.equal(frame.notes[0].fingering, "3");
+});
+
+test("MusicXML guitar technical marks are read in order", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><bend><bend-alter>1</bend-alter></bend><hammer-on type="start">H</hammer-on><palm-mute/></technical></notations></note></measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  assert.deepEqual(result.score.parts[0].staves[0].measures[0].voices[0].events[0].guitarTechniques, [
+    { kind: "bend", alter: 1 },
+    { kind: "hammer-on" },
+    { kind: "palm-mute" },
+  ]);
+});

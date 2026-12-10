@@ -781,3 +781,56 @@ test("MusicXML system, top-system and staff distances drive layout", () => {
   assert.equal(result.staves[1].y - (result.staves[0].y + result.staves[0].height), 8, "staff-distance is the gap between staves");
   assert.equal(result.systems[1].y - (result.systems[0].y + result.systems[0].height), 9, "system-distance is the gap between system boxes after the 4-space system padding");
 });
+
+test("fingering becomes a text mark above the note", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), fingering: ["1", "3"] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Guitar", staves: [staff("s1", 1, [measure])] })]));
+  const marks = result.marks.filter((mark) => mark.kind === "fingering");
+  assert.deepEqual(marks.map((mark) => mark.value), ["1", "3"]);
+  assert.ok(marks.every((mark) => mark.placement === "above"));
+});
+
+test("a chord frame reaches the chord-symbol layout and SVG", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })],
+    chordSymbols: [{ id: "cs1", position: fraction(0, 4), value: "C", frame: { strings: 6, frets: 4, notes: [{ string: 1, fret: 3 }, { string: 2, fret: 2 }] } }],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Guitar", staves: [staff("s1", 1, [measure])] })]));
+  assert.deepEqual(result.chordSymbols[0].frame?.notes.map((note) => note.fret), [3, 2]);
+});
+
+test("guitar techniques become text marks", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), guitarTechniques: [{ kind: "bend", alter: 1 }, { kind: "hammer-on" }, { kind: "palm-mute" }] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Guitar", staves: [staff("s1", 1, [measure])] })]));
+  assert.deepEqual(result.marks.filter((mark) => mark.kind === "technique").map((mark) => mark.value), ["B +1", "H", "P.M."]);
+});
+
+test("a beam that spans two staves becomes one cross-staff beam", () => {
+  const eighth = makeWrittenDuration(8);
+  const upper = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 8), writtenDuration: eighth, pitch: makePitch("C", 0, 5), beam: "1:begin" }),
+    ] })],
+  });
+  const lower = makeMeasure({
+    id: "m2", number: "1", attributes,
+    voices: [makeVoice({ id: "v2", number: 1, events: [
+      makeNote({ id: "n2", position: fraction(1, 8), writtenDuration: eighth, pitch: makePitch("C", 0, 4), beam: "1:end" }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [upper]), staff("s2", 2, [lower])] })]));
+  assert.equal(result.beams.length, 1);
+  assert.deepEqual(result.beams[0].eventIds, ["n1", "n2"]);
+});

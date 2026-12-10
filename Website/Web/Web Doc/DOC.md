@@ -2058,3 +2058,24 @@ Worker manifest route can answer; the public direct URL currently returns 404.
 system containing every measure, with the page widened to the run's natural
 width. The default `"page"` mode is unchanged. The published browser bundle is
 `notation-engine-public.js?v=7feb401a06b0`.
+
+
+## 2026-12-10 — Editor Page / Continuous, fingering, chord diagrams and swing
+
+`notation-editor.js` now uses the Editor Header's `Page` / `Continuous`
+controls. `renderNotation()` passes `layoutMode: view` to
+`renderScore()`, renders one sheet in continuous view, and passes `view` to
+`setNotation()` so the score surface can scroll the wide SVG. The default is
+`Page`.
+
+The Settings dialog adds a Playback swing selector. `playScore()` calls
+`soundEngine.play(documentModel, { swing: { ratio, unit: 8 } })` for 2:1 or
+3:1 swing and no option for Straight.
+
+The engine and Writer adapter changes that back these controls are recorded in
+`Website/Notation/Notation Doc/DOC.md` and
+`Website/Writer/Writer Engine Doc/DOC.md`.
+Cache keys: `notation-engine-public.js?v=3c5c0c4721b7`,
+`sound-engine.js?v=f958fa00e86a`, `notation-editor.js?v=f583302c4bf8`,
+`writer-notation-workspace.js?v=7095da3109ef`, and
+`writer-score-adapter.js?v=cff8a835e037`.

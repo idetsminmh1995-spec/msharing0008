@@ -25,6 +25,8 @@
 .writer-editor-score-pages { display: grid; gap: 22px; width: 100%; min-height: calc(100vh - var(--header-height) - 42px); margin-inline: auto; justify-items: center; }
 .writer-editor-score-page { width: min(100%, 880px); min-width: 0; overflow: hidden; padding: 0; border: 1px solid var(--header-border); border-radius: 2px; background: var(--surface); box-shadow: 0 5px 18px rgb(32 42 39 / 12%); }
 .writer-editor-score-page svg { display: block; width: 100%; height: auto; max-width: none; max-height: none; margin-inline: auto; color: var(--ink); }
+.writer-editor-score-pages[data-view="continuous"] .writer-editor-score-page { width: 100%; overflow-x: auto; }
+.writer-editor-score-pages[data-view="continuous"] .writer-editor-score-page svg { width: auto; min-width: 100%; }
 .writer-editor-bottom-bar { position: fixed; z-index: 8; inset-inline: 0; bottom: 0; display: flex; box-sizing: border-box; height: calc(32px + env(safe-area-inset-bottom)); align-items: center; padding: 0 12px env(safe-area-inset-bottom); border-top: 1px solid var(--header-border); color: var(--muted-ink); background: var(--surface); box-shadow: 0 -2px 7px rgb(0 0 0 / 8%); font-size: 10px; line-height: 1; }
 .writer-editor-bottom-bar__label { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .writer-editor-transport { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }

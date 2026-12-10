@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
-  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
+  Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, GuitarTechnique, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
   PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
 } from "../model.js";
 import {
@@ -345,13 +345,29 @@ function parseNoteSize(note: XmlElement): number | undefined {
   return Math.max(0.1, Math.min(1, percentage / 100));
 }
 
-function parseTechnical(note: XmlElement): { string?: number; fret?: number } {
+function parseTechnical(note: XmlElement): { string?: number; fret?: number; fingering?: string[]; guitarTechniques?: GuitarTechnique[] } {
   const technical = child(child(note, "notations"), "technical");
   const string = textAt(technical, "string");
   const fret = textAt(technical, "fret");
+  const fingering = children(technical, "fingering").map((node) => textOf(node).trim()).filter((value) => value.length > 0);
+  const guitarTechniques: GuitarTechnique[] = [];
+  const bend = child(technical, "bend");
+  if (bend !== undefined) {
+    const alterText = textAt(bend, "bend-alter");
+    const alter = alterText === undefined ? undefined : Number(alterText);
+    guitarTechniques.push({ kind: "bend", ...(alter === undefined || !Number.isFinite(alter) ? {} : { alter }) });
+  }
+  for (const [nodeName, kind] of [
+    ["hammer-on", "hammer-on"], ["pull-off", "pull-off"], ["vibrato", "vibrato"],
+    ["palm-mute", "palm-mute"], ["let-ring", "let-ring"], ["harmonic", "harmonic"], ["tap", "tap"],
+  ] as const) {
+    if (child(technical, nodeName) !== undefined) guitarTechniques.push({ kind });
+  }
   return {
     ...(string === undefined ? {} : { string: positive(string, 1) }),
     ...(fret === undefined ? {} : { fret: Math.max(0, integer(fret, 0)) }),
+    ...(fingering.length === 0 ? {} : { fingering }),
+    ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
   };
 }
 
@@ -503,6 +519,8 @@ function noteToEvent(
     ...(graceSlash ? { graceSlash: true } : {}),
     ...(technical.string === undefined ? {} : { string: technical.string }),
     ...(technical.fret === undefined ? {} : { fret: technical.fret }),
+    ...(technical.fingering === undefined ? {} : { fingering: technical.fingering }),
+    ...(technical.guitarTechniques === undefined ? {} : { guitarTechniques: technical.guitarTechniques }),
   });
 }
 
@@ -517,6 +535,8 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneNoteheads: [existing.notehead, next.notehead],
       toneStrings: [existing.string, next.string],
       toneFrets: [existing.fret, next.fret],
+      ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
+      ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
@@ -544,6 +564,8 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneNoteheads: [...existing.tones.map((tone) => tone.notehead), next.notehead],
       toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
       toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
+      ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
+      ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
       ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
@@ -680,6 +702,26 @@ function alterText(alter: number): string {
   return alter > 0 ? "#".repeat(alter) : "b".repeat(-alter);
 }
 
+function parseChordFrame(harmony: XmlElement): ChordFrame | undefined {
+  const frame = child(harmony, "frame");
+  if (frame === undefined) return undefined;
+  const strings = Math.max(1, Math.min(12, positive(textAt(frame, "frame-strings"), 6)));
+  const frets = Math.max(1, Math.min(12, positive(textAt(frame, "frame-frets"), 4)));
+  const firstFretText = textAt(frame, "first-fret");
+  const firstFret = firstFretText === undefined ? undefined : Math.max(1, integer(firstFretText, 1));
+  const notes = children(frame, "frame-note").flatMap((node) => {
+    const string = textAt(node, "string");
+    const fret = textAt(node, "fret");
+    if (string === undefined || fret === undefined) return [];
+    const stringNumber = Math.max(1, Math.min(strings, positive(string, 1)));
+    const fretNumber = Math.max(0, integer(fret, 0));
+    const fingering = textAt(node, "fingering");
+    return [{ string: stringNumber, fret: fretNumber, ...(fingering === undefined ? {} : { fingering }) }];
+  });
+  if (notes.length === 0) return undefined;
+  return { strings, frets, ...(firstFret === undefined ? {} : { firstFret }), notes };
+}
+
 function parseHarmony(harmony: XmlElement, measureIndex: number, position: Fraction): ChordSymbol | undefined {
   const root = child(harmony, "root");
   const step = textAt(root, "root-step");
@@ -703,11 +745,13 @@ function parseHarmony(harmony: XmlElement, measureIndex: number, position: Fract
   const degreeText = degrees.length === 0 ? "" : `(${degrees.join(", ")})`;
   const statedPlacement = attribute(harmony, "placement");
   const placement = statedPlacement === "above" || statedPlacement === "below" ? statedPlacement : undefined;
+  const frame = parseChordFrame(harmony);
   return {
     id: `harmony-${measureIndex + 1}-${position.numerator}-${position.denominator}`,
     position,
     value: `${step}${alterText(alter)}${suffix}${bassText}${degreeText}`,
     ...(placement === undefined ? {} : { placement }),
+    ...(frame === undefined ? {} : { frame }),
   };
 }
 

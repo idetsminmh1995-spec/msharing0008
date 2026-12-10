@@ -164,6 +164,26 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 1500));
   const musicXml = await open(musicXmlFixture, 'MusicXML');
   assert.match(musicXml.status, /musicxml was read locally/);
+  await evaluate(`document.querySelector('[data-editor-control="view-continuous"]').click()`);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const continuous = await evaluate(`({
+    view: document.querySelector('[data-editor-score-pages]')?.dataset.view,
+    pages: document.querySelectorAll('[data-editor-score-pages] .writer-editor-score-page').length,
+    pressed: document.querySelector('[data-editor-control="view-continuous"]')?.getAttribute('aria-pressed'),
+    status: document.querySelector('[data-editor-status]')?.textContent ?? ''
+  })`);
+  assert.equal(continuous.view, 'continuous');
+  assert.equal(continuous.pages, 1);
+  assert.equal(continuous.pressed, 'true');
+  assert.match(continuous.status, /continuous/i);
+  await evaluate(`document.querySelector('[data-editor-control="view-page"]').click()`);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const paged = await evaluate(`({
+    view: document.querySelector('[data-editor-score-pages]')?.dataset.view,
+    pages: document.querySelectorAll('[data-editor-score-pages] .writer-editor-score-page').length
+  })`);
+  assert.equal(paged.view, 'page');
+  assert.ok(paged.pages >= 1);
   const midi = await open(midiFixture, 'MIDI');
   assert.match(midi.status, /MIDI was read locally/);
   const grand = await open(grandFixture, 'Grand staff MusicXML');
@@ -196,7 +216,7 @@ try {
   const guitarSingle = await createScore('guitar', 'single-staff', 'Guitar single staff');
   assert.equal(guitarSingle.staves.length, 1, 'guitar single staff must create one staff');
   assert.deepEqual(guitarSingle.staves[0].clefs, ['G'], 'guitar single staff must use treble clef');
-  console.log(JSON.stringify({ musicXml, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle }, null, 2));
+  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

@@ -249,6 +249,34 @@ needed, a resolved `targetId`; sound-only `<sound>` navigation feeds the same
 controls. See
 `SOUND_ENGINE_CONTRACT.md` for the Sound Engine boundary.
 
+`options.swing` changes only playback timing: `{ ratio, unit }`, where
+`ratio` is the share of each pair given to the first note (`2/3` is 2:1
+eighth swing) and `unit` is `8` or `16`. Off-beat notes are delayed to the
+swung position and shortened to the remaining pair; straight playback is the
+default, so the timeline is unchanged without the option.
+
+## Guitar marks, chord diagrams and cross-staff beams
+
+`NoteEvent.fingering` and `ChordEvent.fingering` carry MusicXML
+`<technical><fingering>` strings. They draw above the note as text marks, one
+per entry.
+
+`NoteEvent.guitarTechniques` and `ChordEvent.guitarTechniques` carry
+`{ kind, alter? }` entries for `bend`, `hammer-on`, `pull-off`, `vibrato`,
+`palm-mute`, `let-ring`, `harmonic` and `tap`. The renderer draws short labels
+(`B`, `H`, `P`, `vib`, `P.M.`, `let ring`, `harm.`, `T`); a bend with
+`<bend-alter>` includes the interval.
+
+A `<harmony>` may carry `<frame>`; it becomes `ChordSymbol.frame` with
+`strings`, `frets`, optional `firstFret` and `frame-note` entries. The chord
+symbol renderer draws a compact fret grid beside the chord name, with filled
+dots for stopped notes, `O` for open strings and the first-fret number.
+
+A MusicXML note's `<staff>` already routes it to that staff. A beam whose
+events span more than one staff and has exactly one `begin` and one `end` is
+drawn as one cross-staff beam; two complete per-staff beams in the same
+measure stay separate. The Writer adapter round-trips all of these fields.
+
 ## Score rendering and source map (Phase 7)
 
 ```ts

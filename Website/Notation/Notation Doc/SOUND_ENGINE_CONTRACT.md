@@ -54,6 +54,10 @@ interface PlaybackTimeline {
   diagnostic and stops rather than hanging.
 - Percussion is marked on the note and track, uses channel 9, and keeps the
   sounding pitch converted to `midiNote`.
+- Swing is a timing option, not a score edit: `swing.ratio` moves off-beat
+  subdivisions and shortens them to the remaining pair. The default is
+  straight. The Sound Engine forwards its own `swing` option to this timeline
+  and does not re-time the notes.
 
 ## Determinism
 

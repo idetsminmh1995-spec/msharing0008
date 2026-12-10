@@ -2,7 +2,7 @@ import { fraction, type Fraction } from "./fraction.js";
 import { pitch, transposePitch, type Pitch } from "./pitch.js";
 import { writtenDurationToFraction, type DurationBase, type TupletRatio, type WrittenDuration } from "./duration.js";
 import type {
-  Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, Instrument, KeySignature, Lyric,
+  Arpeggio, Barline, ChordEvent, ChordSymbol, Clef, Direction, DynamicMark, FiguredBass, Glissando, GuitarTechnique, Instrument, KeySignature, Lyric,
   Measure, MeasureAttributes, NavigationControl, NonArpeggio, NoteEvent, Part, RestEvent, ScoreDocument, ScoreEvent,
   Slur, Staff, Tempo, Tie, TimeSignature, Tremolo, Voice, WavyLine,
 } from "./model.js";
@@ -78,6 +78,8 @@ export interface NoteInput {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly fingering?: readonly string[];
+  readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
@@ -112,6 +114,8 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
+    ...(input.fingering === undefined ? {} : { fingering: input.fingering }),
+    ...(input.guitarTechniques === undefined ? {} : { guitarTechniques: input.guitarTechniques }),
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.arpeggio === undefined ? {} : { arpeggio: input.arpeggio }),
@@ -149,6 +153,8 @@ export interface ChordInput {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly fingering?: readonly string[];
+  readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
@@ -191,6 +197,8 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.lyrics === undefined ? {} : { lyrics: input.lyrics }),
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
+    ...(input.fingering === undefined ? {} : { fingering: input.fingering }),
+    ...(input.guitarTechniques === undefined ? {} : { guitarTechniques: input.guitarTechniques }),
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),
     ...(input.dynamics === undefined ? {} : { dynamics: input.dynamics }),
     ...(input.arpeggio === undefined ? {} : { arpeggio: input.arpeggio }),

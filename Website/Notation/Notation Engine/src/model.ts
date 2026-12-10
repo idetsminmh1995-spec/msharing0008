@@ -130,6 +130,8 @@ export interface NoteEvent extends BaseEvent {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly fingering?: readonly string[];
+  readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
@@ -163,6 +165,8 @@ export interface ChordEvent extends BaseEvent {
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
   readonly ornaments?: readonly string[];
+  readonly fingering?: readonly string[];
+  readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly wavyLines?: readonly WavyLine[];
   readonly dynamics?: readonly DynamicMark[];
   readonly arpeggio?: Arpeggio;
@@ -231,11 +235,32 @@ export interface Direction {
   readonly pedal?: Pedal;
 }
 
+export interface ChordFrameNote {
+  readonly string: number;
+  readonly fret: number;
+  readonly fingering?: string;
+}
+
+export type GuitarTechniqueKind = "bend" | "hammer-on" | "pull-off" | "vibrato" | "palm-mute" | "let-ring" | "harmonic" | "tap";
+
+export interface GuitarTechnique {
+  readonly kind: GuitarTechniqueKind;
+  readonly alter?: number;
+}
+
+export interface ChordFrame {
+  readonly strings: number;
+  readonly frets: number;
+  readonly firstFret?: number;
+  readonly notes: readonly ChordFrameNote[];
+}
+
 export interface ChordSymbol {
   readonly id: string;
   readonly position: Fraction;
   readonly value: string;
   readonly placement?: VerticalPlacement;
+  readonly frame?: ChordFrame;
 }
 
 export interface FiguredBass {

@@ -288,11 +288,42 @@ function symbolSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvi
   return parts.join("");
 }
 
+function chordFrameSvg(frame: NonNullable<LayoutResult["chordSymbols"][number]["frame"]>, x: number, y: number, ink: string): string {
+  const spacing = 0.9;
+  const width = Math.max(0, frame.strings - 1) * spacing;
+  const height = frame.frets * spacing;
+  const top = y - 1.4 - height;
+  const firstFret = frame.firstFret ?? 1;
+  const parts = [`<g class="chord-frame" data-chord-frame="${frame.strings}x${frame.frets}" fill="${escapeXml(ink)}" stroke="${escapeXml(ink)}">`];
+  for (let string = 0; string < frame.strings; string += 1) {
+    const stringX = x + string * spacing;
+    parts.push(`<line x1="${number(stringX)}" y1="${number(top)}" x2="${number(stringX)}" y2="${number(top + height)}" stroke-width="0.08"/>`);
+  }
+  for (let fret = 0; fret <= frame.frets; fret += 1) {
+    const fretY = top + fret * spacing;
+    parts.push(`<line x1="${number(x)}" y1="${number(fretY)}" x2="${number(x + width)}" y2="${number(fretY)}" stroke-width="0.08"/>`);
+  }
+  if (firstFret > 1) parts.push(`<text x="${number(x - 0.55)}" y="${number(top + spacing * 0.75)}" font-size="0.62" font-family="serif" stroke="none">${firstFret}</text>`);
+  for (const note of frame.notes) {
+    const noteX = x + (note.string - 1) * spacing;
+    if (note.fret === 0) {
+      parts.push(`<text x="${number(noteX)}" y="${number(top - 0.15)}" text-anchor="middle" font-size="0.7" font-family="serif" stroke="none">O</text>`);
+      continue;
+    }
+    const noteY = top + (note.fret - firstFret + 0.5) * spacing;
+    parts.push(`<circle cx="${number(noteX)}" cy="${number(noteY)}" r="0.2" stroke="none"/>`);
+    if (note.fingering !== undefined) parts.push(`<text x="${number(noteX)}" y="${number(noteY + 0.28)}" text-anchor="middle" font-size="0.5" font-family="serif" fill="${escapeXml(ink)}" stroke="none">${escapeXml(note.fingering)}</text>`);
+  }
+  parts.push("</g>");
+  return parts.join("");
+}
+
 function chordSymbolSvg(layout: LayoutResult, pageIndex: number, ink: string): string {
   const parts: string[] = [];
   for (const chord of layout.chordSymbols) {
     if (chord.pageIndex !== pageIndex) continue;
     parts.push(`<text class="chord-symbol" data-chord-symbol-id="${escapeXml(chord.sourceId)}" data-source-id="${escapeXml(chord.sourceId)}" x="${number(chord.x)}" y="${number(chord.y)}" font-size="1.5" font-family="serif" fill="${escapeXml(ink)}">${escapeXml(chord.value)}</text>`);
+    if (chord.frame !== undefined) parts.push(chordFrameSvg(chord.frame, chord.x + 4, chord.y, ink));
   }
   return parts.join("");
 }
@@ -477,7 +508,7 @@ function markSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvide
   for (const mark of layout.marks) {
     if (mark.pageIndex !== undefined && mark.pageIndex !== pageIndex) continue;
     if (mark.glyphName !== undefined) parts.push(glyphAt(provider, mark.glyphName, mark.x, mark.y, ink));
-    else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="1.3" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
+    else parts.push(`<text x="${number(mark.x)}" y="${number(mark.y)}" font-size="${mark.kind === "fingering" ? "1.1" : mark.kind === "technique" ? "1" : "1.3"}" fill="${escapeXml(ink)}">${escapeXml(mark.value)}</text>`);
   }
   for (const lyric of layout.lyrics) {
     if (lyric.pageIndex !== undefined && lyric.pageIndex !== pageIndex) continue;

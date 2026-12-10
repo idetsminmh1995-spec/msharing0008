@@ -1603,16 +1603,52 @@ Still open, grouped by owner:
 |---|---|---|
 | Editing | range selection, copy/paste, delete, transpose, keyboard/MIDI note input, instrument change, palettes, mixer | Writer Engine |
 | Layout | frames and spacers, hide-empty-staves, system dividers, vertical justification, part extraction, condensed scores | Notation Engine |
-| Marks | fingering, chord diagrams, guitar bend/hammer-on/pull-off/vibrato/palm-mute, harp pedals, cross-staff notes and beams | Notation Engine |
-| Playback | swing, humanization, fermata timing, per-articulation timing | Notation/Sound boundary |
-| MusicXML | `<instrument-change>`, `<appearance>`, `<harp-pedals>`, `<frame>`, `<system-divider>`, non-navigation `<sound>` data | Notation Engine |
+| Marks | harp pedals, further guitar spanners beyond the current technical set | Notation Engine |
+| Playback | humanization, fermata timing, per-articulation timing | Notation/Sound boundary |
+| MusicXML | `<instrument-change>`, `<appearance>`, `<harp-pedals>`, `<system-divider>`, non-navigation `<sound>` data | Notation Engine |
 | MuseScore reader | spanners and metadata outside the current reader; one part still wraps all staves | Notation Engine |
 | ABC reader | chords, voices, tuplets, broken rhythm and repeats are not fully represented | Notation Engine |
 | MEI reader | spanner types the score model does not represent stay outside | Notation Engine |
 | MIDI | generated notation preview only; no original spelling, voice numbering or beaming | Notation Engine |
-| Editor UI | the `Page` / `Continuous` control is not wired to `layoutMode` yet | Writer/Web host |
+| Editor UI | further toolbar controls; the `Page` / `Continuous` and swing controls are wired | Writer/Web host |
 
-Verification: Notation Engine `npm run verify` passes **196/196**; Writer
+Verification: Notation Engine `npm run verify` passes **207/207**; Writer
 workspace **20/20**; `test-notation-open-browser` and `test-music-lab-browser`
 pass. The published browser bundle is
-`notation-engine-public.js?v=7feb401a06b0`.
+`notation-engine-public.js?v=3c5c0c4721b7`.
+
+
+## 2026-12-10 — Editor view, fingering, chord diagrams, swing and guitar marks
+
+The Editor Header now has `Page` and `Continuous` controls. The host passes the
+selected mode to `renderScore({ layout: { layoutMode } })`, keeps one sheet for
+continuous view and lets the score surface scroll sideways, and passes the same
+value to `setNotation()` so the active button and the DOM state agree. The
+default is `Page`, so the existing A4 display is unchanged.
+
+`<technical><fingering>` is read into `NoteEvent.fingering` /
+`ChordEvent.fingering` and drawn above the note as text marks.
+`<technical>` also reads `bend` (with `bend-alter`), `hammer-on`, `pull-off`,
+`vibrato`, `palm-mute`, `let-ring`, `harmonic` and `tap` into
+`guitarTechniques`, drawn as short labels.
+
+A `<harmony><frame>` becomes `ChordSymbol.frame`; the chord renderer draws the
+fret grid, filled dots, open-string circles and first-fret number beside the
+chord name.
+
+A beam whose notes span two staves and has one `begin` and one `end` is drawn
+as a single cross-staff beam. Two complete per-staff beams in the same measure
+remain separate, so normal piano hands are not joined.
+
+`buildPlaybackTimeline(score, { swing: { ratio, unit } })` delays off-beat
+subdivisions and shortens them to the remaining pair. The Editor Settings
+dialog offers Straight, eighth 2:1 and hard 3:1 swing; the Sound Engine
+forwards the option to the Notation timeline.
+
+Verification: Notation Engine **207/207**, Writer workspace **20/20**, Sound
+Engine **67/67**. New tests cover the reader, layout marks, chord-frame SVG,
+cross-staff beam grouping, swing ticks and the Sound Engine swing forwarding.
+Production pages load `notation-engine-public.js?v=3c5c0c4721b7`,
+`notation-editor.js?v=f583302c4bf8`, `sound-engine.js?v=f958fa00e86a`,
+`writer-notation-workspace.js?v=7095da3109ef`, and
+`writer-score-adapter.js?v=cff8a835e037`.

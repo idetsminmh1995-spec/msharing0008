@@ -1,11 +1,19 @@
 import type { Diagnostic, KeySignature, TimeSignature, Tempo } from "../model.js";
 import type { Pitch } from "../pitch.js";
 
+export interface SwingOptions {
+  /** Share of the pair given to the first note. 0.5 is straight; 2:1 swing is 2/3. */
+  readonly ratio?: number;
+  /** Subdivision that swings: 8 for eighth-note swing, 16 for sixteenth-note swing. */
+  readonly unit?: 8 | 16;
+}
+
 export interface PlaybackOptions {
   readonly ticksPerQuarter?: number;
   readonly defaultTempo?: Tempo;
   readonly defaultVelocity?: number;
   readonly maxMeasures?: number;
+  readonly swing?: SwingOptions;
 }
 
 export interface PlaybackNote {

@@ -283,3 +283,21 @@ test("more than one dal-segno return is followed once per mark", () => {
   assert.equal(timeline.notes.filter((note) => note.sourceId === "nb3").length, 2);
   assert.deepEqual(timeline.diagnostics, []);
 });
+
+test("swing delays off-beat eighths and shortens them to the beat", () => {
+  const eighth = makeWrittenDuration(8);
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: attrs(),
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 8), writtenDuration: eighth, pitch: makePitch("C", 0, 4) }),
+      makeNote({ id: "n2", position: fraction(1, 8), writtenDuration: eighth, pitch: makePitch("D", 0, 4) }),
+      makeNote({ id: "n3", position: fraction(2, 8), writtenDuration: eighth, pitch: makePitch("E", 0, 4) }),
+      makeNote({ id: "n4", position: fraction(3, 8), writtenDuration: eighth, pitch: makePitch("F", 0, 4) }),
+    ] })],
+  });
+  const straight = buildPlaybackTimeline(scoreWith([measure]));
+  assert.deepEqual(straight.notes.map((note) => note.startTick), [0, 480, 960, 1440]);
+  const swung = buildPlaybackTimeline(scoreWith([measure]), { swing: { ratio: 2 / 3, unit: 8 } });
+  assert.deepEqual(swung.notes.map((note) => note.startTick), [0, 640, 960, 1600]);
+  assert.deepEqual(swung.notes.map((note) => note.durationTicks), [480, 320, 480, 320]);
+});

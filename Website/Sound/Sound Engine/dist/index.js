@@ -593,7 +593,7 @@ function hairpinVelocity(spans, tick, fallback) {
     return fallback;
 }
 function buildPlaybackEventsFromTimeline(score, options) {
-    const timeline = buildPlaybackTimeline(score);
+    const timeline = buildPlaybackTimeline(score, { ...(options.swing === undefined ? {} : { swing: options.swing }) });
     const atTick = secondsAtTick(timeline);
     const diagnostics = timeline.diagnostics.map((diagnostic) => ({
         severity: diagnostic.severity === "error" ? "error" : "warning",
