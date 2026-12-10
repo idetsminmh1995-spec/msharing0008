@@ -136,6 +136,32 @@ test("systems justify to the page width and keep measure alignment", () => {
   assert.ok(result.measures[0].width > result.measures[1].width);
 });
 
+test("note spacing keeps a minimum gap and gives dense measures more width", () => {
+  const dense = makeMeasure({
+    id: "dense", number: "1", attributes,
+    voices: [makeVoice({
+      id: "dense-v", number: 1,
+      events: Array.from({ length: 16 }, (_, index) => makeNote({
+        id: `dense-${index}`, position: fraction(index, 16), writtenDuration: sixteenth, pitch: makePitch("C", 0, 4),
+      })),
+    })],
+  });
+  const sparse = makeMeasure({
+    id: "sparse", number: "2", attributes,
+    voices: [makeVoice({ id: "sparse-v", number: 1, events: [
+      makeNote({ id: "sparse-n", position: fraction(0, 1), writtenDuration: makeWrittenDuration(1), pitch: makePitch("C", 0, 4) }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({
+    id: "p1", name: "Piano", staves: [staff("s1", 1, [dense, sparse])],
+  })]));
+  assert.ok(result.measures[0].width > result.measures[1].width, "the sixteenth-note measure must be wider than the whole-note measure");
+  const xs = result.events.filter((event) => event.sourceId.startsWith("dense-")).map((event) => event.x).sort((left, right) => left - right);
+  for (let index = 1; index < xs.length; index += 1) {
+    assert.ok(xs[index] - xs[index - 1] > 1.18, "adjacent sixteenth notes must not share a notehead's width");
+  }
+});
+
 test("tempo and text directions become score symbols", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

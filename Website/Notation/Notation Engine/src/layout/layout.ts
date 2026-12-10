@@ -21,8 +21,33 @@ const DEFAULT_OPTIONS = {
   staffGap: 4,
   systemGap: 6,
   minMeasureWidth: 9,
+  noteSpacing: 2.2,
   maxMeasuresPerSystem: 8,
 } as const;
+
+const DURATION_SPACING_SCALE = 8;
+const SPACING_POWER = 0.6;
+
+function spacingGap(delta: number, minimum: number): number {
+  if (delta <= 0) return 0;
+  return Math.max(minimum, Math.pow(delta, SPACING_POWER) * DURATION_SPACING_SCALE);
+}
+
+function rhythmicWidth(onsets: readonly Fraction[], length: Fraction, minimum: number): number {
+  const points = [...onsets, length].sort(compareFractions);
+  const seen = new Set<string>();
+  let total = 0;
+  let previous = 0;
+  for (const point of points) {
+    const key = fractionKey(point);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const value = fractionToNumber(point);
+    total += spacingGap(value - previous, minimum);
+    previous = value;
+  }
+  return total;
+}
 
 function topmostNoteY(measure: Measure | undefined, clef: Clef | undefined, staffTop: number, staffHeight: number): number {
   let top = Number.POSITIVE_INFINITY;
@@ -132,6 +157,24 @@ function measureDuration(measure: Measure, attributes: MeasureAttributes | undef
     }
   }
   return end;
+}
+
+function measureOnsetPoints(entries: readonly StaffEntry[], index: number): Fraction[] {
+  const seen = new Set<string>();
+  const points: Fraction[] = [];
+  for (const entry of entries) {
+    const measure = entry.measures[index];
+    if (measure === undefined) continue;
+    for (const voice of measure.voices) {
+      for (const event of voice.events) {
+        const key = fractionKey(event.position);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        points.push(event.position);
+      }
+    }
+  }
+  return points;
 }
 
 function sameClef(left: Clef | undefined, right: Clef | undefined): boolean {
@@ -274,6 +317,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const staffEntries = collectStaffEntries(score);
   const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
   const lineSpacing = settings.staffHeight / 4;
+  const noteSpacing = Number.isFinite(settings.noteSpacing) && settings.noteSpacing >= 0
+    ? settings.noteSpacing
+    : DEFAULT_OPTIONS.noteSpacing;
   const measureWidths = Array.from({ length: measureCount }, (_, index) => {
     let duration = fraction(0, 1);
     let multiMeasureRest = 0;
@@ -286,7 +332,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
     }
     if (multiMeasureRest > 1) return settings.minMeasureWidth + Math.min(24, multiMeasureRest * 2.5);
-    return settings.minMeasureWidth + fractionToNumber(duration) * 8;
+    const rhythmic = Math.max(
+      fractionToNumber(duration) * DURATION_SPACING_SCALE,
+      rhythmicWidth(measureOnsetPoints(staffEntries, index), duration, noteSpacing),
+    );
+    return settings.minMeasureWidth + rhythmic;
   });
   const layoutBreaks = Array.from({ length: measureCount }, (_, index) => {
     let value: "system" | "page" | undefined;
@@ -573,7 +623,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         let spacingPrevious = 0;
         for (const point of spacingPoints) {
           const delta = Math.max(0, fractionToNumber(point) - spacingPrevious);
-          spacingTotal += Math.pow(delta, 0.6);
+          spacingTotal += spacingGap(delta, noteSpacing);
           if (onsetKeys.has(fractionKey(point))) spacingFractions.set(fractionKey(point), spacingTotal);
           spacingPrevious = fractionToNumber(point);
         }

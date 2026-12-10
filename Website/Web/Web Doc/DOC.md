@@ -2019,3 +2019,13 @@ the clefs, and the Editor status reports the created staff count.
 the persisted draft to assert staff count, clef signs, line counts and brace.
 The Lab key is `notation-lab.js?v=b2d583c31dd9` and the Editor key is
 `notation-editor.js?v=7c675e18f512`.
+
+## 2026-12-10 — Notation engine note spacing reaches the Web bundle
+
+The Notation Engine now gives every measure a natural width from a defined
+note gap: `noteSpacing` defaults to 2.2 staff spaces and dense measures grow
+instead of packing noteheads together. The Web bundle
+`notation-engine-public.js` was rebuilt from that engine, and both pages that
+load it (`notation-editor.html`, `create-video.html`) use the new key
+`?v=4e23008227fc`. The engine's 194 tests and `test-notation-open-browser.mjs`
+pass.

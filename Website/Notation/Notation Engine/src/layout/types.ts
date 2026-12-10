@@ -17,6 +17,8 @@ export interface LayoutOptions {
   readonly staffGap?: number;
   readonly systemGap?: number;
   readonly minMeasureWidth?: number;
+  /** Minimum horizontal gap between adjacent note onsets, in staff spaces. */
+  readonly noteSpacing?: number;
   readonly maxMeasuresPerSystem?: number;
   readonly maxSystemsPerPage?: number;
   readonly includeHeader?: boolean;

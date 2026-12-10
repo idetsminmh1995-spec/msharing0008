@@ -1498,3 +1498,31 @@ single staff. It reads the persisted score draft and asserts the staff count,
 clef signs, line counts, and the brace. All four cases pass, together with the
 existing open-file cases. The Lab key is `notation-lab.js?v=b2d583c31dd9` and
 the Editor key is `notation-editor.js?v=7c675e18f512`.
+
+## 2026-12-10 — Note spacing defines a measure's natural width
+
+The layout used duration alone to size a measure (`minMeasureWidth + duration
+× 8`), then normalized note positions inside whatever width the system gave
+it. A measure with many short notes and a measure with one long note could
+therefore start from the same natural width, and the dense measure was packed
+until its noteheads touched.
+
+`layoutScore()` now uses one spacing rule for both jobs:
+
+- `noteSpacing` (default `2.2` staff spaces, settable through `LayoutOptions`)
+  is the minimum gap between adjacent onsets.
+- The gap weight is `max(noteSpacing, delta^0.6 × 8)` for a positive delta;
+  a zero delta is the measure's left edge and contributes no gap.
+- A measure's natural width is
+  `minMeasureWidth + max(duration × 8, sum of gap weights)`.
+- The same weights drive note positions, so the defined gap survives into the
+  drawing pass instead of being an unrelated width estimate.
+
+Dense measures now receive a wider natural measure, and the existing packing
+rule puts fewer of them on a system; sparse measures keep their previous
+widths. The four 4/4 packing tests and the 2/4 packing test still pass, and a
+new test asserts that a sixteen-sixteenth measure is wider than a whole-note
+measure and that adjacent sixteenth noteheads do not overlap.
+
+`npm run verify` passes: typecheck, build, browser bundle, and 194 tests.
+The published bundle key is `notation-engine-public.js?v=4e23008227fc`.
