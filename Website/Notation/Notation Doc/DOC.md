@@ -1403,3 +1403,16 @@ Measured on a MIDI groove with 16th hi-hats and quarter kick/snare: the
 hi-hat voice is `[16,16,16,16]`, the kick and snare are `[4,4,4,4]`.
 188 Engine tests pass. The published Web bundle is
 `notation-engine-public.js?v=e805f3c8aee6`.
+
+
+## 2026-12-09 — Pedal hi-hat is below the staff
+
+GM 44 (Pedal Hi-Hat) was mapped to G5 with the hand-played hi-hats, so a
+MIDI pedal "chick" disappeared into the hi-hat line. It is now D4, an x
+notehead with a down stem in the space below the five-line staff, which is
+the conventional drum-key position. D4 is also added to the written-position
+preference table so a notation-only D4 infers GM 44.
+
+The drum-staff check now covers the position: the pedal x sits below
+`staff.y + staff.height` (189 Engine tests pass). The published Web bundle is
+`notation-engine-public.js?v=5ba216a5be9b`.

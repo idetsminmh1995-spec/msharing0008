@@ -32,7 +32,7 @@ export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
   41: display("A", 4, undefined, "down"),
   42: display("G", 5, "x", "up"),
   43: display("A", 4, undefined, "down"),
-  44: display("G", 5, "x", "up"),
+  44: display("D", 4, "x", "down"),
   45: display("B", 4, undefined, "down"),
   46: display("G", 5, "x", "up"),
   47: display("B", 4, undefined, "down"),
@@ -81,6 +81,7 @@ export const DRUM_DISPLAY: Readonly<Record<number, DrumDisplay>> = {
 /** Common written drum positions and the GM key a notation-only file means. */
 const DRUM_KEY_PREFERENCE: Readonly<Record<string, number>> = {
   F4: 36,
+  D4: 44,
   C5: 38,
   D5: 48,
   A4: 41,

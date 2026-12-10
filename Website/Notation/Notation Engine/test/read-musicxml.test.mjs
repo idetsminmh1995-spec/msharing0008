@@ -124,6 +124,22 @@ test("MIDI percussion uses the drum staff, GM positions, and x noteheads", () =>
   assert.equal(hat.x, kick.x);
 });
 
+test("pedal hi-hat is drawn below the staff, not on the hi-hat line", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: 1 }],
+    notes: [{ track: 0, channel: 9, note: 44, velocity: 100, startTick: 0, endTick: 240 }],
+    tempos: [{ tick: 0, microsecondsPerQuarter: 500000 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    keySignatures: [],
+  });
+  const layout = layoutScore(score);
+  const pedal = layout.events.find((event) => event.noteheads[0]?.glyphName === "noteheadXBlack");
+  const staff = layout.staves[0];
+  assert.ok(pedal !== undefined);
+  assert.ok(pedal.y > staff.y + staff.height, "D4 is the space below the five-line staff");
+});
+
 test("short MIDI drum note-offs follow the onset grid", () => {
   const score = midiToScore({
     format: 0, ticksPerQuarter: 480,
