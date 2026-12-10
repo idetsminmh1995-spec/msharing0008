@@ -28,9 +28,21 @@ function seeded(seed) {
 test("golden layout and SVG hashes stay stable", () => {
   const layout = layoutScore(goldenScore);
   const render = renderScore(goldenScore, { glyphs, title: "Golden" });
-  assert.equal(createHash("sha256").update(JSON.stringify(layout)).digest("hex"), "3108ff6fd4e44372959a09d1960c91ef25397f83594cece9965aafaf371f89ab");
+  assert.equal(createHash("sha256").update(JSON.stringify(layout)).digest("hex"), "e8640cb2801a97da060f89d208a531479702d8e18493dd638c6a54900bc49aab");
   assert.equal(createHash("sha256").update(render.svg).digest("hex"), "fdfbd1525461835c8d701aceb30ee32af5257d4b0ade1119cb4fcd057b9ccf76");
   assert.deepEqual(render.sourceMap.map((entry) => entry.sourceId), ["n1", "r1"]);
+});
+
+test("layout exposes stable measure and voice IDs for editor selection", () => {
+  const layout = layoutScore(goldenScore);
+  assert.equal(layout.measures[0]?.measureId, "m1");
+  assert.equal(layout.measures[0]?.staffId, "s1");
+  const interactive = renderScore(goldenScore, { glyphs, title: "Golden", measureHitTargets: true });
+  assert.equal(interactive.sourceMap[0]?.measureId, "m1");
+  assert.equal(interactive.sourceMap[0]?.staffId, "s1");
+  assert.equal(interactive.sourceMap[0]?.voiceId, "v1");
+  assert.match(interactive.svg, /data-measure-hit="true"/);
+  assert.doesNotMatch(renderScore(goldenScore, { glyphs, title: "Golden" }).svg, /data-measure-hit/);
 });
 
 test("fraction arithmetic and serialization hold under seeded property checks", () => {

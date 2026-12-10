@@ -2084,3 +2084,37 @@ Cache keys: `notation-engine-public.js?v=7f1205ed6441`,
 `sound-engine.js?v=f958fa00e86a`, `notation-editor.js?v=fff1a3938cc2`,
 `writer-notation-workspace.js?v=7095da3109ef`, and
 `writer-score-adapter.js?v=d109f796f206`.
+
+## 2026-12-06 — Notation Editor writes into the selected bar
+
+The Editor score surface is now an editing surface, not only a preview. The
+Notation Engine emits an optional transparent hit rectangle per measure when
+`measureHitTargets` is true; the rectangle carries `data-measure-id`,
+`data-part-id` and `data-staff-number`. Clicking empty staff space selects that
+whole bar, and clicking an event selects the event and its measure/voice.
+
+Note duration buttons write at the clicked point in the selected bar. If a
+note is selected, the next note follows it; if the bar is full, the host
+appends a new aligned measure and continues there. The score draft is updated
+through `applyHistoryCommand`/`applyHistoryTransaction`, so Undo and Redo cover
+the written notes and the automatic bar.
+
+Notation tools now read the selection instead of always using the latest
+events. A selected event is the tool target; with a whole-bar selection, the
+articulation, slur, beam, tuplet and tie tools operate on the bar's events.
+The accidental buttons alter the selected note/chord, and fall back to setting
+the next-note accidental when no event is selected. The `tuplet-3-2` toolbar
+id is mapped to the tuplet command, which was previously unreachable.
+
+Engine source-map entries also expose `partId`, `staffId`, `measureId`,
+`voiceId`, `staffNumber`, `voiceNumber` and `measureIndex`, so a host can keep
+selection stable without parsing SVG ids.
+
+Verification: Notation Engine **216/216**, Writer workspace **19/19**;
+`test-notation-open-browser.mjs` writes three notes, selects the bar, applies
+accent, tie, slur, beam, tuplet and accidental, then checks Add Measure,
+Undo/Redo, Voice 2, Rest and the automatic bar append. Cache keys:
+`notation-engine-public.js?v=54eab2f5a44d`,
+`notation-editor.js?v=c033f55c49b0`,
+`writer-notation-workspace.js?v=3fd9d75a8017`,
+`writer-notation-workspace.css?v=71d3362810a2`.

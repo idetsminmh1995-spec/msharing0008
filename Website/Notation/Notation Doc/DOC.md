@@ -1701,3 +1701,18 @@ swung staccato keeps its shifted onset and short release.
 
 Verification: Notation Engine **215/215**; Sound Engine **67/67**. The
 published bundle is `notation-engine-public.js?v=7f1205ed6441`.
+
+## 2026-12-06 — Source-map identities and editor measure hit targets
+
+`EventLayout` and `MeasureLayout` now carry the model's `measureId`,
+`staffId`, `voiceId` where available. `RenderSourceEntry` exposes those ids
+together with `staffNumber`, `voiceNumber` and `measureIndex`, so an editor can
+map a clicked SVG event back to the exact measure and voice without parsing
+element ids.
+
+`SvgOptions.measureHitTargets` adds a transparent `data-measure-hit` rectangle
+per measure; the default is off, so existing SVG output is unchanged. The
+Editor turns it on to support whole-bar selection.
+
+Verification: Notation Engine **216/216**; the golden SVG hash is unchanged
+and the layout hash was updated for the added identity fields.

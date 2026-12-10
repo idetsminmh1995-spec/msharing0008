@@ -427,3 +427,25 @@ return. Cache keys: `writer-notation-workspace.js?v=7095da3109ef`,
 `writer-score-adapter.js?v=d109f796f206`, `notation-editor.js?v=fff1a3938cc2`,
 `sound-engine.js?v=f958fa00e86a`, and
 `notation-engine-public.js?v=7f1205ed6441`.
+
+## 2026-12-06 — Writer Editor writes and selects whole bars
+
+`notation-workspace.js` now reports a measure click as
+`onMeasureSelect({ measureId, partId, staffNumber, ratio })`, and
+`setNotation()` re-applies the host's selected measure/event after every
+redraw. The published workspace highlights the selected bar and event through
+`data-selected`; the CSS lives in `notation-workspace.css`.
+
+The Writer host uses that selection for note entry and every notation tool:
+duration buttons write at the selected onset, a full bar appends an aligned
+measure, articulations/slurs/beams/tuplets/ties use the selected event or the
+whole selected bar, and accidentals alter the selected note instead of only
+setting a pending alteration. The toolbar's `tuplet-3-2` id is normalized to
+the tuplet command.
+
+Verification: Writer workspace **19/19**; the Web Editor browser flow covers
+writing, whole-bar selection, every notation tool, Add Measure, Undo/Redo,
+Voice 2 and Rest. Cache keys:
+`writer-notation-workspace.js?v=3fd9d75a8017`,
+`writer-notation-workspace.css?v=71d3362810a2`,
+`notation-editor.js?v=c033f55c49b0`.

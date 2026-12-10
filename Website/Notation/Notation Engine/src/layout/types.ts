@@ -46,6 +46,7 @@ export interface SystemLayout {
 
 export interface StaffLayout {
   readonly partId: string;
+  readonly staffId?: string;
   readonly staffNumber: number;
   readonly systemIndex: number;
   readonly pageIndex: number;
@@ -62,6 +63,8 @@ export interface MeasureLayout {
   readonly number: string;
   readonly partId: string;
   readonly staffNumber: number;
+  readonly measureId?: string;
+  readonly staffId?: string;
   readonly systemIndex: number;
   readonly pageIndex: number;
   readonly x: number;
@@ -128,6 +131,9 @@ export interface EventLayout {
   readonly eventId: string;
   readonly kind: "note" | "chord" | "rest";
   readonly partId: string;
+  readonly staffId?: string;
+  readonly measureId?: string;
+  readonly voiceId?: string;
   readonly staffNumber: number;
   readonly voiceNumber: number;
   readonly measureIndex: number;

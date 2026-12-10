@@ -14,6 +14,7 @@ export interface SvgOptions {
   readonly ink?: string;
   readonly title?: string;
   readonly layout?: LayoutOptions;
+  readonly measureHitTargets?: boolean;
 }
 
 export interface RenderSourceEntry {
@@ -26,6 +27,13 @@ export interface RenderSourceEntry {
   readonly measureNumber: string;
   readonly staffTop: number;
   readonly staffBottom: number;
+  readonly partId?: string;
+  readonly staffId?: string;
+  readonly measureId?: string;
+  readonly voiceId?: string;
+  readonly staffNumber?: number;
+  readonly voiceNumber?: number;
+  readonly measureIndex?: number;
 }
 
 export interface RenderResult {
@@ -74,6 +82,21 @@ function staffLines(page: LayoutResult, pageIndex: number, ink: string): string 
 
 function line(x1: number, y1: number, x2: number, y2: number, ink: string, width: number): string {
   return `<line x1="${number(x1)}" y1="${number(y1)}" x2="${number(x2)}" y2="${number(y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(width)}"/>`;
+}
+
+function measureHitSvg(page: LayoutResult, pageIndex: number): string {
+  const parts: string[] = [];
+  for (const measure of page.measures) {
+    if (measure.pageIndex !== pageIndex || measure.measureId === undefined) continue;
+    const attributes = [
+      `data-measure-id="${escapeXml(measure.measureId)}"`,
+      `data-part-id="${escapeXml(measure.partId)}"`,
+      `data-staff-number="${number(measure.staffNumber)}"`,
+      `data-measure-number="${escapeXml(measure.number)}"`,
+    ].join(" ");
+    parts.push(`<rect data-measure-hit="true" ${attributes} x="${number(measure.x)}" y="${number(measure.y)}" width="${number(measure.width)}" height="${number(measure.height)}" fill="none" pointer-events="all"/>`);
+  }
+  return parts.join("");
 }
 
 function measureLines(page: LayoutResult, pageIndex: number, ink: string): string {
@@ -273,6 +296,13 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       measureNumber: measure?.number ?? "",
       staffTop: staff?.y ?? event.y - 4,
       staffBottom: staff === undefined ? event.y + 4 : staff.y + Math.max(0, staff.lines - 1) * staff.lineSpacing,
+      partId: event.partId,
+      staffNumber: event.staffNumber,
+      voiceNumber: event.voiceNumber,
+      measureIndex: event.measureIndex,
+      ...(event.staffId === undefined ? {} : { staffId: event.staffId }),
+      ...(event.measureId === undefined ? {} : { measureId: event.measureId }),
+      ...(event.voiceId === undefined ? {} : { voiceId: event.voiceId }),
     });
   }
   return { svg: parts.join(""), sourceMap };
@@ -533,6 +563,7 @@ function pageBody(layout: LayoutResult, pageIndex: number, options: Required<Pic
       partGroupSvg(layout, pageIndex, ink),
       braceSvg(layout, pageIndex, provider, ink),
       measureLines(layout, pageIndex, ink),
+      options.measureHitTargets === true ? measureHitSvg(layout, pageIndex) : "",
       multiMeasureRestSvg(layout, pageIndex, ink),
       endingSvg(layout, pageIndex, ink),
       navigationSvg(layout, pageIndex, provider, ink),

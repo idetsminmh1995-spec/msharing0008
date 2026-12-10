@@ -267,6 +267,7 @@ function fractionKey(value: Fraction): string {
 interface StaffEntry {
   readonly partId: string;
   readonly partName: string;
+  readonly staffId: string;
   readonly staffNumber: number;
   readonly lines: number;
   readonly measures: readonly Measure[];
@@ -280,6 +281,9 @@ interface StaffEntry {
 interface EventRecord {
   readonly event: ScoreEvent;
   readonly partId: string;
+  readonly staffId: string;
+  readonly measureId: string;
+  readonly voiceId: string;
   readonly staffNumber: number;
   readonly voiceNumber: number;
   readonly measureIndex: number;
@@ -349,7 +353,7 @@ function collectStaffEntries(score: ScoreDocument): StaffEntry[] {
         });
       }
       const staffPercussion = percussion || staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion");
-      entries.push({ partId: part.id, partName: part.name, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
+      entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
     }
   }
   return entries;
@@ -575,6 +579,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       systemStaffTops.set(`${entry.partId}:${entry.staffNumber}`, top);
       staves.push({
         partId: entry.partId,
+        staffId: entry.staffId,
         staffNumber: entry.staffNumber,
         systemIndex,
         pageIndex,
@@ -608,6 +613,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           index: measureIndex,
           number: measure.number,
           partId: entry.partId,
+          measureId: measure.id,
+          staffId: entry.staffId,
           staffNumber: entry.staffNumber,
           systemIndex,
           pageIndex,
@@ -880,12 +887,12 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const x = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
             const base = event.writtenDuration.base;
             const eventId = event.id;
-            eventModels.set(eventId, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
+            eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
             if (event.kind === "rest") {
               const glyphName = restGlyph(base);
               const eventLayout: EventLayout = {
-                sourceId: event.id, eventId, kind: "rest", partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number,
-                measureIndex, systemIndex, pageIndex, x, y: staffTop + 2 * lineSpacing, noteheads: [], restGlyph: glyphName,
+                sourceId: event.id, eventId, kind: "rest", partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
+                staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: staffTop + 2 * lineSpacing, noteheads: [], restGlyph: glyphName,
                 flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
               };
               events.push(eventLayout);
@@ -995,8 +1002,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
               y: stem === undefined ? noteheads[0]!.y : (stem.y1 + stem.y2) / 2,
             };
             const eventLayout: EventLayout = {
-              sourceId: event.id, eventId, kind: event.kind, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number,
-              measureIndex, systemIndex, pageIndex, x, y: noteheads[0]!.y, noteheads, stem, flags, dots,
+              sourceId: event.id, eventId, kind: event.kind, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
+              staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: noteheads[0]!.y, noteheads, stem, flags, dots,
               ...(accidentals.length === 0 ? {} : { accidental: accidentals[0]!, accidentals }), ledgerLines,
               articulations: event.articulations ?? [], dynamics: event.dynamics?.map((dynamic) => dynamic.value) ?? [],
               lyrics: eventLyrics,

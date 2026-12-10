@@ -137,6 +137,18 @@ export function mountNotationWorkspace(root, handlers = {}) {
       handlers.onTransport?.(transport.dataset.editorTransport);
       return;
     }
+    const measure = event.target.closest("[data-measure-hit]");
+    if (measure && scorePages.contains(measure)) {
+      const bounds = measure.getBoundingClientRect();
+      const ratio = bounds.width > 0 ? (event.clientX - bounds.left) / bounds.width : 0;
+      handlers.onMeasureSelect?.({
+        measureId: measure.getAttribute("data-measure-id"),
+        partId: measure.getAttribute("data-part-id"),
+        staffNumber: Number(measure.getAttribute("data-staff-number")),
+        ratio,
+      });
+      return;
+    }
     const source = event.target.closest("[data-source-id]");
     if (source && scorePages.contains(source)) handlers.onSourceSelect?.(source.getAttribute("data-source-id"));
   });
@@ -147,7 +159,21 @@ export function mountNotationWorkspace(root, handlers = {}) {
     if (event.target.matches("[data-editor-swing]")) handlers.onSwingChange?.({ value: event.target.value });
   });
 
+  let currentState = {};
+  const applySelection = () => {
+    const measureId = currentState.selectedMeasureId;
+    const sourceId = currentState.selectedSourceId;
+    for (const element of scorePages.querySelectorAll("[data-measure-hit]")) {
+      if (measureId !== null && measureId !== undefined && element.getAttribute("data-measure-id") === measureId) element.setAttribute("data-selected", "true");
+      else element.removeAttribute("data-selected");
+    }
+    for (const element of scorePages.querySelectorAll("[data-source-id]")) {
+      if (sourceId !== null && sourceId !== undefined && element.getAttribute("data-source-id") === sourceId) element.setAttribute("data-selected", "true");
+      else element.removeAttribute("data-selected");
+    }
+  };
   const setState = (state = {}) => {
+    currentState = state;
     for (const button of root.querySelectorAll("[data-editor-control]")) {
       const isActive = button.dataset.editorMode
         ? button.dataset.editorMode === state.editorMode
@@ -186,6 +212,7 @@ export function mountNotationWorkspace(root, handlers = {}) {
     const status = query("[data-editor-status]");
     status.textContent = state.status || "";
     status.title = state.status || "";
+    applySelection();
   };
 
   return {
@@ -201,6 +228,7 @@ export function mountNotationWorkspace(root, handlers = {}) {
         container.innerHTML = page.svg;
         scorePages.append(container);
       }
+      applySelection();
     },
     showPages: () => {},
     setSoundEnabled: () => {},

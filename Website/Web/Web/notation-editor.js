@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=f958fa00e86a";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=7095da3109ef";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=3fd9d75a8017";
 import { toCanonicalScore } from "./writer-score-adapter.js?v=d109f796f206";
 import { readNotationFile } from "./notation-file.js?v=0715dc9f406b";
 
@@ -56,6 +56,7 @@ let selectedVoiceId = null;
 let selectedVoiceNumber = 1;
 let selectedDuration = "1/4";
 let pendingAlter = null;
+let insertionRatio = null;
 let editorMode = "note-entry";
 let pitchStep = "G";
 let pitchOctave = 4;
@@ -101,8 +102,28 @@ editor = mountNotationWorkspace(workspaceRoot, {
   onEditorControl: (id) => handleEditorControl(id),
   onTransport: (action) => handleTransport(action),
   onSourceSelect: (sourceId) => {
+    const location = findEventLocation(sourceId);
     selectedSourceId = sourceId;
-    status = sourceId ? `Selected score event ${sourceId}.` : status;
+    insertionRatio = null;
+    if (location) {
+      selectedMeasureId = location.measure.id;
+      selectedVoiceId = location.voice.id;
+      selectedVoiceNumber = location.voice.number;
+      status = `Selected ${location.event.kind} in measure ${location.measure.number}.`;
+    } else {
+      status = sourceId ? `Selected score event ${sourceId}.` : status;
+    }
+    updateWorkspace();
+  },
+  onMeasureSelect: ({ measureId, ratio }) => {
+    const location = findMeasureLocation(measureId);
+    if (!location) return;
+    selectedMeasureId = location.measure.id;
+    selectedVoiceId = location.measure.voices[0]?.id ?? null;
+    selectedVoiceNumber = 1;
+    selectedSourceId = null;
+    insertionRatio = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : null;
+    status = `Measure ${location.measure.number} selected${insertionRatio === null ? "" : ` at ${Math.round(insertionRatio * 100)}%`}.`;
     updateWorkspace();
   },
 });
@@ -236,6 +257,53 @@ function selectedLocations() {
   return { measures, selectedMeasureId, voices, selectedVoiceId };
 }
 
+function findEventLocation(sourceId) {
+  if (!documentModel || !sourceId) return null;
+  for (const part of documentModel.parts) for (const staff of part.staves) for (const measure of staff.measures) {
+    for (const voice of measure.voices) {
+      const event = voice.events.find((candidate) => candidate.id === sourceId);
+      if (event) return { part, staff, measure, voice, event };
+    }
+  }
+  return null;
+}
+
+function findMeasureLocation(measureId) {
+  if (!documentModel || !measureId) return null;
+  for (const part of documentModel.parts) for (const staff of part.staves) {
+    const measure = staff.measures.find((candidate) => candidate.id === measureId);
+    if (measure) return { part, staff, measure };
+  }
+  return null;
+}
+
+function measureLengthOf(measure) {
+  const time = measure?.attributes?.time;
+  return duration(time?.beats ?? 4, time?.beatUnit ?? 4);
+}
+
+function insertionOnset(measure, ratio, eventDuration) {
+  if (ratio === null || ratio === undefined) return null;
+  const length = measureLengthOf(measure);
+  const value = (length.numerator / length.denominator) * ratio;
+  const step = eventDuration.numerator / eventDuration.denominator;
+  const count = Math.max(0, Math.round(value / step));
+  const onset = timingPosition(count * eventDuration.numerator, eventDuration.denominator);
+  const end = addTimingPositions(onset, eventDuration);
+  if (end.numerator * length.denominator > length.numerator * end.denominator) return null;
+  return onset;
+}
+
+function occupiedBy(events, onset, eventDuration) {
+  const end = addTimingPositions(onset, eventDuration);
+  return events.some((event) => {
+    const eventStart = event.onsetPosition || timingPosition(0, 1);
+    const eventEnd = addTimingPositions(eventStart, effectiveTimingDuration(event.duration, event.tuplet));
+    return onset.numerator * eventEnd.denominator < eventEnd.numerator * onset.denominator
+      && eventStart.numerator * end.denominator < end.numerator * eventStart.denominator;
+  });
+}
+
 function render() {
   updateWorkspace();
   scheduleSoundPreload();
@@ -255,14 +323,15 @@ function renderNotation() {
       glyphs: glyphLibrary,
       title: documentModel.title,
       layout: { pageWidth: A4_PAGE_WIDTH, pageHeight: A4_PAGE_HEIGHT, layoutMode: view },
+      measureHitTargets: true,
     });
     scoreSourceMap = rendered.sourceMap;
     const eventCount = rendered.sourceMap.length;
     const pages = view === "continuous"
-      ? [{ label: "Continuous notation", svg: notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title }) }]
+      ? [{ label: "Continuous notation", svg: notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }) }]
       : rendered.layout.pages.map((page) => ({
         label: `Notation page ${page.index + 1} of ${rendered.layout.pages.length}`,
-        svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title }),
+        svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }),
       }));
     return {
       title: documentModel.title,
@@ -294,6 +363,8 @@ function updateWorkspace() {
     isPaused,
     view,
     swing,
+    selectedMeasureId,
+    selectedSourceId,
     canUndo: (history?.past?.length ?? 0) > 0,
     canRedo: (history?.future?.length ?? 0) > 0,
   });
@@ -321,29 +392,95 @@ function changeHistory(operation) {
   render();
 }
 
+function nextMeasureTarget(target) {
+  const index = target.staff.measures.findIndex((measure) => measure.id === target.measure.id);
+  const measure = target.staff.measures[index + 1];
+  if (!measure) return null;
+  const voice = measure.voices.find((candidate) => candidate.number === target.voice.number) ?? measure.voices[0];
+  return voice === undefined ? null : { part: target.part, staff: target.staff, measure, voice };
+}
+
+function appendMeasureAfter(target) {
+  const commands = [];
+  const createdIds = new Map();
+  for (const staff of target.part.staves) {
+    const last = staff.measures.at(-1);
+    if (!last) continue;
+    const id = createId("measure");
+    createdIds.set(staff.id, id);
+    commands.push({
+      type: "add-measure",
+      staffId: staff.id,
+      index: staff.measures.length,
+      measure: {
+        ...last,
+        id,
+        number: Math.max(...staff.measures.map((candidate) => candidate.number)) + 1,
+        directions: [],
+        navigationControls: [],
+        hairpins: [],
+        barlines: [],
+        chordSymbols: [],
+        voices: last.voices.map((voice) => ({ ...voice, id: createId("voice"), events: [] })),
+      },
+    });
+  }
+  if (commands.length === 0) return null;
+  const result = commands.length === 1 ? applyHistoryCommand(history, commands[0]) : applyHistoryTransaction(history, commands);
+  if (!result.applied) return null;
+  history = result.history;
+  documentModel = history.present;
+  const staff = documentModel.parts.flatMap((part) => part.staves).find((candidate) => candidate.id === target.staff.id);
+  const created = staff?.measures.find((candidate) => candidate.id === createdIds.get(target.staff.id));
+  const voice = created?.voices.find((candidate) => candidate.number === target.voice.number) ?? created?.voices[0];
+  return created === undefined || voice === undefined ? null : { part: target.part, staff, measure: created, voice };
+}
+
 function insertEvent(kind, selection) {
   if (!history || !documentModel) return;
   const activeTarget = selectedEditorTarget();
   const measureId = selection.measureId || activeTarget?.measure.id;
   const voiceId = selection.voiceId || activeTarget?.voice.id;
   if (!measureId || !voiceId) return;
-  const target = documentModel.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures
+  let target = documentModel.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures
     .filter((measure) => measure.id === measureId)
     .flatMap((measure) => measure.voices.filter((voice) => voice.id === voiceId).map((voice) => ({ part, staff, measure, voice })))))[0];
   if (!target) return;
   const [numerator, denominator] = selection.duration.split("/").map(Number);
   const eventDuration = duration(numerator, denominator);
-  let cursor = timingPosition(0, 1);
-  for (const event of target.voice.events) {
-    const onset = event.onsetPosition || cursor;
-    const end = addTimingPositions(onset, effectiveTimingDuration(event.duration, event.tuplet));
-    if (end.numerator * cursor.denominator > cursor.numerator * end.denominator) cursor = end;
+  let cursor = selection.onsetPosition || null;
+  if (cursor === null && selectedSourceId !== null) {
+    const selected = target.voice.events.find((event) => event.id === selectedSourceId);
+    if (selected !== undefined) cursor = addTimingPositions(selected.onsetPosition || timingPosition(0, 1), effectiveTimingDuration(selected.duration, selected.tuplet));
+  }
+  if (cursor === null) {
+    const clicked = insertionOnset(target.measure, insertionRatio, eventDuration);
+    if (clicked !== null && !occupiedBy(target.voice.events, clicked, eventDuration)) cursor = clicked;
+  }
+  if (cursor === null) {
+    cursor = timingPosition(0, 1);
+    for (const event of target.voice.events) {
+      const onset = event.onsetPosition || cursor;
+      const end = addTimingPositions(onset, effectiveTimingDuration(event.duration, event.tuplet));
+      if (end.numerator * cursor.denominator > cursor.numerator * end.denominator) cursor = end;
+    }
+  }
+  const measureLength = measureLengthOf(target.measure);
+  if (cursor.numerator * measureLength.denominator >= measureLength.numerator * cursor.denominator) {
+    const next = nextMeasureTarget(target) ?? appendMeasureAfter(target);
+    if (!next) {
+      status = "The selected bar is full and a new bar could not be added.";
+      updateWorkspace();
+      return;
+    }
+    target = next;
+    cursor = timingPosition(0, 1);
   }
   const step = selection.step || pitchStep;
   const octaveText = String(selection.octave || pitchOctave);
   const event = kind === "rest"
     ? { kind: "rest", id: createId("rest"), onsetPosition: cursor, duration: eventDuration }
-    : { kind: "note", id: createId("note"), onsetPosition: cursor, duration: eventDuration, pitch: { step, alter: Number.isFinite(selection.alter) ? selection.alter : pendingAlter, octave: Number(octaveText) } };
+    : { kind: "note", id: createId("note"), onsetPosition: cursor, duration: eventDuration, pitch: { step, alter: Number.isFinite(selection.alter) ? selection.alter : pendingAlter ?? 0, octave: Number(octaveText) } };
   const result = applyHistoryCommand(history, {
     type: "insert-event",
     partId: target.part.id,
@@ -361,7 +498,12 @@ function insertEvent(kind, selection) {
   history = result.history;
   documentModel = history.present;
   diagnostics = [];
-  status = `${kind === "rest" ? "Rest" : `Note ${step}${octaveText}`} inserted through the Notation Engine.`;
+  selectedSourceId = event.id;
+  selectedMeasureId = target.measure.id;
+  selectedVoiceId = target.voice.id;
+  selectedVoiceNumber = target.voice.number;
+  insertionRatio = null;
+  status = `${kind === "rest" ? "Rest" : `Note ${step}${octaveText}`} inserted in measure ${target.measure.number} through the Notation Engine.`;
   pendingAlter = null;
   persistDraft();
   render();
@@ -463,47 +605,57 @@ function editLatestEvents(action) {
     updateWorkspace();
     return;
   }
+  const events = target.voice.events;
+  const selectedIndex = selectedSourceId === null ? -1 : events.findIndex((event) => event.id === selectedSourceId);
+  const selected = selectedIndex >= 0 ? events[selectedIndex] : null;
+  const eligible = (event) => event !== undefined && (event.kind === "note" || event.kind === "chord");
+  const scope = selected === null ? "measure" : "selected note";
   let commands = [];
   let message = "Notation mark applied through the Notation Engine.";
   if (["marcato", "accent", "tenuto", "staccato"].includes(action)) {
-    const event = latestEvents(target)[0];
-    if (!event || event.kind === "rest") {
-      status = "Add a note first; articulations apply to the latest note.";
+    const chosen = selected === null ? events.filter(eligible) : (eligible(selected) ? [selected] : []);
+    if (chosen.length === 0) {
+      status = "Select a note or add notes before applying articulations.";
       updateWorkspace();
       return;
     }
-    commands = [{ type: "replace-event", eventId: event.id, event: { ...event, articulations: [...new Set([...(event.articulations ?? []), action])] } }];
-    message = `${action} articulation applied to the latest note.`;
+    commands = chosen.map((event) => ({ type: "replace-event", eventId: event.id, event: { ...event, articulations: [...new Set([...(event.articulations ?? []), action])] } }));
+    message = `${action} articulation applied to the ${scope}.`;
   } else if (action === "slur" || action === "tuplet" || action === "beam") {
+    const pool = (selected === null ? events : events.slice(selectedIndex)).filter(eligible);
     const count = action === "tuplet" ? 3 : 2;
-    const events = latestEvents(target, count);
-    if (events.length !== count || events.some((event) => event.kind !== "note" && event.kind !== "chord")) {
-      status = `Add ${count} eligible notes first to apply ${action}.`;
+    if (pool.length < count) {
+      status = `Select or add ${count} eligible notes to apply ${action}.`;
       updateWorkspace();
       return;
     }
+    const picked = action === "tuplet" ? pool.slice(0, 3) : pool;
     if (action === "slur") {
-      commands = events.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, ...(index === 0 ? { slurStart: true } : { slurStop: true }) } }));
-      message = "Slur applied to the latest two notes.";
+      commands = picked.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, ...(index === 0 ? { slurStart: true } : index === picked.length - 1 ? { slurStop: true } : {}) } }));
+      message = `Slur applied across the ${scope}.`;
     } else if (action === "tuplet") {
-      commands = events.map((event) => ({ type: "replace-event", eventId: event.id, event: { ...event, tuplet: { actual: 3, normal: 2 } } }));
-      message = "3:2 tuplet applied to the latest three notes.";
+      commands = picked.map((event) => ({ type: "replace-event", eventId: event.id, event: { ...event, tuplet: { actual: 3, normal: 2 } } }));
+      message = `3:2 tuplet applied to the ${scope}.`;
     } else {
-      commands = events.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, beamMarkers: [{ number: 1, value: index === 0 ? "begin" : "end" }] } }));
-      message = "Beam joined across the latest two notes.";
+      commands = picked.map((event, index) => ({ type: "replace-event", eventId: event.id, event: { ...event, beamMarkers: [{ number: 1, value: index === 0 ? "begin" : index === picked.length - 1 ? "end" : "continue" }] } }));
+      message = `Beam joined across the ${scope}.`;
     }
   } else if (action === "tie") {
-    const [previous, last] = target.voice.events.slice(-2);
-    if (!last || !previous || previous.kind !== "note" || last.kind !== "note" || previous.pitch.step !== last.pitch.step || previous.pitch.alter !== last.pitch.alter || previous.pitch.octave !== last.pitch.octave) {
-      status = "Tie needs two matching-pitch notes in the current voice.";
+    const pairs = [];
+    if (selected !== null && selectedIndex + 1 < events.length) pairs.push([selected, events[selectedIndex + 1]]);
+    else for (let index = 0; index + 1 < events.length; index += 2) pairs.push([events[index], events[index + 1]]);
+    const matching = pairs.filter(([left, right]) => left?.kind === "note" && right?.kind === "note"
+      && left.pitch.step === right.pitch.step && left.pitch.alter === right.pitch.alter && left.pitch.octave === right.pitch.octave);
+    if (matching.length === 0) {
+      status = "Tie needs two adjacent matching-pitch notes in the selected voice.";
       updateWorkspace();
       return;
     }
-    commands = [
-      { type: "replace-event", eventId: previous.id, event: { ...previous, tieStart: true } },
-      { type: "replace-event", eventId: last.id, event: { ...last, tieStop: true } },
-    ];
-    message = "Matching notes tied through the Notation Engine.";
+    commands = matching.flatMap(([left, right]) => [
+      { type: "replace-event", eventId: left.id, event: { ...left, tieStart: true } },
+      { type: "replace-event", eventId: right.id, event: { ...right, tieStop: true } },
+    ]);
+    message = `Matching notes tied across the ${scope}.`;
   }
   applyToolbarCommands(commands, message);
 }
@@ -521,7 +673,7 @@ function handleEditorControl(id) {
   }
   if (id === "mode-note-entry" || id === "mode-select") {
     editorMode = id === "mode-note-entry" ? "note-entry" : "select";
-    status = editorMode === "select" ? "Select mode is active; this Header-only Editor has no score surface to select from." : "Note-entry mode is active; duration controls insert at the current voice cursor.";
+    status = editorMode === "select" ? "Select mode is active; click a note or a bar to select it." : "Note-entry mode is active; duration controls write at the selected bar or note.";
     updateWorkspace();
     return;
   }
@@ -531,8 +683,18 @@ function handleEditorControl(id) {
   }
   const accidentalAlter = { "accidental-double-flat": -2, "accidental-flat": -1, "accidental-natural": 0, "accidental-sharp": 1, "accidental-double-sharp": 2 };
   if (id in accidentalAlter) {
-    pendingAlter = accidentalAlter[id];
-    status = `Next inserted note uses accidental alteration ${pendingAlter}.`;
+    const alter = accidentalAlter[id];
+    const target = selectedEditorTarget();
+    const event = selectedSourceId === null ? undefined : target?.voice.events.find((candidate) => candidate.id === selectedSourceId);
+    if (event !== undefined && (event.kind === "note" || event.kind === "chord")) {
+      const updated = event.kind === "note"
+        ? { ...event, pitch: { ...event.pitch, alter } }
+        : { ...event, tones: event.tones.map((tone) => ({ ...tone, pitch: { ...tone.pitch, alter } })) };
+      applyToolbarCommands([{ type: "replace-event", eventId: event.id, event: updated }], `Accidental alteration ${alter} applied to the selected ${event.kind}.`);
+      return;
+    }
+    pendingAlter = alter;
+    status = `Next inserted note uses accidental alteration ${pendingAlter}. Select a note to change it instead.`;
     updateWorkspace();
     return;
   }
@@ -562,7 +724,7 @@ function handleEditorControl(id) {
     updateWorkspace();
     return;
   }
-  editLatestEvents(id);
+  editLatestEvents(id === "tuplet-3-2" ? "tuplet" : id);
 }
 
 async function openLocalFile(file) {

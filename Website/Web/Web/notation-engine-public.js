@@ -17472,7 +17472,7 @@ var MSharingNotationEngine = (() => {
           });
         }
         const staffPercussion = percussion || staff.measures.some((measure) => measure.attributes?.clef?.sign === "percussion");
-        entries.push({ partId: part.id, partName: part.name, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
+        entries.push({ partId: part.id, partName: part.name, staffId: staff.id, staffNumber: staff.number, lines: staff.lines ?? 5, measures: staff.measures, attributes, clefs, keys, times, percussion: staffPercussion });
       }
     }
     return entries;
@@ -17682,6 +17682,7 @@ var MSharingNotationEngine = (() => {
         systemStaffTops.set(`${entry.partId}:${entry.staffNumber}`, top);
         staves.push({
           partId: entry.partId,
+          staffId: entry.staffId,
           staffNumber: entry.staffNumber,
           systemIndex,
           pageIndex,
@@ -17714,6 +17715,8 @@ var MSharingNotationEngine = (() => {
             index: measureIndex,
             number: measure.number,
             partId: entry.partId,
+            measureId: measure.id,
+            staffId: entry.staffId,
             staffNumber: entry.staffNumber,
             systemIndex,
             pageIndex,
@@ -18008,7 +18011,7 @@ var MSharingNotationEngine = (() => {
               const x2 = baseX - (event.grace === true ? graceOffset * 1.1 : 0) + voiceOffset;
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
-              eventModels.set(eventId2, { event, partId: entry.partId, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
+              eventModels.set(eventId2, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
               if (event.kind === "rest") {
                 const glyphName = restGlyph(base);
                 const eventLayout2 = {
@@ -18016,6 +18019,9 @@ var MSharingNotationEngine = (() => {
                   eventId: eventId2,
                   kind: "rest",
                   partId: entry.partId,
+                  staffId: entry.staffId,
+                  measureId: measure.id,
+                  voiceId: voice.id,
                   staffNumber: entry.staffNumber,
                   voiceNumber: voice.number,
                   measureIndex,
@@ -18135,6 +18141,9 @@ var MSharingNotationEngine = (() => {
                 eventId: eventId2,
                 kind: event.kind,
                 partId: entry.partId,
+                staffId: entry.staffId,
+                measureId: measure.id,
+                voiceId: voice.id,
                 staffNumber: entry.staffNumber,
                 voiceNumber: voice.number,
                 measureIndex,
@@ -18784,6 +18793,20 @@ var MSharingNotationEngine = (() => {
   function line(x1, y1, x2, y2, ink, width) {
     return `<line x1="${number(x1)}" y1="${number(y1)}" x2="${number(x2)}" y2="${number(y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(width)}"/>`;
   }
+  function measureHitSvg(page, pageIndex) {
+    const parts = [];
+    for (const measure of page.measures) {
+      if (measure.pageIndex !== pageIndex || measure.measureId === void 0) continue;
+      const attributes = [
+        `data-measure-id="${escapeXml(measure.measureId)}"`,
+        `data-part-id="${escapeXml(measure.partId)}"`,
+        `data-staff-number="${number(measure.staffNumber)}"`,
+        `data-measure-number="${escapeXml(measure.number)}"`
+      ].join(" ");
+      parts.push(`<rect data-measure-hit="true" ${attributes} x="${number(measure.x)}" y="${number(measure.y)}" width="${number(measure.width)}" height="${number(measure.height)}" fill="none" pointer-events="all"/>`);
+    }
+    return parts.join("");
+  }
   function measureLines(page, pageIndex, ink) {
     const parts = [];
     for (const measure of page.measures) {
@@ -18972,7 +18995,14 @@ var MSharingNotationEngine = (() => {
         y: event.y,
         measureNumber: measure?.number ?? "",
         staffTop: staff?.y ?? event.y - 4,
-        staffBottom: staff === void 0 ? event.y + 4 : staff.y + Math.max(0, staff.lines - 1) * staff.lineSpacing
+        staffBottom: staff === void 0 ? event.y + 4 : staff.y + Math.max(0, staff.lines - 1) * staff.lineSpacing,
+        partId: event.partId,
+        staffNumber: event.staffNumber,
+        voiceNumber: event.voiceNumber,
+        measureIndex: event.measureIndex,
+        ...event.staffId === void 0 ? {} : { staffId: event.staffId },
+        ...event.measureId === void 0 ? {} : { measureId: event.measureId },
+        ...event.voiceId === void 0 ? {} : { voiceId: event.voiceId }
       });
     }
     return { svg: parts.join(""), sourceMap };
@@ -19223,6 +19253,7 @@ var MSharingNotationEngine = (() => {
         partGroupSvg(layout, pageIndex, ink),
         braceSvg(layout, pageIndex, provider, ink),
         measureLines(layout, pageIndex, ink),
+        options.measureHitTargets === true ? measureHitSvg(layout, pageIndex) : "",
         multiMeasureRestSvg(layout, pageIndex, ink),
         endingSvg(layout, pageIndex, ink),
         navigationSvg(layout, pageIndex, provider, ink),
