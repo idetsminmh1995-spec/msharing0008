@@ -11,3 +11,45 @@ Verified 2026-12-03 UTC in bucket `msharing0008` under the requested `SoundEngin
 Public base URL: `https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev`.
 
 The R2 API list response and HTTP `HEAD` readback both returned `200`, the expected byte count, `audio/x-soundfont`, and the recorded ETag for all three objects. R2 multipart ETags are not SHA-256 values; the local source SHA-256 values above are the provenance checksums.
+
+## Sound Engine JSON manifest
+
+The three model records above are also published as one JSON manifest. The
+repository source is `Website/Sound/Sound Engine/r2/SoundEngine/manifest.json`;
+upload it unchanged to the R2 key `SoundEngine/manifest.json`.
+
+```json
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "muse-score-general",
+      "displayName": "MuseScore General SF2",
+      "format": "sf2",
+      "objectKey": "SoundEngine/Model 1/MuseScore_General.sf2",
+      "bytes": 215614036,
+      "sha256": "ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3",
+      "source": "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
+      "contentType": "audio/x-soundfont"
+    }
+  ]
+}
+```
+
+The manifest is the authority for model ids, object keys, byte sizes,
+checksums and source records. Regenerate it after changing the registry:
+
+```bash
+cd "Website/Sound/Sound Engine"
+npm run manifest:write
+```
+
+The Worker serves it at `/api/sound-engine` (and
+`/api/sound-engine/manifest`) and streams a selected bank at
+`/api/sound-engine/asset/{id}`. `/api/sound-engine/inventory` lists the
+`SoundEngine/` objects as JSON for upload verification. The Worker reads the
+manifest from R2 and does not contain a second copy of the model table.
+
+The public direct URL remains
+`https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev/SoundEngine/manifest.json`;
+the Worker is optional for hosts that want all R2 reads proxied.

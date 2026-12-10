@@ -2031,3 +2031,23 @@ The Web bundle `notation-engine-public.js` was rebuilt from that engine, and
 both pages that load it (`notation-editor.html`, `create-video.html`) use the
 new key `?v=67b1672f8cad`. The engine's 194 tests and
 `test-notation-open-browser.mjs` pass.
+
+## 2026-12-10 — Sound Engine model data comes from a JSON manifest
+
+The Sound Engine bundle now exports `loadSoundFontManifest()`,
+`parseSoundFontManifest()`, `soundFontModelsFromManifest()` and
+`soundFontAssetUrl()`. A host can fetch `SoundEngine/manifest.json` (directly
+from R2 or through the Worker's `/api/sound-engine` route), pass the resulting
+models to `R2SoundFontLoader`, and resolve the selected bank through
+`/api/sound-engine/asset/{id}`.
+
+The Worker routes are `/api/sound-engine`, `/api/sound-engine/manifest`,
+`/api/sound-engine/asset/{id}` and `/api/sound-engine/inventory`. The Worker
+does not keep a second model table; it reads `SoundEngine/manifest.json` from
+R2.
+
+The committed JSON source is
+`Website/Sound/Sound Engine/r2/SoundEngine/manifest.json`. The published
+browser bundle key is `sound-engine.js?v=7446ce886993`; the Sound Engine test
+suite is 66/66. `SoundEngine/manifest.json` must be uploaded to R2 before the
+Worker manifest route can answer; the public direct URL currently returns 404.

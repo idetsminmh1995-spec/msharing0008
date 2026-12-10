@@ -346,3 +346,31 @@ than one melodic timbre.
 Verification: Sound Engine **57/57**, Notation Engine **180/180**, Writer
 workspace **20/20**. Production pages load
 `notation-engine-public.js?v=4e4e0b550d94`.
+
+## 2026-12-10 — Sound Engine R2 data is JSON-first
+
+The SoundFont model registry is now published as
+`Website/Sound/Sound Engine/r2/SoundEngine/manifest.json`, the same JSON that
+belongs at the R2 key `SoundEngine/manifest.json`. The manifest carries each
+model's `id`, display name, format, object key, byte size, SHA-256, source and
+content type; it is the authority for the R2 data, not a second table hidden in
+the browser.
+
+The public API adds:
+
+- `SOUND_ENGINE_MANIFEST_URL` and `loadSoundFontManifest(url, fetchImpl?)`.
+- `parseSoundFontManifest()` and `soundFontModelsFromManifest()`.
+- `soundFontAssetUrl(id, workerBase)` for a Worker-hosted asset.
+- `R2SoundFontLoader(fetchImpl?, models?, urlFor?)`, so a host can pass the
+  models from the JSON manifest and resolve `/api/sound-engine/asset/{id}`.
+
+`npm run manifest:write` regenerates the JSON from the exported registry, and
+`test/r2-manifest.test.mjs` keeps the committed file and the registry in step.
+`test/worker-sound-engine.test.mjs` exercises the Worker manifest, asset,
+inventory and named-error routes with an in-memory R2 bucket. Sound Engine
+tests pass 66/66. The browser bundle key is
+`sound-engine.js?v=7446ce886993`.
+
+The R2 object `SoundEngine/manifest.json` still needs to be uploaded once; the
+public URL answers 404 until it is. The loader keeps the exported registry as
+an offline fallback, so existing pages do not break before that upload.

@@ -1,6 +1,7 @@
 import { buildPlaybackTimeline, GM_PROGRAM_NAMES, } from "m-sharing-notation-engine";
 export const SOUND_ENGINE_VERSION = "0.1.0";
 export const R2_PUBLIC_BASE = "https://pub-0b3068d26b824f80ad0e157d133e1f6c.r2.dev";
+export const SOUND_ENGINE_MANIFEST_URL = `${R2_PUBLIC_BASE}/SoundEngine/manifest.json`;
 export const SOUND_FONT_MODELS = {
     "muse-score-general": {
         id: "muse-score-general",
@@ -10,6 +11,7 @@ export const SOUND_FONT_MODELS = {
         bytes: 215614036,
         sha256: "ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3",
         source: "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
+        contentType: "audio/x-soundfont",
     },
     "fluid-r3-gm": {
         id: "fluid-r3-gm",
@@ -19,6 +21,7 @@ export const SOUND_FONT_MODELS = {
         bytes: 148398306,
         sha256: "74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0",
         source: "https://github.com/pianobooster/fluid-soundfont/releases/tag/v3.1",
+        contentType: "audio/x-soundfont",
     },
     "ms-basic": {
         id: "ms-basic",
@@ -28,21 +31,104 @@ export const SOUND_FONT_MODELS = {
         bytes: 51278610,
         sha256: "5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a2744b27b9b3c2d99c",
         source: "https://github.com/musescore/MuseScore/tree/deprecated_master/share/sound",
+        contentType: "audio/x-soundfont",
     },
 };
-export function soundFontUrl(model) {
-    return `${R2_PUBLIC_BASE}/${SOUND_FONT_MODELS[model].objectKey.split("/").map(encodeURIComponent).join("/")}`;
+function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function requiredString(value, field) {
+    if (typeof value !== "string" || value.length === 0)
+        throw new Error(`SOUNDFONT_MANIFEST_INVALID: ${field} must be a non-empty string`);
+    return value;
+}
+function requiredPositiveInteger(value, field) {
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
+        throw new Error(`SOUNDFONT_MANIFEST_INVALID: ${field} must be a positive integer`);
+    }
+    return value;
+}
+function parseSoundFontModel(value, index) {
+    if (!isRecord(value))
+        throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}] must be an object`);
+    const id = requiredString(value.id, `models[${index}].id`);
+    const format = value.format;
+    if (format !== "sf2" && format !== "sf3")
+        throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}].format must be sf2 or sf3`);
+    const objectKey = requiredString(value.objectKey, `models[${index}].objectKey`);
+    if (objectKey.startsWith("/") || objectKey.split("/").some((part) => part === ".." || part === "")) {
+        throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}].objectKey must be a relative R2 key`);
+    }
+    const sha256 = requiredString(value.sha256, `models[${index}].sha256`);
+    if (!/^[0-9a-f]{64}$/i.test(sha256))
+        throw new Error(`SOUNDFONT_MANIFEST_INVALID: models[${index}].sha256 must be 64 hex characters`);
+    const contentType = value.contentType === undefined ? undefined : requiredString(value.contentType, `models[${index}].contentType`);
+    return {
+        id,
+        displayName: requiredString(value.displayName, `models[${index}].displayName`),
+        format,
+        objectKey,
+        bytes: requiredPositiveInteger(value.bytes, `models[${index}].bytes`),
+        sha256: sha256.toLowerCase(),
+        source: requiredString(value.source, `models[${index}].source`),
+        ...(contentType === undefined ? {} : { contentType }),
+    };
+}
+export function parseSoundFontManifest(value) {
+    if (!isRecord(value))
+        throw new Error("SOUNDFONT_MANIFEST_INVALID: manifest must be an object");
+    if (value.version !== 1)
+        throw new Error("SOUNDFONT_MANIFEST_INVALID: version must be 1");
+    const rawModels = Array.isArray(value.models)
+        ? value.models
+        : isRecord(value.models)
+            ? Object.values(value.models)
+            : null;
+    if (rawModels === null)
+        throw new Error("SOUNDFONT_MANIFEST_INVALID: models must be an array or object");
+    const models = rawModels.map((model, index) => parseSoundFontModel(model, index));
+    const ids = new Set();
+    for (const model of models) {
+        if (ids.has(model.id))
+            throw new Error(`SOUNDFONT_MANIFEST_INVALID: duplicate model id ${model.id}`);
+        ids.add(model.id);
+    }
+    return { version: 1, models };
+}
+export function soundFontModelsFromManifest(manifest) {
+    return Object.fromEntries(manifest.models.map((model) => [model.id, model]));
+}
+export async function loadSoundFontManifest(url = SOUND_ENGINE_MANIFEST_URL, fetchImpl) {
+    const request = fetchImpl ?? ((...args) => fetch(...args));
+    const response = await request(url);
+    if (!response.ok)
+        throw new Error(`SOUNDFONT_MANIFEST_FETCH_FAILED: ${response.status} ${response.statusText}`);
+    return parseSoundFontManifest(await response.json());
+}
+export function soundFontUrl(model, models = SOUND_FONT_MODELS, baseUrl = R2_PUBLIC_BASE) {
+    const entry = models[model];
+    if (entry === undefined)
+        throw new Error(`SOUNDFONT_MODEL_UNKNOWN: ${model}`);
+    return `${baseUrl.replace(/\/+$/, "")}/${entry.objectKey.split("/").map(encodeURIComponent).join("/")}`;
+}
+export function soundFontAssetUrl(model, baseUrl) {
+    return `${baseUrl.replace(/\/+$/, "")}/api/sound-engine/asset/${encodeURIComponent(model)}`;
 }
 export class R2SoundFontLoader {
-    constructor(fetchImpl) {
+    constructor(fetchImpl, models = SOUND_FONT_MODELS, urlFor) {
         this.fetchImpl = fetchImpl ?? ((...args) => fetch(...args));
+        this.models = models;
+        this.urlFor = urlFor ?? ((model) => soundFontUrl(model, models));
     }
     async load(model, signal) {
+        const entry = this.models[model];
+        if (entry === undefined)
+            throw new Error(`SOUNDFONT_MODEL_UNKNOWN: ${model}`);
         const init = signal === undefined ? {} : { signal };
-        const response = await this.fetchImpl(soundFontUrl(model), init);
+        const response = await this.fetchImpl(this.urlFor(model), init);
         if (!response.ok)
             throw new Error(`SOUNDFONT_FETCH_FAILED: ${response.status} ${response.statusText}`);
-        const expected = SOUND_FONT_MODELS[model].bytes;
+        const expected = entry.bytes;
         const bytes = await response.arrayBuffer();
         if (bytes.byteLength !== expected)
             throw new Error(`SOUNDFONT_SIZE_MISMATCH: expected ${expected}, received ${bytes.byteLength}`);

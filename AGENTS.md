@@ -32,7 +32,11 @@ Repository-specific knowledge for the M Sharing music platform.
   drum-kit photo prefix (`drums/{brand}/{model}/{ratio}/`, body `Drum Bg.png`)
   into a JSON manifest (`/api/drums/{brand}/{model}/{ratio}`), caches it, and
   proxies photos (`/asset/{name}`) so the browser never calls R2 directly. Its
-  R2 binding is `DRUM_BUCKET`.
+  R2 binding is `DRUM_BUCKET`. It also serves the Sound Engine JSON manifest
+  (`/api/sound-engine`, read from `SoundEngine/manifest.json`), streams a
+  selected SoundFont (`/api/sound-engine/asset/{id}`), and lists the
+  `SoundEngine/` inventory as JSON; the binding is `SOUND_ENGINE_BUCKET` with
+  `DRUM_BUCKET` as fallback.
 - Writer Engine: `Website/Writer/Writer Engine/` (plain JavaScript, no build
   step). Its core owns the score document and edit commands. The user-approved
   Notation Lab entry chooser is a narrowly scoped DOM/UI exception in

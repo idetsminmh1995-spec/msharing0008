@@ -10,6 +10,16 @@ The Sound Engine is an audio-side consumer of the Notation Engine. It does not p
 
 The default public asset base is the managed R2 domain. Runtime clients only receive public object URLs; no R2 credentials are bundled.
 
+The model list is published as JSON at `SoundEngine/manifest.json`. The
+repository source is `r2/SoundEngine/manifest.json`; regenerate it with
+`npm run manifest:write`. `loadSoundFontManifest()` reads and validates it,
+`soundFontModelsFromManifest()` turns it into the loader's model table, and
+`R2SoundFontLoader(fetchImpl, models, urlFor)` can resolve either the direct
+R2 URL or a Worker asset route. The Worker in `../../Worker/worker.js` serves
+`/api/sound-engine`, `/api/sound-engine/asset/{id}`, and
+`/api/sound-engine/inventory`; it reads the manifest from R2 rather than
+keeping a second table in code.
+
 ## Playback scope
 
 The v0.1 adapter supports note/chord playback with exact rational onset positions, tuplets, measure tempos, instrument-family program defaults, General MIDI program selection, one melodic channel per part, percussion channel routing, transposition, ties, grace notes, forward/backward repeats with numbered endings, segno/coda navigation, and standard dynamic-to-velocity rendering. Events without `onsetPosition` are rejected rather than silently guessed.

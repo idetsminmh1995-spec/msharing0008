@@ -10,7 +10,7 @@ const runtimeRoot = resolve(packageRoot, "../../Web/Web");
 
 test("browser Sound Engine bundle exposes the public host API without unresolved module imports", async () => {
   const bundle = await readFile(resolve(runtimeRoot, "sound-engine.js"), "utf8");
-  for (const name of ["SOUND_ENGINE_VERSION", "SOUND_FONT_MODELS", "R2SoundFontLoader", "SoundEngine", "SpessaSynthBrowserBackend", "buildPlaybackEvents"]) {
+  for (const name of ["SOUND_ENGINE_VERSION", "SOUND_FONT_MODELS", "SOUND_ENGINE_MANIFEST_URL", "loadSoundFontManifest", "parseSoundFontManifest", "soundFontModelsFromManifest", "soundFontAssetUrl", "R2SoundFontLoader", "SoundEngine", "SpessaSynthBrowserBackend", "buildPlaybackEvents"]) {
     assert.ok(bundle.includes(name), `Missing browser public export: ${name}`);
   }
   assert.deepEqual(bundle.match(/\bimport\s*(?:\(|["'{*])/g) || [], [], "Browser bundle should not retain imports");

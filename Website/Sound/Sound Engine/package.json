@@ -15,6 +15,7 @@
     "build": "tsc",
     "web:sync": "npm run build && node tools/web-sync.mjs",
     "test": "npm run web:sync && node --test test/**/*.test.mjs",
+    "manifest:write": "npm run build && node tools/export-r2-manifest.mjs",
     "smoke:r2": "npm run build && node test/r2-smoke.mjs",
     "smoke:browser": "node tools/browser-smoke.mjs"
   },

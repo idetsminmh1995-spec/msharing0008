@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "muse-score-general",
+      "displayName": "MuseScore General SF2",
+      "format": "sf2",
+      "objectKey": "SoundEngine/Model 1/MuseScore_General.sf2",
+      "bytes": 215614036,
+      "sha256": "ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3",
+      "source": "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
+      "contentType": "audio/x-soundfont"
+    },
+    {
+      "id": "fluid-r3-gm",
+      "displayName": "FluidR3 GM",
+      "format": "sf2",
+      "objectKey": "SoundEngine/Model 2/FluidR3_GM.sf2",
+      "bytes": 148398306,
+      "sha256": "74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0",
+      "source": "https://github.com/pianobooster/fluid-soundfont/releases/tag/v3.1",
+      "contentType": "audio/x-soundfont"
+    },
+    {
+      "id": "ms-basic",
+      "displayName": "MuseScore MS Basic",
+      "format": "sf3",
+      "objectKey": "SoundEngine/Model 3/MS Basic.sf3",
+      "bytes": 51278610,
+      "sha256": "5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a2744b27b9b3c2d99c",
+      "source": "https://github.com/musescore/MuseScore/tree/deprecated_master/share/sound",
+      "contentType": "audio/x-soundfont"
+    }
+  ]
+}

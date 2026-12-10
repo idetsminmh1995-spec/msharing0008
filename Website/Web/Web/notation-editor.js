@@ -16,7 +16,7 @@ import {
   SOUND_FONT_MODELS,
   SoundEngine,
   SpessaSynthBrowserBackend,
-} from "./sound-engine.js?v=af88e12a21ef";
+} from "./sound-engine.js?v=7446ce886993";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=ac6cb6bf307b";
 import { toCanonicalScore } from "./writer-score-adapter.js?v=4de609aa2589";
 import { readNotationFile } from "./notation-file.js?v=df250c4d3403";
