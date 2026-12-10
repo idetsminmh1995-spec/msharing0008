@@ -1416,3 +1416,24 @@ preference table so a notation-only D4 infers GM 44.
 The drum-staff check now covers the position: the pedal x sits below
 `staff.y + staff.height` (189 Engine tests pass). The published Web bundle is
 `notation-engine-public.js?v=5ba216a5be9b`.
+
+
+## 2026-12-09 — one reader for Editor and Video
+
+The Editor had its own `readMusicFile()` / `midiToScore()` branch while the
+Video preview used `notation-file.js`. Both now call the same
+`readNotationFile()` host path, so the accepted formats cannot drift between
+the two surfaces: MusicXML, MXL, MuseScore XML, MSCZ, ABC, MEI and MIDI.
+
+Neither the Notation Lab chooser nor the Editor rejects a file by extension;
+the reader identifies the content. MIDI still becomes a generated notation preview, with the existing
+warning. Browser coverage now opens every format through the Notation Lab →
+Editor handoff and through the Video score input:
+
+- Editor: MusicXML, MIDI, grand-staff MusicXML, ABC, MEI, MSCX, MXL, MSCZ
+- Video: MusicXML, MIDI, ABC, MEI, MSCX, MXL, MSCZ
+
+All of them render notes and pages; `test-notation-open-browser.mjs` and
+`test-create-video-browser.mjs` are green. The Editor module key is
+`notation-editor.js?v=a99cbc5a655e` and the Lab chooser is
+`notation-lab.js?v=2c31be924205`.

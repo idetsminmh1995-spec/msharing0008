@@ -13,7 +13,6 @@
 
   if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !instrumentSelect || !sheetSelect || !keyField || !keySelect) return;
 
-  const supportedExtensions = /\.(musicxml|xml|mxl|mscx|mscz|abc|mei|mid|midi)$/i;
   const sheetChoices = {
     piano: [['grand-staff', 'Grand staff'], ['single-staff', 'Single staff']],
     guitar: [['tablature', 'Tablature'], ['single-staff', 'Standard staff']],
@@ -51,12 +50,6 @@
   fileInput.addEventListener('change', async () => {
     const [file] = fileInput.files;
     if (!file) return;
-    if (!supportedExtensions.test(file.name)) {
-      scanStatus.hidden = false;
-      scanStatus.textContent = 'Choose MusicXML, compressed MusicXML (.mxl), MuseScore (.mscx/.mscz), ABC, MEI, or MIDI (.mid/.midi). MIDI is shown as a generated notation preview because it has no written notation.';
-      fileInput.value = '';
-      return;
-    }
     try {
       await saveLocalFileHandoff(file);
       window.location.assign('notation-editor.html');

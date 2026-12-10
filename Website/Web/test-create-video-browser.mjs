@@ -5,17 +5,37 @@ import { extname, join, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(new URL('../Notation/Notation Engine/package.json', import.meta.url));
+const { strToU8, zipSync } = require('fflate');
 
 const root = fileURLToPath(new URL('./Web/', import.meta.url));
 const fixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml', import.meta.url));
 const midiFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mid', import.meta.url));
+const abcFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.abc', import.meta.url));
+const meiFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mei', import.meta.url));
+const mscxFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mscx', import.meta.url));
+const xmlFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.musicxml', import.meta.url));
+const mxlFixture = `/tmp/video-fixture-${process.pid}.mxl`;
+const msczFixture = `/tmp/video-fixture-${process.pid}.mscz`;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml', '.css': 'text/css' };
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://127.0.0.1');
     const path = normalize(join(root, decodeURIComponent(url.pathname)));
     if (!path.startsWith(root)) { response.writeHead(403); response.end(); return; }
-    const body = url.pathname === '/fixture.musicxml' ? await readFile(fixture) : url.pathname === '/fixture.mid' ? await readFile(midiFixture) : await readFile(path);
+    const body = url.pathname === '/fixture.musicxml'
+      ? await readFile(fixture)
+      : url.pathname === '/fixture.mid'
+        ? await readFile(midiFixture)
+        : url.pathname === '/fixture.abc'
+          ? await readFile(abcFixture)
+          : url.pathname === '/fixture.mei'
+            ? await readFile(meiFixture)
+            : url.pathname === '/fixture.mscx'
+              ? await readFile(mscxFixture)
+              : await readFile(path);
     response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'access-control-allow-origin': '*' });
     response.end(body);
   } catch (error) {
@@ -23,6 +43,11 @@ const server = createServer(async (request, response) => {
     response.end(String(error));
   }
 });
+await writeFile(mxlFixture, zipSync({
+  'META-INF/container.xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>'),
+  'score.musicxml': strToU8(await readFile(xmlFixture, 'utf8')),
+}));
+await writeFile(msczFixture, zipSync({ 'score.mscx': strToU8(await readFile(mscxFixture, 'utf8')) }));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 const profile = `/tmp/chrome-create-video-${process.pid}`;
@@ -124,6 +149,18 @@ try {
   }
   assert.match(midiPreview, /Notation preview rendered/, `MIDI must render in Drum Studio, got: ${midiPreview}`);
   assert.ok(await evaluate('document.querySelector("[data-preview-canvas]").width') > 0);
+  for (const [file, label] of [[abcFixture, 'ABC'], [meiFixture, 'MEI'], [mscxFixture, 'MuseScore XML'], [mxlFixture, 'Compressed MusicXML'], [msczFixture, 'MuseScore package']]) {
+    await send('DOM.setFileInputFiles', { nodeId, files: [file] });
+    await evaluate('document.querySelector("[data-musicxml-input]").dispatchEvent(new Event("change", { bubbles: true }))');
+    let formatPreview = '';
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      formatPreview = await evaluate('document.querySelector("[data-studio-status]").textContent');
+      if (/Notation preview rendered/.test(formatPreview)) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    assert.match(formatPreview, /Notation preview rendered/, `${label} must render in Drum Studio, got: ${formatPreview}`);
+    assert.ok(await evaluate('document.querySelector("[data-preview-canvas]").width') > 0);
+  }
   await send('DOM.setFileInputFiles', { nodeId, files: [fixture] });
   await evaluate('document.querySelector("[data-musicxml-input]").dispatchEvent(new Event("change", { bubbles: true }))');
   for (let attempt = 0; attempt < 80; attempt += 1) {

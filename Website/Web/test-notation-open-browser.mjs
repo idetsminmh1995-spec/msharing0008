@@ -1,14 +1,24 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(new URL('../Notation/Notation Engine/package.json', import.meta.url));
+const { strToU8, zipSync } = require('fflate');
 
 const root = fileURLToPath(new URL('./Web/', import.meta.url));
 const musicXmlFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/drum-44-30.musicxml', import.meta.url));
 const midiFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mid', import.meta.url));
 const grandFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/grand.musicxml', import.meta.url));
+const abcFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.abc', import.meta.url));
+const meiFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mei', import.meta.url));
+const mscxFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.mscx', import.meta.url));
+const xmlFixture = fileURLToPath(new URL('../Notation/Notation Engine/test/fixtures/simple.musicxml', import.meta.url));
+const mxlFixture = `/tmp/notation-fixture-${process.pid}.mxl`;
+const msczFixture = `/tmp/notation-fixture-${process.pid}.mscz`;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf', '.xml': 'application/xml', '.musicxml': 'application/xml', '.mid': 'audio/midi', '.css': 'text/css' };
 const server = createServer(async (request, response) => {
   try {
@@ -21,7 +31,13 @@ const server = createServer(async (request, response) => {
         ? await readFile(midiFixture)
         : url.pathname === '/fixture.grand.musicxml'
           ? await readFile(grandFixture)
-          : await readFile(path);
+          : url.pathname === '/fixture.abc'
+            ? await readFile(abcFixture)
+            : url.pathname === '/fixture.mei'
+              ? await readFile(meiFixture)
+              : url.pathname === '/fixture.mscx'
+                ? await readFile(mscxFixture)
+                : await readFile(path);
     response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
     response.end(body);
   } catch (error) {
@@ -29,6 +45,11 @@ const server = createServer(async (request, response) => {
     response.end(String(error));
   }
 });
+await writeFile(mxlFixture, zipSync({
+  'META-INF/container.xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>'),
+  'score.musicxml': strToU8(await readFile(xmlFixture, 'utf8')),
+}));
+await writeFile(msczFixture, zipSync({ 'score.mscx': strToU8(await readFile(mscxFixture, 'utf8')) }));
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 const profile = `/tmp/chrome-notation-open-${process.pid}`;
@@ -100,11 +121,21 @@ try {
   assert.match(midi.status, /MIDI was read locally/);
   const grand = await open(grandFixture, 'Grand staff MusicXML');
   assert.match(grand.status, /musicxml was read locally/);
+  const abc = await open(abcFixture, 'ABC');
+  assert.match(abc.status, /abc was read locally/);
+  const mei = await open(meiFixture, 'MEI');
+  assert.match(mei.status, /mei was read locally/);
+  const mscx = await open(mscxFixture, 'MuseScore XML');
+  assert.match(mscx.status, /mscx was read locally/);
+  const mxl = await open(mxlFixture, 'Compressed MusicXML');
+  assert.match(mxl.status, /mxl was read locally/);
+  const mscz = await open(msczFixture, 'MuseScore package');
+  assert.match(mscz.status, /mscz was read locally/);
   const braceScale = /scale\(([-0-9.]+) ([-0-9.]+)\)/.exec(grand.brace);
   assert.ok(braceScale !== null, `grand staff must draw a brace, got ${JSON.stringify(grand)}`);
   assert.equal(Math.abs(Number(braceScale[1])), Math.abs(Number(braceScale[2])), 'the brace must keep its font proportions');
   assert.equal(grand.edgeBarlines, 2, 'a grand-staff system must close both edges');
-  console.log(JSON.stringify({ musicXml, midi, grand }, null, 2));
+  console.log(JSON.stringify({ musicXml, midi, grand, abc, mei, mscx, mxl, mscz }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

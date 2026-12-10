@@ -18,7 +18,8 @@ import {
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=af88e12a21ef";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=ac6cb6bf307b";
-import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=8e7a90b41e2a";
+import { toCanonicalScore } from "./writer-score-adapter.js?v=8e7a90b41e2a";
+import { readNotationFile } from "./notation-file.js?v=b5f649acf365";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
 const HANDOFF_DB_NAME = "msharing-notation-editor-local";
@@ -493,61 +494,27 @@ function handleEditorControl(id) {
 }
 
 async function openLocalFile(file) {
-  const extension = file.name.split(".").pop()?.toLowerCase();
-  const textFormats = new Set(["xml", "musicxml", "mscx", "abc", "mei"]);
-  const binaryFormats = new Set(["mxl", "mscz", "mid", "midi"]);
-  if (!textFormats.has(extension) && !binaryFormats.has(extension)) {
-    return showFileFailure("Choose MusicXML (.xml/.musicxml), compressed MusicXML (.mxl), MuseScore (.mscx/.mscz), ABC (.abc), MEI (.mei), or MIDI (.mid/.midi).");
-  }
+  if (!file) return;
   try {
-    const input = binaryFormats.has(extension) ? new Uint8Array(await file.arrayBuffer()) : new TextEncoder().encode(await file.text());
-    const reader = globalThis.MSharingNotationEngine;
-    if (typeof reader?.readMusicFile !== "function") throw new Error("The Notation Engine reader is not loaded.");
-    const parsed = reader.readMusicFile(input, { filename: file.name });
-    diagnostics = [...parsed.diagnostics];
-    if (parsed.format === "midi") {
-      if (parsed.midi === undefined || typeof reader.midiToScore !== "function") {
-        return showFileFailure("This MIDI file could not be converted because the Notation Engine MIDI preview adapter is not loaded.");
-      }
-      const score = reader.midiToScore(parsed.midi, { title: file.name });
-      const issues = typeof reader.validateScore === "function" ? reader.validateScore(score).filter((item) => item.severity === "error") : [];
-      if (issues.length > 0) {
-        documentModel = null;
-        history = null;
-        sourceLabel = file.name;
-        diagnostics = [...diagnostics, ...issues];
-        status = "This MIDI file was read, but the notation preview could not be built from its timeline.";
-        render();
-        return;
-      }
-      documentModel = toWriterDocument(score);
-      history = createHistory(documentModel);
-      selectedMeasureId = null;
-      selectedVoiceId = null;
-      composer = "";
-      sourceLabel = file.name;
-      diagnostics = [...diagnostics, { severity: "warning", code: "MIDI_NOTATION_PREVIEW", message: "MIDI has no written notation; this is a generated preview from note timing and pitch." }];
-      status = "MIDI was read locally and converted to a notation preview. No file was uploaded.";
-      persistDraft();
-      render();
-      return;
+    const input = new Uint8Array(await file.arrayBuffer());
+    const read = readNotationFile(input, { filename: file.name });
+    diagnostics = [...read.diagnostics];
+    if (read.document === null) {
+      const reason = read.diagnostics.find((item) => item.severity === "error")?.message ?? "The Notation Engine reader did not produce a score.";
+      return showFileFailure(`Could not read this local file: ${reason}`);
     }
-    if (parsed.score === undefined) {
-      documentModel = null;
-      history = null;
-      sourceLabel = file.name;
-      status = "This file was not opened: the reader did not produce a score.";
-      render();
-      return;
-    }
-    documentModel = toWriterDocument(parsed.score);
+    documentModel = read.document;
     history = createHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;
-    composer = parsed.score.composer ?? "";
+    composer = read.score?.composer ?? read.sourceScore?.composer ?? "";
     sourceLabel = file.name;
-    const errorCount = parsed.diagnostics.filter((item) => item.severity === "error").length;
-    status = `${parsed.format} was read locally by the Notation Engine reader. No file was uploaded.${errorCount === 0 ? "" : ` ${errorCount} recoverable diagnostic${errorCount === 1 ? "" : "s"} kept in the panel.`}`;
+    if (read.format === "midi") {
+      status = "MIDI was read locally and converted to a notation preview. No file was uploaded.";
+    } else {
+      const errorCount = read.diagnostics.filter((item) => item.severity === "error").length;
+      status = `${read.format} was read locally by the Notation Engine reader. No file was uploaded.${errorCount === 0 ? "" : ` ${errorCount} recoverable diagnostic${errorCount === 1 ? "" : "s"} kept in the panel.`}`;
+    }
     persistDraft();
     render();
   } catch (error) {
