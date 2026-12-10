@@ -752,16 +752,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const tablature = clef?.sign === "TAB";
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => {
               const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
+              const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
+              const toneGlyph = noteheadGlyphFor(base, toneNotehead);
               const y = tablature && stringNumber !== undefined
                 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing
                 : staffY(pitchValue, clef, staffTop, staffHeight);
               return {
                 sourceId: event.kind === "note" ? event.id : event.tones[index]!.id,
                 pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
-                glyphName: headGlyph,
+                glyphName: toneGlyph,
                 x,
                 y,
-                bBox: metrics(headGlyph).bBox,
+                bBox: metrics(toneGlyph).bBox,
                 ...(cueScale === 1 ? {} : { scale: cueScale }),
               };
             });

@@ -142,6 +142,7 @@ export interface ChordTone {
   readonly pitch: Pitch;
   readonly soundingPitch: Pitch;
   readonly tie?: Tie;
+  readonly notehead?: string;
   readonly string?: number;
   readonly fret?: number;
 }

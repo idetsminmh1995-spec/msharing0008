@@ -76,6 +76,8 @@ test("MusicXML unpitched drums keep display pitch and explicit x noteheads", () 
   const layout = layoutScore(result.score);
   assert.ok(layout.events.some((event) => event.noteheads.some((notehead) => notehead.glyphName === "noteheadXBlack")));
   assert.ok(layout.events.some((event) => event.noteheads.some((notehead) => notehead.glyphName === "noteheadBlack")));
+  const mixedChord = layout.events.find((event) => event.noteheads.length === 2 && event.measureIndex === 1);
+  assert.deepEqual(mixedChord?.noteheads.map((notehead) => notehead.glyphName), ["noteheadBlack", "noteheadXBlack"], "a snare and hi-hat chord keeps both noteheads");
   const firstMeasure = layout.events.filter((event) => event.measureIndex === 0);
   const hats = firstMeasure.filter((event) => event.voiceNumber === 1);
   const kicks = firstMeasure.filter((event) => event.voiceNumber === 2);

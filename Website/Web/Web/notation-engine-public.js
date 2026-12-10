@@ -16570,6 +16570,7 @@ var MSharingNotationEngine = (() => {
         pitch: tonePitch,
         soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
         ...input.toneTies?.[index] === void 0 ? {} : { tie: input.toneTies[index] },
+        ...input.toneNoteheads?.[index] === void 0 ? {} : { notehead: input.toneNoteheads[index] },
         ...input.toneStrings?.[index] === void 0 ? {} : { string: input.toneStrings[index] },
         ...input.toneFrets?.[index] === void 0 ? {} : { fret: input.toneFrets[index] }
       })),
@@ -17818,14 +17819,16 @@ var MSharingNotationEngine = (() => {
               const tablature = clef?.sign === "TAB";
               const noteheads = pitches.map((pitchValue, index) => {
                 const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
+                const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
+                const toneGlyph = noteheadGlyphFor(base, toneNotehead);
                 const y = tablature && stringNumber !== void 0 ? staffTop + Math.min(Math.max(0, stringNumber - 1), (entry.lines ?? 6) - 1) * lineSpacing : staffY(pitchValue, clef, staffTop, staffHeight);
                 return {
                   sourceId: event.kind === "note" ? event.id : event.tones[index].id,
                   pitch: `${pitchValue.step}${pitchValue.alter >= 0 ? "#".repeat(pitchValue.alter) : "b".repeat(-pitchValue.alter)}${pitchValue.octave}`,
-                  glyphName: headGlyph,
+                  glyphName: toneGlyph,
                   x: x2,
                   y,
-                  bBox: metrics(headGlyph).bBox,
+                  bBox: metrics(toneGlyph).bBox,
                   ...cueScale === 1 ? {} : { scale: cueScale }
                 };
               });
@@ -21359,6 +21362,7 @@ var MSharingNotationEngine = (() => {
         pitches: [existing.pitch, next.pitch],
         soundingPitches: [existing.soundingPitch, next.soundingPitch],
         toneTies: [existing.tie, next.tie],
+        toneNoteheads: [existing.notehead, next.notehead],
         toneStrings: [existing.string, next.string],
         toneFrets: [existing.fret, next.fret],
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
@@ -21387,6 +21391,7 @@ var MSharingNotationEngine = (() => {
         pitches: [...existing.tones.map((tone) => tone.pitch), next.pitch],
         soundingPitches: [...existing.tones.map((tone) => tone.soundingPitch), next.soundingPitch],
         toneTies: [...existing.tones.map((tone) => tone.tie), next.tie],
+        toneNoteheads: [...existing.tones.map((tone) => tone.notehead), next.notehead],
         toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
         toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },

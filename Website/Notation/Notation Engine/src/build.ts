@@ -166,6 +166,7 @@ export interface ChordInput {
   readonly fret?: number;
   readonly toneStrings?: readonly (number | undefined)[];
   readonly toneFrets?: readonly (number | undefined)[];
+  readonly toneNoteheads?: readonly (string | undefined)[];
 }
 
 export function makeChord(input: ChordInput): ChordEvent {
@@ -183,6 +184,7 @@ export function makeChord(input: ChordInput): ChordEvent {
       pitch: tonePitch,
       soundingPitch: input.soundingPitches?.[index] ?? tonePitch,
       ...(input.toneTies?.[index] === undefined ? {} : { tie: input.toneTies[index] }),
+      ...(input.toneNoteheads?.[index] === undefined ? {} : { notehead: input.toneNoteheads[index] }),
       ...(input.toneStrings?.[index] === undefined ? {} : { string: input.toneStrings[index] }),
       ...(input.toneFrets?.[index] === undefined ? {} : { fret: input.toneFrets[index] }),
     })),

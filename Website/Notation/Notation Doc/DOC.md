@@ -1367,3 +1367,20 @@ from `y = 11` to `y = 13` with `staffTop = 18`.
 Tests: 187 Engine tests pass, including the new high/low tempo test and the
 system-edge barline assertion. The published Web bundle is
 `notation-engine-public.js?v=de96c2fcf960`.
+
+
+## 2026-12-09 — Drum chords keep each instrument's notehead
+
+A drum chord such as a hi-hat and a snare hit on the same beat was stored as a
+plain chord with one event-level notehead. The hi-hat's `x` was therefore lost
+when the two notes were merged, and the chord drew a normal black head at the
+hi-hat's position. That is the missing cross in the current drum picture.
+
+`ChordTone` now carries an optional `notehead`, `makeChord()` accepts
+`toneNoteheads`, and the MusicXML chord merge keeps the notehead from each
+tone. Layout chooses `noteheadGlyphFor()` per chord tone instead of once per
+event, so a snare-and-hi-hat chord draws a black head on C5 and an x on G5.
+
+Regression: the drum fixture's mixed chord now reports
+`["noteheadBlack", "noteheadXBlack"]`; the other 187 Engine tests still pass.
+The published Web bundle is `notation-engine-public.js?v=437106603709`.
