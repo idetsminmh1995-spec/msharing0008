@@ -596,3 +596,11 @@ test("MusicXML direction and harmony offsets move their stated position", () => 
   assert.deepEqual(measure.directions[0].position, { numerator: 1, denominator: 8 });
   assert.deepEqual(measure.chordSymbols[0].position, { numerator: 1, denominator: 8 });
 });
+
+test("MusicXML defaults and print read system and staff layout distances", () => {
+  const source = `<?xml version="1.0"?><score-partwise><defaults><system-layout><system-distance>130</system-distance><top-system-distance>200</top-system-distance></system-layout><staff-layout number="1"><staff-distance>80</staff-distance></staff-layout></defaults><part-list><score-part id="P1"><part-name>Piano</part-name><staves>2</staves></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><staves>2</staves></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure><measure number="2"><print><system-layout><system-distance>100</system-distance></system-layout><staff-layout number="2"><staff-distance>60</staff-distance></staff-layout></print><note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  assert.deepEqual(result.score.layout, { systemDistance: 13, topSystemDistance: 20, staffDistances: { "1": 8 } });
+  const second = result.score.parts[0].staves[0].measures[1];
+  assert.deepEqual(second.spacing, { systemDistance: 10, staffDistances: { "2": 6 } });
+});

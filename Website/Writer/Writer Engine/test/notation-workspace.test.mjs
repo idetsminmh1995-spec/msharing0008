@@ -260,6 +260,7 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   });
   const measure = engine.makeMeasure({
     id: "m1", number: "1", attributes, layoutBreak: "page", multiMeasureRest: 4,
+    spacing: { systemDistance: 10, staffDistances: { "1": 8 } },
     voices: [engine.makeVoice({ id: "v1", number: 1, events: [note, chord] })],
     barlines: [engine.makeBarline({ location: "right", repeat: { direction: "backward", times: 2 }, endings: [{ number: "1", type: "start" }, { number: "1", type: "stop" }] })],
     directions: [
@@ -273,6 +274,7 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   });
   const score = engine.makeScore({
     id: "roundtrip", title: "Title", subtitle: "Subtitle", composer: "Composer", lyricist: "Lyricist", copyright: "Copyright",
+    layout: { systemDistance: 13, topSystemDistance: 20, staffDistances: { "1": 8 } },
     instruments: [engine.makeInstrument({ id: "i1", name: "Piano", midiProgram: 0, midiBank: 0, midiChannel: 0 })],
     parts: [engine.makePart({ id: "p1", name: "Piano", instrumentId: "i1", staves: [engine.makeStaff({ id: "s1", number: 1, measures: [measure] })] })],
     partGroups: [{ id: "g1", symbol: "bracket", barline: true, partIds: ["p1"] }],
@@ -296,6 +298,8 @@ test("Writer round-trip keeps metadata, part groups, endings, chord symbols and 
   assert.equal(roundTripMeasure.directions?.find((direction) => direction.kind === "pedal")?.pedal?.type, "start");
   assert.equal(roundTripMeasure.layoutBreak, "page");
   assert.equal(roundTripMeasure.multiMeasureRest, 4);
+  assert.deepEqual(canonical.layout, { systemDistance: 13, topSystemDistance: 20, staffDistances: { "1": 8 } });
+  assert.deepEqual(roundTripMeasure.spacing, { systemDistance: 10, staffDistances: { "1": 8 } });
   assert.equal(canonical.instruments[0].midiProgram, 0);
   assert.equal(canonical.parts[0].instrumentId, "i1");
   assert.equal(roundTripMeasure.voices[0].events[0].cue, true);

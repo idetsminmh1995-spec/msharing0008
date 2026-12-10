@@ -1547,7 +1547,7 @@ layout/SVG output is byte-identical.
 
 Verification: `npm run verify` passes **195/195** tests. A ten-measure 4/4 score
 in continuous mode reports one page, one system, and all ten measure indexes on
-that system. Production pages load `notation-engine-public.js?v=1d1efba506cb`.
+that system. Production pages load `notation-engine-public.js?v=7feb401a06b0`.
 
 ## 2026-12-10 — complete articulation glyph family
 
@@ -1560,6 +1560,26 @@ to plain text. Above/below forms are both mapped.
 
 Verification: `npm run verify` passes **196/196** tests. The new layout test
 asserts every name in the family resolves to a Bravura glyph.
+
+## 2026-12-10 — MusicXML system and staff layout distances
+
+`<defaults><system-layout>` and `<print><system-layout>` now supply
+`system-distance` and `top-system-distance`; `<staff-layout>` supplies
+`staff-distance`. The reader stores them as staff spaces in
+`ScoreDocument.layout` and `Measure.spacing`, dividing the MusicXML tenths by
+ten. A measure's `<print>` overrides the score default for that system.
+
+`layoutScore()` applies them: the first staff line starts at
+`top-system-distance` (clamped to the page margin), the gap between two
+staves is `staff-distance`, and the gap between two systems is
+`system-distance` measured from the previous bottom staff line to the next
+top staff line. The engine's 4-space system bottom padding is accounted for
+internally, so a file that states 130 tenths gets a real 13-space staff gap.
+The Writer adapter round-trips both `layout` and `spacing`.
+
+Verification: `npm run verify` passes **198/198** tests. New tests cover the
+reader (defaults plus a measure-level `<print>`) and layout geometry
+(top-system 20, staff gap 8, system gap 13).
 
 ## 2026-12-10 — MuseScore-parity audit and first two closures
 
@@ -1582,10 +1602,10 @@ Still open, grouped by owner:
 | Area | Still missing | Owner |
 |---|---|---|
 | Editing | range selection, copy/paste, delete, transpose, keyboard/MIDI note input, instrument change, palettes, mixer | Writer Engine |
-| Layout | frames and spacers, hide-empty-staves, system dividers, page/system distance from MusicXML, vertical justification, part extraction, condensed scores | Notation Engine |
+| Layout | frames and spacers, hide-empty-staves, system dividers, vertical justification, part extraction, condensed scores | Notation Engine |
 | Marks | fingering, chord diagrams, guitar bend/hammer-on/pull-off/vibrato/palm-mute, harp pedals, cross-staff notes and beams | Notation Engine |
 | Playback | swing, humanization, fermata timing, per-articulation timing | Notation/Sound boundary |
-| MusicXML | `<instrument-change>`, `<print><system-layout>`, `<appearance>`, `<harp-pedals>`, `<frame>`, `<system-divider>`, non-navigation `<sound>` data | Notation Engine |
+| MusicXML | `<instrument-change>`, `<appearance>`, `<harp-pedals>`, `<frame>`, `<system-divider>`, non-navigation `<sound>` data | Notation Engine |
 | MuseScore reader | spanners and metadata outside the current reader; one part still wraps all staves | Notation Engine |
 | ABC reader | chords, voices, tuplets, broken rhythm and repeats are not fully represented | Notation Engine |
 | MEI reader | spanner types the score model does not represent stay outside | Notation Engine |
@@ -1595,4 +1615,4 @@ Still open, grouped by owner:
 Verification: Notation Engine `npm run verify` passes **196/196**; Writer
 workspace **20/20**; `test-notation-open-browser` and `test-music-lab-browser`
 pass. The published browser bundle is
-`notation-engine-public.js?v=1d1efba506cb`.
+`notation-engine-public.js?v=7feb401a06b0`.

@@ -218,6 +218,7 @@ export function makeMeasure(input: {
   readonly length?: Fraction;
   readonly layoutBreak?: "system" | "page";
   readonly multiMeasureRest?: number;
+  readonly spacing?: import("./model.js").LayoutSpacing;
   readonly attributes?: MeasureAttributes;
   readonly voices: readonly Voice[];
   readonly barlines?: readonly Barline[];
@@ -233,6 +234,7 @@ export function makeMeasure(input: {
     ...(input.length === undefined ? {} : { length: input.length }),
     ...(input.layoutBreak === undefined ? {} : { layoutBreak: input.layoutBreak }),
     ...(input.multiMeasureRest === undefined ? {} : { multiMeasureRest: input.multiMeasureRest }),
+    ...(input.spacing === undefined ? {} : { spacing: input.spacing }),
     ...(input.attributes === undefined ? {} : { attributes: input.attributes }),
     voices: input.voices,
     ...(input.barlines === undefined ? {} : { barlines: input.barlines }),
@@ -258,6 +260,7 @@ export function makeScore(input: {
   readonly composer?: string;
   readonly lyricist?: string;
   readonly copyright?: string;
+  readonly layout?: import("./model.js").LayoutSpacing;
   readonly instruments?: readonly Instrument[];
   readonly parts: readonly Part[];
   readonly partGroups?: readonly import("./model.js").PartGroup[];
@@ -272,6 +275,7 @@ export function makeScore(input: {
     ...(input.composer === undefined ? {} : { composer: input.composer }),
     ...(input.lyricist === undefined ? {} : { lyricist: input.lyricist }),
     ...(input.copyright === undefined ? {} : { copyright: input.copyright }),
+    ...(input.layout === undefined ? {} : { layout: input.layout }),
     instruments: input.instruments ?? [],
     parts: input.parts,
     ...(input.partGroups === undefined ? {} : { partGroups: input.partGroups }),

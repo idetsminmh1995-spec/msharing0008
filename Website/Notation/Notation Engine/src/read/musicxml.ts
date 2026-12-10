@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
-  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, KeySignature, Lyric, Measure, NavigationControl, Part,
+  Barline, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
   PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
 } from "../model.js";
 import {
@@ -84,6 +84,49 @@ function integer(value: string | undefined, fallback: number): number {
 function positive(value: string | undefined, fallback: number): number {
   const parsed = integer(value, fallback);
   return parsed > 0 ? parsed : fallback;
+}
+
+function positiveDecimal(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/** MusicXML layout distances are tenths of a staff space. */
+function tenths(value: string | undefined): number | undefined {
+  const parsed = positiveDecimal(value);
+  return parsed === undefined ? undefined : parsed / 10;
+}
+
+function mergeSpacing(base: LayoutSpacing | undefined, next: LayoutSpacing | undefined): LayoutSpacing | undefined {
+  if (next === undefined) return base;
+  const staffDistances = { ...(base?.staffDistances ?? {}), ...(next.staffDistances ?? {}) };
+  const systemDistance = next.systemDistance ?? base?.systemDistance;
+  const topSystemDistance = next.topSystemDistance ?? base?.topSystemDistance;
+  return {
+    ...(systemDistance === undefined ? {} : { systemDistance }),
+    ...(topSystemDistance === undefined ? {} : { topSystemDistance }),
+    ...(Object.keys(staffDistances).length === 0 ? {} : { staffDistances }),
+  };
+}
+
+function parseLayoutSpacing(element: XmlElement | undefined): LayoutSpacing | undefined {
+  if (element === undefined) return undefined;
+  const systemLayout = child(element, "system-layout");
+  const systemDistance = tenths(textAt(systemLayout, "system-distance"));
+  const topSystemDistance = tenths(textAt(systemLayout, "top-system-distance"));
+  const staffDistances: Record<string, number> = {};
+  for (const staffLayout of children(element, "staff-layout")) {
+    const number = attribute(staffLayout, "number") ?? "1";
+    const distance = tenths(textAt(staffLayout, "staff-distance"));
+    if (distance !== undefined) staffDistances[number] = distance;
+  }
+  if (systemDistance === undefined && topSystemDistance === undefined && Object.keys(staffDistances).length === 0) return undefined;
+  return {
+    ...(systemDistance === undefined ? {} : { systemDistance }),
+    ...(topSystemDistance === undefined ? {} : { topSystemDistance }),
+    ...(Object.keys(staffDistances).length === 0 ? {} : { staffDistances }),
+  };
 }
 
 function textAt(element: XmlElement | undefined, name: string): string | undefined {
@@ -739,6 +782,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
     let measureTempo: Tempo | undefined;
     let layoutBreak: "system" | "page" | undefined;
     let multiMeasureRest: number | undefined;
+    let spacing: LayoutSpacing | undefined;
     let eventCount = 0;
 
     for (const node of measureElement.children) {
@@ -756,6 +800,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
       if (name === "print") {
         if (attribute(node, "new-page") === "yes") layoutBreak = "page";
         else if (attribute(node, "new-system") === "yes") layoutBreak = "system";
+        spacing = mergeSpacing(spacing, parseLayoutSpacing(node));
         continue;
       }
       if (name === "backup" || name === "forward") {
@@ -838,6 +883,7 @@ function parsePart(partElement: XmlElement, info: PartInfo, diagnostics: Diagnos
         ...(length === undefined ? {} : { length }),
         ...(layoutBreak === undefined ? {} : { layoutBreak }),
         ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
+        ...(spacing === undefined ? {} : { spacing }),
         attributes,
         voices: staffVoices,
         ...(staffNumber !== 1 || directions.length === 0 ? {} : { directions }),
@@ -1006,6 +1052,7 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
   const composer = creator("composer") ?? credit("composer");
   const lyricist = creator("lyricist") ?? creator("poet") ?? credit("lyricist");
   const copyright = textAt(identification, "rights") ?? credit("rights");
+  const layout = parseLayoutSpacing(child(root, "defaults"));
   const parts: Part[] = [];
   for (const partElement of partwisePartElements(root)) {
     const id = attribute(partElement, "id") ?? `P${parts.length + 1}`;
@@ -1020,6 +1067,7 @@ export function readMusicXml(source: string, options: ReadOptions = {}): ReadRes
     ...(composer === undefined ? {} : { composer }),
     ...(lyricist === undefined ? {} : { lyricist }),
     ...(copyright === undefined ? {} : { copyright }),
+    ...(layout === undefined ? {} : { layout }),
     instruments: parts.map((part) => {
       const info = partInfo.get(part.id);
       return makeInstrument({

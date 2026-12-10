@@ -1,6 +1,6 @@
 import { addFractions, compareFractions, fraction, fractionToNumber, type Fraction } from "../fraction.js";
 import { writtenDurationToFraction } from "../duration.js";
-import type { Clef, Diagnostic, KeySignature, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
+import type { Clef, Diagnostic, KeySignature, LayoutSpacing, Measure, MeasureAttributes, ScoreDocument, ScoreEvent, Tempo, TimeSignature } from "../model.js";
 import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
@@ -24,6 +24,21 @@ const DEFAULT_OPTIONS = {
   noteSpacing: 2.2,
   maxMeasuresPerSystem: 8,
 } as const;
+
+function layoutSpacingAt(score: ScoreDocument, measureIndex: number): LayoutSpacing | undefined {
+  const measure = score.parts.flatMap((part) => part.staves).map((staff) => staff.measures[measureIndex]).find((candidate) => candidate !== undefined);
+  const base = score.layout;
+  const own = measure?.spacing;
+  if (base === undefined && own === undefined) return undefined;
+  const staffDistances = { ...(base?.staffDistances ?? {}), ...(own?.staffDistances ?? {}) };
+  const systemDistance = own?.systemDistance ?? base?.systemDistance;
+  const topSystemDistance = own?.topSystemDistance ?? base?.topSystemDistance;
+  return {
+    ...(systemDistance === undefined ? {} : { systemDistance }),
+    ...(topSystemDistance === undefined ? {} : { topSystemDistance }),
+    ...(Object.keys(staffDistances).length === 0 ? {} : { staffDistances }),
+  };
+}
 
 const DURATION_SPACING_SCALE = 8;
 const SPACING_POWER = 0.6;
@@ -456,7 +471,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const firstTopNoteY = topmostNoteY(firstMeasure, firstClef, 0, settings.staffHeight);
   const initialTempoFloor = Number.isFinite(firstTopNoteY) ? Math.min(-6, firstTopNoteY - 3) : -6;
   const tempoTopPadding = hasInitialTempo ? Math.max(6, Math.ceil(-initialTempoFloor - 1.5)) : 0;
+  const initialSpacing = layoutSpacingAt(score, 0);
   let cursorY = settings.margin + Math.max(headerHeight, tempoTopPadding);
+  if (initialSpacing?.topSystemDistance !== undefined) {
+    cursorY = Math.max(cursorY - 2, initialSpacing.topSystemDistance - 2);
+  }
   const currentPage = (): PageLayout => {
     const existing = pages[pageIndex];
     if (existing !== undefined) return existing;
@@ -488,12 +507,18 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
   const entryHeight = (entry: StaffEntry): number => Math.max(4, (entry.lines ?? 5) - 1) * lineSpacing;
   const entryHeights = staffEntries.map(entryHeight);
-  const entryTops: number[] = [];
-  let nextEntryTop = 0;
-  for (const height of entryHeights) {
-    entryTops.push(nextEntryTop);
-    nextEntryTop += height + settings.staffGap;
-  }
+  const entryTopsFor = (spacing: LayoutSpacing | undefined): { tops: number[]; total: number } => {
+    const tops: number[] = [];
+    let nextEntryTop = 0;
+    let total = 0;
+    for (const [index, height] of entryHeights.entries()) {
+      tops.push(nextEntryTop);
+      const gap = spacing?.staffDistances?.[String(staffEntries[index]!.staffNumber)] ?? settings.staffGap;
+      if (index < entryHeights.length - 1) total += gap;
+      nextEntryTop += height + gap;
+    }
+    return { tops, total };
+  };
   const entryHeightByKey = new Map<string, number>();
   for (const [index, entry] of staffEntries.entries()) entryHeightByKey.set(`${entry.partId}:${entry.staffNumber}`, entryHeights[index]!);
 
@@ -501,9 +526,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const octaveStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number; size: number; direction: "up" | "down" }>();
   const pedalStarts = new Map<string, { x: number; y: number; pageIndex: number; systemIndex: number }>();
 
-  for (const measureIndexes of groups) {
-    const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, staffEntries.length - 1) * settings.staffGap + 4;
+  for (const [groupIndex, measureIndexes] of groups.entries()) {
     const firstMeasureIndex = measureIndexes[0];
+    const systemSpacing = layoutSpacingAt(score, firstMeasureIndex ?? 0);
+    const { tops: systemEntryTops, total: systemStaffGapTotal } = entryTopsFor(systemSpacing);
+    const systemHeight = entryHeights.reduce((sum, height) => sum + height, 0) + systemStaffGapTotal + 4;
     const previousSystem = systems.at(-1);
     if (!continuous && firstMeasureIndex !== undefined && layoutBreaks[firstMeasureIndex] === "page" && previousSystem !== undefined && previousSystem.pageIndex === pageIndex) {
       pageIndex += 1;
@@ -541,7 +568,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
 
     const systemStaffTops = new Map<string, number>();
     for (const [entryIndex, entry] of staffEntries.entries()) {
-      const top = cursorY + 2 + entryTops[entryIndex]!;
+      const top = cursorY + 2 + systemEntryTops[entryIndex]!;
       systemStaffTops.set(`${entry.partId}:${entry.staffNumber}`, top);
       staves.push({
         partId: entry.partId,
@@ -984,7 +1011,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
       measureX += width;
     }
-    cursorY += systemHeight + settings.systemGap;
+    const nextFirstMeasure = groups[groupIndex + 1]?.[0];
+    const nextSpacing = layoutSpacingAt(score, nextFirstMeasure ?? firstMeasureIndex ?? 0);
+    const systemDistance = nextSpacing?.systemDistance;
+    cursorY += systemHeight + (systemDistance === undefined ? settings.systemGap : Math.max(0, systemDistance - 4));
   }
 
   const replaceEvent = (id: string, updated: EventLayout): void => {

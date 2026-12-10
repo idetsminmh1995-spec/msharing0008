@@ -760,3 +760,24 @@ test("maxSystemsPerPage starts a new page after the stated number of systems", (
   assert.equal(result.systems.length, 2);
   assert.deepEqual(result.pages.map((page) => page.systemIndexes.length), [1, 1]);
 });
+
+test("MusicXML system, top-system and staff distances drive layout", () => {
+  const measuresFor = (prefix) => [0, 1].map((index) => makeMeasure({
+    id: `${prefix}-m${index}`, number: String(index + 1), attributes,
+    ...(index === 1 ? { layoutBreak: "system" } : {}),
+    voices: [makeVoice({ id: `${prefix}-v${index}`, number: 1, events: [makeNote({ id: `${prefix}-n${index}`, position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })],
+  }));
+  const score = makeScore({
+    id: "spacing-score",
+    layout: { systemDistance: 13, topSystemDistance: 20, staffDistances: { "1": 8 } },
+    parts: [makePart({
+      id: "p1", name: "Piano",
+      staves: [staff("s1", 1, measuresFor("a")), staff("s2", 2, measuresFor("b"), makeClef("F", 4))],
+    })],
+  });
+  const result = layoutScore(score);
+  assert.equal(result.systems.length, 2);
+  assert.equal(result.staves[0].y, 20, "the first staff line starts at top-system-distance");
+  assert.equal(result.staves[1].y - (result.staves[0].y + result.staves[0].height), 8, "staff-distance is the gap between staves");
+  assert.equal(result.systems[1].y - (result.systems[0].y + result.systems[0].height), 9, "system-distance is the gap between system boxes after the 4-space system padding");
+});

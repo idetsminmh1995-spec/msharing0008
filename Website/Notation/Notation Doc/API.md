@@ -115,6 +115,18 @@ and widens the page to the run's natural width; it is the MuseScore-style
 continuous view. The default is `"page"`, so existing page output is
 byte-identical.
 
+MusicXML layout distances are read into `ScoreDocument.layout` and
+`Measure.spacing` as staff-space numbers. The reader accepts
+`<defaults><system-layout>` and each `<print><system-layout>` for
+`system-distance` and `top-system-distance`, and `<staff-layout>` for
+`staff-distance`; values are divided by ten because MusicXML writes tenths of
+a staff space. `system-distance` is the gap between the previous system's
+bottom staff line and the next system's top staff line, `top-system-distance`
+places the first system from the page top, and `staff-distance` is the gap
+between the staves named by `<staff-layout number>`. A host may set the same
+fields directly on `layout` or on an individual measure's `spacing`; a
+measure's value wins over the score default.
+
 Note-attached marks use Bravura artwork: `arpeggio` selects
 `arpeggiatoUp`/`arpeggiatoDown`, a single `tremolo` selects `tremoloN`, and
 `breath-mark`/`caesura` select `breathMarkComma`/`caesura`. A glissando is a

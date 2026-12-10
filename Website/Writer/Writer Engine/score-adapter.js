@@ -218,6 +218,7 @@ function measureOf(measure, engine) {
     length,
     ...(measure.layoutBreak === "system" || measure.layoutBreak === "page" ? { layoutBreak: measure.layoutBreak } : {}),
     ...(Number.isInteger(measure.multiMeasureRest) && measure.multiMeasureRest > 1 ? { multiMeasureRest: measure.multiMeasureRest } : {}),
+    ...(measure.spacing === undefined ? {} : { spacing: measure.spacing }),
     attributes,
     voices: voices.length === 0 ? [engine.makeVoice({ id: `${measure.id ?? "measure"}-v1`, number: 1, events: [] })] : voices,
     ...(Array.isArray(measure.directions) && measure.directions.length > 0 ? { directions: measure.directions.map((direction) => directionOf(direction, engine)) } : {}),
@@ -295,6 +296,7 @@ function writerMeasure(measure, inherited = {}) {
     ...(measure.length === undefined ? {} : { length: measure.length }),
     ...(measure.layoutBreak === undefined ? {} : { layoutBreak: measure.layoutBreak }),
     ...(measure.multiMeasureRest === undefined ? {} : { multiMeasureRest: measure.multiMeasureRest }),
+    ...(measure.spacing === undefined ? {} : { spacing: measure.spacing }),
     meter: time ?? { beats: 4, beatUnit: 4 },
     ...(clef === undefined ? {} : { clef }),
     ...(key === undefined ? {} : { keySignature: key }),
@@ -318,6 +320,7 @@ export function toWriterDocument(score) {
     ...(score.lyricist === undefined ? {} : { lyricist: score.lyricist }),
     ...(score.copyright === undefined ? {} : { copyright: score.copyright }),
     ...(score.partGroups === undefined ? {} : { partGroups: score.partGroups }),
+    ...(score.layout === undefined ? {} : { layout: score.layout }),
     instruments: score.instruments,
     parts: score.parts.map((part) => ({
       id: part.id,
@@ -379,6 +382,7 @@ export function toCanonicalScore(document, engine, options = {}) {
     ...(document.lyricist === undefined ? {} : { lyricist: document.lyricist }),
     ...(document.copyright === undefined ? {} : { copyright: document.copyright }),
     ...(document.partGroups === undefined ? {} : { partGroups: document.partGroups }),
+    ...(document.layout === undefined ? {} : { layout: document.layout }),
     instruments,
     parts,
   });

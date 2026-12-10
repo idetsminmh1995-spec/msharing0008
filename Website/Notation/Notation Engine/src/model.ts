@@ -47,6 +47,14 @@ export interface Tempo {
   readonly dots?: number;
 }
 
+/** Page-layout distances in staff spaces, read from MusicXML tenths. */
+export interface LayoutSpacing {
+  readonly systemDistance?: number;
+  readonly topSystemDistance?: number;
+  /** Keyed by the MusicXML staff number that owns the gap below that staff. */
+  readonly staffDistances?: Readonly<Record<string, number>>;
+}
+
 export interface MeasureAttributes {
   readonly clef?: Clef;
   readonly key?: KeySignature;
@@ -252,6 +260,7 @@ export interface Measure {
   readonly length?: Fraction;
   readonly layoutBreak?: LayoutBreak;
   readonly multiMeasureRest?: number;
+  readonly spacing?: LayoutSpacing;
   readonly attributes?: MeasureAttributes;
   readonly voices: readonly Voice[];
   readonly barlines?: readonly Barline[];
@@ -299,6 +308,7 @@ export interface ScoreDocument {
   readonly composer?: string;
   readonly lyricist?: string;
   readonly copyright?: string;
+  readonly layout?: LayoutSpacing;
   readonly instruments: readonly Instrument[];
   readonly parts: readonly Part[];
   readonly partGroups?: readonly PartGroup[];

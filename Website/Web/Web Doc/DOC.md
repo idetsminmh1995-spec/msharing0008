@@ -2057,4 +2057,4 @@ Worker manifest route can answer; the public direct URL currently returns 404.
 `layoutScore(score, { layoutMode: "continuous" })` now returns one page and one
 system containing every measure, with the page widened to the run's natural
 width. The default `"page"` mode is unchanged. The published browser bundle is
-`notation-engine-public.js?v=1d1efba506cb`.
+`notation-engine-public.js?v=7feb401a06b0`.
