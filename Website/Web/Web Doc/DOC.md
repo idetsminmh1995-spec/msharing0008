@@ -1943,3 +1943,32 @@ height of 455 px and a 1920×1080 preview; the screenshot is
 Changed: `Website/Web/Web/notation-preview.js`, `Website/Web/Web/drum-studio.js`,
 `Website/Web/Web/create-video.html` cache keys, and
 `Website/Web/test-create-video-browser.mjs`.
+
+## 2026-12-09 — Fix false MEASURE_OVERFLOW in canonical conversion
+
+The Video diagnostics reported:
+
+- `MEASURE_OVERFLOW: Event P1-s1-m24-v1-e5 extends past the measure`
+- `MEASURE_OVERFLOW: Event P1-s1-m24-v2-e10 extends past the measure`
+
+The canonical adapter, not the source MusicXML, was creating the overflow.
+`toCanonicalScore()` rebuilt every measure with the current meter's length and
+`toWriterDocument()` kept time, clef and key only on the measure that restated
+them. A final bar longer than the meter, or a meter inherited from an earlier
+measure, could therefore be shortened in the canonical score while its events
+still reached their original end. The adapter also dropped `writtenDuration`,
+so a tuplet could be rounded to a quarter and extend past the bar.
+
+Fixed in `Website/Web/Web/writer-score-adapter.js`:
+
+- `toCanonicalScore()` uses a stated `measure.length` instead of replacing it
+  with the meter.
+- `toWriterDocument()` carries time, clef and key forward per staff.
+- `toWriterDocument()` carries `writtenDuration` (base, dots, tuplet) and
+  `toCanonicalScore()` reuses it instead of re-deriving from the fraction.
+
+Regression assertions in `test-create-video-browser.mjs`: a `5/4` final measure
+stays `5/4` with no `MEASURE_OVERFLOW`, and an eighth-note triplet keeps
+`{ base: 8, tuplet: { actual: 3, normal: 2 } }`. The Create Video suite and all
+14 Web unit tests pass. Cache keys for the adapter, preview, studio and page
+were refreshed.

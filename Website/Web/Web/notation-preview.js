@@ -1,4 +1,4 @@
-import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=671a272c6d87";
+import { toCanonicalScore, toWriterDocument } from "./writer-score-adapter.js?v=8e7a90b41e2a";
 
 let glyphPromise;
 

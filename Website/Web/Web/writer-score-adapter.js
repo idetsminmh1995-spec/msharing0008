@@ -64,7 +64,22 @@ function beamOf(event) {
 function eventOf(event, engine) {
   const position = fractionOf(event.onsetPosition, engine, { numerator: 0, denominator: 1 });
   const duration = fractionOf(event.duration, engine, { numerator: 1, denominator: 4 });
-  const writtenDuration = writtenDurationOf(duration, engine, event.tuplet);
+  const writtenDuration = (() => {
+    const value = event.writtenDuration;
+    if (value && BASE_DURATIONS.includes(Number(value.base))) {
+      const dots = Number(value.dots);
+      const tuplet = value.tuplet;
+      try {
+        return engine.makeWrittenDuration(Number(value.base), {
+          ...(Number.isInteger(dots) && dots > 0 ? { dots } : {}),
+          ...(tuplet && Number.isInteger(tuplet.actual) && Number.isInteger(tuplet.normal) && tuplet.actual > 0 && tuplet.normal > 0 ? { tuplet: { actual: tuplet.actual, normal: tuplet.normal } } : {}),
+        });
+      } catch {
+        // Fall through to the duration-derived written duration.
+      }
+    }
+    return writtenDurationOf(duration, engine, event.tuplet);
+  })();
   const id = String(event.id ?? "event");
   const tie = tieOf(event);
   const slur = slurOf(event);
@@ -195,11 +210,12 @@ function measureOf(measure, engine) {
     number: Number(voice.number) || index + 1,
     events: (voice.events ?? []).map((event) => eventOf(event, engine)),
   }));
+  const length = fractionOf(measure.length, engine, { numerator: Number(meter.beats) || 4, denominator: Number(meter.beatUnit) || 4 });
   return engine.makeMeasure({
     id: String(measure.id ?? "measure"),
     number: String(measure.number ?? "1"),
     ...(measure.implicit === true ? { implicit: true } : {}),
-    length: engine.fraction(Number(meter.beats) || 4, Number(meter.beatUnit) || 4),
+    length,
     ...(measure.layoutBreak === "system" || measure.layoutBreak === "page" ? { layoutBreak: measure.layoutBreak } : {}),
     ...(Number.isInteger(measure.multiMeasureRest) && measure.multiMeasureRest > 1 ? { multiMeasureRest: measure.multiMeasureRest } : {}),
     attributes,
@@ -219,6 +235,7 @@ function writerEvent(event) {
     onsetPosition: event.position,
     onset: event.position.numerator / event.position.denominator,
     duration: event.duration,
+    ...(event.writtenDuration === undefined ? {} : { writtenDuration: event.writtenDuration }),
     ...(event.beam === undefined ? {} : { beam: event.beam }),
     ...(event.stem === undefined ? {} : { stem: event.stem }),
     ...(event.articulations === undefined ? {} : { articulations: event.articulations }),
@@ -267,8 +284,10 @@ function writerEvent(event) {
   };
 }
 
-function writerMeasure(measure) {
-  const time = measure.attributes?.time;
+function writerMeasure(measure, inherited = {}) {
+  const time = measure.attributes?.time ?? inherited.time;
+  const clef = measure.attributes?.clef ?? inherited.clef;
+  const key = measure.attributes?.key ?? inherited.key;
   return {
     id: measure.id,
     number: Number.isFinite(Number(measure.number)) ? Number(measure.number) : measure.number,
@@ -277,8 +296,8 @@ function writerMeasure(measure) {
     ...(measure.layoutBreak === undefined ? {} : { layoutBreak: measure.layoutBreak }),
     ...(measure.multiMeasureRest === undefined ? {} : { multiMeasureRest: measure.multiMeasureRest }),
     meter: time ?? { beats: 4, beatUnit: 4 },
-    ...(measure.attributes?.clef === undefined ? {} : { clef: measure.attributes.clef }),
-    ...(measure.attributes?.key === undefined ? {} : { keySignature: measure.attributes.key }),
+    ...(clef === undefined ? {} : { clef }),
+    ...(key === undefined ? {} : { keySignature: key }),
     ...(measure.attributes?.tempo === undefined ? {} : { tempo: measure.attributes.tempo }),
     ...(measure.directions === undefined ? {} : { directions: measure.directions.map((direction) => ({ id: direction.id, kind: direction.kind, value: direction.value, onsetPosition: direction.position, ...(direction.placement === undefined ? {} : { placement: direction.placement }), ...(direction.octaveShift === undefined ? {} : { octaveShift: direction.octaveShift }), ...(direction.pedal === undefined ? {} : { pedal: direction.pedal }) })) }),
     ...(measure.barlines === undefined ? {} : { barlines: measure.barlines }),
@@ -304,12 +323,20 @@ export function toWriterDocument(score) {
       id: part.id,
       name: part.name,
       ...(part.instrumentId === undefined ? {} : { instrumentId: part.instrumentId }),
-      staves: part.staves.map((staff) => ({
-        id: staff.id,
-        name: part.name,
-        ...(staff.lines === undefined ? {} : { lines: staff.lines }),
-        measures: staff.measures.map(writerMeasure),
-      })),
+      staves: part.staves.map((staff) => {
+        const inherited = { time: undefined, clef: undefined, key: undefined };
+        return {
+          id: staff.id,
+          name: part.name,
+          ...(staff.lines === undefined ? {} : { lines: staff.lines }),
+          measures: staff.measures.map((measure) => {
+            if (measure.attributes?.time !== undefined) inherited.time = measure.attributes.time;
+            if (measure.attributes?.clef !== undefined) inherited.clef = measure.attributes.clef;
+            if (measure.attributes?.key !== undefined) inherited.key = measure.attributes.key;
+            return writerMeasure(measure, inherited);
+          }),
+        };
+      }),
     })),
   };
 }

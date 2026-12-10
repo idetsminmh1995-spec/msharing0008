@@ -1173,3 +1173,20 @@ first system's measure count, width, y and staff height, requires the initial
 tempo text (`= 30`) in the Video SVG, and compares every event group's SVG
 `outerHTML`. Chromium passes with `measures: 4`, `width: 72`, `y: 16`,
 `staffHeight: 4` and identical note-shape groups on both sides.
+
+### Canonical conversion must not create a false overflow
+
+`MEASURE_OVERFLOW` is a validation error, so the Video and Editor must not
+report one for a measure the source file actually fits. The canonical adapter
+was rebuilding every measure with the current meter's length and only the
+opening measure's time/clef/key. That loses a pickup or extended final bar and
+loses inherited attributes, which can make a valid last measure look overfull.
+
+`toCanonicalScore()` now preserves a stated `measure.length`. `toWriterDocument()`
+carries time, clef and key forward across measures that do not restate them.
+`toWriterDocument()` also carries `writtenDuration` and the tuplet ratio, so a
+tuplet is not rounded to a quarter and pushed past the bar.
+
+Regression coverage in `test-create-video-browser.mjs`: a final measure with
+`5/4` length keeps `5/4` and reports no `MEASURE_OVERFLOW`; an eighth-note
+triplet keeps `{ base: 8, tuplet: { actual: 3, normal: 2 } }`.

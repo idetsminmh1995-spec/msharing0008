@@ -81,11 +81,25 @@ try {
     };
     const videoGroups = eventGroups(preview.pages[0].svg);
     const editorGroups = eventGroups(engine.renderPageSvg(editor.layout, 0, { glyphs, title: 'fixture' }));
-    return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30'), videoGroups, editorGroups: editorGroups.slice(0, videoGroups.length) };
+    const stretchedDocument = writerModule.toWriterDocument(read.score);
+    stretchedDocument.parts[0].staves[0].measures.at(-1).length = { numerator: 5, denominator: 4 };
+    const stretched = writerModule.toCanonicalScore(stretchedDocument, engine);
+    const stretchedLength = stretched.parts[0].staves[0].measures.at(-1).length;
+    const overflow = engine.validateScore(stretched).filter((item) => item.code === 'MEASURE_OVERFLOW');
+    const durationDocument = writerModule.toWriterDocument(read.score);
+    const firstWriterEvent = durationDocument.parts[0].staves[0].measures[0].voices[0].events[0];
+    firstWriterEvent.writtenDuration = { base: 8, tuplet: { actual: 3, normal: 2 } };
+    firstWriterEvent.duration = { numerator: 1, denominator: 12 };
+    const durationCanonical = writerModule.toCanonicalScore(durationDocument, engine);
+    const preservedDuration = durationCanonical.parts[0].staves[0].measures[0].voices[0].events[0].writtenDuration;
+    return { video: firstSystem(preview.layout), editor: firstSystem(editor.layout), tempo: preview.pages[0].svg.includes('= 30'), videoGroups, editorGroups: editorGroups.slice(0, videoGroups.length), stretchedLength, overflow, preservedDuration };
   })()`);
   assert.deepEqual(parity.video, parity.editor, 'the video system must use the editor geometry');
   assert.equal(parity.tempo, true, 'the initial tempo must be drawn in the video notation');
   assert.deepEqual(parity.videoGroups, parity.editorGroups, 'the video events must use the editor note mapping and shapes');
+  assert.deepEqual(parity.stretchedLength, { numerator: 5, denominator: 4 }, 'canonical conversion must preserve a stated measure length');
+  assert.deepEqual(parity.overflow, [], 'a longer final measure must not report MEASURE_OVERFLOW');
+  assert.deepEqual(parity.preservedDuration, { base: 8, tuplet: { actual: 3, normal: 2 } }, 'canonical conversion must preserve a stated written duration');
 
   const document = (await send('DOM.getDocument')).result.root;
   const nodeId = (await send('DOM.querySelector', { nodeId: document.nodeId, selector: '[data-musicxml-input]' })).result.nodeId;
