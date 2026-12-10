@@ -224,9 +224,22 @@ function percussionVoice(notes: readonly MidiNote[], measureStart: number, measu
       return true;
     });
   const events: ScoreEvent[] = [];
+  const intervals = sorted
+    .slice(1)
+    .map((note, index) => note.startTick - sorted[index]!.startTick)
+    .filter((ticks) => ticks > 0);
+  const gridTicks = intervals.length === 0 ? undefined : Math.min(...intervals);
+  const shortThreshold = ticksPerQuarter / 8;
+  const fallbackTicks = gridTicks === undefined ? ticksPerQuarter / 4 : Math.min(gridTicks, ticksPerQuarter);
   for (const [index, note] of sorted.entries()) {
-    const next = sorted[index + 1]?.startTick ?? measureEnd;
-    const end = Math.min(next, measureEnd, note.endTick);
+    // A drum is a one-shot sound. Keep a real MIDI note-off, but replace a
+    // very short one with this drum's onset grid: a 16th hi-hat must not
+    // become a 32nd-note with extra flags, and a quarter kick must stay a
+    // quarter instead of stretching to the next hit two beats later.
+    const noteTicks = note.endTick - note.startTick;
+    const writtenTicks = noteTicks > 0 && noteTicks >= shortThreshold ? noteTicks : fallbackTicks;
+    const following = sorted[index + 1];
+    const end = Math.min(following?.startTick ?? measureEnd, note.startTick + writtenTicks);
     const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
     if (duration === undefined || end <= note.startTick) continue;
     const display = drumDisplayFor(note.note, mode);

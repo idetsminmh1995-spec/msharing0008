@@ -1384,3 +1384,22 @@ event, so a snare-and-hi-hat chord draws a black head on C5 and an x on G5.
 Regression: the drum fixture's mixed chord now reports
 `["noteheadBlack", "noteheadXBlack"]`; the other 187 Engine tests still pass.
 The published Web bundle is `notation-engine-public.js?v=437106603709`.
+
+
+## 2026-12-09 — MIDI drum note values follow the onset grid
+
+A drum MIDI note often has a very short note-off (the sample is one-shot), so
+reading the note-off literally turned a 16th-note hi-hat into a 32nd-note and
+gave quarter kicks/snares extra flags. Those are the stray beams and diagonal
+flags in the current drum preview.
+
+Percussion conversion now keeps a real note-off value, but replaces a
+note-off shorter than a 32nd with the drum's own onset grid (capped at a
+quarter): a 16th hi-hat stays a 16th, while a quarter kick stays a quarter
+instead of stretching to the next hit. The last hit uses the same grid rather
+than a short note-off.
+
+Measured on a MIDI groove with 16th hi-hats and quarter kick/snare: the
+hi-hat voice is `[16,16,16,16]`, the kick and snare are `[4,4,4,4]`.
+188 Engine tests pass. The published Web bundle is
+`notation-engine-public.js?v=e805f3c8aee6`.

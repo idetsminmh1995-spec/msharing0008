@@ -22195,9 +22195,15 @@ var MSharingNotationEngine = (() => {
       return true;
     });
     const events = [];
+    const intervals = sorted.slice(1).map((note, index) => note.startTick - sorted[index].startTick).filter((ticks2) => ticks2 > 0);
+    const gridTicks = intervals.length === 0 ? void 0 : Math.min(...intervals);
+    const shortThreshold = ticksPerQuarter / 8;
+    const fallbackTicks = gridTicks === void 0 ? ticksPerQuarter / 4 : Math.min(gridTicks, ticksPerQuarter);
     for (const [index, note] of sorted.entries()) {
-      const next = sorted[index + 1]?.startTick ?? measureEnd;
-      const end = Math.min(next, measureEnd, note.endTick);
+      const noteTicks = note.endTick - note.startTick;
+      const writtenTicks = noteTicks > 0 && noteTicks >= shortThreshold ? noteTicks : fallbackTicks;
+      const following = sorted[index + 1];
+      const end = Math.min(following?.startTick ?? measureEnd, note.startTick + writtenTicks);
       const duration = durationForTicks(end - note.startTick, ticksPerQuarter);
       if (duration === void 0 || end <= note.startTick) continue;
       const display2 = drumDisplayFor(note.note, mode);

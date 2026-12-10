@@ -124,6 +124,26 @@ test("MIDI percussion uses the drum staff, GM positions, and x noteheads", () =>
   assert.equal(hat.x, kick.x);
 });
 
+test("short MIDI drum note-offs follow the onset grid", () => {
+  const score = midiToScore({
+    format: 0, ticksPerQuarter: 480,
+    tracks: [{ index: 0, name: "Drums", eventCount: 4 }],
+    notes: [
+      ...[0, 120, 240, 360].map((startTick) => ({
+        track: 0, channel: 9, note: 42, velocity: 100, startTick, endTick: startTick + 10,
+      })),
+      ...[0, 480, 960, 1440].map((startTick) => ({
+        track: 0, channel: 9, note: 36, velocity: 100, startTick, endTick: startTick + 10,
+      })),
+    ],
+    tempos: [{ tick: 0, microsecondsPerQuarter: 500000 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    keySignatures: [],
+  });
+  const voices = score.parts[0].staves[0].measures[0].voices;
+  assert.deepEqual(voices.map((voice) => voice.events.map((event) => event.writtenDuration.base)), [[4, 4, 4, 4], [16, 16, 16, 16]], "short note-offs follow each drum's onset grid");
+});
+
 test("duplicate MIDI drum hits on one onset share one notehead", () => {
   const score = midiToScore({
     format: 0, ticksPerQuarter: 480,
