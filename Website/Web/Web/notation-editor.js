@@ -106,8 +106,29 @@ function createId(prefix) {
   return `${prefix}-${suffix}`;
 }
 
+function staffPlanFor(instrumentKey, sheet, instrument) {
+  if (instrumentKey === "piano" && sheet === "grand-staff") {
+    return [
+      { clef: { sign: "G", line: 2 }, lines: 5 },
+      { clef: { sign: "F", line: 4 }, lines: 5 },
+    ];
+  }
+  if (instrumentKey === "guitar" && sheet === "treble-tab") {
+    return [
+      { clef: { sign: "G", line: 2 }, lines: 5 },
+      { clef: { sign: "TAB" }, lines: 6 },
+    ];
+  }
+  if (instrumentKey === "guitar" && sheet === "tablature") {
+    return [{ clef: { sign: "TAB" }, lines: 6 }];
+  }
+  return [{ clef: instrument.clef, lines: 5 }];
+}
+
 function setupToScore(setup = {}) {
-  const instrument = instrumentSetup[setup.instrument] || instrumentSetup.piano;
+  const instrumentKey = setup.instrument in instrumentSetup ? setup.instrument : "piano";
+  const instrument = instrumentSetup[instrumentKey];
+  const sheet = String(setup.sheet || "single-staff");
   const [beatsText, beatUnitText] = String(setup.timeSignature || "4/4").split("/");
   const beats = Number(beatsText);
   const beatUnit = Number(beatUnitText);
@@ -117,23 +138,48 @@ function setupToScore(setup = {}) {
   const fifths = keyFifths[setup.key] ?? 0;
   const title = String(setup.title || "Untitled score").trim() || "Untitled score";
   const bpm = Math.max(20, Math.min(320, Number(setup.bpm) || 120));
+  const staffPlan = staffPlanFor(instrumentKey, sheet, instrument);
+  const sheetModeled = sheet === "single-staff" || sheet === "drum-staff"
+    || (instrumentKey === "piano" && sheet === "grand-staff")
+    || (instrumentKey === "guitar" && (sheet === "treble-tab" || sheet === "tablature"));
   const created = createScore({
     id: createId("score"),
     title,
     partName: instrument.name,
     meter,
-    clef: instrument.clef,
+    clef: staffPlan[0].clef,
     keySignature: { fifths, mode: "major" },
   });
-  const parts = created.parts.map((part) => ({
-    ...part,
-    instrument: { name: instrument.name, family: instrument.family },
-    staves: part.staves.map((staff) => ({
-      ...staff,
-      measures: staff.measures.map((measure) => ({ ...measure, tempo: { beatsPerMinute: bpm, beatUnit: 4 } })),
-    })),
+  const baseMeasure = created.parts[0].staves[0].measures[0];
+  const staves = staffPlan.map((plan, index) => ({
+    id: createId("staff"),
+    number: index + 1,
+    lines: plan.lines,
+    measures: [{
+      ...baseMeasure,
+      id: createId("measure"),
+      clef: plan.clef,
+      voices: baseMeasure.voices.map((voice, voiceIndex) => ({
+        ...voice,
+        id: createId("voice"),
+        number: voiceIndex + 1,
+        events: [],
+      })),
+      tempo: { beatsPerMinute: bpm, beatUnit: 4 },
+    }],
   }));
-  return { document: { ...created, parts }, composer: String(setup.composer || "").trim(), sheet: String(setup.sheet || "single-staff") };
+  const part = {
+    ...created.parts[0],
+    instrument: { name: instrument.name, family: instrument.family },
+    staves,
+  };
+  return {
+    document: { ...created, parts: [part] },
+    composer: String(setup.composer || "").trim(),
+    sheet,
+    sheetModeled,
+    staffCount: staves.length,
+  };
 }
 
 function setScoreFromSetup(setup) {
@@ -145,9 +191,16 @@ function setScoreFromSetup(setup) {
   sourceLabel = "New score";
   selectedMeasureId = null;
   selectedVoiceId = null;
-  status = score.sheet && score.sheet !== "single-staff"
+  const layoutName = score.sheet === "grand-staff"
+    ? "grand staff (treble + bass)"
+    : score.sheet === "treble-tab"
+      ? "treble + tab"
+      : "single staff";
+  status = !score.sheetModeled
     ? `Created a single-staff ${score.document.parts[0].name} score. The selected ${score.sheet.replaceAll("-", " ")} layout is not modeled in this Editor yet.`
-    : "Blank score created with the selected setup.";
+    : score.staffCount > 1
+      ? `Created a ${score.staffCount}-staff ${score.document.parts[0].name} score (${layoutName}).`
+      : "Blank score created with the selected setup.";
   view = "continuous";
   persistDraft();
   render();

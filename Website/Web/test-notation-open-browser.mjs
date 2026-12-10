@@ -81,6 +81,53 @@ try {
     if (result.result?.exceptionDetails) throw new Error(JSON.stringify(result.result.exceptionDetails));
     return result.result?.result?.value;
   };
+  const createScore = async (instrument, sheet, label) => {
+    if (!(await evaluate('location.pathname.endsWith("notation-lab.html")'))) {
+      await send('Page.navigate', { url: `http://127.0.0.1:${port}/notation-lab.html` });
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    await evaluate('document.querySelector("[data-create-score]").click()');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await evaluate(`(() => {
+      const form = document.querySelector('[data-create-form]');
+      const instrumentSelect = form.elements.instrument;
+      instrumentSelect.value = ${JSON.stringify(instrument)};
+      instrumentSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      const sheetSelect = form.elements.sheet;
+      sheetSelect.value = ${JSON.stringify(sheet)};
+      sheetSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      form.querySelector('[data-create-next]').click();
+    })()`);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await evaluate(`(() => {
+      const form = document.querySelector('[data-create-form]');
+      form.elements.title.value = ${JSON.stringify(`${label} score`)};
+      form.requestSubmit();
+    })()`);
+    let state = null;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      state = await evaluate(`(() => {
+        const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
+        const part = draft?.document?.parts?.[0];
+        return {
+          path: location.pathname,
+          status: document.querySelector('[data-editor-status]')?.textContent ?? '',
+          staves: (part?.staves ?? []).map((staff) => ({
+            number: staff.number,
+            lines: staff.lines,
+            clefs: staff.measures.map((measure) => measure.clef?.sign),
+          })),
+          braces: document.querySelectorAll('[data-system-brace="true"]').length,
+          svgs: document.querySelectorAll('main svg').length,
+        };
+      })()`);
+      if (state.path.endsWith('notation-editor.html') && state.staves.length > 0 && state.svgs > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    assert.equal(state.path, '/notation-editor.html', `${label} must open the editor`);
+    assert.ok(state.svgs > 0, `${label} must render a page, got ${JSON.stringify(state)}`);
+    return state;
+  };
   const open = async (file, label) => {
     if (!(await evaluate('location.pathname.endsWith("notation-lab.html")'))) {
       await send('Page.navigate', { url: `http://127.0.0.1:${port}/notation-lab.html` });
@@ -135,7 +182,21 @@ try {
   assert.ok(braceScale !== null, `grand staff must draw a brace, got ${JSON.stringify(grand)}`);
   assert.equal(Math.abs(Number(braceScale[1])), Math.abs(Number(braceScale[2])), 'the brace must keep its font proportions');
   assert.equal(grand.edgeBarlines, 2, 'a grand-staff system must close both edges');
-  console.log(JSON.stringify({ musicXml, midi, grand, abc, mei, mscx, mxl, mscz }, null, 2));
+  const pianoGrand = await createScore('piano', 'grand-staff', 'Piano grand staff');
+  assert.deepEqual(pianoGrand.staves.map((staff) => staff.clefs[0]), ['G', 'F'], 'piano grand staff must pair treble and bass clefs');
+  assert.deepEqual(pianoGrand.staves.map((staff) => staff.lines), [5, 5], 'both piano staves must use five lines');
+  assert.ok(pianoGrand.braces > 0, 'the piano grand staff must draw one brace');
+  const pianoSingle = await createScore('piano', 'single-staff', 'Piano single staff');
+  assert.equal(pianoSingle.staves.length, 1, 'piano single staff must create one staff');
+  assert.deepEqual(pianoSingle.staves[0].clefs, ['G'], 'piano single staff must use treble clef');
+  const guitarTrebleTab = await createScore('guitar', 'treble-tab', 'Guitar treble and tab');
+  assert.deepEqual(guitarTrebleTab.staves.map((staff) => staff.clefs[0]), ['G', 'TAB'], 'guitar must pair treble and tab clefs');
+  assert.deepEqual(guitarTrebleTab.staves.map((staff) => staff.lines), [5, 6], 'the guitar tab staff must use six lines');
+  assert.ok(guitarTrebleTab.braces > 0, 'the guitar treble + tab system must draw one brace');
+  const guitarSingle = await createScore('guitar', 'single-staff', 'Guitar single staff');
+  assert.equal(guitarSingle.staves.length, 1, 'guitar single staff must create one staff');
+  assert.deepEqual(guitarSingle.staves[0].clefs, ['G'], 'guitar single staff must use treble clef');
+  console.log(JSON.stringify({ musicXml, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

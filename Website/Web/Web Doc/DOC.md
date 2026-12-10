@@ -1998,3 +1998,24 @@ Verified in Chromium: `drum-44-30.musicxml` opens through Notation Lab with
 `test-notation-open-browser.mjs` (new) and `test-create-video-browser.mjs`.
 Cache keys refreshed for `notation-file.js`, `notation-preview.js`,
 `drum-studio.js`, `create-video.html` and `notation-editor.html`.
+
+## 2026-12-10 — Create sheet choices build real staves
+
+The Notation Lab Create dialog already offered a sheet choice, but the Editor
+created one staff for every instrument and warned that the chosen layout was
+not modeled. `setupToScore()` now turns the choice into a staff plan:
+
+- Piano Grand staff: treble (G2) and bass (F4), both five lines.
+- Piano Single staff: one treble staff.
+- Guitar Treble Clef + Tab Clef: treble and a six-line TAB staff.
+- Guitar Single staff: one treble staff.
+
+Each staff gets its own measure and voice IDs, while meter, key and tempo stay
+shared. The renderer's existing same-part brace groups the two staves, so the
+piano and guitar pairs close as one braced system. The dialog labels now name
+the clefs, and the Editor status reports the created staff count.
+
+`test-notation-open-browser.mjs` drives the dialog for all four cases and reads
+the persisted draft to assert staff count, clef signs, line counts and brace.
+The Lab key is `notation-lab.js?v=b2d583c31dd9` and the Editor key is
+`notation-editor.js?v=7c675e18f512`.

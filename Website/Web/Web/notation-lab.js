@@ -14,8 +14,8 @@
   if (!openCard || !fileInput || !createCard || !scanCard || !scanStatus || !createPanel || !createForm || !instrumentSelect || !sheetSelect || !keyField || !keySelect) return;
 
   const sheetChoices = {
-    piano: [['grand-staff', 'Grand staff'], ['single-staff', 'Single staff']],
-    guitar: [['tablature', 'Tablature'], ['single-staff', 'Standard staff']],
+    piano: [['grand-staff', 'Grand staff (Treble Clef + Bass Clef)'], ['single-staff', 'Single staff (Treble Clef)']],
+    guitar: [['treble-tab', 'Treble Clef + Tab Clef'], ['single-staff', 'Single staff (Treble Clef)']],
     bass: [['tablature', 'Tablature'], ['single-staff', 'Standard staff']],
     drums: [['drum-staff', 'Drum staff']],
     violin: [['single-staff', 'Single staff']],

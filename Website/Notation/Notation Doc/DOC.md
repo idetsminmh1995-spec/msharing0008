@@ -1467,3 +1467,34 @@ Engine: 193 tests pass (`npm run verify`). Browser:
 green. The published bundle is `notation-engine-public.js?v=78fb99959898`;
 the adapter key is `writer-score-adapter.js?v=4de609aa2589`, with the
 dependent module keys re-derived.
+
+
+## 2026-12-10 — Create sheet layouts: grand staff and treble + tab
+
+The Create flow used to create one staff for every instrument and only warn
+that the selected sheet layout was not modeled. `setupToScore()` now builds
+the staff plan before it creates the score:
+
+- **Piano · Grand staff** creates two five-line staves in one part: treble
+  (G, line 2) and bass (F, line 4).
+- **Piano · Single staff** creates one treble staff.
+- **Guitar · Treble Clef + Tab Clef** creates two staves in one part: a
+  five-line treble staff and a six-line TAB staff (`clef.sign = "TAB"`).
+- **Guitar · Single staff** creates one treble staff.
+
+The second staff is a clone of the first measure with its own measure, voice
+and staff IDs, the same meter, key and tempo, and its own clef and line count.
+The modern renderer's brace pass groups both staves of the one part, so the
+piano and guitar pairs draw a single system brace without a separate group
+entry. The editor status reports the real result, for example
+`Created a 2-staff Piano score (grand staff (treble + bass)).`
+
+The Lab's sheet choices now name the clefs: `Grand staff (Treble Clef + Bass
+Clef)`, `Treble Clef + Tab Clef`, and `Single staff (Treble Clef)`.
+
+Browser coverage in `test-notation-open-browser.mjs` drives the Create dialog
+for piano grand staff, piano single staff, guitar treble + tab, and guitar
+single staff. It reads the persisted score draft and asserts the staff count,
+clef signs, line counts, and the brace. All four cases pass, together with the
+existing open-file cases. The Lab key is `notation-lab.js?v=b2d583c31dd9` and
+the Editor key is `notation-editor.js?v=7c675e18f512`.
