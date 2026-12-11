@@ -712,6 +712,18 @@ format-matrix checks are in the suite.
 **Gate:** mapping, grouping, and percussion tempo regression tests pass with the
 Engine verification and generated outputs are rebuilt.
 
+## 5am. 2026-12-11 clef baseline placement
+
+- **A clef's vertical origin follows its declared staff line.** For pitched G,
+  F and C clefs, layout uses `staffTop + (staff.lines - clef.line) *
+  lineSpacing`, with the per-sign defaults G2, F4 and C3. Thus G2 sits on the
+  second line from the bottom, F4 on the second line from the top, and C3 on
+  the middle line. Percussion, TAB and no-clef symbols keep their prior center
+  placement. Clef glyph and pitch mappings are unchanged.
+- **Regression gate:** layout tests assert that each G2/F4/C3 symbol baseline
+  exactly equals the corresponding staff-line Y coordinate; the golden layout
+  and SVG hashes capture the corrected geometry.
+
 ## 6. Coverage notes (no open implementation gaps)
 
 - Grace notes are represented as zero-duration reduced heads before the main

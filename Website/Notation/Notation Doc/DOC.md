@@ -1753,3 +1753,19 @@ hi-hat, and checks the written pitch, notehead and stem. Cache keys:
 `notation-editor.js?v=b325945456cc`,
 `writer-notation-workspace.js?v=11914c33099c`,
 `writer-notation-workspace.css?v=71d3362810a2`.
+
+## 2026-12-11 — clef baseline follows its staff line
+
+Pitched clef glyphs now use their declared `Clef.line` to place the glyph
+baseline on the corresponding staff line. G2 is on the second line from the
+bottom, F4 on the second line from the top, and C3 remains on the middle line.
+Missing or invalid line values use the standard G2/F4/C3 defaults. Percussion,
+TAB and no-clef symbol placement is unchanged; glyph identities and
+pitch-to-staff mapping are unchanged.
+
+The layout regression test checks exact baseline-to-line equality for G2, F4
+and C3. Golden layout/SVG hashes were updated for the intentional geometry
+change, and the published browser bundle was rebuilt.
+
+Verification: `npm run verify` passes typecheck, build, browser bundle, and
+**219/219** Notation Engine tests.

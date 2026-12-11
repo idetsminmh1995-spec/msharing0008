@@ -98,6 +98,29 @@ test("clef and time are drawn at the start and only repeated when they change", 
   assert.ok(result.symbols.filter((symbol) => symbol.kind === "time" && symbol.measureIndex === 4).every((symbol) => symbol.systemIndex === 1));
 });
 
+test("clef baselines align with their declared staff lines", () => {
+  const clefs = [makeClef("G", 2), makeClef("F", 4), makeClef("C", 3)];
+  const staves = clefs.map((clef, index) => {
+    const measure = makeMeasure({
+      id: `clef-${clef.sign}`, number: "1",
+      attributes: makeAttributes({ clef, key: makeKey(0), time: makeTime(4, 4) }),
+      voices: [makeVoice({ id: `clef-v${index}`, number: 1, events: [] })],
+    });
+    return staff(`clef-s${index}`, index + 1, [measure], clef);
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "clefs", name: "Clefs", staves })]));
+  const glyphNames = { G: "gClef", F: "fClef", C: "cClef" };
+
+  for (const [index, clef] of clefs.entries()) {
+    const symbol = result.symbols.find((item) => item.kind === "clef" && item.glyphName === glyphNames[clef.sign]);
+    const targetStaff = result.staves.find((item) => item.staffNumber === index + 1);
+    assert.ok(symbol, `${clef.sign} clef symbol should be present`);
+    assert.ok(targetStaff, `${clef.sign} staff should be present`);
+    assert.equal(symbol.y, targetStaff.y + (targetStaff.lines - clef.line) * targetStaff.lineSpacing,
+      `${clef.sign} clef baseline should align with staff line ${clef.line} from the bottom`);
+  }
+});
+
 test("beams, ties, slurs, articulations, dynamics, and lyrics are laid out", () => {
   const measure = makeMeasure({
     id: "m1", number: "1", attributes,

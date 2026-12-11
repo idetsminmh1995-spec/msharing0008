@@ -649,7 +649,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
         let symbolX = measureX + 1;
         if (clefChanged) {
           const glyphName = clefGlyph(clef);
-          symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 2 * lineSpacing, glyphName });
+          const clefLine = clef?.line !== undefined && clef.line > 0
+            ? clef.line
+            : clef?.sign === "F" ? 4 : clef?.sign === "C" ? 3 : 2;
+          const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C"
+            ? staffTop + (entry.lines - clefLine) * lineSpacing
+            : staffTop + 2 * lineSpacing;
+          symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
           symbolX += metrics(glyphName).advanceWidth + 0.5;
         }
         if (keyChanged && key !== undefined && key.fifths !== 0) {
