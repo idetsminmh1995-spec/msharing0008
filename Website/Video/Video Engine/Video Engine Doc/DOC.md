@@ -41,9 +41,11 @@ list and Sound Engine playback.
 - `rasterizeSvg(svg, options)` is a bounded pure rasterizer for the engine's
   line/rect/path subset. It is a fallback for headless use, not the production
   Web renderer. Text marks report `TEXT_NOT_RASTERIZED`.
-- `createNotationVideoTimeline({ pages }, { secondsPerPage, durationSeconds })`
-  distributes pages across the clip. An empty page list returns
-  `durationSeconds: 0` and `MISSING_RENDER_SOURCE`.
+- `createNotationVideoTimeline({ pages, events }, { secondsPerPage, durationSeconds })`
+  uses score event times (`sourceId`/`eventId`) to place page changes when
+  they exist, and falls back to equal page slices otherwise. An empty page
+  list returns `durationSeconds: 0` and `MISSING_RENDER_SOURCE`.
+- `frameAtTime(timeline, seconds)` returns the frame that owns a time.
 
 ### `drum-visuals.js`
 
@@ -66,12 +68,26 @@ the strongest overlapping hit.
 Web preview and export call this same function at the export's own canvas
 size, so the notation is not scaled differently between them.
 
+### `video-session.js`
+
+`createExportSnapshot(options)` freezes the score pages, images, title,
+colors, meter/BPM, count mode, timeline, cursor events, duration and audio
+policy at the moment export starts. `composeSnapshotFrame(context, snapshot,
+seconds)` draws from that frozen object, so changing a form during an export
+cannot change the later frames. The snapshot also carries the shared start
+clock supplied by `recordCanvasVideo` and the audio mode (`required` or
+`optional`).
+
 ### `video-encoder.js`
 
-`recordCanvasVideo({ canvas, durationSeconds, drawAt, audioTrack, ... })`
-captures the canvas stream, adds the audio track, drives `requestAnimationFrame`,
-starts the audio callback and returns a `Blob`. `supportedVideoMimeType()`
-prefers VP9 and falls back to WebM.
+`recordCanvasVideo({ canvas, durationSeconds, drawAt, audioTrack, audioMode,
+signal, ... })` captures the canvas stream, adds the audio track, drives
+`requestAnimationFrame`, calls `onStart` with the shared start clock
+(`startedAt`, `audioContextTime`, `mimeType`) and returns a `Blob`.
+`supportedVideoMimeType()` tries VP9, then VP8, then plain WebM. A required
+audio track that is missing rejects with `AUDIO_TRACK_REQUIRED`; recorder
+errors, draw errors, constructor errors and `AbortSignal` cancellation reject
+the promise and stop engine-owned tracks and frame handles.
 
 ## Production flow
 
@@ -86,13 +102,13 @@ prefers VP9 and falls back to WebM.
 ## Verification
 
 ```sh
-cd "Website/Video/Video Engine/Video Engine" && node --test
+cd "Website/Video/Video Engine/Video Engine" && npm test
 node --test Website/Web/test-drum-visuals.test.mjs
 node Website/Web/test-create-video-browser.mjs
 node Website/Web/test-device-audio-check-browser.mjs
 ```
 
-Current results: Video Engine **13/13**, Web drum map **3/3**, Create Video
+Current results: Video Engine **21/21**, Web drum map **3/3**, Create Video
 browser check pass, device harness pass. The Create Video check records two
 pages with VP9 and Opus, a 54-second score-length clip, the red metadata
 borders and an uploaded blue logo read back from the exported frame.
@@ -106,8 +122,9 @@ borders and an uploaded blue logo read back from the exported frame.
 - `rasterizeSvg()` is a pure fallback; production uses the browser SVG decoder.
 - Real-device audio route, latency, battery and memory still require a
   physical device run of `Website/Web/Web/device-audio-check.html`.
-- Count Voice 1/2 and its volume controls are not wired to R2 yet; the COUNT
-  display is wired.
+- Count Voice 1/2 and its volume controls are not wired to R2 yet. The Plan
+  says a feature must not be shown before its mapping is confirmed, so the
+  non-functional Count Voice controls were removed; the COUNT display remains.
 
 ## 2026-12-06 — Video Preview notation is large enough to read
 
@@ -140,3 +157,43 @@ reserves six extra top units when its first measure carries a tempo, placing
 
 The browser preview on `drum-44-30.musicxml` still reports `previewInk: 34487`
 at 1920×1080. Cache key: `notation-engine-public.js?v=83dd2ff26e4a`.
+
+
+## 2026-12-06 — Export snapshot, score-timed pages and encoder hardening
+
+This pass started the Video Engine work from `Video Engine Plan/plan.md`.
+
+- **Immutable export snapshot.** `video-session.js` captures pages, images,
+  title/colors, meter/BPM, count mode, timeline, cursor events, duration and
+  audio policy when export begins. The Drum Studio export draws every frame
+  from that snapshot, so editing a form during recording cannot change the
+  clip.
+- **Score-driven page timing.** `createNotationVideoTimeline()` accepts the
+  Sound Engine event list and places a page change at the first event of that
+  page. A page with no event keeps the equal-page fallback. `frameAtTime()`
+  is the single time-to-frame lookup.
+- **Shared start clock.** `recordCanvasVideo()` calls `onStart` with
+  `startedAt`, `audioContextTime` and `mimeType`; the host passes the
+  `AudioContext` and starts Sound playback in that callback. A required audio
+  track that cannot be prepared now stops the export instead of silently
+  producing a silent clip.
+- **Encoder failure and cancellation.** VP9 → VP8 → WebM MIME fallback,
+  constructor/recorder/draw errors, `AbortSignal`, frame cancellation and
+  engine-track cleanup are covered. The Studio Cancel button aborts an
+  in-flight export without creating a download.
+- **Count Voice.** The Plan leaves the R2 voice mapping unconfirmed, so the
+  unwired Count Voice controls were removed rather than shown as a working
+  feature. The COUNT card is unchanged.
+- **Tests and setup.** Engine tests are **21/21**; Web drum map **3/3**; the
+  Create Video browser test passes with a 54-second VP9/Opus WebM at
+  1920×1080. Clean setup:
+  `cd Website/Notation/Notation Engine && npm ci && npm run build`,
+  `cd Website/Sound/Sound Engine && npm ci && npm run build`, then
+  `cd Website/Video/Video Engine/Video Engine && npm test`.
+  Cache keys: `drum-studio.js?v=893eff58e583`,
+  `notation-video-adapter.js?v=a02d8b6bc914`,
+  `video-encoder.js?v=23427023a4ed`,
+  `video-session.js?v=f8f08456fe16`.
+- **Still open:** physical Android/Chrome and iPhone/Safari export, audio
+  route/latency/battery/memory, and measured <100 ms A/V drift on real
+  devices.

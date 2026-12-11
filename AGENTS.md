@@ -1394,3 +1394,22 @@ commits stay local and must be reported as unpushed.
   semantic labels and reading order. `npm run verify` is **228/228** and
   `npm run release:check` passes Writer 19/19 and Video 13/13. The browser
   bundle key is `notation-engine-public.js?v=d6f7511f1e30`.
+
+- **2026-12-06 — Video Engine export snapshot, score-timed pages and encoder
+  hardening.** `Website/Video/Video Engine/Video Engine/video-session.js` adds
+  `createExportSnapshot()` and `composeSnapshotFrame()`; Drum Studio draws every
+  exported frame from that frozen snapshot, so form edits during recording do
+  not change the clip. `createNotationVideoTimeline()` now accepts the Sound
+  Engine event list and uses `sourceId`/`eventId` times for page changes,
+  falling back to equal page slices; `frameAtTime()` is the single time lookup.
+  `recordCanvasVideo()` tries VP9 → VP8 → WebM, reports constructor/recorder/
+  draw/stop-timeout errors, supports `AbortSignal`, calls `onStart` with the
+  shared `startedAt`/`audioContextTime`, and cleans engine tracks/frame handles.
+  Drum Studio requires audio, passes the `AudioContext` clock, and the Cancel
+  button aborts an in-flight export. Count Voice controls were removed because
+  the Plan still marks the R2 voice mapping unconfirmed. Tests: Video Engine
+  21/21, Web drum map 3/3, Create Video browser (54 s 1920×1080 VP9/Opus) and
+  device audio harness pass. Cache keys: `drum-studio.js?v=893eff58e583`,
+  `notation-video-adapter.js?v=a02d8b6bc914`,
+  `video-encoder.js?v=23427023a4ed`,
+  `video-session.js?v=f8f08456fe16`.

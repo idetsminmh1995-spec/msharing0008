@@ -2223,3 +2223,27 @@ event labels). Production pages now load
 `notation-engine-public.js?v=d6f7511f1e30`. The other Editor asset keys are
 unchanged. Verification: Notation Engine **228/228**, Writer **19/19**, Video
 **13/13**.
+
+## 2026-12-06 — Video Engine export snapshot and encoder hardening
+
+Drum Studio's export now builds an immutable `createExportSnapshot()` from the
+current score pages, images, title/colors, meter/BPM, count mode, timeline,
+cursor events and duration. Every exported frame is drawn by
+`composeSnapshotFrame()`, so changing a form while recording cannot alter the
+clip. Page changes use the Sound Engine event list (`createNotationVideoTimeline`
+with `events`), falling back to equal page slices when a page has no event.
+
+`recordCanvasVideo()` now tries VP9 → VP8 → WebM, reports constructor,
+recorder, draw and stop-timeout failures, supports `AbortSignal` cancellation
+and cleans engine-owned tracks and frame handles. The Studio passes a required
+audio track and the shared `AudioContext` start clock; a missing audio track
+stops the export instead of silently producing a silent clip. The Cancel
+button aborts an in-flight export. Count Voice controls were removed because
+the Plan still marks the R2 voice mapping as unconfirmed.
+
+Verification: Video Engine **21/21**, Web drum map **3/3**, Create Video
+browser test passes with a 54-second 1920×1080 VP9/Opus WebM. Cache keys:
+`drum-studio.js?v=893eff58e583`,
+`notation-video-adapter.js?v=a02d8b6bc914`,
+`video-encoder.js?v=23427023a4ed`,
+`video-session.js?v=f8f08456fe16`.

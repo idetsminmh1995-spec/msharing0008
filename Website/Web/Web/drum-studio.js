@@ -1,8 +1,9 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=fc0ec31757ab";
-import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=56e0b3f56a10";
+import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=a02d8b6bc914";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=f958fa00e86a";
 import { composeVideoFrame } from "./video-composition.js?v=cb99e8eec91b";
-import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
+import { recordCanvasVideo } from "./video-encoder.js?v=23427023a4ed";
+import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=f8f08456fe16";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -23,10 +24,6 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     titleTwoColor: page.querySelector("[data-field='title-two-color']"),
     brand: page.querySelector("[data-field='brand']"),
     model: page.querySelector("[data-field='model']"),
-    countVoice: page.querySelector("[data-field='count-voice']"),
-    countVoiceEnabled: page.querySelector("[data-field='count-voice-enabled']"),
-    countVoiceVolume: page.querySelector("[data-field='count-voice-volume']"),
-    countVoiceVolumeRange: page.querySelector("[data-field='count-voice-volume-range']"),
     soundModel: page.querySelector("[data-field='sound-model']"),
     soundModelVolume: page.querySelector("[data-field='sound-model-volume']"),
     soundModelVolumeRange: page.querySelector("[data-field='sound-model-volume-range']"),
@@ -66,11 +63,14 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   let currentNotationPages = null;
   let currentNotationImages = [];
   let currentCursorEvents = [];
+  let currentPlaybackEvents = [];
   let currentScoreDurationSeconds = 0;
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
   let soundAudioContext = null;
   let exportAudioDestination = null;
+  let exportController = null;
+  let exportEngine = null;
   let soundEngine = null;
   let soundLoadPromise = null;
 
@@ -148,6 +148,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     currentNotationPages = null;
     currentNotationImages = [];
     currentCursorEvents = [];
+    currentPlaybackEvents = [];
     currentScoreDurationSeconds = 0;
     if (preview.canvas) preview.canvas.dataset.pageCount = "0";
     drawPreviewFrame(0);
@@ -238,6 +239,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       } catch {
         currentScoreDurationSeconds = 0;
       }
+      currentPlaybackEvents = playback?.events ?? [];
       currentCursorEvents = buildCursorEvents(result.layout, playback?.events);
       previewDurationSeconds = Math.max(2.5, currentScoreDurationSeconds || 2.5);
       playbackElapsedSeconds = 0;
@@ -309,6 +311,8 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
     });
   };
 
+  const blobTypeLabel = (mimeType) => mimeType?.includes("vp9") ? "VP9 WebM" : mimeType?.includes("vp8") ? "VP8 WebM" : "WebM";
+
   const generateVideo = async () => {
     if (!currentNotationSvg) {
       if (status) status.textContent = "Choose a score file before generating a video.";
@@ -326,7 +330,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       const pages = currentNotationPages?.length ? currentNotationPages : [{ pageIndex: 0, svg: currentNotationSvg }];
       const sources = pages.map((page) => createNotationVideoSource({ render: { svg: page.svg } }));
       const duration = resolveVideoDuration(currentScoreDurationSeconds, { maxSeconds: 60 });
-      const timeline = createNotationVideoTimeline({ pages: sources }, { durationSeconds: duration.durationSeconds });
+      const timeline = createNotationVideoTimeline({ pages: sources, events: currentPlaybackEvents }, { durationSeconds: duration.durationSeconds });
       const images = currentNotationImages.length === pages.length
         ? currentNotationImages
         : await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
@@ -335,30 +339,56 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
       canvas.height = ratio.height;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("A 2D canvas is unavailable.");
-      const drawAt = (seconds) => {
-        const frame = timeline.frames.find((candidate) => seconds >= candidate.startSeconds && seconds < candidate.endSeconds) ?? timeline.frames[timeline.frames.length - 1];
-        const cursor = cursorAt(seconds);
-        const pageIndex = cursor?.pageIndex ?? frame?.pageIndex ?? 0;
-        drawVideoFrame(context, canvas.width, canvas.height, images[pageIndex], seconds, cursor);
-      };
+      const snapshot = createExportSnapshot({
+        width: canvas.width,
+        height: canvas.height,
+        ratioName: fields.ratio?.value || "16:9",
+        background: videoBackground(),
+        ink: videoInk(),
+        titleOne: fields.titleOne?.value || "Drum Performance",
+        titleTwo: fields.titleTwo?.value || "M Sharing",
+        titleOneSize: Number(fields.titleOneSize?.value) || 24,
+        titleTwoSize: Number(fields.titleTwoSize?.value) || 11,
+        titleOneColor: fields.titleOneColor?.value,
+        titleTwoColor: fields.titleTwoColor?.value,
+        meter: currentMeter,
+        bpm: currentBpm,
+        countMode: fields.count?.value,
+        durationSeconds: timeline.durationSeconds,
+        capped: duration.capped,
+        soundModel: selectedSoundModel(),
+        soundVolume: Number(fields.soundModelVolume?.value) || 80,
+        audioMode: "required",
+        pages: sources,
+        notationImages: images,
+        logoImage: currentLogoImage,
+        timeline,
+        cursorEvents: currentCursorEvents,
+      });
+      const drawAt = (seconds) => composeSnapshotFrame(context, snapshot, seconds);
       drawAt(0);
-      let exportEngine = null;
       try {
         exportEngine = await ensureSoundEngine();
         exportAudioDestination ??= soundAudioContext.createMediaStreamDestination();
         exportEngine.connectOutput(exportAudioDestination);
       } catch (audioError) {
-        if (status) status.textContent = `Video export will be silent: ${audioError?.message || "Sound Engine could not be prepared."}`;
+        throw new Error(`AUDIO_REQUIRED_UNAVAILABLE: ${audioError?.message || "Sound Engine could not be prepared."}`);
       }
       const audioTrack = exportAudioDestination?.stream.getAudioTracks()[0] ?? null;
+      if (!audioTrack) throw new Error("AUDIO_REQUIRED_UNAVAILABLE: The Sound Engine produced no audio track.");
+      exportController = new AbortController();
       const blob = await recordCanvasVideo({
         canvas,
-        durationSeconds: timeline.durationSeconds,
+        durationSeconds: snapshot.durationSeconds,
         drawAt,
         audioTrack,
-        onStart: () => {
+        audioMode: "required",
+        audioContext: soundAudioContext,
+        signal: exportController.signal,
+        onStart: ({ audioContextTime, mimeType }) => {
           if (exportEngine && currentNotationDocument) {
             exportEngine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
+            if (status) status.textContent = `Recording ${snapshot.durationSeconds.toFixed(1)}s at ${blobTypeLabel(mimeType)}${audioContextTime === null ? "" : " with a shared audio clock"}.`;
           }
         },
       });
@@ -369,13 +399,20 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
         download.disabled = false;
         download.dataset.videoUrl = generatedVideoUrl;
         download.dataset.videoName = `msharing-drum-${(fields.ratio?.value || "16:9").replace(":", "x")}.webm`;
-        download.dataset.videoDuration = duration.durationSeconds.toFixed(3);
+        download.dataset.videoDuration = snapshot.durationSeconds.toFixed(3);
+        download.dataset.videoType = blob.videoMimeType || "video/webm";
       }
-      const capNote = duration.capped ? ` Video is capped at ${duration.durationSeconds}s of a ${duration.scoreDurationSeconds.toFixed(1)}s score.` : "";
-      if (status) status.textContent = `${exportEngine ? "Video ready with audio. Download video is enabled." : "Video ready without audio. Download video is enabled."}${capNote}`;
+      const capNote = snapshot.capped ? ` Video is capped at ${snapshot.durationSeconds}s of a ${duration.scoreDurationSeconds.toFixed(1)}s score.` : "";
+      if (status) status.textContent = `Video ready with audio (${blobTypeLabel(blob.videoMimeType)}). Download video is enabled.${capNote}`;
     } catch (error) {
-      if (status) status.textContent = `Video export failed: ${error?.message || "unknown error"}`;
+      if (error?.name === "AbortError") {
+        if (status) status.textContent = "Video export cancelled. No download was created.";
+      } else if (status) {
+        status.textContent = `Video export failed: ${error?.message || "unknown error"}`;
+      }
     } finally {
+      exportController = null;
+      exportEngine?.stop();
       if (generate) generate.disabled = false;
     }
   };
@@ -438,9 +475,7 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   fields.color?.addEventListener("change", () => { void renderCurrentNotation(); });
   fields.titleOneSizeRange?.addEventListener("input", () => { if (fields.titleOneSize) fields.titleOneSize.value = fields.titleOneSizeRange.value; syncPreview(); });
   fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
-  fields.countVoiceVolumeRange?.addEventListener("input", () => { if (fields.countVoiceVolume) fields.countVoiceVolume.value = fields.countVoiceVolumeRange.value; syncPreview(); });
   fields.soundModelVolumeRange?.addEventListener("input", () => { if (fields.soundModelVolume) fields.soundModelVolume.value = fields.soundModelVolumeRange.value; syncPreview(); });
-  fields.countVoiceVolume?.addEventListener("input", () => { if (fields.countVoiceVolumeRange) fields.countVoiceVolumeRange.value = fields.countVoiceVolume.value; syncPreview(); });
   fields.soundModelVolume?.addEventListener("input", () => { if (fields.soundModelVolumeRange) fields.soundModelVolumeRange.value = fields.soundModelVolume.value; syncPreview(); });
   window.addEventListener("hashchange", showRoute);
 
@@ -645,6 +680,11 @@ import { recordCanvasVideo } from "./video-encoder.js?v=fa3a405982cd";
   });
 
   page.querySelector("[data-cancel-studio]")?.addEventListener("click", () => {
+    if (exportController) {
+      exportController.abort();
+      if (status) status.textContent = "Cancelling video export...";
+      return;
+    }
     window.location.hash = "";
     showRoute();
   });

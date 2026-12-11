@@ -103,7 +103,11 @@ try {
     };
     const eventGroups = (svg) => {
       const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
-      return [...doc.querySelectorAll('g[id^="event-"]')].map((group) => group.outerHTML);
+      // The video page can hold fewer measures than the editor page, so the
+      // page-local aria set size is not part of the note-shape parity check.
+      return [...doc.querySelectorAll('g[id^="event-"]')].map((group) => group.outerHTML
+        .replace(/ aria-posinset="[^"]*"/g, '')
+        .replace(/ aria-setsize="[^"]*"/g, ''));
     };
     const videoGroups = eventGroups(preview.pages[0].svg);
     const editorGroups = eventGroups(engine.renderPageSvg(editor.layout, 0, { glyphs, title: 'fixture' }));

@@ -264,6 +264,55 @@ function positive(value, fallback) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function eventTimeSeconds(event) {
+  const value = event?.timeSeconds ?? event?.startSeconds ?? event?.time;
+  return Number.isFinite(value) ? value : undefined;
+}
+
+function eventSourceId(event) {
+  return event?.sourceId ?? event?.eventId ?? event?.id;
+}
+
+function scorePageStarts(sources, events, durationSeconds, fallbackPageSeconds) {
+  const bySource = new Map();
+  let maxEventTime = 0;
+  for (const event of events) {
+    const sourceId = eventSourceId(event);
+    const time = eventTimeSeconds(event);
+    if (sourceId === undefined || time === undefined || time < 0) continue;
+    const current = bySource.get(sourceId);
+    if (current === undefined || time < current) bySource.set(sourceId, time);
+    maxEventTime = Math.max(maxEventTime, time);
+  }
+  const starts = [0];
+  let matched = false;
+  for (let index = 1; index < sources.length; index += 1) {
+    const ids = Array.isArray(sources[index]?.sourceIds) ? sources[index].sourceIds : [];
+    let first = undefined;
+    for (const id of ids) {
+      const time = bySource.get(id);
+      if (time !== undefined && (first === undefined || time < first)) first = time;
+    }
+    if (first === undefined) {
+      starts.push(undefined);
+      continue;
+    }
+    matched = true;
+    starts.push(Math.max(starts[index - 1], Math.min(first, durationSeconds)));
+  }
+  for (let index = 1; index < starts.length; index += 1) {
+    if (starts[index] === undefined) starts[index] = Math.min(durationSeconds, starts[index - 1] + fallbackPageSeconds);
+  }
+  return { starts, matched, maxEventTime };
+}
+
+export function frameAtTime(timeline, seconds) {
+  const frames = timeline?.frames ?? [];
+  if (frames.length === 0) return undefined;
+  const time = Math.max(0, Number(seconds) || 0);
+  return frames.find((frame) => time >= frame.startSeconds && time < frame.endSeconds) ?? frames[frames.length - 1];
+}
+
 export function createNotationVideoTimeline(input = {}, options = {}) {
   const diagnostics = [];
   const sources = Array.isArray(input) ? input : Array.isArray(input.pages) ? input.pages : Array.isArray(input.sources) ? input.sources : [];
@@ -272,17 +321,23 @@ export function createNotationVideoTimeline(input = {}, options = {}) {
   }
   const secondsPerPage = positive(options.secondsPerPage, 2.5);
   const requestedDuration = options.durationSeconds === undefined ? undefined : positive(options.durationSeconds, 0);
-  const pageSeconds = requestedDuration === undefined ? secondsPerPage : requestedDuration / Math.max(1, sources.length);
+  const fallbackDuration = Math.max(secondsPerPage, sources.length * secondsPerPage);
+  const events = Array.isArray(input.events) ? input.events : Array.isArray(input.playbackEvents) ? input.playbackEvents : [];
+  const fallbackPageSeconds = requestedDuration === undefined ? secondsPerPage : requestedDuration / Math.max(1, sources.length);
+  const scored = scorePageStarts(sources, events, requestedDuration ?? Number.POSITIVE_INFINITY, fallbackPageSeconds);
+  const durationSeconds = requestedDuration ?? (scored.matched ? Math.max(fallbackDuration, scored.maxEventTime + secondsPerPage) : fallbackDuration);
+  const starts = sources.length === 0 ? [] : scored.starts.map((start) => Math.max(0, Math.min(durationSeconds, start)));
+  if (starts.length > 0) starts[0] = 0;
+  for (let index = 1; index < starts.length; index += 1) starts[index] = Math.max(starts[index - 1], starts[index]);
   const pages = sources.map((source, index) => ({
     index,
-    startSeconds: index * pageSeconds,
-    endSeconds: index * pageSeconds + pageSeconds,
+    startSeconds: starts[index] ?? 0,
+    endSeconds: index + 1 < sources.length ? starts[index + 1] ?? durationSeconds : durationSeconds,
     width: positive(source?.width, DEFAULT_WIDTH),
     height: positive(source?.height, DEFAULT_HEIGHT),
     sourceIds: Array.isArray(source?.sourceIds) ? [...source.sourceIds] : [],
     source,
   }));
-  const durationSeconds = pages.length === 0 ? 0 : requestedDuration === undefined ? Math.max(pageSeconds, pages.length * pageSeconds) : requestedDuration;
   const frames = pages.map((page, index) => ({
     index,
     pageIndex: page.index,
@@ -291,10 +346,15 @@ export function createNotationVideoTimeline(input = {}, options = {}) {
     source: page.source,
     sourceIds: page.sourceIds,
   }));
-  if (pages.length > 0 && frames[frames.length - 1].endSeconds > durationSeconds) {
-    frames[frames.length - 1].endSeconds = durationSeconds;
-  }
-  return { durationSeconds, secondsPerPage: pageSeconds, pages, frames, diagnostics };
+  for (const frame of frames) frame.endSeconds = Math.max(frame.startSeconds, Math.min(durationSeconds, frame.endSeconds));
+  return {
+    durationSeconds: pages.length === 0 ? 0 : durationSeconds,
+    secondsPerPage,
+    timingSource: scored.matched ? "score" : "equal-pages",
+    pages,
+    frames,
+    diagnostics,
+  };
 }
 
 export function resolveVideoDuration(scoreDurationSeconds, options = {}) {
