@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=f958fa00e86a";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=4f4a3b1efe23";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=35c2794ccdca";
 import { toCanonicalScore } from "./writer-score-adapter.js?v=d109f796f206";
 import { readNotationFile } from "./notation-file.js?v=0715dc9f406b";
 
@@ -397,6 +397,22 @@ function render() {
 const A4_PAGE_WIDTH = 80;
 const A4_PAGE_HEIGHT = (A4_PAGE_WIDTH * 297) / 210;
 
+function entryCursorMarkup(layout, pageIndex) {
+  if (editorMode !== "note-entry" || selectedMeasureId === null) return "";
+  const measure = layout.measures.find((candidate) => candidate.measureId === selectedMeasureId && candidate.pageIndex === pageIndex);
+  if (measure === undefined) return "";
+  const ratio = insertionRatio === null ? 0 : Math.min(1, Math.max(0, insertionRatio));
+  const x = measure.x + 1 + ratio * Math.max(1, measure.width - 2);
+  const top = measure.y;
+  const bottom = measure.y + measure.height;
+  return `<g data-entry-cursor="true"><line x1="${x}" y1="${top}" x2="${x}" y2="${bottom}" stroke="#1d4ed8" stroke-width="0.18" stroke-linecap="round"/><path d="M${x - 0.22} ${top}h0.44" stroke="#1d4ed8" stroke-width="0.22" stroke-linecap="round"/></g>`;
+}
+
+function withEntryCursor(svg, layout, pageIndex) {
+  const cursor = entryCursorMarkup(layout, pageIndex);
+  return cursor === "" ? svg : svg.replace("</svg>", `${cursor}</svg>`);
+}
+
 function renderNotation() {
   if (!documentModel) return { title: "Untitled score", pages: [], sourceMap: [], state: "Waiting for a score" };
   if (glyphLibrary === null || notationEngine === null) {
@@ -412,12 +428,12 @@ function renderNotation() {
     });
     scoreSourceMap = rendered.sourceMap;
     currentLayout = rendered.layout;
-    const eventCount = rendered.sourceMap.length;
+    const eventCount = rendered.sourceMap.filter((entry) => !entry.sourceId.startsWith("measure-rest-")).length;
     const pages = view === "continuous"
-      ? [{ label: "Continuous notation", svg: notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }) }]
+      ? [{ label: "Continuous notation", svg: withEntryCursor(notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }), rendered.layout, 0) }]
       : rendered.layout.pages.map((page) => ({
         label: `Notation page ${page.index + 1} of ${rendered.layout.pages.length}`,
-        svg: notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }),
+        svg: withEntryCursor(notationEngine.renderPageSvg(rendered.layout, page.index, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }), rendered.layout, page.index),
       }));
     return {
       title: documentModel.title,
@@ -697,10 +713,19 @@ function addScoreMeasure() {
       },
     });
   }
-  if (applyToolbarCommands(commands, "Measure added through the Notation Engine.")) {
+  if (applyToolbarCommands(commands, "Bar added through the Notation Engine.")) {
     const firstStaff = documentModel.parts[0]?.staves[0];
     selectedMeasureId = firstStaff?.measures.at(-1)?.id ?? selectedMeasureId;
+    selectedVoiceId = null;
+    selectedSourceId = null;
+    insertionRatio = 0;
+    insertionYRatio = null;
+    insertionPitch = null;
+    lastEntry = null;
     render();
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-measure-id="${selectedMeasureId}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
   }
 }
 
@@ -774,7 +799,7 @@ function handleEditorControl(id) {
   if (id in durationByControl) {
     selectedDuration = durationByControl[id];
     editorMode = "note-entry";
-    status = `Note-entry duration is ${selectedDuration}; click a staff position to write a note.`;
+    status = `Note-entry duration is ${selectedDuration}; type A-G or click a staff position to write.`;
     updateWorkspace();
     return;
   }
@@ -788,7 +813,7 @@ function handleEditorControl(id) {
   if (id === "mode-note-entry" || id === "mode-select") {
     editorMode = id === "mode-note-entry" ? "note-entry" : "select";
     if (editorMode === "select") chordMode = false;
-    status = editorMode === "select" ? "Select mode is active; click a bar to select the whole bar or a note to select it." : "Note-entry mode is active; choose a duration, then click a staff position to write a note.";
+    status = editorMode === "select" ? "Select mode is active; click a bar to select the whole bar or a note to select it." : "Note-entry mode is active; type A-G or click a staff position, 1-7 change duration, R writes a rest, arrows move the cursor.";
     updateWorkspace();
     return;
   }
@@ -1206,7 +1231,66 @@ function restoreDraft() {
   }
 }
 
+const ENTRY_DURATION_KEYS = {
+  "1": "1/64", "2": "1/32", "3": "1/16", "4": "1/8", "5": "1/4", "6": "1/2", "7": "1/1", "0": "3/8",
+};
+
+function moveEntryCursor(direction) {
+  const target = selectedEditorTarget();
+  if (!target) return;
+  const length = measureLengthOf(target.measure);
+  const lengthValue = length.numerator / length.denominator;
+  const [numerator, denominator] = selectedDuration.split("/").map(Number);
+  const stepValue = lengthValue === 0 ? 0 : (numerator / denominator) / lengthValue;
+  insertionRatio = Math.min(1, Math.max(0, (insertionRatio ?? 0) + direction * stepValue));
+  selectedSourceId = null;
+  status = `Note-entry cursor at ${Math.round(insertionRatio * 100)}%. Type A-G to write, 1-7 to change duration, R for a rest.`;
+  updateWorkspace();
+}
+
+function enterPitchStep(step) {
+  const target = selectedEditorTarget();
+  if (!target) return;
+  const pitch = { step, alter: pendingAlter ?? 0, octave: pitchOctave };
+  insertionPitch = pitch;
+  const chord = chordMode && lastEntry !== null
+    && lastEntry.measureId === target.measure.id
+    && lastEntry.voiceId === target.voice.id;
+  insertEvent("note", {
+    duration: selectedDuration,
+    step,
+    octave: pitchOctave,
+    alter: pitch.alter,
+    ...(chord ? { onsetPosition: lastEntry.onsetPosition } : {}),
+  });
+}
+
 window.addEventListener("keydown", (event) => {
+  if (editorMode === "note-entry" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))) return;
+    if (event.key in ENTRY_DURATION_KEYS) {
+      selectedDuration = ENTRY_DURATION_KEYS[event.key];
+      status = `Note-entry duration is ${selectedDuration}; type A-G to write at the cursor.`;
+      updateWorkspace();
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      moveEntryCursor(event.key === "ArrowRight" ? 1 : -1);
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "r" || event.key === "R") {
+      insertEvent("rest", { duration: selectedDuration });
+      event.preventDefault();
+      return;
+    }
+    if (/^[a-gA-G]$/.test(event.key)) {
+      enterPitchStep(event.key.toUpperCase());
+      event.preventDefault();
+      return;
+    }
+  }
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   if (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))) return;
   if (event.key.toLowerCase() !== "z") return;

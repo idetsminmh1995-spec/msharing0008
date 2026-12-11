@@ -1373,3 +1373,12 @@ commits stay local and must be reported as unpushed.
   `dist/notation-engine.js`, `Website/Website/assets/*.js`,
   `API.md` and the cache-bust hashes in the HTML files are generated: take the
   remote side for conflicts and regenerate with `npm run build` / `npm run docs`.
+
+- **2026-12-06 — Add bar must stay in the first toolbar group.** The editor
+  header scrolls horizontally with its scrollbar hidden. On a narrow viewport
+  the old `add-measure` position sat beyond the visible area, so real pointer
+  clicks could not reach it even though a DOM `.click()` test passed. The
+  control now follows the mode buttons and is covered by a CDP
+  `Input.dispatchMouseEvent` test that clicks it twice and asserts two bars.
+  When testing a toolbar control, use a real pointer at its bounding box, not
+  only `element.click()`.

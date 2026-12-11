@@ -867,6 +867,28 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           });
         }
 
+        if (measure.multiMeasureRest === undefined && measure.voices.every((voice) => voice.events.length === 0)) {
+          const emptyVoice = measure.voices[0];
+          if (emptyVoice !== undefined) {
+            const restId = `measure-rest-${measure.id}`;
+            const restEvent = {
+              kind: "rest", id: restId, position: fraction(0, 1), duration: measureLength, writtenDuration: { base: 1, dots: 0 },
+            } as ScoreEvent;
+            eventModels.set(restId, {
+              event: restEvent, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: emptyVoice.id,
+              staffNumber: entry.staffNumber, voiceNumber: emptyVoice.number, measureIndex, percussion: entry.percussion,
+              ...(time === undefined ? {} : { time }),
+            });
+            const restLayout: EventLayout = {
+              sourceId: restId, eventId: restId, kind: "rest", partId: entry.partId, staffId: entry.staffId, measureId: measure.id,
+              voiceId: emptyVoice.id, staffNumber: entry.staffNumber, voiceNumber: emptyVoice.number, measureIndex, systemIndex, pageIndex,
+              x: eventLeft + contentWidth / 2, y: staffTop + 2 * lineSpacing, noteheads: [], restGlyph: "restWhole",
+              flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
+            };
+            events.push(restLayout);
+            eventLayouts.set(restId, restLayout);
+          }
+        }
         const voicePositions = new Map<string, Set<number>>();
         const voiceRanks = new Map<number, number>();
         [...measure.voices].sort((left, right) => left.number - right.number).forEach((voice, index) => voiceRanks.set(voice.number, index));

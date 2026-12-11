@@ -66,6 +66,18 @@ test("single staff layout places clef, time, notes, rests, stems, flags, and dot
   assert.deepEqual(result.diagnostics, []);
 });
 
+test("an empty measure draws one whole-measure rest", () => {
+  const empty = makeMeasure({ id: "empty", number: "1", attributes, voices: [makeVoice({ id: "ev", number: 1, events: [] })] });
+  const filled = makeMeasure({ id: "filled", number: "2", attributes, voices: [makeVoice({ id: "fv", number: 1, events: [makeNote({ id: "fn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [empty, filled])] })]));
+  const rests = result.events.filter((event) => event.measureId === "empty");
+  assert.equal(rests.length, 1);
+  assert.equal(rests[0].kind, "rest");
+  assert.equal(rests[0].restGlyph, "restWhole");
+  assert.equal(rests[0].sourceId, "measure-rest-empty");
+  assert.equal(result.events.filter((event) => event.measureId === "filled").length, 1);
+});
+
 test("grand staff keeps both staves in one system and aligns measures", () => {
   const treble = makeMeasure({ id: "tm", number: "1", attributes, voices: [makeVoice({ id: "tv", number: 1, events: [makeNote({ id: "tn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })] });
   const bass = makeMeasure({ id: "bm", number: "1", attributes: makeAttributes({ clef: makeClef("F", 4), key: makeKey(0), time: makeTime(4, 4) }), voices: [makeVoice({ id: "bv", number: 1, events: [makeNote({ id: "bn", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 3) })] })] });

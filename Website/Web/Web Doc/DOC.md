@@ -2143,9 +2143,9 @@ note's baseline, so all group lines sit at the same height.
 Verification: Notation Engine **218/218**, Writer workspace **19/19**, and
 `test-notation-open-browser.mjs` uses real CDP mouse clicks at the snare line,
 kick space and above-staff hi-hat and checks pitch, notehead and stem. Cache
-keys: `notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=325b97d2926f`,
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+keys: `notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-06 — Note entry writes on click; Select highlights one bar
@@ -2164,9 +2164,9 @@ workspace shows the bar highlight only when no individual event is selected.
 Verification: Notation Engine **218/218**, Writer workspace **19/19**, and
 `test-notation-open-browser.mjs` checks the staff-height highlight, direct
 Note-entry clicks, and the drum pitch/notehead/stem mapping. Cache keys:
-`notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=325b97d2926f`,
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-06 — Chord mode, and Note Entry / Select are exclusive
@@ -2186,7 +2186,30 @@ mode off.
 Verification: Notation Engine **219/219**, Writer workspace **19/19**, and
 `test-notation-open-browser.mjs` checks the exclusive pressed states, onset
 advance, and two chord notes sharing an onset. Cache keys:
-`notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=325b97d2926f`,
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.
+
+## 2026-12-06 — Note Entry cursor and keyboard writing; empty bars show a rest
+
+The Editor now shows a blue insertion cursor in Note Entry and accepts
+keyboard note writing: `A`-`G` write at the cursor, `1`-`7` select a duration
+(`0` is a dotted quarter), `R` writes a rest, and the arrow keys move the
+cursor by the current duration. Chord mode applies to keyboard entry as well.
+The cursor follows staff clicks and disappears in Select mode.
+
+Empty measures now show the engine's centred whole-measure rest, so a newly
+added bar reads as a real bar instead of a blank strip. **Add bar** appends a
+bar, selects it, puts the Note Entry cursor at its start and scrolls it into
+view; clicking it again appends another bar. The control now sits in the first
+toolbar group, so a narrow window does not leave it off-screen behind the
+toolbar's hidden horizontal scroll.
+
+Verification: Notation Engine **220/220**, Writer workspace **19/19**, and
+`test-notation-open-browser.mjs` covers repeated Add Bar, keyboard entry,
+cursor visibility and cursor movement. Cache keys:
+`notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.

@@ -8,6 +8,7 @@ const HEADER_CONTROLS = [
   { id: "mode-note-entry", label: "Note entry mode", glyph: editorSvg(`<path d="m4 17.8 10.9-11a2.1 2.1 0 0 1 3 3L6 21H3.5v-2.5Z" ${editorStroke}/><path d="m13.5 8.4 3 3" ${editorStroke}/>`), mode: "note-entry" },
   { id: "mode-select", label: "Select mode", glyph: editorSvg(`<path d="M12 3.2 18.6 10l-6.6 10.8L5.4 10Z" ${editorStroke}/><path d="M5.4 10h13.2M9.1 16h5.8M10 3.2h4" ${editorStroke}/>`), mode: "select" },
   { id: "mode-chord", label: "Chord mode: stack notes at the same position", glyph: editorSvg(`<ellipse cx="8" cy="9" rx="2.4" ry="1.8" ${editorStroke}/><ellipse cx="16" cy="7" rx="2.4" ry="1.8" ${editorStroke}/><path d="M10.4 9v8M18.4 7v8" ${editorStroke}/>`), toggle: "chord" },
+  { id: "add-measure", label: "Add bar", glyph: editorSvg(`<path d="M12 5v14M5 12h14" ${editorStroke}/>`), action: "add-measure" },
   { id: "note-64th", label: "Insert 64th note", glyph: editorGlyph("note64thUp"), glyphName: "note64thUp", duration: "1/64" },
   { id: "note-32nd", label: "Insert 32nd note", glyph: editorGlyph("note32ndUp"), glyphName: "note32ndUp", duration: "1/32" },
   { id: "note-16th", label: "Insert 16th note", glyph: editorGlyph("note16thUp"), glyphName: "note16thUp", duration: "1/16" },
@@ -32,7 +33,6 @@ const HEADER_CONTROLS = [
   { id: "slur", label: "Slur the latest two notes", ...bravuraGlyph("textTie"), action: "slur" },
   { id: "voice-1", label: "Select voice 1", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", voice: 1 },
   { id: "voice-2", label: "Select voice 2", glyph: editorGlyph("note8thUp"), glyphName: "note8thUp", voice: 2 },
-  { id: "add-measure", label: "Add measure", glyph: editorSvg(`<path d="M12 5v14M5 12h14" ${editorStroke}/>`), action: "add-measure" },
   { id: "settings", label: "Editor settings", glyph: editorSvg(`<path d="M12 3.5 14 4l.8 2 1.8.9 2-.7 1.3 1.8-.9 1.9.1 2.1 1.5 1.5-1 2-2.2-.1-1.5 1.4-.4 2.1h-2.4l-.8-2-1.9-.8-1.9.8-1.5-1.8.7-2-1-1.8-2-.7v-2.3l2.1-.6.9-1.9-.6-2 1.7-1.4 2 .7 1.8-.9.8-2.1Z" ${editorStroke}/><circle cx="12" cy="12" r="3" ${editorStroke}/>`), action: "settings" },
   { id: "undo", label: "Undo last edit", glyph: editorSvg(`<path d="M9.5 7 5 11.5 9.5 16" ${editorStroke}/><path d="M5 11.5h8.2a5.3 5.3 0 0 1 0 10.6H9" ${editorStroke}/>`), action: "undo" },
   { id: "redo", label: "Redo last edit", glyph: editorSvg(`<path d="m14.5 7 4.5 4.5-4.5 4.5" ${editorStroke}/><path d="M19 11.5h-8.2a5.3 5.3 0 0 0 0 10.6H15" ${editorStroke}/>`), action: "redo" },
@@ -40,7 +40,7 @@ const HEADER_CONTROLS = [
   { id: "view-continuous", label: "Continuous view", glyph: editorSvg(`<path d="M4 8h16M4 12h16M4 16h16" ${editorStroke}/>`), view: "continuous" },
 ];
 
-const HEADER_GROUP_SIZES = [3, 9, 5, 2, 4, 4, 2, 2, 2];
+const HEADER_GROUP_SIZES = [4, 9, 5, 2, 4, 4, 1, 2, 2];
 
 export function createNotationWorkspaceMarkup() {
   let controlIndex = 0;

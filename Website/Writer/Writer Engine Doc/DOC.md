@@ -461,9 +461,9 @@ the staff, while keeping the existing horizontal `ratio` unchanged.
 
 Verification: Writer workspace **19/19**; the Web Editor browser flow checks
 real clicks on a percussion staff. Cache keys:
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`,
-`notation-editor.js?v=325b97d2926f`.
+`notation-editor.js?v=32ee7fff623f`.
 
 ## 2026-12-06 — Note entry writes on click; Select highlights one bar
 
@@ -480,9 +480,9 @@ selection look large.
 
 Verification: Writer workspace **19/19**; the Web Editor browser flow covers
 both modes and the drum mapping. Cache keys:
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`,
-`notation-editor.js?v=325b97d2926f`.
+`notation-editor.js?v=32ee7fff623f`.
 
 ## 2026-12-06 — Chord mode, and Note Entry / Select are exclusive
 
@@ -496,6 +496,23 @@ as a selection.
 
 Verification: Writer workspace **19/19**; the Web Editor browser flow covers
 exclusive modes, onset advance and chord stacking. Cache keys:
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`,
-`notation-editor.js?v=325b97d2926f`.
+`notation-editor.js?v=32ee7fff623f`.
+
+## 2026-12-06 — Add bar label and the shared empty-measure rest
+
+The workspace's `add-measure` control is now labelled **Add bar** and moved
+into the first toolbar group, so a narrow viewport cannot hide it behind the
+toolbar's horizontal scroll. The Editor
+host selects the appended bar, resets the insertion cursor to its start and
+scrolls the new bar into view, so repeated Add bar calls always have a visible
+result. The Notation Engine renders one centred `restWhole` for an empty
+measure, which the Editor surface now shows.
+
+Verification: Writer workspace **19/19**; Notation Engine **220/220**; the Web
+Editor browser flow covers repeated Add bar and keyboard entry. Cache keys:
+`writer-notation-workspace.js?v=35c2794ccdca`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`,
+`notation-editor.js?v=32ee7fff623f`,
+`notation-engine-public.js?v=7432eefb95c3`.

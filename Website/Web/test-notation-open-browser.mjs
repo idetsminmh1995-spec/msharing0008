@@ -312,6 +312,11 @@ try {
     control('redo');
     await wait(160);
     const redone = measureCount();
+    control('add-measure');
+    await wait(160);
+    control('add-measure');
+    await wait(160);
+    const addedTwice = measureCount();
     control('mode-note-entry');
     await wait(80);
     control('note-quarter');
@@ -335,10 +340,27 @@ try {
     const selectPressed = document.querySelector('[data-editor-control="mode-select"]')?.getAttribute('aria-pressed') ?? '';
     control('mode-note-entry');
     await wait(80);
-    return { added, undone, redone, autoAdded, voices, restStatus, selectPressed };
+    return { added, undone, redone, addedTwice, autoAdded, voices, restStatus, selectPressed };
   })()`);
   assert.ok(barTools.added > barTools.undone, 'Add Measure must add a bar and Undo must remove it');
   assert.equal(barTools.redone, barTools.added, 'Redo must restore the added bar');
+  const addBarPointer = await (async () => {
+    const count = () => evaluate(`JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null').document.parts[0].staves[0].measures.length`);
+    const before = await count();
+    const point = await evaluate(`(() => {
+      const button = document.querySelector('[data-editor-control="add-measure"]');
+      const bounds = button.getBoundingClientRect();
+      return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+    })()`);
+    for (let index = 0; index < 2; index += 1) {
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    return { before, after: await count() };
+  })();
+  assert.equal(barTools.addedTwice, barTools.redone + 2, 'Add Measure must be callable again and again');
+  assert.equal(addBarPointer.after, addBarPointer.before + 2, 'pointer clicks must add bars repeatedly');
   assert.ok(barTools.autoAdded > barTools.redone, 'writing past a bar must append the next bar');
   assert.ok(barTools.voices >= 2, 'Voice 2 must add a second voice');
   assert.match(barTools.restStatus, /Rest inserted/);
@@ -445,6 +467,27 @@ try {
     };
     return { selectState, noteState, chordState, afterSelect, normal, afterNoteClick, chorded };
   })();
+  const keyboardEntry = await (async () => {
+    await createScore('piano', 'single-staff', 'Keyboard entry');
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const read = () => evaluate(`(() => {
+      const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
+      return (draft?.document?.parts ?? []).flatMap((part) => part.staves).flatMap((staff) => staff.measures).flatMap((measure) => measure.voices).flatMap((voice) => voice.events).map((event) => ({ onsetPosition: event.onsetPosition, pitch: event.pitch }));
+    })()`);
+    await evaluate(`document.querySelector('[data-editor-control="mode-note-entry"]').click()`);
+    await wait(80);
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }))`);
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }))`);
+    await wait(160);
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }))`);
+    await wait(160);
+    const afterKeys = await read();
+    const cursor = await evaluate(`Boolean(document.querySelector('[data-entry-cursor]'))`);
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`);
+    await wait(80);
+    const status = await evaluate(`document.querySelector('[data-editor-status]')?.textContent ?? ''`);
+    return { afterKeys, cursor, status };
+  })();
   assert.match(editorFlow.selected.status, /Measure 1 selected/);
   assert.equal(editorFlow.selected.events.length, 0, 'select mode must select the bar without writing a note');
   assert.equal(editorFlow.selected.selected, 1, 'select mode must highlight one whole bar');
@@ -460,6 +503,10 @@ try {
   assert.ok(editorFlow.beamed.events.every((event) => event.beamMarkers?.length > 0), 'the beam tool must mark every selected note');
   assert.ok(editorFlow.tupleted.events.slice(0, 3).every((event) => event.tuplet?.actual === 3), 'the tuplet tool must mark the first three notes');
   assert.ok(editorFlow.tied.events.some((event) => event.tieStart === true) && editorFlow.tied.events.some((event) => event.tieStop === true), 'the tie tool must tie matching notes');
+  assert.equal(keyboardEntry.afterKeys.length, 2, 'keyboard A-G must write notes at the cursor');
+  assert.deepEqual(keyboardEntry.afterKeys.map((event) => event.pitch), [{ step: 'C', alter: 0, octave: 4 }, { step: 'D', alter: 0, octave: 4 }], 'keyboard note entry must use the chosen pitch');
+  assert.equal(keyboardEntry.cursor, true, 'Note Entry must show its insertion cursor');
+  assert.match(keyboardEntry.status, /cursor/i, 'ArrowRight must move the Note Entry cursor');
   assert.equal(entryModes.selectState.select, 'true', 'Select mode must be the only active mode');
   assert.equal(entryModes.selectState.noteEntry, 'false', 'Select mode must release Note Entry mode');
   assert.equal(entryModes.selectState.duration, 'false', 'Select mode must not keep a Note Entry duration active');
@@ -477,7 +524,7 @@ try {
   assert.equal(entryModes.afterSelect.select, 'true', 'Select mode must be active after leaving Chord mode');
   assert.equal(entryModes.afterSelect.noteEntry, 'false', 'Select mode must still release Note Entry mode');
   assert.equal(entryModes.afterSelect.chord, 'false', 'Select mode must release Chord mode');
-  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping, entryModes }, null, 2));
+  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping, entryModes, keyboardEntry, addBarPointer }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

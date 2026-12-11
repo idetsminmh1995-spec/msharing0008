@@ -1749,9 +1749,9 @@ and the layout hash was updated for the added identity fields.
 Verification: Notation Engine **218/218** tests pass; the browser Editor test
 uses real CDP mouse clicks at the snare line, kick space and above-staff
 hi-hat, and checks the written pitch, notehead and stem. Cache keys:
-`notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=325b97d2926f`,
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-11 — clef baseline follows its staff line
@@ -1789,9 +1789,9 @@ Verification: Notation Engine **219/219**, Writer workspace **19/19**, and the
 Web Editor browser flow checks that Select highlights one staff-height bar,
 Note-entry clicks write notes without a bar highlight, and drum clicks keep
 their pitch, notehead and stem. Cache keys:
-`notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=325b97d2926f`,
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-06 — Chord mode, and Note Entry / Select are exclusive
@@ -1813,7 +1813,35 @@ their pitch, notehead and stem. Cache keys:
 Verification: Notation Engine **219/219**, Writer workspace **19/19**, and the
 Web Editor browser flow checks exclusive aria-pressed states, onset advance,
 and two chord notes sharing one onset. Cache keys:
-`notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=325b97d2926f`,
-`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.
+
+## 2026-12-06 — MuseScore-like note entry, empty-measure rests, repeatable Add Bar
+
+- **An empty measure now draws one whole-measure rest.** `layoutScore` emits a
+  synthetic rest at the measure centre when every voice is empty and the
+  measure is not a multi-measure rest. The rest uses `restWhole`, so a new bar
+  no longer looks like a blank gap. A measure with any note is unchanged.
+- **Note Entry has a visible insertion cursor.** The editor draws a blue
+  `data-entry-cursor` line at the current onset on the active staff. It moves
+  after each note, follows a staff click, and is absent in Select mode.
+- **Keyboard entry follows the same cursor.** `A`-`G` write the chosen pitch,
+  `1`-`7` choose 64th through whole (with `0` for a dotted quarter), `R`
+  writes a rest, and `ArrowLeft` / `ArrowRight` move by the current duration.
+  Chord mode keeps keyboard notes at the current onset.
+- **Add Bar is repeatable and reveals its result.** The action selects the new
+  final bar, places the cursor at its start, scrolls it into view, and is
+  labelled "Add bar". It sits in the first toolbar group so a narrow viewport
+  cannot hide it behind the toolbar's horizontal scroll. Repeated clicks
+  append repeated bars.
+
+Verification: Notation Engine **220/220** (including the new empty-measure
+layout test), Writer workspace **19/19**, and the Web Editor browser flow
+checks repeated Add Bar, keyboard entry (`C4`, `D4`), the visible cursor, and
+ArrowRight movement. Cache keys:
+`notation-engine-public.js?v=7432eefb95c3`,
+`notation-editor.js?v=32ee7fff623f`,
+`writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
