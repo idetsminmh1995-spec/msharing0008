@@ -381,6 +381,70 @@ try {
   assert.deepEqual(drumMapping.hiHat.pitch, { step: 'G', alter: 0, octave: 5 }, 'a click above the staff must write G5');
   assert.equal(drumMapping.hiHat.notehead, 'x', 'the hi-hat must use its x notehead');
   assert.equal(drumMapping.hiHat.stem, 'up', 'the hi-hat must keep its drum stem direction');
+  const entryModes = await (async () => {
+    await createScore('drums', 'drum-staff', 'Entry modes');
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const control = (id) => evaluate(`document.querySelector('[data-editor-control="${id}"]').click()`);
+    const pressed = (id) => evaluate(`document.querySelector('[data-editor-control="${id}"]')?.getAttribute('aria-pressed') ?? ''`);
+    const readEvents = () => evaluate(`(() => {
+      const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
+      return (draft?.document?.parts ?? []).flatMap((part) => part.staves).flatMap((staff) => staff.measures).flatMap((measure) => measure.voices).flatMap((voice) => voice.events).map((event) => ({ onsetPosition: event.onsetPosition, pitch: event.pitch }));
+    })()`);
+    const clickAt = async (xRatio, staffRatio) => {
+      const point = await evaluate(`(() => {
+        const hit = document.querySelector('[data-measure-hit]');
+        const bounds = hit.getBoundingClientRect();
+        const top = Number(hit.getAttribute('data-staff-ratio-top') ?? 0);
+        const height = Number(hit.getAttribute('data-staff-ratio-height') ?? 1);
+        return { x: bounds.left + bounds.width * ${xRatio}, y: bounds.top + bounds.height * (top + ${staffRatio} * height) };
+      })()`);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+      await wait(120);
+    };
+    await control('mode-select');
+    await wait(80);
+    const selectState = {
+      select: await pressed('mode-select'),
+      noteEntry: await pressed('mode-note-entry'),
+      duration: await pressed('note-quarter'),
+      chord: await pressed('mode-chord'),
+    };
+    await control('mode-note-entry');
+    await wait(80);
+    const noteState = {
+      select: await pressed('mode-select'),
+      noteEntry: await pressed('mode-note-entry'),
+      duration: await pressed('note-quarter'),
+    };
+    await control('note-quarter');
+    await wait(80);
+    await clickAt(0.25, 0.5);
+    await clickAt(0.25, 0.5);
+    const normal = await readEvents();
+    await evaluate(`document.querySelector('g[data-source-id]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await wait(120);
+    const afterNoteClick = await readEvents();
+    await control('mode-chord');
+    await wait(80);
+    const chordState = {
+      select: await pressed('mode-select'),
+      noteEntry: await pressed('mode-note-entry'),
+      chord: await pressed('mode-chord'),
+    };
+    await clickAt(0.25, 0.25);
+    await clickAt(0.25, 0.75);
+    const chorded = await readEvents();
+    await control('mode-select');
+    await wait(80);
+    const afterSelect = {
+      select: await pressed('mode-select'),
+      noteEntry: await pressed('mode-note-entry'),
+      chord: await pressed('mode-chord'),
+    };
+    return { selectState, noteState, chordState, afterSelect, normal, afterNoteClick, chorded };
+  })();
   assert.match(editorFlow.selected.status, /Measure 1 selected/);
   assert.equal(editorFlow.selected.events.length, 0, 'select mode must select the bar without writing a note');
   assert.equal(editorFlow.selected.selected, 1, 'select mode must highlight one whole bar');
@@ -396,7 +460,24 @@ try {
   assert.ok(editorFlow.beamed.events.every((event) => event.beamMarkers?.length > 0), 'the beam tool must mark every selected note');
   assert.ok(editorFlow.tupleted.events.slice(0, 3).every((event) => event.tuplet?.actual === 3), 'the tuplet tool must mark the first three notes');
   assert.ok(editorFlow.tied.events.some((event) => event.tieStart === true) && editorFlow.tied.events.some((event) => event.tieStop === true), 'the tie tool must tie matching notes');
-  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping }, null, 2));
+  assert.equal(entryModes.selectState.select, 'true', 'Select mode must be the only active mode');
+  assert.equal(entryModes.selectState.noteEntry, 'false', 'Select mode must release Note Entry mode');
+  assert.equal(entryModes.selectState.duration, 'false', 'Select mode must not keep a Note Entry duration active');
+  assert.equal(entryModes.selectState.chord, 'false', 'Select mode must release Chord mode');
+  assert.equal(entryModes.noteState.noteEntry, 'true', 'Note Entry mode must be active after choosing it');
+  assert.equal(entryModes.noteState.select, 'false', 'Note Entry mode must release Select mode');
+  assert.equal(entryModes.normal.length, 2, 'two note-entry clicks must write two notes');
+  assert.notDeepEqual(entryModes.normal[0].onsetPosition, entryModes.normal[1].onsetPosition, 'a note-entry click must advance to the next position');
+  assert.equal(entryModes.afterNoteClick.length, 3, 'clicking an existing note in Note Entry must write the next note');
+  assert.deepEqual(entryModes.afterNoteClick.at(-1).onsetPosition, { numerator: 3, denominator: 4 }, 'clicking a note must advance to the next free onset');
+  assert.equal(entryModes.chordState.chord, 'true', 'Chord mode must become active');
+  assert.equal(entryModes.chordState.noteEntry, 'true', 'Chord mode must be held with Note Entry mode');
+  assert.equal(entryModes.chordState.select, 'false', 'Chord mode must not activate Select mode');
+  assert.deepEqual(entryModes.chorded.at(-2).onsetPosition, entryModes.chorded.at(-1).onsetPosition, 'Chord mode must keep both notes at the same position');
+  assert.equal(entryModes.afterSelect.select, 'true', 'Select mode must be active after leaving Chord mode');
+  assert.equal(entryModes.afterSelect.noteEntry, 'false', 'Select mode must still release Note Entry mode');
+  assert.equal(entryModes.afterSelect.chord, 'false', 'Select mode must release Chord mode');
+  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping, entryModes }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

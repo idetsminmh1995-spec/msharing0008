@@ -2144,8 +2144,8 @@ Verification: Notation Engine **218/218**, Writer workspace **19/19**, and
 `test-notation-open-browser.mjs` uses real CDP mouse clicks at the snare line,
 kick space and above-staff hi-hat and checks pitch, notehead and stem. Cache
 keys: `notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=6a035d557517`,
-`writer-notation-workspace.js?v=b1b5c0166dde`,
+`notation-editor.js?v=325b97d2926f`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-06 — Note entry writes on click; Select highlights one bar
@@ -2165,6 +2165,28 @@ Verification: Notation Engine **218/218**, Writer workspace **19/19**, and
 `test-notation-open-browser.mjs` checks the staff-height highlight, direct
 Note-entry clicks, and the drum pitch/notehead/stem mapping. Cache keys:
 `notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=6a035d557517`,
-`writer-notation-workspace.js?v=b1b5c0166dde`,
+`notation-editor.js?v=325b97d2926f`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.
+
+## 2026-12-06 — Chord mode, and Note Entry / Select are exclusive
+
+Select mode and Note Entry mode are now mutually exclusive in the toolbar:
+selecting one clears the other, and the duration buttons only show as active
+while Note Entry is active. In Note Entry, writing a note advances the
+insertion position to the next duration slot; the status reports the next
+position. Clicking an existing note in Note Entry writes after it instead of
+selecting it; Select mode is for selection.
+
+**Chord mode** is the new companion toggle. Hold it with Note Entry to keep
+writing notes at the current position instead of advancing, so several drum
+hits or chord tones can share one onset. Selecting Select mode turns Chord
+mode off.
+
+Verification: Notation Engine **219/219**, Writer workspace **19/19**, and
+`test-notation-open-browser.mjs` checks the exclusive pressed states, onset
+advance, and two chord notes sharing an onset. Cache keys:
+`notation-engine-public.js?v=c6f2f96244be`,
+`notation-editor.js?v=325b97d2926f`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.

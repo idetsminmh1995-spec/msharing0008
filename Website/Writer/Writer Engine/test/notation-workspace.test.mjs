@@ -24,21 +24,21 @@ for (const [sourceName, publishedName] of [
   });
 }
 
-test("Editor Header renders the established 32 controls enabled in order after Back", () => {
+test("Editor Header renders the established 33 controls enabled in order after Back", () => {
   const markup = createNotationWorkspaceMarkup();
   const headerStart = markup.indexOf('<header class="writer-editor-header"');
   const headerEnd = markup.indexOf("</header>", headerStart) + "</header>".length;
   assert.ok(headerStart >= 0, "Editor Header should render");
   const header = markup.slice(headerStart, headerEnd);
   const ids = [
-    "mode-note-entry", "mode-select",
+    "mode-note-entry", "mode-select", "mode-chord",
     "note-64th", "note-32nd", "note-16th", "note-eighth", "note-quarter", "note-half", "note-whole", "note-dotted-quarter", "rest",
     "accidental-double-flat", "accidental-flat", "accidental-natural", "accidental-sharp", "accidental-double-sharp",
     "tie", "beam", "marcato", "accent", "tenuto", "staccato", "tuplet-3-2", "slur", "voice-1", "voice-2", "add-measure", "settings", "undo", "redo",
     "view-page", "view-continuous",
   ];
   assert.deepEqual([...header.matchAll(/data-editor-control="([^"]+)"/g)].map(([, id]) => id), ids);
-  assert.equal((header.match(/<button class="writer-editor-header__control/g) || []).length, 32);
+  assert.equal((header.match(/<button class="writer-editor-header__control/g) || []).length, 33);
   assert.ok(header.indexOf("data-editor-header-back") < header.indexOf(`data-editor-control="${ids[0]}"`));
   assert.doesNotMatch(header, /\sdisabled(?:\s|>)/, "Header controls must be enabled until history state is applied");
   assert.match(header, /data-editor-settings/);

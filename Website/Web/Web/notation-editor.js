@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=f958fa00e86a";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=b1b5c0166dde";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=4f4a3b1efe23";
 import { toCanonicalScore } from "./writer-score-adapter.js?v=d109f796f206";
 import { readNotationFile } from "./notation-file.js?v=0715dc9f406b";
 
@@ -61,6 +61,8 @@ let insertionYRatio = null;
 let insertionPitch = null;
 let currentLayout = null;
 let editorMode = "note-entry";
+let chordMode = false;
+let lastEntry = null;
 let pitchStep = "G";
 let pitchOctave = 4;
 
@@ -106,6 +108,32 @@ editor = mountNotationWorkspace(workspaceRoot, {
   onTransport: (action) => handleTransport(action),
   onSourceSelect: (sourceId) => {
     const location = findEventLocation(sourceId);
+    if (editorMode === "note-entry" && location) {
+      const pitch = location.event.kind === "note"
+        ? location.event.pitch
+        : location.event.kind === "chord" ? location.event.pitches?.[0] : null;
+      if (pitch !== null && pitch !== undefined) {
+        const onset = location.event.onsetPosition || timingPosition(0, 1);
+        const next = addTimingPositions(onset, effectiveTimingDuration(location.event.duration, location.event.tuplet));
+        selectedMeasureId = location.measure.id;
+        selectedVoiceId = location.voice.id;
+        selectedVoiceNumber = location.voice.number;
+        selectedSourceId = null;
+        insertionRatio = chordMode ? null : onsetRatio(next, location.measure);
+        insertionYRatio = null;
+        insertionPitch = pitch;
+        insertEvent("note", {
+          measureId: location.measure.id,
+          voiceId: location.voice.id,
+          duration: selectedDuration,
+          ...(chordMode ? { onsetPosition: onset } : {}),
+          step: pitch.step,
+          octave: pitch.octave,
+          alter: pitch.alter,
+        });
+        return;
+      }
+    }
     selectedSourceId = sourceId;
     insertionRatio = null;
     insertionYRatio = null;
@@ -133,9 +161,19 @@ editor = mountNotationWorkspace(workspaceRoot, {
     insertionPitch = null;
     if (editorMode === "note-entry") {
       if (voice === undefined) return;
-      insertEvent("note", { measureId: location.measure.id, voiceId: voice.id, duration: selectedDuration });
+      const chord = chordMode && lastEntry !== null
+        && lastEntry.measureId === location.measure.id
+        && lastEntry.voiceId === voice.id;
+      if (chord) insertionRatio = lastEntry.ratio;
+      insertEvent("note", {
+        measureId: location.measure.id,
+        voiceId: voice.id,
+        duration: selectedDuration,
+        ...(chord ? { onsetPosition: lastEntry.onsetPosition } : {}),
+      });
       return;
     }
+    chordMode = false;
     status = `Measure ${location.measure.number} selected${insertionRatio === null ? "" : ` at ${Math.round(insertionRatio * 100)}%`}.`;
     updateWorkspace();
   },
@@ -335,6 +373,12 @@ function insertionOnset(measure, ratio, eventDuration, events = []) {
   return null;
 }
 
+function onsetRatio(onset, measure) {
+  const length = measureLengthOf(measure);
+  const lengthValue = length.numerator / length.denominator;
+  return lengthValue === 0 ? 0 : (onset.numerator / onset.denominator) / lengthValue;
+}
+
 function occupiedBy(events, onset, eventDuration) {
   const end = addTimingPositions(onset, eventDuration);
   return events.some((event) => {
@@ -393,6 +437,7 @@ function updateWorkspace() {
   selectedLocations();
   editor.setState({
     editorMode,
+    chordMode,
     selectedDuration,
     pendingAlter,
     selectedVoiceNumber,
@@ -548,12 +593,23 @@ function insertEvent(kind, selection) {
   history = result.history;
   documentModel = history.present;
   diagnostics = [];
-  selectedSourceId = event.id;
   selectedMeasureId = target.measure.id;
   selectedVoiceId = target.voice.id;
   selectedVoiceNumber = target.voice.number;
-  insertionRatio = null;
-  status = `${kind === "rest" ? "Rest" : `Note ${step}${octaveText}`} inserted in measure ${target.measure.number} through the Notation Engine.`;
+  const currentRatio = onsetRatio(cursor, target.measure);
+  const nextRatio = onsetRatio(addTimingPositions(cursor, eventDuration), target.measure);
+  lastEntry = { measureId: target.measure.id, voiceId: target.voice.id, onsetPosition: cursor, ratio: currentRatio };
+  if (editorMode === "note-entry") {
+    selectedSourceId = null;
+    insertionRatio = chordMode ? currentRatio : (nextRatio <= 1 ? nextRatio : null);
+  } else {
+    selectedSourceId = event.id;
+    insertionRatio = null;
+  }
+  const nextText = editorMode === "note-entry" && !chordMode && nextRatio <= 1
+    ? ` Next note at ${Math.round(nextRatio * 100)}%.`
+    : chordMode ? " Chord mode keeps the next note at this position." : "";
+  status = `${kind === "rest" ? "Rest" : `Note ${step}${octaveText}`} inserted in measure ${target.measure.number} through the Notation Engine.${nextText}`;
   pendingAlter = null;
   persistDraft();
   render();
@@ -722,8 +778,16 @@ function handleEditorControl(id) {
     updateWorkspace();
     return;
   }
+  if (id === "mode-chord") {
+    chordMode = !chordMode;
+    if (chordMode) editorMode = "note-entry";
+    status = chordMode ? "Chord mode is on; click the staff to stack notes at the current position." : "Chord mode is off; each note advances to the next position.";
+    updateWorkspace();
+    return;
+  }
   if (id === "mode-note-entry" || id === "mode-select") {
     editorMode = id === "mode-note-entry" ? "note-entry" : "select";
+    if (editorMode === "select") chordMode = false;
     status = editorMode === "select" ? "Select mode is active; click a bar to select the whole bar or a note to select it." : "Note-entry mode is active; choose a duration, then click a staff position to write a note.";
     updateWorkspace();
     return;

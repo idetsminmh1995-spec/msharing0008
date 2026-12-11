@@ -461,9 +461,9 @@ the staff, while keeping the existing horizontal `ratio` unchanged.
 
 Verification: Writer workspace **19/19**; the Web Editor browser flow checks
 real clicks on a percussion staff. Cache keys:
-`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`,
-`notation-editor.js?v=6a035d557517`.
+`notation-editor.js?v=325b97d2926f`.
 
 ## 2026-12-06 — Note entry writes on click; Select highlights one bar
 
@@ -480,6 +480,22 @@ selection look large.
 
 Verification: Writer workspace **19/19**; the Web Editor browser flow covers
 both modes and the drum mapping. Cache keys:
-`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`,
-`notation-editor.js?v=6a035d557517`.
+`notation-editor.js?v=325b97d2926f`.
+
+## 2026-12-06 — Chord mode, and Note Entry / Select are exclusive
+
+`notation-workspace.js` now exposes `mode-chord` as a toggle held with Note
+Entry. The workspace reports only one primary mode as pressed: Select clears
+Note Entry, Note Entry clears Select, and duration controls are active only
+while Note Entry is active. `chordMode` is passed through `setState` so the
+host can keep the next note at the current onset instead of advancing. The
+host also treats a note click in Note Entry as "write after this note", not
+as a selection.
+
+Verification: Writer workspace **19/19**; the Web Editor browser flow covers
+exclusive modes, onset advance and chord stacking. Cache keys:
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`,
+`notation-editor.js?v=325b97d2926f`.

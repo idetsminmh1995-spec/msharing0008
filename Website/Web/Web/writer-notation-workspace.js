@@ -7,6 +7,7 @@ const bravuraGlyph = (name) => ({ glyph: editorGlyph(name), glyphName: name });
 const HEADER_CONTROLS = [
   { id: "mode-note-entry", label: "Note entry mode", glyph: editorSvg(`<path d="m4 17.8 10.9-11a2.1 2.1 0 0 1 3 3L6 21H3.5v-2.5Z" ${editorStroke}/><path d="m13.5 8.4 3 3" ${editorStroke}/>`), mode: "note-entry" },
   { id: "mode-select", label: "Select mode", glyph: editorSvg(`<path d="M12 3.2 18.6 10l-6.6 10.8L5.4 10Z" ${editorStroke}/><path d="M5.4 10h13.2M9.1 16h5.8M10 3.2h4" ${editorStroke}/>`), mode: "select" },
+  { id: "mode-chord", label: "Chord mode: stack notes at the same position", glyph: editorSvg(`<ellipse cx="8" cy="9" rx="2.4" ry="1.8" ${editorStroke}/><ellipse cx="16" cy="7" rx="2.4" ry="1.8" ${editorStroke}/><path d="M10.4 9v8M18.4 7v8" ${editorStroke}/>`), toggle: "chord" },
   { id: "note-64th", label: "Insert 64th note", glyph: editorGlyph("note64thUp"), glyphName: "note64thUp", duration: "1/64" },
   { id: "note-32nd", label: "Insert 32nd note", glyph: editorGlyph("note32ndUp"), glyphName: "note32ndUp", duration: "1/32" },
   { id: "note-16th", label: "Insert 16th note", glyph: editorGlyph("note16thUp"), glyphName: "note16thUp", duration: "1/16" },
@@ -39,7 +40,7 @@ const HEADER_CONTROLS = [
   { id: "view-continuous", label: "Continuous view", glyph: editorSvg(`<path d="M4 8h16M4 12h16M4 16h16" ${editorStroke}/>`), view: "continuous" },
 ];
 
-const HEADER_GROUP_SIZES = [2, 9, 5, 2, 4, 4, 2, 2, 2];
+const HEADER_GROUP_SIZES = [3, 9, 5, 2, 4, 4, 2, 2, 2];
 
 export function createNotationWorkspaceMarkup() {
   let controlIndex = 0;
@@ -51,10 +52,11 @@ export function createNotationWorkspaceMarkup() {
         const durationAttribute = control.duration ? ` data-editor-duration="${control.duration}"` : "";
         const alterAttribute = Number.isInteger(control.alter) ? ` data-editor-alter="${control.alter}"` : "";
         const modeAttribute = control.mode ? ` data-editor-mode="${control.mode}"` : "";
+        const toggleAttribute = control.toggle ? ` data-editor-toggle="${control.toggle}"` : "";
         const voiceAttribute = control.voice ? ` data-editor-voice="${control.voice}"` : "";
         const viewAttribute = control.view ? ` data-editor-view="${control.view}"` : "";
         const glyphAttribute = control.glyphName ? ` data-glyph="${control.glyphName}"` : "";
-        return `<button class="writer-editor-header__control${referenceHighlight}" type="button" data-editor-control="${control.id}"${durationAttribute}${alterAttribute}${modeAttribute}${voiceAttribute}${viewAttribute}${glyphAttribute} aria-label="${control.label}" title="${control.label}" aria-pressed="false">${control.glyph}</button>`;
+        return `<button class="writer-editor-header__control${referenceHighlight}" type="button" data-editor-control="${control.id}"${durationAttribute}${alterAttribute}${modeAttribute}${toggleAttribute}${voiceAttribute}${viewAttribute}${glyphAttribute} aria-label="${control.label}" title="${control.label}" aria-pressed="false">${control.glyph}</button>`;
       }).join("")}
     </span>`).join("");
   return `
@@ -168,7 +170,7 @@ export function mountNotationWorkspace(root, handlers = {}) {
   const applySelection = () => {
     const measureId = currentState.selectedMeasureId;
     const sourceId = currentState.selectedSourceId;
-    const barSelected = sourceId === null || sourceId === undefined;
+    const barSelected = (sourceId === null || sourceId === undefined) && currentState.editorMode !== "note-entry";
     for (const element of scorePages.querySelectorAll("[data-measure-highlight]")) {
       if (barSelected && measureId !== null && measureId !== undefined && element.getAttribute("data-measure-id") === measureId) element.setAttribute("data-selected", "true");
       else element.removeAttribute("data-selected");
@@ -184,8 +186,10 @@ export function mountNotationWorkspace(root, handlers = {}) {
     for (const button of root.querySelectorAll("[data-editor-control]")) {
       const isActive = button.dataset.editorMode
         ? button.dataset.editorMode === state.editorMode
+        : button.dataset.editorToggle === "chord"
+          ? state.chordMode === true && state.editorMode === "note-entry"
         : button.dataset.editorDuration
-          ? button.dataset.editorDuration === state.selectedDuration
+          ? state.editorMode === "note-entry" && button.dataset.editorDuration === state.selectedDuration
           : button.dataset.editorAlter !== undefined
             ? state.pendingAlter !== null && state.pendingAlter !== undefined && Number(button.dataset.editorAlter) === state.pendingAlter
             : button.dataset.editorVoice

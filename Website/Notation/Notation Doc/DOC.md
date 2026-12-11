@@ -1750,8 +1750,8 @@ Verification: Notation Engine **218/218** tests pass; the browser Editor test
 uses real CDP mouse clicks at the snare line, kick space and above-staff
 hi-hat, and checks the written pitch, notehead and stem. Cache keys:
 `notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=6a035d557517`,
-`writer-notation-workspace.js?v=b1b5c0166dde`,
+`notation-editor.js?v=325b97d2926f`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-11 — clef baseline follows its staff line
@@ -1790,6 +1790,30 @@ Web Editor browser flow checks that Select highlights one staff-height bar,
 Note-entry clicks write notes without a bar highlight, and drum clicks keep
 their pitch, notehead and stem. Cache keys:
 `notation-engine-public.js?v=c6f2f96244be`,
-`notation-editor.js?v=6a035d557517`,
-`writer-notation-workspace.js?v=b1b5c0166dde`,
+`notation-editor.js?v=325b97d2926f`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.
+
+## 2026-12-06 — Chord mode, and Note Entry / Select are exclusive
+
+- **Only one primary mode is active.** Choosing Select releases Note Entry,
+  and choosing Note Entry releases Select. A duration control is active only
+  while Note Entry is the active mode, so Select never leaves a note-entry
+  duration lit.
+- **Note Entry advances.** After a note is written, the insertion position
+  moves to the next duration slot. The status reports the next position, and
+  the next click at the same staff position writes the following note.
+  Clicking an existing note in Note Entry writes after it; it does not select
+  the note (Select mode is for selection).
+- **Chord mode** is the named companion mode. It is held together with Note
+  Entry and keeps every following note at the current position, so a kick,
+  snare or cymbal can be stacked as a chord. Choosing Select turns Chord mode
+  off.
+
+Verification: Notation Engine **219/219**, Writer workspace **19/19**, and the
+Web Editor browser flow checks exclusive aria-pressed states, onset advance,
+and two chord notes sharing one onset. Cache keys:
+`notation-engine-public.js?v=c6f2f96244be`,
+`notation-editor.js?v=325b97d2926f`,
+`writer-notation-workspace.js?v=4f4a3b1efe23`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
