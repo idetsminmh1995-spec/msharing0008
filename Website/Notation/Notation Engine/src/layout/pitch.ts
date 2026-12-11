@@ -27,6 +27,18 @@ export function staffY(value: Pitch, clef: Clef | undefined, staffTop: number, s
   return staffTop + 4 * lineSpacing - staffStep(value, clef) * lineSpacing;
 }
 
+const PITCH_STEPS: readonly PitchStep[] = ["C", "D", "E", "F", "G", "A", "B"];
+
+/** The written pitch at a staff-space position, for click-to-note entry. */
+export function pitchAtStaffY(y: number, clef: Clef | undefined, staffTop: number, staffHeight: number, fifths = 0): Pitch {
+  const lineSpacing = staffHeight > 0 ? staffHeight / 4 : 1;
+  const steps = Math.round(((staffTop + 4 * lineSpacing - y) / lineSpacing) * 2);
+  const diatonic = clefBottomDiatonic(clef) + steps;
+  const octave = Math.floor(diatonic / 7);
+  const step = PITCH_STEPS[((diatonic % 7) + 7) % 7]!;
+  return { step, alter: keyAlterForStep(step, fifths), octave };
+}
+
 export function clefGlyph(clef: Clef | undefined): string {
   switch (clef?.sign) {
     case "F": return "fClef";

@@ -141,11 +141,16 @@ export function mountNotationWorkspace(root, handlers = {}) {
     if (measure && scorePages.contains(measure)) {
       const bounds = measure.getBoundingClientRect();
       const ratio = bounds.width > 0 ? (event.clientX - bounds.left) / bounds.width : 0;
+      const hitRatio = bounds.height > 0 ? (event.clientY - bounds.top) / bounds.height : null;
+      const staffTopRatio = Number(measure.getAttribute("data-staff-ratio-top") ?? 0);
+      const staffHeightRatio = Number(measure.getAttribute("data-staff-ratio-height") ?? 1);
+      const verticalRatio = hitRatio === null || !(staffHeightRatio > 0) ? null : (hitRatio - staffTopRatio) / staffHeightRatio;
       handlers.onMeasureSelect?.({
         measureId: measure.getAttribute("data-measure-id"),
         partId: measure.getAttribute("data-part-id"),
         staffNumber: Number(measure.getAttribute("data-staff-number")),
         ratio,
+        verticalRatio,
       });
       return;
     }

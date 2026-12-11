@@ -16317,6 +16317,7 @@ var MSharingNotationEngine = (() => {
     parseEndingNumbers: () => parseEndingNumbers,
     parseXml: () => parseXml,
     pitch: () => pitch,
+    pitchAtStaffY: () => pitchAtStaffY,
     pitchName: () => pitchName,
     profileForInstrumentName: () => profileForInstrumentName,
     profileForMidiProgram: () => profileForMidiProgram,
@@ -17015,6 +17016,15 @@ var MSharingNotationEngine = (() => {
     const lineSpacing = staffHeight / 4;
     return staffTop + 4 * lineSpacing - staffStep(value, clef) * lineSpacing;
   }
+  var PITCH_STEPS = ["C", "D", "E", "F", "G", "A", "B"];
+  function pitchAtStaffY(y, clef, staffTop, staffHeight, fifths = 0) {
+    const lineSpacing = staffHeight > 0 ? staffHeight / 4 : 1;
+    const steps = Math.round((staffTop + 4 * lineSpacing - y) / lineSpacing * 2);
+    const diatonic = clefBottomDiatonic(clef) + steps;
+    const octave = Math.floor(diatonic / 7);
+    const step = PITCH_STEPS[(diatonic % 7 + 7) % 7];
+    return { step, alter: keyAlterForStep(step, fifths), octave };
+  }
   function clefGlyph(clef) {
     switch (clef?.sign) {
       case "F":
@@ -17417,10 +17427,9 @@ var MSharingNotationEngine = (() => {
   function drumLike(record) {
     return record.percussion || record.event.kind === "note" && record.event.notehead === "x";
   }
-  function autoBeamUnit(time, percussion = false, base = 8) {
+  function autoBeamUnit(time) {
     const beats = time?.beats ?? 4;
     const beatUnit = time?.beatUnit ?? 4;
-    if (percussion && beatUnit === 4) return fraction(4, base);
     const group = beatUnit >= 8 && beats >= 3 && beats % 3 === 0 ? 3 : 1;
     return fraction(group, beatUnit);
   }
@@ -17431,7 +17440,7 @@ var MSharingNotationEngine = (() => {
     if (time.beats === 8) return [3, 3, 2];
     return void 0;
   }
-  function autoBeamGroupKey(time, position, percussion = false, base = 8) {
+  function autoBeamGroupKey(time, position) {
     const pattern = irregularBeamPattern(time);
     if (pattern !== void 0) {
       let boundary = 0;
@@ -17440,7 +17449,7 @@ var MSharingNotationEngine = (() => {
         if (position.numerator * 8 < boundary * position.denominator) return `irregular:${index}`;
       }
     }
-    const unit = autoBeamUnit(time, percussion, base);
+    const unit = autoBeamUnit(time);
     return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
   }
   function collectStaffEntries(score) {
@@ -18319,7 +18328,7 @@ var MSharingNotationEngine = (() => {
           continue;
         }
         const tuplet = event.writtenDuration.tuplet;
-        const key = tuplet === void 0 ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record), event.writtenDuration.base) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
+        const key = tuplet === void 0 ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position) : `tuplet:${tuplet.actual}:${tuplet.normal}`;
         if (key !== currentKey) flush();
         currentKey = key;
         current.push(event.id);
@@ -18466,6 +18475,14 @@ var MSharingNotationEngine = (() => {
       crossBeamGroups.push(ids);
       for (const id of ids) crossBeamIds.add(id);
     }
+    const percussionBeamTops = /* @__PURE__ */ new Map();
+    for (const [id, layout] of eventLayouts) {
+      const record = eventModels.get(id);
+      if (record === void 0 || !drumLike(record) || layout.noteheads.length === 0) continue;
+      const key = `${record.partId}:${record.staffNumber}:${layout.systemIndex}`;
+      const top = Math.min(...layout.noteheads.map((head) => head.y));
+      percussionBeamTops.set(key, Math.min(percussionBeamTops.get(key) ?? Infinity, top));
+    }
     const beamGroups = [...beamBuckets.values()].map((ids) => ids.filter((id) => !crossBeamIds.has(id))).filter((ids) => ids.length >= 2).concat(crossBeamGroups);
     for (const ids of beamGroups) {
       if (ids.length < 2) continue;
@@ -18473,12 +18490,17 @@ var MSharingNotationEngine = (() => {
       if (layouts.length < 2) continue;
       const first = layouts[0];
       const last = layouts[layouts.length - 1];
-      const percussion = layouts.some((value) => eventModels.get(value.eventId)?.percussion === true);
+      const percussion = layouts.some((value) => {
+        const record = eventModels.get(value.eventId);
+        return record !== void 0 && drumLike(record);
+      });
       const direction = percussion ? "up" : layouts.find((value) => value.stem !== void 0)?.stem?.direction ?? "up";
       const topY = Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
       const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
       const stemLength = 3.5 * lineSpacing;
-      const beamY = direction === "up" ? topY - stemLength : bottomY + stemLength;
+      const percussionTop = percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`);
+      const beamTopY = percussion ? percussionTop ?? topY : topY;
+      const beamY = direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
       const stemOffsets = /* @__PURE__ */ new Map();
       for (const layout of layouts) {
         const head = layout.noteheads[0];
@@ -18803,7 +18825,9 @@ var MSharingNotationEngine = (() => {
         `data-staff-number="${number(measure.staffNumber)}"`,
         `data-measure-number="${escapeXml(measure.number)}"`
       ].join(" ");
-      parts.push(`<rect data-measure-hit="true" ${attributes} x="${number(measure.x)}" y="${number(measure.y)}" width="${number(measure.width)}" height="${number(measure.height)}" fill="none" pointer-events="all"/>`);
+      const pad = measure.height * 0.75;
+      const hitHeight = measure.height + pad * 2;
+      parts.push(`<rect data-measure-hit="true" ${attributes} data-staff-ratio-top="${number(pad / hitHeight)}" data-staff-ratio-height="${number(measure.height / hitHeight)}" x="${number(measure.x)}" y="${number(measure.y - pad)}" width="${number(measure.width)}" height="${number(hitHeight)}" fill="none" pointer-events="all"/>`);
     }
     return parts.join("");
   }

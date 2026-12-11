@@ -279,10 +279,9 @@ source alone.
 - **Drum voices share a stem and a beam.** On a percussion staff, simultaneous
   events from different voices now share one combined stem, so a kick is
   attached to the hi-hat at the same onset. Automatic percussion beaming uses
-  half-measure groups in simple meters (4/4 -> four eighth notes per beam),
-  includes quarter-note kick events that coincide with a beamed eighth, and
-  keeps the hi-hat/kick stem fixed across the group and attaches an up-stem
-  to the right edge of its notehead. A MIDI track named
+  the beat group in simple meters (4/4 -> two eighth notes per beam), keeps
+  the hi-hat/kick stem fixed across the group, and attaches an up-stem to the
+  right edge of its notehead. A MIDI track named
   `Drums`, `Drum Kit`, or `Percussion` is treated as a drum staff even when its
   channel is not 10, and duplicate drum hits at one onset that map to the same
   display position collapse to one notehead. The tempo mark is drawn larger
@@ -341,9 +340,8 @@ text.
 
 Drum layout now treats a percussion staff as one rhythmic surface. Events that
 start at the same tick share a combined stem, which attaches the kick to the
-hi-hat above it. Automatic percussion beams use half-measure groups in simple
-meters (4/4 -> four eighth notes), and a quarter-note kick at a beamed eighth
-onset joins that beam instead of ending it. Duplicate MIDI drum hits that land
+hi-hat above it. Automatic percussion beams use the beat group in simple
+meters (4/4 -> two eighth notes); a longer note or rest ends the group. Duplicate MIDI drum hits that land
 on one onset and map to the same display position collapse to one notehead. Single-part scores no longer print
 a redundant part name; measure numbers are printed at system starts after
 measure 1, matching the reference sheet.
@@ -398,8 +396,8 @@ notehead inference when `<notehead>` is absent, and TAB string/fret mapping.
   notehead centres. The beam therefore reaches the right edge of an up-stem
   and the left edge of a down-stem at both ends.
 - Notes with an `x` notehead use the percussion beam rule even when the staff
-  carries a treble clef: eighth notes beam in half-measure groups in 4/4, so
-  two adjacent two-note beams become one four-note beam.
+  carries a treble clef: eighth notes beam by beat in 4/4, so each beat keeps
+  its own two-note beam.
 - MIDI note durations are rounded to the nearest written duration with a small
   penalty for each augmentation dot. A staccato eighth is written as an
   eighth, not as a triple-dotted sixteenth, so the extra dots after each note
@@ -453,7 +451,8 @@ Verification: `npm test` passes **77/77** tests.
 Automatic beaming now uses the tuplet ratio as the grouping key for events
 that carry `writtenDuration.tuplet`. A triplet that starts before a beat and
 finishes after it remains one beam instead of splitting at the beat boundary.
-Ordinary notes still use the existing beat/half-measure rule.
+Ordinary notes still use the existing beat/compound-beat rule; percussion
+eighths use the beat group and share one beam height per staff.
 
 Verification: `npm test` passes **78/78** tests.
 
@@ -1716,3 +1715,41 @@ Editor turns it on to support whole-bar selection.
 
 Verification: Notation Engine **216/216**; the golden SVG hash is unchanged
 and the layout hash was updated for the added identity fields.
+
+## 2026-12-06 — Click position writes its pitch and percussion beams align
+
+- **The staff position under the pointer is the written pitch.**
+  `pitchAtStaffY(y, clef, staffTop, staffHeight, fifths)` is the inverse of
+  `staffY` and returns the written pitch at a line or space, including the key
+  signature's accidental. The Editor reads the vertical click ratio and passes
+  that pitch into the inserted note, so a click on a treble, bass, alto or
+  percussion staff writes the note the user pointed at instead of the fixed
+  default pitch.
+- **A percussion click writes its drum voice.** For a percussion part, the
+  Editor asks `drumDisplayForPitch()` for the mapped display and copies its
+  `notehead` and `stem`; a kick click writes F4 with a down stem, a snare click
+  writes C5, and an above-staff hi-hat click writes G5 with an `x` head.
+- **The measure hit target covers the note-entry area.** With
+  `measureHitTargets`, each rectangle now extends 0.75 staff height above and
+  below the staff and carries `data-staff-ratio-top`/`data-staff-ratio-height`.
+  The workspace converts the pointer position back to a staff ratio, so clicks
+  on ledger lines and above-staff cymbals still select the bar and map to the
+  right pitch.
+- **Horizontal entry picks the nearest free onset.** A click maps to the
+  closest duration slot, then searches outward to the nearest free slot in the
+  bar; it no longer falls back to the end of the voice when the exact slot is
+  occupied.
+- **Percussion beams are beat groups with one height.** Eighth notes on a
+  percussion staff (or an `x` head on a treble staff) group by beat, so a 4/4
+  bar is beamed `2 + 2 + 2 + 2` rather than unequal half-measure groups. Every
+  beam group on one percussion staff/system uses the highest note in that
+  staff/system as its baseline, so all group lines sit at the same height even
+  when the groups contain different drums.
+
+Verification: Notation Engine **218/218** tests pass; the browser Editor test
+uses real CDP mouse clicks at the snare line, kick space and above-staff
+hi-hat, and checks the written pitch, notehead and stem. Cache keys:
+`notation-engine-public.js?v=1abe22321b81`,
+`notation-editor.js?v=b325945456cc`,
+`writer-notation-workspace.js?v=11914c33099c`,
+`writer-notation-workspace.css?v=71d3362810a2`.

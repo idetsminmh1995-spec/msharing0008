@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=f958fa00e86a";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=3fd9d75a8017";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=11914c33099c";
 import { toCanonicalScore } from "./writer-score-adapter.js?v=d109f796f206";
 import { readNotationFile } from "./notation-file.js?v=0715dc9f406b";
 
@@ -57,6 +57,9 @@ let selectedVoiceNumber = 1;
 let selectedDuration = "1/4";
 let pendingAlter = null;
 let insertionRatio = null;
+let insertionYRatio = null;
+let insertionPitch = null;
+let currentLayout = null;
 let editorMode = "note-entry";
 let pitchStep = "G";
 let pitchOctave = 4;
@@ -105,6 +108,8 @@ editor = mountNotationWorkspace(workspaceRoot, {
     const location = findEventLocation(sourceId);
     selectedSourceId = sourceId;
     insertionRatio = null;
+    insertionYRatio = null;
+    insertionPitch = location?.event.kind === "note" ? location.event.pitch : null;
     if (location) {
       selectedMeasureId = location.measure.id;
       selectedVoiceId = location.voice.id;
@@ -115,7 +120,7 @@ editor = mountNotationWorkspace(workspaceRoot, {
     }
     updateWorkspace();
   },
-  onMeasureSelect: ({ measureId, ratio }) => {
+  onMeasureSelect: ({ measureId, ratio, verticalRatio }) => {
     const location = findMeasureLocation(measureId);
     if (!location) return;
     selectedMeasureId = location.measure.id;
@@ -123,6 +128,8 @@ editor = mountNotationWorkspace(workspaceRoot, {
     selectedVoiceNumber = 1;
     selectedSourceId = null;
     insertionRatio = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : null;
+    insertionYRatio = Number.isFinite(verticalRatio) ? Math.max(-3, Math.min(3, verticalRatio)) : null;
+    insertionPitch = null;
     status = `Measure ${location.measure.number} selected${insertionRatio === null ? "" : ` at ${Math.round(insertionRatio * 100)}%`}.`;
     updateWorkspace();
   },
@@ -218,6 +225,10 @@ function setScoreFromSetup(setup) {
   sourceLabel = "New score";
   selectedMeasureId = null;
   selectedVoiceId = null;
+  selectedSourceId = null;
+  insertionRatio = null;
+  insertionYRatio = null;
+  insertionPitch = null;
   const layoutName = score.sheet === "grand-staff"
     ? "grand staff (treble + bass)"
     : score.sheet === "treble-tab"
@@ -282,16 +293,40 @@ function measureLengthOf(measure) {
   return duration(time?.beats ?? 4, time?.beatUnit ?? 4);
 }
 
-function insertionOnset(measure, ratio, eventDuration) {
+function isPercussionPart(part) {
+  return part?.instrument?.family === "percussion" || /drum|percussion/i.test(part?.name ?? "");
+}
+
+function clickedPitchFor(target) {
+  if (insertionYRatio === null || currentLayout === null) return insertionPitch;
+  const measure = currentLayout.measures.find((candidate) => candidate.measureId === target.measure.id);
+  if (measure === undefined) return insertionPitch;
+  const y = measure.y + Math.max(-3, Math.min(3, insertionYRatio)) * measure.height;
+  const key = target.measure.key ?? target.measure.attributes?.key;
+  return notationEngine.pitchAtStaffY(y, target.measure.clef ?? target.measure.attributes?.clef, measure.y, measure.height, key?.fifths ?? 0);
+}
+
+function clickedDrumDisplay(target, pitch) {
+  return pitch === null || !isPercussionPart(target.part) ? undefined : notationEngine.drumDisplayForPitch(pitch);
+}
+
+function insertionOnset(measure, ratio, eventDuration, events = []) {
   if (ratio === null || ratio === undefined) return null;
   const length = measureLengthOf(measure);
-  const value = (length.numerator / length.denominator) * ratio;
-  const step = eventDuration.numerator / eventDuration.denominator;
-  const count = Math.max(0, Math.round(value / step));
-  const onset = timingPosition(count * eventDuration.numerator, eventDuration.denominator);
-  const end = addTimingPositions(onset, eventDuration);
-  if (end.numerator * length.denominator > length.numerator * end.denominator) return null;
-  return onset;
+  const lengthValue = length.numerator / length.denominator;
+  const durationValue = eventDuration.numerator / eventDuration.denominator;
+  const value = lengthValue * ratio;
+  const center = Math.max(0, Math.round(value / durationValue));
+  const maxIndex = Math.floor((lengthValue - durationValue) / durationValue + 1e-9);
+  for (let distance = 0; distance <= maxIndex; distance += 1) {
+    const indexes = distance === 0 ? [center] : [center + distance, center - distance];
+    for (const index of indexes) {
+      if (index < 0 || index > maxIndex) continue;
+      const onset = timingPosition(index * eventDuration.numerator, eventDuration.denominator);
+      if (!occupiedBy(events, onset, eventDuration)) return onset;
+    }
+  }
+  return null;
 }
 
 function occupiedBy(events, onset, eventDuration) {
@@ -326,6 +361,7 @@ function renderNotation() {
       measureHitTargets: true,
     });
     scoreSourceMap = rendered.sourceMap;
+    currentLayout = rendered.layout;
     const eventCount = rendered.sourceMap.length;
     const pages = view === "continuous"
       ? [{ label: "Continuous notation", svg: notationEngine.renderPageSvg(rendered.layout, 0, { glyphs: glyphLibrary, title: documentModel.title, measureHitTargets: true }) }]
@@ -454,8 +490,8 @@ function insertEvent(kind, selection) {
     if (selected !== undefined) cursor = addTimingPositions(selected.onsetPosition || timingPosition(0, 1), effectiveTimingDuration(selected.duration, selected.tuplet));
   }
   if (cursor === null) {
-    const clicked = insertionOnset(target.measure, insertionRatio, eventDuration);
-    if (clicked !== null && !occupiedBy(target.voice.events, clicked, eventDuration)) cursor = clicked;
+    const clicked = insertionOnset(target.measure, insertionRatio, eventDuration, target.voice.events);
+    if (clicked !== null) cursor = clicked;
   }
   if (cursor === null) {
     cursor = timingPosition(0, 1);
@@ -476,11 +512,19 @@ function insertEvent(kind, selection) {
     target = next;
     cursor = timingPosition(0, 1);
   }
-  const step = selection.step || pitchStep;
-  const octaveText = String(selection.octave || pitchOctave);
+  const clickedPitch = kind === "note" ? clickedPitchFor(target) : null;
+  const drum = clickedDrumDisplay(target, clickedPitch);
+  const step = selection.step ?? drum?.step ?? clickedPitch?.step ?? pitchStep;
+  const octaveText = String(selection.octave ?? drum?.octave ?? clickedPitch?.octave ?? pitchOctave);
+  const alter = Number.isFinite(selection.alter) ? selection.alter : pendingAlter ?? clickedPitch?.alter ?? 0;
   const event = kind === "rest"
     ? { kind: "rest", id: createId("rest"), onsetPosition: cursor, duration: eventDuration }
-    : { kind: "note", id: createId("note"), onsetPosition: cursor, duration: eventDuration, pitch: { step, alter: Number.isFinite(selection.alter) ? selection.alter : pendingAlter ?? 0, octave: Number(octaveText) } };
+    : {
+      kind: "note", id: createId("note"), onsetPosition: cursor, duration: eventDuration,
+      pitch: { step, alter, octave: Number(octaveText) },
+      ...(drum?.notehead === undefined ? {} : { notehead: drum.notehead }),
+      ...(drum?.stem === undefined ? {} : { stem: drum.stem }),
+    };
   const result = applyHistoryCommand(history, {
     type: "insert-event",
     partId: target.part.id,
@@ -668,7 +712,7 @@ function handleEditorControl(id) {
   if (id in durationByControl) {
     selectedDuration = durationByControl[id];
     editorMode = "note-entry";
-    insertEvent("note", { duration: selectedDuration, step: pitchStep, octave: pitchOctave, alter: pendingAlter ?? 0 });
+    insertEvent("note", { duration: selectedDuration });
     return;
   }
   if (id === "mode-note-entry" || id === "mode-select") {
@@ -741,6 +785,10 @@ async function openLocalFile(file) {
     history = createHistory(documentModel);
     selectedMeasureId = null;
     selectedVoiceId = null;
+    selectedSourceId = null;
+    insertionRatio = null;
+    insertionYRatio = null;
+    insertionPitch = null;
     composer = read.score?.composer ?? read.sourceScore?.composer ?? "";
     sourceLabel = file.name;
     if (read.format === "midi") {

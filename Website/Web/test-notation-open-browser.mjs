@@ -304,8 +304,8 @@ try {
     await wait(160);
     const voices = voiceCount();
     control('rest');
-    await wait(160);
     const restStatus = document.querySelector('[data-editor-status]')?.textContent ?? '';
+    await wait(160);
     control('mode-select');
     await wait(80);
     const selectPressed = document.querySelector('[data-editor-control="mode-select"]')?.getAttribute('aria-pressed') ?? '';
@@ -319,8 +319,48 @@ try {
   assert.ok(barTools.voices >= 2, 'Voice 2 must add a second voice');
   assert.match(barTools.restStatus, /Rest inserted/);
   assert.equal(barTools.selectPressed, 'true', 'Select mode must become the active mode');
+  const drumMapping = await (async () => {
+    await createScore('drums', 'drum-staff', 'Drum mapping');
+    const clickAt = async (xRatio, staffRatio) => {
+      const point = await evaluate(`(() => {
+        const hit = document.querySelector('[data-measure-hit]');
+        const bounds = hit.getBoundingClientRect();
+        const top = Number(hit.getAttribute('data-staff-ratio-top') ?? 0);
+        const height = Number(hit.getAttribute('data-staff-ratio-height') ?? 1);
+        return { x: bounds.left + bounds.width * ${xRatio}, y: bounds.top + bounds.height * (top + ${staffRatio} * height) };
+      })()`);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    };
+    const writeQuarter = () => evaluate(`(async () => {
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      document.querySelector('[data-editor-control="note-quarter"]').click();
+      await wait(150);
+      const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
+      const events = (draft?.document?.parts ?? []).flatMap((part) => part.staves).flatMap((staff) => staff.measures).flatMap((measure) => measure.voices).flatMap((voice) => voice.events);
+      return events.map((event) => ({ pitch: event.pitch, notehead: event.notehead, stem: event.stem }));
+    })()`);
+    await clickAt(0.5, 0.375);
+    const snare = (await writeQuarter()).at(-1);
+    await clickAt(0.75, 0.875);
+    const kick = (await writeQuarter()).at(-1);
+    await clickAt(0.25, -0.125);
+    const hiHat = (await writeQuarter()).at(-1);
+    return { snare, kick, hiHat };
+  })();
+  assert.deepEqual(drumMapping.snare.pitch, { step: 'C', alter: 0, octave: 5 }, 'a click on the snare line must write C5');
+  assert.equal(drumMapping.snare.stem, 'up', 'the snare must keep its drum stem direction');
+  assert.equal(drumMapping.snare.notehead, undefined, 'the snare must use a normal notehead');
+  assert.deepEqual(drumMapping.kick.pitch, { step: 'F', alter: 0, octave: 4 }, 'a click on the kick space must write F4');
+  assert.equal(drumMapping.kick.stem, 'down', 'the kick must keep its drum stem direction');
+  assert.deepEqual(drumMapping.hiHat.pitch, { step: 'G', alter: 0, octave: 5 }, 'a click above the staff must write G5');
+  assert.equal(drumMapping.hiHat.notehead, 'x', 'the hi-hat must use its x notehead');
+  assert.equal(drumMapping.hiHat.stem, 'up', 'the hi-hat must keep its drum stem direction');
   assert.match(editorFlow.selected.status, /Measure 1 selected/);
   assert.ok(editorFlow.selected.selected >= 1, 'a measure click must select the whole bar');
+  assert.ok(editorFlow.written.events.every((event) => event.pitch.step === 'B' && event.pitch.octave === 4), 'the treble click must write the staff pitch under the pointer');
   assert.equal(editorFlow.written.events.length, 3, 'duration tools must write notes into the selected bar');
   assert.equal(editorFlow.eventCount, 3, 'the score must redraw the written notes');
   assert.ok(editorFlow.accented.events.every((event) => event.articulations?.includes('accent')), 'whole-bar selection must apply articulation to every note');
@@ -330,7 +370,7 @@ try {
   assert.ok(editorFlow.beamed.events.every((event) => event.beamMarkers?.length > 0), 'the beam tool must mark every selected note');
   assert.ok(editorFlow.tupleted.events.slice(0, 3).every((event) => event.tuplet?.actual === 3), 'the tuplet tool must mark the first three notes');
   assert.ok(editorFlow.tied.events.some((event) => event.tieStart === true) && editorFlow.tied.events.some((event) => event.tieStop === true), 'the tie tool must tie matching notes');
-  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools }, null, 2));
+  console.log(JSON.stringify({ musicXml, continuous, paged, midi, grand, abc, mei, mscx, mxl, mscz, pianoGrand, pianoSingle, guitarTrebleTab, guitarSingle, editorFlow, barTools, drumMapping }, null, 2));
 } finally {
   chrome.kill('SIGTERM');
   server.close();

@@ -1097,14 +1097,14 @@ at 60 seconds only when the score is longer, and the UI says so.
 The Engine now draws the file's title and composer on the sheet, plus a
 larger metronome mark (`♩ = 30`) above the staff instead of a bare `BPM`
 label. MIDI drum tracks use the percussion clef, duplicate hits on one onset
-collapse to one notehead, and drum eighths beam in half-measure groups. The Editor displays
+collapse to one notehead, and drum eighths beam in beat groups. The Editor displays
 both because it uses the Engine's default header. `notation-preview.js` passes
 `includeHeader: false` for Create Video, so the sheet title/composer is not
 repeated inside the video; the video's own title band is separate.
 
 Drum parts are laid out as one rhythmic surface: simultaneous kick and hi-hat
-events share a stem, and automatic beams group four eighth notes per half
-measure in 4/4. Single-part scores no longer print a redundant part name, and
+events share a stem, and automatic beams group two eighth notes per beat in
+4/4. Single-part scores no longer print a redundant part name, and
 measure numbers appear only at system starts after measure 1.
 
 ### Verification
@@ -1120,8 +1120,8 @@ measure numbers appear only at system starts after measure 1.
 A MIDI drum track named `Drums`, `Drum Kit`, or `Percussion` now gets the
 percussion clef even when it is not on channel 10. Duplicate drum hits on one
 onset that map to the same display position collapse to one notehead, so
-overlapping hi-hat variants do not draw two x's. Percussion eighths beam in
-half-measure groups, and every beam group gets one stem direction and one beam
+overlapping hi-hat variants do not draw two x's. Percussion eighths beam by
+beat, and every beam group on one staff shares one stem direction and one beam
 height; before this, a kick stem down plus a hi-hat stem up averaged the beam
 to y=21.3 inside the staff, and now the same group puts the beam at y=14 above
 the staff. An up-stem attaches to the right edge of its notehead (and a shared
@@ -1139,8 +1139,8 @@ release check 5/5, and the production editor loads
 
 The Editor and Create Video now use the Notation Engine's corrected layout:
 the tempo mark sits four staff spaces higher, beams start and end at the outer
-stems instead of the notehead centres, and x-notehead eighths beam in
-half-measure groups even when the staff carries a treble clef. MIDI durations
+stems instead of the notehead centres, and x-notehead eighths beam by beat
+even when the staff carries a treble clef. MIDI durations
 are rounded to the nearest written value with a dot penalty, so a staccato
 eighth no longer draws as a triple-dotted sixteenth.
 
@@ -2117,4 +2117,33 @@ Undo/Redo, Voice 2, Rest and the automatic bar append. Cache keys:
 `notation-engine-public.js?v=54eab2f5a44d`,
 `notation-editor.js?v=c033f55c49b0`,
 `writer-notation-workspace.js?v=3fd9d75a8017`,
+`writer-notation-workspace.css?v=71d3362810a2`.
+
+## 2026-12-06 — Editor clicks write the pointed staff pitch and drum voice
+
+The measure hit rectangle now covers 0.75 staff height above and below the
+staff, so a click above the staff (a hi-hat) or below it still selects the bar.
+The rectangle carries `data-staff-ratio-top` and `data-staff-ratio-height`;
+the Writer workspace converts the pointer position back to a staff ratio and
+passes it to `onMeasureSelect` as `verticalRatio`.
+
+`notation-editor.js` uses `pitchAtStaffY()` from the public engine bundle to
+turn that ratio into the written pitch under the pointer, including the key
+signature's accidental. For a percussion
+part it then asks `drumDisplayForPitch()` for the drum's `notehead` and
+`stem`, so a kick click writes F4 with a down stem, a snare click writes C5,
+and a hi-hat click writes G5 with an `x` head. Horizontal entry chooses the
+nearest free duration slot to the click instead of falling back to the end of
+the voice.
+
+Percussion automatic beams now group eighth notes by beat (`2 + 2 + 2 + 2` in
+4/4), and every percussion beam group in one staff/system shares the highest
+note's baseline, so all group lines sit at the same height.
+
+Verification: Notation Engine **218/218**, Writer workspace **19/19**, and
+`test-notation-open-browser.mjs` uses real CDP mouse clicks at the snare line,
+kick space and above-staff hi-hat and checks pitch, notehead and stem. Cache
+keys: `notation-engine-public.js?v=1abe22321b81`,
+`notation-editor.js?v=b325945456cc`,
+`writer-notation-workspace.js?v=11914c33099c`,
 `writer-notation-workspace.css?v=71d3362810a2`.

@@ -449,3 +449,18 @@ Voice 2 and Rest. Cache keys:
 `writer-notation-workspace.js?v=3fd9d75a8017`,
 `writer-notation-workspace.css?v=71d3362810a2`,
 `notation-editor.js?v=c033f55c49b0`.
+
+## 2026-12-06 — Measure selection carries the staff position
+
+`onMeasureSelect` now also reports `verticalRatio`, measured against the
+staff rather than the expanded hit rectangle. The workspace reads
+`data-staff-ratio-top` and `data-staff-ratio-height` from the hit target and
+converts the pointer position before calling the host. This lets the host
+write the pitch or drum voice under the click, including notes above or below
+the staff, while keeping the existing horizontal `ratio` unchanged.
+
+Verification: Writer workspace **19/19**; the Web Editor browser flow checks
+real clicks on a percussion staff. Cache keys:
+`writer-notation-workspace.js?v=11914c33099c`,
+`writer-notation-workspace.css?v=71d3362810a2`,
+`notation-editor.js?v=b325945456cc`.

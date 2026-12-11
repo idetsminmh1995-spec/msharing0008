@@ -295,10 +295,9 @@ function drumLike(record: EventRecord): boolean {
   return record.percussion || (record.event.kind === "note" && record.event.notehead === "x");
 }
 
-function autoBeamUnit(time: TimeSignature | undefined, percussion = false, base = 8): Fraction {
+function autoBeamUnit(time: TimeSignature | undefined): Fraction {
   const beats = time?.beats ?? 4;
   const beatUnit = time?.beatUnit ?? 4;
-  if (percussion && beatUnit === 4) return fraction(4, base);
   const group = beatUnit >= 8 && beats >= 3 && beats % 3 === 0 ? 3 : 1;
   return fraction(group, beatUnit);
 }
@@ -311,7 +310,7 @@ function irregularBeamPattern(time: TimeSignature | undefined): readonly number[
   return undefined;
 }
 
-function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction, percussion = false, base = 8): string {
+function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction): string {
   const pattern = irregularBeamPattern(time);
   if (pattern !== undefined) {
     let boundary = 0;
@@ -320,7 +319,7 @@ function autoBeamGroupKey(time: TimeSignature | undefined, position: Fraction, p
       if (position.numerator * 8 < boundary * position.denominator) return `irregular:${index}`;
     }
   }
-  const unit = autoBeamUnit(time, percussion, base);
+  const unit = autoBeamUnit(time);
   return `beat:${Math.floor(fractionToNumber(position) / fractionToNumber(unit) + 1e-9)}`;
 }
 
@@ -1167,7 +1166,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
       const tuplet = event.writtenDuration.tuplet;
       const key = tuplet === undefined
-        ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position, drumLike(record), event.writtenDuration.base)
+        ? longEighthRunKeys.get(event.id) ?? autoBeamGroupKey(record.time, event.position)
         : `tuplet:${tuplet.actual}:${tuplet.normal}`;
       if (key !== currentKey) flush();
       currentKey = key;
@@ -1324,6 +1323,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     crossBeamGroups.push(ids);
     for (const id of ids) crossBeamIds.add(id);
   }
+  const percussionBeamTops = new Map<string, number>();
+  for (const [id, layout] of eventLayouts) {
+    const record = eventModels.get(id);
+    if (record === undefined || !drumLike(record) || layout.noteheads.length === 0) continue;
+    const key = `${record.partId}:${record.staffNumber}:${layout.systemIndex}`;
+    const top = Math.min(...layout.noteheads.map((head) => head.y));
+    percussionBeamTops.set(key, Math.min(percussionBeamTops.get(key) ?? Infinity, top));
+  }
   const beamGroups = [...beamBuckets.values()]
     .map((ids) => ids.filter((id) => !crossBeamIds.has(id)))
     .filter((ids) => ids.length >= 2)
@@ -1334,12 +1341,17 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     if (layouts.length < 2) continue;
     const first = layouts[0]!;
     const last = layouts[layouts.length - 1]!;
-    const percussion = layouts.some((value) => eventModels.get(value.eventId)?.percussion === true);
+    const percussion = layouts.some((value) => {
+      const record = eventModels.get(value.eventId);
+      return record !== undefined && drumLike(record);
+    });
     const direction = percussion ? "up" : (layouts.find((value) => value.stem !== undefined)?.stem?.direction ?? "up");
     const topY = Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const stemLength = 3.5 * lineSpacing;
-    const beamY = direction === "up" ? topY - stemLength : bottomY + stemLength;
+    const percussionTop = percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`);
+    const beamTopY = percussion ? percussionTop ?? topY : topY;
+    const beamY = direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
     const stemOffsets = new Map<number, number>();
     for (const layout of layouts) {
       const head = layout.noteheads[0];

@@ -18,6 +18,9 @@ import {
   makeTime,
   makeVoice,
   makeWrittenDuration,
+  pitchAtStaffY,
+  staffY,
+  drumDisplayForPitch,
 } from "../dist/index.js";
 
 const quarter = makeWrittenDuration(4);
@@ -285,10 +288,12 @@ test("drum voices beam separately and a quarter-note kick never joins an eighth-
     ],
   });
   const result = layoutScore(makeScore({ id: "drum", parts: [makePart({ id: "p1", name: "Drum Kit", staves: [staff("s1", 1, [measure], makeClef("percussion"))] })] }));
-  assert.equal(result.beams.length, 2);
+  assert.equal(result.beams.length, 4);
   assert.deepEqual(result.beams.map((beam) => beam.eventIds), [
-    ["hh1", "hh2", "hh3", "hh4"],
-    ["hh5", "hh6", "hh7", "hh8"],
+    ["hh1", "hh2"],
+    ["hh3", "hh4"],
+    ["hh5", "hh6"],
+    ["hh7", "hh8"],
   ]);
   assert.equal(result.beams.some((beam) => beam.eventIds.some((id) => id.startsWith("kick"))), false);
   const kick = result.events.find((event) => event.sourceId === "kick1");
@@ -321,7 +326,7 @@ test("sixteenth-note drum runs beam in four-note groups per voice", () => {
   ]);
 });
 
-test("x noteheads beam in half-measure groups even on a treble staff", () => {
+test("x noteheads beam by beat even on a treble staff", () => {
   const notes = Array.from({ length: 8 }, (_, index) => makeNote({
     id: `x${index + 1}`, position: fraction(index, 8), writtenDuration: eighth,
     pitch: makePitch("G", 0, 5), notehead: "x", beam: "1:begin",
@@ -331,8 +336,40 @@ test("x noteheads beam in half-measure groups even on a treble staff", () => {
     voices: [makeVoice({ id: "v1", number: 1, events: notes })],
   });
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Percussion", staves: [staff("s1", 1, [measure])] })]));
-  assert.equal(result.beams.length, 2);
-  assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [4, 4]);
+  assert.equal(result.beams.length, 4);
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [2, 2, 2, 2]);
+});
+
+test("percussion beam groups share one beam height", () => {
+  const notes = Array.from({ length: 8 }, (_, index) => makeNote({
+    id: `p${index + 1}`, position: fraction(index, 8), writtenDuration: eighth,
+    pitch: makePitch(index < 4 ? "G" : "F", 0, index < 4 ? 5 : 4), notehead: "x",
+  }));
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: makeAttributes({ clef: makeClef("percussion"), key: makeKey(0), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "v1", number: 1, events: notes })],
+  });
+  const result = layoutScore(makeScore({ id: "drum-beams", parts: [makePart({ id: "p1", name: "Drum Kit", staves: [staff("s1", 1, [measure], makeClef("percussion"))] })] }));
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [2, 2, 2, 2]);
+  assert.equal(new Set(result.beams.map((beam) => beam.y1)).size, 1);
+});
+
+test("staff Y maps back to the written pitch and drum display", () => {
+  const clefs = [makeClef("G", 2), makeClef("F", 4), makeClef("C", 3), makeClef("percussion")];
+  for (const clef of clefs) {
+    for (const pitch of [makePitch("C", 0, 4), makePitch("F", 0, 4), makePitch("G", 0, 5), makePitch("C", 0, 5)]) {
+      const y = staffY(pitch, clef, 10, 4);
+      assert.deepEqual(pitchAtStaffY(y, clef, 10, 4), pitch);
+    }
+  }
+  const treble = makeClef("G", 2);
+  const fSharp = pitchAtStaffY(staffY(makePitch("F", 0, 4), treble, 10, 4), treble, 10, 4, 2);
+  assert.deepEqual(fSharp, makePitch("F", 1, 4), "a click must take the key signature accidental");
+  const percussion = makeClef("percussion");
+  const snare = pitchAtStaffY(staffY(makePitch("C", 0, 5), percussion, 10, 4), percussion, 10, 4);
+  assert.deepEqual(drumDisplayForPitch(snare), { step: "C", octave: 5, stem: "up" });
+  const kick = pitchAtStaffY(staffY(makePitch("F", 0, 4), percussion, 10, 4), percussion, 10, 4);
+  assert.deepEqual(drumDisplayForPitch(kick), { step: "F", octave: 4, stem: "down" });
 });
 
 test("ornaments and dynamics carry Bravura glyph names", () => {
