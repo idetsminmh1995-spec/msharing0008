@@ -55,8 +55,10 @@ drums/msdrums/ms1/16x9/36.png
 drums/msdrums/ms1/16x9/44.png
 ```
 
-`Drum Bg.png` and all three highlights are 1920×1080. Photos are used at
-their stored size; the composition positions them but does not resize them.
+`Drum Bg.png` and all three highlights are 1920×1080. A 16:9 frame draws them
+at their stored size. The bucket currently has no 1:1 or 9:16 folder, so those
+frames scale the 16:9 artwork down to fit and anchor it to the bottom; the
+loader reports the fallback instead of inventing a per-ratio filename.
 
 The Worker now:
 
@@ -78,8 +80,28 @@ bucket, so a complete inventory needs the R2 API or the full file list.
 
 - `Website/Web/Web/notation-preview.js`
 - `Website/Web/Web/drum-studio.js`
+- `Website/Web/Web/drum-kit.js`
 - `Website/Web/Web/video-composition.js`
+- `Website/Video/Video Engine/Video Engine/drum-kit.js`
 - `Website/Video/Video Engine/Video Engine/video-composition.js`
 - `Website/Web/test-create-video-browser.mjs`
 - `Website/Worker/worker.js`
 - `Website/Video/Drum Video/plan/plan.md`
+
+## 2026-12-11 — R2 photos are now drawn by Drum Studio
+
+The Web Drum Studio now loads the R2 kit and draws it in both the preview and
+the export. The body is `drums/msdrums/ms1/16x9/Drum Bg.png`; the three
+highlights the bucket currently serves are `35.png`, `36.png` and `44.png`.
+The loader tries the Worker manifest first, then the R2 manifest, then the
+checked-in catalog.
+
+`video-composition.js` anchors the body to the bottom of the frame, keeps its
+16:9 aspect in every export ratio, draws a highlight for a hit inside 0.28 s
+and reserves the notation band above the body's first ink row. The export
+snapshot carries the loaded kit and the hit list, so preview and recording use
+the same photos. The Brand/Model selects now offer only the R2-backed
+`msdrums` / `ms1` kit.
+
+Measured on `drum-44-30.musicxml` at 1920×1080: bottom-frame ink **230,981**
+pixels; export remains a 54-second VP9/Opus WebM. Video Engine **28/28**.

@@ -2247,3 +2247,23 @@ browser test passes with a 54-second 1920×1080 VP9/Opus WebM. Cache keys:
 `notation-video-adapter.js?v=a02d8b6bc914`,
 `video-encoder.js?v=23427023a4ed`,
 `video-session.js?v=f8f08456fe16`.
+
+## 2026-12-11 — Drum Studio draws the R2 drum photos
+
+Drum Studio now loads the R2 drum-kit photos and draws them in the preview and
+the exported video. `drum-kit.js` asks the Worker manifest first, then the R2
+`manifest.json`, then the checked-in `msdrums/ms1/16x9` catalog; the bucket
+currently serves `Drum Bg.png`, `35.png`, `36.png` and `44.png`.
+
+`video-composition.js` anchors the body to the bottom of the frame, keeps its
+16:9 aspect in 16:9, 1:1 and 9:16, draws the highlight for a hit within 0.28 s
+and reserves the notation band above the body's first ink row. The export
+snapshot carries the loaded kit and the playback hits, so the preview and every
+recorded frame use the same photos. The Drum Brand/Model selects now expose only
+the R2-backed `msdrums` / `ms1` kit.
+
+Measured in `test-create-video-browser.mjs` at 1920×1080: bottom-frame ink
+**230,981** pixels, and the 54-second export remains VP9/Opus. Video Engine
+**28/28**, Web drum map **3/3**. Cache keys:
+`drum-studio.js?v=d11aeec629e6`, `drum-kit.js?v=3cc29c0a53a1`,
+`video-composition.js?v=9fb42e07e74e`, `video-session.js?v=9cebac350c52`.

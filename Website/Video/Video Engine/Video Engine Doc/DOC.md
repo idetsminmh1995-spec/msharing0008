@@ -54,6 +54,17 @@ Ride and Perc. `drumHitsFromEvents()` keeps drum `note-on` events.
 `activeDrumPads(hits, time, 0.28)` returns a 0–1 intensity per pad and keeps
 the strongest overlapping hit.
 
+### `drum-kit.js`
+
+`loadDrumKit({ brand, model, ratio, apiBase })` reads the Worker manifest at
+`/api/drums/{brand}/{model}/{ratio}` first, then the R2 `manifest.json`, and
+finally the checked-in catalog for the known `msdrums/ms1/16x9` kit. It loads
+the body and every highlight as `crossOrigin="anonymous"` images. The catalog
+holds the body and the three highlight photos the bucket actually serves:
+`Drum Bg.png`, `35.png`, `36.png` and `44.png`. `activeDrumHighlights()` selects the photo for a hit
+inside a 0.28 s window; `drumKitPlacement()` anchors the 16:9 artwork to the
+bottom of any export ratio without stretching it.
+
 ### `video-composition.js`
 
 `composeVideoFrame(context, options)` draws:
@@ -96,7 +107,8 @@ the promise and stop engine-owned tracks and frame handles.
 2. `drum-studio.js` builds playback events from the canonical score.
 3. The event list supplies the drum hits and the score duration.
 4. `createNotationVideoTimeline()` fits the pages into that duration.
-5. `composeVideoFrame()` draws each frame.
+5. `composeVideoFrame()` draws the R2 drum body, active highlight photos,
+   the title strip, notation and cursor.
 6. `recordCanvasVideo()` records picture and Sound Engine audio together.
 
 ## Verification
@@ -108,7 +120,7 @@ node Website/Web/test-create-video-browser.mjs
 node Website/Web/test-device-audio-check-browser.mjs
 ```
 
-Current results: Video Engine **21/21**, Web drum map **3/3**, Create Video
+Current results: Video Engine **28/28**, Web drum map **3/3**, Create Video
 browser check pass, device harness pass. The Create Video check records two
 pages with VP9 and Opus, a 54-second score-length clip, the red metadata
 borders and an uploaded blue logo read back from the exported frame.
@@ -197,3 +209,31 @@ This pass started the Video Engine work from `Video Engine Plan/plan.md`.
 - **Still open:** physical Android/Chrome and iPhone/Safari export, audio
   route/latency/battery/memory, and measured <100 ms A/V drift on real
   devices.
+
+
+## 2026-12-11 — R2 drum photos are drawn in preview and export
+
+The video now draws the R2 drum-kit photos instead of only the notation and
+title strip.
+
+- `drum-kit.js` loads the Worker manifest first, then the R2 manifest, then the
+  checked-in `msdrums/ms1/16x9` catalog. The body is `Drum Bg.png`; the bucket
+  currently serves `35.png`, `36.png` and `44.png` as highlights. Missing
+  highlights are reported, not silently treated as a complete kit.
+- `video-composition.js` draws the body at the bottom of the frame, keeps its
+  16:9 aspect ratio in every export ratio, draws active highlights above it
+  and reserves the notation band above the body's first ink row (y = 525 of
+  1080 in the source photo).
+- The export snapshot carries the loaded kit and the playback hits, so the
+  same body and highlight state is used by the live preview and every recorded
+  frame.
+- The Drum Brand and Drum Model selects now expose only the R2-backed
+  `msdrums` / `ms1` kit; the previous Yamaha/Pearl/Tama/Roland entries had no
+  photos and could only produce an empty drum area.
+- Browser measurement on `drum-44-30.musicxml` at 1920×1080: bottom-frame ink
+  **230,981** pixels, so the drum body is present; the export remains a
+  54-second VP9/Opus WebM. Video Engine **28/28**, Web drum map **3/3**.
+- Cache keys: `drum-studio.js?v=d11aeec629e6`,
+  `drum-kit.js?v=3cc29c0a53a1`,
+  `video-composition.js?v=9fb42e07e74e`,
+  `video-session.js?v=9cebac350c52`.

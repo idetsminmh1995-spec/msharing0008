@@ -1,3 +1,5 @@
+import { DRUM_KIT_INK_TOP_RATIO, activeDrumHighlights } from "./drum-kit.js";
+
 const TITLE_REFERENCE_HEIGHT = 400;
 
 const metadataCards = (meter, bpm, countLabel) => [
@@ -157,6 +159,36 @@ const drawTitleStrip = (context, options) => {
   }
 };
 
+export function drumKitPlacement(width, height, imageWidth, imageHeight) {
+  const scale = Math.min(width / imageWidth, height / imageHeight);
+  const drawWidth = imageWidth * scale;
+  const drawHeight = imageHeight * scale;
+  return {
+    x: (width - drawWidth) / 2,
+    y: height - drawHeight,
+    width: drawWidth,
+    height: drawHeight,
+    scale,
+    inkTop: height - drawHeight + drawHeight * DRUM_KIT_INK_TOP_RATIO,
+  };
+}
+
+function drawDrumKit(context, options) {
+  const { width, height, drumKit, drumHits, timeSeconds } = options;
+  if (!drumKit?.bodyImage) return null;
+  const placement = drumKitPlacement(width, height, drumKit.bodyImage.width, drumKit.bodyImage.height);
+  context.drawImage(drumKit.bodyImage, placement.x, placement.y, placement.width, placement.height);
+  for (const { highlight, intensity } of activeDrumHighlights(drumKit, drumHits, timeSeconds)) {
+    const image = highlight.image ?? drumKit.highlights?.find((item) => item.name === highlight.name)?.image;
+    if (!image) continue;
+    context.save();
+    context.globalAlpha = 0.35 + 0.65 * intensity;
+    context.drawImage(image, placement.x, placement.y, placement.width, placement.height);
+    context.restore();
+  }
+  return placement;
+}
+
 export function composeVideoFrame(context, options) {
   const {
     width,
@@ -177,10 +209,14 @@ export function composeVideoFrame(context, options) {
     cursor = null,
     cursorColor,
     logoImage = null,
+    drumKit = null,
+    drumHits = [],
+    timeSeconds = 0,
   } = options;
   context.globalAlpha = 1;
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
+  const drumPlacement = drawDrumKit(context, { width, height, drumKit, drumHits, timeSeconds });
   drawTitleStrip(context, {
     width,
     height,
@@ -200,11 +236,13 @@ export function composeVideoFrame(context, options) {
 
   if (notationImage) {
     const margin = width * 0.012;
+    const top = height * 0.163 + margin * 2;
+    const bottom = drumPlacement ? Math.min(height * 0.94, drumPlacement.inkTop - margin) : height * 0.94;
     const box = {
       x: margin,
-      y: height * 0.163 + margin * 2,
+      y: top,
       width: width - margin * 2,
-      height: height * 0.94 - (height * 0.163 + margin * 2),
+      height: Math.max(1, bottom - top),
     };
     const scale = Math.min(box.width / notationImage.width, box.height / notationImage.height);
     const drawWidth = notationImage.width * scale;

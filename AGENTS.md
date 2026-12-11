@@ -1413,3 +1413,21 @@ commits stay local and must be reported as unpushed.
   `notation-video-adapter.js?v=a02d8b6bc914`,
   `video-encoder.js?v=23427023a4ed`,
   `video-session.js?v=f8f08456fe16`.
+
+- **2026-12-11 — R2 drum photos are part of the video frame.**
+  `Website/Video/Video Engine/Video Engine/drum-kit.js` loads the Worker
+  manifest (`/api/drums/{brand}/{model}/{ratio}`) first, then the R2
+  `manifest.json`, then the checked-in catalog for `msdrums/ms1/16x9`. The
+  bucket currently serves `Drum Bg.png` plus `35.png`, `36.png` and `44.png`
+  (1920×1080 RGBA); other ratios and `38L/38R/42L/42R` answer 404, so the
+  loader scales the 16:9 body into any export ratio rather than inventing a
+  filename. `video-composition.js` draws the body at the bottom, active
+  highlights above it (0.28 s window) and stops the notation band above the
+  body's first ink row (`DRUM_KIT_INK_TOP_RATIO = 525/1080`). The export
+  snapshot carries `drumKit` + `drumHits`, so preview and recording agree.
+  Brand/Model selects now expose only the R2-backed `msdrums`/`ms1` kit.
+  Measured: bottom-frame ink 230,981 px at 1920×1080; Video Engine 28/28,
+  Web drum 3/3, Create Video browser pass. Cache keys:
+  `drum-studio.js?v=d11aeec629e6`, `drum-kit.js?v=3cc29c0a53a1`,
+  `video-composition.js?v=9fb42e07e74e`,
+  `video-session.js?v=9cebac350c52`.

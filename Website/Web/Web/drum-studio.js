@@ -1,9 +1,10 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=fc0ec31757ab";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=a02d8b6bc914";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=f958fa00e86a";
-import { composeVideoFrame } from "./video-composition.js?v=cb99e8eec91b";
+import { composeVideoFrame } from "./video-composition.js?v=9fb42e07e74e";
 import { recordCanvasVideo } from "./video-encoder.js?v=23427023a4ed";
-import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=f8f08456fe16";
+import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=9cebac350c52";
+import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -64,6 +65,10 @@ import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v
   let currentNotationImages = [];
   let currentCursorEvents = [];
   let currentPlaybackEvents = [];
+  let currentDrumKit = null;
+  let drumKitPromise = null;
+  let drumKitPromiseKey = "";
+  let drumKitKey = "";
   let currentScoreDurationSeconds = 0;
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
@@ -290,6 +295,35 @@ import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v
     image.src = url;
   });
 
+  const selectedDrumKit = () => ({
+    brand: fields.brand?.value || "msdrums",
+    model: fields.model?.value || "ms1",
+    ratio: fields.ratio?.value || "16:9",
+  });
+
+  const ensureDrumKit = async () => {
+    const selection = selectedDrumKit();
+    const key = `${selection.brand}/${selection.model}/${selection.ratio}`;
+    if (currentDrumKit && drumKitKey === key) return currentDrumKit;
+    if (drumKitPromise && drumKitPromiseKey === key) return drumKitPromise;
+    drumKitPromiseKey = key;
+    drumKitPromise = loadDrumKit(selection).then((kit) => {
+      currentDrumKit = kit;
+      drumKitKey = key;
+      if (preview.canvas) preview.canvas.dataset.drumKit = "true";
+      return kit;
+    }).catch((error) => {
+      currentDrumKit = null;
+      drumKitKey = "";
+      if (preview.canvas) preview.canvas.dataset.drumKit = "false";
+      throw error;
+    }).finally(() => {
+      drumKitPromise = null;
+      drumKitPromiseKey = "";
+    });
+    return drumKitPromise;
+  };
+
   const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0, cursor = null) => {
     composeVideoFrame(context, {
       width,
@@ -308,6 +342,9 @@ import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v
       notationImage,
       cursor,
       logoImage: currentLogoImage,
+      drumKit: currentDrumKit,
+      drumHits: currentPlaybackEvents,
+      timeSeconds,
     });
   };
 
@@ -334,6 +371,7 @@ import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v
       const images = currentNotationImages.length === pages.length
         ? currentNotationImages
         : await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
+      const drumKit = await ensureDrumKit();
       const canvas = document.createElement("canvas");
       canvas.width = ratio.width;
       canvas.height = ratio.height;
@@ -362,6 +400,8 @@ import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v
         pages: sources,
         notationImages: images,
         logoImage: currentLogoImage,
+        drumKit,
+        drumHits: currentPlaybackEvents,
         timeline,
         cursorEvents: currentCursorEvents,
       });
@@ -473,6 +513,18 @@ import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v
   page.querySelectorAll("[data-live-field]:not([type='range'])").forEach((field) => field.addEventListener("input", syncPreview));
   fields.notationView?.addEventListener("change", () => { void renderCurrentNotation(); });
   fields.color?.addEventListener("change", () => { void renderCurrentNotation(); });
+  const reloadDrumKit = () => {
+    currentDrumKit = null;
+    drumKitKey = "";
+    drumKitPromise = null;
+    drumKitPromiseKey = "";
+    void ensureDrumKit().then(syncPreview).catch((error) => {
+      if (status) status.textContent = `R2 drum photos unavailable: ${error?.message || "the kit could not be loaded."}`;
+    });
+  };
+  fields.ratio?.addEventListener("change", reloadDrumKit);
+  fields.brand?.addEventListener("change", reloadDrumKit);
+  fields.model?.addEventListener("change", reloadDrumKit);
   fields.titleOneSizeRange?.addEventListener("input", () => { if (fields.titleOneSize) fields.titleOneSize.value = fields.titleOneSizeRange.value; syncPreview(); });
   fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
   fields.soundModelVolumeRange?.addEventListener("input", () => { if (fields.soundModelVolume) fields.soundModelVolume.value = fields.soundModelVolumeRange.value; syncPreview(); });
@@ -705,4 +757,7 @@ import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v
 
   showRoute();
   syncPreview();
+  void ensureDrumKit().then(syncPreview).catch((error) => {
+    if (status) status.textContent = `R2 drum photos unavailable: ${error?.message || "the kit could not be loaded."}`;
+  });
 })();

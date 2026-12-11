@@ -104,7 +104,7 @@ test("the Web-host copy matches the Video Engine adapter", async () => {
 
 test("the Web-host drum and composition copies match the Video Engine sources", async () => {
   const { readFileSync } = await import("node:fs");
-  for (const name of ["drum-visuals.js", "video-composition.js", "video-encoder.js", "video-session.js"]) {
+  for (const name of ["drum-kit.js", "drum-visuals.js", "video-composition.js", "video-encoder.js", "video-session.js"]) {
     const source = readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
     const published = readFileSync(new URL(`../../../../Web/Web/${name}`, import.meta.url), "utf8");
     assert.equal(published, source);

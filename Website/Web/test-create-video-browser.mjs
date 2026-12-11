@@ -174,6 +174,13 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert.equal(await evaluate('document.querySelector("[data-preview-canvas]").height'), 1080);
+  let drumKitReady = false;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    drumKitReady = await evaluate('document.querySelector("[data-preview-canvas]").dataset.drumKit === "true"');
+    if (drumKitReady) break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  assert.equal(drumKitReady, true, 'the R2 drum body and highlight photos must load into the preview');
   const previewDisplayWidth = await evaluate('document.querySelector("[data-preview-canvas]").getBoundingClientRect().width');
   assert.ok(previewDisplayWidth < 1000, `the canvas must be scaled into the stage, got ${previewDisplayWidth}`);
   await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "0"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
@@ -192,6 +199,7 @@ try {
     let cursorMaxX = -1;
     let cursorMinY = canvas.height;
     let cursorMaxY = -1;
+    let bottomInk = 0;
     for (let y = 0; y < canvas.height; y += 1) {
       for (let x = 0; x < canvas.width; x += 1) {
         const index = (y * canvas.width + x) * 4;
@@ -202,8 +210,9 @@ try {
             bandMinY = Math.min(bandMinY, y);
             bandMaxY = Math.max(bandMaxY, y);
           }
+          if (y >= canvas.height * 0.55) bottomInk += 1;
         }
-        if (y >= bandTop && data[index] > 150 && data[index + 1] < 100 && data[index + 2] < 100) {
+        if (y >= bandTop && y < canvas.height * 0.55 && data[index] > 150 && data[index + 1] < 100 && data[index + 2] < 100) {
           cursorRed += 1;
           cursorMinX = Math.min(cursorMinX, x);
           cursorMaxX = Math.max(cursorMaxX, x);
@@ -212,13 +221,14 @@ try {
         }
       }
     }
-    return { ink, bandInk, bandHeight: bandMaxY - bandMinY, cursorRed, cursorWidth: cursorMaxX - cursorMinX, cursorHeight: cursorMaxY - cursorMinY };
+    return { ink, bandInk, bandHeight: bandMaxY - bandMinY, cursorRed, cursorWidth: cursorMaxX - cursorMinX, cursorHeight: cursorMaxY - cursorMinY, bottomInk };
   })()`);
   assert.ok(previewInk.ink > 30000, `the canvas preview should show a large notation band, got ${previewInk.ink} ink pixels`);
   assert.ok(previewInk.bandInk > 20000, `the notation band should carry the notation ink, got ${previewInk.bandInk}`);
   assert.ok(previewInk.bandHeight > 220, `the notation should be large inside the band, got ${previewInk.bandHeight}px tall`);
   assert.ok(previewInk.cursorRed > 100, `the red cursor should be visible in the band, got ${previewInk.cursorRed} red pixels`);
   assert.ok(previewInk.cursorHeight > 80, `the cursor should frame the staff, got ${previewInk.cursorHeight}px tall`);
+  assert.ok(previewInk.bottomInk > 10000, `the R2 drum kit should fill the lower frame, got ${previewInk.bottomInk} pixels`);
   const previewPng = await evaluate('document.querySelector("[data-preview-canvas]").toDataURL("image/png")');
   await writeFile('/tmp/create-video-preview.png', Buffer.from(previewPng.split(',')[1], 'base64'));
   const firstCursorX = await evaluate('document.querySelector("[data-preview-canvas]").dataset.cursorX');
@@ -305,18 +315,24 @@ try {
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
     let redPixels = 0;
-    for (let index = 0; index < data.length; index += 4) {
-      if (data[index] > 100 && data[index + 1] < 90 && data[index + 2] < 90) redPixels += 1;
+    let bottomInk = 0;
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const index = (y * canvas.width + x) * 4;
+        if (data[index] > 100 && data[index + 1] < 90 && data[index + 2] < 90) redPixels += 1;
+        if (y >= canvas.height * 0.55 && (data[index] > 80 || data[index + 1] > 80 || data[index + 2] > 80)) bottomInk += 1;
+      }
     }
     const logoData = context.getImageData(0, 0, Math.floor(canvas.width * 0.15), Math.floor(canvas.height * 0.15)).data;
     let logoPixels = 0;
     for (let index = 0; index < logoData.length; index += 4) {
       if (logoData[index] < 80 && logoData[index + 1] < 80 && logoData[index + 2] > 100) logoPixels += 1;
     }
-    return { redPixels, logoPixels, videoWidth: video.videoWidth, videoHeight: video.videoHeight };
+    return { redPixels, logoPixels, bottomInk, videoWidth: video.videoWidth, videoHeight: video.videoHeight };
   })()`);
   assert.ok(visual.redPixels > 0, "the exported frame should show the red logo or metadata border");
   assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
+  assert.ok(visual.bottomInk > 5000, `the exported frame should show the R2 drum kit, got ${visual.bottomInk} pixels`);
   console.log(JSON.stringify({ pages, previewInk, playTime, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual }, null, 2));
   socket.close();
 } finally {

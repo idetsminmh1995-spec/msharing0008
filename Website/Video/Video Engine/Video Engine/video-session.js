@@ -83,6 +83,39 @@ function sanitizedTimeline(timeline) {
   };
 }
 
+function sanitizedDrumKit(kit) {
+  if (!kit || typeof kit !== "object") return null;
+  return {
+    brand: String(kit.brand ?? ""),
+    model: String(kit.model ?? ""),
+    ratio: String(kit.ratio ?? ""),
+    requestedRatio: String(kit.requestedRatio ?? kit.ratio ?? ""),
+    source: String(kit.source ?? ""),
+    bodyImage: kit.bodyImage ?? null,
+    highlights: Array.isArray(kit.highlights)
+      ? kit.highlights.map((highlight) => ({
+        midi: finite(highlight?.midi),
+        hand: highlight?.hand === "L" || highlight?.hand === "R" ? highlight.hand : null,
+        limb: highlight?.limb === "foot" ? "foot" : "hand",
+        name: String(highlight?.name ?? ""),
+        image: highlight?.image ?? null,
+      }))
+      : [],
+    diagnostics: Array.isArray(kit.diagnostics) ? [...kit.diagnostics] : [],
+  };
+}
+
+function sanitizedDrumHits(hits) {
+  return Array.isArray(hits)
+    ? hits.filter((hit) => !hit?.type || hit.type === "note-on").map((hit) => ({
+      timeSeconds: finite(hit?.timeSeconds),
+      midiNote: finite(hit?.midiNote ?? hit?.noteNumber),
+      velocity: finite(hit?.velocity, 0.8),
+      hand: hit?.hand === "L" || hit?.hand === "R" ? hit.hand : null,
+    }))
+    : [];
+}
+
 function sanitizedPages(pages) {
   return Array.isArray(pages)
     ? pages.map((page, index) => ({
@@ -131,6 +164,8 @@ export function createExportSnapshot(input = {}) {
     soundVolume: finite(input.soundVolume, 80),
     notationImages: Array.isArray(input.notationImages) ? [...input.notationImages] : [],
     logoImage: input.logoImage ?? null,
+    drumKit: sanitizedDrumKit(input.drumKit),
+    drumHits: sanitizedDrumHits(input.drumHits),
     pages: sanitizedPages(input.pages),
     timeline: sanitizedTimeline(input.timeline),
     cursorEvents: Array.isArray(input.cursorEvents)
@@ -207,6 +242,9 @@ export function composeSnapshotFrame(context, snapshot, seconds) {
     notationImage,
     cursor,
     logoImage: snapshot.logoImage,
+    drumKit: snapshot.drumKit,
+    drumHits: snapshot.drumHits,
+    timeSeconds: time,
   });
   return { pageIndex, cursor, countLabel };
 }

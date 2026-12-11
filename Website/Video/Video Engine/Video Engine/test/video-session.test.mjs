@@ -74,6 +74,33 @@ test("snapshot frame selection follows score timing, cursor page and count label
   assert.equal(drawn[0][1].name, "second");
 });
 
+test("snapshot frames draw the R2 drum body and its active highlight", () => {
+  const bodyImage = { width: 1920, height: 1080, name: "body" };
+  const highlightImage = { width: 1920, height: 1080, name: "44.png" };
+  const snapshot = createExportSnapshot({
+    width: 1920,
+    height: 1080,
+    durationSeconds: 2,
+    notationImages: [{ width: 800, height: 300, name: "notation" }],
+    drumKit: {
+      brand: "msdrums",
+      model: "ms1",
+      ratio: "16x9",
+      bodyImage,
+      highlights: [{ midi: 44, hand: null, limb: "hand", name: "44.png", image: highlightImage }],
+    },
+    drumHits: [
+      { type: "note-on", midiNote: 44, timeSeconds: 1, velocity: 1 },
+      { type: "note-off", midiNote: 44, timeSeconds: 1.1, velocity: 0 },
+    ],
+  });
+  assert.equal(snapshot.drumHits.length, 1);
+  const { context, calls } = fakeContext();
+  composeSnapshotFrame(context, snapshot, 1);
+  const drawn = calls.filter(([kind]) => kind === "drawImage").map((call) => call[1].name);
+  assert.deepEqual(drawn, ["body", "44.png", "notation"]);
+});
+
 test("score timeline uses event times and falls back to equal pages without events", () => {
   const pages = [{ sourceIds: ["a"] }, { sourceIds: ["b"] }, { sourceIds: ["c"] }];
   const timeline = createNotationVideoTimeline({
