@@ -18827,6 +18827,7 @@ var MSharingNotationEngine = (() => {
         `data-staff-number="${number(measure.staffNumber)}"`,
         `data-measure-number="${escapeXml(measure.number)}"`
       ].join(" ");
+      parts.push(`<rect data-measure-highlight="true" ${attributes} x="${number(measure.x)}" y="${number(measure.y)}" width="${number(measure.width)}" height="${number(measure.height)}" fill="none" pointer-events="none"/>`);
       const pad = measure.height * 0.75;
       const hitHeight = measure.height + pad * 2;
       parts.push(`<rect data-measure-hit="true" ${attributes} data-staff-ratio-top="${number(pad / hitHeight)}" data-staff-ratio-height="${number(measure.height / hitHeight)}" x="${number(measure.x)}" y="${number(measure.y - pad)}" width="${number(measure.width)}" height="${number(hitHeight)}" fill="none" pointer-events="all"/>`);

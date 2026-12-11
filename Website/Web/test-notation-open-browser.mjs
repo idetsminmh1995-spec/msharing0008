@@ -223,22 +223,43 @@ try {
       const bounds = measure.getBoundingClientRect();
       measure.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: bounds.left + bounds.width * 0.25, clientY: bounds.top + bounds.height / 2 }));
     };
+    const clickStaffAt = (xRatio) => {
+      const measure = document.querySelector('[data-measure-hit]');
+      const bounds = measure.getBoundingClientRect();
+      measure.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: bounds.left + bounds.width * xRatio, clientY: bounds.top + bounds.height / 2 }));
+    };
     const clickControl = (id) => document.querySelector('[data-editor-control="' + id + '"]').click();
     const readDraft = () => {
       const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
       const events = (draft?.document?.parts ?? []).flatMap((part) => part.staves).flatMap((staff) => staff.measures).flatMap((measure) => measure.voices).flatMap((voice) => voice.events);
-      return { events, selected: document.querySelectorAll('[data-measure-hit][data-selected="true"]').length, status: document.querySelector('[data-editor-status]')?.textContent ?? '' };
+      const highlight = document.querySelector('[data-measure-highlight]');
+      const hit = document.querySelector('[data-measure-hit]');
+      return {
+        events,
+        selected: document.querySelectorAll('[data-measure-highlight][data-selected="true"]').length,
+        highlightHeight: Number(highlight?.getAttribute('height') ?? 0),
+        hitHeight: Number(hit?.getAttribute('height') ?? 0),
+        status: document.querySelector('[data-editor-status]')?.textContent ?? '',
+      };
     };
+    clickControl('mode-select');
+    await wait(80);
     clickMeasure();
     await wait(120);
     const selected = readDraft();
+    clickControl('mode-note-entry');
+    await wait(80);
     clickControl('note-quarter');
+    await wait(80);
+    clickStaffAt(0.25);
     await wait(120);
-    clickControl('note-quarter');
+    clickStaffAt(0.5);
     await wait(120);
-    clickControl('note-quarter');
+    clickStaffAt(0.75);
     await wait(160);
     const written = readDraft();
+    clickControl('mode-select');
+    await wait(80);
     clickMeasure();
     await wait(80);
     clickControl('accent');
@@ -291,14 +312,17 @@ try {
     control('redo');
     await wait(160);
     const redone = measureCount();
-    const lastMeasure = [...document.querySelectorAll('[data-measure-hit]')].at(-1);
-    const bounds = lastMeasure.getBoundingClientRect();
-    lastMeasure.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: bounds.left + bounds.width * 0.75, clientY: bounds.top + bounds.height / 2 }));
+    control('mode-note-entry');
     await wait(80);
     control('note-quarter');
-    await wait(160);
-    control('note-quarter');
-    await wait(160);
+    await wait(80);
+    const clickLast = async (xRatio) => {
+      const measure = [...document.querySelectorAll('[data-measure-hit]')].at(-1);
+      const bounds = measure.getBoundingClientRect();
+      measure.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: bounds.left + bounds.width * xRatio, clientY: bounds.top + bounds.height / 2 }));
+      await wait(100);
+    };
+    for (const xRatio of [0.1, 0.35, 0.6, 0.85, 0.95]) await clickLast(xRatio);
     const autoAdded = measureCount();
     control('voice-2');
     await wait(160);
@@ -334,20 +358,19 @@ try {
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
       await new Promise((resolve) => setTimeout(resolve, 100));
     };
-    const writeQuarter = () => evaluate(`(async () => {
-      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      document.querySelector('[data-editor-control="note-quarter"]').click();
-      await wait(150);
+    const readLastEvent = () => evaluate(`(() => {
       const draft = JSON.parse(localStorage.getItem('msharing.notationEditor.localDraft.v1') || 'null');
       const events = (draft?.document?.parts ?? []).flatMap((part) => part.staves).flatMap((staff) => staff.measures).flatMap((measure) => measure.voices).flatMap((voice) => voice.events);
-      return events.map((event) => ({ pitch: event.pitch, notehead: event.notehead, stem: event.stem }));
+      return events.map((event) => ({ pitch: event.pitch, notehead: event.notehead, stem: event.stem })).at(-1);
     })()`);
+    await evaluate(`document.querySelector('[data-editor-control="note-quarter"]').click()`);
+    await new Promise((resolve) => setTimeout(resolve, 80));
     await clickAt(0.5, 0.375);
-    const snare = (await writeQuarter()).at(-1);
+    const snare = await readLastEvent();
     await clickAt(0.75, 0.875);
-    const kick = (await writeQuarter()).at(-1);
+    const kick = await readLastEvent();
     await clickAt(0.25, -0.125);
-    const hiHat = (await writeQuarter()).at(-1);
+    const hiHat = await readLastEvent();
     return { snare, kick, hiHat };
   })();
   assert.deepEqual(drumMapping.snare.pitch, { step: 'C', alter: 0, octave: 5 }, 'a click on the snare line must write C5');
@@ -359,7 +382,10 @@ try {
   assert.equal(drumMapping.hiHat.notehead, 'x', 'the hi-hat must use its x notehead');
   assert.equal(drumMapping.hiHat.stem, 'up', 'the hi-hat must keep its drum stem direction');
   assert.match(editorFlow.selected.status, /Measure 1 selected/);
-  assert.ok(editorFlow.selected.selected >= 1, 'a measure click must select the whole bar');
+  assert.equal(editorFlow.selected.events.length, 0, 'select mode must select the bar without writing a note');
+  assert.equal(editorFlow.selected.selected, 1, 'select mode must highlight one whole bar');
+  assert.ok(editorFlow.selected.highlightHeight > 0 && editorFlow.selected.highlightHeight < editorFlow.selected.hitHeight, 'the selected bar highlight must stay at staff height, not the expanded hit area');
+  assert.equal(editorFlow.written.selected, 0, 'note-entry clicks must not select the whole bar');
   assert.ok(editorFlow.written.events.every((event) => event.pitch.step === 'B' && event.pitch.octave === 4), 'the treble click must write the staff pitch under the pointer');
   assert.equal(editorFlow.written.events.length, 3, 'duration tools must write notes into the selected bar');
   assert.equal(editorFlow.eventCount, 3, 'the score must redraw the written notes');

@@ -2117,7 +2117,7 @@ Undo/Redo, Voice 2, Rest and the automatic bar append. Cache keys:
 `notation-engine-public.js?v=54eab2f5a44d`,
 `notation-editor.js?v=c033f55c49b0`,
 `writer-notation-workspace.js?v=3fd9d75a8017`,
-`writer-notation-workspace.css?v=71d3362810a2`.
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-06 — Editor clicks write the pointed staff pitch and drum voice
 
@@ -2143,7 +2143,28 @@ note's baseline, so all group lines sit at the same height.
 Verification: Notation Engine **218/218**, Writer workspace **19/19**, and
 `test-notation-open-browser.mjs` uses real CDP mouse clicks at the snare line,
 kick space and above-staff hi-hat and checks pitch, notehead and stem. Cache
-keys: `notation-engine-public.js?v=1abe22321b81`,
-`notation-editor.js?v=b325945456cc`,
-`writer-notation-workspace.js?v=11914c33099c`,
-`writer-notation-workspace.css?v=71d3362810a2`.
+keys: `notation-engine-public.js?v=c6f2f96244be`,
+`notation-editor.js?v=6a035d557517`,
+`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.
+
+## 2026-12-06 — Note entry writes on click; Select highlights one bar
+
+Note-entry mode now behaves as a direct writing mode: the duration buttons
+only choose the duration, and clicking a staff position writes one note at
+that pitch and nearest free onset. It does not select the whole bar. Select
+mode is the whole-bar mode: a bar click selects the bar, while a note click
+selects the note.
+
+The visible bar highlight uses a new staff-height `data-measure-highlight`
+rectangle; the larger transparent `data-measure-hit` rectangle remains only
+for pointer capture, so the selection no longer looks oversized. The
+workspace shows the bar highlight only when no individual event is selected.
+
+Verification: Notation Engine **218/218**, Writer workspace **19/19**, and
+`test-notation-open-browser.mjs` checks the staff-height highlight, direct
+Note-entry clicks, and the drum pitch/notehead/stem mapping. Cache keys:
+`notation-engine-public.js?v=c6f2f96244be`,
+`notation-editor.js?v=6a035d557517`,
+`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.

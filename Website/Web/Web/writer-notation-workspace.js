@@ -168,10 +168,12 @@ export function mountNotationWorkspace(root, handlers = {}) {
   const applySelection = () => {
     const measureId = currentState.selectedMeasureId;
     const sourceId = currentState.selectedSourceId;
-    for (const element of scorePages.querySelectorAll("[data-measure-hit]")) {
-      if (measureId !== null && measureId !== undefined && element.getAttribute("data-measure-id") === measureId) element.setAttribute("data-selected", "true");
+    const barSelected = sourceId === null || sourceId === undefined;
+    for (const element of scorePages.querySelectorAll("[data-measure-highlight]")) {
+      if (barSelected && measureId !== null && measureId !== undefined && element.getAttribute("data-measure-id") === measureId) element.setAttribute("data-selected", "true");
       else element.removeAttribute("data-selected");
     }
+    for (const element of scorePages.querySelectorAll("[data-measure-hit]")) element.removeAttribute("data-selected");
     for (const element of scorePages.querySelectorAll("[data-source-id]")) {
       if (sourceId !== null && sourceId !== undefined && element.getAttribute("data-source-id") === sourceId) element.setAttribute("data-selected", "true");
       else element.removeAttribute("data-selected");

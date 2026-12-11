@@ -447,7 +447,7 @@ Verification: Writer workspace **19/19**; the Web Editor browser flow covers
 writing, whole-bar selection, every notation tool, Add Measure, Undo/Redo,
 Voice 2 and Rest. Cache keys:
 `writer-notation-workspace.js?v=3fd9d75a8017`,
-`writer-notation-workspace.css?v=71d3362810a2`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`,
 `notation-editor.js?v=c033f55c49b0`.
 
 ## 2026-12-06 — Measure selection carries the staff position
@@ -461,6 +461,25 @@ the staff, while keeping the existing horizontal `ratio` unchanged.
 
 Verification: Writer workspace **19/19**; the Web Editor browser flow checks
 real clicks on a percussion staff. Cache keys:
-`writer-notation-workspace.js?v=11914c33099c`,
-`writer-notation-workspace.css?v=71d3362810a2`,
-`notation-editor.js?v=b325945456cc`.
+`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`,
+`notation-editor.js?v=6a035d557517`.
+
+## 2026-12-06 — Note entry writes on click; Select highlights one bar
+
+`notation-workspace.js` now distinguishes the two pointer actions by the
+host's mode. In Note-entry mode a staff click writes one note at the click's
+pitch and nearest free onset; in Select mode the same click selects the whole
+bar. A selected event suppresses the bar highlight, so writing a note does not
+leave a bar-sized overlay behind.
+
+The renderer emits a staff-height `data-measure-highlight` rectangle separately
+from the expanded transparent `data-measure-hit` target. The workspace styles
+only the highlight, keeping the pointer target large without making the
+selection look large.
+
+Verification: Writer workspace **19/19**; the Web Editor browser flow covers
+both modes and the drum mapping. Cache keys:
+`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`,
+`notation-editor.js?v=6a035d557517`.

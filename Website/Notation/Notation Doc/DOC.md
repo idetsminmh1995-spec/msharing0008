@@ -1749,10 +1749,10 @@ and the layout hash was updated for the added identity fields.
 Verification: Notation Engine **218/218** tests pass; the browser Editor test
 uses real CDP mouse clicks at the snare line, kick space and above-staff
 hi-hat, and checks the written pitch, notehead and stem. Cache keys:
-`notation-engine-public.js?v=1abe22321b81`,
-`notation-editor.js?v=b325945456cc`,
-`writer-notation-workspace.js?v=11914c33099c`,
-`writer-notation-workspace.css?v=71d3362810a2`.
+`notation-engine-public.js?v=c6f2f96244be`,
+`notation-editor.js?v=6a035d557517`,
+`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.
 
 ## 2026-12-11 — clef baseline follows its staff line
 
@@ -1769,3 +1769,27 @@ change, and the published browser bundle was rebuilt.
 
 Verification: `npm run verify` passes typecheck, build, browser bundle, and
 **219/219** Notation Engine tests.
+
+## 2026-12-06 — Note entry writes on click; Select highlights one bar
+
+- **Note entry is a click-to-write mode.** Choosing a duration only sets the
+  duration; clicking a staff position writes one note there. The click's
+  vertical position becomes the pitch and its horizontal position becomes the
+  nearest free onset. A click no longer selects the whole bar, so the mode
+  does not show a bar-sized selection after every note.
+- **Select is a whole-bar mode.** Clicking a bar selects the entire bar and
+  does not write a note. Clicking an individual event still selects that event.
+- **The selected-bar highlight is staff height.** `measureHitSvg` emits a
+  transparent expanded `data-measure-hit` target for pointer capture and a
+  separate staff-height `data-measure-highlight` rectangle for the visible
+  selection. The workspace highlights the latter only when no individual
+  event is selected, so the highlight no longer covers the expanded hit area.
+
+Verification: Notation Engine **219/219**, Writer workspace **19/19**, and the
+Web Editor browser flow checks that Select highlights one staff-height bar,
+Note-entry clicks write notes without a bar highlight, and drum clicks keep
+their pitch, notehead and stem. Cache keys:
+`notation-engine-public.js?v=c6f2f96244be`,
+`notation-editor.js?v=6a035d557517`,
+`writer-notation-workspace.js?v=b1b5c0166dde`,
+`writer-notation-workspace.css?v=adf7a2d4a8bb`.

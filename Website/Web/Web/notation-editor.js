@@ -17,7 +17,7 @@ import {
   SoundEngine,
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=f958fa00e86a";
-import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=11914c33099c";
+import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=b1b5c0166dde";
 import { toCanonicalScore } from "./writer-score-adapter.js?v=d109f796f206";
 import { readNotationFile } from "./notation-file.js?v=0715dc9f406b";
 
@@ -123,13 +123,19 @@ editor = mountNotationWorkspace(workspaceRoot, {
   onMeasureSelect: ({ measureId, ratio, verticalRatio }) => {
     const location = findMeasureLocation(measureId);
     if (!location) return;
+    const voice = location.measure.voices[selectedVoiceNumber - 1] ?? location.measure.voices[0];
     selectedMeasureId = location.measure.id;
-    selectedVoiceId = location.measure.voices[0]?.id ?? null;
-    selectedVoiceNumber = 1;
+    selectedVoiceId = voice?.id ?? null;
+    selectedVoiceNumber = voice?.number ?? 1;
     selectedSourceId = null;
     insertionRatio = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : null;
     insertionYRatio = Number.isFinite(verticalRatio) ? Math.max(-3, Math.min(3, verticalRatio)) : null;
     insertionPitch = null;
+    if (editorMode === "note-entry") {
+      if (voice === undefined) return;
+      insertEvent("note", { measureId: location.measure.id, voiceId: voice.id, duration: selectedDuration });
+      return;
+    }
     status = `Measure ${location.measure.number} selected${insertionRatio === null ? "" : ` at ${Math.round(insertionRatio * 100)}%`}.`;
     updateWorkspace();
   },
@@ -712,12 +718,13 @@ function handleEditorControl(id) {
   if (id in durationByControl) {
     selectedDuration = durationByControl[id];
     editorMode = "note-entry";
-    insertEvent("note", { duration: selectedDuration });
+    status = `Note-entry duration is ${selectedDuration}; click a staff position to write a note.`;
+    updateWorkspace();
     return;
   }
   if (id === "mode-note-entry" || id === "mode-select") {
     editorMode = id === "mode-note-entry" ? "note-entry" : "select";
-    status = editorMode === "select" ? "Select mode is active; click a note or a bar to select it." : "Note-entry mode is active; duration controls write at the selected bar or note.";
+    status = editorMode === "select" ? "Select mode is active; click a bar to select the whole bar or a note to select it." : "Note-entry mode is active; choose a duration, then click a staff position to write a note.";
     updateWorkspace();
     return;
   }
