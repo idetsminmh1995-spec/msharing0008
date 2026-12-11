@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile } from "../dist/index.js";
+import { midiToScore, readAbc, readMei, readMidiFile, readMscz, readMuseScore, readMusicFile } from "../dist/index.js";
 
 const abc = readFileSync(fileURLToPath(new URL("./fixtures/simple.abc", import.meta.url)), "utf8");
 const mei = readFileSync(fileURLToPath(new URL("./fixtures/simple.mei", import.meta.url)), "utf8");
@@ -208,4 +208,80 @@ test("MusicXML reads figured bass figures", () => {
   const result = readMusicFile(new TextEncoder().encode(source), { filename: "score.musicxml" });
   const figured = result.score?.parts[0].staves[0].measures[0].figuredBass;
   assert.deepEqual(figured?.map((entry) => [entry.value, entry.placement]), [["6 4#", "below"]]);
+});
+
+
+function midiWithTrack(track, division = 96) {
+  const bytes = [];
+  const u16 = (value) => { bytes.push((value >> 8) & 255, value & 255); };
+  const u32 = (value) => { bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255); };
+  bytes.push(0x4d, 0x54, 0x68, 0x64); u32(6); u16(0); u16(1); u16(division);
+  bytes.push(0x4d, 0x54, 0x72, 0x6b); u32(track.length); bytes.push(...track);
+  return new Uint8Array(bytes);
+}
+
+test("ABC keeps meter, minor key, accidental state, ties and chord tones", () => {
+  const result = readAbc("X:1\nM:4/0\nL:1/4\nK:Dm\n^F F =F F|C- C|[CEG]|");
+  assert.equal(result.score.parts[0].staves[0].measures[0].attributes.time.beats, 4);
+  assert.equal(result.score.parts[0].staves[0].measures[0].attributes.key.fifths, -1);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === "ABC_INVALID_METER"));
+  const first = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(first.map((event) => event.pitch.alter), [1, 1, 0, 0]);
+  const second = result.score.parts[0].staves[0].measures[1].voices[0].events;
+  assert.equal(second[0].tie.start, true);
+  assert.equal(second[1].tie.stop, true);
+  const chord = result.score.parts[0].staves[0].measures[2].voices[0].events[0];
+  assert.equal(chord.kind, "chord");
+  assert.equal(chord.tones.length, 3);
+});
+
+test("MuseScore ties keep their start and stop roles", () => {
+  const source = `<museScore version="4.0"><Score><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><Tie><startNote>1</startNote></Tie></Note></Chord><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><Tie><endNote>1</endNote></Tie></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const events = result.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].tie.start, true);
+  assert.equal(events[0].tie.stop, undefined);
+  assert.equal(events[1].tie.stop, true);
+  assert.equal(events[1].tie.start, undefined);
+});
+
+test("MIDI overlapping notes pair in FIFO order and direct reads enforce maxBytes", () => {
+  const overlapping = midiWithTrack([
+    0x00, 0x90, 0x3c, 0x64,
+    0x0a, 0x90, 0x3c, 0x5a,
+    0x0a, 0x80, 0x3c, 0x40,
+    0x0a, 0x80, 0x3c, 0x40,
+    0x00, 0xff, 0x2f, 0x00,
+  ]);
+  const result = readMidiFile(overlapping);
+  assert.equal(result.midi.notes.length, 2);
+  assert.deepEqual(result.midi.notes.map((note) => [note.startTick, note.endTick]), [[0, 20], [10, 30]]);
+  assert.equal(readMidiFile(overlapping, { maxBytes: 1 }).diagnostics[0].code, "FILE_TOO_LARGE");
+});
+
+test("MIDI key and tempo changes split measures and use the latest event", () => {
+  const midi = {
+    format: 0, ticksPerQuarter: 96, tracks: [{ index: 0, eventCount: 1 }],
+    notes: [{ track: 0, channel: 0, note: 60, velocity: 100, startTick: 0, endTick: 384 }],
+    tempos: [{ tick: 0, microsecondsPerQuarter: 500000 }, { tick: 48, microsecondsPerQuarter: 250000 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    keySignatures: [{ tick: 0, fifths: 0, mode: "major" }, { tick: 48, fifths: 2, mode: "major" }],
+  };
+  const score = midiToScore(midi);
+  const measures = score.parts[0].staves[0].measures;
+  assert.ok(measures.length >= 2);
+  assert.equal(measures[1].attributes.key.fifths, 2);
+  assert.equal(measures[1].attributes.tempo.beatsPerMinute, 240);
+});
+
+test("MXL archives enforce expanded-size and entry-count limits", () => {
+  const xml = "<score-partwise><part-list/><part id=\"P1\"><measure number=\"1\"/></part></score-partwise>";
+  const archive = zipSync({ "score.musicxml": strToU8(xml) });
+  const expanded = readMusicFile(archive, { filename: "score.mxl", maxExpandedBytes: 10 });
+  assert.equal(expanded.diagnostics[0].code, "MXL_TOO_LARGE");
+  const many = zipSync({ "a.txt": strToU8("a"), "b.txt": strToU8("b"), "score.musicxml": strToU8(xml) });
+  const entries = readMusicFile(many, { filename: "score.mxl", maxArchiveEntries: 1 });
+  assert.equal(entries.diagnostics[0].code, "MXL_TOO_LARGE");
+  const mscz = zipSync({ "score.mscx": strToU8(mscx) });
+  assert.equal(readMscz(mscz, { maxExpandedBytes: 10 }).diagnostics[0].code, "MSCZ_TOO_LARGE");
 });

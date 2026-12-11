@@ -56,6 +56,7 @@ export interface GlyphLibrary {
   glyph(name: string): Glyph;
   glyphSvg(name: string, options?: GlyphSvgOptions): string;
   hasGlyph(name: string): boolean;
+  hasGlyphOutline(name: string): boolean;
   names(): readonly string[];
 }
 
@@ -66,6 +67,7 @@ export function createGlyphLibrary(bytes: Uint8Array | ArrayBuffer): GlyphLibrar
     glyph: (name) => glyph(font, name),
     glyphSvg: (name, options) => glyphSvg(font, name, options),
     hasGlyph,
+    hasGlyphOutline: (name) => hasGlyphOutline(font, name),
     names: glyphNames,
   };
 }
@@ -74,8 +76,19 @@ export function glyphNames(): readonly string[] {
   return Object.keys(BRAVURA_METADATA.glyphnames).sort();
 }
 
+/** True when the SMuFL metadata names the glyph; it does not promise drawable ink. */
 export function hasGlyph(name: string): boolean {
   return Object.prototype.hasOwnProperty.call(BRAVURA_METADATA.glyphnames, name);
+}
+
+/** True only when the font also provides a non-empty outline for the glyph. */
+export function hasGlyphOutline(font: BravuraFont, name: string): boolean {
+  try {
+    glyph(font, name);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function glyph(font: BravuraFont, name: string): Glyph {

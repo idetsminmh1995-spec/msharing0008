@@ -19,8 +19,11 @@ the Notation Engine public API; it does not import internal modules.
 The Sound Engine is `Website/Sound`.
 
 - Notation produces `PlaybackTimeline` from `buildPlaybackTimeline()`.
-- Timeline events carry stable source IDs, written/sounding pitch, exact
-  position, seconds, marks, part/staff/voice, and percussion identity.
+- Timeline events carry stable source IDs, written/sounding pitch, tick
+  positions (`startTick`/`durationTicks`/`endTick`), dynamics marks,
+  part/staff/voice, and percussion identity. The host converts ticks to
+  seconds with `ticksPerQuarter` and `tempoEvents`; the timeline itself does
+  not carry seconds.
 - Sound owns synthesis, samples, articulation, velocity, humanization, effects,
   and audio scheduling.
 - Notation contains no WebAudio or SoundFont code.

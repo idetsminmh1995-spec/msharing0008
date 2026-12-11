@@ -112,7 +112,7 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
   let runningStatus: number | undefined;
   let name: string | undefined;
   let eventCount = 0;
-  const open = new Map<string, { startTick: number; velocity: number }>();
+  const open = new Map<string, { startTick: number; velocity: number }[]>();
   const bankSelect = new Map<string, { msb: number; lsb: number }>();
   while (reader.offset < trackEnd) {
     tick += reader.varlen();
@@ -156,12 +156,16 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
       const note = reader.byte();
       const velocity = reader.byte();
       const key = `${channel}:${note}`;
-      if (kind === 0x90 && velocity > 0) open.set(key, { startTick: tick, velocity });
-      else {
-        const started = open.get(key);
+      if (kind === 0x90 && velocity > 0) {
+        const pending = open.get(key) ?? [];
+        pending.push({ startTick: tick, velocity });
+        open.set(key, pending);
+      } else {
+        const pending = open.get(key);
+        const started = pending?.shift();
         if (started !== undefined) {
           notes.push({ track: trackIndex, channel, note, velocity: started.velocity, startTick: started.startTick, endTick: tick });
-          open.delete(key);
+          if (pending !== undefined && pending.length === 0) open.delete(key);
         }
       }
       continue;
@@ -193,10 +197,12 @@ function parseTrack(reader: Reader, trackIndex: number, trackEnd: number, notes:
     if (kind === 0xd0) { reader.skip(1); continue; }
     throw new RangeError(`Unsupported MIDI status 0x${status.toString(16)}`);
   }
-  for (const [key, started] of open) {
+  for (const [key, pending] of open) {
     const [channelText, noteText] = key.split(":");
-    diagnostics.push({ code: "MIDI_NOTE_WITHOUT_END", severity: "warning", message: `Track ${trackIndex} note ${noteText} has no note-off; it closes at the track end` });
-    notes.push({ track: trackIndex, channel: Number(channelText), note: Number(noteText), velocity: started.velocity, startTick: started.startTick, endTick: tick });
+    for (const started of pending) {
+      diagnostics.push({ code: "MIDI_NOTE_WITHOUT_END", severity: "warning", message: `Track ${trackIndex} note ${noteText} has no note-off; it closes at the track end` });
+      notes.push({ track: trackIndex, channel: Number(channelText), note: Number(noteText), velocity: started.velocity, startTick: started.startTick, endTick: tick });
+    }
   }
   return { index: trackIndex, ...(name === undefined ? {} : { name }), eventCount };
 }
@@ -220,6 +226,8 @@ function detectDrumMode(payload: Uint8Array): DrumMode | undefined {
 
 export function readMidiFile(bytes: Uint8Array, options: ReadOptions = {}): ReadResult {
   const diagnostics: Diagnostic[] = [];
+  const maxBytes = options.maxBytes ?? 20_000_000;
+  if (bytes.byteLength > maxBytes) return { format: "midi", diagnostics: [{ code: "FILE_TOO_LARGE", severity: "error", message: `File exceeds ${maxBytes} bytes` }] };
   try {
     const reader = new Reader(bytes);
     if (reader.u32() !== 0x4d546864) throw new RangeError("Missing MIDI MThd header");

@@ -7,9 +7,9 @@ tested.
 | Format | Status | Declared subset | Known losses |
 |---|---|---|---|
 | MusicXML `.musicxml` / `.xml` | Supported | partwise and timewise, parts, staves, measures, divisions, key, time, clef, notes, rests, chords, voices, backup/forward, type/dots, tuplets, ties, slurs, beams, articulations, ornaments (including wavy-line/trill extension), lyrics, dynamics, directions, direction and chord-symbol placement, tempo, chord symbols, figured bass, barlines, repeat directions, repeat endings and navigation marks (direction-type and `<sound>`), `<print new-system>`/`<print new-page>`, `<measure-style><multiple-rest>`, arpeggios, non-arpeggiate brackets, single/double tremolos, glissandi/slides, breath marks and caesuras, octave shifts, pedals, fermatas, `<transpose>` to sounding pitch, `<midi-unpitched>` to drum sounding key, cue and grace notes, TAB string/fret, part groups, work-title/movement-title/creator/rights/credit metadata | a drum note without `<midi-unpitched>` infers its head and sounding key from the display pitch |
-| MXL `.mxl` | Supported | ZIP container, `META-INF/container.xml`, first rootfile, otherwise first `.musicxml`/`.xml` | compressed score must be a partwise MusicXML file |
-| MuseScore `.mscx` / `.mscz` | Supported | `museScore/Score`, staves, measures, voices, chords, rests, duration types, dots, tpc spelling, lyrics, articulations, beams, simple slurs/ties, arpeggios, single tremolos, glissando/ottava/pedal spanners, key/time/clef changes, `<LayoutBreak>` system/page breaks, `<multiMeasureRest>` | other spanner types and metadata are not read; tuplets, grace notes, layout breaks, multi-measure rests and title/subtitle/composer/lyricist/copyright metadata are read; one part wraps all staves |
-| ABC | Supported | headers `X/T/C/M/L/Q/K`, notes, rests, octave marks, accidentals, note-length multipliers, bar lines, simple ties | chords, voices, tuplets, broken rhythm, repeats, and MIDI directives are not fully represented |
+| MXL `.mxl` | Supported | ZIP container, `META-INF/container.xml`, first rootfile, otherwise first `.musicxml`/`.xml`; partwise and timewise MusicXML | the archive entry count and expanded bytes are bounded; a score outside those limits is rejected |
+| MuseScore `.mscx` / `.mscz` | Supported | `museScore/Score`, staves, measures, voices, chords, rests, duration types, dots, tpc spelling, lyrics, articulations, beams, simple slurs and tie start/stop roles, arpeggios, single tremolos, glissando/ottava/pedal spanners, key/time/clef changes, `<LayoutBreak>` system/page breaks, `<multiMeasureRest>` | other spanner types and metadata are not read; tuplets, grace notes, layout breaks, multi-measure rests and title/subtitle/composer/lyricist/copyright metadata are read; one part wraps all staves |
+| ABC | Supported | headers `X/T/C/M/L/Q/K`, notes, rests, octave marks, accidentals with measure state, note-length multipliers, bar lines, simple ties, and chord tones | voices, tuplets, broken rhythm, repeats, and MIDI directives are not fully represented |
 | MEI | Supported | `mei/score`, `scoreDef`, `staffDef`, measures, staves, layers, notes, rests, mRest, multiRest, chords, duration/dots, clef/key/time | control-event slurs, ties, arpeggios, glissandi, tremolos, hairpins, octaves and pedals are read; beams, tuplets, note lyrics and multi-measure rests are read; spanner types the score model does not represent stay outside |
 | MIDI | Supported | MThd/MTrk, format, ticks-per-quarter, tempo/time/key timeline, note on/off, running status, program change, bank select and safe SysEx skipping; GM program profiles, default clefs, written/sounding transposition, GM drum map GM1 35-81 and GM2 27-34/82-87; `midiToScore()` builds a bounded notation preview with rests for gaps, trailing silence and empty measures, ties across barlines, per-program parts and per-measure time/key/tempo changes | MIDI has no written notation: spelling, voices, beaming and full score structure are generated (long 2/4 or 4/4 eighth runs beam in fours), and the preview is not a reconstruction of the original score; GM2 percussion keys are mapped, XG/GS mode detection maps extended keys 13-34 to standard lanes, and kit-specific variations share those lanes |
 
@@ -20,7 +20,10 @@ tested.
 - XML element limit: 50,000
 - XML depth limit: 200
 - MIDI variable-length quantities are bounded to four bytes; program changes and
-bank-select controllers (CC 0/32) are read
+bank-select controllers (CC 0/32) are read; overlapping notes on one
+channel/pitch pair close in FIFO order
+- MXL/MSCZ archives: 1,000 entries and 50,000,000 expanded bytes by default;
+  `maxArchiveEntries` and `maxExpandedBytes` override them per call
 
 Malformed input returns diagnostics and never throws. A reader result carries
 `format`, an optional `score`, an optional `midi` timeline, and diagnostics.

@@ -3,6 +3,17 @@ import { accessSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const prerequisites = [
+  ["../../../Sound/Sound Engine/node_modules", "Sound dependencies are missing; run npm ci in Website/Sound/Sound Engine"],
+];
+for (const [relative, message] of prerequisites) {
+  try {
+    accessSync(fileURLToPath(new URL(relative, import.meta.url)));
+  } catch {
+    console.error(`release check: ${message}`);
+    process.exit(1);
+  }
+}
 const run = (command, args, cwd = root) => {
   const result = spawnSync(command, args, { cwd, stdio: "inherit" });
   if (result.status !== 0) process.exit(result.status ?? 1);

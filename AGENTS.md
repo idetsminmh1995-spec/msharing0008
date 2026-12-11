@@ -1382,3 +1382,15 @@ commits stay local and must be reported as unpushed.
   `Input.dispatchMouseEvent` test that clicks it twice and asserts two bars.
   When testing a toolbar control, use a real pointer at its bounding box, not
   only `element.click()`.
+
+- **2026-12-06 — Notation audit closure.** The audit's Phase 1/3/4/5/6/8
+  gaps are closed and documented in `Website/Notation/Notation Doc/DOC.md`.
+  Facts a later pass should keep: `Fraction` computes with `BigInt` and throws
+  on unsafe results (the public terms are still numbers); `validateScore()` takes
+  `unknown` and returns diagnostics for truncated shapes; XML bad character
+  references become U+FFFD plus `XML_INVALID_ENTITY`; MXL/MSCZ extraction is
+  bounded by `maxArchiveEntries`/`maxExpandedBytes`; MIDI overlapping notes pair
+  FIFO; split spans use each system's own staff row; SVG event groups carry
+  semantic labels and reading order. `npm run verify` is **228/228** and
+  `npm run release:check` passes Writer 19/19 and Video 13/13. The browser
+  bundle key is `notation-engine-public.js?v=d6f7511f1e30`.

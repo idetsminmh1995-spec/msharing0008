@@ -41,20 +41,38 @@ function parseHeader(source: string): { headers: Map<string, string>; body: stri
   return { headers, body: body.join("\n"), diagnostics };
 }
 
-function parseMeter(value: string | undefined): TimeSignature {
+function parseMeter(value: string | undefined, diagnostics: Diagnostic[]): TimeSignature {
   if (value === undefined || value === "C") return makeTime(4, 4, value === "C" ? "common" : undefined);
   if (value === "C|") return makeTime(2, 2, "cut");
   const match = /^(\d+)\/(\d+)$/.exec(value);
-  if (match === null) return makeTime(4, 4);
-  return makeTime(Number(match[1]), Number(match[2]));
+  if (match === null) {
+    diagnostics.push({ code: "ABC_INVALID_METER", severity: "warning", message: `ABC meter ${value} is not supported; 4/4 is used` });
+    return makeTime(4, 4);
+  }
+  const beats = Number(match[1]);
+  const beatUnit = Number(match[2]);
+  if (!Number.isSafeInteger(beats) || !Number.isSafeInteger(beatUnit) || beats <= 0 || beatUnit <= 0) {
+    diagnostics.push({ code: "ABC_INVALID_METER", severity: "warning", message: `ABC meter ${value} is invalid; 4/4 is used` });
+    return makeTime(4, 4);
+  }
+  return makeTime(beats, beatUnit);
 }
 
-function parseKey(value: string | undefined): KeySignature {
+function parseKey(value: string | undefined, diagnostics: Diagnostic[]): KeySignature {
   if (value === undefined) return makeKey(0);
   const cleaned = value.replace(/\s+/g, "");
   const minor = /m(inor)?$/.test(cleaned);
   const root = cleaned.replace(/m(inor)?$/, "");
-  return makeKey(KEY_FIFTHS[root] ?? 0, minor ? "minor" : "major");
+  const majorFifths = KEY_FIFTHS[root];
+  if (majorFifths === undefined) {
+    diagnostics.push({ code: "ABC_UNSUPPORTED_KEY", severity: "warning", message: `ABC key ${value} is not in the bounded key table; C major is used` });
+    return makeKey(0);
+  }
+  const fifths = minor ? majorFifths - 3 : majorFifths;
+  if (fifths < -7 || fifths > 7) {
+    diagnostics.push({ code: "ABC_UNSUPPORTED_KEY", severity: "warning", message: `ABC key ${value} needs more than seven accidentals; the nearest supported key is used` });
+  }
+  return makeKey(Math.max(-7, Math.min(7, fifths)), minor ? "minor" : "major");
 }
 
 function parseTempo(value: string | undefined): { beatsPerMinute: number; beatUnit: number } | undefined {
@@ -73,25 +91,31 @@ function writtenDurationFromLength(length: Fraction): WrittenDuration {
   return makeWrittenDuration(4);
 }
 
-function notePitch(letter: string, accidental: string, octaveMarks: number): Pitch | undefined {
+function notePitch(letter: string, accidental: string, octaveMarks: number, state: Map<PitchStep, number>): Pitch | undefined {
   const step = letter.toUpperCase() as PitchStep;
   if (!"ABCDEFG".includes(step)) return undefined;
-  const alter = accidental === "^" ? 1 : accidental === "^^" ? 2 : accidental === "_" ? -1 : accidental === "__" ? -2 : 0;
+  let alter = state.get(step) ?? 0;
+  if (accidental === "^") alter = 1;
+  else if (accidental === "^^") alter = 2;
+  else if (accidental === "_") alter = -1;
+  else if (accidental === "__") alter = -2;
+  else if (accidental === "=") alter = 0;
+  if (accidental !== "") state.set(step, alter);
   const octave = (letter === letter.toUpperCase() ? 4 : 5) + octaveMarks;
   return makePitch(step, alter, octave);
 }
 
 interface ParsedNote {
-  readonly pitch?: Pitch;
+  readonly pitches: readonly Pitch[];
   readonly rest: boolean;
   readonly length: Fraction;
   readonly tie: boolean;
-  readonly slurStart: boolean;
-  readonly slurStop: boolean;
+  readonly tieStop: boolean;
 }
 
 function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagnostic[]): ParsedNote[] {
   const notes: ParsedNote[] = [];
+  const accidentals = new Map<PitchStep, number>();
   let index = 0;
   while (index < segment.length) {
     const char = segment[index]!;
@@ -110,14 +134,14 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
       const inner = segment.slice(index + 1, end);
       const pitches: Pitch[] = [];
       for (const match of inner.matchAll(/(\^+|_{1,2}|=)?([A-Ga-g])([,']*)/g)) {
-        const parsed = notePitch(match[2]!, match[1] ?? "", (match[3]!.match(/'/g) ?? []).length - (match[3]!.match(/,/g) ?? []).length);
+        const parsed = notePitch(match[2]!, match[1] ?? "", (match[3]!.match(/'/g) ?? []).length - (match[3]!.match(/,/g) ?? []).length, accidentals);
         if (parsed !== undefined) pitches.push(parsed);
       }
       let cursor = end + 1;
       const lengthMatch = /^(\d+(?:\/\d*)?|\/\d*|>|<)/.exec(segment.slice(cursor));
       const length = lengthMatch === null ? defaultLength : multiplyFractions(defaultLength, parseLength(lengthMatch[1]!) ?? fraction(1, 1));
       if (lengthMatch !== null) cursor += lengthMatch[1]!.length;
-      if (pitches.length > 0) notes.push({ pitch: pitches[0]!, rest: false, length, tie: false, slurStart: false, slurStop: false });
+      if (pitches.length > 0) notes.push({ pitches, rest: false, length, tie: false, tieStop: false });
       index = cursor;
       continue;
     }
@@ -126,25 +150,28 @@ function parseNotes(segment: string, defaultLength: Fraction, diagnostics: Diagn
       const lengthMatch = /^(\d+(?:\/\d*)?|\/\d*)/.exec(segment.slice(index));
       const length = lengthMatch === null ? defaultLength : multiplyFractions(defaultLength, parseLength(lengthMatch[1]!) ?? fraction(1, 1));
       if (lengthMatch !== null) index += lengthMatch[1]!.length;
-      notes.push({ rest: true, length, tie: false, slurStart: false, slurStop: false });
+      notes.push({ pitches: [], rest: true, length, tie: false, tieStop: false });
       continue;
     }
     const match = /^(\^+|_{1,2}|=)?([A-Ga-g])([,']*)(\d+(?:\/\d*)?|\/\d*|>|<)?(-)?/.exec(segment.slice(index));
     if (match === null) { index += 1; continue; }
-    const parsedPitch = notePitch(match[2]!, match[1] ?? "", (match[3]!.match(/'/g) ?? []).length - (match[3]!.match(/,/g) ?? []).length);
+    const parsedPitch = notePitch(match[2]!, match[1] ?? "", (match[3]!.match(/'/g) ?? []).length - (match[3]!.match(/,/g) ?? []).length, accidentals);
     const length = match[4] === undefined ? defaultLength : multiplyFractions(defaultLength, parseLength(match[4]) ?? fraction(1, 1));
-    notes.push({ ...(parsedPitch === undefined ? {} : { pitch: parsedPitch }), rest: parsedPitch === undefined, length, tie: match[5] === "-", slurStart: false, slurStop: false });
+    notes.push({ pitches: parsedPitch === undefined ? [] : [parsedPitch], rest: parsedPitch === undefined, length, tie: match[5] === "-", tieStop: false });
     index += match[0].length;
+  }
+  for (let index = 1; index < notes.length; index += 1) {
+    if (notes[index - 1]!.tie && !notes[index]!.rest) notes[index] = { ...notes[index]!, tieStop: true };
   }
   return notes;
 }
 
 export function readAbc(source: string, options: ReadOptions = {}): ReadResult {
   const { headers, body, diagnostics } = parseHeader(source);
-  const meter = parseMeter(headers.get("M"));
+  const meter = parseMeter(headers.get("M"), diagnostics);
   const defaultLengthText = headers.get("L") ?? (meter.beatUnit >= 8 ? "1/8" : "1/8");
   const defaultLength = parseLength(defaultLengthText) ?? fraction(1, 8);
-  const key = parseKey(headers.get("K"));
+  const key = parseKey(headers.get("K"), diagnostics);
   const tempo = parseTempo(headers.get("Q"));
   const title = headers.get("T") ?? "Untitled ABC";
   const measures: Measure[] = [];
@@ -156,9 +183,14 @@ export function readAbc(source: string, options: ReadOptions = {}): ReadResult {
     for (const [eventIndex, note] of parsed.entries()) {
       const id = `abc-m${measureIndex + 1}-e${eventIndex + 1}`;
       const writtenDuration = writtenDurationFromLength(note.length);
+      const tie = note.tie || note.tieStop
+        ? { ...(note.tie ? { start: true } : {}), ...(note.tieStop ? { stop: true } : {}) }
+        : undefined;
       const event = note.rest
         ? makeRest({ id, position: cursor, writtenDuration })
-        : makeNote({ id, position: cursor, writtenDuration, pitch: note.pitch!, ...(note.tie ? { tie: { start: true } } : {}) });
+        : note.pitches.length > 1
+          ? makeChord({ id, position: cursor, writtenDuration, pitches: note.pitches, ...(tie === undefined ? {} : { toneTies: note.pitches.map(() => tie) }) })
+          : makeNote({ id, position: cursor, writtenDuration, pitch: note.pitches[0]!, ...(tie === undefined ? {} : { tie }) });
       events.push(event);
       cursor = addFractions(cursor, note.length);
     }

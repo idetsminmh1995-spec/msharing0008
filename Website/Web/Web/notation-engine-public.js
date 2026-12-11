@@ -16285,6 +16285,7 @@ var MSharingNotationEngine = (() => {
     glyphNames: () => glyphNames,
     glyphSvg: () => glyphSvg,
     hasGlyph: () => hasGlyph,
+    hasGlyphOutline: () => hasGlyphOutline,
     isValidFraction: () => isValidFraction,
     isValidPitch: () => isValidPitch,
     isValidScore: () => isValidScore,
@@ -16351,55 +16352,68 @@ var MSharingNotationEngine = (() => {
   var SCHEMA_VERSION = 1;
 
   // src/fraction.ts
-  function gcd(a, b) {
-    let left = Math.abs(a);
-    let right = Math.abs(b);
-    while (right !== 0) {
-      const next = left % right;
-      left = right;
-      right = next;
+  var MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+  var MIN_SAFE = -MAX_SAFE;
+  function gcd(left, right) {
+    let a = left < 0n ? -left : left;
+    let b = right < 0n ? -right : right;
+    while (b !== 0n) {
+      const next = a % b;
+      a = b;
+      b = next;
     }
-    return left === 0 ? 1 : left;
+    return a === 0n ? 1n : a;
   }
-  function fraction(numerator, denominator = 1) {
-    if (!Number.isInteger(numerator) || !Number.isInteger(denominator)) {
-      throw new RangeError("Fraction terms must be integers");
-    }
-    if (denominator === 0) throw new RangeError("Fraction denominator must not be zero");
-    const sign = denominator < 0 ? -1 : 1;
+  function toBigInt(value, label) {
+    if (!Number.isSafeInteger(value)) throw new RangeError(`${label} must be a safe integer`);
+    return BigInt(value);
+  }
+  function fromBigInt(value) {
+    if (value > MAX_SAFE || value < MIN_SAFE) throw new RangeError("Fraction result exceeds the safe integer range");
+    return Number(value);
+  }
+  function reduce(numerator, denominator) {
+    if (denominator === 0n) throw new RangeError("Fraction denominator must not be zero");
+    const sign = denominator < 0n ? -1n : 1n;
     const divisor = gcd(numerator, denominator);
     return {
-      numerator: sign * numerator / divisor,
-      denominator: Math.abs(denominator) / divisor
+      numerator: fromBigInt(sign * numerator / divisor),
+      denominator: fromBigInt((sign < 0n ? -denominator : denominator) / divisor)
     };
+  }
+  function fraction(numerator, denominator = 1) {
+    return reduce(toBigInt(numerator, "Fraction numerator"), toBigInt(denominator, "Fraction denominator"));
   }
   var ZERO = fraction(0, 1);
   function isValidFraction(value) {
     if (typeof value !== "object" || value === null) return false;
     const candidate = value;
-    return Number.isInteger(candidate.numerator) && Number.isInteger(candidate.denominator) && candidate.denominator > 0 && gcd(candidate.numerator, candidate.denominator) === 1;
+    if (!Number.isSafeInteger(candidate.numerator) || !Number.isSafeInteger(candidate.denominator)) return false;
+    if (candidate.denominator <= 0) return false;
+    return gcd(BigInt(candidate.numerator), BigInt(candidate.denominator)) === 1n;
   }
   function addFractions(left, right) {
-    return fraction(
-      left.numerator * right.denominator + right.numerator * left.denominator,
-      left.denominator * right.denominator
+    return reduce(
+      BigInt(left.numerator) * BigInt(right.denominator) + BigInt(right.numerator) * BigInt(left.denominator),
+      BigInt(left.denominator) * BigInt(right.denominator)
     );
   }
   function subtractFractions(left, right) {
-    return fraction(
-      left.numerator * right.denominator - right.numerator * left.denominator,
-      left.denominator * right.denominator
+    return reduce(
+      BigInt(left.numerator) * BigInt(right.denominator) - BigInt(right.numerator) * BigInt(left.denominator),
+      BigInt(left.denominator) * BigInt(right.denominator)
     );
   }
   function multiplyFractions(left, right) {
-    return fraction(left.numerator * right.numerator, left.denominator * right.denominator);
+    return reduce(BigInt(left.numerator) * BigInt(right.numerator), BigInt(left.denominator) * BigInt(right.denominator));
   }
   function divideFractions(left, right) {
     if (right.numerator === 0) throw new RangeError("Cannot divide by zero");
-    return fraction(left.numerator * right.denominator, left.denominator * right.numerator);
+    return reduce(BigInt(left.numerator) * BigInt(right.denominator), BigInt(left.denominator) * BigInt(right.numerator));
   }
   function compareFractions(left, right) {
-    return left.numerator * right.denominator - right.numerator * left.denominator;
+    const difference = BigInt(left.numerator) * BigInt(right.denominator) - BigInt(right.numerator) * BigInt(left.denominator);
+    return difference === 0n ? 0 : difference > 0n ? 1 : -1;
   }
   function fractionEquals(left, right) {
     return compareFractions(left, right) === 0;
@@ -16777,8 +16791,14 @@ var MSharingNotationEngine = (() => {
         const chord = event;
         this.strings(chord.fingering, `${path}.fingering`);
         this.guitarTechniques(chord.guitarTechniques, `${path}.guitarTechniques`);
-        if (chord.tones.length === 0) this.add("EMPTY_CHORD", "A chord must have at least one tone", `${path}.tones`);
-        for (const [index, tone] of chord.tones.entries()) {
+        if (!Array.isArray(chord.tones)) {
+          this.add("INVALID_CHORD", "A chord must have a tones array", `${path}.tones`);
+        } else if (chord.tones.length === 0) this.add("EMPTY_CHORD", "A chord must have at least one tone", `${path}.tones`);
+        for (const [index, tone] of (Array.isArray(chord.tones) ? chord.tones : []).entries()) {
+          if (!isRecord(tone)) {
+            this.add("INVALID_CHORD", "A chord tone must be an object", `${path}.tones[${index}]`);
+            continue;
+          }
           if (!this.id(tone.id, `${path}.tones[${index}].id`)) continue;
           this.pitch(tone.pitch, `${path}.tones[${index}].pitch`);
           this.pitch(tone.soundingPitch, `${path}.tones[${index}].soundingPitch`);
@@ -16800,34 +16820,73 @@ var MSharingNotationEngine = (() => {
       validator.add("INVALID_SCORE", "Score must be an object");
       return validator.diagnostics;
     }
-    if (score.schemaVersion !== SCHEMA_VERSION) validator.add("UNSUPPORTED_SCHEMA_VERSION", `Expected schema version ${SCHEMA_VERSION}`, "schemaVersion");
-    validator.id(score.id, "id");
-    if (score.parts.length === 0) validator.add("EMPTY_SCORE", "Score must have at least one part", "parts");
-    for (const [instrumentIndex, instrument] of score.instruments.entries()) {
+    const record = score;
+    if (record.schemaVersion !== SCHEMA_VERSION) validator.add("UNSUPPORTED_SCHEMA_VERSION", `Expected schema version ${SCHEMA_VERSION}`, "schemaVersion");
+    validator.id(record.id, "id");
+    const parts = Array.isArray(record.parts) ? record.parts : [];
+    const instruments = Array.isArray(record.instruments) ? record.instruments : [];
+    if (!Array.isArray(record.parts)) validator.add("INVALID_SCORE", "Score.parts must be an array", "parts");
+    if (!Array.isArray(record.instruments)) validator.add("INVALID_SCORE", "Score.instruments must be an array", "instruments");
+    if (parts.length === 0) validator.add("EMPTY_SCORE", "Score must have at least one part", "parts");
+    for (const [instrumentIndex, instrument] of instruments.entries()) {
+      if (!isRecord(instrument)) {
+        validator.add("INVALID_SCORE", "Instrument must be an object", `instruments[${instrumentIndex}]`);
+        continue;
+      }
       if (validator.id(instrument.id, `instruments[${instrumentIndex}].id`)) validator.instrumentIds.add(instrument.id);
       if (!isNonEmptyString(instrument.name)) validator.add("MISSING_INSTRUMENT_NAME", "Instrument name is required", `instruments[${instrumentIndex}].name`);
     }
-    for (const [partIndex, part] of score.parts.entries()) {
+    for (const [partIndex, partValue] of parts.entries()) {
       const partPath = `parts[${partIndex}]`;
+      if (!isRecord(partValue)) {
+        validator.add("INVALID_SCORE", "Part must be an object", partPath);
+        continue;
+      }
+      const part = partValue;
       if (!validator.id(part.id, `${partPath}.id`)) continue;
       if (!isNonEmptyString(part.name)) validator.add("MISSING_PART_NAME", "Part name is required", `${partPath}.name`);
       if (part.instrumentId !== void 0 && !validator.instrumentIds.has(part.instrumentId)) validator.add("BROKEN_INSTRUMENT_REFERENCE", "Part instrumentId is not declared", `${partPath}.instrumentId`);
+      if (!Array.isArray(part.staves)) {
+        validator.add("INVALID_SCORE", "Part.staves must be an array", `${partPath}.staves`);
+        continue;
+      }
       if (part.staves.length === 0) validator.add("EMPTY_PART", "Part must have at least one staff", `${partPath}.staves`);
       const staffMeasureCounts = /* @__PURE__ */ new Set();
-      for (const [staffIndex, staff] of part.staves.entries()) {
+      for (const [staffIndex, staffValue] of part.staves.entries()) {
         const staffPath = `${partPath}.staves[${staffIndex}]`;
+        if (!isRecord(staffValue)) {
+          validator.add("INVALID_SCORE", "Staff must be an object", staffPath);
+          continue;
+        }
+        const staff = staffValue;
         if (!validator.id(staff.id, `${staffPath}.id`)) continue;
+        if (!Array.isArray(staff.measures)) {
+          validator.add("INVALID_SCORE", "Staff.measures must be an array", `${staffPath}.measures`);
+          continue;
+        }
         staffMeasureCounts.add(staff.measures.length);
         let inheritedTime;
-        for (const [measureIndex, measure] of staff.measures.entries()) {
+        for (const [measureIndex, measureValue] of staff.measures.entries()) {
           const measurePath = `${staffPath}.measures[${measureIndex}]`;
+          if (!isRecord(measureValue)) {
+            validator.add("INVALID_SCORE", "Measure must be an object", measurePath);
+            continue;
+          }
+          const measure = measureValue;
           if (!validator.id(measure.id, `${measurePath}.id`)) continue;
           if (!isNonEmptyString(measure.number)) validator.add("MISSING_MEASURE_NUMBER", "Measure number is required", `${measurePath}.number`);
           if (measure.attributes?.time !== void 0) inheritedTime = measure.attributes.time;
           const measureLength = measure.length ?? (inheritedTime === void 0 ? void 0 : { numerator: inheritedTime.beats, denominator: inheritedTime.beatUnit });
           if (measure.length !== void 0) validator.fraction(measure.length, `${measurePath}.length`);
-          for (const [symbolIndex, symbol] of (measure.chordSymbols ?? []).entries()) {
+          if (measure.chordSymbols !== void 0 && !Array.isArray(measure.chordSymbols)) {
+            validator.add("INVALID_SCORE", "Measure.chordSymbols must be an array", `${measurePath}.chordSymbols`);
+          }
+          for (const [symbolIndex, symbol] of (Array.isArray(measure.chordSymbols) ? measure.chordSymbols : []).entries()) {
             const symbolPath = `${measurePath}.chordSymbols[${symbolIndex}]`;
+            if (!isRecord(symbol)) {
+              validator.add("INVALID_CHORD_SYMBOL", "Chord symbol must be an object", symbolPath);
+              continue;
+            }
             if (!validator.id(symbol.id, `${symbolPath}.id`)) continue;
             validator.fraction(symbol.position, `${symbolPath}.position`);
             if (!isNonEmptyString(symbol.value)) validator.add("MISSING_CHORD_SYMBOL", "Chord symbol value is required", `${symbolPath}.value`);
@@ -16836,12 +16895,29 @@ var MSharingNotationEngine = (() => {
             }
             if (symbol.frame !== void 0) validator.chordFrame(symbol.frame, `${symbolPath}.frame`);
           }
+          if (!Array.isArray(measure.voices)) {
+            validator.add("INVALID_SCORE", "Measure.voices must be an array", `${measurePath}.voices`);
+            continue;
+          }
           if (measure.voices.length === 0) validator.add("EMPTY_MEASURE", "Measure must have at least one voice", `${measurePath}.voices`);
-          for (const [voiceIndex, voice] of measure.voices.entries()) {
+          for (const [voiceIndex, voiceValue] of measure.voices.entries()) {
             const voicePath = `${measurePath}.voices[${voiceIndex}]`;
+            if (!isRecord(voiceValue)) {
+              validator.add("INVALID_SCORE", "Voice must be an object", voicePath);
+              continue;
+            }
+            const voice = voiceValue;
             if (!validator.id(voice.id, `${voicePath}.id`)) continue;
             if (!Number.isInteger(voice.number) || voice.number <= 0) validator.add("INVALID_VOICE_NUMBER", "Voice number must be a positive integer", `${voicePath}.number`);
-            const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+            if (!Array.isArray(voice.events)) {
+              validator.add("INVALID_SCORE", "Voice.events must be an array", `${voicePath}.events`);
+              continue;
+            }
+            const sorted = [...voice.events].filter((event) => {
+              if (isRecord(event)) return true;
+              validator.add("INVALID_EVENT", "Event must be an object", `${voicePath}.events`);
+              return false;
+            }).sort((left, right) => isValidFraction(left.position) && isValidFraction(right.position) ? compareFractions(left.position, right.position) : 0);
             for (const [eventIndex, event] of sorted.entries()) validator.event(event, `${voicePath}.events[${eventIndex}]`);
             for (let index = 1; index < sorted.length; index += 1) {
               const previous = sorted[index - 1];
@@ -16950,6 +17026,7 @@ var MSharingNotationEngine = (() => {
       glyph: (name) => glyph(font, name),
       glyphSvg: (name, options) => glyphSvg(font, name, options),
       hasGlyph,
+      hasGlyphOutline: (name) => hasGlyphOutline(font, name),
       names: glyphNames
     };
   }
@@ -16958,6 +17035,14 @@ var MSharingNotationEngine = (() => {
   }
   function hasGlyph(name) {
     return Object.prototype.hasOwnProperty.call(BRAVURA_METADATA.glyphnames, name);
+  }
+  function hasGlyphOutline(font, name) {
+    try {
+      glyph(font, name);
+      return true;
+    } catch {
+      return false;
+    }
   }
   function glyph(font, name) {
     const entry = font.metadata.glyphnames[name];
@@ -18638,17 +18723,30 @@ var MSharingNotationEngine = (() => {
         splitSpans.push(span);
         continue;
       }
+      const sourceLayout = eventLayouts.get(span.fromSourceId);
+      const staffTopAt = (systemIndex) => {
+        if (sourceLayout === void 0) return void 0;
+        const staff = staves.find((candidate) => candidate.systemIndex === systemIndex && candidate.partId === sourceLayout.partId && candidate.staffNumber === sourceLayout.staffNumber && (sourceLayout.staffId === void 0 || candidate.staffId === sourceLayout.staffId));
+        return staff?.y;
+      };
+      const startStaffTop = staffTopAt(start);
+      const endStaffTop = staffTopAt(end);
+      const localY1 = startStaffTop === void 0 ? void 0 : span.y1 - startStaffTop;
+      const localY2 = endStaffTop === void 0 ? void 0 : span.y2 - endStaffTop;
       for (let systemIndex = start; systemIndex <= end; systemIndex += 1) {
         const system = systems[systemIndex];
         if (system === void 0) continue;
         const first = systemIndex === start;
         const last = systemIndex === end;
+        const systemStaffTop = staffTopAt(systemIndex);
+        const y1 = first || systemStaffTop === void 0 || localY1 === void 0 ? span.y1 : systemStaffTop + localY1;
+        const y2 = last || systemStaffTop === void 0 || localY2 === void 0 ? span.y2 : systemStaffTop + localY2;
         splitSpans.push({
           ...span,
           x1: first ? span.x1 : system.x,
           x2: last ? span.x2 : system.x + system.width,
-          y1: first ? span.y1 : span.y2,
-          y2: span.y2,
+          y1,
+          y2,
           pageIndex: system.pageIndex,
           fromSystemIndex: systemIndex,
           toSystemIndex: systemIndex
@@ -19020,8 +19118,8 @@ var MSharingNotationEngine = (() => {
     const sourceMap = [];
     const staffByKey = new Map(layout.staves.map((staff) => [`${staff.partId}:${staff.staffNumber}:${staff.systemIndex}`, staff]));
     const measureByKey = new Map(layout.measures.map((measure) => [`${measure.partId}:${measure.staffNumber}:${measure.index}`, measure]));
-    for (const event of layout.events) {
-      if (event.pageIndex !== pageIndex) continue;
+    const pageEvents = layout.events.filter((event) => event.pageIndex === pageIndex);
+    for (const [readingOrder, event] of pageEvents.entries()) {
       const body = [];
       for (const line2 of event.ledgerLines) {
         body.push(`<line x1="${number(line2.x1)}" y1="${number(line2.y)}" x2="${number(line2.x2)}" y2="${number(line2.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
@@ -19061,9 +19159,12 @@ var MSharingNotationEngine = (() => {
         body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
       }
       const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
-      parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
       const staff = staffByKey.get(`${event.partId}:${event.staffNumber}:${event.systemIndex}`);
       const measure = measureByKey.get(`${event.partId}:${event.staffNumber}:${event.measureIndex}`);
+      const pitches = event.noteheads.map((head) => head.pitch).join(" ");
+      const description = event.kind === "rest" ? "rest" : `${event.kind}${pitches.length === 0 ? "" : ` ${pitches}`}`;
+      const label = `${measure?.number === void 0 ? "" : `Measure ${measure.number}, `}staff ${event.staffNumber}, voice ${event.voiceNumber}, ${description}`;
+      parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}" data-reading-order="${readingOrder + 1}" role="group" aria-label="${escapeXml(label)}" aria-posinset="${readingOrder + 1}" aria-setsize="${pageEvents.length}"><title>${escapeXml(label)}</title>${body.join("")}</g>`);
       sourceMap.push({
         sourceId: event.sourceId,
         elementId,
@@ -19356,7 +19457,7 @@ var MSharingNotationEngine = (() => {
   function svgRoot(width, height, scale, content, title, extra) {
     const titleElement = title === void 0 ? "" : `<title>${escapeXml(title)}</title>`;
     const label = escapeXml(title ?? "Music notation");
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}" role="img" aria-label="${label}" focusable="false"${extra}>${titleElement}${content}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}" role="img" aria-roledescription="music score" aria-label="${label}" focusable="false"${extra}>${titleElement}${content}</svg>`;
   }
   function renderPageSvg(layout, pageIndex, options) {
     const page = pageOf(layout, pageIndex);
@@ -20250,30 +20351,69 @@ var MSharingNotationEngine = (() => {
     return files;
   }
 
+  // src/read/zip.ts
+  var DEFAULT_ZIP_LIMITS = {
+    maxEntries: 1e3,
+    maxExpandedBytes: 5e7
+  };
+  var ZipLimitError = class extends Error {
+  };
+  function unzipBounded(bytes, limits = {}) {
+    const settings = { ...DEFAULT_ZIP_LIMITS, ...limits };
+    let entries = 0;
+    let expandedBytes = 0;
+    try {
+      const files = unzipSync(bytes, {
+        filter(file) {
+          entries += 1;
+          expandedBytes += file.originalSize;
+          if (entries > settings.maxEntries) throw new ZipLimitError(`Archive has more than ${settings.maxEntries} entries`);
+          if (expandedBytes > settings.maxExpandedBytes) throw new ZipLimitError(`Archive expands beyond ${settings.maxExpandedBytes} bytes`);
+          return true;
+        }
+      });
+      return { files };
+    } catch (error) {
+      if (error instanceof ZipLimitError) return { error: "ZIP_TOO_LARGE", message: error.message };
+      return { error: "INVALID_ZIP", message: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   // src/read/xml.ts
   var DEFAULT_LIMITS = { maxCharacters: 5e6, maxElements: 5e4, maxDepth: 200 };
-  function decodeEntities(value) {
-    return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (_match, entity) => {
+  function decodeCodePoint(value, entity, report) {
+    if (!Number.isInteger(value) || value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
+      report?.(entity);
+      return "\uFFFD";
+    }
+    return String.fromCodePoint(value);
+  }
+  function decodeEntities(value, report) {
+    return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (match, entity) => {
       if (entity === "amp") return "&";
       if (entity === "lt") return "<";
       if (entity === "gt") return ">";
       if (entity === "quot") return '"';
       if (entity === "apos") return "'";
-      if (entity.startsWith("#x")) return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
-      return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
+      if (entity.startsWith("#x")) return decodeCodePoint(Number.parseInt(entity.slice(2), 16), match, report);
+      return decodeCodePoint(Number.parseInt(entity.slice(1), 10), match, report);
     });
   }
-  function parseAttributes(source) {
+  function parseAttributes(source, report) {
     const attributes = {};
     const pattern = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
     for (const match of source.matchAll(pattern)) {
-      attributes[match[1]] = decodeEntities(match[2] ?? match[3] ?? "");
+      attributes[match[1]] = decodeEntities(match[2] ?? match[3] ?? "", report);
     }
     return attributes;
   }
   function parseXml(source, limits = {}) {
     const settings = { ...DEFAULT_LIMITS, ...limits };
     const diagnostics = [];
+    const invalidEntities = /* @__PURE__ */ new Set();
+    const reportEntity = (entity) => {
+      invalidEntities.add(entity);
+    };
     if (source.length > settings.maxCharacters) {
       return { diagnostics: [{ code: "XML_TOO_LARGE", severity: "error", message: `XML exceeds ${settings.maxCharacters} characters` }] };
     }
@@ -20314,7 +20454,7 @@ var MSharingNotationEngine = (() => {
         const body = token.slice(1, selfClosing ? -2 : -1).trim();
         const space = body.search(/\s/);
         const name = space === -1 ? body : body.slice(0, space);
-        const attributes = space === -1 ? {} : parseAttributes(body.slice(space + 1));
+        const attributes = space === -1 ? {} : parseAttributes(body.slice(space + 1), reportEntity);
         elements += 1;
         if (elements > settings.maxElements) {
           diagnostics.push({ code: "XML_TOO_MANY_ELEMENTS", severity: "error", message: `XML exceeds ${settings.maxElements} elements` });
@@ -20335,8 +20475,11 @@ var MSharingNotationEngine = (() => {
         }
         continue;
       }
-      if (stack.length > 0) stack[stack.length - 1].text += decodeEntities(token);
+      if (stack.length > 0) stack[stack.length - 1].text += decodeEntities(token, reportEntity);
       else if (token.trim().length > 0) diagnostics.push({ code: "XML_TEXT_OUTSIDE_ROOT", severity: "warning", message: "Text outside the root element was ignored" });
+    }
+    for (const entity of invalidEntities) {
+      diagnostics.push({ code: "XML_INVALID_ENTITY", severity: "warning", message: `Invalid XML character reference ${entity} was replaced with U+FFFD` });
     }
     if (stack.length > 0) diagnostics.push({ code: "XML_UNCLOSED_ELEMENT", severity: "error", message: `Unclosed XML element ${stack[stack.length - 1].element.name}` });
     if (root === void 0) diagnostics.push({ code: "XML_NO_ROOT", severity: "error", message: "XML has no root element" });
@@ -20415,19 +20558,37 @@ var MSharingNotationEngine = (() => {
     if (!headers.has("K")) diagnostics.push({ code: "ABC_MISSING_KEY", severity: "warning", message: "ABC has no K: header; C major is used" });
     return { headers, body: body.join("\n"), diagnostics };
   }
-  function parseMeter(value) {
+  function parseMeter(value, diagnostics) {
     if (value === void 0 || value === "C") return makeTime(4, 4, value === "C" ? "common" : void 0);
     if (value === "C|") return makeTime(2, 2, "cut");
     const match = /^(\d+)\/(\d+)$/.exec(value);
-    if (match === null) return makeTime(4, 4);
-    return makeTime(Number(match[1]), Number(match[2]));
+    if (match === null) {
+      diagnostics.push({ code: "ABC_INVALID_METER", severity: "warning", message: `ABC meter ${value} is not supported; 4/4 is used` });
+      return makeTime(4, 4);
+    }
+    const beats = Number(match[1]);
+    const beatUnit = Number(match[2]);
+    if (!Number.isSafeInteger(beats) || !Number.isSafeInteger(beatUnit) || beats <= 0 || beatUnit <= 0) {
+      diagnostics.push({ code: "ABC_INVALID_METER", severity: "warning", message: `ABC meter ${value} is invalid; 4/4 is used` });
+      return makeTime(4, 4);
+    }
+    return makeTime(beats, beatUnit);
   }
-  function parseKey(value) {
+  function parseKey(value, diagnostics) {
     if (value === void 0) return makeKey(0);
     const cleaned = value.replace(/\s+/g, "");
     const minor = /m(inor)?$/.test(cleaned);
     const root = cleaned.replace(/m(inor)?$/, "");
-    return makeKey(KEY_FIFTHS[root] ?? 0, minor ? "minor" : "major");
+    const majorFifths = KEY_FIFTHS[root];
+    if (majorFifths === void 0) {
+      diagnostics.push({ code: "ABC_UNSUPPORTED_KEY", severity: "warning", message: `ABC key ${value} is not in the bounded key table; C major is used` });
+      return makeKey(0);
+    }
+    const fifths = minor ? majorFifths - 3 : majorFifths;
+    if (fifths < -7 || fifths > 7) {
+      diagnostics.push({ code: "ABC_UNSUPPORTED_KEY", severity: "warning", message: `ABC key ${value} needs more than seven accidentals; the nearest supported key is used` });
+    }
+    return makeKey(Math.max(-7, Math.min(7, fifths)), minor ? "minor" : "major");
   }
   function parseTempo(value) {
     if (value === void 0) return void 0;
@@ -20443,15 +20604,22 @@ var MSharingNotationEngine = (() => {
     }
     return makeWrittenDuration(4);
   }
-  function notePitch(letter, accidental, octaveMarks) {
+  function notePitch(letter, accidental, octaveMarks, state) {
     const step = letter.toUpperCase();
     if (!"ABCDEFG".includes(step)) return void 0;
-    const alter = accidental === "^" ? 1 : accidental === "^^" ? 2 : accidental === "_" ? -1 : accidental === "__" ? -2 : 0;
+    let alter = state.get(step) ?? 0;
+    if (accidental === "^") alter = 1;
+    else if (accidental === "^^") alter = 2;
+    else if (accidental === "_") alter = -1;
+    else if (accidental === "__") alter = -2;
+    else if (accidental === "=") alter = 0;
+    if (accidental !== "") state.set(step, alter);
     const octave = (letter === letter.toUpperCase() ? 4 : 5) + octaveMarks;
     return makePitch(step, alter, octave);
   }
   function parseNotes(segment, defaultLength, diagnostics) {
     const notes = [];
+    const accidentals = /* @__PURE__ */ new Map();
     let index = 0;
     while (index < segment.length) {
       const char = segment[index];
@@ -20476,14 +20644,14 @@ var MSharingNotationEngine = (() => {
         const inner = segment.slice(index + 1, end);
         const pitches = [];
         for (const match2 of inner.matchAll(/(\^+|_{1,2}|=)?([A-Ga-g])([,']*)/g)) {
-          const parsed = notePitch(match2[2], match2[1] ?? "", (match2[3].match(/'/g) ?? []).length - (match2[3].match(/,/g) ?? []).length);
+          const parsed = notePitch(match2[2], match2[1] ?? "", (match2[3].match(/'/g) ?? []).length - (match2[3].match(/,/g) ?? []).length, accidentals);
           if (parsed !== void 0) pitches.push(parsed);
         }
         let cursor = end + 1;
         const lengthMatch = /^(\d+(?:\/\d*)?|\/\d*|>|<)/.exec(segment.slice(cursor));
         const length2 = lengthMatch === null ? defaultLength : multiplyFractions(defaultLength, parseLength(lengthMatch[1]) ?? fraction(1, 1));
         if (lengthMatch !== null) cursor += lengthMatch[1].length;
-        if (pitches.length > 0) notes.push({ pitch: pitches[0], rest: false, length: length2, tie: false, slurStart: false, slurStop: false });
+        if (pitches.length > 0) notes.push({ pitches, rest: false, length: length2, tie: false, tieStop: false });
         index = cursor;
         continue;
       }
@@ -20492,7 +20660,7 @@ var MSharingNotationEngine = (() => {
         const lengthMatch = /^(\d+(?:\/\d*)?|\/\d*)/.exec(segment.slice(index));
         const length2 = lengthMatch === null ? defaultLength : multiplyFractions(defaultLength, parseLength(lengthMatch[1]) ?? fraction(1, 1));
         if (lengthMatch !== null) index += lengthMatch[1].length;
-        notes.push({ rest: true, length: length2, tie: false, slurStart: false, slurStop: false });
+        notes.push({ pitches: [], rest: true, length: length2, tie: false, tieStop: false });
         continue;
       }
       const match = /^(\^+|_{1,2}|=)?([A-Ga-g])([,']*)(\d+(?:\/\d*)?|\/\d*|>|<)?(-)?/.exec(segment.slice(index));
@@ -20500,19 +20668,22 @@ var MSharingNotationEngine = (() => {
         index += 1;
         continue;
       }
-      const parsedPitch = notePitch(match[2], match[1] ?? "", (match[3].match(/'/g) ?? []).length - (match[3].match(/,/g) ?? []).length);
+      const parsedPitch = notePitch(match[2], match[1] ?? "", (match[3].match(/'/g) ?? []).length - (match[3].match(/,/g) ?? []).length, accidentals);
       const length = match[4] === void 0 ? defaultLength : multiplyFractions(defaultLength, parseLength(match[4]) ?? fraction(1, 1));
-      notes.push({ ...parsedPitch === void 0 ? {} : { pitch: parsedPitch }, rest: parsedPitch === void 0, length, tie: match[5] === "-", slurStart: false, slurStop: false });
+      notes.push({ pitches: parsedPitch === void 0 ? [] : [parsedPitch], rest: parsedPitch === void 0, length, tie: match[5] === "-", tieStop: false });
       index += match[0].length;
+    }
+    for (let index2 = 1; index2 < notes.length; index2 += 1) {
+      if (notes[index2 - 1].tie && !notes[index2].rest) notes[index2] = { ...notes[index2], tieStop: true };
     }
     return notes;
   }
   function readAbc(source, options = {}) {
     const { headers, body, diagnostics } = parseHeader(source);
-    const meter = parseMeter(headers.get("M"));
+    const meter = parseMeter(headers.get("M"), diagnostics);
     const defaultLengthText = headers.get("L") ?? (meter.beatUnit >= 8 ? "1/8" : "1/8");
     const defaultLength = parseLength(defaultLengthText) ?? fraction(1, 8);
-    const key = parseKey(headers.get("K"));
+    const key = parseKey(headers.get("K"), diagnostics);
     const tempo = parseTempo(headers.get("Q"));
     const title = headers.get("T") ?? "Untitled ABC";
     const measures = [];
@@ -20524,7 +20695,8 @@ var MSharingNotationEngine = (() => {
       for (const [eventIndex, note] of parsed.entries()) {
         const id = `abc-m${measureIndex + 1}-e${eventIndex + 1}`;
         const writtenDuration = writtenDurationFromLength(note.length);
-        const event = note.rest ? makeRest({ id, position: cursor, writtenDuration }) : makeNote({ id, position: cursor, writtenDuration, pitch: note.pitch, ...note.tie ? { tie: { start: true } } : {} });
+        const tie = note.tie || note.tieStop ? { ...note.tie ? { start: true } : {}, ...note.tieStop ? { stop: true } : {} } : void 0;
+        const event = note.rest ? makeRest({ id, position: cursor, writtenDuration }) : note.pitches.length > 1 ? makeChord({ id, position: cursor, writtenDuration, pitches: note.pitches, ...tie === void 0 ? {} : { toneTies: note.pitches.map(() => tie) } }) : makeNote({ id, position: cursor, writtenDuration, pitch: note.pitches[0], ...tie === void 0 ? {} : { tie } });
         events.push(event);
         cursor = addFractions(cursor, note.length);
       }
@@ -20989,6 +21161,15 @@ var MSharingNotationEngine = (() => {
     const text = textOf(child(detail, "text"));
     return { type: start === void 0 ? "stop" : "start", lineType: "solid", ...text.length === 0 ? {} : { text } };
   }
+  function parseTie2(note) {
+    const tie = child(note, "Tie");
+    if (tie === void 0) return void 0;
+    const type = attribute(tie, "type");
+    const hasStart = type === "start" || child(tie, "startNote") !== void 0 || child(tie, "start") !== void 0;
+    const hasStop = type === "stop" || child(tie, "endNote") !== void 0 || child(tie, "end") !== void 0;
+    if (!hasStart && !hasStop) return { start: true };
+    return { ...hasStart ? { start: true } : {}, ...hasStop ? { stop: true } : {} };
+  }
   function parseChord(element, id, position, writtenDuration, diagnostics, grace = false) {
     const notes = children(element, "Note");
     const pitches = notes.map(notePitch2).filter((value) => value !== void 0);
@@ -20998,7 +21179,8 @@ var MSharingNotationEngine = (() => {
     }
     const lyrics = notes.flatMap(parseLyrics2);
     const articulations = notes.flatMap(parseArticulations);
-    const tie = notes.some((note) => child(note, "Tie") !== void 0);
+    const toneTies = notes.map(parseTie2);
+    const tie = toneTies.find((value) => value !== void 0);
     const slur = child(element, "Slur");
     const beam = textOf(child(element, "Beam"));
     const arpeggio = child(element, "Arpeggio");
@@ -21015,7 +21197,7 @@ var MSharingNotationEngine = (() => {
         position,
         writtenDuration,
         pitch: pitches[0],
-        ...tie ? { tie: { start: true } } : {},
+        ...tie === void 0 ? {} : { tie },
         ...slur === void 0 ? {} : { slur: { start: attribute(slur, "type") === "start", stop: attribute(slur, "type") === "stop", ...attribute(slur, "number") === void 0 ? {} : { number: Number(attribute(slur, "number")) } } },
         ...lyrics.length === 0 ? {} : { lyrics },
         ...articulations.length === 0 ? {} : { articulations },
@@ -21031,6 +21213,7 @@ var MSharingNotationEngine = (() => {
       position,
       writtenDuration,
       pitches,
+      ...toneTies.some((value) => value !== void 0) ? { toneTies } : {},
       ...lyrics.length === 0 ? {} : { lyrics },
       ...articulations.length === 0 ? {} : { articulations },
       ...beam.length === 0 ? {} : { beam: `1:${beam}` },
@@ -21175,12 +21358,21 @@ var MSharingNotationEngine = (() => {
     return { format: "mscx", score, diagnostics };
   }
   function readMscz(bytes, options = {}) {
-    let files;
-    try {
-      files = unzipSync(bytes);
-    } catch {
-      return { format: "mscz", diagnostics: [{ code: "INVALID_MSCZ_ZIP", severity: "error", message: "The MSCZ file is not a readable ZIP archive" }] };
+    const archive = unzipBounded(bytes, {
+      ...options.maxArchiveEntries === void 0 ? {} : { maxEntries: options.maxArchiveEntries },
+      ...options.maxExpandedBytes === void 0 ? {} : { maxExpandedBytes: options.maxExpandedBytes }
+    });
+    if ("error" in archive) {
+      return {
+        format: "mscz",
+        diagnostics: [{
+          code: archive.error === "ZIP_TOO_LARGE" ? "MSCZ_TOO_LARGE" : "INVALID_MSCZ_ZIP",
+          severity: "error",
+          message: archive.error === "ZIP_TOO_LARGE" ? `The MSCZ archive is outside the reader limits: ${archive.message}` : "The MSCZ file is not a readable ZIP archive"
+        }]
+      };
     }
+    const files = archive.files;
     const path = Object.keys(files).find((name) => name.toLowerCase().endsWith(".mscx"));
     if (path === void 0 || files[path] === void 0) {
       return { format: "mscz", diagnostics: [{ code: "MSCZ_WITHOUT_SCORE", severity: "error", message: "The MSCZ archive has no MSCX score file" }] };
@@ -21275,12 +21467,16 @@ var MSharingNotationEngine = (() => {
         const note = reader.byte();
         const velocity = reader.byte();
         const key = `${channel}:${note}`;
-        if (kind === 144 && velocity > 0) open.set(key, { startTick: tick, velocity });
-        else {
-          const started = open.get(key);
+        if (kind === 144 && velocity > 0) {
+          const pending = open.get(key) ?? [];
+          pending.push({ startTick: tick, velocity });
+          open.set(key, pending);
+        } else {
+          const pending = open.get(key);
+          const started = pending?.shift();
           if (started !== void 0) {
             notes.push({ track: trackIndex, channel, note, velocity: started.velocity, startTick: started.startTick, endTick: tick });
-            open.delete(key);
+            if (pending !== void 0 && pending.length === 0) open.delete(key);
           }
         }
         continue;
@@ -21318,10 +21514,12 @@ var MSharingNotationEngine = (() => {
       }
       throw new RangeError(`Unsupported MIDI status 0x${status.toString(16)}`);
     }
-    for (const [key, started] of open) {
+    for (const [key, pending] of open) {
       const [channelText, noteText] = key.split(":");
-      diagnostics.push({ code: "MIDI_NOTE_WITHOUT_END", severity: "warning", message: `Track ${trackIndex} note ${noteText} has no note-off; it closes at the track end` });
-      notes.push({ track: trackIndex, channel: Number(channelText), note: Number(noteText), velocity: started.velocity, startTick: started.startTick, endTick: tick });
+      for (const started of pending) {
+        diagnostics.push({ code: "MIDI_NOTE_WITHOUT_END", severity: "warning", message: `Track ${trackIndex} note ${noteText} has no note-off; it closes at the track end` });
+        notes.push({ track: trackIndex, channel: Number(channelText), note: Number(noteText), velocity: started.velocity, startTick: started.startTick, endTick: tick });
+      }
     }
     return { index: trackIndex, ...name === void 0 ? {} : { name }, eventCount };
   }
@@ -21342,6 +21540,8 @@ var MSharingNotationEngine = (() => {
   }
   function readMidiFile(bytes, options = {}) {
     const diagnostics = [];
+    const maxBytes = options.maxBytes ?? 2e7;
+    if (bytes.byteLength > maxBytes) return { format: "midi", diagnostics: [{ code: "FILE_TOO_LARGE", severity: "error", message: `File exceeds ${maxBytes} bytes` }] };
     try {
       const reader = new Reader(bytes);
       if (reader.u32() !== 1297377380) throw new RangeError("Missing MIDI MThd header");
@@ -21574,7 +21774,7 @@ var MSharingNotationEngine = (() => {
       return void 0;
     }
   }
-  function parseTie2(note) {
+  function parseTie3(note) {
     const types = new Set(children(note, "tie").map((tie) => attribute(tie, "type")).filter((value) => value !== void 0));
     for (const tied of children(child(note, "notations"), "tied")) {
       const type = attribute(tied, "type");
@@ -21779,7 +21979,7 @@ var MSharingNotationEngine = (() => {
         diagnostics.push({ code: "INVALID_TRANSPOSE", severity: "warning", message: "MusicXML transpose is outside the supported pitch range" });
       }
     }
-    const tie = parseTie2(note);
+    const tie = parseTie3(note);
     const slur = parseSlur2(note);
     const lyrics = parseLyrics3(note);
     const dynamics = parseDynamicMarks(note);
@@ -22455,12 +22655,21 @@ var MSharingNotationEngine = (() => {
     return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
   }
   function readMxl(bytes, options) {
-    let files;
-    try {
-      files = unzipSync(bytes);
-    } catch {
-      return { format: "mxl", diagnostics: [{ code: "INVALID_MXL_ZIP", severity: "error", message: "The MXL file is not a readable ZIP archive" }] };
+    const archive = unzipBounded(bytes, {
+      ...options.maxArchiveEntries === void 0 ? {} : { maxEntries: options.maxArchiveEntries },
+      ...options.maxExpandedBytes === void 0 ? {} : { maxExpandedBytes: options.maxExpandedBytes }
+    });
+    if ("error" in archive) {
+      return {
+        format: "mxl",
+        diagnostics: [{
+          code: archive.error === "ZIP_TOO_LARGE" ? "MXL_TOO_LARGE" : "INVALID_MXL_ZIP",
+          severity: "error",
+          message: archive.error === "ZIP_TOO_LARGE" ? `The MXL archive is outside the reader limits: ${archive.message}` : "The MXL file is not a readable ZIP archive"
+        }]
+      };
     }
+    const files = archive.files;
     const containerBytes = files["META-INF/container.xml"];
     let rootPath;
     if (containerBytes !== void 0) {
@@ -22753,7 +22962,7 @@ var MSharingNotationEngine = (() => {
   function latestAt(events, tick) {
     let latest;
     for (const event of events) {
-      if (event.tick <= tick) latest = event;
+      if (event.tick <= tick && (latest === void 0 || event.tick >= latest.tick)) latest = event;
     }
     return latest;
   }
@@ -22816,6 +23025,11 @@ var MSharingNotationEngine = (() => {
     const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
     const defaultTime = { numerator: 4, denominator: 4 };
     const timeChanges = [...midi.timeSignatures].sort((left, right) => left.tick - right.tick);
+    const changeTicks = [.../* @__PURE__ */ new Set([
+      ...midi.timeSignatures.map((event) => event.tick),
+      ...midi.keySignatures.map((event) => event.tick),
+      ...midi.tempos.map((event) => event.tick)
+    ])].filter((tick) => tick > 0).sort((left, right) => left - right);
     const maxEnd = midi.notes.reduce((maximum, note) => Math.max(maximum, note.endTick), 0);
     const maxMeasures = options.maxMeasures ?? 2048;
     const measureBounds = [0];
@@ -22828,8 +23042,8 @@ var MSharingNotationEngine = (() => {
         timeIndex += 1;
       }
       let end = cursor + ticksForTime(activeTime, ticksPerQuarter);
-      const nextChange = timeChanges[timeIndex];
-      if (nextChange !== void 0 && nextChange.tick > cursor && nextChange.tick < end) end = nextChange.tick;
+      const nextChangeTick = changeTicks.find((tick) => tick > cursor && tick < end);
+      if (nextChangeTick !== void 0) end = nextChangeTick;
       measureBounds.push(end);
       cursor = end;
     }

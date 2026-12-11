@@ -29,7 +29,7 @@ test("golden layout and SVG hashes stay stable", () => {
   const layout = layoutScore(goldenScore);
   const render = renderScore(goldenScore, { glyphs, title: "Golden" });
   assert.equal(createHash("sha256").update(JSON.stringify(layout)).digest("hex"), "a81536f02a84981bd05675c351d21299bfe06b35056f1fc987fe6f1a620b05cd");
-  assert.equal(createHash("sha256").update(render.svg).digest("hex"), "570073f259cc67820df242404e5324ac084c6ca36916d5a3695e6717ca0e9241");
+  assert.equal(createHash("sha256").update(render.svg).digest("hex"), "d04bc829604935c304eb307fa1dc65fc4409f9c62ac4905f92c88810ad596639");
   assert.deepEqual(render.sourceMap.map((entry) => entry.sourceId), ["n1", "r1"]);
 });
 
@@ -104,4 +104,29 @@ test("validation names malformed chord frames, chord symbols and accidental disp
   for (const code of ["INVALID_ACCIDENTAL_DISPLAY", "INVALID_STRING_LIST", "INVALID_GUITAR_TECHNIQUE", "INVALID_CHORD_FRAME", "INVALID_CHORD_SYMBOL", "MISSING_CHORD_SYMBOL", "DUPLICATE_ID"]) {
     assert.ok(codes.includes(code), `expected ${code} in ${codes.join(", ")}`);
   }
+});
+
+
+test("fraction terms and results stay inside the exact safe-integer domain", () => {
+  assert.throws(() => fraction(Number.MAX_SAFE_INTEGER + 1, 1), /safe integer/);
+  assert.throws(() => addFractions(fraction(Number.MAX_SAFE_INTEGER, 1), fraction(1, 1)), /safe integer/);
+  const large = fraction(Number.MAX_SAFE_INTEGER - 1, 3);
+  assert.ok(Number.isSafeInteger(large.numerator) && Number.isSafeInteger(large.denominator));
+});
+
+test("malformed score shapes return diagnostics instead of throwing", () => {
+  for (const value of [{}, { parts: null }, { parts: [{}] }, { parts: [{ id: "p", name: "P", staves: [{}] }] }, { parts: [{ id: "p", name: "P", staves: [{ id: "s", measures: [{}] }] }] }]) {
+    const diagnostics = validateScore(value);
+    assert.ok(diagnostics.some((diagnostic) => diagnostic.severity === "error"));
+  }
+  const restored = deserializeScore("{}");
+  assert.equal(restored.score, undefined);
+  assert.ok(restored.diagnostics.some((diagnostic) => diagnostic.code === "INVALID_SCORE"));
+});
+
+test("invalid XML character references become diagnostics, not exceptions", () => {
+  const parsed = parseXml("<score>&#x110000;&#xD800;</score>");
+  assert.equal(parsed.root?.text, "\uFFFD\uFFFD");
+  assert.equal(parsed.diagnostics.filter((diagnostic) => diagnostic.code === "XML_INVALID_ENTITY").length, 2);
+  assert.ok(readMusicXml("<score-partwise><part-list/><part id=\"P1\"><measure number=\"1\"/></part></score-partwise>").diagnostics.length >= 0);
 });

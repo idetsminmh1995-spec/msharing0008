@@ -1,4 +1,4 @@
-import { unzipSync } from "fflate";
+import { unzipBounded } from "./zip.js";
 import { addFractions, fraction } from "../fraction.js";
 import type { Clef, Diagnostic, Direction, Glissando, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
 import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
@@ -103,6 +103,16 @@ function parseGlissando(note: XmlElement): Glissando | undefined {
   return { type: start === undefined ? "stop" : "start", lineType: "solid", ...(text.length === 0 ? {} : { text }) };
 }
 
+function parseTie(note: XmlElement): { start?: boolean; stop?: boolean } | undefined {
+  const tie = child(note, "Tie");
+  if (tie === undefined) return undefined;
+  const type = attribute(tie, "type");
+  const hasStart = type === "start" || child(tie, "startNote") !== undefined || child(tie, "start") !== undefined;
+  const hasStop = type === "stop" || child(tie, "endNote") !== undefined || child(tie, "end") !== undefined;
+  if (!hasStart && !hasStop) return { start: true };
+  return { ...(hasStart ? { start: true } : {}), ...(hasStop ? { stop: true } : {}) };
+}
+
 function parseChord(element: XmlElement, id: string, position: ReturnType<typeof fraction>, writtenDuration: ReturnType<typeof makeWrittenDuration>, diagnostics: Diagnostic[], grace = false): ScoreEvent | undefined {
   const notes = children(element, "Note");
   const pitches = notes.map(notePitch).filter((value): value is Pitch => value !== undefined);
@@ -112,7 +122,8 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   }
   const lyrics = notes.flatMap(parseLyrics);
   const articulations = notes.flatMap(parseArticulations);
-  const tie = notes.some((note) => child(note, "Tie") !== undefined);
+  const toneTies = notes.map(parseTie);
+  const tie = toneTies.find((value) => value !== undefined);
   const slur = child(element, "Slur");
   const beam = textOf(child(element, "Beam"));
   const arpeggio = child(element, "Arpeggio");
@@ -126,7 +137,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   if (pitches.length === 1) {
     return makeNote({
       id, position, writtenDuration, pitch: pitches[0]!,
-      ...(tie ? { tie: { start: true } } : {}),
+      ...(tie === undefined ? {} : { tie }),
       ...(slur === undefined ? {} : { slur: { start: attribute(slur, "type") === "start", stop: attribute(slur, "type") === "stop", ...(attribute(slur, "number") === undefined ? {} : { number: Number(attribute(slur, "number")) }) } }),
       ...(lyrics.length === 0 ? {} : { lyrics }),
       ...(articulations.length === 0 ? {} : { articulations }),
@@ -139,6 +150,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
   }
   return makeChord({
     id, position, writtenDuration, pitches,
+    ...(toneTies.some((value) => value !== undefined) ? { toneTies } : {}),
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(articulations.length === 0 ? {} : { articulations }),
     ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
@@ -283,12 +295,21 @@ export function readMuseScore(source: string, options: ReadOptions = {}): ReadRe
 }
 
 export function readMscz(bytes: Uint8Array, options: ReadOptions = {}): ReadResult {
-  let files: Record<string, Uint8Array>;
-  try {
-    files = unzipSync(bytes);
-  } catch {
-    return { format: "mscz", diagnostics: [{ code: "INVALID_MSCZ_ZIP", severity: "error", message: "The MSCZ file is not a readable ZIP archive" }] };
+  const archive = unzipBounded(bytes, {
+    ...(options.maxArchiveEntries === undefined ? {} : { maxEntries: options.maxArchiveEntries }),
+    ...(options.maxExpandedBytes === undefined ? {} : { maxExpandedBytes: options.maxExpandedBytes }),
+  });
+  if ("error" in archive) {
+    return {
+      format: "mscz",
+      diagnostics: [{
+        code: archive.error === "ZIP_TOO_LARGE" ? "MSCZ_TOO_LARGE" : "INVALID_MSCZ_ZIP",
+        severity: "error",
+        message: archive.error === "ZIP_TOO_LARGE" ? `The MSCZ archive is outside the reader limits: ${archive.message}` : "The MSCZ file is not a readable ZIP archive",
+      }],
+    };
   }
+  const files = archive.files;
   const path = Object.keys(files).find((name) => name.toLowerCase().endsWith(".mscx"));
   if (path === undefined || files[path] === undefined) {
     return { format: "mscz", diagnostics: [{ code: "MSCZ_WITHOUT_SCORE", severity: "error", message: "The MSCZ archive has no MSCX score file" }] };

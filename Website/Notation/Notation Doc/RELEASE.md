@@ -42,9 +42,24 @@ real-time performance on every host.
   diagnostics rather than throw.
 - Resource limits: XML characters/elements/depth, file bytes, playback
   measures, and Video raster pixel count.
-- Accessibility: rendered SVG roots carry `role="img"`, `aria-label`, and
-  `focusable="false"`; the title is emitted as `<title>`.
+- Accessibility: rendered SVG roots carry `role="img"`,
+  `aria-roledescription="music score"`, `aria-label`, and `focusable="false"`;
+  the title is emitted as `<title>`, and every event group carries a semantic
+  label, `aria-posinset`/`aria-setsize`, and `data-reading-order`.
 - Format matrix: `FORMAT_SUPPORT.md`.
+
+## Fresh setup
+
+Run these once before `release:check`; the Writer and Video suites resolve the
+Sound package, so installing only the Engine dependencies is not enough.
+
+```sh
+cd "Website/Notation/Notation Engine" && npm ci
+cd "../../Sound/Sound Engine" && npm ci
+```
+
+The Engine's `package-lock.json` is committed, so `npm ci` is the reproducible
+install for a fresh checkout. The Sound package has its own lockfile.
 
 ## Dependency provenance
 
@@ -61,5 +76,8 @@ real-time performance on every host.
   by the Editor display.
 - Video rasterization covers lines, rects, and Bravura paths; text marks are
   reported as `TEXT_NOT_RASTERIZED`.
-- The Web Create Video preview/export still needs to consume the Video
-  adapter.
+- The Web Create Video preview/export uses the Notation Engine browser bundle
+  directly (`readMusicFile`, `layoutScore`, `renderPageSvg`) rather than the
+  Video adapter. The adapter is tested and available, but wiring it into the
+  Web path is a separate integration decision; Phase 8's adapter gate is
+  complete.

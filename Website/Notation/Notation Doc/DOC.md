@@ -177,7 +177,9 @@ not called by the host.
 
 ## Phase 8 — Video integration (2026-12-07)
 
-**Status:** Complete for the declared adapter gate.
+**Status:** Complete for the declared adapter gate. The Web Create Video path
+uses the Notation Engine browser bundle directly; wiring that path to the Video
+adapter remains a separate integration decision, not an open adapter item.
 
 Implemented outside Notation Engine:
 
@@ -189,8 +191,8 @@ Implemented outside Notation Engine:
 - 5 Video adapter tests
 
 Verification: 31 Notation Engine tests, 14 Writer tests, and 5 Video adapter
-tests pass. The Web Create Video preview/export still needs to consume this
-adapter in a later workflow slice.
+tests pass. The Web Create Video preview/export consumes the Engine bundle
+directly, so the adapter gate and the Web path are separate surfaces.
 
 ## Phase 9 — Release hardening (2026-12-07)
 
@@ -306,9 +308,9 @@ source alone.
 ### Still open (recorded in the Plan, not claimed complete)
 
 Chord accidental columns, tuplet brackets/numbers, grace/cue notes, ornament and
-dynamic glyph runs, system-spanning tie/slur splits, part-group brackets,
-percussion/TAB notation, MusicXML transpose application, and timewise
-MusicXML.
+dynamic glyph runs, part-group brackets, percussion/TAB notation, and MusicXML
+transpose application. Timewise MusicXML and system-spanning tie/slur splits
+are implemented and covered by reader/layout tests.
 
 ## 2026-12-07 — Video consumer integration
 
@@ -1845,3 +1847,54 @@ ArrowRight movement. Cache keys:
 `notation-editor.js?v=32ee7fff623f`,
 `writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
+
+## 2026-12-06 — Audit closure: exact fractions, reader safety, spans and contract docs
+
+This pass closed the gaps the audit named against the Plan's Phase 1, 3, 4, 5,
+6 and 8 claims.
+
+- **Phase 1 — exact fractions.** `src/fraction.ts` normalizes and computes
+  with `BigInt`, then converts back only when both terms are safe integers.
+  An unsafe term or an overflowing result throws `RangeError` instead of
+  silently rounding. `isValidFraction()` uses the same safe-integer domain,
+  and `compareFractions()` compares cross-products exactly.
+- **Phase 1 — malformed scores.** `validateScore(unknown)` now guards the score,
+  instruments, parts, staves, measures, voices, events and chord tones. `{}` and
+  other truncated shapes return diagnostics (`INVALID_SCORE`, `EMPTY_SCORE`,
+  `MISSING_ID`, …) instead of throwing. `deserializeScore("{}")` therefore
+  returns diagnostics with no score.
+- **Phase 3 — reader safety.** XML character references outside Unicode or in
+  the surrogate range become U+FFFD with `XML_INVALID_ENTITY`; they no longer
+  throw. MXL/MSCZ extraction is bounded by entry count and expanded bytes
+  (`maxArchiveEntries`, `maxExpandedBytes`; defaults 1,000 / 50 MB) with
+  `MXL_TOO_LARGE` / `MSCZ_TOO_LARGE`. Direct `readMidiFile()` enforces
+  `maxBytes`.
+- **Phase 3 — reader correctness.** ABC validates `M:` (invalid meters fall back
+  with `ABC_INVALID_METER`), resolves minor keys (`K:Dm` → -1), carries
+  accidentals through the measure, emits tie stop roles, and keeps chord tones.
+  MuseScore `<Tie>` now distinguishes start and stop. MIDI overlapping notes
+  pair FIFO, `latestAt()` picks the latest same-tick event, and key/tempo
+  changes split measures at their real tick.
+- **Phase 4 — accessibility.** SVG event groups carry a semantic
+  `aria-label`, `role="group"`, `aria-posinset`/`aria-setsize` and
+  `data-reading-order`; the root declares `aria-roledescription="music score"`.
+- **Phase 4 — playback contract.** `INTEGRATION_CONTRACT.md` now states the
+  tick fields the timeline actually carries and leaves seconds conversion to
+  the host.
+- **Phase 5 — span geometry.** A tie/slur split across systems keeps each
+  segment on its own system's staff row; the previous code reused the final
+  endpoint's y on every segment. `test/layout.test.mjs` asserts every segment's
+  y1/y2 against the note in its system.
+- **Phase 6 — provenance and setup.** Bravura `SOURCE.json` names the generated
+  `src/smufl/bravura-metadata.ts`, `NOTICE.txt` points at the retained
+  `OFL.txt`, `hasGlyphOutline()` distinguishes a metadata name from drawable
+  ink, and the Engine now commits `package-lock.json`. `release-check.mjs`
+  checks the Sound dependency prerequisite before running.
+- **Phase 8 — documentation reconciliation.** `RELEASE.md` and `DOC.md` state
+  that the Video adapter gate is complete while the Web Create Video path uses
+  the Engine browser bundle directly, so the two surfaces are not presented as
+  contradictory claims.
+
+Verification: `npm run verify` passes **228/228** Engine tests; `npm run
+release:check` passes the 19 Writer tests and 13 Video tests. Production pages
+load `notation-engine-public.js?v=d6f7511f1e30`.

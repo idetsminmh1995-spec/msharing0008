@@ -24,7 +24,7 @@
   "conversion": {
     "tool": "opentype.js",
     "toolVersion": "2.0.0",
-    "output": "src/geometry/bravura-data.ts",
+    "output": "src/smufl/bravura-metadata.ts",
     "unitsPerEm": 1000,
     "staffSpaceUnits": 250
   }

@@ -58,6 +58,7 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.match(first, /<title>Render test<\/title>/);
   assert.match(first, /role="img"/);
   assert.match(first, /aria-label="Render test"/);
+  assert.match(first, /aria-roledescription="music score"/);
   assert.match(first, /focusable="false"/);
   assert.equal((first.match(/<line /g) ?? []).length >= 5, true);
   assert.match(first, /<path d="/);
@@ -76,6 +77,11 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.match(mapped.svg, /data-source-id="n1"/);
   assert.match(mapped.svg, /id="event-n1"/);
   assert.match(mapped.svg, /data-event-kind="rest"/);
+  assert.match(mapped.svg, /data-reading-order="1"/);
+  assert.match(mapped.svg, /data-reading-order="2"/);
+  assert.match(mapped.svg, /role="group" aria-label="Measure 1, staff 1, voice 1, note C4"/);
+  assert.match(mapped.svg, /role="group" aria-label="Measure 1, staff 1, voice 1, rest"/);
+  assert.match(mapped.svg, /aria-setsize="2"/);
 });
 
 test("a TAB fret number reaches the SVG without a notehead or stem", () => {

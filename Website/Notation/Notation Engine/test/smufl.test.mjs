@@ -10,6 +10,7 @@ import {
   glyphNames,
   glyphSvg,
   hasGlyph,
+  hasGlyphOutline,
 } from "../dist/index.js";
 
 const fontBytes = readFileSync(fileURLToPath(new URL("../third_party/bravura/Bravura.otf", import.meta.url)));
@@ -21,6 +22,10 @@ test("Bravura metadata is pinned and complete", () => {
   assert.equal(glyphNames().length, 2940);
   assert.equal(hasGlyph("noteheadBlack"), true);
   assert.equal(hasGlyph("notARealGlyph"), false);
+  const outlineCount = glyphNames().filter((name) => hasGlyphOutline(font, name)).length;
+  assert.ok(outlineCount > 0 && outlineCount < glyphNames().length);
+  assert.equal(hasGlyphOutline(font, "noteheadBlack"), true);
+  assert.equal(hasGlyphOutline(font, "notARealGlyph"), false);
 });
 
 test("glyph() reads SMuFL bbox, anchors, advance, and a real Bravura outline", () => {
@@ -55,6 +60,7 @@ test("createGlyphLibrary() gives Writer one font-backed glyph surface", async ()
   const { createGlyphLibrary } = await import("../dist/index.js");
   const library = createGlyphLibrary(fontBytes);
   assert.equal(library.hasGlyph("noteheadBlack"), true);
+  assert.equal(library.hasGlyphOutline("noteheadBlack"), true);
   assert.equal(library.names().length, 2940);
   assert.equal(library.glyph("noteheadBlack").advanceWidth, 1.18);
   assert.match(library.glyphSvg("accidentalSharp", { size: 16 }), /^<svg/);

@@ -22,23 +22,33 @@ export interface XmlLimits {
 
 const DEFAULT_LIMITS: Required<XmlLimits> = { maxCharacters: 5_000_000, maxElements: 50_000, maxDepth: 200 };
 
-function decodeEntities(value: string): string {
-  return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (_match, entity: string) => {
+type InvalidEntityReporter = (entity: string) => void;
+
+function decodeCodePoint(value: number, entity: string, report: InvalidEntityReporter | undefined): string {
+  if (!Number.isInteger(value) || value < 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) {
+    report?.(entity);
+    return "\uFFFD";
+  }
+  return String.fromCodePoint(value);
+}
+
+function decodeEntities(value: string, report?: InvalidEntityReporter): string {
+  return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (match, entity: string) => {
     if (entity === "amp") return "&";
     if (entity === "lt") return "<";
     if (entity === "gt") return ">";
     if (entity === "quot") return "\"";
     if (entity === "apos") return "'";
-    if (entity.startsWith("#x")) return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
-    return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
+    if (entity.startsWith("#x")) return decodeCodePoint(Number.parseInt(entity.slice(2), 16), match, report);
+    return decodeCodePoint(Number.parseInt(entity.slice(1), 10), match, report);
   });
 }
 
-function parseAttributes(source: string): Record<string, string> {
+function parseAttributes(source: string, report?: InvalidEntityReporter): Record<string, string> {
   const attributes: Record<string, string> = {};
   const pattern = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
   for (const match of source.matchAll(pattern)) {
-    attributes[match[1]!] = decodeEntities(match[2] ?? match[3] ?? "");
+    attributes[match[1]!] = decodeEntities(match[2] ?? match[3] ?? "", report);
   }
   return attributes;
 }
@@ -46,6 +56,8 @@ function parseAttributes(source: string): Record<string, string> {
 export function parseXml(source: string, limits: XmlLimits = {}): XmlParseResult {
   const settings = { ...DEFAULT_LIMITS, ...limits };
   const diagnostics: Diagnostic[] = [];
+  const invalidEntities = new Set<string>();
+  const reportEntity = (entity: string): void => { invalidEntities.add(entity); };
   if (source.length > settings.maxCharacters) {
     return { diagnostics: [{ code: "XML_TOO_LARGE", severity: "error", message: `XML exceeds ${settings.maxCharacters} characters` }] };
   }
@@ -86,7 +98,7 @@ export function parseXml(source: string, limits: XmlLimits = {}): XmlParseResult
       const body = token.slice(1, selfClosing ? -2 : -1).trim();
       const space = body.search(/\s/);
       const name = space === -1 ? body : body.slice(0, space);
-      const attributes = space === -1 ? {} : parseAttributes(body.slice(space + 1));
+      const attributes = space === -1 ? {} : parseAttributes(body.slice(space + 1), reportEntity);
       elements += 1;
       if (elements > settings.maxElements) {
         diagnostics.push({ code: "XML_TOO_MANY_ELEMENTS", severity: "error", message: `XML exceeds ${settings.maxElements} elements` });
@@ -107,8 +119,11 @@ export function parseXml(source: string, limits: XmlLimits = {}): XmlParseResult
       }
       continue;
     }
-    if (stack.length > 0) stack[stack.length - 1]!.text += decodeEntities(token);
+    if (stack.length > 0) stack[stack.length - 1]!.text += decodeEntities(token, reportEntity);
     else if (token.trim().length > 0) diagnostics.push({ code: "XML_TEXT_OUTSIDE_ROOT", severity: "warning", message: "Text outside the root element was ignored" });
+  }
+  for (const entity of invalidEntities) {
+    diagnostics.push({ code: "XML_INVALID_ENTITY", severity: "warning", message: `Invalid XML character reference ${entity} was replaced with U+FFFD` });
   }
   if (stack.length > 0) diagnostics.push({ code: "XML_UNCLOSED_ELEMENT", severity: "error", message: `Unclosed XML element ${stack[stack.length - 1]!.element.name}` });
   if (root === undefined) diagnostics.push({ code: "XML_NO_ROOT", severity: "error", message: "XML has no root element" });

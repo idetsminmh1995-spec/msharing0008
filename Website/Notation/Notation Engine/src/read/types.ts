@@ -6,6 +6,8 @@ export interface ReadOptions {
   readonly maxBytes?: number;
   readonly maxElements?: number;
   readonly maxDepth?: number;
+  readonly maxArchiveEntries?: number;
+  readonly maxExpandedBytes?: number;
 }
 
 export interface ReadResult {

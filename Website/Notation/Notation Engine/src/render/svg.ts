@@ -250,8 +250,8 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
   const sourceMap: RenderSourceEntry[] = [];
   const staffByKey = new Map(layout.staves.map((staff) => [`${staff.partId}:${staff.staffNumber}:${staff.systemIndex}`, staff]));
   const measureByKey = new Map(layout.measures.map((measure) => [`${measure.partId}:${measure.staffNumber}:${measure.index}`, measure]));
-  for (const event of layout.events) {
-    if (event.pageIndex !== pageIndex) continue;
+  const pageEvents = layout.events.filter((event) => event.pageIndex === pageIndex);
+  for (const [readingOrder, event] of pageEvents.entries()) {
     const body: string[] = [];
     for (const line of event.ledgerLines) {
       body.push(`<line x1="${number(line.x1)}" y1="${number(line.y)}" x2="${number(line.x2)}" y2="${number(line.y)}" stroke="${escapeXml(ink)}" stroke-width="0.08"/>`);
@@ -291,9 +291,12 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
       body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
     }
     const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
-    parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}">${body.join("")}</g>`);
     const staff = staffByKey.get(`${event.partId}:${event.staffNumber}:${event.systemIndex}`);
     const measure = measureByKey.get(`${event.partId}:${event.staffNumber}:${event.measureIndex}`);
+    const pitches = event.noteheads.map((head) => head.pitch).join(" ");
+    const description = event.kind === "rest" ? "rest" : `${event.kind}${pitches.length === 0 ? "" : ` ${pitches}`}`;
+    const label = `${measure?.number === undefined ? "" : `Measure ${measure.number}, `}staff ${event.staffNumber}, voice ${event.voiceNumber}, ${description}`;
+    parts.push(`<g id="${escapeXml(elementId)}" data-source-id="${escapeXml(event.sourceId)}" data-event-kind="${event.kind}" data-reading-order="${readingOrder + 1}" role="group" aria-label="${escapeXml(label)}" aria-posinset="${readingOrder + 1}" aria-setsize="${pageEvents.length}"><title>${escapeXml(label)}</title>${body.join("")}</g>`);
     sourceMap.push({
       sourceId: event.sourceId, elementId, kind: event.kind, pageIndex, x: event.x, y: event.y,
       measureNumber: measure?.number ?? "",
@@ -593,7 +596,7 @@ function pageOf(layout: LayoutResult, pageIndex: number): PageLayout {
 function svgRoot(width: number, height: number, scale: number, content: string, title: string | undefined, extra: string): string {
   const titleElement = title === undefined ? "" : `<title>${escapeXml(title)}</title>`;
   const label = escapeXml(title ?? "Music notation");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}" role="img" aria-label="${label}" focusable="false"${extra}>${titleElement}${content}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${number(width)} ${number(height)}" width="${number(width * scale)}" height="${number(height * scale)}" role="img" aria-roledescription="music score" aria-label="${label}" focusable="false"${extra}>${titleElement}${content}</svg>`;
 }
 
 export function renderPageSvg(layout: LayoutResult, pageIndex: number, options: SvgOptions): string {

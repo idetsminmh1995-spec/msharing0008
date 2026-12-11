@@ -677,6 +677,10 @@ test("a tie crossing two system breaks gets a segment on every system", () => {
   assert.equal(ties[1].x1, result.systems[1].x);
   assert.equal(ties[1].x2, result.systems[1].x + result.systems[1].width);
   assert.equal(ties[2].x1, result.systems[2].x);
+  const noteY = (sourceId) => result.events.find((event) => event.sourceId === sourceId)?.noteheads[0]?.y;
+  const expectedY = ["n0", "n1", "n2"].map(noteY);
+  assert.deepEqual(ties.map((span) => span.y1), expectedY);
+  assert.deepEqual(ties.map((span) => span.y2), expectedY);
 });
 
 test("chord ties and slurs produce spans", () => {

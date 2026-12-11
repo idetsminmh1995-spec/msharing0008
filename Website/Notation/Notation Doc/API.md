@@ -33,7 +33,12 @@ glyph(font, name): Glyph
 glyphSvg(font, name, options?): string
 glyphNames(): readonly string[]
 hasGlyph(name): boolean
+hasGlyphOutline(name): boolean
 ```
+
+`hasGlyph()` checks the SMuFL metadata name. `hasGlyphOutline()` additionally
+requires a non-empty Bravura outline, so a name that exists only in metadata is
+not promised as drawable ink.
 
 `Glyph` carries the SMuFL name, codepoint, description, SVG path in font
 units, SMuFL bounding box in staff spaces, anchors, advance width, and the

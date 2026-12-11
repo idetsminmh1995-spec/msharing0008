@@ -1464,17 +1464,33 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       splitSpans.push(span);
       continue;
     }
+    const sourceLayout = eventLayouts.get(span.fromSourceId);
+    const staffTopAt = (systemIndex: number): number | undefined => {
+      if (sourceLayout === undefined) return undefined;
+      const staff = staves.find((candidate) => candidate.systemIndex === systemIndex
+        && candidate.partId === sourceLayout.partId
+        && candidate.staffNumber === sourceLayout.staffNumber
+        && (sourceLayout.staffId === undefined || candidate.staffId === sourceLayout.staffId));
+      return staff?.y;
+    };
+    const startStaffTop = staffTopAt(start);
+    const endStaffTop = staffTopAt(end);
+    const localY1 = startStaffTop === undefined ? undefined : span.y1 - startStaffTop;
+    const localY2 = endStaffTop === undefined ? undefined : span.y2 - endStaffTop;
     for (let systemIndex = start; systemIndex <= end; systemIndex += 1) {
       const system = systems[systemIndex];
       if (system === undefined) continue;
       const first = systemIndex === start;
       const last = systemIndex === end;
+      const systemStaffTop = staffTopAt(systemIndex);
+      const y1 = first || systemStaffTop === undefined || localY1 === undefined ? span.y1 : systemStaffTop + localY1;
+      const y2 = last || systemStaffTop === undefined || localY2 === undefined ? span.y2 : systemStaffTop + localY2;
       splitSpans.push({
         ...span,
         x1: first ? span.x1 : system.x,
         x2: last ? span.x2 : system.x + system.width,
-        y1: first ? span.y1 : span.y2,
-        y2: span.y2,
+        y1,
+        y2,
         pageIndex: system.pageIndex,
         fromSystemIndex: systemIndex,
         toSystemIndex: systemIndex,

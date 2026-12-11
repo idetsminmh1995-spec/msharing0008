@@ -277,7 +277,7 @@ function ticksForTime(time: { numerator: number; denominator: number }, ticksPer
 function latestAt<T extends { tick: number }>(events: readonly T[], tick: number): T | undefined {
   let latest: T | undefined;
   for (const event of events) {
-    if (event.tick <= tick) latest = event;
+    if (event.tick <= tick && (latest === undefined || event.tick >= latest.tick)) latest = event;
   }
   return latest;
 }
@@ -353,6 +353,11 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
   const ticksPerQuarter = Math.max(1, midi.ticksPerQuarter);
   const defaultTime = { numerator: 4, denominator: 4 };
   const timeChanges = [...midi.timeSignatures].sort((left, right) => left.tick - right.tick);
+  const changeTicks = [...new Set([
+    ...midi.timeSignatures.map((event) => event.tick),
+    ...midi.keySignatures.map((event) => event.tick),
+    ...midi.tempos.map((event) => event.tick),
+  ])].filter((tick) => tick > 0).sort((left, right) => left - right);
   const maxEnd = midi.notes.reduce((maximum, note) => Math.max(maximum, note.endTick), 0);
   const maxMeasures = options.maxMeasures ?? 2048;
   const measureBounds = [0];
@@ -365,8 +370,8 @@ export function midiToScore(midi: MidiFile, options: MidiScoreOptions = {}): Sco
       timeIndex += 1;
     }
     let end = cursor + ticksForTime(activeTime, ticksPerQuarter);
-    const nextChange = timeChanges[timeIndex];
-    if (nextChange !== undefined && nextChange.tick > cursor && nextChange.tick < end) end = nextChange.tick;
+    const nextChangeTick = changeTicks.find((tick) => tick > cursor && tick < end);
+    if (nextChangeTick !== undefined) end = nextChangeTick;
     measureBounds.push(end);
     cursor = end;
   }

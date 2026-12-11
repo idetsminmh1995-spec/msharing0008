@@ -7,5 +7,5 @@ Open Font License 1.1 files under third_party/bravura/. The engine also
 contains a generated, bounded SVG-path extraction of selected outlines for
 rendering. The outlines are used unmodified except for the coordinate transform
 and SVG path serialization described in SOURCE.json and
-Website/Notation/Notation Doc/BRAVURA_LICENSE.md. The original font is retained
+third_party/bravura/OFL.txt. The original font is retained
 and no modified font is distributed under the Reserved Font Name.

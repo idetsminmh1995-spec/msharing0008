@@ -149,8 +149,14 @@ class Validator {
       const chord = event as ChordEvent;
       this.strings(chord.fingering, `${path}.fingering`);
       this.guitarTechniques(chord.guitarTechniques, `${path}.guitarTechniques`);
-      if (chord.tones.length === 0) this.add("EMPTY_CHORD", "A chord must have at least one tone", `${path}.tones`);
-      for (const [index, tone] of chord.tones.entries()) {
+      if (!Array.isArray(chord.tones)) {
+        this.add("INVALID_CHORD", "A chord must have a tones array", `${path}.tones`);
+      } else if (chord.tones.length === 0) this.add("EMPTY_CHORD", "A chord must have at least one tone", `${path}.tones`);
+      for (const [index, tone] of (Array.isArray(chord.tones) ? chord.tones : []).entries()) {
+        if (!isRecord(tone)) {
+          this.add("INVALID_CHORD", "A chord tone must be an object", `${path}.tones[${index}]`);
+          continue;
+        }
         if (!this.id(tone.id, `${path}.tones[${index}].id`)) continue;
         this.pitch(tone.pitch, `${path}.tones[${index}].pitch`);
         this.pitch(tone.soundingPitch, `${path}.tones[${index}].soundingPitch`);
@@ -168,40 +174,79 @@ class Validator {
   }
 }
 
-export function validateScore(score: ScoreDocument): readonly Diagnostic[] {
+export function validateScore(score: unknown): readonly Diagnostic[] {
   const validator = new Validator();
   if (!isRecord(score)) {
     validator.add("INVALID_SCORE", "Score must be an object");
     return validator.diagnostics;
   }
-  if (score.schemaVersion !== SCHEMA_VERSION) validator.add("UNSUPPORTED_SCHEMA_VERSION", `Expected schema version ${SCHEMA_VERSION}`, "schemaVersion");
-  validator.id(score.id, "id");
-  if (score.parts.length === 0) validator.add("EMPTY_SCORE", "Score must have at least one part", "parts");
-  for (const [instrumentIndex, instrument] of score.instruments.entries()) {
-    if (validator.id(instrument.id, `instruments[${instrumentIndex}].id`)) validator.instrumentIds.add(instrument.id);
+  const record = score as Record<string, unknown>;
+  if (record.schemaVersion !== SCHEMA_VERSION) validator.add("UNSUPPORTED_SCHEMA_VERSION", `Expected schema version ${SCHEMA_VERSION}`, "schemaVersion");
+  validator.id(record.id, "id");
+  const parts = Array.isArray(record.parts) ? record.parts : [];
+  const instruments = Array.isArray(record.instruments) ? record.instruments : [];
+  if (!Array.isArray(record.parts)) validator.add("INVALID_SCORE", "Score.parts must be an array", "parts");
+  if (!Array.isArray(record.instruments)) validator.add("INVALID_SCORE", "Score.instruments must be an array", "instruments");
+  if (parts.length === 0) validator.add("EMPTY_SCORE", "Score must have at least one part", "parts");
+  for (const [instrumentIndex, instrument] of instruments.entries()) {
+    if (!isRecord(instrument)) {
+      validator.add("INVALID_SCORE", "Instrument must be an object", `instruments[${instrumentIndex}]`);
+      continue;
+    }
+    if (validator.id(instrument.id, `instruments[${instrumentIndex}].id`)) validator.instrumentIds.add(instrument.id as string);
     if (!isNonEmptyString(instrument.name)) validator.add("MISSING_INSTRUMENT_NAME", "Instrument name is required", `instruments[${instrumentIndex}].name`);
   }
-  for (const [partIndex, part] of score.parts.entries()) {
+  for (const [partIndex, partValue] of parts.entries()) {
     const partPath = `parts[${partIndex}]`;
+    if (!isRecord(partValue)) {
+      validator.add("INVALID_SCORE", "Part must be an object", partPath);
+      continue;
+    }
+    const part = partValue as unknown as ScoreDocument["parts"][number];
     if (!validator.id(part.id, `${partPath}.id`)) continue;
     if (!isNonEmptyString(part.name)) validator.add("MISSING_PART_NAME", "Part name is required", `${partPath}.name`);
     if (part.instrumentId !== undefined && !validator.instrumentIds.has(part.instrumentId)) validator.add("BROKEN_INSTRUMENT_REFERENCE", "Part instrumentId is not declared", `${partPath}.instrumentId`);
+    if (!Array.isArray(part.staves)) {
+      validator.add("INVALID_SCORE", "Part.staves must be an array", `${partPath}.staves`);
+      continue;
+    }
     if (part.staves.length === 0) validator.add("EMPTY_PART", "Part must have at least one staff", `${partPath}.staves`);
     const staffMeasureCounts = new Set<number>();
-    for (const [staffIndex, staff] of part.staves.entries()) {
+    for (const [staffIndex, staffValue] of part.staves.entries()) {
       const staffPath = `${partPath}.staves[${staffIndex}]`;
+      if (!isRecord(staffValue)) {
+        validator.add("INVALID_SCORE", "Staff must be an object", staffPath);
+        continue;
+      }
+      const staff = staffValue as unknown as ScoreDocument["parts"][number]["staves"][number];
       if (!validator.id(staff.id, `${staffPath}.id`)) continue;
+      if (!Array.isArray(staff.measures)) {
+        validator.add("INVALID_SCORE", "Staff.measures must be an array", `${staffPath}.measures`);
+        continue;
+      }
       staffMeasureCounts.add(staff.measures.length);
       let inheritedTime: { readonly beats: number; readonly beatUnit: number } | undefined;
-      for (const [measureIndex, measure] of staff.measures.entries()) {
+      for (const [measureIndex, measureValue] of staff.measures.entries()) {
         const measurePath = `${staffPath}.measures[${measureIndex}]`;
+        if (!isRecord(measureValue)) {
+          validator.add("INVALID_SCORE", "Measure must be an object", measurePath);
+          continue;
+        }
+        const measure = measureValue as unknown as ScoreDocument["parts"][number]["staves"][number]["measures"][number];
         if (!validator.id(measure.id, `${measurePath}.id`)) continue;
         if (!isNonEmptyString(measure.number)) validator.add("MISSING_MEASURE_NUMBER", "Measure number is required", `${measurePath}.number`);
         if (measure.attributes?.time !== undefined) inheritedTime = measure.attributes.time;
         const measureLength = measure.length ?? (inheritedTime === undefined ? undefined : { numerator: inheritedTime.beats, denominator: inheritedTime.beatUnit });
         if (measure.length !== undefined) validator.fraction(measure.length, `${measurePath}.length`);
-        for (const [symbolIndex, symbol] of (measure.chordSymbols ?? []).entries()) {
+        if (measure.chordSymbols !== undefined && !Array.isArray(measure.chordSymbols)) {
+          validator.add("INVALID_SCORE", "Measure.chordSymbols must be an array", `${measurePath}.chordSymbols`);
+        }
+        for (const [symbolIndex, symbol] of (Array.isArray(measure.chordSymbols) ? measure.chordSymbols : []).entries()) {
           const symbolPath = `${measurePath}.chordSymbols[${symbolIndex}]`;
+          if (!isRecord(symbol)) {
+            validator.add("INVALID_CHORD_SYMBOL", "Chord symbol must be an object", symbolPath);
+            continue;
+          }
           if (!validator.id(symbol.id, `${symbolPath}.id`)) continue;
           validator.fraction(symbol.position, `${symbolPath}.position`);
           if (!isNonEmptyString(symbol.value)) validator.add("MISSING_CHORD_SYMBOL", "Chord symbol value is required", `${symbolPath}.value`);
@@ -210,12 +255,31 @@ export function validateScore(score: ScoreDocument): readonly Diagnostic[] {
           }
           if (symbol.frame !== undefined) validator.chordFrame(symbol.frame, `${symbolPath}.frame`);
         }
+        if (!Array.isArray(measure.voices)) {
+          validator.add("INVALID_SCORE", "Measure.voices must be an array", `${measurePath}.voices`);
+          continue;
+        }
         if (measure.voices.length === 0) validator.add("EMPTY_MEASURE", "Measure must have at least one voice", `${measurePath}.voices`);
-        for (const [voiceIndex, voice] of measure.voices.entries()) {
+        for (const [voiceIndex, voiceValue] of measure.voices.entries()) {
           const voicePath = `${measurePath}.voices[${voiceIndex}]`;
+          if (!isRecord(voiceValue)) {
+            validator.add("INVALID_SCORE", "Voice must be an object", voicePath);
+            continue;
+          }
+          const voice = voiceValue as unknown as ScoreDocument["parts"][number]["staves"][number]["measures"][number]["voices"][number];
           if (!validator.id(voice.id, `${voicePath}.id`)) continue;
           if (!Number.isInteger(voice.number) || voice.number <= 0) validator.add("INVALID_VOICE_NUMBER", "Voice number must be a positive integer", `${voicePath}.number`);
-          const sorted = [...voice.events].sort((left, right) => compareFractions(left.position, right.position));
+          if (!Array.isArray(voice.events)) {
+            validator.add("INVALID_SCORE", "Voice.events must be an array", `${voicePath}.events`);
+            continue;
+          }
+          const sorted = [...voice.events].filter((event): event is ScoreEvent => {
+            if (isRecord(event)) return true;
+            validator.add("INVALID_EVENT", "Event must be an object", `${voicePath}.events`);
+            return false;
+          }).sort((left, right) => isValidFraction(left.position) && isValidFraction(right.position)
+            ? compareFractions(left.position, right.position)
+            : 0);
           for (const [eventIndex, event] of sorted.entries()) validator.event(event, `${voicePath}.events[${eventIndex}]`);
           for (let index = 1; index < sorted.length; index += 1) {
             const previous = sorted[index - 1]!;

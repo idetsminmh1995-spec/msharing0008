@@ -2213,3 +2213,13 @@ cursor visibility and cursor movement. Cache keys:
 `notation-editor.js?v=32ee7fff623f`,
 `writer-notation-workspace.js?v=35c2794ccdca`,
 `writer-notation-workspace.css?v=adf7a2d4a8bb`.
+
+## 2026-12-06 — Engine audit bundle refresh
+
+The published Engine bundle changed with the audit closures (exact fraction
+domain, non-throwing validation and XML entities, bounded MXL/MSCZ extraction,
+ABC/MuseScore/MIDI reader fixes, system-local span geometry, and semantic SVG
+event labels). Production pages now load
+`notation-engine-public.js?v=d6f7511f1e30`. The other Editor asset keys are
+unchanged. Verification: Notation Engine **228/228**, Writer **19/19**, Video
+**13/13**.

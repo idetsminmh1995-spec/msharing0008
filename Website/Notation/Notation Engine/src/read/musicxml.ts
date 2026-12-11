@@ -1,4 +1,4 @@
-import { unzipSync } from "fflate";
+import { unzipBounded } from "./zip.js";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
   AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, GuitarTechnique, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
@@ -1149,12 +1149,21 @@ function decodeText(bytes: Uint8Array): string {
 }
 
 function readMxl(bytes: Uint8Array, options: ReadOptions): ReadResult {
-  let files: Record<string, Uint8Array>;
-  try {
-    files = unzipSync(bytes);
-  } catch {
-    return { format: "mxl", diagnostics: [{ code: "INVALID_MXL_ZIP", severity: "error", message: "The MXL file is not a readable ZIP archive" }] };
+  const archive = unzipBounded(bytes, {
+    ...(options.maxArchiveEntries === undefined ? {} : { maxEntries: options.maxArchiveEntries }),
+    ...(options.maxExpandedBytes === undefined ? {} : { maxExpandedBytes: options.maxExpandedBytes }),
+  });
+  if ("error" in archive) {
+    return {
+      format: "mxl",
+      diagnostics: [{
+        code: archive.error === "ZIP_TOO_LARGE" ? "MXL_TOO_LARGE" : "INVALID_MXL_ZIP",
+        severity: "error",
+        message: archive.error === "ZIP_TOO_LARGE" ? `The MXL archive is outside the reader limits: ${archive.message}` : "The MXL file is not a readable ZIP archive",
+      }],
+    };
   }
+  const files = archive.files;
   const containerBytes = files["META-INF/container.xml"];
   let rootPath: string | undefined;
   if (containerBytes !== undefined) {
