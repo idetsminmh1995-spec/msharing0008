@@ -20,6 +20,28 @@ function glyphMetrics(glyphs) {
   };
 }
 
+/**
+ * The Studio layout is a host decision, not a property of the file format.
+ * A MusicXML file may carry <print> distances and forced breaks that a MIDI
+ * file cannot, so those fields are removed before a Studio render.
+ */
+function withoutFileLayout(score) {
+  const { layout: _layout, ...rest } = score;
+  return {
+    ...rest,
+    parts: score.parts.map((part) => ({
+      ...part,
+      staves: part.staves.map((staff) => ({
+        ...staff,
+        measures: staff.measures.map((measure) => {
+          const { spacing: _spacing, layoutBreak: _layoutBreak, ...normalized } = measure;
+          return normalized;
+        }),
+      })),
+    })),
+  };
+}
+
 export async function renderMusicXmlPreview(source, selectedView = "horizontal", options = {}) {
   const view = selectedView === "page" ? "page" : "horizontal";
   const engine = globalThis.MSharingNotationEngine;
@@ -55,13 +77,16 @@ export async function renderMusicXmlPreview(source, selectedView = "horizontal",
         systemGap: options.systemGap ?? 6,
         includeHeader,
       };
-  const layout = engine.layoutScore(read.score, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
+  const layoutSource = options.ignoreFileLayout === true ? withoutFileLayout(read.score) : read.score;
+  const layout = engine.layoutScore(layoutSource, { ...layoutOptions, glyphs: glyphMetrics(glyphs) });
   const trimmedPages = layout.pages.map((page) => {
     if (view === "page" || options.trimPage !== true) return page;
     const systems = layout.systems.filter((system) => system.pageIndex === page.index);
     if (systems.length === 0) return page;
     const contentBottom = Math.max(...systems.map((system) => system.y + system.height));
-    return { ...page, height: Math.min(page.height, contentBottom + 6) };
+    const minimumSystemHeight = Math.max(...systems.map((system) => system.height)) + 16;
+    const minimumHeight = options.ignoreFileLayout === true ? minimumSystemHeight : 0;
+    return { ...page, height: Math.min(page.height, Math.max(contentBottom + 6, minimumHeight)) };
   });
   const trimmedLayout = { ...layout, pages: trimmedPages };
   const pages = trimmedLayout.pages.map((page) => ({

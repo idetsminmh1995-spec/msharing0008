@@ -1,4 +1,4 @@
-import { renderMusicXmlPreview } from "./notation-preview.js?v=fc0ec31757ab";
+import { renderMusicXmlPreview } from "./notation-preview.js?v=1ca132851a2d";
 import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
 import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=253a8a8458ce";
 import { composeVideoFrame } from "./video-composition.js?v=9fb42e07e74e";
@@ -233,7 +233,7 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
-      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true, includeHeader: false, pageWidth: view === "horizontal" ? 160 : undefined, staffHeight: view === "horizontal" ? 5 : undefined });
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true, includeHeader: false, ignoreFileLayout: true, pageWidth: view === "horizontal" ? 160 : undefined, staffHeight: view === "horizontal" ? 5 : undefined });
       setNotationDiagnostics(result.diagnostics);
       if (!result.score) {
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";

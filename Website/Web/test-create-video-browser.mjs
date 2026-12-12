@@ -154,6 +154,28 @@ try {
   }
   assert.match(midiPreview, /Notation preview rendered/, `MIDI must render in Drum Studio, got: ${midiPreview}`);
   assert.doesNotMatch(midiPreview, /warning\(s\)|error\(s\)/, `MIDI preview diagnostics must stay out of the status, got: ${midiPreview}`);
+  const uniformNotation = await evaluate(`(async () => {
+    const previewModule = await import('/notation-preview.js');
+    const files = ['/fixture.musicxml', '/fixture.mid'];
+    const results = [];
+    for (const url of files) {
+      const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      const result = await previewModule.renderMusicXmlPreview(bytes, 'horizontal', {
+        filename: url.split('/').pop(), ink: '#FFFFFF', trimPage: true, includeHeader: false,
+        ignoreFileLayout: true, pageWidth: 160, staffHeight: 5,
+      });
+      const dimensions = result.pages.map((page) => {
+        const match = page.svg.match(/<svg[^>]*width="([^"]+)"[^>]*height="([^"]+)"/);
+        return match ? { width: Number(match[1]), height: Number(match[2]) } : null;
+      });
+      results.push({ url, dimensions, staffHeights: result.layout.staves.map((staff) => staff.height) });
+    }
+    return results;
+  })()`);
+  const [musicXmlNotation, midiNotation] = uniformNotation;
+  assert.ok(musicXmlNotation.dimensions.length > 0 && midiNotation.dimensions.length > 0);
+  assert.ok(musicXmlNotation.dimensions.every((page) => page.width === midiNotation.dimensions[0].width && page.height === midiNotation.dimensions[0].height), 'MusicXML and MIDI must share one notation page shape');
+  assert.ok(musicXmlNotation.staffHeights.every((height) => height === 5) && midiNotation.staffHeights.every((height) => height === 5), 'MusicXML and MIDI must share one staff height');
   assert.equal(await evaluate('document.querySelector("[data-notation-diagnostics]").hidden'), true, 'the generated-MIDI warning must not be shown as a video error');
   assert.ok(await evaluate('document.querySelector("[data-preview-canvas]").width') > 0);
   for (const [file, label] of [[abcFixture, 'ABC'], [meiFixture, 'MEI'], [mscxFixture, 'MuseScore XML'], [mxlFixture, 'Compressed MusicXML'], [msczFixture, 'MuseScore package']]) {
@@ -338,7 +360,7 @@ try {
   assert.ok(visual.redPixels > 0, "the exported frame should show the red logo or metadata border");
   assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
   assert.ok(visual.bottomInk > 5000, `the exported frame should show the R2 drum kit, got ${visual.bottomInk} pixels`);
-  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual }, null, 2));
+  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, uniformNotation, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');

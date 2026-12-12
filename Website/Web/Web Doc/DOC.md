@@ -2323,11 +2323,20 @@ context is resumed inside the click, the count-in is scheduled immediately, and
 the score is started after the model is ready with a delay aligned to that
 count-in. Measured in headless Chromium: Play reports playing in 6 ms, the first
 count click reaches the output at 100 ms, and the score follows after the
-count-in. Cache key: `drum-studio.js?v=59ad62239916`.
+count-in.
+
+The notation viewport is now a host decision, not a file-format decision. The
+Studio render ignores file-supplied `<print>` system distances, measure spacing
+and forced layout breaks, uses the same 160-unit page and 5-unit staff for every
+format, and gives a one-system page a minimum height of its system height plus
+16 units. MusicXML and MIDI therefore produce the same 1600 × 250 SVG page
+shape and the same 5-unit staff; before this change the MusicXML first page was
+1600 × 310.72 while MIDI was 1600 × 250.
 
 Tests: `test-count-voice.test.mjs` 4/4; Video Engine **29/29** (count-in
 snapshot test added); Sound Engine **68/68** (delayed scheduling test added).
-Cache keys: `drum-studio.js?v=76182a0637f8`,
+Cache keys: `drum-studio.js?v=0f65160af75e`,
+`notation-preview.js?v=1ca132851a2d`,
 `count-voice.js?v=f2053d724250`, `video-session.js?v=fc13a85b8beb`,
 `sound-engine.js?v=253a8a8458ce`,
 `device-audio-check.js?v=a3c0e50ca9cc`,

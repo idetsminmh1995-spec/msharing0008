@@ -134,5 +134,7 @@ inside the same band. Preview audio now preloads with the notation, resumes the
 audio context on the Play click, and starts the count-in immediately while the
 Sound Engine model finishes loading; the score is aligned to that count-in.
 Measured Play feedback is 6 ms and the first count click reaches the output at
-100 ms. Cache keys: `drum-studio.js?v=59ad62239916`,
+100 ms. File-supplied layout is ignored in the Studio so MusicXML and MIDI share
+the same 1600 × 250 page shape and 5-unit staff. Cache keys:
+`drum-studio.js?v=0f65160af75e`, `notation-preview.js?v=1ca132851a2d`,
 `count-voice.js?v=f2053d724250`.
