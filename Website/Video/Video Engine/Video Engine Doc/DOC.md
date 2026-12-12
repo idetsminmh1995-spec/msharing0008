@@ -251,3 +251,16 @@ video failure. Real errors and other warnings still appear.
 Verified with `simple.mid`: page `160 × 24`, one system, warning panel hidden;
 `test-create-video-browser.mjs` still passes the 54-second VP9/Opus export.
 Cache key: `drum-studio.js?v=d3252234fabd`.
+
+## 2026-12-12 — Count-in is part of the export snapshot
+
+`createExportSnapshot()` now accepts `countInSeconds`. `composeSnapshotFrame()`
+holds the score at its first frame during the count-in, then offsets the cursor,
+page and drum-hit clock by that amount. `countLabelAtTime()` runs the count
+during the count-in and restarts at `1` when the score begins.
+
+`SoundEngine.play()` accepts `startDelaySeconds` and offsets every scheduled
+event, including active controllers, so the host can start the score after the
+Count Voice bar without a `setTimeout` race. The Video Engine suite is **29/29**;
+the Sound Engine suite is **68/68**. Cache keys:
+`video-session.js?v=fc13a85b8beb`, `sound-engine.js?v=253a8a8458ce`.

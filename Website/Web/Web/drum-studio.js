@@ -1,10 +1,11 @@
 import { renderMusicXmlPreview } from "./notation-preview.js?v=fc0ec31757ab";
-import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=a02d8b6bc914";
-import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=f958fa00e86a";
+import { createNotationVideoSource, createNotationVideoTimeline, resolveVideoDuration } from "./notation-video-adapter.js?v=74e59b7a3b70";
+import { R2SoundFontLoader, SoundEngine, SpessaSynthBrowserBackend, buildPlaybackEvents } from "./sound-engine.js?v=253a8a8458ce";
 import { composeVideoFrame } from "./video-composition.js?v=9fb42e07e74e";
 import { recordCanvasVideo } from "./video-encoder.js?v=23427023a4ed";
-import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=9cebac350c52";
+import { composeSnapshotFrame, createExportSnapshot } from "./video-session.js?v=fc13a85b8beb";
 import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
+import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./count-voice.js?v=f2053d724250";
 
 (() => {
   const page = document.querySelector("[data-drum-page]");
@@ -25,6 +26,10 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     titleTwoColor: page.querySelector("[data-field='title-two-color']"),
     brand: page.querySelector("[data-field='brand']"),
     model: page.querySelector("[data-field='model']"),
+    countVoice: page.querySelector("[data-field='count-voice']"),
+    countVoiceEnabled: page.querySelector("[data-field='count-voice-enabled']"),
+    countVoiceVolume: page.querySelector("[data-field='count-voice-volume']"),
+    countVoiceVolumeRange: page.querySelector("[data-field='count-voice-volume-range']"),
     soundModel: page.querySelector("[data-field='sound-model']"),
     soundModelVolume: page.querySelector("[data-field='sound-model-volume']"),
     soundModelVolumeRange: page.querySelector("[data-field='sound-model-volume-range']"),
@@ -70,6 +75,12 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
   let drumKitPromiseKey = "";
   let drumKitKey = "";
   let currentScoreDurationSeconds = 0;
+  let countVoiceBuffers = null;
+  let countVoicePromise = null;
+  let countVoiceKey = "";
+  let countVoiceSources = [];
+  let countVoiceSource = null;
+  let countVoiceDiagnostics = [];
   let generatedVideoUrl = null;
   let musicXmlRequest = 0;
   let soundAudioContext = null;
@@ -220,7 +231,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
-      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true, includeHeader: false, pageWidth: view === "horizontal" ? 160 : undefined });
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true, includeHeader: false, pageWidth: view === "horizontal" ? 160 : undefined, staffHeight: view === "horizontal" ? 5 : undefined });
       setNotationDiagnostics(result.diagnostics);
       if (!result.score) {
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";
@@ -249,7 +260,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
       }
       currentPlaybackEvents = playback?.events ?? [];
       currentCursorEvents = buildCursorEvents(result.layout, playback?.events);
-      previewDurationSeconds = Math.max(2.5, currentScoreDurationSeconds || 2.5);
+      previewDurationSeconds = Math.max(2.5, currentCountInSeconds() + (currentScoreDurationSeconds || 2.5));
       playbackElapsedSeconds = 0;
       syncPreview();
 
@@ -328,7 +339,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     return drumKitPromise;
   };
 
-  const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0, cursor = null) => {
+  const drawVideoFrame = (context, width, height, notationImage, timeSeconds = 0, cursor = null, countSeconds = timeSeconds) => {
     composeVideoFrame(context, {
       width,
       height,
@@ -342,7 +353,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
       titleTwoColor: fields.titleTwoColor?.value,
       meter: currentMeter?.display,
       bpm: currentBpm,
-      countLabel: currentCountLabel(timeSeconds),
+      countLabel: currentCountLabel(countSeconds),
       notationImage,
       cursor,
       logoImage: currentLogoImage,
@@ -370,12 +381,14 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     try {
       const pages = currentNotationPages?.length ? currentNotationPages : [{ pageIndex: 0, svg: currentNotationSvg }];
       const sources = pages.map((page) => createNotationVideoSource({ render: { svg: page.svg } }));
-      const duration = resolveVideoDuration(currentScoreDurationSeconds, { maxSeconds: 60 });
+      const countIn = currentCountInSeconds();
+      const duration = resolveVideoDuration(currentScoreDurationSeconds, { maxSeconds: 3600 });
       const timeline = createNotationVideoTimeline({ pages: sources, events: currentPlaybackEvents }, { durationSeconds: duration.durationSeconds });
       const images = currentNotationImages.length === pages.length
         ? currentNotationImages
         : await Promise.all(pages.map((page) => loadSvgImage(page.svg)));
       const drumKit = await ensureDrumKit();
+      let countVoice = { buffers: new Map(), source: null, diagnostics: [] };
       const canvas = document.createElement("canvas");
       canvas.width = ratio.width;
       canvas.height = ratio.height;
@@ -396,7 +409,8 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
         meter: currentMeter,
         bpm: currentBpm,
         countMode: fields.count?.value,
-        durationSeconds: timeline.durationSeconds,
+        durationSeconds: countIn + timeline.durationSeconds,
+        countInSeconds: countIn,
         capped: duration.capped,
         soundModel: selectedSoundModel(),
         soundVolume: Number(fields.soundModelVolume?.value) || 80,
@@ -413,6 +427,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
       drawAt(0);
       try {
         exportEngine = await ensureSoundEngine();
+        countVoice = await ensureCountVoice();
         exportAudioDestination ??= soundAudioContext.createMediaStreamDestination();
         exportEngine.connectOutput(exportAudioDestination);
       } catch (audioError) {
@@ -431,7 +446,12 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
         signal: exportController.signal,
         onStart: ({ audioContextTime, mimeType }) => {
           if (exportEngine && currentNotationDocument) {
-            exportEngine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
+            const startTime = Number.isFinite(audioContextTime) ? audioContextTime : soundAudioContext.currentTime;
+            playCountIn(exportAudioDestination, startTime + 0.05, countIn);
+            exportEngine.play(currentNotationDocument, {
+              defaultTempoBpm: Number(currentBpm) || undefined,
+              startDelaySeconds: countIn + 0.05,
+            });
             if (status) status.textContent = `Recording ${snapshot.durationSeconds.toFixed(1)}s at ${blobTypeLabel(mimeType)}${audioContextTime === null ? "" : " with a shared audio clock"}.`;
           }
         },
@@ -447,7 +467,8 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
         download.dataset.videoType = blob.videoMimeType || "video/webm";
       }
       const capNote = snapshot.capped ? ` Video is capped at ${snapshot.durationSeconds}s of a ${duration.scoreDurationSeconds.toFixed(1)}s score.` : "";
-      if (status) status.textContent = `Video ready with audio (${blobTypeLabel(blob.videoMimeType)}). Download video is enabled.${capNote}`;
+      const countNote = countVoice.source ? "" : " Count Voice R2 is unavailable; a click was used.";
+      if (status) status.textContent = `Video ready with audio (${blobTypeLabel(blob.videoMimeType)}). Download video is enabled.${capNote}${countNote}`;
     } catch (error) {
       if (error?.name === "AbortError") {
         if (status) status.textContent = "Video export cancelled. No download was created.";
@@ -468,6 +489,63 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
   };
 
   const selectedSoundModel = () => soundModelIds[fields.soundModel?.value] || "ms-basic";
+  const selectedCountVoice = () => fields.countVoice?.value || "Count Voice 1";
+  const countVoiceOn = () => selectedCountVoice() !== "None" && fields.countVoiceEnabled?.value !== "off";
+  const countVoiceVolume = () => {
+    const raw = Number(fields.countVoiceVolume?.value);
+    return Math.min(1, Math.max(0, (Number.isFinite(raw) ? raw : 80) / 100));
+  };
+  const currentCountInSeconds = () => countVoiceOn() ? countInSecondsFor(currentMeter, currentBpm) : 0;
+
+  const resetCountVoice = () => {
+    for (const source of countVoiceSources) {
+      try { source.stop(); } catch { /* A finished source needs no stop. */ }
+    }
+    countVoiceSources = [];
+    countVoiceBuffers = null;
+    countVoicePromise = null;
+    countVoiceKey = "";
+    countVoiceSource = null;
+    countVoiceDiagnostics = [];
+  };
+
+  const ensureCountVoice = async () => {
+    const voice = selectedCountVoice();
+    const beats = Math.max(0, Math.floor(Number(currentMeter?.beatCount) || 0));
+    if (!countVoiceOn() || beats === 0 || !soundAudioContext) {
+      return { buffers: new Map(), source: null, diagnostics: [] };
+    }
+    const key = `${voice}:${beats}`;
+    if (countVoiceBuffers && countVoiceKey === key) {
+      return { buffers: countVoiceBuffers, source: countVoiceSource, diagnostics: countVoiceDiagnostics };
+    }
+    if (countVoicePromise && countVoiceKey === key) return countVoicePromise;
+    countVoiceKey = key;
+    countVoicePromise = loadCountVoiceBuffers(soundAudioContext, { voice, beats }).then((result) => {
+      countVoiceBuffers = result.buffers;
+      countVoiceSource = result.source;
+      countVoiceDiagnostics = result.diagnostics;
+      return result;
+    }).finally(() => { countVoicePromise = null; });
+    return countVoicePromise;
+  };
+
+  const playCountIn = (destination, startTime, countIn) => {
+    const beats = Math.max(0, Math.floor(Number(currentMeter?.beatCount) || 0));
+    for (const source of countVoiceSources) {
+      try { source.stop(); } catch { /* A finished source needs no stop. */ }
+    }
+    countVoiceSources = [];
+    if (!(countIn > 0) || beats === 0 || !soundAudioContext) return [];
+    const result = scheduleCountVoice(soundAudioContext, destination, countVoiceBuffers ?? new Map(), {
+      beats,
+      startTime,
+      beatDuration: countIn / beats,
+      volume: countVoiceVolume(),
+    });
+    countVoiceSources = result.sources;
+    return result.missing;
+  };
 
   const ensureSoundEngine = async () => {
     if (!currentNotationDocument) throw new Error("NOTATION_SCORE_NOT_READY");
@@ -531,6 +609,22 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
   fields.model?.addEventListener("change", reloadDrumKit);
   fields.titleOneSizeRange?.addEventListener("input", () => { if (fields.titleOneSize) fields.titleOneSize.value = fields.titleOneSizeRange.value; syncPreview(); });
   fields.titleTwoSizeRange?.addEventListener("input", () => { if (fields.titleTwoSize) fields.titleTwoSize.value = fields.titleTwoSizeRange.value; syncPreview(); });
+  const syncCountVoiceSettings = () => {
+    resetCountVoice();
+    previewDurationSeconds = Math.max(2.5, currentCountInSeconds() + (currentScoreDurationSeconds || 2.5));
+    playbackElapsedSeconds = 0;
+    playbackStartedAt = null;
+    updatePreviewTime(0);
+    syncPreview();
+  };
+  fields.countVoice?.addEventListener("change", syncCountVoiceSettings);
+  fields.countVoiceEnabled?.addEventListener("change", syncCountVoiceSettings);
+  fields.countVoiceVolumeRange?.addEventListener("input", () => {
+    if (fields.countVoiceVolume) fields.countVoiceVolume.value = fields.countVoiceVolumeRange.value;
+  });
+  fields.countVoiceVolume?.addEventListener("input", () => {
+    if (fields.countVoiceVolumeRange) fields.countVoiceVolumeRange.value = fields.countVoiceVolume.value;
+  });
   fields.soundModelVolumeRange?.addEventListener("input", () => { if (fields.soundModelVolume) fields.soundModelVolume.value = fields.soundModelVolumeRange.value; syncPreview(); });
   fields.soundModelVolume?.addEventListener("input", () => { if (fields.soundModelVolumeRange) fields.soundModelVolumeRange.value = fields.soundModelVolume.value; syncPreview(); });
   window.addEventListener("hashchange", showRoute);
@@ -545,6 +639,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     currentBpm = null;
     currentScoreDurationSeconds = 0;
     soundEngine?.stop();
+    resetCountVoice();
     updateCountOptions(4);
     syncPreview();
     clearNotationPreview();
@@ -592,6 +687,10 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
   window.addEventListener("beforeunload", () => {
     if (currentLogoUrl) URL.revokeObjectURL(currentLogoUrl);
     if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
+    for (const source of countVoiceSources) {
+      try { source.stop(); } catch { /* A finished source needs no stop. */ }
+    }
+    countVoiceSources = [];
     soundEngine?.unload();
     soundAudioContext?.close();
   });
@@ -616,7 +715,9 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     const labels = subdivisionLabels[mode] || subdivisionLabels.quarter;
     const subdivisionsPerBeat = labels.length + 1;
     const pulseDuration = 60 / bpm / subdivisionsPerBeat;
-    const pulseIndex = Math.floor(Math.max(0, elapsedSeconds) / pulseDuration + 1e-9);
+    const countIn = currentCountInSeconds();
+    const countSeconds = Math.max(0, elapsedSeconds) < countIn ? Math.max(0, elapsedSeconds) : Math.max(0, elapsedSeconds) - countIn;
+    const pulseIndex = Math.floor(countSeconds / pulseDuration + 1e-9);
     const beatNumber = Math.floor(pulseIndex / subdivisionsPerBeat) % currentMeter.beatCount + 1;
     const subdivisionIndex = pulseIndex % subdivisionsPerBeat;
     return subdivisionIndex === 0 ? String(beatNumber) : labels[subdivisionIndex - 1];
@@ -630,17 +731,20 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
       preview.canvas.height = ratio.height;
     }
     const pageCount = currentNotationImages.length;
-    const cursor = cursorAt(elapsedSeconds);
+    const countIn = currentCountInSeconds();
+    const musicTime = Math.max(0, elapsedSeconds - countIn);
+    const cursor = cursorAt(musicTime);
     const pageIndex = cursor?.pageIndex ?? (pageCount > 1
-      ? Math.min(pageCount - 1, Math.floor(Math.max(0, elapsedSeconds) / (previewDurationSeconds / pageCount)))
+      ? Math.min(pageCount - 1, Math.floor(musicTime / (Math.max(0.01, previewDurationSeconds - countIn) / pageCount)))
       : 0);
     drawVideoFrame(
       previewContext,
       ratio.width,
       ratio.height,
       currentNotationImages[pageIndex] ?? null,
-      elapsedSeconds,
+      musicTime,
       cursor,
+      elapsedSeconds,
     );
     preview.canvas.dataset.hasLogo = currentLogoImage ? "true" : "false";
     preview.canvas.dataset.pageCount = String(pageCount);
@@ -658,7 +762,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     playbackElapsedSeconds = Number(preview.progress.value || 0) / 100 * previewDurationSeconds;
     if (playbackStartedAt !== null) playbackStartedAt = performance.now();
     if (soundEngine && currentNotationDocument) {
-      try { soundEngine.seek(playbackElapsedSeconds); } catch { /* Audio may still be loading. */ }
+      try { soundEngine.seek(Math.max(0, playbackElapsedSeconds - currentCountInSeconds())); } catch { /* Audio may still be loading. */ }
     }
     updatePreviewTime(playbackElapsedSeconds);
   });
@@ -668,6 +772,10 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
       playbackElapsedSeconds = getPlaybackElapsedSeconds();
       playbackStartedAt = null;
       soundEngine?.pause();
+      for (const source of countVoiceSources) {
+        try { source.stop(); } catch { /* A finished source needs no stop. */ }
+      }
+      countVoiceSources = [];
       preview.stage?.classList.remove("is-playing");
       if (preview.play) {
         preview.play.textContent = "Play";
@@ -688,10 +796,24 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     if (status) status.textContent = "Loading the selected Sound Engine model...";
     try {
       const engine = await ensureSoundEngine();
-      if (engine.status === "paused") engine.resume();
+      const countIn = currentCountInSeconds();
+      const pausedInsideCountIn = engine.status === "paused" && countIn > 0 && playbackElapsedSeconds < countIn;
+      if (engine.status === "paused" && !pausedInsideCountIn) engine.resume();
       else {
-        engine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
-        if (playbackElapsedSeconds > 0) engine.seek(playbackElapsedSeconds);
+        const fromBeginning = playbackElapsedSeconds < 0.01 || pausedInsideCountIn;
+        if (fromBeginning) {
+          playbackElapsedSeconds = 0;
+          await ensureCountVoice();
+          const startTime = soundAudioContext.currentTime + 0.05;
+          playCountIn(soundAudioContext.destination, startTime, countIn);
+          engine.play(currentNotationDocument, {
+            defaultTempoBpm: Number(currentBpm) || undefined,
+            startDelaySeconds: countIn + 0.05,
+          });
+        } else {
+          engine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
+          engine.seek(Math.max(0, playbackElapsedSeconds - countIn));
+        }
       }
       preview.stage?.classList.add("is-playing");
       if (preview.play) {
@@ -709,6 +831,10 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
           playbackElapsedSeconds = previewDurationSeconds;
           playbackStartedAt = null;
           soundEngine?.pause();
+          for (const source of countVoiceSources) {
+            try { source.stop(); } catch { /* A finished source needs no stop. */ }
+          }
+          countVoiceSources = [];
           preview.stage?.classList.remove("is-playing");
           if (preview.play) {
             preview.play.textContent = "Play";

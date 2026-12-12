@@ -119,3 +119,16 @@ filtered from the diagnostics panel and status; parse errors and other
 warnings still show. Verified with `simple.mid` at 1920×1080 (page `160 × 24`,
 warning panel hidden) and the Create Video browser export. Cache key:
 `drum-studio.js?v=d3252234fabd`.
+
+## 2026-12-12 — Count Voice and larger notation
+
+Drum Studio's Count Voice control is restored with voice selection, On/Off and
+volume. The selected voice loads one R2 recording per beat (`M1.wav` … `M7.wav`,
+with the older numeric names as fallback) from `Counts  vocal`, then
+`Counts vocal`, then `Voices`. One bar of count plays before the MusicXML/MIDI
+score starts, in both Preview and the exported video; a missing R2 file falls
+back to a timed click and reports that in the export status.
+
+Horizontal notation now uses `staffHeight: 5`, so the score is a little larger
+inside the same band. Cache keys: `drum-studio.js?v=76182a0637f8`,
+`count-voice.js?v=f2053d724250`.

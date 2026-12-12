@@ -213,3 +213,42 @@ test("encoder reports the shared audio clock at start", async () => {
   assert.equal(blob.videoMimeType, "video/webm;codecs=vp9");
   assert.equal(blob.hasAudio, true);
 });
+
+test("count-in holds the score at its first frame and restarts the count label", () => {
+  const images = [{ width: 800, height: 300, name: "first" }, { width: 800, height: 300, name: "second" }];
+  const snapshot = createExportSnapshot({
+    width: 1920,
+    height: 1080,
+    meter: { display: "4/4", beatCount: 4, beatUnit: 4 },
+    bpm: 120,
+    durationSeconds: 4,
+    countInSeconds: 2,
+    notationImages: images,
+    timeline: {
+      durationSeconds: 2,
+      frames: [
+        { index: 0, pageIndex: 0, startSeconds: 0, endSeconds: 1 },
+        { index: 1, pageIndex: 1, startSeconds: 1, endSeconds: 2 },
+      ],
+    },
+    cursorEvents: [
+      { time: 0, pageIndex: 0, x: 10, top: 5, bottom: 15, pageWidth: 80 },
+      { time: 1, pageIndex: 1, x: 20, top: 5, bottom: 15, pageWidth: 80 },
+    ],
+  });
+  const { context, calls } = fakeContext();
+  assert.equal(composeSnapshotFrame(context, snapshot, 0).countLabel, "1");
+  assert.equal(composeSnapshotFrame(context, snapshot, 1).countLabel, "3");
+  const before = composeSnapshotFrame(context, snapshot, 1.9);
+  assert.equal(before.pageIndex, 0);
+  assert.equal(before.cursor.x, 10);
+  const after = composeSnapshotFrame(context, snapshot, 2.1);
+  assert.equal(after.pageIndex, 0);
+  assert.equal(after.countLabel, "1");
+  assert.equal(after.cursor.x, 10);
+  const later = composeSnapshotFrame(context, snapshot, 3.1);
+  assert.equal(later.pageIndex, 1);
+  assert.equal(later.cursor.x, 20);
+  assert.equal(later.countLabel, "3");
+  assert.ok(calls.some(([kind, image]) => kind === "drawImage" && image?.name === "first"));
+});

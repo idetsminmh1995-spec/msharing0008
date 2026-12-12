@@ -383,3 +383,12 @@ raises velocity for `accent` and `marcato`. Sound Engine consumes the same
 note-on/note-off schedule, so `buildPlaybackEvents` releases a staccato
 quarter at 0.125 s at 120 BPM instead of 0.25 s. The modern integration test
 asserts that release time.
+
+## 2026-12-12 — Delayed score start for a Count Voice bar
+
+`SoundEngine.play()` now accepts `startDelaySeconds`. It offsets every
+scheduled event, including active controller state, by that amount and sets the
+playback clock to the future, so the host can play a count-in before the score
+without racing a `setTimeout`. Existing callers are unchanged; the option
+defaults to zero. The Sound Engine suite is **68/68**; the Web bundle cache key
+is `sound-engine.js?v=253a8a8458ce`.

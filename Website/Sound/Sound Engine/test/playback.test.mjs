@@ -70,6 +70,16 @@ test("SoundEngine requires a loaded model and forwards schedules to the backend"
   assert.equal(engine.model, null);
 });
 
+test("SoundEngine can delay score scheduling for a count-in", async () => {
+  const scheduled = [];
+  const backend = { loadSoundFont: async () => {}, schedule: (event) => scheduled.push(event), stop() {}, unload() {} };
+  const engine = new SoundEngine({ load: async () => new ArrayBuffer(4) }, backend);
+  await engine.load("fluid-r3-gm");
+  engine.play(score(note("n1")), { startDelaySeconds: 2 });
+  assert.deepEqual(scheduled.map(({ timeSeconds }) => timeSeconds), [2, 2.5]);
+  engine.stop();
+});
+
 test("maps the full General MIDI percussion name set", () => {
   const names = ["Acoustic Bass Drum", "Side Stick", "Low-Mid Tom", "Ride Cymbal 2", "Mute Triangle", "Open Triangle"];
   const events = names.map((_, index) => ({

@@ -133,6 +133,7 @@ export function createExportSnapshot(input = {}) {
   const width = positive(input.width ?? input.ratio?.width, DEFAULT_WIDTH);
   const height = positive(input.height ?? input.ratio?.height, DEFAULT_HEIGHT);
   const durationSeconds = Math.max(0, finite(input.durationSeconds));
+  const countInSeconds = Math.max(0, finite(input.countInSeconds));
   const snapshot = {
     version: 1,
     width,
@@ -158,6 +159,7 @@ export function createExportSnapshot(input = {}) {
     countMode: input.countMode === "eighth" || input.countMode === "sixteenth" ? input.countMode : "quarter",
     countPattern: input.countPattern === undefined ? null : String(input.countPattern),
     durationSeconds,
+    countInSeconds,
     capped: input.capped === true,
     audioMode: input.audioMode === "required" ? "required" : "optional",
     soundModel: input.soundModel === undefined ? null : String(input.soundModel),
@@ -211,7 +213,9 @@ export function countLabelAtTime(snapshot, seconds) {
   const labels = subdivisionLabels[snapshot.countMode] ?? subdivisionLabels.quarter;
   const subdivisionsPerBeat = labels.length + 1;
   const pulseDuration = 60 / bpm / subdivisionsPerBeat;
-  const pulseIndex = Math.floor(Math.max(0, seconds) / pulseDuration + 1e-9);
+  const countIn = Math.max(0, finite(snapshot.countInSeconds));
+  const countSeconds = Math.max(0, seconds) < countIn ? Math.max(0, seconds) : Math.max(0, seconds) - countIn;
+  const pulseIndex = Math.floor(countSeconds / pulseDuration + 1e-9);
   const beatNumber = Math.floor(pulseIndex / subdivisionsPerBeat) % meter.beatCount + 1;
   const subdivisionIndex = pulseIndex % subdivisionsPerBeat;
   return subdivisionIndex === 0 ? String(beatNumber) : labels[subdivisionIndex - 1];
@@ -220,8 +224,10 @@ export function countLabelAtTime(snapshot, seconds) {
 export function composeSnapshotFrame(context, snapshot, seconds) {
   if (!snapshot) throw new TypeError("composeSnapshotFrame requires an export snapshot");
   const time = Math.max(0, Math.min(snapshot.durationSeconds, finite(seconds)));
-  const cursor = cursorAtTime(snapshot, time);
-  const pageIndex = cursor?.pageIndex ?? pageIndexAtTime(snapshot, time);
+  const countIn = Math.max(0, finite(snapshot.countInSeconds));
+  const musicTime = Math.max(0, time - countIn);
+  const cursor = cursorAtTime(snapshot, musicTime);
+  const pageIndex = cursor?.pageIndex ?? pageIndexAtTime(snapshot, musicTime);
   const notationImage = snapshot.notationImages[pageIndex] ?? null;
   const countLabel = countLabelAtTime(snapshot, time);
   composeVideoFrame(context, {
@@ -244,7 +250,7 @@ export function composeSnapshotFrame(context, snapshot, seconds) {
     logoImage: snapshot.logoImage,
     drumKit: snapshot.drumKit,
     drumHits: snapshot.drumHits,
-    timeSeconds: time,
+    timeSeconds: musicTime,
   });
   return { pageIndex, cursor, countLabel };
 }
