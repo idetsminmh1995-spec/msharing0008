@@ -816,9 +816,14 @@ result is musically or visually accurate.
   fallback against SMuFL meaning and the intended notation. The first confirmed
   mismatch (`spiccato` mapped to the generic staccatissimo glyph rather than the
   SMuFL staccatissimo-stroke glyph) is corrected and has an above/below regression
-  test. Continue auditing the remaining mappings individually. Unsupported or
-  ambiguous semantics must produce explicit diagnostics instead of silently
-  drawing a misleading symbol.
+  test. A second confirmed loss is fixed: MusicXML articulation-level
+  `placement="above|below"`, including on `<breath-mark>` and `<caesura>`, now
+  survives NoteEvent/ChordEvent construction and chord aggregation, and explicit
+  placement overrides layout defaults; unset values retain the previous defaults.
+  A reader→model→layout regression covers two marks merged from chord tones and
+  verifies the fallback. Continue auditing remaining mappings individually.
+  Unsupported or ambiguous semantics must produce explicit diagnostics instead
+  of silently drawing a misleading symbol.
 - **Acceptance:** mapping tables have rule-based tests, including above/below,
   placement, precedence and fallback; source IDs point to the correct source
   event; input semantic values are not silently conflated with display values.

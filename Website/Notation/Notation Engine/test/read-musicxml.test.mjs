@@ -428,6 +428,22 @@ test("MusicXML fermata becomes an articulation and unsupported notation is repor
   assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_NOTATION"));
 });
 
+test("MusicXML breath-mark and caesura placement survives chord aggregation and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><articulations><breath-mark placement="below"/></articulations></notations></note>
+    <note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><articulations><caesura placement="below"/></articulations></notations></note>
+    <note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><articulations><breath-mark/></articulations></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].kind, "chord");
+  assert.deepEqual(events[0].articulations, ["breath-mark", "caesura"]);
+  assert.deepEqual(events[0].articulationPlacements, { "breath-mark": "below", caesura: "below" });
+  const layout = layoutScore(parsed.score);
+  assert.deepEqual(layout.marks.filter((mark) => mark.value === "breath-mark").map((mark) => mark.placement), ["below", "above"]);
+  assert.equal(layout.marks.find((mark) => mark.value === "caesura")?.placement, "below");
+});
+
 test("MusicXML navigation directions become resolved navigation controls", () => {
   const direction = (inner) => `<direction><direction-type>${inner}</direction-type></direction>`;
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${[

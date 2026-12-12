@@ -2,7 +2,7 @@ import { unzipBounded } from "./zip.js";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
   AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, GuitarTechnique, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
-  PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
+  PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, VerticalPlacement, Voice, WavyLine,
 } from "../model.js";
 import {
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch,
@@ -296,12 +296,21 @@ function parseDynamicMarks(note: XmlElement): readonly DynamicMark[] {
   return children(child(note, "notations"), "dynamics").flatMap((dynamics) => dynamics.children.flatMap((node) => typeof node === "string" ? [] : [{ value: localName(node.name) }]));
 }
 
-function parseArticulations(note: XmlElement): readonly string[] {
-  return children(child(note, "notations"), "articulations").flatMap((articulations) => articulations.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
-}
-
-function parseFermata(note: XmlElement): readonly string[] {
-  return children(child(note, "notations"), "fermata").map(() => "fermata");
+function parseArticulationData(note: XmlElement): { readonly articulations: readonly string[]; readonly placements?: Readonly<Record<string, VerticalPlacement>> } {
+  const notations = child(note, "notations");
+  const nodes = [
+    ...children(notations, "articulations").flatMap((group) => group.children.flatMap((node) => typeof node === "string" ? [] : [node])),
+    ...children(notations, "fermata"),
+  ];
+  const marks = new Map<string, VerticalPlacement | undefined>();
+  for (const node of nodes) {
+    const name = localName(node.name);
+    if (marks.has(name)) continue;
+    const placement = attribute(node, "placement");
+    marks.set(name, placement === "above" || placement === "below" ? placement : undefined);
+  }
+  const placements = Object.fromEntries([...marks.entries()].flatMap(([name, placement]) => placement === undefined ? [] : [[name, placement]]));
+  return { articulations: [...marks.keys()], ...(Object.keys(placements).length === 0 ? {} : { placements }) };
 }
 
 const UNSUPPORTED_NOTE_NOTATIONS = new Set(["other-notation"]);
@@ -485,7 +494,7 @@ function noteToEvent(
   const slur = parseSlur(note);
   const lyrics = parseLyrics(note);
   const dynamics = parseDynamicMarks(note);
-  const articulations = [...new Set([...parseArticulations(note), ...parseFermata(note)])];
+  const articulationData = parseArticulationData(note);
   const ornaments = parseOrnaments(note);
   const arpeggio = parseArpeggio(note);
   const nonArpeggiate = parseNonArpeggiate(note);
@@ -513,7 +522,8 @@ function noteToEvent(
     ...(slur === undefined ? {} : { slur }),
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(dynamics.length === 0 ? {} : { dynamics }),
-    ...(articulations.length === 0 ? {} : { articulations }),
+    ...(articulationData.articulations.length === 0 ? {} : { articulations: articulationData.articulations }),
+    ...(articulationData.placements === undefined ? {} : { articulationPlacements: articulationData.placements }),
     ...(ornaments.length === 0 ? {} : { ornaments }),
     ...(wavyLines.length === 0 ? {} : { wavyLines }),
     ...(arpeggio === undefined ? {} : { arpeggio }),
@@ -537,6 +547,9 @@ function noteToEvent(
 
 function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagnostic[]): ScoreEvent {
   if (next.kind !== "note") return existing;
+  if (existing.kind === "rest") return existing;
+  const articulations = [...new Set([...(existing.articulations ?? []), ...(next.articulations ?? [])])];
+  const articulationPlacements = { ...(existing.articulationPlacements ?? {}), ...(next.articulationPlacements ?? {}) };
   if (existing.kind === "note") {
     return makeChord({
       id: existing.id, position: existing.position, writtenDuration: existing.writtenDuration,
@@ -550,7 +563,8 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
       ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
-      ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
+      ...(articulations.length === 0 ? {} : { articulations }),
+      ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
       ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
@@ -580,7 +594,8 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
       ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
       ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
-      ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
+      ...(articulations.length === 0 ? {} : { articulations }),
+      ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
       ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
       ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
       ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),

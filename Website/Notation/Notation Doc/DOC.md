@@ -1898,3 +1898,18 @@ This pass closed the gaps the audit named against the Plan's Phase 1, 3, 4, 5,
 Verification: `npm run verify` passes **228/228** Engine tests; `npm run
 release:check` passes the 19 Writer tests and 13 Video tests. Production pages
 load `notation-engine-public.js?v=d6f7511f1e30`.
+
+
+## 2026-12-12 — MusicXML articulation placement preservation
+
+MusicXML articulation-level `placement="above|below"` is now kept in the
+canonical NoteEvent/ChordEvent as `articulationPlacements`, keyed by mark name.
+This includes `<breath-mark>` and `<caesura>`. Chord aggregation merges marks and
+explicit placement from each tone; layout honors explicit placement before its
+usual default. Unspecified breath marks and caesuras still default above, and
+other articulations still use the existing stem-side heuristic.
+
+A reader→model→layout regression exercises below-placed breath mark and caesura
+on separate chord tones and checks that an unspecified breath mark retains its
+prior default. `FORMAT_SUPPORT.md` and `API.md` describe this supported subset.
+Verification: `npm run verify` passes **230/230** Engine tests.

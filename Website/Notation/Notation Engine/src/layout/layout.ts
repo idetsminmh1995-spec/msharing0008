@@ -1045,7 +1045,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             eventLayouts.set(event.id, eventLayout);
             for (const articulation of event.articulations ?? []) {
               const alwaysAbove = articulation === "breath-mark" || articulation === "caesura";
-              const placement = alwaysAbove ? "above" : direction === "up" ? "below" : "above";
+              const placement = event.articulationPlacements?.[articulation] ?? (alwaysAbove ? "above" : direction === "up" ? "below" : "above");
               const glyphName = (placement === "below" ? ARTICULATION_GLYPHS_BELOW : ARTICULATION_GLYPHS)[articulation];
               const y = placement === "below" ? bottomY + 1.5 * lineSpacing : topY - 1.5 * lineSpacing;
               marks.push({ kind: "articulation", pageIndex, value: articulation, x, y, placement, ...(glyphName === undefined ? {} : { glyphName }) });

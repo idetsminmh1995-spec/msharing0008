@@ -132,6 +132,8 @@ export interface NoteEvent extends BaseEvent {
   readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
+  /** Explicit MusicXML above/below placement keyed by articulation name. */
+  readonly articulationPlacements?: Readonly<Record<string, VerticalPlacement>>;
   readonly ornaments?: readonly string[];
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
@@ -168,6 +170,8 @@ export interface ChordEvent extends BaseEvent {
   readonly slur?: Slur;
   readonly lyrics?: readonly Lyric[];
   readonly articulations?: readonly string[];
+  /** Explicit MusicXML above/below placement keyed by articulation name. */
+  readonly articulationPlacements?: Readonly<Record<string, VerticalPlacement>>;
   readonly ornaments?: readonly string[];
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
