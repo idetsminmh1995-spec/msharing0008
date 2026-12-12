@@ -17350,7 +17350,7 @@ var MSharingNotationEngine = (() => {
   var ARTICULATION_GLYPHS = {
     staccato: "articStaccatoAbove",
     staccatissimo: "articStaccatissimoAbove",
-    spiccato: "articStaccatissimoAbove",
+    spiccato: "articStaccatissimoStrokeAbove",
     accent: "articAccentAbove",
     marcato: "articMarcatoAbove",
     tenuto: "articTenutoAbove",
@@ -17370,7 +17370,7 @@ var MSharingNotationEngine = (() => {
   var ARTICULATION_GLYPHS_BELOW = {
     staccato: "articStaccatoBelow",
     staccatissimo: "articStaccatissimoBelow",
-    spiccato: "articStaccatissimoBelow",
+    spiccato: "articStaccatissimoStrokeBelow",
     accent: "articAccentBelow",
     marcato: "articMarcatoBelow",
     tenuto: "articTenutoBelow",
