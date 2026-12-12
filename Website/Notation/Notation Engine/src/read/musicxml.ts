@@ -334,7 +334,11 @@ function parseOrnamentData(note: XmlElement): { readonly ornaments: readonly str
     for (const node of group.children) {
       if (typeof node === "string") continue;
       const name = localName(node.name);
-      if (name === "wavy-line") continue;
+      // wavy-line is represented as a span, while tremolo has its own model
+      // field. accidental-mark belongs to an ornament and is not itself an
+      // ornament name; the bounded model does not yet expose its relative
+      // accidental payload, so do not turn it into a bogus mark.
+      if (name === "wavy-line" || name === "tremolo" || name === "accidental-mark") continue;
       const ornament = name === "trill-mark" ? "trill" : name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name;
       ornaments.push(ornament);
       const placement = attribute(node, "placement");
@@ -419,7 +423,8 @@ function parseNonArpeggiate(note: XmlElement): { direction?: "up" | "down"; numb
 }
 
 function parseTremolo(note: XmlElement): { marks: number; type: "single" | "start" | "stop" } | undefined {
-  const tremolo = children(child(note, "notations"), "tremolo")[0];
+  const notations = child(note, "notations");
+  const tremolo = children(notations, "tremolo")[0] ?? children(child(notations, "ornaments"), "tremolo")[0];
   if (tremolo === undefined) return undefined;
   const marks = Math.max(1, Math.min(8, positive(textOf(tremolo), 3)));
   const stated = attribute(tremolo, "type");

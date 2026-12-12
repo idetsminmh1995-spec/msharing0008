@@ -145,6 +145,7 @@ const ORNAMENT_GLYPHS: Readonly<Record<string, string>> = {
   "delayed-turn": "ornamentTurn",
   "delayed-inverted-turn": "ornamentTurnInverted",
   "vertical-turn": "ornamentTurnUp",
+  "inverted-vertical-turn": "ornamentTurnUpS",
   mordent: "ornamentMordent",
   "inverted-mordent": "ornamentShortTrill",
   "upper-mordent": "ornamentShortTrill",
