@@ -364,6 +364,6 @@ export function resolveVideoDuration(scoreDurationSeconds, options = {}) {
   return {
     scoreDurationSeconds: score,
     durationSeconds: Math.min(maximum, Math.max(minimum, score)),
-    capped: score > maximum,
+    capped: score > maximum + 1e-6,
   };
 }

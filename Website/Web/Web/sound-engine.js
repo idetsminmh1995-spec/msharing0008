@@ -3,32 +3,45 @@ var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { en
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // ../../Notation/Notation Engine/dist/fraction.js
-function gcd(a2, b) {
-  let left = Math.abs(a2);
-  let right = Math.abs(b);
-  while (right !== 0) {
-    const next = left % right;
-    left = right;
-    right = next;
+var MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+var MIN_SAFE = -MAX_SAFE;
+function gcd(left, right) {
+  let a2 = left < 0n ? -left : left;
+  let b = right < 0n ? -right : right;
+  while (b !== 0n) {
+    const next = a2 % b;
+    a2 = b;
+    b = next;
   }
-  return left === 0 ? 1 : left;
+  return a2 === 0n ? 1n : a2;
 }
-function fraction(numerator, denominator = 1) {
-  if (!Number.isInteger(numerator) || !Number.isInteger(denominator)) {
-    throw new RangeError("Fraction terms must be integers");
-  }
-  if (denominator === 0)
+function toBigInt(value, label) {
+  if (!Number.isSafeInteger(value))
+    throw new RangeError(`${label} must be a safe integer`);
+  return BigInt(value);
+}
+function fromBigInt(value) {
+  if (value > MAX_SAFE || value < MIN_SAFE)
+    throw new RangeError("Fraction result exceeds the safe integer range");
+  return Number(value);
+}
+function reduce(numerator, denominator) {
+  if (denominator === 0n)
     throw new RangeError("Fraction denominator must not be zero");
-  const sign = denominator < 0 ? -1 : 1;
+  const sign = denominator < 0n ? -1n : 1n;
   const divisor = gcd(numerator, denominator);
   return {
-    numerator: sign * numerator / divisor,
-    denominator: Math.abs(denominator) / divisor
+    numerator: fromBigInt(sign * numerator / divisor),
+    denominator: fromBigInt((sign < 0n ? -denominator : denominator) / divisor)
   };
+}
+function fraction(numerator, denominator = 1) {
+  return reduce(toBigInt(numerator, "Fraction numerator"), toBigInt(denominator, "Fraction denominator"));
 }
 var ZERO = fraction(0, 1);
 function compareFractions(left, right) {
-  return left.numerator * right.denominator - right.numerator * left.denominator;
+  const difference = BigInt(left.numerator) * BigInt(right.denominator) - BigInt(right.numerator) * BigInt(left.denominator);
+  return difference === 0n ? 0 : difference > 0n ? 1 : -1;
 }
 
 // ../../Notation/Notation Engine/dist/repeats.js
@@ -375,6 +388,10 @@ var TICKS_PER_QUARTER = 960;
 var DEFAULT_TEMPO = { beatsPerMinute: 120, beatUnit: 4 };
 var GRACE_PLAYBACK_TICKS = 60;
 var DEFAULT_VELOCITY = 0.8;
+var STACCATO_SCALE = 0.5;
+var STACCATISSIMO_SCALE = 0.25;
+var ACCENT_VELOCITY = 0.15;
+var MARCATO_VELOCITY = 0.25;
 function ticks(value, tpq, diagnostics, path) {
   const numerator = value.numerator * 4 * tpq;
   if (numerator % value.denominator !== 0) {
@@ -409,6 +426,25 @@ function swingTiming(startTick, durationTicks, tpq, swing) {
     return { startTick, durationTicks };
   const shift = Math.round((ratio - 0.5) * pairTicks);
   return { startTick: startTick + shift, durationTicks: Math.max(1, Math.min(durationTicks, unitTicks - shift)) };
+}
+function articulationDurationScale(articulations) {
+  if (articulations === void 0)
+    return 1;
+  if (articulations.includes("staccatissimo"))
+    return STACCATISSIMO_SCALE;
+  if (articulations.includes("staccato"))
+    return STACCATO_SCALE;
+  return 1;
+}
+function articulationVelocity(articulations, velocity) {
+  if (articulations === void 0)
+    return velocity;
+  let result = velocity;
+  if (articulations.includes("accent"))
+    result += ACCENT_VELOCITY;
+  if (articulations.includes("marcato"))
+    result += MARCATO_VELOCITY;
+  return Math.round(Math.min(1, Math.max(0, result)) * 1e3) / 1e3;
 }
 function microsecondsPerQuarter(tempo) {
   return Math.round(6e7 * tempo.beatUnit / (tempo.beatsPerMinute * 4));
@@ -679,6 +715,9 @@ function buildPlaybackTimeline(score, options = {}) {
             const markVelocity = dynamicVelocity(marks?.[marks.length - 1]?.value, velocityAt(event.position));
             const eventVelocity = event.velocity ?? markVelocity ?? velocityAt(event.position);
             const velocityExplicit = event.velocity !== void 0 || (marks?.length ?? 0) > 0 || statedDynamicAt(event.position);
+            const articulationScale = articulationDurationScale(event.articulations);
+            const articulatedDuration = Math.max(1, Math.round(swung.durationTicks * articulationScale));
+            const articulatedVelocity = articulationVelocity(event.articulations, eventVelocity);
             if (event.kind === "note") {
               addNote(notes, openTies, {
                 sourceId: event.id,
@@ -691,8 +730,8 @@ function buildPlaybackTimeline(score, options = {}) {
                 pitch: event.pitch,
                 soundingPitch: shiftPitchOctaves(event.soundingPitch, shiftAt(event.position)),
                 startTick: swung.startTick,
-                durationTicks: swung.durationTicks,
-                velocity: eventVelocity,
+                durationTicks: articulatedDuration,
+                velocity: articulatedVelocity,
                 ...velocityExplicit ? { velocityExplicit: true } : {},
                 percussion,
                 channel,
@@ -713,8 +752,8 @@ function buildPlaybackTimeline(score, options = {}) {
                 pitch: tone.pitch,
                 soundingPitch: shiftPitchOctaves(tone.soundingPitch, shiftAt(event.position)),
                 startTick: swung.startTick,
-                durationTicks: swung.durationTicks,
-                velocity: eventVelocity,
+                durationTicks: articulatedDuration,
+                velocity: articulatedVelocity,
                 ...velocityExplicit ? { velocityExplicit: true } : {},
                 percussion,
                 channel,
@@ -23420,7 +23459,7 @@ var SoundEngine = class {
   isSoloed(partId) {
     return this.soloedParts.has(partId);
   }
-  scheduleFrom(positionSeconds) {
+  scheduleFrom(positionSeconds, delaySeconds = 0) {
     const activeControllers = /* @__PURE__ */ new Map();
     for (const event of this.playbackEvents) {
       if (!this.isAudible(event.partId))
@@ -23431,14 +23470,14 @@ var SoundEngine = class {
       activeControllers.set(key, event);
     }
     for (const event of activeControllers.values()) {
-      this.backend.schedule({ ...event, timeSeconds: 0 });
+      this.backend.schedule({ ...event, timeSeconds: delaySeconds });
     }
     for (const event of this.playbackEvents) {
       if (!this.isAudible(event.partId))
         continue;
       if (event.timeSeconds < positionSeconds)
         continue;
-      this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds });
+      this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds + delaySeconds });
     }
   }
   async load(model, options = {}) {
@@ -23472,8 +23511,9 @@ var SoundEngine = class {
       this.playbackEvents = result.events;
       this.playbackDurationSeconds = result.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
       this.playbackPositionSeconds = 0;
-      this.scheduleFrom(0);
-      this.playbackStartedAtSeconds = this.nowSeconds();
+      const startDelaySeconds = Math.max(0, Number(options.startDelaySeconds) || 0);
+      this.scheduleFrom(0, startDelaySeconds);
+      this.playbackStartedAtSeconds = this.nowSeconds() + startDelaySeconds;
       this.setStatus("playing");
       this.playbackError = null;
       return result;

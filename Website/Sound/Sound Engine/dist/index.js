@@ -979,7 +979,7 @@ export class SoundEngine {
     }
     isMuted(partId) { return this.mutedParts.has(partId); }
     isSoloed(partId) { return this.soloedParts.has(partId); }
-    scheduleFrom(positionSeconds) {
+    scheduleFrom(positionSeconds, delaySeconds = 0) {
         const activeControllers = new Map();
         for (const event of this.playbackEvents) {
             if (!this.isAudible(event.partId))
@@ -990,14 +990,14 @@ export class SoundEngine {
             activeControllers.set(key, event);
         }
         for (const event of activeControllers.values()) {
-            this.backend.schedule({ ...event, timeSeconds: 0 });
+            this.backend.schedule({ ...event, timeSeconds: delaySeconds });
         }
         for (const event of this.playbackEvents) {
             if (!this.isAudible(event.partId))
                 continue;
             if (event.timeSeconds < positionSeconds)
                 continue;
-            this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds });
+            this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds + delaySeconds });
         }
     }
     async load(model, options = {}) {
@@ -1032,8 +1032,9 @@ export class SoundEngine {
             this.playbackEvents = result.events;
             this.playbackDurationSeconds = result.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
             this.playbackPositionSeconds = 0;
-            this.scheduleFrom(0);
-            this.playbackStartedAtSeconds = this.nowSeconds();
+            const startDelaySeconds = Math.max(0, Number(options.startDelaySeconds) || 0);
+            this.scheduleFrom(0, startDelaySeconds);
+            this.playbackStartedAtSeconds = this.nowSeconds() + startDelaySeconds;
             this.setStatus("playing");
             this.playbackError = null;
             return result;

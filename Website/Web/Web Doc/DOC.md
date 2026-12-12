@@ -2290,3 +2290,35 @@ Verified with `simple.mid` at 1920×1080: the Horizontal page is `160 × 24`
 units, the system is one measure wide, the MIDI warning panel is hidden, and
 `test-create-video-browser.mjs` passes including the export. Cache key:
 `drum-studio.js?v=d3252234fabd`.
+
+## 2026-12-12 — Count Voice restored from R2 and notation enlarged
+
+Drum Studio now has the full Count Voice control again: the voice selector
+(`Count Voice 1`, `Count Voice 2`, `None`), an On/Off selector, and a volume
+slider plus number input. The selection is no longer cosmetic.
+
+`count-voice.js` loads one R2 recording per beat. It asks the documented
+`Counts  vocal` folder first (the name with two spaces), then `Counts vocal`,
+then `Voices`, and accepts `M1.wav` … `M7.wav` with the older `1.wav` …
+`7.wav` names as a fallback. The first beat that answers fixes the folder for
+the rest of the bar. If the bucket cannot answer, the count still keeps time
+with a short click and the export status says so instead of silently dropping
+the count.
+
+The count-in is one bar at the score's own meter and BPM. Preview Play schedules
+the count recordings before `SoundEngine.play()`; export prepends the same bar
+to the recorded audio and video. `SoundEngine.play()` accepts
+`startDelaySeconds`, and `video-session.js` carries `countInSeconds` so the
+notation stays on its first frame and the COUNT box runs `1…N` during the
+count-in. Horizontal notation now renders at `staffHeight: 5` (was the engine
+default), so the same 160-unit page gives a slightly larger staff. Drum Studio
+no longer applies the old 60-second export cap: a 54-second score plus an
+8-second count-in exports as 62 seconds instead of truncating the score.
+
+Tests: `test-count-voice.test.mjs` 4/4; Video Engine **29/29** (count-in
+snapshot test added); Sound Engine **68/68** (delayed scheduling test added).
+Cache keys: `drum-studio.js?v=76182a0637f8`,
+`count-voice.js?v=f2053d724250`, `video-session.js?v=fc13a85b8beb`,
+`sound-engine.js?v=253a8a8458ce`,
+`device-audio-check.js?v=a3c0e50ca9cc`,
+`notation-editor.js?v=197e91346c3a`.

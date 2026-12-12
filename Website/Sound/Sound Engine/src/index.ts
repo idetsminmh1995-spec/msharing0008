@@ -225,6 +225,7 @@ export interface PlaybackOptions {
   readonly velocity?: number;
   readonly concertPitch?: boolean;
   readonly swing?: { readonly ratio?: number; readonly unit?: 8 | 16 };
+  readonly startDelaySeconds?: number;
 }
 
 const DEFAULT_TEMPO_BPM = 120;
@@ -1068,7 +1069,7 @@ export class SoundEngine {
   isMuted(partId: string): boolean { return this.mutedParts.has(partId); }
   isSoloed(partId: string): boolean { return this.soloedParts.has(partId); }
 
-  private scheduleFrom(positionSeconds: number): void {
+  private scheduleFrom(positionSeconds: number, delaySeconds = 0): void {
     const activeControllers = new Map<string, PlaybackEvent>();
     for (const event of this.playbackEvents) {
       if (!this.isAudible(event.partId)) continue;
@@ -1077,12 +1078,12 @@ export class SoundEngine {
       activeControllers.set(key, event);
     }
     for (const event of activeControllers.values()) {
-      this.backend.schedule({ ...event, timeSeconds: 0 });
+      this.backend.schedule({ ...event, timeSeconds: delaySeconds });
     }
     for (const event of this.playbackEvents) {
       if (!this.isAudible(event.partId)) continue;
       if (event.timeSeconds < positionSeconds) continue;
-      this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds });
+      this.backend.schedule({ ...event, timeSeconds: event.timeSeconds - positionSeconds + delaySeconds });
     }
   }
 
@@ -1117,8 +1118,9 @@ export class SoundEngine {
       this.playbackEvents = result.events;
       this.playbackDurationSeconds = result.events.reduce((maximum, event) => Math.max(maximum, event.timeSeconds), 0);
       this.playbackPositionSeconds = 0;
-      this.scheduleFrom(0);
-      this.playbackStartedAtSeconds = this.nowSeconds();
+      const startDelaySeconds = Math.max(0, Number(options.startDelaySeconds) || 0);
+      this.scheduleFrom(0, startDelaySeconds);
+      this.playbackStartedAtSeconds = this.nowSeconds() + startDelaySeconds;
       this.setStatus("playing");
       this.playbackError = null;
       return result;

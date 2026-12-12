@@ -69,6 +69,7 @@ export interface PlaybackOptions {
         readonly ratio?: number;
         readonly unit?: 8 | 16;
     };
+    readonly startDelaySeconds?: number;
 }
 export declare function buildPlaybackEvents(score: ScoreDocument, options?: PlaybackOptions): PlaybackBuildResult;
 export interface SoundFontPreset {
