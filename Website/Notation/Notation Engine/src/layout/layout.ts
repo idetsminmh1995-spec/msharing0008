@@ -5,7 +5,7 @@ import type { Pitch } from "../pitch.js";
 import { BRAVURA_METADATA } from "../smufl/bravura.js";
 import { endingSpans } from "../repeats.js";
 import {
-  accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
+  accidentalGlyph, clefGlyph, flagGlyph, keyAlterForStep, keySignatureCancellationGlyphs, keySignatureGlyphs, noteheadGlyphFor, restGlyph, staffStep, staffY,
 } from "./pitch.js";
 import type {
   AccidentalLayout, BeamLayout, BeamSegment, ChordSymbolLayout, DotLayout, EndingLayout, EventLayout, FiguredBassLayout, FlagLayout, GlyphMetrics, GlyphMetricsSource, HairpinLayout, LayoutOptions, LayoutResult, NavigationLayout,
@@ -658,13 +658,21 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
           symbolX += metrics(glyphName).advanceWidth + 0.5;
         }
-        if (keyChanged && key !== undefined && key.fifths !== 0) {
+        if (keyChanged && key !== undefined) {
+          if (previousKey !== undefined) {
+            for (const cancellation of keySignatureCancellationGlyphs(previousKey.fifths, key.fifths, clef)) {
+              const y = staffTop + 4 * lineSpacing - cancellation.staffStep * lineSpacing;
+              symbols.push({ kind: "key", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y, glyphName: cancellation.glyphName });
+              symbolX += metrics(cancellation.glyphName).advanceWidth + 0.15;
+            }
+            if (previousKey.fifths !== key.fifths && previousKey.fifths !== 0) symbolX += 0.4;
+          }
           for (const signature of keySignatureGlyphs(key.fifths, clef)) {
             const y = staffTop + 4 * lineSpacing - signature.staffStep * lineSpacing;
             symbols.push({ kind: "key", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y, glyphName: signature.glyphName });
             symbolX += metrics(signature.glyphName).advanceWidth + 0.15;
           }
-          symbolX += 0.4;
+          if (key.fifths !== 0) symbolX += 0.4;
         }
         if (timeChanged && time !== undefined) {
           const numerator = `timeSig${time.beats}`;

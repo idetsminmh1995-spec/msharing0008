@@ -957,3 +957,17 @@ test("accidental state is computed in time order across voices", () => {
   assert.equal(result.events.find((event) => event.sourceId === "early-natural")?.accidentals?.length ?? 0, 0);
   assert.equal(result.events.find((event) => event.sourceId === "late-sharp")?.accidentals?.[0]?.glyphName, "accidentalSharp");
 });
+
+test("key-signature changes cancel removed accidentals before the new signature", () => {
+  const first = makeMeasure({
+    id: "m1", number: "1", attributes: makeAttributes({ clef: makeClef("G", 2), key: makeKey(2), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 5) })] })],
+  });
+  const second = makeMeasure({
+    id: "m2", number: "2", attributes: makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 5) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [first, second])] })]));
+  const secondMeasureKeys = result.symbols.filter((symbol) => symbol.kind === "key" && symbol.measureIndex === 1);
+  assert.deepEqual(secondMeasureKeys.map((symbol) => symbol.glyphName), ["accidentalNatural", "accidentalNatural"]);
+});

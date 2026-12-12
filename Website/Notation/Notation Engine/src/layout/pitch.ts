@@ -57,17 +57,32 @@ export function keyAlterForStep(step: PitchStep, fifths: number): number {
 }
 
 export interface KeySignatureGlyph {
-  readonly glyphName: "accidentalSharp" | "accidentalFlat";
+  readonly glyphName: "accidentalSharp" | "accidentalFlat" | "accidentalNatural";
   readonly staffStep: number;
+}
+
+function keySignatureOrder(fifths: number): readonly PitchStep[] {
+  return fifths >= 0 ? SHARP_ORDER : FLAT_ORDER;
 }
 
 export function keySignatureGlyphs(fifths: number, clef: Clef | undefined): readonly KeySignatureGlyph[] {
   const count = Math.min(7, Math.abs(fifths));
-  const order = fifths >= 0 ? SHARP_ORDER : FLAT_ORDER;
+  const order = keySignatureOrder(fifths);
   const glyphName = fifths >= 0 ? "accidentalSharp" : "accidentalFlat";
   const sign = clef?.sign ?? "G";
   const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
   return order.slice(0, count).map((step) => ({ glyphName, staffStep: staffStep({ step, alter: 0, octave }, clef) }));
+}
+
+/** Natural signs needed to cancel accidentals removed by a key-signature change. */
+export function keySignatureCancellationGlyphs(previousFifths: number, nextFifths: number, clef: Clef | undefined): readonly KeySignatureGlyph[] {
+  const count = Math.min(7, Math.abs(previousFifths));
+  const previous = keySignatureOrder(previousFifths).slice(0, count);
+  const sign = clef?.sign ?? "G";
+  const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
+  return previous
+    .filter((step) => keyAlterForStep(step, previousFifths) !== keyAlterForStep(step, nextFifths))
+    .map((step) => ({ glyphName: "accidentalNatural" as const, staffStep: staffStep({ step, alter: 0, octave }, clef) }));
 }
 
 export function accidentalGlyph(alter: number): string | undefined {
