@@ -239,6 +239,7 @@ try {
   const laterCursorX = await evaluate('document.querySelector("[data-preview-canvas]").dataset.cursorX');
   assert.notEqual(laterCursorX, firstCursorX, 'the cursor should follow playback time');
   await evaluate('(() => { const progress = document.querySelector("[data-preview-progress]"); progress.value = "0"; progress.dispatchEvent(new Event("input", { bubbles: true })); })()');
+  const playStartedAt = Date.now();
   await evaluate('document.querySelector("[data-preview-play]").click()');
   let playStatus = '';
   let playTime = '0:00';
@@ -248,8 +249,10 @@ try {
     if (/playing/.test(playStatus) && playTime !== '0:00') break;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
+  const playDelayMs = Date.now() - playStartedAt;
   assert.match(playStatus, /playing/);
   assert.notEqual(playTime, '0:00');
+  assert.ok(playDelayMs < 2000, `the preview should start its count-in immediately, took ${playDelayMs}ms`);
   await evaluate('document.querySelector("[data-preview-play]").click()');
   await evaluate('(() => { const select = [...document.querySelectorAll("select[data-field]")].find((item) => item.dataset.field === "notation-view"); select.value = "page"; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
   let pages = 0;
@@ -335,7 +338,7 @@ try {
   assert.ok(visual.redPixels > 0, "the exported frame should show the red logo or metadata border");
   assert.ok(visual.logoPixels > 0, "the exported frame should show the uploaded blue logo");
   assert.ok(visual.bottomInk > 5000, `the exported frame should show the R2 drum kit, got ${visual.bottomInk} pixels`);
-  console.log(JSON.stringify({ pages, previewInk, playTime, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual }, null, 2));
+  console.log(JSON.stringify({ pages, previewInk, playTime, playDelayMs, previewCanvas: { width: 1920, height: 1080, displayWidth: previewDisplayWidth }, status, blob, visual }, null, 2));
   socket.close();
 } finally {
   chrome.kill('SIGKILL');

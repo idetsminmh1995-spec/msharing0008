@@ -130,5 +130,9 @@ score starts, in both Preview and the exported video; a missing R2 file falls
 back to a timed click and reports that in the export status.
 
 Horizontal notation now uses `staffHeight: 5`, so the score is a little larger
-inside the same band. Cache keys: `drum-studio.js?v=76182a0637f8`,
+inside the same band. Preview audio now preloads with the notation, resumes the
+audio context on the Play click, and starts the count-in immediately while the
+Sound Engine model finishes loading; the score is aligned to that count-in.
+Measured Play feedback is 6 ms and the first count click reaches the output at
+100 ms. Cache keys: `drum-studio.js?v=59ad62239916`,
 `count-voice.js?v=f2053d724250`.

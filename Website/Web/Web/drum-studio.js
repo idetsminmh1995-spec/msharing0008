@@ -88,7 +88,9 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
   let exportController = null;
   let exportEngine = null;
   let soundEngine = null;
+  let soundEnginePromise = null;
   let soundLoadPromise = null;
+  let previewRunToken = 0;
 
   const ratios = {
     "16:9": { width: 1920, height: 1080 },
@@ -271,6 +273,7 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
       const pageCount = result.pages.length > 1 ? `, ${result.pages.length} pages` : "";
       const diagnosticNote = visibleDiagnostics.length > 0 ? ` ${errorCount} error(s), ${warningCount} warning(s) are listed below.` : "";
       if (status) status.textContent = `${metadataStatusMessage()} Notation preview rendered (${layoutName}${pageCount}).${diagnosticNote}`;
+      warmPreviewAudio();
     } catch (error) {
       const diagnostic = {
         severity: "error",
@@ -426,7 +429,7 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
       const drawAt = (seconds) => composeSnapshotFrame(context, snapshot, seconds);
       drawAt(0);
       try {
-        exportEngine = await ensureSoundEngine();
+        exportEngine = await ensureSoundEngine({ resume: true });
         countVoice = await ensureCountVoice();
         exportAudioDestination ??= soundAudioContext.createMediaStreamDestination();
         exportEngine.connectOutput(exportAudioDestination);
@@ -547,42 +550,56 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     return result.missing;
   };
 
-  const ensureSoundEngine = async () => {
+  const ensureSoundEngine = async (options = {}) => {
     if (!currentNotationDocument) throw new Error("NOTATION_SCORE_NOT_READY");
     const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextConstructor) throw new Error("BROWSER_AUDIO_UNAVAILABLE");
     soundAudioContext ??= new AudioContextConstructor();
-    await soundAudioContext.resume();
+    if (options.resume && soundAudioContext.state !== "running") await soundAudioContext.resume();
 
-    const model = selectedSoundModel();
-    if (soundEngine?.model !== model) {
-      soundEngine?.unload();
-      soundEngine = new SoundEngine(
-        new R2SoundFontLoader(),
-        new SpessaSynthBrowserBackend(soundAudioContext, {
-          workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url),
-        }),
-        {
-          onEnded: () => {
-            preview.stage?.classList.remove("is-playing");
-            if (preview.play) {
-              preview.play.textContent = "Play";
-              preview.play.setAttribute("aria-label", "Play preview");
-            }
-            window.clearInterval(previewTimer);
-            playbackElapsedSeconds = 0;
-            playbackStartedAt = null;
-            updatePreviewTime(0);
-            if (status) status.textContent = "Audio preview finished.";
+    soundEnginePromise ??= (async () => {
+      const model = selectedSoundModel();
+      if (soundEngine?.model !== model) {
+        soundEngine?.unload();
+        soundEngine = new SoundEngine(
+          new R2SoundFontLoader(),
+          new SpessaSynthBrowserBackend(soundAudioContext, {
+            workletUrl: new URL("./spessasynth_processor.min.js", import.meta.url),
+          }),
+          {
+            onEnded: () => {
+              preview.stage?.classList.remove("is-playing");
+              if (preview.play) {
+                preview.play.textContent = "Play";
+                preview.play.setAttribute("aria-label", "Play preview");
+              }
+              window.clearInterval(previewTimer);
+              playbackElapsedSeconds = 0;
+              playbackStartedAt = null;
+              updatePreviewTime(0);
+              if (status) status.textContent = "Audio preview finished.";
+            },
           },
-        },
-      );
-    }
-    if (soundEngine.model !== model) {
-      soundLoadPromise ??= soundEngine.load(model).finally(() => { soundLoadPromise = null; });
-      await soundLoadPromise;
-    }
-    return soundEngine;
+        );
+      }
+      if (soundEngine.model !== model) {
+        soundLoadPromise ??= soundEngine.load(model).finally(() => { soundLoadPromise = null; });
+        await soundLoadPromise;
+      }
+      return soundEngine;
+    })().finally(() => { soundEnginePromise = null; });
+    return soundEnginePromise;
+  };
+
+  const warmPreviewAudio = () => {
+    if (!currentNotationDocument) return;
+    const soundReady = ensureSoundEngine();
+    void ensureCountVoice();
+    void soundReady.catch((error) => {
+      if (status && !preview.stage?.classList.contains("is-playing")) {
+        status.textContent = `Audio preview is not ready: ${error?.message || "Sound Engine could not be loaded."}`;
+      }
+    });
   };
 
   const showRoute = () => {
@@ -766,9 +783,42 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
     }
     updatePreviewTime(playbackElapsedSeconds);
   });
+  const startPreviewClock = () => {
+    preview.stage?.classList.add("is-playing");
+    if (preview.play) {
+      preview.play.textContent = "Pause";
+      preview.play.setAttribute("aria-label", "Pause preview");
+    }
+    if (status) status.textContent = "Notation preview and Sound Engine audio are playing.";
+    playbackStartedAt = performance.now();
+    window.clearInterval(previewTimer);
+    previewTimer = window.setInterval(() => {
+      if (!preview.progress) return;
+      const elapsed = getPlaybackElapsedSeconds();
+      preview.progress.value = String(Math.min(100, Math.round(elapsed / previewDurationSeconds * 100)));
+      if (elapsed >= previewDurationSeconds) {
+        playbackElapsedSeconds = previewDurationSeconds;
+        playbackStartedAt = null;
+        soundEngine?.pause();
+        for (const source of countVoiceSources) {
+          try { source.stop(); } catch { /* A finished source needs no stop. */ }
+        }
+        countVoiceSources = [];
+        preview.stage?.classList.remove("is-playing");
+        if (preview.play) {
+          preview.play.textContent = "Play";
+          preview.play.setAttribute("aria-label", "Play preview");
+        }
+        window.clearInterval(previewTimer);
+      }
+      updatePreviewTime(elapsed);
+    }, 40);
+  };
+
   preview.play?.addEventListener("click", async () => {
     const currentlyPlaying = preview.stage?.classList.contains("is-playing");
     if (currentlyPlaying) {
+      previewRunToken += 1;
       playbackElapsedSeconds = getPlaybackElapsedSeconds();
       playbackStartedAt = null;
       soundEngine?.pause();
@@ -793,59 +843,54 @@ import { countInSecondsFor, loadCountVoiceBuffers, scheduleCountVoice } from "./
 
     if (playbackElapsedSeconds >= previewDurationSeconds - 0.05) playbackElapsedSeconds = 0;
     if (preview.play) preview.play.disabled = true;
-    if (status) status.textContent = "Loading the selected Sound Engine model...";
+    const runToken = ++previewRunToken;
     try {
-      const engine = await ensureSoundEngine();
       const countIn = currentCountInSeconds();
-      const pausedInsideCountIn = engine.status === "paused" && countIn > 0 && playbackElapsedSeconds < countIn;
-      if (engine.status === "paused" && !pausedInsideCountIn) engine.resume();
-      else {
-        const fromBeginning = playbackElapsedSeconds < 0.01 || pausedInsideCountIn;
-        if (fromBeginning) {
-          playbackElapsedSeconds = 0;
-          await ensureCountVoice();
-          const startTime = soundAudioContext.currentTime + 0.05;
-          playCountIn(soundAudioContext.destination, startTime, countIn);
-          engine.play(currentNotationDocument, {
-            defaultTempoBpm: Number(currentBpm) || undefined,
-            startDelaySeconds: countIn + 0.05,
-          });
-        } else {
+      const pausedInsideCountIn = soundEngine?.status === "paused" && countIn > 0 && playbackElapsedSeconds < countIn;
+      const fromBeginning = playbackElapsedSeconds < 0.01 || pausedInsideCountIn;
+      if (!fromBeginning) {
+        const engine = await ensureSoundEngine({ resume: true });
+        if (runToken !== previewRunToken) return;
+        if (engine.status === "paused") engine.resume();
+        else {
           engine.play(currentNotationDocument, { defaultTempoBpm: Number(currentBpm) || undefined });
           engine.seek(Math.max(0, playbackElapsedSeconds - countIn));
         }
-      }
-      preview.stage?.classList.add("is-playing");
-      if (preview.play) {
-        preview.play.textContent = "Pause";
-        preview.play.setAttribute("aria-label", "Pause preview");
-      }
-      if (status) status.textContent = "Notation preview and Sound Engine audio are playing.";
-      playbackStartedAt = performance.now();
-      window.clearInterval(previewTimer);
-      previewTimer = window.setInterval(() => {
-        if (!preview.progress) return;
-        const elapsed = getPlaybackElapsedSeconds();
-        preview.progress.value = String(Math.min(100, Math.round(elapsed / previewDurationSeconds * 100)));
-        if (elapsed >= previewDurationSeconds) {
-          playbackElapsedSeconds = previewDurationSeconds;
-          playbackStartedAt = null;
-          soundEngine?.pause();
-          for (const source of countVoiceSources) {
-            try { source.stop(); } catch { /* A finished source needs no stop. */ }
-          }
-          countVoiceSources = [];
-          preview.stage?.classList.remove("is-playing");
-          if (preview.play) {
-            preview.play.textContent = "Play";
-            preview.play.setAttribute("aria-label", "Play preview");
-          }
-          window.clearInterval(previewTimer);
+        startPreviewClock();
+      } else {
+        playbackElapsedSeconds = 0;
+        const enginePromise = ensureSoundEngine({ resume: true });
+        let startTime = null;
+        if (soundAudioContext) {
+          startTime = soundAudioContext.currentTime + 0.05;
+          await Promise.race([ensureCountVoice(), new Promise((resolve) => window.setTimeout(resolve, 200))]);
+          if (runToken !== previewRunToken) return;
+          playCountIn(soundAudioContext.destination, startTime, countIn);
         }
-        updatePreviewTime(elapsed);
-      }, 40);
+        if (runToken !== previewRunToken) return;
+        startPreviewClock();
+        const engine = await enginePromise;
+        if (runToken !== previewRunToken) return;
+        if (!soundAudioContext) throw new Error("BROWSER_AUDIO_UNAVAILABLE");
+        const elapsed = startTime === null ? 0 : Math.max(0, soundAudioContext.currentTime - startTime);
+        engine.play(currentNotationDocument, {
+          defaultTempoBpm: Number(currentBpm) || undefined,
+          startDelaySeconds: Math.max(0, countIn - elapsed),
+        });
+      }
     } catch (error) {
+      if (runToken !== previewRunToken) return;
+      window.clearInterval(previewTimer);
+      soundEngine?.pause();
+      for (const source of countVoiceSources) {
+        try { source.stop(); } catch { /* A finished source needs no stop. */ }
+      }
+      countVoiceSources = [];
       preview.stage?.classList.remove("is-playing");
+      if (preview.play) {
+        preview.play.textContent = "Play";
+        preview.play.setAttribute("aria-label", "Play preview");
+      }
       if (status) status.textContent = `Audio preview unavailable: ${error?.message || "Sound Engine could not start."}`;
     } finally {
       if (preview.play) preview.play.disabled = false;
