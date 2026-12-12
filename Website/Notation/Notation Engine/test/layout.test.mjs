@@ -435,6 +435,25 @@ test("the full MusicXML articulation family reaches a Bravura glyph", () => {
   }
 });
 
+test("spiccato uses the SMuFL stroke articulation above and below", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "low", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), articulations: ["spiccato"] }),
+      makeNote({ id: "high", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), articulations: ["spiccato"] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Violin", staves: [staff("s1", 1, [measure])] })]));
+  const low = result.events.find((event) => event.sourceId === "low");
+  const high = result.events.find((event) => event.sourceId === "high");
+  const lowMark = result.marks.find((mark) => mark.kind === "articulation" && mark.x === low?.x);
+  const highMark = result.marks.find((mark) => mark.kind === "articulation" && mark.x === high?.x);
+  assert.equal(lowMark?.placement, "below");
+  assert.equal(lowMark?.glyphName, "articStaccatissimoStrokeBelow");
+  assert.equal(highMark?.placement, "above");
+  assert.equal(highMark?.glyphName, "articStaccatissimoStrokeAbove");
+});
+
 test("a part group spans its parts once per system", () => {
   const first = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })] });
   const second = makeMeasure({ id: "m2", number: "1", attributes, voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
@@ -937,4 +956,18 @@ test("accidental state is computed in time order across voices", () => {
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
   assert.equal(result.events.find((event) => event.sourceId === "early-natural")?.accidentals?.length ?? 0, 0);
   assert.equal(result.events.find((event) => event.sourceId === "late-sharp")?.accidentals?.[0]?.glyphName, "accidentalSharp");
+});
+
+test("key-signature changes cancel removed accidentals before the new signature", () => {
+  const first = makeMeasure({
+    id: "m1", number: "1", attributes: makeAttributes({ clef: makeClef("G", 2), key: makeKey(2), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 5) })] })],
+  });
+  const second = makeMeasure({
+    id: "m2", number: "2", attributes: makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("D", 0, 5) })] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [first, second])] })]));
+  const secondMeasureKeys = result.symbols.filter((symbol) => symbol.kind === "key" && symbol.measureIndex === 1);
+  assert.deepEqual(secondMeasureKeys.map((symbol) => symbol.glyphName), ["accidentalNatural", "accidentalNatural"]);
 });

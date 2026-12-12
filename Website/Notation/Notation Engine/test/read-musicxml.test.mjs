@@ -331,6 +331,23 @@ test("readScore dispatches text and bytes through the same reader", () => {
   assert.equal(readScore(new TextEncoder().encode(xml), { filename: "simple.musicxml" }).format, "musicxml");
 });
 
+test("later chord tones preserve reader semantics through layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>
+    <note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><dynamics><mf/></dynamics><slur type="start" number="1"/><ornaments><wavy-line type="start" number="1"/></ornaments></notations><lyric number="1"><syllabic>single</syllabic><text>la</text></lyric></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.kind, "chord");
+  assert.deepEqual(event.lyrics, [{ verse: "1", text: "la", syllabic: "single" }]);
+  assert.deepEqual(event.dynamics, [{ value: "mf" }]);
+  assert.deepEqual(event.slur, { start: true, number: 1 });
+  assert.deepEqual(event.wavyLines, [{ type: "start", number: 1 }]);
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.events[0]?.lyrics[0]?.text, "la");
+  assert.equal(layout.marks.find((mark) => mark.kind === "dynamic")?.glyphName, "dynamicMF");
+});
+
 test("a slashed turn ornament is parsed as its own ornament name", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><ornaments><turn slash="yes"/></ornaments></notations></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
@@ -341,6 +358,41 @@ test("delayed and vertical turns keep their MusicXML ornament names", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><ornaments><delayed-inverted-turn/><vertical-turn/></ornaments></notations></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
   assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].ornaments, ["delayed-inverted-turn", "vertical-turn"]);
+});
+
+test("MusicXML ornament children stay distinct from ordinary ornaments", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><ornaments><inverted-vertical-turn placement="below"/><accidental-mark>sharp</accidental-mark><tremolo type="single">3</tremolo><wavy-line type="start" number="2"/></ornaments></notations></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.ornaments, ["inverted-vertical-turn"]);
+  assert.deepEqual(event.ornamentPlacements, { "inverted-vertical-turn": "below" });
+  assert.deepEqual(event.wavyLines, [{ type: "start", number: 2 }]);
+  assert.deepEqual(event.tremolo, { marks: 3, type: "single" });
+  const ornament = layoutScore(parsed.score).marks.find((mark) => mark.kind === "ornament");
+  assert.equal(ornament?.value, "inverted-vertical-turn");
+  assert.equal(ornament?.glyphName, "ornamentTurnUpS");
+  assert.equal(ornament?.placement, "below");
+});
+
+test("MusicXML ornament placement survives chord aggregation and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><mordent placement="below"/></ornaments></notations></note>
+    <note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><trill-mark placement="below"/></ornaments></notations></note>
+    <note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><turn slash="yes" placement="below"/></ornaments></notations></note>
+    <note><pitch><step>A</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><inverted-turn/></ornaments></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].kind, "chord");
+  assert.deepEqual(events[0].ornaments, ["mordent", "trill"]);
+  assert.deepEqual(events[0].ornamentPlacements, { mordent: "below", trill: "below" });
+  assert.deepEqual(events[1].ornamentPlacements, { "turn-slash": "below" });
+  assert.equal(events[2].ornamentPlacements, undefined);
+  const layout = layoutScore(parsed.score);
+  for (const name of ["mordent", "trill", "turn-slash"]) assert.equal(layout.marks.find((mark) => mark.kind === "ornament" && mark.value === name)?.placement, "below", `${name} must respect its explicit placement`);
+  const defaultOrnament = layout.marks.find((mark) => mark.kind === "ornament" && mark.value === "inverted-turn");
+  assert.equal(defaultOrnament?.placement, undefined);
+  assert.ok((defaultOrnament?.y ?? 0) < (layout.staves[0]?.y ?? 0), "unset placement keeps the existing above-staff default");
 });
 
 test("MusicXML note-size is parsed as a scale", () => {
@@ -426,6 +478,22 @@ test("MusicXML fermata becomes an articulation and unsupported notation is repor
   const parsed = readMusicXml(source);
   assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].articulations, ["fermata"]);
   assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_NOTATION"));
+});
+
+test("MusicXML breath-mark and caesura placement survives chord aggregation and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><articulations><breath-mark placement="below"/></articulations></notations></note>
+    <note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><articulations><caesura placement="below"/></articulations></notations></note>
+    <note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><articulations><breath-mark/></articulations></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].kind, "chord");
+  assert.deepEqual(events[0].articulations, ["breath-mark", "caesura"]);
+  assert.deepEqual(events[0].articulationPlacements, { "breath-mark": "below", caesura: "below" });
+  const layout = layoutScore(parsed.score);
+  assert.deepEqual(layout.marks.filter((mark) => mark.value === "breath-mark").map((mark) => mark.placement), ["below", "above"]);
+  assert.equal(layout.marks.find((mark) => mark.value === "caesura")?.placement, "below");
 });
 
 test("MusicXML navigation directions become resolved navigation controls", () => {

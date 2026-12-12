@@ -2,10 +2,10 @@
 
 **Product:** M Sharing Notation Engine
 **Owner:** M Sharing
-**Plan date:** 2026-12-07
-**Status:** Phases 0-9 baseline complete; 2026-12-07 hardening pass closed the
-reader, contract, and engraving gaps found by visual Editor verification. The
-remaining bounded gaps are listed in section 6.
+**Plan date:** 2026-12-12 (parity gap audit)
+**Status:** Phases 0-9 baseline complete for the declared scope; this does not
+mean feature parity with MuseScore. The audited gaps and follow-up work are
+listed in section 8. Engine verification passed 228/228 tests on this audit.
 
 ## 1. Decisions
 
@@ -770,3 +770,134 @@ Engine verification and generated outputs are rebuilt.
 - Tests run without UI, DOM, network, audio, or another engine.
 - No MuseScore source code, tests, templates, or score fixtures are copied.
 - Docs are updated only after the work they describe is verified.
+
+## 8. Notation Engine accuracy roadmap — ထပ်လုပ်သင့်တဲ့အရာများ
+
+**Audit date:** 2026-12-12; scope corrected after the owner clarified the
+Engine/Writer boundary. Writer is responsible for composing and editing the
+score: score entry, editor UI/state, selection, commands, undo/redo and local
+persistence. Notation Engine consumes the score representation supplied by
+Writer and is responsible for interpreting notation data and returning
+accurate, deterministic notation output (layout/geometry/SVG and its public
+contracts). It is not the score editor or composition workflow. Import/validation
+and playback support remain only as documented engine-side data services; they
+do not make the Engine the owner of authoring.
+
+The prior audit's recommendations to migrate Writer history into Notation,
+implement editing tools in Notation, or add score-authoring/export workflows to
+Notation are out of scope and are withdrawn. Keep the contract explicit: Writer
+owns interaction and edits; Notation owns faithful notation interpretation and
+engraving. A passing unit suite and deterministic SVG do not prove that the
+result is musically or visually accurate.
+
+### P0 — Establish a notation-accuracy audit before changing behavior
+
+- **Compare representative Writer-produced `ScoreDocument` inputs with
+  expected notation.** The current tests cover many isolated features and
+  deterministic/golden output, but the plan/docs do not define an owner-approved
+  end-to-end notation accuracy benchmark. Create small, clearly specified cases
+  for pitch/staff placement, rhythmic values, accidentals, rests, chords,
+  beams, ties/slurs, tuplets, dynamics, lyrics, repeats, multiple voices/staves,
+  page breaks, TAB and percussion. Record input score, expected semantic
+  geometry/render, observed result, and discrepancy.
+- **Acceptance:** every reported visual/notation mismatch has a minimal
+  regression fixture, expected behavior, and test; screenshots/golden geometry
+  are reviewed against the musical rule, not only against the current output.
+  Do not declare a defect from a visual hunch alone; first confirm expected
+  notation and input semantics.
+
+### P0 — Verify score semantics and glyph/mark mappings
+
+- **Audit that each input field reaches the right notation element without
+  changing its meaning.** Trace model → reader/validation → layout → SVG for
+  pitch and clef, key/measure accidental state, note/rest duration, chord tones,
+  voice/staff, ties/slurs, dynamics/articulations, ornaments, lyrics, repeats,
+  transposition and percussion. Review every named glyph mapping and text
+  fallback against SMuFL meaning and the intended notation. The first confirmed
+  mismatch (`spiccato` mapped to the generic staccatissimo glyph rather than the
+  SMuFL staccatissimo-stroke glyph) is corrected and has an above/below regression
+  test. A second confirmed loss is fixed: MusicXML articulation-level
+  `placement="above|below"`, including on `<breath-mark>` and `<caesura>`, now
+  survives NoteEvent/ChordEvent construction and chord aggregation, and explicit
+  placement overrides layout defaults; unset values retain the previous defaults.
+  A third confirmed loss is fixed: MusicXML ornament `placement="above|below"`
+  on `<trill-mark>`, `<turn>` (including slashed turns), `<mordent>` and
+  `<inverted-mordent>` now survives NoteEvent/ChordEvent construction and chord
+  aggregation into layout; unplaced ornaments keep the previous above-staff
+  default. Reader→model→layout regressions cover both fixes. Continue auditing
+  remaining mappings individually.
+  Unsupported or ambiguous semantics must produce explicit diagnostics instead
+  of silently drawing a misleading symbol.
+- **Acceptance:** mapping tables have rule-based tests, including above/below,
+  placement, precedence and fallback; source IDs point to the correct source
+  event; input semantic values are not silently conflated with display values.
+
+### P1 — Improve engraving geometry and spacing from verified cases
+
+- **Audit and refine horizontal/vertical layout.** `layout.ts` currently uses
+  duration-based spacing constants and a power-law gap (`SPACING_POWER = 0.6`),
+  plus rule-based minimum widths. Automatic stems/beams and vertical mark
+  placement also use engine heuristics. These are concrete approximation
+  points to compare against reference notation, not assumed defects. Test dense
+  accidentals/chords, ledger lines, voice collisions, lyrics, dynamics,
+  articulations, tuplets, ties/slurs and multi-system spans for collisions,
+  clipping, bad spacing and incorrect grouping; improve the relevant layout
+  rule only when a fixture demonstrates the discrepancy.
+- **Acceptance:** representative single/multi-staff and multi-page fixtures
+  have reviewed expected geometry; no unintended overlaps or clipping in the
+  reviewed set; spacing and beam/stem rules have edge-case tests; existing
+  deterministic output, source maps and performance budgets remain valid.
+
+### P1 — Validate import-to-notation fidelity for declared formats
+
+- **Test whether supported reader subsets preserve what the renderer needs.**
+  `FORMAT_SUPPORT.md` names supported constructs and known losses for MusicXML,
+  MXL, MuseScore, ABC, MEI and MIDI. Check critical constructs end-to-end from
+  real input bytes through canonical score to SVG/layout; especially format
+  conversions, staff/voice assignment, accidentals, written vs sounding pitch,
+  tuplets, spanners, layout breaks and metadata. MIDI is performance-event data
+  and its notation is generated; do not treat that generated preview as a
+  faithful engraving of a written score.
+- **Acceptance:** each declared feature has a reader test and an end-to-end
+  render/layout assertion or a documented diagnostic/loss; update
+  `FORMAT_SUPPORT.md`, API docs and fixtures together. Keep intake limits and
+  malformed-file handling covered.
+
+### P1 — Make diagnostics reveal inaccurate or approximate output
+
+- **Audit validation and diagnostics as part of correctness.** Missing glyphs,
+  unsupported durations/marks, ambiguous staff routing, and approximations
+  should be surfaced in stable diagnostics with actionable source IDs. Check
+  that the renderer does not silently substitute an unrelated glyph or hide
+  an event when an input cannot be represented exactly.
+- **Acceptance:** tests assert diagnostic code, severity and source location for
+  unsupported/ambiguous cases; supported cases do not emit spurious warnings;
+  no silent event loss across read → validate → layout → render.
+
+### P2 — Align public contracts and examples with actual behavior
+
+- **Keep the Plan, API, Architecture, Format Support and code in agreement.**
+  State clearly that Writer supplies and edits the score; Notation returns
+  faithful layout/rendering and documented data services. Distinguish
+  implemented, approximated and unsupported behavior, and avoid describing
+  deterministic output as proof of notation correctness.
+- **Acceptance:** each public capability claim links to a test/fixture; changes
+  to notation semantics update the support matrix and integration contract in
+  the same change; Engine verification and Writer-to-Notation integration
+  checks pass.
+
+### Suggested delivery order
+
+1. Build the expected-notation discrepancy corpus from actual Writer score data.
+2. Audit model-to-layout semantic mapping and correct confirmed glyph/meaning
+   mismatches.
+3. Fix confirmed geometry errors (spacing, collisions, beams/stems, placement)
+   with focused regression fixtures.
+4. Verify declared MusicXML/MuseScore/ABC/MEI subsets end-to-end and report
+   unsupported input honestly.
+5. Keep API/docs/diagnostics and the Writer ↔ Notation contract synchronized.
+
+Treat these as **ထပ်လုပ်သင့်တဲ့အရာများ** until the relevant notation rule,
+fixture, tests and documentation agree. Writer remains the owner of all
+composing/editing interactions; do not move those responsibilities into
+Notation Engine as a way to close this roadmap.

@@ -2,7 +2,7 @@ import { unzipBounded } from "./zip.js";
 import { addFractions, fraction, subtractFractions, type Fraction } from "../fraction.js";
 import type {
   AccidentalDisplay, Barline, ChordFrame, ChordSymbol, Clef, Diagnostic, Direction, DynamicMark, FiguredBass, GuitarTechnique, KeySignature, LayoutSpacing, Lyric, Measure, NavigationControl, Part,
-  PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, Voice, WavyLine,
+  PartGroup, Repeat, ScoreDocument, ScoreEvent, Slur, Staff, Tempo, Tie, TimeSignature, VerticalPlacement, Voice, WavyLine,
 } from "../model.js";
 import {
   makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch,
@@ -296,12 +296,21 @@ function parseDynamicMarks(note: XmlElement): readonly DynamicMark[] {
   return children(child(note, "notations"), "dynamics").flatMap((dynamics) => dynamics.children.flatMap((node) => typeof node === "string" ? [] : [{ value: localName(node.name) }]));
 }
 
-function parseArticulations(note: XmlElement): readonly string[] {
-  return children(child(note, "notations"), "articulations").flatMap((articulations) => articulations.children.flatMap((node) => typeof node === "string" ? [] : [localName(node.name)]));
-}
-
-function parseFermata(note: XmlElement): readonly string[] {
-  return children(child(note, "notations"), "fermata").map(() => "fermata");
+function parseArticulationData(note: XmlElement): { readonly articulations: readonly string[]; readonly placements?: Readonly<Record<string, VerticalPlacement>> } {
+  const notations = child(note, "notations");
+  const nodes = [
+    ...children(notations, "articulations").flatMap((group) => group.children.flatMap((node) => typeof node === "string" ? [] : [node])),
+    ...children(notations, "fermata"),
+  ];
+  const marks = new Map<string, VerticalPlacement | undefined>();
+  for (const node of nodes) {
+    const name = localName(node.name);
+    if (marks.has(name)) continue;
+    const placement = attribute(node, "placement");
+    marks.set(name, placement === "above" || placement === "below" ? placement : undefined);
+  }
+  const placements = Object.fromEntries([...marks.entries()].flatMap(([name, placement]) => placement === undefined ? [] : [[name, placement]]));
+  return { articulations: [...marks.keys()], ...(Object.keys(placements).length === 0 ? {} : { placements }) };
 }
 
 const UNSUPPORTED_NOTE_NOTATIONS = new Set(["other-notation"]);
@@ -318,14 +327,25 @@ function reportUnsupportedNotations(note: XmlElement, diagnostics: Diagnostic[])
   }
 }
 
-function parseOrnaments(note: XmlElement): readonly string[] {
-  return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => {
-    if (typeof node === "string") return [];
-    const name = localName(node.name);
-    if (name === "wavy-line") return [];
-    if (name === "trill-mark") return ["trill"];
-    return [name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name];
-  }));
+function parseOrnamentData(note: XmlElement): { readonly ornaments: readonly string[]; readonly placements?: Readonly<Record<string, VerticalPlacement>> } {
+  const ornaments: string[] = [];
+  const placements: Record<string, VerticalPlacement> = {};
+  for (const group of children(child(note, "notations"), "ornaments")) {
+    for (const node of group.children) {
+      if (typeof node === "string") continue;
+      const name = localName(node.name);
+      // wavy-line is represented as a span, while tremolo has its own model
+      // field. accidental-mark belongs to an ornament and is not itself an
+      // ornament name; the bounded model does not yet expose its relative
+      // accidental payload, so do not turn it into a bogus mark.
+      if (name === "wavy-line" || name === "tremolo" || name === "accidental-mark") continue;
+      const ornament = name === "trill-mark" ? "trill" : name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name;
+      ornaments.push(ornament);
+      const placement = attribute(node, "placement");
+      if (placement === "above" || placement === "below") placements[ornament] ??= placement;
+    }
+  }
+  return { ornaments, ...(Object.keys(placements).length === 0 ? {} : { placements }) };
 }
 
 function parseWavyLines(note: XmlElement): readonly WavyLine[] {
@@ -403,7 +423,8 @@ function parseNonArpeggiate(note: XmlElement): { direction?: "up" | "down"; numb
 }
 
 function parseTremolo(note: XmlElement): { marks: number; type: "single" | "start" | "stop" } | undefined {
-  const tremolo = children(child(note, "notations"), "tremolo")[0];
+  const notations = child(note, "notations");
+  const tremolo = children(notations, "tremolo")[0] ?? children(child(notations, "ornaments"), "tremolo")[0];
   if (tremolo === undefined) return undefined;
   const marks = Math.max(1, Math.min(8, positive(textOf(tremolo), 3)));
   const stated = attribute(tremolo, "type");
@@ -485,8 +506,8 @@ function noteToEvent(
   const slur = parseSlur(note);
   const lyrics = parseLyrics(note);
   const dynamics = parseDynamicMarks(note);
-  const articulations = [...new Set([...parseArticulations(note), ...parseFermata(note)])];
-  const ornaments = parseOrnaments(note);
+  const articulationData = parseArticulationData(note);
+  const ornamentData = parseOrnamentData(note);
   const arpeggio = parseArpeggio(note);
   const nonArpeggiate = parseNonArpeggiate(note);
   const tremolo = parseTremolo(note);
@@ -513,8 +534,10 @@ function noteToEvent(
     ...(slur === undefined ? {} : { slur }),
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(dynamics.length === 0 ? {} : { dynamics }),
-    ...(articulations.length === 0 ? {} : { articulations }),
-    ...(ornaments.length === 0 ? {} : { ornaments }),
+    ...(articulationData.articulations.length === 0 ? {} : { articulations: articulationData.articulations }),
+    ...(articulationData.placements === undefined ? {} : { articulationPlacements: articulationData.placements }),
+    ...(ornamentData.ornaments.length === 0 ? {} : { ornaments: ornamentData.ornaments }),
+    ...(ornamentData.placements === undefined ? {} : { ornamentPlacements: ornamentData.placements }),
     ...(wavyLines.length === 0 ? {} : { wavyLines }),
     ...(arpeggio === undefined ? {} : { arpeggio }),
     ...(nonArpeggiate === undefined ? {} : { nonArpeggiate }),
@@ -537,6 +560,16 @@ function noteToEvent(
 
 function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagnostic[]): ScoreEvent {
   if (next.kind !== "note") return existing;
+  if (existing.kind === "rest") return existing;
+  const articulations = [...new Set([...(existing.articulations ?? []), ...(next.articulations ?? [])])];
+  const articulationPlacements = { ...(existing.articulationPlacements ?? {}), ...(next.articulationPlacements ?? {}) };
+  const ornaments = [...new Set([...(existing.ornaments ?? []), ...(next.ornaments ?? [])])];
+  const ornamentPlacements = { ...(existing.ornamentPlacements ?? {}), ...(next.ornamentPlacements ?? {}) };
+  const lyrics = [...(existing.lyrics ?? []), ...(next.lyrics ?? [])].filter((lyric, index, values) => values.findIndex((candidate) => candidate.verse === lyric.verse && candidate.text === lyric.text && candidate.syllabic === lyric.syllabic && candidate.extend === lyric.extend) === index);
+  const dynamics = [...new Set([...(existing.dynamics ?? []).map((dynamic) => dynamic.value), ...(next.dynamics ?? []).map((dynamic) => dynamic.value)])].map((value) => ({ value }));
+  const fingering = [...(existing.fingering ?? []), ...(next.fingering ?? [])];
+  const guitarTechniques = [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])];
+  const wavyLines = [...(existing.wavyLines ?? []), ...(next.wavyLines ?? [])].filter((line, index, values) => values.findIndex((candidate) => candidate.type === line.type && candidate.number === line.number) === index);
   if (existing.kind === "note") {
     return makeChord({
       id: existing.id, position: existing.position, writtenDuration: existing.writtenDuration,
@@ -547,18 +580,20 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneStrings: [existing.string, next.string],
       toneFrets: [existing.fret, next.fret],
       toneAccidentalDisplays: [existing.accidentalDisplay, next.accidentalDisplay],
-      ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
-      ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
-      ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
-      ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
-      ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
-      ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
-      ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(fingering.length === 0 ? {} : { fingering }),
+      ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
+      ...(lyrics.length === 0 ? {} : { lyrics }),
+      ...(articulations.length === 0 ? {} : { articulations }),
+      ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
+      ...(ornaments.length === 0 ? {} : { ornaments }),
+      ...(Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements }),
+      ...(wavyLines.length === 0 ? {} : { wavyLines }),
+      ...(dynamics.length === 0 ? {} : { dynamics }),
       ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
       ...(existing.nonArpeggiate ?? next.nonArpeggiate) === undefined ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
       ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
       ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
-      ...(existing.slur === undefined ? {} : { slur: existing.slur }),
+      ...(existing.slur ?? next.slur) === undefined ? {} : { slur: existing.slur ?? next.slur },
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
@@ -577,18 +612,20 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
       toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
       toneAccidentalDisplays: [...existing.tones.map((tone) => tone.accidentalDisplay), next.accidentalDisplay],
-      ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
-      ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
-      ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
-      ...(existing.articulations === undefined ? {} : { articulations: existing.articulations }),
-      ...(existing.ornaments === undefined ? {} : { ornaments: existing.ornaments }),
-      ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
-      ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(fingering.length === 0 ? {} : { fingering }),
+      ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
+      ...(lyrics.length === 0 ? {} : { lyrics }),
+      ...(articulations.length === 0 ? {} : { articulations }),
+      ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
+      ...(ornaments.length === 0 ? {} : { ornaments }),
+      ...(Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements }),
+      ...(wavyLines.length === 0 ? {} : { wavyLines }),
+      ...(dynamics.length === 0 ? {} : { dynamics }),
       ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
       ...(existing.nonArpeggiate ?? next.nonArpeggiate) === undefined ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
       ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
       ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
-      ...(existing.slur === undefined ? {} : { slur: existing.slur }),
+      ...(existing.slur ?? next.slur) === undefined ? {} : { slur: existing.slur ?? next.slur },
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),

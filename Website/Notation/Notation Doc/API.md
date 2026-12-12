@@ -83,6 +83,14 @@ layoutScore(score, options?): LayoutResult
 - `events` — stable `sourceId`, noteheads, stem, flags, dots, accidental,
   ledger lines, articulations, dynamics, lyrics, arpeggio, non-arpeggiate,
   tremolo and glissando data
+- note and chord model events may carry `articulationPlacements`, a map keyed
+  by articulation name with explicit `"above"`/`"below"` values; MusicXML reader
+  placement is retained through chord aggregation and takes precedence over
+  engraving defaults
+- note and chord model events may carry `ornamentPlacements`, a map keyed by
+  ornament name with explicit `"above"`/`"below"` values; MusicXML placement is
+  retained through chord aggregation and takes precedence over the ornament's
+  default above-staff position
 - `symbols` — clef, key signature, time signature, tempo, text and Bravura dynamic marks, and page numbers on multi-page scores; text and dynamic symbols report `placement` when the file states above/below
 - `chordSymbols` — stable source ID, display value, x/y and `placement`
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
@@ -134,9 +142,15 @@ measure's value wins over the score default.
 
 Note-attached marks use Bravura artwork: `arpeggio` selects
 `arpeggiatoUp`/`arpeggiatoDown`, a single `tremolo` selects `tremoloN`, and
-`breath-mark`/`caesura` select `breathMarkComma`/`caesura`. A glissando is a
-`glissando` span with an optional `lineType` (`solid` or `wavy`) and `text`;
-a double tremolo is a `tremolo` span with `marks`.
+`breath-mark`/`caesura` select `breathMarkComma`/`caesura`. Their explicit
+MusicXML placement is preserved; when unset, both keep the existing above-staff
+default. Other articulations likewise use any explicit placement before the
+stem-side default. MusicXML ornament `placement="above|below"` is kept in
+`ornamentPlacements` and applied by layout to trill, turn (including slashed
+turn), and mordent-family marks; unplaced ornaments retain the existing
+above-staff default. A glissando is a `glissando` span with an optional `lineType`
+(`solid` or `wavy`) and `text`; a double tremolo is a `tremolo` span with
+`marks`.
 
 ## SVG renderer
 
