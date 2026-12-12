@@ -560,6 +560,11 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
   const articulationPlacements = { ...(existing.articulationPlacements ?? {}), ...(next.articulationPlacements ?? {}) };
   const ornaments = [...new Set([...(existing.ornaments ?? []), ...(next.ornaments ?? [])])];
   const ornamentPlacements = { ...(existing.ornamentPlacements ?? {}), ...(next.ornamentPlacements ?? {}) };
+  const lyrics = [...(existing.lyrics ?? []), ...(next.lyrics ?? [])].filter((lyric, index, values) => values.findIndex((candidate) => candidate.verse === lyric.verse && candidate.text === lyric.text && candidate.syllabic === lyric.syllabic && candidate.extend === lyric.extend) === index);
+  const dynamics = [...new Set([...(existing.dynamics ?? []).map((dynamic) => dynamic.value), ...(next.dynamics ?? []).map((dynamic) => dynamic.value)])].map((value) => ({ value }));
+  const fingering = [...(existing.fingering ?? []), ...(next.fingering ?? [])];
+  const guitarTechniques = [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])];
+  const wavyLines = [...(existing.wavyLines ?? []), ...(next.wavyLines ?? [])].filter((line, index, values) => values.findIndex((candidate) => candidate.type === line.type && candidate.number === line.number) === index);
   if (existing.kind === "note") {
     return makeChord({
       id: existing.id, position: existing.position, writtenDuration: existing.writtenDuration,
@@ -570,20 +575,20 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneStrings: [existing.string, next.string],
       toneFrets: [existing.fret, next.fret],
       toneAccidentalDisplays: [existing.accidentalDisplay, next.accidentalDisplay],
-      ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
-      ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
-      ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
+      ...(fingering.length === 0 ? {} : { fingering }),
+      ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
+      ...(lyrics.length === 0 ? {} : { lyrics }),
       ...(articulations.length === 0 ? {} : { articulations }),
       ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
       ...(ornaments.length === 0 ? {} : { ornaments }),
       ...(Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements }),
-      ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
-      ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(wavyLines.length === 0 ? {} : { wavyLines }),
+      ...(dynamics.length === 0 ? {} : { dynamics }),
       ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
       ...(existing.nonArpeggiate ?? next.nonArpeggiate) === undefined ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
       ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
       ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
-      ...(existing.slur === undefined ? {} : { slur: existing.slur }),
+      ...(existing.slur ?? next.slur) === undefined ? {} : { slur: existing.slur ?? next.slur },
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),
@@ -602,20 +607,20 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
       toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
       toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
       toneAccidentalDisplays: [...existing.tones.map((tone) => tone.accidentalDisplay), next.accidentalDisplay],
-      ...(existing.fingering === undefined && next.fingering === undefined ? {} : { fingering: [...(existing.fingering ?? []), ...(next.fingering ?? [])] }),
-      ...(existing.guitarTechniques === undefined && next.guitarTechniques === undefined ? {} : { guitarTechniques: [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])] }),
-      ...(existing.lyrics === undefined ? {} : { lyrics: existing.lyrics }),
+      ...(fingering.length === 0 ? {} : { fingering }),
+      ...(guitarTechniques.length === 0 ? {} : { guitarTechniques }),
+      ...(lyrics.length === 0 ? {} : { lyrics }),
       ...(articulations.length === 0 ? {} : { articulations }),
       ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
       ...(ornaments.length === 0 ? {} : { ornaments }),
       ...(Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements }),
-      ...((existing.wavyLines ?? next.wavyLines) === undefined ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines }),
-      ...(existing.dynamics === undefined ? {} : { dynamics: existing.dynamics }),
+      ...(wavyLines.length === 0 ? {} : { wavyLines }),
+      ...(dynamics.length === 0 ? {} : { dynamics }),
       ...(existing.arpeggio ?? next.arpeggio) === undefined ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
       ...(existing.nonArpeggiate ?? next.nonArpeggiate) === undefined ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
       ...(existing.tremolo ?? next.tremolo) === undefined ? {} : { tremolo: existing.tremolo ?? next.tremolo },
       ...(existing.glissando ?? next.glissando) === undefined ? {} : { glissando: existing.glissando ?? next.glissando },
-      ...(existing.slur === undefined ? {} : { slur: existing.slur }),
+      ...(existing.slur ?? next.slur) === undefined ? {} : { slur: existing.slur ?? next.slur },
       ...(existing.stem === undefined ? {} : { stem: existing.stem }),
       ...(existing.beam === undefined ? {} : { beam: existing.beam }),
       ...(existing.cue || next.cue ? { cue: true } : {}),

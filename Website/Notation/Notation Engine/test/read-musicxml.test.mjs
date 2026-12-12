@@ -331,6 +331,23 @@ test("readScore dispatches text and bytes through the same reader", () => {
   assert.equal(readScore(new TextEncoder().encode(xml), { filename: "simple.musicxml" }).format, "musicxml");
 });
 
+test("later chord tones preserve reader semantics through layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note>
+    <note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><dynamics><mf/></dynamics><slur type="start" number="1"/><ornaments><wavy-line type="start" number="1"/></ornaments></notations><lyric number="1"><syllabic>single</syllabic><text>la</text></lyric></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.kind, "chord");
+  assert.deepEqual(event.lyrics, [{ verse: "1", text: "la", syllabic: "single" }]);
+  assert.deepEqual(event.dynamics, [{ value: "mf" }]);
+  assert.deepEqual(event.slur, { start: true, number: 1 });
+  assert.deepEqual(event.wavyLines, [{ type: "start", number: 1 }]);
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.events[0]?.lyrics[0]?.text, "la");
+  assert.equal(layout.marks.find((mark) => mark.kind === "dynamic")?.glyphName, "dynamicMF");
+});
+
 test("a slashed turn ornament is parsed as its own ornament name", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><ornaments><turn slash="yes"/></ornaments></notations></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
