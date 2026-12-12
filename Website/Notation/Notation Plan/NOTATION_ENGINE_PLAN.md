@@ -813,11 +813,12 @@ result is musically or visually accurate.
   pitch and clef, key/measure accidental state, note/rest duration, chord tones,
   voice/staff, ties/slurs, dynamics/articulations, ornaments, lyrics, repeats,
   transposition and percussion. Review every named glyph mapping and text
-  fallback against SMuFL meaning and the intended notation; for example,
-  `spiccato` currently maps to `articStaccatissimoAbove/Below`, which should be
-  confirmed rather than presumed equivalent. Unsupported or ambiguous semantics
-  must produce explicit diagnostics instead of silently drawing a misleading
-  symbol.
+  fallback against SMuFL meaning and the intended notation. The first confirmed
+  mismatch (`spiccato` mapped to the generic staccatissimo glyph rather than the
+  SMuFL staccatissimo-stroke glyph) is corrected and has an above/below regression
+  test. Continue auditing the remaining mappings individually. Unsupported or
+  ambiguous semantics must produce explicit diagnostics instead of silently
+  drawing a misleading symbol.
 - **Acceptance:** mapping tables have rule-based tests, including above/below,
   placement, precedence and fallback; source IDs point to the correct source
   event; input semantic values are not silently conflated with display values.

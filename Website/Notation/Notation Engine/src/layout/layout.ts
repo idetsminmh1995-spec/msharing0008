@@ -100,7 +100,7 @@ function topmostNoteY(measure: Measure | undefined, clef: Clef | undefined, staf
 const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   staccato: "articStaccatoAbove",
   staccatissimo: "articStaccatissimoAbove",
-  spiccato: "articStaccatissimoAbove",
+  spiccato: "articStaccatissimoStrokeAbove",
   accent: "articAccentAbove",
   marcato: "articMarcatoAbove",
   tenuto: "articTenutoAbove",
@@ -121,7 +121,7 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
 const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
   staccato: "articStaccatoBelow",
   staccatissimo: "articStaccatissimoBelow",
-  spiccato: "articStaccatissimoBelow",
+  spiccato: "articStaccatissimoStrokeBelow",
   accent: "articAccentBelow",
   marcato: "articMarcatoBelow",
   tenuto: "articTenutoBelow",

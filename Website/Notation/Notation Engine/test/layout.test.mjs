@@ -435,6 +435,25 @@ test("the full MusicXML articulation family reaches a Bravura glyph", () => {
   }
 });
 
+test("spiccato uses the SMuFL stroke articulation above and below", () => {
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "low", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4), articulations: ["spiccato"] }),
+      makeNote({ id: "high", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5), articulations: ["spiccato"] }),
+    ] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Violin", staves: [staff("s1", 1, [measure])] })]));
+  const low = result.events.find((event) => event.sourceId === "low");
+  const high = result.events.find((event) => event.sourceId === "high");
+  const lowMark = result.marks.find((mark) => mark.kind === "articulation" && mark.x === low?.x);
+  const highMark = result.marks.find((mark) => mark.kind === "articulation" && mark.x === high?.x);
+  assert.equal(lowMark?.placement, "below");
+  assert.equal(lowMark?.glyphName, "articStaccatissimoStrokeBelow");
+  assert.equal(highMark?.placement, "above");
+  assert.equal(highMark?.glyphName, "articStaccatissimoStrokeAbove");
+});
+
 test("a part group spans its parts once per system", () => {
   const first = makeMeasure({ id: "m1", number: "1", attributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 5) })] })] });
   const second = makeMeasure({ id: "m2", number: "1", attributes, voices: [makeVoice({ id: "v2", number: 1, events: [makeNote({ id: "n2", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("C", 0, 4) })] })] });
