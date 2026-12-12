@@ -79,6 +79,7 @@ export interface NoteInput {
   readonly articulations?: readonly string[];
   readonly articulationPlacements?: NoteEvent["articulationPlacements"];
   readonly ornaments?: readonly string[];
+  readonly ornamentPlacements?: NoteEvent["ornamentPlacements"];
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly accidentalDisplay?: AccidentalDisplay;
@@ -117,6 +118,7 @@ export function makeNote(input: NoteInput): NoteEvent {
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.articulationPlacements === undefined ? {} : { articulationPlacements: input.articulationPlacements }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
+    ...(input.ornamentPlacements === undefined ? {} : { ornamentPlacements: input.ornamentPlacements }),
     ...(input.fingering === undefined ? {} : { fingering: input.fingering }),
     ...(input.guitarTechniques === undefined ? {} : { guitarTechniques: input.guitarTechniques }),
     ...(input.accidentalDisplay === undefined ? {} : { accidentalDisplay: input.accidentalDisplay }),
@@ -158,6 +160,7 @@ export interface ChordInput {
   readonly articulations?: readonly string[];
   readonly articulationPlacements?: ChordEvent["articulationPlacements"];
   readonly ornaments?: readonly string[];
+  readonly ornamentPlacements?: ChordEvent["ornamentPlacements"];
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly toneAccidentalDisplays?: readonly (AccidentalDisplay | undefined)[];
@@ -205,6 +208,7 @@ export function makeChord(input: ChordInput): ChordEvent {
     ...(input.articulations === undefined ? {} : { articulations: input.articulations }),
     ...(input.articulationPlacements === undefined ? {} : { articulationPlacements: input.articulationPlacements }),
     ...(input.ornaments === undefined ? {} : { ornaments: input.ornaments }),
+    ...(input.ornamentPlacements === undefined ? {} : { ornamentPlacements: input.ornamentPlacements }),
     ...(input.fingering === undefined ? {} : { fingering: input.fingering }),
     ...(input.guitarTechniques === undefined ? {} : { guitarTechniques: input.guitarTechniques }),
     ...(input.wavyLines === undefined ? {} : { wavyLines: input.wavyLines }),

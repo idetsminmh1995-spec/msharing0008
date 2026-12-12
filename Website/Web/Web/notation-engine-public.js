@@ -16547,6 +16547,7 @@ var MSharingNotationEngine = (() => {
       ...input.articulations === void 0 ? {} : { articulations: input.articulations },
       ...input.articulationPlacements === void 0 ? {} : { articulationPlacements: input.articulationPlacements },
       ...input.ornaments === void 0 ? {} : { ornaments: input.ornaments },
+      ...input.ornamentPlacements === void 0 ? {} : { ornamentPlacements: input.ornamentPlacements },
       ...input.fingering === void 0 ? {} : { fingering: input.fingering },
       ...input.guitarTechniques === void 0 ? {} : { guitarTechniques: input.guitarTechniques },
       ...input.accidentalDisplay === void 0 ? {} : { accidentalDisplay: input.accidentalDisplay },
@@ -16598,6 +16599,7 @@ var MSharingNotationEngine = (() => {
       ...input.articulations === void 0 ? {} : { articulations: input.articulations },
       ...input.articulationPlacements === void 0 ? {} : { articulationPlacements: input.articulationPlacements },
       ...input.ornaments === void 0 ? {} : { ornaments: input.ornaments },
+      ...input.ornamentPlacements === void 0 ? {} : { ornamentPlacements: input.ornamentPlacements },
       ...input.fingering === void 0 ? {} : { fingering: input.fingering },
       ...input.guitarTechniques === void 0 ? {} : { guitarTechniques: input.guitarTechniques },
       ...input.wavyLines === void 0 ? {} : { wavyLines: input.wavyLines },
@@ -18348,7 +18350,9 @@ var MSharingNotationEngine = (() => {
               for (const ornament of event.ornaments ?? []) {
                 const glyphName = ORNAMENT_GLYPHS[ornament];
                 const markX = ornament.startsWith("delayed-") ? x2 + 0.9 : x2;
-                marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y: topY - 2 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
+                const placement = event.ornamentPlacements?.[ornament];
+                const y = placement === "below" ? bottomY + 2 * lineSpacing : topY - 2 * lineSpacing;
+                marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...placement === void 0 ? {} : { placement }, ...glyphName === void 0 ? {} : { glyphName } });
               }
               for (const dynamic of event.dynamics ?? []) {
                 const glyphName = DYNAMIC_GLYPHS[dynamic.value];
@@ -21848,14 +21852,21 @@ var MSharingNotationEngine = (() => {
       }
     }
   }
-  function parseOrnaments(note) {
-    return children(child(note, "notations"), "ornaments").flatMap((ornaments) => ornaments.children.flatMap((node) => {
-      if (typeof node === "string") return [];
-      const name = localName(node.name);
-      if (name === "wavy-line") return [];
-      if (name === "trill-mark") return ["trill"];
-      return [name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name];
-    }));
+  function parseOrnamentData(note) {
+    const ornaments = [];
+    const placements = {};
+    for (const group of children(child(note, "notations"), "ornaments")) {
+      for (const node of group.children) {
+        if (typeof node === "string") continue;
+        const name = localName(node.name);
+        if (name === "wavy-line") continue;
+        const ornament = name === "trill-mark" ? "trill" : name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name;
+        ornaments.push(ornament);
+        const placement = attribute(node, "placement");
+        if (placement === "above" || placement === "below") placements[ornament] ?? (placements[ornament] = placement);
+      }
+    }
+    return { ornaments, ...Object.keys(placements).length === 0 ? {} : { placements } };
   }
   function parseWavyLines(note) {
     return children(child(note, "notations"), "ornaments").flatMap((ornaments) => children(ornaments, "wavy-line").flatMap((line2) => {
@@ -21996,7 +22007,7 @@ var MSharingNotationEngine = (() => {
     const lyrics = parseLyrics3(note);
     const dynamics = parseDynamicMarks(note);
     const articulationData = parseArticulationData(note);
-    const ornaments = parseOrnaments(note);
+    const ornamentData = parseOrnamentData(note);
     const arpeggio = parseArpeggio(note);
     const nonArpeggiate = parseNonArpeggiate(note);
     const tremolo = parseTremolo(note);
@@ -22024,7 +22035,8 @@ var MSharingNotationEngine = (() => {
       ...dynamics.length === 0 ? {} : { dynamics },
       ...articulationData.articulations.length === 0 ? {} : { articulations: articulationData.articulations },
       ...articulationData.placements === void 0 ? {} : { articulationPlacements: articulationData.placements },
-      ...ornaments.length === 0 ? {} : { ornaments },
+      ...ornamentData.ornaments.length === 0 ? {} : { ornaments: ornamentData.ornaments },
+      ...ornamentData.placements === void 0 ? {} : { ornamentPlacements: ornamentData.placements },
       ...wavyLines.length === 0 ? {} : { wavyLines },
       ...arpeggio === void 0 ? {} : { arpeggio },
       ...nonArpeggiate === void 0 ? {} : { nonArpeggiate },
@@ -22049,6 +22061,8 @@ var MSharingNotationEngine = (() => {
     if (existing.kind === "rest") return existing;
     const articulations = [.../* @__PURE__ */ new Set([...existing.articulations ?? [], ...next.articulations ?? []])];
     const articulationPlacements = { ...existing.articulationPlacements ?? {}, ...next.articulationPlacements ?? {} };
+    const ornaments = [.../* @__PURE__ */ new Set([...existing.ornaments ?? [], ...next.ornaments ?? []])];
+    const ornamentPlacements = { ...existing.ornamentPlacements ?? {}, ...next.ornamentPlacements ?? {} };
     if (existing.kind === "note") {
       return makeChord({
         id: existing.id,
@@ -22066,7 +22080,8 @@ var MSharingNotationEngine = (() => {
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...articulations.length === 0 ? {} : { articulations },
         ...Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements },
-        ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
+        ...ornaments.length === 0 ? {} : { ornaments },
+        ...Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements },
         ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
@@ -22099,7 +22114,8 @@ var MSharingNotationEngine = (() => {
         ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
         ...articulations.length === 0 ? {} : { articulations },
         ...Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements },
-        ...existing.ornaments === void 0 ? {} : { ornaments: existing.ornaments },
+        ...ornaments.length === 0 ? {} : { ornaments },
+        ...Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements },
         ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
         ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
         ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },

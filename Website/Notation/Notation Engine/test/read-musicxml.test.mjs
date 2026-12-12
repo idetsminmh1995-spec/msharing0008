@@ -343,6 +343,27 @@ test("delayed and vertical turns keep their MusicXML ornament names", () => {
   assert.deepEqual(parsed.score.parts[0].staves[0].measures[0].voices[0].events[0].ornaments, ["delayed-inverted-turn", "vertical-turn"]);
 });
 
+test("MusicXML ornament placement survives chord aggregation and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><mordent placement="below"/></ornaments></notations></note>
+    <note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><trill-mark placement="below"/></ornaments></notations></note>
+    <note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><turn slash="yes" placement="below"/></ornaments></notations></note>
+    <note><pitch><step>A</step><octave>5</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><inverted-turn/></ornaments></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.equal(events[0].kind, "chord");
+  assert.deepEqual(events[0].ornaments, ["mordent", "trill"]);
+  assert.deepEqual(events[0].ornamentPlacements, { mordent: "below", trill: "below" });
+  assert.deepEqual(events[1].ornamentPlacements, { "turn-slash": "below" });
+  assert.equal(events[2].ornamentPlacements, undefined);
+  const layout = layoutScore(parsed.score);
+  for (const name of ["mordent", "trill", "turn-slash"]) assert.equal(layout.marks.find((mark) => mark.kind === "ornament" && mark.value === name)?.placement, "below", `${name} must respect its explicit placement`);
+  const defaultOrnament = layout.marks.find((mark) => mark.kind === "ornament" && mark.value === "inverted-turn");
+  assert.equal(defaultOrnament?.placement, undefined);
+  assert.ok((defaultOrnament?.y ?? 0) < (layout.staves[0]?.y ?? 0), "unset placement keeps the existing above-staff default");
+});
+
 test("MusicXML note-size is parsed as a scale", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><cue/><note-size type="cue">80</note-size></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);

@@ -135,6 +135,8 @@ export interface NoteEvent extends BaseEvent {
   /** Explicit MusicXML above/below placement keyed by articulation name. */
   readonly articulationPlacements?: Readonly<Record<string, VerticalPlacement>>;
   readonly ornaments?: readonly string[];
+  /** Explicit MusicXML above/below placement keyed by ornament name. */
+  readonly ornamentPlacements?: Readonly<Record<string, VerticalPlacement>>;
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly wavyLines?: readonly WavyLine[];
@@ -173,6 +175,8 @@ export interface ChordEvent extends BaseEvent {
   /** Explicit MusicXML above/below placement keyed by articulation name. */
   readonly articulationPlacements?: Readonly<Record<string, VerticalPlacement>>;
   readonly ornaments?: readonly string[];
+  /** Explicit MusicXML above/below placement keyed by ornament name. */
+  readonly ornamentPlacements?: Readonly<Record<string, VerticalPlacement>>;
   readonly fingering?: readonly string[];
   readonly guitarTechniques?: readonly GuitarTechnique[];
   readonly wavyLines?: readonly WavyLine[];

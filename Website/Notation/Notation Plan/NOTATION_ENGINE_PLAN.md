@@ -820,8 +820,12 @@ result is musically or visually accurate.
   `placement="above|below"`, including on `<breath-mark>` and `<caesura>`, now
   survives NoteEvent/ChordEvent construction and chord aggregation, and explicit
   placement overrides layout defaults; unset values retain the previous defaults.
-  A reader→model→layout regression covers two marks merged from chord tones and
-  verifies the fallback. Continue auditing remaining mappings individually.
+  A third confirmed loss is fixed: MusicXML ornament `placement="above|below"`
+  on `<trill-mark>`, `<turn>` (including slashed turns), `<mordent>` and
+  `<inverted-mordent>` now survives NoteEvent/ChordEvent construction and chord
+  aggregation into layout; unplaced ornaments keep the previous above-staff
+  default. Reader→model→layout regressions cover both fixes. Continue auditing
+  remaining mappings individually.
   Unsupported or ambiguous semantics must produce explicit diagnostics instead
   of silently drawing a misleading symbol.
 - **Acceptance:** mapping tables have rule-based tests, including above/below,

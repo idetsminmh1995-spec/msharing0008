@@ -1913,3 +1913,19 @@ A reader→model→layout regression exercises below-placed breath mark and caes
 on separate chord tones and checks that an unspecified breath mark retains its
 prior default. `FORMAT_SUPPORT.md` and `API.md` describe this supported subset.
 Verification: `npm run verify` passes **230/230** Engine tests.
+
+
+## 2026-12-12 — MusicXML ornament placement preservation
+
+MusicXML ornament `placement="above|below"` is now carried in the canonical
+NoteEvent/ChordEvent `ornamentPlacements` map for supported trill, turn (including
+slashed turn), and mordent-family marks. Chord aggregation merges ornament names
+and their placements; layout honors explicit placement while unplaced ornaments
+retain the prior above-staff default. This is a notation interpretation fix;
+score authoring and editing remain Writer Engine responsibilities.
+
+A reader→model→layout regression checks below-placed mordent and trill merged
+from chord tones, a below-placed slashed turn, and the unplaced default. The
+MusicXML support matrix, public API docs, and audit Plan now state this behavior.
+Verification: `npm run verify` passes **231/231** Engine tests; `npm run
+release:check` passes **19/19** Writer and **13/13** Video tests.

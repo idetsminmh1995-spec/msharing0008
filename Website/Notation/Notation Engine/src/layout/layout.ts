@@ -1065,7 +1065,9 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             for (const ornament of event.ornaments ?? []) {
               const glyphName = ORNAMENT_GLYPHS[ornament];
               const markX = ornament.startsWith("delayed-") ? x + 0.9 : x;
-              marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y: topY - 2 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
+              const placement = event.ornamentPlacements?.[ornament];
+              const y = placement === "below" ? bottomY + 2 * lineSpacing : topY - 2 * lineSpacing;
+              marks.push({ kind: "ornament", pageIndex, value: ornament, x: markX, y, ...(placement === undefined ? {} : { placement }), ...(glyphName === undefined ? {} : { glyphName }) });
             }
             for (const dynamic of event.dynamics ?? []) {
               const glyphName = DYNAMIC_GLYPHS[dynamic.value];
