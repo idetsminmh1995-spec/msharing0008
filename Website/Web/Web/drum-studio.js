@@ -124,25 +124,28 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     return available.length ? `MusicXML metadata read: ${available.join(", ")}.` : "MusicXML loaded; no Time signature or BPM was found.";
   };
 
+  const visibleNotationDiagnostics = (diagnostics = []) => diagnostics.filter((item) => item.code !== "MIDI_NOTATION_PREVIEW");
+
   const setNotationDiagnostics = (diagnostics = []) => {
     if (!diagnosticDetails || !diagnosticSummary || !diagnosticList) return;
+    const visibleDiagnostics = visibleNotationDiagnostics(diagnostics);
     diagnosticList.replaceChildren();
-    diagnosticDetails.hidden = diagnostics.length === 0;
-    if (diagnostics.length === 0) return;
+    diagnosticDetails.hidden = visibleDiagnostics.length === 0;
+    if (visibleDiagnostics.length === 0) return;
 
-    const errorCount = diagnostics.filter((item) => item.severity === "error").length;
-    const warningCount = diagnostics.filter((item) => item.severity === "warning").length;
+    const errorCount = visibleDiagnostics.filter((item) => item.severity === "error").length;
+    const warningCount = visibleDiagnostics.filter((item) => item.severity === "warning").length;
     diagnosticSummary.textContent = `Notation Engine diagnostics — ${errorCount} error(s), ${warningCount} warning(s)`;
-    for (const diagnostic of diagnostics.slice(0, 40)) {
+    for (const diagnostic of visibleDiagnostics.slice(0, 40)) {
       const item = document.createElement("li");
       item.dataset.severity = diagnostic.severity;
       const location = diagnostic.line ? ` (line ${diagnostic.line}${diagnostic.column ? `, column ${diagnostic.column}` : ""})` : "";
       item.textContent = `${diagnostic.code}: ${diagnostic.message}${location}`;
       diagnosticList.append(item);
     }
-    if (diagnostics.length > 40) {
+    if (visibleDiagnostics.length > 40) {
       const item = document.createElement("li");
-      item.textContent = `${diagnostics.length - 40} additional diagnostic(s) not shown.`;
+      item.textContent = `${visibleDiagnostics.length - 40} additional diagnostic(s) not shown.`;
       diagnosticList.append(item);
     }
   };
@@ -217,7 +220,7 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
     const view = fields.notationView?.value === "page" ? "page" : "horizontal";
     try {
       const ink = fields.color?.value === "white" ? "#202020" : "#FFFFFF";
-      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true });
+      const result = await renderMusicXmlPreview(currentMusicXmlSource, view, { filename: currentMusicFileName, ink, trimPage: true, includeHeader: false, pageWidth: view === "horizontal" ? 160 : undefined });
       setNotationDiagnostics(result.diagnostics);
       if (!result.score) {
         const reason = result.diagnostics.find((item) => item.severity === "error")?.message || "The Notation Engine could not parse this MusicXML file.";
@@ -250,11 +253,12 @@ import { loadDrumKit } from "./drum-kit.js?v=3cc29c0a53a1";
       playbackElapsedSeconds = 0;
       syncPreview();
 
-      const errorCount = result.diagnostics.filter((item) => item.severity === "error").length;
-      const warningCount = result.diagnostics.filter((item) => item.severity === "warning").length;
+      const visibleDiagnostics = visibleNotationDiagnostics(result.diagnostics);
+      const errorCount = visibleDiagnostics.filter((item) => item.severity === "error").length;
+      const warningCount = visibleDiagnostics.filter((item) => item.severity === "warning").length;
       const layoutName = view === "page" ? "Page" : "Horizontal";
       const pageCount = result.pages.length > 1 ? `, ${result.pages.length} pages` : "";
-      const diagnosticNote = result.diagnostics.length > 0 ? ` ${errorCount} error(s), ${warningCount} warning(s) are listed below.` : "";
+      const diagnosticNote = visibleDiagnostics.length > 0 ? ` ${errorCount} error(s), ${warningCount} warning(s) are listed below.` : "";
       if (status) status.textContent = `${metadataStatusMessage()} Notation preview rendered (${layoutName}${pageCount}).${diagnosticNote}`;
     } catch (error) {
       const diagnostic = {

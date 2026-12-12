@@ -2267,3 +2267,26 @@ Measured in `test-create-video-browser.mjs` at 1920×1080: bottom-frame ink
 **28/28**, Web drum map **3/3**. Cache keys:
 `drum-studio.js?v=d11aeec629e6`, `drum-kit.js?v=3cc29c0a53a1`,
 `video-composition.js?v=9fb42e07e74e`, `video-session.js?v=9cebac350c52`.
+
+## 2026-12-11 — MIDI preview fills the notation band; score header stays out of video
+
+A MIDI file has no written notation, so Drum Studio generates a score from
+note timing and pitch. That preview was being fitted by both width and height,
+which left a short system small in the middle of the band. The video host now
+renders the Horizontal view on a 160-unit page (`pageWidth: 160`), so a trimmed
+one-system page has the band's aspect ratio and scales across the full width.
+
+The video also passes `includeHeader: false`. The score's own title and composer
+(for example a MIDI filename such as `44 50.mid` and `Composer / arranger`) are
+no longer drawn inside the notation image. The Title 1 / Title 2 fields above
+the preview remain the video's only title.
+
+The generated-MIDI diagnostic is informational for this host: `MIDI_NOTATION_PREVIEW`
+is filtered from the diagnostics panel and from the status sentence, so the
+page shows `Notation preview rendered` instead of `0 error(s), 1 warning(s)`.
+Real parse errors and other warnings are still listed.
+
+Verified with `simple.mid` at 1920×1080: the Horizontal page is `160 × 24`
+units, the system is one measure wide, the MIDI warning panel is hidden, and
+`test-create-video-browser.mjs` passes including the export. Cache key:
+`drum-studio.js?v=d3252234fabd`.

@@ -237,3 +237,17 @@ title strip.
   `drum-kit.js?v=3cc29c0a53a1`,
   `video-composition.js?v=9fb42e07e74e`,
   `video-session.js?v=9cebac350c52`.
+
+## 2026-12-11 — MIDI notation fills the band and the video drops score titles
+
+A MIDI file has no written notation; `midiToScore()` generates one. Drum
+Studio now renders that Horizontal preview on a 160-unit page and passes
+`includeHeader: false`, so the trimmed one-system page fills the notation band
+and the generated score title/composer are not drawn inside the video. The
+`MIDI_NOTATION_PREVIEW` warning is filtered from the Drum Studio diagnostics
+panel and status because it describes the expected MIDI conversion, not a
+video failure. Real errors and other warnings still appear.
+
+Verified with `simple.mid`: page `160 × 24`, one system, warning panel hidden;
+`test-create-video-browser.mjs` still passes the 54-second VP9/Opus export.
+Cache key: `drum-studio.js?v=d3252234fabd`.

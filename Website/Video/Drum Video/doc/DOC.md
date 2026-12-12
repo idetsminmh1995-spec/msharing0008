@@ -105,3 +105,17 @@ the same photos. The Brand/Model selects now offer only the R2-backed
 
 Measured on `drum-44-30.musicxml` at 1920×1080: bottom-frame ink **230,981**
 pixels; export remains a 54-second VP9/Opus WebM. Video Engine **28/28**.
+
+## 2026-12-11 — MIDI preview fills the band; no score title/composer in video
+
+MIDI previews now render on a 160-unit Horizontal page, so the trimmed system
+fills the video's notation band instead of sitting small in the middle. Drum
+Studio passes `includeHeader: false` to the Notation Engine, which keeps the
+generated score's title (for example `44 50.mid`) and composer out of the
+notation image. The Title 1 / Title 2 controls remain the only video titles.
+
+The `MIDI_NOTATION_PREVIEW` diagnostic is informational for this host and is
+filtered from the diagnostics panel and status; parse errors and other
+warnings still show. Verified with `simple.mid` at 1920×1080 (page `160 × 24`,
+warning panel hidden) and the Create Video browser export. Cache key:
+`drum-studio.js?v=d3252234fabd`.

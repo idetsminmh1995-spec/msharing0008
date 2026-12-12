@@ -1431,3 +1431,18 @@ commits stay local and must be reported as unpushed.
   `drum-studio.js?v=d11aeec629e6`, `drum-kit.js?v=3cc29c0a53a1`,
   `video-composition.js?v=9fb42e07e74e`,
   `video-session.js?v=9cebac350c52`.
+
+- **2026-12-11 — MIDI video preview fills the band; score header is video-free.**
+  `drum-studio.js` calls `renderMusicXmlPreview(..., { includeHeader: false,
+  pageWidth: view === "horizontal" ? 160 : undefined, trimPage: true })`.
+  MIDI has no written notation, so `midiToScore()` makes one; the 160-unit
+  Horizontal page gives the trimmed one-system image the notation band's
+  aspect and lets it scale across the full width instead of fitting by height.
+  `includeHeader: false` removes the generated score title (a MIDI filename
+  such as `44 50.mid`) and composer from the SVG; the Title 1/Title 2 fields
+  stay the video's only title. `MIDI_NOTATION_PREVIEW` is filtered from the
+  Drum Studio diagnostics panel and the status sentence because it describes
+  the expected MIDI conversion, not a failure; real errors and other warnings
+  still show. Measured with `simple.mid`: page `160 × 24`, one system, panel
+  hidden. `test-create-video-browser.mjs` asserts the hidden panel and clean
+  status. Cache key: `drum-studio.js?v=d3252234fabd`.

@@ -153,6 +153,8 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert.match(midiPreview, /Notation preview rendered/, `MIDI must render in Drum Studio, got: ${midiPreview}`);
+  assert.doesNotMatch(midiPreview, /warning\(s\)|error\(s\)/, `MIDI preview diagnostics must stay out of the status, got: ${midiPreview}`);
+  assert.equal(await evaluate('document.querySelector("[data-notation-diagnostics]").hidden'), true, 'the generated-MIDI warning must not be shown as a video error');
   assert.ok(await evaluate('document.querySelector("[data-preview-canvas]").width') > 0);
   for (const [file, label] of [[abcFixture, 'ABC'], [meiFixture, 'MEI'], [mscxFixture, 'MuseScore XML'], [mxlFixture, 'Compressed MusicXML'], [msczFixture, 'MuseScore package']]) {
     await send('DOM.setFileInputFiles', { nodeId, files: [file] });
