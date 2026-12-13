@@ -122,6 +122,8 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   stress: "articStressAbove",
   unstress: "articUnstressAbove",
   "soft-accent": "articSoftAccentAbove",
+  "down-bow": "stringsDownBow",
+  "up-bow": "stringsUpBow",
   scoop: "brassScoop",
   plop: "brassPlop",
   doit: "brassDoitMedium",
@@ -150,6 +152,8 @@ const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
   stress: "articStressBelow",
   unstress: "articUnstressBelow",
   "soft-accent": "articSoftAccentBelow",
+  "down-bow": "stringsDownBow",
+  "up-bow": "stringsUpBow",
   scoop: "brassScoop",
   plop: "brassPlop",
   doit: "brassDoitMedium",
@@ -468,6 +472,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   const eventModels = new Map<string, EventRecord>();
   const beamBuckets = new Map<string, string[]>();
   const crossBeamCandidates = new Map<string, string[]>();
+  const beamGroupState = new Map<string, { serial: number; closed: boolean }>();
   const shownPartNames = new Set<string>();
 
   const continuous = settings.layoutMode === "continuous";
@@ -1150,15 +1155,22 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             lyrics.push(...eventLyrics);
             const eventDrumLike = entry.percussion || (event.kind === "note" && event.notehead === "x");
             if (event.beam !== undefined && !eventDrumLike) {
-              const beamNumber = event.beam.split(":")[0] ?? "1";
-              const beamKey = `${entry.partId}:${entry.staffNumber}:${voice.number}:${measureIndex}:${beamNumber}`;
+              const [beamNumber = "1", beamState = ""] = event.beam.split(":");
+              const baseKey = `${entry.partId}:${voice.number}:${measureIndex}:${beamNumber}`;
+              let group = beamGroupState.get(baseKey);
+              if (beamState === "begin" || group === undefined || group.closed) {
+                group = { serial: (group?.serial ?? 0) + 1, closed: false };
+                beamGroupState.set(baseKey, group);
+              }
+              const beamKey = `${entry.partId}:${entry.staffNumber}:${voice.number}:${measureIndex}:${beamNumber}:${group.serial}`;
               const bucket = beamBuckets.get(beamKey) ?? [];
               bucket.push(event.id);
               beamBuckets.set(beamKey, bucket);
-              const crossKey = `${entry.partId}:${voice.number}:${measureIndex}:${beamNumber}`;
+              const crossKey = `${baseKey}:${group.serial}`;
               const crossBucket = crossBeamCandidates.get(crossKey) ?? [];
               crossBucket.push(event.id);
               crossBeamCandidates.set(crossKey, crossBucket);
+              if (beamState === "end") group.closed = true;
             }
           }
         }

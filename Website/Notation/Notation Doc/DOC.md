@@ -2094,3 +2094,61 @@ new real-score regression cases for multi-voice tracks and measure-relative
 ticks, nested time signatures, measure rests, grace variants, stated
 durations, MuseScore 4 tuplet markers, cross-voice ties/slurs, chord slurs and
 MusicXML dashes.
+
+## 2026-12-13 — MuseScore chord marks, tempo and hairpins; beam groups
+
+**Status:** Complete for the declared subset.
+
+The corpus audit's next pass found MuseScore metadata that the reader never
+looked at because it sits on `<Chord>` rather than `<Note>`, plus directions
+that were never read at all. The SVG was still valid, so no diagnostic pointed
+at the loss; the counts below come from laying out the 30-file corpus and
+counting the resulting layout objects.
+
+- **Chord-level lyrics and articulations.** MuseScore writes `<Lyrics>` and
+  `<Articulation>` as children of `<Chord>`. The reader looked only at each
+  `<Note>`, so a Lieder corpus that now produces **6,108 lyric syllables** and
+  **2,504 articulation marks** produced none of those chord-level marks before.
+  Both paths are read and merged, and a note-level mark still wins only when
+  the source places it there.
+- **Articulation subtype names.** MuseScore stores SMuFL names
+  (`articStaccatoBelow`, `articMarcatoAbove`, `fermataAbove`, …), while the
+  layout table is keyed by MusicXML names. The reader now normalises each
+  subtype and keeps its `Above`/`Below` placement; combined marks split into
+  their components (`articMarcatoStaccatoAbove` → `marcato` + `staccato`).
+  Every articulation mark in the corpus now has a `glyphName`; before the pass
+  a mapped name would have fallen through to a text label.
+- **Dynamics and tempo.** `<Dynamic><subtype>mf</subtype>` becomes a dynamic
+  direction at the current cursor and `<Tempo><tempo>` becomes the measure's
+  tempo (the stored value is quarter notes per second, so it is multiplied by
+  60). The corpus now lays out **3,215 dynamic symbols** and **255 tempo
+  marks**, all with glyphs. A custom `other-dynamics` mark keeps its
+  `<text>` (for example `espress.`) as a text direction.
+- **Staff text, system text and rehearsal marks.** `<StaffText>`,
+  `<SystemText>` and `<RehearsalMark>` become text and rehearsal directions at
+  the current cursor, so the Lieder set keeps its `dolce`, `a tempo` and
+  rehearsal labels instead of dropping them.
+- **Hairpin spanners.** `<Spanner type="HairPin">` with `<next>`/`<prev>` is
+  read as a crescendo or diminuendo; a line-less hairpin with `beginText`
+  (MuseScore's text crescendo) becomes a text direction instead of a wedge.
+- **Explicit beam groups stay separate.** MusicXML beam buckets were keyed by
+  part, staff, voice, measure and beam number only, so two `begin…end` groups
+  with the same beam number in one measure merged into one eight-note beam.
+  The bucket now starts a new serial on `begin` and closes on `end`; a
+  regression test asserts two four-note groups.
+- **Unsupported marks are diagnostics, not generic ink.** A MusicXML
+  articulation outside the bounded set reports `UNSUPPORTED_ARTICULATION` and
+  is skipped; a notehead outside the mapped set reports `UNSUPPORTED_NOTEHEAD`
+  instead of silently drawing a normal head. `down-bow` and `up-bow` joined
+  the articulation table.
+- **No event loss is tested, not assumed.** A new MusicXML test walks every
+  source event id through `layoutScore()` and `renderSvg()` for simple, grand
+  staff and drum fixtures.
+
+Verification: `npm run verify` passes **267/267** Engine tests. The 30-file
+corpus is **30/30 clean** for reader, validation and layout diagnostics, and
+every source event reaches layout and SVG.
+
+The rebuilt browser bundle is published as
+`Website/Web/Web/notation-engine-public.js`; its `?v=` cache key is now
+`960b00f9d16e` in `notation-editor.html` and `create-video.html`.

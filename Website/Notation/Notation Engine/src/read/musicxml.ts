@@ -319,7 +319,20 @@ function parseDynamicMarks(note: XmlElement): readonly DynamicMark[] {
   });
 }
 
-function parseArticulationData(note: XmlElement): { readonly articulations: readonly string[]; readonly placements?: Readonly<Record<string, VerticalPlacement>> } {
+const SUPPORTED_ARTICULATIONS = new Set([
+  "accent", "strong-accent", "staccato", "tenuto", "detached-legato", "staccatissimo", "spiccato",
+  "scoop", "plop", "doit", "falloff", "breath-mark", "caesura", "stress", "unstress", "soft-accent", "down-bow", "up-bow",
+  "breath-mark-tick", "breath-mark-upbow", "breath-mark-salzedo",
+  "fermata", "fermata-very-short", "fermata-short", "fermata-long", "fermata-very-long",
+]);
+
+const SUPPORTED_NOTEHEADS = new Set([
+  "normal", "x", "x-open", "cross", "diamond", "harmonic", "arrow down", "arrow up", "circled",
+  "circled large", "triangle", "inverted triangle", "slash", "square", "none", "circle-x",
+  "do", "re", "mi", "fa", "fa up", "so", "la", "ti",
+]);
+
+function parseArticulationData(note: XmlElement, diagnostics: Diagnostic[]): { readonly articulations: readonly string[]; readonly placements?: Readonly<Record<string, VerticalPlacement>> } {
   const notations = child(note, "notations");
   const nodes = [
     ...children(notations, "articulations").flatMap((group) => group.children.flatMap((node) => typeof node === "string" ? [] : [node])),
@@ -334,6 +347,10 @@ function parseArticulationData(note: XmlElement): { readonly articulations: read
     } else if (name === "breath-mark") {
       const value = attribute(node, "value") ?? textOf(node);
       if (value === "tick" || value === "upbow" || value === "salzedo") name = `breath-mark-${value}`;
+    }
+    if (!SUPPORTED_ARTICULATIONS.has(name)) {
+      diagnostics.push({ code: "UNSUPPORTED_ARTICULATION", severity: "warning", message: `MusicXML articulation <${name}> is outside the bounded set` });
+      continue;
     }
     if (marks.has(name)) continue;
     const placement = attribute(node, "placement");
@@ -519,6 +536,9 @@ function noteToEvent(
     ? undefined
     : midiUnpitchedByInstrument?.get(instrumentId);
   const explicitNotehead = textAt(note, "notehead");
+  if (explicitNotehead !== undefined && !SUPPORTED_NOTEHEADS.has(explicitNotehead)) {
+    diagnostics.push({ code: "UNSUPPORTED_NOTEHEAD", severity: "warning", message: `MusicXML notehead ${explicitNotehead} is outside the bounded set` });
+  }
   let soundingPitch: Pitch | undefined;
   if (midiUnpitched !== undefined) {
     if (midiUnpitched >= 1 && midiUnpitched <= 128) soundingPitch = midiPitchFromNumber(midiUnpitched - 1);
@@ -537,7 +557,7 @@ function noteToEvent(
   const slur = parseSlur(note);
   const lyrics = parseLyrics(note);
   const dynamics = parseDynamicMarks(note);
-  const articulationData = parseArticulationData(note);
+  const articulationData = parseArticulationData(note, diagnostics);
   const ornamentData = parseOrnamentData(note);
   const arpeggio = parseArpeggio(note);
   const nonArpeggiate = parseNonArpeggiate(note);

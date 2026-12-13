@@ -1,7 +1,7 @@
 import { unzipBounded } from "./zip.js";
 import { addFractions, fraction } from "../fraction.js";
-import type { Clef, Diagnostic, Direction, Glissando, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, Voice } from "../model.js";
-import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
+import type { Clef, Diagnostic, Direction, Glissando, KeySignature, Measure, ScoreDocument, ScoreEvent, TimeSignature, VerticalPlacement, Voice } from "../model.js";
+import { makeAttributes, makeChord, makeClef, makeInstrument, makeKey, makeMeasure, makeNote, makePart, makePitch, makeRest, makeScore, makeStaff, makeTempo, makeTime, makeVoice, makeWrittenDuration } from "../build.js";
 import { writtenDurationToFraction, type DurationBase, type WrittenDuration } from "../duration.js";
 import type { Pitch, PitchStep } from "../pitch.js";
 import { validateScore } from "../validate.js";
@@ -102,10 +102,35 @@ function parseLyrics(element: XmlElement): readonly { verse: string; text: strin
   });
 }
 
-function parseArticulations(element: XmlElement): readonly string[] {
+const ARTICULATION_NAMES: Readonly<Record<string, readonly string[]>> = {
+  articMarcatoStaccato: ["marcato", "staccato"],
+  articAccentStaccato: ["accent", "staccato"],
+  articTenutoStaccato: ["detached-legato"],
+  articStaccatissimoStroke: ["spiccato"],
+  articStaccatissimo: ["staccatissimo"],
+  articStaccato: ["staccato"],
+  articTenuto: ["tenuto"],
+  articAccent: ["accent"],
+  articMarcato: ["marcato"],
+  articStress: ["stress"],
+  articUnstress: ["unstress"],
+  articSoftAccent: ["soft-accent"],
+  fermata: ["fermata"],
+  fermataShort: ["fermata-short"],
+  fermataLong: ["fermata-long"],
+  fermataVeryShort: ["fermata-very-short"],
+  fermataVeryLong: ["fermata-very-long"],
+  stringsDownBow: ["down-bow"],
+  stringsUpBow: ["up-bow"],
+};
+
+function parseArticulations(element: XmlElement): readonly { readonly name: string; readonly placement?: VerticalPlacement }[] {
   return children(element, "Articulation").flatMap((articulation) => {
     const subtype = textOf(child(articulation, "subtype"));
-    return subtype.length === 0 ? [] : [subtype];
+    if (subtype.length === 0) return [];
+    const placement: VerticalPlacement | undefined = subtype.endsWith("Below") ? "below" : subtype.endsWith("Above") ? "above" : undefined;
+    const names = ARTICULATION_NAMES[subtype.replace(/(Above|Below)$/, "")] ?? [];
+    return names.map((name) => ({ name, ...(placement === undefined ? {} : { placement }) }));
   });
 }
 
@@ -147,8 +172,10 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     diagnostics.push({ code: "MUSESCORE_CHORD_WITHOUT_PITCH", severity: "warning", message: "A MuseScore chord has no readable pitch" });
     return undefined;
   }
-  const lyrics = notes.flatMap(parseLyrics);
-  const articulations = notes.flatMap(parseArticulations);
+  const lyrics = [...parseLyrics(element), ...notes.flatMap(parseLyrics)];
+  const articulationData = [...parseArticulations(element), ...notes.flatMap(parseArticulations)];
+  const articulations = articulationData.map((articulation) => articulation.name);
+  const articulationPlacements = Object.fromEntries(articulationData.flatMap((articulation) => articulation.placement === undefined ? [] : [[articulation.name, articulation.placement]]));
   const toneTies = notes.map((note) => parseTie(note, tieIds));
   const tie = toneTies.find((value) => value !== undefined);
   const slur = child(element, "Slur");
@@ -202,6 +229,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
       ...(slurValue === undefined ? {} : { slur: slurValue }),
       ...(lyrics.length === 0 ? {} : { lyrics }),
       ...(articulations.length === 0 ? {} : { articulations }),
+      ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
       ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
       ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
       ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
@@ -215,6 +243,7 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
     ...(slurValue === undefined ? {} : { slur: slurValue }),
     ...(lyrics.length === 0 ? {} : { lyrics }),
     ...(articulations.length === 0 ? {} : { articulations }),
+    ...(Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements }),
     ...(beam.length === 0 ? {} : { beam: `1:${beam}` }),
     ...(arpeggioValue === undefined ? {} : { arpeggio: arpeggioValue }),
     ...(tremoloValue === undefined ? {} : { tremolo: tremoloValue }),
@@ -225,10 +254,24 @@ function parseChord(element: XmlElement, id: string, position: ReturnType<typeof
 
 function parseSpannerDirection(node: XmlElement, position: ReturnType<typeof fraction>, id: string): Direction | undefined {
   const kind = attribute(node, "type");
-  if (kind !== "Ottava" && kind !== "Pedal") return undefined;
+  if (kind !== "Ottava" && kind !== "Pedal" && kind !== "HairPin") return undefined;
   const starts = child(node, "next") !== undefined;
   const stops = child(node, "prev") !== undefined;
   if (!starts && !stops) return undefined;
+  if (kind === "HairPin") {
+    if (stops) return { id, position, kind: "hairpin", value: "stop" };
+    const detail = child(node, "HairPin");
+    if (detail === undefined) return undefined;
+    const placement = textOf(child(detail, "placement"));
+    const vertical = placement === "above" || placement === "below" ? placement : undefined;
+    const beginText = textOf(child(detail, "beginText"))?.trim();
+    if (textOf(child(detail, "lineVisible")) === "0" && beginText !== undefined && beginText.length > 0) {
+      return { id, position, kind: "text", value: beginText, ...(vertical === undefined ? {} : { placement: vertical }) };
+    }
+    const subtype = textOf(child(detail, "subtype"));
+    const value = subtype === "1" || subtype === "3" ? "diminuendo" : "crescendo";
+    return { id, position, kind: "hairpin", value, ...(vertical === undefined ? {} : { placement: vertical }) };
+  }
   if (kind === "Ottava") {
     if (stops) return { id, position, kind: "ottava", value: "8", octaveShift: { type: "stop", size: 8 } };
     const detail = child(node, "Ottava");
@@ -266,6 +309,7 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
     const multiMeasureRest = multiRestCount !== undefined && Number.isInteger(multiRestCount) && multiRestCount > 1 ? multiRestCount : undefined;
     const voices: Voice[] = [];
     const directions: Direction[] = [];
+    let measureTempo: ReturnType<typeof makeTempo> | undefined;
     const voiceElements = children(measureElement, "voice");
     const tracked = voiceElements.length === 0;
     const voiceContainers = tracked ? [measureElement] : voiceElements;
@@ -297,6 +341,40 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
             const position = tracked ? (cursors.get(track) ?? fraction(0, 1)) : cursor;
             const direction = parseSpannerDirection(node, position, `mscx-s${staffNumber}-m${measureIndex + 1}-v${track + 1}-d${directions.length + 1}`);
             if (direction !== undefined) directions.push(direction);
+            continue;
+          }
+          if (name === "Dynamic") {
+            const subtype = textOf(child(node, "subtype"))?.trim();
+            const value = subtype === "other-dynamics" ? textOf(child(node, "text"))?.trim() : subtype;
+            if (value !== undefined && value.length > 0) {
+              const track = tracked ? currentTrack : voiceIndex;
+              const position = tracked ? (cursors.get(track) ?? fraction(0, 1)) : cursor;
+              const placement = textOf(child(node, "placement"));
+              directions.push({
+                id: `mscx-s${staffNumber}-m${measureIndex + 1}-v${track + 1}-d${directions.length + 1}`,
+                position, kind: "dynamic", value,
+                ...(placement === "above" || placement === "below" ? { placement } : {}),
+              });
+            }
+            continue;
+          }
+          if (name === "Tempo") {
+            const value = Number(textOf(child(node, "tempo")));
+            if (Number.isFinite(value) && value > 0) measureTempo = makeTempo(value * 60, 4);
+            continue;
+          }
+          if (name === "StaffText" || name === "SystemText" || name === "RehearsalMark") {
+            const value = textOf(child(node, "text"))?.trim();
+            if (value !== undefined && value.length > 0) {
+              const track = tracked ? currentTrack : voiceIndex;
+              const position = tracked ? (cursors.get(track) ?? fraction(0, 1)) : cursor;
+              const placement = textOf(child(node, "placement"));
+              directions.push({
+                id: `mscx-s${staffNumber}-m${measureIndex + 1}-v${track + 1}-d${directions.length + 1}`,
+                position, kind: name === "RehearsalMark" ? "rehearsal" : "text", value,
+                ...(placement === "above" || placement === "below" ? { placement } : {}),
+              });
+            }
             continue;
           }
           if (name === "Tuplet") {
@@ -364,7 +442,7 @@ function parseStaff(staff: XmlElement, staffNumber: number, division: number, di
       length: fraction(time.beats, time.beatUnit),
       ...(layoutBreak === undefined ? {} : { layoutBreak }),
       ...(multiMeasureRest === undefined ? {} : { multiMeasureRest }),
-      attributes: makeAttributes({ clef, key, time }),
+      attributes: makeAttributes({ clef, key, time, ...(measureTempo === undefined ? {} : { tempo: measureTempo }) }),
       voices,
       ...(directions.length === 0 ? {} : { directions }),
     }));

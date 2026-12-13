@@ -426,3 +426,98 @@ test("MuseScore chord slurs survive the chord path", () => {
   assert.equal(events[0].slur.start, true);
   assert.equal(events[1].slur.stop, true);
 });
+
+test("MusicXML explicit beams keep separate groups in one measure", () => {
+  const notes = [
+    ["C", "begin"], ["D", "continue"], ["E", "continue"], ["F", "end"],
+    ["G", "begin"], ["A", "continue"], ["B", "continue"], ["C", "end"],
+  ].map(([step, state], index) => `<note><pitch><step>${step}</step><octave>${index === 7 ? 5 : 4}</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><beam number="1">${state}</beam></note>`).join("");
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>${notes}</measure></part></score-partwise>`;
+  const result = readMusicXml(source);
+  const layout = layoutScore(result.score);
+  assert.equal(layout.beams.length, 2);
+  assert.deepEqual(layout.beams.map((beam) => beam.eventIds.length), [4, 4]);
+});
+
+test("MusicXML reports unsupported articulations and noteheads instead of drawing a generic mark", () => {
+  const articulation = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><articulations><other-articulation>custom</other-articulation></articulations></notations></note></measure></part></score-partwise>`;
+  const articulationResult = readMusicXml(articulation);
+  assert.equal(articulationResult.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_ARTICULATION"), true);
+  assert.equal(articulationResult.score.parts[0].staves[0].measures[0].voices[0].events[0].articulations, undefined);
+
+  const notehead = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notehead>rectangle</notehead></note></measure></part></score-partwise>`;
+  const noteheadResult = readMusicXml(notehead);
+  assert.equal(noteheadResult.diagnostics.some((diagnostic) => diagnostic.code === "UNSUPPORTED_NOTEHEAD"), true);
+});
+
+test("MuseScore hairpin spanners become a drawn crescendo", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1">
+    <Measure number="1"><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Spanner type="HairPin"><HairPin><subtype>0</subtype><placement>above</placement></HairPin><next><location><measures>1</measures></location></next></Spanner>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
+    </voice></Measure>
+    <Measure number="2"><voice>
+      <Spanner type="HairPin"><prev><location><measures>-1</measures></location></prev></Spanner>
+      <Chord><durationType>whole</durationType><Note><pitch>67</pitch><tpc>15</tpc></Note></Chord>
+    </voice></Measure>
+  </Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const layout = layoutScore(result.score);
+  assert.equal(layout.hairpins.length, 1);
+  assert.equal(layout.hairpins[0].kind, "crescendo");
+});
+
+test("MuseScore tempo and dynamic directions reach attributes and layout", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Tempo><tempo>2</tempo><text>Allegro</text></Tempo>
+    <Dynamic><subtype>mf</subtype><placement>below</placement></Dynamic>
+    <Dynamic><subtype>other-dynamics</subtype><text>espress.</text></Dynamic>
+    <Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const measure = result.score.parts[0].staves[0].measures[0];
+  assert.equal(measure.attributes.tempo.beatsPerMinute, 120);
+  assert.deepEqual(measure.directions.map((direction) => [direction.kind, direction.value, direction.placement]), [["dynamic", "mf", "below"], ["dynamic", "espress.", undefined]]);
+  const layout = layoutScore(result.score);
+  assert.equal(layout.symbols.some((symbol) => symbol.kind === "dynamic" && symbol.glyphName === "dynamicMF"), true);
+  assert.equal(layout.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "espress."), true);
+});
+
+test("MuseScore articulation subtypes become names the glyph table draws", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType>
+      <Articulation><subtype>articStaccatoBelow</subtype></Articulation>
+      <Articulation><subtype>articMarcatoAbove</subtype></Articulation>
+      <Articulation><subtype>articMarcatoStaccatoAbove</subtype></Articulation>
+      <Note><pitch>60</pitch><tpc>14</tpc></Note>
+    </Chord>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const event = result.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.articulations, ["staccato", "marcato", "marcato", "staccato"]);
+  assert.deepEqual(event.articulationPlacements, { staccato: "above", marcato: "above" });
+  const layout = layoutScore(result.score);
+  const marks = layout.marks.filter((mark) => mark.kind === "articulation");
+  assert.equal(marks.length, 4);
+  assert.equal(marks.every((mark) => mark.glyphName !== undefined), true);
+});
+
+test("MuseScore staff text and rehearsal marks become directions", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <StaffText><text>dolce</text><placement>above</placement></StaffText>
+    <RehearsalMark><text>A</text></RehearsalMark>
+    <Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+  </voice></Measure></Staff></Score></museScore>`;
+  const result = readMuseScore(source);
+  const measure = result.score.parts[0].staves[0].measures[0];
+  assert.deepEqual(measure.directions.map((direction) => [direction.kind, direction.value]), [["text", "dolce"], ["rehearsal", "A"]]);
+  const layout = layoutScore(result.score);
+  assert.equal(layout.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "dolce"), true);
+  assert.equal(layout.symbols.some((symbol) => symbol.kind === "text" && symbol.text === "A"), true);
+});

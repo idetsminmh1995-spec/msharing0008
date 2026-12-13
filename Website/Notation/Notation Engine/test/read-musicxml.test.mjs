@@ -838,3 +838,15 @@ test("a repeated accidental is shown once per octave per measure", () => {
   const glyphs = layout.events.map((event) => event.accidentals?.[0]?.glyphName);
   assert.deepEqual(glyphs, ["accidentalSharp", undefined, "accidentalSharp", "accidentalNatural"]);
 });
+
+test("every MusicXML source event reaches layout and SVG", () => {
+  for (const [name, source] of [["simple", simple], ["grand", grand], ["drum", drum]]) {
+    const parsed = readMusicXml(source);
+    const layout = layoutScore(parsed.score);
+    const sourceIds = parsed.score.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures.flatMap((measure) => measure.voices.flatMap((voice) => voice.events.map((event) => event.id)))));
+    const layoutIds = new Set(layout.events.map((event) => event.sourceId));
+    assert.deepEqual(sourceIds.filter((id) => !layoutIds.has(id)), [], `${name}: layout lost events`);
+    const svgIds = new Set([...renderSvg(parsed.score, { glyphs }).matchAll(/data-source-id="([^"]+)"/g)].map((match) => match[1]));
+    assert.deepEqual(sourceIds.filter((id) => !svgIds.has(id)), [], `${name}: SVG lost events`);
+  }
+});
