@@ -230,7 +230,8 @@ export function readMei(source: string, options: ReadOptions = {}): ReadResult {
   const scoreDef = child(score, "scoreDef");
   const meterCount = scoreDef === undefined ? "4" : attribute(scoreDef, "meter.count") ?? "4";
   const meterUnit = scoreDef === undefined ? "4" : attribute(scoreDef, "meter.unit") ?? "4";
-  const meter = makeTime(meterCount.split("+").reduce((sum, value) => sum + Number(value), 0), Number(meterUnit));
+  const meterGroups = meterCount.split("+").map(Number).filter((value) => Number.isFinite(value) && value > 0);
+  const meter = makeTime(meterGroups.reduce((sum, value) => sum + value, 0), Number(meterUnit), undefined, meterGroups.length > 1 ? meterGroups : undefined);
   const key = parseKey(scoreDef === undefined ? undefined : attribute(scoreDef, "key.sig"), scoreDef === undefined ? undefined : attribute(scoreDef, "key.mode"));
   const clefs = new Map<number, Clef>();
   const staffDefs = scoreDef === undefined ? [] : children(scoreDef, "staffDef");

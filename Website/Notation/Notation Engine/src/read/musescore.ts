@@ -58,11 +58,17 @@ function notePitch(note: XmlElement): Pitch | undefined {
 
 function parseClef(element: XmlElement | undefined): Clef | undefined {
   if (element === undefined) return undefined;
-  const type = textOf(child(element, "concertClefType")) || textOf(child(element, "clefType"));
+  const type = (textOf(child(element, "concertClefType")) || textOf(child(element, "clefType"))).toUpperCase();
   if (type.length === 0) return undefined;
-  const sign = type.startsWith("F") ? "F" : type.startsWith("C") ? "C" : type.startsWith("G") ? "G" : undefined;
-  if (sign === undefined) return undefined;
-  return makeClef(sign, sign === "F" ? 4 : sign === "C" ? 3 : 2);
+  if (type.startsWith("TAB")) return makeClef("TAB");
+  if (type.startsWith("PERC")) return makeClef("percussion");
+  if (type === "NONE") return makeClef("none");
+  const match = /^([GFC])(\d)?(8VB|8VA|15MB|15MA)?$/.exec(type);
+  if (match === null) return undefined;
+  const sign = match[1] as "G" | "F" | "C";
+  const line = match[2] === undefined ? sign === "F" ? 4 : sign === "C" ? 3 : 2 : Number(match[2]);
+  const octave = match[3] === "8VB" ? -1 : match[3] === "8VA" ? 1 : match[3] === "15MB" ? -2 : match[3] === "15MA" ? 2 : 0;
+  return makeClef(sign, line, octave === 0 ? undefined : octave);
 }
 
 function parseKey(element: XmlElement | undefined): KeySignature | undefined {

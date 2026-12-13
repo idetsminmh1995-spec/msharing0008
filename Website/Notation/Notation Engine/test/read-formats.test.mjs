@@ -127,6 +127,14 @@ test("MEI control-event slurs attach to their target notes", () => {
   assert.equal(events[1].slur.stop, true);
 });
 
+test("MuseScore clef types keep C-clef lines and octave changes", () => {
+  const source = `<?xml version="1.0"?><museScore><Score><Staff id="1"><Measure number="1"><Clef><concertClefType>C4</concertClefType></Clef><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure><Measure number="2"><Clef><concertClefType>F8vb</concertClefType></Clef><voice><Chord><durationType>quarter</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord></voice></Measure><Measure number="3"><Clef><concertClefType>G8va</concertClefType></Clef><voice><Chord><durationType>quarter</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
+  const measures = readMuseScore(source).score.parts[0].staves[0].measures;
+  assert.deepEqual(measures[0].attributes.clef, { sign: "C", line: 4 });
+  assert.deepEqual(measures[1].attributes.clef, { sign: "F", line: 4, octaveChange: -1 });
+  assert.deepEqual(measures[2].attributes.clef, { sign: "G", line: 2, octaveChange: 1 });
+});
+
 test("MuseScore reads composer metadata", () => {
   const source = `<?xml version="1.0"?><museScore><Score><metaTag name="workTitle">Title</metaTag><metaTag name="composer">Composer</metaTag><Staff id="1"><Measure number="1"><voice><Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>`;
   const result = readMuseScore(source);

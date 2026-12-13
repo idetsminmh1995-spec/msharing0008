@@ -25,8 +25,24 @@ test("GM program profiles choose names, clefs, and written transposition", () =>
   assert.deepEqual(profileForMidiProgram(41).clef, { sign: "C", line: 3 });
   assert.deepEqual(profileForMidiProgram(42).clef, { sign: "F", line: 4 });
   assert.equal(profileForMidiProgram(24).transposeChromatic, -12);
+  assert.equal(profileForMidiProgram(32).transposeChromatic, -12);
+  assert.equal(profileForMidiProgram(65).transposeChromatic, -9);
+  assert.equal(profileForMidiProgram(72).transposeChromatic, 12);
   assert.equal(profileForInstrumentName("Drum Kit")?.percussion, true);
   assert.equal(profileForInstrumentName("Cello")?.clef.sign, "F");
+  assert.equal(profileForInstrumentName("Bass Clarinet")?.id, "woodwind.bass-clarinet");
+  assert.equal(profileForInstrumentName("Bass Clarinet")?.transposeChromatic, -14);
+  assert.equal(profileForInstrumentName("Bass Trombone")?.clef.sign, "F");
+  assert.equal(profileForInstrumentName("Bassoon")?.clef.sign, "F");
+  assert.equal(profileForInstrumentName("Saxophone")?.clef.sign, "G");
+  assert.equal(profileForInstrumentName("Trombone")?.clef.sign, "F");
+  assert.equal(profileForInstrumentName("Tuba")?.clef.sign, "F");
+  assert.equal(profileForInstrumentName("Timpani")?.clef.sign, "F");
+  assert.equal(profileForInstrumentName("Bass Flute")?.id, "woodwind.flute");
+  assert.equal(profileForInstrumentName("Bass Drum")?.percussion, true);
+  assert.equal(profileForInstrumentName("Piccolo")?.transposeChromatic, 12);
+  assert.equal(profileForInstrumentName("Bass Guitar")?.transposeChromatic, -12);
+  assert.equal(profileForInstrumentName("Bass")?.transposeChromatic, -12);
 });
 
 test("MIDI program changes are read and drive the generated part", () => {
@@ -382,9 +398,24 @@ test("MusicXML notehead names map to the matching SMuFL notehead", () => {
   assert.equal(noteheadGlyphFor(4, "circle-x"), "noteheadCircleX");
   assert.equal(noteheadGlyphFor(2, "circle-x"), "noteheadCircleXHalf");
   assert.equal(noteheadGlyphFor(1, "circle-x"), "noteheadCircleXWhole");
+  assert.equal(noteheadGlyphFor(4, "harmonic"), "noteheadDiamondBlack");
+  assert.equal(noteheadGlyphFor(2, "harmonic"), "noteheadDiamondHalf");
+  assert.equal(noteheadGlyphFor(1, "harmonic"), "noteheadDiamondWhole");
+  assert.equal(noteheadGlyphFor(4, "arrow up"), "noteheadLargeArrowUpBlack");
+  assert.equal(noteheadGlyphFor(2, "arrow down"), "noteheadLargeArrowDownHalf");
+  assert.equal(noteheadGlyphFor(4, "circled"), "noteheadCircledBlack");
+  assert.equal(noteheadGlyphFor(2, "circled large"), "noteheadCircledHalfLarge");
   assert.equal(noteheadGlyphFor(4, "slash"), "noteheadSlashHorizontalEnds");
   assert.equal(noteheadGlyphFor(2, "slash"), "noteheadSlashWhiteHalf");
   assert.equal(noteheadGlyphFor(1, "slash"), "noteheadSlashWhiteWhole");
+  assert.equal(noteheadGlyphFor(4, "do"), "noteShapeTriangleUpBlack");
+  assert.equal(noteheadGlyphFor(2, "re"), "noteShapeMoonWhite");
+  assert.equal(noteheadGlyphFor(1, "mi"), "noteShapeDiamondDoubleWhole");
+  assert.equal(noteheadGlyphFor(4, "fa"), "noteShapeTriangleRightBlack");
+  assert.equal(noteheadGlyphFor(4, "fa up"), "noteShapeTriangleLeftBlack");
+  assert.equal(noteheadGlyphFor(4, "so"), "noteShapeRoundBlack");
+  assert.equal(noteheadGlyphFor(4, "la"), "noteShapeSquareBlack");
+  assert.equal(noteheadGlyphFor(4, "ti"), "noteShapeTriangleRoundBlack");
 });
 
 function midiWithSysex(payload, noteNumber) {

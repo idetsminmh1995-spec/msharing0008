@@ -166,10 +166,11 @@ function parseTime(element: XmlElement): TimeSignature | undefined {
   const beatsText = textAt(element, "beats");
   const beatUnit = textAt(element, "beat-type");
   if (beatsText === undefined || beatUnit === undefined) return undefined;
-  const beats = beatsText.split("+").reduce((sum, value) => sum + integer(value, 0), 0);
+  const groups = beatsText.split("+").map((value) => integer(value, 0)).filter((value) => value > 0);
+  const beats = groups.reduce((sum, value) => sum + value, 0);
   if (beats <= 0) return undefined;
   const symbol = attribute(element, "symbol");
-  return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : undefined);
+  return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : undefined, groups.length > 1 ? groups : undefined);
 }
 
 function applyAttributes(element: XmlElement, current: CurrentAttributes, diagnostics: Diagnostic[], percussion = false): void {
@@ -326,7 +327,14 @@ function parseArticulationData(note: XmlElement): { readonly articulations: read
   ];
   const marks = new Map<string, VerticalPlacement | undefined>();
   for (const node of nodes) {
-    const name = localName(node.name);
+    let name = localName(node.name);
+    if (name === "fermata") {
+      const type = attribute(node, "type");
+      if (type === "very-short" || type === "short" || type === "long" || type === "very-long") name = `fermata-${type}`;
+    } else if (name === "breath-mark") {
+      const value = attribute(node, "value") ?? textOf(node);
+      if (value === "tick" || value === "upbow" || value === "salzedo") name = `breath-mark-${value}`;
+    }
     if (marks.has(name)) continue;
     const placement = attribute(node, "placement");
     marks.set(name, placement === "above" || placement === "below" ? placement : undefined);
@@ -448,7 +456,7 @@ function parseTremolo(note: XmlElement): { marks: number; type: "single" | "star
   const notations = child(note, "notations");
   const tremolo = children(notations, "tremolo")[0] ?? children(child(notations, "ornaments"), "tremolo")[0];
   if (tremolo === undefined) return undefined;
-  const marks = Math.max(1, Math.min(8, positive(textOf(tremolo), 3)));
+  const marks = Math.max(0, Math.min(8, integer(textOf(tremolo), 3)));
   const stated = attribute(tremolo, "type");
   const type = stated === "start" || stated === "stop" ? stated : "single";
   return { marks, type };

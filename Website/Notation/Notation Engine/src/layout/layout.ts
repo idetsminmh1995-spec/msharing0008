@@ -114,7 +114,14 @@ const ARTICULATION_GLYPHS: Readonly<Record<string, string>> = {
   doit: "brassDoitMedium",
   falloff: "brassFallSmoothMedium",
   fermata: "fermataAbove",
+  "fermata-very-short": "fermataVeryShortAbove",
+  "fermata-short": "fermataShortAbove",
+  "fermata-long": "fermataLongAbove",
+  "fermata-very-long": "fermataVeryLongAbove",
   "breath-mark": "breathMarkComma",
+  "breath-mark-tick": "breathMarkTick",
+  "breath-mark-upbow": "breathMarkUpbow",
+  "breath-mark-salzedo": "breathMarkSalzedo",
   caesura: "caesura",
 };
 
@@ -135,7 +142,14 @@ const ARTICULATION_GLYPHS_BELOW: Readonly<Record<string, string>> = {
   doit: "brassDoitMedium",
   falloff: "brassFallSmoothMedium",
   fermata: "fermataBelow",
+  "fermata-very-short": "fermataVeryShortBelow",
+  "fermata-short": "fermataShortBelow",
+  "fermata-long": "fermataLongBelow",
+  "fermata-very-long": "fermataVeryLongBelow",
   "breath-mark": "breathMarkComma",
+  "breath-mark-tick": "breathMarkTick",
+  "breath-mark-upbow": "breathMarkUpbow",
+  "breath-mark-salzedo": "breathMarkSalzedo",
   caesura: "caesura",
 };
 
@@ -241,8 +255,13 @@ function sameKey(left: KeySignature | undefined, right: KeySignature | undefined
   return left?.fifths === right?.fifths && left?.mode === right?.mode;
 }
 
+function sameNumberList(left: readonly number[] | undefined, right: readonly number[] | undefined): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
 function sameTime(left: TimeSignature | undefined, right: TimeSignature | undefined): boolean {
-  return left?.beats === right?.beats && left?.beatUnit === right?.beatUnit && left?.symbol === right?.symbol;
+  return left?.beats === right?.beats && left?.beatUnit === right?.beatUnit && left?.symbol === right?.symbol && sameNumberList(left?.beatsDisplay, right?.beatsDisplay);
 }
 
 function sameTempo(left: Tempo | undefined, right: Tempo | undefined): boolean {
@@ -307,6 +326,7 @@ function autoBeamUnit(time: TimeSignature | undefined): Fraction {
 
 function irregularBeamPattern(time: TimeSignature | undefined): readonly number[] | undefined {
   if (time?.beatUnit !== 8) return undefined;
+  if (time.beatsDisplay !== undefined && time.beatsDisplay.length > 1) return time.beatsDisplay;
   if (time.beats === 5) return [2, 3];
   if (time.beats === 7) return [2, 2, 3];
   if (time.beats === 8) return [3, 3, 2];
@@ -374,6 +394,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
     return value;
   };
   const timeSignatureDigits = (value: number): readonly string[] => [...String(Math.max(0, Math.trunc(value)))].map((digit) => `timeSig${digit}`);
+  const timeSignatureNumerator = (time: TimeSignature): readonly string[] => {
+    const groups = time.beatsDisplay;
+    if (groups === undefined || groups.length < 2) return timeSignatureDigits(time.beats);
+    return groups.flatMap((group, index) => [...(index === 0 ? [] : ["timeSigPlus"]), ...timeSignatureDigits(group)]);
+  };
   const timeSignatureRowWidth = (names: readonly string[]): number => names.reduce((sum, name) => sum + metrics(name).advanceWidth, 0);
   const staffEntries = collectStaffEntries(score);
   const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
@@ -660,8 +685,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
           const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C"
             ? staffTop + (entry.lines - clefLine) * lineSpacing
             : staffTop + ((entry.lines - 1) / 2) * lineSpacing;
-          symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
-          symbolX += metrics(glyphName).advanceWidth + 0.5;
+          if (glyphName !== undefined) {
+            symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
+            symbolX += metrics(glyphName).advanceWidth + 0.5;
+          }
         }
         if (keyChanged && key !== undefined) {
           if (previousKey !== undefined) {
@@ -685,7 +712,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 2 * lineSpacing, glyphName });
             symbolX += metrics(glyphName).advanceWidth + 0.5;
           } else {
-            const numerator = timeSignatureDigits(time.beats);
+            const numerator = timeSignatureNumerator(time);
             const denominator = timeSignatureDigits(time.beatUnit);
             const columnWidth = Math.max(timeSignatureRowWidth(numerator), timeSignatureRowWidth(denominator));
             const pushRow = (names: readonly string[], y: number): void => {

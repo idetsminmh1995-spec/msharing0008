@@ -1992,3 +1992,42 @@ This continues the P0 semantic audit; score authoring and editing remain Writer
 Engine responsibilities. `FORMAT_SUPPORT.md` and `API.md` state the supported
 subset. Verification: `npm run verify` passes **242/242** Engine tests;
 `test-create-video-browser` and `test-notation-open-browser` pass.
+
+### 2026-12-13 — mapping accuracy audit (meter, noteheads, clefs, instruments)
+
+The reader→layout→glyph audit found places where a valid file value reached
+the model but the notation was silently generic. Each fix is pinned by a
+reader or mapping test:
+
+- **Additive meter.** `TimeSignature.beatsDisplay` keeps the numerator groups
+  MusicXML writes as `3+2+2`. Layout compares the display in `sameTime()` and
+  `irregularBeamPattern()` now groups beams by the stated groups instead of
+  the engine's default pattern. A multi-digit or additive numerator still
+  composes its glyph row from `timeSig0`–`timeSig9` and `timeSigPlus`.
+- **Fermata and breath variants.** MusicXML `fermata` values `short`, `long`,
+  `very-short` and `very-long` keep their own SMuFL glyph, and
+  `breath-mark`/`caesura` values `comma`, `tick`, `upbow` and `salzedo` keep
+  their own articulation glyph; `downbow` has no distinct SMuFL breath glyph
+  and keeps the comma. Chord aggregation keeps the
+  first-seen placement, so a placement is never flipped by a later tone.
+- **Noteheads.** `harmonic` now draws the diamond family; `arrow up`,
+  `arrow down`, `circled` and `circled large` draw their own SMuFL variants;
+  the seven MusicXML shape-note names (`do`, `re`, `mi`, `fa`, `fa up`, `so`,
+  `la`, `ti`) draw the corresponding shape-note family. `x-open` keeps the
+  hollow X the drum tests require.
+- **Clefs.** A `none` clef no longer asks for a missing `none` glyph: layout
+  emits no clef symbol and no `MISSING_GLYPH` diagnostic. MuseScore C-clefs
+  keep their stated line, an absent octave is normalised to `undefined`, and
+  `concertClefType` is preferred over `clefType`.
+- **Instrument mapping.** Named and GM-program profiles now carry the
+  written→sounding transposition and clef for bass/guitar/contrabass,
+  piccolo, clarinet, the saxophone family (including bass sax), horn, trumpet
+  and muted trumpet. Trombone, tuba, euphonium and timpani default to bass
+  clef. Mapping still never changes drawn pitch or playback.
+- **Unmeasured tremolo.** `<tremolo>0</tremolo>` is preserved as zero marks
+  and draws `unmeasuredTremolo`; measured marks above five use the five-beam
+  glyph instead of asking for a missing `tremolo6`–`tremolo8`.
+
+Verification: `npm run verify` passes **248/248** Engine tests, including
+`layout.test.mjs`, `mapping.test.mjs` and `read-musicxml.test.mjs`.
+`FORMAT_SUPPORT.md` records the expanded subset.

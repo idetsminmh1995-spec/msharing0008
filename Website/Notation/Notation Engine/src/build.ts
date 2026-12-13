@@ -45,8 +45,8 @@ export function makeKey(fifths: number, mode?: KeySignature["mode"]): KeySignatu
   return { fifths, ...(mode === undefined ? {} : { mode }) };
 }
 
-export function makeTime(beats: number, beatUnit: number, symbol?: TimeSignature["symbol"]): TimeSignature {
-  return { beats, beatUnit, ...(symbol === undefined ? {} : { symbol }) };
+export function makeTime(beats: number, beatUnit: number, symbol?: TimeSignature["symbol"], beatsDisplay?: readonly number[]): TimeSignature {
+  return { beats, beatUnit, ...(symbol === undefined ? {} : { symbol }), ...(beatsDisplay === undefined ? {} : { beatsDisplay }) };
 }
 
 export function makeTempo(beatsPerMinute: number, beatUnit: number, dots?: number): Tempo {

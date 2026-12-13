@@ -16513,8 +16513,8 @@ var MSharingNotationEngine = (() => {
   function makeKey(fifths, mode) {
     return { fifths, ...mode === void 0 ? {} : { mode } };
   }
-  function makeTime(beats, beatUnit, symbol) {
-    return { beats, beatUnit, ...symbol === void 0 ? {} : { symbol } };
+  function makeTime(beats, beatUnit, symbol, beatsDisplay) {
+    return { beats, beatUnit, ...symbol === void 0 ? {} : { symbol }, ...beatsDisplay === void 0 ? {} : { beatsDisplay } };
   }
   function makeTempo(beatsPerMinute, beatUnit, dots) {
     return { beatsPerMinute, beatUnit, ...dots === void 0 ? {} : { dots } };
@@ -17132,7 +17132,7 @@ var MSharingNotationEngine = (() => {
       case "TAB":
         return staffLines2 === 4 ? "4stringTabClef" : "6stringTabClef";
       case "none":
-        return "none";
+        return void 0;
       default:
         if (octave === -1) return "gClef8vb";
         if (octave === 1) return "gClef8va";
@@ -17193,6 +17193,7 @@ var MSharingNotationEngine = (() => {
     const name = notehead?.trim().toLowerCase();
     const whole = base === 1;
     const half = base === 2;
+    const shapeNote = (family) => `${family}${whole ? "DoubleWhole" : half ? "White" : "Black"}`;
     switch (name) {
       case "normal":
         return noteheadGlyph(base);
@@ -17204,6 +17205,16 @@ var MSharingNotationEngine = (() => {
         return whole ? "noteheadPlusWhole" : half ? "noteheadPlusHalf" : "noteheadPlusBlack";
       case "diamond":
         return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
+      case "harmonic":
+        return whole ? "noteheadDiamondWhole" : half ? "noteheadDiamondHalf" : "noteheadDiamondBlack";
+      case "arrow down":
+        return whole ? "noteheadLargeArrowDownWhole" : half ? "noteheadLargeArrowDownHalf" : "noteheadLargeArrowDownBlack";
+      case "arrow up":
+        return whole ? "noteheadLargeArrowUpWhole" : half ? "noteheadLargeArrowUpHalf" : "noteheadLargeArrowUpBlack";
+      case "circled":
+        return whole ? "noteheadCircledWhole" : half ? "noteheadCircledHalf" : "noteheadCircledBlack";
+      case "circled large":
+        return whole ? "noteheadCircledWholeLarge" : half ? "noteheadCircledHalfLarge" : "noteheadCircledBlackLarge";
       case "triangle":
         return whole ? "noteheadTriangleUpWhole" : half ? "noteheadTriangleUpHalf" : "noteheadTriangleUpBlack";
       case "inverted triangle":
@@ -17216,6 +17227,22 @@ var MSharingNotationEngine = (() => {
         return "noteheadNull";
       case "circle-x":
         return whole ? "noteheadCircleXWhole" : half ? "noteheadCircleXHalf" : "noteheadCircleX";
+      case "do":
+        return shapeNote("noteShapeTriangleUp");
+      case "re":
+        return shapeNote("noteShapeMoon");
+      case "mi":
+        return shapeNote("noteShapeDiamond");
+      case "fa":
+        return shapeNote("noteShapeTriangleRight");
+      case "fa up":
+        return shapeNote("noteShapeTriangleLeft");
+      case "so":
+        return shapeNote("noteShapeRound");
+      case "la":
+        return shapeNote("noteShapeSquare");
+      case "ti":
+        return shapeNote("noteShapeTriangleRound");
       default:
         return noteheadGlyph(base);
     }
@@ -17394,7 +17421,14 @@ var MSharingNotationEngine = (() => {
     doit: "brassDoitMedium",
     falloff: "brassFallSmoothMedium",
     fermata: "fermataAbove",
+    "fermata-very-short": "fermataVeryShortAbove",
+    "fermata-short": "fermataShortAbove",
+    "fermata-long": "fermataLongAbove",
+    "fermata-very-long": "fermataVeryLongAbove",
     "breath-mark": "breathMarkComma",
+    "breath-mark-tick": "breathMarkTick",
+    "breath-mark-upbow": "breathMarkUpbow",
+    "breath-mark-salzedo": "breathMarkSalzedo",
     caesura: "caesura"
   };
   var ARTICULATION_GLYPHS_BELOW = {
@@ -17414,7 +17448,14 @@ var MSharingNotationEngine = (() => {
     doit: "brassDoitMedium",
     falloff: "brassFallSmoothMedium",
     fermata: "fermataBelow",
+    "fermata-very-short": "fermataVeryShortBelow",
+    "fermata-short": "fermataShortBelow",
+    "fermata-long": "fermataLongBelow",
+    "fermata-very-long": "fermataVeryLongBelow",
     "breath-mark": "breathMarkComma",
+    "breath-mark-tick": "breathMarkTick",
+    "breath-mark-upbow": "breathMarkUpbow",
+    "breath-mark-salzedo": "breathMarkSalzedo",
     caesura: "caesura"
   };
   var ORNAMENT_GLYPHS = {
@@ -17511,8 +17552,12 @@ var MSharingNotationEngine = (() => {
   function sameKey(left, right) {
     return left?.fifths === right?.fifths && left?.mode === right?.mode;
   }
+  function sameNumberList(left, right) {
+    if (left === void 0 || right === void 0) return left === right;
+    return left.length === right.length && left.every((value, index) => value === right[index]);
+  }
   function sameTime(left, right) {
-    return left?.beats === right?.beats && left?.beatUnit === right?.beatUnit && left?.symbol === right?.symbol;
+    return left?.beats === right?.beats && left?.beatUnit === right?.beatUnit && left?.symbol === right?.symbol && sameNumberList(left?.beatsDisplay, right?.beatsDisplay);
   }
   function sameTempo(left, right) {
     return left?.beatsPerMinute === right?.beatsPerMinute && left?.beatUnit === right?.beatUnit && left?.dots === right?.dots;
@@ -17553,6 +17598,7 @@ var MSharingNotationEngine = (() => {
   }
   function irregularBeamPattern(time) {
     if (time?.beatUnit !== 8) return void 0;
+    if (time.beatsDisplay !== void 0 && time.beatsDisplay.length > 1) return time.beatsDisplay;
     if (time.beats === 5) return [2, 3];
     if (time.beats === 7) return [2, 2, 3];
     if (time.beats === 8) return [3, 3, 2];
@@ -17617,6 +17663,11 @@ var MSharingNotationEngine = (() => {
       return value;
     };
     const timeSignatureDigits = (value) => [...String(Math.max(0, Math.trunc(value)))].map((digit) => `timeSig${digit}`);
+    const timeSignatureNumerator = (time) => {
+      const groups2 = time.beatsDisplay;
+      if (groups2 === void 0 || groups2.length < 2) return timeSignatureDigits(time.beats);
+      return groups2.flatMap((group2, index) => [...index === 0 ? [] : ["timeSigPlus"], ...timeSignatureDigits(group2)]);
+    };
     const timeSignatureRowWidth = (names) => names.reduce((sum, name) => sum + metrics(name).advanceWidth, 0);
     const staffEntries = collectStaffEntries(score);
     const measureCount = Math.max(0, ...staffEntries.map((entry) => entry.measures.length));
@@ -17880,8 +17931,10 @@ var MSharingNotationEngine = (() => {
             const glyphName = clefGlyph(clef, entry.lines);
             const clefLine = clef?.line !== void 0 && clef.line > 0 ? clef.line : clef?.sign === "F" ? 4 : clef?.sign === "C" ? 3 : 2;
             const clefY = clef?.sign === "G" || clef?.sign === "F" || clef?.sign === "C" ? staffTop + (entry.lines - clefLine) * lineSpacing : staffTop + (entry.lines - 1) / 2 * lineSpacing;
-            symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
-            symbolX += metrics(glyphName).advanceWidth + 0.5;
+            if (glyphName !== void 0) {
+              symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
+              symbolX += metrics(glyphName).advanceWidth + 0.5;
+            }
           }
           if (keyChanged && key !== void 0) {
             if (previousKey !== void 0) {
@@ -17905,7 +17958,7 @@ var MSharingNotationEngine = (() => {
               symbols.push({ kind: "time", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: staffTop + 2 * lineSpacing, glyphName });
               symbolX += metrics(glyphName).advanceWidth + 0.5;
             } else {
-              const numerator = timeSignatureDigits(time.beats);
+              const numerator = timeSignatureNumerator(time);
               const denominator = timeSignatureDigits(time.beatUnit);
               const columnWidth = Math.max(timeSignatureRowWidth(numerator), timeSignatureRowWidth(denominator));
               const pushRow = (names, y) => {
@@ -19219,8 +19272,9 @@ var MSharingNotationEngine = (() => {
       if (event.arpeggio !== void 0) body.push(arpeggioSvg(provider, event.arpeggio, ink));
       if (event.nonArpeggiate !== void 0) body.push(nonArpeggiateSvg(event.nonArpeggiate, ink));
       if (event.tremolo?.type === "single") {
-        const marks = Math.max(1, Math.min(8, event.tremolo.marks));
-        body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
+        const marks = Math.max(0, Math.min(8, event.tremolo.marks));
+        const glyphName = marks === 0 ? "unmeasuredTremolo" : `tremolo${Math.min(5, marks)}`;
+        body.push(`<g data-tremolo="${marks}">${glyphAt(provider, glyphName, event.tremolo.x, event.tremolo.y, ink)}</g>`);
       }
       const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
       const staff = staffByKey.get(`${event.partId}:${event.staffNumber}:${event.systemIndex}`);
@@ -19629,7 +19683,7 @@ var MSharingNotationEngine = (() => {
     { id: "chromatic-percussion", family: "percussion", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [8, 15] },
     { id: "organ", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [16, 23] },
     { id: "guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7, programs: [24, 31] },
-    { id: "bass", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0, programs: [32, 39] },
+    { id: "bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7, programs: [32, 39] },
     { id: "strings", family: "string", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [40, 47] },
     { id: "ensemble", family: "ensemble", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [48, 55] },
     { id: "brass", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0, programs: [56, 63] },
@@ -19777,13 +19831,33 @@ var MSharingNotationEngine = (() => {
     { pattern: /\b(viola)\b/i, profile: { id: "strings.viola", family: "string", clef: alto, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(cello|violoncello)\b/i, profile: { id: "strings.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
     { pattern: /\b(contrabass|double bass|upright bass)\b/i, profile: { id: "strings.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
-    { pattern: /\b(bass guitar|electric bass|acoustic bass|bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(bass guitar|electric bass|acoustic bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(guitar)\b/i, profile: { id: "strings.guitar", family: "string", clef: treble, transposeChromatic: -12, transposeDiatonic: -7 } },
     { pattern: /\b(piano|keyboard|harpsichord|clavinet)\b/i, profile: { id: "keyboard.piano", family: "keyboard", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-    { pattern: /\b(flute|piccolo|recorder|ocarina)\b/i, profile: { id: "woodwind.flute", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-    { pattern: /\b(clarinet|oboe|bassoon|saxophone|sax)\b/i, profile: { id: "woodwind.reed", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-    { pattern: /\b(trumpet|horn|trombone|tuba|brass)\b/i, profile: { id: "brass.ensemble", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
-    { pattern: /\b(drum|drums|kit|percussion|cymbal|snare|hi.?hat|tom)\b/i, profile: { id: DRUM_PROFILE.id, family: DRUM_PROFILE.family, clef: percussionClef, transposeChromatic: 0, transposeDiatonic: 0, percussion: true } }
+    { pattern: /\b(piccolo)\b/i, profile: { id: "woodwind.piccolo", family: "woodwind", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 } },
+    { pattern: /\b(bass clarinet)\b/i, profile: { id: "woodwind.bass-clarinet", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 } },
+    { pattern: /\b(clarinet)\b/i, profile: { id: "woodwind.clarinet", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
+    { pattern: /\b(soprano sax|soprano saxophone)\b/i, profile: { id: "woodwind.soprano-sax", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
+    { pattern: /\b(alto sax|alto saxophone)\b/i, profile: { id: "woodwind.alto-sax", family: "woodwind", clef: treble, transposeChromatic: -9, transposeDiatonic: -5 } },
+    { pattern: /\b(tenor sax|tenor saxophone)\b/i, profile: { id: "woodwind.tenor-sax", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 } },
+    { pattern: /\b(baritone sax|baritone saxophone)\b/i, profile: { id: "woodwind.baritone-sax", family: "woodwind", clef: treble, transposeChromatic: -21, transposeDiatonic: -12 } },
+    { pattern: /\b(bass sax|bass saxophone)\b/i, profile: { id: "woodwind.bass-sax", family: "woodwind", clef: treble, transposeChromatic: -21, transposeDiatonic: -12 } },
+    { pattern: /\b(saxophone|sax)\b/i, profile: { id: "woodwind.sax", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(english horn|cor anglais)\b/i, profile: { id: "woodwind.english-horn", family: "woodwind", clef: treble, transposeChromatic: -7, transposeDiatonic: -4 } },
+    { pattern: /\b(flute|recorder|ocarina)\b/i, profile: { id: "woodwind.flute", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(contrabassoon)\b/i, profile: { id: "woodwind.contrabassoon", family: "woodwind", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } },
+    { pattern: /\b(bassoon)\b/i, profile: { id: "woodwind.bassoon", family: "woodwind", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(oboe)\b/i, profile: { id: "woodwind.oboe", family: "woodwind", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(bass trombone)\b/i, profile: { id: "brass.bass-trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(trumpet)\b/i, profile: { id: "brass.trumpet", family: "brass", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 } },
+    { pattern: /\b(trombone)\b/i, profile: { id: "brass.trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(tuba)\b/i, profile: { id: "brass.tuba", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(euphonium|baritone horn)\b/i, profile: { id: "brass.euphonium", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(french horn|horn)\b/i, profile: { id: "brass.horn", family: "brass", clef: treble, transposeChromatic: -7, transposeDiatonic: -4 } },
+    { pattern: /\b(timpani)\b/i, profile: { id: "percussion.timpani", family: "percussion", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(brass)\b/i, profile: { id: "brass.ensemble", family: "brass", clef: treble, transposeChromatic: 0, transposeDiatonic: 0 } },
+    { pattern: /\b(drum|drums|kit|percussion|cymbal|snare|hi.?hat|tom)\b/i, profile: { id: DRUM_PROFILE.id, family: DRUM_PROFILE.family, clef: percussionClef, transposeChromatic: 0, transposeDiatonic: 0, percussion: true } },
+    { pattern: /\b(bass)\b/i, profile: { id: "strings.bass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 } }
   ];
   function withName(profile, name) {
     return { ...profile, name };
@@ -19794,9 +19868,19 @@ var MSharingNotationEngine = (() => {
     42: { id: "gm.cello", family: "string", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
     43: { id: "gm.contrabass", family: "string", clef: bass, transposeChromatic: -12, transposeDiatonic: -7 },
     47: { id: "gm.timpani", family: "percussion", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
+    56: { id: "gm.trumpet", family: "brass", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 },
     57: { id: "gm.trombone", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
     58: { id: "gm.tuba", family: "brass", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
-    70: { id: "gm.bassoon", family: "woodwind", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 }
+    59: { id: "gm.muted-trumpet", family: "brass", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 },
+    60: { id: "gm.horn", family: "brass", clef: treble, transposeChromatic: -7, transposeDiatonic: -4 },
+    64: { id: "gm.soprano-sax", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 },
+    65: { id: "gm.alto-sax", family: "woodwind", clef: treble, transposeChromatic: -9, transposeDiatonic: -5 },
+    66: { id: "gm.tenor-sax", family: "woodwind", clef: treble, transposeChromatic: -14, transposeDiatonic: -8 },
+    67: { id: "gm.baritone-sax", family: "woodwind", clef: treble, transposeChromatic: -21, transposeDiatonic: -12 },
+    69: { id: "gm.english-horn", family: "woodwind", clef: treble, transposeChromatic: -7, transposeDiatonic: -4 },
+    70: { id: "gm.bassoon", family: "woodwind", clef: bass, transposeChromatic: 0, transposeDiatonic: 0 },
+    71: { id: "gm.clarinet", family: "woodwind", clef: treble, transposeChromatic: -2, transposeDiatonic: -1 },
+    72: { id: "gm.piccolo", family: "woodwind", clef: treble, transposeChromatic: 12, transposeDiatonic: 7 }
   };
   function profileForMidiProgram(program) {
     const value = Number.isInteger(program) ? Math.max(0, Math.min(127, program)) : 0;
@@ -21019,7 +21103,8 @@ var MSharingNotationEngine = (() => {
     const scoreDef = child(score, "scoreDef");
     const meterCount = scoreDef === void 0 ? "4" : attribute(scoreDef, "meter.count") ?? "4";
     const meterUnit = scoreDef === void 0 ? "4" : attribute(scoreDef, "meter.unit") ?? "4";
-    const meter = makeTime(meterCount.split("+").reduce((sum, value) => sum + Number(value), 0), Number(meterUnit));
+    const meterGroups = meterCount.split("+").map(Number).filter((value) => Number.isFinite(value) && value > 0);
+    const meter = makeTime(meterGroups.reduce((sum, value) => sum + value, 0), Number(meterUnit), void 0, meterGroups.length > 1 ? meterGroups : void 0);
     const key = parseKey2(scoreDef === void 0 ? void 0 : attribute(scoreDef, "key.sig"), scoreDef === void 0 ? void 0 : attribute(scoreDef, "key.mode"));
     const clefs = /* @__PURE__ */ new Map();
     const staffDefs = scoreDef === void 0 ? [] : children(scoreDef, "staffDef");
@@ -21186,11 +21271,17 @@ var MSharingNotationEngine = (() => {
   }
   function parseClef2(element) {
     if (element === void 0) return void 0;
-    const type = textOf(child(element, "concertClefType")) || textOf(child(element, "clefType"));
+    const type = (textOf(child(element, "concertClefType")) || textOf(child(element, "clefType"))).toUpperCase();
     if (type.length === 0) return void 0;
-    const sign = type.startsWith("F") ? "F" : type.startsWith("C") ? "C" : type.startsWith("G") ? "G" : void 0;
-    if (sign === void 0) return void 0;
-    return makeClef(sign, sign === "F" ? 4 : sign === "C" ? 3 : 2);
+    if (type.startsWith("TAB")) return makeClef("TAB");
+    if (type.startsWith("PERC")) return makeClef("percussion");
+    if (type === "NONE") return makeClef("none");
+    const match = /^([GFC])(\d)?(8VB|8VA|15MB|15MA)?$/.exec(type);
+    if (match === null) return void 0;
+    const sign = match[1];
+    const line2 = match[2] === void 0 ? sign === "F" ? 4 : sign === "C" ? 3 : 2 : Number(match[2]);
+    const octave = match[3] === "8VB" ? -1 : match[3] === "8VA" ? 1 : match[3] === "15MB" ? -2 : match[3] === "15MA" ? 2 : 0;
+    return makeClef(sign, line2, octave === 0 ? void 0 : octave);
   }
   function parseKey3(element) {
     if (element === void 0) return void 0;
@@ -21762,10 +21853,11 @@ var MSharingNotationEngine = (() => {
     const beatsText = textAt(element, "beats");
     const beatUnit = textAt(element, "beat-type");
     if (beatsText === void 0 || beatUnit === void 0) return void 0;
-    const beats = beatsText.split("+").reduce((sum, value) => sum + integer(value, 0), 0);
+    const groups = beatsText.split("+").map((value) => integer(value, 0)).filter((value) => value > 0);
+    const beats = groups.reduce((sum, value) => sum + value, 0);
     if (beats <= 0) return void 0;
     const symbol = attribute(element, "symbol");
-    return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : void 0);
+    return makeTime(beats, positive(beatUnit, 4), symbol === "common" ? "common" : symbol === "cut" ? "cut" : void 0, groups.length > 1 ? groups : void 0);
   }
   function applyAttributes(element, current, diagnostics, percussion = false) {
     const divisions = textAt(element, "divisions");
@@ -21911,7 +22003,14 @@ var MSharingNotationEngine = (() => {
     ];
     const marks = /* @__PURE__ */ new Map();
     for (const node of nodes) {
-      const name = localName(node.name);
+      let name = localName(node.name);
+      if (name === "fermata") {
+        const type = attribute(node, "type");
+        if (type === "very-short" || type === "short" || type === "long" || type === "very-long") name = `fermata-${type}`;
+      } else if (name === "breath-mark") {
+        const value = attribute(node, "value") ?? textOf(node);
+        if (value === "tick" || value === "upbow" || value === "salzedo") name = `breath-mark-${value}`;
+      }
       if (marks.has(name)) continue;
       const placement = attribute(node, "placement");
       marks.set(name, placement === "above" || placement === "below" ? placement : void 0);
@@ -22024,7 +22123,7 @@ var MSharingNotationEngine = (() => {
     const notations = child(note, "notations");
     const tremolo = children(notations, "tremolo")[0] ?? children(child(notations, "ornaments"), "tremolo")[0];
     if (tremolo === void 0) return void 0;
-    const marks = Math.max(1, Math.min(8, positive(textOf(tremolo), 3)));
+    const marks = Math.max(0, Math.min(8, integer(textOf(tremolo), 3)));
     const stated = attribute(tremolo, "type");
     const type = stated === "start" || stated === "stop" ? stated : "single";
     return { marks, type };

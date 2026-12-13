@@ -106,6 +106,14 @@ test("MusicXML unpitched drums keep display pitch and explicit x noteheads", () 
   assert.equal(hats[0].x, kicks[0].x);
 });
 
+test("MusicXML keeps an additive time signature numerator", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>3+2+2</beats><beat-type>8</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>eighth</type></note></measure></part></score-partwise>`;
+  const time = readMusicXml(source).score.parts[0].staves[0].measures[0].attributes.time;
+  assert.equal(time.beats, 7);
+  assert.equal(time.beatUnit, 8);
+  assert.deepEqual(time.beatsDisplay, [3, 2, 2]);
+});
+
 test("MIDI is read as a timeline and converted to a bounded notation preview", () => {
   const parsed = readMusicFile(new Uint8Array(midi), { filename: "simple.mid" });
   assert.equal(parsed.format, "midi");
@@ -524,6 +532,16 @@ test("MusicXML sound-only navigation becomes navigation controls", () => {
   assert.deepEqual(measures.map((measure) => measure.navigation?.[0].kind), ["da-capo", "dal-segno", "fine", "to-coda"]);
 });
 
+test("MusicXML fermata and breath-mark variants keep their glyphs", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><fermata type="short" placement="above"/><articulations><breath-mark value="tick"/></articulations></notations></note></measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.articulations, ["breath-mark-tick", "fermata-short"]);
+  const layout = layoutScore(parsed.score);
+  assert.equal(layout.marks.find((mark) => mark.value === "fermata-short")?.glyphName, "fermataShortAbove");
+  assert.equal(layout.marks.find((mark) => mark.value === "breath-mark-tick")?.glyphName, "breathMarkTick");
+});
+
 test("MusicXML fermata becomes an articulation and unsupported notation is reported", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><fermata/><other-notation/></notations></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
@@ -622,6 +640,12 @@ test("MusicXML print breaks, multiple rests and placement reach layout", () => {
   assert.ok((words?.y ?? 0) > (layout.staves[0]?.y ?? 0));
   assert.equal(layout.chordSymbols[0]?.placement, "below");
   assert.ok((layout.chordSymbols[0]?.y ?? 0) > (layout.staves[0]?.y ?? 0));
+});
+
+test("MusicXML unmeasured tremolo keeps zero marks", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><tremolo>0</tremolo></notations></note></measure></part></score-partwise>`;
+  const event = readMusicXml(source).score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.deepEqual(event.tremolo, { marks: 0, type: "single" });
 });
 
 test("MusicXML arpeggio, tremolo, breath mark and glissando reach the model and layout", () => {

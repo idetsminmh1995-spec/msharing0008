@@ -81,6 +81,9 @@ test("time signatures use common and cut glyphs, and multi-digit rows stay drawa
   assert.deepEqual(names(make(makeTime(2, 2, "cut"))), ["timeSigCutCommon"]);
   assert.deepEqual(names(make(makeTime(12, 8))), ["timeSig1", "timeSig2", "timeSig8"]);
   assert.deepEqual(names(make(makeTime(16, 16))), ["timeSig1", "timeSig6", "timeSig1", "timeSig6"]);
+  assert.deepEqual(names(make(makeTime(7, 8, undefined, [3, 2, 2]))), [
+    "timeSig3", "timeSigPlus", "timeSig2", "timeSigPlus", "timeSig2", "timeSig8",
+  ]);
   assert.equal(make(makeTime(12, 8)).diagnostics.some((item) => item.code === "MISSING_GLYPH"), false);
 });
 
@@ -159,6 +162,18 @@ test("clef baselines align with their declared staff lines", () => {
     assert.equal(symbol.y, targetStaff.y + (targetStaff.lines - clef.line) * targetStaff.lineSpacing,
       `${clef.sign} clef baseline should align with staff line ${clef.line} from the bottom`);
   }
+});
+
+test("a none clef draws no glyph instead of asking for a missing one", () => {
+  const clef = makeClef("none");
+  const measure = makeMeasure({
+    id: "none-clef", number: "1",
+    attributes: makeAttributes({ clef, key: makeKey(0), time: makeTime(4, 4) }),
+    voices: [makeVoice({ id: "none-v", number: 1, events: [] })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "none-p", name: "Clef", staves: [staff("none-s", 1, [measure], clef)] })]));
+  assert.equal(result.symbols.some((symbol) => symbol.kind === "clef"), false);
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.code === "MISSING_GLYPH"), false);
 });
 
 test("clef octave changes use the octave clef glyphs", () => {
@@ -660,6 +675,18 @@ test("5/8 eighths beam in a 2+3 pattern", () => {
   });
   const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
   assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [2, 3]);
+});
+
+test("an additive 3+2+2/8 meter beams in its stated groups", () => {
+  const time322 = makeTime(7, 8, undefined, [3, 2, 2]);
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: makeAttributes({ clef: makeClef("G", 2), key: makeKey(0), time: time322 }),
+    voices: [makeVoice({ id: "v1", number: 1, events: Array.from({ length: 7 }, (_, index) =>
+      makeNote({ id: `a${index + 1}`, position: fraction(index, 8), writtenDuration: eighth, pitch: makePitch("C", 0, 5) })
+    ) })],
+  });
+  const result = layoutScore(scoreWith([makePart({ id: "p1", name: "Piano", staves: [staff("s1", 1, [measure])] })]));
+  assert.deepEqual(result.beams.map((beam) => beam.eventIds.length), [3, 2, 2]);
 });
 
 test("extra dynamic levels use their Bravura glyphs", () => {

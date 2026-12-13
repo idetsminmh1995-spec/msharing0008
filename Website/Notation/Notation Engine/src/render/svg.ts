@@ -287,8 +287,9 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
     if (event.arpeggio !== undefined) body.push(arpeggioSvg(provider, event.arpeggio, ink));
     if (event.nonArpeggiate !== undefined) body.push(nonArpeggiateSvg(event.nonArpeggiate, ink));
     if (event.tremolo?.type === "single") {
-      const marks = Math.max(1, Math.min(8, event.tremolo.marks));
-      body.push(`<g data-tremolo="${marks}">${glyphAt(provider, `tremolo${marks}`, event.tremolo.x, event.tremolo.y, ink)}</g>`);
+      const marks = Math.max(0, Math.min(8, event.tremolo.marks));
+      const glyphName = marks === 0 ? "unmeasuredTremolo" : `tremolo${Math.min(5, marks)}`;
+      body.push(`<g data-tremolo="${marks}">${glyphAt(provider, glyphName, event.tremolo.x, event.tremolo.y, ink)}</g>`);
     }
     const elementId = `event-${event.sourceId.replace(/[^A-Za-z0-9_.:-]/g, "-")}`;
     const staff = staffByKey.get(`${event.partId}:${event.staffNumber}:${event.systemIndex}`);

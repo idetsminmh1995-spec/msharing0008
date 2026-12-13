@@ -39,6 +39,8 @@ export interface TimeSignature {
   readonly beats: number;
   readonly beatUnit: number;
   readonly symbol?: "common" | "cut";
+  /** Additive numerator groups, e.g. [3, 2, 2] for 3+2+2/8. */
+  readonly beatsDisplay?: readonly number[];
 }
 
 export interface Tempo {
