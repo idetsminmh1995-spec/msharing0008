@@ -131,6 +131,23 @@ try {
   assert.deepEqual(parity.stretchedLength, { numerator: 5, denominator: 4 }, 'canonical conversion must preserve a stated measure length');
   assert.deepEqual(parity.overflow, [], 'a longer final measure must not report MEASURE_OVERFLOW');
   assert.deepEqual(parity.preservedDuration, { base: 8, tuplet: { actual: 3, normal: 2 } }, 'canonical conversion must preserve a stated written duration');
+  const placementRoundTrip = await evaluate(`(async () => {
+    const source = '<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>'
+      + '<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><dynamics placement="above"><mf/></dynamics><slur type="start" number="1" placement="below"/></notations><lyric number="1" placement="above"><text>la</text></lyric></note>'
+      + '<note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><slur type="stop" number="1"/></notations><lyric number="1"><text>lo</text></lyric></note>'
+      + '<note><rest><display-step>C</display-step><display-octave>4</display-octave></rest><duration>4</duration><voice>1</voice><type>quarter</type></note>'
+      + '</measure></part></score-partwise>';
+    const engine = globalThis.MSharingNotationEngine;
+    const writerModule = await import('/writer-score-adapter.js');
+    const read = engine.readMusicFile(new TextEncoder().encode(source), { filename: 'placement.musicxml' });
+    const canonical = writerModule.toCanonicalScore(writerModule.toWriterDocument(read.score), engine);
+    const events = canonical.parts[0].staves[0].measures[0].voices[0].events;
+    return { dynamics: events[0].dynamics, lyric: events[0].lyrics, slur: events[0].slur, restPitch: events[2].displayPitch };
+  })()`);
+  assert.deepEqual(placementRoundTrip.dynamics, [{ value: 'mf', placement: 'above' }], 'the Writer round-trip must keep note dynamic placement');
+  assert.deepEqual(placementRoundTrip.lyric, [{ verse: '1', text: 'la', placement: 'above' }], 'the Writer round-trip must keep lyric placement');
+  assert.deepEqual(placementRoundTrip.slur, { start: true, number: 1, placement: 'below' }, 'the Writer round-trip must keep slur placement');
+  assert.deepEqual(placementRoundTrip.restPitch, { step: 'C', alter: 0, octave: 4 }, 'the Writer round-trip must keep rest display pitch');
 
   const document = (await send('DOM.getDocument')).result.root;
   const nodeId = (await send('DOM.querySelector', { nodeId: document.nodeId, selector: '[data-musicxml-input]' })).result.nodeId;

@@ -1,4 +1,4 @@
-import { readNotationFile } from "./notation-file.js?v=0715dc9f406b";
+import { readNotationFile } from "./notation-file.js?v=ba0c97486f95";
 
 let glyphPromise;
 

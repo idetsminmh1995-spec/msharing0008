@@ -248,6 +248,19 @@ function parsePitch(note: XmlElement, diagnostics: Diagnostic[]): Pitch | undefi
   }
 }
 
+function parseRestDisplayPitch(note: XmlElement, diagnostics: Diagnostic[]): Pitch | undefined {
+  const rest = child(note, "rest");
+  const step = textAt(rest, "display-step");
+  const octave = textAt(rest, "display-octave");
+  if (step === undefined || octave === undefined) return undefined;
+  try {
+    return pitch(step as Pitch["step"], 0, integer(octave, 4));
+  } catch {
+    diagnostics.push({ code: "INVALID_REST_DISPLAY_PITCH", severity: "warning", message: `MusicXML rest display pitch ${step}${octave} is outside the supported range` });
+    return undefined;
+  }
+}
+
 function parseTie(note: XmlElement): Tie | undefined {
   const types = new Set(children(note, "tie").map((tie) => attribute(tie, "type")).filter((value): value is string => value !== undefined));
   for (const tied of children(child(note, "notations"), "tied")) {
@@ -264,14 +277,17 @@ function parseSlur(note: XmlElement): Slur | undefined {
   let start = false;
   let stop = false;
   let number: number | undefined;
+  let placement: VerticalPlacement | undefined;
   for (const slur of slurs) {
     const type = attribute(slur, "type");
     if (type === "start") start = true;
     if (type === "stop") stop = true;
     const value = attribute(slur, "number");
     if (value !== undefined) number = integer(value, 1);
+    const stated = attribute(slur, "placement");
+    if (stated === "above" || stated === "below") placement = stated;
   }
-  return { ...(start ? { start: true } : {}), ...(stop ? { stop: true } : {}), ...(number === undefined ? {} : { number }) };
+  return { ...(start ? { start: true } : {}), ...(stop ? { stop: true } : {}), ...(number === undefined ? {} : { number }), ...(placement === undefined ? {} : { placement }) };
 }
 
 function parseLyrics(note: XmlElement): readonly Lyric[] {
@@ -283,17 +299,23 @@ function parseLyrics(note: XmlElement): readonly Lyric[] {
     const extendElement = child(lyric, "extend");
     const extendType = extendElement === undefined ? undefined : attribute(extendElement, "type");
     const extend = extendElement === undefined ? undefined : extendType === "continue" || extendType === "stop" ? extendType : "start";
+    const placement = attribute(lyric, "placement");
     return [{
       verse: attribute(lyric, "number") ?? "1",
       text,
       ...(syllabic === undefined ? {} : { syllabic }),
       ...(extend === undefined ? {} : { extend }),
+      ...(placement === "above" || placement === "below" ? { placement } : {}),
     }];
   });
 }
 
 function parseDynamicMarks(note: XmlElement): readonly DynamicMark[] {
-  return children(child(note, "notations"), "dynamics").flatMap((dynamics) => dynamics.children.flatMap((node) => typeof node === "string" ? [] : [{ value: localName(node.name) }]));
+  return children(child(note, "notations"), "dynamics").flatMap((dynamics) => {
+    const placement = attribute(dynamics, "placement");
+    const vertical = placement === "above" || placement === "below" ? placement : undefined;
+    return dynamics.children.flatMap((node) => typeof node === "string" ? [] : [{ value: localName(node.name), ...(vertical === undefined ? {} : { placement: vertical }) }]);
+  });
 }
 
 function parseArticulationData(note: XmlElement): { readonly articulations: readonly string[]; readonly placements?: Readonly<Record<string, VerticalPlacement>> } {
@@ -475,12 +497,13 @@ function noteToEvent(
   midiUnpitchedByInstrument?: ReadonlyMap<string, number>,
 ): ScoreEvent | undefined {
   const isRest = child(note, "rest") !== undefined;
+  const restDisplayPitch = isRest ? parseRestDisplayPitch(note, diagnostics) : undefined;
   const graceElement = child(note, "grace");
   const grace = graceElement !== undefined;
   const graceSlash = attribute(graceElement, "slash") === "yes";
   const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
   const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
-  if (isRest) return makeRest({ id, position, writtenDuration });
+  if (isRest) return makeRest({ id, position, writtenDuration, ...(restDisplayPitch === undefined ? {} : { displayPitch: restDisplayPitch }) });
   const parsedPitch = parsePitch(note, diagnostics);
   if (parsedPitch === undefined) return undefined;
   const instrumentId = attribute(child(note, "instrument"), "id");
@@ -565,8 +588,8 @@ function addChordTone(existing: ScoreEvent, next: ScoreEvent, diagnostics: Diagn
   const articulationPlacements = { ...(existing.articulationPlacements ?? {}), ...(next.articulationPlacements ?? {}) };
   const ornaments = [...new Set([...(existing.ornaments ?? []), ...(next.ornaments ?? [])])];
   const ornamentPlacements = { ...(existing.ornamentPlacements ?? {}), ...(next.ornamentPlacements ?? {}) };
-  const lyrics = [...(existing.lyrics ?? []), ...(next.lyrics ?? [])].filter((lyric, index, values) => values.findIndex((candidate) => candidate.verse === lyric.verse && candidate.text === lyric.text && candidate.syllabic === lyric.syllabic && candidate.extend === lyric.extend) === index);
-  const dynamics = [...new Set([...(existing.dynamics ?? []).map((dynamic) => dynamic.value), ...(next.dynamics ?? []).map((dynamic) => dynamic.value)])].map((value) => ({ value }));
+  const lyrics = [...(existing.lyrics ?? []), ...(next.lyrics ?? [])].filter((lyric, index, values) => values.findIndex((candidate) => candidate.verse === lyric.verse && candidate.text === lyric.text && candidate.syllabic === lyric.syllabic && candidate.extend === lyric.extend && candidate.placement === lyric.placement) === index);
+  const dynamics = [...(existing.dynamics ?? []), ...(next.dynamics ?? [])].filter((dynamic, index, values) => values.findIndex((candidate) => candidate.value === dynamic.value && candidate.placement === dynamic.placement) === index);
   const fingering = [...(existing.fingering ?? []), ...(next.fingering ?? [])];
   const guitarTechniques = [...(existing.guitarTechniques ?? []), ...(next.guitarTechniques ?? [])];
   const wavyLines = [...(existing.wavyLines ?? []), ...(next.wavyLines ?? [])].filter((line, index, values) => values.findIndex((candidate) => candidate.type === line.type && candidate.number === line.number) === index);

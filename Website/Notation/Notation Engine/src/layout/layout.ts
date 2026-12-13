@@ -926,9 +926,10 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
             if (event.kind === "rest") {
               const glyphName = restGlyph(base);
+              const restY = event.displayPitch === undefined ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
               const eventLayout: EventLayout = {
                 sourceId: event.id, eventId, kind: "rest", partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
-                staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: staffTop + 2 * lineSpacing, noteheads: [], restGlyph: glyphName,
+                staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: restY, noteheads: [], restGlyph: glyphName,
                 flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
               };
               events.push(eventLayout);
@@ -1012,10 +1013,13 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
                 }
               }
             }
+            const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
             const eventLyrics: LyricLayout[] = (event.lyrics ?? []).map((lyric, verseIndex) => ({
-              pageIndex, text: lyric.text, verse: lyric.verse, x, y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+              pageIndex, text: lyric.text, verse: lyric.verse, x,
+              y: lyric.placement === "above" ? lyricTop - (2 + verseIndex) * lineSpacing : staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
               ...(lyric.syllabic === undefined ? {} : { syllabic: lyric.syllabic }),
               ...(lyric.extend === undefined ? {} : { extend: lyric.extend }),
+              ...(lyric.placement === undefined ? {} : { placement: lyric.placement }),
             }));
             const arpeggio = event.arpeggio;
             const tremolo = event.tremolo;
@@ -1080,7 +1084,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             }
             for (const dynamic of event.dynamics ?? []) {
               const glyphName = DYNAMIC_GLYPHS[dynamic.value];
-              marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing, ...(glyphName === undefined ? {} : { glyphName }) });
+              const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 2.5 * lineSpacing : staffTop + 4 * lineSpacing + 2.5 * lineSpacing;
+              marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x, y, ...(dynamic.placement === undefined ? {} : { placement: dynamic.placement }), ...(glyphName === undefined ? {} : { glyphName }) });
             }
             lyrics.push(...eventLyrics);
             const eventDrumLike = entry.percussion || (event.kind === "note" && event.notehead === "x");
@@ -1262,9 +1267,14 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       else {
         const target = eventLayouts.get(next.event.id);
         if (target !== undefined) {
-          const top = Math.min(...layout.noteheads.map((head) => head.y));
-          const targetTop = Math.min(...target.noteheads.map((head) => head.y));
-          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+          const below = model.slur.placement === "below";
+          const edge = below
+            ? Math.max(...layout.noteheads.map((head) => head.y)) + 1.5
+            : Math.min(...layout.noteheads.map((head) => head.y)) - 1.5;
+          const targetEdge = below
+            ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5
+            : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
+          spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: below ? -1.5 : 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
     }
@@ -1650,7 +1660,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
   for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
   for (const symbol of symbols) growPage(symbol.pageIndex, symbol.y + 1.5);
   for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
-  for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
+  for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2, span.y1 + span.height, span.y2 + span.height));
   for (const hairpin of hairpins) growPage(hairpin.pageIndex, hairpin.y + Math.max(hairpin.startSpread, hairpin.endSpread) + 0.5);
   for (const tuplet of tuplets) growPage(tuplet.pageIndex, tuplet.y + 1.5);
   for (const page of pages) {

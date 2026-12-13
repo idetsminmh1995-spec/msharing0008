@@ -18,8 +18,8 @@ import {
   SpessaSynthBrowserBackend,
 } from "./sound-engine.js?v=253a8a8458ce";
 import { mountNotationWorkspace } from "./writer-notation-workspace.js?v=35c2794ccdca";
-import { toCanonicalScore } from "./writer-score-adapter.js?v=d109f796f206";
-import { readNotationFile } from "./notation-file.js?v=0715dc9f406b";
+import { toCanonicalScore } from "./writer-score-adapter.js?v=4b20d1bc0daf";
+import { readNotationFile } from "./notation-file.js?v=ba0c97486f95";
 
 const PENDING_SETUP_KEY = "msharing.notationEditor.pendingSetup.v1";
 const HANDOFF_DB_NAME = "msharing-notation-editor-local";

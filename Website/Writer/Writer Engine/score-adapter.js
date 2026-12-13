@@ -37,7 +37,13 @@ function lyricsOf(value) {
   if (!Array.isArray(value)) return undefined;
   const lyrics = value.flatMap((lyric, index) => {
     if (typeof lyric === "string") return [{ verse: String(index + 1), text: lyric }];
-    if (lyric && typeof lyric.text === "string") return [{ verse: String(lyric.verse ?? index + 1), text: lyric.text }];
+    if (lyric && typeof lyric.text === "string") return [{
+      verse: String(lyric.verse ?? index + 1),
+      text: lyric.text,
+      ...(lyric.syllabic === "single" || lyric.syllabic === "begin" || lyric.syllabic === "middle" || lyric.syllabic === "end" ? { syllabic: lyric.syllabic } : {}),
+      ...(lyric.extend === "start" || lyric.extend === "continue" || lyric.extend === "stop" ? { extend: lyric.extend } : {}),
+      ...(lyric.placement === "above" || lyric.placement === "below" ? { placement: lyric.placement } : {}),
+    }];
     return [];
   });
   return lyrics.length === 0 ? undefined : lyrics;
@@ -52,7 +58,16 @@ function tieOf(event) {
 function slurOf(event) {
   const start = event.slurStart === true || event.slur?.start === true;
   const stop = event.slurStop === true || event.slur?.stop === true;
-  return start || stop ? { ...(start ? { start: true } : {}), ...(stop ? { stop: true } : {}) } : undefined;
+  const number = Number.isInteger(event.slur?.number) ? event.slur.number : undefined;
+  const placement = event.slur?.placement === "above" || event.slur?.placement === "below" ? event.slur.placement : undefined;
+  return start || stop
+    ? {
+      ...(start ? { start: true } : {}),
+      ...(stop ? { stop: true } : {}),
+      ...(number === undefined ? {} : { number }),
+      ...(placement === undefined ? {} : { placement }),
+    }
+    : undefined;
 }
 
 function beamOf(event) {
@@ -83,7 +98,8 @@ function eventOf(event, engine) {
   const id = String(event.id ?? "event");
   const tie = tieOf(event);
   const slur = slurOf(event);
-  const lyrics = lyricsOf(event.lyrics);
+  const lyrics = lyricsOf(event.lyricSyllables ?? event.lyrics);
+  const dynamics = Array.isArray(event.dynamicMarks) ? event.dynamicMarks : Array.isArray(event.dynamics) ? event.dynamics.map((value) => typeof value === "string" ? { value } : value) : undefined;
   const beam = beamOf(event);
   const common = {
     id,
@@ -92,12 +108,13 @@ function eventOf(event, engine) {
     ...(tie === undefined ? {} : { tie }),
     ...(slur === undefined ? {} : { slur }),
     ...(lyrics === undefined ? {} : { lyrics }),
+    ...(event.displayPitch === undefined ? {} : { displayPitch: pitchOf(event.displayPitch, engine) }),
     ...(Array.isArray(event.articulations) && event.articulations.length > 0 ? { articulations: event.articulations } : {}),
     ...(Array.isArray(event.ornaments) && event.ornaments.length > 0 ? { ornaments: event.ornaments } : {}),
     ...(Array.isArray(event.fingering) && event.fingering.length > 0 ? { fingering: event.fingering } : {}),
     ...(Array.isArray(event.guitarTechniques) && event.guitarTechniques.length > 0 ? { guitarTechniques: event.guitarTechniques } : {}),
     ...(["normal", "cautionary", "editorial", "parentheses"].includes(event.accidentalDisplay) ? { accidentalDisplay: event.accidentalDisplay } : {}),
-    ...(Array.isArray(event.dynamics) && event.dynamics.length > 0 ? { dynamics: event.dynamics.map((value) => typeof value === "string" ? { value } : value) } : {}),
+    ...(dynamics === undefined || dynamics.length === 0 ? {} : { dynamics }),
     ...(event.stem === "up" || event.stem === "down" ? { stem: event.stem } : {}),
     ...(typeof event.notehead === "string" && event.notehead.trim().length > 0 ? { notehead: event.notehead } : {}),
     ...(beam === undefined ? {} : { beam }),
@@ -249,10 +266,12 @@ function writerEvent(event) {
     ...(event.fingering === undefined ? {} : { fingering: event.fingering }),
     ...(event.guitarTechniques === undefined ? {} : { guitarTechniques: event.guitarTechniques }),
     ...(event.accidentalDisplay === undefined ? {} : { accidentalDisplay: event.accidentalDisplay }),
-    ...(event.dynamics === undefined ? {} : { dynamics: event.dynamics.map((dynamic) => dynamic.value) }),
+    ...(event.dynamics === undefined ? {} : { dynamics: event.dynamics.map((dynamic) => dynamic.value), dynamicMarks: event.dynamics }),
     ...(event.lyrics === undefined ? {} : { lyrics: event.lyrics.map((lyric) => lyric.text), lyricSyllables: event.lyrics }),
     ...(event.slur?.start === true ? { slurStart: true } : {}),
     ...(event.slur?.stop === true ? { slurStop: true } : {}),
+    ...(event.slur === undefined ? {} : { slur: event.slur }),
+    ...(event.displayPitch === undefined ? {} : { displayPitch: event.displayPitch }),
     ...(event.arpeggio === undefined ? {} : { arpeggio: event.arpeggio }),
     ...(event.nonArpeggiate === undefined ? {} : { nonArpeggiate: event.nonArpeggiate }),
     ...(event.tremolo === undefined ? {} : { tremolo: event.tremolo }),

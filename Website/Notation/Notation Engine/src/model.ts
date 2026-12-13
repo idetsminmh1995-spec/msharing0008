@@ -76,6 +76,7 @@ export interface Slur {
   readonly start?: boolean;
   readonly stop?: boolean;
   readonly number?: number;
+  readonly placement?: VerticalPlacement;
 }
 
 export interface Lyric {
@@ -83,6 +84,7 @@ export interface Lyric {
   readonly text: string;
   readonly syllabic?: "single" | "begin" | "middle" | "end";
   readonly extend?: "start" | "continue" | "stop";
+  readonly placement?: VerticalPlacement;
 }
 
 export interface Arpeggio {
@@ -109,6 +111,7 @@ export interface Glissando {
 
 export interface DynamicMark {
   readonly value: string;
+  readonly placement?: VerticalPlacement;
 }
 
 export interface BaseEvent {
@@ -195,6 +198,8 @@ export interface ChordEvent extends BaseEvent {
 
 export interface RestEvent extends BaseEvent {
   readonly kind: "rest";
+  /** MusicXML <rest><display-step>/<display-octave> placement. */
+  readonly displayPitch?: Pitch;
 }
 
 export type ScoreEvent = NoteEvent | ChordEvent | RestEvent;

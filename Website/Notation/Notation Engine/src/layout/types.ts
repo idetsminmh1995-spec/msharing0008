@@ -303,6 +303,7 @@ export interface LyricLayout {
   readonly y: number;
   readonly syllabic?: "single" | "begin" | "middle" | "end";
   readonly extend?: "start" | "continue" | "stop";
+  readonly placement?: "above" | "below";
 }
 
 export interface PartGroupLayout {

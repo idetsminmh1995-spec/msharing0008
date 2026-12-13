@@ -138,13 +138,14 @@ export function makeNote(input: NoteInput): NoteEvent {
   };
 }
 
-export function makeRest(input: { readonly id: string; readonly position: Fraction; readonly writtenDuration: WrittenDuration }): RestEvent {
+export function makeRest(input: { readonly id: string; readonly position: Fraction; readonly writtenDuration: WrittenDuration; readonly displayPitch?: Pitch }): RestEvent {
   return {
     kind: "rest",
     id: input.id,
     position: input.position,
     duration: writtenDurationToFraction(input.writtenDuration),
     writtenDuration: input.writtenDuration,
+    ...(input.displayPitch === undefined ? {} : { displayPitch: input.displayPitch }),
   };
 }
 

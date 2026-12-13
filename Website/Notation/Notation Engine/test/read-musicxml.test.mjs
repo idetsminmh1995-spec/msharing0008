@@ -49,6 +49,24 @@ test("MusicXML partwise reads title, composer, attributes, notes, chord, rest, a
   assert.deepEqual(result.diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
 });
 
+test("MusicXML rest display-step places a rest on the requested staff position", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><rest><display-step>C</display-step><display-octave>4</display-octave></rest><duration>4</duration><voice>1</voice><type>quarter</type></note>
+    <note><rest><display-step>G</display-step><display-octave>4</display-octave></rest><duration>4</duration><voice>1</voice><type>quarter</type></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].displayPitch, { step: "C", alter: 0, octave: 4 });
+  assert.deepEqual(events[1].displayPitch, { step: "G", alter: 0, octave: 4 });
+  const layout = layoutScore(parsed.score);
+  const rests = layout.events.filter((event) => event.kind === "rest");
+  assert.equal(rests.length, 2);
+  assert.ok(rests[0].y > rests[1].y, "C4 must sit lower than G4");
+  assert.notEqual(rests[0].y, layout.staves[0].y + 2 * (layout.staves[0].height / 4));
+  const invalid = readMusicXml(source.replace("<display-step>C</display-step>", "<display-step>H</display-step>"));
+  assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === "INVALID_REST_DISPLAY_PITCH"));
+});
+
 test("MusicXML grand staff assigns notes to both staves", () => {
   const result = readMusicXml(grand);
   assert.equal(result.score.parts[0].staves.length, 2);
@@ -348,6 +366,39 @@ test("later chord tones preserve reader semantics through layout", () => {
   assert.equal(layout.marks.find((mark) => mark.kind === "dynamic")?.glyphName, "dynamicMF");
 });
 
+test("MusicXML note dynamic placement survives chord aggregation and layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><dynamics placement="above"><mf/></dynamics></notations></note>
+    <note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><dynamics placement="below"><p/></dynamics></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const event = parsed.score.parts[0].staves[0].measures[0].voices[0].events[0];
+  assert.equal(event.kind, "chord");
+  assert.deepEqual(event.dynamics, [{ value: "mf", placement: "above" }, { value: "p", placement: "below" }]);
+  const layout = layoutScore(parsed.score);
+  const staffTop = layout.staves[0].y;
+  const marks = layout.marks.filter((mark) => mark.kind === "dynamic");
+  assert.deepEqual(marks.map(({ value, placement }) => ({ value, placement })), [{ value: "mf", placement: "above" }, { value: "p", placement: "below" }]);
+  assert.ok(marks[0].y < staffTop, "an above dynamic must sit above the staff");
+  assert.ok(marks[1].y > staffTop, "a below dynamic must sit below the staff");
+});
+
+test("MusicXML slur placement below draws the arc under the noteheads", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><slur type="start" number="1" placement="below"/></notations></note>
+    <note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><slur type="stop" number="1"/></notations></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].slur, { start: true, number: 1, placement: "below" });
+  const layout = layoutScore(parsed.score);
+  const slur = layout.spans.find((span) => span.kind === "slur");
+  assert.ok(slur);
+  assert.ok(slur.y1 > layout.events[0].y, "a below slur must sit under the first notehead");
+  assert.ok(slur.y2 > layout.events[1].y, "a below slur must sit under the last notehead");
+  assert.ok(slur.height < 0, "a below slur must bulge downward");
+});
+
 test("a slashed turn ornament is parsed as its own ornament name", () => {
   const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><ornaments><turn slash="yes"/></ornaments></notations></note></measure></part></score-partwise>`;
   const parsed = readMusicXml(source);
@@ -643,6 +694,25 @@ test("MusicXML non-arpeggiate, octave shift and pedal reach the model and layout
   assert.equal(ottava[0].text, "8va");
   assert.equal(pedal.length, 1);
   assert.equal(pedal[0].text, "Ped.");
+});
+
+test("MusicXML lyric placement reaches the model and the layout", () => {
+  const source = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>4</divisions></attributes>
+    <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><lyric number="1" placement="above"><text>high</text></lyric></note>
+    <note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><lyric number="1"><text>low</text></lyric></note>
+  </measure></part></score-partwise>`;
+  const parsed = readMusicXml(source);
+  const events = parsed.score.parts[0].staves[0].measures[0].voices[0].events;
+  assert.deepEqual(events[0].lyrics, [{ verse: "1", text: "high", placement: "above" }]);
+  assert.deepEqual(events[1].lyrics, [{ verse: "1", text: "low" }]);
+  const layout = layoutScore(parsed.score);
+  const staffTop = layout.staves[0].y;
+  const high = layout.lyrics.find((lyric) => lyric.text === "high");
+  const low = layout.lyrics.find((lyric) => lyric.text === "low");
+  assert.equal(high?.placement, "above");
+  assert.ok((high?.y ?? 0) < staffTop, "an above lyric must sit above the staff");
+  assert.equal(low?.placement, undefined);
+  assert.ok((low?.y ?? 0) > staffTop, "a default lyric must stay below the staff");
 });
 
 test("MusicXML lyric syllables and extenders survive the reader and the renderer", () => {

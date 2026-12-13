@@ -87,6 +87,16 @@ layoutScore(score, options?): LayoutResult
   by articulation name with explicit `"above"`/`"below"` values; MusicXML reader
   placement is retained through chord aggregation and takes precedence over
   engraving defaults
+- note-attached `dynamics` records carry `placement` when MusicXML states it;
+  chord aggregation keeps one record per value/placement pair, and layout puts
+  an above dynamic above the staff instead of always below
+- `lyrics` records carry `placement`; an above lyric is laid out above the
+  noteheads, while an unplaced lyric keeps the below-staff default
+- a `Slur` carries `placement`; a below slur is laid out under the noteheads
+  and its span uses a negative `height` so the arc bulges downward
+- `RestEvent.displayPitch` carries MusicXML `<rest><display-step>`/
+  `<display-octave>`, so a rest sits on the requested staff position instead
+  of the middle line
 - note and chord model events may carry `ornamentPlacements`, a map keyed by
   ornament name with explicit `"above"`/`"below"` values; MusicXML placement is
   retained through chord aggregation and takes precedence over the ornament's
@@ -96,7 +106,7 @@ layoutScore(score, options?): LayoutResult
 - `hairpins` — crescendo/diminuendo segments with system, page, endpoints and opening spread
 - `directions` on a measure carry `octaveShift` and `pedal` records; layout pairs their start/stop directions into `ottava` and `pedal` spans
 - `endings` — repeat-ending bracket segments with number, system, endpoints and true hooks
-- `spans` — tie, slur, `wavy` trill-extension, `glissando`, double-`tremolo`, `ottava` and `pedal` spans, split into one segment per system
+- `spans` — tie, slur, `wavy` trill-extension, `glissando`, double-`tremolo`, `ottava` and `pedal` spans, split into one segment per system; a below slur uses a negative `height`
 - `navigations` — segno/coda glyphs and D.C./D.S./Fine/To Coda text marks
 - `beams`, `marks`, `lyrics`
 - `measures[].barlines` — left/right barline style, forward/backward repeat directions with optional `times`, and `endings`

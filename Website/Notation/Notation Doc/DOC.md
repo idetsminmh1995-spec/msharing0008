@@ -1929,3 +1929,38 @@ from chord tones, a below-placed slashed turn, and the unplaced default. The
 MusicXML support matrix, public API docs, and audit Plan now state this behavior.
 Verification: `npm run verify` passes **231/231** Engine tests; `npm run
 release:check` passes **19/19** Writer and **13/13** Video tests.
+
+
+## 2026-12-12 — MusicXML rest, dynamic, lyric and slur placement preservation
+
+The parity audit found four placement/position fields that the reader accepted
+in principle but the model or layout dropped. Each now has a reader→model→layout
+regression:
+
+- **Rest display position.** `RestEvent.displayPitch` carries MusicXML
+  `<rest><display-step>`/`<display-octave>`. Layout places the rest at that
+  staff position instead of always on the middle line. An invalid display
+  pitch emits `INVALID_REST_DISPLAY_PITCH` and keeps the middle-line fallback.
+- **Note-attached dynamic placement.** `DynamicMark.placement` keeps
+  `<dynamics placement="above|below">`. Chord aggregation deduplicates by
+  value and placement, and layout puts an above dynamic above the staff; an
+  unplaced dynamic keeps the previous below-staff position.
+- **Lyric placement.** `Lyric.placement` keeps `<lyric placement="above|below">`.
+  An above lyric is laid out above the noteheads; an unplaced lyric keeps the
+  previous below-staff default. Chord aggregation includes placement in its
+  lyric identity.
+- **Slur placement.** `Slur.placement` keeps `<slur placement="above|below">`.
+  A below slur is laid out under the noteheads with a negative span height, so
+  the SVG arc bulges downward; an unplaced slur keeps the previous above-staff
+  arc. Span page growth now accounts for both signs of `height`.
+
+The Web Writer adapter now round-trips the same fields: `toWriterDocument()`
+keeps full lyric records and `dynamicMarks`, and `toCanonicalScore()` restores
+lyric/dynamic placement, slur number/placement and rest display pitch. The
+`test-create-video-browser` parity pass asserts that round-trip, so an imported
+MusicXML keeps the notation it carried after passing through Writer.
+
+This continues the P0 semantic audit; score authoring and editing remain Writer
+Engine responsibilities. `FORMAT_SUPPORT.md` and `API.md` state the supported
+subset. Verification: `npm run verify` passes **238/238** Engine tests;
+`test-create-video-browser` and `test-notation-open-browser` pass.

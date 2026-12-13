@@ -16291,6 +16291,7 @@ var MSharingNotationEngine = (() => {
     isValidScore: () => isValidScore,
     isValidWrittenDuration: () => isValidWrittenDuration,
     keyAlterForStep: () => keyAlterForStep,
+    keySignatureCancellationGlyphs: () => keySignatureCancellationGlyphs,
     keySignatureGlyphs: () => keySignatureGlyphs,
     layoutScore: () => layoutScore,
     localName: () => localName,
@@ -16572,7 +16573,8 @@ var MSharingNotationEngine = (() => {
       id: input.id,
       position: input.position,
       duration: writtenDurationToFraction(input.writtenDuration),
-      writtenDuration: input.writtenDuration
+      writtenDuration: input.writtenDuration,
+      ...input.displayPitch === void 0 ? {} : { displayPitch: input.displayPitch }
     };
   }
   function makeChord(input) {
@@ -17135,13 +17137,23 @@ var MSharingNotationEngine = (() => {
     if (fifths < 0 && FLAT_ORDER.slice(0, Math.min(7, -fifths)).includes(step)) return -1;
     return 0;
   }
+  function keySignatureOrder(fifths) {
+    return fifths >= 0 ? SHARP_ORDER : FLAT_ORDER;
+  }
   function keySignatureGlyphs(fifths, clef) {
     const count = Math.min(7, Math.abs(fifths));
-    const order = fifths >= 0 ? SHARP_ORDER : FLAT_ORDER;
+    const order = keySignatureOrder(fifths);
     const glyphName = fifths >= 0 ? "accidentalSharp" : "accidentalFlat";
     const sign = clef?.sign ?? "G";
     const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
     return order.slice(0, count).map((step) => ({ glyphName, staffStep: staffStep({ step, alter: 0, octave }, clef) }));
+  }
+  function keySignatureCancellationGlyphs(previousFifths, nextFifths, clef) {
+    const count = Math.min(7, Math.abs(previousFifths));
+    const previous = keySignatureOrder(previousFifths).slice(0, count);
+    const sign = clef?.sign ?? "G";
+    const octave = sign === "F" ? 3 : sign === "C" ? 4 : 5;
+    return previous.filter((step) => keyAlterForStep(step, previousFifths) !== keyAlterForStep(step, nextFifths)).map((step) => ({ glyphName: "accidentalNatural", staffStep: staffStep({ step, alter: 0, octave }, clef) }));
   }
   function accidentalGlyph(alter) {
     switch (alter) {
@@ -17397,6 +17409,7 @@ var MSharingNotationEngine = (() => {
     "delayed-turn": "ornamentTurn",
     "delayed-inverted-turn": "ornamentTurnInverted",
     "vertical-turn": "ornamentTurnUp",
+    "inverted-vertical-turn": "ornamentTurnUpS",
     mordent: "ornamentMordent",
     "inverted-mordent": "ornamentShortTrill",
     "upper-mordent": "ornamentShortTrill",
@@ -17852,13 +17865,21 @@ var MSharingNotationEngine = (() => {
             symbols.push({ kind: "clef", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y: clefY, glyphName });
             symbolX += metrics(glyphName).advanceWidth + 0.5;
           }
-          if (keyChanged && key !== void 0 && key.fifths !== 0) {
+          if (keyChanged && key !== void 0) {
+            if (previousKey !== void 0) {
+              for (const cancellation of keySignatureCancellationGlyphs(previousKey.fifths, key.fifths, clef)) {
+                const y = staffTop + 4 * lineSpacing - cancellation.staffStep * lineSpacing;
+                symbols.push({ kind: "key", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y, glyphName: cancellation.glyphName });
+                symbolX += metrics(cancellation.glyphName).advanceWidth + 0.15;
+              }
+              if (previousKey.fifths !== key.fifths && previousKey.fifths !== 0) symbolX += 0.4;
+            }
             for (const signature of keySignatureGlyphs(key.fifths, clef)) {
               const y = staffTop + 4 * lineSpacing - signature.staffStep * lineSpacing;
               symbols.push({ kind: "key", partId: entry.partId, staffNumber: entry.staffNumber, measureIndex, systemIndex, pageIndex, x: symbolX, y, glyphName: signature.glyphName });
               symbolX += metrics(signature.glyphName).advanceWidth + 0.15;
             }
-            symbolX += 0.4;
+            if (key.fifths !== 0) symbolX += 0.4;
           }
           if (timeChanged && time !== void 0) {
             const numerator = `timeSig${time.beats}`;
@@ -18165,6 +18186,7 @@ var MSharingNotationEngine = (() => {
               eventModels.set(eventId2, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
               if (event.kind === "rest") {
                 const glyphName = restGlyph(base);
+                const restY = event.displayPitch === void 0 ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
                 const eventLayout2 = {
                   sourceId: event.id,
                   eventId: eventId2,
@@ -18179,7 +18201,7 @@ var MSharingNotationEngine = (() => {
                   systemIndex,
                   pageIndex,
                   x: x2,
-                  y: staffTop + 2 * lineSpacing,
+                  y: restY,
                   noteheads: [],
                   restGlyph: glyphName,
                   flags: [],
@@ -18258,14 +18280,16 @@ var MSharingNotationEngine = (() => {
                   }
                 }
               }
+              const lyricTop = Math.min(...noteheads.map((notehead) => notehead.y));
               const eventLyrics = (event.lyrics ?? []).map((lyric, verseIndex) => ({
                 pageIndex,
                 text: lyric.text,
                 verse: lyric.verse,
                 x: x2,
-                y: staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
+                y: lyric.placement === "above" ? lyricTop - (2 + verseIndex) * lineSpacing : staffTop + 4 * lineSpacing + (2 + verseIndex) * lineSpacing,
                 ...lyric.syllabic === void 0 ? {} : { syllabic: lyric.syllabic },
-                ...lyric.extend === void 0 ? {} : { extend: lyric.extend }
+                ...lyric.extend === void 0 ? {} : { extend: lyric.extend },
+                ...lyric.placement === void 0 ? {} : { placement: lyric.placement }
               }));
               const arpeggio = event.arpeggio;
               const tremolo = event.tremolo;
@@ -18356,7 +18380,8 @@ var MSharingNotationEngine = (() => {
               }
               for (const dynamic of event.dynamics ?? []) {
                 const glyphName = DYNAMIC_GLYPHS[dynamic.value];
-                marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x: x2, y: staffTop + 4 * lineSpacing + 2.5 * lineSpacing, ...glyphName === void 0 ? {} : { glyphName } });
+                const y = dynamic.placement === "above" ? Math.min(topY, staffTop) - 2.5 * lineSpacing : staffTop + 4 * lineSpacing + 2.5 * lineSpacing;
+                marks.push({ kind: "dynamic", pageIndex, value: dynamic.value, x: x2, y, ...dynamic.placement === void 0 ? {} : { placement: dynamic.placement }, ...glyphName === void 0 ? {} : { glyphName } });
               }
               lyrics.push(...eventLyrics);
               const eventDrumLike = entry.percussion || event.kind === "note" && event.notehead === "x";
@@ -18524,9 +18549,10 @@ var MSharingNotationEngine = (() => {
         else {
           const target = eventLayouts.get(next.event.id);
           if (target !== void 0) {
-            const top = Math.min(...layout.noteheads.map((head) => head.y));
-            const targetTop = Math.min(...target.noteheads.map((head) => head.y));
-            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: top - 1.5, x2: target.x, y2: targetTop - 1.5, height: 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
+            const below = model.slur.placement === "below";
+            const edge = below ? Math.max(...layout.noteheads.map((head) => head.y)) + 1.5 : Math.min(...layout.noteheads.map((head) => head.y)) - 1.5;
+            const targetEdge = below ? Math.max(...target.noteheads.map((head) => head.y)) + 1.5 : Math.min(...target.noteheads.map((head) => head.y)) - 1.5;
+            spans.push({ kind: "slur", pageIndex: layout.pageIndex, fromSourceId: model.id, toSourceId: next.event.id, x1: layout.x, y1: edge, x2: target.x, y2: targetEdge, height: below ? -1.5 : 1.5, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
           }
         }
       }
@@ -18905,7 +18931,7 @@ var MSharingNotationEngine = (() => {
     for (const mark of marks) growPage(mark.pageIndex, mark.y + 1.5);
     for (const symbol of symbols) growPage(symbol.pageIndex, symbol.y + 1.5);
     for (const lyric of lyrics) growPage(lyric.pageIndex, lyric.y + 1.5);
-    for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2) + span.height);
+    for (const span of spans) growPage(span.pageIndex, Math.max(span.y1, span.y2, span.y1 + span.height, span.y2 + span.height));
     for (const hairpin of hairpins) growPage(hairpin.pageIndex, hairpin.y + Math.max(hairpin.startSpread, hairpin.endSpread) + 0.5);
     for (const tuplet of tuplets) growPage(tuplet.pageIndex, tuplet.y + 1.5);
     for (const page of pages) {
@@ -21780,6 +21806,18 @@ var MSharingNotationEngine = (() => {
       return void 0;
     }
   }
+  function parseRestDisplayPitch(note, diagnostics) {
+    const rest = child(note, "rest");
+    const step = textAt(rest, "display-step");
+    const octave = textAt(rest, "display-octave");
+    if (step === void 0 || octave === void 0) return void 0;
+    try {
+      return pitch(step, 0, integer(octave, 4));
+    } catch {
+      diagnostics.push({ code: "INVALID_REST_DISPLAY_PITCH", severity: "warning", message: `MusicXML rest display pitch ${step}${octave} is outside the supported range` });
+      return void 0;
+    }
+  }
   function parseTie3(note) {
     const types = new Set(children(note, "tie").map((tie) => attribute(tie, "type")).filter((value) => value !== void 0));
     for (const tied of children(child(note, "notations"), "tied")) {
@@ -21795,14 +21833,17 @@ var MSharingNotationEngine = (() => {
     let start = false;
     let stop = false;
     let number3;
+    let placement;
     for (const slur of slurs) {
       const type = attribute(slur, "type");
       if (type === "start") start = true;
       if (type === "stop") stop = true;
       const value = attribute(slur, "number");
       if (value !== void 0) number3 = integer(value, 1);
+      const stated = attribute(slur, "placement");
+      if (stated === "above" || stated === "below") placement = stated;
     }
-    return { ...start ? { start: true } : {}, ...stop ? { stop: true } : {}, ...number3 === void 0 ? {} : { number: number3 } };
+    return { ...start ? { start: true } : {}, ...stop ? { stop: true } : {}, ...number3 === void 0 ? {} : { number: number3 }, ...placement === void 0 ? {} : { placement } };
   }
   function parseLyrics3(note) {
     return children(note, "lyric").flatMap((lyric) => {
@@ -21813,16 +21854,22 @@ var MSharingNotationEngine = (() => {
       const extendElement = child(lyric, "extend");
       const extendType = extendElement === void 0 ? void 0 : attribute(extendElement, "type");
       const extend = extendElement === void 0 ? void 0 : extendType === "continue" || extendType === "stop" ? extendType : "start";
+      const placement = attribute(lyric, "placement");
       return [{
         verse: attribute(lyric, "number") ?? "1",
         text,
         ...syllabic === void 0 ? {} : { syllabic },
-        ...extend === void 0 ? {} : { extend }
+        ...extend === void 0 ? {} : { extend },
+        ...placement === "above" || placement === "below" ? { placement } : {}
       }];
     });
   }
   function parseDynamicMarks(note) {
-    return children(child(note, "notations"), "dynamics").flatMap((dynamics) => dynamics.children.flatMap((node) => typeof node === "string" ? [] : [{ value: localName(node.name) }]));
+    return children(child(note, "notations"), "dynamics").flatMap((dynamics) => {
+      const placement = attribute(dynamics, "placement");
+      const vertical = placement === "above" || placement === "below" ? placement : void 0;
+      return dynamics.children.flatMap((node) => typeof node === "string" ? [] : [{ value: localName(node.name), ...vertical === void 0 ? {} : { placement: vertical } }]);
+    });
   }
   function parseArticulationData(note) {
     const notations = child(note, "notations");
@@ -21859,7 +21906,7 @@ var MSharingNotationEngine = (() => {
       for (const node of group.children) {
         if (typeof node === "string") continue;
         const name = localName(node.name);
-        if (name === "wavy-line") continue;
+        if (name === "wavy-line" || name === "tremolo" || name === "accidental-mark") continue;
         const ornament = name === "trill-mark" ? "trill" : name === "turn" && node.attributes.slash === "yes" ? "turn-slash" : name;
         ornaments.push(ornament);
         const placement = attribute(node, "placement");
@@ -21942,7 +21989,8 @@ var MSharingNotationEngine = (() => {
     };
   }
   function parseTremolo(note) {
-    const tremolo = children(child(note, "notations"), "tremolo")[0];
+    const notations = child(note, "notations");
+    const tremolo = children(notations, "tremolo")[0] ?? children(child(notations, "ornaments"), "tremolo")[0];
     if (tremolo === void 0) return void 0;
     const marks = Math.max(1, Math.min(8, positive(textOf(tremolo), 3)));
     const stated = attribute(tremolo, "type");
@@ -21977,12 +22025,13 @@ var MSharingNotationEngine = (() => {
   }
   function noteToEvent(note, partId, staffNumber, measureIndex, voiceNumber, eventIndex, position, divisions, diagnostics, transpose, midiUnpitchedByInstrument) {
     const isRest = child(note, "rest") !== void 0;
+    const restDisplayPitch = isRest ? parseRestDisplayPitch(note, diagnostics) : void 0;
     const graceElement = child(note, "grace");
     const grace = graceElement !== void 0;
     const graceSlash = attribute(graceElement, "slash") === "yes";
     const writtenDuration = parseWrittenDuration(note, divisions, textAt(note, "duration"), diagnostics);
     const id = eventId(partId, staffNumber, measureIndex, voiceNumber, eventIndex);
-    if (isRest) return makeRest({ id, position, writtenDuration });
+    if (isRest) return makeRest({ id, position, writtenDuration, ...restDisplayPitch === void 0 ? {} : { displayPitch: restDisplayPitch } });
     const parsedPitch = parsePitch2(note, diagnostics);
     if (parsedPitch === void 0) return void 0;
     const instrumentId = attribute(child(note, "instrument"), "id");
@@ -22063,6 +22112,11 @@ var MSharingNotationEngine = (() => {
     const articulationPlacements = { ...existing.articulationPlacements ?? {}, ...next.articulationPlacements ?? {} };
     const ornaments = [.../* @__PURE__ */ new Set([...existing.ornaments ?? [], ...next.ornaments ?? []])];
     const ornamentPlacements = { ...existing.ornamentPlacements ?? {}, ...next.ornamentPlacements ?? {} };
+    const lyrics = [...existing.lyrics ?? [], ...next.lyrics ?? []].filter((lyric, index, values) => values.findIndex((candidate) => candidate.verse === lyric.verse && candidate.text === lyric.text && candidate.syllabic === lyric.syllabic && candidate.extend === lyric.extend && candidate.placement === lyric.placement) === index);
+    const dynamics = [...existing.dynamics ?? [], ...next.dynamics ?? []].filter((dynamic, index, values) => values.findIndex((candidate) => candidate.value === dynamic.value && candidate.placement === dynamic.placement) === index);
+    const fingering = [...existing.fingering ?? [], ...next.fingering ?? []];
+    const guitarTechniques = [...existing.guitarTechniques ?? [], ...next.guitarTechniques ?? []];
+    const wavyLines = [...existing.wavyLines ?? [], ...next.wavyLines ?? []].filter((line2, index, values) => values.findIndex((candidate) => candidate.type === line2.type && candidate.number === line2.number) === index);
     if (existing.kind === "note") {
       return makeChord({
         id: existing.id,
@@ -22075,20 +22129,20 @@ var MSharingNotationEngine = (() => {
         toneStrings: [existing.string, next.string],
         toneFrets: [existing.fret, next.fret],
         toneAccidentalDisplays: [existing.accidentalDisplay, next.accidentalDisplay],
-        ...existing.fingering === void 0 && next.fingering === void 0 ? {} : { fingering: [...existing.fingering ?? [], ...next.fingering ?? []] },
-        ...existing.guitarTechniques === void 0 && next.guitarTechniques === void 0 ? {} : { guitarTechniques: [...existing.guitarTechniques ?? [], ...next.guitarTechniques ?? []] },
-        ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
+        ...fingering.length === 0 ? {} : { fingering },
+        ...guitarTechniques.length === 0 ? {} : { guitarTechniques },
+        ...lyrics.length === 0 ? {} : { lyrics },
         ...articulations.length === 0 ? {} : { articulations },
         ...Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements },
         ...ornaments.length === 0 ? {} : { ornaments },
         ...Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements },
-        ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
-        ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
+        ...wavyLines.length === 0 ? {} : { wavyLines },
+        ...dynamics.length === 0 ? {} : { dynamics },
         ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
         ...(existing.nonArpeggiate ?? next.nonArpeggiate) === void 0 ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
         ...(existing.tremolo ?? next.tremolo) === void 0 ? {} : { tremolo: existing.tremolo ?? next.tremolo },
         ...(existing.glissando ?? next.glissando) === void 0 ? {} : { glissando: existing.glissando ?? next.glissando },
-        ...existing.slur === void 0 ? {} : { slur: existing.slur },
+        ...(existing.slur ?? next.slur) === void 0 ? {} : { slur: existing.slur ?? next.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
         ...existing.cue || next.cue ? { cue: true } : {},
@@ -22109,20 +22163,20 @@ var MSharingNotationEngine = (() => {
         toneStrings: [...existing.tones.map((tone) => tone.string), next.string],
         toneFrets: [...existing.tones.map((tone) => tone.fret), next.fret],
         toneAccidentalDisplays: [...existing.tones.map((tone) => tone.accidentalDisplay), next.accidentalDisplay],
-        ...existing.fingering === void 0 && next.fingering === void 0 ? {} : { fingering: [...existing.fingering ?? [], ...next.fingering ?? []] },
-        ...existing.guitarTechniques === void 0 && next.guitarTechniques === void 0 ? {} : { guitarTechniques: [...existing.guitarTechniques ?? [], ...next.guitarTechniques ?? []] },
-        ...existing.lyrics === void 0 ? {} : { lyrics: existing.lyrics },
+        ...fingering.length === 0 ? {} : { fingering },
+        ...guitarTechniques.length === 0 ? {} : { guitarTechniques },
+        ...lyrics.length === 0 ? {} : { lyrics },
         ...articulations.length === 0 ? {} : { articulations },
         ...Object.keys(articulationPlacements).length === 0 ? {} : { articulationPlacements },
         ...ornaments.length === 0 ? {} : { ornaments },
         ...Object.keys(ornamentPlacements).length === 0 ? {} : { ornamentPlacements },
-        ...(existing.wavyLines ?? next.wavyLines) === void 0 ? {} : { wavyLines: existing.wavyLines ?? next.wavyLines },
-        ...existing.dynamics === void 0 ? {} : { dynamics: existing.dynamics },
+        ...wavyLines.length === 0 ? {} : { wavyLines },
+        ...dynamics.length === 0 ? {} : { dynamics },
         ...(existing.arpeggio ?? next.arpeggio) === void 0 ? {} : { arpeggio: existing.arpeggio ?? next.arpeggio },
         ...(existing.nonArpeggiate ?? next.nonArpeggiate) === void 0 ? {} : { nonArpeggiate: existing.nonArpeggiate ?? next.nonArpeggiate },
         ...(existing.tremolo ?? next.tremolo) === void 0 ? {} : { tremolo: existing.tremolo ?? next.tremolo },
         ...(existing.glissando ?? next.glissando) === void 0 ? {} : { glissando: existing.glissando ?? next.glissando },
-        ...existing.slur === void 0 ? {} : { slur: existing.slur },
+        ...(existing.slur ?? next.slur) === void 0 ? {} : { slur: existing.slur ?? next.slur },
         ...existing.stem === void 0 ? {} : { stem: existing.stem },
         ...existing.beam === void 0 ? {} : { beam: existing.beam },
         ...existing.cue || next.cue ? { cue: true } : {},
