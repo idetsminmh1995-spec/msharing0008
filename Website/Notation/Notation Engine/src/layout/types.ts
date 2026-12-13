@@ -110,6 +110,7 @@ export interface FretTextLayout {
   readonly text: string;
   readonly x: number;
   readonly y: number;
+  readonly tied?: boolean;
 }
 
 export interface AccidentalLayout {

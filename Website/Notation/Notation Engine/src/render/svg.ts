@@ -261,19 +261,25 @@ function eventSvg(layout: LayoutResult, pageIndex: number, provider: GlyphProvid
         body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
       }
     }
-    for (const fret of event.fretTexts ?? []) {
-      body.push(`<text x="${number(fret.x)}" y="${number(fret.y)}" font-size="1.15" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(fret.text)}</text>`);
-    }
     if (event.graceSlash === true && event.noteheads[0] !== undefined) {
       const head = event.noteheads[0];
       body.push(`<line x1="${number(head.x - 0.35)}" y1="${number(head.y + 0.5)}" x2="${number(head.x + 0.75)}" y2="${number(head.y - 0.5)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
     }
     if (event.restGlyph !== undefined) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
-    if (event.tablature !== true && event.stem !== undefined) {
+    if (event.stem !== undefined) {
       body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
     }
+    for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
+    for (const fret of event.fretTexts ?? []) {
+      const text = fret.tied === true ? `(${fret.text})` : fret.text;
+      const fontSize = 1.6;
+      const width = Math.max(1.2, text.length * fontSize * 0.62);
+      const height = fontSize * 1.25;
+      const baseline = fret.y + fontSize * 0.35;
+      body.push(`<rect class="tab-fret-bg" x="${number(fret.x - width / 2)}" y="${number(fret.y - height / 2)}" width="${number(width)}" height="${number(height)}" fill="#fff"/>`);
+      body.push(`<text class="tab-fret" data-fret-center="${number(fret.y)}" x="${number(fret.x)}" y="${number(baseline)}" font-size="${number(fontSize)}" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(text)}</text>`);
+    }
     if (event.tablature !== true) {
-      for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
       for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
       for (const accidental of event.accidentals ?? (event.accidental === undefined ? [] : [event.accidental])) {
         const marks = [glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink)];

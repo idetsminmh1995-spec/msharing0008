@@ -2151,4 +2151,35 @@ every source event reaches layout and SVG.
 
 The rebuilt browser bundle is published as
 `Website/Web/Web/notation-engine-public.js`; its `?v=` cache key is now
-`960b00f9d16e` in `notation-editor.html` and `create-video.html`.
+`edfe182104ca` in `notation-editor.html` and `create-video.html`.
+
+## 2026-12-13 — TAB layout: centred fret numbers and rhythm below the staff
+
+**Status:** Complete for the declared subset.
+
+TAB was drawing its fret number as ordinary text on the string line, at the
+same size as the score text, with no backing and no rhythm. The layout and SVG
+passes now treat TAB as its own presentation:
+
+- **Centred fret numbers with a white backing.** `FretTextLayout` carries the
+  fret and its string y; the renderer draws a `tab-fret-bg` rectangle in white
+  and the number at `font-size="1.6"` with an explicit baseline offset, so the
+  text's visual centre is the string y instead of the baseline sitting on the
+  line. The text is drawn after the rhythm stem, so the stem cannot cut through
+  the number.
+- **Tied frets in parentheses.** A tie stop (`tie.stop`) sets `tied: true` on
+  the fret text, and the renderer draws `(3)` rather than `3`. The tie arc is
+  suppressed when both ends are TAB, so the parentheses are the only tie mark.
+  Chord tones are marked individually.
+- **Rhythm below the staff.** TAB events get a down stem from the bottom staff
+  line, flags when a single note is not beamed, and beam groups whose beam line
+  sits below the staff. A TAB rest also moves below the staff. This replaces
+  the previous `tablature !== true` suppression of stems, flags and dots.
+- **Tests.** `layout.test.mjs` checks the fret y, the down stem from the staff
+  bottom, the tied flag and the beam below the staff; `render.test.mjs` checks
+  the white backing, the 1.6 font size, the `data-fret-center` string y, the
+  rhythm stem, the `(3)` tie spelling and the absence of a TAB tie arc.
+
+Verification: `npm run verify` passes **269/269** Engine tests. The rebuilt
+browser bundle key is `edfe182104ca` in `notation-editor.html` and
+`create-video.html`.

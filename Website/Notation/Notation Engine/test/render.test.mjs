@@ -84,13 +84,27 @@ test("renderSvg emits deterministic staff, glyph, stem, and barline output", () 
   assert.match(mapped.svg, /aria-setsize="2"/);
 });
 
-test("a TAB fret number reaches the SVG without a notehead or stem", () => {
+test("a TAB fret number has a white backing, large centred text and a rhythm stem", () => {
   const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
   const measure = makeMeasure({ id: "m1", number: "1", attributes: tabAttributes, voices: [makeVoice({ id: "v1", number: 1, events: [makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 3 })] })] });
   const score = makeScore({ id: "tab-render", parts: [makePart({ id: "p1", name: "Guitar", staves: [makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] })] })] });
   const result = renderScore(score, { glyphs });
-  assert.match(result.svg, /<text[^>]*>3<\/text>/);
+  assert.match(result.svg, /<rect class="tab-fret-bg"/);
+  assert.match(result.svg, /<text class="tab-fret" data-fret-center="6"[^>]*font-size="1.6"[^>]*>3<\/text>/);
   assert.equal(result.layout.events[0].tablature, true);
+  assert.equal(result.layout.events[0].stem?.direction, "down");
+});
+
+test("a tied TAB fret is drawn in parentheses", () => {
+  const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
+  const measure = makeMeasure({ id: "m1", number: "1", attributes: tabAttributes, voices: [makeVoice({ id: "v1", number: 1, events: [
+    makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 3, tie: { start: true } }),
+    makeNote({ id: "n2", position: fraction(1, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 3, tie: { stop: true } }),
+  ] })] });
+  const score = makeScore({ id: "tab-tie-render", parts: [makePart({ id: "p1", name: "Guitar", staves: [makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] })] })] });
+  const result = renderScore(score, { glyphs });
+  assert.match(result.svg, /<text class="tab-fret"[^>]*>\(3\)<\/text>/);
+  assert.doesNotMatch(result.svg, /data-span="tie"/);
 });
 
 test("a part-group bracket reaches the SVG", () => {

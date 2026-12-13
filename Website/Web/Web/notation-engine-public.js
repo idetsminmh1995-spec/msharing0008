@@ -18285,9 +18285,10 @@ var MSharingNotationEngine = (() => {
               const base = event.writtenDuration.base;
               const eventId2 = event.id;
               eventModels.set(eventId2, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...time === void 0 ? {} : { time } });
+              const tablature = clef?.sign === "TAB";
               if (event.kind === "rest") {
                 const glyphName = restGlyph(base);
-                const restY = event.displayPitch === void 0 ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
+                const restY = tablature ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing : event.displayPitch === void 0 ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
                 const eventLayout2 = {
                   sourceId: event.id,
                   eventId: eventId2,
@@ -18310,7 +18311,8 @@ var MSharingNotationEngine = (() => {
                   ledgerLines: [],
                   articulations: [],
                   dynamics: [],
-                  lyrics: []
+                  lyrics: [],
+                  ...tablature ? { tablature: true } : {}
                 };
                 events.push(eventLayout2);
                 eventLayouts.set(event.id, eventLayout2);
@@ -18319,7 +18321,6 @@ var MSharingNotationEngine = (() => {
               const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
               const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : void 0);
               const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
-              const tablature = clef?.sign === "TAB";
               const noteheads = pitches.map((pitchValue, index) => {
                 const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
                 const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
@@ -18336,18 +18337,19 @@ var MSharingNotationEngine = (() => {
                   ...cueScale === 1 ? {} : { scale: cueScale }
                 };
               });
-              const fretTexts = tablature ? event.kind === "note" ? event.fret === void 0 ? [] : [{ text: String(event.fret), x: x2, y: noteheads[0].y }] : event.tones.flatMap((tone, index) => tone.fret === void 0 ? [] : [{ text: String(tone.fret), x: x2, y: noteheads[index].y }]) : [];
+              const fretTexts = tablature ? event.kind === "note" ? event.fret === void 0 ? [] : [{ text: String(event.fret), x: x2, y: noteheads[0].y, ...event.tie?.stop === true ? { tied: true } : {} }] : event.tones.flatMap((tone, index) => tone.fret === void 0 ? [] : [{ text: String(tone.fret), x: x2, y: noteheads[index].y, ...tone.tie?.stop === true ? { tied: true } : {} }]) : [];
               const topY = Math.min(...noteheads.map((notehead) => notehead.y));
               const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
               const middle = staffTop + 2 * lineSpacing;
               const voiceDirection = voiceCollision ? voiceRank % 2 === 0 ? "up" : "down" : void 0;
               const aboveDistance = middle - topY;
               const belowDistance = bottomY - middle;
-              const direction = event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
+              const direction = tablature ? "down" : event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
               const headMetrics = metrics(headGlyph);
-              const stemX = direction === "up" ? x2 + headMetrics.bBox.bBoxNE[0] * lineSpacing : x2 + headMetrics.bBox.bBoxSW[0] * lineSpacing;
+              const stemX = tablature ? x2 : direction === "up" ? x2 + headMetrics.bBox.bBoxNE[0] * lineSpacing : x2 + headMetrics.bBox.bBoxSW[0] * lineSpacing;
               const stemLength = 3.5 * lineSpacing * cueScale;
-              const stem = direction === "up" ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale } : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
+              const tablatureBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+              const stem = tablature ? { direction: "down", x: x2, y1: tablatureBottom, y2: tablatureBottom + stemLength, thickness: 0.12 * lineSpacing * cueScale } : direction === "up" ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale } : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
               const flags = [];
               if (event.beam === void 0 || entry.percussion) {
                 const flagName = flagGlyph(base, direction);
@@ -18650,7 +18652,7 @@ var MSharingNotationEngine = (() => {
         }
         const target = eventLayouts.get(next.event.id);
         const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
-        if (target !== void 0 && targetHead !== void 0) {
+        if (target !== void 0 && targetHead !== void 0 && !(layout.tablature === true && target.tablature === true)) {
           spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
         }
       }
@@ -18776,15 +18778,22 @@ var MSharingNotationEngine = (() => {
         const record = eventModels.get(value.eventId);
         return record !== void 0 && drumLike(record);
       });
-      const direction = percussion ? "up" : layouts.find((value) => value.stem !== void 0)?.stem?.direction ?? "up";
-      const topY = Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
-      const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+      const tablature = layouts.every((value) => value.tablature === true);
+      const staff = tablature ? staves.find((candidate) => candidate.partId === first.partId && candidate.staffNumber === first.staffNumber && candidate.systemIndex === first.systemIndex) : void 0;
+      const staffBottom = staff === void 0 ? void 0 : staff.y + Math.max(0, staff.lines - 1) * staff.lineSpacing;
+      const direction = tablature ? "down" : percussion ? "up" : layouts.find((value) => value.stem !== void 0)?.stem?.direction ?? "up";
+      const topY = tablature ? staffBottom ?? 0 : Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+      const bottomY = tablature ? staffBottom ?? 0 : Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
       const stemLength = 3.5 * lineSpacing;
       const percussionTop = percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`);
       const beamTopY = percussion ? percussionTop ?? topY : topY;
-      const beamY = direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
+      const beamY = tablature ? topY + stemLength : direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
       const stemOffsets = /* @__PURE__ */ new Map();
       for (const layout of layouts) {
+        if (tablature) {
+          stemOffsets.set(layout.x, 0);
+          continue;
+        }
         const head = layout.noteheads[0];
         const offset = direction === "up" ? head?.bBox.bBoxNE[0] ?? 0 : head?.bBox.bBoxSW[0] ?? 0;
         stemOffsets.set(layout.x, direction === "up" ? Math.max(stemOffsets.get(layout.x) ?? -Infinity, offset) : Math.min(stemOffsets.get(layout.x) ?? Infinity, offset));
@@ -18793,7 +18802,7 @@ var MSharingNotationEngine = (() => {
         const stemX = layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
         replaceEvent(layout.eventId, {
           ...layout,
-          stem: direction === "up" ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
+          stem: tablature ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing } : direction === "up" ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing } : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
         });
       }
       const beamLevels = layouts.map((value) => {
@@ -19273,19 +19282,25 @@ var MSharingNotationEngine = (() => {
           body.push(glyphAt(provider, notehead.glyphName, notehead.x, notehead.y, ink, notehead.scale ?? 1));
         }
       }
-      for (const fret of event.fretTexts ?? []) {
-        body.push(`<text x="${number(fret.x)}" y="${number(fret.y)}" font-size="1.15" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(fret.text)}</text>`);
-      }
       if (event.graceSlash === true && event.noteheads[0] !== void 0) {
         const head = event.noteheads[0];
         body.push(`<line x1="${number(head.x - 0.35)}" y1="${number(head.y + 0.5)}" x2="${number(head.x + 0.75)}" y2="${number(head.y - 0.5)}" stroke="${escapeXml(ink)}" stroke-width="0.1"/>`);
       }
       if (event.restGlyph !== void 0) body.push(glyphAt(provider, event.restGlyph, event.x, event.y, ink));
-      if (event.tablature !== true && event.stem !== void 0) {
+      if (event.stem !== void 0) {
         body.push(`<line x1="${number(event.stem.x)}" y1="${number(event.stem.y1)}" x2="${number(event.stem.x)}" y2="${number(event.stem.y2)}" stroke="${escapeXml(ink)}" stroke-width="${number(event.stem.thickness)}"/>`);
       }
+      for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
+      for (const fret of event.fretTexts ?? []) {
+        const text = fret.tied === true ? `(${fret.text})` : fret.text;
+        const fontSize = 1.6;
+        const width = Math.max(1.2, text.length * fontSize * 0.62);
+        const height = fontSize * 1.25;
+        const baseline = fret.y + fontSize * 0.35;
+        body.push(`<rect class="tab-fret-bg" x="${number(fret.x - width / 2)}" y="${number(fret.y - height / 2)}" width="${number(width)}" height="${number(height)}" fill="#fff"/>`);
+        body.push(`<text class="tab-fret" data-fret-center="${number(fret.y)}" x="${number(fret.x)}" y="${number(baseline)}" font-size="${number(fontSize)}" text-anchor="middle" fill="${escapeXml(ink)}">${escapeXml(text)}</text>`);
+      }
       if (event.tablature !== true) {
-        for (const flag of event.flags) body.push(glyphAt(provider, flag.glyphName, flag.x, flag.y, ink, flag.scale ?? 1));
         for (const dot of event.dots) body.push(glyphAt(provider, dot.glyphName, dot.x, dot.y, ink));
         for (const accidental of event.accidentals ?? (event.accidental === void 0 ? [] : [event.accidental])) {
           const marks = [glyphAt(provider, accidental.glyphName, accidental.x, accidental.y, ink)];

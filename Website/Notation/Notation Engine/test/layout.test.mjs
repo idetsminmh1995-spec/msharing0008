@@ -568,9 +568,32 @@ test("a TAB note sits on its string and draws its fret number", () => {
   const event = result.events[0];
   assert.equal(event.tablature, true);
   assert.equal(event.fretTexts[0].text, "3");
+  assert.equal(event.stem?.direction, "down");
+  assert.ok((event.stem?.y1 ?? 0) > event.noteheads[0].y);
   assert.equal(result.staves[0].lines, 6);
   assert.equal(result.staves[0].height, 5);
   assert.ok(Math.abs(event.noteheads[0].y - result.staves[0].y) < 0.001);
+});
+
+test("TAB rhythm sits below the staff and a tied fret is marked", () => {
+  const tabAttributes = makeAttributes({ clef: makeClef("TAB", 5), key: makeKey(0), time: makeTime(4, 4) });
+  const measure = makeMeasure({
+    id: "m1", number: "1", attributes: tabAttributes,
+    voices: [makeVoice({ id: "v1", number: 1, events: [
+      makeNote({ id: "n1", position: fraction(0, 4), writtenDuration: quarter, pitch: makePitch("E", 0, 4), string: 1, fret: 3, tie: { start: true } }),
+      makeNote({ id: "n2", position: fraction(1, 4), writtenDuration: eighth, pitch: makePitch("E", 0, 4), string: 1, fret: 3, tie: { stop: true }, beam: "1:begin" }),
+      makeNote({ id: "n3", position: fraction(3, 8), writtenDuration: eighth, pitch: makePitch("G", 0, 4), string: 1, fret: 5, beam: "1:end" }),
+    ] })],
+  });
+  const tabStaff = makeStaff({ id: "s1", number: 1, lines: 6, measures: [measure] });
+  const result = layoutScore(makeScore({ id: "tab-rhythm", parts: [makePart({ id: "p1", name: "Guitar", staves: [tabStaff] })] }));
+  const staff = result.staves[0];
+  const staffBottom = staff.y + (staff.lines - 1) * staff.lineSpacing;
+  assert.equal(result.events[1].fretTexts[0].tied, true);
+  assert.equal(result.events[1].stem?.direction, "down");
+  assert.ok(Math.abs((result.events[1].stem?.y1 ?? 0) - staffBottom) < 0.001);
+  assert.equal(result.beams.length, 1);
+  assert.ok(result.beams[0].y1 > staffBottom);
 });
 
 test("a grace note sits before its main note at reduced size", () => {

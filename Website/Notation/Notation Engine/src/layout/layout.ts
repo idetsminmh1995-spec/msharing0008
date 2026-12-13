@@ -987,13 +987,17 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const base = event.writtenDuration.base;
             const eventId = event.id;
             eventModels.set(eventId, { event, partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id, staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, percussion: entry.percussion, ...(time === undefined ? {} : { time }) });
+            const tablature = clef?.sign === "TAB";
             if (event.kind === "rest") {
               const glyphName = restGlyph(base);
-              const restY = event.displayPitch === undefined ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
+              const restY = tablature
+                ? staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing + 1.8 * lineSpacing
+                : event.displayPitch === undefined ? staffTop + 2 * lineSpacing : staffY(event.displayPitch, clef, staffTop, staffHeight);
               const eventLayout: EventLayout = {
                 sourceId: event.id, eventId, kind: "rest", partId: entry.partId, staffId: entry.staffId, measureId: measure.id, voiceId: voice.id,
                 staffNumber: entry.staffNumber, voiceNumber: voice.number, measureIndex, systemIndex, pageIndex, x, y: restY, noteheads: [], restGlyph: glyphName,
                 flags: [], dots: [], ledgerLines: [], articulations: [], dynamics: [], lyrics: [],
+                ...(tablature ? { tablature: true } : {}),
               };
               events.push(eventLayout);
               eventLayouts.set(event.id, eventLayout);
@@ -1002,7 +1006,6 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const pitches = event.kind === "note" ? [event.pitch] : event.tones.map((tone) => tone.pitch);
             const headGlyph = noteheadGlyphFor(base, event.kind === "note" ? event.notehead : undefined);
             const cueScale = event.noteSize ?? (event.grace === true || event.cue === true ? 0.7 : 1);
-            const tablature = clef?.sign === "TAB";
             const noteheads: NoteheadLayout[] = pitches.map((pitchValue, index) => {
               const stringNumber = event.kind === "note" ? event.string : event.tones[index]?.string;
               const toneNotehead = event.kind === "note" ? event.notehead : event.tones[index]?.notehead;
@@ -1023,8 +1026,8 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             });
             const fretTexts: FretTextLayout[] = tablature
               ? event.kind === "note"
-                ? event.fret === undefined ? [] : [{ text: String(event.fret), x, y: noteheads[0]!.y }]
-                : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{ text: String(tone.fret), x, y: noteheads[index]!.y }])
+                ? event.fret === undefined ? [] : [{ text: String(event.fret), x, y: noteheads[0]!.y, ...(event.tie?.stop === true ? { tied: true } : {}) }]
+                : event.tones.flatMap((tone, index) => tone.fret === undefined ? [] : [{ text: String(tone.fret), x, y: noteheads[index]!.y, ...(tone.tie?.stop === true ? { tied: true } : {}) }])
               : [];
             const topY = Math.min(...noteheads.map((notehead) => notehead.y));
             const bottomY = Math.max(...noteheads.map((notehead) => notehead.y));
@@ -1032,13 +1035,16 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
             const voiceDirection = voiceCollision ? (voiceRank % 2 === 0 ? "up" : "down") : undefined;
             const aboveDistance = middle - topY;
             const belowDistance = bottomY - middle;
-            const direction: "up" | "down" = event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
+            const direction: "up" | "down" = tablature ? "down" : event.stem ?? voiceDirection ?? (aboveDistance + 1e-9 >= belowDistance && aboveDistance >= 0 ? "down" : "up");
             const headMetrics = metrics(headGlyph);
-            const stemX = direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
+            const stemX = tablature ? x : direction === "up" ? x + headMetrics.bBox.bBoxNE[0] * lineSpacing : x + headMetrics.bBox.bBoxSW[0] * lineSpacing;
             const stemLength = 3.5 * lineSpacing * cueScale;
-            const stem: StemLayout = direction === "up"
-              ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale }
-              : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
+            const tablatureBottom = staffTop + Math.max(0, (entry.lines ?? 5) - 1) * lineSpacing;
+            const stem: StemLayout = tablature
+              ? { direction: "down", x, y1: tablatureBottom, y2: tablatureBottom + stemLength, thickness: 0.12 * lineSpacing * cueScale }
+              : direction === "up"
+                ? { direction, x: stemX, y1: topY - stemLength, y2: bottomY, thickness: 0.12 * lineSpacing * cueScale }
+                : { direction, x: stemX, y1: topY, y2: bottomY + stemLength, thickness: 0.12 * lineSpacing * cueScale };
             const flags: FlagLayout[] = [];
             if (event.beam === undefined || entry.percussion) {
               const flagName = flagGlyph(base, direction);
@@ -1330,7 +1336,7 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       }
       const target = eventLayouts.get(next.event.id);
       const targetHead = target?.noteheads.find((head) => samePitchText(head.pitch, tie.pitch)) ?? target?.noteheads[0];
-      if (target !== undefined && targetHead !== undefined) {
+      if (target !== undefined && targetHead !== undefined && !(layout.tablature === true && target.tablature === true)) {
         spans.push({ kind: "tie", pageIndex: layout.pageIndex, fromSourceId: tie.id, toSourceId: targetHead.sourceId, x1: sourceHead.x + 0.4, y1: sourceHead.y, x2: targetHead.x - 0.4, y2: targetHead.y, height: 0.8, fromSystemIndex: layout.systemIndex, toSystemIndex: target.systemIndex });
       }
     }
@@ -1468,15 +1474,24 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const record = eventModels.get(value.eventId);
       return record !== undefined && drumLike(record);
     });
-    const direction = percussion ? "up" : (layouts.find((value) => value.stem !== undefined)?.stem?.direction ?? "up");
-    const topY = Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
-    const bottomY = Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+    const tablature = layouts.every((value) => value.tablature === true);
+    const staff = tablature
+      ? staves.find((candidate) => candidate.partId === first.partId && candidate.staffNumber === first.staffNumber && candidate.systemIndex === first.systemIndex)
+      : undefined;
+    const staffBottom = staff === undefined ? undefined : staff.y + Math.max(0, staff.lines - 1) * staff.lineSpacing;
+    const direction = tablature ? "down" : percussion ? "up" : (layouts.find((value) => value.stem !== undefined)?.stem?.direction ?? "up");
+    const topY = tablature ? staffBottom ?? 0 : Math.min(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
+    const bottomY = tablature ? staffBottom ?? 0 : Math.max(...layouts.flatMap((value) => value.noteheads.map((head) => head.y)));
     const stemLength = 3.5 * lineSpacing;
     const percussionTop = percussionBeamTops.get(`${first.partId}:${first.staffNumber}:${first.systemIndex}`);
     const beamTopY = percussion ? percussionTop ?? topY : topY;
-    const beamY = direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
+    const beamY = tablature ? topY + stemLength : direction === "up" ? beamTopY - stemLength : bottomY + stemLength;
     const stemOffsets = new Map<number, number>();
     for (const layout of layouts) {
+      if (tablature) {
+        stemOffsets.set(layout.x, 0);
+        continue;
+      }
       const head = layout.noteheads[0];
       const offset = direction === "up" ? head?.bBox.bBoxNE[0] ?? 0 : head?.bBox.bBoxSW[0] ?? 0;
       stemOffsets.set(layout.x, direction === "up"
@@ -1487,9 +1502,11 @@ export function layoutScore(score: ScoreDocument, options: LayoutOptions = {}): 
       const stemX = layout.x + (stemOffsets.get(layout.x) ?? 0) * lineSpacing;
       replaceEvent(layout.eventId, {
         ...layout,
-        stem: direction === "up"
-          ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing }
-          : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing },
+        stem: tablature
+          ? { direction: "down", x: layout.x, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing }
+          : direction === "up"
+            ? { direction, x: stemX, y1: beamY, y2: bottomY, thickness: 0.12 * lineSpacing }
+            : { direction, x: stemX, y1: topY, y2: beamY, thickness: 0.12 * lineSpacing },
       });
     }
     const beamLevels = layouts.map((value) => {
